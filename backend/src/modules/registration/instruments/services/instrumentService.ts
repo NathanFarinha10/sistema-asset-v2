@@ -55,6 +55,7 @@ export const instrumentService = {
       search: query.busca,
       category: query.categoria,
       desk: query.mesa,
+      issuerCnpj: query.emissor,
       issue: query.pendencia,
       page: query.pagina,
       perPage: query.por_pagina,

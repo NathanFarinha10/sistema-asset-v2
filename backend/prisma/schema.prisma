@@ -250,3 +250,180 @@ model InstrumentUnionMember {
   @@index([instrumentId])
   @@map("instrument_union_members")
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// registration · fundos, classes e emissores
+//
+// Pelo mesmo pacote (`docs/migracao/pacotes/cadastro-mestre.md`). O fundo é o
+// CNPJ; a classe é a unidade da carteira (regra 12), identificada pelo ISIN da
+// classe com vigência. O emissor é o CNPJ, sem nome no sistema anterior. Tudo o
+// que muda é bitemporal (ADR 0004), como nos instrumentos.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// A identidade do fundo. Imutável.
+model Fund {
+  id        String   @id @default(uuid())
+  cnpj      String   @unique @db.VarChar(14)
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  versions    FundVersion[]
+  identifiers FundIdentifier[]
+  classes     FundClass[]
+  issuerOf    IssuerVersion[]
+
+  @@map("funds")
+}
+
+/// O que o fundo é, em cada vigência e como se sabia em cada momento.
+model FundVersion {
+  id                String    @id @default(uuid())
+  fundId            String    @map("fund_id")
+  fund              Fund      @relation(fields: [fundId], references: [id], onDelete: Cascade)
+  name              String
+  /// Código do tipo do fundo no leiaute ANBIMA (ex.: 1353, 374, 331).
+  anbimaTypeCode    String?   @map("anbima_type_code")
+  /// Gestora (CNPJ e nome), resolvida por ficha, carteira ou nome único (§24).
+  managerCnpj       String?   @map("manager_cnpj") @db.VarChar(14)
+  managerName       String?   @map("manager_name")
+  administratorCnpj String?   @map("administrator_cnpj") @db.VarChar(14)
+  administratorName String?   @map("administrator_name")
+  custodianCnpj     String?   @map("custodian_cnpj") @db.VarChar(14)
+  custodianName     String?   @map("custodian_name")
+  listed            Boolean?
+  ticker            String?
+  /// `aberto` ou `fechado`, como a ficha registra.
+  condominium       String?
+  /// Taxas em % ao ano.
+  managementFee     Decimal?  @map("management_fee") @db.Decimal(9, 6)
+  administrationFee Decimal?  @map("administration_fee") @db.Decimal(9, 6)
+  custodyFee        Decimal?  @map("custody_fee") @db.Decimal(9, 6)
+  /// Fonte de cada campo: `{ campo: { fonte, autor, em } }`.
+  fieldSources      Json      @map("field_sources")
+  validFrom         DateTime  @map("valid_from")
+  validTo           DateTime? @map("valid_to")
+  knownFrom         DateTime  @map("known_from")
+  knownTo           DateTime? @map("known_to")
+  recordedBy        String?   @map("recorded_by")
+
+  @@index([fundId, knownTo, validFrom])
+  @@index([managerCnpj, knownTo])
+  @@map("fund_versions")
+}
+
+/// Como cada fonte chama o fundo, com o período (o histórico de nome).
+model FundIdentifier {
+  id          String    @id @default(uuid())
+  fundId      String    @map("fund_id")
+  fund        Fund      @relation(fields: [fundId], references: [id], onDelete: Cascade)
+  /// Por ora só `rotulo_fonte` (o nome numa fonte).
+  kind        String
+  value       String
+  source      String
+  firstSeenOn DateTime? @map("first_seen_on") @db.Date
+  lastSeenOn  DateTime? @map("last_seen_on") @db.Date
+  validFrom   DateTime  @map("valid_from")
+  validTo     DateTime? @map("valid_to")
+  knownFrom   DateTime  @map("known_from")
+  knownTo     DateTime? @map("known_to")
+  recordedBy  String?   @map("recorded_by")
+
+  @@index([kind, value, knownTo])
+  @@index([fundId, knownTo])
+  @@map("fund_identifiers")
+}
+
+/// A identidade da classe, dentro do fundo. Imutável.
+model FundClass {
+  id        String   @id @default(uuid())
+  fundId    String   @map("fund_id")
+  fund      Fund     @relation(fields: [fundId], references: [id], onDelete: Cascade)
+  /// Chave da classe no sistema anterior (ISIN, vazio ou `MEMORIA-…`).
+  legacyKey String?  @map("legacy_key")
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  versions    FundClassVersion[]
+  identifiers FundClassIdentifier[]
+
+  @@unique([fundId, legacyKey])
+  @@map("fund_classes")
+}
+
+/// O que a classe é em cada vigência. A classe encerrada tem `valid_to`.
+model FundClassVersion {
+  id           String    @id @default(uuid())
+  classId      String    @map("class_id")
+  fundClass    FundClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+  name         String
+  /// `CLASS_KINDS`: unica, senior, mezanino, subordinada.
+  kind         String
+  /// De onde veio o tipo: `decisao`, `classe_unica` ou `nome` (sugestão a confirmar).
+  kindSource   String    @map("kind_source")
+  fieldSources Json      @map("field_sources")
+  validFrom    DateTime  @map("valid_from")
+  validTo      DateTime? @map("valid_to")
+  knownFrom    DateTime  @map("known_from")
+  knownTo      DateTime? @map("known_to")
+  recordedBy   String?   @map("recorded_by")
+
+  @@index([classId, knownTo, validFrom])
+  @@map("fund_class_versions")
+}
+
+/// ISIN da classe, chave provisória da memória e o nome em cada fonte, com período.
+model FundClassIdentifier {
+  id          String    @id @default(uuid())
+  classId     String    @map("class_id")
+  fundClass   FundClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+  /// `CLASS_IDENTIFIER_KINDS`: isin, chave_provisoria, rotulo_fonte.
+  kind        String
+  value       String
+  source      String
+  firstSeenOn DateTime? @map("first_seen_on") @db.Date
+  lastSeenOn  DateTime? @map("last_seen_on") @db.Date
+  validFrom   DateTime  @map("valid_from")
+  validTo     DateTime? @map("valid_to")
+  knownFrom   DateTime  @map("known_from")
+  knownTo     DateTime? @map("known_to")
+  recordedBy  String?   @map("recorded_by")
+
+  @@index([kind, value, knownTo])
+  @@index([classId, knownTo])
+  @@map("fund_class_identifiers")
+}
+
+/// A identidade do emissor: o CNPJ. Imutável.
+model Issuer {
+  id        String   @id @default(uuid())
+  cnpj      String   @unique @db.VarChar(14)
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  versions IssuerVersion[]
+
+  @@map("issuers")
+}
+
+/// Nome do emissor e a ligação ao fundo da casa, em cada vigência.
+model IssuerVersion {
+  id           String    @id @default(uuid())
+  issuerId     String    @map("issuer_id")
+  issuer       Issuer    @relation(fields: [issuerId], references: [id], onDelete: Cascade)
+  /// Nulo até o nome vir da Receita ou da CVM (pendência "emissor sem nome").
+  name         String?
+  nameSource   String?   @map("name_source")
+  /// O fundo da casa quando o emissor é ele (a cota do próprio fundo).
+  houseFundId  String?   @map("house_fund_id")
+  houseFund    Fund?     @relation(fields: [houseFundId], references: [id], onDelete: SetNull)
+  fieldSources Json      @map("field_sources")
+  validFrom    DateTime  @map("valid_from")
+  validTo      DateTime? @map("valid_to")
+  knownFrom    DateTime  @map("known_from")
+  knownTo      DateTime? @map("known_to")
+  recordedBy   String?   @map("recorded_by")
+
+  @@index([issuerId, knownTo, validFrom])
+  @@index([houseFundId])
+  @@map("issuer_versions")
+}

@@ -1693,6 +1693,17 @@
             }
           },
           {
+            "name": "emissor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{14}$",
+              "example": "41778415000178"
+            },
+            "description": "CNPJ do emissor, sem pontuação"
+          },
+          {
             "name": "pendencia",
             "in": "query",
             "required": false,
@@ -2316,6 +2327,793 @@
           },
           "404": {
             "description": "Instrumento não encontrado nesta data (INSTRUMENT_NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/funds": {
+      "get": {
+        "summary": "Lista os fundos do cadastro",
+        "description": "Fundos vigentes na data `data`, como o sistema sabia em `conhecido` (ADR 0004). Busca por nome, CNPJ (com ou sem pontuação), nome em qualquer fonte ou ISIN de classe. Traz a contagem das pendências do recorte (antes do filtro `pendencia`). Ordenado pelo nome; sem paginação (são dezenas de fundos).",
+        "tags": ["Cadastro › Fundos e classes"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Vigente em (AAAA-MM-DD). Ausente = hoje."
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como o sistema sabia em (AAAA-MM-DD). Ausente = como sabemos hoje."
+          },
+          {
+            "name": "busca",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "gestora",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{14}$",
+              "example": "41778415000178"
+            },
+            "description": "CNPJ da gestora, sem pontuação"
+          },
+          {
+            "name": "pendencia",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["com_pendencia", "sem_gestora", "tipo_de_classe_sugerido", "sem_tipo_anbima"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Fundos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "fundos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "cnpj": {
+                            "type": "string",
+                            "pattern": "^\\d{14}$",
+                            "example": "41778415000178"
+                          },
+                          "nome": {
+                            "type": "string",
+                            "example": "FII HIGH"
+                          },
+                          "tipo_anbima": {
+                            "type": "string",
+                            "nullable": true,
+                            "example": "1353"
+                          },
+                          "gestora": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "cnpj": {
+                                "type": "string",
+                                "pattern": "^\\d{14}$",
+                                "example": "41778415000178",
+                                "nullable": true
+                              },
+                              "nome": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            }
+                          },
+                          "administrador": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "cnpj": {
+                                "type": "string",
+                                "pattern": "^\\d{14}$",
+                                "example": "41778415000178",
+                                "nullable": true
+                              },
+                              "nome": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            }
+                          },
+                          "classes_ativas": {
+                            "type": "integer"
+                          },
+                          "classes_encerradas": {
+                            "type": "integer"
+                          },
+                          "pendencias": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": ["sem_gestora", "tipo_de_classe_sugerido", "sem_tipo_anbima"]
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "pendencias": {
+                      "type": "object",
+                      "properties": {
+                        "com_pendencia": {
+                          "type": "integer"
+                        },
+                        "sem_gestora": {
+                          "type": "integer"
+                        },
+                        "tipo_de_classe_sugerido": {
+                          "type": "integer"
+                        },
+                        "sem_tipo_anbima": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Filtro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/funds/{id}": {
+      "get": {
+        "summary": "Detalha um fundo, com as classes",
+        "description": "O fundo vigente na data `data`, como o sistema sabia em `conhecido`: prestadores, taxas, fonte de cada campo, o nome em cada fonte e todas as classes que já teve até a data, com as encerradas marcadas.",
+        "tags": ["Cadastro › Fundos e classes"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do fundo"
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Vigente em (AAAA-MM-DD). Ausente = hoje."
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como o sistema sabia em (AAAA-MM-DD). Ausente = como sabemos hoje."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Fundo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "fundo": {
+                      "allOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "cnpj": {
+                              "type": "string",
+                              "pattern": "^\\d{14}$",
+                              "example": "41778415000178"
+                            },
+                            "nome": {
+                              "type": "string",
+                              "example": "FII HIGH"
+                            },
+                            "tipo_anbima": {
+                              "type": "string",
+                              "nullable": true,
+                              "example": "1353"
+                            },
+                            "gestora": {
+                              "type": "object",
+                              "nullable": true,
+                              "properties": {
+                                "cnpj": {
+                                  "type": "string",
+                                  "pattern": "^\\d{14}$",
+                                  "example": "41778415000178",
+                                  "nullable": true
+                                },
+                                "nome": {
+                                  "type": "string",
+                                  "nullable": true
+                                }
+                              }
+                            },
+                            "administrador": {
+                              "type": "object",
+                              "nullable": true,
+                              "properties": {
+                                "cnpj": {
+                                  "type": "string",
+                                  "pattern": "^\\d{14}$",
+                                  "example": "41778415000178",
+                                  "nullable": true
+                                },
+                                "nome": {
+                                  "type": "string",
+                                  "nullable": true
+                                }
+                              }
+                            },
+                            "classes_ativas": {
+                              "type": "integer"
+                            },
+                            "classes_encerradas": {
+                              "type": "integer"
+                            },
+                            "pendencias": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "sem_gestora",
+                                  "tipo_de_classe_sugerido",
+                                  "sem_tipo_anbima"
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "custodiante": {
+                              "type": "object",
+                              "nullable": true,
+                              "properties": {
+                                "cnpj": {
+                                  "type": "string",
+                                  "pattern": "^\\d{14}$",
+                                  "example": "41778415000178",
+                                  "nullable": true
+                                },
+                                "nome": {
+                                  "type": "string",
+                                  "nullable": true
+                                }
+                              }
+                            },
+                            "listado": {
+                              "type": "boolean",
+                              "nullable": true
+                            },
+                            "ticker": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "condominio": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "taxas": {
+                              "type": "object",
+                              "properties": {
+                                "gestao": {
+                                  "type": "number",
+                                  "nullable": true
+                                },
+                                "administracao": {
+                                  "type": "number",
+                                  "nullable": true
+                                },
+                                "custodia": {
+                                  "type": "number",
+                                  "nullable": true
+                                }
+                              },
+                              "description": "% ao ano"
+                            },
+                            "vigente_desde": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "conhecido_desde": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "fontes_dos_campos": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "object",
+                                "properties": {
+                                  "fonte": {
+                                    "type": "string"
+                                  },
+                                  "autor": {
+                                    "type": "string",
+                                    "nullable": true
+                                  },
+                                  "em": {
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            },
+                            "nomes_por_fonte": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "nome": {
+                                    "type": "string"
+                                  },
+                                  "fonte": {
+                                    "type": "string"
+                                  },
+                                  "visto_desde": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "nullable": true
+                                  },
+                                  "visto_ate": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "nullable": true
+                                  }
+                                }
+                              }
+                            },
+                            "classes": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "nome": {
+                                    "type": "string",
+                                    "example": "Mezanino I"
+                                  },
+                                  "tipo": {
+                                    "type": "string",
+                                    "enum": ["unica", "senior", "mezanino", "subordinada"]
+                                  },
+                                  "origem_do_tipo": {
+                                    "type": "string",
+                                    "enum": ["decisao", "classe_unica", "nome"]
+                                  },
+                                  "encerrada": {
+                                    "type": "boolean"
+                                  },
+                                  "vigente_desde": {
+                                    "type": "string",
+                                    "format": "date"
+                                  },
+                                  "vigente_ate": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "nullable": true,
+                                    "description": "Dia em que a classe deixou de valer (semiaberto)"
+                                  },
+                                  "identificadores": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "tipo": {
+                                          "type": "string",
+                                          "enum": ["isin", "chave_provisoria", "rotulo_fonte"]
+                                        },
+                                        "valor": {
+                                          "type": "string"
+                                        },
+                                        "fonte": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Id ou data inválidos (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Fundo não encontrado nesta data (FUND_NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/issuers": {
+      "get": {
+        "summary": "Lista os emissores do cadastro",
+        "description": "Emissores vigentes na data `data`, como o sistema sabia em `conhecido`, com o número de instrumentos de cada um. Busca por nome ou CNPJ. Os de nome conhecido vêm primeiro; os sem nome, pelo número de papéis.",
+        "tags": ["Cadastro › Emissores e grupos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Vigente em (AAAA-MM-DD). Ausente = hoje."
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como o sistema sabia em (AAAA-MM-DD). Ausente = como sabemos hoje."
+          },
+          {
+            "name": "busca",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "pendencia",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["com_pendencia", "sem_nome"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Emissores",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "emissores": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "cnpj": {
+                            "type": "string",
+                            "pattern": "^\\d{14}$",
+                            "example": "41778415000178"
+                          },
+                          "nome": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "Nulo até vir da Receita ou da CVM"
+                          },
+                          "fundo_da_casa_id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "nullable": true
+                          },
+                          "instrumentos": {
+                            "type": "integer",
+                            "description": "Instrumentos vigentes que apontam para o CNPJ"
+                          },
+                          "pendencias": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": ["sem_nome"]
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "pendencias": {
+                      "type": "object",
+                      "properties": {
+                        "com_pendencia": {
+                          "type": "integer"
+                        },
+                        "sem_nome": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Filtro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/issuers/{id}": {
+      "get": {
+        "summary": "Detalha um emissor",
+        "description": "O emissor vigente na data `data`, com a origem do nome e a fonte de cada campo. Os papéis dele saem de `GET /registration/instruments?emissor=<cnpj>`.",
+        "tags": ["Cadastro › Emissores e grupos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do emissor"
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Vigente em (AAAA-MM-DD). Ausente = hoje."
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como o sistema sabia em (AAAA-MM-DD). Ausente = como sabemos hoje."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Emissor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "emissor": {
+                      "allOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "cnpj": {
+                              "type": "string",
+                              "pattern": "^\\d{14}$",
+                              "example": "41778415000178"
+                            },
+                            "nome": {
+                              "type": "string",
+                              "nullable": true,
+                              "description": "Nulo até vir da Receita ou da CVM"
+                            },
+                            "fundo_da_casa_id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "nullable": true
+                            },
+                            "instrumentos": {
+                              "type": "integer",
+                              "description": "Instrumentos vigentes que apontam para o CNPJ"
+                            },
+                            "pendencias": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": ["sem_nome"]
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "origem_do_nome": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "vigente_desde": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "conhecido_desde": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "fontes_dos_campos": {
+                              "type": "object"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Id ou data inválidos (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Emissor não encontrado nesta data (ISSUER_NOT_FOUND)",
             "content": {
               "application/json": {
                 "schema": {

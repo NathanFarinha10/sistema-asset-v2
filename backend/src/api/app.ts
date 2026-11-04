@@ -4,7 +4,9 @@ import swaggerUi from 'swagger-ui-express';
 import { authRouter } from '@modules/management/auth/routes';
 import { permissionRouter } from '@modules/management/permissions/routes';
 import { userRouter } from '@modules/management/users/routes';
+import { fundRouter } from '@modules/registration/fund-structures/routes';
 import { instrumentRouter } from '@modules/registration/instruments/routes';
+import { issuerRouter } from '@modules/registration/issuers/routes';
 
 import { corsMiddleware, csrfOriginGuard, errorHandler, notFoundHandler } from './middlewares';
 import swaggerDocument from './swagger/swagger.json';
@@ -36,6 +38,8 @@ app.use('/auth', authRouter);
 app.use('/permissions', permissionRouter);
 app.use('/users', userRouter);
 app.use('/registration/instruments', instrumentRouter);
+app.use('/registration/funds', fundRouter);
+app.use('/registration/issuers', issuerRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

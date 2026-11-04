@@ -37,6 +37,8 @@ export interface CatalogFilter {
   search?: string;
   category?: string;
   desk?: string;
+  /** CNPJ do emissor (a página do emissor lista os papéis dele). */
+  issuerCnpj?: string;
   /** `com_pendencia` = qualquer pendência; ou uma pendência específica. */
   issue?: 'com_pendencia' | QualityIssue;
   page: number;
@@ -72,6 +74,7 @@ export function catalogPage(instruments: InstrumentSnapshot[], filter: CatalogFi
   const scoped = instruments
     .filter((i) => !filter.category || i.category === filter.category)
     .filter((i) => !filter.desk || i.desk === filter.desk)
+    .filter((i) => !filter.issuerCnpj || i.issuerCnpj === filter.issuerCnpj)
     .filter((i) => matchesSearch(i, term))
     .map((i): CatalogItem => ({ ...i, issues: qualityIssues(i) }));
 

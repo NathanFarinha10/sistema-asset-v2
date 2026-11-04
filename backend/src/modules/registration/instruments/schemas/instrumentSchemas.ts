@@ -19,6 +19,10 @@ export const listInstrumentsQuerySchema = z.object({
   busca: z.string().trim().max(120, 'A busca tem no máximo 120 caracteres').optional(),
   categoria: z.enum(INSTRUMENT_CATEGORIES, { message: 'Categoria inválida' }).optional(),
   mesa: z.enum(DESKS, { message: 'Mesa inválida' }).optional(),
+  emissor: z
+    .string()
+    .regex(/^\d{14}$/, 'Informe o CNPJ do emissor com 14 dígitos, sem pontuação')
+    .optional(),
   pendencia: z
     .enum(['com_pendencia', ...QUALITY_ISSUES], { message: 'Pendência inválida' })
     .optional(),

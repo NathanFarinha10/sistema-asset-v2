@@ -43,6 +43,66 @@ const DECISIONS = {
   houseClassIsins: ['BR0E33CTF018', 'BR0E33CTF067'],
 };
 
+describe('emissor do instrumento (regra de dado 3)', () => {
+  it('o CNPJ que só o XML trouxe não se perde porque a memória veio vazia (CCI 21E00620202)', () => {
+    const plan = planInitialLoad(
+      [
+        legacy('cci', 'CCI 21E00620202', 'cci', [
+          { fonte: 'memoria_de_calculo', descricao: 'CCI 21E00620202', posicoes: 171 },
+          { codigo: '21E00620202', emissor_cnpj: '32402502000135', posicoes: 1 },
+        ]),
+      ],
+      DECISIONS,
+    );
+    expect(plan.instruments[0]).toMatchObject({
+      issuerCnpj: '32402502000135',
+      issuerSource: 'xml_anbima',
+    });
+  });
+
+  it('a cota com CNPJ só no XML não é "cota sem CNPJ"', () => {
+    const plan = planInitialLoad(
+      [
+        legacy('beyond', 'Beyond', 'cota_fundo', [
+          {
+            fonte: 'memoria_de_calculo',
+            classe_anbima: 'cotas',
+            descricao: 'Beyond',
+            posicoes: 466,
+          },
+          {
+            classe_anbima: 'cotas',
+            descricao: 'Beyond',
+            emissor_cnpj: '68239245000100',
+            posicoes: 1,
+          },
+        ]),
+      ],
+      DECISIONS,
+    );
+    expect(plan.instruments[0].issuerCnpj).toBe('68239245000100');
+    expect(plan.pendencies).toEqual([]);
+  });
+
+  it('CNPJs diferentes entre fontes não se resolvem sozinhos', () => {
+    const plan = planInitialLoad(
+      [
+        legacy('x', 'CRI X', 'cri', [
+          { emissor_cnpj: '11111111000111' },
+          { fonte: 'memoria_de_calculo', emissor_cnpj: '22222222000122' },
+        ]),
+      ],
+      DECISIONS,
+    );
+    expect(plan.instruments[0].issuerCnpj).toBeNull();
+    expect(plan.pendencies).toContainEqual({
+      kind: 'conflito_de_emissor',
+      legacyId: 'x',
+      cnpjs: ['11111111000111', '22222222000122'],
+    });
+  });
+});
+
 describe('carga inicial do cadastro de instrumentos', () => {
   it('papel com duas chaves vira um instrumento com ISIN e ticker (HABT11)', () => {
     const plan = planInitialLoad(

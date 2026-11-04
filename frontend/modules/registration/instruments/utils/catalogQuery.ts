@@ -79,9 +79,3 @@ export function toApiQuery(
   query.set('por_pagina', '100');
   return query;
 }
-
-/** O CNPJ com máscara, para leitura. */
-export function formatCnpj(cnpj: string | null): string | null {
-  if (!cnpj || !/^\d{14}$/.test(cnpj)) return cnpj;
-  return cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
-}

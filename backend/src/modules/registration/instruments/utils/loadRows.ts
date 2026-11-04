@@ -90,7 +90,18 @@ function fieldSources(instrument: PlannedInstrument): Record<string, FieldSource
     category: legacy,
     mold: derived,
     desk: derived,
-    ...(instrument.issuerCnpj ? { issuerCnpj: legacy } : {}),
+    ...(instrument.issuerCnpj
+      ? {
+          issuerCnpj:
+            instrument.issuerSource === 'sistema_anterior'
+              ? legacy
+              : {
+                  fonte: instrument.issuerSource,
+                  autor: null,
+                  em: instrument.provenance.createdAt,
+                },
+        }
+      : {}),
   };
 }
 

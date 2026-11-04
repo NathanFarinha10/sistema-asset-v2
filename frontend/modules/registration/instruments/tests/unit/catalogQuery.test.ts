@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  formatCnpj,
-  parseCatalogState,
-  toApiQuery,
-  withCatalogState,
-} from '../../utils/catalogQuery';
+import { parseCatalogState, toApiQuery, withCatalogState } from '../../utils/catalogQuery';
 
 const NO_CONTEXT = { referenceDate: null, knownAt: null, desk: null };
 const ID = '8dc8f5fc-aefb-4dd9-8d95-7aa7e35f0fa4';
@@ -75,13 +70,5 @@ describe('query da API', () => {
     expect(toApiQuery(parseCatalogState(new URLSearchParams()), NO_CONTEXT).get('pendencia')).toBe(
       'com_pendencia'
     );
-  });
-});
-
-describe('CNPJ', () => {
-  it('ganha máscara só quando tem 14 dígitos', () => {
-    expect(formatCnpj('41778415000178')).toBe('41.778.415/0001-78');
-    expect(formatCnpj(null)).toBeNull();
-    expect(formatCnpj('123')).toBe('123');
   });
 });

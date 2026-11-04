@@ -19,6 +19,7 @@ const instrument = (overrides: Partial<PlannedInstrument>): PlannedInstrument =>
   mold: 'cota_de_fundo',
   desk: 'renda-variavel',
   issuerCnpj: null,
+  issuerSource: 'sistema_anterior',
   identifiers: [
     {
       kind: 'isin',

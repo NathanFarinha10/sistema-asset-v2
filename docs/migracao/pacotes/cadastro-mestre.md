@@ -353,6 +353,7 @@ Cada instrumento traz a lista `aparicoes`, com uma linha por forma distinta do p
    - **496 identificadores:** 172 ISINs, 111 códigos CETIP, 115 tickers, 47 matrículas, 1 tipo SELIC + vencimento e 50 rótulos da memória.
    - **3 códigos compartilhados por lotes** (GFSA1, IFCM1, VVRI12), que não identificam nenhum lote sozinhos.
    - **9 propostas de união** para o analista e **53 pendências:** 52 cotas sem CNPJ e 1 ISIN suspeito descartado.
+6. **O CNPJ do emissor vem de qualquer aparição, não da mais frequente.** O sistema anterior guardava no ativo o CNPJ da forma mais frequente; como a memória quase nunca traz emissor, 25 papéis ficaram sem o CNPJ que o XML trazia (os 20 CCIs de 32.402.502/0001-35, entre eles). Na carga nova, o vazio de uma fonte não apaga o preenchido de outra (regra de dado 3): **61 instrumentos têm emissor**, contra 36 no sistema anterior, e todos acham o emissor no cadastro. CNPJs diferentes entre fontes virariam pendência; na exportação não há nenhum caso.
 
 ## Decisões do usuário (04/11/2026)
 
@@ -372,4 +373,6 @@ Nathan Farinha aceitou as sugestões abaixo antes da carga.
    - Os 16 títulos com ISIN da STN, inclusive os 7 chamados "100000 (compromissada)", são títulos reais (o lastro da compromissada) e viram instrumentos, com o nome gerado do tipo e, quando conhecido, do vencimento.
    - "LFT REF 01/09/2026" vira a LFT de vencimento 01/09/2026, identificada por tipo SELIC + vencimento, até o ISIN da STN aparecer.
 5. **"CRI Teste 1" é o nome errado de um papel real.** A ficha de teste deu esse nome ao CRI "09H00003977-" do XML do FII HIGH (87 posições). O instrumento entra, com o nome tirado do código CETIP e identificado pelo código; o ISIN `BR0E33CTF018` dele é descartado como suspeito (Armadilha 3).
-6. **Fundos de terceiros sem CNPJ** (BRL Referenciado DI, ARX Soberano, Beyond e outros) entram como pendência "sem CNPJ", a ser resolvida pelo cadastro de fundos da CVM.
+6. **Classes do FII HIGH pela tabela da seção 5:** Senior I a IV (encerradas em 07/02/2025), Subordinada (BR0E33CTF018), Mezanino I (BR0E33CTF067) e Senior V (provisória `MEMORIA-SENIOR-V`). O tipo vem dessa tabela, não da ficha nem do nome.
+7. **Achado na carga de fundos (fora do pacote):** o FIDC HIGH BRAVE (66.940.344/0001-99) tem uma "classe" chaveada pelo ISIN de preenchimento `BR0000000000`, de 29/05/2026 a 08/07/2026, logo antes da classe real `BR0SKGCTF003` (desde 09/07/2026). Ela não vira classe; fica como pendência, com a sugestão de que é a mesma classe única antes de o ISIN chegar.
+8. **Fundos de terceiros sem CNPJ** (BRL Referenciado DI, ARX Soberano, Beyond e outros) entram como pendência "sem CNPJ", a ser resolvida pelo cadastro de fundos da CVM.

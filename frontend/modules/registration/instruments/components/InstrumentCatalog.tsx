@@ -1,21 +1,22 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
 import { DataTable } from '@/shared/components/ui/DataTable';
-import { Field, Select, TextInput } from '@/shared/components/ui/Field';
+import { Field, Select } from '@/shared/components/ui/Field';
+import { FilterChips } from '@/shared/components/ui/FilterChips';
+import { PendencyTags } from '@/shared/components/ui/PendencyTags';
 import { Pill } from '@/shared/components/ui/Pill';
+import { SearchBox } from '@/shared/components/ui/SearchBox';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { DESKS } from '@/shared/config/navigation';
 import { parseUrlContext, toSearchParams } from '@/shared/lib/urlContext';
-import { cn } from '@/shared/utils/cn';
-import { formatNumber } from '@/shared/utils/format';
+import { useRemote } from '@/shared/lib/useRemote';
+import { formatCnpj, formatNumber } from '@/shared/utils/format';
 
-import { useRemote } from '../hooks/useRemote';
-import type { InstrumentListItem, InstrumentListResponse } from '../schemas/instrument.schemas';
+import type { InstrumentListItem } from '../schemas/instrument.schemas';
 import { listInstruments } from '../services/instrument.service';
 import {
   CATEGORY_LABELS,
@@ -25,7 +26,6 @@ import {
   type IssueFilter,
 } from '../types/instrument.types';
 import {
-  formatCnpj,
   parseCatalogState,
   toApiQuery,
   withCatalogState,
@@ -60,22 +60,6 @@ function IdentifierSummary({ row }: { row: InstrumentListItem }) {
   );
 }
 
-function IssueTags({ issues }: { issues: string[] }) {
-  if (issues.length === 0) return null;
-  return (
-    <span className="flex flex-wrap gap-1">
-      {issues.map((issue) => (
-        <span
-          key={issue}
-          className="rounded-full bg-overdue-subdued px-2 py-0.5 text-caption whitespace-nowrap text-overdue"
-        >
-          {ISSUE_LABELS[issue as keyof typeof ISSUE_LABELS] ?? issue}
-        </span>
-      ))}
-    </span>
-  );
-}
-
 const ISSUE_FILTERS: { id: IssueFilter; label: string }[] = [
   { id: 'com_pendencia', label: 'Com pendência' },
   { id: 'sem_identificador', label: ISSUE_LABELS.sem_identificador },
@@ -84,67 +68,7 @@ const ISSUE_FILTERS: { id: IssueFilter; label: string }[] = [
   { id: 'todos', label: 'Todos' },
 ];
 
-function IssueChips({
-  value,
-  counts,
-  onChange,
-}: {
-  value: IssueFilter;
-  counts: InstrumentListResponse['pendencias'] | null;
-  onChange: (issue: IssueFilter) => void;
-}) {
-  return (
-    <div role="group" aria-label="Filtrar por pendência" className="flex flex-wrap gap-2">
-      {ISSUE_FILTERS.map((filter) => {
-        const count = filter.id === 'todos' ? null : (counts?.[filter.id] ?? null);
-        const active = value === filter.id;
-        return (
-          <button
-            key={filter.id}
-            type="button"
-            aria-pressed={active}
-            onClick={() => onChange(filter.id)}
-            className={cn(
-              'flex h-8 cursor-pointer items-center gap-2 rounded-full border px-3 text-button-sm transition-colors',
-              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-              active
-                ? 'border-primary bg-primary-subdued text-primary'
-                : 'border-hairline-input bg-canvas text-ink-secondary hover:bg-canvas-soft'
-            )}
-          >
-            {filter.label}
-            {count !== null ? (
-              <span className="tnum text-caption">{formatNumber(count)}</span>
-            ) : null}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function SearchForm({ initial, onSubmit }: { initial: string; onSubmit: (value: string) => void }) {
-  const [value, setValue] = useState(initial);
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    onSubmit(value);
-  };
-  return (
-    <form onSubmit={submit} role="search" className="flex items-end gap-2">
-      <Field label="Buscar" className="w-80" hint="Nome, ISIN, código CETIP ou ticker">
-        <TextInput
-          type="search"
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          placeholder="Ex.: HABT11, BRIMWLCRICW3"
-        />
-      </Field>
-      <Button type="submit" variant="secondary" icon={<Search size={16} />} className="mb-5">
-        Buscar
-      </Button>
-    </form>
-  );
-}
+const issueLabel = (issue: string) => ISSUE_LABELS[issue as keyof typeof ISSUE_LABELS] ?? issue;
 
 /**
  * Cadastro › Instrumentos: a bancada do dado mestre. Abre filtrada em "com pendência"; a
@@ -176,10 +100,12 @@ export function InstrumentCatalog() {
   return (
     <section className="flex flex-col gap-4" aria-label="Instrumentos">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <SearchForm
+        <SearchBox
           key={state.search}
           initial={state.search}
           onSubmit={(search) => go({ search })}
+          hint="Nome, ISIN, código CETIP ou ticker"
+          placeholder="Ex.: HABT11, BRIMWLCRICW3"
         />
         <Field label="Categoria" className="w-56">
           <Select
@@ -196,10 +122,14 @@ export function InstrumentCatalog() {
         </Field>
       </div>
 
-      <IssueChips
+      <FilterChips<IssueFilter>
+        label="Filtrar por pendência"
         value={state.issue}
-        counts={data?.pendencias ?? null}
         onChange={(issue) => go({ issue })}
+        options={ISSUE_FILTERS.map((filter) => ({
+          ...filter,
+          count: filter.id === 'todos' ? null : (data?.pendencias[filter.id] ?? null),
+        }))}
       />
 
       {remote?.status === 'loading' ? <LoadingSkeleton variant="table" rows={8} /> : null}
@@ -249,7 +179,7 @@ export function InstrumentCatalog() {
                 {
                   key: 'pendencias',
                   header: 'Pendências',
-                  render: (row) => <IssueTags issues={row.pendencias} />,
+                  render: (row) => <PendencyTags labels={row.pendencias.map(issueLabel)} />,
                 },
               ]}
             />

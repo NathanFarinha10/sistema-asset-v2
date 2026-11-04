@@ -74,6 +74,8 @@ export interface PlannedInstrument {
   mold: InstrumentMold;
   desk: Desk;
   issuerCnpj: string | null;
+  /** De onde veio o CNPJ do emissor: do ativo no sistema anterior ou de uma aparição. */
+  issuerSource: DataSource;
   identifiers: PlannedIdentifier[];
   /** Proveniência da carga: "sistema anterior", com a data de criação de lá. */
   provenance: { source: 'sistema_anterior'; createdAt: string; author: string | null };
@@ -91,7 +93,8 @@ export interface UnionProposal {
 export type LoadPendency =
   | { kind: 'conflito_de_identificador'; identifier: string; legacyIds: string[] }
   | { kind: 'isin_suspeito_descartado'; legacyId: string; isin: string }
-  | { kind: 'cota_sem_cnpj'; legacyId: string; name: string };
+  | { kind: 'cota_sem_cnpj'; legacyId: string; name: string }
+  | { kind: 'conflito_de_emissor'; legacyId: string; cnpjs: string[] };
 
 export interface InitialLoadPlan {
   instruments: PlannedInstrument[];
@@ -200,6 +203,35 @@ function plannedIdentifiers(
   return { identifiers: [...merged.values()], discarded: [...discarded] };
 }
 
+/**
+ * O CNPJ do emissor. O sistema anterior guardava o da forma mais frequente, e a memória quase
+ * nunca traz emissor: 25 papéis ficavam sem o CNPJ que o XML trazia. Aqui o vazio de uma
+ * fonte não apaga o preenchido de outra (regra de dado 3). CNPJs diferentes entre fontes não
+ * se resolvem sozinhos: o do ativo fica, e o conflito vira pendência.
+ */
+function plannedIssuer(item: LegacyInstrument): {
+  cnpj: string | null;
+  source: DataSource;
+  conflict: string[];
+} {
+  const seen = byFrequency(item.aparicoes).filter((a) => a.emissor_cnpj);
+  const distinct = [...new Set(seen.map((a) => a.emissor_cnpj as string))];
+  if (item.emissor_cnpj) {
+    const all = [...new Set([item.emissor_cnpj, ...distinct])];
+    return {
+      cnpj: item.emissor_cnpj,
+      source: 'sistema_anterior',
+      conflict: all.length > 1 ? all : [],
+    };
+  }
+  if (distinct.length === 0) return { cnpj: null, source: 'sistema_anterior', conflict: [] };
+  return {
+    cnpj: distinct.length === 1 ? distinct[0] : null,
+    source: asSource(seen[0].fonte),
+    conflict: distinct.length > 1 ? distinct : [],
+  };
+}
+
 /* ----------------------------- classes de cota ----------------------------- */
 
 const ROMAN: Record<string, number> = { i: 1, ii: 2, iii: 3, iv: 4, v: 5 };
@@ -305,6 +337,14 @@ export function planInitialLoad(
       continue;
     }
     const category = asCategory(item.categoria);
+    const issuer = plannedIssuer(item);
+    if (issuer.conflict.length > 1) {
+      plan.pendencies.push({
+        kind: 'conflito_de_emissor',
+        legacyId: item.id_sistema_anterior,
+        cnpjs: issuer.conflict,
+      });
+    }
     const { identifiers, discarded } = plannedIdentifiers(item, houseClassIsins);
     for (const isin of discarded) {
       plan.pendencies.push({
@@ -320,7 +360,8 @@ export function planInitialLoad(
       category,
       mold: MOLD_OF_CATEGORY[category],
       desk: DESK_OF_CATEGORY[category],
-      issuerCnpj: item.emissor_cnpj,
+      issuerCnpj: issuer.cnpj,
+      issuerSource: issuer.source,
       identifiers,
       provenance: {
         source: 'sistema_anterior',
@@ -330,7 +371,7 @@ export function planInitialLoad(
     });
     if (
       QUOTA_CATEGORIES.has(category) &&
-      !item.emissor_cnpj &&
+      !issuer.cnpj &&
       !identifiers.some((i) => i.kind === 'isin')
     ) {
       plan.pendencies.push({

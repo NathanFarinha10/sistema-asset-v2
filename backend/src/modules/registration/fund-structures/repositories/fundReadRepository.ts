@@ -1,0 +1,141 @@
+import { asOfWhere, type AsOf } from '@shared/database/bitemporal';
+import { prisma } from '@shared/database/prisma';
+
+export interface ClassSnapshot {
+  id: string;
+  legacyKey: string | null;
+  name: string;
+  kind: string;
+  kindSource: string;
+  validFrom: Date;
+  validTo: Date | null;
+  identifiers: { kind: string; value: string; source: string }[];
+}
+
+/** Um fundo como o cadastro o via numa data, com as classes e os nomes por fonte. */
+export interface FundSnapshot {
+  id: string;
+  cnpj: string;
+  name: string;
+  anbimaTypeCode: string | null;
+  managerCnpj: string | null;
+  managerName: string | null;
+  administratorCnpj: string | null;
+  administratorName: string | null;
+  custodianCnpj: string | null;
+  custodianName: string | null;
+  listed: boolean | null;
+  ticker: string | null;
+  condominium: string | null;
+  managementFee: number | null;
+  administrationFee: number | null;
+  custodyFee: number | null;
+  fieldSources: unknown;
+  validFrom: Date;
+  knownFrom: Date;
+  labels: { value: string; source: string; firstSeenOn: Date | null; lastSeenOn: Date | null }[];
+  /** Todas as classes que o fundo já teve até a data, inclusive as encerradas. */
+  classes: ClassSnapshot[];
+}
+
+/**
+ * Linhas conhecidas em `knownAt` que já valiam em `validAt`, com qualquer fim: é o que deixa
+ * a classe encerrada aparecer na estrutura do fundo, marcada como encerrada.
+ */
+const knownSince = (asOf: AsOf) => ({
+  validFrom: { lte: asOf.validAt },
+  knownFrom: { lte: asOf.knownAt },
+  OR: [{ knownTo: null }, { knownTo: { gt: asOf.knownAt } }],
+});
+
+const decimal = (value: { toNumber(): number } | null): number | null =>
+  value === null ? null : value.toNumber();
+
+async function snapshots(asOf: AsOf, fundIds?: string[]): Promise<FundSnapshot[]> {
+  const byFund = fundIds ? { fundId: { in: fundIds } } : {};
+  const [versions, labels, classes] = await Promise.all([
+    prisma.fundVersion.findMany({
+      where: { ...asOfWhere(asOf), ...byFund },
+      include: { fund: { select: { cnpj: true } } },
+    }),
+    prisma.fundIdentifier.findMany({
+      where: { ...asOfWhere(asOf), ...byFund },
+      orderBy: { firstSeenOn: 'asc' },
+    }),
+    prisma.fundClass.findMany({
+      where: byFund,
+      include: {
+        versions: { where: knownSince(asOf), orderBy: { validFrom: 'desc' } },
+        identifiers: { where: knownSince(asOf), orderBy: [{ kind: 'asc' }, { value: 'asc' }] },
+      },
+    }),
+  ]);
+
+  const labelsOf = new Map<string, FundSnapshot['labels']>();
+  for (const label of labels) {
+    labelsOf.set(label.fundId, [
+      ...(labelsOf.get(label.fundId) ?? []),
+      {
+        value: label.value,
+        source: label.source,
+        firstSeenOn: label.firstSeenOn,
+        lastSeenOn: label.lastSeenOn,
+      },
+    ]);
+  }
+  const classesOf = new Map<string, ClassSnapshot[]>();
+  for (const fundClass of classes) {
+    const [version] = fundClass.versions;
+    if (!version) continue;
+    classesOf.set(fundClass.fundId, [
+      ...(classesOf.get(fundClass.fundId) ?? []),
+      {
+        id: fundClass.id,
+        legacyKey: fundClass.legacyKey,
+        name: version.name,
+        kind: version.kind,
+        kindSource: version.kindSource,
+        validFrom: version.validFrom,
+        validTo: version.validTo,
+        identifiers: fundClass.identifiers.map(({ kind, value, source }) => ({
+          kind,
+          value,
+          source,
+        })),
+      },
+    ]);
+  }
+
+  return versions.map((version) => ({
+    id: version.fundId,
+    cnpj: version.fund.cnpj,
+    name: version.name,
+    anbimaTypeCode: version.anbimaTypeCode,
+    managerCnpj: version.managerCnpj,
+    managerName: version.managerName,
+    administratorCnpj: version.administratorCnpj,
+    administratorName: version.administratorName,
+    custodianCnpj: version.custodianCnpj,
+    custodianName: version.custodianName,
+    listed: version.listed,
+    ticker: version.ticker,
+    condominium: version.condominium,
+    managementFee: decimal(version.managementFee),
+    administrationFee: decimal(version.administrationFee),
+    custodyFee: decimal(version.custodyFee),
+    fieldSources: version.fieldSources,
+    validFrom: version.validFrom,
+    knownFrom: version.knownFrom,
+    labels: labelsOf.get(version.fundId) ?? [],
+    classes: (classesOf.get(version.fundId) ?? []).sort(
+      (a, b) =>
+        a.validFrom.getTime() - b.validFrom.getTime() || a.name.localeCompare(b.name, 'pt-BR'),
+    ),
+  }));
+}
+
+export const fundReadRepository = {
+  listAsOf: (asOf: AsOf): Promise<FundSnapshot[]> => snapshots(asOf),
+  findAsOf: async (id: string, asOf: AsOf): Promise<FundSnapshot | null> =>
+    (await snapshots(asOf, [id]))[0] ?? null,
+};

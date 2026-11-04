@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { cn } from '@/shared/utils/cn';
 import {
   EMPTY_VALUE,
+  formatCnpj,
   formatCurrency,
   formatDate,
   formatMillions,
@@ -51,5 +52,13 @@ describe('toSlug', () => {
 describe('cn', () => {
   it('ignora classes condicionais falsas', () => {
     expect(cn('a', false, null, undefined, 'b')).toBe('a b');
+  });
+});
+
+describe('formatCnpj', () => {
+  it('ganha máscara só quando tem 14 dígitos', () => {
+    expect(formatCnpj('41778415000178')).toBe('41.778.415/0001-78');
+    expect(formatCnpj(null)).toBeNull();
+    expect(formatCnpj('123')).toBe('123');
   });
 });

@@ -1,15 +1,15 @@
 'use client';
 
-import type { ReactNode } from 'react';
-
 import { DataTable } from '@/shared/components/ui/DataTable';
+import { FactList, PanelSection } from '@/shared/components/ui/FactList';
+import { PendencyTags } from '@/shared/components/ui/PendencyTags';
 import { Pill } from '@/shared/components/ui/Pill';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { DESKS } from '@/shared/config/navigation';
-import { formatDate } from '@/shared/utils/format';
+import { useRemote } from '@/shared/lib/useRemote';
+import { formatCnpj, formatDate } from '@/shared/utils/format';
 
-import { useRemote } from '../hooks/useRemote';
 import type { InstrumentDetail } from '../schemas/instrument.schemas';
 import { getInstrument } from '../services/instrument.service';
 import {
@@ -21,7 +21,6 @@ import {
   SOURCE_LABELS,
   UNION_REASON_LABELS,
 } from '../types/instrument.types';
-import { formatCnpj } from '../utils/catalogQuery';
 
 const label = (labels: Record<string, string>, value: string) => labels[value] ?? value;
 const deskLabel = (id: string) => DESKS.find((desk) => desk.id === id)?.label ?? id;
@@ -32,47 +31,14 @@ const loadDetail = (key: string) => {
   return getInstrument(id, new URLSearchParams(query));
 };
 
-function Facts({ items }: { items: [string, ReactNode][] }) {
-  return (
-    <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-body-md">
-      {items.map(([term, value]) => (
-        <div key={term} className="contents">
-          <dt className="text-ink-mute">{term}</dt>
-          <dd className="text-ink">{value ?? '—'}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3">
-      <h3 className="text-heading-md text-ink-heading">{title}</h3>
-      {children}
-    </section>
-  );
-}
-
 function DetailBody({ instrument }: { instrument: InstrumentDetail }) {
   const sources = Object.entries(instrument.fontes_dos_campos);
   return (
     <div className="flex flex-col gap-8">
-      {instrument.pendencias.length > 0 ? (
-        <div className="flex flex-wrap gap-2" aria-label="Pendências">
-          {instrument.pendencias.map((issue) => (
-            <span
-              key={issue}
-              className="rounded-full bg-overdue-subdued px-2.5 py-0.5 text-caption text-overdue"
-            >
-              {label(ISSUE_LABELS, issue)}
-            </span>
-          ))}
-        </div>
-      ) : null}
+      <PendencyTags labels={instrument.pendencias.map((issue) => label(ISSUE_LABELS, issue))} />
 
-      <Section title="Quem é">
-        <Facts
+      <PanelSection title="Quem é">
+        <FactList
           items={[
             ['Categoria', label(CATEGORY_LABELS, instrument.categoria)],
             ['Molde', label(MOLD_LABELS, instrument.molde)],
@@ -97,9 +63,9 @@ function DetailBody({ instrument }: { instrument: InstrumentDetail }) {
             ],
           ]}
         />
-      </Section>
+      </PanelSection>
 
-      <Section title="Identificadores">
+      <PanelSection title="Identificadores">
         <DataTable
           caption="Identificadores do instrumento"
           rows={instrument.identificadores}
@@ -129,10 +95,10 @@ function DetailBody({ instrument }: { instrument: InstrumentDetail }) {
             },
           ]}
         />
-      </Section>
+      </PanelSection>
 
-      <Section title="De onde vem cada campo">
-        <Facts
+      <PanelSection title="De onde vem cada campo">
+        <FactList
           items={sources.map(([field, source]) => [
             label(FIELD_LABELS, field),
             <span key={field}>
@@ -148,10 +114,10 @@ function DetailBody({ instrument }: { instrument: InstrumentDetail }) {
             <span className="tnum">{instrument.id_sistema_anterior}</span>).
           </p>
         ) : null}
-      </Section>
+      </PanelSection>
 
       {instrument.propostas_de_uniao.length > 0 ? (
-        <Section title="Propostas de união">
+        <PanelSection title="Propostas de união">
           <ul className="flex flex-col gap-3">
             {instrument.propostas_de_uniao.map((proposal) => (
               <li key={proposal.id} className="rounded-md border border-hairline p-3">
@@ -187,7 +153,7 @@ function DetailBody({ instrument }: { instrument: InstrumentDetail }) {
             Nada se une sozinho: a decisão é do analista, no fluxo &quot;Unir ou separar
             cadastros&quot; (em construção).
           </p>
-        </Section>
+        </PanelSection>
       ) : null}
     </div>
   );

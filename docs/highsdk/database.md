@@ -171,12 +171,13 @@ sem atualizar o Swagger.
 
 Espelho do `backend/prisma/schema.prisma`. As migrations ficam em `backend/prisma/migrations/`:
 
-| Migration                                 | O que cria                                                 |
-| ----------------------------------------- | ---------------------------------------------------------- |
-| `20261104100154_init_access`              | As tabelas de acesso (usuários, permissões, áreas, escopo) |
-| `20261104100155_registration_instruments` | O cadastro de instrumentos                                 |
+| Migration                                   | O que cria                                                 |
+| ------------------------------------------- | ---------------------------------------------------------- |
+| `20261104100154_init_access`                | As tabelas de acesso (usuários, permissões, áreas, escopo) |
+| `20261104100155_registration_instruments`   | O cadastro de instrumentos                                 |
+| `20261104103058_registration_funds_issuers` | O cadastro de fundos, classes e emissores                  |
 
-As duas foram **criadas, não aplicadas**. Aplicar (`npm run prisma:migrate:deploy`) pede autorização.
+Aplicar migration (`npm run prisma:migrate:deploy`) pede autorização a cada vez. No banco local de desenvolvimento estão aplicadas as três.
 
 ### Acesso (configuração herdada)
 
@@ -201,3 +202,18 @@ Categoria, molde, mesa, tipo de identificador e fonte são texto validado com Zo
 | `instrument_identifiers`     | Correspondência: `kind` (isin, cetip, ticker, matricula, selic_vencimento, rotulo_fonte), `value`, `source`, primeira e última aparição | Bitemporal. O `rotulo_fonte` só vale para a fonte que o trouxe. Identificador de preenchimento nunca entra |
 | `instrument_union_proposals` | Proposta de união: motivo, destino sugerido, situação (`PENDING`, `APPROVED`, `REJECTED`), quem decidiu e quando                        | Destino opcional (`SetNull`)                                                                               |
 | `instrument_union_members`   | Instrumentos da proposta, como `MEMBER` (entra na união) ou `CANDIDATE` (destino possível)                                              | Posse da proposta (`Cascade`); referência obrigatória ao instrumento (`Restrict`)                          |
+
+### Cadastro de fundos, classes e emissores (`registration/fund-structures` e `registration/issuers`)
+
+O fundo e o emissor se identificam pelo CNPJ (único); a classe, pelo ISIN da classe com vigência. Tudo o que muda é bitemporal, como nos instrumentos.
+
+| Tabela                   | O que guarda                                                                                                                                                                       | Observação                                                                            |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `funds`                  | A identidade: UUID e CNPJ                                                                                                                                                          | Imutável                                                                              |
+| `fund_versions`          | Nome, código do tipo ANBIMA, gestora (CNPJ e nome), administrador, custodiante, listagem, ticker, condomínio, taxas de gestão, administração e custódia (% a.a.) e `field_sources` | Bitemporal. Posse do fundo (`Cascade`)                                                |
+| `fund_identifiers`       | O nome do fundo em cada fonte, com o período (histórico de nome)                                                                                                                   | Bitemporal                                                                            |
+| `fund_classes`           | A identidade da classe, dentro do fundo, com a chave do sistema anterior (`legacy_key`)                                                                                            | Única por fundo e chave. Posse do fundo                                               |
+| `fund_class_versions`    | Nome, tipo (`unica`, `senior`, `mezanino`, `subordinada`) e de onde veio o tipo (`decisao`, `classe_unica`, `nome`)                                                                | Bitemporal; a classe encerrada tem `valid_to`                                         |
+| `fund_class_identifiers` | ISIN, chave provisória da memória (`MEMORIA-…`) e o nome em cada fonte                                                                                                             | Bitemporal                                                                            |
+| `issuers`                | A identidade do emissor: UUID e CNPJ                                                                                                                                               | Imutável. O instrumento aponta para ele pelo CNPJ (`instrument_versions.issuer_cnpj`) |
+| `issuer_versions`        | Nome (nulo até vir da Receita ou da CVM), origem do nome e o fundo da casa quando o emissor é ele                                                                                  | Bitemporal. Fundo da casa é referência opcional (`SetNull`)                           |

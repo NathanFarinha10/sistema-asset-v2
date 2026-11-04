@@ -42,3 +42,10 @@ export function formatDate(isoDate: string | null | undefined): string {
   if (!match) return EMPTY_VALUE;
   return `${match[3]}/${match[2]}/${match[1]}`;
 }
+
+/** CNPJ de 14 dígitos com máscara (41.778.415/0001-78); o resto volta como veio. */
+export function formatCnpj(cnpj: string | null | undefined): string | null {
+  if (!cnpj) return null;
+  if (!/^\d{14}$/.test(cnpj)) return cnpj;
+  return cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+}

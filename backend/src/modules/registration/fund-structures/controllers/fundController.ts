@@ -1,0 +1,87 @@
+import type { RequestHandler } from 'express';
+
+import type { FundSnapshot } from '../repositories/fundReadRepository';
+import type { FundDetailQuery, ListFundsQuery } from '../schemas/fundSchemas';
+import { fundService } from '../services/fundService';
+import { isClassClosed, type FundIssue } from '../utils/fundCatalog';
+
+const day = (date: Date | null): string | null => (date ? date.toISOString().slice(0, 10) : null);
+
+const toClass = (fundClass: FundSnapshot['classes'][number], validAt: Date) => ({
+  id: fundClass.id,
+  nome: fundClass.name,
+  tipo: fundClass.kind,
+  origem_do_tipo: fundClass.kindSource,
+  encerrada: isClassClosed(fundClass, validAt),
+  vigente_desde: day(fundClass.validFrom),
+  vigente_ate: day(fundClass.validTo),
+  identificadores: fundClass.identifiers.map((i) => ({
+    tipo: i.kind,
+    valor: i.value,
+    fonte: i.source,
+  })),
+});
+
+const toListItem = (fund: FundSnapshot & { issues: FundIssue[] }, validAt: Date) => ({
+  id: fund.id,
+  cnpj: fund.cnpj,
+  nome: fund.name,
+  tipo_anbima: fund.anbimaTypeCode,
+  gestora: fund.managerCnpj ? { cnpj: fund.managerCnpj, nome: fund.managerName } : null,
+  administrador:
+    fund.administratorName || fund.administratorCnpj
+      ? { cnpj: fund.administratorCnpj, nome: fund.administratorName }
+      : null,
+  classes_ativas: fund.classes.filter((c) => !isClassClosed(c, validAt)).length,
+  classes_encerradas: fund.classes.filter((c) => isClassClosed(c, validAt)).length,
+  pendencias: fund.issues,
+});
+
+export const listFunds: RequestHandler = async (req, res, next) => {
+  try {
+    const query = req.query as unknown as ListFundsQuery;
+    const result = await fundService.list(query, new Date());
+    res.json({
+      fundos: result.items.map((fund) => toListItem(fund, result.validAt)),
+      pendencias: result.issueCounts,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getFund: RequestHandler<{ id: string }> = async (req, res, next) => {
+  try {
+    const query = req.query as unknown as FundDetailQuery;
+    const fund = await fundService.detail(req.params.id, query, new Date());
+    res.json({
+      fundo: {
+        ...toListItem(fund, fund.validAt),
+        custodiante:
+          fund.custodianName || fund.custodianCnpj
+            ? { cnpj: fund.custodianCnpj, nome: fund.custodianName }
+            : null,
+        listado: fund.listed,
+        ticker: fund.ticker,
+        condominio: fund.condominium,
+        taxas: {
+          gestao: fund.managementFee,
+          administracao: fund.administrationFee,
+          custodia: fund.custodyFee,
+        },
+        vigente_desde: day(fund.validFrom),
+        conhecido_desde: fund.knownFrom.toISOString(),
+        fontes_dos_campos: fund.fieldSources,
+        nomes_por_fonte: fund.labels.map((l) => ({
+          nome: l.value,
+          fonte: l.source,
+          visto_desde: day(l.firstSeenOn),
+          visto_ate: day(l.lastSeenOn),
+        })),
+        classes: fund.classes.map((c) => toClass(c, fund.validAt)),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};

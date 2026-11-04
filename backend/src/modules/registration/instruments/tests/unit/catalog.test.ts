@@ -129,6 +129,12 @@ describe('lista do cadastro', () => {
     ]);
   });
 
+  it('filtra pelo CNPJ do emissor (a página do emissor)', () => {
+    expect(
+      catalogPage(rows, { ...FILTER, issuerCnpj: '08769451000108' }).items.map((i) => i.id),
+    ).toEqual(['c']);
+  });
+
   it('filtra por mesa, categoria e pendência', () => {
     expect(catalogPage(rows, { ...FILTER, desk: 'credito' }).total).toBe(1);
     expect(catalogPage(rows, { ...FILTER, category: 'cota_fundo' }).total).toBe(2);
