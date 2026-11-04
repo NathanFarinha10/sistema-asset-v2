@@ -1,0 +1,90 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import {
+  casarAtivosNaEmenda, extensaoPreenchida, lerCadastro, mapeamentoInicial, montarCarteira, sugerirMapeamento, tipoDoMapeamento,
+} from "@/lib/memoria-calculo-helpers";
+import type { AtivoNaEmenda, MapeamentoAtivo, MemoriaDia } from "@/lib/memoria-calculo-types";
+
+describe("extensão preenchida da aba", () => {
+  test("fórmula arrastada com 0 ou vazio não estende a aba", () => {
+    // Ativos do DAMA: dados até a linha 396; MG:ML valem 0/"" até 1.048.576.
+    const celulas: [string, unknown][] = [
+      ["A1", "ALZC11"], ["QH4", "Data"], ["B396", 1_137_166], ["MG396", 12],
+      ["MG397", 0], ["MH397", ""], ["MG1048576", 0], ["MH1048576", ""],
+    ];
+    assert.deepEqual(extensaoPreenchida(celulas), { linha: 395, coluna: 449 });
+  });
+
+  test("célula solta depois de um vão grande não é histórico", () => {
+    assert.deepEqual(extensaoPreenchida([["A1", "Data"], ["B300", 5], ["C900000", "x"]]), { linha: 299, coluna: 1 });
+  });
+
+  test("aba sem valor nenhum", () => {
+    assert.equal(extensaoPreenchida([["A1", ""], ["B2", 0]]), null);
+  });
+});
+
+describe("classificação e cadastro do DAMA", () => {
+  test("ajuste fica fora da carteira; direito de preferência é negociado como ação", () => {
+    for (const nome of ["AJUSTES", "Ajuste de Liquidação"]) {
+      const m = sugerirMapeamento({ nome, isin_sugerido: null });
+      assert.equal(m.fora_da_carteira, true, nome);
+      assert.equal(tipoDoMapeamento(m), "ajuste");
+    }
+    assert.equal(tipoDoMapeamento(sugerirMapeamento({ nome: "Caixa", isin_sugerido: null })), "cotas");
+    assert.equal(sugerirMapeamento({ nome: "Direito de Preferência", isin_sugerido: null }).asset_class, "acoes");
+  });
+
+  test("ajuste não vira posição de caixa: vai para o a pagar", () => {
+    // DAMA em 24/09/2026: AJUSTES −R$ 242.226,33 somado aos ativos no PL bruto.
+    const dia: MemoriaDia = {
+      data: "2026-09-24", cota: 6.87, qtd_cotas: 100, pl_liquido: 757_773.67, pl_bruto: 757_773.67, caixa: 0,
+      despesas_acumuladas: 0, aplicacao: null, resgate: null, outras_classes: undefined,
+      posicoes: [{ nome: "ARRI11", quantidade: 1, pu: 1_000_000, valor: 1_000_000 }, { nome: "AJUSTES", quantidade: null, pu: null, valor: -242_226.33 }],
+    };
+    const map = mapeamentoInicial([{ nome: "ARRI11", dias: 1, primeira: null, ultima: null, ultimo_valor: null, isin_sugerido: null }, { nome: "AJUSTES", dias: 1, primeira: null, ultima: null, ultimo_valor: null, isin_sugerido: null }], []);
+    const c = montarCarteira(dia, map);
+    assert.deepEqual(c.posicoes.map((p) => p.nome_memoria), ["ARRI11"]);
+    assert.equal(c.payable_value, 242_226.33);
+    assert.equal(c.receivable_value, 0);
+  });
+
+  test("ajuste salvo como caixa por importação antiga volta a ficar fora", () => {
+    const antigo: MapeamentoAtivo = { nome: "AJUSTES", asset_class: "caixa", segment: "caixa", description: "AJUSTES", isin: null, code: "AJUSTES", issuer: null };
+    const [m] = mapeamentoInicial([{ nome: "AJUSTES", dias: 1, primeira: null, ultima: null, ultimo_valor: null, isin_sugerido: null }], [antigo]);
+    assert.equal(m.fora_da_carteira, true);
+  });
+
+  test("Carteirav2 com a coluna \"Código (Ticker / CNPJ)\" ainda dá o ISIN da classe", () => {
+    const cad = lerCadastro({
+      Carteirav2: [
+        ["Nome do Fundo", "CNPJ do Fundo", "Data da Posição", "Tipo de Ativo", "Código (Ticker / CNPJ)", "Quantidade"],
+        ["DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL", 53866872000101, 46216, "Cota do Fundo (Próprio)", "BRDAMACTF007", 5537031],
+        ["DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL", 53866872000101, 46216, "Ação", "ALZC11", 72199],
+      ],
+    });
+    assert.equal(cad.fund_cnpj, "53866872000101");
+    assert.equal(cad.class_isin, "BRDAMACTF007");
+  });
+});
+
+describe("emenda com ISIN de preenchimento", () => {
+  const ativo = (rotulo: string, quantity: number, isin: string | null, issuer: string | null, code: string | null = null): AtivoNaEmenda => ({
+    chave: isin && isin !== "BR0000000000" ? isin : code ?? issuer ?? rotulo, rotulo, asset_class: "cotas", quantity, market_value: 3_000_000, isin, code, issuer,
+  });
+
+  test("o XML sem ISIN não apaga o ISIN real da memória", () => {
+    const e = casarAtivosNaEmenda(
+      [ativo("HIGH FII MEZ", 26522, "BR0E33CTF067", null, "HIGH FII MEZ")],
+      [ativo("BR0000000000", 26522.00000097, "BR0000000000", "41778415000178")],
+    );
+    assert.equal(e.casados.length, 1);
+    assert.equal(e.casados[0].isin, "BR0E33CTF067");
+    assert.equal(e.casados[0].issuer, "41778415000178");
+  });
+
+  test("com ISIN real no XML, vale o do XML", () => {
+    const e = casarAtivosNaEmenda([ativo("FII X", 100, null, null, "FII X")], [ativo("BRXXXXCTF001", 100, "BRXXXXCTF001", "11111111000111")]);
+    assert.equal(e.casados[0].isin, "BRXXXXCTF001");
+  });
+});

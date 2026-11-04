@@ -1,0 +1,204 @@
+/**
+ * Fluxo de execução da garantia — cálculo puro.
+ *
+ * Reproduz o rito da Lei 9.514/97 (consolidação e leilão extrajudicial) na ordem
+ * em que as etapas acontecem. O `sla` é prazo-alvo da mesa em dias corridos, e
+ * não prazo legal: serve para a etapa que está demorando aparecer, e deve ser
+ * recalibrado conforme a carteira acumula histórico.
+ *
+ * Processo judicial e negociação extrajudicial ficam **fora** do rito: cada um
+ * interrompe ou substitui a sequência, então não entram na contagem ordinal nem
+ * herdam o prazo das etapas vizinhas.
+ */
+
+export interface EtapaExec {
+  key: string;
+  label: string;
+  /** Prazo-alvo em dias corridos. `null` no marco que fecha o ciclo. */
+  sla: number | null;
+}
+
+/** As sete etapas sequenciais, na ordem em que ocorrem. */
+export const ETAPAS_ORDINARIAS: EtapaExec[] = [
+  { key: "docs", label: "Solicitação de docs", sla: 5 },
+  { key: "notificacao", label: "Notificação", sla: 30 },
+  { key: "consolidacao", label: "Consolidação", sla: 30 },
+  { key: "leiloeiro", label: "Contratação de leiloeiro", sla: 10 },
+  { key: "leilao1", label: "1º leilão", sla: 30 },
+  { key: "leilao2", label: "2º leilão", sla: 15 },
+  // Fecha o ciclo: é marco, não fase — não tem o que cronometrar.
+  { key: "estoque", label: "Estoque", sla: null },
+];
+
+/** Caminhos que substituem o rito sequencial. */
+export const ETAPAS_FORA: EtapaExec[] = [
+  { key: "judicial", label: "Processo judicial", sla: 365 },
+  { key: "negociacao", label: "Negociação extrajudicial", sla: 60 },
+];
+
+export const ETAPAS_EXEC: EtapaExec[] = [...ETAPAS_ORDINARIAS, ...ETAPAS_FORA];
+
+export const STATUS_EXEC_KEYS = ETAPAS_EXEC.map((e) => e.key) as [string, ...string[]];
+
+export const CICLOS = {
+  nenhum: "Sem execução",
+  ordinario: "Execução extrajudicial",
+  judicial: "Processo judicial",
+  negociacao: "Negociação extrajudicial",
+} as const;
+
+export type CicloExec = keyof typeof CICLOS;
+
+/** Um marco do histórico: em que etapa o ativo entrou e quando. */
+export interface MarcoExec {
+  id?: string;
+  status: string;
+  /** ISO `aaaa-mm-dd`. */
+  data: string;
+  nota?: string | null;
+}
+
+export const etapaDe = (key: string | null): EtapaExec | null =>
+  ETAPAS_EXEC.find((e) => e.key === key) ?? null;
+
+export const etapaLabel = (key: string | null): string => etapaDe(key)?.label ?? "—";
+
+export const slaDe = (key: string | null): number | null => etapaDe(key)?.sla ?? null;
+
+/**
+ * O ciclo é derivado do status — não existe "em execução extrajudicial sem
+ * etapa". Quem não tem status está fora de execução; quem tem um dos caminhos
+ * próprios está nele; o resto está no rito ordinário.
+ *
+ * Status que não é etapa conhecida (texto antigo digitado à mão) não inventa
+ * ciclo: vira `nenhum`, e a tela mostra o texto como está em vez de desenhar um
+ * fluxo que ninguém escolheu.
+ */
+export function cicloDoStatus(status: string | null): CicloExec {
+  if (!status) return "nenhum";
+  if (status === "judicial" || status === "negociacao") return status;
+  return ETAPAS_ORDINARIAS.some((e) => e.key === status) ? "ordinario" : "nenhum";
+}
+
+/** Etapas oferecidas em cada ciclo. */
+export function etapasDoCiclo(ciclo: CicloExec): EtapaExec[] {
+  if (ciclo === "ordinario") return ETAPAS_ORDINARIAS;
+  if (ciclo === "nenhum") return [];
+  return ETAPAS_FORA.filter((e) => e.key === ciclo);
+}
+
+export function diasEntre(de: string, ate: string): number | null {
+  const d1 = Date.parse(`${String(de).slice(0, 10)}T00:00:00Z`);
+  const d2 = Date.parse(`${String(ate).slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(d1) || Number.isNaN(d2)) return null;
+  return Math.round((d2 - d1) / 86_400_000);
+}
+
+const ordenado = (h: MarcoExec[]): MarcoExec[] =>
+  [...h].filter((m) => !!m?.status && !!m?.data).sort((a, b) => a.data.localeCompare(b.data));
+
+/**
+ * Dias na etapa atual.
+ *
+ * Só conta quando o último marco é a etapa em que o ativo está: se alguém mudou
+ * o status sem registrar o marco, a resposta é "não sei", e não um número
+ * medido a partir de outra etapa.
+ */
+export function diasNaEtapa(status: string | null, historico: MarcoExec[], hoje: string): number | null {
+  const h = ordenado(historico);
+  const ultimo = h[h.length - 1];
+  if (!ultimo || !status || ultimo.status !== status) return null;
+  return diasEntre(ultimo.data, hoje);
+}
+
+export interface PassoExec {
+  key: string;
+  label: string;
+  /** Posição no rito ordinário; `null` nos caminhos fora dele. */
+  indice: number | null;
+  estado: "feito" | "atual" | "pendente";
+  /** Data de entrada na etapa, quando registrada. */
+  desde: string | null;
+  /** Dias na etapa: decorridos, se é a atual; duração, se já passou. */
+  dias: number | null;
+  sla: number | null;
+  /** Passou do prazo-alvo. */
+  estouro: boolean;
+}
+
+/**
+ * O fluxo do ativo, etapa a etapa.
+ *
+ * Uma etapa revisitada conta a partir da **última** entrada: voltar para
+ * notificação depois de consolidar reabre o relógio, e somar as duas passagens
+ * diria que ela levou o dobro do que levou.
+ */
+export function fluxoExec(status: string | null, historico: MarcoExec[], hoje: string): PassoExec[] {
+  const ciclo = cicloDoStatus(status);
+  if (ciclo === "nenhum") return [];
+
+  const h = ordenado(historico);
+  const porEtapa = new Map<string, { entrou: string; duracao: number | null }>();
+  for (let i = 0; i < h.length; i++) {
+    const proximo = h[i + 1];
+    porEtapa.set(h[i].status, {
+      entrou: h[i].data,
+      duracao: proximo ? diasEntre(h[i].data, proximo.data) : null,
+    });
+  }
+
+  const naEtapa = diasNaEtapa(status, historico, hoje);
+  const etapas = etapasDoCiclo(ciclo);
+  const iAtual = etapas.findIndex((e) => e.key === status);
+
+  return etapas.map((e, i) => {
+    const registro = porEtapa.get(e.key) ?? null;
+    const atual = e.key === status;
+    const dias = e.key === "estoque" ? null : atual ? naEtapa : registro?.duracao ?? null;
+    return {
+      key: e.key,
+      label: e.label,
+      indice: ciclo === "ordinario" ? i : null,
+      estado: atual ? "atual" : iAtual >= 0 && i < iAtual ? "feito" : "pendente",
+      desde: registro?.entrou ?? null,
+      dias,
+      sla: e.sla,
+      estouro: e.sla != null && dias != null && dias > e.sla,
+    };
+  });
+}
+
+export interface SituacaoExec {
+  ciclo: CicloExec;
+  ciclo_label: string;
+  /** Etapa atual; `null` fora de execução. */
+  etapa: string | null;
+  etapa_label: string;
+  dias: number | null;
+  sla: number | null;
+  /** Dias acima do prazo-alvo; `null` enquanto está dentro dele. */
+  acima: number | null;
+  /** Texto livre de situação que não corresponde a nenhuma etapa. */
+  fora_do_fluxo: string | null;
+}
+
+/** O resumo de uma linha: em que ciclo está, em que etapa e há quanto tempo. */
+export function situacaoExec(
+  status: string | null,
+  historico: MarcoExec[],
+  hoje: string,
+): SituacaoExec {
+  const ciclo = cicloDoStatus(status);
+  const dias = diasNaEtapa(status, historico, hoje);
+  const sla = slaDe(status);
+  return {
+    ciclo,
+    ciclo_label: CICLOS[ciclo],
+    etapa: ciclo === "nenhum" ? null : status,
+    etapa_label: ciclo === "nenhum" ? CICLOS.nenhum : etapaLabel(status),
+    dias,
+    sla: status === "estoque" ? null : sla,
+    acima: sla != null && dias != null && dias > sla ? dias - sla : null,
+    fora_do_fluxo: ciclo === "nenhum" && status ? status : null,
+  };
+}

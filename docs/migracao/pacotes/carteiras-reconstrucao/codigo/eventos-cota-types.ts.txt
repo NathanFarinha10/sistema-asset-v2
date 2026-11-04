@@ -1,0 +1,87 @@
+import { z } from "zod";
+import { zCnpj, zIsoDate, zMoney, zNum, zNumOpt, zTextOpt, zUuid } from "@/lib/validation";
+import type { PagamentoDeCota } from "@/lib/carteiras-types";
+
+/**
+ * Eventos de cota: amortização e rendimento distribuído — o valor que sai da
+ * cota sem ser perda. A rentabilidade os soma de volta (`ajustarCotaPorEventos`).
+ *
+ * A mesma queda de cota com a quantidade parada é amortização num dia e perda de
+ * crédito no outro (B2C Warehouse: amortização em 21/10/2022, provisão do Gramado
+ * em 20/02/2026). Por isso o evento é **registrado**, e não deduzido: a memória
+ * de cálculo sugere os candidatos, e quem confirma é o analista.
+ */
+
+export type TipoEventoCota = PagamentoDeCota["kind"];
+
+export const TIPO_EVENTO_LABELS: Record<TipoEventoCota, string> = {
+  amortizacao: "Amortização",
+  rendimento: "Rendimento distribuído",
+};
+
+export type OrigemEventoCota = "memoria" | "manual";
+
+export interface EventoCotaRow extends PagamentoDeCota {
+  id: string;
+  fund_cnpj: string;
+  class_key: string;
+  source: OrigemEventoCota;
+  note: string | null;
+}
+
+/** Classe como o XML a chama (ISIN); vazia no fundo sem classe declarada. */
+export const zClasseDoEvento = z.string().trim().max(40, "classe com mais de 40 caracteres");
+export const zTipoEvento = z.enum(["amortizacao", "rendimento"]);
+
+export const zEventoCota = z.object({
+  id: zUuid.nullish().transform((v) => v ?? null),
+  fund_cnpj: zCnpj,
+  class_key: z.string().trim().max(40),
+  date: zIsoDate,
+  kind: z.enum(["amortizacao", "rendimento"]),
+  amount: zMoney.positive("o valor pago tem de ser positivo"),
+  per_quota: zNumOpt.refine((v) => v == null || v > 0, "valor por cota tem de ser positivo"),
+  note: zTextOpt(500),
+});
+export type EventoCotaInput = z.input<typeof zEventoCota>;
+
+/** Lista colada pelo analista: valor por cota, o total sai da quantidade de cotas do dia. */
+export const zEventosEmLote = z.object({
+  fund_cnpj: zCnpj,
+  class_key: z.string().trim().max(40),
+  kind: z.enum(["amortizacao", "rendimento"]),
+  note: zTextOpt(500),
+  eventos: z
+    .array(z.object({ date: zIsoDate, per_quota: zNum.positive("valor por cota tem de ser positivo") }))
+    .min(1, "a lista está vazia")
+    .max(1000, "no máximo 1000 eventos por vez"),
+});
+export type EventosEmLoteInput = z.input<typeof zEventosEmLote>;
+
+export interface ResultadoEmLote {
+  gravados: number;
+  /** Data e motivo de cada linha que não entrou. */
+  pulados: { date: string; motivo: string }[];
+}
+
+/** Lote vindo da importação da memória: substitui o que a memória registrou no período. */
+export const zEventosDaMemoria = z
+  .object({
+    fund_cnpj: zCnpj,
+    class_key: z.string().trim().max(40),
+    de: zIsoDate,
+    ate: zIsoDate,
+    eventos: z
+      .array(
+        z.object({
+          date: zIsoDate,
+          kind: z.enum(["amortizacao", "rendimento"]),
+          amount: zMoney.positive(),
+          note: zTextOpt(500),
+        }),
+      )
+      .max(500),
+  })
+  .refine((v) => v.de <= v.ate, "período invertido")
+  .refine((v) => v.eventos.every((e) => e.date >= v.de && e.date <= v.ate), "evento fora do período importado");
+export type EventosDaMemoriaInput = z.input<typeof zEventosDaMemoria>;

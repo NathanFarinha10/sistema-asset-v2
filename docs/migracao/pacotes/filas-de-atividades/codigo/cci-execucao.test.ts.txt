@@ -1,0 +1,182 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import {
+  cicloDoStatus, etapasDoCiclo, etapaLabel, slaDe, diasEntre, diasNaEtapa,
+  fluxoExec, situacaoExec, ETAPAS_ORDINARIAS,
+  type MarcoExec,
+} from "@/lib/cci-execucao";
+
+const HOJE = "2026-09-22";
+
+const passo = (fluxo: ReturnType<typeof fluxoExec>, key: string) => {
+  const p = fluxo.find((x) => x.key === key);
+  assert.ok(p, `etapa ${key} não veio no fluxo`);
+  return p;
+};
+
+describe("ciclo derivado do status", () => {
+  test("sem status, o ativo está fora de execução", () => {
+    assert.equal(cicloDoStatus(null), "nenhum");
+    assert.equal(cicloDoStatus(""), "nenhum");
+  });
+
+  test("etapa do rito é execução extrajudicial; judicial e negociação são caminhos próprios", () => {
+    assert.equal(cicloDoStatus("notificacao"), "ordinario");
+    assert.equal(cicloDoStatus("leilao2"), "ordinario");
+    assert.equal(cicloDoStatus("judicial"), "judicial");
+    assert.equal(cicloDoStatus("negociacao"), "negociacao");
+  });
+
+  test("texto que não é etapa não inventa ciclo", () => {
+    // Situação antiga digitada à mão ("renegociado") desenharia um fluxo de
+    // sete etapas com nenhuma delas atual — pior que não desenhar nada.
+    assert.equal(cicloDoStatus("renegociado"), "nenhum");
+    assert.equal(situacaoExec("renegociado", [], HOJE).fora_do_fluxo, "renegociado");
+  });
+
+  test("cada ciclo oferece só as suas etapas", () => {
+    assert.equal(etapasDoCiclo("ordinario").length, 7);
+    assert.deepEqual(etapasDoCiclo("judicial").map((e) => e.key), ["judicial"]);
+    assert.deepEqual(etapasDoCiclo("nenhum"), []);
+  });
+});
+
+describe("dias e SLA", () => {
+  test("a contagem é em dias corridos", () => {
+    assert.equal(diasEntre("2026-09-01", "2026-09-22"), 21);
+    assert.equal(diasEntre("2026-09-22", "2026-09-22"), 0);
+    assert.equal(diasEntre("lixo", "2026-09-22"), null);
+  });
+
+  test("os dias na etapa contam desde o último marco", () => {
+    const h: MarcoExec[] = [
+      { status: "docs", data: "2026-08-01" },
+      { status: "notificacao", data: "2026-09-01" },
+    ];
+    assert.equal(diasNaEtapa("notificacao", h, HOJE), 21);
+  });
+
+  test("status sem marco correspondente não vira número", () => {
+    // Mudar o status sem registrar a data mediria a etapa nova a partir da
+    // entrada na anterior — um prazo que ninguém cumpriu nem estourou.
+    const h: MarcoExec[] = [{ status: "docs", data: "2026-08-01" }];
+    assert.equal(diasNaEtapa("notificacao", h, HOJE), null);
+    assert.equal(diasNaEtapa("docs", [], HOJE), null);
+  });
+
+  test("o prazo-alvo é por etapa, e o marco final não tem prazo", () => {
+    assert.equal(slaDe("docs"), 5);
+    assert.equal(slaDe("judicial"), 365);
+    assert.equal(slaDe("estoque"), null);
+    assert.equal(slaDe("nada"), null);
+  });
+});
+
+describe("fluxo do rito ordinário", () => {
+  const historico: MarcoExec[] = [
+    { status: "docs", data: "2026-07-01" },
+    { status: "notificacao", data: "2026-07-10" },
+    { status: "consolidacao", data: "2026-09-01" },
+  ];
+  const fluxo = fluxoExec("consolidacao", historico, HOJE);
+
+  test("as sete etapas aparecem, em ordem", () => {
+    assert.deepEqual(fluxo.map((p) => p.key), ETAPAS_ORDINARIAS.map((e) => e.key));
+    assert.deepEqual(fluxo.map((p) => p.indice), [0, 1, 2, 3, 4, 5, 6]);
+  });
+
+  test("o que passou é 'feito', a etapa do ativo é 'atual' e o resto é 'pendente'", () => {
+    assert.equal(passo(fluxo, "docs").estado, "feito");
+    assert.equal(passo(fluxo, "consolidacao").estado, "atual");
+    assert.equal(passo(fluxo, "leilao1").estado, "pendente");
+  });
+
+  test("etapa concluída mostra quanto durou; a atual, quanto já leva", () => {
+    assert.equal(passo(fluxo, "docs").dias, 9);
+    assert.equal(passo(fluxo, "notificacao").dias, 53);
+    assert.equal(passo(fluxo, "consolidacao").dias, 21);
+  });
+
+  test("estouro é passar do prazo-alvo, e só", () => {
+    // docs levou 9 dias para um SLA de 5; notificação, 53 para 30.
+    assert.equal(passo(fluxo, "docs").estouro, true);
+    assert.equal(passo(fluxo, "notificacao").estouro, true);
+    // consolidação está em 21 de 30: ainda dentro.
+    assert.equal(passo(fluxo, "consolidacao").estouro, false);
+  });
+
+  test("etapa nunca visitada não tem data nem contagem", () => {
+    const p = passo(fluxo, "leiloeiro");
+    assert.equal(p.desde, null);
+    assert.equal(p.dias, null);
+    assert.equal(p.estouro, false);
+  });
+
+  test("o estoque é marco de finalização: sem dias e sem prazo", () => {
+    const fim = fluxoExec("estoque", [...historico, { status: "estoque", data: "2026-09-10" }], HOJE);
+    const p = passo(fim, "estoque");
+    assert.equal(p.estado, "atual");
+    assert.equal(p.dias, null);
+    assert.equal(p.sla, null);
+  });
+
+  test("etapa revisitada conta da última entrada", () => {
+    // Voltar para notificação depois de consolidar reabre o relógio; somar as
+    // duas passagens diria que ela levou o dobro do que levou.
+    const idaEVolta: MarcoExec[] = [
+      { status: "notificacao", data: "2026-01-01" },
+      { status: "consolidacao", data: "2026-03-01" },
+      { status: "notificacao", data: "2026-09-12" },
+    ];
+    const f = fluxoExec("notificacao", idaEVolta, HOJE);
+    assert.equal(passo(f, "notificacao").desde, "2026-09-12");
+    assert.equal(passo(f, "notificacao").dias, 10);
+  });
+
+  test("a ordem do histórico não importa: ele é ordenado por data", () => {
+    const fora = [...historico].reverse();
+    assert.deepEqual(
+      fluxoExec("consolidacao", fora, HOJE).map((p) => p.dias),
+      fluxo.map((p) => p.dias),
+    );
+  });
+});
+
+describe("caminhos fora do rito", () => {
+  test("judicial mostra só o próprio cartão, com o prazo dele", () => {
+    const f = fluxoExec("judicial", [{ status: "judicial", data: "2026-09-01" }], HOJE);
+    assert.equal(f.length, 1);
+    assert.equal(f[0].indice, null);
+    assert.equal(f[0].sla, 365);
+    assert.equal(f[0].dias, 21);
+    assert.equal(f[0].estouro, false);
+  });
+
+  test("fora de execução não há fluxo", () => {
+    assert.deepEqual(fluxoExec(null, [], HOJE), []);
+  });
+});
+
+describe("resumo da situação", () => {
+  test("dentro do prazo não reporta atraso", () => {
+    const s = situacaoExec("consolidacao", [{ status: "consolidacao", data: "2026-09-01" }], HOJE);
+    assert.equal(s.ciclo, "ordinario");
+    assert.equal(s.etapa_label, etapaLabel("consolidacao"));
+    assert.equal(s.dias, 21);
+    assert.equal(s.sla, 30);
+    assert.equal(s.acima, null);
+  });
+
+  test("acima do prazo reporta o excedente, não o total", () => {
+    const s = situacaoExec("notificacao", [{ status: "notificacao", data: "2026-07-01" }], HOJE);
+    assert.equal(s.dias, 83);
+    assert.equal(s.acima, 53);
+  });
+
+  test("sem execução, o rótulo diz isso", () => {
+    const s = situacaoExec(null, [], HOJE);
+    assert.equal(s.ciclo, "nenhum");
+    assert.equal(s.etapa, null);
+    assert.equal(s.etapa_label, "Sem execução");
+  });
+});

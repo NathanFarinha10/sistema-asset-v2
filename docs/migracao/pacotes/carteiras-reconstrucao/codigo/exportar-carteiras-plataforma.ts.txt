@@ -1,0 +1,224 @@
+/**
+ * Exporta TODAS as carteiras gravadas (xml, memoria, manual) para virar o arquivo
+ * bruto da fonte "sistema anterior" na plataforma nova (pacote de migração
+ * "carteiras como reconstrução"). SÓ LEITURA: não grava nada no banco.
+ *
+ *   npx tsx --env-file=.env scripts/exportar-carteiras-plataforma.ts <pasta-de-saída>
+ *
+ * Formato `sistema-asset.carteiras` versão 1 (ver o pacote para o dicionário):
+ *   carteiras/<cnpj>.jsonl      1ª linha: {"tipo":"cabecalho",...}; depois um
+ *                               {"tipo":"carteira",...} por fundo × classe × data,
+ *                               com header, todas as linhas (com raw) e provisões
+ *   correcoes.jsonl             position_overrides (estado atual)
+ *   correcoes-historico.jsonl   position_override_history (append-only)
+ *   eventos-cota.jsonl          fund_quota_events (amortização, rendimento)
+ *   auditoria.jsonl             audit_logs de importação, memória, emenda e remoção
+ *   resumo.json                 por fundo × classe × origem: dias, 1º e último dia
+ *                               com PL e cota, soma de controle, lacunas, não conciliados
+ *   manifesto.json              tamanho, linhas e sha256 de cada arquivo
+ *
+ * Decimais saem como TEXTO, exatamente como estão no banco (sem passar por
+ * float). Datas de posição em AAAA-MM-DD; instantes em ISO 8601 UTC.
+ */
+import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync, appendFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { prisma } from "@/lib/prisma";
+
+const FORMATO = "sistema-asset.carteiras";
+const VERSAO = 1;
+const LOTE = 300;
+const LACUNA_DIAS = 30; // a mesma de lacunasNaSerie (§20)
+
+const dec = (v: { toString(): string } | null | undefined) => (v == null ? null : v.toString());
+const dia = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+const ins = (d: Date | null) => (d ? d.toISOString() : null);
+const corridos = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
+
+async function main() {
+  const pasta = process.argv[2];
+  if (!pasta) throw new Error("Informe a pasta de saída.");
+  mkdirSync(join(pasta, "carteiras"), { recursive: true });
+  const geradoEm = new Date().toISOString();
+
+  const usuarios = await prisma.user.findMany({ select: { id: true, fullName: true, email: true } });
+  const quem = (id: string | null) => {
+    if (!id) return null;
+    const u = usuarios.find((x) => x.id === id);
+    return { id, nome: u?.fullName ?? u?.email ?? null };
+  };
+
+  // Série inteira (sem linhas) para saber a vizinhança de cada carteira e montar o resumo.
+  const serie = await prisma.portfolioSnapshot.findMany({
+    orderBy: [{ fundCnpj: "asc" }, { classKey: "asc" }, { positionDate: "asc" }],
+    select: { id: true, fundCnpj: true, classKey: true, positionDate: true, origin: true, netWorth: true, quotaValue: true, reconciled: true },
+  });
+  const vizinhos = new Map<string, { anterior: string | null; seguinte: string | null }>();
+  const porClasse = new Map<string, typeof serie>();
+  for (const s of serie) {
+    const k = `${s.fundCnpj}|${s.classKey}`;
+    porClasse.set(k, [...(porClasse.get(k) ?? []), s]);
+  }
+  for (const lista of porClasse.values()) {
+    lista.forEach((s, i) => vizinhos.set(s.id, { anterior: lista[i - 1]?.origin ?? null, seguinte: lista[i + 1]?.origin ?? null }));
+  }
+
+  const fundos = [...new Set(serie.map((s) => s.fundCnpj))];
+  const arquivos: string[] = [];
+  for (const cnpj of fundos) {
+    const nome = join("carteiras", `${cnpj}.jsonl`);
+    const caminho = join(pasta, nome);
+    writeFileSync(caminho, JSON.stringify({ tipo: "cabecalho", formato: FORMATO, versao: VERSAO, gerado_em: geradoEm, fundo_cnpj: cnpj, decimais: "texto" }) + "\n");
+    arquivos.push(nome);
+    const ids = serie.filter((s) => s.fundCnpj === cnpj).map((s) => s.id);
+    for (let i = 0; i < ids.length; i += LOTE) {
+      const snaps = await prisma.portfolioSnapshot.findMany({
+        where: { id: { in: ids.slice(i, i + LOTE) } },
+        orderBy: [{ classKey: "asc" }, { positionDate: "asc" }],
+        include: { positions: { orderBy: { position: "asc" } }, provisions: { orderBy: { position: "asc" } } },
+      });
+      const linhas = snaps.map((s) => {
+        const v = vizinhos.get(s.id)!;
+        const outra = (o: string | null) => o != null && o !== s.origin;
+        return JSON.stringify({
+          tipo: "carteira",
+          id_sistema_anterior: s.id,
+          fundo_cnpj: s.fundCnpj,
+          classe_chave: s.classKey,
+          classe_chave_provisoria: s.classKey.startsWith("MEMORIA-"),
+          isin_header: s.isin,
+          data: dia(s.positionDate),
+          origem: s.origin,
+          arquivo_fonte: s.sourceFile,
+          gerador: s.generator,
+          importada_em: ins(s.createdAt),
+          alterada_em: ins(s.updatedAt),
+          importada_por: quem(s.importedBy),
+          // Inferido: o upsert do XML não guarda versão; alterada 5 min depois de criada = substituída.
+          substituida_inferido: s.updatedAt.getTime() - s.createdAt.getTime() > 5 * 60_000,
+          // Vizinha de outra origem na mesma classe: é onde a emenda memória × XML atua (datasNaBorda).
+          na_borda_entre_origens: outra(v.anterior) || outra(v.seguinte),
+          conciliada: s.reconciled,
+          validada: s.validated ? { por: quem(s.validatedBy), em: ins(s.validatedAt) } : null,
+          manual: s.origin === "manual" ? { carteira_base_id: s.baseSnapshotId, nota: s.manualNote } : null,
+          header: {
+            nome_no_arquivo: s.fundName,
+            tipo_fundo: s.fundTypeCode,
+            administrador: { nome: s.adminName, cnpj: s.adminCnpj },
+            gestor: { nome: s.managerName, cnpj: s.managerCnpj },
+            custodiante: { nome: s.custodianName, cnpj: s.custodianCnpj },
+            cota: dec(s.quotaValue),
+            quantidade_cotas: dec(s.quotaQuantity),
+            pl: dec(s.netWorth),
+            ativos: dec(s.assetsValue),
+            a_receber: dec(s.receivableValue),
+            a_pagar: dec(s.payableValue),
+            despesas: s.despesas ?? null,
+          },
+          linhas: s.positions.map((p) => ({
+            ordem: p.position,
+            bloco: p.assetClass,
+            segmento: p.segment,
+            codigo: p.code,
+            isin: p.isin,
+            descricao: p.description,
+            emissor: p.issuer,
+            indexador: p.indexador,
+            vencimento: dia(p.dueDate),
+            quantidade: dec(p.quantity),
+            pu: dec(p.unitPrice),
+            valor: dec(p.marketValue),
+            operacao: p.operation,
+            nocional: dec(p.notional),
+            pdd_pct: dec(p.provisionPct),
+            nivel_risco: p.riskLevel,
+            raw: p.raw,
+          })),
+          provisoes: s.provisions.map((p) => ({ ordem: p.position, codigo: p.code, credeb: p.creditDebit, data: dia(p.date), valor: dec(p.value) })),
+        });
+      });
+      appendFileSync(caminho, linhas.join("\n") + "\n");
+    }
+  }
+
+  // ------------------------------------------------ correções, eventos, auditoria
+  const jsonl = (nome: string, rows: unknown[]) => {
+    writeFileSync(join(pasta, nome), [JSON.stringify({ tipo: "cabecalho", formato: FORMATO, versao: VERSAO, gerado_em: geradoEm }), ...rows.map((r) => JSON.stringify(r))].join("\n") + "\n");
+    arquivos.push(nome);
+  };
+  const [ovr, hist, eventos, audit] = await Promise.all([
+    prisma.positionOverride.findMany({ orderBy: [{ fundCnpj: "asc" }, { assetKey: "asc" }] }),
+    prisma.positionOverrideHistory.findMany({ orderBy: { changedAt: "asc" } }),
+    prisma.fundQuotaEvent.findMany({ orderBy: [{ fundCnpj: "asc" }, { classKey: "asc" }, { date: "asc" }] }),
+    prisma.auditLog.findMany({
+      where: { action: { in: ["import_portfolio", "portfolio_memoria", "delete_portfolio", "portfolio_manual", "memoria_remover"] } },
+      orderBy: { createdAt: "asc" },
+    }),
+  ]);
+  jsonl("correcoes.jsonl", ovr.map((o) => ({
+    tipo: "correcao", fundo_cnpj: o.fundCnpj, chave_ativo: o.assetKey, taxa: dec(o.coupon), pct_indexador: dec(o.pctIndex), pu: dec(o.unitPrice),
+    quantidade: dec(o.quantity), valor_recalculado: dec(o.marketValue), sincronizada_em: ins(o.syncedAt), custo_aquisicao: dec(o.acquisitionCost),
+    alterada_por: o.updatedBy ? quem(o.updatedBy) ?? { id: o.updatedBy, nome: null } : null, alterada_em: ins(o.updatedAt),
+  })));
+  jsonl("correcoes-historico.jsonl", hist.map((h) => ({
+    tipo: "correcao_historico", fundo_cnpj: h.fundCnpj, chave_ativo: h.assetKey, campo: h.field, antes: dec(h.oldValue), depois: dec(h.newValue),
+    ativo: h.assetLabel, por: h.changedBy ? { id: h.changedBy, nome: h.changedName } : h.changedName ? { id: null, nome: h.changedName } : null, em: ins(h.changedAt),
+  })));
+  jsonl("eventos-cota.jsonl", eventos.map((e) => ({
+    tipo: "evento_cota", fundo_cnpj: e.fundCnpj, classe_chave: e.classKey, data: dia(e.date), especie: e.kind,
+    valor_total: dec(e.amount), valor_por_cota: dec(e.perQuota), origem_registro: e.source, nota: e.note,
+    criado_por: quem(e.createdBy), criado_em: ins(e.createdAt), alterado_em: ins(e.updatedAt),
+  })));
+  jsonl("auditoria.jsonl", audit.map((a) => ({ tipo: "auditoria", acao: a.action, entidade: a.entity, detalhe: a.detail, usuario: a.userName, em: ins(a.createdAt) })));
+
+  // ------------------------------------------------ resumo (números de aceitação)
+  const lacunasDe = (ds: typeof serie) => {
+    const out = [];
+    for (let i = 1; i < ds.length; i++) {
+      const a = dia(ds[i - 1].positionDate)!, b = dia(ds[i].positionDate)!;
+      if (corridos(a, b) > LACUNA_DIAS) out.push({ ultimo_antes: a, primeiro_depois: b, dias_corridos: corridos(a, b) });
+    }
+    return out;
+  };
+  // A série da classe com todas as origens: é ela que a rentabilidade atravessa.
+  const classes = [...porClasse].map(([k, lista]) => ({
+    fundo_cnpj: k.split("|")[0], classe_chave: k.split("|")[1], carteiras: lista.length,
+    origens: Object.fromEntries([...new Set(lista.map((s) => s.origin))].map((o) => [o, lista.filter((s) => s.origin === o).length])),
+    primeiro_dia: dia(lista[0].positionDate), ultimo_dia: dia(lista.at(-1)!.positionDate),
+    lacunas_mais_de_30_dias: lacunasDe(lista),
+  }));
+  const resumo = [];
+  for (const [k, lista] of porClasse) {
+    const [cnpj, classe] = k.split("|");
+    for (const origem of [...new Set(lista.map((s) => s.origin))]) {
+      const ds = lista.filter((s) => s.origin === origem);
+      const ini = ds[0];
+      const fim = ds.at(-1)!;
+      const lacunas = lacunasDe(ds);
+      resumo.push({
+        fundo_cnpj: cnpj, classe_chave: classe, origem, dias: ds.length,
+        primeiro: { data: dia(ini.positionDate), pl: dec(ini.netWorth), cota: dec(ini.quotaValue) },
+        ultimo: { data: dia(fim.positionDate), pl: dec(fim.netWorth), cota: dec(fim.quotaValue) },
+        soma_pl: ds.reduce((s, x) => s + Number(x.netWorth ?? 0), 0).toFixed(2),
+        nao_conciliados: ds.filter((x) => !x.reconciled).length,
+        cota_nao_positiva: ds.filter((x) => x.quotaValue != null && Number(x.quotaValue) <= 0).length,
+        lacunas_mais_de_30_dias: lacunas,
+      });
+    }
+  }
+  const porFundo = Object.values(resumo.reduce<Record<string, { fundo_cnpj: string; carteiras: number; soma_pl: number }>>((m, r) => {
+    const f = (m[r.fundo_cnpj] ??= { fundo_cnpj: r.fundo_cnpj, carteiras: 0, soma_pl: 0 });
+    f.carteiras += r.dias; f.soma_pl += Number(r.soma_pl);
+    return m;
+  }, {})).map((f) => ({ ...f, soma_pl: f.soma_pl.toFixed(2) }));
+  writeFileSync(join(pasta, "resumo.json"), JSON.stringify({ formato: FORMATO, versao: VERSAO, gerado_em: geradoEm, por_fundo: porFundo, por_classe: classes, por_classe_e_origem: resumo }, null, 2));
+  arquivos.push("resumo.json");
+
+  const manifesto = arquivos.map((nome) => {
+    const buf = readFileSync(join(pasta, nome));
+    return { arquivo: nome.replace(/\\/g, "/"), bytes: statSync(join(pasta, nome)).size, linhas: buf.toString("utf8").split("\n").filter(Boolean).length, sha256: createHash("sha256").update(buf).digest("hex") };
+  });
+  writeFileSync(join(pasta, "manifesto.json"), JSON.stringify({ formato: FORMATO, versao: VERSAO, gerado_em: geradoEm, arquivos: manifesto }, null, 2));
+  console.log(JSON.stringify({ carteiras: serie.length, fundos: fundos.length, bytes: manifesto.reduce((s, m) => s + m.bytes, 0) }));
+}
+main().finally(() => prisma.$disconnect());

@@ -4116,12 +4116,876 @@
           }
         }
       }
+    },
+    "/task/queues/items": {
+      "get": {
+        "summary": "Lista itens de fila",
+        "description": "Nas visões de itens abertos, na ordem da fila: prioridade, prazo (sem prazo por último) e chegada.",
+        "tags": ["Atividades › Filas e pendências"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "visao",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["abertos", "na_fila", "comigo", "fechados", "todos"],
+              "default": "abertos"
+            }
+          },
+          {
+            "name": "area",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Área (catálogo de áreas)"
+          },
+          {
+            "name": "pendencias",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"]
+            },
+            "description": "`true` = só pendências de dado (sem atividade de pessoa nem da esteira)"
+          },
+          {
+            "name": "tipo",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fundo",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Itens",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "itens": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "origem": {
+                            "type": "string",
+                            "enum": ["pessoa", "esteira", "ingestao", "cadastro", "reconciliacao"]
+                          },
+                          "tipo": {
+                            "type": "string",
+                            "example": "linha_sem_par"
+                          },
+                          "titulo": {
+                            "type": "string"
+                          },
+                          "area": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "responsavel": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "nome": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "situacao": {
+                            "type": "string",
+                            "enum": [
+                              "aberto",
+                              "em_andamento",
+                              "aguardando_terceiro",
+                              "resolvido",
+                              "cancelado"
+                            ]
+                          },
+                          "prioridade": {
+                            "type": "string",
+                            "enum": ["urgente", "alta", "media", "baixa"]
+                          },
+                          "prazo": {
+                            "type": "string",
+                            "format": "date",
+                            "nullable": true,
+                            "description": "Em dia útil (calendário ANBIMA)"
+                          },
+                          "atrasado": {
+                            "type": "boolean",
+                            "description": "Prazo anterior ao dia de hoje em Brasília"
+                          },
+                          "na_fila_desde": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "puxado_em": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "espera_dias": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "assunto": {
+                            "type": "object"
+                          },
+                          "detalhes": {
+                            "type": "object"
+                          },
+                          "onde_resolver": {
+                            "type": "string",
+                            "nullable": true,
+                            "example": "/cadastro/instrumentos"
+                          }
+                        }
+                      }
+                    },
+                    "hoje": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "limite": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Filtro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Cria uma atividade",
+        "description": "Atividade de pessoa. Com área, entra na fila; sem área, fica sem fila.\n\n**Campos obrigatórios:** `titulo`.\n\n**Campos opcionais:** `descricao`, `area`, `prioridade` (padrão `media`), `prazo`, `fundo_id`.",
+        "tags": ["Atividades › Filas e pendências"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["titulo"],
+                "properties": {
+                  "titulo": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 200
+                  },
+                  "descricao": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "area": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "prioridade": {
+                    "type": "string",
+                    "enum": ["urgente", "alta", "media", "baixa"]
+                  },
+                  "prazo": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "fundo_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Atividade criada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "item": {
+                      "allOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "origem": {
+                              "type": "string",
+                              "enum": ["pessoa", "esteira", "ingestao", "cadastro", "reconciliacao"]
+                            },
+                            "tipo": {
+                              "type": "string",
+                              "example": "linha_sem_par"
+                            },
+                            "titulo": {
+                              "type": "string"
+                            },
+                            "area": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "responsavel": {
+                              "type": "object",
+                              "nullable": true,
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "nome": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "situacao": {
+                              "type": "string",
+                              "enum": [
+                                "aberto",
+                                "em_andamento",
+                                "aguardando_terceiro",
+                                "resolvido",
+                                "cancelado"
+                              ]
+                            },
+                            "prioridade": {
+                              "type": "string",
+                              "enum": ["urgente", "alta", "media", "baixa"]
+                            },
+                            "prazo": {
+                              "type": "string",
+                              "format": "date",
+                              "nullable": true,
+                              "description": "Em dia útil (calendário ANBIMA)"
+                            },
+                            "atrasado": {
+                              "type": "boolean",
+                              "description": "Prazo anterior ao dia de hoje em Brasília"
+                            },
+                            "na_fila_desde": {
+                              "type": "string",
+                              "format": "date-time",
+                              "nullable": true
+                            },
+                            "puxado_em": {
+                              "type": "string",
+                              "format": "date-time",
+                              "nullable": true
+                            },
+                            "espera_dias": {
+                              "type": "integer",
+                              "nullable": true
+                            },
+                            "assunto": {
+                              "type": "object"
+                            },
+                            "detalhes": {
+                              "type": "object"
+                            },
+                            "onde_resolver": {
+                              "type": "string",
+                              "nullable": true,
+                              "example": "/cadastro/instrumentos"
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "eventos": {
+                              "type": "array",
+                              "items": {
+                                "type": "object"
+                              }
+                            },
+                            "referencia": {
+                              "type": "object",
+                              "nullable": true
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos (REQUEST_VALIDATION_ERROR, AREA_INVALIDA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/task/queues/summary": {
+      "get": {
+        "summary": "Resumo das filas por área",
+        "description": "Uma linha por área, mesmo vazia: na fila, com alguém, atrasados, espera máxima e média em dias, e os próximos cinco a puxar.",
+        "tags": ["Atividades › Filas e pendências"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resumo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "filas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/task/queues/items/{id}": {
+      "get": {
+        "summary": "Detalha um item, com os eventos",
+        "tags": ["Atividades › Filas e pendências"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do item"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Item",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "item": {
+                      "allOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "origem": {
+                              "type": "string",
+                              "enum": ["pessoa", "esteira", "ingestao", "cadastro", "reconciliacao"]
+                            },
+                            "tipo": {
+                              "type": "string",
+                              "example": "linha_sem_par"
+                            },
+                            "titulo": {
+                              "type": "string"
+                            },
+                            "area": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "responsavel": {
+                              "type": "object",
+                              "nullable": true,
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "nome": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "situacao": {
+                              "type": "string",
+                              "enum": [
+                                "aberto",
+                                "em_andamento",
+                                "aguardando_terceiro",
+                                "resolvido",
+                                "cancelado"
+                              ]
+                            },
+                            "prioridade": {
+                              "type": "string",
+                              "enum": ["urgente", "alta", "media", "baixa"]
+                            },
+                            "prazo": {
+                              "type": "string",
+                              "format": "date",
+                              "nullable": true,
+                              "description": "Em dia útil (calendário ANBIMA)"
+                            },
+                            "atrasado": {
+                              "type": "boolean",
+                              "description": "Prazo anterior ao dia de hoje em Brasília"
+                            },
+                            "na_fila_desde": {
+                              "type": "string",
+                              "format": "date-time",
+                              "nullable": true
+                            },
+                            "puxado_em": {
+                              "type": "string",
+                              "format": "date-time",
+                              "nullable": true
+                            },
+                            "espera_dias": {
+                              "type": "integer",
+                              "nullable": true
+                            },
+                            "assunto": {
+                              "type": "object"
+                            },
+                            "detalhes": {
+                              "type": "object"
+                            },
+                            "onde_resolver": {
+                              "type": "string",
+                              "nullable": true,
+                              "example": "/cadastro/instrumentos"
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "eventos": {
+                              "type": "array",
+                              "items": {
+                                "type": "object"
+                              }
+                            },
+                            "referencia": {
+                              "type": "object",
+                              "nullable": true
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Id inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item não encontrado (ITEM_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/task/queues/items/{id}/actions": {
+      "post": {
+        "summary": "Age sobre um item",
+        "description": "Puxar (só item aberto e sem responsável; quem é da área, a Gestão ou o Administrador), devolver, aguardar terceiro (pede comentário), retomar, resolver (pede o item puxado), cancelar e reabrir (pedem comentário), mover de área (pede `area`) e comentar. Cada ação grava um evento.\n\n**Campos obrigatórios:** `acao`.\n\n**Campos opcionais:** `comentario` (obrigatório em aguardar, cancelar, reabrir e comentar), `area` (obrigatório em mover).",
+        "tags": ["Atividades › Filas e pendências"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do item"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["acao"],
+                "properties": {
+                  "acao": {
+                    "type": "string",
+                    "enum": [
+                      "puxar",
+                      "devolver",
+                      "aguardar",
+                      "retomar",
+                      "resolver",
+                      "cancelar",
+                      "reabrir",
+                      "mover",
+                      "comentar"
+                    ]
+                  },
+                  "comentario": {
+                    "type": "string"
+                  },
+                  "area": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Item depois da ação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "item": {
+                      "allOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "origem": {
+                              "type": "string",
+                              "enum": ["pessoa", "esteira", "ingestao", "cadastro", "reconciliacao"]
+                            },
+                            "tipo": {
+                              "type": "string",
+                              "example": "linha_sem_par"
+                            },
+                            "titulo": {
+                              "type": "string"
+                            },
+                            "area": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "responsavel": {
+                              "type": "object",
+                              "nullable": true,
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "nome": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "situacao": {
+                              "type": "string",
+                              "enum": [
+                                "aberto",
+                                "em_andamento",
+                                "aguardando_terceiro",
+                                "resolvido",
+                                "cancelado"
+                              ]
+                            },
+                            "prioridade": {
+                              "type": "string",
+                              "enum": ["urgente", "alta", "media", "baixa"]
+                            },
+                            "prazo": {
+                              "type": "string",
+                              "format": "date",
+                              "nullable": true,
+                              "description": "Em dia útil (calendário ANBIMA)"
+                            },
+                            "atrasado": {
+                              "type": "boolean",
+                              "description": "Prazo anterior ao dia de hoje em Brasília"
+                            },
+                            "na_fila_desde": {
+                              "type": "string",
+                              "format": "date-time",
+                              "nullable": true
+                            },
+                            "puxado_em": {
+                              "type": "string",
+                              "format": "date-time",
+                              "nullable": true
+                            },
+                            "espera_dias": {
+                              "type": "integer",
+                              "nullable": true
+                            },
+                            "assunto": {
+                              "type": "object"
+                            },
+                            "detalhes": {
+                              "type": "object"
+                            },
+                            "onde_resolver": {
+                              "type": "string",
+                              "nullable": true,
+                              "example": "/cadastro/instrumentos"
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "eventos": {
+                              "type": "array",
+                              "items": {
+                                "type": "object"
+                              }
+                            },
+                            "referencia": {
+                              "type": "object",
+                              "nullable": true
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ação inválida para a situação (TRANSICAO_INVALIDA, COMENTARIO_OBRIGATORIO, FORA_DA_AREA, NAO_E_RESPONSAVEL, ITEM_DA_ESTEIRA, AREA_INVALIDA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem permissão para a ação (SEM_PERMISSAO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item não encontrado (ITEM_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Alguém puxou ou mudou o item antes (ITEM_JA_PUXADO, CONFLITO, JA_EXISTE_ITEM_ABERTO, USUARIO_SEM_CADASTRO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/task/queues/sync/ingestion": {
+      "post": {
+        "summary": "Sincroniza as pendências da ingestão",
+        "description": "Lê os achados vigentes da ingestão, abre o que é novo e fecha o que sumiu. Roda sozinho ao fim de cada execução; esta rota força.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Atividades › Filas e pendências"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sincronizacao": {
+                      "type": "object",
+                      "properties": {
+                        "abertos": {
+                          "type": "integer"
+                        },
+                        "mantidos": {
+                          "type": "integer"
+                        },
+                        "fechados": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "tags": [
     {
       "name": "Operação › Backoffice › Ingestão",
       "description": "Arquivos do administrador pelo pipeline com bruto imutável (ADR 0007): prévia, envio, reprocessamento e a carteira do administrador (ABOR), que é conferência e não posição oficial."
+    },
+    {
+      "name": "Atividades › Filas e pendências",
+      "description": "Itens de fila por área: atividades de pessoa e pendências de dado (cadastro, ingestão), com máquina de estados e um evento por mudança."
     }
   ]
 }

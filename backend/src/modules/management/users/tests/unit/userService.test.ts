@@ -126,7 +126,15 @@ const createRepositoryMock = (
       );
     },
     async assignArea(userId, areaSlug) {
-      const entry: UserArea = { userId, areaSlug, assignedAt: new Date() };
+      const entry: UserArea = {
+        id: `area-${userAreas.length + 1}`,
+        userId,
+        areaSlug,
+        assignedAt: new Date(),
+        assignedBy: null,
+        leftAt: null,
+        leftBy: null,
+      };
       userAreas.push(entry);
       const user = users.find((item) => item.id === userId);
       user?.areas.push(entry);

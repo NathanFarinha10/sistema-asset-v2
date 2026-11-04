@@ -1,0 +1,145 @@
+import { z } from "zod";
+import type { RecurrenceUnit } from "@/lib/carteiras-types";
+export type { RecurrenceUnit };
+export { RECURRENCE_UNIT_LABELS, recurrenceLabel } from "@/lib/carteiras-types";
+
+export type TaskCategory = "operacional" | "analise" | "comite" | "risco" | "geral";
+export type TaskStatus = "a_fazer" | "em_andamento" | "concluida" | "cancelada";
+export type TaskPriority = "baixa" | "media" | "alta" | "urgente";
+
+export const CATEGORY_LABELS: Record<TaskCategory, string> = {
+  operacional: "Operacional",
+  analise: "Análise",
+  comite: "Comitê",
+  risco: "Risco",
+  geral: "Geral",
+};
+
+export const STATUS_LABELS: Record<TaskStatus, string> = {
+  a_fazer: "A fazer",
+  em_andamento: "Em andamento",
+  concluida: "Concluída",
+  cancelada: "Cancelada",
+};
+
+/** Colunas do kanban (ordem = progressão). Cancelada fica fora do board. */
+export const BOARD_STATUSES: TaskStatus[] = ["a_fazer", "em_andamento", "concluida"];
+
+export const PRIORITY_LABELS: Record<TaskPriority, string> = {
+  baixa: "Baixa",
+  media: "Média",
+  alta: "Alta",
+  urgente: "Urgente",
+};
+
+export const PRIORITY_ORDER: Record<TaskPriority, number> = { urgente: 0, alta: 1, media: 2, baixa: 3 };
+
+/**
+ * Áreas com fila de atividades. A atividade pode ir para uma área em vez de uma
+ * pessoa; quem é da área a puxa para si. Área nova é uma linha aqui — o banco
+ * guarda só a chave.
+ */
+export const TEAM_AREAS = ["backoffice", "credito", "compliance", "gestao"] as const;
+export type TeamArea = (typeof TEAM_AREAS)[number];
+
+/** Risco e Compliance e Gestão entraram com a esteira: o pré-trade e a aprovação precisavam de dono. */
+export const TEAM_AREA_LABELS: Record<TeamArea, string> = {
+  backoffice: "Backoffice",
+  credito: "Crédito / Análise",
+  compliance: "Risco e Compliance",
+  gestao: "Gestão",
+};
+
+export const zTeamArea = z.enum(TEAM_AREAS);
+export const zTeamAreaOpt = zTeamArea.nullish().transform((v) => v ?? null);
+export const zTeamAreas = z.array(zTeamArea).max(TEAM_AREAS.length).transform((v) => [...new Set(v)]);
+
+export interface UserRef {
+  id: string;
+  name: string | null;
+  email: string | null;
+  /** Áreas de cujas filas a pessoa pode puxar. */
+  areas: TeamArea[];
+}
+
+/** Quem está olhando a fila e de quais filas pode puxar. */
+export interface MyTeam {
+  user_id: string | null;
+  areas: TeamArea[];
+  /** Gestor e admin puxam e atribuem em qualquer fila. */
+  todas_as_areas: boolean;
+}
+
+export interface TaskRow {
+  id: string;
+  title: string;
+  description: string | null;
+  category: TaskCategory;
+  status: TaskStatus;
+  priority: TaskPriority;
+  due_date: string | null;
+  fund_cnpj: string | null;
+  fund_name: string | null;
+  assignee: UserRef | null;
+  creator: UserRef | null;
+  /** Área dona da atividade. Com área e sem responsável, está na fila. */
+  area: TeamArea | null;
+  queued_at: string | null;
+  claimed_at: string | null;
+  /** Atividade aberta pela esteira: conclui-se registrando a etapa, não aqui. */
+  operation_id: string | null;
+  etapa: string | null;
+  recurrence_unit: RecurrenceUnit;
+  recurrence_interval: number;
+  completed_at: string | null;
+  created_at: string;
+  is_overdue: boolean;
+}
+
+export interface TaskInput {
+  title: string;
+  description?: string | null;
+  category: TaskCategory;
+  status?: TaskStatus;
+  priority: TaskPriority;
+  due_date?: string | null;
+  fund_cnpj?: string | null;
+  fund_name?: string | null;
+  assignee_id?: string | null;
+  /** Área (fila). Sem responsável, a atividade entra na fila dela. */
+  area?: TeamArea | null;
+  recurrence_unit?: RecurrenceUnit;
+  recurrence_interval?: number;
+}
+
+export interface TaskStats {
+  total: number;
+  open: number;
+  by_status: Record<TaskStatus, number>;
+  by_category: { category: TaskCategory; label: string; count: number }[];
+  by_assignee: { id: string; name: string; open: number; overdue: number }[];
+  overdue: number;
+  due_today: number;
+  upcoming: TaskRow[];
+}
+
+/** Rotinas/atividades sugeridas do backoffice e análise — quick-add. */
+export interface TaskTemplate {
+  category: TaskCategory;
+  title: string;
+  description: string;
+  priority: TaskPriority;
+}
+
+export const TASK_TEMPLATES: TaskTemplate[] = [
+  { category: "operacional", title: "Conferência da carteira diária", description: "Importar o XML ANBIMA do dia e conferir a posição do fundo.", priority: "alta" },
+  { category: "operacional", title: "Conciliação do PL", description: "Validar PL = ativos + a receber − a pagar e cota × quantidade.", priority: "alta" },
+  { category: "operacional", title: "Verificação de novas provisões", description: "Checar provisões que surgiram em relação ao dia anterior.", priority: "media" },
+  { category: "operacional", title: "Acompanhamento de vencimentos da semana", description: "Revisar ativos com vencimento próximo e fluxo de caixa.", priority: "media" },
+  { category: "operacional", title: "Fechamento mensal do fundo", description: "Rotina de fechamento e conferência mensal da carteira.", priority: "alta" },
+  { category: "analise", title: "Análise de crédito — novo ativo", description: "Avaliar risco de crédito de um ativo/emissor para aquisição.", priority: "media" },
+  { category: "analise", title: "Revisão de risco do fundo", description: "Revisar concentração, liquidez e enquadramento do fundo.", priority: "media" },
+  { category: "analise", title: "Análise de novo produto", description: "Estudo de viabilidade e estruturação de novo produto.", priority: "baixa" },
+  { category: "comite", title: "Preparar material de comitê", description: "Montar a ata e os dados de suporte para o comitê de investimentos.", priority: "alta" },
+  { category: "comite", title: "Executar operação aprovada", description: "Boletar e acompanhar a liquidação de operação aprovada em comitê.", priority: "urgente" },
+];

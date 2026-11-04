@@ -1,0 +1,112 @@
+/**
+ * Regras puras da fila de atividades. Sem banco: é o que os testes cobrem.
+ *
+ * A fila não é uma tabela: é a atividade que tem área e não tem responsável.
+ * Puxar é dar responsável; devolver é tirar. Assim a mesma atividade aparece no
+ * quadro, na página do fundo e na fila sem cópia nenhuma.
+ */
+
+import {
+  PRIORITY_ORDER,
+  TEAM_AREAS,
+  type TaskRow,
+  type TaskStatus,
+  type TeamArea,
+} from "@/lib/tarefas-types";
+
+const ABERTOS: TaskStatus[] = ["a_fazer", "em_andamento"];
+const DIA = 86_400_000;
+
+export const estaAberta = (t: Pick<TaskRow, "status">) => ABERTOS.includes(t.status);
+
+/** Na fila: tem área, ninguém pegou e ainda está aberta. */
+export const estaNaFila = (t: Pick<TaskRow, "status" | "area" | "assignee">) => !!t.area && !t.assignee && estaAberta(t);
+
+/**
+ * Pode puxar da fila (e devolver o que é de outro): quem pertence à área, e
+ * gestor e admin em qualquer uma — são eles que redistribuem quando a fila trava.
+ */
+export function podePuxar(quem: { role: string; areas: readonly string[] }, area: string | null): boolean {
+  if (!area) return false;
+  return quem.role === "admin" || quem.role === "gestor" || quem.areas.includes(area);
+}
+
+/**
+ * Os marcos de tempo da atividade depois de uma mudança de área ou responsável.
+ *
+ * - Sem área, não há fila: os dois marcos somem.
+ * - Na fila: `queued_at` é quando entrou — se já estava na fila da mesma área,
+ *   continua contando de lá; se acabou de entrar (nova, devolvida, mudou de
+ *   área), conta de agora.
+ * - Com responsável: `claimed_at` é quando essa pessoa pegou; trocar de pessoa
+ *   reinicia. `queued_at` fica como registro de quando a área a recebeu.
+ */
+export function marcosDaFila(
+  antes: { area: string | null; assignee_id: string | null; queued_at: string | null; claimed_at: string | null } | null,
+  depois: { area: string | null; assignee_id: string | null },
+  agora: string,
+): { queued_at: string | null; claimed_at: string | null } {
+  if (!depois.area) return { queued_at: null, claimed_at: null };
+  const mesmaArea = !!antes && antes.area === depois.area;
+  if (!depois.assignee_id) {
+    const jaNaFila = mesmaArea && !antes!.assignee_id && !!antes!.queued_at;
+    return { queued_at: jaNaFila ? antes!.queued_at : agora, claimed_at: null };
+  }
+  const mesmaPessoa = mesmaArea && antes!.assignee_id === depois.assignee_id && !!antes!.claimed_at;
+  return {
+    queued_at: mesmaArea ? (antes!.queued_at ?? agora) : agora,
+    claimed_at: mesmaPessoa ? antes!.claimed_at : agora,
+  };
+}
+
+/** Dias inteiros desde um instante — a espera na fila. */
+export function diasDesde(iso: string | null, agora: string): number | null {
+  if (!iso) return null;
+  return Math.max(0, Math.floor((Date.parse(agora) - Date.parse(iso)) / DIA));
+}
+
+/**
+ * Ordem da fila: prioridade, depois prazo (sem prazo por último), depois quem
+ * chegou primeiro. É a ordem em que alguém deveria puxar.
+ */
+export function ordenarFila<T extends Pick<TaskRow, "priority" | "due_date" | "queued_at" | "created_at">>(itens: T[]): T[] {
+  return [...itens].sort(
+    (a, b) =>
+      PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority] ||
+      (a.due_date ?? "9999-99-99").localeCompare(b.due_date ?? "9999-99-99") ||
+      (a.queued_at ?? a.created_at).localeCompare(b.queued_at ?? b.created_at),
+  );
+}
+
+export interface ResumoFila {
+  area: TeamArea;
+  /** Esperando alguém puxar, na ordem da fila. */
+  na_fila: TaskRow[];
+  /** Puxadas e ainda abertas, por responsável. */
+  com_alguem: TaskRow[];
+  atrasadas: number;
+  espera_max_dias: number | null;
+  espera_media_dias: number | null;
+}
+
+/** Uma linha por área, mesmo vazia: fila zerada também é informação para o gestor. */
+export function resumoDasFilas(tarefas: TaskRow[], agora: string): ResumoFila[] {
+  return TEAM_AREAS.map((area) => {
+    const daArea = tarefas.filter((t) => t.area === area && estaAberta(t));
+    const na_fila = ordenarFila(daArea.filter((t) => !t.assignee));
+    // Agrupado por pessoa e, dentro de cada uma, na mesma ordem da fila.
+    const nome = (t: TaskRow) => t.assignee?.name || t.assignee?.email || "";
+    const com_alguem = ordenarFila(daArea.filter((t) => !!t.assignee)).sort((a, b) =>
+      nome(a).localeCompare(nome(b), "pt-BR"),
+    );
+    const esperas = na_fila.map((t) => diasDesde(t.queued_at ?? t.created_at, agora) ?? 0);
+    return {
+      area,
+      na_fila,
+      com_alguem,
+      atrasadas: daArea.filter((t) => t.is_overdue).length,
+      espera_max_dias: esperas.length ? Math.max(...esperas) : null,
+      espera_media_dias: esperas.length ? esperas.reduce((s, d) => s + d, 0) / esperas.length : null,
+    };
+  });
+}

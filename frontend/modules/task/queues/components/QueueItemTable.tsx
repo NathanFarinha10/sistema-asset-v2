@@ -1,0 +1,93 @@
+'use client';
+
+import { DataTable } from '@/shared/components/ui/DataTable';
+import { formatDate, formatNumber } from '@/shared/utils/format';
+
+import type { QueueItem } from '../schemas/queue.schemas';
+import { label, ORIGIN_LABELS, PRIORITY_LABELS, STATUS_LABELS } from '../types/queue.types';
+
+export interface QueueItemTableProps {
+  items: QueueItem[];
+  caption: string;
+  selectedId: string | null;
+  onOpen: (id: string) => void;
+  /** Mostra a coluna de área (na lista de pendências, que junta todas as áreas). */
+  showArea?: boolean;
+  emptyMessage?: string;
+}
+
+/**
+ * Itens da fila na ordem em que alguém deveria puxar (a API já ordena): prioridade, prazo e
+ * chegada. Atraso em terracota: é prazo vencido, não erro.
+ */
+export function QueueItemTable({
+  items,
+  caption,
+  selectedId,
+  onOpen,
+  showArea = false,
+  emptyMessage,
+}: QueueItemTableProps) {
+  return (
+    <DataTable
+      caption={caption}
+      rows={items}
+      getRowKey={(row) => row.id}
+      selectedKey={selectedId ?? undefined}
+      onRowClick={(row) => onOpen(row.id)}
+      emptyMessage={emptyMessage}
+      maxHeight={560}
+      columns={[
+        {
+          key: 'item',
+          header: 'Item',
+          render: (row) => (
+            <span className="flex flex-col">
+              <span className="text-ink">{row.titulo}</span>
+              <span className="text-caption text-ink-mute">
+                {label(ORIGIN_LABELS, row.origem)}
+                {row.assunto.rotulo ? ` · ${row.assunto.rotulo}` : ''}
+              </span>
+            </span>
+          ),
+        },
+        ...(showArea
+          ? [{ key: 'area', header: 'Área', render: (row: QueueItem) => row.area_nome ?? '—' }]
+          : []),
+        {
+          key: 'prioridade',
+          header: 'Prioridade',
+          render: (row) => label(PRIORITY_LABELS, row.prioridade),
+        },
+        {
+          key: 'prazo',
+          header: 'Prazo',
+          numeric: true,
+          render: (row) =>
+            row.prazo ? (
+              <span className={row.atrasado ? 'text-overdue' : undefined}>
+                {formatDate(row.prazo)}
+                {row.atrasado ? ' · atrasado' : ''}
+              </span>
+            ) : null,
+        },
+        {
+          key: 'espera',
+          header: 'Espera',
+          numeric: true,
+          render: (row) => (row.espera_dias === null ? null : `${formatNumber(row.espera_dias)} d`),
+        },
+        {
+          key: 'responsavel',
+          header: 'Com',
+          render: (row) => row.responsavel?.nome ?? null,
+        },
+        {
+          key: 'situacao',
+          header: 'Situação',
+          render: (row) => label(STATUS_LABELS, row.situacao),
+        },
+      ]}
+    />
+  );
+}

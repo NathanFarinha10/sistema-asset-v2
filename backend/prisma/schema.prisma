@@ -42,6 +42,8 @@ model User {
   permissions        UserPermission[]
   areas              UserArea[]
   scopes             UserScope[]
+  queueItems         QueueItem[]
+  queueEvents        QueueItemEvent[]
 
   @@index([statusId])
 }
@@ -67,16 +69,23 @@ model UserPermission {
   @@index([permissionId])
 }
 
-/// Vínculo N:N entre usuário e área de trabalho (a fila em Atividades). A área
-/// não é uma tabela: o catálogo vive em `src/shared/domain/areas.ts`.
+/// Vínculo entre usuário e área de trabalho (a fila em Atividades), **com período**
+/// (pacote filas-de-atividades): sair da área fecha o período, não apaga a linha, e
+/// voltar abre outro. A área não é tabela: o catálogo vive em `src/shared/domain/areas.ts`.
 model UserArea {
-  userId     String   @map("user_id")
-  areaSlug   String   @map("area_slug")
-  assignedAt DateTime @default(now()) @map("assigned_at")
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id         String    @id @default(uuid())
+  userId     String    @map("user_id")
+  areaSlug   String    @map("area_slug")
+  /// Entrou na área.
+  assignedAt DateTime  @default(now()) @map("assigned_at")
+  assignedBy String?   @map("assigned_by")
+  /// Saiu da área; nulo enquanto faz parte dela.
+  leftAt     DateTime? @map("left_at")
+  leftBy     String?   @map("left_by")
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@id([userId, areaSlug])
-  @@index([areaSlug])
+  @@index([userId, leftAt])
+  @@index([areaSlug, leftAt])
   @@map("user_areas")
 }
 
@@ -273,6 +282,7 @@ model Fund {
   classes        FundClass[]
   issuerOf       IssuerVersion[]
   adminPositions AdminPosition[]
+  queueItems     QueueItem[]
 
   @@map("funds")
 }
@@ -629,4 +639,101 @@ model AdminPositionProvision {
 
   @@index([positionId])
   @@map("admin_position_provisions")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// task · filas por área
+//
+// Pelo pacote `docs/migracao/pacotes/filas-de-atividades.md`. A fila não é tabela:
+// é o item com área e sem responsável. O item guarda o estado de agora; a história
+// é o evento, que só se acrescenta (quem, quando, de, para, comentário). Item não
+// se apaga: cancela-se com motivo.
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum QueueItemStatus {
+  OPEN
+  IN_PROGRESS
+  /// Aguardando terceiro (administrador, emissor, outra área).
+  WAITING
+  RESOLVED
+  CANCELED
+}
+
+enum QueuePriority {
+  URGENT
+  HIGH
+  MEDIUM
+  LOW
+}
+
+/// Um item de fila: atividade de pessoa, etapa da esteira ou pendência de dado.
+model QueueItem {
+  id            String          @id @default(uuid())
+  /// `QUEUE_ORIGINS`: pessoa, esteira, ingestao, cadastro, reconciliacao.
+  origin        String
+  /// O tipo: `atividade` (pessoa) ou um tipo de pendência (`PENDENCY_KINDS`).
+  kind          String
+  title         String
+  description   String?
+  /// Área (catálogo `shared/domain/areas.ts`); nula = sem fila.
+  areaSlug      String?         @map("area_slug")
+  assigneeId    String?         @map("assignee_id")
+  assignee      User?           @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
+  status        QueueItemStatus @default(OPEN)
+  priority      QueuePriority   @default(MEDIUM)
+  /// Prazo em dia útil (calendário ANBIMA), sem hora.
+  dueDate       DateTime?       @map("due_date") @db.Date
+  /// Quando entrou na fila da área atual; reinicia se sair e voltar.
+  queuedAt      DateTime?       @map("queued_at")
+  /// Quando a pessoa atual pegou; reinicia se mudar a pessoa.
+  claimedAt     DateTime?       @map("claimed_at")
+  /// Sobre o que é: `SUBJECT_TYPES`, o id da entidade (nulo se ela não existe) e o rótulo.
+  subjectType   String?         @map("subject_type")
+  subjectId     String?         @map("subject_id")
+  subjectLabel  String?         @map("subject_label")
+  fundId        String?         @map("fund_id")
+  fund          Fund?           @relation(fields: [fundId], references: [id], onDelete: SetNull)
+  /// O que a pessoa precisa para decidir sem abrir outro sistema.
+  details       Json
+  /// O que gerou o item (execução, arquivo, carga), para reprocessar e rastrear.
+  sourceRef     Json?           @map("source_ref")
+  /// Chave do problema: o mesmo achado não abre outro item enquanto o primeiro estiver aberto.
+  dedupeKey     String?         @map("dedupe_key")
+  /// Igual a `dedupe_key` enquanto o item está aberto e nula depois: a unicidade vale só
+  /// entre os abertos.
+  openDedupeKey String?         @unique @map("open_dedupe_key")
+  createdBy     String?         @map("created_by")
+  createdAt     DateTime        @default(now()) @map("created_at")
+  updatedAt     DateTime        @updatedAt @map("updated_at")
+  closedAt      DateTime?       @map("closed_at")
+
+  events QueueItemEvent[]
+
+  @@index([areaSlug, status])
+  @@index([assigneeId, status])
+  @@index([origin, kind, status])
+  @@index([fundId])
+  @@index([dedupeKey])
+  @@map("queue_items")
+}
+
+/// Uma mudança no item. Só se acrescenta.
+model QueueItemEvent {
+  id        String    @id @default(uuid())
+  itemId    String    @map("item_id")
+  item      QueueItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  /// `QUEUE_EVENT_KINDS`: criado, reencontrado, puxado, devolvido, aguardando, retomado,
+  /// resolvido, cancelado, reaberto, area_alterada, comentario.
+  kind      String
+  fromValue String?   @map("from_value")
+  toValue   String?   @map("to_value")
+  comment   String?
+  /// Quem fez; nulo = a regra (o sistema).
+  actorId   String?   @map("actor_id")
+  actor     User?     @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  data      Json?
+  at        DateTime  @default(now())
+
+  @@index([itemId, at])
+  @@map("queue_item_events")
 }

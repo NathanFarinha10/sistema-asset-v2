@@ -1,0 +1,397 @@
+import { z } from "zod";
+import { zCnpj, zIsoDate, zMoney, zMoneyOpt, zNum, zNumOpt, zText, zTextOpt } from "@/lib/validation";
+import type { AnbimaAssetClass } from "@/lib/anbima-types";
+import type { PortfolioSegment } from "@/lib/carteiras-types";
+
+/**
+ * Memória de cálculo: a planilha de controle que o backoffice mantém por fundo,
+ * com a cota e a carteira de cada dia. É a fonte do histórico dos fundos que não
+ * têm XML do administrador desde o início.
+ *
+ * O arquivo chega à tela como matriz (aba → linhas), já sem a biblioteca de
+ * planilha: o leitor é puro e o teste monta a matriz à mão.
+ */
+export type Planilha = Record<string, unknown[][]>;
+
+/** Cadastro que a própria memória declara (aba de relatório/lâmina). */
+export interface MemoriaCadastro {
+  fund_name: string | null;
+  fund_cnpj: string | null;
+  admin_name: string | null;
+  manager_name: string | null;
+  custodian_name: string | null;
+  /** Do cabeçalho ANBIMA copiado para a memória (aba "carteira_vortx"), quando existe. */
+  class_isin: string | null;
+  fund_type_code: string | null;
+  admin_cnpj: string | null;
+  manager_cnpj: string | null;
+  custodian_cnpj: string | null;
+}
+
+/** Um bloco da aba de ativos — um ativo que o fundo teve em algum momento. */
+export interface MemoriaBloco {
+  /** Nome como está na planilha; é a chave do mapeamento. */
+  nome: string;
+  /** Aba de onde veio ("Ativos" ou "Imoveis") — a de imóveis já sugere imóvel. */
+  aba?: string;
+  dias: number;
+  primeira: string | null;
+  ultima: string | null;
+  ultimo_valor: number | null;
+  /** ISIN lido na aba de PUs, quando o nome casa. */
+  isin_sugerido: string | null;
+}
+
+export interface MemoriaPosicao {
+  nome: string;
+  quantidade: number | null;
+  pu: number | null;
+  valor: number;
+}
+
+/** Um dia da memória: cabeçalho da aba de cota + posições da aba de ativos. */
+export interface MemoriaDia {
+  data: string;
+  cota: number;
+  qtd_cotas: number | null;
+  pl_liquido: number;
+  pl_bruto: number | null;
+  caixa: number;
+  despesas_acumuladas: number | null;
+  aplicacao: number | null;
+  resgate: number | null;
+  /**
+   * PL das outras classes no dia, quando a memória tem uma aba por classe. Os
+   * ativos são do fundo inteiro e o PL da aba de cota é o da classe que carrega a
+   * carteira: é esse valor que fecha a conta do passivo.
+   */
+  outras_classes?: number | null;
+  posicoes: MemoriaPosicao[];
+}
+
+/**
+ * Uma classe com aba própria na memória (Senior I, Mezanino I…): cota, quantidade
+ * e PL do dia, sem carteira — os ativos são do fundo e estão na aba "Ativos".
+ */
+export interface MemoriaClasse {
+  aba: string;
+  dias: MemoriaDia[];
+  /** Dia em que a classe foi zerada (resgate total), quando foi. */
+  encerrada_em: string | null;
+}
+
+export interface MemoriaLeitura {
+  cadastro: MemoriaCadastro;
+  blocos: MemoriaBloco[];
+  dias: MemoriaDia[];
+  /** Abas de classe (fundo com mais de uma classe); vazio no fundo de classe única. */
+  classes: MemoriaClasse[];
+  /** Linhas da aba de cota que não viraram dia — a tela diz quantas e por quê. */
+  descartados: { futuros: number; sem_pl: number };
+  avisos: string[];
+}
+
+/** Um dia de uma classe já no sistema, para reconhecer a série da memória que é dela. */
+export interface PontoDeClasse {
+  data: string;
+  pl: number;
+  cota: number;
+}
+
+/** De-para de um nome da memória para o ativo como o sistema o classifica. */
+export interface MapeamentoAtivo {
+  nome: string;
+  asset_class: AnbimaAssetClass;
+  segment: PortfolioSegment;
+  description: string;
+  isin: string | null;
+  code: string | null;
+  /** CNPJ do fundo investido, quando for cota — é o que liga o look-through. */
+  issuer: string | null;
+  /**
+   * Ajuste de liquidação: valor a pagar ou a receber que a planilha lança como
+   * bloco da aba de ativos. Não vira posição — entra no a pagar/a receber, como no
+   * XML. Como caixa, o "AJUSTES" do DAMA (−R$ 242 mil) deixava o caixa consolidado
+   * negativo no Big Numbers.
+   */
+  fora_da_carteira?: boolean;
+}
+
+/** Conferência de um dia, na régua do XML. */
+export interface ConferenciaDia {
+  data: string;
+  soma_ativos: number;
+  /** Soma dos ativos × PL bruto da aba de cota. É a conferência independente. */
+  dif_ativos: number | null;
+  /** PL bruto + caixa + despesas + resgate do dia × PL líquido. */
+  dif_passivo: number | null;
+  /** Cota × quantidade × PL líquido. */
+  dif_cota: number | null;
+  conciliada: boolean;
+  alertas: string[];
+}
+
+export interface ResumoConferencia {
+  dias: number;
+  conciliados: number;
+  alerta_passivo: number;
+  alerta_cota: number;
+  /** Os dias com a maior diferença de ativos, para a tela mostrar onde olhar. */
+  piores: ConferenciaDia[];
+}
+
+/** Uma posição pronta para gravar, no formato das linhas do XML. */
+export interface PosicaoGravavel {
+  asset_class: AnbimaAssetClass;
+  segment: PortfolioSegment;
+  description: string;
+  isin: string | null;
+  code: string | null;
+  issuer: string | null;
+  quantity: number | null;
+  unit_price: number | null;
+  market_value: number;
+  operation: "C" | "V";
+  nome_memoria: string;
+  /** "caixa" é a linha criada a partir da coluna de caixa da aba de cota. */
+  linha: "ativo" | "caixa";
+}
+
+export interface CarteiraDoDia {
+  posicoes: PosicaoGravavel[];
+  total_ativos: number;
+  receivable_value: number;
+  payable_value: number;
+}
+
+/** Trecho sem cota válida entre dois dias da memória. */
+export interface LacunaNaSerie {
+  ultimo_antes: string;
+  primeiro_depois: string;
+  dias_corridos: number;
+  /** Variação da cota entre as duas pontas — o que viraria o retorno de um "dia". */
+  variacao_cota: number;
+}
+
+/** Um lote contínuo de dias: `de`–`ate` cobre também os dias sem linha. */
+export interface LoteMemoria {
+  de: string;
+  ate: string;
+  dias: MemoriaDia[];
+}
+
+export interface ClasseDoFundo {
+  class_key: string;
+  fund_name: string;
+  isin: string | null;
+  xml: number;
+  manual: number;
+  memoria: number;
+}
+
+/** O que o sistema já sabe do fundo antes de importar. */
+export interface MemoriaContexto {
+  classes: ClasseDoFundo[];
+  /** Datas com carteira do administrador ou manual, por classe — a memória não entra nelas. */
+  ocupadas: Record<string, string[]>;
+  /** Mapeamento da última importação, por nome da memória. */
+  mapeamento: MapeamentoAtivo[];
+  /** Fundos com carteira no sistema — candidatos a fundo investido de uma cota. */
+  fundos: FundoConhecido[];
+  /** Nome de cadastro do próprio fundo, quando há — vale antes do da planilha. */
+  nome_cadastro: string | null;
+  /** Dias de XML (ou manual) de cada classe, para casar as abas de classe da memória. */
+  pontos_oficiais: Record<string, PontoDeClasse[]>;
+  /**
+   * Os mesmos dias, das carteiras que a memória já gravou: é por eles que a
+   * reimportação reencontra a classe que cada aba recebeu da última vez — sem
+   * isso, a Senior I voltaria para a chave provisória e o histórico dobraria.
+   */
+  pontos_memoria: Record<string, PontoDeClasse[]>;
+}
+
+export interface FundoConhecido {
+  cnpj: string;
+  nome: string;
+  /** Período em que o fundo tem carteira no sistema — nome igual fora dele é outro fundo. */
+  primeira?: string | null;
+  ultima?: string | null;
+}
+
+export interface ResultadoLote {
+  gravados: number;
+  /** Datas puladas porque já têm XML ou carteira manual. */
+  pulados: string[];
+  substituidos: number;
+  nao_conciliados: number;
+}
+
+/**
+ * Tipos oferecidos no mapeamento: cada um é um par classe ANBIMA × segmento,
+ * na convenção do parser do XML. Cota listada é "ação" porque é assim que o
+ * XML a traz.
+ */
+export const TIPOS_DE_ATIVO: { id: string; label: string; asset_class: AnbimaAssetClass; segment: PortfolioSegment; fora_da_carteira?: boolean }[] = [
+  { id: "cotas", label: "Cota de fundo", asset_class: "cotas", segment: "fundos" },
+  { id: "listada", label: "Cota listada / ação", asset_class: "acoes", segment: "renda_variavel" },
+  { id: "titpublico", label: "Título público / compromissada", asset_class: "titpublico", segment: "titulos_publicos" },
+  { id: "titprivado", label: "Crédito privado", asset_class: "titprivado", segment: "credito_privado" },
+  { id: "imoveis", label: "Imóvel", asset_class: "imoveis", segment: "imoveis" },
+  { id: "caixa", label: "Caixa", asset_class: "caixa", segment: "caixa" },
+  { id: "ajuste", label: "Ajuste — a pagar/receber", asset_class: "caixa", segment: "caixa", fora_da_carteira: true },
+];
+
+// ------------------------------------------------------------------- amortizações
+
+/**
+ * Dia que pode ser amortização ou rendimento: a cota cai com a quantidade de
+ * cotas parada. Pode também ser perda de crédito — por isso é candidato, e quem
+ * confirma é o analista.
+ */
+export interface AmortizacaoCandidata {
+  data: string;
+  /** Valor pago aos cotistas, pela melhor evidência da planilha. */
+  valor: number;
+  queda_cota: number;
+  /** De onde saiu o valor. */
+  fonte: "resgate" | "resgate_vespera" | "despesas" | "pl";
+  /** Resgate sem baixa de cotas é amortização; queda por despesas pode ser perda. */
+  sugerida: boolean;
+}
+
+// ------------------------------------------------------------------- emenda com o XML
+
+/** Um ativo de um lado da emenda (último dia da memória ou primeiro do XML). */
+export interface AtivoNaEmenda {
+  /** Chave do ativo no sistema (`assetIdKey`). */
+  chave: string;
+  /** Nome do bloco na memória; descrição no XML. */
+  rotulo: string;
+  asset_class: string;
+  quantity: number | null;
+  market_value: number;
+  isin: string | null;
+  code: string | null;
+  issuer: string | null;
+}
+
+export interface CasamentoNaEmenda {
+  nome_memoria: string;
+  chave_memoria: string;
+  /** Identidade que o XML dá ao ativo — passa a valer para o histórico inteiro. */
+  isin: string | null;
+  code: string | null;
+  issuer: string | null;
+  rotulo_xml: string;
+  /** Chave do ativo no XML — a que o histórico precisa passar a ter. */
+  chave_xml: string;
+  criterio: "codigo" | "quantidade" | "unico_da_classe";
+}
+
+export interface EmendaDeAtivos {
+  casados: CasamentoNaEmenda[];
+  /** Já tinham a mesma chave dos dois lados (ISIN informado no mapeamento). */
+  ja_identificados: string[];
+  sem_par_memoria: string[];
+  sem_par_xml: string[];
+}
+
+/** O que a importação de um XML fez com a memória do fundo — vai para a tela e para a auditoria. */
+export interface EmendaResultado extends EmendaDeAtivos {
+  /** A memória estava sem classe (ou numa classe provisória) e foi para a classe do XML. */
+  classe_movida: { de: string; para: string; carteiras: number; descartadas: number; outros_registros: number } | null;
+  /** Dia da memória comparado com o XML; null quando o XML não encosta na memória. */
+  data_memoria: string | null;
+  /** Variação da cota entre esse dia e o XML — salto grande denuncia método diferente. */
+  variacao_cota: number | null;
+}
+
+// ------------------------------------------------------------------- schemas
+
+export const zEmendaXml = z.object({
+  fund_cnpj: zCnpj,
+  class_key: z.string().trim().max(40),
+  position_date: zIsoDate,
+  /** Quantas classes deste fundo vieram no mesmo arquivo. */
+  classes_no_arquivo: z.number().int().min(1).max(100),
+});
+export type EmendaXmlInput = z.input<typeof zEmendaXml>;
+
+
+const ASSET_CLASSES = ["titpublico", "titprivado", "acoes", "cotas", "caixa", "imoveis", "swap", "termo", "opcoes", "futuro"] as const;
+const SEGMENTS = ["credito_privado", "titulos_publicos", "fundos", "renda_variavel", "imoveis", "caixa"] as const;
+
+export const zMapeamentoAtivo = z.object({
+  nome: zText(200),
+  asset_class: z.enum(ASSET_CLASSES),
+  segment: z.enum(SEGMENTS),
+  description: zText(300),
+  isin: zTextOpt(40),
+  code: zTextOpt(80),
+  issuer: z
+    .string()
+    .trim()
+    .regex(/^(\d{14})?$/, "CNPJ do fundo investido deve ter 14 dígitos")
+    .nullish()
+    .transform((v) => (v ? v : null)),
+  fora_da_carteira: z.boolean().optional(),
+});
+
+const zMemoriaPosicao = z.object({
+  nome: zText(200),
+  quantidade: zNumOpt,
+  pu: zNumOpt,
+  valor: zMoney,
+});
+
+const zMemoriaDia = z.object({
+  data: zIsoDate,
+  cota: zNum.positive("cota deve ser positiva"),
+  qtd_cotas: zNumOpt,
+  pl_liquido: zMoney,
+  pl_bruto: zMoneyOpt,
+  caixa: zMoney,
+  despesas_acumuladas: zMoneyOpt,
+  aplicacao: zMoneyOpt,
+  resgate: zMoneyOpt,
+  outras_classes: zMoneyOpt,
+  posicoes: z.array(zMemoriaPosicao).max(300, "no máximo 300 ativos por dia"),
+});
+
+/**
+ * "carteira" é a série com os ativos do fundo; "classe" é a de uma aba de classe,
+ * só com cota, quantidade e PL — conferida por cota × quantidade.
+ */
+export const zSerieMemoria = z.enum(["carteira", "classe"]);
+
+/** Tamanho do lote enviado por chamada — cabe folgado no limite da action. */
+export const DIAS_POR_LOTE = 120;
+
+/** Classe como o XML a chama (ISIN); vazio para fundo de classe única sem ISIN. */
+export const zClassKey = z.string().trim().max(40, "classe com mais de 40 caracteres");
+
+export const zLoteMemoria = z
+  .object({
+    fund_cnpj: zCnpj,
+    fund_name: zText(200),
+    class_key: zClassKey,
+    admin_name: zTextOpt(200),
+    manager_name: zTextOpt(200),
+    custodian_name: zTextOpt(200),
+    admin_cnpj: zTextOpt(20),
+    manager_cnpj: zTextOpt(20),
+    custodian_cnpj: zTextOpt(20),
+    fund_type_code: zTextOpt(10),
+    source_file: zTextOpt(300),
+    serie: zSerieMemoria.default("carteira"),
+    de: zIsoDate,
+    ate: zIsoDate,
+    // Aba de classe não tem ativo; a série com carteira sem classificação cai em
+    // `montarCarteira`, que recusa o dia com o nome do ativo que falta.
+    mapeamento: z.array(zMapeamentoAtivo).max(500),
+    dias: z.array(zMemoriaDia).min(1).max(DIAS_POR_LOTE, `no máximo ${DIAS_POR_LOTE} dias por lote`),
+  })
+  .refine((v) => v.de <= v.ate, "início do lote depois do fim")
+  .refine((v) => v.dias.every((d) => d.data >= v.de && d.data <= v.ate), "há dia fora do intervalo do lote");
+
+export type LoteMemoriaInput = z.input<typeof zLoteMemoria>;

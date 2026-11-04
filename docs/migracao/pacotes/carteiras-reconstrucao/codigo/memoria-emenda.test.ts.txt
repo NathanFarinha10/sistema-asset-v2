@@ -1,0 +1,169 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { casarAtivosNaEmenda, datasNaBorda } from "@/lib/memoria-calculo-helpers";
+import { descartarMovimentosDeEmenda, detectarMovimentacoes, type PosicaoDiaria } from "@/lib/asset-trades-helpers";
+import type { AtivoNaEmenda } from "@/lib/memoria-calculo-types";
+
+const ativo = (rotulo: string, asset_class: string, quantity: number | null, market_value: number, isin: string | null = null, code: string | null = null, issuer: string | null = null): AtivoNaEmenda => ({
+  chave: isin ?? code ?? issuer ?? rotulo, rotulo, asset_class, quantity, market_value, isin, code, issuer,
+});
+
+/** Último dia da memória do HIGH Multi e um XML fictício do dia seguinte. */
+const memoria = () => [
+  ativo("FII HIGH - Senior 5", "cotas", 660214.15491258, 68_173_872, null, "FII HIGH - Senior 5", "41778415000178"),
+  ativo("FIDC REAL INVESTOR", "cotas", 3070194.80094, 5_065_978, null, "FIDC REAL INVESTOR"),
+  ativo("VX SOBERANO FIRF", "cotas", 1683774.61372, 1_714_963, null, "VX SOBERANO FIRF"),
+  ativo("FIC FIM BLUE", "cotas", 1000, 3_000_000, "BR0F8XCTF009"),
+];
+const xml = () => [
+  ativo("BR0E33CTF091", "cotas", 660214.15491258, 68_214_000, "BR0E33CTF091", null, "41778415000178"),
+  ativo("BRRLINCTF001", "cotas", 3070194.80094, 5_068_100, "BRRLINCTF001", null, "40000000000100"),
+  ativo("BRVXSBCTF002", "cotas", 1700000, 1_733_000, "BRVXSBCTF002", null, "30000000000100"),
+  ativo("BR0F8XCTF009", "cotas", 1000, 3_001_000, "BR0F8XCTF009"),
+  ativo("Caixa (BRISIN)", "caixa", null, 100, "BRISIN"),
+];
+
+describe("casamento de ativos na emenda memória × XML", () => {
+  test("quantidade idêntica liga o ativo ao ISIN do XML", () => {
+    const e = casarAtivosNaEmenda(memoria(), xml());
+    const senior = e.casados.find((c) => c.nome_memoria === "FII HIGH - Senior 5");
+    assert.equal(senior?.isin, "BR0E33CTF091");
+    assert.equal(senior?.criterio, "quantidade");
+    assert.equal(e.casados.find((c) => c.nome_memoria === "FIDC REAL INVESTOR")?.isin, "BRRLINCTF001");
+  });
+
+  test("ativo com o ISIN já no mapeamento não precisa de casamento", () => {
+    assert.deepEqual(casarAtivosNaEmenda(memoria(), xml()).ja_identificados, ["FIC FIM BLUE"]);
+  });
+
+  test("quantidade que mudou entre os dois dias não casa por quantidade — e caixa nunca entra", () => {
+    const e = casarAtivosNaEmenda(memoria(), xml());
+    // VX Soberano teve aplicação no meio: sem quantidade igual, e há outras cotas
+    // do lado do XML, então a regra do único da classe também não se aplica.
+    assert.ok(e.sem_par_memoria.includes("VX SOBERANO FIRF"));
+    assert.ok(e.sem_par_xml.includes("BRVXSBCTF002"));
+    assert.ok(!e.sem_par_xml.includes("Caixa (BRISIN)"));
+  });
+
+  test("crédito casa pelo código CETIP mesmo com a pontuação do XML", () => {
+    const m = [ativo("CRI 21I0183215- Golden Laghetto", "titprivado", 9819, 6_554_660, null, "21I0183215"), ativo("CRI 21I0183216- Golden Laghetto", "titprivado", 7191, 4_729_439, null, "21I0183216")];
+    const x = [ativo("21I0183215-", "titprivado", 9819, 6_560_000, "BRFSECCRIH37", "21I0183215-"), ativo("21I0183216-", "titprivado", 7191, 4_730_000, "BRFSECCRIH45", "21I0183216-")];
+    const e = casarAtivosNaEmenda(m, x);
+    assert.deepEqual(e.casados.map((c) => [c.nome_memoria, c.isin, c.criterio]), [
+      ["CRI 21I0183215- Golden Laghetto", "BRFSECCRIH37", "codigo"],
+      ["CRI 21I0183216- Golden Laghetto", "BRFSECCRIH45", "codigo"],
+    ]);
+  });
+
+  test("lotes do mesmo papel no XML casam com a linha única da memória", () => {
+    const m = [ativo("CRI 22G0893940", "titprivado", 4700, 4_776_326, null, "22G0893940")];
+    const x = [
+      ativo("22G0893940", "titprivado", 2652, 2_698_342, "BRIMWLCRICW3", "22G0893940", "08769451000108"),
+      ativo("22G0893940", "titprivado", 2048, 2_083_787, "BRIMWLCRICW3", "22G0893940", "08769451000108"),
+    ];
+    const e = casarAtivosNaEmenda(m, x);
+    assert.equal(e.casados[0]?.isin, "BRIMWLCRICW3");
+    assert.deepEqual([e.sem_par_memoria, e.sem_par_xml], [[], []]);
+  });
+
+  test("mesmo código com ISINs diferentes não casa: são papéis diferentes", () => {
+    const m = [ativo("CRI X", "titprivado", 10, 1000, null, "22G0893940")];
+    const x = [ativo("A", "titprivado", 5, 500, "BRAAAACRI001", "22G0893940"), ativo("B", "titprivado", 5, 500, "BRBBBBCRI001", "22G0893940")];
+    assert.deepEqual(casarAtivosNaEmenda(m, x).casados, []);
+  });
+
+  test("duas posições com a mesma quantidade não casam: ambiguidade fica sem par", () => {
+    const m = [ativo("A", "cotas", 500, 500), ativo("B", "cotas", 500, 700)];
+    const x = [ativo("X1", "cotas", 500, 510, "BRX1"), ativo("X2", "cotas", 500, 690, "BRX2")];
+    const e = casarAtivosNaEmenda(m, x);
+    assert.deepEqual(e.casados, []);
+    assert.deepEqual(e.sem_par_memoria, ["A", "B"]);
+  });
+
+  test("o imóvel de um FII de um imóvel só casa como único da classe, se o valor bate", () => {
+    const m = [ativo("Imóvel - Brookfield Towers", "imoveis", 1, 101_200_000, null, "Imóvel - Brookfield Towers")];
+    const ok = casarAtivosNaEmenda(m, [ativo("EDIFICIO BROOKFIELD", "imoveis", 7000, 101_900_000, null, "IMOV01")]);
+    assert.equal(ok.casados[0]?.criterio, "unico_da_classe");
+    assert.equal(ok.casados[0]?.code, "IMOV01");
+    // Imóvel do XML sem ISIN nem código: a chave é a descrição, e ela vira o código do histórico.
+    const soDescricao = casarAtivosNaEmenda(m, [ativo("EDIFICIO TESTE — SAO PAULO/SP", "imoveis", null, 101_500_000)]);
+    assert.equal(soDescricao.casados[0]?.code, "EDIFICIO TESTE — SAO PAULO/SP");
+    assert.equal(soDescricao.casados[0]?.chave_xml, "EDIFICIO TESTE — SAO PAULO/SP");
+    const longe = casarAtivosNaEmenda(m, [ativo("OUTRO IMOVEL", "imoveis", 1, 60_000_000, null, "IMOV02")]);
+    assert.deepEqual(longe.casados, []);
+  });
+
+  test("compromissada nunca casa: não é o mesmo ativo de um dia para o outro", () => {
+    const e = casarAtivosNaEmenda(
+      [ativo("Operações Compromissadas", "titpublico", 1, 66_517, null, "Operações Compromissadas")],
+      [ativo("760199 (compromissada)", "titpublico", 34, 66_600, "BRSTNCNTF1P8", "760199")],
+    );
+    assert.deepEqual(e.casados, []);
+    assert.deepEqual([e.sem_par_memoria, e.sem_par_xml], [[], []]);
+  });
+
+  test("cota listada casa com cota de fundo pela quantidade (a memória pode ter classificado diferente)", () => {
+    const e = casarAtivosNaEmenda([ativo("HGIC11", "cotas", 10201, 598_000, null, "HGIC11")], [ativo("HGIC11", "acoes", 10201, 598_492, "BRHGICCTF009", "HGIC11")]);
+    // mesma chave pelo código? não: a do XML é o ISIN. Casa pela quantidade.
+    assert.equal(e.casados[0]?.isin, "BRHGICCTF009");
+  });
+});
+
+describe("bordas entre memória e XML", () => {
+  test("um trecho de XML no meio da memória tem duas bordas", () => {
+    const serie = [
+      { date: "2026-05-28", origin: "memoria" }, { date: "2026-05-29", origin: "memoria" },
+      { date: "2026-06-01", origin: "xml" }, { date: "2026-06-02", origin: "xml" }, { date: "2026-06-29", origin: "xml" },
+      { date: "2026-06-30", origin: "memoria" },
+    ];
+    assert.deepEqual(datasNaBorda(serie), ["2026-06-01", "2026-06-29"]);
+  });
+
+  test("XML sem memória por perto não é borda", () => {
+    assert.deepEqual(datasNaBorda([{ date: "2026-06-01", origin: "xml" }, { date: "2026-06-02", origin: "xml" }]), []);
+  });
+});
+
+describe("movimentação na troca de origem", () => {
+  const dia = (date: string, quantity: number | null, origin: string): PosicaoDiaria => ({ date, quantity, unit_price: 1, origin });
+
+  test("ativo que some no último dia da memória não é venda", () => {
+    const serie = [dia("2026-09-22", 100, "memoria"), dia("2026-09-23", 100, "memoria"), dia("2026-09-29", null, "xml")];
+    const mov = detectarMovimentacoes(serie);
+    assert.equal(mov.length, 2); // entrada no início e a "saída" na emenda
+    assert.deepEqual(descartarMovimentosDeEmenda(serie, mov).map((m) => m.tipo), ["entrada"]);
+  });
+
+  test("ativo que aparece no primeiro XML não é compra", () => {
+    const serie = [dia("2026-09-23", null, "memoria"), dia("2026-09-29", 50, "xml"), dia("2026-09-30", 50, "xml")];
+    assert.deepEqual(descartarMovimentosDeEmenda(serie, detectarMovimentacoes(serie)), []);
+  });
+
+  test("ativo presente dos dois lados mantém o movimento real da emenda", () => {
+    const serie = [dia("2026-09-23", 100, "memoria"), dia("2026-09-29", 80, "xml")];
+    const r = descartarMovimentosDeEmenda(serie, detectarMovimentacoes(serie));
+    assert.deepEqual(r.map((m) => [m.date, m.tipo, m.quantity_delta]), [["2026-09-23", "entrada", 100], ["2026-09-29", "reducao", -20]]);
+  });
+
+  test("na troca de origem, diferença de arredondamento na quantidade não é negócio", () => {
+    const serie = [dia("2026-05-29", 543522.83355679, "memoria"), dia("2026-06-01", 543522.84152744, "xml"), dia("2026-06-03", 542742.84152744, "xml")];
+    const r = descartarMovimentosDeEmenda(serie, detectarMovimentacoes(serie));
+    assert.deepEqual(r.map((m) => [m.date, m.tipo]), [["2026-05-29", "entrada"], ["2026-06-03", "reducao"]]);
+  });
+
+  test("na troca de origem, quantidade em outra unidade com o valor parado não é negócio", () => {
+    // HIGH Desenvolvimento no FII HIGH: 75.998.000 × 1,78010 na memória, 65.642.000 × 2,06094 no XML.
+    const serie: PosicaoDiaria[] = [
+      { date: "2026-04-30", quantity: 75_998_000, unit_price: 135_284_000 / 75_998_000, origin: "memoria" },
+      { date: "2026-05-04", quantity: 65_642_000, unit_price: 135_284_000.3 / 65_642_000, origin: "xml" },
+      { date: "2026-05-05", quantity: 70_000_000, unit_price: 135_284_000.3 / 65_642_000, origin: "xml" },
+    ];
+    const r = descartarMovimentosDeEmenda(serie, detectarMovimentacoes(serie));
+    assert.deepEqual(r.map((m) => [m.date, m.tipo]), [["2026-04-30", "entrada"], ["2026-05-05", "aumento"]]);
+  });
+
+  test("fora da emenda nada muda: venda total entre dois XML continua venda", () => {
+    const serie = [dia("2026-10-01", 100, "xml"), dia("2026-10-02", null, "xml")];
+    assert.equal(descartarMovimentosDeEmenda(serie, detectarMovimentacoes(serie)).length, 2);
+  });
+});

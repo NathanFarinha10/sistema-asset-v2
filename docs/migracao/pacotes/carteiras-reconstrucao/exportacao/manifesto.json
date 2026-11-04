@@ -1,0 +1,97 @@
+{
+  "formato": "sistema-asset.carteiras",
+  "versao": 1,
+  "gerado_em": "2026-11-04T18:32:51.322Z",
+  "arquivos": [
+    {
+      "arquivo": "carteiras/20132453000189.jsonl",
+      "bytes": 5930675,
+      "linhas": 2338,
+      "sha256": "f83df9785034ded8e2156bbd0f4c3d9cf05e0bb5a49ecd34a557d9d0724be150"
+    },
+    {
+      "arquivo": "carteiras/22922145000182.jsonl",
+      "bytes": 6652870,
+      "linhas": 1882,
+      "sha256": "e1a5fcc1afb597a07e828bdd89b770c8e0d3035a89db74f984776f552b23939b"
+    },
+    {
+      "arquivo": "carteiras/38456508000171.jsonl",
+      "bytes": 16331679,
+      "linhas": 1391,
+      "sha256": "50e3bc37727a52821ad19d3d9d8217743f7bd23065ae404b2be7e408485b6bc7"
+    },
+    {
+      "arquivo": "carteiras/40343867000164.jsonl",
+      "bytes": 4038634,
+      "linhas": 1094,
+      "sha256": "45ec4a18ca3c3f00821a55c8e614f721405a0457a11023745407e9fcec614477"
+    },
+    {
+      "arquivo": "carteiras/41778415000178.jsonl",
+      "bytes": 4551421,
+      "linhas": 2883,
+      "sha256": "d52d16908f7010686136c14ba2670c61528c0d7f5fdbf2fc23cafcc27a778b53"
+    },
+    {
+      "arquivo": "carteiras/43049803000143.jsonl",
+      "bytes": 8657135,
+      "linhas": 322,
+      "sha256": "6484331f9a36b2fdc5b52420caead8441417a8e921efb9f56fa162511bc99d6f"
+    },
+    {
+      "arquivo": "carteiras/43961015000129.jsonl",
+      "bytes": 11076120,
+      "linhas": 1152,
+      "sha256": "3a07c05b8d053b253df72e6e8eef166a11f124c87c951187b78a783f96a29eb7"
+    },
+    {
+      "arquivo": "carteiras/53866872000101.jsonl",
+      "bytes": 3497550,
+      "linhas": 319,
+      "sha256": "b1866d4b2d631e2781981fff62463edc5783a16d6555750801c5816d9ef3e524"
+    },
+    {
+      "arquivo": "carteiras/57620020000182.jsonl",
+      "bytes": 4297695,
+      "linhas": 469,
+      "sha256": "a488a806693a51125d03b39e4f66a99a839e6a9bd99bb36135a056928ec737bc"
+    },
+    {
+      "arquivo": "carteiras/66940344000199.jsonl",
+      "bytes": 1499617,
+      "linhas": 83,
+      "sha256": "c3b53c42c52342c4aab5de56be08927b7dc237ab9b6f8aa82e1be2c8dc342b08"
+    },
+    {
+      "arquivo": "correcoes.jsonl",
+      "bytes": 1520,
+      "linhas": 5,
+      "sha256": "3e8b9686d570aba54aea6946f862fabca3e04aa870ed4f8ef24e889f8b0ead0d"
+    },
+    {
+      "arquivo": "correcoes-historico.jsonl",
+      "bytes": 1471,
+      "linhas": 6,
+      "sha256": "cf4d21438166fb176e479666fdaa8561aa4794cf383eed22b67543bb362fa8a0"
+    },
+    {
+      "arquivo": "eventos-cota.jsonl",
+      "bytes": 34269,
+      "linhas": 88,
+      "sha256": "6e291877fae44c8a975108495d8f19084b38b0d57ee2bbd94d9057dd529ea04a"
+    },
+    {
+      "arquivo": "auditoria.jsonl",
+      "bytes": 254135,
+      "linhas": 1315,
+      "sha256": "92d4be9e83d6e63c1e6633bf5466772d1b48e1ffad59a3e958cf3ee567dfe5d9"
+    },
+    {
+      "arquivo": "resumo.json",
+      "bytes": 17851,
+      "linhas": 744,
+      "sha256": "c8a24f074c68f4b9974db2dda875a696724e07787847bc14fb143aa706df25d3"
+    }
+  ]
+}

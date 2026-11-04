@@ -1,0 +1,199 @@
+import type { Request, RequestHandler } from 'express';
+
+import { areaLabel } from '@shared/domain/areas';
+import { isOverdue } from '@shared/domain/calendar';
+
+import type { QueueItemRow } from '../repositories/queueRepository';
+import {
+  PRIORITY_FROM_PT,
+  type ActionBody,
+  type CreateItemBody,
+  type ListItemsQuery,
+} from '../schemas/queueSchemas';
+import { queueService } from '../services/queueService';
+import { PENDENCY_KINDS, type PendencyKind } from '../types/dataPendency.types';
+import { PRIORITY_LABELS, QUEUE_STATUS_LABELS } from '../types/queue.types';
+import { daysSince, type QueueAction, type QueueActor } from '../utils/queueRules';
+
+const day = (date: Date | null): string | null => (date ? date.toISOString().slice(0, 10) : null);
+
+const actorOf = (req: Request): QueueActor => ({
+  userId: req.auth?.userId ?? '',
+  permissions: req.auth?.permissions ?? [],
+  areas: [],
+});
+
+const resolvedAt = (kind: string) =>
+  kind in PENDENCY_KINDS ? PENDENCY_KINDS[kind as PendencyKind].resolvedAt : null;
+
+const toItem = (row: QueueItemRow, now: Date) => ({
+  id: row.id,
+  origem: row.origin,
+  tipo: row.kind,
+  titulo: row.title,
+  descricao: row.description,
+  area: row.areaSlug,
+  area_nome: row.areaSlug ? areaLabel(row.areaSlug) : null,
+  responsavel: row.assignee ? { id: row.assignee.id, nome: row.assignee.name } : null,
+  situacao: QUEUE_STATUS_LABELS[row.status],
+  prioridade: PRIORITY_LABELS[row.priority],
+  prazo: day(row.dueDate),
+  atrasado:
+    ['OPEN', 'IN_PROGRESS', 'WAITING'].includes(row.status) && isOverdue(day(row.dueDate), now),
+  na_fila_desde: row.queuedAt?.toISOString() ?? null,
+  puxado_em: row.claimedAt?.toISOString() ?? null,
+  espera_dias: row.assigneeId ? null : daysSince(row.queuedAt, now),
+  assunto: { tipo: row.subjectType, id: row.subjectId, rotulo: row.subjectLabel },
+  fundo_id: row.fundId,
+  detalhes: row.details,
+  onde_resolver: resolvedAt(row.kind),
+  criado_em: row.createdAt.toISOString(),
+  fechado_em: row.closedAt?.toISOString() ?? null,
+});
+
+const ACTION_FROM_PT = (body: ActionBody): QueueAction => {
+  const comment = body.comentario ?? '';
+  switch (body.acao) {
+    case 'puxar':
+      return { type: 'claim' };
+    case 'devolver':
+      return { type: 'release', comment };
+    case 'aguardar':
+      return { type: 'wait', comment };
+    case 'retomar':
+      return { type: 'resume' };
+    case 'resolver':
+      return { type: 'resolve', comment };
+    case 'cancelar':
+      return { type: 'cancel', comment };
+    case 'reabrir':
+      return { type: 'reopen', comment };
+    case 'mover':
+      return { type: 'move', areaSlug: body.area ?? '', comment };
+    case 'comentar':
+      return { type: 'comment', comment };
+  }
+};
+
+const toDetail = async (id: string, now: Date) => {
+  const item = await queueService.detail(id);
+  return {
+    ...toItem(item, now),
+    referencia: item.sourceRef,
+    eventos: item.events.map((event) => ({
+      tipo: event.kind,
+      de: event.fromValue,
+      para: event.toValue,
+      comentario: event.comment,
+      por: event.actor ? { id: event.actor.id, nome: event.actor.name } : null,
+      em: event.at.toISOString(),
+    })),
+  };
+};
+
+export const listItems: RequestHandler = async (req, res, next) => {
+  try {
+    const query = req.query as unknown as ListItemsQuery;
+    const now = new Date();
+    const result = await queueService.list({
+      view: query.visao,
+      area: query.area,
+      pendencies: query.pendencias,
+      kind: query.tipo,
+      fundId: query.fundo,
+      userId: req.auth?.userId ?? '',
+    });
+    res.json({
+      itens: result.items.map((row) => toItem(row, now)),
+      hoje: result.today,
+      limite: result.limit,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getSummary: RequestHandler = async (_req, res, next) => {
+  try {
+    const now = new Date();
+    const summary = await queueService.summary(now);
+    res.json({
+      filas: summary.map((area) => ({
+        area: area.area,
+        nome: areaLabel(area.area),
+        na_fila: area.inQueue.length,
+        com_alguem: area.withSomeone.length,
+        atrasados: area.overdue,
+        espera_max_dias: area.maxWaitDays,
+        espera_media_dias:
+          area.avgWaitDays === null ? null : Math.round(area.avgWaitDays * 10) / 10,
+        proximos: area.inQueue.slice(0, 5).map((state) => toItem(state.row, now)),
+      })),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getItem: RequestHandler<{ id: string }> = async (req, res, next) => {
+  try {
+    res.json({ item: await toDetail(req.params.id, new Date()) });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const createItem: RequestHandler = async (req, res, next) => {
+  try {
+    const body = req.body as CreateItemBody;
+    const now = new Date();
+    const created = await queueService.create(
+      {
+        title: body.titulo,
+        description: body.descricao ?? null,
+        areaSlug: body.area ?? null,
+        priority: PRIORITY_FROM_PT[body.prioridade],
+        dueDate: body.prazo ?? null,
+        fundId: body.fundo_id ?? null,
+      },
+      actorOf(req),
+      now,
+    );
+    res.status(201).json({ item: await toDetail(created.id, now) });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const actOnItem: RequestHandler<{ id: string }> = async (req, res, next) => {
+  try {
+    const now = new Date();
+    await queueService.act(
+      req.params.id,
+      ACTION_FROM_PT(req.body as ActionBody),
+      actorOf(req),
+      now,
+    );
+    res.json({ item: await toDetail(req.params.id, now) });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const syncIngestion: RequestHandler = async (req, res, next) => {
+  try {
+    const result = await queueService.syncIngestion(new Date(), {
+      evento: 'sincronizacao_manual',
+      por: req.auth?.userId ?? null,
+    });
+    res.json({
+      sincronizacao: {
+        abertos: result.created,
+        mantidos: result.reencountered,
+        fechados: result.closed,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};

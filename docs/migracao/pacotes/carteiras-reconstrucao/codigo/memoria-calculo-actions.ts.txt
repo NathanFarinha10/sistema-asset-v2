@@ -1,0 +1,548 @@
+"use server";
+
+import { randomUUID } from "node:crypto";
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { assertCapability } from "@/lib/usuarios-actions";
+import { logAudit } from "@/lib/audit";
+import { AppError, ERROR_CODES, errorMessage } from "@/lib/errors";
+import { parseOrThrow, zCnpj } from "@/lib/validation";
+import { sincronizarCadastro } from "@/lib/ativos-sync";
+import {
+  casarAtivosNaEmenda, classeProvisoriaQueCasa, conferirDia, conferirDiaDeClasse, datasNaBorda, ehChaveProvisoria, montarCarteira,
+} from "@/lib/memoria-calculo-helpers";
+import { assetIdKey } from "@/lib/carteiras-helpers";
+import {
+  zClassKey,
+  zEmendaXml,
+  zLoteMemoria,
+  type AtivoNaEmenda,
+  type ClasseDoFundo,
+  type EmendaDeAtivos,
+  type EmendaResultado,
+  type EmendaXmlInput,
+  type FundoConhecido,
+  type LoteMemoriaInput,
+  type MapeamentoAtivo,
+  type MemoriaContexto,
+  type PontoDeClasse,
+  type ResultadoLote,
+} from "@/lib/memoria-calculo-types";
+import type { AnbimaAssetClass } from "@/lib/anbima-types";
+import type { PortfolioSegment } from "@/lib/carteiras-types";
+
+const isoDate = (d: Date): string => d.toISOString().slice(0, 10);
+const dateFromIso = (s: string): Date => new Date(`${s}T00:00:00.000Z`);
+
+/**
+ * O que o sistema já tem do fundo: as classes, as datas que a memória não pode
+ * ocupar e o mapeamento da importação anterior.
+ *
+ * O mapeamento não tem tabela própria: ele fica gravado nas posições que a
+ * memória criou (`raw.nome_memoria`), e a importação seguinte o lê de volta. A
+ * última classificação de cada nome é a que vale.
+ */
+export async function fetchMemoriaContexto(cnpj: string): Promise<MemoriaContexto> {
+  const fundCnpj = parseOrThrow(zCnpj, cnpj, "Memória de cálculo");
+
+  const [snaps, anteriores, fundos] = await Promise.all([
+    prisma.portfolioSnapshot.findMany({
+      where: { fundCnpj },
+      orderBy: { positionDate: "desc" },
+      select: { classKey: true, isin: true, fundName: true, positionDate: true, origin: true, netWorth: true, quotaValue: true },
+    }),
+    prisma.$queryRaw<
+      { nome: string; asset_class: string; segment: string; description: string; isin: string | null; code: string | null; issuer: string | null }[]
+    >`
+      select distinct on (p.raw->>'nome_memoria')
+        p.raw->>'nome_memoria' as nome, p.asset_class, p.segment, p.description, p.isin, p.code, p.issuer
+      from portfolio_positions p
+      join portfolio_snapshots s on s.id = p.snapshot_id
+      where s.fund_cnpj = ${fundCnpj} and s.origin = 'memoria' and p.raw->>'linha' = 'ativo'
+      order by p.raw->>'nome_memoria', s.position_date desc`,
+    // Nome do cadastro quando há (é o que o sistema mostra), e o período com carteira:
+    // o "FIDC HIGH" de hoje não é o fundo que o HIGH Multi tinha em 2024.
+    prisma.$queryRaw<FundoConhecido[]>`
+      select s.fund_cnpj as cnpj,
+             coalesce(nullif(trim(fi.fund_name), ''), (array_agg(s.fund_name order by s.position_date desc))[1]) as nome,
+             min(s.position_date)::text as primeira, max(s.position_date)::text as ultima
+      from portfolio_snapshots s
+      left join fund_infos fi on fi.fund_cnpj = s.fund_cnpj
+      group by s.fund_cnpj, fi.fund_name
+      order by 2`,
+  ]);
+  const cadastro = await prisma.fundInfo.findUnique({ where: { fundCnpj }, select: { fundName: true } });
+
+  const classes = new Map<string, ClasseDoFundo>();
+  const ocupadas: Record<string, string[]> = {};
+  // Cota e PL dos dias oficiais: é por eles que a aba de classe da memória
+  // reconhece a classe do sistema que é a dela.
+  const pontos_oficiais: Record<string, PontoDeClasse[]> = {};
+  const pontos_memoria: Record<string, PontoDeClasse[]> = {};
+  for (const s of snaps) {
+    const c = classes.get(s.classKey) ?? { class_key: s.classKey, fund_name: s.fundName, isin: s.isin, xml: 0, manual: 0, memoria: 0 };
+    if (s.origin === "memoria") c.memoria += 1;
+    else if (s.origin === "manual") c.manual += 1;
+    else c.xml += 1;
+    classes.set(s.classKey, c);
+    if (s.origin !== "memoria") (ocupadas[s.classKey] ??= []).push(isoDate(s.positionDate));
+    const pl = s.netWorth == null ? null : Number(s.netWorth);
+    const cota = s.quotaValue == null ? null : Number(s.quotaValue);
+    const lista = ((s.origin === "memoria" ? pontos_memoria : pontos_oficiais)[s.classKey] ??= []);
+    if (pl != null && cota != null && lista.length < 60) lista.push({ data: isoDate(s.positionDate), pl, cota });
+  }
+
+  const mapeamento: MapeamentoAtivo[] = anteriores.map((a) => ({
+    nome: a.nome,
+    asset_class: a.asset_class as AnbimaAssetClass,
+    segment: a.segment as PortfolioSegment,
+    description: a.description,
+    isin: a.isin,
+    code: a.code,
+    issuer: a.issuer,
+  }));
+
+  return {
+    classes: [...classes.values()],
+    ocupadas,
+    mapeamento,
+    fundos: fundos.filter((f) => f.cnpj !== fundCnpj),
+    nome_cadastro: cadastro?.fundName?.trim() || null,
+    pontos_oficiais,
+    pontos_memoria,
+  };
+}
+
+const ehIsin = (k: string) => /^BR[0-9A-Z]{10}$/.test(k);
+
+/**
+ * Grava um lote de dias da memória como carteiras com `origin = "memoria"`.
+ *
+ * Três regras:
+ * - **XML e carteira manual prevalecem.** Dia que já tem uma das duas é pulado:
+ *   o arquivo do administrador é o número oficial, e a manual é decisão de
+ *   alguém. A memória preenche o que falta.
+ * - **Reimportar substitui só o que a memória gravou**, no intervalo inteiro do
+ *   lote — e leva junto as movimentações detectadas naqueles dias, que são
+ *   derivadas das carteiras apagadas (a mesma regra de `deleteSnapshot`).
+ * - **Dia que não concilia entra marcado**, como no XML. Recusar apagaria o
+ *   histórico justamente onde ele precisa ser olhado.
+ *
+ * Cada lote é uma transação; lotes são independentes porque cada dia é uma
+ * carteira completa. Uma importação interrompida deixa dias inteiros gravados e
+ * se completa rodando de novo.
+ */
+export async function importarLoteMemoria(input: LoteMemoriaInput): Promise<ResultadoLote> {
+  const me = await assertCapability("import_portfolio");
+  const v = parseOrThrow(zLoteMemoria, input, "Memória de cálculo");
+
+  const hoje = new Date().toISOString().slice(0, 10);
+  if (v.ate > hoje) throw new AppError(ERROR_CODES.VALIDATION, `O lote vai até ${v.ate}, depois de hoje — a memória só entra com dia realizado.`);
+
+  // Tudo é montado antes de abrir a transação: um ativo sem classificação
+  // derruba o lote inteiro sem ter tocado no banco.
+  const conferir = v.serie === "classe" ? conferirDiaDeClasse : conferirDia;
+  const dias = (() => {
+    try {
+      return v.dias.map((d) => ({ dia: d, carteira: montarCarteira(d, v.mapeamento), conf: conferir(d) }));
+    } catch (e) {
+      throw new AppError(ERROR_CODES.VALIDATION, e instanceof Error ? e.message : "Mapeamento incompleto.");
+    }
+  })();
+
+  const de = dateFromIso(v.de);
+  const ate = dateFromIso(v.ate);
+  const intervalo = { gte: de, lte: ate };
+
+  const ocupadas = await prisma.portfolioSnapshot.findMany({
+    where: { fundCnpj: v.fund_cnpj, classKey: v.class_key, origin: { not: "memoria" }, positionDate: intervalo },
+    select: { positionDate: true },
+  });
+  const datasOcupadas = new Set(ocupadas.map((o) => isoDate(o.positionDate)));
+
+  // Fundo que já tem carteira do administrador: tipo, prestadores e ISIN vêm do
+  // arquivo oficial. A memória costuma ir além do último XML, e a lista de fundos
+  // lê a identidade da carteira mais recente — sem isto, o FII BTowers perderia o
+  // tipo e o administrador na tela só por ter histórico importado.
+  const identidade = { classKey: true, isin: true, fundTypeCode: true, adminName: true, adminCnpj: true, managerName: true, managerCnpj: true, custodianName: true, custodianCnpj: true } as const;
+  const oficial =
+    (await prisma.portfolioSnapshot.findFirst({
+      where: { fundCnpj: v.fund_cnpj, classKey: v.class_key, origin: { not: "memoria" } },
+      orderBy: { positionDate: "desc" },
+      select: identidade,
+    })) ??
+    (await prisma.portfolioSnapshot.findFirst({
+      where: { fundCnpj: v.fund_cnpj, origin: { not: "memoria" } },
+      orderBy: { positionDate: "desc" },
+      select: identidade,
+    }));
+  const gravar = dias.filter((d) => !datasOcupadas.has(d.dia.data));
+  const pulados = dias.filter((d) => datasOcupadas.has(d.dia.data)).map((d) => d.dia.data);
+
+  const snapshots: Prisma.PortfolioSnapshotCreateManyInput[] = gravar.map(({ dia, carteira, conf }) => ({
+    id: randomUUID(),
+    fundCnpj: v.fund_cnpj,
+    fundName: v.fund_name,
+    // Classe provisória ("MEMORIA-SENIOR-V") não é ISIN e não pode aparecer como um.
+    isin: (oficial?.classKey === v.class_key ? oficial.isin : null) ?? (ehIsin(v.class_key) ? v.class_key : null),
+    classKey: v.class_key,
+    positionDate: dateFromIso(dia.data),
+    fundTypeCode: oficial?.fundTypeCode ?? v.fund_type_code,
+    adminName: oficial?.adminName ?? v.admin_name,
+    adminCnpj: oficial?.adminCnpj ?? v.admin_cnpj,
+    managerName: oficial?.managerName ?? v.manager_name,
+    managerCnpj: oficial?.managerCnpj ?? v.manager_cnpj,
+    custodianName: oficial?.custodianName ?? v.custodian_name,
+    custodianCnpj: oficial?.custodianCnpj ?? v.custodian_cnpj,
+    quotaValue: dia.cota,
+    quotaQuantity: dia.qtd_cotas,
+    netWorth: dia.pl_liquido,
+    assetsValue: carteira.total_ativos,
+    receivableValue: carteira.receivable_value,
+    payableValue: carteira.payable_value,
+    generator: "Sistema Asset · memória de cálculo",
+    sourceFile: v.source_file,
+    origin: "memoria",
+    reconciled: conf.conciliada,
+    importedBy: me.id,
+  }));
+
+  const positions: Prisma.PortfolioPositionCreateManyInput[] = gravar.flatMap(({ carteira }, i) =>
+    carteira.posicoes.map((p, j) => ({
+      snapshotId: snapshots[i].id as string,
+      assetClass: p.asset_class,
+      segment: p.segment,
+      code: p.code,
+      isin: p.isin,
+      description: p.description,
+      issuer: p.issuer,
+      quantity: p.quantity,
+      unitPrice: p.unit_price,
+      marketValue: p.market_value,
+      operation: p.operation,
+      notional: Math.abs(p.market_value),
+      position: j,
+      // Sem XML por trás, o `raw` é o rastro da linha: de que bloco da memória
+      // ela veio. É também daqui que a próxima importação lê o mapeamento.
+      raw: {
+        origem: "memoria",
+        linha: p.linha,
+        nome_memoria: p.nome_memoria,
+        arquivo: v.source_file,
+      } as Prisma.InputJsonValue,
+    })),
+  );
+
+  const substituidos = await prisma.$transaction(
+    async (tx) => {
+      const antigos = await tx.portfolioSnapshot.findMany({
+        where: { fundCnpj: v.fund_cnpj, classKey: v.class_key, origin: "memoria", positionDate: intervalo },
+        select: { id: true, positionDate: true },
+      });
+      if (antigos.length) {
+        await tx.portfolioSnapshot.deleteMany({ where: { id: { in: antigos.map((a) => a.id) } } });
+        // Só as da classe: num fundo com uma aba por classe, importar a Senior V
+        // não pode apagar as movimentações da carteira da subordinada no mesmo dia.
+        await tx.assetTrade.deleteMany({
+          where: { fundCnpj: v.fund_cnpj, classKey: v.class_key, source: "detectado", tradeDate: { in: antigos.map((a) => a.positionDate) } },
+        });
+      }
+      if (snapshots.length) await tx.portfolioSnapshot.createMany({ data: snapshots });
+      if (positions.length) await tx.portfolioPosition.createMany({ data: positions });
+      return antigos.length;
+    },
+    { timeout: 60000 },
+  );
+
+  const naoConciliados = gravar.filter((d) => !d.conf.conciliada).length;
+  await logAudit(
+    "portfolio_memoria",
+    v.fund_cnpj,
+    `${v.fund_name} · memória de cálculo de ${v.de} a ${v.ate} · ${gravar.length} dia(s)` +
+      (substituidos ? ` · substituiu ${substituidos}` : "") +
+      (pulados.length ? ` · ${pulados.length} dia(s) com XML ou manual preservado(s)` : "") +
+      (naoConciliados ? ` · ${naoConciliados} sem conciliar` : ""),
+  );
+
+  return { gravados: gravar.length, pulados, substituidos, nao_conciliados: naoConciliados };
+}
+
+/**
+ * Emenda da memória com o XML — roda dentro da importação de cada XML.
+ *
+ * Dois ajustes, e só quando não há ambiguidade:
+ *
+ * 1. **Classe.** Memória gravada sem classe (a planilha não traz o ISIN) vai para
+ *    a classe do primeiro XML, desde que o fundo tenha uma classe só: o arquivo
+ *    trouxe uma, o sistema não conhece outra de XML e a memória ainda não está em
+ *    classe nenhuma. Sem isso, histórico e dia a dia virariam duas classes do
+ *    mesmo fundo. Dia que já tem XML na classe de destino fica com o XML. Os
+ *    registros por classe que ainda não existem no destino (demonstrações,
+ *    cotistas, resgates, ficha da classe) vão junto.
+ * 2. **Ativos.** O XML que encosta na memória (a carteira anterior ou a seguinte
+ *    da classe é da memória) tem seus ativos casados com os do dia da memória
+ *    (`casarAtivosNaEmenda`), e a identidade do XML — ISIN, código, fundo
+ *    investido — passa a valer para o histórico inteiro do ativo. As
+ *    movimentações detectadas com a chave antiga saem; a detecção, que roda em
+ *    seguida, as refaz na chave nova.
+ *
+ * Fundo sem memória sai na primeira consulta, sem custo para a importação comum.
+ */
+export async function emendarMemoriaComXml(input: EmendaXmlInput): Promise<EmendaResultado | null> {
+  await assertCapability("import_portfolio");
+  const v = parseOrThrow(zEmendaXml, input, "Emenda da memória com o XML");
+  const fundCnpj = v.fund_cnpj;
+  const classe = v.class_key;
+  const data = dateFromIso(v.position_date);
+
+  const temMemoria = await prisma.portfolioSnapshot.count({ where: { fundCnpj, origin: "memoria" } });
+  if (!temMemoria) return null;
+
+  // ------------------------------------------------------------ 1. classe
+  let classe_movida: EmendaResultado["classe_movida"] = null;
+  if (classe) {
+    const [semClasse, naClasse, outrasXml] = await Promise.all([
+      prisma.portfolioSnapshot.count({ where: { fundCnpj, classKey: "", origin: "memoria" } }),
+      prisma.portfolioSnapshot.count({ where: { fundCnpj, classKey: classe, origin: "memoria" } }),
+      prisma.portfolioSnapshot.count({ where: { fundCnpj, classKey: { notIn: ["", classe] }, origin: { not: "memoria" } } }),
+    ]);
+    if (v.classes_no_arquivo === 1 && semClasse > 0 && naClasse === 0 && outrasXml === 0) {
+      classe_movida = await moverClasseDaMemoria(fundCnpj, "", classe);
+    } else if (naClasse === 0) {
+      // Classe que a memória guardou com chave provisória (a aba "Senior V" sem
+      // ISIN conhecido): é esta se, no dia do XML, PL e cota batem com uma só delas.
+      const provisoria = await classeProvisoriaDoXml(fundCnpj, classe, data);
+      if (provisoria) classe_movida = await moverClasseDaMemoria(fundCnpj, provisoria, classe);
+    }
+  }
+
+  // ------------------------------------------------------------ 2. ativos
+  const ligacao = await ligarAtivosNaEmenda(fundCnpj, classe, data);
+  const vazio = { casados: [], ja_identificados: [], sem_par_memoria: [], sem_par_xml: [] };
+  if (!ligacao) {
+    if (classe_movida) await logAudit("portfolio_memoria", fundCnpj, `Memória movida para a classe ${classe} · ${classe_movida.carteiras} carteira(s)`);
+    return classe_movida ? { ...vazio, classe_movida, data_memoria: null, variacao_cota: null } : null;
+  }
+
+  const resultado: EmendaResultado = { ...ligacao, classe_movida };
+  await logAudit(
+    "portfolio_memoria",
+    fundCnpj,
+    `Emenda memória × XML em ${v.position_date}` +
+      (classe_movida ? ` · memória movida para ${classe} (${classe_movida.carteiras})` : "") +
+      descreverLigacao(ligacao),
+  );
+  return resultado;
+}
+
+/**
+ * Classe provisória da memória que é a classe `classe` do XML de `data`: a que
+ * tem, no mesmo dia, o mesmo PL e a mesma cota. Só olha classes que nunca tiveram
+ * XML nem manual — uma classe com arquivo oficial já é de outro ISIN.
+ */
+async function classeProvisoriaDoXml(fundCnpj: string, classe: string, data: Date): Promise<string | null> {
+  const doXml = await prisma.portfolioSnapshot.findUnique({
+    where: { fundCnpj_classKey_positionDate: { fundCnpj, classKey: classe, positionDate: data } },
+    select: { netWorth: true, quotaValue: true },
+  });
+  if (!doXml || doXml.netWorth == null || doXml.quotaValue == null) return null;
+  const [mesmoDia, comOficial] = await Promise.all([
+    prisma.portfolioSnapshot.findMany({
+      where: { fundCnpj, origin: "memoria", positionDate: data, classKey: { startsWith: "MEMORIA-" } },
+      select: { classKey: true, netWorth: true, quotaValue: true },
+    }),
+    prisma.portfolioSnapshot.findMany({ where: { fundCnpj, origin: { not: "memoria" } }, distinct: ["classKey"], select: { classKey: true } }),
+  ]);
+  const oficiais = new Set(comOficial.map((c) => c.classKey));
+  const dia = isoDate(data);
+  const candidatas = mesmoDia
+    .filter((s) => ehChaveProvisoria(s.classKey) && !oficiais.has(s.classKey) && s.netWorth != null && s.quotaValue != null)
+    .map((s) => ({ class_key: s.classKey, ponto: { data: dia, pl: Number(s.netWorth), cota: Number(s.quotaValue) } }));
+  return classeProvisoriaQueCasa(candidatas, { data: dia, pl: Number(doXml.netWorth), cota: Number(doXml.quotaValue) });
+}
+
+/**
+ * Leva a memória de uma classe (vazia ou provisória) para a classe do XML. Dia que
+ * já tem carteira no destino fica com a do destino; os registros por classe vão
+ * junto quando o destino ainda não tem nenhum, para não somar duas versões da
+ * mesma demonstração ou do mesmo cotista.
+ */
+async function moverClasseDaMemoria(fundCnpj: string, de: string, para: string): Promise<NonNullable<EmendaResultado["classe_movida"]>> {
+  return prisma.$transaction(
+    async (tx) => {
+      const noDestino = await tx.portfolioSnapshot.findMany({ where: { fundCnpj, classKey: para }, select: { positionDate: true } });
+      const datasDestino = noDestino.map((s) => s.positionDate);
+      const descartadas = datasDestino.length
+        ? (await tx.portfolioSnapshot.deleteMany({ where: { fundCnpj, classKey: de, origin: "memoria", positionDate: { in: datasDestino } } })).count
+        : 0;
+      const movidas = await tx.portfolioSnapshot.updateMany({
+        where: { fundCnpj, classKey: de, origin: "memoria" },
+        data: { classKey: para, isin: para },
+      });
+      // As movimentações detectadas eram da classe de origem; a detecção as refaz na nova.
+      await tx.assetTrade.deleteMany({ where: { fundCnpj, classKey: de, source: "detectado" } });
+
+      let outros = 0;
+      const mover = async (conta: () => Promise<number>, move: () => Promise<{ count: number }>) => {
+        if ((await conta()) === 0) outros += (await move()).count;
+      };
+      const onde = { fundCnpj, classKey: de };
+      const destino = { fundCnpj, classKey: para };
+      await mover(() => tx.fundClassInfo.count({ where: destino }), () => tx.fundClassInfo.updateMany({ where: onde, data: { classKey: para } }));
+      await mover(() => tx.statementAssignment.count({ where: destino }), () => tx.statementAssignment.updateMany({ where: onde, data: { classKey: para } }));
+      await mover(() => tx.statementEntry.count({ where: destino }), () => tx.statementEntry.updateMany({ where: onde, data: { classKey: para } }));
+      await mover(() => tx.cotistaMovimentacao.count({ where: destino }), () => tx.cotistaMovimentacao.updateMany({ where: onde, data: { classKey: para } }));
+      await mover(() => tx.fundRedemption.count({ where: destino }), () => tx.fundRedemption.updateMany({ where: onde, data: { classKey: para } }));
+      await mover(() => tx.fundQuotaEvent.count({ where: destino }), () => tx.fundQuotaEvent.updateMany({ where: onde, data: { classKey: para } }));
+
+      return { de, para, carteiras: movidas.count, descartadas, outros_registros: outros };
+    },
+    { timeout: 60000 },
+  );
+}
+
+const descreverLigacao = (e: EmendaDeAtivos) =>
+  ` · ${e.casados.length} ativo(s) casado(s)` +
+  (e.sem_par_memoria.length ? ` · sem par na memória: ${e.sem_par_memoria.join(", ")}` : "") +
+  (e.sem_par_xml.length ? ` · sem par no XML: ${e.sem_par_xml.join(", ")}` : "");
+
+/**
+ * Emenda contra XMLs que **já estavam** no sistema quando a memória chegou — o
+ * HGAG11 tem junho/2026 em XML no meio do período da memória. A emenda do XML
+ * roda quando o XML é importado; sem esta, a memória importada depois ficaria
+ * com as chaves dela antes e depois do trecho em XML, e o mesmo ativo seria três.
+ * Chamada pela tela ao fim da importação da memória, antes da detecção.
+ */
+export async function emendarMemoriaComXmlExistente(cnpj: string, classKey: string): Promise<EmendaResultado[]> {
+  const me = await assertCapability("import_portfolio");
+  const fundCnpj = parseOrThrow(zCnpj, cnpj, "Emenda da memória com o XML");
+  const classe = parseOrThrow(zClassKey, classKey, "Emenda da memória com o XML");
+
+  const serie = await prisma.portfolioSnapshot.findMany({
+    where: { fundCnpj, classKey: classe },
+    orderBy: { positionDate: "asc" },
+    select: { positionDate: true, origin: true },
+  });
+  const bordas = datasNaBorda(serie.map((s) => ({ date: isoDate(s.positionDate), origin: s.origin })));
+
+  // As movimentações dos dias de borda são refeitas pela detecção que roda em
+  // seguida: as de antes podem ter nascido da troca de chave ou do arredondamento
+  // entre as duas fontes, e a detecção só acrescenta — não apaga o que ficou velho.
+  if (bordas.length) {
+    await prisma.assetTrade.deleteMany({
+      where: { fundCnpj, classKey: classe, source: "detectado", tradeDate: { in: bordas.map(dateFromIso) } },
+    });
+  }
+
+  const resultados: EmendaResultado[] = [];
+  for (const d of bordas) {
+    const ligacao = await ligarAtivosNaEmenda(fundCnpj, classe, dateFromIso(d));
+    if (ligacao) resultados.push({ ...ligacao, classe_movida: null });
+  }
+  if (resultados.length) {
+    const casados = resultados.reduce((s, r) => s + r.casados.length, 0);
+    await logAudit("portfolio_memoria", fundCnpj, `Emenda da memória com ${bordas.length} XML(s) já importado(s)${classe ? ` · classe ${classe}` : ""} · ${casados} ativo(s) casado(s)`);
+  }
+
+  // Fim da importação da memória: papel novo entra no cadastro mestre (§29),
+  // depois da emenda, para que as chaves já sejam as do XML. Falhar aqui não
+  // desfaz a importação; o botão "Sincronizar com as carteiras" refaz.
+  try {
+    await sincronizarCadastro(me.id);
+  } catch (e) {
+    console.error("Cadastro de ativos não sincronizou após a memória:", errorMessage(e));
+  }
+  return resultados;
+}
+
+/**
+ * Casa os ativos do XML de `data` com os do dia vizinho da memória e grava a
+ * identidade do XML no histórico da memória. Devolve null quando o XML não
+ * encosta na memória.
+ */
+async function ligarAtivosNaEmenda(
+  fundCnpj: string,
+  classe: string,
+  data: Date,
+): Promise<(EmendaDeAtivos & { data_memoria: string; variacao_cota: number | null }) | null> {
+  const [anterior, seguinte] = await Promise.all([
+    prisma.portfolioSnapshot.findFirst({ where: { fundCnpj, classKey: classe, positionDate: { lt: data } }, orderBy: { positionDate: "desc" }, select: { id: true, origin: true, positionDate: true, quotaValue: true } }),
+    prisma.portfolioSnapshot.findFirst({ where: { fundCnpj, classKey: classe, positionDate: { gt: data } }, orderBy: { positionDate: "asc" }, select: { id: true, origin: true, positionDate: true, quotaValue: true } }),
+  ]);
+  const vizinha = anterior?.origin === "memoria" ? anterior : seguinte?.origin === "memoria" ? seguinte : null;
+  const doXml = await prisma.portfolioSnapshot.findUnique({
+    where: { fundCnpj_classKey_positionDate: { fundCnpj, classKey: classe, positionDate: data } },
+    select: { id: true, quotaValue: true, origin: true },
+  });
+  if (!vizinha || !doXml || doXml.origin === "memoria") return null;
+
+  const [posMemoria, posXml] = await Promise.all([
+    prisma.portfolioPosition.findMany({ where: { snapshotId: vizinha.id }, select: { assetClass: true, quantity: true, marketValue: true, isin: true, code: true, issuer: true, description: true, raw: true } }),
+    prisma.portfolioPosition.findMany({ where: { snapshotId: doXml.id }, select: { assetClass: true, quantity: true, marketValue: true, isin: true, code: true, issuer: true, description: true } }),
+  ]);
+  const paraEmenda = (p: { assetClass: string; quantity: Prisma.Decimal | null; marketValue: Prisma.Decimal; isin: string | null; code: string | null; issuer: string | null; description: string }, rotulo: string): AtivoNaEmenda => ({
+    chave: assetIdKey(p),
+    rotulo,
+    asset_class: p.assetClass,
+    quantity: p.quantity == null ? null : Number(p.quantity),
+    market_value: Number(p.marketValue),
+    isin: p.isin,
+    code: p.code,
+    issuer: p.issuer,
+  });
+  const lidoMemoria = posMemoria
+    .filter((p) => (p.raw as { linha?: string } | null)?.linha !== "caixa")
+    .map((p) => paraEmenda(p, (p.raw as { nome_memoria?: string } | null)?.nome_memoria ?? p.description));
+  const emenda = casarAtivosNaEmenda(lidoMemoria, posXml.map((p) => paraEmenda(p, p.description)));
+
+  if (emenda.casados.length) {
+    await prisma.$transaction(
+      async (tx) => {
+        for (const c of emenda.casados) {
+          await tx.$executeRaw`
+            update portfolio_positions p
+               set isin = ${c.isin}::text, code = ${c.code}::text, issuer = coalesce(${c.issuer}::text, p.issuer)
+              from portfolio_snapshots s
+             where s.id = p.snapshot_id and s.fund_cnpj = ${fundCnpj} and s.class_key = ${classe}
+               and s.origin = 'memoria' and p.raw->>'linha' = 'ativo' and p.raw->>'nome_memoria' = ${c.nome_memoria}`;
+          await tx.assetTrade.deleteMany({ where: { fundCnpj, classKey: classe, assetKey: c.chave_memoria, source: "detectado" } });
+        }
+      },
+      { timeout: 60000 },
+    );
+  }
+
+  const cotaMemoria = vizinha.quotaValue == null ? null : Number(vizinha.quotaValue);
+  const cotaXml = doXml.quotaValue == null ? null : Number(doXml.quotaValue);
+  const variacao_cota = cotaMemoria && cotaXml ? (vizinha === anterior ? cotaXml / cotaMemoria : cotaMemoria / cotaXml) - 1 : null;
+
+  return { ...emenda, data_memoria: isoDate(vizinha.positionDate), variacao_cota };
+}
+
+/**
+ * Apaga o que a memória gravou num fundo e classe. XML e carteira manual não
+ * são tocados — é o que permite desfazer uma importação sem medo.
+ */
+export async function removerMemoria(cnpj: string, classKey: string): Promise<number> {
+  await assertCapability("delete_portfolio");
+  const fundCnpj = parseOrThrow(zCnpj, cnpj, "Memória de cálculo");
+  const ck = parseOrThrow(zClassKey, classKey, "Memória de cálculo");
+
+  const removidos = await prisma.$transaction(async (tx) => {
+    const alvo = await tx.portfolioSnapshot.findMany({
+      where: { fundCnpj, classKey: ck, origin: "memoria" },
+      select: { id: true, positionDate: true },
+    });
+    if (!alvo.length) return 0;
+    await tx.portfolioSnapshot.deleteMany({ where: { id: { in: alvo.map((a) => a.id) } } });
+    await tx.assetTrade.deleteMany({
+      where: { fundCnpj, classKey: ck, source: "detectado", tradeDate: { in: alvo.map((a) => a.positionDate) } },
+    });
+    // As amortizações confirmadas na importação vão junto; as lançadas à mão ficam.
+    await tx.fundQuotaEvent.deleteMany({ where: { fundCnpj, classKey: ck, source: "memoria" } });
+    return alvo.length;
+  }, { timeout: 60000 });
+
+  if (removidos) await logAudit("delete_portfolio", fundCnpj, `Memória de cálculo removida · ${removidos} carteira(s)${ck ? ` · classe ${ck}` : ""}`);
+  return removidos;
+}

@@ -1,0 +1,40 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { lerListaDeEventos, numeroDaLista, quantidadeNoEvento } from "@/lib/eventos-cota-helpers";
+
+describe("lista de eventos colada", () => {
+  test("aceita ponto e vírgula, tabulação e espaço, e data brasileira ou ISO", () => {
+    const l = lerListaDeEventos("31/12/2020; 0,5076\n2021-01-29\t0,6255\n26/02/2021 0.71");
+    assert.deepEqual(l.eventos, [
+      { date: "2020-12-31", per_quota: 0.5076 },
+      { date: "2021-01-29", per_quota: 0.6255 },
+      { date: "2021-02-26", per_quota: 0.71 },
+    ]);
+    assert.deepEqual(l.erros, []);
+  });
+
+  test("linha ruim não derruba a lista — volta com o motivo", () => {
+    const l = lerListaDeEventos("31/02/2021; 0,70\nabc\n31/03/2021; -0,78\n30/04/2021; 0,81\n30/04/2021; 0,82");
+    assert.deepEqual(l.eventos, [{ date: "2021-04-30", per_quota: 0.81 }]);
+    assert.deepEqual(l.erros.map((e) => [e.linha, e.motivo]), [
+      [1, "data inválida"],
+      [2, "esperado: data e valor por cota"],
+      [3, "valor por cota inválido"],
+      [5, "data repetida na lista"],
+    ]);
+  });
+
+  test("número: vírgula é decimal e ponto é milhar; sem vírgula, o ponto é decimal", () => {
+    assert.equal(numeroDaLista("1.234,56"), 1234.56);
+    assert.equal(numeroDaLista("0.5076"), 0.5076);
+    assert.equal(numeroDaLista("R$ 0,80"), 0.8);
+    assert.equal(numeroDaLista("oito"), null);
+  });
+
+  test("o total sai da quantidade de cotas do dia ou do seguinte", () => {
+    const serie = [{ date: "2021-01-28", quota_quantity: 88_000 }, { date: "2021-02-01", quota_quantity: 88_500 }];
+    assert.equal(quantidadeNoEvento(serie, "2021-01-28"), 88_000);
+    assert.equal(quantidadeNoEvento(serie, "2021-01-29"), 88_500);
+    assert.equal(quantidadeNoEvento(serie, "2021-03-01"), null);
+  });
+});

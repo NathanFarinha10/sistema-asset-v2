@@ -152,7 +152,10 @@ export function pendenciesFromLoadReports(
       case 'uniao_a_decidir':
         add(
           finding.kind,
-          { id: finding.proposalId, label: `Proposta de união (${finding.memberCount} cadastros)` },
+          {
+            id: finding.proposalId,
+            label: `Proposta de união (${finding.memberCount} ${finding.memberCount === 1 ? 'cadastro' : 'cadastros'})`,
+          },
           null,
           { motivo: finding.reason },
           finding.proposalId,

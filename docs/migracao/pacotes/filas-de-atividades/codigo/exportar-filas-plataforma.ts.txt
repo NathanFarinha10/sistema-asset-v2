@@ -1,0 +1,85 @@
+/**
+ * Exporta atividades, áreas e o vínculo usuário × área para a carga da fila de
+ * trabalho na plataforma nova (pacote de migração "filas por área"). SÓ LEITURA.
+ *
+ *   npx tsx --env-file=.env scripts/exportar-filas-plataforma.ts <pasta-de-saída>
+ *
+ * Gera atividades.json (todas, com dono, criador, área, marcos da fila e a
+ * operação da esteira), areas.json (as áreas do código e quem pertence a cada
+ * uma) e resumo.json (contagens por área e situação).
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { prisma } from "@/lib/prisma";
+import { TEAM_AREAS, TEAM_AREA_LABELS } from "@/lib/tarefas-types";
+
+const iso = (d: Date | null) => (d ? d.toISOString() : null);
+const dia = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+
+async function main() {
+  const pasta = process.argv[2];
+  if (!pasta) throw new Error("Informe a pasta de saída.");
+  mkdirSync(pasta, { recursive: true });
+
+  const [tarefas, usuarios] = await Promise.all([
+    prisma.task.findMany({
+      orderBy: { createdAt: "asc" },
+      include: { assignee: { select: { fullName: true, email: true } }, creator: { select: { fullName: true, email: true } } },
+    }),
+    prisma.user.findMany({ orderBy: { fullName: "asc" }, select: { fullName: true, email: true, role: true, areas: true } }),
+  ]);
+  const nome = (u: { fullName: string | null; email: string | null } | null) => (u ? u.fullName ?? u.email : null);
+
+  const atividades = tarefas.map((t) => ({
+    id_sistema_anterior: t.id,
+    titulo: t.title,
+    descricao: t.description,
+    categoria: t.category,
+    situacao: t.status,
+    prioridade: t.priority,
+    prazo: dia(t.dueDate),
+    fundo_cnpj: t.fundCnpj,
+    fundo_nome: t.fundName,
+    area: t.area,
+    responsavel: nome(t.assignee),
+    criador: nome(t.creator),
+    na_fila_desde: iso(t.queuedAt),
+    puxada_em: iso(t.claimedAt),
+    operacao_esteira: t.operationId,
+    etapa_esteira: t.etapa,
+    recorrencia: t.recurrenceUnit === "none" ? null : { unidade: t.recurrenceUnit, intervalo: t.recurrenceInterval },
+    concluida_em: iso(t.completedAt),
+    criada_em: iso(t.createdAt),
+    alterada_em: iso(t.updatedAt),
+    aberta: t.status === "a_fazer" || t.status === "em_andamento",
+  }));
+
+  const areas = TEAM_AREAS.map((a) => ({
+    chave: a,
+    nome: TEAM_AREA_LABELS[a],
+    membros: usuarios.filter((u) => u.areas.includes(a)).map((u) => ({ nome: u.fullName, email: u.email, papel: u.role })),
+  }));
+  const fora = usuarios.flatMap((u) => u.areas.filter((a) => !(TEAM_AREAS as readonly string[]).includes(a)).map((a) => ({ usuario: u.email, area: a })));
+
+  const contagem: Record<string, Record<string, number>> = {};
+  for (const t of atividades) {
+    const a = t.area ?? "(sem área)";
+    contagem[a] ??= {};
+    contagem[a][t.situacao] = (contagem[a][t.situacao] ?? 0) + 1;
+  }
+  const resumo = {
+    gerado_em: new Date().toISOString(),
+    atividades: atividades.length,
+    abertas: atividades.filter((t) => t.aberta).length,
+    por_area_e_situacao: contagem,
+    usuarios: usuarios.length,
+    usuarios_com_area: usuarios.filter((u) => u.areas.length > 0).length,
+    areas_desconhecidas_gravadas: fora,
+  };
+
+  writeFileSync(join(pasta, "atividades.json"), JSON.stringify(atividades, null, 2));
+  writeFileSync(join(pasta, "areas.json"), JSON.stringify(areas, null, 2));
+  writeFileSync(join(pasta, "resumo.json"), JSON.stringify(resumo, null, 2));
+  console.log(JSON.stringify(resumo));
+}
+main().finally(() => prisma.$disconnect());

@@ -177,20 +177,21 @@ Espelho do `backend/prisma/schema.prisma`. As migrations ficam em `backend/prism
 | `20261104100155_registration_instruments`   | O cadastro de instrumentos                                                |
 | `20261104103058_registration_funds_issuers` | O cadastro de fundos, classes e emissores                                 |
 | `20261104173852_investment_ingestion`       | A ingestão: arquivo bruto, execuções e a carteira do administrador (ABOR) |
+| `20261104184342_task_queues`                | As filas por área (itens e eventos) e o vínculo pessoa × área com período |
 
-Aplicar migration (`npm run prisma:migrate:deploy`) pede autorização a cada vez. No banco local de desenvolvimento estão aplicadas as quatro.
+Aplicar migration (`npm run prisma:migrate:deploy`) pede autorização a cada vez. No banco local de desenvolvimento estão aplicadas as cinco.
 
 ### Acesso (configuração herdada)
 
-| Tabela              | O que guarda                                                                             | Observação                                         |
-| ------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| `Status`            | Situação do usuário (`ACTIVE`, `INACTIVE`, `BLOCKED`)                                    | Configuração herdada; soft delete                  |
-| `User`              | Usuário: nome, e-mail, senha (hash), situação, telefone, último login, `scope_all`       | `scope_all` = vê todos os fundos e mesas           |
-| `Permission`        | Papéis (Administrador, Gestão, Mesa, Risco e compliance, Backoffice)                     | Configuração herdada; soft delete                  |
-| `UserPermission`    | Papel atribuído ao usuário                                                               | Posse do usuário (`Cascade`)                       |
-| `user_areas`        | Área de trabalho do usuário (`area_slug` do catálogo em `shared/domain/areas.ts`)        | Posse do usuário                                   |
-| `user_scopes`       | Escopo do usuário: `kind` (`DESK` ou `FUND`) e `scope_ref` (slug da mesa ou id do fundo) | Sem FK para fundo até o cadastro de fundos existir |
-| `PasswordResetCode` | Código de redefinição de senha (hash) com validade                                       | Posse do usuário                                   |
+| Tabela              | O que guarda                                                                                                                                                        | Observação                                         |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `Status`            | Situação do usuário (`ACTIVE`, `INACTIVE`, `BLOCKED`)                                                                                                               | Configuração herdada; soft delete                  |
+| `User`              | Usuário: nome, e-mail, senha (hash), situação, telefone, último login, `scope_all`                                                                                  | `scope_all` = vê todos os fundos e mesas           |
+| `Permission`        | Papéis (Administrador, Gestão, Mesa, Risco e compliance, Backoffice)                                                                                                | Configuração herdada; soft delete                  |
+| `UserPermission`    | Papel atribuído ao usuário                                                                                                                                          | Posse do usuário (`Cascade`)                       |
+| `user_areas`        | Área de trabalho do usuário (`area_slug` do catálogo em `shared/domain/areas.ts`), com período: entrou (`assigned_at`, `assigned_by`) e saiu (`left_at`, `left_by`) | Posse do usuário. Sair fecha o período, não apaga  |
+| `user_scopes`       | Escopo do usuário: `kind` (`DESK` ou `FUND`) e `scope_ref` (slug da mesa ou id do fundo)                                                                            | Sem FK para fundo até o cadastro de fundos existir |
+| `PasswordResetCode` | Código de redefinição de senha (hash) com validade                                                                                                                  | Posse do usuário                                   |
 
 ### Cadastro de instrumentos (`registration/instruments`, ADR 0004 e 0005)
 
@@ -230,3 +231,12 @@ O arquivo bruto e a execução só se acrescentam. A carteira do administrador �
 | `admin_positions`           | Um `<fundo>` do arquivo: CNPJ, ISIN do header, data, fundo e classe casados (ou o motivo da pendência), situação (`publicada` ou `pendente`), prestadores, cota, quantidade, PL, ativos, a receber, a pagar, cotas em trânsito, o header em texto, despesas, conferências, se concilia e achados | Bitemporal: `valid_from` é a data da posição; o conhecimento fecha quando chega outra versão do mesmo dia. Fundo e classe são referências opcionais (`SetNull`) |
 | `admin_position_lines`      | As linhas, na ordem do arquivo: bloco, código, ISIN, descrição, emissor, indexador, vencimento, quantidade, PU, valor com sinal, face, operação, PDD, risco, exposição (`propria` ou `participacao_intra_fundo`), instrumento casado e os campos em texto                                        | Posse da carteira (`Cascade`). Nada é somado nem descartado                                                                                                     |
 | `admin_position_provisions` | As provisões: código, sentido (C ou D), data e valor                                                                                                                                                                                                                                             | Posse da carteira (`Cascade`)                                                                                                                                   |
+
+### Filas por área (`task/queues`, pacote filas-de-atividades)
+
+O item guarda o estado de agora; a história é o evento, que só se acrescenta (como o livro, ADR 0003). Item não se apaga: cancela-se com motivo.
+
+| Tabela              | O que guarda                                                                                                                                                                                                                                                                                                                                  | Observação                                                                                                                                                             |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `queue_items`       | Origem (`pessoa`, `esteira`, `ingestao`, `cadastro`, `reconciliacao`), tipo, título, área, responsável, situação (`OPEN`, `IN_PROGRESS`, `WAITING`, `RESOLVED`, `CANCELED`), prioridade, prazo em dia útil, quando entrou na fila e quando foi puxado, assunto (tipo, id, rótulo), fundo, detalhes, referência à origem, chave de duplicidade | `open_dedupe_key` é única e só preenchida enquanto o item está aberto: o mesmo problema não abre dois itens. Responsável e fundo são referências opcionais (`SetNull`) |
+| `queue_item_events` | Uma mudança: tipo, de, para, comentário, quem (nulo = a regra) e quando                                                                                                                                                                                                                                                                       | Só se acrescenta. Posse do item (`Cascade`)                                                                                                                            |

@@ -1,0 +1,1114 @@
+import type {
+  AmortizacaoCandidata,
+  AtivoNaEmenda,
+  CarteiraDoDia,
+  CasamentoNaEmenda,
+  ConferenciaDia,
+  EmendaDeAtivos,
+  FundoConhecido,
+  LacunaNaSerie,
+  LoteMemoria,
+  MapeamentoAtivo,
+  MemoriaBloco,
+  MemoriaCadastro,
+  MemoriaClasse,
+  MemoriaDia,
+  MemoriaLeitura,
+  MemoriaPosicao,
+  Planilha,
+  PontoDeClasse,
+  PosicaoGravavel,
+  ResumoConferencia,
+} from "@/lib/memoria-calculo-types";
+import { TIPOS_DE_ATIVO } from "@/lib/memoria-calculo-types";
+
+/** Tipo do mapeamento em `TIPOS_DE_ATIVO` — o ajuste tem a classe do caixa e se distingue pela marca. */
+export function tipoDoMapeamento(m: Pick<MapeamentoAtivo, "asset_class" | "segment" | "fora_da_carteira">): string {
+  return (
+    TIPOS_DE_ATIVO.find((t) => t.asset_class === m.asset_class && t.segment === m.segment && !!t.fora_da_carteira === !!m.fora_da_carteira)?.id ?? "cotas"
+  );
+}
+
+/**
+ * Leitura e conferência da memória de cálculo (puro).
+ *
+ * As memórias dos fundos seguem o mesmo molde — aba "Cota" com o cabeçalho do
+ * dia e aba "Ativos" com um bloco de colunas por ativo —, mas cada uma tem suas
+ * colunas a mais: FII listado traz "Cota de V/C", outro fundo traz "IR" ou
+ * "Cota de Aquisição". Por isso **toda coluna é achada pelo nome**, nunca pela
+ * posição: ler por posição somava a quantidade de cotas no lugar do PL em metade
+ * do histórico do HIGH Multi.
+ */
+
+// ------------------------------------------------------------------ primitivos
+
+/** Texto comparável: sem acento, minúsculo, espaços colapsados. */
+export function normalizar(s: unknown): string {
+  if (typeof s !== "string") return "";
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+/**
+ * Data de uma célula, em ISO.
+ *
+ * Aceita o número serial do Excel (é como a tela lê o arquivo, justamente para
+ * não depender de fuso), uma data ISO em texto ou um `Date`. No `Date`, somar
+ * meio dia antes de cortar resolve tanto a meia-noite local quanto a UTC.
+ */
+export function dataDaCelula(v: unknown): string | null {
+  if (typeof v === "number" && Number.isFinite(v) && v > 20000 && v < 80000) {
+    return new Date(Math.round((v - 25569) * 86400000)).toISOString().slice(0, 10);
+  }
+  if (v instanceof Date && !Number.isNaN(v.getTime())) {
+    return new Date(v.getTime() + 12 * 3600000).toISOString().slice(0, 10);
+  }
+  if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v.trim())) return v.trim();
+  return null;
+}
+
+export function proximoDia(iso: string): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Primeira coluna, entre `de` e `ate` (exclusivo), cujo cabeçalho é um dos nomes. */
+function coluna(cabecalho: unknown[], nomes: string[], de = 0, ate = cabecalho.length): number | null {
+  const alvo = nomes.map(normalizar);
+  for (let c = de; c < ate; c++) if (alvo.includes(normalizar(cabecalho[c]))) return c;
+  return null;
+}
+
+function aba(planilha: Planilha, ...nomes: string[]): unknown[][] | null {
+  const alvo = nomes.map(normalizar);
+  const nome = Object.keys(planilha).find((n) => alvo.includes(normalizar(n)));
+  return nome ? planilha[nome] : null;
+}
+
+/** Abas que o leitor consulta. As demais (DRE, aluguéis, fluxo, feriados…) não são abertas. */
+const ABAS_DO_LEITOR = ["cota", "ativos", "imoveis", "pu_ativos", "pu", "relatorio", "lamina", "rentabilidade", "carteira_vortx", "carteirav2", "carteira"];
+
+/**
+ * A aba entra na leitura? No BTowers, "Aluguéis", "Despesas Ac." e "Feriados"
+ * declaram intervalo até a coluna XFD (formatação arrastada): convertê-las em
+ * matriz passava de três minutos, contra meio segundo das três abas que importam.
+ */
+export function abaUsadaPeloLeitor(nome: string): boolean {
+  return ABAS_DO_LEITOR.includes(normalizar(nome)) || ehAbaDeClasse(nome);
+}
+
+/**
+ * Aba de uma classe do fundo: "Senior I", "Mezanino I", "Subordinada"… Fundo com
+ * mais de uma classe guarda a cota de cada uma numa aba própria (FII HIGH). "Rent
+ * das Classes" é resumo mensal, não série — não começa pelo nome da classe.
+ */
+export function ehAbaDeClasse(nome: string): boolean {
+  return /^(senior|mezanino|subordinada|junior)\b/.test(normalizar(nome));
+}
+
+/**
+ * Teto de largura lida em cada aba: cem blocos de ativo com folga. Uma aba usada
+ * com o intervalo inflado pela formatação não pode travar a tela do mesmo jeito.
+ */
+export const COLUNAS_LIDAS = 1200;
+
+/**
+ * Última linha e última coluna com valor, pelas células que a planilha traz
+ * (endereço "QS1455" e valor), ambas contadas a partir de zero. O intervalo que a
+ * aba declara não serve: na "Ativos" do DAMA seis colunas têm fórmula arrastada
+ * até a linha 1.048.576, valendo 0 ou texto vazio, e converter a aba inteira
+ * estourava a memória. Célula com 0 ou vazio não estende a aba.
+ *
+ * A memória é um dia por linha, sem buraco: o bloco termina no primeiro vão de
+ * mais de `LINHAS_DE_VAO` linhas sem valor. O que vem depois não é histórico.
+ */
+export function extensaoPreenchida(celulas: Iterable<[string, unknown]>): { linha: number; coluna: number } | null {
+  const colunaPorLinha = new Map<number, number>();
+  for (const [e, valor] of celulas) {
+    if (valor == null || valor === 0 || (typeof valor === "string" && valor.trim() === "")) continue;
+    const m = /^([A-Z]+)(\d+)$/.exec(e);
+    if (!m) continue;
+    let c = 0;
+    for (const ch of m[1]) c = c * 26 + (ch.charCodeAt(0) - 64);
+    const r = Number(m[2]) - 1;
+    colunaPorLinha.set(r, Math.max(colunaPorLinha.get(r) ?? -1, c - 1));
+  }
+  if (!colunaPorLinha.size) return null;
+  const linhas = [...colunaPorLinha.keys()].sort((a, b) => a - b);
+  let linha = linhas[0];
+  let coluna = colunaPorLinha.get(linha)!;
+  for (const r of linhas.slice(1)) {
+    if (r - linha > LINHAS_DE_VAO) break;
+    linha = r;
+    coluna = Math.max(coluna, colunaPorLinha.get(r)!);
+  }
+  return { linha, coluna };
+}
+
+/** Linhas vazias seguidas a partir das quais a aba acabou: mais de uma década de dias úteis. */
+export const LINHAS_DE_VAO = 5000;
+
+/**
+ * Teto de linhas lidas por aba, aplicado já na abertura do arquivo (`sheetRows`).
+ * Oitenta anos de dias úteis: nenhuma memória chega perto, e a fórmula arrastada
+ * até o fim da planilha deixa de ser convertida — no DAMA, 5,3 milhões de células
+ * e quase dois minutos só para abrir, contra sete segundos com o teto.
+ */
+export const LINHAS_LIDAS = 20000;
+
+// ------------------------------------------------------------------ cadastro
+
+/**
+ * Campos que a lâmina declara por rótulo, com e sem dois-pontos: a do HIGH Multi
+ * escreve "Administrador:", a do HGAG11 "Administradora" e "Código de ISIN". O
+ * nome por rótulo só vale quando a lâmina não tem título ("… \nLâmina Mensal").
+ */
+const ROTULOS: Record<"fund_cnpj" | "admin_name" | "manager_name" | "custodian_name" | "class_isin" | "fund_name", string[]> = {
+  fund_cnpj: ["cnpj:", "cnpj"],
+  admin_name: ["administrador:", "administrador", "administradora:", "administradora"],
+  manager_name: ["gestor:", "gestor", "gestora:", "gestora"],
+  custodian_name: ["custodia e controladoria:", "custodia:", "custodiante:", "custodia", "custodiante"],
+  class_isin: ["codigo de isin", "codigo de isin:", "isin", "isin:"],
+  fund_name: ["nome:", "nome", "nome do fundo", "nome do fundo:"],
+};
+
+const soDigitos = (v: unknown, tamanho: number): string | null => {
+  if (v == null) return null;
+  const d = (typeof v === "number" ? v.toFixed(0) : String(v)).replace(/\D/g, "");
+  return d.length > 0 && d.length <= tamanho ? d.padStart(tamanho, "0") : null;
+};
+const texto = (v: unknown): string | null => (v == null || String(v).trim() === "" ? null : String(v).trim());
+
+/**
+ * Cabeçalho ANBIMA que o backoffice cola na memória (aba "carteira_vortx"): a
+ * linha com "isin", "cnpj", "nomeadm"… e os valores logo abaixo. É o dado do
+ * administrador — o ISIN da classe é o mesmo com que o XML vai chegar, e usá-lo
+ * como classe põe memória e XML na mesma série desde o primeiro dia.
+ */
+function lerCabecalhoAnbima(planilha: Planilha, cad: MemoriaCadastro): void {
+  const folha = aba(planilha, "carteira_vortx");
+  if (!folha) return;
+  const h = folha.slice(0, 10).findIndex((l) => coluna(l, ["isin"]) != null && coluna(l, ["cnpj"]) != null && coluna(l, ["nomeadm"]) != null);
+  if (h < 0) return;
+  const cab = folha[h];
+  const val = folha[h + 1] ?? [];
+  const campo = (nome: string) => {
+    const c = coluna(cab, [nome]);
+    return c == null ? null : val[c];
+  };
+  const isin = texto(campo("isin"));
+  cad.class_isin ??= isin && /^BR[0-9A-Z]{10}$/.test(isin) && !/^BR0{10}$/.test(isin) ? isin : null;
+  cad.fund_cnpj ??= soDigitos(campo("cnpj"), 14);
+  cad.fund_name ??= texto(campo("nome"));
+  cad.admin_name ??= texto(campo("nomeadm"));
+  cad.admin_cnpj ??= soDigitos(campo("cnpjadm"), 14);
+  cad.manager_name ??= texto(campo("nomegestor"));
+  cad.manager_cnpj ??= soDigitos(campo("cnpjgestor"), 14);
+  cad.custodian_name ??= texto(campo("nomecustodiante"));
+  cad.custodian_cnpj ??= soDigitos(campo("cnpjcustodiante"), 14);
+  cad.fund_type_code ??= texto(campo("tipofundo"));
+}
+
+/**
+ * Carteira do administrador colada na memória: "Carteirav2" (uma linha por ativo,
+ * com "Nome do Fundo", "CNPJ do Fundo" e a linha "Cota do Fundo (Próprio)", que
+ * traz o ISIN da classe) e "Carteira" ("cnpjFundo", "nome", "administracao"). É
+ * de onde sai a identidade das memórias sem lâmina — HGI CI FII, B2C.
+ */
+function lerCarteiraDoAdministrador(planilha: Planilha, cad: MemoriaCadastro): void {
+  const v2 = aba(planilha, "Carteirav2");
+  if (v2) {
+    const h = v2.slice(0, 5).findIndex((l) => coluna(l, ["CNPJ do Fundo"]) != null && coluna(l, ["Nome do Fundo"]) != null);
+    if (h >= 0) {
+      const cab = v2[h];
+      const cNome = coluna(cab, ["Nome do Fundo"])!;
+      const cCnpj = coluna(cab, ["CNPJ do Fundo"])!;
+      const cTipo = coluna(cab, ["Tipo de Ativo"]);
+      // O DAMA traz a coluna sem o "/ ISIN" no nome, e o ISIN da classe continua nela.
+      const cCod = coluna(cab, ["Código (Ticker / CNPJ / ISIN)", "Código (Ticker / CNPJ)"]);
+      const primeira = v2[h + 1] ?? [];
+      cad.fund_cnpj ??= soDigitos(primeira[cCnpj], 14);
+      cad.fund_name ??= texto(primeira[cNome]);
+      if (cTipo != null && cCod != null) {
+        const propria = v2.slice(h + 1, h + 400).find((l) => /pr[óo]prio/i.test(String(l[cTipo] ?? "")));
+        const isin = texto(propria?.[cCod]);
+        if (isin && /^BR[0-9A-Z]{10}$/.test(isin) && !/^BR0{10}$/.test(isin)) cad.class_isin ??= isin;
+      }
+    }
+  }
+  const cart = aba(planilha, "Carteira");
+  if (cart) {
+    const h = cart.slice(0, 5).findIndex((l) => coluna(l, ["cnpjFundo"]) != null);
+    if (h >= 0) {
+      const cab = cart[h];
+      const linha = cart[h + 1] ?? [];
+      const campo = (n: string) => { const c = coluna(cab, [n]); return c == null ? null : linha[c]; };
+      cad.fund_cnpj ??= soDigitos(campo("cnpjFundo"), 14);
+      cad.fund_name ??= texto(campo("nome"));
+      cad.admin_name ??= texto(campo("administracao"));
+    }
+  }
+}
+
+/**
+ * Cadastro declarado na lâmina da própria memória ("CNPJ:", "Administrador:"…).
+ * O valor é a primeira célula preenchida à direita do rótulo.
+ */
+export function lerCadastro(planilha: Planilha): MemoriaCadastro {
+  const cad: MemoriaCadastro = {
+    fund_name: null, fund_cnpj: null, admin_name: null, manager_name: null, custodian_name: null,
+    class_isin: null, fund_type_code: null, admin_cnpj: null, manager_cnpj: null, custodian_cnpj: null,
+  };
+  const relatorio = aba(planilha, "Relatório", "Relatorio", "Lâmina", "Lamina");
+  if (relatorio) {
+    for (const linha of relatorio.slice(0, 60)) {
+      for (let c = 0; c < linha.length; c++) {
+        const rotulo = normalizar(linha[c]);
+        if (!rotulo) continue;
+        if (!cad.fund_name && typeof linha[c] === "string" && /\n\s*l[âa]mina/i.test(linha[c] as string)) {
+          cad.fund_name = (linha[c] as string).split("\n")[0].trim() || null;
+        }
+        for (const campo of Object.keys(ROTULOS) as (keyof typeof ROTULOS)[]) {
+          if (cad[campo] || !ROTULOS[campo].includes(rotulo)) continue;
+          const valor = linha.slice(c + 1).find((x) => x != null && String(x).trim() !== "");
+          if (valor != null) cad[campo] = String(valor).trim();
+        }
+      }
+    }
+  }
+  if (cad.fund_cnpj) {
+    const digitos = cad.fund_cnpj.replace(/\D/g, "");
+    cad.fund_cnpj = digitos.length === 14 ? digitos : null;
+  }
+  // "ISIN" é rótulo curto demais para confiar sem conferir o formato.
+  if (cad.class_isin && (!/^BR[0-9A-Z]{10}$/.test(cad.class_isin) || /^BR0{10}$/.test(cad.class_isin))) cad.class_isin = null;
+  // O cabeçalho do administrador completa o que a lâmina não disse. O nome vem
+  // depois da lâmina porque o XML o trunca ("FIM B2C WAREHOUS").
+  lerCabecalhoAnbima(planilha, cad);
+  lerCarteiraDoAdministrador(planilha, cad);
+  if (!cad.fund_name) {
+    const rent = aba(planilha, "Rentabilidade");
+    const titulo = rent?.[0]?.find((x) => typeof x === "string" && x.trim());
+    if (typeof titulo === "string") cad.fund_name = titulo.split(" - ")[0].trim() || null;
+  }
+  return cad;
+}
+
+// ------------------------------------------------------------------ ativos
+
+interface BlocoLido {
+  bloco: MemoriaBloco;
+  porData: Map<string, MemoriaPosicao>;
+}
+
+/** ISINs da aba de PUs: uma linha de ISINs com a linha de nomes logo abaixo. */
+function isinsDaAbaDePu(planilha: Planilha): Map<string, string> {
+  const pu = aba(planilha, "pu_ativos", "PU");
+  const mapa = new Map<string, string>();
+  if (!pu) return mapa;
+  for (let i = 0; i < Math.min(pu.length - 1, 6); i++) {
+    const linha = pu[i];
+    linha.forEach((v, c) => {
+      if (typeof v === "string" && /^BR[0-9A-Z]{10}$/.test(v.trim())) {
+        const nome = normalizar(pu[i + 1]?.[c]);
+        if (nome) mapa.set(nome, v.trim());
+      }
+    });
+  }
+  return mapa;
+}
+
+/** "CÓD", "CÓD - " ou "CÓD - FIDC X"; "Código" não é começo de bloco. */
+const ehCod = (x: unknown) => /^cod(\s*-.*)?$/.test(normalizar(x));
+
+/**
+ * Ativos da memória: a aba "Ativos" e, quando existe, a aba "Imoveis" — no HGI
+ * CI FII a garantia executada da CCI (R$ 17,6 mi) virou unidades do Bella Vista
+ * em 27/06/2024, e a carteira deixava de fechar dali em diante.
+ */
+function lerAtivos(planilha: Planilha, hoje: string, avisos: string[]): BlocoLido[] {
+  const ativos = aba(planilha, "Ativos");
+  if (!ativos) {
+    avisos.push('A memória não tem a aba "Ativos": o histórico entra só com cota e PL, sem carteira.');
+    return [];
+  }
+  const isins = isinsDaAbaDePu(planilha);
+  const usados = new Map<string, number>();
+  const lidos = lerAbaDeBlocos(ativos, "Ativos", hoje, isins, usados, avisos);
+  const imoveis = aba(planilha, "Imoveis", "Imóveis");
+  if (imoveis) lidos.push(...lerAbaDeBlocos(imoveis, "Imoveis", hoje, isins, usados, avisos));
+  return lidos;
+}
+
+/**
+ * Nome do bloco: o texto na linha logo acima do cabeçalho; senão o rótulo da linha
+ * de baixo ("Data - Bella Vista 101"); senão as duas linhas de cima juntas ("Bella
+ * Vista" + 101), que é como a aba de imóveis numera as unidades.
+ */
+function nomeDoBloco(folha: unknown[][], h: number, c: number, fim: number): string | null {
+  const acima = h > 0 ? folha[h - 1].slice(c, fim).find((x) => typeof x === "string" && x.trim()) : null;
+  if (typeof acima === "string") return acima.trim();
+  const rotulo = folha[h + 1]?.[c];
+  if (typeof rotulo === "string") {
+    const m = rotulo.match(/^[^-]+-\s*(.+)$/);
+    if (m && m[1].trim()) return m[1].trim();
+  }
+  const partes = [folha[h - 2]?.[c], folha[h - 1]?.[c]].filter((x) => x != null && String(x).trim() !== "");
+  return partes.length ? partes.map((x) => String(x).trim()).join(" ") : null;
+}
+
+function lerAbaDeBlocos(
+  ativos: unknown[][],
+  nomeAba: string,
+  hoje: string,
+  isins: Map<string, string>,
+  usados: Map<string, number>,
+  avisos: string[],
+): BlocoLido[] {
+  const h = ativos.slice(0, 8).findIndex((l) => l.some((x) => ehCod(x) || normalizar(x) === "data") && l.some((x) => normalizar(x) === "patrimonio liquido"));
+  if (h < 0) {
+    avisos.push(`A aba "${nomeAba}" não tem blocos com "CÓD"/"Data" e "Patrimônio Líquido" no cabeçalho — formato diferente do padrão.`);
+    return [];
+  }
+  const cab = ativos[h];
+  // Um bloco começa em cada "CÓD" — que às vezes vem "CÓD - " — e em cada "Data"
+  // que não seja a do bloco aberto logo antes: na memória do HGAG11 o bloco do
+  // EGAF11 não tem coluna de código, e o da compromissada (R$ 24,8 mi) é o
+  // "CÓD - ". Contar só o "CÓD" exato deixava os dois de fora da carteira.
+  const inicios: number[] = [];
+  cab.forEach((x, c) => {
+    if (ehCod(x)) inicios.push(c);
+    else if (normalizar(x) === "data" && !ehCod(cab[c - 1])) inicios.push(c);
+  });
+
+  const lidos: BlocoLido[] = [];
+
+  // Data da linha: a do primeiro bloco que a tiver. As datas dos blocos andam
+  // alinhadas por linha, e há bloco com a coluna "Data" vazia e os valores
+  // preenchidos — o "MAPEVA - SENIOR 2" do HGAG11, R$ 2,5 mi que sumiam da carteira.
+  const colunasDeData = inicios
+    .map((c, i) => coluna(cab, ["Data"], c, inicios[i + 1] ?? Math.min(cab.length, c + 14)))
+    .filter((c): c is number => c != null);
+  const dataDaLinha = (linha: unknown[]) => {
+    for (const c of colunasDeData) {
+      const d = dataDaCelula(linha[c]);
+      if (d) return d;
+    }
+    return null;
+  };
+
+  inicios.forEach((c, i) => {
+    const fim = inicios[i + 1] ?? Math.min(cab.length, c + 14);
+    const cData = coluna(cab, ["Data"], c, fim);
+    const cPl = coluna(cab, ["Patrimônio Líquido"], c, fim);
+    if (cData == null || cPl == null) {
+      avisos.push(`Bloco na coluna ${c + 1} sem "Data" ou "Patrimônio Líquido" — ignorado.`);
+      return;
+    }
+    const cQtd = coluna(cab, ["QTD. Cotas", "Qtd de cotas", "Quantidade"], c, fim);
+    const cPu = coluna(cab, ["Valor Cota", "PU"], c, fim);
+
+    let nome = nomeDoBloco(ativos, h, c, fim) ?? `Ativo da coluna ${c + 1} (${nomeAba})`;
+    // Dois blocos com o mesmo nome seriam o mesmo ativo no mapeamento; o sufixo
+    // mantém cada um com sua chave.
+    const n = (usados.get(nome) ?? 0) + 1;
+    usados.set(nome, n);
+    if (n > 1) nome = `${nome} (${n})`;
+
+    const porData = new Map<string, MemoriaPosicao>();
+    let primeira: string | null = null;
+    let ultima: string | null = null;
+    let ultimo: number | null = null;
+    for (let r = h + 1; r < ativos.length; r++) {
+      const linha = ativos[r];
+      const data = dataDaCelula(linha[cData]) ?? dataDaLinha(linha);
+      const valor = num(linha[cPl]);
+      // O bloco do imóvel do BTowers segue até 2038 com a fórmula arrastada: a
+      // projeção não é posição e não pode aparecer como fim do período do ativo.
+      if (!data || data > hoje || valor == null || Math.abs(valor) < 0.005) continue;
+      porData.set(data, {
+        nome,
+        quantidade: cQtd != null ? num(linha[cQtd]) : null,
+        pu: cPu != null ? num(linha[cPu]) : null,
+        valor,
+      });
+      if (!primeira || data < primeira) primeira = data;
+      if (!ultima || data > ultima) { ultima = data; ultimo = valor; }
+    }
+    lidos.push({
+      bloco: { nome, aba: nomeAba, dias: porData.size, primeira, ultima, ultimo_valor: ultimo, isin_sugerido: isins.get(normalizar(nome)) ?? null },
+      porData,
+    });
+  });
+  return lidos;
+}
+
+// ------------------------------------------------------------------ leitura
+
+/**
+ * Lê a memória inteira: um dia por linha da aba de cota com PL e cota, com as
+ * posições do mesmo dia na aba de ativos.
+ *
+ * A planilha segue meses à frente com a fórmula arrastada e sem valor; o leitor
+ * para em `hoje` e descarta linha sem PL — é o que separa histórico de projeção.
+ */
+export function lerMemoriaCalculo(planilha: Planilha, hoje: string): MemoriaLeitura {
+  const avisos: string[] = [];
+  const cota = aba(planilha, "Cota");
+  if (!cota) throw new Error('A planilha não tem a aba "Cota" — não parece uma memória de cálculo.');
+
+  const h = cota.slice(0, 8).findIndex((l) => coluna(l, ["Cota Diária"]) != null && coluna(l, ["PL Liq. Dia"]) != null);
+  if (h < 0) throw new Error('A aba "Cota" não tem as colunas "Cota Diária" e "PL Liq. Dia".');
+  const cab = cota[h];
+  const col = {
+    data: coluna(cab, ["Data"]),
+    aplicacao: coluna(cab, ["Aplicação"]),
+    resgate: coluna(cab, ["Resgate/come", "Resgate"]),
+    pl_bruto: coluna(cab, ["PL Bruto"]),
+    despesas: coluna(cab, ["Despesas Ac."]),
+    caixa: coluna(cab, ["Caixa"]),
+    pl: coluna(cab, ["PL Liq. Dia"])!,
+    qtd: coluna(cab, ["QTD. Cotas", "Qtd de cotas"]),
+    cota: coluna(cab, ["Cota Diária"])!,
+  };
+  if (col.data == null) throw new Error('A aba "Cota" não tem a coluna "Data".');
+  if (col.pl_bruto == null) avisos.push('Sem "PL Bruto" na aba "Cota": a soma dos ativos não tem com o que ser conferida.');
+
+  const ativos = lerAtivos(planilha, hoje, avisos);
+  const classes = lerAbasDeClasse(planilha, hoje, avisos);
+  // PL das classes com aba própria, por dia: é o passivo da classe que carrega a carteira.
+  const plDasClasses = new Map<string, number>();
+  for (const c of classes) for (const d of c.dias) plDasClasses.set(d.data, (plDasClasses.get(d.data) ?? 0) + d.pl_liquido);
+  const lerCol = (linha: unknown[], c: number | null) => (c == null ? null : num(linha[c]));
+
+  const dias: MemoriaDia[] = [];
+  const vistos = new Set<string>();
+  let futuros = 0;
+  let semPl = 0;
+  for (let r = h + 1; r < cota.length; r++) {
+    const linha = cota[r];
+    const data = dataDaCelula(linha[col.data]);
+    if (!data) continue;
+    if (data > hoje) { futuros++; continue; }
+    const pl = lerCol(linha, col.pl);
+    const valorCota = lerCol(linha, col.cota);
+    if (pl == null || pl <= 0 || valorCota == null || valorCota <= 0) { semPl++; continue; }
+    if (vistos.has(data)) { avisos.push(`Data repetida na aba "Cota": ${data} — ficou a primeira linha.`); continue; }
+    vistos.add(data);
+
+    const posicoes: MemoriaPosicao[] = [];
+    for (const a of ativos) {
+      const p = a.porData.get(data);
+      if (p) posicoes.push(p);
+    }
+    dias.push({
+      data,
+      cota: valorCota,
+      qtd_cotas: lerCol(linha, col.qtd),
+      pl_liquido: pl,
+      pl_bruto: lerCol(linha, col.pl_bruto),
+      caixa: lerCol(linha, col.caixa) ?? 0,
+      despesas_acumuladas: lerCol(linha, col.despesas),
+      aplicacao: lerCol(linha, col.aplicacao),
+      resgate: lerCol(linha, col.resgate),
+      ...(classes.length ? { outras_classes: plDasClasses.get(data) ?? 0 } : {}),
+      posicoes,
+    });
+  }
+  dias.sort((a, b) => a.data.localeCompare(b.data));
+
+  return {
+    cadastro: lerCadastro(planilha),
+    blocos: ativos.map((a) => a.bloco).filter((b) => b.dias > 0),
+    dias,
+    classes,
+    descartados: { futuros, sem_pl: semPl },
+    avisos,
+  };
+}
+
+/**
+ * Abas de classe: cada uma é a série de uma classe — cota, quantidade e PL do dia,
+ * sem carteira. No FII HIGH a aba "Cota" é a da subordinada (que carrega os
+ * ativos do fundo inteiro) e Senior I a V e Mezanino I têm aba própria.
+ *
+ * Classe que foi zerada termina num dia com PL e quantidade zerados e o resgate
+ * lançado (as seniores I a IV viraram Mezanino I em 07/02/2025). Esse dia entra:
+ * sem ele a última carteira da classe continuaria com o PL de antes, e a lista
+ * de fundos somaria dinheiro que já saiu.
+ */
+export function lerAbasDeClasse(planilha: Planilha, hoje: string, avisos: string[] = []): MemoriaClasse[] {
+  const out: MemoriaClasse[] = [];
+  for (const nome of Object.keys(planilha).filter(ehAbaDeClasse)) {
+    const folha = planilha[nome];
+    const h = folha.slice(0, 6).findIndex(
+      (l) => coluna(l, ["Data"]) != null && coluna(l, ["Cota Diária", "Cota"]) != null && coluna(l, ["Qtd de cotas", "QTD. Cotas"]) != null && coluna(l, ["PL Liq. Dia", "PL"]) != null,
+    );
+    if (h < 0) {
+      avisos.push(`A aba "${nome}" parece de classe, mas não tem "Data", "Cota", "Qtd de cotas" e "PL" no cabeçalho — ficou de fora.`);
+      continue;
+    }
+    const cab = folha[h];
+    const col = {
+      data: coluna(cab, ["Data"])!,
+      cota: coluna(cab, ["Cota Diária", "Cota"])!,
+      qtd: coluna(cab, ["Qtd de cotas", "QTD. Cotas"])!,
+      pl: coluna(cab, ["PL Liq. Dia", "PL"])!,
+      aplicacao: coluna(cab, ["Aplicação"]),
+      resgate: coluna(cab, ["Resgate"]),
+    };
+    const lerCol = (linha: unknown[], c: number | null) => (c == null ? null : num(linha[c]));
+
+    const dias: MemoriaDia[] = [];
+    let encerrada: string | null = null;
+    for (let r = h + 1; r < folha.length; r++) {
+      const linha = folha[r];
+      const data = dataDaCelula(linha[col.data]);
+      if (!data || data > hoje) continue;
+      if (dias.length && data <= dias[dias.length - 1].data) continue;
+      const pl = lerCol(linha, col.pl);
+      const cota = lerCol(linha, col.cota);
+      const qtd = lerCol(linha, col.qtd);
+      const resgate = lerCol(linha, col.resgate);
+      const base = { caixa: 0, pl_bruto: null, despesas_acumuladas: null, aplicacao: lerCol(linha, col.aplicacao), resgate, posicoes: [] };
+      if (pl != null && pl > 0 && cota != null && cota > 0) {
+        if (encerrada) continue; // a fórmula arrastada depois do fim não reabre a classe
+        dias.push({ data, cota, qtd_cotas: qtd, pl_liquido: pl, ...base });
+        continue;
+      }
+      // Zerada: PL e quantidade a zero no dia seguinte a um dia com PL, com o resgate lançado.
+      if (!encerrada && dias.length && (pl ?? 0) === 0 && (qtd ?? 0) === 0 && resgate != null && resgate < 0) {
+        const anterior = dias[dias.length - 1];
+        dias.push({ data, cota: cota != null && cota > 0 ? cota : anterior.cota, qtd_cotas: 0, pl_liquido: 0, ...base });
+        encerrada = data;
+      }
+    }
+    if (dias.length) out.push({ aba: nome.trim(), dias, encerrada_em: encerrada });
+  }
+  return out;
+}
+
+/**
+ * Chave de uma classe cujo ISIN ainda não se conhece ("MEMORIA-SENIOR-V"). Não é
+ * ISIN de propósito: quando o XML da classe chegar, a emenda a reconhece pela
+ * cota e pelo PL do dia e troca a chave (`classeProvisoriaQueCasa`).
+ */
+export function chaveProvisoria(aba: string): string {
+  return `MEMORIA-${normalizar(aba).toUpperCase().replace(/[^0-9A-Z]+/g, "-").replace(/^-|-$/g, "")}`.slice(0, 40);
+}
+
+export const ehChaveProvisoria = (classKey: string) => classKey.startsWith("MEMORIA-");
+
+/**
+ * A mesma classe no mesmo dia, vista pela memória e pelo XML: PL igual a menos de
+ * um centésimo de milésimo e cota a menos de 0,1%. A quantidade não entra — a
+ * memória do FII HIGH arredonda a quantidade da subordinada de outro jeito
+ * (58.633 contra 58.851 cotas) com o PL idêntico no centavo.
+ */
+export function mesmoDiaDeClasse(a: PontoDeClasse, b: PontoDeClasse): boolean {
+  if (a.data !== b.data || a.pl <= 0 || b.pl <= 0 || a.cota <= 0 || b.cota <= 0) return false;
+  return Math.abs(a.pl - b.pl) <= 1e-5 * Math.max(a.pl, b.pl) && Math.abs(a.cota / b.cota - 1) <= 1e-3;
+}
+
+/**
+ * Classe do sistema que é a série de uma aba da memória: a única cujos dias de
+ * XML em comum batem todos com a memória. No FII HIGH, a aba "Mezanino I" é a
+ * BR0E33CTF067 (PL de R$ 90.896.527 em 04/05/2026 dos dois lados).
+ */
+export function classeQueCasa(dias: MemoriaDia[], pontos: Record<string, PontoDeClasse[]>): string | null {
+  const porData = new Map(dias.map((d) => [d.data, d]));
+  const casam = Object.entries(pontos).filter(([, ps]) => {
+    // O dia em que a classe foi zerada não identifica nada: toda classe encerrada tem PL zero.
+    const comuns = ps.filter((p) => p.pl > 0 && (porData.get(p.data)?.pl_liquido ?? 0) > 0);
+    return comuns.length > 0 && comuns.every((p) => {
+      const d = porData.get(p.data)!;
+      return mesmoDiaDeClasse({ data: d.data, pl: d.pl_liquido, cota: d.cota }, p);
+    });
+  });
+  return casam.length === 1 ? casam[0][0] : null;
+}
+
+/**
+ * Na chegada do XML de uma classe que o sistema não conhecia: a classe provisória
+ * da memória que tem, no mesmo dia, o mesmo PL e a mesma cota. Só uma pode casar
+ * — duas iguais seriam ambiguidade, e a memória fica onde está.
+ */
+export function classeProvisoriaQueCasa(candidatas: { class_key: string; ponto: PontoDeClasse }[], xml: PontoDeClasse): string | null {
+  const casam = candidatas.filter((c) => mesmoDiaDeClasse(c.ponto, xml));
+  return casam.length === 1 ? casam[0].class_key : null;
+}
+
+// ------------------------------------------------------------------ mapeamento
+
+/**
+ * Código CETIP/B3 embutido no nome do bloco de crédito ("CRI 21I0183215- Golden
+ * Laghetto" → 21I0183215). É o `codativo` com que o XML traz o papel, então o
+ * histórico da memória já nasce com a chave do arquivo do administrador e a
+ * emenda não precisa adivinhar nada. Formato: ano, letra do mês e sequencial
+ * (21I0183215, 20G00798899), ou o prefixo do CRA/CRI seguido de 8 dígitos.
+ */
+export function codigoCetip(nome: string): string | null {
+  const m = nome.toUpperCase().match(/\b(\d{2}[A-L]\d{7,8}|CR[AI][0-9A-Z]{8})\b/);
+  return m ? m[1] : null;
+}
+
+/**
+ * Sugestão de classificação pelo nome do bloco. É ponto de partida para o
+ * analista confirmar, não decisão: o nome é texto livre de quem montou a planilha.
+ *
+ * Ticker de quatro letras terminado em 11–13 é cota listada, e o XML ANBIMA a
+ * traz como ação — segue a mesma convenção para não partir a série do ativo
+ * quando o XML chegar.
+ */
+export function sugerirMapeamento(bloco: Pick<MemoriaBloco, "nome" | "isin_sugerido"> & { aba?: string }): MapeamentoAtivo {
+  const nome = bloco.nome.trim();
+  const n = normalizar(nome);
+  const base = { nome, description: nome, isin: bloco.isin_sugerido, code: null, issuer: null };
+  if (normalizar(bloco.aba).startsWith("imove")) return { ...base, asset_class: "imoveis", segment: "imoveis" };
+  if (n.includes("compromissada")) return { ...base, asset_class: "titpublico", segment: "titulos_publicos" };
+  // "Ajuste de Liquidação" e "AJUSTES" (DAMA): diferença de liquidação a pagar ou
+  // receber. Não é ativo nem caixa — fica fora da carteira e vai para o passivo.
+  if (/^ajustes?\b/.test(n)) return { ...base, asset_class: "caixa", segment: "caixa", fora_da_carteira: true };
+  // Direito de preferência (subscrição) é negociado em bolsa, e o XML o traz como ação.
+  if (/^(direito de (preferencia|subscricao)|recibo de subscricao)\b/.test(n)) return { ...base, asset_class: "acoes", segment: "renda_variavel" };
+  if (/^(imovel|terreno|edificio|lote)\b/.test(n)) return { ...base, asset_class: "imoveis", segment: "imoveis" };
+  // 11 é a cota; 12 a 15 são direito e recibo de subscrição da mesma cota (TGAR15).
+  // Há ticker de cinco letras (SNELL11).
+  if (/^[A-Z]{4,5}1[1-5]$/.test(nome.toUpperCase()) && !nome.includes(" ")) {
+    return { ...base, asset_class: "acoes", segment: "renda_variavel", code: nome.toUpperCase() };
+  }
+  if (/\b(lft|ltn|ntn-?[bcf]?|ntnb|ntnf)\b/.test(n)) return { ...base, asset_class: "titpublico", segment: "titulos_publicos" };
+  // "CRA0230040I": o código do CRA vem grudado no prefixo, sem separador.
+  if (/\b(cri|cra|ccb|cci|nc|debenture|deb|nota comercial)\b/.test(n) || /\bcr[ai]\d/.test(n)) {
+    return { ...base, asset_class: "titprivado", segment: "credito_privado", code: codigoCetip(nome) };
+  }
+  // Nota comercial com sublinhado ("NC_HIGH") e código de registro sem prefixo
+  // conhecido ("LNC002602610"), como os do FIDC HIGH.
+  if (/^nc[_\s-]/.test(n)) return { ...base, asset_class: "titprivado", segment: "credito_privado" };
+  if (/^[A-Z]{2,4}\d{8,}$/.test(nome.toUpperCase())) {
+    return { ...base, asset_class: "titprivado", segment: "credito_privado", code: nome.toUpperCase() };
+  }
+  if (/^margem\b/.test(n)) return { ...base, asset_class: "caixa", segment: "caixa" };
+  return { ...base, asset_class: "cotas", segment: "fundos" };
+}
+
+/**
+ * Mapeamento inicial: o da importação anterior quando existe, senão a sugestão.
+ *
+ * Numa cota, o fundo investido só é sugerido quando o nome do bloco é o nome de
+ * um fundo que o sistema já tem, letra por letra (sem acento e caixa). "FIDC HIGH"
+ * casa; "XEQUE-MATE FIM" contra "XEQUE-MATE FIMM" não — errar o fundo investido
+ * poria no look-through a carteira de outro fundo.
+ */
+export function mapeamentoInicial(
+  blocos: MemoriaBloco[],
+  anterior: MapeamentoAtivo[],
+  fundos: FundoConhecido[] = [],
+): MapeamentoAtivo[] {
+  const porNome = new Map(anterior.map((m) => [m.nome, m]));
+  // Nome igual só vale se o fundo tem carteira no período do bloco: o "FIDC HIGH"
+  // do sistema começa em 05/2026, e o que o HIGH Multi teve de 2024 a 04/2026 era
+  // o antigo, hoje Real Estate Related FIDC, com outro CNPJ.
+  const noPeriodo = (f: FundoConhecido, b: MemoriaBloco) =>
+    !f.primeira || !f.ultima || !b.primeira || !b.ultima || (f.primeira <= b.ultima && f.ultima >= b.primeira);
+  const fundoDoBloco = (b: MemoriaBloco) => {
+    const iguais = fundos.filter((f) => normalizar(f.nome) === normalizar(b.nome) && noPeriodo(f, b));
+    return iguais.length === 1 ? iguais[0].cnpj : null;
+  };
+  const sugeridos = blocos.map((b) => {
+    const salvo = porNome.get(b.nome);
+    // Compromissada não tem identidade que dure: um ISIN ou código salvo nela é
+    // o lastro de um dia só, e carregá-lo punha anos de histórico num título.
+    if (salvo && normalizar(b.nome).includes("compromissada")) return { m: { ...salvo, isin: null, code: null }, salvo: true };
+    const s = sugerirMapeamento(b);
+    // Ajuste gravado como caixa por uma importação antiga: era a sugestão de então,
+    // não escolha de ninguém — e é o que deixava o caixa consolidado negativo.
+    if (salvo && s.fora_da_carteira && salvo.asset_class === "caixa") return { m: s, salvo: false };
+    if (salvo) return { m: salvo, salvo: true };
+    return { m: s.asset_class === "cotas" ? { ...s, issuer: fundoDoBloco(b) } : s, salvo: false };
+  });
+  // Código sugerido que se repete entre blocos não identifica nenhum dos dois:
+  // mantê-lo fundiria os ativos numa chave só. A sugestão cai; o salvo fica.
+  const vezes = new Map<string, number>();
+  for (const { m } of sugeridos) if (m.code) vezes.set(m.code, (vezes.get(m.code) ?? 0) + 1);
+  return sugeridos.map(({ m, salvo }) => (!salvo && m.code && (vezes.get(m.code) ?? 0) > 1 ? { ...m, code: null } : m));
+}
+
+// ------------------------------------------------------------------ carteira do dia
+
+/**
+ * A carteira do dia no formato das linhas do XML.
+ *
+ * O caixa vira posição, como no XML. O que separa ativos + caixa do PL líquido é
+ * o passivo do dia (despesas provisionadas e resgate cotizado ainda não pago) e
+ * entra como a pagar — ou a receber, quando positivo —, de modo que PL = ativos
+ * + a receber − a pagar, a mesma identidade do arquivo do administrador.
+ */
+export function montarCarteira(dia: MemoriaDia, mapeamento: MapeamentoAtivo[]): CarteiraDoDia {
+  const porNome = new Map(mapeamento.map((m) => [m.nome, m]));
+  const faltando = [...new Set(dia.posicoes.map((p) => p.nome).filter((n) => !porNome.has(n)))];
+  if (faltando.length) throw new Error(`Ativo(s) sem classificação em ${dia.data}: ${faltando.join(", ")}.`);
+
+  // Ajuste de liquidação não é posição: fica fora, e a diferença para o PL o leva
+  // ao a pagar ou a receber, como no arquivo do administrador.
+  const posicoes: PosicaoGravavel[] = dia.posicoes.filter((p) => !porNome.get(p.nome)!.fora_da_carteira).map((p) => {
+    const m = porNome.get(p.nome)!;
+    return {
+      asset_class: m.asset_class,
+      segment: m.segment,
+      description: m.description,
+      isin: m.isin,
+      // A chave do ativo no sistema é ISIN → código → fundo investido. No XML a
+      // cota sempre tem ISIN; na memória, não, e duas classes do mesmo fundo
+      // (Senior 5 e Mezanino 1 do FII HIGH) cairiam na mesma chave pelo CNPJ,
+      // com uma série de PU só e movimentação inventada na troca. Sem ISIN, o
+      // nome do bloco é a identidade do ativo.
+      code: m.code ?? (m.isin ? null : m.nome),
+      issuer: m.issuer,
+      quantity: p.quantidade,
+      unit_price: p.pu,
+      market_value: p.valor,
+      operation: p.valor < 0 ? "V" : "C",
+      nome_memoria: p.nome,
+      linha: "ativo",
+    };
+  });
+  if (Math.abs(dia.caixa) >= 0.005) {
+    posicoes.push({
+      asset_class: "caixa",
+      segment: "caixa",
+      description: "Caixa",
+      isin: null,
+      code: null,
+      issuer: null,
+      quantity: null,
+      unit_price: null,
+      market_value: dia.caixa,
+      operation: dia.caixa < 0 ? "V" : "C",
+      nome_memoria: "Caixa",
+      linha: "caixa",
+    });
+  }
+  const total = posicoes.reduce((s, p) => s + p.market_value, 0);
+  const lacuna = Math.round((dia.pl_liquido - total) * 100) / 100;
+  return {
+    posicoes,
+    total_ativos: total,
+    receivable_value: lacuna > 0 ? lacuna : 0,
+    payable_value: lacuna < 0 ? -lacuna : 0,
+  };
+}
+
+// ------------------------------------------------------------------ conferência
+
+/** Diferença de ativos aceita: centavos de arredondamento da planilha. */
+export const TOLERANCIA_ATIVOS = 0.05;
+/**
+ * Cota em 8 casas sobre milhões de cotas passa de centavos sem erro nenhum; um
+ * real é o que separa arredondamento de cota ou quantidade errada.
+ */
+export const TOLERANCIA_COTA = 1;
+
+const arred = (v: number) => Math.round(v * 100) / 100;
+
+/**
+ * Conferência de um dia.
+ *
+ * Só a soma dos ativos contra o PL bruto é **erro**: é a única conta que junta
+ * duas abas diferentes da planilha. As outras são alertas — o passivo porque a
+ * planilha nem sempre abre o resgate do dia em coluna própria, a cota porque
+ * arredondamento a faz não fechar no centavo em dia legítimo.
+ */
+export function conferirDia(dia: MemoriaDia): ConferenciaDia {
+  const soma = dia.posicoes.reduce((s, p) => s + p.valor, 0);
+  const alertas: string[] = [];
+
+  const dif_ativos = dia.pl_bruto != null ? arred(soma - dia.pl_bruto) : null;
+  const ativosOk = dif_ativos != null && Math.abs(dif_ativos) <= TOLERANCIA_ATIVOS;
+  if (dif_ativos == null) alertas.push("sem PL bruto para conferir os ativos");
+
+  let dif_passivo: number | null = null;
+  if (dia.pl_bruto != null && dia.despesas_acumuladas != null) {
+    // O resgate reduz o PL no dia da cotização e só sai do caixa na liquidação:
+    // até lá ele é a pagar. O sinal na planilha varia; o efeito é sempre saída.
+    // Com uma aba por classe, o PL das outras classes também sai: os ativos são
+    // do fundo, e o PL da aba de cota é o de uma classe só.
+    const explicado = dia.pl_bruto + dia.caixa + dia.despesas_acumuladas - Math.abs(dia.resgate ?? 0) - (dia.outras_classes ?? 0);
+    dif_passivo = arred(explicado - dia.pl_liquido);
+    if (Math.abs(dif_passivo) > TOLERANCIA_COTA) alertas.push("passivo do dia não explicado por despesas e resgate");
+  }
+
+  let dif_cota: number | null = null;
+  if (dia.qtd_cotas != null && dia.qtd_cotas > 0) {
+    dif_cota = arred(dia.cota * dia.qtd_cotas - dia.pl_liquido);
+    if (Math.abs(dif_cota) > TOLERANCIA_COTA) alertas.push("cota × quantidade não fecha com o PL");
+  }
+
+  return { data: dia.data, soma_ativos: soma, dif_ativos, dif_passivo, dif_cota, conciliada: ativosOk, alertas };
+}
+
+/**
+ * Conferência de um dia de aba de classe. Não há ativo para somar — a carteira é
+ * do fundo e está na série da aba de cota —, então a conta que resta é a da
+ * própria classe: cota × quantidade = PL. Aqui ela decide, porque é a única; o
+ * dia em que a classe foi zerada fecha com tudo a zero.
+ */
+export function conferirDiaDeClasse(dia: MemoriaDia): ConferenciaDia {
+  const alertas: string[] = [];
+  const qtd = dia.qtd_cotas ?? 0;
+  const dif_cota = arred(dia.cota * qtd - dia.pl_liquido);
+  const conciliada = qtd > 0 ? Math.abs(dif_cota) <= TOLERANCIA_COTA : dia.pl_liquido === 0;
+  if (!conciliada) alertas.push("cota × quantidade não fecha com o PL");
+  return { data: dia.data, soma_ativos: 0, dif_ativos: null, dif_passivo: null, dif_cota, conciliada, alertas };
+}
+
+export function resumirConferencia(dias: MemoriaDia[], conferir: (d: MemoriaDia) => ConferenciaDia = conferirDia): ResumoConferencia {
+  const conf = dias.map(conferir);
+  const piores = conf
+    .filter((c) => !c.conciliada)
+    .sort((a, b) => Math.abs(b.dif_ativos ?? Infinity) - Math.abs(a.dif_ativos ?? Infinity))
+    .slice(0, 5);
+  return {
+    dias: conf.length,
+    conciliados: conf.filter((c) => c.conciliada).length,
+    alerta_passivo: conf.filter((c) => c.alertas.some((a) => a.startsWith("passivo"))).length,
+    alerta_cota: conf.filter((c) => c.alertas.some((a) => a.startsWith("cota"))).length,
+    piores,
+  };
+}
+
+// ------------------------------------------------------------------ lotes
+
+/**
+ * Divide os dias em lotes contíguos para enviar ao servidor.
+ *
+ * O intervalo de cada lote começa no dia seguinte ao fim do anterior, e não no
+ * primeiro dia com linha: reimportar apaga o que a memória gravou no intervalo,
+ * e um feriado entre dois lotes que tivesse carteira de uma importação antiga
+ * ficaria para trás.
+ */
+export function dividirEmLotes(dias: MemoriaDia[], tamanho: number): LoteMemoria[] {
+  if (tamanho < 1) throw new Error("tamanho de lote inválido");
+  const ordenados = [...dias].sort((a, b) => a.data.localeCompare(b.data));
+  const lotes: LoteMemoria[] = [];
+  for (let i = 0; i < ordenados.length; i += tamanho) {
+    const fatia = ordenados.slice(i, i + tamanho);
+    const de = lotes.length ? proximoDia(lotes[lotes.length - 1].ate) : fatia[0].data;
+    lotes.push({ de, ate: fatia[fatia.length - 1].data, dias: fatia });
+  }
+  return lotes;
+}
+
+/** Intervalo em dias corridos a partir do qual a série é considerada interrompida. */
+export const LACUNA_MINIMA_DIAS = 30;
+
+const diasCorridos = (de: string, ate: string) => Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 86400000);
+
+/**
+ * Trechos em que a memória não tem cota válida por mais de um mês.
+ *
+ * Atravessar uma lacuna faz a rentabilidade ligar as duas pontas como se fossem
+ * dias seguidos: no BTowers, de 21/11/2014 a 05/06/2017 a coluna de cota vem
+ * negativa (fórmula quebrada), e a série emendada daria +471% num "dia" que
+ * ninguém consegue auditar. A tela mostra a lacuna e deixa começar depois dela.
+ */
+export function lacunasNaSerie(dias: MemoriaDia[], minimo = LACUNA_MINIMA_DIAS): LacunaNaSerie[] {
+  const ordenados = [...dias].sort((a, b) => a.data.localeCompare(b.data));
+  const lacunas: LacunaNaSerie[] = [];
+  for (let i = 1; i < ordenados.length; i++) {
+    const antes = ordenados[i - 1];
+    const depois = ordenados[i];
+    const corridos = diasCorridos(antes.data, depois.data);
+    if (corridos > minimo) {
+      lacunas.push({ ultimo_antes: antes.data, primeiro_depois: depois.data, dias_corridos: corridos, variacao_cota: depois.cota / antes.cota - 1 });
+    }
+  }
+  return lacunas;
+}
+
+// ------------------------------------------------------------------ amortizações
+
+/** Queda de cota num dia, com a quantidade parada, a partir da qual o dia vira candidato. */
+export const QUEDA_MINIMA_AMORTIZACAO = 0.02;
+
+/**
+ * Dias que podem ser amortização ou rendimento: a quantidade de cotas não muda
+ * e a cota cai mais de 2%. O valor vem da melhor evidência da planilha:
+ *
+ * - **coluna Resgate** do dia ou da véspera, quando bate com a queda do PL (em
+ *   20%) — resgate sem baixa de cotas é amortização, e a sugestão já vem marcada.
+ *   No B2C, R$ 2,4 mi em 21/10/2022; em 06/06/2024 o resgate foi lançado na
+ *   véspera da queda;
+ * - **variação de "Despesas Ac."**, quando é ela que explica a queda — no HGAG11,
+ *   R$ 19 mi em 05/01/2023. Não vem marcada: é também como uma provisão de crédito
+ *   aparece (o Gramado do B2C, em 20/02/2026);
+ * - senão, a própria queda do PL.
+ */
+export function amortizacoesCandidatas(dias: MemoriaDia[], quedaMinima = QUEDA_MINIMA_AMORTIZACAO): AmortizacaoCandidata[] {
+  const d = [...dias].sort((a, b) => a.data.localeCompare(b.data));
+  const out: AmortizacaoCandidata[] = [];
+  const perto = (x: number, alvo: number) => alvo > 0 && Math.abs(x - alvo) <= 0.2 * alvo;
+  // Um milionésimo: a aba da Senior I do FII HIGH traz 161.622,0003 cotas no dia
+  // da amortização de R$ 10 mi e 161.622 na véspera — resto de fórmula, não aplicação.
+  const mesmaQtd = (a: MemoriaDia, b: MemoriaDia) => a.qtd_cotas != null && b.qtd_cotas != null && a.qtd_cotas > 0 && Math.abs(b.qtd_cotas / a.qtd_cotas - 1) < 1e-6;
+
+  for (let i = 1; i < d.length; i++) {
+    const a = d[i - 1];
+    const b = d[i];
+    if (!mesmaQtd(a, b)) continue;
+    const queda = b.cota / a.cota - 1;
+    if (queda > -quedaMinima) continue;
+    const quedaPl = a.pl_liquido - b.pl_liquido;
+    if (quedaPl <= 0) continue;
+
+    const resgateHoje = Math.abs(b.resgate ?? 0);
+    const resgateVespera = Math.abs(a.resgate ?? 0);
+    const despesas = a.despesas_acumuladas != null && b.despesas_acumuladas != null ? a.despesas_acumuladas - b.despesas_acumuladas : 0;
+
+    let valor = quedaPl;
+    let fonte: AmortizacaoCandidata["fonte"] = "pl";
+    if (perto(resgateHoje, quedaPl)) { valor = resgateHoje; fonte = "resgate"; }
+    else if (perto(resgateVespera, quedaPl) && i >= 2 && mesmaQtd(d[i - 2], a)) { valor = resgateVespera; fonte = "resgate_vespera"; }
+    else if (perto(despesas, quedaPl)) { valor = despesas; fonte = "despesas"; }
+
+    out.push({ data: b.data, valor: Math.round(valor * 100) / 100, queda_cota: queda, fonte, sugerida: fonte === "resgate" || fonte === "resgate_vespera" });
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ emenda com o XML
+
+/** Quantidades iguais "no centavo da cota": 8 casas, como vêm nos dois arquivos. */
+const mesmaQuantidade = (a: number, b: number) => Math.abs(a - b) <= Math.max(1e-6, Math.abs(a) * 1e-9);
+/** Cota de fundo e cota listada disputam o mesmo casamento por quantidade. */
+const familia = (assetClass: string) => (assetClass === "acoes" ? "cotas" : assetClass);
+/** Valor próximo o bastante para o único ativo da classe ser o mesmo dos dois lados. */
+export const TOLERANCIA_VALOR_EMENDA = 0.05;
+const ISIN_DE_PREENCHIMENTO = /^BR0{10}$/;
+
+/**
+ * Código que o histórico do ativo recebe na emenda. Com ISIN, código ou fundo
+ * investido, basta copiá-los; mas o imóvel do XML não tem nenhum dos três — a
+ * chave dele é a descrição ("EDIFICIO X — SAO PAULO/SP") —, e copiar três vazios
+ * deixaria o histórico com a chave antiga. Aí a chave do XML vira o código.
+ */
+function codigoNaEmenda(b: AtivoNaEmenda): string | null {
+  if (b.code) return b.code;
+  if (b.isin || b.issuer) return null;
+  return b.chave;
+}
+
+/**
+ * Casa os ativos do último dia da memória com os do primeiro XML.
+ *
+ * A memória identifica boa parte dos ativos pelo nome do bloco; o XML, pelo ISIN.
+ * Sem casamento, o mesmo papel vira dois — a série de PU parte ao meio e a
+ * detecção leria uma venda total e uma compra na emenda. Duas regras, da mais
+ * forte para a mais fraca, e **só casamento sem ambiguidade**: errar aqui poria
+ * a história de um ativo na chave de outro, e deixar sem par apenas divide a
+ * série, que a tela mostra.
+ *
+ * 0. **Mesmo código**, a menos de pontuação — o crédito da memória leva o código
+ *    CETIP tirado do nome, e o XML às vezes o traz com sufixo ("09H00003977-").
+ *
+ * 1. **Quantidade idêntica**, só entre cotas (de fundo ou listadas), com um
+ *    candidato de cada lado. Quantidade de cota não se repete por acaso — é a
+ *    digital da posição. Em imóvel ou título ela é 1, 50, 7.000: não identifica.
+ * 2. **Único da classe**, fora das cotas: sobrou um ativo da classe de cada lado
+ *    (o imóvel de um FII de um imóvel só) e o valor bate em 5%. Cota fica de
+ *    fora de propósito: um fundo vendido e outro comprado com valor parecido
+ *    passariam por um só, e a história de um iria para o outro.
+ *
+ * Caixa fica de fora: não tem quantidade nem história de preço a preservar.
+ */
+export function casarAtivosNaEmenda(memoria: AtivoNaEmenda[], xml: AtivoNaEmenda[]): EmendaDeAtivos {
+  // Caixa e compromissada não têm identidade que atravesse dias: a memória põe
+  // a compromissada numa linha só por anos, e o XML a traz título a título,
+  // trocando de lastro quase todo dia. Casar as duas punha quatro anos de
+  // histórico na NTN-F de um dia — e inventava negócio no dia seguinte.
+  const fora = (a: AtivoNaEmenda) => a.asset_class === "caixa" || normalizar(a.rotulo).includes("compromissada");
+  const m = memoria.filter((a) => !fora(a));
+  const x = xml.filter((a) => !fora(a));
+  const chavesXml = new Set(x.map((a) => a.chave));
+  const chavesMem = new Set(m.map((a) => a.chave));
+
+  const ja_identificados = m.filter((a) => chavesXml.has(a.chave)).map((a) => a.rotulo);
+  let restM = m.filter((a) => !chavesXml.has(a.chave));
+  let restX = x.filter((a) => !chavesMem.has(a.chave));
+  const casados: CasamentoNaEmenda[] = [];
+  const casar = (a: AtivoNaEmenda, b: AtivoNaEmenda, criterio: CasamentoNaEmenda["criterio"]) => {
+    // ISIN de preenchimento (BR0000000000) não identifica nada: o XML do DAMA traz
+    // assim a cota do FII HIGH MEZ, que a memória conhece por BR0E33CTF067. Trocar
+    // o ISIN real pelo vazio apagaria do histórico a classe investida.
+    const semIsin = !b.isin || ISIN_DE_PREENCHIMENTO.test(b.isin);
+    if (semIsin && a.isin && !ISIN_DE_PREENCHIMENTO.test(a.isin)) {
+      casados.push({ nome_memoria: a.rotulo, chave_memoria: a.chave, isin: a.isin, code: a.code, issuer: b.issuer ?? a.issuer, rotulo_xml: b.rotulo, chave_xml: b.chave, criterio });
+    } else {
+      casados.push({ nome_memoria: a.rotulo, chave_memoria: a.chave, isin: b.isin, code: codigoNaEmenda(b), issuer: b.issuer, rotulo_xml: b.rotulo, chave_xml: b.chave, criterio });
+    }
+    restM = restM.filter((y) => y !== a);
+    // Lotes do mesmo papel (mesma chave) saem juntos: são um ativo só.
+    restX = restX.filter((y) => y.chave !== b.chave);
+  };
+
+  // 0. mesmo código, a menos de pontuação: o XML às vezes traz "09H00003977-".
+  // Vários candidatos com a mesma chave são lotes do mesmo papel — o XML do HGI
+  // CI FII traz o CRI 22G0893940 em dois lotes de mesmo ISIN (2.652 + 2.048 cotas),
+  // e a memória, numa linha de 4.700. Chaves diferentes com o mesmo código, não.
+  const codigoLimpo = (c: string | null) => (c ? c.toUpperCase().replace(/[^0-9A-Z]/g, "") : "");
+  for (const a of [...restM]) {
+    const ca = codigoLimpo(a.code);
+    if (ca.length < 6) continue;
+    const candidatos = restX.filter((b) => codigoLimpo(b.code) === ca);
+    const umaChave = candidatos.length > 0 && new Set(candidatos.map((b) => b.chave)).size === 1;
+    if (umaChave && restM.filter((y) => codigoLimpo(y.code) === ca).length === 1) casar(a, candidatos[0], "codigo");
+  }
+
+  // 1. quantidade idêntica, recíproca e única — só entre cotas
+  const ehCota = (a: AtivoNaEmenda) => familia(a.asset_class) === "cotas";
+  for (const a of [...restM]) {
+    if (!ehCota(a) || a.quantity == null || a.quantity <= 0) continue;
+    const candidatos = restX.filter((b) => ehCota(b) && b.quantity != null && mesmaQuantidade(a.quantity!, b.quantity));
+    if (candidatos.length !== 1) continue;
+    const b = candidatos[0];
+    const reciprocos = restM.filter((y) => ehCota(y) && y.quantity != null && mesmaQuantidade(y.quantity, b.quantity!));
+    if (reciprocos.length === 1) casar(a, b, "quantidade");
+  }
+
+  // 2. único da classe dos dois lados, com valor próximo — fora das cotas
+  for (const classe of new Set(restM.filter((a) => !ehCota(a)).map((a) => a.asset_class))) {
+    const lm = restM.filter((a) => a.asset_class === classe);
+    const lx = restX.filter((b) => b.asset_class === classe);
+    if (lm.length !== 1 || lx.length !== 1) continue;
+    const [a, b] = [lm[0], lx[0]];
+    const maior = Math.max(Math.abs(a.market_value), Math.abs(b.market_value));
+    if (maior > 0 && Math.abs(a.market_value - b.market_value) <= TOLERANCIA_VALOR_EMENDA * maior) casar(a, b, "unico_da_classe");
+  }
+
+  return { casados, ja_identificados, sem_par_memoria: restM.map((a) => a.rotulo), sem_par_xml: restX.map((b) => b.rotulo) };
+}
+
+/**
+ * XMLs (ou manuais) que encostam na memória: a carteira anterior ou a seguinte
+ * da classe é da memória. São os dias em que a identidade dos ativos precisa ser
+ * emendada — um trecho de XML no meio da memória tem duas bordas.
+ */
+export function datasNaBorda(serie: { date: string; origin: string | null }[]): string[] {
+  const s = [...serie].sort((a, b) => a.date.localeCompare(b.date));
+  const mem = (o: string | null | undefined) => o === "memoria";
+  return s.filter((x, i) => !mem(x.origin) && (mem(s[i - 1]?.origin) || mem(s[i + 1]?.origin))).map((x) => x.date);
+}
+
+/** Dias que a memória pode gravar: os que não têm XML nem carteira manual. */
+export function diasLivres(dias: MemoriaDia[], ocupadas: Iterable<string>): { livres: MemoriaDia[]; ocupados: string[] } {
+  const set = new Set(ocupadas);
+  const livres: MemoriaDia[] = [];
+  const ocupados: string[] = [];
+  for (const d of dias) {
+    if (set.has(d.data)) ocupados.push(d.data);
+    else livres.push(d);
+  }
+  return { livres, ocupados };
+}

@@ -1,0 +1,22 @@
+[
+  {
+    "chave": "backoffice",
+    "nome": "Backoffice",
+    "membros": []
+  },
+  {
+    "chave": "credito",
+    "nome": "Crédito / Análise",
+    "membros": []
+  },
+  {
+    "chave": "compliance",
+    "nome": "Risco e Compliance",
+    "membros": []
+  },
+  {
+    "chave": "gestao",
+    "nome": "Gestão",
+    "membros": []
+  }
+]

@@ -1,0 +1,77 @@
+/**
+ * Leitura da lista de eventos colada pelo analista (puro).
+ *
+ * Uma linha por evento: data e valor por cota, separados por ponto e vírgula,
+ * tabulação ou espaço — o que sai de uma planilha, de um informe da B3 ou do
+ * relatório do administrador. É o caminho para o rendimento mensal de FII, que
+ * nem o XML ANBIMA nem a aba de cota da memória trazem completo.
+ */
+
+export interface LinhaDeEvento {
+  date: string;
+  per_quota: number;
+}
+
+export interface ListaDeEventos {
+  eventos: LinhaDeEvento[];
+  erros: { linha: number; texto: string; motivo: string }[];
+}
+
+const dataIso = (s: string): string | null => {
+  const t = s.trim();
+  let m = t.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  return null;
+};
+
+/**
+ * Número em formato brasileiro ou internacional. Com vírgula, ela é o decimal e
+ * o ponto é milhar ("1.234,56"); sem vírgula, o ponto é o decimal ("0.5076") —
+ * valor por cota de rendimento não passa de milhar, então não há ambiguidade.
+ */
+export function numeroDaLista(s: string): number | null {
+  const t = s.trim().replace(/^R\$\s*/i, "");
+  if (!/^-?[\d.,]+$/.test(t)) return null;
+  const normal = t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t;
+  const v = Number(normal);
+  return Number.isFinite(v) ? v : null;
+}
+
+const valida = (d: string) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
+
+export function lerListaDeEventos(texto: string): ListaDeEventos {
+  const eventos: LinhaDeEvento[] = [];
+  const erros: ListaDeEventos["erros"] = [];
+  const vistas = new Set<string>();
+  texto.split(/\r?\n/).forEach((bruta, i) => {
+    const linha = bruta.trim();
+    if (!linha) return;
+    const partes = linha.split(/[;\t]|\s+/).filter(Boolean);
+    if (partes.length < 2) {
+      erros.push({ linha: i + 1, texto: linha, motivo: "esperado: data e valor por cota" });
+      return;
+    }
+    const date = dataIso(partes[0]);
+    const valor = numeroDaLista(partes[partes.length - 1]);
+    if (!date || !valida(date)) { erros.push({ linha: i + 1, texto: linha, motivo: "data inválida" }); return; }
+    if (valor == null || valor <= 0) { erros.push({ linha: i + 1, texto: linha, motivo: "valor por cota inválido" }); return; }
+    if (vistas.has(date)) { erros.push({ linha: i + 1, texto: linha, motivo: "data repetida na lista" }); return; }
+    vistas.add(date);
+    eventos.push({ date, per_quota: valor });
+  });
+  eventos.sort((a, b) => a.date.localeCompare(b.date));
+  return { eventos, erros };
+}
+
+/**
+ * Quantidade de cotas que converte o valor por cota em total: a da carteira do
+ * dia ou, sem carteira nesse dia, a da seguinte — é nela que a cota aparece
+ * reduzida, e é a mesma regra do cálculo de retorno.
+ */
+export function quantidadeNoEvento(serie: { date: string; quota_quantity: number | null }[], date: string): number | null {
+  const s = [...serie].sort((a, b) => a.date.localeCompare(b.date));
+  const dia = s.find((p) => p.date >= date && p.quota_quantity != null && p.quota_quantity > 0);
+  return dia?.quota_quantity ?? null;
+}

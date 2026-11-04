@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  addBusinessDays,
+  dayInSaoPaulo,
+  easterSunday,
+  isBusinessDay,
+  isOverdue,
+  nationalHolidays,
+} from './calendar';
+
+describe('calendário de dias úteis (ANBIMA, fuso de Brasília)', () => {
+  it('Páscoa e feriados móveis de 2026', () => {
+    expect(easterSunday(2026)).toBe('2026-04-05');
+    const holidays = nationalHolidays(2026);
+    for (const day of ['2026-02-16', '2026-02-17', '2026-04-03', '2026-06-04']) {
+      expect(holidays.has(day)).toBe(true);
+    }
+  });
+
+  it('feriados fixos, e o 20/11 só a partir de 2024', () => {
+    expect(nationalHolidays(2026).has('2026-11-20')).toBe(true);
+    expect(nationalHolidays(2023).has('2023-11-20')).toBe(false);
+    expect(nationalHolidays(2026).has('2026-11-02')).toBe(true);
+    expect(nationalHolidays(2026).size).toBe(13);
+  });
+
+  it('fim de semana e feriado não são dia útil', () => {
+    expect(isBusinessDay('2026-11-07')).toBe(false);
+    expect(isBusinessDay('2026-11-15')).toBe(false);
+    expect(isBusinessDay('2026-11-20')).toBe(false);
+    expect(isBusinessDay('2026-11-04')).toBe(true);
+  });
+
+  it('a conferência que caía no sábado (02/11 + 5 corridos) cai em 10/11 em dias úteis', () => {
+    // 02/11 é feriado: conta do próximo útil (03/11) e pula o fim de semana.
+    expect(addBusinessDays('2026-11-02', 5)).toBe('2026-11-10');
+  });
+
+  it('o prazo atravessa o feriado do meio da semana', () => {
+    expect(addBusinessDays('2026-11-18', 2)).toBe('2026-11-23');
+    expect(addBusinessDays('2026-11-04', 0)).toBe('2026-11-04');
+    expect(addBusinessDays('2026-11-07', 0)).toBe('2026-11-09');
+  });
+
+  it('atrasada vira à meia-noite de Brasília, não às 21h', () => {
+    // 22h de 04/11 em Brasília já é 05/11 em UTC.
+    const lateEvening = new Date('2026-11-05T01:00:00Z');
+    expect(dayInSaoPaulo(lateEvening)).toBe('2026-11-04');
+    expect(isOverdue('2026-11-04', lateEvening)).toBe(false);
+    expect(isOverdue('2026-11-03', lateEvening)).toBe(true);
+    expect(isOverdue(null, lateEvening)).toBe(false);
+  });
+});

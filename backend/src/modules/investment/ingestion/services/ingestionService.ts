@@ -1,4 +1,5 @@
 import type { AsOf } from '@shared/database/bitemporal';
+import { domainEvents } from '@shared/events/domainEvents';
 import { AppError } from '@shared/errors';
 import {
   rawFileKey,
@@ -42,6 +43,8 @@ export interface IngestionDeps {
   >;
   loadRegistry: (asOf: AsOf) => Promise<RegistrySnapshot>;
   now: () => Date;
+  /** Avisa os outros módulos (a fila de pendências) que a execução terminou. */
+  notify: (payload: { runId: string; fileId: string }) => Promise<void>;
 }
 
 const defaultDeps: IngestionDeps = {
@@ -49,6 +52,7 @@ const defaultDeps: IngestionDeps = {
   repo: repository,
   loadRegistry: loadRegistrySnapshot,
   now: () => new Date(),
+  notify: (payload) => domainEvents.emit('ingestao.execucao_concluida', payload),
 };
 
 export interface PositionSummary {
@@ -96,6 +100,25 @@ async function runPipeline(
   userId: string | null,
   deps: IngestionDeps,
 ): Promise<IngestionSummary> {
+  let runId: string | null = null;
+  try {
+    const summary = await readAndSave(file, bytes, trigger, userId, deps, (id) => {
+      runId = id;
+    });
+    return summary;
+  } finally {
+    if (runId) await deps.notify({ runId, fileId: file.id });
+  }
+}
+
+async function readAndSave(
+  file: { id: string; sha256: string },
+  bytes: Buffer,
+  trigger: 'envio' | 'reprocessamento',
+  userId: string | null,
+  deps: IngestionDeps,
+  onRun: (runId: string) => void,
+): Promise<IngestionSummary> {
   const run = await deps.repo.createRun({
     fileId: file.id,
     layout: ANBIMA_LAYOUT,
@@ -103,6 +126,7 @@ async function runPipeline(
     trigger,
     requestedBy: userId,
   });
+  onRun(run.id);
   const base = { fileId: file.id, sha256: file.sha256, duplicate: false, runId: run.id };
 
   try {

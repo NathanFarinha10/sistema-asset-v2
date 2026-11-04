@@ -1,0 +1,113 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { diasDesde, estaNaFila, marcosDaFila, ordenarFila, podePuxar, resumoDasFilas } from "@/lib/tarefas-helpers";
+import type { TaskRow } from "@/lib/tarefas-types";
+
+const AGORA = "2026-10-27T12:00:00.000Z";
+const ANTES = "2026-10-20T09:00:00.000Z";
+
+const t = (over: Partial<TaskRow> & { id: string }): TaskRow => ({
+  title: over.id, description: null, category: "operacional", status: "a_fazer", priority: "media",
+  due_date: null, fund_cnpj: null, fund_name: null, assignee: null, creator: null,
+  area: "backoffice", queued_at: ANTES, claimed_at: null, operation_id: null, etapa: null, recurrence_unit: "none", recurrence_interval: 1,
+  completed_at: null, created_at: ANTES, is_overdue: false,
+  ...over,
+});
+const ana = { id: "u-ana", name: "Ana", email: null, areas: ["backoffice" as const] };
+
+describe("quem pode puxar", () => {
+  test("quem é da área puxa; quem não é, não", () => {
+    assert.equal(podePuxar({ role: "analista", areas: ["backoffice"] }, "backoffice"), true);
+    assert.equal(podePuxar({ role: "analista", areas: ["backoffice"] }, "credito"), false);
+    assert.equal(podePuxar({ role: "operacional", areas: [] }, "backoffice"), false);
+  });
+
+  test("gestor e admin puxam de qualquer fila", () => {
+    assert.equal(podePuxar({ role: "gestor", areas: [] }, "credito"), true);
+    assert.equal(podePuxar({ role: "admin", areas: [] }, "backoffice"), true);
+  });
+
+  test("atividade sem área não tem fila de onde puxar", () => {
+    assert.equal(podePuxar({ role: "admin", areas: [] }, null), false);
+  });
+});
+
+describe("estar na fila", () => {
+  test("tem área, ninguém pegou e está aberta", () => {
+    assert.equal(estaNaFila(t({ id: "a" })), true);
+    assert.equal(estaNaFila(t({ id: "b", assignee: ana })), false);
+    assert.equal(estaNaFila(t({ id: "c", area: null })), false);
+    assert.equal(estaNaFila(t({ id: "d", status: "concluida" })), false);
+  });
+});
+
+describe("marcos da fila", () => {
+  test("nova com área e sem responsável entra na fila agora", () => {
+    assert.deepEqual(marcosDaFila(null, { area: "backoffice", assignee_id: null }, AGORA), { queued_at: AGORA, claimed_at: null });
+  });
+
+  test("editar sem mexer em área nem responsável não reinicia a espera", () => {
+    const antes = { area: "backoffice", assignee_id: null, queued_at: ANTES, claimed_at: null };
+    assert.deepEqual(marcosDaFila(antes, { area: "backoffice", assignee_id: null }, AGORA), { queued_at: ANTES, claimed_at: null });
+  });
+
+  test("puxar marca quando foi puxada e guarda quando entrou", () => {
+    const antes = { area: "backoffice", assignee_id: null, queued_at: ANTES, claimed_at: null };
+    assert.deepEqual(marcosDaFila(antes, { area: "backoffice", assignee_id: "u-ana" }, AGORA), { queued_at: ANTES, claimed_at: AGORA });
+  });
+
+  test("devolver à fila conta a espera de novo", () => {
+    const antes = { area: "backoffice", assignee_id: "u-ana", queued_at: ANTES, claimed_at: ANTES };
+    assert.deepEqual(marcosDaFila(antes, { area: "backoffice", assignee_id: null }, AGORA), { queued_at: AGORA, claimed_at: null });
+  });
+
+  test("mudar de área é entrar numa fila nova", () => {
+    const antes = { area: "backoffice", assignee_id: null, queued_at: ANTES, claimed_at: null };
+    assert.equal(marcosDaFila(antes, { area: "credito", assignee_id: null }, AGORA).queued_at, AGORA);
+  });
+
+  test("sem área não há fila: os marcos somem", () => {
+    const antes = { area: "backoffice", assignee_id: "u-ana", queued_at: ANTES, claimed_at: ANTES };
+    assert.deepEqual(marcosDaFila(antes, { area: null, assignee_id: "u-ana" }, AGORA), { queued_at: null, claimed_at: null });
+  });
+});
+
+describe("ordem e resumo da fila", () => {
+  test("prioridade, depois prazo (sem prazo por último), depois quem chegou primeiro", () => {
+    const fila = ordenarFila([
+      t({ id: "media-sem-prazo", priority: "media" }),
+      t({ id: "urgente", priority: "urgente", due_date: "2026-12-01" }),
+      t({ id: "media-prazo", priority: "media", due_date: "2026-11-01" }),
+      t({ id: "media-sem-prazo-velha", priority: "media", queued_at: "2026-10-01T00:00:00.000Z" }),
+    ]);
+    assert.deepEqual(fila.map((x) => x.id), ["urgente", "media-prazo", "media-sem-prazo-velha", "media-sem-prazo"]);
+  });
+
+  test("uma linha por área, mesmo vazia; separa fila de quem já pegou e mede a espera", () => {
+    const r = resumoDasFilas(
+      [
+        t({ id: "fila-1" }),
+        t({ id: "fila-2", queued_at: "2026-10-26T12:00:00.000Z" }),
+        t({ id: "com-ana", assignee: ana, is_overdue: true }),
+        t({ id: "feita", status: "concluida" }),
+        t({ id: "sem-area", area: null }),
+      ],
+      AGORA,
+    );
+    assert.deepEqual(r.map((x) => x.area), ["backoffice", "credito", "compliance", "gestao"]);
+    const bo = r[0];
+    assert.equal(bo.na_fila.length, 2);
+    assert.equal(bo.com_alguem.length, 1);
+    assert.equal(bo.atrasadas, 1);
+    assert.equal(bo.espera_max_dias, 7);
+    assert.equal(bo.espera_media_dias, 4);
+    assert.equal(r[1].na_fila.length, 0);
+    assert.equal(r[1].espera_max_dias, null);
+  });
+
+  test("espera em dias inteiros, nunca negativa", () => {
+    assert.equal(diasDesde(ANTES, AGORA), 7);
+    assert.equal(diasDesde(AGORA, ANTES), 0);
+    assert.equal(diasDesde(null, AGORA), null);
+  });
+});

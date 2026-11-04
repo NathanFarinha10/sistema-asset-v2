@@ -8,10 +8,13 @@ export type UserWithRelations = User & {
   areas: UserArea[];
 };
 
+/** As áreas de que a pessoa faz parte hoje (período em aberto). */
+const currentAreas = { where: { leftAt: null } } as const;
+
 const userInclude = {
   status: true,
   permissions: { include: { permission: true } },
-  areas: true,
+  areas: currentAreas,
 } satisfies Prisma.UserInclude;
 
 export type FindManyUsersParams = {
@@ -110,19 +113,21 @@ export const userRepository = {
     });
   },
 
+  /** O vínculo em aberto da pessoa com a área, se houver. */
   findUserAreaAssignment(userId: string, areaSlug: string): Promise<UserArea | null> {
-    return prisma.userArea.findUnique({
-      where: { userId_areaSlug: { userId, areaSlug } },
-    });
+    return prisma.userArea.findFirst({ where: { userId, areaSlug, leftAt: null } });
   },
 
-  async assignArea(userId: string, areaSlug: string): Promise<void> {
-    await prisma.userArea.create({ data: { userId, areaSlug } });
+  /** Entrar na área abre um período novo (quem saiu e voltou tem dois). */
+  async assignArea(userId: string, areaSlug: string, actorId?: string): Promise<void> {
+    await prisma.userArea.create({ data: { userId, areaSlug, assignedBy: actorId ?? null } });
   },
 
-  async removeArea(userId: string, areaSlug: string): Promise<void> {
-    await prisma.userArea.delete({
-      where: { userId_areaSlug: { userId, areaSlug } },
+  /** Sair da área fecha o período; a linha fica (pacote filas-de-atividades). */
+  async removeArea(userId: string, areaSlug: string, actorId?: string): Promise<void> {
+    await prisma.userArea.updateMany({
+      where: { userId, areaSlug, leftAt: null },
+      data: { leftAt: new Date(), leftBy: actorId ?? null },
     });
   },
 

@@ -1,0 +1,52 @@
+﻿// Trecho de tests/esteira.test.ts (119-165): a esteira na fila de atividades. Não compila sozinho.
+
+describe("esteira na fila de atividades", () => {
+  test("a próxima fila segue as etapas exigidas", () => {
+    assert.equal(proximaEtapa("compra", true, "solicitacao"), "analise");
+    assert.equal(proximaEtapa("compra", false, "solicitacao"), "pretrade");
+    assert.equal(proximaEtapa("venda", false, "aprovacao"), "ordem");
+    assert.equal(proximaEtapa("venda", false, "conferencia"), null);
+  });
+
+  test("cada etapa vai para a fila da sua área, com prazo e categoria", () => {
+    const op = { side: "venda" as const, description: "RECD11", fund_name: "DAMA", value: 100_000 };
+    const pre = tarefaDaEtapa(op, "pretrade", "2026-11-02", false);
+    assert.equal(pre.area, "compliance");
+    assert.equal(pre.category, "risco");
+    assert.equal(pre.due_date, "2026-11-03");
+    assert.match(pre.title, /^Esteira · Pré-trade · Venda RECD11 — DAMA$/);
+    assert.equal(tarefaDaEtapa(op, "analise", "2026-11-02", false).area, "credito");
+    assert.equal(tarefaDaEtapa(op, "aprovacao", "2026-11-02", false).area, "gestao");
+    assert.equal(tarefaDaEtapa(op, "ordem", "2026-11-02", false).area, "backoffice");
+    assert.equal(tarefaDaEtapa(op, "conferencia", "2026-11-02", false).due_date, "2026-11-07");
+  });
+
+  test("aprovação que vai ao comitê sai com prioridade alta e avisa da ata", () => {
+    const op = { side: "compra" as const, description: "CRI X", fund_name: "F", value: 9_000_000 };
+    const t = tarefaDaEtapa(op, "aprovacao", "2026-11-02", true);
+    assert.equal(t.priority, "alta");
+    assert.match(t.description, /ata do comitê/);
+    assert.equal(tarefaDaEtapa(op, "aprovacao", "2026-11-02", false).priority, "media");
+  });
+
+  test("etapa feita conclui a atividade dela e abre a da próxima", () => {
+    assert.deepEqual(desfechoDasTarefas("venda", false, "pretrade", "ressalvas", "em_andamento"), { concluirDaEtapa: true, cancelarAbertas: false, abrir: "aprovacao" });
+    assert.deepEqual(desfechoDasTarefas("compra", true, "analise", "positivo", "em_andamento"), { concluirDaEtapa: true, cancelarAbertas: false, abrir: "pretrade" });
+  });
+
+  test("pré-trade desenquadrado deixa a atividade aberta para refazer", () => {
+    assert.deepEqual(desfechoDasTarefas("venda", false, "pretrade", "negativo", "em_andamento"), { concluirDaEtapa: false, cancelarAbertas: false, abrir: null });
+  });
+
+  test("reprovada ou cancelada: conclui a da etapa e tira o resto da fila", () => {
+    assert.deepEqual(desfechoDasTarefas("compra", true, "aprovacao", "negativo", "reprovada"), { concluirDaEtapa: true, cancelarAbertas: true, abrir: null });
+  });
+
+  test("conferência fecha a esteira: nada novo na fila", () => {
+    assert.deepEqual(desfechoDasTarefas("venda", false, "conferencia", "positivo", "concluida"), { concluirDaEtapa: true, cancelarAbertas: false, abrir: null });
+  });
+});
+
+
+// ...
+

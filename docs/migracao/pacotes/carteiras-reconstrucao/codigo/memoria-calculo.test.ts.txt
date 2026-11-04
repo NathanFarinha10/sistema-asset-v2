@@ -1,0 +1,493 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import {
+  abaUsadaPeloLeitor,
+  amortizacoesCandidatas,
+  conferirDia,
+  dataDaCelula,
+  diasLivres,
+  dividirEmLotes,
+  lacunasNaSerie,
+  lerMemoriaCalculo,
+  mapeamentoInicial,
+  montarCarteira,
+  sugerirMapeamento,
+} from "@/lib/memoria-calculo-helpers";
+import { assetIdKey } from "@/lib/carteiras-helpers";
+import type { MemoriaDia, Planilha } from "@/lib/memoria-calculo-types";
+
+/** Número serial do Excel — é assim que a tela lê as datas. */
+const serial = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 86400000 + 25569;
+const HOJE = "2026-09-25";
+
+/**
+ * Memória montada à mão no molde das reais: aba "Cota " com espaço no fim do
+ * nome, aba "Ativos" com um bloco comum (10 colunas) e um de FII listado (11,
+ * com "Cota de V/C"), linha de projeção no futuro e linha de cota inicial sem PL.
+ */
+function memoria(): Planilha {
+  const cabCota = [null, "Data", "Aplicação", "Resgate/come", "Cotização", null, "PL Bruto", "Rend. Bruto", "Despesas Dia", "Despesas Ac.", null, "Caixa", "Lucro Liq.", "PL Liq. Dia", "HIGH TESTE", "<>", "QTD. Cotas", "Cota Diária"];
+  const linhaCota = (d: string, plBruto: number | null, caixa: number, desp: number, resgate: number | null, pl: number | null, qtd: number | null, cota: number | null) =>
+    [null, serial(d), 0, resgate, null, null, plBruto, null, null, desp, null, caixa, null, pl, pl, null, qtd, cota];
+
+  const blocoA = ["CÓD", "Data", "Aplicação/Resgate", "Valor Cota", "QTD. Cotas", "Patrimônio Líquido", "Rendimento", "PMT", "Rendimento Diário", "%"];
+  const blocoB = ["CÓD", "Data", "Aplicação/Resgate", "Cota de V/C", "Valor Cota", "QTD. Cotas", "Patrimônio Líquido", "Rendimento", "PMT", "Rendimento Diário", "%"];
+  const nomes = ["FUNDO A", ...Array(9).fill(null), "HGIC11", ...Array(10).fill(null)];
+  // A linha de códigos das memórias reais é copiada entre blocos e não é confiável.
+  const codigos = [847741, "17C0987015", ...Array(8).fill(null), 847741, "17C0987015", ...Array(9).fill(null)];
+  const linhaAtivos = (d: string, a: [number, number, number], b: [number, number, number] | null) => [
+    1, serial(d), null, a[0], a[1], a[2], null, null, null, 0,
+    1, serial(d), null, null, b?.[0] ?? null, b?.[1] ?? 0, b ? b[2] : "", null, null, null, 0,
+  ];
+
+  return {
+    "Cota ": [
+      cabCota,
+      linhaCota("2019-03-29", null, 0, 0, null, null, null, 1.5),
+      linhaCota("2019-04-01", 1000, 10, -5, null, 1005, 100, 10.05),
+      linhaCota("2019-04-02", 1100, 0, -10, -90, 1000, 100, 10),
+      linhaCota("2019-04-03", 1200, 0, 0, null, 1200, 100, 12.05),
+      linhaCota("2099-01-02", 1200, 0, 0, null, 1200, 100, 12),
+    ],
+    Ativos: [
+      codigos,
+      nomes,
+      [...blocoA, ...blocoB],
+      ["CÓD - FUNDO A", "Data - FUNDO A"],
+      linhaAtivos("2019-04-01", [10, 60, 600], [100, 4, 400]),
+      linhaAtivos("2019-04-02", [10, 70, 700], [100, 4, 400]),
+      linhaAtivos("2019-04-03", [10, 75, 750], [100, 4, 400]),
+      // Resíduo de cota com PL em branco: não é posição.
+      linhaAtivos("2019-04-04", [10, 75, 750], null),
+    ],
+    pu_ativos: [
+      [null, "BR0F8XCTF009"],
+      ["Data", "FUNDO A"],
+    ],
+    "Relatório": [
+      [null, null, null, null, "HIGH TESTE FIF\nLâmina Mensal"],
+      [null, "CNPJ:", null, null, "22.922.145/0001-82"],
+      [null, "Administrador:", null, null, "Vórtx", null, "Rentabilidade 12 Meses:", 0.16],
+      [null, "Gestor:", null, null, "High Asset Management"],
+    ],
+  };
+}
+
+describe("leitura da memória de cálculo", () => {
+  test("lê o cadastro que a lâmina da própria memória declara", () => {
+    const l = lerMemoriaCalculo(memoria(), HOJE);
+    assert.equal(l.cadastro.fund_cnpj, "22922145000182");
+    assert.equal(l.cadastro.fund_name, "HIGH TESTE FIF");
+    assert.equal(l.cadastro.admin_name, "Vórtx");
+    assert.equal(l.cadastro.manager_name, "High Asset Management");
+  });
+
+  test("o cabeçalho ANBIMA colado na memória completa o cadastro, sem passar por cima da lâmina", () => {
+    const p = memoria();
+    p["carteira_vortx"] = [
+      ["isin", "cnpj", "nome", "dtposicao", "nomeadm", "cnpjadm", "nomegestor", "cnpjgestor", "nomecustodiante", "cnpjcustodiante", "tipofundo"],
+      ["BR0AGFCTF001", 43961015000129, "FIM B2C WAREHOUS", 45999, "VORTX DTVM LTDA", "22610500000188", "HIGH ASSET", "45036300000169", "VORTX DTVM", "22610500000188", "331"],
+    ];
+    const c = lerMemoriaCalculo(p, HOJE).cadastro;
+    assert.equal(c.fund_name, "HIGH TESTE FIF"); // a lâmina tem o nome inteiro
+    assert.equal(c.fund_cnpj, "22922145000182"); // e o CNPJ declarado nela
+    assert.equal(c.admin_name, "Vórtx");
+    assert.equal(c.class_isin, "BR0AGFCTF001");
+    assert.equal(c.fund_type_code, "331");
+    assert.equal(c.admin_cnpj, "22610500000188");
+    assert.equal(c.custodian_name, "VORTX DTVM");
+    delete p["Relatório"];
+    const s = lerMemoriaCalculo(p, HOJE).cadastro;
+    assert.equal(s.fund_cnpj, "43961015000129"); // número vira CNPJ de 14 dígitos
+    assert.equal(s.fund_name, "FIM B2C WAREHOUS");
+  });
+
+  test("um dia por linha com PL e cota — projeção futura e cota inicial ficam de fora", () => {
+    const l = lerMemoriaCalculo(memoria(), HOJE);
+    assert.deepEqual(l.dias.map((d) => d.data), ["2019-04-01", "2019-04-02", "2019-04-03"]);
+    assert.deepEqual(l.descartados, { futuros: 1, sem_pl: 1 });
+  });
+
+  test("a coluna é achada pelo nome: no FII listado o PL não é a sexta coluna do bloco", () => {
+    // Lido por posição, o bloco de 11 colunas daria a quantidade (4) como valor.
+    const l = lerMemoriaCalculo(memoria(), HOJE);
+    const hgic = l.dias[0].posicoes.find((p) => p.nome === "HGIC11");
+    assert.deepEqual(hgic, { nome: "HGIC11", quantidade: 4, pu: 100, valor: 400 });
+  });
+
+  test("bloco que começa com \"CÓD - \" ou direto em \"Data\" também é bloco", () => {
+    const p = memoria();
+    // Terceiro bloco sem coluna de código, como o EGAF11 na memória do HGAG11; o
+    // primeiro passa a se chamar "CÓD - ", como a compromissada de lá.
+    p.Ativos[1] = [...p.Ativos[1], "EGAF11"];
+    p.Ativos[2] = ["CÓD - ", ...p.Ativos[2].slice(1), "Data", "Valor cota", "QTD. Cotas", "Patrimônio Líquido"];
+    p.Ativos[4] = [...p.Ativos[4], serial("2019-04-01"), 10, 1, 10];
+    const l = lerMemoriaCalculo(p, HOJE);
+    assert.deepEqual(l.blocos.map((b) => b.nome), ["FUNDO A", "HGIC11", "EGAF11"]);
+    assert.deepEqual(l.dias[0].posicoes.find((x) => x.nome === "EGAF11"), { nome: "EGAF11", quantidade: 1, pu: 10, valor: 10 });
+  });
+
+  test("a aba Imoveis é lida como mais uma aba de ativos, com o nome da unidade e tipo imóvel", () => {
+    const p = memoria();
+    // Como a do HGI CI FII: empreendimento na primeira linha, unidade na segunda,
+    // cabeçalho sem "CÓD" e o rótulo "Data - Bella Vista 101" logo abaixo.
+    p["Imoveis"] = [
+      ["Bella Vista", null, null, null],
+      [101, null, null, null],
+      ["Data", "Valor Cota", "QTD. Cotas", "Patrimônio Líquido"],
+      ["Data - Bella Vista 101", "Valor Cota - Bella Vista 101", "QTD. Cotas - Bella Vista 101", "Patrimônio Líquido - Bella Vista 101"],
+      [serial("2019-04-01"), 50, 1, 50],
+    ];
+    const l = lerMemoriaCalculo(p, HOJE);
+    const bloco = l.blocos.find((b) => b.nome === "Bella Vista 101");
+    assert.equal(bloco?.aba, "Imoveis");
+    assert.equal(l.dias[0].posicoes.find((x) => x.nome === "Bella Vista 101")?.valor, 50);
+    assert.equal(mapeamentoInicial(l.blocos, []).find((m) => m.nome === "Bella Vista 101")?.asset_class, "imoveis");
+  });
+
+  test("identidade pela carteira do administrador colada na memória (Carteirav2 e Carteira)", () => {
+    const p = memoria();
+    delete p["Relatório"];
+    p["Carteirav2"] = [
+      ["Nome do Fundo", "CNPJ do Fundo", "Data da Posição", "Tipo de Ativo", "Código (Ticker / CNPJ / ISIN)"],
+      ["FII HGI ATIV", 38456508000171, 45992, "Ação", "TGAR11"],
+      ["FII HGI ATIV", 38456508000171, 45992, "Cota do Fundo (Próprio)", "BRHGICCTF009"],
+    ];
+    p["Carteira"] = [
+      ["carteira", "cnpjFundo", "nome", "dataAtual", "administracao"],
+      ["18100", "38.456.508/0001-71", "FII HGI ATIV", 46022, "VORTX DISTRIBUIDORA"],
+    ];
+    const c = lerMemoriaCalculo(p, HOJE).cadastro;
+    assert.equal(c.fund_cnpj, "38456508000171");
+    assert.equal(c.fund_name, "FII HGI ATIV");
+    assert.equal(c.class_isin, "BRHGICCTF009");
+    assert.equal(c.admin_name, "VORTX DISTRIBUIDORA");
+  });
+
+  test("ajuste de liquidação não é ativo: entra como caixa", () => {
+    assert.equal(sugerirMapeamento({ nome: "Ajuste de Liquidação", isin_sugerido: null }).asset_class, "caixa");
+  });
+
+  test("bloco com a coluna Data vazia usa a data da linha", () => {
+    const p = memoria();
+    // O HGIC11 perde as datas próprias, como o "MAPEVA - SENIOR 2" da memória do HGAG11.
+    for (const i of [4, 5, 6]) p.Ativos[i][11] = null;
+    const l = lerMemoriaCalculo(p, HOJE);
+    assert.equal(l.dias[0].posicoes.find((x) => x.nome === "HGIC11")?.valor, 400);
+    assert.equal(conferirDia(l.dias[0]).conciliada, true);
+  });
+
+  test("lâmina com rótulos sem dois-pontos: Administradora, Gestora, Código de ISIN e Nome", () => {
+    const p = memoria();
+    p["Relatório"] = [
+      [null, "Nome", "HIGH FUNDO DE INVESTIMENTO AGRO - FIAGRO - IMOBILIÁRIO", "Patrimônio em 31/12/2025", 5835143.24],
+      [null, "CNPJ:", "40.343.867/0001-64"],
+      [null, "Código de ISIN", "BRHGAGCTF007", "Retorno no ano", -0.65],
+      [null, "Administradora", "Vórtx"],
+      [null, "Gestora", "High Asset Management LTDA"],
+    ];
+    const c = lerMemoriaCalculo(p, HOJE).cadastro;
+    assert.equal(c.fund_name, "HIGH FUNDO DE INVESTIMENTO AGRO - FIAGRO - IMOBILIÁRIO");
+    assert.equal(c.fund_cnpj, "40343867000164");
+    assert.equal(c.class_isin, "BRHGAGCTF007");
+    assert.equal(c.admin_name, "Vórtx");
+    assert.equal(c.manager_name, "High Asset Management LTDA");
+  });
+
+  test("posição com PL em branco não entra, mesmo com quantidade residual", () => {
+    const l = lerMemoriaCalculo(memoria(), HOJE);
+    const hgic = l.blocos.find((b) => b.nome === "HGIC11");
+    assert.equal(hgic?.ultima, "2019-04-03");
+  });
+
+  test("o ISIN da aba de PUs vira sugestão quando o nome casa", () => {
+    const l = lerMemoriaCalculo(memoria(), HOJE);
+    assert.equal(l.blocos.find((b) => b.nome === "FUNDO A")?.isin_sugerido, "BR0F8XCTF009");
+    assert.equal(l.blocos.find((b) => b.nome === "HGIC11")?.isin_sugerido, null);
+  });
+
+  test("sem a aba de cota não é memória de cálculo", () => {
+    assert.throws(() => lerMemoriaCalculo({ Ativos: [] }, HOJE), /aba "Cota"/);
+  });
+
+  test("sem a aba de ativos o histórico entra só com cota e PL, e a tela é avisada", () => {
+    const p = memoria();
+    delete p.Ativos;
+    const l = lerMemoriaCalculo(p, HOJE);
+    assert.equal(l.dias.length, 3);
+    assert.equal(l.dias[0].posicoes.length, 0);
+    assert.match(l.avisos[0], /Ativos/);
+  });
+});
+
+describe("conferência do dia", () => {
+  const dias = () => lerMemoriaCalculo(memoria(), HOJE).dias;
+
+  test("soma dos ativos igual ao PL bruto concilia", () => {
+    const c = conferirDia(dias()[0]);
+    assert.equal(c.dif_ativos, 0);
+    assert.equal(c.conciliada, true);
+  });
+
+  test("soma dos ativos diferente do PL bruto não concilia — e diz quanto", () => {
+    const c = conferirDia(dias()[2]);
+    assert.equal(c.dif_ativos, -50);
+    assert.equal(c.conciliada, false);
+  });
+
+  test("o resgate cotizado e ainda não pago explica o passivo, qualquer que seja o sinal na planilha", () => {
+    const d = dias()[1];
+    assert.equal(conferirDia(d).dif_passivo, 0);
+    assert.equal(conferirDia({ ...d, resgate: 90 }).dif_passivo, 0);
+    assert.deepEqual(conferirDia(d).alertas, []);
+  });
+
+  test("cota × quantidade é alerta acima de R$ 1 e não trava a conciliação", () => {
+    const d = dias()[0];
+    assert.deepEqual(conferirDia({ ...d, cota: 10.055 }).alertas, []);
+    const c = conferirDia({ ...d, cota: 10.2 });
+    assert.equal(c.conciliada, true);
+    assert.match(c.alertas.join(), /cota × quantidade/);
+  });
+});
+
+describe("carteira do dia", () => {
+  const dia = (): MemoriaDia => lerMemoriaCalculo(memoria(), HOJE).dias[0];
+  const mapa = () => mapeamentoInicial(lerMemoriaCalculo(memoria(), HOJE).blocos, []);
+
+  test("o caixa vira posição e o passivo fecha a identidade do XML", () => {
+    const c = montarCarteira(dia(), mapa());
+    assert.equal(c.posicoes.length, 3);
+    const caixa = c.posicoes.find((p) => p.linha === "caixa");
+    assert.equal(caixa?.market_value, 10);
+    assert.equal(c.total_ativos, 1010);
+    assert.equal(c.payable_value, 5);
+    assert.equal(c.receivable_value, 0);
+    assert.equal(c.total_ativos + c.receivable_value - c.payable_value, dia().pl_liquido);
+  });
+
+  test("a posição carrega a classificação do mapeamento e o nome de origem", () => {
+    const c = montarCarteira(dia(), mapa());
+    const hgic = c.posicoes.find((p) => p.nome_memoria === "HGIC11");
+    assert.equal(hgic?.asset_class, "acoes");
+    assert.equal(hgic?.code, "HGIC11");
+    assert.equal(hgic?.linha, "ativo");
+  });
+
+  test("duas classes do mesmo fundo sem ISIN continuam sendo dois ativos", () => {
+    const d: MemoriaDia = { ...dia(), caixa: 0, posicoes: [
+      { nome: "FII HIGH - Senior 5", quantidade: 1, pu: 100, valor: 100 },
+      { nome: "FII HIGH - Mezanino 1", quantidade: 1, pu: 100, valor: 100 },
+    ] };
+    const cota = (nome: string) => ({ nome, asset_class: "cotas" as const, segment: "fundos" as const, description: nome, isin: null, code: null, issuer: "41778415000178" });
+    const c = montarCarteira(d, [cota("FII HIGH - Senior 5"), cota("FII HIGH - Mezanino 1")]);
+    const chaves = new Set(c.posicoes.map(assetIdKey));
+    assert.equal(chaves.size, 2);
+    // O fundo investido continua lá, para o look-through.
+    assert.ok(c.posicoes.every((p) => p.issuer === "41778415000178"));
+  });
+
+  test("com ISIN, o ISIN é a identidade e o nome não vira código", () => {
+    const d: MemoriaDia = { ...dia(), caixa: 0, posicoes: [{ nome: "FUNDO A", quantidade: 1, pu: 1, valor: 1 }] };
+    const c = montarCarteira(d, [{ nome: "FUNDO A", asset_class: "cotas", segment: "fundos", description: "FUNDO A", isin: "BR0F8XCTF009", code: null, issuer: null }]);
+    assert.equal(c.posicoes[0].code, null);
+    assert.equal(assetIdKey(c.posicoes[0]), "BR0F8XCTF009");
+  });
+
+  test("ativo sem classificação derruba o dia em vez de entrar com tipo inventado", () => {
+    assert.throws(() => montarCarteira(dia(), mapa().filter((m) => m.nome !== "HGIC11")), /HGIC11/);
+  });
+});
+
+describe("mapeamento", () => {
+  const tipo = (nome: string) => {
+    const m = sugerirMapeamento({ nome, isin_sugerido: null });
+    return `${m.asset_class}/${m.segment}`;
+  };
+
+  test("sugestão pelo nome, na convenção do XML", () => {
+    assert.equal(tipo("HGIC11"), "acoes/renda_variavel");
+    assert.equal(tipo("Operação Compromissada"), "titpublico/titulos_publicos");
+    assert.equal(tipo("LFT/2027"), "titpublico/titulos_publicos");
+    assert.equal(tipo("CRI 26C2996517"), "titprivado/credito_privado");
+    assert.equal(tipo("FII HIGH - Senior 5"), "cotas/fundos");
+    assert.equal(tipo("WARREN CASH CLASH"), "cotas/fundos");
+  });
+
+  test("crédito leva o código CETIP do nome — é o codativo com que o XML traz o papel", () => {
+    const m = (nome: string) => sugerirMapeamento({ nome, isin_sugerido: null });
+    assert.equal(m("CRI 21I0183215- Golden Laghetto - 168970").code, "21I0183215");
+    assert.equal(m("CCI 20G00798899 - 94151 - DYOGO ANDREATTA").code, "20G00798899");
+    assert.equal(m("CCB 23H01194146 - IBRAHIM- 194618").code, "23H01194146");
+    assert.equal(m("CRA CRA02000130 - Pantera").code, "CRA02000130");
+    assert.equal(m("NC-VB Construções").asset_class, "titprivado");
+    assert.equal(m("NC-VB Construções").code, null);
+  });
+
+  test("nota comercial com sublinhado e código de registro puro são crédito", () => {
+    const m = (nome: string) => sugerirMapeamento({ nome, isin_sugerido: null });
+    assert.equal(m("NC_HIGH II").asset_class, "titprivado");
+    assert.equal(`${m("LNC002602610").asset_class}/${m("LNC002602610").code}`, "titprivado/LNC002602610");
+    assert.equal(m("Beyond").asset_class, "cotas");
+  });
+
+  test("recibo de subscrição de FII é cota listada", () => {
+    const r = sugerirMapeamento({ nome: "TGAR15", isin_sugerido: null });
+    assert.equal(`${r.asset_class}/${r.code}`, "acoes/TGAR15");
+    const cinco = sugerirMapeamento({ nome: "SNELL11", isin_sugerido: null });
+    assert.equal(`${cinco.asset_class}/${cinco.code}`, "acoes/SNELL11");
+  });
+
+  test("CRA com o código grudado no prefixo é crédito, com o código", () => {
+    const r = sugerirMapeamento({ nome: "CRA0230040I - MAPEVA - SENIOR", isin_sugerido: null });
+    assert.equal(`${r.asset_class}/${r.code}`, "titprivado/CRA0230040I");
+    assert.equal(sugerirMapeamento({ nome: "CRA02300461 - MAPEVA - SUB", isin_sugerido: null }).code, "CRA02300461");
+  });
+
+  test("código sugerido repetido entre blocos cai, para não fundir dois ativos", () => {
+    const bloco = (nome: string) => ({ nome, dias: 1, primeira: null, ultima: null, ultimo_valor: null, isin_sugerido: null });
+    const m = mapeamentoInicial([bloco("CRI 21I0183215 - série A"), bloco("CRI 21I0183215 - série B"), bloco("CRI 21I0183216 - série C")], []);
+    assert.deepEqual(m.map((x) => x.code), [null, null, "21I0183216"]);
+  });
+
+  test("compromissada não herda ISIN nem código salvos: o lastro muda todo dia", () => {
+    const bloco = { nome: "Operações Compromissadas", dias: 1, primeira: null, ultima: null, ultimo_valor: null, isin_sugerido: null };
+    const salvo = [{ nome: "Operações Compromissadas", asset_class: "titpublico" as const, segment: "titulos_publicos" as const, description: "Operações Compromissadas", isin: "BRSTNCNTF1P8", code: "950199", issuer: null }];
+    const [m] = mapeamentoInicial([bloco], salvo);
+    assert.equal(m.isin, null);
+    assert.equal(m.code, null);
+    assert.equal(m.asset_class, "titpublico");
+  });
+
+  test("a classificação da importação anterior prevalece sobre a sugestão", () => {
+    const blocos = lerMemoriaCalculo(memoria(), HOJE).blocos;
+    const anterior = [{ nome: "FUNDO A", asset_class: "titprivado" as const, segment: "credito_privado" as const, description: "Fundo A", isin: null, code: null, issuer: null }];
+    const m = mapeamentoInicial(blocos, anterior);
+    assert.equal(m.find((x) => x.nome === "FUNDO A")?.asset_class, "titprivado");
+  });
+
+  test("nome igual fora do período do fundo é outro fundo: não sugere", () => {
+    const bloco = { nome: "FIDC HIGH", dias: 361, primeira: "2024-11-18", ultima: "2026-04-28", ultimo_valor: null, isin_sugerido: null };
+    const novo = { cnpj: "66940344000199", nome: "FIDC HIGH", primeira: "2026-05-29", ultima: "2026-09-21" };
+    assert.equal(mapeamentoInicial([bloco], [], [novo])[0].issuer, null);
+    assert.equal(mapeamentoInicial([{ ...bloco, ultima: "2026-06-30" }], [], [novo])[0].issuer, "66940344000199");
+  });
+
+  test("o fundo investido só é sugerido com o nome exato de um fundo do sistema", () => {
+    const blocos = [
+      { nome: "FIDC HIGH", dias: 1, primeira: null, ultima: null, ultimo_valor: null, isin_sugerido: null },
+      { nome: "XEQUE-MATE FIM", dias: 1, primeira: null, ultima: null, ultimo_valor: null, isin_sugerido: null },
+    ];
+    const fundos = [{ cnpj: "66940344000199", nome: "Fidc High" }, { cnpj: "43049803000143", nome: "XEQUE-MATE FIMM" }];
+    const m = mapeamentoInicial(blocos, [], fundos);
+    assert.equal(m[0].issuer, "66940344000199");
+    assert.equal(m[1].issuer, null);
+  });
+});
+
+describe("amortizações candidatas", () => {
+  const dia = (data: string, cota: number, qtd: number, pl: number, extra: Partial<MemoriaDia> = {}): MemoriaDia => ({
+    data, cota, qtd_cotas: qtd, pl_liquido: pl, pl_bruto: pl, caixa: 0, despesas_acumuladas: 0, aplicacao: null, resgate: null, posicoes: [], ...extra,
+  });
+  const Q = 7_212_208.528275;
+
+  test("resgate sem baixa de cotas é amortização, e já vem sugerida", () => {
+    const c = amortizacoesCandidatas([dia("2022-10-20", 1.06882, Q, 7_708_551.39), dia("2022-10-21", 0.736067, Q, 5_308_671.23, { resgate: -2_399_999.92 })]);
+    assert.deepEqual(c.map((x) => [x.data, x.valor, x.fonte, x.sugerida]), [["2022-10-21", 2_399_999.92, "resgate", true]]);
+  });
+
+  test("resgate lançado na véspera da queda também conta", () => {
+    const c = amortizacoesCandidatas([
+      dia("2024-06-05", 0.9087, Q, 24_280_000),
+      dia("2024-06-06", 0.909374, Q, 24_300_323.43, { resgate: -2_500_000 }),
+      dia("2024-06-07", 0.815209, Q, 21_784_033.52),
+    ]);
+    assert.deepEqual(c.map((x) => [x.data, x.valor, x.fonte, x.sugerida]), [["2024-06-07", 2_500_000, "resgate_vespera", true]]);
+  });
+
+  test("queda explicada por Despesas Ac. é candidata, mas não sugerida: pode ser provisão de crédito", () => {
+    const c = amortizacoesCandidatas([
+      dia("2026-02-19", 0.803459, Q, 20_074_918.96, { despesas_acumuladas: 6_792_873.96 }),
+      dia("2026-02-20", 0.531455, Q, 13_278_717.56, { despesas_acumuladas: 96_599.81 }),
+    ]);
+    assert.equal(c[0].fonte, "despesas");
+    assert.equal(c[0].sugerida, false);
+    assert.equal(c[0].valor, 6_696_274.15);
+  });
+
+  test("resgate comum, com baixa de cotas, não é candidato", () => {
+    assert.deepEqual(amortizacoesCandidatas([dia("2026-09-08", 4.45, 18_363_227, 81_672_430), dia("2026-09-09", 4.45, 17_033_914, 75_804_862, { resgate: -5_915_752 })]), []);
+  });
+
+  test("oscilação pequena não é candidata", () => {
+    assert.deepEqual(amortizacoesCandidatas([dia("2025-01-02", 1, Q, Q), dia("2025-01-03", 0.99, Q, 0.99 * Q)]), []);
+  });
+});
+
+describe("lacunas e projeção", () => {
+  const dia = (data: string, cota: number) => ({ ...lerMemoriaCalculo(memoria(), HOJE).dias[0], data, cota });
+
+  test("mais de um mês sem cota válida é lacuna, e a tela sabe quanto ela distorceria", () => {
+    const l = lacunasNaSerie([dia("2014-11-21", 0.8), dia("2017-06-05", 4.56), dia("2017-06-06", 4.57)]);
+    assert.equal(l.length, 1);
+    assert.equal(l[0].ultimo_antes, "2014-11-21");
+    assert.equal(l[0].primeiro_depois, "2017-06-05");
+    assert.ok(Math.abs(l[0].variacao_cota - 4.7) < 1e-9);
+  });
+
+  test("fim de semana e feriado não são lacuna", () => {
+    assert.deepEqual(lacunasNaSerie([dia("2019-12-24", 1), dia("2020-01-02", 1)]), []);
+  });
+
+  test("bloco de ativo com fórmula arrastada até o futuro para em hoje", () => {
+    const p = memoria();
+    p.Ativos.push([1, serial("2038-07-30"), null, 10, 75, 750, null, null, null, 0]);
+    const l = lerMemoriaCalculo(p, HOJE);
+    assert.equal(l.blocos.find((b) => b.nome === "FUNDO A")?.ultima, "2019-04-04");
+  });
+
+  test("só as abas que o leitor usa são abertas, com ou sem espaço e acento no nome", () => {
+    const abas = ["Cota ", "Ativos", "pu_ativos", "PU", "Relatório", "Rentabilidade", "Aluguéis", "Despesas Ac.", "Feriados", "Relatório Eng", "DRE"];
+    assert.deepEqual(abas.filter(abaUsadaPeloLeitor), ["Cota ", "Ativos", "pu_ativos", "PU", "Relatório", "Rentabilidade"]);
+  });
+
+  test("imóvel é sugerido como imóvel", () => {
+    const m = sugerirMapeamento({ nome: "Imóvel - Brookfield Towers", isin_sugerido: null });
+    assert.equal(`${m.asset_class}/${m.segment}`, "imoveis/imoveis");
+  });
+});
+
+describe("lotes e dias ocupados", () => {
+  const dia = (data: string) => ({ ...lerMemoriaCalculo(memoria(), HOJE).dias[0], data });
+
+  test("os lotes são contíguos: o seguinte começa no dia depois do fim do anterior", () => {
+    // 05/04 é sexta e 08/04 é segunda: o fim de semana tem de caber em algum lote,
+    // senão uma carteira antiga da memória num sábado sobreviveria à reimportação.
+    const lotes = dividirEmLotes([dia("2019-04-08"), dia("2019-04-04"), dia("2019-04-05")], 2);
+    assert.deepEqual(lotes.map((l) => [l.de, l.ate, l.dias.length]), [
+      ["2019-04-04", "2019-04-05", 2],
+      ["2019-04-06", "2019-04-08", 1],
+    ]);
+  });
+
+  test("dia com XML ou carteira manual fica de fora", () => {
+    const r = diasLivres([dia("2019-04-01"), dia("2019-04-02")], ["2019-04-02"]);
+    assert.deepEqual(r.livres.map((d) => d.data), ["2019-04-01"]);
+    assert.deepEqual(r.ocupados, ["2019-04-02"]);
+  });
+});
+
+describe("datas", () => {
+  test("serial do Excel, texto ISO e Date viram o mesmo dia, sem depender do fuso", () => {
+    assert.equal(dataDaCelula(serial("2019-04-01")), "2019-04-01");
+    assert.equal(dataDaCelula("2019-04-01"), "2019-04-01");
+    assert.equal(dataDaCelula(new Date(2019, 3, 1)), "2019-04-01");
+    assert.equal(dataDaCelula(new Date(Date.UTC(2019, 3, 1))), "2019-04-01");
+  });
+
+  test("número que não é data não vira data", () => {
+    assert.equal(dataDaCelula(0.0123), null);
+    assert.equal(dataDaCelula(1376423.2), null);
+    assert.equal(dataDaCelula("Data"), null);
+  });
+});

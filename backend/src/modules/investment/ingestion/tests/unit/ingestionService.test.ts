@@ -71,8 +71,17 @@ function fakeDeps() {
     },
   } as unknown as IngestionDeps['repo'];
 
-  const deps: IngestionDeps = { store, repo, loadRegistry: async () => registry, now: () => NOW };
-  return { deps, blobs, files, runs, saved };
+  const notified: string[] = [];
+  const deps: IngestionDeps = {
+    store,
+    repo,
+    loadRegistry: async () => registry,
+    now: () => NOW,
+    notify: async ({ runId }) => {
+      notified.push(runId);
+    },
+  };
+  return { deps, blobs, files, runs, saved, notified };
 }
 
 const file = (body: string) => ({
@@ -169,6 +178,22 @@ describe('pipeline do XML ANBIMA', () => {
     await expect(receiveAnbimaFile(file(sub), deps)).rejects.toThrow('banco fora');
     expect(runs[0]).toMatchObject({ status: 'FAILED' });
     expect(blobs.size).toBe(1);
+  });
+
+  it('avisa a fila ao fim de cada execução (lida, recusada ou com falha), não no repetido', async () => {
+    const { deps, notified } = fakeDeps();
+    await receiveAnbimaFile(file(sub), deps);
+    await receiveAnbimaFile({ ...file(sub), originalName: 'outro nome.xml' }, deps);
+    await receiveAnbimaFile(file('<outroleiaute/>'), deps);
+    expect(notified).toEqual(['run-1', 'run-2']);
+
+    deps.loadRegistry = async () => {
+      throw new Error('banco fora');
+    };
+    await expect(
+      receiveAnbimaFile(file(sub.replace('20260504', '20260505')), deps),
+    ).rejects.toThrow();
+    expect(notified).toEqual(['run-1', 'run-2', 'run-3']);
   });
 
   it('arquivo vazio é recusado na borda', async () => {

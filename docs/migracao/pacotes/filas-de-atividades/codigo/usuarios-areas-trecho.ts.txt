@@ -1,0 +1,19 @@
+﻿// Trecho de lib/usuarios-actions.ts (280-293): edição das áreas da pessoa. Não compila sozinho.
+
+/** Áreas da pessoa: de cujas filas de atividade ela pode puxar. */
+export async function updateUserAreas(id: string, areas: TeamArea[]): Promise<void> {
+  await requireAdmin();
+  const userId = parseOrThrow(zUuid, id, "Áreas do usuário");
+  const lista = parseOrThrow(zTeamAreas, areas, "Áreas do usuário");
+  const alvo = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+  if (!alvo) throw new AppError(ERROR_CODES.NOT_FOUND, "Usuário não encontrado.");
+  await prisma.user.update({ where: { id: userId }, data: { areas: lista } });
+  await logAudit(
+    "user_areas_change",
+    userId,
+    `Áreas de ${alvo.email ?? userId}: ${lista.length ? lista.map((a) => TEAM_AREA_LABELS[a]).join(", ") : "nenhuma"}`,
+  );
+}
+
+// ...
+

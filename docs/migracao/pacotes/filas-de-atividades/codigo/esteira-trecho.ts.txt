@@ -1,0 +1,189 @@
+﻿// Trechos de lib/esteira-types.ts (44-84), esteira-helpers.ts (134-184) e esteira-actions.ts (157-190, 281-325). Não compila sozinho.
+
+/** Quem pode registrar cada etapa. */
+export const ETAPA_CAPABILITY: Record<Etapa, Capability> = {
+  solicitacao: "esteira_solicitar",
+  analise: "esteira_analisar",
+  pretrade: "esteira_compliance",
+  aprovacao: "esteira_aprovar",
+  ordem: "esteira_executar",
+  conferencia: "esteira_executar",
+};
+
+/**
+ * A fila de cada etapa: quando a operação chega nela, nasce uma atividade na
+ * área responsável, e quem é da área a puxa. A solicitação não tem fila — é
+ * ela que abre a operação.
+ */
+export const ETAPA_AREA: Record<Exclude<Etapa, "solicitacao">, TeamArea> = {
+  analise: "credito",
+  pretrade: "compliance",
+  aprovacao: "gestao",
+  ordem: "backoffice",
+  conferencia: "backoffice",
+};
+
+/** Prazo (dias corridos) da atividade de cada etapa. A conferência espera o XML do dia do negócio. */
+export const ETAPA_PRAZO_DIAS: Record<Exclude<Etapa, "solicitacao">, number> = {
+  analise: 3,
+  pretrade: 1,
+  aprovacao: 2,
+  ordem: 1,
+  conferencia: 5,
+};
+
+/** Categoria da atividade no quadro, para os filtros de lá continuarem fazendo sentido. */
+export const ETAPA_CATEGORIA: Record<Exclude<Etapa, "solicitacao">, TaskCategory> = {
+  analise: "analise",
+  pretrade: "risco",
+  aprovacao: "comite",
+  ordem: "operacional",
+  conferencia: "operacional",
+};
+
+
+// ...
+
+// esteira-helpers.ts Não compila sozinho.
+
+// ----------------------------- a fila de cada etapa -----------------------------
+
+/** A próxima etapa exigida depois desta; null quando esta é a última. */
+export function proximaEtapa(side: Lado, creditoPrivado: boolean, etapa: Etapa): Etapa | null {
+  const exigidas = etapasExigidas(side, creditoPrivado);
+  return exigidas[exigidas.indexOf(etapa) + 1] ?? null;
+}
+
+/**
+ * A atividade que a etapa abre na fila da área responsável. O título começa
+ * por "Esteira ·" para se reconhecer no quadro; a aprovação que vai ao comitê
+ * sai com prioridade alta — é a que mais trava.
+ */
+export function tarefaDaEtapa(
+  op: { side: Lado; description: string; fund_name: string; value: number },
+  etapa: Exclude<Etapa, "solicitacao">,
+  hoje: string,
+  exigeComite: boolean,
+): { title: string; description: string; category: TaskCategory; priority: "media" | "alta"; area: TeamArea; due_date: string } {
+  const prazo = new Date(`${hoje}T00:00:00Z`);
+  prazo.setUTCDate(prazo.getUTCDate() + ETAPA_PRAZO_DIAS[etapa]);
+  const valor = op.value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  return {
+    title: `Esteira · ${ETAPA_LABELS[etapa]} · ${LADO_LABELS[op.side]} ${op.description} — ${op.fund_name}`,
+    description: `${ETAPA_DESCRICAO[etapa]} Operação de ${valor}.${etapa === "aprovacao" && exigeComite ? " Acima da alçada: precisa da ata do comitê." : ""} Registre a etapa em Trading › Esteira.`,
+    category: ETAPA_CATEGORIA[etapa],
+    priority: etapa === "aprovacao" && exigeComite ? "alta" : "media",
+    area: ETAPA_AREA[etapa],
+    due_date: prazo.toISOString().slice(0, 10),
+  };
+}
+
+/**
+ * O que o registro de uma etapa faz com as atividades da operação:
+ * - etapa feita: conclui a atividade dela e abre a da próxima etapa;
+ * - pré-trade desenquadrado: a atividade continua aberta — é para refazer;
+ * - operação reprovada ou cancelada: conclui a da etapa (o trabalho foi feito,
+ *   com resultado negativo) e cancela qualquer outra aberta.
+ */
+export function desfechoDasTarefas(
+  side: Lado,
+  creditoPrivado: boolean,
+  etapa: Etapa,
+  resultado: Resultado,
+  statusNovo: StatusOperacao,
+): { concluirDaEtapa: boolean; cancelarAbertas: boolean; abrir: Exclude<Etapa, "solicitacao"> | null } {
+  if (statusNovo === "reprovada" || statusNovo === "cancelada") return { concluirDaEtapa: true, cancelarAbertas: true, abrir: null };
+  if (resultado === "negativo") return { concluirDaEtapa: false, cancelarAbertas: false, abrir: null };
+  const proxima = statusNovo === "em_andamento" ? proximaEtapa(side, creditoPrivado, etapa) : null;
+  return { concluirDaEtapa: true, cancelarAbertas: false, abrir: proxima === "solicitacao" ? null : proxima };
+}
+
+// ...
+
+// esteira-actions.ts Não compila sozinho.
+
+async function abrirTarefa(
+  tx: Prisma.TransactionClient,
+  op: { id: string; side: Lado; description: string; fund_name: string; fund_cnpj: string; value: number },
+  etapa: Exclude<Etapa, "solicitacao">,
+  exigeComiteNaAprovacao: boolean,
+  criadoPor: string | null,
+): Promise<void> {
+  const ja = await tx.task.findFirst({ where: { operationId: op.id, etapa, status: { in: ["a_fazer", "em_andamento"] } } });
+  if (ja) return;
+  const t = tarefaDaEtapa(op, etapa, hojeIso(), exigeComiteNaAprovacao);
+  await tx.task.create({
+    data: {
+      title: t.title,
+      description: t.description,
+      category: t.category,
+      priority: t.priority,
+      status: "a_fazer",
+      dueDate: dateFromIso(t.due_date),
+      fundCnpj: op.fund_cnpj,
+      fundName: op.fund_name,
+      area: t.area,
+      queuedAt: new Date(),
+      operationId: op.id,
+      etapa,
+      createdBy: criadoPor,
+    },
+  });
+}
+
+// ----------------------------- leitura -----------------------------
+
+export async function fetchOperacoes(filtro: { fundCnpj?: string | null } = {}): Promise<OperacaoRow[]> {
+  const fundCnpj = filtro.fundCnpj ? parseOrThrow(zCnpj, filtro.fundCnpj, "Esteira") : null;
+  const ops = await prisma.tradeOperation.findMany({
+
+// ...
+
+/** Grava uma etapa e o status que ela produz. A ordem da esteira é conferida aqui. */
+async function gravarEtapa(
+  op: OperacaoRow,
+  etapa: Etapa,
+  resultado: Resultado,
+  parecer: string | null,
+  dados: Record<string, unknown> | null,
+  extra?: (tx: Prisma.TransactionClient) => Promise<void>,
+): Promise<void> {
+  const erro = validarRegistro(op.situacao, op.status, etapa);
+  if (erro) throw new AppError(ERROR_CODES.CONFLICT, erro);
+  const me = await quemSou();
+  const status = statusDepois(etapa, resultado, op.status);
+  await prisma.$transaction(async (tx) => {
+    await tx.tradeOperationStep.create({
+      data: {
+        operationId: op.id,
+        etapa,
+        resultado,
+        parecer,
+        dados: (dados ?? Prisma.JsonNull) as Prisma.InputJsonValue,
+        userId: me.id,
+        userName: me.name,
+      },
+    });
+    if (status !== op.status) await tx.tradeOperation.update({ where: { id: op.id }, data: { status } });
+
+    // As atividades seguem a esteira: a da etapa conclui (fica com quem registrou,
+    // se ninguém a tinha puxado), a próxima nasce na fila da área dela.
+    const desfecho = desfechoDasTarefas(op.side, op.credito_privado, etapa, resultado, status);
+    const abertas = { operationId: op.id, status: { in: ["a_fazer", "em_andamento"] } };
+    if (desfecho.concluirDaEtapa) {
+      const agora = new Date();
+      await tx.task.updateMany({ where: { ...abertas, etapa, assigneeId: null }, data: { assigneeId: me.id, claimedAt: agora } });
+      await tx.task.updateMany({ where: { ...abertas, etapa }, data: { status: "concluida", completedAt: agora } });
+    }
+    if (desfecho.cancelarAbertas) await tx.task.updateMany({ where: abertas, data: { status: "cancelada" } });
+    if (desfecho.abrir) {
+      await abrirTarefa(tx, op, desfecho.abrir, desfecho.abrir === "aprovacao" && op.situacao.exige_comite, me.id);
+    }
+
+    if (extra) await extra(tx);
+  });
+  await logAudit("esteira_etapa", op.id, `${ETAPA_LABELS[etapa]}: ${RESULTADO_LABELS[etapa][resultado]} — ${op.description} (${op.fund_name})`);
+}
+
+// ...
+

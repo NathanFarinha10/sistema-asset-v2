@@ -1,0 +1,744 @@
+{
+  "formato": "sistema-asset.carteiras",
+  "versao": 1,
+  "gerado_em": "2026-11-04T18:32:51.322Z",
+  "por_fundo": [
+    {
+      "fundo_cnpj": "20132453000189",
+      "carteiras": 2337,
+      "soma_pl": "170544759661.62"
+    },
+    {
+      "fundo_cnpj": "22922145000182",
+      "carteiras": 1881,
+      "soma_pl": "64425691735.67"
+    },
+    {
+      "fundo_cnpj": "38456508000171",
+      "carteiras": 1390,
+      "soma_pl": "59642786111.61"
+    },
+    {
+      "fundo_cnpj": "40343867000164",
+      "carteiras": 1093,
+      "soma_pl": "9843100776.17"
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "carteiras": 2882,
+      "soma_pl": "71825692341.14"
+    },
+    {
+      "fundo_cnpj": "43049803000143",
+      "carteiras": 321,
+      "soma_pl": "3925475974.43"
+    },
+    {
+      "fundo_cnpj": "43961015000129",
+      "carteiras": 1151,
+      "soma_pl": "19506874639.18"
+    },
+    {
+      "fundo_cnpj": "53866872000101",
+      "carteiras": 318,
+      "soma_pl": "13913522163.02"
+    },
+    {
+      "fundo_cnpj": "57620020000182",
+      "carteiras": 468,
+      "soma_pl": "7297208245.50"
+    },
+    {
+      "fundo_cnpj": "66940344000199",
+      "carteiras": 82,
+      "soma_pl": "441025971.23"
+    }
+  ],
+  "por_classe": [
+    {
+      "fundo_cnpj": "20132453000189",
+      "classe_chave": "BRBTWRCTF004",
+      "carteiras": 2337,
+      "origens": {
+        "memoria": 2337
+      },
+      "primeiro_dia": "2017-06-05",
+      "ultimo_dia": "2026-09-24",
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "22922145000182",
+      "classe_chave": "",
+      "carteiras": 1881,
+      "origens": {
+        "memoria": 1881
+      },
+      "primeiro_dia": "2019-04-01",
+      "ultimo_dia": "2026-09-23",
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "38456508000171",
+      "classe_chave": "BRHGICCTF009",
+      "carteiras": 1390,
+      "origens": {
+        "memoria": 1371,
+        "xml": 19
+      },
+      "primeiro_dia": "2020-12-18",
+      "ultimo_dia": "2026-07-03",
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "40343867000164",
+      "classe_chave": "BRHGAGCTF007",
+      "carteiras": 1093,
+      "origens": {
+        "memoria": 1073,
+        "xml": 20
+      },
+      "primeiro_dia": "2022-05-02",
+      "ultimo_dia": "2026-09-03",
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "classe_chave": "BR0E33CTF000",
+      "carteiras": 569,
+      "origens": {
+        "memoria": 569
+      },
+      "primeiro_dia": "2022-11-04",
+      "ultimo_dia": "2025-02-07",
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "classe_chave": "BR0E33CTF018",
+      "carteiras": 976,
+      "origens": {
+        "memoria": 956,
+        "xml": 20
+      },
+      "primeiro_dia": "2022-11-04",
+      "ultimo_dia": "2026-09-23",
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "classe_chave": "BR0E33CTF026",
+      "carteiras": 407,
+      "origens": {
+        "memoria": 407
+      },
+      "primeiro_dia": "2023-06-29",
+      "ultimo_dia": "2025-02-07",
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "classe_chave": "BR0E33CTF034",
+      "carteiras": 295,
+      "origens": {
+        "memoria": 295
+      },
+      "primeiro_dia": "2023-12-08",
+      "ultimo_dia": "2025-02-07",
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "classe_chave": "BR0E33CTF042",
+      "carteiras": 174,
+      "origens": {
+        "memoria": 174
+      },
+      "primeiro_dia": "2024-06-05",
+      "ultimo_dia": "2025-02-07",
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "classe_chave": "BR0E33CTF067",
+      "carteiras": 408,
+      "origens": {
+        "memoria": 407,
+        "xml": 1
+      },
+      "primeiro_dia": "2025-02-07",
+      "ultimo_dia": "2026-09-23",
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "classe_chave": "MEMORIA-SENIOR-V",
+      "carteiras": 53,
+      "origens": {
+        "memoria": 53
+      },
+      "primeiro_dia": "2026-07-10",
+      "ultimo_dia": "2026-09-23",
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "43049803000143",
+      "classe_chave": "BR0AB2CTF003",
+      "carteiras": 321,
+      "origens": {
+        "xml": 321
+      },
+      "primeiro_dia": "2025-06-23",
+      "ultimo_dia": "2026-09-28",
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "43961015000129",
+      "classe_chave": "BR0AGFCTF001",
+      "carteiras": 1151,
+      "origens": {
+        "memoria": 1151
+      },
+      "primeiro_dia": "2022-02-23",
+      "ultimo_dia": "2026-09-24",
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "53866872000101",
+      "classe_chave": "BRDAMACTF007",
+      "carteiras": 318,
+      "origens": {
+        "memoria": 281,
+        "xml": 37
+      },
+      "primeiro_dia": "2025-06-24",
+      "ultimo_dia": "2026-09-24",
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "57620020000182",
+      "classe_chave": "BR0P5JCTF002",
+      "carteiras": 468,
+      "origens": {
+        "memoria": 467,
+        "xml": 1
+      },
+      "primeiro_dia": "2024-11-13",
+      "ultimo_dia": "2026-09-25",
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "66940344000199",
+      "classe_chave": "BR0000000000",
+      "carteiras": 26,
+      "origens": {
+        "xml": 26
+      },
+      "primeiro_dia": "2026-05-29",
+      "ultimo_dia": "2026-07-08",
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "66940344000199",
+      "classe_chave": "BR0SKGCTF003",
+      "carteiras": 56,
+      "origens": {
+        "xml": 56
+      },
+      "primeiro_dia": "2026-07-09",
+      "ultimo_dia": "2026-09-25",
+      "lacunas_mais_de_30_dias": []
+    }
+  ],
+  "por_classe_e_origem": [
+    {
+      "fundo_cnpj": "20132453000189",
+      "classe_chave": "BRBTWRCTF004",
+      "origem": "memoria",
+      "dias": 2337,
+      "primeiro": {
+        "data": "2017-06-05",
+        "pl": "38190231.74",
+        "cota": "4.55905389"
+      },
+      "ultimo": {
+        "data": "2026-09-24",
+        "pl": "102969509.81",
+        "cota": "127.23756793"
+      },
+      "soma_pl": "170544759661.62",
+      "nao_conciliados": 0,
+      "cota_nao_positiva": 0,
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "22922145000182",
+      "classe_chave": "",
+      "origem": "memoria",
+      "dias": 1881,
+      "primeiro": {
+        "data": "2019-04-01",
+        "pl": "1376423.2",
+        "cota": "1.50864247"
+      },
+      "ultimo": {
+        "data": "2026-09-23",
+        "pl": "76934927.18",
+        "cota": "4.47655671"
+      },
+      "soma_pl": "64425691735.67",
+      "nao_conciliados": 0,
+      "cota_nao_positiva": 0,
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "38456508000171",
+      "classe_chave": "BRHGICCTF009",
+      "origem": "memoria",
+      "dias": 1371,
+      "primeiro": {
+        "data": "2020-12-18",
+        "pl": "6714600",
+        "cota": "100"
+      },
+      "ultimo": {
+        "data": "2026-07-03",
+        "pl": "50172516.98",
+        "cota": "108.43259572"
+      },
+      "soma_pl": "58675052556.41",
+      "nao_conciliados": 0,
+      "cota_nao_positiva": 0,
+      "lacunas_mais_de_30_dias": [
+        {
+          "ultimo_antes": "2026-05-29",
+          "primeiro_depois": "2026-06-29",
+          "dias_corridos": 31
+        }
+      ]
+    },
+    {
+      "fundo_cnpj": "38456508000171",
+      "classe_chave": "BRHGICCTF009",
+      "origem": "xml",
+      "dias": 19,
+      "primeiro": {
+        "data": "2026-06-01",
+        "pl": "51215547.04",
+        "cota": "110.68678716"
+      },
+      "ultimo": {
+        "data": "2026-06-26",
+        "pl": "51081282.92",
+        "cota": "110.39661621"
+      },
+      "soma_pl": "967733555.20",
+      "nao_conciliados": 19,
+      "cota_nao_positiva": 0,
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "40343867000164",
+      "classe_chave": "BRHGAGCTF007",
+      "origem": "memoria",
+      "dias": 1073,
+      "primeiro": {
+        "data": "2022-05-02",
+        "pl": "24825200",
+        "cota": "100"
+      },
+      "ultimo": {
+        "data": "2026-09-03",
+        "pl": "5153080.79",
+        "cota": "20.75745867"
+      },
+      "soma_pl": "9726079711.95",
+      "nao_conciliados": 0,
+      "cota_nao_positiva": 0,
+      "lacunas_mais_de_30_dias": [
+        {
+          "ultimo_antes": "2026-05-29",
+          "primeiro_depois": "2026-06-30",
+          "dias_corridos": 32
+        }
+      ]
+    },
+    {
+      "fundo_cnpj": "40343867000164",
+      "classe_chave": "BRHGAGCTF007",
+      "origem": "xml",
+      "dias": 20,
+      "primeiro": {
+        "data": "2026-06-01",
+        "pl": "5833321.87",
+        "cota": "23.49758258"
+      },
+      "ultimo": {
+        "data": "2026-06-29",
+        "pl": "5865657.03",
+        "cota": "23.62783393"
+      },
+      "soma_pl": "117021064.22",
+      "nao_conciliados": 0,
+      "cota_nao_positiva": 0,
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "classe_chave": "BR0E33CTF000",
+      "origem": "memoria",
+      "dias": 569,
+      "primeiro": {
+        "data": "2022-11-04",
+        "pl": "3870000",
+        "cota": "100"
+      },
+      "ultimo": {
+        "data": "2025-02-07",
+        "pl": "0",
+        "cota": "53.57980774"
+      },
+      "soma_pl": "5414188747.11",
+      "nao_conciliados": 0,
+      "cota_nao_positiva": 0,
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "classe_chave": "BR0E33CTF018",
+      "origem": "memoria",
+      "dias": 956,
+      "primeiro": {
+        "data": "2022-11-04",
+        "pl": "430000",
+        "cota": "100"
+      },
+      "ultimo": {
+        "data": "2026-09-23",
+        "pl": "36947116.37",
+        "cota": "627.70083991"
+      },
+      "soma_pl": "28394789482.58",
+      "nao_conciliados": 1,
+      "cota_nao_positiva": 0,
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "classe_chave": "BR0E33CTF018",
+      "origem": "xml",
+      "dias": 20,
+      "primeiro": {
+        "data": "2026-05-04",
+        "pl": "44736727.11",
+        "cota": "760.16923979"
+      },
+      "ultimo": {
+        "data": "2026-08-27",
+        "pl": "38457567.51",
+        "cota": "653.47337069"
+      },
+      "soma_pl": "789841720.32",
+      "nao_conciliados": 20,
+      "cota_nao_positiva": 0,
+      "lacunas_mais_de_30_dias": [
+        {
+          "ultimo_antes": "2026-05-04",
+          "primeiro_depois": "2026-08-03",
+          "dias_corridos": 91
+        }
+      ]
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "classe_chave": "BR0E33CTF026",
+      "origem": "memoria",
+      "dias": 407,
+      "primeiro": {
+        "data": "2023-06-29",
+        "pl": "1509749.5",
+        "cota": "97.09"
+      },
+      "ultimo": {
+        "data": "2025-02-07",
+        "pl": "0",
+        "cota": "120.27720872"
+      },
+      "soma_pl": "4165588660.48",
+      "nao_conciliados": 0,
+      "cota_nao_positiva": 0,
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "classe_chave": "BR0E33CTF034",
+      "origem": "memoria",
+      "dias": 295,
+      "primeiro": {
+        "data": "2023-12-08",
+        "pl": "300000",
+        "cota": "100"
+      },
+      "ultimo": {
+        "data": "2025-02-07",
+        "pl": "0",
+        "cota": "100.9062058"
+      },
+      "soma_pl": "2260214666.02",
+      "nao_conciliados": 0,
+      "cota_nao_positiva": 0,
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "classe_chave": "BR0E33CTF042",
+      "origem": "memoria",
+      "dias": 174,
+      "primeiro": {
+        "data": "2024-06-05",
+        "pl": "100000",
+        "cota": "100"
+      },
+      "ultimo": {
+        "data": "2025-02-07",
+        "pl": "0",
+        "cota": "109.23079968"
+      },
+      "soma_pl": "869047288.70",
+      "nao_conciliados": 0,
+      "cota_nao_positiva": 0,
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "classe_chave": "BR0E33CTF067",
+      "origem": "memoria",
+      "dias": 407,
+      "primeiro": {
+        "data": "2025-02-07",
+        "pl": "43570608.26",
+        "cota": "100"
+      },
+      "ultimo": {
+        "data": "2026-09-23",
+        "pl": "40670843.55",
+        "cota": "123.35818214"
+      },
+      "soma_pl": "26047481241.72",
+      "nao_conciliados": 0,
+      "cota_nao_positiva": 0,
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "classe_chave": "BR0E33CTF067",
+      "origem": "xml",
+      "dias": 1,
+      "primeiro": {
+        "data": "2026-05-04",
+        "pl": "90896526.23",
+        "cota": "115.24444153"
+      },
+      "ultimo": {
+        "data": "2026-05-04",
+        "pl": "90896526.23",
+        "cota": "115.24444153"
+      },
+      "soma_pl": "90896526.23",
+      "nao_conciliados": 0,
+      "cota_nao_positiva": 0,
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "classe_chave": "MEMORIA-SENIOR-V",
+      "origem": "memoria",
+      "dias": 53,
+      "primeiro": {
+        "data": "2026-07-10",
+        "pl": "64736716.73",
+        "cota": "100"
+      },
+      "ultimo": {
+        "data": "2026-09-23",
+        "pl": "77186011.54",
+        "cota": "103.26024038"
+      },
+      "soma_pl": "3793644007.98",
+      "nao_conciliados": 0,
+      "cota_nao_positiva": 0,
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "43049803000143",
+      "classe_chave": "BR0AB2CTF003",
+      "origem": "xml",
+      "dias": 321,
+      "primeiro": {
+        "data": "2025-06-23",
+        "pl": "12092764.81",
+        "cota": "1.22008935"
+      },
+      "ultimo": {
+        "data": "2026-09-28",
+        "pl": "11773351.5",
+        "cota": "1.23676141"
+      },
+      "soma_pl": "3925475974.43",
+      "nao_conciliados": 19,
+      "cota_nao_positiva": 0,
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "43961015000129",
+      "classe_chave": "BR0AGFCTF001",
+      "origem": "memoria",
+      "dias": 1151,
+      "primeiro": {
+        "data": "2022-02-23",
+        "pl": "2700000",
+        "cota": "1"
+      },
+      "ultimo": {
+        "data": "2026-09-24",
+        "pl": "16832622.21",
+        "cota": "0.74279169"
+      },
+      "soma_pl": "19506874639.18",
+      "nao_conciliados": 0,
+      "cota_nao_positiva": 0,
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "53866872000101",
+      "classe_chave": "BRDAMACTF007",
+      "origem": "memoria",
+      "dias": 281,
+      "primeiro": {
+        "data": "2025-06-24",
+        "pl": "46377669.77",
+        "cota": "8.3759094"
+      },
+      "ultimo": {
+        "data": "2026-09-24",
+        "pl": "38050621.75",
+        "cota": "6.87202617"
+      },
+      "soma_pl": "12415312348.81",
+      "nao_conciliados": 0,
+      "cota_nao_positiva": 0,
+      "lacunas_mais_de_30_dias": [
+        {
+          "ultimo_antes": "2026-04-30",
+          "primeiro_depois": "2026-06-01",
+          "dias_corridos": 32
+        }
+      ]
+    },
+    {
+      "fundo_cnpj": "53866872000101",
+      "classe_chave": "BRDAMACTF007",
+      "origem": "xml",
+      "dias": 37,
+      "primeiro": {
+        "data": "2026-05-04",
+        "pl": "42786324.5",
+        "cota": "7.7273045"
+      },
+      "ultimo": {
+        "data": "2026-08-25",
+        "pl": "37975526.52",
+        "cota": "6.8584638"
+      },
+      "soma_pl": "1498209814.21",
+      "nao_conciliados": 0,
+      "cota_nao_positiva": 0,
+      "lacunas_mais_de_30_dias": [
+        {
+          "ultimo_antes": "2026-05-29",
+          "primeiro_depois": "2026-08-03",
+          "dias_corridos": 66
+        }
+      ]
+    },
+    {
+      "fundo_cnpj": "57620020000182",
+      "classe_chave": "BR0P5JCTF002",
+      "origem": "memoria",
+      "dias": 467,
+      "primeiro": {
+        "data": "2024-11-13",
+        "pl": "4000000",
+        "cota": "1"
+      },
+      "ultimo": {
+        "data": "2026-09-25",
+        "pl": "10609941.71",
+        "cota": "1.05603696"
+      },
+      "soma_pl": "7286581736.03",
+      "nao_conciliados": 0,
+      "cota_nao_positiva": 0,
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "57620020000182",
+      "classe_chave": "BR0P5JCTF002",
+      "origem": "xml",
+      "dias": 1,
+      "primeiro": {
+        "data": "2026-09-17",
+        "pl": "10626509.47",
+        "cota": "1.0587459"
+      },
+      "ultimo": {
+        "data": "2026-09-17",
+        "pl": "10626509.47",
+        "cota": "1.0587459"
+      },
+      "soma_pl": "10626509.47",
+      "nao_conciliados": 0,
+      "cota_nao_positiva": 0,
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "66940344000199",
+      "classe_chave": "BR0000000000",
+      "origem": "xml",
+      "dias": 26,
+      "primeiro": {
+        "data": "2026-05-29",
+        "pl": "4466394.43",
+        "cota": "1000"
+      },
+      "ultimo": {
+        "data": "2026-07-08",
+        "pl": "4569444.25",
+        "cota": "1023.07226144"
+      },
+      "soma_pl": "117096114.17",
+      "nao_conciliados": 0,
+      "cota_nao_positiva": 0,
+      "lacunas_mais_de_30_dias": []
+    },
+    {
+      "fundo_cnpj": "66940344000199",
+      "classe_chave": "BR0SKGCTF003",
+      "origem": "xml",
+      "dias": 56,
+      "primeiro": {
+        "data": "2026-07-09",
+        "pl": "4571211.28",
+        "cota": "1023.46788929"
+      },
+      "ultimo": {
+        "data": "2026-09-25",
+        "pl": "6832945.65",
+        "cota": "1172.32452901"
+      },
+      "soma_pl": "323929857.06",
+      "nao_conciliados": 0,
+      "cota_nao_positiva": 0,
+      "lacunas_mais_de_30_dias": []
+    }
+  ]
+}
