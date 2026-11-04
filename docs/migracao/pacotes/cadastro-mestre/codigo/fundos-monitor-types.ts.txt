@@ -1,0 +1,83 @@
+export type InvestedFundType = "zeragem" | "fidc" | "fii" | "multimercado" | "acoes" | "renda_fixa" | "cambial" | "outro";
+
+export const INVESTED_FUND_TYPE_LABELS: Record<InvestedFundType, string> = {
+  zeragem: "Zeragem / DI",
+  fidc: "FIDC",
+  fii: "FII / Imobiliário",
+  multimercado: "Multimercado",
+  acoes: "Ações",
+  renda_fixa: "Renda fixa",
+  cambial: "Cambial",
+  outro: "Outro",
+};
+
+export type FundMonitorStatus = "ativo" | "arquivado";
+
+export interface InvestedFundHolder {
+  fund_cnpj: string;
+  fund_name: string;
+  value: number;
+}
+
+export interface InvestedFundHistoryPoint {
+  date: string;
+  value: number;
+}
+
+export interface InvestedFundRow {
+  asset_key: string;
+  cnpj: string | null; // CNPJ do fundo investido (quando disponível)
+  isin: string | null;
+  ticker: string | null; // código de negociação (FII listado)
+  is_listed: boolean; // FII/fundo listado em bolsa (veio como renda variável)
+  common_name: string | null; // apelido dado pela gestora
+  name: string; // nome (se interno) ou rótulo genérico
+  is_internal: boolean; // é um fundo da própria gestora?
+  status: FundMonitorStatus;
+  current_value: number;
+  fund_count: number; // fundos da gestora que o detêm agora
+  latest_quota: number | null; // PU/cota mais recente
+  first_seen: string;
+  last_seen: string;
+  tipo: InvestedFundType | null;
+  watchlist: boolean;
+  note: string | null;
+  holders: InvestedFundHolder[];
+  history: InvestedFundHistoryPoint[];
+}
+
+export interface FundsMonitorSummary {
+  active_count: number;
+  archived_count: number;
+  internal_count: number;
+  watchlist_count: number;
+  total_exposure: number;
+}
+
+export interface FundsMonitor {
+  summary: FundsMonitorSummary;
+  assets: InvestedFundRow[];
+}
+
+export interface InvestedFundTagInput {
+  tipo: InvestedFundType | null;
+  watchlist: boolean;
+  note: string | null;
+}
+
+/** Ficha do fundo investido — campos preenchidos pelo analista. */
+export interface InvestedFundFicha {
+  asset_key: string;
+  common_name: string | null;
+  gestor: string | null;
+  administrador: string | null;
+  benchmark: string | null;
+  liquidez_diaria_media: number | null; // R$/dia
+  taxa_adm: number | null;
+  taxa_performance: string | null;
+  publico_alvo: string | null;
+  cotizacao_resgate: number | null;
+  liquidacao_resgate: number | null;
+  observacoes: string | null;
+}
+export type InvestedFundFichaInput = Omit<InvestedFundFicha, "asset_key">;

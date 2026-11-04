@@ -24,11 +24,11 @@ O `prisma/schema.prisma` é a **fonte estrutural da verdade**. Nada muda no banc
 O default do Prisma é invisível na leitura, e o comportamento de exclusão do pai é uma
 **decisão de modelagem** — não um acidente. Declare sempre.
 
-| Situação                                                             | Use               | Exemplo                              |
-| -------------------------------------------------------------------- | ----------------- | ------------------------------------ |
-| **Posse** — o filho não existe sem o pai; é parte do agregado         | `Cascade`         | `ContactPhone`, `ContactAddress`     |
-| **Referência opcional** — o filho existe sem o pai; a coluna é `null` | `SetNull`         | `Task.opportunityId`                 |
-| **Referência obrigatória** — catálogo que não pode sumir             | `Restrict`        | `Opportunity.pipelineStageId`        |
+| Situação                                                              | Use        | Exemplo                          |
+| --------------------------------------------------------------------- | ---------- | -------------------------------- |
+| **Posse** — o filho não existe sem o pai; é parte do agregado         | `Cascade`  | `ContactPhone`, `ContactAddress` |
+| **Referência opcional** — o filho existe sem o pai; a coluna é `null` | `SetNull`  | `Task.opportunityId`             |
+| **Referência obrigatória** — catálogo que não pode sumir              | `Restrict` | `Opportunity.pipelineStageId`    |
 
 Na dúvida entre posse e referência, pergunte: _"apagar o pai deveria apagar este dado?"_.
 Se a resposta for "não, é histórico/referência/catálogo", **não é posse**.
@@ -49,10 +49,10 @@ Se a resposta for "não, é histórico/referência/catálogo", **não é posse**
 
 **Soft delete e unicidade não se misturam bem.** Decida por campo e documente:
 
-| Estratégia                      | Efeito                                                        |
-| ------------------------------- | ------------------------------------------------------------- |
+| Estratégia                      | Efeito                                                                |
+| ------------------------------- | --------------------------------------------------------------------- |
 | Ignorar `deletedAt` na checagem | O valor continua ocupado após a remoção (recomendado para CPF/e-mail) |
-| Filtrar `deletedAt: null`       | Remover libera o valor para reuso (típico de catálogos por nome) |
+| Filtrar `deletedAt: null`       | Remover libera o valor para reuso (típico de catálogos por nome)      |
 
 O HighSDK adota: **documento e e-mail continuam ocupados** após o soft delete; **nomes de
 catálogo são liberados**.
@@ -73,7 +73,10 @@ o erro `P2002` do Prisma no mesmo `409` que o service já devolve, para o contra
 Padrão do helper de unicidade (o registro nunca conflita consigo mesmo):
 
 ```ts
-const ensureDocumentAvailable = async (document: string, currentId?: string) => {
+const ensureDocumentAvailable = async (
+  document: string,
+  currentId?: string,
+) => {
   const existing = await contactRepository.findByDocument(document);
 
   if (existing && existing.id !== currentId) {
@@ -130,13 +133,13 @@ Crie índice para:
 
 ## 7. Convenções de nomenclatura
 
-| Elemento     | Convenção                        | Exemplo                       |
-| ------------ | -------------------------------- | ----------------------------- |
-| Model        | `PascalCase` singular            | `Contact`, `OpportunityStage` |
-| Campo        | `camelCase`                      | `documentNumber`, `dueAt`     |
-| Enum         | `PascalCase` / valores `UPPER`   | `TaskStatus.PENDING`          |
-| Relação N:N  | Model explícito com `@@id([a,b])` | `UserPermission`              |
-| Timestamps   | `createdAt`, `updatedAt`, `deletedAt` | sempre estes nomes       |
+| Elemento    | Convenção                             | Exemplo                       |
+| ----------- | ------------------------------------- | ----------------------------- |
+| Model       | `PascalCase` singular                 | `Contact`, `OpportunityStage` |
+| Campo       | `camelCase`                           | `documentNumber`, `dueAt`     |
+| Enum        | `PascalCase` / valores `UPPER`        | `TaskStatus.PENDING`          |
+| Relação N:N | Model explícito com `@@id([a,b])`     | `UserPermission`              |
+| Timestamps  | `createdAt`, `updatedAt`, `deletedAt` | sempre estes nomes            |
 
 Todo model exposto pela API tem os três timestamps. Sem exceção.
 
@@ -166,14 +169,35 @@ sem atualizar o Swagger.
 
 ## 10. Tabelas atuais da plataforma
 
-Espelho do `backend/prisma/schema.prisma`. Ainda **não há migration**: ela só é criada com autorização.
+Espelho do `backend/prisma/schema.prisma`. As migrations ficam em `backend/prisma/migrations/`:
 
-| Tabela | O que guarda | Observação |
-| --- | --- | --- |
-| `Status` | Situação do usuário (`ACTIVE`, `INACTIVE`, `BLOCKED`) | Configuração herdada; soft delete |
-| `User` | Usuário: nome, e-mail, senha (hash), situação, telefone, último login, `scope_all` | `scope_all` = vê todos os fundos e mesas |
-| `Permission` | Papéis (Administrador, Gestão, Mesa, Risco e compliance, Backoffice) | Configuração herdada; soft delete |
-| `UserPermission` | Papel atribuído ao usuário | Posse do usuário (`Cascade`) |
-| `user_areas` | Área de trabalho do usuário (`area_slug` do catálogo em `shared/domain/areas.ts`) | Posse do usuário |
-| `user_scopes` | Escopo do usuário: `kind` (`DESK` ou `FUND`) e `scope_ref` (slug da mesa ou id do fundo) | Sem FK para fundo até o cadastro de fundos existir |
-| `PasswordResetCode` | Código de redefinição de senha (hash) com validade | Posse do usuário |
+| Migration                                 | O que cria                                                 |
+| ----------------------------------------- | ---------------------------------------------------------- |
+| `20261104100154_init_access`              | As tabelas de acesso (usuários, permissões, áreas, escopo) |
+| `20261104100155_registration_instruments` | O cadastro de instrumentos                                 |
+
+As duas foram **criadas, não aplicadas**. Aplicar (`npm run prisma:migrate:deploy`) pede autorização.
+
+### Acesso (configuração herdada)
+
+| Tabela              | O que guarda                                                                             | Observação                                         |
+| ------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `Status`            | Situação do usuário (`ACTIVE`, `INACTIVE`, `BLOCKED`)                                    | Configuração herdada; soft delete                  |
+| `User`              | Usuário: nome, e-mail, senha (hash), situação, telefone, último login, `scope_all`       | `scope_all` = vê todos os fundos e mesas           |
+| `Permission`        | Papéis (Administrador, Gestão, Mesa, Risco e compliance, Backoffice)                     | Configuração herdada; soft delete                  |
+| `UserPermission`    | Papel atribuído ao usuário                                                               | Posse do usuário (`Cascade`)                       |
+| `user_areas`        | Área de trabalho do usuário (`area_slug` do catálogo em `shared/domain/areas.ts`)        | Posse do usuário                                   |
+| `user_scopes`       | Escopo do usuário: `kind` (`DESK` ou `FUND`) e `scope_ref` (slug da mesa ou id do fundo) | Sem FK para fundo até o cadastro de fundos existir |
+| `PasswordResetCode` | Código de redefinição de senha (hash) com validade                                       | Posse do usuário                                   |
+
+### Cadastro de instrumentos (`registration/instruments`, ADR 0004 e 0005)
+
+Categoria, molde, mesa, tipo de identificador e fonte são texto validado com Zod; os catálogos ficam em `src/modules/registration/instruments/types/instrument.types.ts`.
+
+| Tabela                       | O que guarda                                                                                                                            | Observação                                                                                                 |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `instruments`                | A identidade: UUID, `legacy_id` (id no sistema anterior), quem criou e quando                                                           | Imutável; nunca se apaga                                                                                   |
+| `instrument_versions`        | Nome, categoria, molde, mesa, CNPJ do emissor, observações e `field_sources` (fonte, autor e data de cada campo)                        | Bitemporal: `valid_from`/`valid_to` e `known_from`/`known_to`. Posse do instrumento (`Cascade`)            |
+| `instrument_identifiers`     | Correspondência: `kind` (isin, cetip, ticker, matricula, selic_vencimento, rotulo_fonte), `value`, `source`, primeira e última aparição | Bitemporal. O `rotulo_fonte` só vale para a fonte que o trouxe. Identificador de preenchimento nunca entra |
+| `instrument_union_proposals` | Proposta de união: motivo, destino sugerido, situação (`PENDING`, `APPROVED`, `REJECTED`), quem decidiu e quando                        | Destino opcional (`SetNull`)                                                                               |
+| `instrument_union_members`   | Instrumentos da proposta, como `MEMBER` (entra na união) ou `CANDIDATE` (destino possível)                                              | Posse da proposta (`Cascade`); referência obrigatória ao instrumento (`Restrict`)                          |

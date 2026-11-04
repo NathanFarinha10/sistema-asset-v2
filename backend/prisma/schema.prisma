@@ -112,3 +112,141 @@ model PasswordResetCode {
 
   @@index([userId])
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// registration · instrumentos
+//
+// Cadastro mestre de instrumentos (ADR 0005), pelo pacote de migração
+// `docs/migracao/pacotes/cadastro-mestre.md`. A identidade é o UUID; tudo o que
+// muda é bitemporal (ADR 0004): vigência (`valid_from`/`valid_to`) e conhecimento
+// (`known_from`/`known_to`). Nada se apaga: corrigir é fechar o conhecimento da
+// linha e abrir outra (`src/shared/database/bitemporal`).
+//
+// Categoria, molde, mesa, tipo de identificador e fonte são texto: os catálogos
+// vivem em `src/modules/registration/instruments/types/instrument.types.ts` e são
+// validados com Zod na borda, como as áreas.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// A identidade do instrumento. Imutável: só o UUID e de onde ele veio.
+model Instrument {
+  id        String   @id @default(uuid())
+  /// Id do ativo no sistema anterior, para a proveniência da carga inicial.
+  legacyId  String?  @unique @map("legacy_id")
+  /// Usuário que criou; nulo na carga inicial.
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  versions         InstrumentVersion[]
+  identifiers      InstrumentIdentifier[]
+  unionMemberships InstrumentUnionMember[]
+  unionTargetOf    InstrumentUnionProposal[]
+
+  @@map("instruments")
+}
+
+/// O que o instrumento é, em cada vigência e como se sabia em cada momento.
+model InstrumentVersion {
+  id           String     @id @default(uuid())
+  instrumentId String     @map("instrument_id")
+  instrument   Instrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+  name         String
+  /// Categoria de mercado (`INSTRUMENT_CATEGORIES`).
+  category     String
+  /// Molde econômico (`INSTRUMENT_MOLDS`).
+  mold         String
+  /// Mesa (`DESKS`, os mesmos ids da navegação).
+  desk         String
+  /// CNPJ do emissor, 14 dígitos. Vira chave estrangeira quando o cadastro de
+  /// emissores (`registration/issuers`) existir.
+  issuerCnpj   String?    @map("issuer_cnpj") @db.VarChar(14)
+  notes        String?
+  /// Fonte de cada campo: `{ campo: { fonte, autor, em } }`. A precedência é por
+  /// campo, e o vazio de uma fonte nunca vence o preenchido (regra de dado 3).
+  fieldSources Json       @map("field_sources")
+  validFrom    DateTime   @map("valid_from")
+  validTo      DateTime?  @map("valid_to")
+  knownFrom    DateTime   @map("known_from")
+  knownTo      DateTime?  @map("known_to")
+  /// Quem registrou esta linha; nulo na carga inicial.
+  recordedBy   String?    @map("recorded_by")
+
+  @@index([instrumentId, knownTo, validFrom])
+  @@index([category, knownTo])
+  @@index([desk, knownTo])
+  @@index([issuerCnpj])
+  @@map("instrument_versions")
+}
+
+/// Tabela de correspondência: como cada fonte chama o instrumento, com vigência.
+/// O `rotulo_fonte` só vale para a fonte que o trouxe; os demais tipos valem em
+/// qualquer fonte. Identificador de preenchimento nunca entra aqui.
+model InstrumentIdentifier {
+  id           String     @id @default(uuid())
+  instrumentId String     @map("instrument_id")
+  instrument   Instrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+  /// `IDENTIFIER_KINDS`: isin, cetip, ticker, matricula, selic_vencimento, rotulo_fonte.
+  kind         String
+  value        String
+  /// `DATA_SOURCES`: quem trouxe o identificador.
+  source       String
+  /// Primeira e última vez em que a fonte trouxe o identificador.
+  firstSeenOn  DateTime?  @map("first_seen_on") @db.Date
+  lastSeenOn   DateTime?  @map("last_seen_on") @db.Date
+  validFrom    DateTime   @map("valid_from")
+  validTo      DateTime?  @map("valid_to")
+  knownFrom    DateTime   @map("known_from")
+  knownTo      DateTime?  @map("known_to")
+  recordedBy   String?    @map("recorded_by")
+
+  @@index([kind, value, knownTo])
+  @@index([instrumentId, knownTo])
+  @@map("instrument_identifiers")
+}
+
+enum UnionProposalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// Proposta de unir instrumentos que são o mesmo papel. Nada se une sozinho:
+/// o analista aprova, e a união é registrada com histórico (ADR 0005).
+model InstrumentUnionProposal {
+  id                 String              @id @default(uuid())
+  /// `mesmo_rotulo`, `mesma_classe_pelo_nome` ou `classe_a_confirmar`.
+  reason             String
+  /// Instrumento que fica; nulo quando o analista precisa escolher.
+  targetInstrumentId String?             @map("target_instrument_id")
+  targetInstrument   Instrument?         @relation(fields: [targetInstrumentId], references: [id], onDelete: SetNull)
+  status             UnionProposalStatus @default(PENDING)
+  decidedBy          String?             @map("decided_by")
+  decidedAt          DateTime?           @map("decided_at")
+  decisionNote       String?             @map("decision_note")
+  createdAt          DateTime            @default(now()) @map("created_at")
+  updatedAt          DateTime            @updatedAt @map("updated_at")
+
+  members InstrumentUnionMember[]
+
+  @@index([status])
+  @@index([targetInstrumentId])
+  @@map("instrument_union_proposals")
+}
+
+enum UnionMemberRole {
+  /// Entra na união.
+  MEMBER
+  /// Destino possível, para o analista escolher.
+  CANDIDATE
+}
+
+model InstrumentUnionMember {
+  proposalId   String                  @map("proposal_id")
+  proposal     InstrumentUnionProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  instrumentId String                  @map("instrument_id")
+  instrument   Instrument              @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+  role         UnionMemberRole
+
+  @@id([proposalId, instrumentId])
+  @@index([instrumentId])
+  @@map("instrument_union_members")
+}

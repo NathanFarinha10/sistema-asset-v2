@@ -1,0 +1,221 @@
+// Trechos de lib/carteiras-helpers.ts do Sistema Asset: gestora do fundo (gestorasDosFundos), identidade do ativo (isinReal, assetIdKey, isFundLikeAsset, investedFundKey), carteira vigente por classe (vigentesPorClasse) e tipo da classe (inferClassKind). Referência, não importação.
+
+// ---- lib/carteiras-helpers.ts, linhas 454-560 ----
+const nomeNormalizado = (s: string) =>
+  s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/** Um nome é prefixo do outro, palavra a palavra ("high asset" e "high asset management"). */
+const mesmoNomeBase = (a: string, b: string) => `${a} `.startsWith(`${b} `) || `${b} `.startsWith(`${a} `);
+
+/**
+ * A gestora de cada fundo, para o filtro do Big Numbers.
+ *
+ * Quem identifica é o **CNPJ**: a mesma gestora chega com nomes diferentes
+ * ("HIGH GESTAO" e "HIGH GESTAO E INVESTIMENTOS LTDA"), e o nome mostrado é o
+ * mais completo que apareceu. Vale a carteira mais recente que traz o CNPJ — o
+ * fundo é filtrado inteiro pela gestora de hoje, inclusive no histórico.
+ *
+ * Fundo cujas carteiras nunca trazem o CNPJ pode entrar pelo nome, se ele casar
+ * com **uma** gestora só ("High Asset Management" com "HIGH ASSET"); fica
+ * marcado como tal. O que não casa, ou casa com duas, vai para "Gestora não
+ * informada" — atribuir por palpite poria o AUM de um fundo na gestora errada.
+ *
+ * A **ficha do fundo** vem antes de tudo: CNPJ informado lá decide, e nome sem
+ * CNPJ entra na mesma regra do nome da carteira. É o caminho para o fundo cujo
+ * arquivo não declara gestora (a memória do BTowers não tem cabeçalho).
+ */
+export function gestorasDosFundos(
+  snaps: { fund_cnpj: string; date: string; manager_cnpj: string | null; manager_name: string | null }[],
+  fichas: Map<string, { manager_cnpj: string | null; manager_name: string | null }> = new Map(),
+): Map<string, GestoraDoFundo> {
+  const ordenadas = [...snaps].sort((a, b) => b.date.localeCompare(a.date));
+
+  // Nomes vistos para cada CNPJ de gestora; o rótulo é o mais longo.
+  const nomesPorCnpj = new Map<string, Set<string>>();
+  const anotar = (cnpj: string, nome: string | null) => {
+    const set = nomesPorCnpj.get(cnpj) ?? new Set<string>();
+    if (nome?.trim()) set.add(nome.trim());
+    nomesPorCnpj.set(cnpj, set);
+  };
+  for (const s of ordenadas) if (s.manager_cnpj) anotar(s.manager_cnpj, s.manager_name);
+  for (const f of fichas.values()) if (f.manager_cnpj) anotar(f.manager_cnpj, f.manager_name);
+  const rotulo = (cnpj: string) =>
+    [...(nomesPorCnpj.get(cnpj) ?? [])].sort((a, b) => b.length - a.length)[0] ?? `Gestora ${cnpj}`;
+
+  const porFundo = new Map<string, GestoraDoFundo>();
+  const semCnpj = new Map<string, string | null>(); // fundo → nome mais recente
+  for (const [fundo, f] of fichas) {
+    if (f.manager_cnpj) porFundo.set(fundo, { key: f.manager_cnpj, label: rotulo(f.manager_cnpj), cnpj: f.manager_cnpj, por_nome: false });
+    else if (f.manager_name?.trim()) semCnpj.set(fundo, f.manager_name.trim());
+  }
+  for (const s of ordenadas) {
+    if (porFundo.has(s.fund_cnpj)) continue;
+    if (s.manager_cnpj) {
+      porFundo.set(s.fund_cnpj, { key: s.manager_cnpj, label: rotulo(s.manager_cnpj), cnpj: s.manager_cnpj, por_nome: false });
+      semCnpj.delete(s.fund_cnpj);
+    } else if (!semCnpj.has(s.fund_cnpj) || (!semCnpj.get(s.fund_cnpj) && s.manager_name?.trim())) {
+      semCnpj.set(s.fund_cnpj, s.manager_name?.trim() || null);
+    }
+  }
+
+  for (const [fundo, nome] of semCnpj) {
+    if (porFundo.has(fundo)) continue;
+    const alvo = nome ? nomeNormalizado(nome) : "";
+    const candidatas = alvo
+      ? [...nomesPorCnpj.entries()]
+          .filter(([, nomes]) => [...nomes].some((n) => mesmoNomeBase(alvo, nomeNormalizado(n))))
+          .map(([cnpj]) => cnpj)
+      : [];
+    porFundo.set(
+      fundo,
+      candidatas.length === 1
+        ? { key: candidatas[0], label: rotulo(candidatas[0]), cnpj: candidatas[0], por_nome: true }
+        : { key: GESTORA_NAO_INFORMADA, label: "Gestora não informada", cnpj: null, por_nome: false },
+    );
+  }
+  return porFundo;
+}
+
+/**
+ * As opções do filtro: cada gestora com seus fundos e o AUM na data. Maior
+ * primeiro; "não informada" sempre por último, para não parecer uma gestora.
+ */
+export function opcoesDeGestora(
+  vigentes: { fund_cnpj: string; fund_name: string; net_worth: number }[],
+  gestoras: Map<string, GestoraDoFundo>,
+): GestoraOpcao[] {
+  const m = new Map<string, GestoraOpcao>();
+  const contados = new Set<string>(); // fundo já contado (várias classes, um fundo)
+  for (const v of vigentes) {
+    const g = gestoras.get(v.fund_cnpj) ?? { key: GESTORA_NAO_INFORMADA, label: "Gestora não informada", cnpj: null, por_nome: false };
+    const o = m.get(g.key) ?? { key: g.key, label: g.label, cnpj: g.cnpj, fund_count: 0, aum: 0, por_nome: [] };
+    o.aum += v.net_worth;
+    if (!contados.has(v.fund_cnpj)) {
+      contados.add(v.fund_cnpj);
+      o.fund_count += 1;
+      if (g.por_nome) o.por_nome.push(v.fund_name);
+    }
+    m.set(g.key, o);
+  }
+  return [...m.values()].sort((a, b) =>
+      a.key === GESTORA_NAO_INFORMADA ? 1 : b.key === GESTORA_NAO_INFORMADA ? -1 : b.aum - a.aum,
+    );
+}
+
+/**
+ * Captação líquida por mês: a variação da quantidade de cotas de cada classe
+ * entre duas carteiras seguidas, valorizada pela cota do dia. É o dinheiro que
+ * entrou ou saiu — o rendimento mexe na cota, não na quantidade.
+ *
+ * O que não é fluxo fica de fora, pelos mesmos motivos do resto do módulo:
+
+// ---- lib/carteiras-helpers.ts, linhas 876-960 ----
+/** ISIN placeholder da ANBIMA (ex.: "BR0000000000") — não identifica o ativo. */
+const PLACEHOLDER_ISIN = /^BR0{6,}$|^0+$|^$/;
+
+/** O ISIN quando ele identifica o papel; o de preenchimento vira null. */
+export function isinReal(isin: string | null): string | null {
+  return isin && !PLACEHOLDER_ISIN.test(isin) ? isin : null;
+}
+
+/** Chave estável de um ativo: ISIN real quando existe, senão o código (codativo). */
+export function assetIdKey(p: { isin: string | null; code: string | null; issuer?: string | null; description: string }): string {
+  return isinReal(p.isin) ?? p.code ?? p.issuer ?? p.description;
+}
+
+/**
+ * Uma posição é, na prática, cota de fundo quando é `cotas` ou quando é renda variável
+ * cujo ISIN é de cota de fundo ("CTF") ou o código segue o padrão de ticker de fundo (…11).
+ */
+export function isFundLikeAsset(assetClass: string, code: string | null, isin: string | null): boolean {
+  if (assetClass === "cotas") return true;
+  if (assetClass !== "acoes") return false;
+  return /CTF/i.test(isin ?? "") || /11$/.test(code ?? "");
+}
+
+/** Chave do fundo investido no monitor: CNPJ do fundo, senão código (ticker), senão ISIN real. */
+export function investedFundKey(p: { issuer: string | null; code: string | null; isin: string | null; description: string }): string {
+  if (p.issuer && /^\d{14}$/.test(p.issuer)) return p.issuer;
+  if (p.code) return p.code;
+  if (p.isin && !PLACEHOLDER_ISIN.test(p.isin)) return p.isin;
+  return p.description;
+}
+
+/* ------------------- consolidado de ativos (look-through) ------------------- */
+
+/** Uma carteira entregue pelo administrador: um fundo, uma classe, uma data. */
+export interface SnapshotVigente {
+  id: string;
+  fund_cnpj: string;
+  fund_name: string;
+  class_key: string;
+  class_label: string;
+  position_date: string;
+}
+
+/** Uma posição já normalizada, do jeito que a agregação precisa dela. */
+export interface PosicaoParaConsolidar {
+  snapshot_id: string;
+  segment: PortfolioSegment;
+  asset_class: AnbimaAssetClass;
+  description: string;
+  isin: string | null;
+  code: string | null;
+  issuer: string | null;
+  indexador: string | null;
+  coupon: number | null;
+  pct_index: number | null;
+  due_date: string | null;
+  market_value: number;
+  quantity: number | null;
+  provision_pct: number | null;
+  /** Nível de risco do XML (crédito). Só o monitor de crédito o usa. */
+  risk_level?: string | null;
+}
+
+/**
+ * Escolhe a carteira vigente de cada **classe**, não de cada fundo.
+ *
+ * Um fundo da 175 tem classes, e cada classe é uma carteira com data-base
+ * própria. Pegar só a mais recente do CNPJ descarta a outra classe inteira: era
+ * o que a tela de Ativos fazia, e sumia com R$ 90,9 milhões de crédito do FII
+ * HIGH MZ porque a classe irmã tinha carteira mais nova. O resto do sistema já
+ * chaveia por `fundo|classe`; esta é a mesma regra, num lugar só.
+ */
+export function vigentesPorClasse<T extends SnapshotVigente>(snapshots: T[]): T[] {
+  const porClasse = new Map<string, T>();
+  for (const s of snapshots) {
+    const chave = `${s.fund_cnpj}|${s.class_key}`;
+    const atual = porClasse.get(chave);
+    if (!atual || s.position_date > atual.position_date) porClasse.set(chave, s);
+  }
+  return [...porClasse.values()];
+}
+
+/**
+ * Descrição, taxa e vencimento do ativo: vale sempre a **aparição mais
+ * recente**.
+
+// ---- lib/carteiras-helpers.ts, linhas 1160-1180 ----
+/**
+ * Deduz o tipo da classe pelo nome ("… SUB", "… MZ", "SENIOR"). É só um palpite:
+ * quando as classes têm nomes iguais (comum em FIDC) não há como distinguir e o
+ * analista precisa confirmar na estrutura do fundo.
+ */
+export function inferClassKind(name: string, isin: string | null): FundClassKind | null {
+  const s = `${name} ${isin ?? ""}`.toUpperCase();
+  if (/\bSUB\b|SUBORDINAD/.test(s)) return "subordinada";
+  if (/\bMZ\b|\bMEZ\b|MEZANIN/.test(s)) return "mezanino";
+  if (/\bSEN\b|SENIOR|SÊNIOR/.test(s)) return "senior";
+  return null;
+}
+
+/** Ordem natural de senioridade (menor = mais sênior). */
+export const CLASS_SENIORITY_ORDER: Record<FundClassKind, number> = {
+  senior: 1, mezanino: 2, subordinada: 3, unica: 1,
+};
+
+const RF_CLASSES = new Set(["titprivado", "titpublico"]);
+
+/** Taxa média ponderada por família (renda fixa: crédito privado + títulos públicos). */
+

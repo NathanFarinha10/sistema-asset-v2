@@ -1,0 +1,17 @@
+{
+  "gerado_em": "2026-11-04T12:44:08.387Z",
+  "instrumentos": 414,
+  "identificadores": 964,
+  "instrumentos_com_mais_de_uma_chave": [
+    "CRI 22J1206765",
+    "CRI YES Jundiaí II",
+    "HABT11",
+    "HGIC11",
+    "TGAR11"
+  ],
+  "fundos": 10,
+  "classes": 17,
+  "emissores": 15,
+  "fichas_credito": 2,
+  "fichas_fundo_investido": 2
+}

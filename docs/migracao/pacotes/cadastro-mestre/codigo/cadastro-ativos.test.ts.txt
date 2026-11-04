@@ -1,0 +1,225 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { inferirCategoria, planejarSincronizacao, posicaoDoAtivo, unirPorCadastro, type Aparicao } from "@/lib/ativos-helpers";
+import { MESA_DA_CATEGORIA, ATIVO_CATEGORIAS } from "@/lib/ativos-types";
+import type { AggregatedAsset } from "@/lib/carteiras-types";
+
+const ap = (o: Partial<Aparicao> & { chave: string }): Aparicao => ({
+  segment: "credito_privado",
+  asset_class: "titprivado",
+  description: o.chave,
+  isin: null,
+  code: null,
+  issuer: null,
+  contagem: 1,
+  ...o,
+});
+
+describe("categoria de partida", () => {
+  test("a ficha de crédito vale sobre o nome", () => {
+    assert.equal(inferirCategoria({ ...ap({ chave: "X", description: "CRI Golden" }), tipo_credito: "debenture" }), "debenture");
+  });
+  test("sigla na descrição ou no código", () => {
+    assert.equal(inferirCategoria(ap({ chave: "a", description: "CRI 21I0183215- Golden Laghetto" })), "cri");
+    assert.equal(inferirCategoria(ap({ chave: "a", description: "CCB XPTO" })), "ccb");
+    assert.equal(inferirCategoria(ap({ chave: "a", description: "Papel sem sigla" })), "credito_outro");
+  });
+  test("cota de fundo pela ficha, pelo nome e pelo ISIN CTF", () => {
+    const cota = { segment: "fundos" as const, asset_class: "cotas" as const };
+    assert.equal(inferirCategoria({ ...ap({ chave: "a", ...cota, description: "FIDC HIGH" }) }), "cota_fidc");
+    assert.equal(inferirCategoria({ ...ap({ chave: "a", ...cota, description: "FII HIGH - Senior 4" }) }), "cota_fii");
+    assert.equal(inferirCategoria({ ...ap({ chave: "a", ...cota, description: "HIGH FUNDO DE INVEST IMOBIL MEZA" }) }), "cota_fii");
+    assert.equal(inferirCategoria({ ...ap({ chave: "a", ...cota, description: "BRL REFERENCIADO DI" }), tipo_fundo: "zeragem" }), "cota_fundo");
+    assert.equal(inferirCategoria(ap({ chave: "a", segment: "renda_variavel", asset_class: "acoes", description: "HGAG11", code: "HGAG11" })), "cota_fundo");
+    assert.equal(inferirCategoria(ap({ chave: "a", segment: "renda_variavel", asset_class: "acoes", description: "SMTO3", code: "SMTO3" })), "acao");
+  });
+  test("ação sem ticker de bolsa é participação societária", () => {
+    const acao = { segment: "renda_variavel" as const, asset_class: "acoes" as const };
+    assert.equal(inferirCategoria(ap({ chave: "a", ...acao, code: "HIGH DES IMO", description: "HIGH DESENVOLVIMENTO IMOBILIÁRIO LTDA" })), "participacao");
+    assert.equal(inferirCategoria(ap({ chave: "a", ...acao, code: "PETR4" })), "acao");
+    assert.equal(inferirCategoria(ap({ chave: "a", ...acao, code: "TGAR11 (2)", description: "TGAR11 (2)" })), "acao");
+    assert.equal(inferirCategoria(ap({ chave: "a", ...acao, code: null, isin: "BRIFCMD07OR0", description: "IFCM1" })), "acao");
+    assert.equal(MESA_DA_CATEGORIA.participacao, "real_estate");
+  });
+
+  test("imóvel, caixa e título público pela classe", () => {
+    assert.equal(inferirCategoria(ap({ chave: "a", segment: "imoveis", asset_class: "imoveis" })), "imovel");
+    assert.equal(inferirCategoria(ap({ chave: "a", segment: "caixa", asset_class: "caixa" })), "caixa");
+    assert.equal(inferirCategoria(ap({ chave: "a", segment: "titulos_publicos", asset_class: "titpublico" })), "titulo_publico");
+  });
+  test("toda categoria tem mesa de partida", () => {
+    for (const c of ATIVO_CATEGORIAS) assert.ok(MESA_DA_CATEGORIA[c], c);
+  });
+});
+
+describe("sincronização com as carteiras", () => {
+  test("papel novo vira ativo com chave, ISIN e código", () => {
+    const p = planejarSincronizacao([ap({ chave: "BRXYZ1234567", isin: "BRXYZ1234567", code: "22G0893940", description: "CRI X" })], []);
+    assert.equal(p.novos.length, 1);
+    assert.deepEqual(p.novos[0].identifiers.map((i) => i.kind).sort(), ["chave", "codigo", "isin"]);
+    assert.equal(p.novos[0].categoria, "cri");
+    assert.equal(p.novos[0].mesa, "credito_privado");
+  });
+
+  test("a versão só com código encontra o ativo que tem o código e o ISIN", () => {
+    const p = planejarSincronizacao(
+      [
+        ap({ chave: "22G0893940", code: "22G0893940" }),
+        ap({ chave: "BRXYZ1234567", isin: "BRXYZ1234567", code: "22G0893940" }),
+      ],
+      [],
+    );
+    assert.equal(p.novos.length, 1);
+    assert.deepEqual(p.novos[0].identifiers.filter((i) => i.kind === "chave").map((i) => i.value).sort(), ["22G0893940", "BRXYZ1234567"]);
+    assert.deepEqual(p.conflitos, []);
+  });
+
+  test("chave nova de papel conhecido entra no ativo existente", () => {
+    const p = planejarSincronizacao(
+      [ap({ chave: "BRNOVO000001", isin: "BRNOVO000001", code: "CODX" })],
+      [{ id: "a1", name: "CRI X", identifiers: [{ kind: "chave", value: "CODX" }, { kind: "codigo", value: "CODX" }] }],
+    );
+    assert.equal(p.novos.length, 0);
+    assert.deepEqual(p.acrescimos.map((a) => `${a.asset_id}:${a.kind}:${a.value}`).sort(), ["a1:chave:BRNOVO000001", "a1:isin:BRNOVO000001"]);
+  });
+
+  test("dois lotes de mesmo código e ISINs diferentes continuam dois ativos", () => {
+    const p = planejarSincronizacao(
+      [ap({ chave: "BRLOTE000002", isin: "BRLOTE000002", code: "COD" })],
+      [{ id: "a1", name: "Lote 1", identifiers: [{ kind: "chave", value: "BRLOTE000001" }, { kind: "isin", value: "BRLOTE000001" }, { kind: "codigo", value: "COD" }] }],
+    );
+    assert.equal(p.novos.length, 1);
+    // O código fica com o primeiro lote, e isso não é conflito: é o esperado.
+    assert.ok(!p.novos[0].identifiers.some((i) => i.kind === "codigo"));
+    assert.deepEqual(p.conflitos, []);
+  });
+
+  test("chave que já é de outro ativo vira conflito, e não se move", () => {
+    const p = planejarSincronizacao(
+      [ap({ chave: "BRXYZ1234567", isin: "BRXYZ1234567", code: "C1" })],
+      [
+        { id: "a1", name: "Dono da chave", identifiers: [{ kind: "chave", value: "BRXYZ1234567" }] },
+        { id: "a2", name: "Dono do código", identifiers: [{ kind: "codigo", value: "C1" }] },
+      ],
+    );
+    assert.deepEqual(p.conflitos.map((c) => `${c.kind}:${c.value}:${c.dono}`), ["codigo:C1:Dono do código"]);
+    assert.deepEqual(p.acrescimos.map((a) => `${a.asset_id}:${a.kind}`), ["a1:isin"]);
+  });
+
+  test("título público não se identifica pelo código, que é o tipo do título", () => {
+    const tp = { segment: "titulos_publicos" as const, asset_class: "titpublico" as const };
+    const p = planejarSincronizacao(
+      [ap({ chave: "BRSTNCLF1RG5", ...tp, isin: "BRSTNCLF1RG5", code: "210100" }), ap({ chave: "BRSTNCLF1RH3", ...tp, isin: "BRSTNCLF1RH3", code: "210100" })],
+      [],
+    );
+    assert.equal(p.novos.length, 2);
+    assert.ok(p.novos.every((n) => !n.identifiers.some((i) => i.kind === "codigo")));
+    assert.deepEqual(p.conflitos, []);
+  });
+
+  test("ISIN de preenchimento não identifica nada", () => {
+    const p = planejarSincronizacao([ap({ chave: "FII HIGH MEZ", isin: "BR0000000000", code: "FII HIGH MEZ" })], []);
+    assert.ok(!p.novos[0].identifiers.some((i) => i.kind === "isin"));
+  });
+
+  test("caixa não casa por ISIN nem por código", () => {
+    const p = planejarSincronizacao(
+      [ap({ chave: "Caixa (BRBPAC)", segment: "caixa", asset_class: "caixa", isin: "BRBPAC" })],
+      [{ id: "a1", name: "Outro", identifiers: [{ kind: "isin", value: "BRBPAC" }] }],
+    );
+    assert.equal(p.novos.length, 1);
+    assert.deepEqual(p.novos[0].identifiers, [{ kind: "chave", value: "Caixa (BRBPAC)" }]);
+  });
+
+  test("rodar de novo não cria nada", () => {
+    const aps = [ap({ chave: "BRXYZ1234567", isin: "BRXYZ1234567", code: "C1" }), ap({ chave: "Imóvel 101", segment: "imoveis", asset_class: "imoveis", code: "Imóvel 101" })];
+    const p1 = planejarSincronizacao(aps, []);
+    const existentes = p1.novos.map((n) => ({ id: n.ref, name: n.name, identifiers: n.identifiers }));
+    const p2 = planejarSincronizacao(aps, existentes);
+    assert.deepEqual(p2, { novos: [], acrescimos: [], conflitos: [] });
+  });
+
+  test("o nome vem da ficha e o CNPJ do emissor vai para o campo de CNPJ", () => {
+    const p = planejarSincronizacao(
+      [ap({ chave: "BR0P5JCTF002", segment: "fundos", asset_class: "cotas", isin: "BR0P5JCTF002", issuer: "57620020000182", description: "FIDC HIGH", common_name: "Real Estate Related FIDC" })],
+      [],
+    );
+    assert.equal(p.novos[0].name, "Real Estate Related FIDC");
+    assert.equal(p.novos[0].issuer_cnpj, "57620020000182");
+    assert.equal(p.novos[0].issuer_name, null);
+  });
+});
+
+describe("página do ativo", () => {
+  const cart = (id: string, fund_cnpj: string, class_key: string, position_date: string, net_worth: number | null) => ({
+    id, fund_cnpj, fund_name: fund_cnpj, class_key, class_label: class_key, position_date, net_worth,
+  });
+  const pos = (snapshot_id: string, market_value: number, quantity: number | null, provision_pct: number | null = null) => ({
+    snapshot_id, segment: "credito_privado" as const, asset_class: "titprivado" as const, description: `CRI em ${snapshot_id}`,
+    isin: null, code: "C1", issuer: null, indexador: null, coupon: null, pct_index: null, due_date: null,
+    market_value, quantity, provision_pct, unit_price: quantity ? market_value / quantity : null,
+  });
+
+  test("só a carteira mais recente de cada classe é vigente", () => {
+    const r = posicaoDoAtivo(
+      [cart("a1", "A", "", "2026-09-01", 1000), cart("a2", "A", "", "2026-10-01", 1000), cart("b1", "B", "S", "2026-10-01", 400)],
+      [pos("a1", 100, 10), pos("b1", 40, 4, 2), pos("b1", 60, 6, 4)],
+    );
+    // O fundo A vendeu: a carteira de outubro não traz o papel, e a de setembro não vale mais.
+    assert.deepEqual(r.detentores.map((d) => d.fund_cnpj), ["B"]);
+    const b = r.detentores[0];
+    assert.equal(b.value, 100);
+    assert.equal(b.quantity, 10);
+    assert.equal(b.unit_price, 10);
+    assert.equal(b.pct_pl, 25);
+    assert.ok(Math.abs((b.provision_pct ?? 0) - 3.2) < 1e-9);
+  });
+
+  test("a série soma as carteiras do mesmo dia e acha o PU pela quantidade", () => {
+    const r = posicaoDoAtivo(
+      [cart("a1", "A", "", "2026-09-01", 1000), cart("b1", "B", "", "2026-09-01", null), cart("a2", "A", "", "2026-10-01", 1000)],
+      [pos("a1", 100, 10), pos("b1", 50, null), pos("a2", 120, 10)],
+    );
+    assert.deepEqual(r.historico, [
+      { date: "2026-09-01", value: 150, unit_price: 10 },
+      { date: "2026-10-01", value: 120, unit_price: 12 },
+    ]);
+    assert.equal(r.first_seen, "2026-09-01");
+    assert.equal(r.last_seen, "2026-10-01");
+    assert.equal(r.ultima?.description, "CRI em a2");
+    assert.equal(r.detentores.find((d) => d.fund_cnpj === "B")?.pct_pl, null);
+  });
+});
+
+describe("posições unidas pelo cadastro", () => {
+  const ativo = (asset_key: string, total: number, holdings: [string, string, number][], provision_pct: number | null = null): AggregatedAsset => ({
+    key: `fundos|${asset_key}`, asset_key, description: asset_key, common_name: null, monitor_kind: null, monitor_key: null,
+    isin: null, code: null, issuer: null, indexador: null, coupon: null, pct_index: null, due_date: null,
+    asset_class: "cotas", segment: "fundos", total_value: total, provision_pct,
+    fund_count: new Set(holdings.map((h) => h[0])).size, class_count: holdings.length,
+    holdings: holdings.map(([fund_cnpj, class_key, value]) => ({
+      fund_cnpj, fund_name: fund_cnpj, class_key, class_label: class_key, position_date: "2026-10-30", value, quantity: null,
+    })),
+  });
+
+  test("duas chaves do mesmo ativo somam numa linha, e a mesma carteira num detentor", () => {
+    const r = unirPorCadastro(
+      [
+        ativo("BR0E33CTF067", 90, [["A", "SUB", 60], ["B", "", 30]], 2),
+        ativo("FII HIGH - Mezanino 1", 10, [["A", "SUB", 10]], 4),
+        ativo("SOLTO", 5, [["C", "", 5]]),
+      ],
+      new Map([["BR0E33CTF067", "m1"], ["FII HIGH - Mezanino 1", "m1"]]),
+    );
+    const m = r.find((x) => x.asset_id === "m1");
+    assert.ok(m);
+    assert.equal(m.total_value, 100);
+    assert.deepEqual(m.chaves.sort(), ["BR0E33CTF067", "FII HIGH - Mezanino 1"]);
+    assert.equal(m.class_count, 2);
+    assert.equal(m.holdings.find((h) => h.fund_cnpj === "A")?.value, 70);
+    assert.ok(Math.abs((m.provision_pct ?? 0) - 2.2) < 1e-9);
+    assert.equal(m.description, "BR0E33CTF067");
+    const solto = r.find((x) => x.asset_key === "SOLTO");
+    assert.equal(solto?.asset_id, null);
+  });
+});

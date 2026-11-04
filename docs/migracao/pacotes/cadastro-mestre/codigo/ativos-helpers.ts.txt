@@ -1,0 +1,358 @@
+/**
+ * Cadastro mestre de ativos — regras puras.
+ *
+ * Três perguntas, sem banco: que categoria tem o papel que chegou na carteira
+ * (`inferirCategoria`), o que a sincronização precisa criar ou acrescentar
+ * (`planejarSincronizacao`) e como as posições de chaves diferentes do mesmo
+ * ativo se somam na tela (`unirPorCadastro`).
+ */
+
+import { isinReal, vigentesPorClasse, type PosicaoParaConsolidar, type SnapshotVigente } from "@/lib/carteiras-helpers";
+import type { AggregatedAsset, PortfolioSegment } from "@/lib/carteiras-types";
+import type { AnbimaAssetClass } from "@/lib/anbima-types";
+import {
+  MESA_DA_CATEGORIA,
+  type AtivoCategoria,
+  type AtivoIdentificador,
+  type AtivoMesa,
+  type DetentorDoAtivo,
+  type IdentificadorKind,
+  type PontoDoAtivo,
+} from "@/lib/ativos-types";
+
+/* ------------------------------ categoria ------------------------------ */
+
+const CATEGORIA_DO_CREDITO: Record<string, AtivoCategoria> = {
+  cri: "cri", cci: "cci", debenture: "debenture", nota_comercial: "nota_comercial", fidc: "cota_fidc", outro: "credito_outro",
+};
+const CATEGORIA_DO_FUNDO: Record<string, AtivoCategoria> = { fidc: "cota_fidc", fii: "cota_fii" };
+
+/**
+ * Categoria de partida do papel.
+ *
+ * A classificação que alguém já fez na ficha (crédito ou fundo investido) vale
+ * sobre o palpite pelo nome. O palpite olha a classe ANBIMA e, dentro de
+ * crédito e de cotas, a sigla na descrição ou no código.
+ */
+export function inferirCategoria(p: {
+  asset_class: AnbimaAssetClass;
+  segment: PortfolioSegment;
+  description: string;
+  code: string | null;
+  isin: string | null;
+  tipo_credito?: string | null;
+  tipo_fundo?: string | null;
+}): AtivoCategoria {
+  if (p.segment === "caixa" || p.asset_class === "caixa") return "caixa";
+  if (p.asset_class === "imoveis" || p.segment === "imoveis") return "imovel";
+  if (p.asset_class === "titpublico") return "titulo_publico";
+  if (p.asset_class === "swap" || p.asset_class === "termo" || p.asset_class === "futuro") return "derivativo";
+  if (p.asset_class === "opcoes") return "opcao";
+
+  const texto = ` ${p.description} ${p.code ?? ""} `.toUpperCase();
+  if (p.asset_class === "titprivado") {
+    if (p.tipo_credito && CATEGORIA_DO_CREDITO[p.tipo_credito]) return CATEGORIA_DO_CREDITO[p.tipo_credito];
+    if (/\bCRI\b/.test(texto)) return "cri";
+    if (/\bCRA\b/.test(texto)) return "cra";
+    if (/\bCCB\b/.test(texto)) return "ccb";
+    if (/\bCCI\b/.test(texto)) return "cci";
+    if (/\bDEB|DEBENTURE|DEBÊNTURE/.test(texto)) return "debenture";
+    if (/\bNC\b|NOTA COMERCIAL/.test(texto)) return "nota_comercial";
+    if (/\b(CDB|LF|LCI|LCA|LIG|DPGE)\b/.test(texto)) return "titulo_bancario";
+    return "credito_outro";
+  }
+
+  const ehCota = p.asset_class === "cotas" || /CTF/.test(p.isin ?? "") || /11$/.test(p.code ?? "");
+  if (ehCota) {
+    if (p.tipo_fundo && CATEGORIA_DO_FUNDO[p.tipo_fundo]) return CATEGORIA_DO_FUNDO[p.tipo_fundo];
+    if (p.tipo_fundo) return "cota_fundo";
+    if (/\bFIDC\b/.test(texto)) return "cota_fidc";
+    // "IMOBIL" sem o I final: o XML trunca ("HIGH FUNDO DE INVEST IMOBIL MEZA").
+    if (/\bFII\b|IMOBIL/.test(texto)) return "cota_fii";
+    return "cota_fundo";
+  }
+  if (p.asset_class !== "acoes") return "credito_outro";
+  // Ação de bolsa tem ticker (SMTO3, PETR4, BOVA11); o resto que o arquivo
+  // chama de ação é participação fora de bolsa — "HIGH DES IMO", R$ 155 mi.
+  const ticker = /^[A-Z]{4}\d{1,2}[A-Z]?\b/;
+  return [p.code, p.description].some((t) => t && ticker.test(t.trim().toUpperCase())) ? "acao" : "participacao";
+}
+
+/* ---------------------------- sincronização ---------------------------- */
+
+/** Uma forma de o papel aparecer nas carteiras (uma combinação distinta de campos). */
+export interface Aparicao {
+  chave: string;
+  segment: PortfolioSegment;
+  asset_class: AnbimaAssetClass;
+  description: string;
+  isin: string | null;
+  code: string | null;
+  issuer: string | null;
+  /** Quantas posições têm esta forma: a mais frequente dá nome e categoria. */
+  contagem: number;
+  common_name?: string | null;
+  tipo_credito?: string | null;
+  tipo_fundo?: string | null;
+}
+
+export interface AtivoExistente {
+  id: string;
+  name: string;
+  identifiers: AtivoIdentificador[];
+}
+
+export interface AtivoNovo {
+  ref: string;
+  name: string;
+  categoria: AtivoCategoria;
+  mesa: AtivoMesa;
+  segment: PortfolioSegment;
+  issuer_name: string | null;
+  issuer_cnpj: string | null;
+  identifiers: AtivoIdentificador[];
+}
+
+export interface PlanoDeSincronizacao {
+  novos: AtivoNovo[];
+  acrescimos: { asset_id: string; kind: IdentificadorKind; value: string }[];
+  conflitos: { chave: string; kind: IdentificadorKind; value: string; dono: string }[];
+}
+
+const idx = (kind: IdentificadorKind, value: string) => `${kind}|${value}`;
+
+/**
+ * O que a sincronização com as carteiras precisa gravar. Não apaga nada e não
+ * move identificador de um ativo para outro: o que já tem dono e aponta para
+ * outro papel vira conflito, para alguém olhar.
+ *
+ * A posição acha o ativo pela **chave** (`assetIdKey`). Chave nova ainda pode
+ * ser papel conhecido:
+ *
+ * - **pelo ISIN**, quando ele é real;
+ * - **pelo código**, salvo quando os dois lados têm ISIN real e eles diferem —
+ *   dois lotes de mesmo código e ISINs diferentes continuam papéis diferentes
+ *   (a regra da emenda, §20).
+ *
+ * Caixa nunca casa por ISIN nem por código: os "ISINs" do caixa são o nome do
+ * banco, e casar compromissada já pôs anos de histórico num título de um dia.
+ */
+export function planejarSincronizacao(aparicoes: Aparicao[], existentes: AtivoExistente[]): PlanoDeSincronizacao {
+  const dono = new Map<string, string>();
+  const isinsDo = new Map<string, Set<string>>();
+  const nomeDo = new Map<string, string>();
+  for (const a of existentes) {
+    nomeDo.set(a.id, a.name);
+    for (const i of a.identifiers) {
+      dono.set(idx(i.kind, i.value), a.id);
+      if (i.kind === "isin") isinsDo.set(a.id, (isinsDo.get(a.id) ?? new Set()).add(i.value));
+    }
+  }
+
+  // Agrupa por chave: a mesma chave chega com descrições e códigos diferentes.
+  const porChave = new Map<string, Aparicao[]>();
+  for (const ap of aparicoes) porChave.set(ap.chave, [...(porChave.get(ap.chave) ?? []), ap]);
+  // Quem tem ISIN real vai primeiro: assim a versão com código e ISIN cria o
+  // ativo, e a que só tem o código o encontra em vez de criar um segundo.
+  const grupos = [...porChave.entries()].sort(([, a], [, b]) => Number(b.some((x) => isinReal(x.isin))) - Number(a.some((x) => isinReal(x.isin))));
+
+  const plano: PlanoDeSincronizacao = { novos: [], acrescimos: [], conflitos: [] };
+  const novoPorRef = new Map<string, AtivoNovo>();
+
+  for (const [chave, aps] of grupos) {
+    const rep = [...aps].sort((a, b) => b.contagem - a.contagem)[0];
+    const caixa = rep.segment === "caixa";
+    const isins = caixa ? [] : [...new Set(aps.map((a) => isinReal(a.isin)).filter((v): v is string => !!v))];
+    // Em título público o código é o tipo do título (210100 é LFT, 100000 é
+    // LTN), igual para todos os vencimentos: não identifica papel nenhum.
+    const codigos = caixa || rep.asset_class === "titpublico" ? [] : [...new Set(aps.map((a) => a.code).filter((v): v is string => !!v))];
+
+    let owner = dono.get(idx("chave", chave)) ?? null;
+    for (const i of isins) owner ??= dono.get(idx("isin", i)) ?? null;
+    if (!owner) {
+      for (const c of codigos) {
+        const o = dono.get(idx("codigo", c));
+        if (!o) continue;
+        // Só não casa quando os dois lados têm ISIN, e ISINs diferentes.
+        if (isins.length === 0 || !isinsDo.get(o)?.size) { owner = o; break; }
+      }
+    }
+
+    const desejados: AtivoIdentificador[] = [
+      { kind: "chave", value: chave },
+      ...isins.map((value) => ({ kind: "isin" as const, value })),
+      // O código entra mesmo quando é a própria chave: é por ele que a versão
+      // com ISIN, quando chegar, reconhece o papel.
+      ...codigos.map((value) => ({ kind: "codigo" as const, value })),
+    ];
+
+    if (!owner) {
+      const ref = `novo:${plano.novos.length}`;
+      const categoria = inferirCategoria({ ...rep, tipo_credito: aps.find((a) => a.tipo_credito)?.tipo_credito, tipo_fundo: aps.find((a) => a.tipo_fundo)?.tipo_fundo });
+      const cnpj = rep.issuer && /^\d{14}$/.test(rep.issuer) ? rep.issuer : null;
+      const novo: AtivoNovo = {
+        ref,
+        name: aps.find((a) => a.common_name)?.common_name || rep.description,
+        categoria,
+        mesa: MESA_DA_CATEGORIA[categoria],
+        segment: rep.segment,
+        issuer_name: cnpj ? null : rep.issuer,
+        issuer_cnpj: cnpj,
+        identifiers: [],
+      };
+      plano.novos.push(novo);
+      novoPorRef.set(ref, novo);
+      nomeDo.set(ref, novo.name);
+      owner = ref;
+    }
+
+    for (const d of desejados) {
+      const k = idx(d.kind, d.value);
+      const atual = dono.get(k);
+      if (atual === owner) continue;
+      if (atual) {
+        // Lote de mesmo código e outro ISIN é o caso esperado, não conflito.
+        const outroLote = d.kind === "codigo" && isins.length > 0 && !!isinsDo.get(atual)?.size;
+        if (!outroLote) plano.conflitos.push({ chave, kind: d.kind, value: d.value, dono: nomeDo.get(atual) ?? atual });
+        continue;
+      }
+      dono.set(k, owner);
+      if (d.kind === "isin") isinsDo.set(owner, (isinsDo.get(owner) ?? new Set()).add(d.value));
+      const novo = novoPorRef.get(owner);
+      if (novo) novo.identifiers.push(d);
+      else plano.acrescimos.push({ asset_id: owner, kind: d.kind, value: d.value });
+    }
+  }
+  return plano;
+}
+
+/* ---------------------------- página do ativo ---------------------------- */
+
+export type CarteiraComPl = SnapshotVigente & { net_worth: number | null };
+export type PosicaoDoAtivo = PosicaoParaConsolidar & { unit_price: number | null };
+
+/**
+ * Tudo o que as carteiras dizem de um ativo: quem o detém hoje (com o peso no
+ * PL de cada carteira), a série da gestora inteira e a aparição mais recente.
+ *
+ * Recebe só as posições do ativo, mas **todas** as carteiras: é a carteira mais
+ * recente de cada classe que decide se a posição é vigente — o fundo que vendeu
+ * o papel não o traz na última carteira, e a penúltima não conta mais.
+ */
+export function posicaoDoAtivo(carteiras: CarteiraComPl[], posicoes: PosicaoDoAtivo[]): {
+  detentores: DetentorDoAtivo[];
+  historico: PontoDoAtivo[];
+  ultima: PosicaoDoAtivo | null;
+  first_seen: string | null;
+  last_seen: string | null;
+} {
+  const porId = new Map(carteiras.map((c) => [c.id, c]));
+  const vigentes = new Set(vigentesPorClasse(carteiras).map((c) => c.id));
+
+  const porCarteira = new Map<string, { c: CarteiraComPl; value: number; qtd: number | null; pu: number | null; pddPond: number; pddBase: number }>();
+  const porData = new Map<string, { value: number; valorComQtd: number; qtd: number }>();
+  let ultima: { p: PosicaoDoAtivo; date: string } | null = null;
+
+  for (const p of posicoes) {
+    const c = porId.get(p.snapshot_id);
+    if (!c) continue;
+    if (!ultima || c.position_date >= ultima.date) ultima = { p, date: c.position_date };
+
+    const d = porData.get(c.position_date) ?? { value: 0, valorComQtd: 0, qtd: 0 };
+    d.value += p.market_value;
+    if (p.quantity) { d.qtd += p.quantity; d.valorComQtd += p.market_value; }
+    porData.set(c.position_date, d);
+
+    if (!vigentes.has(c.id)) continue;
+    const h = porCarteira.get(c.id) ?? { c, value: 0, qtd: null, pu: p.unit_price, pddPond: 0, pddBase: 0 };
+    h.value += p.market_value;
+    if (p.quantity != null) h.qtd = (h.qtd ?? 0) + p.quantity;
+    if (p.provision_pct != null && p.market_value > 0) { h.pddPond += p.provision_pct * p.market_value; h.pddBase += p.market_value; }
+    porCarteira.set(c.id, h);
+  }
+
+  const detentores: DetentorDoAtivo[] = [...porCarteira.values()]
+    .map(({ c, value, qtd, pu, pddPond, pddBase }) => ({
+      fund_cnpj: c.fund_cnpj,
+      fund_name: c.fund_name,
+      class_key: c.class_key,
+      class_label: c.class_label,
+      position_date: c.position_date,
+      quantity: qtd,
+      unit_price: qtd ? value / qtd : pu,
+      value,
+      provision_pct: pddBase > 0 ? pddPond / pddBase : null,
+      net_worth: c.net_worth,
+      pct_pl: c.net_worth && c.net_worth > 0 ? (value / c.net_worth) * 100 : null,
+    }))
+    .sort((x, y) => y.value - x.value);
+
+  const historico: PontoDoAtivo[] = [...porData.entries()]
+    .map(([date, d]) => ({ date, value: d.value, unit_price: d.qtd ? d.valorComQtd / d.qtd : null }))
+    .sort((x, y) => x.date.localeCompare(y.date));
+
+  return {
+    detentores,
+    historico,
+    ultima: ultima?.p ?? null,
+    first_seen: historico[0]?.date ?? null,
+    last_seen: historico.at(-1)?.date ?? null,
+  };
+}
+
+/* ------------------------- posições pelo cadastro ------------------------- */
+
+export type AtivoAgregadoComCadastro = AggregatedAsset & { asset_id: string | null; chaves: string[] };
+
+/**
+ * Soma num ativo só as linhas de chaves diferentes que o cadastro diz serem o
+ * mesmo papel (a cota que chegou pelo código num arquivo e pelo ISIN no outro).
+ * Sem cadastro, a linha fica como veio.
+ *
+ * Os metadados (descrição, taxa, segmento) são os da parte de maior valor; a
+ * PDD é a média ponderada pelo valor de cada parte; a mesma carteira que
+ * aparece nas duas partes soma num detentor só.
+ */
+export function unirPorCadastro(ativos: AggregatedAsset[], idPorChave: Map<string, string>): AtivoAgregadoComCadastro[] {
+  const grupos = new Map<string, AggregatedAsset[]>();
+  const soltos: AtivoAgregadoComCadastro[] = [];
+  for (const a of ativos) {
+    const id = idPorChave.get(a.asset_key);
+    if (!id) { soltos.push({ ...a, asset_id: null, chaves: [a.asset_key] }); continue; }
+    grupos.set(id, [...(grupos.get(id) ?? []), a]);
+  }
+
+  const unidos = [...grupos.entries()].map(([id, partes]): AtivoAgregadoComCadastro => {
+    const [maior] = [...partes].sort((x, y) => y.total_value - x.total_value);
+    const total = partes.reduce((s, p) => s + p.total_value, 0);
+    const comPdd = partes.filter((p) => p.provision_pct != null && p.total_value > 0);
+    const basePdd = comPdd.reduce((s, p) => s + p.total_value, 0);
+
+    const porCarteira = new Map<string, AggregatedAsset["holdings"][number]>();
+    for (const p of partes) {
+      for (const h of p.holdings) {
+        const k = `${h.fund_cnpj}|${h.class_key}`;
+        const atual = porCarteira.get(k);
+        if (!atual) { porCarteira.set(k, { ...h }); continue; }
+        atual.value += h.value;
+        if (h.quantity != null) atual.quantity = (atual.quantity ?? 0) + h.quantity;
+        if (h.position_date > atual.position_date) atual.position_date = h.position_date;
+      }
+    }
+    const holdings = [...porCarteira.values()].sort((x, y) => y.value - x.value);
+
+    return {
+      ...maior,
+      key: `${maior.segment}|ativo:${id}`,
+      asset_id: id,
+      chaves: partes.map((p) => p.asset_key),
+      total_value: total,
+      provision_pct: basePdd > 0 ? comPdd.reduce((s, p) => s + (p.provision_pct ?? 0) * p.total_value, 0) / basePdd : null,
+      holdings,
+      fund_count: new Set(holdings.map((h) => h.fund_cnpj)).size,
+      class_count: holdings.length,
+    };
+  });
+
+  return [...unidos, ...soltos];
+}

@@ -1613,6 +1613,719 @@
           }
         }
       }
+    },
+    "/registration/instruments": {
+      "get": {
+        "summary": "Lista os instrumentos do cadastro",
+        "description": "Instrumentos vigentes na data `data`, como o sistema sabia em `conhecido` (ADR 0004). Busca por nome ou por qualquer identificador (ISIN, código CETIP, ticker, rótulo de fonte), sem acento nem caixa. Traz as pendências de cada instrumento e a contagem das pendências do recorte (antes do filtro `pendencia`). Ordenado pelo nome.",
+        "tags": ["Cadastro › Instrumentos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Vigente em (AAAA-MM-DD). Ausente = hoje."
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como o sistema sabia em (AAAA-MM-DD). Ausente = como sabemos hoje."
+          },
+          {
+            "name": "busca",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "description": "Nome ou identificador"
+          },
+          {
+            "name": "categoria",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "cri",
+                "cra",
+                "debenture",
+                "ccb",
+                "cci",
+                "nota_comercial",
+                "titulo_bancario",
+                "credito_outro",
+                "titulo_publico",
+                "cota_fidc",
+                "cota_fii",
+                "cota_fundo",
+                "acao",
+                "participacao",
+                "opcao",
+                "derivativo",
+                "imovel",
+                "caixa"
+              ]
+            }
+          },
+          {
+            "name": "mesa",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["credito", "real-estate", "renda-fixa", "renda-variavel", "derivativos"]
+            }
+          },
+          {
+            "name": "pendencia",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["com_pendencia", "sem_identificador", "uniao_pendente", "cota_sem_cnpj"]
+            },
+            "description": "`com_pendencia` = qualquer pendência"
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "por_pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de instrumentos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "instrumentos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "nome": {
+                            "type": "string",
+                            "example": "CRI YES Jundiaí II"
+                          },
+                          "categoria": {
+                            "type": "string",
+                            "enum": [
+                              "cri",
+                              "cra",
+                              "debenture",
+                              "ccb",
+                              "cci",
+                              "nota_comercial",
+                              "titulo_bancario",
+                              "credito_outro",
+                              "titulo_publico",
+                              "cota_fidc",
+                              "cota_fii",
+                              "cota_fundo",
+                              "acao",
+                              "participacao",
+                              "opcao",
+                              "derivativo",
+                              "imovel",
+                              "caixa"
+                            ]
+                          },
+                          "molde": {
+                            "type": "string",
+                            "enum": [
+                              "fluxo_programado",
+                              "participacao_listada",
+                              "cota_de_fundo",
+                              "derivativo",
+                              "ativo_real_e_privado",
+                              "caixa_e_financiamento"
+                            ]
+                          },
+                          "mesa": {
+                            "type": "string",
+                            "enum": [
+                              "credito",
+                              "real-estate",
+                              "renda-fixa",
+                              "renda-variavel",
+                              "derivativos"
+                            ]
+                          },
+                          "emissor_cnpj": {
+                            "type": "string",
+                            "nullable": true,
+                            "example": "08769451000108"
+                          },
+                          "identificadores": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "tipo": {
+                                  "type": "string",
+                                  "enum": [
+                                    "isin",
+                                    "cetip",
+                                    "ticker",
+                                    "matricula",
+                                    "selic_vencimento",
+                                    "rotulo_fonte"
+                                  ]
+                                },
+                                "valor": {
+                                  "type": "string",
+                                  "example": "BRIMWLCRICW3"
+                                },
+                                "fonte": {
+                                  "type": "string",
+                                  "enum": [
+                                    "xml_anbima",
+                                    "memoria_de_calculo",
+                                    "manual",
+                                    "sistema_anterior"
+                                  ]
+                                },
+                                "visto_desde": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "nullable": true
+                                },
+                                "visto_ate": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "nullable": true
+                                }
+                              }
+                            }
+                          },
+                          "pendencias": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": ["sem_identificador", "uniao_pendente", "cota_sem_cnpj"]
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "pendencias": {
+                      "type": "object",
+                      "properties": {
+                        "com_pendencia": {
+                          "type": "integer"
+                        },
+                        "sem_identificador": {
+                          "type": "integer"
+                        },
+                        "uniao_pendente": {
+                          "type": "integer"
+                        },
+                        "cota_sem_cnpj": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "paginacao": {
+                      "type": "object",
+                      "properties": {
+                        "pagina": {
+                          "type": "integer"
+                        },
+                        "por_pagina": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "total_paginas": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Filtro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/instruments/union-proposals": {
+      "get": {
+        "summary": "Lista as propostas de união de instrumentos",
+        "description": "Propostas de unir instrumentos que parecem o mesmo papel. Nada se une sozinho: o analista decide (ADR 0005). Os nomes dos instrumentos são os vigentes na data `data`.",
+        "tags": ["Cadastro › Instrumentos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Vigente em (AAAA-MM-DD). Ausente = hoje."
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como o sistema sabia em (AAAA-MM-DD). Ausente = como sabemos hoje."
+          },
+          {
+            "name": "situacao",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["pendente", "aprovada", "rejeitada"],
+              "default": "pendente"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Propostas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "propostas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "motivo": {
+                            "type": "string",
+                            "enum": ["mesmo_rotulo", "mesma_classe_pelo_nome", "classe_a_confirmar"]
+                          },
+                          "situacao": {
+                            "type": "string",
+                            "enum": ["pendente", "aprovada", "rejeitada"]
+                          },
+                          "destino_id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "nullable": true
+                          },
+                          "criada_em": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "instrumentos": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "nome": {
+                                  "type": "string"
+                                },
+                                "papel": {
+                                  "type": "string",
+                                  "enum": ["membro", "candidato"]
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Filtro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/instruments/{id}": {
+      "get": {
+        "summary": "Detalha um instrumento",
+        "description": "O instrumento vigente na data `data`, como o sistema sabia em `conhecido`, com os identificadores, a fonte de cada campo e as propostas de união em que aparece.",
+        "tags": ["Cadastro › Instrumentos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Vigente em (AAAA-MM-DD). Ausente = hoje."
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como o sistema sabia em (AAAA-MM-DD). Ausente = como sabemos hoje."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Instrumento",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "instrumento": {
+                      "allOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "nome": {
+                              "type": "string",
+                              "example": "CRI YES Jundiaí II"
+                            },
+                            "categoria": {
+                              "type": "string",
+                              "enum": [
+                                "cri",
+                                "cra",
+                                "debenture",
+                                "ccb",
+                                "cci",
+                                "nota_comercial",
+                                "titulo_bancario",
+                                "credito_outro",
+                                "titulo_publico",
+                                "cota_fidc",
+                                "cota_fii",
+                                "cota_fundo",
+                                "acao",
+                                "participacao",
+                                "opcao",
+                                "derivativo",
+                                "imovel",
+                                "caixa"
+                              ]
+                            },
+                            "molde": {
+                              "type": "string",
+                              "enum": [
+                                "fluxo_programado",
+                                "participacao_listada",
+                                "cota_de_fundo",
+                                "derivativo",
+                                "ativo_real_e_privado",
+                                "caixa_e_financiamento"
+                              ]
+                            },
+                            "mesa": {
+                              "type": "string",
+                              "enum": [
+                                "credito",
+                                "real-estate",
+                                "renda-fixa",
+                                "renda-variavel",
+                                "derivativos"
+                              ]
+                            },
+                            "emissor_cnpj": {
+                              "type": "string",
+                              "nullable": true,
+                              "example": "08769451000108"
+                            },
+                            "identificadores": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tipo": {
+                                    "type": "string",
+                                    "enum": [
+                                      "isin",
+                                      "cetip",
+                                      "ticker",
+                                      "matricula",
+                                      "selic_vencimento",
+                                      "rotulo_fonte"
+                                    ]
+                                  },
+                                  "valor": {
+                                    "type": "string",
+                                    "example": "BRIMWLCRICW3"
+                                  },
+                                  "fonte": {
+                                    "type": "string",
+                                    "enum": [
+                                      "xml_anbima",
+                                      "memoria_de_calculo",
+                                      "manual",
+                                      "sistema_anterior"
+                                    ]
+                                  },
+                                  "visto_desde": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "nullable": true
+                                  },
+                                  "visto_ate": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "nullable": true
+                                  }
+                                }
+                              }
+                            },
+                            "pendencias": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": ["sem_identificador", "uniao_pendente", "cota_sem_cnpj"]
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "observacoes": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "id_sistema_anterior": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "vigente_desde": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "conhecido_desde": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "fontes_dos_campos": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "object",
+                                "properties": {
+                                  "fonte": {
+                                    "type": "string"
+                                  },
+                                  "autor": {
+                                    "type": "string",
+                                    "nullable": true
+                                  },
+                                  "em": {
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            },
+                            "propostas_de_uniao": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "motivo": {
+                                    "type": "string",
+                                    "enum": [
+                                      "mesmo_rotulo",
+                                      "mesma_classe_pelo_nome",
+                                      "classe_a_confirmar"
+                                    ]
+                                  },
+                                  "situacao": {
+                                    "type": "string",
+                                    "enum": ["pendente", "aprovada", "rejeitada"]
+                                  },
+                                  "destino_id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "nullable": true
+                                  },
+                                  "criada_em": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  "instrumentos": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string",
+                                          "format": "uuid"
+                                        },
+                                        "nome": {
+                                          "type": "string"
+                                        },
+                                        "papel": {
+                                          "type": "string",
+                                          "enum": ["membro", "candidato"]
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Id ou data inválidos (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Instrumento não encontrado nesta data (INSTRUMENT_NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

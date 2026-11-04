@@ -1,0 +1,381 @@
+"use server";
+
+import { prisma } from "@/lib/prisma";
+import { assertCapability } from "@/lib/usuarios-actions";
+import { logAudit } from "@/lib/audit";
+import { fetchConsolidatedAssets, nomesDeCadastro } from "@/lib/carteiras-actions";
+import { assetIdKey, formatRate, investedFundKey, isFundLikeAsset } from "@/lib/carteiras-helpers";
+import { sincronizarCadastro } from "@/lib/ativos-sync";
+import { posicaoDoAtivo, type CarteiraComPl, type PosicaoDoAtivo } from "@/lib/ativos-helpers";
+import { parseOrThrow, zText, zUuid } from "@/lib/validation";
+import { AppError, ERROR_CODES } from "@/lib/errors";
+import type { AnbimaAssetClass } from "@/lib/anbima-types";
+import {
+  CATEGORIAS_DE_CREDITO,
+  IDENTIFICADOR_LABELS,
+  type FichaDoAtivo,
+  ativoSchema,
+  identificadorSchema,
+  unirAtivosSchema,
+  type AtivoCategoria,
+  type AtivoInput,
+  type AtivoMesa,
+  type AtivoOrigem,
+  type AtivoParaBusca,
+  type CadastroDeAtivos,
+  type IdentificadorInput,
+  type IdentificadorKind,
+  type ResultadoSincronizacao,
+} from "@/lib/ativos-types";
+import type { PortfolioSegment } from "@/lib/carteiras-types";
+
+const isoDate = (d: Date | null): string | null => (d ? d.toISOString().slice(0, 10) : null);
+function rawNum(raw: unknown, key: string): number | null {
+  const v = (raw as Record<string, unknown> | null)?.[key];
+  if (v == null) return null;
+  const n = typeof v === "number" ? v : Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * O cadastro inteiro, com a posição de hoje de cada ativo.
+ *
+ * A posição sai do mesmo consolidado da tela de Ativos (`fetchConsolidatedAssets`),
+ * já unido pelo cadastro: a soma de um ativo aqui é a mesma de lá.
+ */
+export async function fetchCadastroDeAtivos(): Promise<CadastroDeAtivos> {
+  const [ativos, consolidado] = await Promise.all([
+    prisma.asset.findMany({
+      include: { identifiers: { select: { kind: true, value: true }, orderBy: { kind: "asc" } } },
+      orderBy: { name: "asc" },
+    }),
+    fetchConsolidatedAssets(),
+  ]);
+
+  const posicao = new Map<string, { value: number; fundos: Set<string> }>();
+  const semCadastro: CadastroDeAtivos["sem_cadastro"] = [];
+  for (const c of consolidado.classes) {
+    for (const a of c.assets) {
+      if (!a.cadastro) {
+        semCadastro.push({ chave: a.asset_key, description: a.description, value: a.total_value });
+        continue;
+      }
+      const p = posicao.get(a.cadastro.asset_id) ?? { value: 0, fundos: new Set<string>() };
+      p.value += a.total_value;
+      for (const h of a.holdings) p.fundos.add(h.fund_cnpj);
+      posicao.set(a.cadastro.asset_id, p);
+    }
+  }
+
+  return {
+    ativos: ativos.map((a) => ({
+      id: a.id,
+      name: a.name,
+      categoria: a.categoria as AtivoCategoria,
+      mesa: a.mesa as AtivoMesa,
+      segment: (a.segment as PortfolioSegment | null) ?? null,
+      issuer_name: a.issuerName,
+      issuer_cnpj: a.issuerCnpj,
+      origem: a.origem as AtivoOrigem,
+      notes: a.notes,
+      identifiers: a.identifiers.map((i) => ({ kind: i.kind as IdentificadorKind, value: i.value })),
+      current_value: posicao.get(a.id)?.value ?? 0,
+      fund_count: posicao.get(a.id)?.fundos.size ?? 0,
+      updated_at: a.updatedAt.toISOString(),
+    })),
+    sem_cadastro: semCadastro.sort((x, y) => y.value - x.value),
+  };
+}
+
+/**
+ * A página do ativo: cadastro, quem o detém hoje, a série das carteiras, as
+ * fichas que ele tem e o que a esteira e as correções manuais registraram.
+ *
+ * As posições são buscadas pelas chaves do cadastro — a chave é ISIN, código,
+ * emissor ou descrição, então o filtro no banco é largo e a conferência fina é
+ * `assetIdKey`, a mesma de todo o resto.
+ */
+export async function fetchAtivo(id: string): Promise<FichaDoAtivo> {
+  const assetId = parseOrThrow(zUuid, id, "Ativo");
+  const a = await prisma.asset.findUnique({
+    where: { id: assetId },
+    include: { identifiers: { select: { kind: true, value: true }, orderBy: { kind: "asc" } } },
+  });
+  if (!a) throw new AppError(ERROR_CODES.NOT_FOUND, "Ativo não encontrado no cadastro.");
+  const chaves = a.identifiers.filter((i) => i.kind === "chave").map((i) => i.value);
+
+  const [snaps, apelidos, linhas] = await Promise.all([
+    prisma.portfolioSnapshot.findMany({ select: { id: true, fundCnpj: true, fundName: true, classKey: true, positionDate: true, netWorth: true } }),
+    prisma.fundClassInfo.findMany({ select: { fundCnpj: true, classKey: true, apelido: true } }),
+    chaves.length
+      ? prisma.portfolioPosition.findMany({
+          where: { OR: [{ isin: { in: chaves } }, { code: { in: chaves } }, { issuer: { in: chaves } }, { description: { in: chaves } }] },
+          select: {
+            snapshotId: true, segment: true, assetClass: true, description: true, isin: true, code: true, issuer: true,
+            indexador: true, dueDate: true, marketValue: true, quantity: true, unitPrice: true, provisionPct: true, riskLevel: true, raw: true,
+          },
+        })
+      : Promise.resolve([]),
+  ]);
+  const doAtivo = new Set(chaves);
+  const apelidoPor = new Map(apelidos.map((x) => [`${x.fundCnpj}|${x.classKey}`, x.apelido]));
+  const nomes = await nomesDeCadastro([...new Set(snaps.map((s) => s.fundCnpj))]);
+
+  const carteiras: CarteiraComPl[] = snaps.map((s) => ({
+    id: s.id,
+    fund_cnpj: s.fundCnpj,
+    fund_name: nomes.get(s.fundCnpj) ?? s.fundName,
+    class_key: s.classKey,
+    class_label: apelidoPor.get(`${s.fundCnpj}|${s.classKey}`) || s.classKey,
+    position_date: isoDate(s.positionDate) ?? "",
+    net_worth: s.netWorth != null ? Number(s.netWorth) : null,
+  }));
+  const posicoes: PosicaoDoAtivo[] = linhas
+    .filter((p) => doAtivo.has(assetIdKey(p)))
+    .map((p) => ({
+      snapshot_id: p.snapshotId,
+      segment: p.segment as PortfolioSegment,
+      asset_class: p.assetClass as AnbimaAssetClass,
+      description: p.description, isin: p.isin, code: p.code, issuer: p.issuer, indexador: p.indexador,
+      coupon: rawNum(p.raw, "coupom"), pct_index: rawNum(p.raw, "percindex"),
+      due_date: isoDate(p.dueDate),
+      market_value: Number(p.marketValue),
+      quantity: p.quantity != null ? Number(p.quantity) : null,
+      unit_price: p.unitPrice != null ? Number(p.unitPrice) : null,
+      provision_pct: p.provisionPct != null ? Number(p.provisionPct) : null,
+      risk_level: p.riskLevel,
+    }));
+
+  const pos = posicaoDoAtivo(carteiras, posicoes);
+  const u = pos.ultima;
+  const total = pos.detentores.reduce((s, d) => s + d.value, 0);
+  const comPdd = pos.detentores.filter((d) => d.provision_pct != null && d.value > 0);
+  const basePdd = comPdd.reduce((s, d) => s + d.value, 0);
+
+  // Ficha de crédito: a de qualquer chave do ativo; sem nenhuma, a da chave mais
+  // recente, onde a primeira gravação vai cair.
+  const [fichasCredito, operacoes, correcoes] = await Promise.all([
+    chaves.length ? prisma.creditAssetTag.findMany({ where: { assetKey: { in: chaves } }, select: { assetKey: true } }) : Promise.resolve([]),
+    chaves.length
+      ? prisma.tradeOperation.findMany({
+          where: { assetKey: { in: chaves } },
+          select: { id: true, fundName: true, side: true, status: true, value: true, createdAt: true },
+          orderBy: { createdAt: "desc" },
+        })
+      : Promise.resolve([]),
+    chaves.length
+      ? prisma.positionOverrideHistory.findMany({
+          where: { assetKey: { in: chaves } },
+          select: { fundCnpj: true, field: true, oldValue: true, newValue: true, changedName: true, changedAt: true },
+          orderBy: { changedAt: "desc" },
+          take: 200,
+        })
+      : Promise.resolve([]),
+  ]);
+  const categoria = a.categoria as AtivoCategoria;
+  const ehCredito = CATEGORIAS_DE_CREDITO.includes(categoria) || u?.asset_class === "titprivado";
+  const ehCota = !!u && isFundLikeAsset(u.asset_class, u.code, u.isin);
+
+  return {
+    ativo: {
+      id: a.id,
+      name: a.name,
+      categoria,
+      mesa: a.mesa as AtivoMesa,
+      segment: (a.segment as PortfolioSegment | null) ?? null,
+      issuer_name: a.issuerName,
+      issuer_cnpj: a.issuerCnpj,
+      origem: a.origem as AtivoOrigem,
+      notes: a.notes,
+      identifiers: a.identifiers.map((i) => ({ kind: i.kind as IdentificadorKind, value: i.value })),
+      current_value: total,
+      fund_count: new Set(pos.detentores.map((d) => d.fund_cnpj)).size,
+      updated_at: a.updatedAt.toISOString(),
+    },
+    chaves,
+    meta: u && {
+      description: u.description, isin: u.isin, code: u.code, issuer: u.issuer, indexador: u.indexador,
+      coupon: u.coupon, pct_index: u.pct_index, due_date: u.due_date, risk_level: u.risk_level ?? null,
+      asset_class: u.asset_class, segment: u.segment,
+    },
+    rate_label: u && (u.asset_class === "titprivado" || u.asset_class === "titpublico") ? formatRate(u.indexador, u.coupon, u.pct_index) : null,
+    total_value: total,
+    provision_pct: basePdd > 0 ? comPdd.reduce((s, d) => s + (d.provision_pct ?? 0) * d.value, 0) / basePdd : null,
+    detentores: pos.detentores,
+    historico: pos.historico,
+    first_seen: pos.first_seen,
+    last_seen: pos.last_seen,
+    ficha_credito: ehCredito ? fichasCredito[0]?.assetKey ?? (u ? assetIdKey(u) : chaves[0] ?? null) : null,
+    ficha_fundo: ehCota && u ? investedFundKey(u) : null,
+    operacoes: operacoes.map((o) => ({
+      id: o.id, fund_name: o.fundName, side: o.side, status: o.status, value: Number(o.value), created_at: o.createdAt.toISOString(),
+    })),
+    correcoes: correcoes.map((c) => ({
+      fund_cnpj: c.fundCnpj, field: c.field,
+      old_value: c.oldValue != null ? Number(c.oldValue) : null,
+      new_value: c.newValue != null ? Number(c.newValue) : null,
+      changed_name: c.changedName, changed_at: c.changedAt.toISOString(),
+    })),
+  };
+}
+
+/** O ativo do cadastro que tem esta chave de carteira (para as fichas antigas redirecionarem). */
+export async function resolverAtivoPorChave(chave: string): Promise<string | null> {
+  const valor = parseOrThrow(zText(500), chave, "Chave do ativo");
+  const i = await prisma.assetIdentifier.findUnique({ where: { kind_value: { kind: "chave", value: valor } }, select: { assetId: true } });
+  return i?.assetId ?? null;
+}
+
+/**
+ * O ativo de uma ficha de fundo investido. A ficha é do fundo (CNPJ), e o
+ * ativo é a cota de uma classe: só há resposta quando o fundo tem uma cota só
+ * no cadastro. Com duas classes, a ficha antiga continua sendo a página.
+ */
+export async function resolverFundoInvestido(chave: string): Promise<string | null> {
+  const valor = parseOrThrow(zText(500), chave, "Fundo investido");
+  const porChave = await resolverAtivoPorChave(valor);
+  if (porChave) return porChave;
+  const cotas = await prisma.asset.findMany({ where: { issuerCnpj: valor }, select: { id: true }, take: 2 });
+  return cotas.length === 1 ? cotas[0].id : null;
+}
+
+/** Lista leve para a busca global (Ctrl+K): sem posição, sem consolidado. */
+export async function fetchAtivosParaBusca(): Promise<AtivoParaBusca[]> {
+  const ativos = await prisma.asset.findMany({
+    select: { id: true, name: true, categoria: true, mesa: true, identifiers: { select: { kind: true, value: true } } },
+    orderBy: { name: "asc" },
+  });
+  return ativos.map((a) => ({
+    id: a.id,
+    name: a.name,
+    categoria: a.categoria as AtivoCategoria,
+    mesa: a.mesa as AtivoMesa,
+    chave: a.identifiers.find((i) => i.kind === "chave")?.value ?? null,
+    termos: a.identifiers.map((i) => i.value),
+  }));
+}
+
+/** Cria o que falta a partir de todas as carteiras já importadas. Não apaga nada. */
+export async function sincronizarCadastroDeAtivos(): Promise<ResultadoSincronizacao> {
+  const me = await assertCapability("manage_asset_registry");
+  const r = await sincronizarCadastro(me.id);
+  if (r.criados || r.identificadores) {
+    await logAudit(
+      "asset_registry_sync",
+      null,
+      `Sincronizou o cadastro de ativos com as carteiras · ${r.criados} ativo(s) novo(s) · ${r.identificadores} identificador(es) acrescentado(s)`,
+    );
+  }
+  return r;
+}
+
+/** Cria (manual) ou altera nome, categoria, mesa, emissor e observação. */
+export async function salvarAtivo(input: AtivoInput): Promise<string> {
+  const me = await assertCapability("manage_asset_registry");
+  const v = parseOrThrow(ativoSchema, input, "Ativo");
+  const data = {
+    name: v.name,
+    categoria: v.categoria,
+    mesa: v.mesa,
+    issuerName: v.issuer_name,
+    issuerCnpj: v.issuer_cnpj,
+    notes: v.notes,
+    updatedBy: me.id,
+  };
+
+  if (v.id) {
+    const atual = await prisma.asset.findUnique({ where: { id: v.id }, select: { name: true } });
+    if (!atual) throw new AppError(ERROR_CODES.NOT_FOUND, "Ativo não encontrado no cadastro.");
+    await prisma.asset.update({ where: { id: v.id }, data });
+    await logAudit("asset_update", v.id, `Alterou o ativo "${v.name}"${atual.name !== v.name ? ` (antes "${atual.name}")` : ""}`);
+    return v.id;
+  }
+
+  // Ativo que ainda não está em carteira nenhuma (prospecção, operação nova).
+  // Os identificadores são conferidos antes: um que já tem dono não se move.
+  await garantirLivres(v.identifiers);
+  const criado = await prisma.asset.create({
+    data: {
+      ...data,
+      origem: "manual",
+      createdBy: me.id,
+      identifiers: { create: v.identifiers.map((i) => ({ kind: i.kind, value: i.value })) },
+    },
+    select: { id: true },
+  });
+  await logAudit("asset_create", criado.id, `Cadastrou o ativo "${v.name}"`);
+  return criado.id;
+}
+
+/** Acrescenta um ISIN ou código: é como o ativo passa a ser reconhecido quando o arquivo o trouxer. */
+export async function acrescentarIdentificador(input: IdentificadorInput): Promise<void> {
+  await assertCapability("manage_asset_registry");
+  const v = parseOrThrow(identificadorSchema, input, "Identificador do ativo");
+  const ativo = await prisma.asset.findUnique({ where: { id: v.asset_id }, select: { name: true } });
+  if (!ativo) throw new AppError(ERROR_CODES.NOT_FOUND, "Ativo não encontrado no cadastro.");
+  await garantirLivres([{ kind: v.kind, value: v.value }]);
+  await prisma.assetIdentifier.create({ data: { assetId: v.asset_id, kind: v.kind, value: v.value } });
+  await logAudit("asset_identifier_add", v.asset_id, `${IDENTIFICADOR_LABELS[v.kind]} ${v.value} no ativo "${ativo.name}"`);
+}
+
+/**
+ * Tira um ISIN ou código. A chave da carteira não sai por aqui: sem ela a
+ * posição perde o ativo, e a sincronização seguinte criaria outro.
+ */
+export async function removerIdentificador(assetId: string, kind: string, value: string): Promise<void> {
+  await assertCapability("manage_asset_registry");
+  const v = parseOrThrow(identificadorSchema, { asset_id: assetId, kind, value }, "Identificador do ativo");
+  const r = await prisma.assetIdentifier.deleteMany({ where: { assetId: v.asset_id, kind: v.kind, value: v.value } });
+  if (r.count === 0) throw new AppError(ERROR_CODES.NOT_FOUND, "Este identificador não está no ativo.");
+  await logAudit("asset_identifier_remove", v.asset_id, `Tirou ${IDENTIFICADOR_LABELS[v.kind]} ${v.value}`);
+}
+
+/**
+ * Une dois cadastros do mesmo papel: os identificadores da origem passam ao
+ * destino, e a origem sai. O destino mantém nome, categoria e mesa. É o caso
+ * da cota que a memória chama pelo nome e o XML pelo ISIN — as duas chaves
+ * passam a somar numa linha só na tela de Ativos.
+ */
+export async function unirAtivos(origem: string, destino: string): Promise<void> {
+  await assertCapability("manage_asset_registry");
+  const v = parseOrThrow(unirAtivosSchema, { origem, destino }, "União de ativos");
+  const [o, d] = await Promise.all([
+    prisma.asset.findUnique({ where: { id: v.origem }, select: { name: true } }),
+    prisma.asset.findUnique({ where: { id: v.destino }, select: { name: true } }),
+  ]);
+  if (!o || !d) throw new AppError(ERROR_CODES.NOT_FOUND, "Ativo não encontrado no cadastro.");
+
+  await prisma.$transaction([
+    prisma.assetIdentifier.updateMany({ where: { assetId: v.origem }, data: { assetId: v.destino } }),
+    prisma.asset.delete({ where: { id: v.origem } }),
+  ]);
+  await logAudit("asset_merge", v.destino, `Uniu "${o.name}" em "${d.name}"`);
+}
+
+/** Só ativo criado à mão sai: o que veio da carteira voltaria na próxima sincronização. */
+export async function excluirAtivo(id: string): Promise<void> {
+  await assertCapability("manage_asset_registry");
+  const assetId = parseOrThrow(zUuid, id, "Ativo");
+  const a = await prisma.asset.findUnique({ where: { id: assetId }, select: { name: true, origem: true } });
+  if (!a) throw new AppError(ERROR_CODES.NOT_FOUND, "Ativo não encontrado no cadastro.");
+  if (a.origem !== "manual") {
+    throw new AppError(ERROR_CODES.CONFLICT, "Ativo que veio das carteiras não se exclui: una-o a outro, se for o mesmo papel.");
+  }
+  await prisma.asset.delete({ where: { id: assetId } });
+  await logAudit("asset_delete", assetId, `Excluiu o ativo "${a.name}"`);
+}
+
+async function garantirLivres(ids: { kind: IdentificadorKind; value: string }[]): Promise<void> {
+  if (!ids.length) return;
+  const ocupados = await prisma.assetIdentifier.findMany({
+    where: { OR: ids.map((i) => ({ kind: i.kind, value: i.value })) },
+    select: { kind: true, value: true, asset: { select: { name: true } } },
+  });
+  if (ocupados.length) {
+    const o = ocupados[0];
+    throw new AppError(
+      ERROR_CODES.CONFLICT,
+      `${IDENTIFICADOR_LABELS[o.kind as IdentificadorKind]} ${o.value} já identifica "${o.asset.name}". Una os dois ativos, se forem o mesmo papel.`,
+    );
+  }
+}

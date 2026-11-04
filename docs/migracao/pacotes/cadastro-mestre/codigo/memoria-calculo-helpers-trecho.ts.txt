@@ -1,0 +1,148 @@
+// Trecho de lib/memoria-calculo-helpers.ts do Sistema Asset: reconhecimento de classe pela cota e pelo PL (mesmoDiaDeClasse, classeQueCasa, classeProvisoriaQueCasa), código CETIP do nome do bloco (codigoCetip), sugestão de classificação (sugerirMapeamento) e casamento do fundo investido pelo nome exato + período (mapeamentoInicial). Referência, não importação.
+
+// ---- lib/memoria-calculo-helpers.ts, linhas 593-737 ----
+/**
+ * Chave de uma classe cujo ISIN ainda não se conhece ("MEMORIA-SENIOR-V"). Não é
+ * ISIN de propósito: quando o XML da classe chegar, a emenda a reconhece pela
+ * cota e pelo PL do dia e troca a chave (`classeProvisoriaQueCasa`).
+ */
+export function chaveProvisoria(aba: string): string {
+  return `MEMORIA-${normalizar(aba).toUpperCase().replace(/[^0-9A-Z]+/g, "-").replace(/^-|-$/g, "")}`.slice(0, 40);
+}
+
+export const ehChaveProvisoria = (classKey: string) => classKey.startsWith("MEMORIA-");
+
+/**
+ * A mesma classe no mesmo dia, vista pela memória e pelo XML: PL igual a menos de
+ * um centésimo de milésimo e cota a menos de 0,1%. A quantidade não entra — a
+ * memória do FII HIGH arredonda a quantidade da subordinada de outro jeito
+ * (58.633 contra 58.851 cotas) com o PL idêntico no centavo.
+ */
+export function mesmoDiaDeClasse(a: PontoDeClasse, b: PontoDeClasse): boolean {
+  if (a.data !== b.data || a.pl <= 0 || b.pl <= 0 || a.cota <= 0 || b.cota <= 0) return false;
+  return Math.abs(a.pl - b.pl) <= 1e-5 * Math.max(a.pl, b.pl) && Math.abs(a.cota / b.cota - 1) <= 1e-3;
+}
+
+/**
+ * Classe do sistema que é a série de uma aba da memória: a única cujos dias de
+ * XML em comum batem todos com a memória. No FII HIGH, a aba "Mezanino I" é a
+ * BR0E33CTF067 (PL de R$ 90.896.527 em 04/05/2026 dos dois lados).
+ */
+export function classeQueCasa(dias: MemoriaDia[], pontos: Record<string, PontoDeClasse[]>): string | null {
+  const porData = new Map(dias.map((d) => [d.data, d]));
+  const casam = Object.entries(pontos).filter(([, ps]) => {
+    // O dia em que a classe foi zerada não identifica nada: toda classe encerrada tem PL zero.
+    const comuns = ps.filter((p) => p.pl > 0 && (porData.get(p.data)?.pl_liquido ?? 0) > 0);
+    return comuns.length > 0 && comuns.every((p) => {
+      const d = porData.get(p.data)!;
+      return mesmoDiaDeClasse({ data: d.data, pl: d.pl_liquido, cota: d.cota }, p);
+    });
+  });
+  return casam.length === 1 ? casam[0][0] : null;
+}
+
+/**
+ * Na chegada do XML de uma classe que o sistema não conhecia: a classe provisória
+ * da memória que tem, no mesmo dia, o mesmo PL e a mesma cota. Só uma pode casar
+ * — duas iguais seriam ambiguidade, e a memória fica onde está.
+ */
+export function classeProvisoriaQueCasa(candidatas: { class_key: string; ponto: PontoDeClasse }[], xml: PontoDeClasse): string | null {
+  const casam = candidatas.filter((c) => mesmoDiaDeClasse(c.ponto, xml));
+  return casam.length === 1 ? casam[0].class_key : null;
+}
+
+// ------------------------------------------------------------------ mapeamento
+
+/**
+ * Código CETIP/B3 embutido no nome do bloco de crédito ("CRI 21I0183215- Golden
+ * Laghetto" → 21I0183215). É o `codativo` com que o XML traz o papel, então o
+ * histórico da memória já nasce com a chave do arquivo do administrador e a
+ * emenda não precisa adivinhar nada. Formato: ano, letra do mês e sequencial
+ * (21I0183215, 20G00798899), ou o prefixo do CRA/CRI seguido de 8 dígitos.
+ */
+export function codigoCetip(nome: string): string | null {
+  const m = nome.toUpperCase().match(/\b(\d{2}[A-L]\d{7,8}|CR[AI][0-9A-Z]{8})\b/);
+  return m ? m[1] : null;
+}
+
+/**
+ * Sugestão de classificação pelo nome do bloco. É ponto de partida para o
+ * analista confirmar, não decisão: o nome é texto livre de quem montou a planilha.
+ *
+ * Ticker de quatro letras terminado em 11–13 é cota listada, e o XML ANBIMA a
+ * traz como ação — segue a mesma convenção para não partir a série do ativo
+ * quando o XML chegar.
+ */
+export function sugerirMapeamento(bloco: Pick<MemoriaBloco, "nome" | "isin_sugerido"> & { aba?: string }): MapeamentoAtivo {
+  const nome = bloco.nome.trim();
+  const n = normalizar(nome);
+  const base = { nome, description: nome, isin: bloco.isin_sugerido, code: null, issuer: null };
+  if (normalizar(bloco.aba).startsWith("imove")) return { ...base, asset_class: "imoveis", segment: "imoveis" };
+  if (n.includes("compromissada")) return { ...base, asset_class: "titpublico", segment: "titulos_publicos" };
+  // "Ajuste de Liquidação" e "AJUSTES" (DAMA): diferença de liquidação a pagar ou
+  // receber. Não é ativo nem caixa — fica fora da carteira e vai para o passivo.
+  if (/^ajustes?\b/.test(n)) return { ...base, asset_class: "caixa", segment: "caixa", fora_da_carteira: true };
+  // Direito de preferência (subscrição) é negociado em bolsa, e o XML o traz como ação.
+  if (/^(direito de (preferencia|subscricao)|recibo de subscricao)\b/.test(n)) return { ...base, asset_class: "acoes", segment: "renda_variavel" };
+  if (/^(imovel|terreno|edificio|lote)\b/.test(n)) return { ...base, asset_class: "imoveis", segment: "imoveis" };
+  // 11 é a cota; 12 a 15 são direito e recibo de subscrição da mesma cota (TGAR15).
+  // Há ticker de cinco letras (SNELL11).
+  if (/^[A-Z]{4,5}1[1-5]$/.test(nome.toUpperCase()) && !nome.includes(" ")) {
+    return { ...base, asset_class: "acoes", segment: "renda_variavel", code: nome.toUpperCase() };
+  }
+  if (/\b(lft|ltn|ntn-?[bcf]?|ntnb|ntnf)\b/.test(n)) return { ...base, asset_class: "titpublico", segment: "titulos_publicos" };
+  // "CRA0230040I": o código do CRA vem grudado no prefixo, sem separador.
+  if (/\b(cri|cra|ccb|cci|nc|debenture|deb|nota comercial)\b/.test(n) || /\bcr[ai]\d/.test(n)) {
+    return { ...base, asset_class: "titprivado", segment: "credito_privado", code: codigoCetip(nome) };
+  }
+  // Nota comercial com sublinhado ("NC_HIGH") e código de registro sem prefixo
+  // conhecido ("LNC002602610"), como os do FIDC HIGH.
+  if (/^nc[_\s-]/.test(n)) return { ...base, asset_class: "titprivado", segment: "credito_privado" };
+  if (/^[A-Z]{2,4}\d{8,}$/.test(nome.toUpperCase())) {
+    return { ...base, asset_class: "titprivado", segment: "credito_privado", code: nome.toUpperCase() };
+  }
+  if (/^margem\b/.test(n)) return { ...base, asset_class: "caixa", segment: "caixa" };
+  return { ...base, asset_class: "cotas", segment: "fundos" };
+}
+
+/**
+ * Mapeamento inicial: o da importação anterior quando existe, senão a sugestão.
+ *
+ * Numa cota, o fundo investido só é sugerido quando o nome do bloco é o nome de
+ * um fundo que o sistema já tem, letra por letra (sem acento e caixa). "FIDC HIGH"
+ * casa; "XEQUE-MATE FIM" contra "XEQUE-MATE FIMM" não — errar o fundo investido
+ * poria no look-through a carteira de outro fundo.
+ */
+export function mapeamentoInicial(
+  blocos: MemoriaBloco[],
+  anterior: MapeamentoAtivo[],
+  fundos: FundoConhecido[] = [],
+): MapeamentoAtivo[] {
+  const porNome = new Map(anterior.map((m) => [m.nome, m]));
+  // Nome igual só vale se o fundo tem carteira no período do bloco: o "FIDC HIGH"
+  // do sistema começa em 05/2026, e o que o HIGH Multi teve de 2024 a 04/2026 era
+  // o antigo, hoje Real Estate Related FIDC, com outro CNPJ.
+  const noPeriodo = (f: FundoConhecido, b: MemoriaBloco) =>
+    !f.primeira || !f.ultima || !b.primeira || !b.ultima || (f.primeira <= b.ultima && f.ultima >= b.primeira);
+  const fundoDoBloco = (b: MemoriaBloco) => {
+    const iguais = fundos.filter((f) => normalizar(f.nome) === normalizar(b.nome) && noPeriodo(f, b));
+    return iguais.length === 1 ? iguais[0].cnpj : null;
+  };
+  const sugeridos = blocos.map((b) => {
+    const salvo = porNome.get(b.nome);
+    // Compromissada não tem identidade que dure: um ISIN ou código salvo nela é
+    // o lastro de um dia só, e carregá-lo punha anos de histórico num título.
+    if (salvo && normalizar(b.nome).includes("compromissada")) return { m: { ...salvo, isin: null, code: null }, salvo: true };
+    const s = sugerirMapeamento(b);
+    // Ajuste gravado como caixa por uma importação antiga: era a sugestão de então,
+    // não escolha de ninguém — e é o que deixava o caixa consolidado negativo.
+    if (salvo && s.fora_da_carteira && salvo.asset_class === "caixa") return { m: s, salvo: false };
+    if (salvo) return { m: salvo, salvo: true };
+    return { m: s.asset_class === "cotas" ? { ...s, issuer: fundoDoBloco(b) } : s, salvo: false };
+  });
+  // Código sugerido que se repete entre blocos não identifica nenhum dos dois:
+  // mantê-lo fundiria os ativos numa chave só. A sugestão cai; o salvo fica.
+  const vezes = new Map<string, number>();
+  for (const { m } of sugeridos) if (m.code) vezes.set(m.code, (vezes.get(m.code) ?? 0) + 1);
+  return sugeridos.map(({ m, salvo }) => (!salvo && m.code && (vezes.get(m.code) ?? 0) > 1 ? { ...m, code: null } : m));
+}

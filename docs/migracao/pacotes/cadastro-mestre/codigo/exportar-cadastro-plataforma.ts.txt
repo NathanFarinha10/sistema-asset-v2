@@ -1,0 +1,205 @@
+/**
+ * Exporta o cadastro mestre para a carga inicial da plataforma nova (pacote de
+ * migração "cadastro mestre"). SÓ LEITURA: não grava nada no banco.
+ *
+ *   npx tsx --env-file=.env scripts/exportar-cadastro-plataforma.ts <pasta-de-saída>
+ *
+ * Gera, na pasta:
+ *   instrumentos.json   um registro por ativo do cadastro, com os identificadores e,
+ *                       para cada um, as formas em que aparece em cada fonte (xml,
+ *                       memória, manual), com contagem e período — a evidência que a
+ *                       plataforma nova usa para montar a correspondência por fonte
+ *   fundos.json         fundo × classe, com nomes por fonte e período, prestadores da
+ *                       carteira mais recente e a ficha manual (fund_infos, fund_class_infos)
+ *   emissores.json      CNPJs de emissor vistos nas posições e os papéis de cada um
+ *   fichas.json         fichas manuais de crédito e de fundo investido, com autor e data
+ *   resumo.json         contagens para conferir a carga do outro lado
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { prisma } from "@/lib/prisma";
+import { assetIdKey, isinReal } from "@/lib/carteiras-helpers";
+
+const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+const num = (v: unknown) => (v == null ? null : Number(v));
+const ORIGEM_FONTE: Record<string, string> = { xml: "xml_anbima", memoria: "memoria_de_calculo", manual: "carteira_manual" };
+
+async function main() {
+  const pasta = process.argv[2];
+  if (!pasta) throw new Error("Informe a pasta de saída.");
+  mkdirSync(pasta, { recursive: true });
+
+  const [ativos, snaps, formas, fundInfos, classInfos, credito, fundo, usuarios] = await Promise.all([
+    prisma.asset.findMany({ include: { identifiers: true }, orderBy: { name: "asc" } }),
+    prisma.portfolioSnapshot.findMany({
+      select: {
+        fundCnpj: true, fundName: true, classKey: true, isin: true, positionDate: true, origin: true, fundTypeCode: true,
+        adminName: true, adminCnpj: true, managerName: true, managerCnpj: true, custodianName: true, custodianCnpj: true,
+        netWorth: true,
+      },
+      orderBy: { positionDate: "asc" },
+    }),
+    // Uma linha por forma distinta do papel em cada origem, com período e contagem.
+    prisma.$queryRawUnsafe<{
+      origin: string; segment: string; asset_class: string; isin: string | null; code: string | null; issuer: string | null;
+      description: string; n: bigint; desde: Date; ate: Date;
+    }[]>(`select s.origin, p.segment, p.asset_class, p.isin, p.code, p.issuer, p.description,
+            count(*) n, min(s.position_date) desde, max(s.position_date) ate
+          from portfolio_positions p join portfolio_snapshots s on s.id = p.snapshot_id
+          group by 1,2,3,4,5,6,7`),
+    prisma.fundInfo.findMany(),
+    prisma.fundClassInfo.findMany(),
+    prisma.creditAssetTag.findMany(),
+    prisma.investedFundTag.findMany(),
+    prisma.user.findMany({ select: { id: true, fullName: true, email: true } }),
+  ]);
+  const autor = new Map(usuarios.map((u) => [u.id, u.fullName ?? u.email]));
+
+  // ---------------------------------------------------------------- instrumentos
+  const porChave = new Map<string, typeof formas>();
+  for (const f of formas) {
+    const k = assetIdKey(f);
+    porChave.set(k, [...(porChave.get(k) ?? []), f]);
+  }
+  const instrumentos = ativos.map((a) => {
+    const chaves = a.identifiers.filter((i) => i.kind === "chave").map((i) => i.value);
+    const aparicoes = chaves.flatMap((c) => (porChave.get(c) ?? []).map((f) => ({
+      chave_carteira: c,
+      fonte: ORIGEM_FONTE[f.origin] ?? f.origin,
+      classe_anbima: f.asset_class,
+      segmento: f.segment,
+      descricao: f.description,
+      isin: f.isin,
+      isin_real: isinReal(f.isin),
+      codigo: f.code,
+      emissor_cnpj: f.issuer && /^\d{14}$/.test(f.issuer) ? f.issuer : null,
+      posicoes: Number(f.n),
+      desde: iso(f.desde),
+      ate: iso(f.ate),
+    })));
+    return {
+      id_sistema_anterior: a.id,
+      nome: a.name,
+      categoria: a.categoria,
+      mesa: a.mesa,
+      segmento: a.segment,
+      emissor_cnpj: a.issuerCnpj,
+      emissor_nome: a.issuerName,
+      observacoes: a.notes,
+      origem: a.origem,
+      criado_em: a.createdAt.toISOString(),
+      alterado_em: a.updatedAt.toISOString(),
+      alterado_por: a.updatedBy ? autor.get(a.updatedBy) ?? a.updatedBy : null,
+      identificadores: a.identifiers.map((i) => ({ tipo: i.kind, valor: i.value, desde: i.createdAt.toISOString() })),
+      aparicoes,
+    };
+  });
+
+  // ---------------------------------------------------------------- fundos e classes
+  const fundosMap = new Map<string, {
+    cnpj: string; nomes_por_fonte: Map<string, { nome: string; fonte: string; desde: string; ate: string }>;
+    classes: Map<string, { chave: string; isin: string | null; nomes: Set<string>; fontes: Set<string>; desde: string; ate: string; pl_ultimo: number | null }>;
+    ultima: (typeof snaps)[number];
+  }>();
+  for (const s of snaps) {
+    const d = iso(s.positionDate)!;
+    const f = fundosMap.get(s.fundCnpj) ?? { cnpj: s.fundCnpj, nomes_por_fonte: new Map(), classes: new Map(), ultima: s };
+    const kn = `${s.origin}|${s.fundName}`;
+    const n = f.nomes_por_fonte.get(kn) ?? { nome: s.fundName, fonte: ORIGEM_FONTE[s.origin] ?? s.origin, desde: d, ate: d };
+    n.ate = d;
+    f.nomes_por_fonte.set(kn, n);
+    const c = f.classes.get(s.classKey) ?? { chave: s.classKey, isin: s.isin, nomes: new Set(), fontes: new Set(), desde: d, ate: d, pl_ultimo: null };
+    c.nomes.add(s.fundName);
+    c.fontes.add(ORIGEM_FONTE[s.origin] ?? s.origin);
+    c.ate = d;
+    c.pl_ultimo = num(s.netWorth);
+    f.classes.set(s.classKey, c);
+    if (s.positionDate >= f.ultima.positionDate) f.ultima = s;
+    fundosMap.set(s.fundCnpj, f);
+  }
+  const fichaFundo = new Map(fundInfos.map((f) => [f.fundCnpj, f]));
+  const fichaClasse = new Map(classInfos.map((c) => [`${c.fundCnpj}|${c.classKey}`, c]));
+  const fundos = [...fundosMap.values()].map((f) => {
+    const fi = fichaFundo.get(f.cnpj);
+    const u = f.ultima;
+    return {
+      cnpj: f.cnpj,
+      nome_cadastro: fi?.fundName ?? null,
+      nomes_por_fonte: [...f.nomes_por_fonte.values()],
+      prestadores_ultima_carteira: {
+        data: iso(u.positionDate), fonte: ORIGEM_FONTE[u.origin] ?? u.origin, tipo_fundo: u.fundTypeCode,
+        administrador: { nome: u.adminName, cnpj: u.adminCnpj },
+        gestor: { nome: u.managerName, cnpj: u.managerCnpj },
+        custodiante: { nome: u.custodianName, cnpj: u.custodianCnpj },
+      },
+      ficha_manual: fi ? {
+        fonte: "manual (fund_infos)", alterado_em: fi.updatedAt.toISOString(), alterado_por: null,
+        campos: Object.fromEntries(Object.entries(fi).filter(([k, v]) => !["id", "fundCnpj", "updatedAt"].includes(k) && v !== null && v !== false && v !== "")
+          .map(([k, v]) => [k, typeof v === "object" && v !== null && "toNumber" in v ? Number(v) : v])),
+      } : null,
+      classes: [...f.classes.values()].map((c) => {
+        const ci = fichaClasse.get(`${f.cnpj}|${c.chave}`);
+        return {
+          chave: c.chave, chave_provisoria: c.chave.startsWith("MEMORIA-"), isin: c.isin && !c.chave.startsWith("MEMORIA-") ? c.isin : null,
+          nomes: [...c.nomes], fontes: [...c.fontes], desde: c.desde, ate: c.ate, pl_ultimo: c.pl_ultimo,
+          ficha_manual: ci ? {
+            tipo: ci.kind, senioridade: ci.seniority, apelido: ci.apelido,
+            alterado_em: ci.updatedAt.toISOString(), alterado_por: ci.updatedBy ? autor.get(ci.updatedBy) ?? ci.updatedBy : null,
+          } : null,
+        };
+      }),
+    };
+  });
+
+  // ---------------------------------------------------------------- emissores
+  const emissores = new Map<string, { cnpj: string; papeis: Map<string, { chave: string; descricao: string; classe_anbima: string; fontes: Set<string> }> }>();
+  for (const f of formas) {
+    if (!f.issuer || !/^\d{14}$/.test(f.issuer)) continue;
+    const e = emissores.get(f.issuer) ?? { cnpj: f.issuer, papeis: new Map() };
+    const k = assetIdKey(f);
+    const p = e.papeis.get(k) ?? { chave: k, descricao: f.description, classe_anbima: f.asset_class, fontes: new Set() };
+    p.fontes.add(ORIGEM_FONTE[f.origin] ?? f.origin);
+    e.papeis.set(k, p);
+    emissores.set(f.issuer, e);
+  }
+  const fundoPorCnpj = new Map(fundos.map((f) => [f.cnpj, f.nome_cadastro ?? f.nomes_por_fonte.at(-1)?.nome ?? null]));
+  const emissoresOut = [...emissores.values()].map((e) => ({
+    cnpj: e.cnpj,
+    nome_conhecido: fundoPorCnpj.get(e.cnpj) ?? null,
+    e_fundo_da_casa: fundoPorCnpj.has(e.cnpj),
+    papeis: [...e.papeis.values()].map((p) => ({ ...p, fontes: [...p.fontes] })),
+  }));
+
+  // ---------------------------------------------------------------- fichas
+  const fichas = {
+    credito: credito.map((t) => ({
+      chave_carteira: t.assetKey, ...Object.fromEntries(Object.entries(t).filter(([k, v]) => !["id", "assetKey", "updatedBy", "updatedAt"].includes(k) && v !== null && v !== false && v !== "")),
+      alterado_em: t.updatedAt.toISOString(), alterado_por: t.updatedBy ? autor.get(t.updatedBy) ?? t.updatedBy : null,
+    })),
+    fundo_investido: fundo.map((t) => ({
+      chave: t.assetKey, ...Object.fromEntries(Object.entries(t).filter(([k, v]) => !["id", "assetKey", "updatedBy", "updatedAt"].includes(k) && v !== null && v !== false && v !== "")),
+      alterado_em: t.updatedAt.toISOString(), alterado_por: t.updatedBy ? autor.get(t.updatedBy) ?? t.updatedBy : null,
+    })),
+  };
+
+  const resumo = {
+    gerado_em: new Date().toISOString(),
+    instrumentos: instrumentos.length,
+    identificadores: ativos.reduce((s, a) => s + a.identifiers.length, 0),
+    instrumentos_com_mais_de_uma_chave: instrumentos.filter((i) => i.identificadores.filter((x) => x.tipo === "chave").length > 1).map((i) => i.nome),
+    fundos: fundos.length,
+    classes: fundos.reduce((s, f) => s + f.classes.length, 0),
+    emissores: emissoresOut.length,
+    fichas_credito: fichas.credito.length,
+    fichas_fundo_investido: fichas.fundo_investido.length,
+  };
+
+  const grava = (nome: string, dado: unknown) => writeFileSync(join(pasta, nome), JSON.stringify(dado, null, 2));
+  grava("instrumentos.json", instrumentos);
+  grava("fundos.json", fundos);
+  grava("emissores.json", emissoresOut);
+  grava("fichas.json", fichas);
+  grava("resumo.json", resumo);
+  console.log(JSON.stringify(resumo));
+}
+main().finally(() => prisma.$disconnect());

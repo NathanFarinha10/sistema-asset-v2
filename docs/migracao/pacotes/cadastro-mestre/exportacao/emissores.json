@@ -1,0 +1,602 @@
+[
+  {
+    "cnpj": "32402502000135",
+    "nome_conhecido": null,
+    "e_fundo_da_casa": false,
+    "papeis": [
+      {
+        "chave": "24A02407319",
+        "descricao": "24A02407319",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "24A02407157",
+        "descricao": "24A02407157",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "25A03998817",
+        "descricao": "25A03998817",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "24A02407333",
+        "descricao": "24A02407333",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "24H01348730",
+        "descricao": "24H01348730",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "24L03385716",
+        "descricao": "24L03385716",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "24A01795901",
+        "descricao": "24A01795901",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "24A02407275",
+        "descricao": "24A02407275",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "24G02236654",
+        "descricao": "24G02236654",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "21E00620202",
+        "descricao": "21E00620202",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "24H01996387",
+        "descricao": "24H01996387",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "23C01818616",
+        "descricao": "23C01818616",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "24A02407264",
+        "descricao": "24A02407264",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "24A01795899",
+        "descricao": "24A01795899",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "24H01469771",
+        "descricao": "24H01469771",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "24A02407328",
+        "descricao": "24A02407328",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "24A02407268",
+        "descricao": "24A02407268",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "24A01796212",
+        "descricao": "24A01796212",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "23L01814017",
+        "descricao": "23L01814017",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "23G01246806",
+        "descricao": "23G01246806",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      }
+    ]
+  },
+  {
+    "cnpj": "41778415000178",
+    "nome_conhecido": "FII HIGH",
+    "e_fundo_da_casa": true,
+    "papeis": [
+      {
+        "chave": "BR0E33CTF034",
+        "descricao": "FII HIGH - Senior 3",
+        "classe_anbima": "cotas",
+        "fontes": [
+          "memoria_de_calculo"
+        ]
+      },
+      {
+        "chave": "41778415000178",
+        "descricao": "BR0000000000",
+        "classe_anbima": "cotas",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "BR0E33CTF067",
+        "descricao": "HIGH FII MEZ",
+        "classe_anbima": "cotas",
+        "fontes": [
+          "memoria_de_calculo",
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "HIGH FII SR",
+        "descricao": "HIGH FII SR",
+        "classe_anbima": "cotas",
+        "fontes": [
+          "memoria_de_calculo"
+        ]
+      },
+      {
+        "chave": "HIGH FUNDO DE INVEST IMOBIL MEZA",
+        "descricao": "HIGH FUNDO DE INVEST IMOBIL MEZA",
+        "classe_anbima": "cotas",
+        "fontes": [
+          "memoria_de_calculo"
+        ]
+      },
+      {
+        "chave": "FII HIGH - Senior 5",
+        "descricao": "FII HIGH - Senior 5",
+        "classe_anbima": "cotas",
+        "fontes": [
+          "memoria_de_calculo"
+        ]
+      },
+      {
+        "chave": "HIGH FII – COTA SENIOR",
+        "descricao": "HIGH FII – COTA SENIOR",
+        "classe_anbima": "cotas",
+        "fontes": [
+          "memoria_de_calculo"
+        ]
+      },
+      {
+        "chave": "HIGH FII SR III",
+        "descricao": "HIGH FII SR III",
+        "classe_anbima": "cotas",
+        "fontes": [
+          "memoria_de_calculo"
+        ]
+      },
+      {
+        "chave": "BR0E33CTF000",
+        "descricao": "FII HIGH - Senior 1",
+        "classe_anbima": "cotas",
+        "fontes": [
+          "memoria_de_calculo"
+        ]
+      },
+      {
+        "chave": "HIGH FII SR II",
+        "descricao": "HIGH FII SR II",
+        "classe_anbima": "cotas",
+        "fontes": [
+          "memoria_de_calculo"
+        ]
+      },
+      {
+        "chave": "FII HIGH - Mezanino 1",
+        "descricao": "FII HIGH - Mezanino 1",
+        "classe_anbima": "cotas",
+        "fontes": [
+          "memoria_de_calculo"
+        ]
+      },
+      {
+        "chave": "HIGH FII SRV",
+        "descricao": "HIGH FII SRV",
+        "classe_anbima": "cotas",
+        "fontes": [
+          "memoria_de_calculo"
+        ]
+      },
+      {
+        "chave": "BR0E33CTF026",
+        "descricao": "FII HIGH - Senior 2",
+        "classe_anbima": "cotas",
+        "fontes": [
+          "memoria_de_calculo"
+        ]
+      },
+      {
+        "chave": "BR0E33CTF042",
+        "descricao": "FII HIGH - Senior 4",
+        "classe_anbima": "cotas",
+        "fontes": [
+          "memoria_de_calculo"
+        ]
+      },
+      {
+        "chave": "BR0E33CTF018",
+        "descricao": "09H00003977-",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      }
+    ]
+  },
+  {
+    "cnpj": "49184940000177",
+    "nome_conhecido": null,
+    "e_fundo_da_casa": false,
+    "papeis": [
+      {
+        "chave": "BRVVRICTF007",
+        "descricao": "BRVVRICTF007",
+        "classe_anbima": "cotas",
+        "fontes": [
+          "xml_anbima"
+        ]
+      }
+    ]
+  },
+  {
+    "cnpj": "57620020000182",
+    "nome_conhecido": "Real Estate Related FIDC",
+    "e_fundo_da_casa": true,
+    "papeis": [
+      {
+        "chave": "BR0P5JCTF002",
+        "descricao": "BR0P5JCTF002",
+        "classe_anbima": "cotas",
+        "fontes": [
+          "xml_anbima",
+          "memoria_de_calculo"
+        ]
+      }
+    ]
+  },
+  {
+    "cnpj": "68239245000100",
+    "nome_conhecido": null,
+    "e_fundo_da_casa": false,
+    "papeis": [
+      {
+        "chave": "BR0SYPCTF005",
+        "descricao": "BR0SYPCTF005",
+        "classe_anbima": "cotas",
+        "fontes": [
+          "xml_anbima"
+        ]
+      }
+    ]
+  },
+  {
+    "cnpj": "22610500000188",
+    "nome_conhecido": null,
+    "e_fundo_da_casa": false,
+    "papeis": [
+      {
+        "chave": "26G05152843",
+        "descricao": "26G05152843",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "26G05152840",
+        "descricao": "26G05152840",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "26G05152846",
+        "descricao": "26G05152846",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "26G05152841",
+        "descricao": "26G05152841",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "26G05152838",
+        "descricao": "26G05152838",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "26G05152844",
+        "descricao": "26G05152844",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "26G05152836",
+        "descricao": "26G05152836",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "26G05152842",
+        "descricao": "26G05152842",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "26G05152837",
+        "descricao": "26G05152837",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "26G05152835",
+        "descricao": "26G05152835",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "26G05152845",
+        "descricao": "26G05152845",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "26G05152839",
+        "descricao": "26G05152839",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      }
+    ]
+  },
+  {
+    "cnpj": "10608405000160",
+    "nome_conhecido": null,
+    "e_fundo_da_casa": false,
+    "papeis": [
+      {
+        "chave": "BRASTECRI1O6",
+        "descricao": "CRI 22J1206765",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "memoria_de_calculo",
+          "xml_anbima"
+        ]
+      }
+    ]
+  },
+  {
+    "cnpj": "47968639000129",
+    "nome_conhecido": null,
+    "e_fundo_da_casa": false,
+    "papeis": [
+      {
+        "chave": "LNC002602610",
+        "descricao": "LNC002602610",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima"
+        ]
+      }
+    ]
+  },
+  {
+    "cnpj": "26609050000164",
+    "nome_conhecido": null,
+    "e_fundo_da_casa": false,
+    "papeis": [
+      {
+        "chave": "BRTSSACRI331",
+        "descricao": "CRI 23E2052806",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "memoria_de_calculo",
+          "xml_anbima"
+        ]
+      }
+    ]
+  },
+  {
+    "cnpj": "08769451000108",
+    "nome_conhecido": null,
+    "e_fundo_da_casa": false,
+    "papeis": [
+      {
+        "chave": "BRIMWLCRI5P8",
+        "descricao": "CRI 21C0834079",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "memoria_de_calculo",
+          "xml_anbima"
+        ]
+      },
+      {
+        "chave": "BRIMWLCRICW3",
+        "descricao": "22G0893940",
+        "classe_anbima": "titprivado",
+        "fontes": [
+          "xml_anbima",
+          "memoria_de_calculo"
+        ]
+      }
+    ]
+  },
+  {
+    "cnpj": "63352779000124",
+    "nome_conhecido": null,
+    "e_fundo_da_casa": false,
+    "papeis": [
+      {
+        "chave": "BR0Q47CTF020",
+        "descricao": "BR0Q47CTF020",
+        "classe_anbima": "cotas",
+        "fontes": [
+          "xml_anbima",
+          "memoria_de_calculo"
+        ]
+      }
+    ]
+  },
+  {
+    "cnpj": "53260548000137",
+    "nome_conhecido": null,
+    "e_fundo_da_casa": false,
+    "papeis": [
+      {
+        "chave": "BRRECDCTF004",
+        "descricao": "RECD11",
+        "classe_anbima": "acoes",
+        "fontes": [
+          "memoria_de_calculo"
+        ]
+      },
+      {
+        "chave": "53260548000137",
+        "descricao": "BR0000000000",
+        "classe_anbima": "cotas",
+        "fontes": [
+          "xml_anbima"
+        ]
+      }
+    ]
+  },
+  {
+    "cnpj": "45188066000195",
+    "nome_conhecido": null,
+    "e_fundo_da_casa": false,
+    "papeis": [
+      {
+        "chave": "BRZAGHCTF007",
+        "descricao": "BRZAGHCTF007",
+        "classe_anbima": "cotas",
+        "fontes": [
+          "xml_anbima"
+        ]
+      }
+    ]
+  },
+  {
+    "cnpj": "53866872000101",
+    "nome_conhecido": "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+    "e_fundo_da_casa": true,
+    "papeis": [
+      {
+        "chave": "BRDAMACTF007",
+        "descricao": "BRDAMACTF007",
+        "classe_anbima": "cotas",
+        "fontes": [
+          "xml_anbima"
+        ]
+      }
+    ]
+  },
+  {
+    "cnpj": "09215250000113",
+    "nome_conhecido": null,
+    "e_fundo_da_casa": false,
+    "papeis": [
+      {
+        "chave": "BRCSH4CTF005",
+        "descricao": "BRCSH4CTF005",
+        "classe_anbima": "cotas",
+        "fontes": [
+          "xml_anbima"
+        ]
+      }
+    ]
+  }
+]

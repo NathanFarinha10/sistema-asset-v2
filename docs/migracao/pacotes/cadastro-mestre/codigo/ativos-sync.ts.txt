@@ -1,0 +1,88 @@
+/**
+ * Sincronização do cadastro mestre com as carteiras.
+ *
+ * Mora fora do arquivo `"use server"` de propósito: é chamada pela importação
+ * de XML e de memória de cálculo, que já conferiram a permissão de quem
+ * importa, e não pode virar uma action que o navegador chame sem trava. Pelo
+ * botão da tela, quem a dispara é `sincronizarCadastroDeAtivos`, com trava.
+ */
+
+import { randomUUID } from "node:crypto";
+import { prisma } from "@/lib/prisma";
+import { assetIdKey, investedFundKey, isFundLikeAsset } from "@/lib/carteiras-helpers";
+import { planejarSincronizacao, type Aparicao } from "@/lib/ativos-helpers";
+import type { AnbimaAssetClass } from "@/lib/anbima-types";
+import type { PortfolioSegment } from "@/lib/carteiras-types";
+import type { IdentificadorKind, ResultadoSincronizacao } from "@/lib/ativos-types";
+
+export async function sincronizarCadastro(userId: string | null): Promise<ResultadoSincronizacao> {
+  // Uma linha por forma distinta do papel: ~460 hoje, contra 116 mil posições.
+  const [formas, creditTags, fundTags, existentes] = await Promise.all([
+    prisma.portfolioPosition.groupBy({
+      by: ["segment", "assetClass", "isin", "code", "issuer", "description"],
+      _count: { _all: true },
+    }),
+    prisma.creditAssetTag.findMany({ select: { assetKey: true, tipo: true, commonName: true } }),
+    prisma.investedFundTag.findMany({ select: { assetKey: true, tipo: true, commonName: true } }),
+    prisma.asset.findMany({ select: { id: true, name: true, identifiers: { select: { kind: true, value: true } } } }),
+  ]);
+  const credito = new Map(creditTags.map((t) => [t.assetKey, t]));
+  const fundo = new Map(fundTags.map((t) => [t.assetKey, t]));
+
+  const aparicoes: Aparicao[] = formas.map((f) => {
+    const chave = assetIdKey(f);
+    const ehFundo = isFundLikeAsset(f.assetClass, f.code, f.isin);
+    const fichaFundo = ehFundo ? fundo.get(investedFundKey(f)) : undefined;
+    const fichaCredito = f.assetClass === "titprivado" ? credito.get(chave) : undefined;
+    return {
+      chave,
+      segment: f.segment as PortfolioSegment,
+      asset_class: f.assetClass as AnbimaAssetClass,
+      description: f.description,
+      isin: f.isin,
+      code: f.code,
+      issuer: f.issuer,
+      contagem: f._count._all,
+      common_name: fichaCredito?.commonName ?? fichaFundo?.commonName ?? null,
+      tipo_credito: fichaCredito?.tipo ?? null,
+      tipo_fundo: fichaFundo?.tipo ?? null,
+    };
+  });
+
+  const plano = planejarSincronizacao(
+    aparicoes,
+    existentes.map((a) => ({ id: a.id, name: a.name, identifiers: a.identifiers.map((i) => ({ kind: i.kind as IdentificadorKind, value: i.value })) })),
+  );
+
+  const novos = plano.novos.map((n) => ({ ...n, id: randomUUID() }));
+  const identificadores = [
+    ...novos.flatMap((n) => n.identifiers.map((i) => ({ assetId: n.id, kind: i.kind, value: i.value }))),
+    ...plano.acrescimos.map((a) => ({ assetId: a.asset_id, kind: a.kind, value: a.value })),
+  ];
+
+  if (novos.length || identificadores.length) {
+    await prisma.$transaction([
+      prisma.asset.createMany({
+        data: novos.map((n) => ({
+          id: n.id,
+          name: n.name,
+          categoria: n.categoria,
+          mesa: n.mesa,
+          segment: n.segment,
+          issuerName: n.issuer_name,
+          issuerCnpj: n.issuer_cnpj,
+          origem: "carteira",
+          createdBy: userId,
+          updatedBy: userId,
+        })),
+      }),
+      // Outra sincronização simultânea pode ter gravado o mesmo identificador.
+      prisma.assetIdentifier.createMany({ data: identificadores, skipDuplicates: true }),
+      // Ativo novo cujos identificadores a outra sincronização levou fica sem
+      // nenhum: é duplicata, e sai.
+      prisma.asset.deleteMany({ where: { id: { in: novos.map((n) => n.id) }, identifiers: { none: {} } } }),
+    ]);
+  }
+
+  return { criados: novos.length, identificadores: plano.acrescimos.length, conflitos: plano.conflitos };
+}

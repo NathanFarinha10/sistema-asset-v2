@@ -1,0 +1,113 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { gestorasDosFundos, opcoesDeGestora } from "@/lib/carteiras-helpers";
+import { GESTORA_NAO_INFORMADA, zGestoraFiltro } from "@/lib/carteiras-types";
+
+const ASSET = "45036300000169";
+const GESTAO = "08647754000140";
+const s = (fund_cnpj: string, date: string, manager_cnpj: string | null, manager_name: string | null) => ({
+  fund_cnpj, date, manager_cnpj, manager_name,
+});
+
+describe("gestora de cada fundo", () => {
+  test("o CNPJ identifica; o rótulo é o nome mais completo que apareceu", () => {
+    const m = gestorasDosFundos([
+      s("DAMA", "2026-09-24", GESTAO, "HIGH GESTAO E INVESTIMENTOS LTDA"),
+      s("HGI", "2026-07-03", GESTAO, "HIGH GESTAO"),
+    ]);
+    assert.equal(m.get("HGI")?.key, GESTAO);
+    assert.equal(m.get("HGI")?.label, "HIGH GESTAO E INVESTIMENTOS LTDA");
+    assert.equal(m.get("DAMA")?.label, m.get("HGI")?.label);
+  });
+
+  test("vale a carteira mais recente que traz o CNPJ, não a mais antiga", () => {
+    const m = gestorasDosFundos([
+      s("F", "2024-01-01", GESTAO, "HIGH GESTAO"),
+      s("F", "2026-01-01", ASSET, "HIGH ASSET"),
+      s("F", "2026-06-01", null, null), // carteira da memória sem gestora
+    ]);
+    assert.equal(m.get("F")?.key, ASSET);
+    assert.equal(m.get("F")?.por_nome, false);
+  });
+
+  test("sem CNPJ, o nome que casa com uma gestora só entra nela, marcado", () => {
+    const m = gestorasDosFundos([
+      s("MULTI", "2026-09-23", null, "High Asset Management"),
+      s("HIGH", "2026-09-23", ASSET, "HIGH ASSET"),
+      s("DAMA", "2026-09-24", GESTAO, "HIGH GESTAO E INVESTIMENTOS LTDA"),
+    ]);
+    assert.deepEqual(m.get("MULTI"), { key: ASSET, label: "HIGH ASSET", cnpj: ASSET, por_nome: true });
+  });
+
+  test("nome que casa com duas gestoras não é palpite: vai para não informada", () => {
+    const m = gestorasDosFundos([
+      s("X", "2026-09-23", null, "HIGH"),
+      s("A", "2026-09-23", ASSET, "HIGH ASSET"),
+      s("B", "2026-09-23", GESTAO, "HIGH GESTAO"),
+    ]);
+    assert.equal(m.get("X")?.key, GESTORA_NAO_INFORMADA);
+  });
+
+  test("prefixo é por palavra: 'HIGH ASSETS' não é 'HIGH ASSET'", () => {
+    const m = gestorasDosFundos([s("X", "2026-09-23", null, "HIGH ASSETS"), s("A", "2026-09-23", ASSET, "HIGH ASSET")]);
+    assert.equal(m.get("X")?.key, GESTORA_NAO_INFORMADA);
+  });
+
+  test("a ficha resolve o fundo cujo arquivo não declara gestora (BTowers)", () => {
+    const m = gestorasDosFundos(
+      [s("BTOWERS", "2026-09-24", null, null), s("DAMA", "2026-09-24", GESTAO, "HIGH GESTAO E INVESTIMENTOS LTDA")],
+      new Map([["BTOWERS", { manager_cnpj: GESTAO, manager_name: "HIGH GESTAO" }]]),
+    );
+    assert.equal(m.get("BTOWERS")?.key, GESTAO);
+    assert.equal(m.get("BTOWERS")?.por_nome, false);
+    // o rótulo continua o mais completo da gestora, não o digitado
+    assert.equal(m.get("BTOWERS")?.label, "HIGH GESTAO E INVESTIMENTOS LTDA");
+  });
+
+  test("CNPJ da ficha vale sobre o da carteira", () => {
+    const m = gestorasDosFundos([s("F", "2026-09-24", ASSET, "HIGH ASSET")], new Map([["F", { manager_cnpj: GESTAO, manager_name: null }]]));
+    assert.equal(m.get("F")?.key, GESTAO);
+  });
+
+  test("nome solto na ficha não passa por cima de um CNPJ que a carteira traz", () => {
+    const m = gestorasDosFundos(
+      [s("F", "2026-09-24", ASSET, "HIGH ASSET"), s("G", "2026-09-24", GESTAO, "HIGH GESTAO")],
+      new Map([["F", { manager_cnpj: null, manager_name: "HIGH GESTAO" }]]),
+    );
+    assert.equal(m.get("F")?.key, ASSET);
+  });
+
+  test("fundo sem gestora em carteira nenhuma vai para não informada", () => {
+    const m = gestorasDosFundos([s("BTOWERS", "2026-09-24", null, null)]);
+    assert.equal(m.get("BTOWERS")?.key, GESTORA_NAO_INFORMADA);
+  });
+});
+
+describe("opções do filtro", () => {
+  test("conta fundo uma vez com várias classes, soma o AUM e põe 'não informada' por último", () => {
+    const m = gestorasDosFundos([
+      s("HIGH", "2026-09-23", ASSET, "HIGH ASSET"),
+      s("DAMA", "2026-09-24", GESTAO, "HIGH GESTAO"),
+      s("BTOWERS", "2026-09-24", null, null),
+    ]);
+    const o = opcoesDeGestora(
+      [
+        { fund_cnpj: "BTOWERS", fund_name: "FII BTowers", net_worth: 500 },
+        { fund_cnpj: "HIGH", fund_name: "FII HIGH", net_worth: 100 },
+        { fund_cnpj: "HIGH", fund_name: "FII HIGH", net_worth: 50 },
+        { fund_cnpj: "DAMA", fund_name: "DAMA", net_worth: 40 },
+      ],
+      m,
+    );
+    assert.deepEqual(o.map((x) => x.key), [ASSET, GESTAO, GESTORA_NAO_INFORMADA]);
+    assert.equal(o[0].fund_count, 1);
+    assert.equal(o[0].aum, 150);
+  });
+
+  test("o filtro aceita CNPJ, 'não informada' ou nada — e recusa o resto", () => {
+    assert.equal(zGestoraFiltro.parse(undefined), null);
+    assert.equal(zGestoraFiltro.parse(ASSET), ASSET);
+    assert.equal(zGestoraFiltro.parse(GESTORA_NAO_INFORMADA), GESTORA_NAO_INFORMADA);
+    assert.equal(zGestoraFiltro.safeParse("45.036.300/0001-69").success, false);
+  });
+});

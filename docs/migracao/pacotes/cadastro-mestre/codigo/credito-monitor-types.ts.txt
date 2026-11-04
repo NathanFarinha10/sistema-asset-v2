@@ -1,0 +1,92 @@
+export type CreditType = "cri" | "cci" | "debenture" | "nota_comercial" | "fidc" | "outro";
+
+export const CREDIT_TYPE_LABELS: Record<CreditType, string> = {
+  cri: "CRI",
+  cci: "CCI",
+  debenture: "Debênture",
+  nota_comercial: "Nota comercial",
+  fidc: "Cota de FIDC",
+  outro: "Outro",
+};
+
+export type CreditStatus = "ativo" | "arquivado";
+
+export interface CreditHolder {
+  fund_cnpj: string;
+  fund_name: string;
+  value: number;
+}
+
+export interface CreditHistoryPoint {
+  date: string;
+  value: number;
+}
+
+export interface CreditAssetRow {
+  asset_key: string;
+  description: string;
+  code: string | null;
+  isin: string | null;
+  issuer: string | null; // CNPJ do emissor
+  indexador: string | null;
+  coupon: number | null;
+  pct_index: number | null;
+  rate_label: string;
+  due_date: string | null;
+  risk_level: string | null;
+  provision_pct: number | null;
+  status: CreditStatus;
+  current_value: number; // exposição atual (posições vigentes)
+  fund_count: number;
+  first_seen: string;
+  last_seen: string;
+  /**
+   * Classificação do ativo pelo analista.
+   *
+   * É a única anotação que fica na lista. Watchlist e nota de monitoramento
+   * saíram: acompanhamento de ativo problemático mora no fluxo de execução das
+   * CCIs e na ficha da emissão, e uma terceira lista paralela só criava um
+   * lugar a mais para a informação envelhecer.
+   */
+  tipo: CreditType | null;
+  common_name: string | null; // apelido da operação (ex.: "CRI Florata")
+  // detalhes
+  holders: CreditHolder[]; // fundos que detêm agora
+  history: CreditHistoryPoint[]; // exposição total da gestora ao longo do tempo
+}
+
+export interface CreditMonitorSummary {
+  active_count: number;
+  archived_count: number;
+  total_exposure: number; // Σ current_value dos ativos
+  issuer_count: number; // emissores distintos (ativos)
+  /** Ativos ainda sem classificação — o que falta para a leitura por tipo fechar. */
+  sem_tipo_count: number;
+}
+
+export interface CreditMonitor {
+  summary: CreditMonitorSummary;
+  assets: CreditAssetRow[];
+}
+
+export interface CreditTagInput {
+  tipo: CreditType | null;
+}
+
+/** Ficha da emissão (lâmina) — campos preenchidos pelo analista. */
+export interface CreditFicha {
+  asset_key: string;
+  common_name: string | null;
+  devedor: string | null;
+  securitizadora: string | null;
+  servicer: string | null;
+  agente_fiduciario: string | null;
+  emissao: string | null;
+  emission_date: string | null;
+  emission_amount: number | null; // montante total emitido (R$)
+  emission_quantity: number | null; // quantidade total emitida
+  remuneracao: string | null;
+  garantias: string | null;
+  observacoes: string | null;
+}
+export type CreditFichaInput = Omit<CreditFicha, "asset_key">;

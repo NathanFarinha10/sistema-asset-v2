@@ -1,0 +1,732 @@
+[
+  {
+    "cnpj": "20132453000189",
+    "nome_cadastro": "FII BTOWERS",
+    "nomes_por_fonte": [
+      {
+        "nome": "FII BTOWERS",
+        "fonte": "memoria_de_calculo",
+        "desde": "2017-06-05",
+        "ate": "2026-09-24"
+      }
+    ],
+    "prestadores_ultima_carteira": {
+      "data": "2026-09-24",
+      "fonte": "memoria_de_calculo",
+      "tipo_fundo": null,
+      "administrador": {
+        "nome": null,
+        "cnpj": null
+      },
+      "gestor": {
+        "nome": null,
+        "cnpj": null
+      },
+      "custodiante": {
+        "nome": null,
+        "cnpj": null
+      }
+    },
+    "ficha_manual": {
+      "fonte": "manual (fund_infos)",
+      "alterado_em": "2026-10-27T17:49:56.676Z",
+      "alterado_por": null,
+      "campos": {
+        "fundName": "FII BTOWERS",
+        "managerName": "HIGH GESTAO",
+        "managerCnpj": "08647754000140",
+        "fundTypeCode": "1353"
+      }
+    },
+    "classes": [
+      {
+        "chave": "BRBTWRCTF004",
+        "chave_provisoria": false,
+        "isin": "BRBTWRCTF004",
+        "nomes": [
+          "FII BTOWERS"
+        ],
+        "fontes": [
+          "memoria_de_calculo"
+        ],
+        "desde": "2017-06-05",
+        "ate": "2026-09-24",
+        "pl_ultimo": 102969509.81,
+        "ficha_manual": null
+      }
+    ]
+  },
+  {
+    "cnpj": "22922145000182",
+    "nome_cadastro": null,
+    "nomes_por_fonte": [
+      {
+        "nome": "HIGH MULTIESTRATÉGIA FIF",
+        "fonte": "memoria_de_calculo",
+        "desde": "2019-04-01",
+        "ate": "2026-09-23"
+      }
+    ],
+    "prestadores_ultima_carteira": {
+      "data": "2026-09-23",
+      "fonte": "memoria_de_calculo",
+      "tipo_fundo": null,
+      "administrador": {
+        "nome": "Vórtx",
+        "cnpj": null
+      },
+      "gestor": {
+        "nome": "High Asset Management",
+        "cnpj": null
+      },
+      "custodiante": {
+        "nome": "Vórtx",
+        "cnpj": null
+      }
+    },
+    "ficha_manual": null,
+    "classes": [
+      {
+        "chave": "",
+        "chave_provisoria": false,
+        "isin": null,
+        "nomes": [
+          "HIGH MULTIESTRATÉGIA FIF"
+        ],
+        "fontes": [
+          "memoria_de_calculo"
+        ],
+        "desde": "2019-04-01",
+        "ate": "2026-09-23",
+        "pl_ultimo": 76934927.18,
+        "ficha_manual": null
+      }
+    ]
+  },
+  {
+    "cnpj": "38456508000171",
+    "nome_cadastro": "FII HGI ATIV",
+    "nomes_por_fonte": [
+      {
+        "nome": "FII HGI ATIV",
+        "fonte": "memoria_de_calculo",
+        "desde": "2020-12-18",
+        "ate": "2026-07-03"
+      },
+      {
+        "nome": "FII HGI ATIV",
+        "fonte": "xml_anbima",
+        "desde": "2026-06-01",
+        "ate": "2026-06-26"
+      }
+    ],
+    "prestadores_ultima_carteira": {
+      "data": "2026-07-03",
+      "fonte": "memoria_de_calculo",
+      "tipo_fundo": "374",
+      "administrador": {
+        "nome": "VORTX DTVM LTDA",
+        "cnpj": "22610500000188"
+      },
+      "gestor": {
+        "nome": "HIGH GESTAO",
+        "cnpj": "08647754000140"
+      },
+      "custodiante": {
+        "nome": "VORTX DTVM",
+        "cnpj": "22610500000188"
+      }
+    },
+    "ficha_manual": {
+      "fonte": "manual (fund_infos)",
+      "alterado_em": "2026-07-23T13:33:03.316Z",
+      "alterado_por": null,
+      "campos": {
+        "fundName": "FII HGI ATIV",
+        "taxaGestao": 1,
+        "listed": true,
+        "ticker": "HGIC11",
+        "condominio": "fechado"
+      }
+    },
+    "classes": [
+      {
+        "chave": "BRHGICCTF009",
+        "chave_provisoria": false,
+        "isin": "BRHGICCTF009",
+        "nomes": [
+          "FII HGI ATIV"
+        ],
+        "fontes": [
+          "memoria_de_calculo",
+          "xml_anbima"
+        ],
+        "desde": "2020-12-18",
+        "ate": "2026-07-03",
+        "pl_ultimo": 50172516.98,
+        "ficha_manual": null
+      }
+    ]
+  },
+  {
+    "cnpj": "43961015000129",
+    "nome_cadastro": null,
+    "nomes_por_fonte": [
+      {
+        "nome": "B2C WAREHOUSE FIM",
+        "fonte": "memoria_de_calculo",
+        "desde": "2022-02-23",
+        "ate": "2026-09-24"
+      }
+    ],
+    "prestadores_ultima_carteira": {
+      "data": "2026-09-24",
+      "fonte": "memoria_de_calculo",
+      "tipo_fundo": "331",
+      "administrador": {
+        "nome": "VORTX DTVM LTDA",
+        "cnpj": "22610500000188"
+      },
+      "gestor": {
+        "nome": "HIGH ASSET",
+        "cnpj": "45036300000169"
+      },
+      "custodiante": {
+        "nome": "VORTX DTVM",
+        "cnpj": "22610500000188"
+      }
+    },
+    "ficha_manual": null,
+    "classes": [
+      {
+        "chave": "BR0AGFCTF001",
+        "chave_provisoria": false,
+        "isin": "BR0AGFCTF001",
+        "nomes": [
+          "B2C WAREHOUSE FIM"
+        ],
+        "fontes": [
+          "memoria_de_calculo"
+        ],
+        "desde": "2022-02-23",
+        "ate": "2026-09-24",
+        "pl_ultimo": 16832622.21,
+        "ficha_manual": null
+      }
+    ]
+  },
+  {
+    "cnpj": "40343867000164",
+    "nome_cadastro": null,
+    "nomes_por_fonte": [
+      {
+        "nome": "HIGH FUNDO DE INVESTIMENTO AGRO - FIAGRO - IMOBILIÁRIO",
+        "fonte": "memoria_de_calculo",
+        "desde": "2022-05-02",
+        "ate": "2026-09-03"
+      },
+      {
+        "nome": "FII HIGH AGRO",
+        "fonte": "xml_anbima",
+        "desde": "2026-06-01",
+        "ate": "2026-06-29"
+      }
+    ],
+    "prestadores_ultima_carteira": {
+      "data": "2026-09-03",
+      "fonte": "memoria_de_calculo",
+      "tipo_fundo": "374",
+      "administrador": {
+        "nome": "VORTX DTVM LTDA",
+        "cnpj": "22610500000188"
+      },
+      "gestor": {
+        "nome": "HIGH ASSET",
+        "cnpj": "45036300000169"
+      },
+      "custodiante": {
+        "nome": "VORTX DTVM",
+        "cnpj": "22610500000188"
+      }
+    },
+    "ficha_manual": null,
+    "classes": [
+      {
+        "chave": "BRHGAGCTF007",
+        "chave_provisoria": false,
+        "isin": "BRHGAGCTF007",
+        "nomes": [
+          "HIGH FUNDO DE INVESTIMENTO AGRO - FIAGRO - IMOBILIÁRIO",
+          "FII HIGH AGRO"
+        ],
+        "fontes": [
+          "memoria_de_calculo",
+          "xml_anbima"
+        ],
+        "desde": "2022-05-02",
+        "ate": "2026-09-03",
+        "pl_ultimo": 5153080.79,
+        "ficha_manual": null
+      }
+    ]
+  },
+  {
+    "cnpj": "41778415000178",
+    "nome_cadastro": "FII HIGH",
+    "nomes_por_fonte": [
+      {
+        "nome": "FII HIGH SENIOR I",
+        "fonte": "memoria_de_calculo",
+        "desde": "2022-11-04",
+        "ate": "2025-02-07"
+      },
+      {
+        "nome": "FII HIGH SUB",
+        "fonte": "memoria_de_calculo",
+        "desde": "2022-11-04",
+        "ate": "2026-09-23"
+      },
+      {
+        "nome": "FII HIGH SENIOR II",
+        "fonte": "memoria_de_calculo",
+        "desde": "2023-06-29",
+        "ate": "2025-02-07"
+      },
+      {
+        "nome": "FII HIGH SENIOR III",
+        "fonte": "memoria_de_calculo",
+        "desde": "2023-12-08",
+        "ate": "2025-02-07"
+      },
+      {
+        "nome": "FII HIGH SENIOR IV",
+        "fonte": "memoria_de_calculo",
+        "desde": "2024-06-05",
+        "ate": "2025-02-07"
+      },
+      {
+        "nome": "FII HIGH MZ",
+        "fonte": "memoria_de_calculo",
+        "desde": "2025-02-07",
+        "ate": "2026-09-23"
+      },
+      {
+        "nome": "FII HIGH SUB",
+        "fonte": "xml_anbima",
+        "desde": "2026-05-04",
+        "ate": "2026-08-27"
+      },
+      {
+        "nome": "FII HIGH MZ",
+        "fonte": "xml_anbima",
+        "desde": "2026-05-04",
+        "ate": "2026-05-04"
+      },
+      {
+        "nome": "FII HIGH SENIOR V",
+        "fonte": "memoria_de_calculo",
+        "desde": "2026-07-10",
+        "ate": "2026-09-23"
+      }
+    ],
+    "prestadores_ultima_carteira": {
+      "data": "2026-09-23",
+      "fonte": "memoria_de_calculo",
+      "tipo_fundo": "1353",
+      "administrador": {
+        "nome": "VORTX DTVM LTDA",
+        "cnpj": "22610500000188"
+      },
+      "gestor": {
+        "nome": "HIGH ASSET",
+        "cnpj": "45036300000169"
+      },
+      "custodiante": {
+        "nome": "VORTX DTVM",
+        "cnpj": "22610500000188"
+      }
+    },
+    "ficha_manual": {
+      "fonte": "manual (fund_infos)",
+      "alterado_em": "2026-09-28T19:30:07.912Z",
+      "alterado_por": null,
+      "campos": {
+        "fundName": "FII HIGH"
+      }
+    },
+    "classes": [
+      {
+        "chave": "BR0E33CTF000",
+        "chave_provisoria": false,
+        "isin": "BR0E33CTF000",
+        "nomes": [
+          "FII HIGH SENIOR I"
+        ],
+        "fontes": [
+          "memoria_de_calculo"
+        ],
+        "desde": "2022-11-04",
+        "ate": "2025-02-07",
+        "pl_ultimo": 0,
+        "ficha_manual": null
+      },
+      {
+        "chave": "BR0E33CTF018",
+        "chave_provisoria": false,
+        "isin": "BR0E33CTF018",
+        "nomes": [
+          "FII HIGH SUB"
+        ],
+        "fontes": [
+          "memoria_de_calculo",
+          "xml_anbima"
+        ],
+        "desde": "2022-11-04",
+        "ate": "2026-09-23",
+        "pl_ultimo": 36947116.37,
+        "ficha_manual": {
+          "tipo": "senior",
+          "senioridade": null,
+          "apelido": null,
+          "alterado_em": "2026-08-13T17:57:14.019Z",
+          "alterado_por": "Nathan Farinha"
+        }
+      },
+      {
+        "chave": "BR0E33CTF026",
+        "chave_provisoria": false,
+        "isin": "BR0E33CTF026",
+        "nomes": [
+          "FII HIGH SENIOR II"
+        ],
+        "fontes": [
+          "memoria_de_calculo"
+        ],
+        "desde": "2023-06-29",
+        "ate": "2025-02-07",
+        "pl_ultimo": 0,
+        "ficha_manual": null
+      },
+      {
+        "chave": "BR0E33CTF034",
+        "chave_provisoria": false,
+        "isin": "BR0E33CTF034",
+        "nomes": [
+          "FII HIGH SENIOR III"
+        ],
+        "fontes": [
+          "memoria_de_calculo"
+        ],
+        "desde": "2023-12-08",
+        "ate": "2025-02-07",
+        "pl_ultimo": 0,
+        "ficha_manual": null
+      },
+      {
+        "chave": "BR0E33CTF042",
+        "chave_provisoria": false,
+        "isin": "BR0E33CTF042",
+        "nomes": [
+          "FII HIGH SENIOR IV"
+        ],
+        "fontes": [
+          "memoria_de_calculo"
+        ],
+        "desde": "2024-06-05",
+        "ate": "2025-02-07",
+        "pl_ultimo": 0,
+        "ficha_manual": null
+      },
+      {
+        "chave": "BR0E33CTF067",
+        "chave_provisoria": false,
+        "isin": "BR0E33CTF067",
+        "nomes": [
+          "FII HIGH MZ"
+        ],
+        "fontes": [
+          "memoria_de_calculo",
+          "xml_anbima"
+        ],
+        "desde": "2025-02-07",
+        "ate": "2026-09-23",
+        "pl_ultimo": 40670843.55,
+        "ficha_manual": {
+          "tipo": "subordinada",
+          "senioridade": null,
+          "apelido": null,
+          "alterado_em": "2026-08-13T17:57:07.806Z",
+          "alterado_por": "Nathan Farinha"
+        }
+      },
+      {
+        "chave": "MEMORIA-SENIOR-V",
+        "chave_provisoria": true,
+        "isin": null,
+        "nomes": [
+          "FII HIGH SENIOR V"
+        ],
+        "fontes": [
+          "memoria_de_calculo"
+        ],
+        "desde": "2026-07-10",
+        "ate": "2026-09-23",
+        "pl_ultimo": 77186011.54,
+        "ficha_manual": null
+      }
+    ]
+  },
+  {
+    "cnpj": "57620020000182",
+    "nome_cadastro": "Real Estate Related FIDC",
+    "nomes_por_fonte": [
+      {
+        "nome": "Real Estate Related FIDC",
+        "fonte": "memoria_de_calculo",
+        "desde": "2024-11-13",
+        "ate": "2026-09-25"
+      },
+      {
+        "nome": "FIDC HIGH SUB",
+        "fonte": "xml_anbima",
+        "desde": "2026-09-17",
+        "ate": "2026-09-17"
+      }
+    ],
+    "prestadores_ultima_carteira": {
+      "data": "2026-09-25",
+      "fonte": "memoria_de_calculo",
+      "tipo_fundo": "348",
+      "administrador": {
+        "nome": "VORTX DTVM LTDA",
+        "cnpj": "22610500000188"
+      },
+      "gestor": {
+        "nome": "HIGH ASSET",
+        "cnpj": "45036300000169"
+      },
+      "custodiante": {
+        "nome": "VORTX DTVM",
+        "cnpj": "22610500000188"
+      }
+    },
+    "ficha_manual": {
+      "fonte": "manual (fund_infos)",
+      "alterado_em": "2026-09-28T18:37:13.259Z",
+      "alterado_por": null,
+      "campos": {
+        "fundName": "Real Estate Related FIDC"
+      }
+    },
+    "classes": [
+      {
+        "chave": "BR0P5JCTF002",
+        "chave_provisoria": false,
+        "isin": "BR0P5JCTF002",
+        "nomes": [
+          "Real Estate Related FIDC",
+          "FIDC HIGH SUB"
+        ],
+        "fontes": [
+          "memoria_de_calculo",
+          "xml_anbima"
+        ],
+        "desde": "2024-11-13",
+        "ate": "2026-09-25",
+        "pl_ultimo": 10609941.71,
+        "ficha_manual": null
+      }
+    ]
+  },
+  {
+    "cnpj": "43049803000143",
+    "nome_cadastro": "XEQUE-MATE FIMM",
+    "nomes_por_fonte": [
+      {
+        "nome": "XEQUE-MATE FIMM",
+        "fonte": "xml_anbima",
+        "desde": "2025-06-23",
+        "ate": "2026-09-28"
+      }
+    ],
+    "prestadores_ultima_carteira": {
+      "data": "2026-09-28",
+      "fonte": "xml_anbima",
+      "tipo_fundo": "331",
+      "administrador": {
+        "nome": "BTG PACTUAL SERVICOS FINANCEIROS S.A. DISTRIBUIDOR",
+        "cnpj": "59281253000123"
+      },
+      "gestor": {
+        "nome": "HIGH GESTAO E INVESTIMENTOS LTDA",
+        "cnpj": "08647754000140"
+      },
+      "custodiante": {
+        "nome": "BANCO BTG PACTUAL S A",
+        "cnpj": "30306294000145"
+      }
+    },
+    "ficha_manual": {
+      "fonte": "manual (fund_infos)",
+      "alterado_em": "2026-07-23T13:24:35.492Z",
+      "alterado_por": null,
+      "campos": {
+        "fundName": "XEQUE-MATE FIMM",
+        "taxaAdm": 0.2,
+        "taxaGestao": 1.8,
+        "taxaCustodia": 0.05,
+        "listed": true,
+        "ticker": "TEST11"
+      }
+    },
+    "classes": [
+      {
+        "chave": "BR0AB2CTF003",
+        "chave_provisoria": false,
+        "isin": "BR0AB2CTF003",
+        "nomes": [
+          "XEQUE-MATE FIMM"
+        ],
+        "fontes": [
+          "xml_anbima"
+        ],
+        "desde": "2025-06-23",
+        "ate": "2026-09-28",
+        "pl_ultimo": 11773351.5,
+        "ficha_manual": null
+      }
+    ]
+  },
+  {
+    "cnpj": "53866872000101",
+    "nome_cadastro": "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+    "nomes_por_fonte": [
+      {
+        "nome": "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+        "fonte": "memoria_de_calculo",
+        "desde": "2025-06-24",
+        "ate": "2026-09-24"
+      },
+      {
+        "nome": "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+        "fonte": "xml_anbima",
+        "desde": "2026-05-04",
+        "ate": "2026-08-25"
+      }
+    ],
+    "prestadores_ultima_carteira": {
+      "data": "2026-09-24",
+      "fonte": "memoria_de_calculo",
+      "tipo_fundo": "431",
+      "administrador": {
+        "nome": "BTG PACTUAL SERVICOS FINANCEIROS S.A. DISTRIBUIDOR",
+        "cnpj": "59281253000123"
+      },
+      "gestor": {
+        "nome": "HIGH GESTAO E INVESTIMENTOS LTDA",
+        "cnpj": "08647754000140"
+      },
+      "custodiante": {
+        "nome": "BANCO BTG PACTUAL S A",
+        "cnpj": "30306294000145"
+      }
+    },
+    "ficha_manual": {
+      "fonte": "manual (fund_infos)",
+      "alterado_em": "2026-08-31T17:32:35.026Z",
+      "alterado_por": null,
+      "campos": {
+        "fundName": "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+        "taxaAdm": 0.2,
+        "taxaGestao": 1
+      }
+    },
+    "classes": [
+      {
+        "chave": "BRDAMACTF007",
+        "chave_provisoria": false,
+        "isin": "BRDAMACTF007",
+        "nomes": [
+          "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL"
+        ],
+        "fontes": [
+          "memoria_de_calculo",
+          "xml_anbima"
+        ],
+        "desde": "2025-06-24",
+        "ate": "2026-09-24",
+        "pl_ultimo": 38050621.75,
+        "ficha_manual": null
+      }
+    ]
+  },
+  {
+    "cnpj": "66940344000199",
+    "nome_cadastro": "FIDC HIGH BRAVE",
+    "nomes_por_fonte": [
+      {
+        "nome": "FIDC HIGH",
+        "fonte": "xml_anbima",
+        "desde": "2026-05-29",
+        "ate": "2026-09-25"
+      }
+    ],
+    "prestadores_ultima_carteira": {
+      "data": "2026-09-25",
+      "fonte": "xml_anbima",
+      "tipo_fundo": "348",
+      "administrador": {
+        "nome": "VORTX DTVM LTDA",
+        "cnpj": "22610500000188"
+      },
+      "gestor": {
+        "nome": "HIGH ASSET",
+        "cnpj": "45036300000169"
+      },
+      "custodiante": {
+        "nome": "VORTX DTVM",
+        "cnpj": "22610500000188"
+      }
+    },
+    "ficha_manual": {
+      "fonte": "manual (fund_infos)",
+      "alterado_em": "2026-09-29T17:28:31.569Z",
+      "alterado_por": null,
+      "campos": {
+        "fundName": "FIDC HIGH BRAVE"
+      }
+    },
+    "classes": [
+      {
+        "chave": "BR0000000000",
+        "chave_provisoria": false,
+        "isin": "BR0000000000",
+        "nomes": [
+          "FIDC HIGH"
+        ],
+        "fontes": [
+          "xml_anbima"
+        ],
+        "desde": "2026-05-29",
+        "ate": "2026-07-08",
+        "pl_ultimo": 4569444.25,
+        "ficha_manual": null
+      },
+      {
+        "chave": "BR0SKGCTF003",
+        "chave_provisoria": false,
+        "isin": "BR0SKGCTF003",
+        "nomes": [
+          "FIDC HIGH"
+        ],
+        "fontes": [
+          "xml_anbima"
+        ],
+        "desde": "2026-07-09",
+        "ate": "2026-09-25",
+        "pl_ultimo": 6832945.65,
+        "ficha_manual": null
+      }
+    ]
+  }
+]
