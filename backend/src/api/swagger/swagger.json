@@ -3124,6 +3124,1004 @@
           }
         }
       }
+    },
+    "/investment/ingestion/files": {
+      "get": {
+        "summary": "Lista os arquivos recebidos",
+        "description": "Os 500 arquivos mais recentes, cada um com a última execução e o resumo das carteiras dela (pendentes, não conciliadas, achados), com contagem por filtro.",
+        "tags": ["Operação › Backoffice › Ingestão"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "busca",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "description": "Nome do arquivo, CNPJ ou nome do fundo no arquivo"
+          },
+          {
+            "name": "filtro",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["com_pendente", "com_achado", "nao_concilia", "recusado"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Arquivos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "arquivos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "contagens": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer"
+                      }
+                    },
+                    "total_recebidos": {
+                      "type": "integer"
+                    },
+                    "limite": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Filtro ou busca inválidos (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Envia um arquivo",
+        "description": "Guarda o bruto pelo SHA-256 e roda o pipeline: lê, confere, casa com o cadastro e grava a carteira do administrador. O mesmo conteúdo não é lido de novo (200, `ja_recebido`). Leiaute desconhecido não é erro: a execução termina `recusada` e o bruto fica guardado.\n\n**Campos obrigatórios:** `arquivo`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Backoffice › Ingestão"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["arquivo"],
+                "properties": {
+                  "arquivo": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "XML ANBIMA 4.01, até 25 MB"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Arquivo já recebido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "envio": {
+                      "type": "object",
+                      "properties": {
+                        "arquivo_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "sha256": {
+                          "type": "string"
+                        },
+                        "ja_recebido": {
+                          "type": "boolean",
+                          "description": "O mesmo conteúdo já tinha sido recebido: nada foi lido de novo"
+                        },
+                        "execucao_id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "nullable": true
+                        },
+                        "situacao_da_execucao": {
+                          "type": "string",
+                          "enum": ["concluida", "recusada", "falhou"],
+                          "nullable": true
+                        },
+                        "achados_do_arquivo": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "description": "Achado da ingestão. Todo achado vira pendência; `erro` impede publicar a carteira.",
+                            "properties": {
+                              "codigo": {
+                                "type": "string",
+                                "example": "linha_sem_par"
+                              },
+                              "severidade": {
+                                "type": "string",
+                                "enum": ["erro", "aviso"]
+                              },
+                              "caminho": {
+                                "type": "string",
+                                "example": "fundo[1]/linha[6]"
+                              },
+                              "mensagem": {
+                                "type": "string"
+                              },
+                              "valor": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "detalhes": {
+                                "type": "object",
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "carteiras": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "indice": {
+                                "type": "integer"
+                              },
+                              "fundo_cnpj": {
+                                "type": "string"
+                              },
+                              "isin_header": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "data": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "situacao": {
+                                "type": "string",
+                                "enum": ["publicada", "pendente"]
+                              },
+                              "classe_casada_por": {
+                                "type": "string",
+                                "example": "isin",
+                                "description": "`isin`, `decisao` ou o motivo da pendência (`isin_de_preenchimento`, `isin_sem_classe`, `sem_isin`, `fundo_sem_cadastro`)"
+                              },
+                              "concilia": {
+                                "type": "boolean"
+                              },
+                              "linhas": {
+                                "type": "integer"
+                              },
+                              "achados": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "description": "Achado da ingestão. Todo achado vira pendência; `erro` impede publicar a carteira.",
+                                  "properties": {
+                                    "codigo": {
+                                      "type": "string",
+                                      "example": "linha_sem_par"
+                                    },
+                                    "severidade": {
+                                      "type": "string",
+                                      "enum": ["erro", "aviso"]
+                                    },
+                                    "caminho": {
+                                      "type": "string",
+                                      "example": "fundo[1]/linha[6]"
+                                    },
+                                    "mensagem": {
+                                      "type": "string"
+                                    },
+                                    "valor": {
+                                      "type": "string",
+                                      "nullable": true
+                                    },
+                                    "detalhes": {
+                                      "type": "object",
+                                      "nullable": true
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "versoes_substituidas": {
+                          "type": "integer",
+                          "description": "Versões anteriores do mesmo dia cujo conhecimento foi fechado"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Arquivo recebido e lido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "envio": {
+                      "type": "object",
+                      "properties": {
+                        "arquivo_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "sha256": {
+                          "type": "string"
+                        },
+                        "ja_recebido": {
+                          "type": "boolean",
+                          "description": "O mesmo conteúdo já tinha sido recebido: nada foi lido de novo"
+                        },
+                        "execucao_id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "nullable": true
+                        },
+                        "situacao_da_execucao": {
+                          "type": "string",
+                          "enum": ["concluida", "recusada", "falhou"],
+                          "nullable": true
+                        },
+                        "achados_do_arquivo": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "description": "Achado da ingestão. Todo achado vira pendência; `erro` impede publicar a carteira.",
+                            "properties": {
+                              "codigo": {
+                                "type": "string",
+                                "example": "linha_sem_par"
+                              },
+                              "severidade": {
+                                "type": "string",
+                                "enum": ["erro", "aviso"]
+                              },
+                              "caminho": {
+                                "type": "string",
+                                "example": "fundo[1]/linha[6]"
+                              },
+                              "mensagem": {
+                                "type": "string"
+                              },
+                              "valor": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "detalhes": {
+                                "type": "object",
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "carteiras": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "indice": {
+                                "type": "integer"
+                              },
+                              "fundo_cnpj": {
+                                "type": "string"
+                              },
+                              "isin_header": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "data": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "situacao": {
+                                "type": "string",
+                                "enum": ["publicada", "pendente"]
+                              },
+                              "classe_casada_por": {
+                                "type": "string",
+                                "example": "isin",
+                                "description": "`isin`, `decisao` ou o motivo da pendência (`isin_de_preenchimento`, `isin_sem_classe`, `sem_isin`, `fundo_sem_cadastro`)"
+                              },
+                              "concilia": {
+                                "type": "boolean"
+                              },
+                              "linhas": {
+                                "type": "integer"
+                              },
+                              "achados": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "description": "Achado da ingestão. Todo achado vira pendência; `erro` impede publicar a carteira.",
+                                  "properties": {
+                                    "codigo": {
+                                      "type": "string",
+                                      "example": "linha_sem_par"
+                                    },
+                                    "severidade": {
+                                      "type": "string",
+                                      "enum": ["erro", "aviso"]
+                                    },
+                                    "caminho": {
+                                      "type": "string",
+                                      "example": "fundo[1]/linha[6]"
+                                    },
+                                    "mensagem": {
+                                      "type": "string"
+                                    },
+                                    "valor": {
+                                      "type": "string",
+                                      "nullable": true
+                                    },
+                                    "detalhes": {
+                                      "type": "object",
+                                      "nullable": true
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "versoes_substituidas": {
+                          "type": "integer",
+                          "description": "Versões anteriores do mesmo dia cujo conhecimento foi fechado"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Arquivo ausente, vazio, de outro tipo ou em outro campo (ARQUIVO_AUSENTE, ARQUIVO_VAZIO, TIPO_DE_ARQUIVO_INVALIDO, ENVIO_INVALIDO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Arquivo acima de 25 MB (ARQUIVO_GRANDE_DEMAIS)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/ingestion/files/{id}": {
+      "get": {
+        "summary": "Detalha um arquivo recebido",
+        "description": "O arquivo, todas as execuções (com versão do leitor e achados) e as carteiras da última, com conferências e achados.",
+        "tags": ["Operação › Backoffice › Ingestão"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do arquivo recebido"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Arquivo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "arquivo": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Id inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Arquivo não encontrado (ARQUIVO_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/ingestion/files/{id}/reprocess": {
+      "post": {
+        "summary": "Reprocessa um arquivo",
+        "description": "Lê de novo o mesmo bruto, com o leitor e o cadastro de agora, numa execução nova. As carteiras do mesmo dia viram nova versão; a anterior fica guardada.\n\n**Campos obrigatórios:** nenhum (o arquivo vem do caminho).\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Backoffice › Ingestão"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do arquivo recebido"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Execução nova",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "envio": {
+                      "type": "object",
+                      "properties": {
+                        "arquivo_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "sha256": {
+                          "type": "string"
+                        },
+                        "ja_recebido": {
+                          "type": "boolean",
+                          "description": "O mesmo conteúdo já tinha sido recebido: nada foi lido de novo"
+                        },
+                        "execucao_id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "nullable": true
+                        },
+                        "situacao_da_execucao": {
+                          "type": "string",
+                          "enum": ["concluida", "recusada", "falhou"],
+                          "nullable": true
+                        },
+                        "achados_do_arquivo": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "description": "Achado da ingestão. Todo achado vira pendência; `erro` impede publicar a carteira.",
+                            "properties": {
+                              "codigo": {
+                                "type": "string",
+                                "example": "linha_sem_par"
+                              },
+                              "severidade": {
+                                "type": "string",
+                                "enum": ["erro", "aviso"]
+                              },
+                              "caminho": {
+                                "type": "string",
+                                "example": "fundo[1]/linha[6]"
+                              },
+                              "mensagem": {
+                                "type": "string"
+                              },
+                              "valor": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "detalhes": {
+                                "type": "object",
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "carteiras": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "indice": {
+                                "type": "integer"
+                              },
+                              "fundo_cnpj": {
+                                "type": "string"
+                              },
+                              "isin_header": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "data": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "situacao": {
+                                "type": "string",
+                                "enum": ["publicada", "pendente"]
+                              },
+                              "classe_casada_por": {
+                                "type": "string",
+                                "example": "isin",
+                                "description": "`isin`, `decisao` ou o motivo da pendência (`isin_de_preenchimento`, `isin_sem_classe`, `sem_isin`, `fundo_sem_cadastro`)"
+                              },
+                              "concilia": {
+                                "type": "boolean"
+                              },
+                              "linhas": {
+                                "type": "integer"
+                              },
+                              "achados": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "description": "Achado da ingestão. Todo achado vira pendência; `erro` impede publicar a carteira.",
+                                  "properties": {
+                                    "codigo": {
+                                      "type": "string",
+                                      "example": "linha_sem_par"
+                                    },
+                                    "severidade": {
+                                      "type": "string",
+                                      "enum": ["erro", "aviso"]
+                                    },
+                                    "caminho": {
+                                      "type": "string",
+                                      "example": "fundo[1]/linha[6]"
+                                    },
+                                    "mensagem": {
+                                      "type": "string"
+                                    },
+                                    "valor": {
+                                      "type": "string",
+                                      "nullable": true
+                                    },
+                                    "detalhes": {
+                                      "type": "object",
+                                      "nullable": true
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "versoes_substituidas": {
+                          "type": "integer",
+                          "description": "Versões anteriores do mesmo dia cujo conhecimento foi fechado"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Id inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Arquivo não encontrado (ARQUIVO_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "O bruto guardado não confere com o hash (BRUTO_DIVERGENTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/ingestion/preview": {
+      "post": {
+        "summary": "Prévia de um arquivo, sem guardar",
+        "description": "Lê e casa com o cadastro sem guardar nada: o que a execução gravaria se o arquivo fosse confirmado agora. Diz se o mesmo conteúdo já foi recebido.\n\n**Campos obrigatórios:** `arquivo`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Backoffice › Ingestão"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["arquivo"],
+                "properties": {
+                  "arquivo": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "XML ANBIMA 4.01, até 25 MB"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Prévia",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "previa": {
+                      "type": "object",
+                      "properties": {
+                        "nome": {
+                          "type": "string"
+                        },
+                        "sha256": {
+                          "type": "string"
+                        },
+                        "tamanho_bytes": {
+                          "type": "integer"
+                        },
+                        "ja_recebido": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "arquivo_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "nome": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "situacao": {
+                          "type": "string",
+                          "enum": ["lido", "recusado"]
+                        },
+                        "gerador": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "achados_do_arquivo": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "description": "Achado da ingestão. Todo achado vira pendência; `erro` impede publicar a carteira.",
+                            "properties": {
+                              "codigo": {
+                                "type": "string",
+                                "example": "linha_sem_par"
+                              },
+                              "severidade": {
+                                "type": "string",
+                                "enum": ["erro", "aviso"]
+                              },
+                              "caminho": {
+                                "type": "string",
+                                "example": "fundo[1]/linha[6]"
+                              },
+                              "mensagem": {
+                                "type": "string"
+                              },
+                              "valor": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "detalhes": {
+                                "type": "object",
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "carteiras": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "indice": {
+                                "type": "integer"
+                              },
+                              "fundo_cnpj": {
+                                "type": "string"
+                              },
+                              "isin_header": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "data": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "situacao": {
+                                "type": "string",
+                                "enum": ["publicada", "pendente"]
+                              },
+                              "classe_casada_por": {
+                                "type": "string",
+                                "example": "isin",
+                                "description": "`isin`, `decisao` ou o motivo da pendência (`isin_de_preenchimento`, `isin_sem_classe`, `sem_isin`, `fundo_sem_cadastro`)"
+                              },
+                              "concilia": {
+                                "type": "boolean"
+                              },
+                              "linhas": {
+                                "type": "integer"
+                              },
+                              "achados": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "description": "Achado da ingestão. Todo achado vira pendência; `erro` impede publicar a carteira.",
+                                  "properties": {
+                                    "codigo": {
+                                      "type": "string",
+                                      "example": "linha_sem_par"
+                                    },
+                                    "severidade": {
+                                      "type": "string",
+                                      "enum": ["erro", "aviso"]
+                                    },
+                                    "caminho": {
+                                      "type": "string",
+                                      "example": "fundo[1]/linha[6]"
+                                    },
+                                    "mensagem": {
+                                      "type": "string"
+                                    },
+                                    "valor": {
+                                      "type": "string",
+                                      "nullable": true
+                                    },
+                                    "detalhes": {
+                                      "type": "object",
+                                      "nullable": true
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Arquivo ausente, vazio, de outro tipo ou em outro campo (ARQUIVO_AUSENTE, ARQUIVO_VAZIO, TIPO_DE_ARQUIVO_INVALIDO, ENVIO_INVALIDO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Arquivo acima de 25 MB (ARQUIVO_GRANDE_DEMAIS)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/ingestion/positions/{id}": {
+      "get": {
+        "summary": "Detalha uma carteira do administrador",
+        "description": "Um `<fundo>` do arquivo: header, conferências, achados, as linhas na ordem do arquivo (valor com o sinal da operação, face, exposição, instrumento casado) e as provisões.",
+        "tags": ["Operação › Backoffice › Ingestão"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da carteira"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Carteira",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "carteira": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Id inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Carteira não encontrada (CARTEIRA_NAO_ENCONTRADA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
     }
-  }
+  },
+  "tags": [
+    {
+      "name": "Operação › Backoffice › Ingestão",
+      "description": "Arquivos do administrador pelo pipeline com bruto imutável (ADR 0007): prévia, envio, reprocessamento e a carteira do administrador (ABOR), que é conferência e não posição oficial."
+    }
+  ]
 }

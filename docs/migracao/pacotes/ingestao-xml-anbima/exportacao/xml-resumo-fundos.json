@@ -1,0 +1,309 @@
+[
+  {
+    "fundo_cnpj": "38456508000171",
+    "classe": "BRHGICCTF009",
+    "nomes_no_arquivo": [
+      "FII HGI ATIV"
+    ],
+    "administradores": [
+      "VORTX DTVM LTDA"
+    ],
+    "geradores": [
+      "Gerado pelo Sinqia - Versao 10.2.6-hotfix.5 - Base Diaria",
+      "Gerado pelo Sinqia - Versao 10.6.3-hotfix.4 - Base Diaria",
+      "Gerado pelo Sinqia - Versao 10.6.3-hotfix.5 - Base Diaria"
+    ],
+    "tipos_fundo": [
+      "374"
+    ],
+    "arquivos": 19,
+    "desde": "2026-06-01",
+    "ate": "2026-06-26",
+    "linhas_media": 11.05,
+    "falhas_pl_cota": 0,
+    "falhas_pl_ativos_sem_transito": 19,
+    "falhas_linhas": 0,
+    "nao_conciliadas_no_sistema_anterior": 19,
+    "sem_bloco_despesas": 0,
+    "substituidas": 1,
+    "ultimo": {
+      "data": "2026-06-26",
+      "pl": 51081282.92,
+      "cota": 110.39661621,
+      "quantidade": 462706.96217645,
+      "linhas": 12
+    }
+  },
+  {
+    "fundo_cnpj": "40343867000164",
+    "classe": "BRHGAGCTF007",
+    "nomes_no_arquivo": [
+      "FII HIGH AGRO"
+    ],
+    "administradores": [
+      "VORTX DTVM LTDA"
+    ],
+    "geradores": [
+      "Gerado pelo Sinqia - Versao 10.2.6-hotfix.5 - Base Diaria",
+      "Gerado pelo Sinqia - Versao 10.6.3-hotfix.5 - Base Diaria"
+    ],
+    "tipos_fundo": [
+      "374"
+    ],
+    "arquivos": 20,
+    "desde": "2026-06-01",
+    "ate": "2026-06-29",
+    "linhas_media": 3.9,
+    "falhas_pl_cota": 0,
+    "falhas_pl_ativos_sem_transito": 0,
+    "falhas_linhas": 0,
+    "nao_conciliadas_no_sistema_anterior": 0,
+    "sem_bloco_despesas": 0,
+    "substituidas": 0,
+    "ultimo": {
+      "data": "2026-06-29",
+      "pl": 5865657.03,
+      "cota": 23.62783393,
+      "quantidade": 248252,
+      "linhas": 4
+    }
+  },
+  {
+    "fundo_cnpj": "41778415000178",
+    "classe": "BR0E33CTF018",
+    "nomes_no_arquivo": [
+      "FII HIGH SUB"
+    ],
+    "administradores": [
+      "VORTX DTVM LTDA"
+    ],
+    "geradores": [
+      "Gerado pelo Sinqia - Versao 10.6.3-hotfix.5 - Base Diaria",
+      "Gerado pelo Sinqia - Versao 10.6.3-hotfix.6 - Base Diaria"
+    ],
+    "tipos_fundo": [
+      "1353"
+    ],
+    "arquivos": 20,
+    "desde": "2026-05-04",
+    "ate": "2026-08-27",
+    "linhas_media": 3,
+    "falhas_pl_cota": 0,
+    "falhas_pl_ativos_sem_transito": 20,
+    "falhas_linhas": 0,
+    "nao_conciliadas_no_sistema_anterior": 20,
+    "sem_bloco_despesas": 0,
+    "substituidas": 16,
+    "ultimo": {
+      "data": "2026-08-27",
+      "pl": 38457567.51,
+      "cota": 653.47337069,
+      "quantidade": 58851.009444,
+      "linhas": 3
+    }
+  },
+  {
+    "fundo_cnpj": "41778415000178",
+    "classe": "BR0E33CTF067",
+    "nomes_no_arquivo": [
+      "FII HIGH MZ"
+    ],
+    "administradores": [
+      "VORTX DTVM LTDA"
+    ],
+    "geradores": [
+      "Gerado pelo Sinqia - Versao 10.6.3-hotfix.5 - Base Diaria"
+    ],
+    "tipos_fundo": [
+      "1353"
+    ],
+    "arquivos": 1,
+    "desde": "2026-05-04",
+    "ate": "2026-05-04",
+    "linhas_media": 87,
+    "falhas_pl_cota": 0,
+    "falhas_pl_ativos_sem_transito": 0,
+    "falhas_linhas": 0,
+    "nao_conciliadas_no_sistema_anterior": 0,
+    "sem_bloco_despesas": 0,
+    "substituidas": 1,
+    "ultimo": {
+      "data": "2026-05-04",
+      "pl": 90896526.23,
+      "cota": 115.24444153,
+      "quantidade": 788728.07249324,
+      "linhas": 87
+    }
+  },
+  {
+    "fundo_cnpj": "43049803000143",
+    "classe": "BR0AB2CTF003",
+    "nomes_no_arquivo": [
+      "XEQUE-MATE FIMM"
+    ],
+    "administradores": [
+      "BTG PACTUAL SERVICOS FINANCEIROS S/A DTVM",
+      "BTG PACTUAL SERVICOS FINANCEIROS S.A. DISTRIBUIDOR"
+    ],
+    "geradores": [
+      "(sem comentário)"
+    ],
+    "tipos_fundo": [
+      "331"
+    ],
+    "arquivos": 321,
+    "desde": "2025-06-23",
+    "ate": "2026-09-28",
+    "linhas_media": 43.99,
+    "falhas_pl_cota": 0,
+    "falhas_pl_ativos_sem_transito": 55,
+    "falhas_linhas": 19,
+    "nao_conciliadas_no_sistema_anterior": 19,
+    "sem_bloco_despesas": 246,
+    "substituidas": 225,
+    "ultimo": {
+      "data": "2026-09-28",
+      "pl": 11773351.5,
+      "cota": 1.23676141,
+      "quantidade": 9519501.05120698,
+      "linhas": 50
+    }
+  },
+  {
+    "fundo_cnpj": "53866872000101",
+    "classe": "BRDAMACTF007",
+    "nomes_no_arquivo": [
+      "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL"
+    ],
+    "administradores": [
+      "BTG PACTUAL SERVICOS FINANCEIROS S/A DTVM",
+      "BTG PACTUAL SERVICOS FINANCEIROS S.A. DISTRIBUIDOR"
+    ],
+    "geradores": [
+      "(sem comentário)"
+    ],
+    "tipos_fundo": [
+      "431"
+    ],
+    "arquivos": 37,
+    "desde": "2026-05-04",
+    "ate": "2026-08-25",
+    "linhas_media": 20.41,
+    "falhas_pl_cota": 0,
+    "falhas_pl_ativos_sem_transito": 0,
+    "falhas_linhas": 0,
+    "nao_conciliadas_no_sistema_anterior": 0,
+    "sem_bloco_despesas": 35,
+    "substituidas": 1,
+    "ultimo": {
+      "data": "2026-08-25",
+      "pl": 37975526.52,
+      "cota": 6.8584638,
+      "quantidade": 5537031,
+      "linhas": 16
+    }
+  },
+  {
+    "fundo_cnpj": "57620020000182",
+    "classe": "BR0P5JCTF002",
+    "nomes_no_arquivo": [
+      "FIDC HIGH SUB"
+    ],
+    "administradores": [
+      "VORTX DTVM LTDA"
+    ],
+    "geradores": [
+      "Gerado pelo Sinqia - Versao 10.6.3-hotfix.7 - Base Diaria"
+    ],
+    "tipos_fundo": [
+      "348"
+    ],
+    "arquivos": 1,
+    "desde": "2026-09-17",
+    "ate": "2026-09-17",
+    "linhas_media": 9,
+    "falhas_pl_cota": 0,
+    "falhas_pl_ativos_sem_transito": 0,
+    "falhas_linhas": 0,
+    "nao_conciliadas_no_sistema_anterior": 0,
+    "sem_bloco_despesas": 0,
+    "substituidas": 0,
+    "ultimo": {
+      "data": "2026-09-17",
+      "pl": 10626509.47,
+      "cota": 1.0587459,
+      "quantidade": 10036883.73269837,
+      "linhas": 9
+    }
+  },
+  {
+    "fundo_cnpj": "66940344000199",
+    "classe": "BR0000000000",
+    "nomes_no_arquivo": [
+      "FIDC HIGH"
+    ],
+    "administradores": [
+      "VORTX DTVM LTDA"
+    ],
+    "geradores": [
+      "Gerado pelo Sinqia - Versao 10.2.6-hotfix.2 - Base Diaria",
+      "Gerado pelo Sinqia - Versao 10.2.6-hotfix.5 - Base Diaria",
+      "Gerado pelo Sinqia - Versao 10.6.3-hotfix.5 - Base Diaria"
+    ],
+    "tipos_fundo": [
+      "348"
+    ],
+    "arquivos": 26,
+    "desde": "2026-05-29",
+    "ate": "2026-07-08",
+    "linhas_media": 13.23,
+    "falhas_pl_cota": 0,
+    "falhas_pl_ativos_sem_transito": 0,
+    "falhas_linhas": 0,
+    "nao_conciliadas_no_sistema_anterior": 0,
+    "sem_bloco_despesas": 0,
+    "substituidas": 26,
+    "ultimo": {
+      "data": "2026-07-08",
+      "pl": 4569444.25,
+      "cota": 1023.07226144,
+      "quantidade": 4466.39443,
+      "linhas": 15
+    }
+  },
+  {
+    "fundo_cnpj": "66940344000199",
+    "classe": "BR0SKGCTF003",
+    "nomes_no_arquivo": [
+      "FIDC HIGH"
+    ],
+    "administradores": [
+      "VORTX DTVM LTDA"
+    ],
+    "geradores": [
+      "Gerado pelo Sinqia - Versao 10.6.3-hotfix.5 - Base Diaria",
+      "Gerado pelo Sinqia - Versao 10.6.3-hotfix.6 - Base Diaria",
+      "Gerado pelo Sinqia - Versao 10.6.3-hotfix.7 - Base Diaria"
+    ],
+    "tipos_fundo": [
+      "348"
+    ],
+    "arquivos": 56,
+    "desde": "2026-07-09",
+    "ate": "2026-09-25",
+    "linhas_media": 22.5,
+    "falhas_pl_cota": 0,
+    "falhas_pl_ativos_sem_transito": 0,
+    "falhas_linhas": 0,
+    "nao_conciliadas_no_sistema_anterior": 0,
+    "sem_bloco_despesas": 0,
+    "substituidas": 52,
+    "ultimo": {
+      "data": "2026-09-25",
+      "pl": 6832945.65,
+      "cota": 1172.32452901,
+      "quantidade": 5828.54446949,
+      "linhas": 27
+    }
+  }
+]

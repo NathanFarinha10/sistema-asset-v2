@@ -10,15 +10,16 @@ import {
   type InstrumentMold,
 } from '../types/instrument.types';
 
-import { deriveIdentity, ownerKey } from './derive';
 import {
+  deriveIdentity,
+  ownerKey,
   foldLabel,
   isGenericRepoLabel,
   publicBondFromLabel,
   publicBondName,
   realIsin,
   SELIC_TYPE_CODES,
-} from './identifiers';
+} from '@shared/domain/identity';
 
 /* ------------------------- entrada: a exportação ------------------------- */
 

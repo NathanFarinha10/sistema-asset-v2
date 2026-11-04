@@ -10,7 +10,7 @@ Cinco decisões estruturam tudo:
 
 1. **Transação antes de posição.** Posição é calculada a partir de boletas, eventos e saldos iniciais; nunca é deduzida da diferença entre duas fotos.
 2. **Um cadastro mestre para tudo que tem nome.** Ativo, emissor, fundo, classe, pessoa, índice: cada um com uma identidade estável e um mapa de identificadores por fonte.
-3. **Dado bitemporal.** Todo registro guarda *quando valeu* e *quando o sistema soube*. Corrigir não apaga; a ata do comitê de março reabre com os números de março.
+3. **Dado bitemporal.** Todo registro guarda _quando valeu_ e _quando o sistema soube_. Corrigir não apaga; a ata do comitê de março reabre com os números de março.
 4. **Uma definição por número.** PL, caixa, exposição e retorno têm uma fórmula só, num catálogo, e toda tela lê dele.
 5. **Todo número se explica.** Clicar num valor mostra de onde ele veio: fonte, arquivo, regra, quem corrigiu.
 
@@ -20,23 +20,23 @@ O que se mantém do sistema atual é a organização macro da barra lateral: Das
 
 O sistema de hoje funciona porque cada armadilha do dado real ganhou uma regra. São mais de 20 seções de regras no AGENTS.md. O problema é de origem: o sistema foi construído sobre **fotos de carteira** e tenta reconstruir a história a partir delas. Cada regra nova remenda uma consequência dessa escolha.
 
-| Sintoma | Caso real | Causa de fundo |
-| --- | --- | --- |
-| Negociação inventada ou perdida | R$ 26 mi de vendas fantasmas no DAMA em agosto; lotes do mesmo CRI contados como compra e venda | Operação deduzida da variação de quantidade entre duas fotos. A boleta nunca entra no sistema. |
-| Ativo sem identidade | ISIN `BR0000000000`; o código 210100 vale para toda LFT; "FIDC HIGH" eram dois fundos diferentes | Não havia cadastro mestre; a chave do ativo era o campo que viesse preenchido. |
-| Retorno errado | B2C de −25,7% para +20,2% depois de registrar duas amortizações; grupamento 20:1 do BTowers virou +1.900% num dia | Eventos de cota não chegam no XML; são lançados à mão ou deduzidos. |
-| O mesmo número com dois valores | Monitor de crédito com R$ 37,7 mi contra R$ 135,4 mi; R$ 90,9 mi sumindo por escolher a carteira por CNPJ e não por classe | Cada tela fazia a própria conta. |
-| Histórico remendado | Memória de cálculo com leiaute diferente por fundo, fórmula arrastada até a linha 1.048.576, cota negativa de 2014 a 2017, emenda memória/XML com regra própria | A planilha é a única fonte do passado e entra como se fosse arquivo do administrador. |
-| Alimentação instável | XML que chega dias depois; classe nova sem aviso; nome truncado ("FIM B2C WAREHOUS"); `coupom` que às vezes é juro em reais | Uma fonte só, de terceiros, sem contrato de qualidade e sem fila de exceções. |
-| Módulos que não conversam | 28 CCIs da servicer sem par em nenhuma posição; PE imobiliário com projeção própria; imóveis ligados ao fundo e não ao ativo | Cada especialidade criou seu modelo; não há grafo de participação comum. |
-| Correção que apaga | Reimportar sobrescreve; o campo só é protegido via `manualKeys`; a exclusão é física | Sem bitemporalidade: o dado tem uma versão só. |
-| Leitura cara | Cada consolidado lê \~116 mil posições e refaz a conta a cada requisição | Sem modelo de leitura pré-calculado. |
+| Sintoma                         | Caso real                                                                                                                                                       | Causa de fundo                                                                                 |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Negociação inventada ou perdida | R$ 26 mi de vendas fantasmas no DAMA em agosto; lotes do mesmo CRI contados como compra e venda                                                                 | Operação deduzida da variação de quantidade entre duas fotos. A boleta nunca entra no sistema. |
+| Ativo sem identidade            | ISIN `BR0000000000`; o código 210100 vale para toda LFT; "FIDC HIGH" eram dois fundos diferentes                                                                | Não havia cadastro mestre; a chave do ativo era o campo que viesse preenchido.                 |
+| Retorno errado                  | B2C de −25,7% para +20,2% depois de registrar duas amortizações; grupamento 20:1 do BTowers virou +1.900% num dia                                               | Eventos de cota não chegam no XML; são lançados à mão ou deduzidos.                            |
+| O mesmo número com dois valores | Monitor de crédito com R$ 37,7 mi contra R$ 135,4 mi; R$ 90,9 mi sumindo por escolher a carteira por CNPJ e não por classe                                      | Cada tela fazia a própria conta.                                                               |
+| Histórico remendado             | Memória de cálculo com leiaute diferente por fundo, fórmula arrastada até a linha 1.048.576, cota negativa de 2014 a 2017, emenda memória/XML com regra própria | A planilha é a única fonte do passado e entra como se fosse arquivo do administrador.          |
+| Alimentação instável            | XML que chega dias depois; classe nova sem aviso; nome truncado ("FIM B2C WAREHOUS"); `coupom` que às vezes é juro em reais                                     | Uma fonte só, de terceiros, sem contrato de qualidade e sem fila de exceções.                  |
+| Módulos que não conversam       | 28 CCIs da servicer sem par em nenhuma posição; PE imobiliário com projeção própria; imóveis ligados ao fundo e não ao ativo                                    | Cada especialidade criou seu modelo; não há grafo de participação comum.                       |
+| Correção que apaga              | Reimportar sobrescreve; o campo só é protegido via `manualKeys`; a exclusão é física                                                                            | Sem bitemporalidade: o dado tem uma versão só.                                                 |
+| Leitura cara                    | Cada consolidado lê \~116 mil posições e refaz a conta a cada requisição                                                                                        | Sem modelo de leitura pré-calculado.                                                           |
 
 Nada disso é descuido. É o que se consegue sem livro de transações, sem cadastro mestre e sem tempo duplo. A arquitetura-alvo resolve as três causas, e as regras que hoje vivem espalhadas viram **validações da ingestão**, em vez de exceções dentro do cálculo.
 
 ## Princípios
 
-1. **Dois livros, uma reconciliação.** O *IBOR* é o livro da gestora, atualizado na hora da boleta. O *ABOR* é o livro oficial do administrador, que chega em D+1. A diferença entre os dois é uma *quebra*, com dono e prazo, e nunca é corrigida em silêncio.
+1. **Dois livros, uma reconciliação.** O _IBOR_ é o livro da gestora, atualizado na hora da boleta. O _ABOR_ é o livro oficial do administrador, que chega em D+1. A diferença entre os dois é uma _quebra_, com dono e prazo, e nunca é corrigida em silêncio.
 2. **Arquivo bruto é imutável.** Todo XML, planilha, PDF e CSV é guardado como chegou, com hash. Reprocessar é rodar o parser de novo sobre o mesmo arquivo; nunca é pedir o arquivo outra vez.
 3. **Fonte declarada, precedência explícita.** Cada campo de cada entidade sabe de onde veio. Quando duas fontes divergem, uma regra por campo decide quem vence (por exemplo, nome do cadastro sobre o nome do XML; saldo da servicer sobre o digitado). A divergência vira exceção quando passa da tolerância.
 4. **Tempo duplo em tudo que muda.** Posição, preço, cadastro e cálculo têm data de referência e data de conhecimento. "Como estávamos em 30/06, segundo o que sabíamos em 05/07" é uma consulta, não uma arqueologia.
@@ -60,7 +60,7 @@ flowchart TB
   F --> I --> N --> M --> L --> E
 ```
 
-*O dado sobe por seis camadas; a tela só lê o que os motores já calcularam. O arquivo do administrador entra como fonte e é conferido contra o livro da gestora (ABOR × IBOR).*
+_O dado sobe por seis camadas; a tela só lê o que os motores já calcularam. O arquivo do administrador entra como fonte e é conferido contra o livro da gestora (ABOR × IBOR)._
 
 O núcleo é a única camada que guarda verdade. Abaixo dele, tudo é transporte e conferência; acima, tudo é cálculo reproduzível e apresentação. Fluxos de trabalho (esteira, filas, aprovações) atravessam as camadas: a exceção da ingestão, a quebra de reconciliação e o limite estourado viram atividades da mesma fila.
 
@@ -86,19 +86,19 @@ flowchart TB
 
 O desvio é a parte mais importante. Hoje, um XML que não fecha, um código sem par ou uma planilha com leiaute novo viram erro na tela ou, pior, dado errado em silêncio. No alvo, viram um item de fila com dono. Depois de resolvido, o mesmo arquivo bruto é reprocessado sem ninguém pedir nada a ninguém.
 
-| Fonte | Traz | Quando | Papel no alvo |
-| --- | --- | --- | --- |
-| XML ANBIMA do administrador | Carteira, PL, cota, provisões, despesas | D+1, com atrasos | ABOR: conferência e carimbo de oficial, não origem da posição |
-| Boletas da mesa (esteira, nota de corretagem, arquivo CETIP) | Operação executada | No dia | Origem da posição no IBOR |
-| Passivo (escriturador, administrador) | Aplicação, resgate, cotistas | D+0 a D+1 | Livro de cotistas e liquidez |
-| B3, CETIP, SELIC | Preços, proventos, eventos, custódia | Diário | Preços e eventos de listados; conferência de custódia |
-| ANBIMA | Preços de títulos públicos e debêntures, curvas | Diário | Hierarquia de preços de renda fixa |
-| BCB | CDI, Selic, IPCA, Focus, câmbio | Diário e semanal | Índices e cenários |
-| CVM (dados abertos) | Informe diário, cadastro de fundos, CDA mensal | Diário e mensal | Cota de fundos de terceiros e look-through pela CDA; conferência de cadastro |
-| Servicer de crédito (painel exportado) | Saldo, atraso, parcelas, garantias | Mensal | Dados do lastro, com precedência sobre o digitado |
-| Planilhas de projeto (incorporação) | Fluxo mensal, obra, vendas | Mensal | Projeção de caixa do ativo real |
-| Memória de cálculo | Histórico de cota e carteira | Uma vez | Saldo inicial e passado, marcado como reconstrução |
-| Laudos, regulamentos, atas, contratos | Documento | Quando houver | Arquivo com metadados, ligado à entidade |
+| Fonte                                                        | Traz                                            | Quando           | Papel no alvo                                                                |
+| ------------------------------------------------------------ | ----------------------------------------------- | ---------------- | ---------------------------------------------------------------------------- |
+| XML ANBIMA do administrador                                  | Carteira, PL, cota, provisões, despesas         | D+1, com atrasos | ABOR: conferência e carimbo de oficial, não origem da posição                |
+| Boletas da mesa (esteira, nota de corretagem, arquivo CETIP) | Operação executada                              | No dia           | Origem da posição no IBOR                                                    |
+| Passivo (escriturador, administrador)                        | Aplicação, resgate, cotistas                    | D+0 a D+1        | Livro de cotistas e liquidez                                                 |
+| B3, CETIP, SELIC                                             | Preços, proventos, eventos, custódia            | Diário           | Preços e eventos de listados; conferência de custódia                        |
+| ANBIMA                                                       | Preços de títulos públicos e debêntures, curvas | Diário           | Hierarquia de preços de renda fixa                                           |
+| BCB                                                          | CDI, Selic, IPCA, Focus, câmbio                 | Diário e semanal | Índices e cenários                                                           |
+| CVM (dados abertos)                                          | Informe diário, cadastro de fundos, CDA mensal  | Diário e mensal  | Cota de fundos de terceiros e look-through pela CDA; conferência de cadastro |
+| Servicer de crédito (painel exportado)                       | Saldo, atraso, parcelas, garantias              | Mensal           | Dados do lastro, com precedência sobre o digitado                            |
+| Planilhas de projeto (incorporação)                          | Fluxo mensal, obra, vendas                      | Mensal           | Projeção de caixa do ativo real                                              |
+| Memória de cálculo                                           | Histórico de cota e carteira                    | Uma vez          | Saldo inicial e passado, marcado como reconstrução                           |
+| Laudos, regulamentos, atas, contratos                        | Documento                                       | Quando houver    | Arquivo com metadados, ligado à entidade                                     |
 
 Três regras da ingestão, todas aprendidas com o dado real:
 
@@ -110,14 +110,14 @@ Três regras da ingestão, todas aprendidas com o dado real:
 
 Seis domínios formam o núcleo. Todo o resto (telas, relatórios, módulos de especialidade) lê deles e escreve neles pelas mesmas portas.
 
-| Domínio | O que guarda | Regra que não se negocia |
-| --- | --- | --- |
-| **Cadastro mestre** | Instrumento, emissor, pessoa (PF/PJ), fundo, classe e subclasse, índice, curva, contraparte, prestador | Uma identidade por coisa. Os identificadores de cada fonte (ISIN, CETIP, ticker, CNPJ, código do administrador, código da servicer) ficam numa tabela de correspondência, com vigência. |
-| **Livro de transações** | Boleta, alocação, liquidação, aplicação e resgate de cotista, despesa, provisão, transferência | Só se acrescenta. Corrigir é lançar o estorno e o lançamento certo, com motivo. |
-| **Eventos** | Juros, amortização, vencimento, rendimento, desdobramento, grupamento, conversão, incorporação, chamada de capital, distribuição | Evento é registrado e aprovado, nunca deduzido de uma queda de cota. A fonte (B3, agente fiduciário, administrador, escriturador) fica gravada. |
-| **Preços e mercado** | PU, cota, cotação, taxa, curva, índice (CDI, IPCA, Focus), câmbio, laudo de avaliação | Cada preço tem fonte, data e hierarquia (por exemplo: ANBIMA, depois administrador, depois modelo interno, depois manual aprovado). |
-| **Posições e saldos** | Quantidade, custo, valor, PL e caixa por carteira e por dia | Derivados: são função de transações, eventos e preços. Ficam materializados para leitura, mas nunca são editados. |
-| **Grafo de participação** | Quem detém quem: fundo → classe → ativo → lastro, fundo → fundo, ativo → garantia, SPE → empreendimento → unidade | Cada ligação tem tipo, percentual opcional e vigência. A exposição é o produto dos percentuais ao longo do caminho, somada entre caminhos. |
+| Domínio                   | O que guarda                                                                                                                     | Regra que não se negocia                                                                                                                                                                |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Cadastro mestre**       | Instrumento, emissor, pessoa (PF/PJ), fundo, classe e subclasse, índice, curva, contraparte, prestador                           | Uma identidade por coisa. Os identificadores de cada fonte (ISIN, CETIP, ticker, CNPJ, código do administrador, código da servicer) ficam numa tabela de correspondência, com vigência. |
+| **Livro de transações**   | Boleta, alocação, liquidação, aplicação e resgate de cotista, despesa, provisão, transferência                                   | Só se acrescenta. Corrigir é lançar o estorno e o lançamento certo, com motivo.                                                                                                         |
+| **Eventos**               | Juros, amortização, vencimento, rendimento, desdobramento, grupamento, conversão, incorporação, chamada de capital, distribuição | Evento é registrado e aprovado, nunca deduzido de uma queda de cota. A fonte (B3, agente fiduciário, administrador, escriturador) fica gravada.                                         |
+| **Preços e mercado**      | PU, cota, cotação, taxa, curva, índice (CDI, IPCA, Focus), câmbio, laudo de avaliação                                            | Cada preço tem fonte, data e hierarquia (por exemplo: ANBIMA, depois administrador, depois modelo interno, depois manual aprovado).                                                     |
+| **Posições e saldos**     | Quantidade, custo, valor, PL e caixa por carteira e por dia                                                                      | Derivados: são função de transações, eventos e preços. Ficam materializados para leitura, mas nunca são editados.                                                                       |
+| **Grafo de participação** | Quem detém quem: fundo → classe → ativo → lastro, fundo → fundo, ativo → garantia, SPE → empreendimento → unidade                | Cada ligação tem tipo, percentual opcional e vigência. A exposição é o produto dos percentuais ao longo do caminho, somada entre caminhos.                                              |
 
 Três consequências práticas:
 
@@ -129,19 +129,19 @@ Três consequências práticas:
 
 O instrumento não é classificado pelo nome, e sim pelo **molde econômico**. O molde define quatro coisas: como o instrumento gera caixa, como é precificado, que eventos sofre e a que fatores de risco responde. Seis moldes cobrem tudo, de LFT a incorporação. A categoria de mercado (CRI, debênture, FII) é um rótulo por cima do molde.
 
-| Molde | Exemplos | Gera caixa por | Preço vem de | Eventos típicos | Fatores de risco |
-| --- | --- | --- | --- | --- | --- |
-| **Fluxo programado** | Título público, debênture, CRI, CRA, CCB, CCI, nota comercial, CDB, empréstimo | Cronograma de juros e amortização, indexado | ANBIMA; curva + spread; modelo interno; administrador | Juros, amortização, repactuação, vencimento antecipado, default | Juros, inflação, spread de crédito, pré-pagamento |
-| **Participação listada** | Ação, BDR, ETF, FII listado, recibo, direito de subscrição | Dividendo, rendimento | Bolsa (fechamento, VWAP) | Provento, desdobramento, grupamento, subscrição, incorporação | Beta, setor, liquidez de bolsa |
-| **Cota de fundo** | FIDC, FII, multimercado, FIC, fundo de caixa, fundo exterior | Resgate, amortização, rendimento | Cota divulgada (administrador, CVM) | Amortização, rendimento, mudança de classe, incorporação | Os do fundo, por look-through quando a carteira é conhecida |
-| **Derivativo** | Futuro, opção, swap, termo, NDF | Ajuste diário, exercício, liquidação | B3 e modelo (Black, curva) | Vencimento, exercício, rolagem | Delta, gama, vega, juros, câmbio |
-| **Ativo real e privado** | Imóvel, participação em SPE, empresa fechada, projeto de incorporação | Aluguel, venda, distribuição, chamada de capital | Laudo, DCF, transação recente, custo | Aporte, distribuição, reavaliação, venda de unidade | Valor do ativo, vacância, obra, vendas, alavancagem |
-| **Caixa e financiamento** | Conta corrente, compromissada, aluguel de ativo, margem, empréstimo tomado | Juros sobre saldo | Taxa contratada | Vencimento, renovação | Juros, contraparte |
+| Molde                     | Exemplos                                                                       | Gera caixa por                                   | Preço vem de                                          | Eventos típicos                                                 | Fatores de risco                                            |
+| ------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------ | ----------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------- |
+| **Fluxo programado**      | Título público, debênture, CRI, CRA, CCB, CCI, nota comercial, CDB, empréstimo | Cronograma de juros e amortização, indexado      | ANBIMA; curva + spread; modelo interno; administrador | Juros, amortização, repactuação, vencimento antecipado, default | Juros, inflação, spread de crédito, pré-pagamento           |
+| **Participação listada**  | Ação, BDR, ETF, FII listado, recibo, direito de subscrição                     | Dividendo, rendimento                            | Bolsa (fechamento, VWAP)                              | Provento, desdobramento, grupamento, subscrição, incorporação   | Beta, setor, liquidez de bolsa                              |
+| **Cota de fundo**         | FIDC, FII, multimercado, FIC, fundo de caixa, fundo exterior                   | Resgate, amortização, rendimento                 | Cota divulgada (administrador, CVM)                   | Amortização, rendimento, mudança de classe, incorporação        | Os do fundo, por look-through quando a carteira é conhecida |
+| **Derivativo**            | Futuro, opção, swap, termo, NDF                                                | Ajuste diário, exercício, liquidação             | B3 e modelo (Black, curva)                            | Vencimento, exercício, rolagem                                  | Delta, gama, vega, juros, câmbio                            |
+| **Ativo real e privado**  | Imóvel, participação em SPE, empresa fechada, projeto de incorporação          | Aluguel, venda, distribuição, chamada de capital | Laudo, DCF, transação recente, custo                  | Aporte, distribuição, reavaliação, venda de unidade             | Valor do ativo, vacância, obra, vendas, alavancagem         |
+| **Caixa e financiamento** | Conta corrente, compromissada, aluguel de ativo, margem, empréstimo tomado     | Juros sobre saldo                                | Taxa contratada                                       | Vencimento, renovação                                           | Juros, contraparte                                          |
 
 O que muda em relação a hoje:
 
 - **Compromissada é operação de caixa com garantia, não posição no título-lastro.** O lastro que troca todo dia vira atributo da operação. Hoje ele gera ativos de um dia e emendas erradas.
-- **Lastro é ligação no grafo, não outro sistema.** A CCI é um instrumento do molde *fluxo programado*, ligado ao CRI ou ao FIDC que a carrega, com os dados da servicer como fonte. A incorporação é um *ativo real* ligado à participação na SPE, e as unidades são filhas dela.
+- **Lastro é ligação no grafo, não outro sistema.** A CCI é um instrumento do molde _fluxo programado_, ligado ao CRI ou ao FIDC que a carrega, com os dados da servicer como fonte. A incorporação é um _ativo real_ ligado à participação na SPE, e as unidades são filhas dela.
 - **Cota de fundo da casa abre por look-through automático.** A carteira do fundo investido já está no sistema. Para fundo de terceiros, o look-through vem da CDA mensal da CVM, com a data marcada.
 - **Classe nova não exige código novo.** Cripto, crédito de carbono ou precatório entram como categoria nova sobre um molde existente.
 
@@ -149,17 +149,17 @@ O que muda em relação a hoje:
 
 Cada motor é uma função pura com metodologia versionada. Roda por evento (chegou preço, entrou boleta, fechou o dia) ou sob demanda (simulação). Grava o resultado com o identificador da execução. A tela lê o resultado; não recalcula.
 
-| Motor | Responde | Entradas | Observação de desenho |
-| --- | --- | --- | --- |
-| **Posição e valor** | Quanto temos de cada coisa, a quanto, em cada dia | Transações, eventos, preços | Custo médio e custo por lote; marcação pela hierarquia de preços. É a base de todos os outros. |
-| **Cota gerencial** | PL, cota e caixa do fundo antes do administrador | Posição, provisões, taxas, passivo | O *shadow NAV*. É comparado com a cota oficial todo dia, com tolerância em pontos-base. |
-| **Performance** | Quanto rendeu, contra o quê, por quê | Cotas, eventos, fluxos, benchmarks | TWR por classe com amortização e rendimento devolvidos; MWR/TIR para ativo privado; atribuição por mesa, classe e emissor; janela comum com o benchmark. |
-| **Risco de mercado** | Quanto podemos perder | Posição, fatores, curvas, histórico | VaR paramétrico e histórico, stress por cenário, sensibilidades (DV01, delta). Look-through até onde a carteira é conhecida. |
-| **Liquidez** | Pagamos os resgates? | Ativos com prazo de liquidação, passivo programado | Escada de liquidez por dia; o mesmo "caixa de hoje" para todas as telas. |
-| **Crédito** | Qual a perda esperada | Fluxo do papel, garantia, comportamento de pagamento, rating | Rating interno, PDD, LTV de mercado e de venda forçada, estágios de execução. Vale para qualquer instrumento de fluxo programado, não só para CCI. |
-| **Enquadramento** | Estamos dentro das regras? | Posição, cadastro, regras CVM/ANBIMA, regulamento, limites internos | Pré-operação (simula a carteira projetada) e pós-operação (D+0 e D+1). A mesma regra roda nos dois. |
-| **Projeção de caixa** | O que vai entrar e sair | Cronogramas, chamadas de capital, curva de obra, vendas, passivo | Serve a incorporação, o fundo e a gestora. O consolidado soma fluxos mês a mês, nunca métricas. |
-| **Receita da gestora** | Quanto a casa ganha | PL diário, taxas por classe, rebates | Apropriação diária; confere com o que o administrador cobrou. |
+| Motor                  | Responde                                          | Entradas                                                            | Observação de desenho                                                                                                                                    |
+| ---------------------- | ------------------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Posição e valor**    | Quanto temos de cada coisa, a quanto, em cada dia | Transações, eventos, preços                                         | Custo médio e custo por lote; marcação pela hierarquia de preços. É a base de todos os outros.                                                           |
+| **Cota gerencial**     | PL, cota e caixa do fundo antes do administrador  | Posição, provisões, taxas, passivo                                  | O _shadow NAV_. É comparado com a cota oficial todo dia, com tolerância em pontos-base.                                                                  |
+| **Performance**        | Quanto rendeu, contra o quê, por quê              | Cotas, eventos, fluxos, benchmarks                                  | TWR por classe com amortização e rendimento devolvidos; MWR/TIR para ativo privado; atribuição por mesa, classe e emissor; janela comum com o benchmark. |
+| **Risco de mercado**   | Quanto podemos perder                             | Posição, fatores, curvas, histórico                                 | VaR paramétrico e histórico, stress por cenário, sensibilidades (DV01, delta). Look-through até onde a carteira é conhecida.                             |
+| **Liquidez**           | Pagamos os resgates?                              | Ativos com prazo de liquidação, passivo programado                  | Escada de liquidez por dia; o mesmo "caixa de hoje" para todas as telas.                                                                                 |
+| **Crédito**            | Qual a perda esperada                             | Fluxo do papel, garantia, comportamento de pagamento, rating        | Rating interno, PDD, LTV de mercado e de venda forçada, estágios de execução. Vale para qualquer instrumento de fluxo programado, não só para CCI.       |
+| **Enquadramento**      | Estamos dentro das regras?                        | Posição, cadastro, regras CVM/ANBIMA, regulamento, limites internos | Pré-operação (simula a carteira projetada) e pós-operação (D+0 e D+1). A mesma regra roda nos dois.                                                      |
+| **Projeção de caixa**  | O que vai entrar e sair                           | Cronogramas, chamadas de capital, curva de obra, vendas, passivo    | Serve a incorporação, o fundo e a gestora. O consolidado soma fluxos mês a mês, nunca métricas.                                                          |
+| **Receita da gestora** | Quanto a casa ganha                               | PL diário, taxas por classe, rebates                                | Apropriação diária; confere com o que o administrador cobrou.                                                                                            |
 
 Duas regras atravessam todos os motores:
 
@@ -198,13 +198,13 @@ O usuário é profissional e passa o dia na ferramenta. A interface precisa ser 
 
 ### Padrões de tela
 
-| Padrão | Para quê | Elementos |
-| --- | --- | --- |
-| **Página de entidade** | Entender uma coisa | Cabeçalho, números-chave, sete abas, painel lateral de contexto (quem detém, eventos próximos, pendências) |
-| **Lista-grade** | Comparar muitas coisas | Tabela densa com agrupamento, totais por grupo, colunas escolhidas, exportação, linha que abre a entidade |
-| **Caixa de trabalho** | Resolver pendências | Fila por área com prioridade, prazo e SLA; o item abre ao lado, com a ação e o histórico |
-| **Fluxo guiado** | Fazer uma operação com etapas | Passos à esquerda, conteúdo ao centro, validação em tempo real (enquadramento ao digitar a quantidade) |
-| **Painel** | Acompanhar | Poucos números grandes, gráficos com escala honesta, o que mudou desde ontem |
+| Padrão                 | Para quê                      | Elementos                                                                                                  |
+| ---------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| **Página de entidade** | Entender uma coisa            | Cabeçalho, números-chave, sete abas, painel lateral de contexto (quem detém, eventos próximos, pendências) |
+| **Lista-grade**        | Comparar muitas coisas        | Tabela densa com agrupamento, totais por grupo, colunas escolhidas, exportação, linha que abre a entidade  |
+| **Caixa de trabalho**  | Resolver pendências           | Fila por área com prioridade, prazo e SLA; o item abre ao lado, com a ação e o histórico                   |
+| **Fluxo guiado**       | Fazer uma operação com etapas | Passos à esquerda, conteúdo ao centro, validação em tempo real (enquadramento ao digitar a quantidade)     |
+| **Painel**             | Acompanhar                    | Poucos números grandes, gráficos com escala honesta, o que mudou desde ontem                               |
 
 ### Identidade visual
 
@@ -224,14 +224,14 @@ As seis seções macro ficam como estão. Dentro de cada uma, a faixa da seção
 - **Cadastro**, hoje vazia, passa a ser a casa do cadastro mestre.
 - **Operação** passa a se organizar pela cadeia Gestora › Fundo › Ativo, e não por módulo.
 
-| Seção | Grupos e páginas | Abre em |
-| --- | --- | --- |
-| **Dashboard Geral** | Gestora (AUM, receita, captação, por mesa e por gestora) · Mercado (curvas, índices, Focus) · Operação do dia (arquivos recebidos, quebras, cota oficial × gerencial, eventos do dia) | O que mudou desde ontem |
-| **Atividades** | Minhas tarefas · Filas por área · Pendências de dados (quebras, exceções de ingestão, eventos a aprovar) · Solicitações internas e externas · Agenda regulatória | Minhas pendências, por prazo |
-| **Cadastro** | Instrumentos (com moldes e identificadores) · Emissores e grupos econômicos · Pessoas (cotistas, devedores, contrapartes, prestadores, PF e PJ) · Fundos, classes e subclasses · Índices, curvas e calendários · Fontes e correspondências de código | Cadastros com pendência (sem identificador, conflito de fonte) |
-| **Oportunidades** | Funil comercial (Investment Solutions, Fundos Discricionários) · Estruturação e viabilidade de novos produtos · Prospecção de ativos (antes de virar operação) · Investor relations (relatórios a cotistas, portal) | Funil, por etapa |
-| **Operação** | *Carteiras:* Gestora, Fundos, Ativos, Lastros · *Mesas:* crédito, real estate, renda fixa, renda variável e fundos, derivativos, cada uma com suas ferramentas · *Trading:* ideias, esteira, boletas, rateio, comitê · *Controle:* risco, enquadramento, liquidez, performance · *Backoffice:* ingestão, reconciliação, eventos, preços, fechamento do dia, passivo | Mesa do usuário, na lista de ativos |
-| **Gestão** | Usuários, papéis e escopos · Metodologias (versões e aprovações) · Relatórios e BI · Pessoas · Auditoria · Configurações da plataforma | Usuários |
+| Seção               | Grupos e páginas                                                                                                                                                                                                                                                                                                                                                    | Abre em                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| **Dashboard Geral** | Gestora (AUM, receita, captação, por mesa e por gestora) · Mercado (curvas, índices, Focus) · Operação do dia (arquivos recebidos, quebras, cota oficial × gerencial, eventos do dia)                                                                                                                                                                               | O que mudou desde ontem                                        |
+| **Atividades**      | Minhas tarefas · Filas por área · Pendências de dados (quebras, exceções de ingestão, eventos a aprovar) · Solicitações internas e externas · Agenda regulatória                                                                                                                                                                                                    | Minhas pendências, por prazo                                   |
+| **Cadastro**        | Instrumentos (com moldes e identificadores) · Emissores e grupos econômicos · Pessoas (cotistas, devedores, contrapartes, prestadores, PF e PJ) · Fundos, classes e subclasses · Índices, curvas e calendários · Fontes e correspondências de código                                                                                                                | Cadastros com pendência (sem identificador, conflito de fonte) |
+| **Oportunidades**   | Funil comercial (Investment Solutions, Fundos Discricionários) · Estruturação e viabilidade de novos produtos · Prospecção de ativos (antes de virar operação) · Investor relations (relatórios a cotistas, portal)                                                                                                                                                 | Funil, por etapa                                               |
+| **Operação**        | _Carteiras:_ Gestora, Fundos, Ativos, Lastros · _Mesas:_ crédito, real estate, renda fixa, renda variável e fundos, derivativos, cada uma com suas ferramentas · _Trading:_ ideias, esteira, boletas, rateio, comitê · _Controle:_ risco, enquadramento, liquidez, performance · _Backoffice:_ ingestão, reconciliação, eventos, preços, fechamento do dia, passivo | Mesa do usuário, na lista de ativos                            |
+| **Gestão**          | Usuários, papéis e escopos · Metodologias (versões e aprovações) · Relatórios e BI · Pessoas · Auditoria · Configurações da plataforma                                                                                                                                                                                                                              | Usuários                                                       |
 
 Duas regras evitam que a barra volte a inchar:
 
@@ -242,15 +242,15 @@ Duas regras evitam que a barra volte a inchar:
 
 O desenho escolhe o menor número de peças que resolve o problema de uma gestora de médio porte, com espaço para crescer. Ele não copia a infraestrutura de uma BlackRock: copia as **ideias** dela (livro único, cadastro único, risco sobre o mesmo dado).
 
-| Peça | Escolha | Por quê |
-| --- | --- | --- |
-| Banco transacional | PostgreSQL, com tabelas bitemporais (`valid_from/valid_to`, `known_from/known_to`) | Um banco só, maduro, que a equipe já opera. Bitemporalidade se resolve com modelagem, sem produto exótico. |
-| Arquivos | Armazenamento de objetos (S3 ou equivalente), com hash e versionamento | Hoje o PDF e a foto ficam dentro do banco; o arquivo bruto da ingestão precisa ser imutável e barato. |
-| Processamento assíncrono | Fila de tarefas com reexecução e idempotência (pg-boss ou Temporal) | Ingestão, recálculos e relatórios saem da requisição da tela. Hoje uma memória de 43 MB trava o navegador. |
-| Motores de cálculo | TypeScript para regras de negócio e Python para risco e quant (curvas, VaR, otimização), atrás de uma interface única | Cada linguagem onde ela é forte. Os helpers puros de hoje migram quase sem mudança. |
-| Leitura analítica | Tabelas materializadas no Postgres; DuckDB ou ClickHouse quando o histórico passar de dezenas de milhões de linhas | Não adiantar complexidade. O modelo de leitura já nasce separado, e a troca de motor não afeta as telas. |
-| API | Camada de serviço tipada e versionada, com as telas como primeiro cliente | Server actions servem para uma tela; integrações (administrador, portal do cotista, BI) precisam de contrato estável. |
-| Front-end | Next.js, com o design system da casa e uma grade de dados de alto desempenho (virtualizada) | Mantém o conhecimento da equipe; o ganho de UX vem dos padrões de tela, não da troca de framework. |
+| Peça                     | Escolha                                                                                                               | Por quê                                                                                                               |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Banco transacional       | PostgreSQL, com tabelas bitemporais (`valid_from/valid_to`, `known_from/known_to`)                                    | Um banco só, maduro, que a equipe já opera. Bitemporalidade se resolve com modelagem, sem produto exótico.            |
+| Arquivos                 | Armazenamento de objetos (S3 ou equivalente), com hash e versionamento                                                | Hoje o PDF e a foto ficam dentro do banco; o arquivo bruto da ingestão precisa ser imutável e barato.                 |
+| Processamento assíncrono | Fila de tarefas com reexecução e idempotência (pg-boss ou Temporal)                                                   | Ingestão, recálculos e relatórios saem da requisição da tela. Hoje uma memória de 43 MB trava o navegador.            |
+| Motores de cálculo       | TypeScript para regras de negócio e Python para risco e quant (curvas, VaR, otimização), atrás de uma interface única | Cada linguagem onde ela é forte. Os helpers puros de hoje migram quase sem mudança.                                   |
+| Leitura analítica        | Tabelas materializadas no Postgres; DuckDB ou ClickHouse quando o histórico passar de dezenas de milhões de linhas    | Não adiantar complexidade. O modelo de leitura já nasce separado, e a troca de motor não afeta as telas.              |
+| API                      | Camada de serviço tipada e versionada, com as telas como primeiro cliente                                             | Server actions servem para uma tela; integrações (administrador, portal do cotista, BI) precisam de contrato estável. |
+| Front-end                | Next.js, com o design system da casa e uma grade de dados de alto desempenho (virtualizada)                           | Mantém o conhecimento da equipe; o ganho de UX vem dos padrões de tela, não da troca de framework.                    |
 
 ### Segurança e controle
 
@@ -293,13 +293,13 @@ Trocar fundação com o prédio em uso custa mais que construir ao lado. O AGENT
 
 ### O que trazer, e como
 
-| Trazer | Como entra no sistema novo |
-| --- | --- |
-| As regras aprendidas no dado real (AGENTS.md §11 a §28) | Viram casos de teste da ingestão e dos motores, cada um com o arquivo que o provocou |
-| Os arquivos brutos (XMLs, memórias de cálculo, export do painel de CCIs, planilhas de projeto) | São reingeridos pelo pipeline novo; nenhuma tabela é copiada |
-| O que foi lançado à mão (fichas, análise e rating das CCIs, eventos de cota, operações da esteira, mapeamentos da memória, cadastro de ativos) | Exportado como entrada manual com autor, data e a proveniência "sistema anterior" |
-| Funções puras e testadas (ajuste de cota por eventos, rating e PDD, projeção e consolidação do PE, enquadramento, liquidez) | Portadas uma a uma, com revisão e com os testes junto. A que não tem teste não vem |
-| Os leitores de arquivo (parser ANBIMA, leitor da memória, conversor do painel) | Viram adaptadores da ingestão; o que neles é regra de negócio sai para a camada de validação |
+| Trazer                                                                                                                                         | Como entra no sistema novo                                                                   |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| As regras aprendidas no dado real (AGENTS.md §11 a §28)                                                                                        | Viram casos de teste da ingestão e dos motores, cada um com o arquivo que o provocou         |
+| Os arquivos brutos (XMLs, memórias de cálculo, export do painel de CCIs, planilhas de projeto)                                                 | São reingeridos pelo pipeline novo; nenhuma tabela é copiada                                 |
+| O que foi lançado à mão (fichas, análise e rating das CCIs, eventos de cota, operações da esteira, mapeamentos da memória, cadastro de ativos) | Exportado como entrada manual com autor, data e a proveniência "sistema anterior"            |
+| Funções puras e testadas (ajuste de cota por eventos, rating e PDD, projeção e consolidação do PE, enquadramento, liquidez)                    | Portadas uma a uma, com revisão e com os testes junto. A que não tem teste não vem           |
+| Os leitores de arquivo (parser ANBIMA, leitor da memória, conversor do painel)                                                                 | Viram adaptadores da ingestão; o que neles é regra de negócio sai para a camada de validação |
 
 **O que fica para trás:**
 
@@ -316,8 +316,8 @@ Trocar fundação com o prédio em uso custa mais que construir ao lado. O AGENT
    - Repositório a partir do HighSDK, com CI rodando lint e testes.
    - ADRs das decisões estruturais: livro de transações, bitemporalidade e o mapa entre as seis seções da barra e os domínios do código. O HighSDK tem quatro domínios, e Operação precisa ser um quinto, registrado.
    - O `DESIGN.md` e uma vitrine dos componentes base (botão, campo, tabela de dados, cartão de números, selo de estado do dado, barra lateral, faixa da seção, busca), antes de qualquer tela.
-2. **Semanas 3 a 6 — fatia vertical num fundo.** Um fundo de classe única, com XML regular, atravessa tudo: cadastro mestre, ingestão do XML como ABOR, posição de leitura, página do fundo (Panorama e Carteira) e fila de exceções. *Pronto quando* o PL bate com o sistema atual em todos os dias do período e cada número abre a própria origem.
-3. **Semanas 7 a 10 — livro e eventos no mesmo fundo.** Saldo inicial na data de corte, boletas a partir dela, eventos de cota, cota gerencial contra a oficial. *Pronto quando* a cota gerencial fica dentro da tolerância por 20 dias úteis seguidos.
+2. **Semanas 3 a 6 — fatia vertical num fundo.** Um fundo de classe única, com XML regular, atravessa tudo: cadastro mestre, ingestão do XML como ABOR, posição de leitura, página do fundo (Panorama e Carteira) e fila de exceções. _Pronto quando_ o PL bate com o sistema atual em todos os dias do período e cada número abre a própria origem.
+3. **Semanas 7 a 10 — livro e eventos no mesmo fundo.** Saldo inicial na data de corte, boletas a partir dela, eventos de cota, cota gerencial contra a oficial. _Pronto quando_ a cota gerencial fica dentro da tolerância por 20 dias úteis seguidos.
 4. **Semanas 11 a 13 — conjunto-ouro e o segundo caso difícil.**
    - Os números que o sistema atual levou meses para acertar viram testes de aceitação: B2C com +20,2% no período depois das amortizações; BTowers com 39,5% depois do grupamento; HGI CI FII com +83,5% com os rendimentos; R$ 467,8 mi de ativos em setembro/2026; pico de capital do Palme Book de R$ 52,6 mi.
    - Depois, entra um fundo de várias classes (FII HIGH) e um ativo de crédito com lastro.
@@ -337,16 +337,16 @@ Depois dos noventa dias, a ordem segue a tabela de Migração abaixo, agora como
 
 Não há virada de uma noite. O sistema novo cresce ao lado do atual, domínio por domínio, e cada etapa entrega valor sozinha. Os helpers puros e testados de hoje (consolidação, eventos de cota, crédito, enquadramento, projeção) são reaproveitados. As regras do AGENTS.md viram a primeira bateria de validações da ingestão.
 
-| Etapa | Entrega | Pronto quando | Aproveita do atual |
-| --- | --- | --- | --- |
-| 1. Ingestão com arquivo bruto | Toda fonte entra pelo pipeline; arquivo guardado; exceções em fila | O XML que falha vira item na fila de Backoffice, não um erro na tela | Parser ANBIMA, leitor da memória, conversor do painel de CCIs |
-| 2. Cadastro mestre completo | Instrumento, emissor, pessoa, fundo e classe com correspondência de códigos e precedência por campo | Nenhuma posição sem instrumento; nenhum "FIDC HIGH" ambíguo | Cadastro de ativos da fase 1 (414 ativos) |
-| 3. Eventos e preços | Calendário de eventos com fonte e aprovação; hierarquia de preços | Amortização e rendimento chegam da fonte, não da planilha | Eventos de cota, séries de índices, Focus |
-| 4. Livro de transações | Boletas e passivo lançados; saldo inicial por fundo na data de corte; posição calculada | IBOR e carteira do administrador batem em 95% das linhas por 20 dias seguidos | Esteira (vira a origem da boleta), resgates programados, cotistas |
-| 5. Reconciliação e cota gerencial | Quebras linha a linha; shadow NAV | A diferença de cota fica dentro da tolerância, ou a quebra está aberta e tem dono | Validações do XML, fechamento do dia |
-| 6. Grafo e lastros | Ligações com percentual; CCIs, SPEs e unidades como lastro | A PDD das CCIs aparece no fundo; o book de PE é um portfólio | Motor de rating/PDD, projeções do PE, organograma |
-| 7. Motores e catálogo de métricas | Execuções versionadas; uma definição por número | Nenhuma tela calcula; todas leem resultado | Performance, risco, liquidez, enquadramento |
-| 8. Telas novas por seção | Página de entidade, listas-grade, caixas de trabalho, data global | Cada seção da barra migrada e a antiga desligada | Faixa da seção, página do ativo, filas |
+| Etapa                             | Entrega                                                                                             | Pronto quando                                                                     | Aproveita do atual                                                |
+| --------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| 1. Ingestão com arquivo bruto     | Toda fonte entra pelo pipeline; arquivo guardado; exceções em fila                                  | O XML que falha vira item na fila de Backoffice, não um erro na tela              | Parser ANBIMA, leitor da memória, conversor do painel de CCIs     |
+| 2. Cadastro mestre completo       | Instrumento, emissor, pessoa, fundo e classe com correspondência de códigos e precedência por campo | Nenhuma posição sem instrumento; nenhum "FIDC HIGH" ambíguo                       | Cadastro de ativos da fase 1 (414 ativos)                         |
+| 3. Eventos e preços               | Calendário de eventos com fonte e aprovação; hierarquia de preços                                   | Amortização e rendimento chegam da fonte, não da planilha                         | Eventos de cota, séries de índices, Focus                         |
+| 4. Livro de transações            | Boletas e passivo lançados; saldo inicial por fundo na data de corte; posição calculada             | IBOR e carteira do administrador batem em 95% das linhas por 20 dias seguidos     | Esteira (vira a origem da boleta), resgates programados, cotistas |
+| 5. Reconciliação e cota gerencial | Quebras linha a linha; shadow NAV                                                                   | A diferença de cota fica dentro da tolerância, ou a quebra está aberta e tem dono | Validações do XML, fechamento do dia                              |
+| 6. Grafo e lastros                | Ligações com percentual; CCIs, SPEs e unidades como lastro                                          | A PDD das CCIs aparece no fundo; o book de PE é um portfólio                      | Motor de rating/PDD, projeções do PE, organograma                 |
+| 7. Motores e catálogo de métricas | Execuções versionadas; uma definição por número                                                     | Nenhuma tela calcula; todas leem resultado                                        | Performance, risco, liquidez, enquadramento                       |
+| 8. Telas novas por seção          | Página de entidade, listas-grade, caixas de trabalho, data global                                   | Cada seção da barra migrada e a antiga desligada                                  | Faixa da seção, página do ativo, filas                            |
 
 A etapa 4 é a que muda o jogo, e também a mais cara: exige que a mesa e o backoffice lancem boletas e passivo no sistema. Sem isso, a plataforma continua sendo um leitor de fotos com um bom cadastro, e os problemas da seção de diagnóstico voltam.
 
@@ -354,13 +354,13 @@ A etapa 4 é a que muda o jogo, e também a mais cara: exige que a mesa e o back
 
 ### Riscos
 
-| Risco | Por que importa | Mitigação |
-| --- | --- | --- |
-| A mesa não lança a boleta | Sem boleta não há IBOR, e o sistema volta a deduzir da foto | A boleta nasce da esteira, que a mesa já usa; importação da nota de corretagem e do arquivo da CETIP para não redigitar |
-| Histórico não reconstruível | Antes da data de corte, só há fotos | Saldo inicial marcado como reconstrução; o passado continua consultável, sem fingir que é livro |
-| Bitemporalidade complica consultas | Toda leitura precisa de duas datas | Funções de leitura prontas ("vigente em X, conhecido em Y") e tabelas de leitura do "agora" |
-| Escopo cresce mais rápido que a equipe | Plataforma multiativos é grande | A ordem da migração é por valor; classe de ativo sem posição na casa não ganha motor antes de ter posição |
-| Dependência de fontes externas | Administrador, B3 e CVM mudam leiaute e atrasam | Adaptador por fonte com testes de contrato; arquivo bruto guardado para reprocessar |
+| Risco                                  | Por que importa                                             | Mitigação                                                                                                               |
+| -------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| A mesa não lança a boleta              | Sem boleta não há IBOR, e o sistema volta a deduzir da foto | A boleta nasce da esteira, que a mesa já usa; importação da nota de corretagem e do arquivo da CETIP para não redigitar |
+| Histórico não reconstruível            | Antes da data de corte, só há fotos                         | Saldo inicial marcado como reconstrução; o passado continua consultável, sem fingir que é livro                         |
+| Bitemporalidade complica consultas     | Toda leitura precisa de duas datas                          | Funções de leitura prontas ("vigente em X, conhecido em Y") e tabelas de leitura do "agora"                             |
+| Escopo cresce mais rápido que a equipe | Plataforma multiativos é grande                             | A ordem da migração é por valor; classe de ativo sem posição na casa não ganha motor antes de ter posição               |
+| Dependência de fontes externas         | Administrador, B3 e CVM mudam leiaute e atrasam             | Adaptador por fonte com testes de contrato; arquivo bruto guardado para reprocessar                                     |
 
 ### Decisões em aberto
 
@@ -370,4 +370,4 @@ A etapa 4 é a que muda o jogo, e também a mais cara: exige que a mesa e o back
 - [ ] **Escopo de dados por pessoa.** A mesa vê todos os fundos, ou só os que opera?
 - [ ] **Python para risco desde o início**, ou só quando o VaR histórico entrar.
 - [ ] **Portal do cotista** dentro da plataforma, ou separado, consumindo a API.
-- [ ] **Quem é dono do cadastro mestre.** Backoffice, dados ou cada mesa no seu molde.
+- [x] **Quem é dono do cadastro mestre.** Decidido em 04/11/2026 (Nathan Farinha): o **backoffice**. As pendências do cadastro (cota sem CNPJ, emissor sem nome, união a decidir, taxas a confirmar e as demais) caem numa fila só, a do backoffice.

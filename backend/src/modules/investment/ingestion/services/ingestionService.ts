@@ -1,0 +1,273 @@
+import type { AsOf } from '@shared/database/bitemporal';
+import { AppError } from '@shared/errors';
+import {
+  rawFileKey,
+  rawFileStore,
+  sha256Hex,
+  type RawFileStore,
+} from '@shared/storage/rawFileStore';
+
+import * as repository from '../repositories/ingestionRepository';
+import { loadRegistrySnapshot } from '../repositories/registryReadRepository';
+import type { AnbimaFundBlock } from '../types/anbima.types';
+import type { IngestionFinding } from '../types/finding.types';
+import { decodeAnbimaFile } from '../utils/anbima/decode';
+import { ANBIMA_LAYOUT, ANBIMA_SOURCE, PARSER_VERSION } from '../utils/anbima/layout';
+import { parseAnbimaFile, type ParsedFund } from '../utils/anbima/parser';
+import {
+  buildPositionDraft,
+  type PositionDraft,
+  type RegistrySnapshot,
+} from '../utils/positionDraft';
+
+/**
+ * O pipeline do XML ANBIMA (ADR 0007): receber → guardar o bruto com hash → ler com o leitor
+ * versionado → normalizar → conferir → casar com o cadastro → gravar a carteira do
+ * administrador (ABOR).
+ *
+ * - O mesmo arquivo (mesmo hash) não é lido de novo: devolve a execução que já existe.
+ * - O que não fecha fica gravado como achado, na execução ou na carteira, e vira pendência;
+ *   nunca é erro na tela nem dado descartado.
+ * - Reprocessar é ler de novo o mesmo bruto, com o leitor e o cadastro de agora.
+ *
+ * Por ora roda dentro da requisição: a fila assíncrona (ADR 0007) entra quando a
+ * infraestrutura de filas existir.
+ */
+
+export interface IngestionDeps {
+  store: RawFileStore;
+  repo: Pick<
+    typeof repository,
+    'findFileBySha' | 'findFileById' | 'createFile' | 'createRun' | 'finishRun' | 'savePositions'
+  >;
+  loadRegistry: (asOf: AsOf) => Promise<RegistrySnapshot>;
+  now: () => Date;
+}
+
+const defaultDeps: IngestionDeps = {
+  store: rawFileStore,
+  repo: repository,
+  loadRegistry: loadRegistrySnapshot,
+  now: () => new Date(),
+};
+
+export interface PositionSummary {
+  fundIndex: number;
+  fundCnpj: string;
+  headerIsin: string | null;
+  positionDate: string;
+  status: 'publicada' | 'pendente';
+  classMatch: string;
+  reconciled: boolean;
+  lines: number;
+  findings: IngestionFinding[];
+}
+
+export interface IngestionSummary {
+  fileId: string;
+  sha256: string;
+  /** O mesmo conteúdo já tinha sido recebido: nada foi lido de novo. */
+  duplicate: boolean;
+  runId: string | null;
+  runStatus: string | null;
+  /** Achados do arquivo inteiro (leiaute, `<fundo>` sem header). */
+  fileFindings: IngestionFinding[];
+  positions: PositionSummary[];
+  /** Versões anteriores do mesmo dia cujo conhecimento foi fechado. */
+  superseded: number;
+}
+
+const summarize = (draft: PositionDraft): PositionSummary => ({
+  fundIndex: draft.fundIndex,
+  fundCnpj: draft.fundCnpj,
+  headerIsin: draft.headerIsin,
+  positionDate: draft.positionDate,
+  status: draft.status,
+  classMatch: draft.classMatch,
+  reconciled: draft.reconciled,
+  lines: draft.lines.length,
+  findings: draft.findings,
+});
+
+async function runPipeline(
+  file: { id: string; sha256: string },
+  bytes: Buffer,
+  trigger: 'envio' | 'reprocessamento',
+  userId: string | null,
+  deps: IngestionDeps,
+): Promise<IngestionSummary> {
+  const run = await deps.repo.createRun({
+    fileId: file.id,
+    layout: ANBIMA_LAYOUT,
+    parserVersion: PARSER_VERSION,
+    trigger,
+    requestedBy: userId,
+  });
+  const base = { fileId: file.id, sha256: file.sha256, duplicate: false, runId: run.id };
+
+  try {
+    const parsed = parseAnbimaFile(decodeAnbimaFile(bytes));
+    if (parsed.status === 'recusado') {
+      await deps.repo.finishRun(run.id, {
+        status: 'REFUSED',
+        generator: parsed.generator,
+        findings: parsed.findings,
+      });
+      return {
+        ...base,
+        runStatus: 'REFUSED',
+        fileFindings: parsed.findings,
+        positions: [],
+        superseded: 0,
+      };
+    }
+
+    const now = deps.now();
+    const registry = await deps.loadRegistry({ validAt: now, knownAt: now });
+    const readable = parsed.funds.filter(
+      (fund): fund is ParsedFund & { block: AnbimaFundBlock } => fund.block !== null,
+    );
+    // `<fundo>` sem header utilizável não vira carteira: os achados dele ficam na execução.
+    const fileFindings = parsed.funds
+      .filter((fund) => fund.block === null)
+      .flatMap((fund) => fund.findings);
+    const drafts = readable.map((fund) => buildPositionDraft(fund, registry));
+
+    const { superseded } = await deps.repo.savePositions({
+      runId: run.id,
+      drafts,
+      now,
+      recordedBy: userId,
+      generator: parsed.generator,
+      fileFindings,
+    });
+    return {
+      ...base,
+      runStatus: 'DONE',
+      fileFindings,
+      positions: drafts.map(summarize),
+      superseded,
+    };
+  } catch (error) {
+    const finding: IngestionFinding = {
+      code: 'falha_tecnica',
+      severity: 'erro',
+      path: '/',
+      message:
+        'A execução falhou por um problema técnico; o arquivo bruto está guardado e pode ser reprocessado.',
+    };
+    await deps.repo.finishRun(run.id, { status: 'FAILED', generator: null, findings: [finding] });
+    throw error;
+  }
+}
+
+/** Recebe um arquivo enviado: guarda o bruto e roda o pipeline, salvo se já foi recebido. */
+export async function receiveAnbimaFile(
+  input: { bytes: Buffer; originalName: string; contentType: string; userId: string | null },
+  deps: IngestionDeps = defaultDeps,
+): Promise<IngestionSummary> {
+  if (input.bytes.length === 0) {
+    throw new AppError('O arquivo está vazio.', 400, { code: 'ARQUIVO_VAZIO' });
+  }
+  const sha256 = sha256Hex(input.bytes);
+  const existing = await deps.repo.findFileBySha(sha256);
+  if (existing) {
+    const [lastRun] = existing.runs;
+    return {
+      fileId: existing.id,
+      sha256,
+      duplicate: true,
+      runId: lastRun?.id ?? null,
+      runStatus: lastRun?.status ?? null,
+      fileFindings: [],
+      positions: [],
+      superseded: 0,
+    };
+  }
+
+  const storageKey = rawFileKey(ANBIMA_SOURCE, sha256);
+  await deps.store.put({ key: storageKey, bytes: input.bytes, contentType: input.contentType });
+  const file = await deps.repo.createFile({
+    source: ANBIMA_SOURCE,
+    sha256,
+    sizeBytes: input.bytes.length,
+    originalName: input.originalName,
+    contentType: input.contentType,
+    storageKey,
+    receivedBy: input.userId,
+  });
+  return runPipeline(file, input.bytes, 'envio', input.userId, deps);
+}
+
+export interface IngestionPreview {
+  sha256: string;
+  sizeBytes: number;
+  /** O mesmo conteúdo já foi recebido: confirmar não lê de novo. */
+  alreadyReceived: { fileId: string; originalName: string } | null;
+  status: 'lido' | 'recusado';
+  generator: string | null;
+  fileFindings: IngestionFinding[];
+  positions: PositionSummary[];
+}
+
+/**
+ * Prévia do fluxo "Enviar arquivo": lê e casa com o cadastro, sem guardar nada. O que a
+ * pessoa vê aqui é o que a execução gravaria se o arquivo fosse confirmado agora.
+ */
+export async function previewAnbimaFile(
+  bytes: Buffer,
+  deps: IngestionDeps = defaultDeps,
+): Promise<IngestionPreview> {
+  if (bytes.length === 0) {
+    throw new AppError('O arquivo está vazio.', 400, { code: 'ARQUIVO_VAZIO' });
+  }
+  const sha256 = sha256Hex(bytes);
+  const existing = await deps.repo.findFileBySha(sha256);
+  const base = {
+    sha256,
+    sizeBytes: bytes.length,
+    alreadyReceived: existing ? { fileId: existing.id, originalName: existing.originalName } : null,
+  };
+
+  const parsed = parseAnbimaFile(decodeAnbimaFile(bytes));
+  if (parsed.status === 'recusado') {
+    return {
+      ...base,
+      status: 'recusado',
+      generator: parsed.generator,
+      fileFindings: parsed.findings,
+      positions: [],
+    };
+  }
+  const now = deps.now();
+  const registry = await deps.loadRegistry({ validAt: now, knownAt: now });
+  const drafts = parsed.funds
+    .filter((fund): fund is ParsedFund & { block: AnbimaFundBlock } => fund.block !== null)
+    .map((fund) => buildPositionDraft(fund, registry));
+  return {
+    ...base,
+    status: 'lido',
+    generator: parsed.generator,
+    fileFindings: parsed.funds.filter((fund) => fund.block === null).flatMap((f) => f.findings),
+    positions: drafts.map(summarize),
+  };
+}
+
+/** Lê de novo um bruto já guardado (depois de corrigir o cadastro ou o leitor). */
+export async function reprocessFile(
+  fileId: string,
+  userId: string | null,
+  deps: IngestionDeps = defaultDeps,
+): Promise<IngestionSummary> {
+  const file = await deps.repo.findFileById(fileId);
+  if (!file) {
+    throw new AppError('Arquivo não encontrado.', 404, { code: 'ARQUIVO_NAO_ENCONTRADO' });
+  }
+  const bytes = await deps.store.get(file.storageKey);
+  if (sha256Hex(bytes) !== file.sha256) {
+    throw new AppError('O arquivo bruto guardado não confere com o hash registrado.', 500, {
+      code: 'BRUTO_DIVERGENTE',
+    });
+  }
+  return runPipeline(file, bytes, 'reprocessamento', userId, deps);
+}

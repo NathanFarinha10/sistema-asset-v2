@@ -1,0 +1,31 @@
+﻿// Trecho de components/carteira-upload-dialog.tsx (linhas 54-82): leitura do arquivo no navegador.
+
+  async function handleFiles(files: FileList | null) {
+    if (!files || files.length === 0) return;
+    setRunning(true);
+    const list = Array.from(files);
+    setOutcomes(list.map((f) => ({ file: f.name, status: "running" as const })));
+
+    const results: FileOutcome[] = [];
+    for (const file of list) {
+      try {
+        const buf = await file.arrayBuffer();
+        // Os XML ANBIMA são ISO-8859-1 — decodificamos os bytes explicitamente
+        // para preservar acentuação de nomes de fundos/emissores.
+        const xml = new TextDecoder("iso-8859-1").decode(buf);
+        const res = await importPositionXml({ xml, sourceFile: file.name });
+        results.push({ file: file.name, status: "ok", results: res });
+      } catch (e) {
+        results.push({ file: file.name, status: "error", error: errorMessage(e) || "Falha ao importar" });
+      }
+      setOutcomes([...results, ...list.slice(results.length).map((f) => ({ file: f.name, status: "running" as const }))]);
+    }
+
+    setRunning(false);
+    const okCount = results.filter((r) => r.status === "ok").length;
+    const errCount = results.length - okCount;
+    if (okCount) qc.invalidateQueries({ queryKey: ["portfolio"] });
+    if (errCount === 0) toast.success(`${okCount} carteira(s) importada(s).`);
+    else if (okCount === 0) toast.error(`Falha ao importar ${errCount} arquivo(s).`);
+    else toast.warning(`${okCount} importada(s), ${errCount} com erro.`);
+  }

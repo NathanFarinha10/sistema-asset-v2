@@ -133,6 +133,20 @@ if (!FRONTEND_URL) {
 
 const frontendUrl = FRONTEND_URL.replace(/\/+$/, '');
 
+/**
+ * Onde fica o arquivo bruto da ingestão (ADR 0007): `azure` (o container do Blob Storage)
+ * ou `local` (uma pasta, só no desenvolvimento). Em produção é sempre `azure`.
+ */
+const RAW_FILES_STORAGE = process.env.RAW_FILES_STORAGE ?? 'local';
+if (RAW_FILES_STORAGE !== 'local' && RAW_FILES_STORAGE !== 'azure') {
+  throw new Error('[Config] RAW_FILES_STORAGE must be "local" or "azure"');
+}
+if (RAW_FILES_STORAGE === 'local' && process.env.NODE_ENV === 'production') {
+  throw new Error('[Config] RAW_FILES_STORAGE=local é proibido com NODE_ENV=production');
+}
+const rawFilesStorage: 'local' | 'azure' = RAW_FILES_STORAGE;
+const rawFilesDir = process.env.RAW_FILES_DIR ?? '.raw-files';
+
 const corsOrigins = CORS_ORIGIN
   ? CORS_ORIGIN.split(',')
       .map((origin) => origin.trim())
@@ -167,4 +181,6 @@ export const env = {
   azureClientSecret: AZURE_CLIENT_SECRET,
   apiPublicUrl,
   frontendUrl,
+  rawFilesStorage,
+  rawFilesDir,
 };

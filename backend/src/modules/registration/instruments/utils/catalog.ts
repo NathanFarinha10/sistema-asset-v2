@@ -1,6 +1,6 @@
 import type { InstrumentSnapshot } from '../repositories/instrumentRepository';
 
-import { foldLabel } from './identifiers';
+import { foldLabel } from '@shared/domain/identity';
 
 /**
  * Qualidade do cadastro (arquitetura de páginas › Cadastro: a seção abre em "com pendência").

@@ -23,3 +23,23 @@ Módulos previstos (ADR 0006). Cada um nasce pelo protocolo de migração (`docs
 | `closing`        | Fechamento do dia                                     | Backoffice › Fechamento do dia   |
 
 Os motores de cálculo são funções puras, com metodologia versionada e execução gravada (ADR 0008). Especialidade (CCI, incorporação, derivativo) estende estes módulos, nunca cria um núcleo paralelo.
+
+## Estado
+
+- `ingestion`: o pipeline do XML ANBIMA 4.01 existe, com API (`/investment/ingestion`) e a tela Operação › Backoffice › Ingestão
+  (pacote `docs/migracao/pacotes/ingestao-xml-anbima.md`). Ele:
+  - guarda o bruto pelo hash;
+  - lê com o leitor versionado (`utils/anbima/`);
+  - faz as cinco conferências;
+  - casa fundo, classe e linhas com o cadastro;
+  - grava a carteira do administrador (ABOR), bitemporal por classe e dia.
+
+  Para carregar XMLs no banco local:
+
+  ```bash
+  npm run investment:ingest-xml -- <arquivo.xml | pasta>
+  ```
+
+  O bruto vai para `RAW_FILES_DIR` (`.raw-files/`, fora do git) ou para o Azure
+  (`RAW_FILES_STORAGE=azure`). Os achados ficam na execução e na carteira; gravá-los na
+  fila de pendências espera o pacote das filas.

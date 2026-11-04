@@ -1,0 +1,140 @@
+/**
+ * Exporta o resumo de todos os XMLs ANBIMA já lidos, para conferir a carga da
+ * ingestão na plataforma nova (pacote de migração "ingestão do XML"). SÓ LEITURA.
+ *
+ *   npx tsx --env-file=.env scripts/exportar-xml-plataforma.ts <pasta-de-saída>
+ *
+ * Gera, na pasta:
+ *   xml-resumo.csv / .json   uma linha por fundo × classe × data (só origin = xml):
+ *                            cabeçalho do arquivo (PL, cota, quantidade, ativos, a
+ *                            receber, a pagar), número de linhas e soma por bloco,
+ *                            soma das provisões por sentido, as três conferências
+ *                            recalculadas e o que o sistema anterior marcou
+ *   xml-provisoes.csv        provisões por arquivo (código, sentido, data, valor)
+ *   xml-resumo-fundos.json   por fundo × classe: período, arquivos, administrador,
+ *                            gerador, falhas de cada conferência
+ *
+ * As conferências são recalculadas sem as cotas em trânsito (`vlcotasemitir`,
+ * `vlcotasresgatar`), que o sistema anterior lê mas não grava. Por isso
+ * `pl_fecha` pode dar falso em dia que o sistema marcou conciliado.
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { prisma } from "@/lib/prisma";
+
+const BLOCOS = ["titpublico", "titprivado", "acoes", "opcoes", "cotas", "caixa", "imoveis"] as const;
+const tol = (v: number) => Math.max(1, Math.abs(v) * 0.0005);
+const r2 = (v: number) => Math.round(v * 100) / 100;
+const csv = (rows: Record<string, unknown>[]) => {
+  const cols = Object.keys(rows[0] ?? {});
+  const cel = (v: unknown) => (v == null ? "" : /[;"\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+  return [cols.join(";"), ...rows.map((r) => cols.map((c) => cel(r[c])).join(";"))].join("\n");
+};
+
+async function main() {
+  const pasta = process.argv[2];
+  if (!pasta) throw new Error("Informe a pasta de saída.");
+  mkdirSync(pasta, { recursive: true });
+
+  const snaps = await prisma.portfolioSnapshot.findMany({
+    where: { origin: "xml" },
+    orderBy: [{ fundCnpj: "asc" }, { classKey: "asc" }, { positionDate: "asc" }],
+    select: {
+      id: true, fundCnpj: true, fundName: true, classKey: true, isin: true, positionDate: true, fundTypeCode: true,
+      adminName: true, adminCnpj: true, generator: true, sourceFile: true,
+      quotaValue: true, quotaQuantity: true, netWorth: true, assetsValue: true, receivableValue: true, payableValue: true,
+      despesas: true, reconciled: true, validated: true, createdAt: true, updatedAt: true,
+    },
+  });
+  const blocos = await prisma.$queryRawUnsafe<{ snapshot_id: string; asset_class: string; n: bigint; soma: string }[]>(
+    `select snapshot_id, asset_class, count(*) n, sum(market_value)::text soma from portfolio_positions
+     where snapshot_id in (select id from portfolio_snapshots where origin='xml') group by 1,2`);
+  const provs = await prisma.portfolioProvision.findMany({
+    where: { snapshot: { origin: "xml" } },
+    orderBy: [{ snapshotId: "asc" }, { position: "asc" }],
+    select: { snapshotId: true, code: true, creditDebit: true, date: true, value: true },
+  });
+
+  const blocoDe = new Map<string, Map<string, { n: number; soma: number }>>();
+  for (const b of blocos) {
+    const m = blocoDe.get(b.snapshot_id) ?? new Map();
+    m.set(b.asset_class, { n: Number(b.n), soma: Number(b.soma) });
+    blocoDe.set(b.snapshot_id, m);
+  }
+  const provDe = new Map<string, { c: number; d: number; n: number }>();
+  for (const p of provs) {
+    const t = provDe.get(p.snapshotId) ?? { c: 0, d: 0, n: 0 };
+    t.n++;
+    if (p.creditDebit === "C") t.c += Number(p.value);
+    if (p.creditDebit === "D") t.d += Number(p.value);
+    provDe.set(p.snapshotId, t);
+  }
+
+  const linhas = snaps.map((s) => {
+    const pl = Number(s.netWorth ?? 0), cota = Number(s.quotaValue ?? 0), qtd = Number(s.quotaQuantity ?? 0);
+    const ativos = Number(s.assetsValue ?? 0), receber = Number(s.receivableValue ?? 0), pagar = Number(s.payableValue ?? 0);
+    const b = blocoDe.get(s.id) ?? new Map();
+    const somaLinhas = [...b.values()].reduce((x, v) => x + v.soma, 0);
+    const p = provDe.get(s.id) ?? { c: 0, d: 0, n: 0 };
+    const row: Record<string, unknown> = {
+      fundo_cnpj: s.fundCnpj, classe: s.classKey, isin_header: s.isin, data: s.positionDate.toISOString().slice(0, 10),
+      nome_no_arquivo: s.fundName, tipo_fundo: s.fundTypeCode, administrador: s.adminName, administrador_cnpj: s.adminCnpj,
+      gerador: s.generator, arquivo: s.sourceFile,
+      pl, cota, quantidade: qtd, ativos, receber, pagar,
+      linhas: [...b.values()].reduce((x, v) => x + v.n, 0),
+    };
+    for (const k of BLOCOS) {
+      row[`n_${k}`] = b.get(k)?.n ?? 0;
+      row[`soma_${k}`] = r2(b.get(k)?.soma ?? 0);
+    }
+    Object.assign(row, {
+      soma_linhas: r2(somaLinhas), provisoes: p.n, provisoes_c: r2(p.c), provisoes_d: r2(p.d),
+      tem_bloco_despesas: s.despesas != null && JSON.stringify(s.despesas) !== "null",
+      dif_pl_cota: r2(pl - cota * qtd), pl_cota_fecha: Math.abs(pl - cota * qtd) <= tol(pl),
+      dif_pl_ativos: r2(pl - (ativos + receber - pagar)), pl_fecha_sem_transito: Math.abs(pl - (ativos + receber - pagar)) <= tol(pl),
+      dif_ativos_linhas: r2(ativos - somaLinhas), linhas_fecham: Math.abs(ativos - somaLinhas) <= tol(ativos),
+      dif_receber_prov: r2(receber - p.c), dif_pagar_prov: r2(pagar - p.d),
+      conciliada_no_sistema_anterior: s.reconciled, validada_no_sistema_anterior: s.validated,
+      substituida: s.updatedAt.getTime() - s.createdAt.getTime() > 5 * 60_000,
+    });
+    return row;
+  });
+
+  const porClasse = new Map<string, Record<string, unknown> & { _l: typeof linhas }>();
+  for (const l of linhas) {
+    const k = `${l.fundo_cnpj}|${l.classe}`;
+    const c = porClasse.get(k) ?? { fundo_cnpj: l.fundo_cnpj, classe: l.classe, _l: [] };
+    c._l.push(l);
+    porClasse.set(k, c);
+  }
+  const resumoFundos = [...porClasse.values()].map(({ _l, ...c }) => ({
+    ...c,
+    nomes_no_arquivo: [...new Set(_l.map((l) => l.nome_no_arquivo))],
+    administradores: [...new Set(_l.map((l) => l.administrador))],
+    geradores: [...new Set(_l.map((l) => l.gerador ?? "(sem comentário)"))],
+    tipos_fundo: [...new Set(_l.map((l) => l.tipo_fundo))],
+    arquivos: _l.length, desde: _l[0].data, ate: _l.at(-1)!.data,
+    linhas_media: r2(_l.reduce((s, l) => s + (l.linhas as number), 0) / _l.length),
+    falhas_pl_cota: _l.filter((l) => !l.pl_cota_fecha).length,
+    falhas_pl_ativos_sem_transito: _l.filter((l) => !l.pl_fecha_sem_transito).length,
+    falhas_linhas: _l.filter((l) => !l.linhas_fecham).length,
+    nao_conciliadas_no_sistema_anterior: _l.filter((l) => !l.conciliada_no_sistema_anterior).length,
+    sem_bloco_despesas: _l.filter((l) => !l.tem_bloco_despesas).length,
+    substituidas: _l.filter((l) => l.substituida).length,
+    ultimo: { data: _l.at(-1)!.data, pl: _l.at(-1)!.pl, cota: _l.at(-1)!.cota, quantidade: _l.at(-1)!.quantidade, linhas: _l.at(-1)!.linhas },
+  }));
+
+  writeFileSync(join(pasta, "xml-resumo.json"), JSON.stringify(linhas, null, 1));
+  writeFileSync(join(pasta, "xml-resumo.csv"), "﻿" + csv(linhas));
+  writeFileSync(join(pasta, "xml-resumo-fundos.json"), JSON.stringify(resumoFundos, null, 2));
+  const dataDe = new Map(snaps.map((s) => [s.id, s]));
+  writeFileSync(join(pasta, "xml-provisoes.csv"), "﻿" + csv(provs.map((p) => {
+    const s = dataDe.get(p.snapshotId)!;
+    return {
+      fundo_cnpj: s.fundCnpj, classe: s.classKey, data: s.positionDate.toISOString().slice(0, 10), administrador: s.adminName,
+      codprov: p.code, credeb: p.creditDebit, dt: p.date?.toISOString().slice(0, 10) ?? null, valor: Number(p.value),
+    };
+  })));
+  console.log(JSON.stringify({ arquivos: linhas.length, classes: resumoFundos.length, provisoes: provs.length }));
+}
+main().finally(() => prisma.$disconnect());

@@ -5,13 +5,10 @@
  * "Identificadores de preenchimento").
  */
 
-/** ISIN de preenchimento: `BR0000000000`, só zeros ou vazio (`isinReal`, §20). */
-const PLACEHOLDER_ISIN = [/^BR0{6,}$/, /^0+$/];
+import { realIsin } from '../isin';
 
-/** "ISIN" do caixa no XML: é o `isininstituicao`, que identifica o banco (§29). */
-const BANK_PSEUDO_ISINS = new Set(['BRBPAC', 'BRISIN']);
-
-const ISIN_SHAPE = /^[A-Z]{2}[A-Z0-9]{9}\d$/;
+/** O ISIN real (`shared/domain/isin`), reexportado com as demais regras de identificador. */
+export { realIsin };
 
 /**
  * O `codativo` do título público no XML é o código SELIC do **tipo**, igual para todos os
@@ -65,15 +62,6 @@ const fold = (value: string): string =>
     .trim();
 
 const clean = (value: string | null | undefined): string => (value ?? '').trim().toUpperCase();
-
-/** O ISIN quando ele identifica um papel; `null` para preenchimento, banco ou forma inválida. */
-export function realIsin(value: string | null | undefined): string | null {
-  const isin = clean(value);
-  if (!isin) return null;
-  if (PLACEHOLDER_ISIN.some((pattern) => pattern.test(isin))) return null;
-  if (BANK_PSEUDO_ISINS.has(isin)) return null;
-  return ISIN_SHAPE.test(isin) ? isin : null;
-}
 
 export function isPublicBondIsin(isin: string): boolean {
   return isin.startsWith(STN_ISIN_PREFIX);

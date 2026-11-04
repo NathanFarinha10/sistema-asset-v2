@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { deriveIdentity, ownerKey, type SourceLine } from '../../utils/derive';
-import { matchLine, type CorrespondenceIndex } from '../../utils/matching';
+import { deriveIdentity, ownerKey, type SourceLine } from './derive';
+import { matchLine, type CorrespondenceIndex } from './matching';
 
 const HOUSE = new Set(['BR0E33CTF018', 'BR0E33CTF067']);
 

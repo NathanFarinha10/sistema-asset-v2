@@ -1,4 +1,4 @@
-import type { AnbimaAssetClass, DataSource, IdentifierKind } from '../types/instrument.types';
+import type { AnbimaAssetClass, DataSource, IdentifierKind } from './types';
 
 import {
   foldLabel,

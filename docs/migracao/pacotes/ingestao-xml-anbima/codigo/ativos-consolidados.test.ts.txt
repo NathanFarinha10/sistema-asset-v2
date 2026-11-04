@@ -1,0 +1,171 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import {
+  vigentesPorClasse, consolidarAtivos, historicoDeAtivos,
+  type SnapshotVigente, type PosicaoParaConsolidar,
+} from "@/lib/carteiras-helpers";
+
+const snap = (id: string, cnpj: string, classe: string, data: string, nome = `Fundo ${cnpj}`): SnapshotVigente => ({
+  id, fund_cnpj: cnpj, fund_name: nome, class_key: classe, class_label: classe, position_date: data,
+});
+
+const pos = (over: Partial<PosicaoParaConsolidar> & { snapshot_id: string }): PosicaoParaConsolidar => ({
+  segment: "credito_privado", asset_class: "titprivado",
+  description: "CRI Alpha", isin: "BRALPHA00001", code: null, issuer: "12345678000190",
+  indexador: "IPCA", coupon: 8.25, pct_index: null, due_date: "2032-06-15",
+  market_value: 1_000_000, quantity: 100, provision_pct: null,
+  ...over,
+});
+
+describe("carteira vigente", () => {
+  test("é por classe, não por CNPJ", () => {
+    // O caso real: o FII HIGH SUB tem duas classes, e a mais nova é a que não
+    // tem crédito. Pegando só a mais recente do CNPJ sumiam R$ 90,9 mi.
+    const vigentes = vigentesPorClasse([
+      snap("a", "111", "CLASSE-SUB", "2026-08-27"),
+      snap("b", "111", "CLASSE-MZ", "2026-05-04"),
+    ]);
+    assert.equal(vigentes.length, 2);
+    assert.deepEqual(vigentes.map((v) => v.id).sort(), ["a", "b"]);
+  });
+
+  test("dentro da classe, só a carteira mais recente entra", () => {
+    const vigentes = vigentesPorClasse([
+      snap("velha", "111", "C1", "2026-01-31"),
+      snap("nova", "111", "C1", "2026-08-31"),
+    ]);
+    assert.deepEqual(vigentes.map((v) => v.id), ["nova"]);
+  });
+});
+
+describe("consolidado de ativos", () => {
+  const snapshots = [
+    snap("sub", "111", "CLASSE-SUB", "2026-08-27", "FII HIGH SUB"),
+    snap("mz", "111", "CLASSE-MZ", "2026-05-04", "FII HIGH MZ"),
+    snap("outro", "222", "UNICA", "2026-09-21", "FIDC HIGH"),
+    snap("antiga", "222", "UNICA", "2025-09-21", "FIDC HIGH"),
+  ];
+
+  test("o mesmo ativo em duas classes do mesmo fundo soma", () => {
+    const { ativos } = consolidarAtivos(snapshots, [
+      pos({ snapshot_id: "sub", market_value: 400 }),
+      pos({ snapshot_id: "mz", market_value: 600 }),
+    ]);
+    assert.equal(ativos.length, 1);
+    assert.equal(ativos[0].total_value, 1000);
+    assert.equal(ativos[0].class_count, 2, "duas carteiras");
+    assert.equal(ativos[0].fund_count, 1, "um CNPJ só");
+  });
+
+  test("a carteira antiga da mesma classe fica de fora", () => {
+    const { ativos } = consolidarAtivos(snapshots, [
+      pos({ snapshot_id: "outro", market_value: 500 }),
+      pos({ snapshot_id: "antiga", market_value: 999 }),
+    ]);
+    assert.equal(ativos[0].total_value, 500);
+  });
+
+  test("duas posições do mesmo ativo na mesma carteira viram uma linha", () => {
+    // Séries e vencimentos diferentes do mesmo papel chegam em linhas
+    // separadas no XML; no detentor elas somam.
+    const { ativos } = consolidarAtivos(snapshots, [
+      pos({ snapshot_id: "sub", market_value: 300, quantity: 30 }),
+      pos({ snapshot_id: "sub", market_value: 200, quantity: 20 }),
+    ]);
+    assert.equal(ativos[0].holdings.length, 1);
+    assert.equal(ativos[0].holdings[0].value, 500);
+    assert.equal(ativos[0].holdings[0].quantity, 50);
+  });
+
+  test("o detentor carrega a classe e a data-base da carteira", () => {
+    const { ativos } = consolidarAtivos(snapshots, [pos({ snapshot_id: "mz" })]);
+    const h = ativos[0].holdings[0];
+    assert.equal(h.class_key, "CLASSE-MZ");
+    assert.equal(h.position_date, "2026-05-04");
+  });
+
+  test("a provisão é média ponderada pelo valor, não média simples", () => {
+    const { ativos } = consolidarAtivos(snapshots, [
+      pos({ snapshot_id: "sub", market_value: 900, provision_pct: 10 }),
+      pos({ snapshot_id: "outro", market_value: 100, provision_pct: 50 }),
+    ]);
+    assert.equal(ativos[0].provision_pct, 14);
+  });
+
+  test("descrição e taxa vêm da posição mais recente, como no histórico", () => {
+    // A mesma CRI saía com "IPCA + 3.960,19%" numa tela e "IPCA + 19,93%" na
+    // outra porque cada uma pegava uma linha diferente do mesmo papel.
+    const { ativos } = consolidarAtivos(snapshots, [
+      pos({ snapshot_id: "mz", coupon: 3960.19, due_date: "2030-01-01" }), // 04/05
+      pos({ snapshot_id: "outro", coupon: 19.93, due_date: "2027-06-23" }), // 21/09
+    ]);
+    assert.equal(ativos[0].coupon, 19.93);
+    assert.equal(ativos[0].due_date, "2027-06-23");
+  });
+
+  test("a base declara quantas carteiras entraram e a janela de datas", () => {
+    // Somar 05/2026 com 09/2026 é o que o consolidado faz; esconder isso seria
+    // vender o total como foto de um dia.
+    const { base } = consolidarAtivos(snapshots, [pos({ snapshot_id: "sub" })]);
+    assert.equal(base.class_count, 3, "sub, mz e a única do 222");
+    assert.equal(base.fund_count, 2);
+    assert.equal(base.oldest_date, "2026-05-04");
+    assert.equal(base.newest_date, "2026-09-21");
+  });
+
+  test("posição órfã (carteira que não é vigente) é ignorada, não quebra", () => {
+    const { ativos } = consolidarAtivos(snapshots, [pos({ snapshot_id: "inexistente" })]);
+    assert.deepEqual(ativos, []);
+  });
+});
+
+describe("histórico do ativo", () => {
+  // Aqui entram TODAS as carteiras, não só as vigentes: é isso que faz o ativo
+  // que saiu da carteira continuar existindo, arquivado.
+  const todos = [
+    snap("jan", "111", "C1", "2026-01-31"),
+    snap("set", "111", "C1", "2026-09-30"),
+    snap("set2", "222", "UNICA", "2026-09-30"),
+  ];
+
+  test("a série soma os fundos dentro da mesma data", () => {
+    const h = historicoDeAtivos(todos, [
+      pos({ snapshot_id: "jan", market_value: 100 }),
+      pos({ snapshot_id: "set", market_value: 200 }),
+      pos({ snapshot_id: "set2", market_value: 300 }),
+    ]);
+    assert.equal(h.length, 1);
+    assert.deepEqual(h[0].history, [
+      { date: "2026-01-31", value: 100 },
+      { date: "2026-09-30", value: 500 },
+    ]);
+    assert.equal(h[0].first_seen, "2026-01-31");
+    assert.equal(h[0].last_seen, "2026-09-30");
+  });
+
+  test("os metadados vêm da aparição mais recente", () => {
+    // Taxa e vencimento mudam de um arquivo para o outro; vale o mais novo.
+    const h = historicoDeAtivos(todos, [
+      pos({ snapshot_id: "jan", coupon: 7, due_date: "2030-01-01" }),
+      pos({ snapshot_id: "set", coupon: 8.25, due_date: "2032-06-15" }),
+    ]);
+    assert.equal(h[0].ultimo.coupon, 8.25);
+    assert.equal(h[0].ultimo.due_date, "2032-06-15");
+  });
+
+  test("identificador não se perde quando o arquivo novo vem sem ele", () => {
+    const h = historicoDeAtivos(todos, [
+      pos({ snapshot_id: "jan", code: "CRI-142" }),
+      pos({ snapshot_id: "set", code: null }),
+    ]);
+    assert.equal(h[0].ultimo.code, "CRI-142");
+  });
+
+  test("ativo que saiu da carteira continua no histórico, sem posição vigente", () => {
+    const posicoes = [pos({ snapshot_id: "jan", market_value: 100 })];
+    const h = historicoDeAtivos(todos, posicoes);
+    const { ativos } = consolidarAtivos(vigentesPorClasse(todos), posicoes);
+    assert.equal(h.length, 1, "o histórico conhece o ativo");
+    assert.equal(ativos.length, 0, "e o consolidado de hoje não — é o arquivado");
+  });
+});

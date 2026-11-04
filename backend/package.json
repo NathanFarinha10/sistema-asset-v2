@@ -17,6 +17,7 @@
     "prisma:migrate:create": "tsx prisma/scripts/createMigration.ts",
     "prisma:migrate:deploy": "prisma migrate deploy",
     "prisma:seed": "tsx prisma/seed.ts",
+    "investment:ingest-xml": "tsx prisma/scripts/ingestAnbimaFiles.ts",
     "registration:load-legacy-funds": "tsx prisma/scripts/loadLegacyFunds.ts",
     "registration:load-legacy": "tsx prisma/scripts/loadLegacyInstruments.ts",
     "prisma:studio": "prisma studio --browser none --port 5555",

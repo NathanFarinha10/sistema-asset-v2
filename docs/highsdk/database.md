@@ -171,13 +171,14 @@ sem atualizar o Swagger.
 
 Espelho do `backend/prisma/schema.prisma`. As migrations ficam em `backend/prisma/migrations/`:
 
-| Migration                                   | O que cria                                                 |
-| ------------------------------------------- | ---------------------------------------------------------- |
-| `20261104100154_init_access`                | As tabelas de acesso (usuários, permissões, áreas, escopo) |
-| `20261104100155_registration_instruments`   | O cadastro de instrumentos                                 |
-| `20261104103058_registration_funds_issuers` | O cadastro de fundos, classes e emissores                  |
+| Migration                                   | O que cria                                                                |
+| ------------------------------------------- | ------------------------------------------------------------------------- |
+| `20261104100154_init_access`                | As tabelas de acesso (usuários, permissões, áreas, escopo)                |
+| `20261104100155_registration_instruments`   | O cadastro de instrumentos                                                |
+| `20261104103058_registration_funds_issuers` | O cadastro de fundos, classes e emissores                                 |
+| `20261104173852_investment_ingestion`       | A ingestão: arquivo bruto, execuções e a carteira do administrador (ABOR) |
 
-Aplicar migration (`npm run prisma:migrate:deploy`) pede autorização a cada vez. No banco local de desenvolvimento estão aplicadas as três.
+Aplicar migration (`npm run prisma:migrate:deploy`) pede autorização a cada vez. No banco local de desenvolvimento estão aplicadas as quatro.
 
 ### Acesso (configuração herdada)
 
@@ -217,3 +218,15 @@ O fundo e o emissor se identificam pelo CNPJ (único); a classe, pelo ISIN da cl
 | `fund_class_identifiers` | ISIN, chave provisória da memória (`MEMORIA-…`) e o nome em cada fonte                                                                                                             | Bitemporal                                                                            |
 | `issuers`                | A identidade do emissor: UUID e CNPJ                                                                                                                                               | Imutável. O instrumento aponta para ele pelo CNPJ (`instrument_versions.issuer_cnpj`) |
 | `issuer_versions`        | Nome (nulo até vir da Receita ou da CVM), origem do nome e o fundo da casa quando o emissor é ele                                                                                  | Bitemporal. Fundo da casa é referência opcional (`SetNull`)                           |
+
+### Ingestão (`investment/ingestion`, ADR 0003, 0004 e 0007)
+
+O arquivo bruto e a execução só se acrescentam. A carteira do administrador é o ABOR: fonte de conferência, não posição oficial, e bitemporal por classe e dia.
+
+| Tabela                      | O que guarda                                                                                                                                                                                                                                                                                     | Observação                                                                                                                                                      |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ingestion_files`           | O arquivo bruto: fonte, SHA-256, tamanho, nome original, tipo, chave no armazenamento de objetos, quem enviou e quando                                                                                                                                                                           | Imutável. O hash é único: reenviar os mesmos bytes não cria registro                                                                                            |
+| `ingestion_runs`            | Uma leitura do bruto: leiaute, versão do leitor, situação (`RUNNING`, `DONE`, `REFUSED`, `FAILED`), gerador, achados do arquivo, motivo (`envio` ou `reprocessamento`)                                                                                                                           | Só se acrescenta. Referência obrigatória ao arquivo (`Restrict`)                                                                                                |
+| `admin_positions`           | Um `<fundo>` do arquivo: CNPJ, ISIN do header, data, fundo e classe casados (ou o motivo da pendência), situação (`publicada` ou `pendente`), prestadores, cota, quantidade, PL, ativos, a receber, a pagar, cotas em trânsito, o header em texto, despesas, conferências, se concilia e achados | Bitemporal: `valid_from` é a data da posição; o conhecimento fecha quando chega outra versão do mesmo dia. Fundo e classe são referências opcionais (`SetNull`) |
+| `admin_position_lines`      | As linhas, na ordem do arquivo: bloco, código, ISIN, descrição, emissor, indexador, vencimento, quantidade, PU, valor com sinal, face, operação, PDD, risco, exposição (`propria` ou `participacao_intra_fundo`), instrumento casado e os campos em texto                                        | Posse da carteira (`Cascade`). Nada é somado nem descartado                                                                                                     |
+| `admin_position_provisions` | As provisões: código, sentido (C ou D), data e valor                                                                                                                                                                                                                                             | Posse da carteira (`Cascade`)                                                                                                                                   |

@@ -1,6 +1,7 @@
 import cookieParser from 'cookie-parser';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import swaggerUi from 'swagger-ui-express';
+import { ingestionRouter } from '@modules/investment/ingestion/routes';
 import { authRouter } from '@modules/management/auth/routes';
 import { permissionRouter } from '@modules/management/permissions/routes';
 import { userRouter } from '@modules/management/users/routes';
@@ -40,6 +41,7 @@ app.use('/users', userRouter);
 app.use('/registration/instruments', instrumentRouter);
 app.use('/registration/funds', fundRouter);
 app.use('/registration/issuers', issuerRouter);
+app.use('/investment/ingestion', ingestionRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

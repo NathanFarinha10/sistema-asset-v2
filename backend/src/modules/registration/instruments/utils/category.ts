@@ -1,6 +1,6 @@
 import type { AnbimaAssetClass, InstrumentCategory } from '../types/instrument.types';
 
-import { isFundQuotaIsin, isTicker } from './identifiers';
+import { isFundQuotaIsin, isTicker } from '@shared/domain/identity';
 
 /** O que a ficha de crédito do sistema anterior chamava de tipo. */
 const CATEGORY_OF_CREDIT_TYPE: Record<string, InstrumentCategory> = {

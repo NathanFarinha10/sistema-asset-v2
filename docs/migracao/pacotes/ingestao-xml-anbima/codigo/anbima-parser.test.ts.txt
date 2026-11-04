@@ -1,0 +1,178 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { parseAnbimaPositions, normalizeAssets } from "@/lib/anbima-parser";
+import { validatePosition } from "@/lib/carteiras-helpers";
+
+/**
+ * A convenção de sinais do `classeoperacao` é a regra mais crítica do sistema:
+ * ela decide o valor de ativos de toda carteira de multimercado. Foi apurada
+ * conferindo contra o `<valorativos>` de um XML real — das quatro combinações
+ * possíveis, só "V negativo, T excluído" fecha com diferença zero.
+ */
+
+/** Monta um XML de posição mínimo com as linhas informadas. */
+function xml(opts: {
+  patliq: number;
+  valorativos: number;
+  cota?: number;
+  quantidade?: number;
+  acoes?: { cod: string; valor: number; op: string | null }[];
+  receber?: number;
+  pagar?: number;
+  emitir?: number;
+  resgatar?: number;
+  provisoes?: { cod: string; credeb: "C" | "D"; valor: number }[];
+}) {
+  const acoes = (opts.acoes ?? [])
+    .map(
+      (a) => `<acoes>
+        <isin>BR${a.cod}ACNOR0</isin><codativo>${a.cod}</codativo>
+        <qtdisponivel>100</qtdisponivel><valorfindisp>${a.valor}</valorfindisp>
+        <valorfinemgar>0</valorfinemgar><tributos>0</tributos><puposicao>10</puposicao>
+        ${a.op ? `<classeoperacao>${a.op}</classeoperacao>` : ""}
+      </acoes>`,
+    )
+    .join("");
+  const provs = (opts.provisoes ?? [])
+    .map((p) => `<provisao><codprov>${p.cod}</codprov><credeb>${p.credeb}</credeb><dt>20251229</dt><valor>${p.valor}</valor></provisao>`)
+    .join("");
+
+  return `<?xml version="1.0" encoding="ISO-8859-1"?>
+<arquivoposicao_4_01>
+  <fundo>
+    <header>
+      <isin>BRTESTCTF001</isin><cnpb></cnpb><nome>FUNDO TESTE</nome>
+      <cnpj>43049803000143</cnpj><dtposicao>20251229</dtposicao><nomeadm>ADM</nomeadm>
+      <cnpjadm>11111111000111</cnpjadm><nomegestor>GESTOR</nomegestor><cnpjgestor>22222222000122</cnpjgestor>
+      <nomecustodiante>CUST</nomecustodiante><cnpjcustodiante>33333333000133</cnpjcustodiante>
+      <valorcota>${opts.cota ?? 1}</valorcota><quantidade>${opts.quantidade ?? opts.patliq}</quantidade>
+      <patliq>${opts.patliq}</patliq><valorativos>${opts.valorativos}</valorativos>
+      <valorreceber>${opts.receber ?? 0}</valorreceber><valorpagar>${opts.pagar ?? 0}</valorpagar>
+      <vlcotasemitir>${opts.emitir ?? 0}</vlcotasemitir><vlcotasresgatar>${opts.resgatar ?? 0}</vlcotasresgatar>
+      <tipofundo>331</tipofundo><nivelrsc>1</nivelrsc>
+    </header>
+    ${acoes}
+    ${provs}
+  </fundo>
+</arquivoposicao_4_01>`;
+}
+
+describe("parser ANBIMA — convenção de sinais", () => {
+  test("posição comprada (C) entra positiva", () => {
+    const [p] = parseAnbimaPositions(xml({ patliq: 1000, valorativos: 1000, acoes: [{ cod: "PETR4", valor: 1000, op: "C" }] }));
+    const [a] = normalizeAssets(p);
+    assert.equal(a.marketValue, 1000);
+    assert.equal(a.operation, "C");
+    assert.equal(a.notional, 1000);
+  });
+
+  test("posição vendida (V) entra negativa e reduz os ativos", () => {
+    const [p] = parseAnbimaPositions(xml({ patliq: 700, valorativos: 700, acoes: [
+      { cod: "PETR4", valor: 1000, op: "C" },
+      { cod: "VALE3", valor: 300, op: "V" },
+    ] }));
+    const assets = normalizeAssets(p);
+    assert.equal(assets[1].marketValue, -300, "vendida entra com sinal negativo");
+    assert.equal(assets[1].notional, 300, "o face segue positivo em notional");
+    assert.equal(assets.reduce((s, a) => s + a.marketValue, 0), 700);
+  });
+
+  test("aluguel tomado (T) não compõe os ativos, mas preserva o notional", () => {
+    const [p] = parseAnbimaPositions(xml({ patliq: 1000, valorativos: 1000, acoes: [
+      { cod: "PETR4", valor: 1000, op: "C" },
+      { cod: "ITUB4", valor: 500, op: "T" },
+    ] }));
+    const assets = normalizeAssets(p);
+    assert.equal(assets[1].marketValue, 0, "ações de terceiros não entram no valor de ativos");
+    assert.equal(assets[1].notional, 500, "o face fica registrado para a tela");
+    assert.equal(assets.reduce((s, a) => s + a.marketValue, 0), 1000);
+  });
+
+  test("sem classeoperacao, trata como comprada", () => {
+    const [p] = parseAnbimaPositions(xml({ patliq: 800, valorativos: 800, acoes: [{ cod: "BBAS3", valor: 800, op: null }] }));
+    const [a] = normalizeAssets(p);
+    assert.equal(a.operation, null);
+    assert.equal(a.marketValue, 800);
+  });
+
+  test("as três outras convenções NÃO fecham — só V negativo + T excluído bate", () => {
+    // Carteira: comprada 1000, vendida 300, aluguel 500. O administrador
+    // informa valorativos = 700.
+    const [p] = parseAnbimaPositions(xml({ patliq: 700, valorativos: 700, acoes: [
+      { cod: "PETR4", valor: 1000, op: "C" },
+      { cod: "VALE3", valor: 300, op: "V" },
+      { cod: "ITUB4", valor: 500, op: "T" },
+    ] }));
+    const assets = normalizeAssets(p);
+    const real = assets.reduce((s, a) => s + a.marketValue, 0);
+    assert.equal(real, 700, "convenção adotada");
+
+    // As alternativas, calculadas sobre os mesmos notionais:
+    const face = assets.map((a) => a.notional ?? 0);
+    assert.notEqual(face[0] + face[1] + face[2], 700, "V positivo + T dentro = 1800");
+    assert.notEqual(face[0] + face[1] - face[2], 700, "V positivo + T negativo = 800");
+    assert.notEqual(face[0] - face[1] + face[2], 700, "V negativo + T dentro = 1200");
+  });
+});
+
+describe("conciliação da carteira", () => {
+  const base = { patliq: 1000, valorativos: 1000, cota: 2, quantidade: 500 };
+
+  test("carteira consistente passa em todos os checks", () => {
+    const [p] = parseAnbimaPositions(xml({ ...base, acoes: [{ cod: "PETR4", valor: 1000, op: "C" }] }));
+    const r = validatePosition(p.header, normalizeAssets(p), p.provisoes);
+    assert.equal(r.ok, true);
+    for (const c of r.checks.filter((c) => c.severity !== "warning")) {
+      assert.equal(c.ok, true, `check ${c.id} deveria passar`);
+    }
+  });
+
+  test("PL diferente de cota × quantidade reprova", () => {
+    const [p] = parseAnbimaPositions(xml({ ...base, cota: 3, acoes: [{ cod: "PETR4", valor: 1000, op: "C" }] }));
+    const r = validatePosition(p.header, normalizeAssets(p), p.provisoes);
+    assert.equal(r.ok, false);
+    assert.equal(r.checks.find((c) => c.id === "pl_cota")?.ok, false);
+  });
+
+  test("soma das linhas diferente de valorativos reprova", () => {
+    const [p] = parseAnbimaPositions(xml({ ...base, acoes: [{ cod: "PETR4", valor: 900, op: "C" }] }));
+    const r = validatePosition(p.header, normalizeAssets(p), p.provisoes);
+    assert.equal(r.checks.find((c) => c.id === "ativos_linhas")?.ok, false);
+  });
+
+  test("cotas em trânsito entram na identidade do PL", () => {
+    // PL = ativos + receber − pagar + a emitir − a resgatar
+    const [p] = parseAnbimaPositions(xml({
+      patliq: 1050, valorativos: 1000, cota: 2, quantidade: 525,
+      emitir: 80, resgatar: 30,
+      acoes: [{ cod: "PETR4", valor: 1000, op: "C" }],
+    }));
+    const r = validatePosition(p.header, normalizeAssets(p), p.provisoes);
+    assert.equal(r.checks.find((c) => c.id === "pl_ativos")?.ok, true, "sem os termos de trânsito a conta não fecharia");
+  });
+
+  test("divergência em provisões é aviso, não erro", () => {
+    const [p] = parseAnbimaPositions(xml({
+      ...base, receber: 0,
+      acoes: [{ cod: "PETR4", valor: 1000, op: "C" }],
+      provisoes: [{ cod: "0001", credeb: "C", valor: 999 }],
+    }));
+    const r = validatePosition(p.header, normalizeAssets(p), p.provisoes);
+    const check = r.checks.find((c) => c.id === "receber_prov");
+    assert.equal(check?.ok, false);
+    assert.equal(check?.severity, "warning");
+    assert.equal(r.ok, true, "aviso não reprova a carteira");
+  });
+});
+
+describe("parser — múltiplas classes de cotas", () => {
+  test("um XML com dois blocos <fundo> devolve duas posições", () => {
+    const doc = `<?xml version="1.0"?><arquivoposicao_4_01>
+      ${xml({ patliq: 100, valorativos: 100 }).split("<arquivoposicao_4_01>")[1].split("</arquivoposicao_4_01>")[0]}
+      ${xml({ patliq: 200, valorativos: 200 }).split("<arquivoposicao_4_01>")[1].split("</arquivoposicao_4_01>")[0]}
+    </arquivoposicao_4_01>`;
+    const parsed = parseAnbimaPositions(doc);
+    assert.equal(parsed.length, 2);
+    assert.equal(parsed[0].header.cnpj, "43049803000143");
+  });
+});

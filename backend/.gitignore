@@ -153,3 +153,6 @@ vite.config.ts.timestamp-*
 .vite/
 
 poc
+
+# Arquivos brutos da ingestao no desenvolvimento (RAW_FILES_STORAGE=local): dado real, nunca versionado
+.raw-files/

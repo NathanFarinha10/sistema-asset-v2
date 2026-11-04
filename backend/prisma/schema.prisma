@@ -140,6 +140,7 @@ model Instrument {
   identifiers      InstrumentIdentifier[]
   unionMemberships InstrumentUnionMember[]
   unionTargetOf    InstrumentUnionProposal[]
+  adminLines       AdminPositionLine[]
 
   @@map("instruments")
 }
@@ -267,10 +268,11 @@ model Fund {
   createdBy String?  @map("created_by")
   createdAt DateTime @default(now()) @map("created_at")
 
-  versions    FundVersion[]
-  identifiers FundIdentifier[]
-  classes     FundClass[]
-  issuerOf    IssuerVersion[]
+  versions       FundVersion[]
+  identifiers    FundIdentifier[]
+  classes        FundClass[]
+  issuerOf       IssuerVersion[]
+  adminPositions AdminPosition[]
 
   @@map("funds")
 }
@@ -343,8 +345,9 @@ model FundClass {
   createdBy String?  @map("created_by")
   createdAt DateTime @default(now()) @map("created_at")
 
-  versions    FundClassVersion[]
-  identifiers FundClassIdentifier[]
+  versions       FundClassVersion[]
+  identifiers    FundClassIdentifier[]
+  adminPositions AdminPosition[]
 
   @@unique([fundId, legacyKey])
   @@map("fund_classes")
@@ -426,4 +429,204 @@ model IssuerVersion {
   @@index([issuerId, knownTo, validFrom])
   @@index([houseFundId])
   @@map("issuer_versions")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// investment · ingestão
+//
+// Pipeline de arquivos com bruto imutável (ADR 0007), pelo pacote
+// `docs/migracao/pacotes/ingestao-xml-anbima.md`. O arquivo bruto e a execução
+// são registros de acontecimento: só se acrescentam. A carteira do administrador
+// (ABOR) é bitemporal (ADR 0004): um arquivo novo para o mesmo dia fecha o
+// conhecimento da versão anterior e abre outra; as duas ficam guardadas.
+//
+// O ABOR é fonte de conferência, não posição oficial (ADR 0003): nada aqui é
+// livro, e nenhuma operação é deduzida da diferença entre duas versões.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Arquivo bruto recebido, guardado como chegou. O hash é a identidade do
+/// conteúdo: reenviar os mesmos bytes não cria outro registro.
+model IngestionFile {
+  id           String   @id @default(uuid())
+  /// Fonte do arquivo (`xml_anbima`).
+  source       String
+  /// SHA-256 dos bytes, em hexadecimal.
+  sha256       String   @unique @db.Char(64)
+  sizeBytes    Int      @map("size_bytes")
+  /// Nome do arquivo como chegou (muitas vezes renomeado à mão; não é prova de nada).
+  originalName String   @map("original_name")
+  contentType  String   @map("content_type")
+  /// Onde o bruto está no armazenamento de objetos.
+  storageKey   String   @map("storage_key")
+  receivedBy   String?  @map("received_by")
+  receivedAt   DateTime @default(now()) @map("received_at")
+
+  runs IngestionRun[]
+
+  @@index([source, receivedAt])
+  @@map("ingestion_files")
+}
+
+enum IngestionRunStatus {
+  /// Em execução.
+  RUNNING
+  /// O arquivo foi lido; o resultado de cada `<fundo>` está na carteira.
+  DONE
+  /// O leitor recusou o arquivo (leiaute desconhecido, XML malformado); vira pendência.
+  REFUSED
+  /// Falha técnica; a execução pode ser repetida sobre o mesmo bruto.
+  FAILED
+}
+
+/// Uma leitura do arquivo bruto por uma versão do leitor. Reprocessar é criar
+/// outra execução sobre o mesmo arquivo.
+model IngestionRun {
+  id            String             @id @default(uuid())
+  fileId        String             @map("file_id")
+  file          IngestionFile      @relation(fields: [fileId], references: [id], onDelete: Restrict)
+  /// Leiaute que o leitor declara (`arquivoposicao_4_01`).
+  layout        String
+  parserVersion String             @map("parser_version")
+  status        IngestionRunStatus
+  /// Comentário de quem gerou o arquivo (ex.: "Gerado pelo Sinqia - Versao 10.6.3").
+  generator     String?
+  /// Achados do arquivo inteiro (os de cada `<fundo>` ficam na carteira).
+  findings      Json
+  /// `envio` ou `reprocessamento`.
+  trigger       String
+  requestedBy   String?            @map("requested_by")
+  startedAt     DateTime           @default(now()) @map("started_at")
+  finishedAt    DateTime?          @map("finished_at")
+
+  positions AdminPosition[]
+
+  @@index([fileId, startedAt])
+  @@index([status, startedAt])
+  @@map("ingestion_runs")
+}
+
+/// A carteira de uma classe num dia, como o administrador mandou (ABOR): um
+/// `<fundo>` do arquivo. Bitemporal: `valid_from` é a data da posição e
+/// `valid_to` o dia seguinte; o conhecimento fecha quando chega outra versão do
+/// mesmo dia.
+model AdminPosition {
+  id                String       @id @default(uuid())
+  runId             String       @map("run_id")
+  run               IngestionRun @relation(fields: [runId], references: [id], onDelete: Restrict)
+  /// Posição do `<fundo>` no arquivo (a partir de 1).
+  fundIndex         Int          @map("fund_index")
+  /// CNPJ e ISIN do header, como vieram.
+  fundCnpj          String       @map("fund_cnpj") @db.VarChar(14)
+  headerIsin        String?      @map("header_isin")
+  positionDate      DateTime     @map("position_date") @db.Date
+  /// Fundo e classe do cadastro; nulos enquanto o casamento estiver pendente.
+  fundId            String?      @map("fund_id")
+  fund              Fund?        @relation(fields: [fundId], references: [id], onDelete: SetNull)
+  classId           String?      @map("class_id")
+  fundClass         FundClass?   @relation(fields: [classId], references: [id], onDelete: SetNull)
+  /// `isin`, `decisao` ou o motivo da pendência (`isin_de_preenchimento`, `isin_sem_classe`, `sem_isin`, `fundo_sem_cadastro`).
+  classMatch        String       @map("class_match")
+  /// `publicada` ou `pendente` (achado de erro ou classe sem casamento).
+  status            String
+  fileFundName      String?      @map("file_fund_name")
+  fundTypeCode      String?      @map("fund_type_code")
+  administratorCnpj String?      @map("administrator_cnpj")
+  administratorName String?      @map("administrator_name")
+  managerCnpj       String?      @map("manager_cnpj")
+  managerName       String?      @map("manager_name")
+  custodianCnpj     String?      @map("custodian_cnpj")
+  custodianName     String?      @map("custodian_name")
+  anbimaCode        String?      @map("anbima_code")
+  quotaValue        Decimal      @map("quota_value") @db.Decimal(30, 10)
+  quotaCount        Decimal      @map("quota_count") @db.Decimal(30, 10)
+  netAssets         Decimal      @map("net_assets") @db.Decimal(30, 10)
+  totalAssets       Decimal      @map("total_assets") @db.Decimal(30, 10)
+  receivables       Decimal?     @db.Decimal(30, 10)
+  payables          Decimal?     @db.Decimal(30, 10)
+  /// Cotas a emitir e a resgatar: entram na identidade do PL (Armadilha 7).
+  quotasToIssue     Decimal?     @map("quotas_to_issue") @db.Decimal(30, 10)
+  quotasToRedeem    Decimal?     @map("quotas_to_redeem") @db.Decimal(30, 10)
+  /// O header em texto, como veio.
+  header            Json
+  /// `<despesas>`, `<outrasdespesas>` e `<corretagem>`, como vieram.
+  expenses          Json?
+  otherExpenses     Json         @map("other_expenses")
+  brokerage         Json
+  /// Nenhuma conferência de erro falhou (§13). O dia entra mesmo sem conciliar.
+  reconciled        Boolean
+  /// As cinco conferências, com esperado, obtido, diferença e severidade.
+  checks            Json
+  /// Achados deste `<fundo>`.
+  findings          Json
+  validFrom         DateTime     @map("valid_from")
+  validTo           DateTime?    @map("valid_to")
+  knownFrom         DateTime     @map("known_from")
+  knownTo           DateTime?    @map("known_to")
+  recordedBy        String?      @map("recorded_by")
+
+  lines      AdminPositionLine[]
+  provisions AdminPositionProvision[]
+
+  @@unique([runId, fundIndex])
+  @@index([fundCnpj, positionDate, knownTo])
+  @@index([classId, positionDate, knownTo])
+  @@index([status, knownTo])
+  @@map("admin_positions")
+}
+
+/// Uma linha de ativo da carteira do administrador, normalizada, com o bloco
+/// original. O arquivo não tem id de linha: a ordem é a do arquivo, e nada é
+/// somado nem descartado (regra 15).
+model AdminPositionLine {
+  id           String        @id @default(uuid())
+  positionId   String        @map("position_id")
+  position     AdminPosition @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  lineOrder    Int           @map("line_order")
+  /// Bloco do XML (`titpublico`, `titprivado`, `acoes`, `opcoesacoes`, `cotas`, `caixa`, `imoveis`).
+  block        String
+  code         String?
+  isin         String?
+  description  String
+  issuerCnpj   String?       @map("issuer_cnpj")
+  indexer      String?
+  maturity     DateTime?     @db.Date
+  quantity     Decimal?      @db.Decimal(30, 10)
+  unitPrice    Decimal?      @map("unit_price") @db.Decimal(30, 10)
+  /// Valor com o sinal da operação: V negativa, T zero (regra 3).
+  marketValue  Decimal       @map("market_value") @db.Decimal(30, 10)
+  notional     Decimal       @db.Decimal(30, 10)
+  /// `C`, `V`, `T` ou nulo (não informado; conta como comprada).
+  operation    String?       @db.Char(1)
+  /// PDD em percentual (`percprovcred`).
+  provisionPct Decimal?      @map("provision_pct") @db.Decimal(30, 10)
+  riskLevel    String?       @map("risk_level")
+  /// `propria` ou `participacao_intra_fundo` (decisão 1 do pacote).
+  exposure     String
+  /// Instrumento do cadastro; nulo até o casamento.
+  instrumentId String?       @map("instrument_id")
+  instrument   Instrument?   @relation(fields: [instrumentId], references: [id], onDelete: SetNull)
+  /// Campos do bloco em texto, como vieram, e o `<compromisso>` aninhado.
+  fields       Json
+  repo         Json?
+
+  @@index([positionId, lineOrder])
+  @@index([instrumentId])
+  @@index([isin])
+  @@map("admin_position_lines")
+}
+
+/// Uma `<provisao>` da carteira: código, sentido (C a receber, D a pagar), data e
+/// valor. Os códigos variam por administrador.
+model AdminPositionProvision {
+  id             String        @id @default(uuid())
+  positionId     String        @map("position_id")
+  position       AdminPosition @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  provisionOrder Int           @map("provision_order")
+  code           String?
+  direction      String?       @db.Char(1)
+  date           DateTime?     @db.Date
+  value          Decimal?      @db.Decimal(30, 10)
+
+  @@index([positionId])
+  @@map("admin_position_provisions")
 }

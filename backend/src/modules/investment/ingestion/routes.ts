@@ -1,0 +1,55 @@
+import { Router } from 'express';
+
+import { authenticate, uploadSingleFile, validateRequest } from '../../../api/middlewares';
+
+import {
+  getFile,
+  getPosition,
+  listFiles,
+  previewFile,
+  receiveFile,
+  reprocess,
+} from './controllers/ingestionController';
+import {
+  fileIdParamsSchema,
+  listFilesQuerySchema,
+  positionIdParamsSchema,
+} from './schemas/ingestionSchemas';
+
+/** O XML ANBIMA de um administrador cabe com folga; mais que isso não é carteira. */
+const upload = uploadSingleFile('arquivo', { maxBytes: 25 * 1024 * 1024, extensions: ['.xml'] });
+
+/**
+ * Operação › Backoffice › Ingestão (ADR 0007; pacote ingestao-xml-anbima): arquivos
+ * recebidos, execuções do leitor e carteiras do administrador (ABOR); prévia, envio e
+ * reprocessamento.
+ */
+export const ingestionRouter = Router();
+
+ingestionRouter.get(
+  '/files',
+  authenticate,
+  validateRequest({ query: listFilesQuerySchema }),
+  listFiles,
+);
+ingestionRouter.get(
+  '/files/:id',
+  authenticate,
+  validateRequest({ params: fileIdParamsSchema }),
+  getFile,
+);
+ingestionRouter.get(
+  '/positions/:id',
+  authenticate,
+  validateRequest({ params: positionIdParamsSchema }),
+  getPosition,
+);
+
+ingestionRouter.post('/preview', authenticate, upload, previewFile);
+ingestionRouter.post('/files', authenticate, upload, receiveFile);
+ingestionRouter.post(
+  '/files/:id/reprocess',
+  authenticate,
+  validateRequest({ params: fileIdParamsSchema }),
+  reprocess,
+);

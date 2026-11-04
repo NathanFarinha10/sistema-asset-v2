@@ -1,0 +1,72 @@
+/** Rótulos da Ingestão: o que a pessoa lê no lugar dos códigos da API. */
+
+export const FILE_FILTERS = ['com_pendente', 'com_achado', 'nao_concilia', 'recusado'] as const;
+export type FileFilter = (typeof FILE_FILTERS)[number];
+
+export const FILE_FILTER_LABELS: Record<FileFilter, string> = {
+  com_pendente: 'Carteira pendente',
+  com_achado: 'Com achado',
+  nao_concilia: 'Não concilia',
+  recusado: 'Recusado',
+};
+
+export const RUN_STATUS_LABELS: Record<string, string> = {
+  em_execucao: 'Em execução',
+  concluida: 'Lido',
+  recusada: 'Recusado',
+  falhou: 'Falha técnica',
+};
+
+export const RUN_TRIGGER_LABELS: Record<string, string> = {
+  envio: 'Envio',
+  reprocessamento: 'Reprocessamento',
+};
+
+export const CLASS_MATCH_LABELS: Record<string, string> = {
+  isin: 'pelo ISIN do header',
+  decisao: 'por decisão registrada',
+  isin_de_preenchimento: 'ISIN de preenchimento no header',
+  isin_sem_classe: 'ISIN sem classe no cadastro',
+  sem_isin: 'header sem ISIN',
+  fundo_sem_cadastro: 'fundo sem cadastro',
+};
+
+export const FINDING_LABELS: Record<string, string> = {
+  falha_tecnica: 'Falha técnica',
+  leiaute_desconhecido: 'Leiaute desconhecido',
+  xml_malformado: 'XML malformado',
+  sem_fundo: 'Arquivo sem fundo',
+  sem_header: 'Fundo sem header',
+  bloco_desconhecido: 'Bloco desconhecido',
+  bloco_sem_leitor: 'Bloco sem leitor',
+  campo_desconhecido: 'Campo fora do leiaute',
+  campo_repetido: 'Campo repetido',
+  campo_obrigatorio_ausente: 'Campo obrigatório ausente',
+  numero_invalido: 'Número inválido',
+  data_invalida: 'Data inválida',
+  operacao_invalida: 'Operação inválida',
+  credito_debito_invalido: 'Sentido da provisão inválido',
+  fundo_sem_cadastro: 'Fundo sem cadastro',
+  classe_nao_casada: 'Classe sem casamento',
+  linha_sem_par: 'Papel sem cadastro',
+  linha_em_conflito: 'Papel com dois cadastros',
+};
+
+export const BLOCK_LABELS: Record<string, string> = {
+  titpublico: 'Título público',
+  titprivado: 'Título privado',
+  acoes: 'Ação',
+  opcoesacoes: 'Opção',
+  cotas: 'Cota',
+  caixa: 'Caixa',
+  imoveis: 'Imóvel',
+};
+
+export const OPERATION_LABELS: Record<string, string> = {
+  C: 'Comprada',
+  V: 'Vendida',
+  T: 'Aluguel',
+};
+
+export const label = (labels: Record<string, string>, value: string | null) =>
+  value === null ? '—' : (labels[value] ?? value);

@@ -9,7 +9,7 @@ import {
   publicBondName,
   realIsin,
   selicTypeName,
-} from '../../utils/identifiers';
+} from './identifiers';
 
 describe('identificadores de preenchimento não identificam', () => {
   it('ISIN BR0000000000, só zeros ou vazio (89% do crédito no XML)', () => {

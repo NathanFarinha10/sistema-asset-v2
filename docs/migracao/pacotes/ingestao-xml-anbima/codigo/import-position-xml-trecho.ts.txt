@@ -1,0 +1,201 @@
+﻿// Trecho de lib/carteiras-actions.ts (linhas 248-446): a action que recebe o upload. Não compila sozinho.
+
+// ----------------------------- import -----------------------------
+
+/**
+ * Parseia um XML de posição ANBIMA e persiste. Fundos com múltiplas classes de
+ * cotas (mesmo CNPJ, ISIN distinto) vêm como vários `<fundo>` � cada classe é
+ * persistida separadamente (upsert por CNPJ + classe + data). Retorna um
+ * resultado por classe importada.
+ */
+export async function importPositionXml(input: { xml: string; sourceFile?: string | null }): Promise<ImportResult[]> {
+  await assertCapability("import_portfolio");
+  const parsedList = parseAnbimaPositions(input.xml);
+  const userId = await currentUserId();
+  const results: ImportResult[] = [];
+
+  for (const parsed of parsedList) {
+    const { header } = parsed;
+    if (!header.cnpj) throw new Error("XML sem CNPJ do fundo no header.");
+    if (!header.dtposicao) throw new Error("XML sem data de posição (dtposicao) válida.");
+
+    const classKey = header.isin ?? "";
+    const assets = normalizeAssets(parsed);
+    const validation = validatePosition(header, assets, parsed.provisoes);
+    const reconciled = validation.checks.filter((c) => c.severity === "error").every((c) => c.ok);
+    const positionDate = dateFromIso(header.dtposicao);
+
+    const existing = await prisma.portfolioSnapshot.findUnique({
+      where: { fundCnpj_classKey_positionDate: { fundCnpj: header.cnpj, classKey, positionDate } },
+      select: { id: true, origin: true },
+    });
+
+    const snapshotId = await prisma.$transaction(async (tx) => {
+      const snap = await tx.portfolioSnapshot.upsert({
+        where: { fundCnpj_classKey_positionDate: { fundCnpj: header.cnpj, classKey, positionDate } },
+        create: {
+          fundCnpj: header.cnpj,
+          fundName: header.nome,
+          isin: header.isin,
+          classKey,
+          positionDate,
+          fundTypeCode: header.tipofundo,
+        adminName: header.nomeadm,
+        adminCnpj: header.cnpjadm,
+        managerName: header.nomegestor,
+        managerCnpj: header.cnpjgestor,
+        custodianName: header.nomecustodiante,
+        custodianCnpj: header.cnpjcustodiante,
+        quotaValue: header.valorcota,
+        quotaQuantity: header.quantidade,
+        netWorth: header.patliq,
+        assetsValue: header.valorativos,
+        receivableValue: header.valorreceber,
+        payableValue: header.valorpagar,
+        despesas: parsed.despesas ? (parsed.despesas as unknown as Prisma.InputJsonValue) : Prisma.JsonNull,
+        generator: parsed.generator,
+        sourceFile: input.sourceFile ?? null,
+        reconciled,
+        importedBy: userId,
+      },
+      update: {
+        fundName: header.nome,
+        isin: header.isin,
+        fundTypeCode: header.tipofundo,
+        adminName: header.nomeadm,
+        adminCnpj: header.cnpjadm,
+        managerName: header.nomegestor,
+        managerCnpj: header.cnpjgestor,
+        custodianName: header.nomecustodiante,
+        custodianCnpj: header.cnpjcustodiante,
+        quotaValue: header.valorcota,
+        quotaQuantity: header.quantidade,
+        netWorth: header.patliq,
+        assetsValue: header.valorativos,
+        receivableValue: header.valorreceber,
+        payableValue: header.valorpagar,
+        despesas: parsed.despesas ? (parsed.despesas as unknown as Prisma.InputJsonValue) : Prisma.JsonNull,
+        generator: parsed.generator,
+        sourceFile: input.sourceFile ?? null,
+        reconciled,
+        importedBy: userId,
+        // O XML substitui o dia inteiro — inclusive quando o dia era da memória
+        // de cálculo ou uma carteira manual. Sem mudar a origem, a carteira do
+        // administrador ficaria marcada como "memoria" e a próxima reimportação
+        // da memória a apagaria, justamente o dado que deve prevalecer.
+        origin: "xml",
+        baseSnapshotId: null,
+        manualNote: null,
+        // Reimportar substitui posições, PL e cota: a conferência manual
+        // anterior se refere a outros números e precisa ser refeita.
+        validated: false,
+        validatedBy: null,
+        validatedAt: null,
+      },
+      select: { id: true },
+    });
+
+    await tx.portfolioPosition.deleteMany({ where: { snapshotId: snap.id } });
+    await tx.portfolioProvision.deleteMany({ where: { snapshotId: snap.id } });
+    // Dia que era da memória ou manual: as movimentações detectadas nele vinham
+    // daquela carteira (outras chaves de ativo, outras quantidades) e a detecção
+    // só acrescenta — sem apagar aqui, o marco velho conviveria com o novo.
+    if (existing && existing.origin !== "xml") {
+      await tx.assetTrade.deleteMany({ where: { fundCnpj: header.cnpj, tradeDate: positionDate, source: "detectado" } });
+    }
+
+    if (assets.length) {
+      await tx.portfolioPosition.createMany({
+        data: assets.map((a, i) => ({
+          snapshotId: snap.id,
+          assetClass: a.assetClass,
+          segment: segmentForAssetClass(a.assetClass),
+          code: a.code,
+          isin: a.isin,
+          description: a.description,
+          issuer: a.issuer,
+          indexador: a.indexador,
+          dueDate: a.dueDate ? dateFromIso(a.dueDate) : null,
+          quantity: a.quantity,
+          unitPrice: a.unitPrice,
+          marketValue: a.marketValue,
+          operation: a.operation,
+          notional: a.notional,
+          provisionPct: a.provisionPct,
+          riskLevel: a.riskLevel,
+          position: i,
+          raw: a.raw as unknown as Prisma.InputJsonValue,
+        })),
+      });
+    }
+
+    if (parsed.provisoes.length) {
+      await tx.portfolioProvision.createMany({
+        data: parsed.provisoes.map((p, i) => ({
+          snapshotId: snap.id,
+          code: p.codprov,
+          creditDebit: p.credeb,
+          date: p.dt ? dateFromIso(p.dt) : null,
+          value: p.valor ?? 0,
+          position: i,
+        })),
+      });
+    }
+
+      return snap.id;
+    });
+
+    await logAudit("import_portfolio", header.cnpj, `${header.nome} · posição ${header.dtposicao}${existing ? " (substituída)" : ""}`);
+
+    // Fundo com memória de cálculo: liga o histórico ao XML (classe e identidade
+    // dos ativos) antes da detecção de movimentações, que roda no fim. Falhar
+    // aqui não desfaz o XML — a tela mostra o erro e a emenda roda de novo no
+    // próximo arquivo.
+    let emenda: ImportResult["emenda"] = null;
+    let emenda_erro: string | null = null;
+    try {
+      emenda = await emendarMemoriaComXml({
+        fund_cnpj: header.cnpj,
+        class_key: classKey,
+        position_date: header.dtposicao,
+        classes_no_arquivo: parsedList.filter((p) => p.header.cnpj === header.cnpj).length,
+      });
+    } catch (e) {
+      emenda_erro = errorMessage(e);
+    }
+
+    results.push({
+      snapshot_id: snapshotId,
+      fund_name: header.nome,
+      fund_cnpj: header.cnpj,
+      position_date: header.dtposicao,
+      replaced: Boolean(existing),
+      validation,
+      emenda,
+      emenda_erro,
+    });
+  }
+
+  // Os marcos de movimentação nascem da variação de quantidade entre carteiras,
+  // então toda importação pode revelar movimentos novos. Falhar aqui não pode
+  // derrubar a importação — o histórico é derivado e refazível pelo botão
+  // "Detectar nas carteiras".
+  for (const cnpj of new Set(results.map((r) => r.fund_cnpj))) {
+    try {
+      await detectAssetTrades(undefined, cnpj);
+    } catch {
+      // silêncio proposital: a carteira já está gravada, e é ela que importa
+    }
+  }
+
+  // Papel novo entra no cadastro mestre (§29). Pelo mesmo motivo, falhar aqui
+  // não derruba a importação: a tela de Ativos mostra o que ficou sem cadastro
+  // e o botão "Sincronizar com as carteiras" refaz.
+  try {
+    await sincronizarCadastro(userId);
+  } catch (e) {
+    console.error("Cadastro de ativos não sincronizou após a importação:", errorMessage(e));
+  }
+
+  return results;
+}
