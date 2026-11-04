@@ -1,0 +1,6 @@
+/* Os tokens vêm do frontend: a vitrine não tem paleta própria. */
+@import '../../frontend/app/globals.css';
+
+@source '../../frontend/shared';
+@source '../../frontend/modules';
+@source './';

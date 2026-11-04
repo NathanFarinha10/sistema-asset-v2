@@ -1,0 +1,1618 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "API da Plataforma de Investimentos Highpar",
+    "version": "0.1.0",
+    "description": "Contrato público da API. Paths em inglês; campos e mensagens em português com snake_case."
+  },
+  "components": {
+    "securitySchemes": {
+      "cookieAuth": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "token",
+        "description": "Token JWT enviado automaticamente pelo navegador no cookie httpOnly `token`, definido na resposta de POST /auth/login."
+      }
+    },
+    "schemas": {
+      "Usuario": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "1f6d2c1e-0a3b-4c5d-8e9f-0a1b2c3d4e5f"
+          },
+          "nome": {
+            "type": "string",
+            "example": "Maria Silva"
+          },
+          "email": {
+            "type": "string",
+            "example": "maria.silva@empresa.com"
+          },
+          "status": {
+            "type": "string",
+            "example": "ACTIVE"
+          },
+          "telefone": {
+            "type": "string",
+            "nullable": true,
+            "example": "62991234567"
+          },
+          "ultimo_login": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-05-18T12:30:00.000Z"
+          },
+          "criado_em": {
+            "type": "string",
+            "example": "2026-05-18T10:00:00.000Z"
+          },
+          "permissoes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": ["Administrador"]
+          },
+          "areas": {
+            "type": "array",
+            "description": "Slugs das áreas de trabalho (filas de Atividades) vinculadas ao usuário.",
+            "items": {
+              "type": "string"
+            },
+            "example": ["backoffice", "mesa-credito"]
+          }
+        }
+      },
+      "Permissao": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "9b1c8e7d-2c3b-4a5b-9d6e-7f8e9d0c1b2a"
+          },
+          "nome": {
+            "type": "string",
+            "example": "Administrador"
+          },
+          "descricao": {
+            "type": "string",
+            "nullable": true,
+            "example": "Acesso total ao sistema"
+          },
+          "criado_em": {
+            "type": "string",
+            "example": "2026-05-20T10:00:00.000Z"
+          },
+          "atualizado_em": {
+            "type": "string",
+            "example": "2026-05-20T10:00:00.000Z"
+          }
+        }
+      },
+      "Erro": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": false
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "example": "INVALID_CREDENTIALS"
+              },
+              "message": {
+                "type": "string",
+                "example": "E-mail ou senha inválidos"
+              },
+              "statusCode": {
+                "type": "integer",
+                "example": 401
+              },
+              "path": {
+                "type": "string",
+                "example": "/auth/login"
+              },
+              "method": {
+                "type": "string",
+                "example": "POST"
+              },
+              "timestamp": {
+                "type": "string",
+                "example": "2026-05-18T12:30:00.000Z"
+              },
+              "details": {
+                "type": "object",
+                "nullable": true
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Verifica a saúde da aplicação",
+        "tags": ["Saúde da Aplicação"],
+        "responses": {
+          "200": {
+            "description": "Servidor ativo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "mensagem": {
+                      "type": "string",
+                      "example": "Servidor está em execução"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "summary": "Autentica o usuário e define o token em um cookie httpOnly válido por 18 horas",
+        "tags": ["Autenticação"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "senha"],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "example": "maria.silva@empresa.com"
+                  },
+                  "senha": {
+                    "type": "string",
+                    "example": "senhaSegura123"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Autenticação realizada com sucesso. O token JWT é entregue exclusivamente no cookie httpOnly `token` (atributos: HttpOnly, Secure, SameSite=None) e não é retornado no corpo da resposta. O cookie expira em ~18 horas, acompanhando a validade do JWT.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Cookie httpOnly contendo o token JWT de autenticação. Requer HTTPS por exigência do atributo Secure.",
+                "schema": {
+                  "type": "string",
+                  "example": "token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...; Path=/; HttpOnly; Secure; SameSite=None; Expires=Mon, 19 May 2026 06:30:00 GMT"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "expira_em": {
+                      "type": "string",
+                      "example": "2026-05-19T06:30:00.000Z"
+                    },
+                    "usuario": {
+                      "$ref": "#/components/schemas/Usuario"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados da requisição inválidos (code: REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "E-mail ou senha inválidos (code: INVALID_CREDENTIALS)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Usuário não está ativo (code: USER_NOT_ACTIVE) ou origem da requisição bloqueada pelo guard CSRF (code: CSRF_ORIGIN_INVALID).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "summary": "Encerra a sessão removendo o cookie httpOnly de autenticação",
+        "tags": ["Autenticação"],
+        "responses": {
+          "200": {
+            "description": "Logout realizado com sucesso. O cookie httpOnly `token` é invalidado via header Set-Cookie, espelhando os atributos do cookie definido no login (HttpOnly, Secure, SameSite=None). A operação é idempotente: responde 200 mesmo sem cookie de sessão.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Cookie `token` expirado, instruindo o navegador a removê-lo.",
+                "schema": {
+                  "type": "string",
+                  "example": "token=; Path=/; HttpOnly; Secure; SameSite=None; Expires=Thu, 01 Jan 1970 00:00:00 GMT"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "mensagem": {
+                      "type": "string",
+                      "example": "Logout realizado com sucesso."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/forgot-password": {
+      "post": {
+        "summary": "Solicita um código de redefinição de senha enviado por e-mail",
+        "tags": ["Autenticação"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email"],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "example": "maria.silva@empresa.com"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Solicitação registrada. Se o e-mail existir, um código foi enviado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "mensagem": {
+                      "type": "string",
+                      "example": "Se o e-mail informado existir, enviaremos um código de redefinição."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados da requisição inválidos (code: REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Falha ao enviar o e-mail de redefinição (code: EMAIL_SEND_FAILED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/reset-password": {
+      "post": {
+        "summary": "Redefine a senha do usuário usando o código recebido por e-mail",
+        "tags": ["Autenticação"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "codigo", "nova_senha"],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "example": "maria.silva@empresa.com"
+                  },
+                  "codigo": {
+                    "type": "string",
+                    "example": "482915"
+                  },
+                  "nova_senha": {
+                    "type": "string",
+                    "example": "novaSenhaSegura123"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Senha redefinida com sucesso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "mensagem": {
+                      "type": "string",
+                      "example": "Senha redefinida com sucesso."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos (code: REQUEST_VALIDATION_ERROR), código inválido ou já utilizado (code: INVALID_RESET_CODE) ou código expirado (code: RESET_CODE_EXPIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/permissions": {
+      "get": {
+        "summary": "Lista todas as permissões disponíveis",
+        "tags": ["Permissões"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de permissões",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "permissoes": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Permissao"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (code: AUTH_TOKEN_MISSING | INVALID_TOKEN | TOKEN_EXPIRED | UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso restrito a usuários com permissão Administrador (code: FORBIDDEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Cria uma nova permissão",
+        "tags": ["Permissões"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["nome"],
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "example": "Compliance"
+                  },
+                  "descricao": {
+                    "type": "string",
+                    "example": "Equipe de conformidade"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Permissão criada com sucesso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "permissao": {
+                      "$ref": "#/components/schemas/Permissao"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados da requisição inválidos (code: REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (code: AUTH_TOKEN_MISSING | INVALID_TOKEN | TOKEN_EXPIRED | UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso restrito a usuários com permissão Administrador (code: FORBIDDEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Já existe uma permissão com esse nome (code: PERMISSION_NAME_TAKEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/permissions/{id}": {
+      "get": {
+        "summary": "Busca uma permissão pelo id",
+        "tags": ["Permissões"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Permissão encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "permissao": {
+                      "$ref": "#/components/schemas/Permissao"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados da requisição inválidos (code: REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (code: AUTH_TOKEN_MISSING | INVALID_TOKEN | TOKEN_EXPIRED | UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso restrito a usuários com permissão Administrador (code: FORBIDDEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Permissão não encontrada (code: PERMISSION_NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Atualiza uma permissão existente",
+        "tags": ["Permissões"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "example": "Compliance"
+                  },
+                  "descricao": {
+                    "type": "string",
+                    "nullable": true,
+                    "example": "Equipe de conformidade"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Permissão atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "permissao": {
+                      "$ref": "#/components/schemas/Permissao"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados da requisição inválidos (code: REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (code: AUTH_TOKEN_MISSING | INVALID_TOKEN | TOKEN_EXPIRED | UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso restrito a Administrador (code: FORBIDDEN) ou permissão protegida (code: PERMISSION_PROTECTED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Permissão não encontrada (code: PERMISSION_NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Já existe uma permissão com esse nome (code: PERMISSION_NAME_TAKEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove uma permissão",
+        "tags": ["Permissões"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Permissão removida com sucesso"
+          },
+          "400": {
+            "description": "Dados da requisição inválidos (code: REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (code: AUTH_TOKEN_MISSING | INVALID_TOKEN | TOKEN_EXPIRED | UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso restrito a Administrador (code: FORBIDDEN) ou permissão protegida (code: PERMISSION_PROTECTED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Permissão não encontrada (code: PERMISSION_NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/me": {
+      "get": {
+        "summary": "Retorna os dados do usuário autenticado",
+        "tags": ["Usuários"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Usuário autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "usuario": {
+                      "$ref": "#/components/schemas/Usuario"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cookie de autenticação ausente, token inválido ou expirado (code: AUTH_TOKEN_MISSING | INVALID_TOKEN | TOKEN_EXPIRED | UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Usuário não encontrado (code: USER_NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/directory": {
+      "get": {
+        "summary": "Lista o diretório de usuários ativos",
+        "description": "Retorna id e nome dos usuários ativos do sistema, em ordem alfabética, para preenchimento de seletores de responsável. Exige autenticação.",
+        "tags": ["Usuários"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Diretório de usuários ativos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["usuarios"],
+                  "properties": {
+                    "usuarios": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["id", "nome"],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "nome": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cookie de autenticação ausente, token inválido ou expirado (code: AUTH_TOKEN_MISSING | INVALID_TOKEN | TOKEN_EXPIRED | UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users": {
+      "get": {
+        "summary": "Lista usuários com paginação e filtros",
+        "description": "Retorna uma lista paginada de usuários. Aceita filtros opcionais por id (exato), nome (contém, case-insensitive), email (contém, case-insensitive) e status. Acesso restrito a usuários com permissão Administrador.",
+        "tags": ["Usuários"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "description": "Número da página (default 1)"
+          },
+          {
+            "name": "por_pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "description": "Quantidade de itens por página (default 20, máximo 100)"
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Filtra pelo id exato do usuário"
+          },
+          {
+            "name": "nome",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filtra usuários cujo nome contém o valor informado (case-insensitive)"
+          },
+          {
+            "name": "email",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filtra usuários cujo e-mail contém o valor informado (case-insensitive)"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["ACTIVE", "INACTIVE", "BLOCKED"]
+            },
+            "description": "Filtra pelo nome do status"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista paginada de usuários",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "usuarios": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Usuario"
+                      }
+                    },
+                    "paginacao": {
+                      "type": "object",
+                      "properties": {
+                        "pagina": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "por_pagina": {
+                          "type": "integer",
+                          "example": 20
+                        },
+                        "total": {
+                          "type": "integer",
+                          "example": 42
+                        },
+                        "total_paginas": {
+                          "type": "integer",
+                          "example": 3
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados da requisição inválidos (code: REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (code: AUTH_TOKEN_MISSING | INVALID_TOKEN | TOKEN_EXPIRED | UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso restrito a usuários com permissão Administrador (code: FORBIDDEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Cria um novo usuário com as permissões informadas",
+        "description": "Cria um usuário ativo com as permissões informadas. A senha é gerada automaticamente pelo backend e enviada por e-mail ao usuário criado; o administrador não define a senha.",
+        "tags": ["Usuários"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["nome", "email", "permissoes_ids"],
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "example": "Maria Silva"
+                  },
+                  "email": {
+                    "type": "string",
+                    "example": "maria.silva@empresa.com"
+                  },
+                  "telefone": {
+                    "type": "string",
+                    "nullable": true,
+                    "pattern": "^\\d+$",
+                    "description": "Telefone com apenas dígitos, sem máscara ou caracteres especiais",
+                    "example": "62991234567"
+                  },
+                  "permissoes_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "example": ["9b1c8e7d-2c3b-4a5b-9d6e-7f8e9d0c1b2a"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Usuário criado com sucesso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "usuario": {
+                      "$ref": "#/components/schemas/Usuario"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados da requisição inválidos (code: REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (code: AUTH_TOKEN_MISSING | INVALID_TOKEN | TOKEN_EXPIRED | UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso restrito a usuários com permissão Administrador (code: FORBIDDEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Algum id em permissoes_ids não corresponde a uma permissão existente (code: PERMISSION_NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "E-mail já cadastrado (code: EMAIL_ALREADY_REGISTERED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Falha ao enviar o e-mail de boas-vindas com a senha provisória (code: EMAIL_SEND_FAILED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/{id}": {
+      "put": {
+        "summary": "Atualiza os dados de um usuário existente",
+        "description": "Atualiza um ou mais campos do usuário identificado por id. Permite alterar nome, e-mail, telefone e status. Ao definir um status diferente de ACTIVE o usuário deixa de conseguir autenticar em POST /auth/login (retorna USER_NOT_ACTIVE). Acesso restrito a usuários com permissão Administrador.",
+        "tags": ["Usuários"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "Ao menos um campo deve ser informado. Passar telefone com valor null limpa o campo.",
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "example": "Maria Silva"
+                  },
+                  "email": {
+                    "type": "string",
+                    "example": "maria.silva@empresa.com"
+                  },
+                  "telefone": {
+                    "type": "string",
+                    "nullable": true,
+                    "pattern": "^\\d+$",
+                    "description": "Telefone com apenas dígitos. Use null para limpar.",
+                    "example": "62991234567"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": ["ACTIVE", "INACTIVE", "BLOCKED"],
+                    "example": "INACTIVE"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Usuário atualizado com sucesso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "usuario": {
+                      "$ref": "#/components/schemas/Usuario"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados da requisição inválidos (code: REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (code: AUTH_TOKEN_MISSING | INVALID_TOKEN | TOKEN_EXPIRED | UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso restrito a usuários com permissão Administrador (code: FORBIDDEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Usuário não encontrado (code: USER_NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "E-mail já cadastrado em outro usuário (code: EMAIL_ALREADY_REGISTERED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/{id}/areas/{areaSlug}": {
+      "post": {
+        "summary": "Vincula uma área de trabalho a um usuário",
+        "description": "Vincula o usuário a uma área de trabalho (filas de Atividades). Um usuário pode ter mais de uma área. Reenviar uma área já vinculada responde 409.",
+        "tags": ["Usuários"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id do usuário.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "areaSlug",
+            "in": "path",
+            "required": true,
+            "description": "Slug da área de trabalho (filas de Atividades) (ver GET /areas).",
+            "example": "backoffice",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Área vinculada com sucesso"
+          },
+          "400": {
+            "description": "Dados da requisição inválidos — id de usuário ou slug de área desconhecido (code: REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (code: AUTH_TOKEN_MISSING | INVALID_TOKEN | TOKEN_EXPIRED | UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso restrito a Administrador (code: FORBIDDEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Usuário não encontrado (code: USER_NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Área já atribuída ao usuário (code: AREA_ALREADY_ASSIGNED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove o vínculo de uma área de trabalho com um usuário",
+        "description": "Desvincula o usuário da área informada. As demais áreas do usuário são preservadas.",
+        "tags": ["Usuários"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id do usuário.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "areaSlug",
+            "in": "path",
+            "required": true,
+            "description": "Slug da área de trabalho (filas de Atividades) (ver GET /areas).",
+            "example": "backoffice",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Vínculo removido com sucesso"
+          },
+          "400": {
+            "description": "Dados da requisição inválidos — id de usuário ou slug de área desconhecido (code: REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (code: AUTH_TOKEN_MISSING | INVALID_TOKEN | TOKEN_EXPIRED | UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso restrito a Administrador (code: FORBIDDEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Usuário não encontrado (code: USER_NOT_FOUND) ou área não atribuída ao usuário (code: AREA_NOT_ASSIGNED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/{id}/permissions/{permissionId}": {
+      "post": {
+        "summary": "Atribui uma permissão a um usuário",
+        "tags": ["Usuários"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "permissionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Permissão atribuída com sucesso"
+          },
+          "400": {
+            "description": "Dados da requisição inválidos (code: REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (code: AUTH_TOKEN_MISSING | INVALID_TOKEN | TOKEN_EXPIRED | UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso restrito a Administrador (code: FORBIDDEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Usuário (code: USER_NOT_FOUND) ou permissão (code: PERMISSION_NOT_FOUND) não encontrados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Permissão já atribuída ao usuário (code: PERMISSION_ALREADY_ASSIGNED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove uma permissão atribuída a um usuário",
+        "tags": ["Usuários"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "permissionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Permissão removida do usuário com sucesso"
+          },
+          "400": {
+            "description": "Dados da requisição inválidos (code: REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (code: AUTH_TOKEN_MISSING | INVALID_TOKEN | TOKEN_EXPIRED | UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso restrito a Administrador (code: FORBIDDEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Usuário, permissão ou atribuição não encontrada (code: USER_NOT_FOUND | PERMISSION_NOT_FOUND | PERMISSION_NOT_ASSIGNED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

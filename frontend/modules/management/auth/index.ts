@@ -1,0 +1,15 @@
+export { LoginForm } from './components/LoginForm';
+export { ForgotPasswordForm } from './components/ForgotPasswordForm';
+export { RoleSelection } from './components/RoleSelection';
+export { RoleSwitcher } from './components/RoleSwitcher';
+export { SessionGuard } from './components/SessionGuard';
+export { LogoutButton } from './components/LogoutButton';
+export { ROLE_LABELS, ROLE_ORDER, permissionNamesToRoles } from './roles';
+export { canAccessSection } from './access';
+export { AUTH_DISABLED, DEV_SESSION } from './devSession';
+export type { DevSession } from './devSession';
+export { clearSession, setActiveRole, saveSession, getRememberedEmail } from './utils/session';
+export { login, logout, sendForgotPasswordEmail, resetPassword } from './services/auth.service';
+export { sessionSchema, roleSchema } from './schemas/auth.schemas';
+export type { LoginFormData, ForgotPasswordFormData } from './schemas/auth.schemas';
+export type { Role, SessionUser } from './types/auth.types';

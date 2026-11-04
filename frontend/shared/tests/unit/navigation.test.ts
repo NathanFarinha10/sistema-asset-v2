@@ -1,0 +1,166 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, it } from 'vitest';
+
+import {
+  allPages,
+  bandGroups,
+  DESKS,
+  ENTITIES,
+  entityHref,
+  findPageByPath,
+  findSection,
+  findSectionByPath,
+  FLOWS,
+  resolveRoute,
+  SECTIONS,
+  tabsForEntity,
+} from '@/shared/config/navigation';
+
+interface RawPage {
+  rota: string;
+  ferramentas?: { rota: string }[];
+}
+interface RawJson {
+  versao: string;
+  secoes: { id: string; grupos: { paginas: RawPage[] }[] }[];
+  entidades: { id: string; rota: string; abas: string[] }[];
+  fluxos: { id: string; passos: string[] }[];
+  mesas: { id: string }[];
+}
+
+const jsonPath = fileURLToPath(new URL('../../../../docs/plano/navegacao.json', import.meta.url));
+const raw = JSON.parse(readFileSync(jsonPath, 'utf8')) as RawJson;
+
+describe('paridade com docs/plano/navegacao.json', () => {
+  it('tem as mesmas rotas de página e de ferramenta', () => {
+    const fromJson = raw.secoes.flatMap((section) =>
+      section.grupos.flatMap((group) =>
+        group.paginas.flatMap((page) => [page.rota, ...(page.ferramentas ?? []).map((t) => t.rota)])
+      )
+    );
+    const fromConfig = allPages().flatMap(({ page }) => [
+      page.route,
+      ...(page.tools ?? []).map((tool) => tool.route),
+    ]);
+    expect(fromConfig).toEqual(fromJson);
+  });
+
+  it('tem as mesmas seções, entidades, abas, fluxos e mesas', () => {
+    expect(SECTIONS.map((section) => section.id)).toEqual(raw.secoes.map((section) => section.id));
+    expect(ENTITIES.map((entity) => [entity.id, entity.route, entity.tabs])).toEqual(
+      raw.entidades.map((entity) => [entity.id, entity.rota, entity.abas])
+    );
+    expect(FLOWS.map((flow) => [flow.id, flow.steps])).toEqual(
+      raw.fluxos.map((flow) => [flow.id, flow.passos])
+    );
+    expect(DESKS.map((desk) => desk.id)).toEqual(raw.mesas.map((desk) => desk.id));
+  });
+});
+
+describe('o mapa', () => {
+  it('tem as seis seções na ordem da barra lateral', () => {
+    expect(SECTIONS.map((section) => section.label)).toEqual([
+      'Dashboard Geral',
+      'Atividades',
+      'Cadastro',
+      'Oportunidades',
+      'Operação',
+      'Gestão',
+    ]);
+  });
+
+  it('tem 56 páginas e 8 tipos de entidade', () => {
+    expect(allPages()).toHaveLength(56);
+    expect(ENTITIES).toHaveLength(8);
+  });
+
+  it('não repete rota nem id de página', () => {
+    const routes = allPages().map(({ page }) => page.route);
+    const ids = allPages().map(({ page }) => page.id);
+    expect(new Set(routes).size).toBe(routes.length);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('página ativa', () => {
+  it('é a de prefixo mais longo', () => {
+    expect(findPageByPath('/inicio')?.page.id).toBe('visao-gestora');
+    expect(findPageByPath('/inicio/mercado')?.page.id).toBe('mercado');
+    expect(findPageByPath('/atividades/filas')?.page.id).toBe('filas');
+  });
+
+  it('a página de entidade acende a lista de onde ela vem', () => {
+    expect(findPageByPath('/operacao/fundos/fundo-exemplo/risco')?.page.id).toBe('fundos');
+    expect(findPageByPath('/operacao/mesas/credito/rating')?.page.id).toBe('mesa-credito');
+  });
+
+  it('casa por segmento inteiro', () => {
+    expect(findPageByPath('/iniciox')).toBeNull();
+  });
+
+  it('acha a seção mesmo fora das páginas da faixa', () => {
+    expect(findSectionByPath('/operacao/trading/operacoes/123')?.id).toBe('operacao');
+    expect(findSectionByPath('/conta')).toBeNull();
+  });
+});
+
+describe('resolveRoute', () => {
+  it('abre a página exata do mapa', () => {
+    const resolved = resolveRoute('/gestao/metricas');
+    expect(resolved?.kind).toBe('page');
+    expect(resolved?.page.label).toBe('Catálogo de métricas');
+  });
+
+  it('abre o detalhe declarado no JSON', () => {
+    const resolved = resolveRoute('/operacao/trading/operacoes/op-1');
+    expect(resolved).toMatchObject({ kind: 'detail', detailId: 'op-1' });
+    expect(resolved?.page.id).toBe('esteira');
+    expect(resolveRoute('/operacao/trading/comite/reuniao-9')?.page.id).toBe('comite');
+  });
+
+  it('não inventa página', () => {
+    expect(resolveRoute('/operacao/trading/inexistente')).toBeNull();
+    expect(resolveRoute('/gestao/metricas/extra')).toBeNull();
+  });
+});
+
+describe('faixa da seção', () => {
+  const operacao = findSection('operacao')!;
+  const mesas = (deskId: string | null) =>
+    bandGroups(operacao, deskId)
+      .find((group) => group.label === 'Mesas')!
+      .pages.map((page) => page.desk);
+
+  it('mostra só a mesa escolhida', () => {
+    expect(mesas('credito')).toEqual(['credito']);
+  });
+
+  it('mostra as cinco mesas com "todas as mesas"', () => {
+    expect(mesas(null)).toHaveLength(5);
+  });
+});
+
+describe('entidades', () => {
+  it('monta o endereço com a aba', () => {
+    expect(entityHref({ entityType: 'fundo', id: 'f1', tab: 'risco' })).toBe(
+      '/operacao/fundos/f1/risco'
+    );
+    expect(entityHref({ entityType: 'ativo', id: 'a1' })).toBe('/operacao/ativos/a1/panorama');
+    expect(entityHref({ entityType: 'classe', id: 'senior', parentId: 'f1' })).toBe(
+      '/operacao/fundos/f1/classes/senior/panorama'
+    );
+  });
+
+  it('só mostra as abas do tipo, na ordem fixa', () => {
+    const portfolio = ENTITIES.find((entity) => entity.id === 'portfolio')!;
+    expect(tabsForEntity(portfolio).map((tab) => tab.id)).toEqual([
+      'panorama',
+      'carteira',
+      'resultados',
+      'risco',
+      'governanca',
+    ]);
+  });
+});

@@ -1,0 +1,114 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// management · acesso
+//
+// Usuários, permissões e áreas vêm do HighSDK. São configuração da plataforma,
+// não dado de negócio: por isso não seguem o padrão bitemporal do ADR 0004.
+// O escopo (fundos e mesas) é o acréscimo da plataforma de investimentos.
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Status {
+  id        String    @id @default(uuid())
+  name      String    @unique
+  users     User[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+}
+
+model User {
+  id          String    @id @default(uuid())
+  name        String
+  email       String    @unique
+  password    String
+  statusId    String
+  status      Status    @relation(fields: [statusId], references: [id], onDelete: Restrict)
+  lastLoginAt DateTime?
+  phone       String?   @db.VarChar(20)
+  /// Quando verdadeiro, o usuário enxerga todos os fundos e todas as mesas e as
+  /// linhas de `UserScope` são ignoradas.
+  scopeAll    Boolean   @default(false) @map("scope_all")
+  updatedAt   DateTime  @updatedAt
+  createdAt   DateTime  @default(now())
+
+  passwordResetCodes PasswordResetCode[]
+  permissions        UserPermission[]
+  areas              UserArea[]
+  scopes             UserScope[]
+
+  @@index([statusId])
+}
+
+model Permission {
+  id          String           @id @default(uuid())
+  name        String           @unique
+  description String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  deletedAt   DateTime?
+  users       UserPermission[]
+}
+
+model UserPermission {
+  userId       String
+  permissionId String
+  assignedAt   DateTime   @default(now())
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([userId, permissionId])
+  @@index([permissionId])
+}
+
+/// Vínculo N:N entre usuário e área de trabalho (a fila em Atividades). A área
+/// não é uma tabela: o catálogo vive em `src/shared/domain/areas.ts`.
+model UserArea {
+  userId     String   @map("user_id")
+  areaSlug   String   @map("area_slug")
+  assignedAt DateTime @default(now()) @map("assigned_at")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, areaSlug])
+  @@index([areaSlug])
+  @@map("user_areas")
+}
+
+enum ScopeKind {
+  DESK
+  FUND
+}
+
+/// Sobre o que o usuário pode agir: uma mesa (`DESK`, `scopeRef` = slug do
+/// catálogo de mesas) ou um fundo (`FUND`, `scopeRef` = id do fundo). O id do
+/// fundo ainda não tem chave estrangeira porque o cadastro de fundos
+/// (`registration/fund-structures`) entra pelo protocolo de migração.
+model UserScope {
+  userId     String    @map("user_id")
+  kind       ScopeKind
+  scopeRef   String    @map("scope_ref")
+  assignedAt DateTime  @default(now()) @map("assigned_at")
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, kind, scopeRef])
+  @@index([kind, scopeRef])
+  @@map("user_scopes")
+}
+
+model PasswordResetCode {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}

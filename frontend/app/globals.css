@@ -1,0 +1,249 @@
+@import 'tailwindcss';
+
+/* Manrope para a interface; Lora só para documento e PDF (docs/design/DESIGN.md). */
+@import '@fontsource-variable/lora';
+@import '@fontsource-variable/manrope';
+
+/* Tema escuro por atributo: <html data-theme="dark">. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/*
+ * Tokens do DESIGN.md. Este é o ÚNICO lugar com cor literal na aplicação: componentes usam
+ * as utilidades geradas no @theme abaixo (bg-primary, text-ink-mute, border-hairline…).
+ */
+:root {
+  --primary: #1b365d;
+  --primary-press: #10223b;
+  --primary-hover: #22436f;
+  --primary-soft: #3c617a;
+  --primary-subdued: #dce4ee;
+  --brand-dark-900: #142844;
+  --gold: #ce8b42;
+  --gold-ink: #9a6328;
+  --gold-subdued: #f7efe2;
+  --sunset: #f2cc9b;
+  --asset: #1c4667;
+  --investment: #3c617a;
+  --wealth: #547d93;
+  --ink: #282b30;
+  --ink-heading: #1b365d;
+  --ink-secondary: #3d4450;
+  --ink-mute: #5b6271;
+  --on-primary: #ffffff;
+  --canvas: #ffffff;
+  --canvas-soft: #f4f6f9;
+  --canvas-cream: #f7efe2;
+  --hairline: #e3e4e7;
+  --hairline-input: #c9d1dc;
+  --success: #2e7d5b;
+  --success-subdued: #e3f0ea;
+  --overdue: #c26a5f;
+  --overdue-subdued: #f6e6e3;
+  --destructive: #b43a2f;
+  --destructive-subdued: #f6dfdc;
+  --shadow-navy: #0e1d33;
+  --chart-neutral: #94a3b8;
+
+  /* A barra lateral é sempre a "casca escura", nos dois temas. */
+  --sidebar: #142844;
+  --sidebar-active: #22436f;
+  --sidebar-ink: #ffffff;
+  --sidebar-ink-mute: #9aa6b8;
+
+  --shadow-1: 0 1px 3px rgb(14 29 51 / 0.06);
+  --shadow-2: 0 8px 24px rgb(14 29 51 / 0.08), 0 2px 6px rgb(14 29 51 / 0.04);
+  --shadow-3: 0 24px 48px rgb(14 29 51 / 0.18);
+
+  color-scheme: light;
+}
+
+/* A pista escura da Stripe (DESIGN.md › Tema escuro). */
+[data-theme='dark'] {
+  --primary: #8fb0d9;
+  --primary-press: #7a9cc6;
+  --primary-hover: #a3c0e3;
+  --primary-soft: #8fb0d9;
+  --primary-subdued: #1f3a5e;
+  --gold-ink: #e0a868;
+  --gold-subdued: #3a2e20;
+  --ink: #e8ecf2;
+  --ink-heading: #e8ecf2;
+  --ink-secondary: #c5cdd9;
+  --ink-mute: #9aa6b8;
+  --on-primary: #0e1d33;
+  --canvas: #142844;
+  --canvas-soft: #0e1d33;
+  --canvas-cream: #2b2a26;
+  --hairline: #22436f;
+  --hairline-input: #3c617a;
+  --success: #6cc29b;
+  --success-subdued: #173a2e;
+  --overdue: #e39a90;
+  --overdue-subdued: #3f2421;
+  --destructive: #ee8a80;
+  --destructive-subdued: #46201c;
+
+  --sidebar: #0b1729;
+  --sidebar-active: #1c3557;
+
+  --shadow-1: 0 1px 3px rgb(0 0 0 / 0.3);
+  --shadow-2: 0 8px 24px rgb(0 0 0 / 0.35), 0 2px 6px rgb(0 0 0 / 0.2);
+  --shadow-3: 0 24px 48px rgb(0 0 0 / 0.5);
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-primary: var(--primary);
+  --color-primary-press: var(--primary-press);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-subdued: var(--primary-subdued);
+  --color-brand-dark: var(--brand-dark-900);
+  --color-gold: var(--gold);
+  --color-gold-ink: var(--gold-ink);
+  --color-gold-subdued: var(--gold-subdued);
+  --color-sunset: var(--sunset);
+  --color-asset: var(--asset);
+  --color-investment: var(--investment);
+  --color-wealth: var(--wealth);
+  --color-ink: var(--ink);
+  --color-ink-heading: var(--ink-heading);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-mute: var(--ink-mute);
+  --color-on-primary: var(--on-primary);
+  --color-canvas: var(--canvas);
+  --color-canvas-soft: var(--canvas-soft);
+  --color-canvas-cream: var(--canvas-cream);
+  --color-hairline: var(--hairline);
+  --color-hairline-input: var(--hairline-input);
+  --color-success: var(--success);
+  --color-success-subdued: var(--success-subdued);
+  --color-overdue: var(--overdue);
+  --color-overdue-subdued: var(--overdue-subdued);
+  --color-destructive: var(--destructive);
+  --color-destructive-subdued: var(--destructive-subdued);
+  --color-shadow-navy: var(--shadow-navy);
+  --color-chart-neutral: var(--chart-neutral);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-sidebar-ink: var(--sidebar-ink);
+  --color-sidebar-ink-mute: var(--sidebar-ink-mute);
+
+  --shadow-level-1: var(--shadow-1);
+  --shadow-level-2: var(--shadow-2);
+  --shadow-level-3: var(--shadow-3);
+
+  --font-sans: 'Manrope Variable', Manrope, system-ui, -apple-system, sans-serif;
+  --font-document: 'Lora Variable', Lora, Georgia, serif;
+}
+
+@theme {
+  /* Raios do DESIGN.md › Formas. A pílula é rounded-full. */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  /* Tipografia do DESIGN.md › Hierarquia (text-<token>). */
+  --text-display-xl: 40px;
+  --text-display-xl--line-height: 1.1;
+  --text-display-xl--letter-spacing: -0.8px;
+  --text-display-xl--font-weight: 300;
+  --text-display-lg: 32px;
+  --text-display-lg--line-height: 1.1;
+  --text-display-lg--letter-spacing: -0.64px;
+  --text-display-lg--font-weight: 300;
+  --text-display-md: 26px;
+  --text-display-md--line-height: 1.15;
+  --text-display-md--letter-spacing: -0.26px;
+  --text-display-md--font-weight: 300;
+  --text-figure-xl: 28px;
+  --text-figure-xl--line-height: 1.1;
+  --text-figure-xl--letter-spacing: -0.56px;
+  --text-figure-xl--font-weight: 300;
+  --text-heading-lg: 20px;
+  --text-heading-lg--line-height: 1.3;
+  --text-heading-lg--letter-spacing: -0.2px;
+  --text-heading-lg--font-weight: 400;
+  --text-heading-md: 16px;
+  --text-heading-md--line-height: 1.4;
+  --text-heading-md--font-weight: 500;
+  --text-body-lg: 15px;
+  --text-body-lg--line-height: 1.5;
+  --text-body-md: 14px;
+  --text-body-md--line-height: 1.45;
+  --text-body-tabular: 13px;
+  --text-body-tabular--line-height: 1.4;
+  --text-body-tabular--letter-spacing: -0.2px;
+  --text-button-md: 14px;
+  --text-button-md--line-height: 1;
+  --text-button-md--font-weight: 500;
+  --text-button-sm: 13px;
+  --text-button-sm--line-height: 1;
+  --text-button-sm--font-weight: 500;
+  --text-caption: 12px;
+  --text-caption--line-height: 1.4;
+  --text-caption--letter-spacing: -0.1px;
+  --text-micro-cap: 10.5px;
+  --text-micro-cap--line-height: 1.15;
+  --text-micro-cap--letter-spacing: 1.2px;
+  --text-micro-cap--font-weight: 600;
+  --text-document-title: 28px;
+  --text-document-title--line-height: 1.2;
+  --text-document-title--letter-spacing: -0.28px;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-hairline);
+  }
+  html {
+    background-color: var(--color-canvas-soft);
+  }
+  body {
+    background-color: var(--color-canvas-soft);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--gold) 36%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+@utility tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+@utility micro-cap {
+  font-size: var(--text-micro-cap);
+  line-height: var(--text-micro-cap--line-height);
+  letter-spacing: var(--text-micro-cap--letter-spacing);
+  font-weight: var(--text-micro-cap--font-weight);
+  text-transform: uppercase;
+}
+
+/* Esqueleto de carregamento: pulso discreto sobre a superfície. */
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@utility animate-skeleton {
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}

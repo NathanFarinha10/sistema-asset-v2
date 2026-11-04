@@ -1,0 +1,151 @@
+import { NAVIGATION_DATA } from './navigation.data';
+import type {
+  EntityTypeId,
+  NavEntity,
+  NavFlow,
+  NavGroup,
+  NavPage,
+  NavSection,
+  NavTab,
+  TabId,
+} from './navigation.types';
+
+export type * from './navigation.types';
+
+/**
+ * O mapa de navegação da plataforma, tipado. A fonte é docs/plano/navegacao.json: página nova
+ * entra lá primeiro (ADR 0009).
+ */
+export const SECTIONS: NavSection[] = NAVIGATION_DATA.sections;
+export const DESKS = NAVIGATION_DATA.desks;
+export const TABS: NavTab[] = NAVIGATION_DATA.tabs;
+export const ENTITIES: NavEntity[] = NAVIGATION_DATA.entities;
+export const FLOWS: NavFlow[] = NAVIGATION_DATA.flows;
+
+export interface LocatedPage {
+  section: NavSection;
+  page: NavPage;
+}
+
+/** Todas as páginas, com a seção de cada uma. */
+export function allPages(): LocatedPage[] {
+  return SECTIONS.flatMap((section) =>
+    section.groups.flatMap((group) => group.pages.map((page) => ({ section, page })))
+  );
+}
+
+/** A rota casa com o caminho por segmentos inteiros: `/inicio` não casa com `/iniciox`. */
+export function isRouteMatch(pathname: string, route: string): boolean {
+  return pathname === route || pathname.startsWith(`${route}/`);
+}
+
+/** A página ativa é a de prefixo mais longo da rota (estrutura-inicial.md › Navegação). */
+export function findPageByPath(pathname: string): LocatedPage | null {
+  let best: LocatedPage | null = null;
+  for (const located of allPages()) {
+    if (!isRouteMatch(pathname, located.page.route)) continue;
+    if (!best || located.page.route.length > best.page.route.length) best = located;
+  }
+  return best;
+}
+
+/** O primeiro segmento da entrada de cada seção (`/operacao`, `/inicio`…). */
+function sectionPrefix(section: NavSection): string {
+  return `/${section.entryRoute.split('/')[1]}`;
+}
+
+export function findSectionByPath(pathname: string): NavSection | null {
+  return (
+    findPageByPath(pathname)?.section ??
+    SECTIONS.find((section) => isRouteMatch(pathname, sectionPrefix(section))) ??
+    null
+  );
+}
+
+export type ResolvedRoute =
+  | { kind: 'page'; section: NavSection; page: NavPage }
+  | { kind: 'detail'; section: NavSection; page: NavPage; detailId: string };
+
+/** Converte um molde (`/operacao/trading/comite/:id`) em expressão regular. */
+function patternToRegExp(pattern: string): RegExp {
+  const source = pattern
+    .split('/')
+    .map((segment) =>
+      segment.startsWith(':') ? '([^/]+)' : segment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    )
+    .join('/');
+  return new RegExp(`^${source}$`);
+}
+
+/**
+ * Qual página de rascunho um endereço abre: a página exata do mapa, ou o detalhe declarado
+ * nela (`detalhe` no JSON). Qualquer outro endereço não existe.
+ */
+export function resolveRoute(pathname: string): ResolvedRoute | null {
+  for (const { section, page } of allPages()) {
+    if (page.route === pathname) return { kind: 'page', section, page };
+  }
+  for (const { section, page } of allPages()) {
+    if (!page.detailRoute) continue;
+    const match = patternToRegExp(page.detailRoute).exec(pathname);
+    if (match) return { kind: 'detail', section, page, detailId: decodeURIComponent(match[1]) };
+  }
+  return null;
+}
+
+export function findSection(id: string): NavSection | null {
+  return SECTIONS.find((section) => section.id === id) ?? null;
+}
+
+/**
+ * Os grupos da faixa da seção. Com uma mesa escolhida, o grupo Mesas mostra só ela; com
+ * "todas as mesas" (`null`), mostra as cinco.
+ */
+export function bandGroups(section: NavSection, deskId: string | null): NavGroup[] {
+  return section.groups.map((group) => ({
+    ...group,
+    pages: group.pages.filter((page) => !page.desk || !deskId || page.desk === deskId),
+  }));
+}
+
+export function findEntity(id: string): NavEntity | null {
+  return ENTITIES.find((entity) => entity.id === id) ?? null;
+}
+
+export function findTab(id: string): NavTab | null {
+  return TABS.find((tab) => tab.id === id) ?? null;
+}
+
+export function findFlow(id: string | null | undefined): NavFlow | null {
+  return FLOWS.find((flow) => flow.id === id) ?? null;
+}
+
+/** As abas que existem para o tipo, na ordem fixa das sete. Aba sem conteúdo não aparece. */
+export function tabsForEntity(entity: NavEntity): NavTab[] {
+  return TABS.filter((tab) => entity.tabs.includes(tab.id));
+}
+
+export interface EntityHrefInput {
+  entityType: EntityTypeId;
+  id: string;
+  tab?: TabId | string;
+  /** Só para a classe: o fundo dono dela. */
+  parentId?: string;
+}
+
+/** Monta o endereço de uma entidade a partir do molde do JSON (`/operacao/fundos/:id/:aba`). */
+export function entityHref({ entityType, id, tab, parentId }: EntityHrefInput): string {
+  const entity = findEntity(entityType);
+  if (!entity) throw new Error(`Unknown entity type: ${entityType}`);
+  const firstTab = entity.tabs[0];
+  const route =
+    entityType === 'classe'
+      ? entity.route.replace(':id', parentId ?? id).replace(':classe', id)
+      : entity.route.replace(':id', id);
+  return route.replace(':aba', tab ?? firstTab);
+}
+
+/** A rota de lista de onde a entidade é aberta (`/operacao/fundos` para fundo). */
+export function entityListPage(entityType: string): LocatedPage | null {
+  return allPages().find((located) => located.page.entity === entityType) ?? null;
+}

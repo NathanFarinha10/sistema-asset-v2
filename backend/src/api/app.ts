@@ -1,0 +1,39 @@
+import cookieParser from 'cookie-parser';
+import express, { type NextFunction, type Request, type Response } from 'express';
+import swaggerUi from 'swagger-ui-express';
+import { authRouter } from '@modules/management/auth/routes';
+import { permissionRouter } from '@modules/management/permissions/routes';
+import { userRouter } from '@modules/management/users/routes';
+
+import { corsMiddleware, csrfOriginGuard, errorHandler, notFoundHandler } from './middlewares';
+import swaggerDocument from './swagger/swagger.json';
+
+export const app = express();
+
+app.use(corsMiddleware);
+app.use(express.json());
+app.use(cookieParser());
+app.use(
+  '/docs',
+  (_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  },
+  swaggerUi.serve,
+  swaggerUi.setup(swaggerDocument),
+);
+
+app.get('/health', (_req, res) => {
+  res.json({ status: 'ok', mensagem: 'Servidor está em execução' });
+});
+
+app.use(csrfOriginGuard);
+
+// Rascunho do portal: só os módulos de acesso de `management`. Os domínios de
+// negócio (ADR 0006) entram módulo a módulo, pelo protocolo de migração.
+app.use('/auth', authRouter);
+app.use('/permissions', permissionRouter);
+app.use('/users', userRouter);
+
+app.use(notFoundHandler);
+app.use(errorHandler);
