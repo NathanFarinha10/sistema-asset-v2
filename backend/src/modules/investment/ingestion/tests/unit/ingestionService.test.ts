@@ -4,6 +4,7 @@ import type { RawFileStore } from '@shared/storage/rawFileStore';
 
 import {
   receiveAnbimaFile,
+  receiveLegacyExportFile,
   reprocessFile,
   type IngestionDeps,
 } from '../../services/ingestionService';
@@ -68,6 +69,18 @@ function fakeDeps() {
       saved.push(params.drafts);
       Object.assign(runs.find((r) => r.id === params.runId) ?? {}, { status: 'DONE' });
       return { superseded: saved.length - 1 };
+    },
+    async saveReconstruction(params: { runId: string; drafts: PositionDraft[] }) {
+      saved.push(params.drafts);
+      Object.assign(runs.find((r) => r.id === params.runId) ?? {}, { status: 'DONE' });
+      const lines = params.drafts.reduce((n, d) => n + d.lines.length, 0);
+      return {
+        inserted: params.drafts.length,
+        skipped: 0,
+        superseded: 0,
+        insertedClosed: 0,
+        lines,
+      };
     },
   } as unknown as IngestionDeps['repo'];
 
@@ -201,5 +214,86 @@ describe('pipeline do XML ANBIMA', () => {
     await expect(receiveAnbimaFile(file(''), deps)).rejects.toMatchObject({
       code: 'ARQUIVO_VAZIO',
     });
+  });
+});
+
+describe('reconstrução do sistema anterior', () => {
+  const header = JSON.stringify({
+    tipo: 'cabecalho',
+    formato: 'sistema-asset.carteiras',
+    versao: 1,
+    gerado_em: '2026-11-04T18:32:51.322Z',
+    fundo_cnpj: '41778415000178',
+    decimais: 'texto',
+  });
+  const portfolio = JSON.stringify({
+    tipo: 'carteira',
+    id_sistema_anterior: 'legacy-1',
+    fundo_cnpj: '41778415000178',
+    classe_chave: 'BR0E33CTF018',
+    classe_chave_provisoria: false,
+    isin_header: 'BR0E33CTF018',
+    data: '2022-11-04',
+    origem: 'memoria',
+    arquivo_fonte: 'Memória de Cálculo FII HIGH.xlsb',
+    gerador: null,
+    importada_em: '2026-09-28T19:36:11.825Z',
+    alterada_em: null,
+    importada_por: null,
+    substituida_inferido: false,
+    na_borda_entre_origens: false,
+    conciliada: true,
+    validada: null,
+    manual: null,
+    header: {
+      nome_no_arquivo: 'FII HIGH SUB',
+      tipo_fundo: '1353',
+      administrador: null,
+      gestor: null,
+      custodiante: null,
+      cota: '100',
+      quantidade_cotas: '4300',
+      pl: '430000',
+      ativos: '430000',
+      a_receber: '0',
+      a_pagar: '0',
+      despesas: null,
+    },
+    linhas: [],
+    provisoes: [],
+  });
+  const legacy = () => ({
+    bytes: Buffer.from(`${header}\n${portfolio}\n`, 'utf8'),
+    originalName: '41778415000178.jsonl',
+    userId: null,
+  });
+
+  it('guarda o arquivo como bruto do sistema anterior e grava as carteiras como reconstrução', async () => {
+    const { deps, blobs, saved, notified } = fakeDeps();
+    const summary = await receiveLegacyExportFile(legacy(), deps);
+    expect(summary).toMatchObject({ runStatus: 'DONE', portfolios: 1, inserted: 1, pending: 0 });
+    expect([...blobs.keys()][0]).toMatch(/^bruto\/sistema_anterior\//);
+    expect(saved[0][0].provenance).toMatchObject({
+      source: 'memoria_de_calculo',
+      reconstruction: true,
+      legacyId: 'legacy-1',
+    });
+    expect(notified).toHaveLength(1);
+  });
+
+  it('o arquivo que não confere com o manifesto é recusado antes de guardar', async () => {
+    const { deps, blobs } = fakeDeps();
+    await expect(
+      receiveLegacyExportFile({ ...legacy(), expectedSha256: 'f'.repeat(64) }, deps),
+    ).rejects.toMatchObject({ code: 'BRUTO_DIVERGENTE' });
+    expect(blobs.size).toBe(0);
+  });
+
+  it('o mesmo arquivo não é carregado de novo', async () => {
+    const { deps, saved } = fakeDeps();
+    await receiveLegacyExportFile(legacy(), deps);
+    const again = await receiveLegacyExportFile(legacy(), deps);
+    expect(again).toMatchObject({ duplicate: true, inserted: 0 });
+    expect(saved).toHaveLength(1);
   });
 });

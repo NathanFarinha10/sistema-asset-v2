@@ -72,9 +72,25 @@ export interface PositionDraft {
   checks: PositionCheck[];
   findings: IngestionFinding[];
   issues: MatchIssue[];
+  /**
+   * De que fonte é a carteira e se é reconstrução do sistema anterior. Cada fonte é uma série:
+   * a versão nova fecha só a anterior da mesma fonte, classe e dia. Ausente = XML lido agora.
+   */
+  provenance?: PositionProvenance;
 }
 
-const ASSET_CLASS_OF: Record<AnbimaLineBlock, AnbimaAssetClass> = {
+export interface PositionProvenance {
+  /** `xml_anbima` ou `memoria_de_calculo`. */
+  source: string;
+  reconstruction: boolean;
+  legacyId: string | null;
+  /** O que o sistema anterior sabia da carteira (quem importou, validação, arquivo). */
+  legacyMeta: Record<string, unknown> | null;
+  /** Desde quando se sabia: na reconstrução, quando o sistema anterior importou. */
+  knownFrom: Date | null;
+}
+
+export const ASSET_CLASS_OF: Record<AnbimaLineBlock, AnbimaAssetClass> = {
   titpublico: 'titpublico',
   titprivado: 'titprivado',
   acoes: 'acoes',

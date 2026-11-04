@@ -29,6 +29,9 @@ export const CLASS_MATCH_LABELS: Record<string, string> = {
   isin_sem_classe: 'ISIN sem classe no cadastro',
   sem_isin: 'header sem ISIN',
   fundo_sem_cadastro: 'fundo sem cadastro',
+  classe_unica: 'pela classe única do fundo',
+  chave_provisoria: 'pela chave provisória da memória',
+  chave_provisoria_sem_classe: 'chave provisória sem classe no cadastro',
 };
 
 export const FINDING_LABELS: Record<string, string> = {
@@ -66,6 +69,11 @@ export const OPERATION_LABELS: Record<string, string> = {
   C: 'Comprada',
   V: 'Vendida',
   T: 'Aluguel',
+};
+
+export const SOURCE_LABELS: Record<string, string> = {
+  xml_anbima: 'XML do administrador',
+  memoria_de_calculo: 'Memória de cálculo',
 };
 
 export const label = (labels: Record<string, string>, value: string | null) =>

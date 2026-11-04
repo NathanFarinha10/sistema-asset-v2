@@ -15,6 +15,8 @@ export interface FundClassRef {
   classId: string;
   /** ISINs reais da classe (tabela de correspondência). */
   isins: string[];
+  /** Chaves provisórias da memória (`MEMORIA-…`), enquanto a classe não tem ISIN. */
+  provisionalKeys?: string[];
 }
 
 /**

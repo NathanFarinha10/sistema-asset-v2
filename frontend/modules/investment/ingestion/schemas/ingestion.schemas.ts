@@ -88,6 +88,9 @@ const positionHeaderSchema = z.object({
   concilia: z.boolean(),
   conferencias: z.array(checkSchema),
   achados: z.array(findingSchema),
+  fonte: z.string(),
+  reconstrucao: z.boolean(),
+  sistema_anterior: z.record(z.string(), z.unknown()).nullable(),
 });
 
 const runSchema = z.object({
@@ -106,6 +109,8 @@ export const fileDetailResponseSchema = z.object({
   arquivo: fileItemSchema.extend({
     conteudo: z.string(),
     execucoes: z.array(runSchema),
+    carteiras_mostradas_limite: z.number(),
+    carteiras_total: z.number(),
     carteiras: z.array(positionHeaderSchema.extend({ linhas: z.number(), provisoes: z.number() })),
   }),
 });

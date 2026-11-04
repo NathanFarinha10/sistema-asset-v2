@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { Prisma, type IngestionRunStatus } from '@prisma/client';
 
 import { prisma } from '@shared/database/prisma';
@@ -62,10 +64,106 @@ export async function finishRun(
   });
 }
 
+/** A carteira como linha da tabela (sem linhas e provisões). */
+function positionRow(
+  draft: PositionDraft,
+  runId: string,
+  recordedBy: string | null,
+  known: { from: Date; to: Date | null },
+) {
+  const { header } = draft.block;
+  return {
+    runId,
+    fundIndex: draft.fundIndex,
+    fundCnpj: draft.fundCnpj,
+    headerIsin: draft.headerIsin,
+    positionDate: day(draft.positionDate),
+    fundId: draft.fundId,
+    classId: draft.classId,
+    classMatch: draft.classMatch,
+    status: draft.status,
+    fileFundName: header.nome,
+    fundTypeCode: header.tipofundo,
+    administratorCnpj: header.cnpjadm,
+    administratorName: header.nomeadm,
+    managerCnpj: header.cnpjgestor,
+    managerName: header.nomegestor,
+    custodianCnpj: header.cnpjcustodiante,
+    custodianName: header.nomecustodiante,
+    anbimaCode: header.codanbid,
+    quotaValue: header.valorcota,
+    quotaCount: header.quantidade,
+    netAssets: header.patliq,
+    totalAssets: header.valorativos,
+    receivables: header.valorreceber,
+    payables: header.valorpagar,
+    quotasToIssue: header.vlcotasemitir,
+    quotasToRedeem: header.vlcotasresgatar,
+    header: toJson(draft.block.headerFields),
+    expenses: draft.block.expenses ? toJson(draft.block.expenses) : Prisma.JsonNull,
+    otherExpenses: toJson(draft.block.otherExpenses),
+    brokerage: toJson(draft.block.brokerage),
+    reconciled: draft.reconciled,
+    checks: toJson(draft.checks),
+    findings: toJson(draft.findings),
+    source: draft.provenance?.source ?? 'xml_anbima',
+    reconstruction: draft.provenance?.reconstruction ?? false,
+    legacyId: draft.provenance?.legacyId ?? null,
+    legacyMeta: draft.provenance?.legacyMeta
+      ? toJson(draft.provenance.legacyMeta)
+      : Prisma.JsonNull,
+    validFrom: day(draft.positionDate),
+    validTo: nextDay(draft.positionDate),
+    knownFrom: known.from,
+    knownTo: known.to,
+    recordedBy,
+  };
+}
+
+const lineRows = (draft: PositionDraft) =>
+  draft.lines.map((line) => ({
+    lineOrder: line.order,
+    block: line.block,
+    code: line.code,
+    isin: line.isin,
+    description: line.description,
+    issuerCnpj: line.issuerCnpj,
+    indexer: line.indexer,
+    maturity: line.maturity ? day(line.maturity) : null,
+    quantity: line.quantity,
+    unitPrice: line.unitPrice,
+    marketValue: line.marketValue,
+    notional: line.notional,
+    operation: line.operation,
+    provisionPct: line.provisionPct,
+    riskLevel: line.riskLevel,
+    exposure: line.exposure,
+    instrumentId: line.instrumentId,
+    fields: toJson(line.fields),
+    repo: line.repo ? toJson(line.repo) : Prisma.JsonNull,
+  }));
+
+const provisionRows = (draft: PositionDraft) =>
+  draft.provisions.map((provision, i) => ({
+    provisionOrder: i + 1,
+    code: provision.codprov,
+    direction: provision.credeb,
+    date: provision.dt ? day(provision.dt) : null,
+    value: provision.valor,
+  }));
+
+/** A série da carteira: mesma fonte, mesmo dia e mesma classe (ou o ISIN do header). */
+const seriesWhere = (draft: PositionDraft): Prisma.AdminPositionWhereInput => ({
+  fundCnpj: draft.fundCnpj,
+  positionDate: day(draft.positionDate),
+  source: draft.provenance?.source ?? 'xml_anbima',
+  ...(draft.classId ? { classId: draft.classId } : { classId: null, headerIsin: draft.headerIsin }),
+});
+
 /**
  * Grava as carteiras de uma execução numa transação só (ADR 0004): para cada `<fundo>`,
- * fecha o conhecimento da versão vigente do mesmo dia e da mesma classe (ou do mesmo ISIN de
- * header, quando a classe não casou) e insere a nova, com linhas e provisões. Nada se apaga.
+ * fecha o conhecimento da versão vigente da mesma série (fonte, dia e classe, ou o ISIN do
+ * header quando a classe não casou) e insere a nova, com linhas e provisões. Nada se apaga.
  * No fim, a execução é concluída com os achados do arquivo.
  */
 export async function savePositions(params: {
@@ -81,92 +179,16 @@ export async function savePositions(params: {
     async (tx) => {
       let superseded = 0;
       for (const draft of drafts) {
-        const sameSeries: Prisma.AdminPositionWhereInput = draft.classId
-          ? { classId: draft.classId }
-          : { classId: null, headerIsin: draft.headerIsin };
         const closed = await tx.adminPosition.updateMany({
-          where: {
-            fundCnpj: draft.fundCnpj,
-            positionDate: day(draft.positionDate),
-            knownTo: null,
-            ...sameSeries,
-          },
+          where: { ...seriesWhere(draft), knownTo: null },
           data: { knownTo: now },
         });
         superseded += closed.count;
-
-        const { header } = draft.block;
         await tx.adminPosition.create({
           data: {
-            runId,
-            fundIndex: draft.fundIndex,
-            fundCnpj: draft.fundCnpj,
-            headerIsin: draft.headerIsin,
-            positionDate: day(draft.positionDate),
-            fundId: draft.fundId,
-            classId: draft.classId,
-            classMatch: draft.classMatch,
-            status: draft.status,
-            fileFundName: header.nome,
-            fundTypeCode: header.tipofundo,
-            administratorCnpj: header.cnpjadm,
-            administratorName: header.nomeadm,
-            managerCnpj: header.cnpjgestor,
-            managerName: header.nomegestor,
-            custodianCnpj: header.cnpjcustodiante,
-            custodianName: header.nomecustodiante,
-            anbimaCode: header.codanbid,
-            quotaValue: header.valorcota,
-            quotaCount: header.quantidade,
-            netAssets: header.patliq,
-            totalAssets: header.valorativos,
-            receivables: header.valorreceber,
-            payables: header.valorpagar,
-            quotasToIssue: header.vlcotasemitir,
-            quotasToRedeem: header.vlcotasresgatar,
-            header: toJson(draft.block.headerFields),
-            expenses: draft.block.expenses ? toJson(draft.block.expenses) : Prisma.JsonNull,
-            otherExpenses: toJson(draft.block.otherExpenses),
-            brokerage: toJson(draft.block.brokerage),
-            reconciled: draft.reconciled,
-            checks: toJson(draft.checks),
-            findings: toJson(draft.findings),
-            validFrom: day(draft.positionDate),
-            validTo: nextDay(draft.positionDate),
-            knownFrom: now,
-            recordedBy,
-            lines: {
-              create: draft.lines.map((line) => ({
-                lineOrder: line.order,
-                block: line.block,
-                code: line.code,
-                isin: line.isin,
-                description: line.description,
-                issuerCnpj: line.issuerCnpj,
-                indexer: line.indexer,
-                maturity: line.maturity ? day(line.maturity) : null,
-                quantity: line.quantity,
-                unitPrice: line.unitPrice,
-                marketValue: line.marketValue,
-                notional: line.notional,
-                operation: line.operation,
-                provisionPct: line.provisionPct,
-                riskLevel: line.riskLevel,
-                exposure: line.exposure,
-                instrumentId: line.instrumentId,
-                fields: toJson(line.fields),
-                repo: line.repo ? toJson(line.repo) : Prisma.JsonNull,
-              })),
-            },
-            provisions: {
-              create: draft.provisions.map((provision, i) => ({
-                provisionOrder: i + 1,
-                code: provision.codprov,
-                direction: provision.credeb,
-                date: provision.dt ? day(provision.dt) : null,
-                value: provision.valor,
-              })),
-            },
+            ...positionRow(draft, runId, recordedBy, { from: now, to: null }),
+            lines: { create: lineRows(draft) },
+            provisions: { create: provisionRows(draft) },
           },
         });
       }
@@ -183,5 +205,146 @@ export async function savePositions(params: {
       return { run, superseded };
     },
     { timeout: 60_000 },
+  );
+}
+
+const chunk = <T>(items: T[], size: number): T[][] =>
+  Array.from({ length: Math.ceil(items.length / size) }, (_, i) =>
+    items.slice(i * size, i * size + size),
+  );
+
+/**
+ * Grava a reconstrução de um arquivo do sistema anterior, em lote (são milhares de
+ * carteiras). Idempotente pelo `legacy_id`: a carteira já gravada é pulada.
+ *
+ * Bitemporal: cada carteira entra sabida desde quando o sistema anterior a importou. Se a
+ * série já tem uma versão vigente sabida depois disso (um XML lido agora), a reconstruída
+ * entra já fechada, como versão anterior; senão, fecha a vigente e fica vigente.
+ */
+export async function saveReconstruction(params: {
+  runId: string;
+  drafts: PositionDraft[];
+  recordedBy: string | null;
+  fileFindings: IngestionFinding[];
+  generator: string | null;
+}) {
+  const { runId, drafts, recordedBy } = params;
+  return prisma.$transaction(
+    async (tx) => {
+      const legacyIds = drafts.flatMap((d) =>
+        d.provenance?.legacyId ? [d.provenance.legacyId] : [],
+      );
+      const already = new Set(
+        (
+          await tx.adminPosition.findMany({
+            where: { legacyId: { in: legacyIds } },
+            select: { legacyId: true },
+          })
+        ).map((row) => row.legacyId),
+      );
+      const fresh = drafts.filter((d) => !already.has(d.provenance?.legacyId ?? null));
+
+      const fundCnpjs = [...new Set(fresh.map((d) => d.fundCnpj))];
+      const current = await tx.adminPosition.findMany({
+        where: { fundCnpj: { in: fundCnpjs }, knownTo: null },
+        select: {
+          id: true,
+          fundCnpj: true,
+          positionDate: true,
+          source: true,
+          classId: true,
+          headerIsin: true,
+          knownFrom: true,
+        },
+      });
+      const keyOf = (row: {
+        fundCnpj: string;
+        positionDate: Date | string;
+        source: string;
+        classId: string | null;
+        headerIsin: string | null;
+      }) =>
+        [
+          row.fundCnpj,
+          typeof row.positionDate === 'string'
+            ? row.positionDate
+            : row.positionDate.toISOString().slice(0, 10),
+          row.source,
+          row.classId ?? `isin:${row.headerIsin ?? ''}`,
+        ].join('|');
+      const currentByKey = new Map(current.map((row) => [keyOf(row), row]));
+
+      const positions: ReturnType<typeof positionRow>[] = [];
+      const ids: string[] = [];
+      const toClose: { id: string; knownTo: Date }[] = [];
+      let insertedClosed = 0;
+      for (const draft of fresh) {
+        const knownFrom = draft.provenance?.knownFrom ?? new Date();
+        const key = keyOf({
+          fundCnpj: draft.fundCnpj,
+          positionDate: draft.positionDate,
+          source: draft.provenance?.source ?? 'xml_anbima',
+          classId: draft.classId,
+          headerIsin: draft.headerIsin,
+        });
+        const existing = currentByKey.get(key);
+        let knownTo: Date | null = null;
+        if (existing && existing.knownFrom > knownFrom) {
+          knownTo = existing.knownFrom;
+          insertedClosed += 1;
+        } else if (existing) {
+          toClose.push({ id: existing.id, knownTo: knownFrom });
+        }
+        const id = randomUUID();
+        ids.push(id);
+        positions.push({
+          ...positionRow(draft, runId, recordedBy, { from: knownFrom, to: knownTo }),
+        });
+      }
+
+      for (const close of toClose) {
+        await tx.adminPosition.update({
+          where: { id: close.id },
+          data: { knownTo: close.knownTo },
+        });
+      }
+      for (const part of chunk(
+        positions.map((row, i) => ({ ...row, id: ids[i] })),
+        500,
+      )) {
+        await tx.adminPosition.createMany({ data: part });
+      }
+      const lines = fresh.flatMap((draft, i) =>
+        lineRows(draft).map((row) => ({ ...row, positionId: ids[i] })),
+      );
+      for (const part of chunk(lines, 2000)) {
+        await tx.adminPositionLine.createMany({ data: part });
+      }
+      const provisions = fresh.flatMap((draft, i) =>
+        provisionRows(draft).map((row) => ({ ...row, positionId: ids[i] })),
+      );
+      for (const part of chunk(provisions, 2000)) {
+        await tx.adminPositionProvision.createMany({ data: part });
+      }
+
+      const run = await tx.ingestionRun.update({
+        where: { id: runId },
+        data: {
+          status: 'DONE',
+          generator: params.generator,
+          findings: toJson(params.fileFindings),
+          finishedAt: new Date(),
+        },
+      });
+      return {
+        run,
+        inserted: fresh.length,
+        skipped: drafts.length - fresh.length,
+        superseded: toClose.length,
+        insertedClosed,
+        lines: lines.length,
+      };
+    },
+    { timeout: 600_000 },
   );
 }

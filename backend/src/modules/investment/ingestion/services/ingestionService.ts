@@ -15,6 +15,14 @@ import type { IngestionFinding } from '../types/finding.types';
 import { decodeAnbimaFile } from '../utils/anbima/decode';
 import { ANBIMA_LAYOUT, ANBIMA_SOURCE, PARSER_VERSION } from '../utils/anbima/layout';
 import { parseAnbimaFile, type ParsedFund } from '../utils/anbima/parser';
+import { buildLegacyDraft } from '../utils/legacy/legacyDraft';
+import {
+  LEGACY_LAYOUT,
+  LEGACY_LAYOUT_VERSION,
+  LEGACY_PARSER_VERSION,
+  LEGACY_SOURCE,
+  parseLegacyExport,
+} from '../utils/legacy/legacyExport';
 import {
   buildPositionDraft,
   type PositionDraft,
@@ -39,7 +47,13 @@ export interface IngestionDeps {
   store: RawFileStore;
   repo: Pick<
     typeof repository,
-    'findFileBySha' | 'findFileById' | 'createFile' | 'createRun' | 'finishRun' | 'savePositions'
+    | 'findFileBySha'
+    | 'findFileById'
+    | 'createFile'
+    | 'createRun'
+    | 'finishRun'
+    | 'savePositions'
+    | 'saveReconstruction'
   >;
   loadRegistry: (asOf: AsOf) => Promise<RegistrySnapshot>;
   now: () => Date;
@@ -294,4 +308,143 @@ export async function reprocessFile(
     });
   }
   return runPipeline(file, bytes, 'reprocessamento', userId, deps);
+}
+
+export interface ReconstructionSummary {
+  fileId: string;
+  sha256: string;
+  duplicate: boolean;
+  runId: string | null;
+  runStatus: string | null;
+  fileFindings: IngestionFinding[];
+  portfolios: number;
+  inserted: number;
+  skipped: number;
+  superseded: number;
+  insertedClosed: number;
+  lines: number;
+  pending: number;
+}
+
+/**
+ * Recebe um arquivo da exportação do sistema anterior (`sistema-asset.carteiras` v1) e grava
+ * as carteiras como reconstrução (pacote carteiras-reconstrucao). O arquivo é o bruto da
+ * fonte `sistema_anterior`, guardado pelo hash; `expectedSha256` (do manifesto) recusa o
+ * arquivo que não é o exportado.
+ */
+export async function receiveLegacyExportFile(
+  input: {
+    bytes: Buffer;
+    originalName: string;
+    userId: string | null;
+    expectedSha256?: string;
+  },
+  deps: IngestionDeps = defaultDeps,
+): Promise<ReconstructionSummary> {
+  const sha256 = sha256Hex(input.bytes);
+  if (input.expectedSha256 && input.expectedSha256 !== sha256) {
+    throw new AppError('O arquivo não confere com o sha256 do manifesto da exportação.', 400, {
+      code: 'BRUTO_DIVERGENTE',
+    });
+  }
+  const empty = {
+    portfolios: 0,
+    inserted: 0,
+    skipped: 0,
+    superseded: 0,
+    insertedClosed: 0,
+    lines: 0,
+    pending: 0,
+  };
+  const existing = await deps.repo.findFileBySha(sha256);
+  if (existing) {
+    const [lastRun] = existing.runs;
+    return {
+      fileId: existing.id,
+      sha256,
+      duplicate: true,
+      runId: lastRun?.id ?? null,
+      runStatus: lastRun?.status ?? null,
+      fileFindings: [],
+      ...empty,
+    };
+  }
+
+  const storageKey = rawFileKey(LEGACY_SOURCE, sha256);
+  await deps.store.put({
+    key: storageKey,
+    bytes: input.bytes,
+    contentType: 'application/x-ndjson',
+  });
+  const file = await deps.repo.createFile({
+    source: LEGACY_SOURCE,
+    sha256,
+    sizeBytes: input.bytes.length,
+    originalName: input.originalName,
+    contentType: 'application/x-ndjson',
+    storageKey,
+    receivedBy: input.userId,
+  });
+  const run = await deps.repo.createRun({
+    fileId: file.id,
+    layout: `${LEGACY_LAYOUT} v${LEGACY_LAYOUT_VERSION}`,
+    parserVersion: LEGACY_PARSER_VERSION,
+    trigger: 'envio',
+    requestedBy: input.userId,
+  });
+  const base = { fileId: file.id, sha256, duplicate: false, runId: run.id };
+
+  try {
+    const parsed = parseLegacyExport(input.bytes.toString('utf8'));
+    if (parsed.status === 'recusado') {
+      await deps.repo.finishRun(run.id, {
+        status: 'REFUSED',
+        generator: null,
+        findings: parsed.findings,
+      });
+      return { ...base, runStatus: 'REFUSED', fileFindings: parsed.findings, ...empty };
+    }
+    const now = deps.now();
+    const registry = await deps.loadRegistry({ validAt: now, knownAt: now });
+    const drafts = parsed.portfolios.map((portfolio, i) =>
+      buildLegacyDraft(portfolio, registry, i + 1),
+    );
+    const generator = `Sistema Asset · exportação de ${parsed.generatedAt}`;
+    const saved = await deps.repo.saveReconstruction({
+      runId: run.id,
+      drafts,
+      recordedBy: input.userId,
+      fileFindings: parsed.findings,
+      generator,
+    });
+    return {
+      ...base,
+      runStatus: 'DONE',
+      fileFindings: parsed.findings,
+      portfolios: drafts.length,
+      inserted: saved.inserted,
+      skipped: saved.skipped,
+      superseded: saved.superseded,
+      insertedClosed: saved.insertedClosed,
+      lines: saved.lines,
+      pending: drafts.filter((d) => d.status === 'pendente').length,
+    };
+  } catch (error) {
+    await deps.repo.finishRun(run.id, {
+      status: 'FAILED',
+      generator: null,
+      findings: [
+        {
+          code: 'falha_tecnica',
+          severity: 'erro',
+          path: '/',
+          message:
+            'A carga falhou por um problema técnico; o arquivo bruto está guardado e pode ser reprocessado.',
+        },
+      ],
+    });
+    throw error;
+  } finally {
+    await deps.notify({ runId: run.id, fileId: file.id });
+  }
 }

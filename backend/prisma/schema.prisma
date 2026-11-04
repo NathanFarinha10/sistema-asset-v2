@@ -568,6 +568,16 @@ model AdminPosition {
   checks            Json
   /// Achados deste `<fundo>`.
   findings          Json
+  /// Fonte da carteira: `xml_anbima` ou `memoria_de_calculo`. Cada fonte é uma série: a
+  /// versão nova fecha só a anterior da mesma fonte, classe e dia.
+  source            String       @default("xml_anbima")
+  /// Reconstrução do sistema anterior (pacote carteiras-reconstrucao): nunca se confunde
+  /// com um arquivo relido.
+  reconstruction    Boolean      @default(false)
+  /// Id da carteira no sistema anterior; carregar duas vezes não duplica.
+  legacyId          String?      @unique @map("legacy_id")
+  /// O que o sistema anterior sabia: quem importou e quando, validação, arquivo, borda.
+  legacyMeta        Json?        @map("legacy_meta")
   validFrom         DateTime     @map("valid_from")
   validTo           DateTime?    @map("valid_to")
   knownFrom         DateTime     @map("known_from")
@@ -579,6 +589,7 @@ model AdminPosition {
 
   @@unique([runId, fundIndex])
   @@index([fundCnpj, positionDate, knownTo])
+  @@index([fundCnpj, source, positionDate, knownTo])
   @@index([classId, positionDate, knownTo])
   @@index([status, knownTo])
   @@map("admin_positions")

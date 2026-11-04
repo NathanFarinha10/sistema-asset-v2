@@ -116,6 +116,9 @@ const toPositionHeader = (
   concilia: p.reconciled,
   conferencias: toChecks(p.checks),
   achados: toFindings(p.findings),
+  fonte: p.source,
+  reconstrucao: p.reconstruction,
+  sistema_anterior: p.legacyMeta,
 });
 
 const toSummaryPosition = (p: PositionSummary) => ({
@@ -170,13 +173,15 @@ export const listFiles: RequestHandler = async (req, res, next) => {
 
 export const getFile: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
-    const { file, summary } = await ingestionReadService.fileDetail(req.params.id);
+    const { file, summary, positionsShown } = await ingestionReadService.fileDetail(req.params.id);
     const [lastRun] = file.runs;
     res.json({
       arquivo: {
         ...toFileItem(file, summary),
         conteudo: file.contentType,
         execucoes: file.runs.map(toRun),
+        carteiras_mostradas_limite: positionsShown,
+        carteiras_total: summary.positions,
         carteiras: (lastRun?.positions ?? []).map((p) => ({
           ...toPositionHeader(p),
           linhas: p._count.lines,

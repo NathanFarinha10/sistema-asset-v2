@@ -18,6 +18,7 @@ import {
   label,
   RUN_STATUS_LABELS,
   RUN_TRIGGER_LABELS,
+  SOURCE_LABELS,
 } from '../types/ingestion.types';
 import { formatBytes, formatInstant } from '../utils/ingestionQuery';
 
@@ -51,12 +52,14 @@ function PositionCard({
           ) : (
             <span className="text-caption text-success">Publicada</span>
           )}
+          {position.reconstrucao ? <Pill tone="gold">reconstrução</Pill> : null}
           {position.vigente ? null : <Pill>versão anterior</Pill>}
         </span>
       </header>
 
       <FactList
         items={[
+          ['Fonte', label(SOURCE_LABELS, position.fonte)],
           ['Classe', label(CLASS_MATCH_LABELS, position.classe_casada_por)],
           [
             'PL',
@@ -145,7 +148,13 @@ function DetailBody({
         />
       </PanelSection>
 
-      <PanelSection title={`Carteiras da última leitura (${file.carteiras.length})`}>
+      <PanelSection title={`Carteiras da última leitura (${formatNumber(file.carteiras_total)})`}>
+        {file.carteiras_total > file.carteiras.length ? (
+          <p className="mb-3 text-body-md text-ink-mute">
+            Mostrando as {formatNumber(file.carteiras.length)} mais recentes. As demais ficam
+            guardadas e entram nas telas de carteira.
+          </p>
+        ) : null}
         {file.carteiras.length === 0 ? (
           <p className="text-body-md text-ink-mute">
             Nenhuma carteira: o leitor não aceitou o arquivo. Os achados estão na execução abaixo.

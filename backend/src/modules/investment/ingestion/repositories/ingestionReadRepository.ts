@@ -32,7 +32,27 @@ export async function listFiles() {
 }
 export type FileListRow = Awaited<ReturnType<typeof listFiles>>[number];
 
-/** O arquivo, todas as execuções e as carteiras da última, com o número de linhas. */
+/** O mesmo resumo da lista, para um arquivo só (todas as carteiras da última execução). */
+export async function findFileForSummary(id: string) {
+  return prisma.ingestionFile.findUnique({
+    where: { id },
+    include: {
+      runs: {
+        orderBy: { startedAt: 'desc' },
+        take: 1,
+        include: { positions: { select: positionSummarySelect } },
+      },
+    },
+  });
+}
+
+/** No painel, as carteiras mais recentes de cada execução (a reconstrução tem milhares). */
+export const FILE_POSITIONS_LIMIT = 50;
+
+/**
+ * O arquivo, todas as execuções e, de cada uma, as carteiras mais recentes (com o número de
+ * linhas) e o total.
+ */
 export async function findFileDetail(id: string) {
   return prisma.ingestionFile.findUnique({
     where: { id },
@@ -41,9 +61,11 @@ export async function findFileDetail(id: string) {
         orderBy: { startedAt: 'desc' },
         include: {
           positions: {
-            orderBy: { fundIndex: 'asc' },
+            orderBy: [{ positionDate: 'desc' }, { fundIndex: 'asc' }],
+            take: FILE_POSITIONS_LIMIT,
             include: { _count: { select: { lines: true, provisions: true } } },
           },
+          _count: { select: { positions: true } },
         },
       },
     },

@@ -43,3 +43,15 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
   O bruto vai para `RAW_FILES_DIR` (`.raw-files/`, fora do git) ou para o Azure
   (`RAW_FILES_STORAGE=azure`). Os achados ficam na execução e na carteira; gravá-los na
   fila de pendências espera o pacote das filas.
+
+- `ingestion` também lê a exportação do sistema anterior (`sistema-asset.carteiras` v1) como
+  reconstrução (pacote `docs/migracao/pacotes/carteiras-reconstrucao.md`): cada fonte (XML,
+  memória de cálculo) é uma série, e a carteira reconstruída entra sabida desde quando o
+  sistema anterior a importou.
+
+  ````bash
+  npm run investment:check-legacy-export -- <exportacao>   # confere, sem gravar
+  npm run investment:plan-reconstruction -- <exportacao>   # ensaio contra o cadastro
+  npm run investment:load-reconstruction -- <exportacao>   # grava
+  ```n
+  ````

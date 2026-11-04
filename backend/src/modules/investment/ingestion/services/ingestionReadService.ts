@@ -27,10 +27,17 @@ export const ingestionReadService = {
   },
 
   async fileDetail(id: string) {
-    const file = await repository.findFileDetail(id);
-    if (!file)
+    const [file, forSummary] = await Promise.all([
+      repository.findFileDetail(id),
+      repository.findFileForSummary(id),
+    ]);
+    if (!file || !forSummary)
       throw new AppError('Arquivo não encontrado.', 404, { code: 'ARQUIVO_NAO_ENCONTRADO' });
-    return { file, summary: summarizeFile(file) };
+    return {
+      file,
+      summary: summarizeFile(forSummary),
+      positionsShown: repository.FILE_POSITIONS_LIMIT,
+    };
   },
 
   async positionDetail(id: string) {

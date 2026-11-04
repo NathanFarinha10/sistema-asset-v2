@@ -29,7 +29,12 @@ export async function loadRegistrySnapshot(asOf: AsOf): Promise<RegistrySnapshot
         classes: {
           select: {
             id: true,
-            identifiers: { where: { kind: 'isin', ...asOfWhere(asOf) }, select: { value: true } },
+            // Toda vigência, como sabemos hoje: a carteira de 2022 de uma classe encerrada em
+            // 2025 ainda é daquela classe.
+            identifiers: {
+              where: { kind: { in: ['isin', 'chave_provisoria'] }, knownTo: null },
+              select: { kind: true, value: true },
+            },
           },
         },
       },
@@ -47,7 +52,10 @@ export async function loadRegistrySnapshot(asOf: AsOf): Promise<RegistrySnapshot
         fundId: fund.id,
         classes: fund.classes.map((fundClass) => ({
           classId: fundClass.id,
-          isins: fundClass.identifiers.map((identifier) => identifier.value),
+          isins: fundClass.identifiers.filter((i) => i.kind === 'isin').map((i) => i.value),
+          provisionalKeys: fundClass.identifiers
+            .filter((i) => i.kind === 'chave_provisoria')
+            .map((i) => i.value),
         })),
       },
     ]),

@@ -1,4 +1,4 @@
-﻿# Pacote de migração: carteiras e memória de cálculo como reconstrução
+# Pacote de migração: carteiras e memória de cálculo como reconstrução
 
 Tudo o que o sistema anterior gravou em carteira, de todas as origens, exportado
 como o arquivo bruto da fonte "sistema anterior". Inclui as correções manuais,
@@ -451,3 +451,75 @@ Seção 7.
    versão nova. As duas ficam guardadas (bitemporal).
 2. **Senior V:** a chave `MEMORIA-SENIOR-V` entra como classe a identificar, até o
    administrador informar o ISIN.
+
+## Construção: leitor e ensaio (04/11/2026)
+
+O leitor está em `backend/src/modules/investment/ingestion/utils/legacy/`, e a montagem das
+carteiras em `legacyDraft.ts`.
+
+**Conferência da exportação** (`npm run investment:check-legacy-export -- <exportacao>`):
+
+- os 10 arquivos batem com o sha256 do manifesto;
+- foram lidas 11.923 carteiras e 116.448 linhas;
+- a soma de controle do PL bate no centavo nos 10 fundos (seção 5).
+
+**Ensaio contra o cadastro gravado** (`npm run investment:plan-reconstruction -- <exportacao>`,
+só leitura):
+
+- **Classe:** as 11.923 carteiras acham a classe e nenhuma fica pendente:
+  - 9.963 pelo ISIN;
+  - 1.881 pela classe única do fundo (HIGH Multi, classe `""`);
+  - 53 pela chave provisória (Senior V);
+  - 26 pela decisão do BRAVE.
+- **Linhas:** 103.557 casam com instrumento, 8.024 são caixa e as 87 da MZ ficam marcadas
+  como participação intra-fundo.
+- **Pendências:** só 1 papel, as 51 linhas do DAMA cujo nome na memória é "BR0000000000".
+
+**Divergências:**
+
+1. **O formato real difere do documentado em dois pontos**, e o leitor aceita os dois:
+   - `validada.por` vem como `{ id, nome }`, não como texto;
+   - PU muito pequeno vem em notação científica (`"2e-8"`, opção BEEFU521 do Xeque-Mate).
+2. **A compromissada genérica da memória é tratada como operação de caixa.** São 4.816
+   linhas ("Operação compromissada", "Compromissadas"), como o cadastro decidiu. Ela não
+   casa com instrumento e não vira pendência.
+3. **Conferências na reconstrução:**
+   - **XML:** as cinco conferências são recalculadas. 50 dias diferem do que o sistema
+     anterior marcou, porque a exportação não traz as cotas em trânsito (a Armadilha 7 do
+     pacote ingestao-xml-anbima).
+   - **Memória:** a conferência que decide cruza abas da planilha (regra 7) e não se
+     refaz sem ela. Fica só cota × quantidade, como alerta: 11.421 de 11.422 dias
+     concordam.
+   - **"Concilia":** em ambos, vale o que o sistema anterior marcou.
+4. **Cada fonte é uma série.** XML e memória do mesmo dia e da mesma classe convivem; a
+   versão nova fecha só a anterior da mesma fonte. A reconstrução entra sabida desde
+   `importada_em`; um XML lido agora para o mesmo dia vira a versão vigente.
+5. **A classe encerrada continua achável.** A busca da classe usa todo identificador
+   conhecido, de qualquer vigência: a carteira de 2022 da Senior I é da Senior I.
+
+## Carga (04/11/2026)
+
+`npm run investment:load-reconstruction -- <exportacao>` grava as carteiras. Cada arquivo
+é conferido contra o sha256 do manifesto e guardado como bruto da fonte
+`sistema_anterior`. A carga é idempotente pelo hash do arquivo e pelo `legacy_id` da
+carteira.
+
+**No banco local:**
+
+- 11.923 carteiras e 116.448 linhas;
+- a soma de controle do PL de cada fundo, recalculada no banco, bate no centavo com a
+  seção 5;
+- a primeira do BTowers é 05/06/2017, com PL R$ 38.190.231,74 e cota 4,55905389;
+- vigentes: 11.422 da série memória e 498 da série XML reconstruída;
+- a fila recebeu 1 pendência, as 51 linhas do DAMA "BR0000000000".
+
+**Banco local recarregado do zero.** O banco local foi zerado e recarregado, sem os XMLs
+sintéticos usados nos testes da ingestão:
+
+- migrations e seed;
+- cadastro mestre;
+- reconstrução;
+- sincronização da fila.
+
+Resultado: 11.923 carteiras, todas vigentes; só os 10 arquivos da reconstrução; na fila,
+76 pendências do cadastro e 1 da reconstrução.
