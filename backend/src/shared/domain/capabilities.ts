@@ -1,23 +1,35 @@
+import type { RoleName } from './roles';
+
 /**
  * O que cada papel pode fazer (permissão por capacidade; arquitetura-alvo › Segurança). A rota
- * de escrita pede uma capacidade, e quem tem qualquer um dos papéis dela passa. Decisão do
- * usuário em 05/11/2026; o escopo por fundo e mesa entra depois.
+ * de escrita pede uma capacidade, e quem tem qualquer um dos papéis dela passa. A matriz foi
+ * decidida pelo usuário em 05/11/2026 e passou aos papéis do ADR 0012; o escopo por fundo e
+ * mesa entra depois.
  *
  * O frontend espelha esta tabela só para esconder botões
  * (`frontend/modules/management/auth/capabilities.ts`). A autoridade é esta.
  */
 export const CAPABILITIES = {
   /** Lançar boleta no livro de transações. */
-  lancar_boleta: ['Administrador', 'Backoffice'],
+  lancar_boleta: ['Administrador', 'Operações'],
   /** Estornar lançamento do livro. */
-  estornar_lancamento: ['Administrador', 'Backoffice'],
+  estornar_lancamento: ['Administrador', 'Operações'],
   /** Calcular (e gravar) a cota gerencial de um dia. */
-  calcular_cota: ['Administrador', 'Backoffice', 'Gestão', 'Risco e compliance'],
+  calcular_cota: [
+    'Administrador',
+    'Operações',
+    'Controller',
+    'Diretor de gestão',
+    'Diretor de risco e compliance',
+    'Analista de risco e compliance',
+  ],
   /** Enviar, conferir antes de enviar e reprocessar arquivo da ingestão. */
-  enviar_arquivo: ['Administrador', 'Backoffice'],
+  enviar_arquivo: ['Administrador', 'Operações'],
   /** Ressincronizar as pendências da ingestão na fila. */
-  sincronizar_pendencias: ['Administrador', 'Backoffice'],
-} as const satisfies Record<string, readonly string[]>;
+  sincronizar_pendencias: ['Administrador', 'Operações'],
+  /** Editar o organograma: unidades, cargos, pessoas e fundos das mesas (ADR 0012). */
+  editar_organizacao: ['Administrador', 'Diretor de gestão'],
+} as const satisfies Record<string, readonly RoleName[]>;
 
 export type Capability = keyof typeof CAPABILITIES;
 
@@ -27,6 +39,7 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   calcular_cota: 'calcular a cota gerencial',
   enviar_arquivo: 'enviar ou reprocessar arquivo',
   sincronizar_pendencias: 'sincronizar pendências',
+  editar_organizacao: 'editar a organização',
 };
 
 /** Algum dos papéis da pessoa tem a capacidade. */

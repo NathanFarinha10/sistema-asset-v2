@@ -2,13 +2,32 @@ import { randomBytes } from 'node:crypto';
 
 import { env } from '../src/shared/config/env';
 import { prisma } from '../src/shared/database/prisma';
+import { ROLE_RENAMES, ROLES } from '../src/shared/domain/roles';
 import { hashPassword } from '../src/shared/utils/password';
 
 const statuses = ['ACTIVE', 'INACTIVE', 'BLOCKED'];
 
-// Papéis iniciais. A matriz papel × capacidade de verdade entra pelo protocolo de
-// migração (módulo `management/access`).
-const permissions = ['Administrador', 'Gestão', 'Mesa', 'Risco e compliance', 'Backoffice'];
+/**
+ * Os papéis do ADR 0012. O papel antigo é renomeado (quem o tinha passa a ter o novo); só
+ * depois os que faltam são criados. Rodar de novo não muda nada.
+ */
+async function ensureRoles(): Promise<void> {
+  for (const [from, to] of Object.entries(ROLE_RENAMES)) {
+    const old = await prisma.permission.findUnique({ where: { name: from } });
+    const target = await prisma.permission.findUnique({ where: { name: to } });
+    if (old && !target) {
+      await prisma.permission.update({ where: { id: old.id }, data: { name: to } });
+      console.log(`Papel "${from}" renomeado para "${to}".`);
+    }
+  }
+  for (const role of ROLES) {
+    await prisma.permission.upsert({
+      where: { name: role.name },
+      update: { description: role.description },
+      create: { name: role.name, description: role.description },
+    });
+  }
+}
 
 /**
  * Só no modo sem login (`AUTH_DISABLED=true`, proibido em produção): garante que o usuário
@@ -39,15 +58,11 @@ async function main() {
     await prisma.status.upsert({ where: { name }, update: {}, create: { name } });
   }
 
-  for (const name of permissions) {
-    await prisma.permission.upsert({ where: { name }, update: {}, create: { name } });
-  }
+  await ensureRoles();
 
   if (env.authDisabled) await ensureDevUser();
 
-  console.log(
-    `Seed concluído: ${statuses.length} status e ${permissions.length} permissões garantidos.`,
-  );
+  console.log(`Seed concluído: ${statuses.length} status e ${ROLES.length} papéis garantidos.`);
 }
 
 main()

@@ -6,45 +6,53 @@ import { permissionNamesToRoles, ROLE_ORDER } from '../../roles';
 
 describe('canAccessSection', () => {
   it('libera as seções de todos para qualquer papel', () => {
+    expect(ROLE_ORDER).toHaveLength(10);
     for (const role of ROLE_ORDER) {
       expect(canAccessSection(role, 'dashboard')).toBe(true);
       expect(canAccessSection(role, 'operacao')).toBe(true);
     }
   });
 
-  it('restringe Gestão a administradores e gestão', () => {
+  it('restringe Gestão ao Administrador e ao Diretor de gestão', () => {
     expect(canAccessSection('Administrador', 'gestao')).toBe(true);
-    expect(canAccessSection('Gestão', 'gestao')).toBe(true);
-    expect(canAccessSection('Mesa', 'gestao')).toBe(false);
-    expect(canAccessSection('Backoffice', 'gestao')).toBe(false);
+    expect(canAccessSection('Diretor de gestão', 'gestao')).toBe(true);
+    expect(canAccessSection('Gestor de portfólio', 'gestao')).toBe(false);
+    expect(canAccessSection('Operações', 'gestao')).toBe(false);
   });
 
-  it('esconde Oportunidades do backoffice', () => {
-    expect(canAccessSection('Backoffice', 'oportunidades')).toBe(false);
-    expect(canAccessSection('Mesa', 'oportunidades')).toBe(true);
+  it('Oportunidades é de quem origina e capta, não de operações', () => {
+    expect(canAccessSection('Operações', 'oportunidades')).toBe(false);
+    expect(canAccessSection('Analista de investimentos', 'oportunidades')).toBe(true);
+    expect(canAccessSection('Comercial e RI', 'oportunidades')).toBe(true);
   });
 });
 
 describe('canDo (espelho das capacidades da API)', () => {
-  it('só Backoffice e Administrador lançam, estornam e enviam arquivo', () => {
-    expect(canDo('Backoffice', 'lancar_boleta')).toBe(true);
+  it('só Operações e Administrador lançam, estornam e enviam arquivo', () => {
+    expect(canDo('Operações', 'lancar_boleta')).toBe(true);
     expect(canDo('Administrador', 'estornar_lancamento')).toBe(true);
-    expect(canDo('Gestão', 'lancar_boleta')).toBe(false);
-    expect(canDo('Mesa', 'enviar_arquivo')).toBe(false);
+    expect(canDo('Diretor de gestão', 'lancar_boleta')).toBe(false);
+    expect(canDo('Trader', 'enviar_arquivo')).toBe(false);
   });
 
-  it('a cota gerencial também é calculada por Gestão e Risco e compliance', () => {
-    expect(canDo('Gestão', 'calcular_cota')).toBe(true);
-    expect(canDo('Risco e compliance', 'calcular_cota')).toBe(true);
-    expect(canDo('Mesa', 'calcular_cota')).toBe(false);
+  it('a cota gerencial também é calculada por gestão, risco e controller', () => {
+    expect(canDo('Diretor de gestão', 'calcular_cota')).toBe(true);
+    expect(canDo('Analista de risco e compliance', 'calcular_cota')).toBe(true);
+    expect(canDo('Controller', 'calcular_cota')).toBe(true);
+    expect(canDo('Analista de investimentos', 'calcular_cota')).toBe(false);
+  });
+
+  it('a organização é editada pelo Administrador e pelo Diretor de gestão', () => {
+    expect(canDo('Diretor de gestão', 'editar_organizacao')).toBe(true);
+    expect(canDo('Gestor de portfólio', 'editar_organizacao')).toBe(false);
   });
 });
 
 describe('permissionNamesToRoles', () => {
-  it('descarta nomes de permissão desconhecidos', () => {
-    expect(permissionNamesToRoles(['Mesa', 'Advisor', 'Backoffice'])).toEqual([
-      'Mesa',
-      'Backoffice',
+  it('descarta nomes de permissão desconhecidos, inclusive os de antes do ADR 0012', () => {
+    expect(permissionNamesToRoles(['Trader', 'Mesa', 'Operações', 'Backoffice'])).toEqual([
+      'Trader',
+      'Operações',
     ]);
   });
 });

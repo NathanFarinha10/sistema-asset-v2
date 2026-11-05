@@ -44,6 +44,7 @@ model User {
   scopes             UserScope[]
   queueItems         QueueItem[]
   queueEvents        QueueItemEvent[]
+  orgMemberships     OrgMembership[]
 
   @@index([statusId])
 }
@@ -278,15 +279,16 @@ model Fund {
   createdBy String?  @map("created_by")
   createdAt DateTime @default(now()) @map("created_at")
 
-  versions       FundVersion[]
-  identifiers    FundIdentifier[]
-  classes        FundClass[]
-  issuerOf       IssuerVersion[]
-  adminPositions AdminPosition[]
-  queueItems     QueueItem[]
-  ledgerEntries  LedgerEntry[]
-  ledgerCutoffs  LedgerCutoff[]
-  ledgerValues   LedgerValuation[]
+  versions        FundVersion[]
+  identifiers     FundIdentifier[]
+  classes         FundClass[]
+  issuerOf        IssuerVersion[]
+  adminPositions  AdminPosition[]
+  queueItems      QueueItem[]
+  ledgerEntries   LedgerEntry[]
+  ledgerCutoffs   LedgerCutoff[]
+  ledgerValues    LedgerValuation[]
+  deskAssignments DeskFundAssignment[]
 
   @@map("funds")
 }
@@ -359,12 +361,13 @@ model FundClass {
   createdBy String?  @map("created_by")
   createdAt DateTime @default(now()) @map("created_at")
 
-  versions       FundClassVersion[]
-  identifiers    FundClassIdentifier[]
-  adminPositions AdminPosition[]
-  ledgerEntries  LedgerEntry[]
-  ledgerCutoff   LedgerCutoff?
-  ledgerValues   LedgerValuation[]
+  versions        FundClassVersion[]
+  identifiers     FundClassIdentifier[]
+  adminPositions  AdminPosition[]
+  ledgerEntries   LedgerEntry[]
+  ledgerCutoff    LedgerCutoff?
+  ledgerValues    LedgerValuation[]
+  deskAssignments DeskFundAssignment[]
 
   @@unique([fundId, legacyKey])
   @@map("fund_classes")
@@ -899,4 +902,126 @@ model LedgerValuation {
   @@index([classId, valuationDate, runAt])
   @@index([fundId, valuationDate])
   @@map("ledger_valuations")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// management · organização (ADR 0012)
+//
+// Grupo › Gestora › Área › Mesa, editável na tela Gestão › Organização. O nome e o
+// lugar de cada unidade são bitemporais (renomear ou mover não apaga o que era). As
+// ligações de pessoas e de fundos às unidades têm período: sair fecha o período.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// A identidade de uma unidade da organização.
+model OrgUnit {
+  id        String   @id @default(uuid())
+  /// `grupo`, `gestora`, `area` ou `mesa`. Não muda: virar outra coisa é outra unidade.
+  kind      String
+  /// Identificador estável para endereço e filtro (`?mesa=credito`). Não muda com o nome.
+  slug      String   @unique
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  versions      OrgUnitVersion[]
+  childVersions OrgUnitVersion[]     @relation("OrgUnitParent")
+  linkedDesks   OrgUnitVersion[]     @relation("OrgUnitManager")
+  memberships   OrgMembership[]
+  deskFunds     DeskFundAssignment[]
+
+  @@index([kind])
+  @@map("org_units")
+}
+
+/// O que a unidade é em cada vigência: nome, onde fica e os campos do seu tipo.
+model OrgUnitVersion {
+  id            String    @id @default(uuid())
+  unitId        String    @map("unit_id")
+  unit          OrgUnit   @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  name          String
+  /// A unidade-mãe (a gestora fica no grupo; a área, no grupo; a mesa, numa área).
+  parentId      String?   @map("parent_id")
+  parent        OrgUnit?  @relation("OrgUnitParent", fields: [parentId], references: [id], onDelete: Restrict)
+  /// Gestora: CNPJ, 14 dígitos.
+  cnpj          String?   @db.VarChar(14)
+  /// Área: `investimentos`, `risco_compliance`, `operacoes`, `comercial_ri`, `corporativo`.
+  areaKind      String?   @map("area_kind")
+  /// Mesa: a especialidade que traz as ferramentas (`credito`, `real-estate`, ...).
+  specialty     String?
+  /// Mesa: a gestora a que está ligada, quando não atende o grupo todo.
+  managerUnitId String?   @map("manager_unit_id")
+  managerUnit   OrgUnit?  @relation("OrgUnitManager", fields: [managerUnitId], references: [id], onDelete: SetNull)
+  description   String?
+  validFrom     DateTime  @map("valid_from")
+  validTo       DateTime? @map("valid_to")
+  knownFrom     DateTime  @map("known_from")
+  knownTo       DateTime? @map("known_to")
+  recordedBy    String?   @map("recorded_by")
+
+  @@index([unitId, knownTo, validFrom])
+  @@index([parentId])
+  @@map("org_unit_versions")
+}
+
+/// Os cargos da casa, editáveis. O cargo que sai de uso fica inativo; não se apaga.
+model JobTitle {
+  id          String          @id @default(uuid())
+  name        String          @unique
+  description String?
+  /// A área onde o cargo costuma estar (mesmo vocabulário de `area_kind`); só orienta a tela.
+  areaKind    String?         @map("area_kind")
+  sortOrder   Int             @default(0) @map("sort_order")
+  active      Boolean         @default(true)
+  createdBy   String?         @map("created_by")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  memberships OrgMembership[]
+
+  @@map("job_titles")
+}
+
+/// Pessoa numa unidade, com cargo e período. Uma pessoa pode estar em várias unidades.
+model OrgMembership {
+  id         String    @id @default(uuid())
+  userId     String    @map("user_id")
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unitId     String    @map("unit_id")
+  unit       OrgUnit   @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  jobTitleId String    @map("job_title_id")
+  jobTitle   JobTitle  @relation(fields: [jobTitleId], references: [id], onDelete: Restrict)
+  startedOn  DateTime  @map("started_on") @db.Date
+  /// Saiu da unidade; nulo enquanto faz parte dela.
+  endedOn    DateTime? @map("ended_on") @db.Date
+  assignedBy String?   @map("assigned_by")
+  endedBy    String?   @map("ended_by")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@index([userId, endedOn])
+  @@index([unitId, endedOn])
+  @@map("org_memberships")
+}
+
+/// Mesa × fundo (ou uma classe do fundo), com papel e período. Um fundo pode ter várias
+/// mesas, e uma mesa, vários fundos.
+model DeskFundAssignment {
+  id         String     @id @default(uuid())
+  deskId     String     @map("desk_id")
+  desk       OrgUnit    @relation(fields: [deskId], references: [id], onDelete: Restrict)
+  fundId     String     @map("fund_id")
+  fund       Fund       @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  /// Só esta classe do fundo; nulo = o fundo inteiro.
+  classId    String?    @map("class_id")
+  fundClass  FundClass? @relation(fields: [classId], references: [id], onDelete: SetNull)
+  /// `responsavel` ou `participante`.
+  role       String
+  /// A parcela que a mesa gere, em % (quando o fundo é dividido entre mesas).
+  sharePct   Decimal?   @map("share_pct") @db.Decimal(9, 6)
+  note       String?
+  startedOn  DateTime   @map("started_on") @db.Date
+  endedOn    DateTime?  @map("ended_on") @db.Date
+  assignedBy String?    @map("assigned_by")
+  endedBy    String?    @map("ended_by")
+  createdAt  DateTime   @default(now()) @map("created_at")
+
+  @@index([deskId, endedOn])
+  @@index([fundId, endedOn])
+  @@map("desk_fund_assignments")
 }

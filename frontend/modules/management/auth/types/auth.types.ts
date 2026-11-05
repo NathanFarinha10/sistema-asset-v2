@@ -1,4 +1,20 @@
-export type Role = 'Administrador' | 'Gestão' | 'Mesa' | 'Risco e compliance' | 'Backoffice';
+/**
+ * Os papéis do sistema (ADR 0012), na ordem em que a tela os mostra. Espelho de
+ * `backend/src/shared/domain/roles.ts`.
+ */
+export const ROLE_NAMES = [
+  'Administrador',
+  'Diretor de gestão',
+  'Gestor de portfólio',
+  'Analista de investimentos',
+  'Trader',
+  'Diretor de risco e compliance',
+  'Analista de risco e compliance',
+  'Operações',
+  'Controller',
+  'Comercial e RI',
+] as const;
+export type Role = (typeof ROLE_NAMES)[number];
 
 export interface SessionUser {
   id: string;

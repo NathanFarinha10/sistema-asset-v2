@@ -61,23 +61,26 @@ const FILTERS: { id: UserStatus | 'todos'; label: string }[] = [
   ...USER_STATUSES.map((id) => ({ id, label: STATUS_LABELS[id] })),
 ];
 
-/** Matriz papel × capacidade: o que cada papel pode gravar (a API é quem decide). */
+/**
+ * Matriz papel × capacidade: o que cada papel pode gravar (a API é quem decide). Um papel por
+ * linha, para os dez papéis caberem; as capacidades são as colunas.
+ */
 function CapabilityMatrix() {
   const capabilities = Object.keys(CAPABILITIES) as Capability[];
   return (
     <DataTable
       caption="Papel × capacidade"
-      rows={capabilities.map((id) => ({ id }))}
-      getRowKey={(row) => row.id}
+      rows={ROLE_ORDER.map((role) => ({ role }))}
+      getRowKey={(row) => row.role}
       density="dense"
       columns={[
-        { key: 'capacidade', header: 'Capacidade', render: (row) => CAPABILITY_LABELS[row.id] },
-        ...ROLE_ORDER.map((role) => ({
-          key: role,
-          header: role,
-          render: (row: { id: Capability }) => {
-            const allowed: readonly string[] = CAPABILITIES[row.id];
-            return allowed.includes(role) ? (
+        { key: 'papel', header: 'Papel', render: (row) => row.role },
+        ...capabilities.map((capability) => ({
+          key: capability,
+          header: CAPABILITY_LABELS[capability],
+          render: (row: { role: string }) => {
+            const allowed: readonly string[] = CAPABILITIES[capability];
+            return allowed.includes(row.role) ? (
               <span className="text-success">Pode</span>
             ) : (
               <span className="text-ink-mute">—</span>

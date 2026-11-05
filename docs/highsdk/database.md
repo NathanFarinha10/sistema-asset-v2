@@ -181,8 +181,11 @@ Espelho do `backend/prisma/schema.prisma`. As migrations ficam em `backend/prism
 | `20261104191609_ingestion_source_reconstruction` | A fonte e a reconstrução nas carteiras de fonte (`source`, `reconstruction`, `legacy_id`, `legacy_meta`) |
 | `20261105124217_investment_ledger`               | O livro de transações: lançamentos, pernas e o corte de cada classe                                      |
 | `20261105131820_investment_ledger_valuations`    | A cota gerencial: cada cálculo do livro avaliado, com preços, versões e a comparação com a cota oficial  |
+| `20261105142621_management_organization`         | A organização (ADR 0012): unidades com versões, cargos, pessoas nas unidades e fundos nas mesas          |
 
-Aplicar migration (`npm run prisma:migrate:deploy`) pede autorização a cada vez. No banco local de desenvolvimento estão aplicadas as oito.
+Aplicar migration (`npm run prisma:migrate:deploy`) pede autorização a cada vez. No banco local de desenvolvimento estão aplicadas as nove.
+
+A carga inicial da organização é `npm run org:seed`: o grupo, as duas gestoras, as cinco áreas, as cinco mesas de antes do ADR 0012 e os cargos. Os papéis novos (e a troca de nome dos antigos) entram pelo `npm run prisma:seed`.
 
 ### Acesso (configuração herdada)
 
@@ -254,3 +257,15 @@ O livro só recebe acréscimos: corrigir é estornar (um lançamento que anula o
 | `ledger_legs`       | As pernas: conta (`ativo`, `caixa`, `a_receber`, `a_pagar`, `cotas`), instrumento, quantidade e valor com sinal, nota                                                                                                                                                                                                                                            | Posse do lançamento (`Cascade`); instrumento é referência obrigatória quando existe (`Restrict`)                                 |
 | `ledger_cutoffs`    | O dia de corte de cada classe: a carteira de fonte de onde saiu o saldo inicial, o lançamento de abertura, o motivo e quem decidiu                                                                                                                                                                                                                               | Um corte por classe (`class_id` único)                                                                                           |
 | `ledger_valuations` | Um cálculo da cota gerencial (ADR 0008): dia, "como sabíamos em", gatilho, versões do motor de posição e de preço, a política usada, cada ativo com preço, fonte, data e se é antigo, ativos, caixa, a receber, a pagar, PL, cotas, cota, o selo (`oficial`, `quebra`, `estimado`, `gerencial`, `incompleta`), a cota oficial e a diferença em pb, quem e quando | Só se acrescenta: recalcular grava outro, e vale o mais recente do dia. Fundo e classe são referências obrigatórias (`Restrict`) |
+
+### Organização (`management/people-org`, ADR 0012)
+
+O nome e o lugar de cada unidade são bitemporais: renomear ou mover fecha o conhecimento da versão anterior, guarda a vigência até hoje e abre a nova. As ligações de pessoas e de fundos têm período: sair fecha o período, não apaga.
+
+| Tabela                  | O que guarda                                                                                         | Observação                                                                                                |
+| ----------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `org_units`             | A identidade da unidade: tipo (`grupo`, `gestora`, `area`, `mesa`) e slug (o valor de `?mesa=`)      | O slug é único e não muda com o nome                                                                      |
+| `org_unit_versions`     | Nome, unidade-mãe, CNPJ (gestora), tipo de área, especialidade e gestora ligada (mesa), descrição    | Bitemporal. Mãe é referência obrigatória quando existe (`Restrict`); gestora ligada, opcional (`SetNull`) |
+| `job_titles`            | Os cargos: nome, descrição, área típica, ordem e se está ativo                                       | Cargo fora de uso fica inativo; não se apaga                                                              |
+| `org_memberships`       | Pessoa × unidade × cargo, com início e fim                                                           | Uma pessoa pode estar em várias unidades. Posse do usuário (`Cascade`); unidade e cargo, `Restrict`       |
+| `desk_fund_assignments` | Mesa × fundo (ou uma classe dele), papel (`responsavel`, `participante`), parcela em %, início e fim | Um fundo pode ter várias mesas; as parcelas somam até 100%                                                |

@@ -16,13 +16,18 @@ describe('contexto na URL', () => {
   });
 
   it('ignora valor inválido em vez de quebrar a tela', () => {
-    const params = new URLSearchParams('data=30/09/2026&mesa=inexistente&fluxo=qualquer');
+    // A mesa é dado (ADR 0012): aqui só se recusa o que não tem forma de slug.
+    const params = new URLSearchParams('data=30/09/2026&mesa=Mesa Nova!&fluxo=qualquer');
     expect(parseUrlContext(params)).toEqual({
       referenceDate: null,
       knownAt: null,
       desk: null,
       flow: null,
     });
+  });
+
+  it('aceita o slug de uma mesa cadastrada depois do ADR 0012', () => {
+    expect(parseUrlContext(new URLSearchParams('mesa=private-equity')).desk).toBe('private-equity');
   });
 
   it('omite da query o que está no padrão', () => {

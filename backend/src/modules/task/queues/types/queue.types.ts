@@ -66,7 +66,7 @@ export const QUEUE_EVENT_KINDS = [
 export type QueueEventKind = (typeof QUEUE_EVENT_KINDS)[number];
 
 /** Papéis que redistribuem (puxam e devolvem em qualquer fila, reabrem, cancelam). */
-export const QUEUE_MANAGER_PERMISSIONS = ['Administrador', 'Gestão'];
+export const QUEUE_MANAGER_PERMISSIONS = ['Administrador', 'Diretor de gestão'];
 
 /**
  * Prazo e prioridade de cada pendência, em dias úteis (calendário ANBIMA).

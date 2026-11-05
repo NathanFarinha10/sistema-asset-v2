@@ -31,15 +31,21 @@ const item = (over: Partial<QueueItemState> & { id?: string } = {}) => ({
   ...over,
 });
 
-const ana: QueueActor = { userId: 'u-ana', permissions: ['Backoffice'], areas: ['backoffice'] };
-const gestor: QueueActor = { userId: 'u-gestor', permissions: ['Gestão'], areas: [] };
-const outro: QueueActor = { userId: 'u-outro', permissions: ['Mesa'], areas: ['mesa-credito'] };
+const ana: QueueActor = { userId: 'u-ana', permissions: ['Operações'], areas: ['backoffice'] };
+const gestor: QueueActor = { userId: 'u-gestor', permissions: ['Diretor de gestão'], areas: [] };
+const outro: QueueActor = {
+  userId: 'u-outro',
+  permissions: ['Gestor de portfólio'],
+  areas: ['mesa-credito'],
+};
 
 describe('quem pode puxar (regra 4)', () => {
   it('quem é da área puxa; quem não é, não', () => {
     expect(canClaim(ana, 'backoffice')).toBe(true);
     expect(canClaim(ana, 'mesa-credito')).toBe(false);
-    expect(canClaim({ userId: 'u', permissions: ['Mesa'], areas: [] }, 'backoffice')).toBe(false);
+    expect(
+      canClaim({ userId: 'u', permissions: ['Gestor de portfólio'], areas: [] }, 'backoffice'),
+    ).toBe(false);
   });
 
   it('gestão e administrador puxam de qualquer fila', () => {

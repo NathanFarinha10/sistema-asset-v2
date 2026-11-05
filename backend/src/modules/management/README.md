@@ -22,13 +22,14 @@ Cada rota de escrita pede uma capacidade em `shared/domain/capabilities.ts`, pel
 `requireCapability`. Passa quem tiver qualquer um dos papéis da capacidade; quem não tiver
 recebe 403 com `SEM_PERMISSAO`.
 
-| Capacidade               | Papéis                                                |
-| ------------------------ | ----------------------------------------------------- |
-| `lancar_boleta`          | Administrador, Backoffice                             |
-| `estornar_lancamento`    | Administrador, Backoffice                             |
-| `calcular_cota`          | Administrador, Backoffice, Gestão, Risco e compliance |
-| `enviar_arquivo`         | Administrador, Backoffice                             |
-| `sincronizar_pendencias` | Administrador, Backoffice                             |
+| Capacidade               | Papéis                                                                                                                 |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `lancar_boleta`          | Administrador, Operações                                                                                               |
+| `estornar_lancamento`    | Administrador, Operações                                                                                               |
+| `calcular_cota`          | Administrador, Operações, Controller, Diretor de gestão, Diretor de risco e compliance, Analista de risco e compliance |
+| `enviar_arquivo`         | Administrador, Operações                                                                                               |
+| `sincronizar_pendencias` | Administrador, Operações                                                                                               |
+| `editar_organizacao`     | Administrador, Diretor de gestão                                                                                       |
 
 - A matriz foi decidida pelo usuário em 05/11/2026.
 - O frontend tem um espelho dela (`modules/management/auth/capabilities.ts`), só para esconder
@@ -36,3 +37,31 @@ recebe 403 com `SEM_PERMISSAO`.
 - A tela Gestão › Usuários e acessos mostra a matriz e gerencia pessoas, papéis e áreas. Só o
   Administrador a usa, porque as rotas de usuários pedem esse papel.
 - Ainda falta o escopo por fundo e mesa (`user_scopes`), que não tem rota.
+
+## Organização (`people-org`, ADR 0012)
+
+A tela Gestão › Organização (`/gestao/organizacao`) e a API `/management/organization`.
+
+- **O organograma:** grupo, gestoras, áreas e mesas; nome e lugar editáveis, com histórico.
+- **Mesa:** nome livre e uma especialidade (`shared/domain/organization.ts`), que traz as
+  ferramentas da mesa.
+- **Pessoas:** cada pessoa entra numa unidade com cargo e período, e pode estar em várias.
+- **Fundos:** cada fundo se liga a uma ou mais mesas, como responsável ou participante, com
+  parcela opcional (até 100% no total).
+- **Cargos:** cadastro editável; o cargo fora de uso fica inativo.
+- **Quem edita:** a capacidade `editar_organizacao` (Administrador e Diretor de gestão); ler é
+  livre para quem está logado.
+- **Mesas na Operação:** o seletor de mesa lê as mesas cadastradas
+  (`GET /management/organization/desks`), e a faixa mostra as ferramentas pela especialidade.
+- **Carga inicial:** `npm run org:seed`.
+
+**Papéis (ADR 0012):** os papéis passaram a ser os dez de `shared/domain/roles.ts`; o
+`npm run prisma:seed` renomeia os antigos (Gestão, Mesa, Risco e compliance, Backoffice).
+
+**Ainda não feito, nas fases 2 e 3:**
+
+- a regra mesa × classe de ativo, com exceção por posição;
+- as páginas de trabalho de mesa criada depois da carga (hoje só as cinco primeiras abrem);
+- as filas de Atividades seguindo o organograma (ainda é a lista fixa de
+  `shared/domain/areas.ts`);
+- as capacidades da esteira.

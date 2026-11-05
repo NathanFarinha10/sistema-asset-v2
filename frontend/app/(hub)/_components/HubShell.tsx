@@ -17,6 +17,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 
 import { LogoutButton } from '@/modules/management/auth';
+import { listDesks } from '@/modules/management/people-org';
 import { Button } from '@/shared/components/ui/Button';
 import { CommandPalette } from '@/shared/components/ui/CommandPalette';
 import { MesaSelector } from '@/shared/components/ui/MesaSelector';
@@ -33,7 +34,10 @@ import {
   SECTIONS,
 } from '@/shared/config/navigation';
 import { parseUrlContext, todayIso, toSearchParams, withContext } from '@/shared/lib/urlContext';
+import { useRemote } from '@/shared/lib/useRemote';
 import type { SearchItem } from '@/shared/utils/search';
+
+const loadDesks = () => listDesks();
 
 // Os ícones do JSON, pelo nome do lucide.
 const SECTION_ICONS: Record<string, LucideIcon> = {
@@ -75,9 +79,20 @@ export function HubShell({
   const [drawerPath, setDrawerPath] = useState<string | null>(null);
   const drawerOpen = drawerPath === pathname;
 
-  const context = parseUrlContext(searchParams);
+  const parsed = parseUrlContext(searchParams);
   const today = todayIso();
   const section = findSectionByPath(pathname);
+
+  // As mesas são dado (ADR 0012). Até a lista chegar, valem as da navegação; depois, a mesa
+  // que não existe mais é descartada, e a faixa mostra as ferramentas pela especialidade.
+  const desks = useRemote(section?.hasDeskSelector ? 'mesas-da-casa' : null, loadDesks);
+  const deskList = desks?.status === 'ready' ? desks.data : null;
+  const selectedDesk = deskList?.find((desk) => desk.slug === parsed.desk) ?? null;
+  const context = deskList && parsed.desk && !selectedDesk ? { ...parsed, desk: null } : parsed;
+  const deskOptions = deskList
+    ? deskList.map((desk) => ({ id: desk.slug, label: desk.name }))
+    : DESKS;
+  const deskSpecialty = selectedDesk?.specialty ?? context.desk;
   const activePage = findPageByPath(pathname)?.page ?? null;
   const flow = findFlow(context.flow);
 
@@ -106,7 +121,7 @@ export function HubShell({
   };
 
   const groups = section
-    ? bandGroups(section, context.desk).map((group) => ({
+    ? bandGroups(section, deskSpecialty).map((group) => ({
         label: group.label,
         pages: group.pages.map((page) => ({
           id: page.id,
@@ -121,7 +136,7 @@ export function HubShell({
     <>
       {section?.hasDeskSelector ? (
         <MesaSelector
-          mesas={DESKS}
+          mesas={deskOptions}
           value={context.desk}
           onChange={(desk) => replaceContext({ desk })}
         />

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { DESKS, FLOWS } from '@/shared/config/navigation';
+import { FLOWS } from '@/shared/config/navigation';
 
 /**
  * O contexto de tela viaja na URL (ADR 0009): copiar o link reproduz o que a pessoa via.
@@ -17,7 +17,12 @@ export interface UrlContext {
 }
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const deskIds = new Set(DESKS.map((desk) => desk.id));
+// As mesas são dado (ADR 0012): `?mesa=` é o slug de uma mesa cadastrada. Aqui só se confere a
+// forma; a casca descarta a mesa que não existe quando a lista chega.
+const deskSlug = z
+  .string()
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+  .max(60);
 const flowIds = new Set(FLOWS.map((flow) => flow.id));
 
 type ParamSource = Pick<URLSearchParams, 'get'>;
@@ -26,12 +31,12 @@ type ParamSource = Pick<URLSearchParams, 'get'>;
 export function parseUrlContext(params: ParamSource): UrlContext {
   const date = isoDate.safeParse(params.get('data'));
   const known = isoDate.safeParse(params.get('conhecido'));
-  const desk = params.get('mesa');
+  const desk = deskSlug.safeParse(params.get('mesa'));
   const flow = params.get('fluxo');
   return {
     referenceDate: date.success ? date.data : null,
     knownAt: known.success ? known.data : null,
-    desk: desk && deskIds.has(desk) ? desk : null,
+    desk: desk.success ? desk.data : null,
     flow: flow && flowIds.has(flow) ? flow : null,
   };
 }

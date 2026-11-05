@@ -6153,6 +6153,1026 @@
           }
         }
       }
+    },
+    "/management/organization": {
+      "get": {
+        "summary": "A organização de hoje",
+        "description": "As unidades vivas (grupo, gestoras, áreas, mesas), os cargos, as pessoas em cada unidade, os fundos de cada mesa e os catálogos fixos (tipos de unidade, tipos de área, especialidades de mesa).",
+        "tags": ["Gestão › Organização"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Organização",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "unidades": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "cargos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "pessoas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "fundos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "catalogos": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/management/organization/desks": {
+      "get": {
+        "summary": "As mesas vivas",
+        "description": "Para o seletor de mesa e os filtros: id, slug (o valor de `?mesa=`), nome, especialidade e gestora ligada.",
+        "tags": ["Gestão › Organização"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Mesas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "mesas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/management/organization/units": {
+      "post": {
+        "summary": "Cria uma unidade",
+        "description": "Grupo (só um), gestora (no grupo), área (no grupo ou numa gestora) ou mesa (numa área). O slug sai do nome.\n\n**Campos obrigatórios:** `tipo`, `nome`; `mae_id` (exceto o grupo); `tipo_area` na área; `especialidade` na mesa.\n\n**Campos opcionais:** `cnpj` (gestora), `gestora_id` (mesa ligada a uma gestora), `descricao`.",
+        "tags": ["Gestão › Organização"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["tipo", "nome"],
+                "properties": {
+                  "tipo": {
+                    "type": "string",
+                    "enum": ["grupo", "gestora", "area", "mesa"]
+                  },
+                  "nome": {
+                    "type": "string"
+                  },
+                  "mae_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "cnpj": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "tipo_area": {
+                    "type": "string",
+                    "enum": [
+                      "investimentos",
+                      "risco_compliance",
+                      "operacoes",
+                      "comercial_ri",
+                      "corporativo"
+                    ],
+                    "nullable": true
+                  },
+                  "especialidade": {
+                    "type": "string",
+                    "enum": [
+                      "credito",
+                      "real-estate",
+                      "renda-fixa",
+                      "renda-variavel",
+                      "derivativos",
+                      "private-equity",
+                      "multiestrategia"
+                    ],
+                    "nullable": true
+                  },
+                  "gestora_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "descricao": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Criada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "unidade": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dado inválido (REQUEST_VALIDATION_ERROR, LUGAR_INVALIDO, MAE_INEXISTENTE, CNPJ_INVALIDO, TIPO_DE_AREA_OBRIGATORIO, ESPECIALIDADE_OBRIGATORIA, GESTORA_INEXISTENTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade editar_organizacao (SEM_PERMISSAO). Pode: Administrador, Diretor de gestão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Já existe um grupo (GRUPO_JA_EXISTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/management/organization/units/{id}": {
+      "patch": {
+        "summary": "Muda uma unidade",
+        "description": "Renomeia, move ou muda os campos a partir de agora; a versão anterior continua no histórico. Ausente não muda; nulo limpa.\n\n**Campos obrigatórios:** ao menos um.\n\n**Campos opcionais:** `nome`, `mae_id`, `cnpj`, `tipo_area`, `especialidade`, `gestora_id`, `descricao`.",
+        "tags": ["Gestão › Organização"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da unidade"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "nome": {
+                    "type": "string"
+                  },
+                  "mae_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "cnpj": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "tipo_area": {
+                    "type": "string",
+                    "enum": [
+                      "investimentos",
+                      "risco_compliance",
+                      "operacoes",
+                      "comercial_ri",
+                      "corporativo"
+                    ],
+                    "nullable": true
+                  },
+                  "especialidade": {
+                    "type": "string",
+                    "enum": [
+                      "credito",
+                      "real-estate",
+                      "renda-fixa",
+                      "renda-variavel",
+                      "derivativos",
+                      "private-equity",
+                      "multiestrategia"
+                    ],
+                    "nullable": true
+                  },
+                  "gestora_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "descricao": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Mudada"
+          },
+          "400": {
+            "description": "Dado inválido (REQUEST_VALIDATION_ERROR, LUGAR_INVALIDO, CICLO, …)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade editar_organizacao (SEM_PERMISSAO). Pode: Administrador, Diretor de gestão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unidade não encontrada (UNIDADE_INEXISTENTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/management/organization/units/{id}/close": {
+      "post": {
+        "summary": "Encerra uma unidade",
+        "description": "Só a unidade vazia: sem unidades dentro, sem pessoas e sem fundos ligados. O grupo não se encerra.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Gestão › Organização"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da unidade"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Encerrada"
+          },
+          "400": {
+            "description": "O grupo não se encerra (GRUPO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade editar_organizacao (SEM_PERMISSAO). Pode: Administrador, Diretor de gestão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unidade não encontrada (UNIDADE_INEXISTENTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Unidade com unidades, pessoas ou fundos (UNIDADE_EM_USO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/management/organization/job-titles": {
+      "post": {
+        "summary": "Cria um cargo",
+        "description": "**Campos obrigatórios:** `nome`.\n\n**Campos opcionais:** `descricao`, `tipo_area`.",
+        "tags": ["Gestão › Organização"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["nome"],
+                "properties": {
+                  "nome": {
+                    "type": "string"
+                  },
+                  "descricao": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "tipo_area": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Criado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "cargo": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dado inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade editar_organizacao (SEM_PERMISSAO). Pode: Administrador, Diretor de gestão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nome repetido (CARGO_JA_EXISTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/management/organization/job-titles/{id}": {
+      "patch": {
+        "summary": "Muda um cargo",
+        "description": "O cargo que sai de uso fica inativo (`ativo: false`); não se apaga.\n\n**Campos obrigatórios:** ao menos um.\n\n**Campos opcionais:** `nome`, `descricao`, `tipo_area`, `ativo`.",
+        "tags": ["Gestão › Organização"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do cargo"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "nome": {
+                    "type": "string"
+                  },
+                  "descricao": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "tipo_area": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "ativo": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Mudado"
+          },
+          "400": {
+            "description": "Dado inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade editar_organizacao (SEM_PERMISSAO). Pode: Administrador, Diretor de gestão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Cargo não encontrado (CARGO_INEXISTENTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nome repetido (CARGO_JA_EXISTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/management/organization/memberships": {
+      "post": {
+        "summary": "Põe uma pessoa numa unidade",
+        "description": "Com cargo e início. Uma pessoa pode estar em várias unidades.\n\n**Campos obrigatórios:** `usuario_id`, `unidade_id`, `cargo_id`.\n\n**Campos opcionais:** `inicio` (padrão hoje).",
+        "tags": ["Gestão › Organização"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["usuario_id", "unidade_id", "cargo_id"],
+                "properties": {
+                  "usuario_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "unidade_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "cargo_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "inicio": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Ligada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ligacao": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dado inválido (UNIDADE_INEXISTENTE, PESSOA_INEXISTENTE, CARGO_INATIVO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade editar_organizacao (SEM_PERMISSAO). Pode: Administrador, Diretor de gestão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Já está na unidade (JA_NA_UNIDADE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/management/organization/memberships/{id}/end": {
+      "post": {
+        "summary": "Tira uma pessoa de uma unidade",
+        "description": "Fecha o período; a ligação fica no histórico.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `fim` (padrão hoje).",
+        "tags": ["Gestão › Organização"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da ligação"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fim": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Encerrada"
+          },
+          "400": {
+            "description": "Saída antes da entrada (DATA_INVALIDA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade editar_organizacao (SEM_PERMISSAO). Pode: Administrador, Diretor de gestão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ligação não encontrada (LIGACAO_INEXISTENTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/management/organization/desk-funds": {
+      "post": {
+        "summary": "Liga um fundo a uma mesa",
+        "description": "Um fundo pode ter várias mesas, cada uma `responsavel` ou `participante`, com a parcela que gere quando houver. A soma das parcelas de um fundo vai até 100%.\n\n**Campos obrigatórios:** `mesa_id`, `fundo_id`, `papel`.\n\n**Campos opcionais:** `classe_id` (só uma classe do fundo), `parcela` (%), `observacao`, `inicio` (padrão hoje).",
+        "tags": ["Gestão › Organização"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["mesa_id", "fundo_id", "papel"],
+                "properties": {
+                  "mesa_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "fundo_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "classe_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "papel": {
+                    "type": "string",
+                    "enum": ["responsavel", "participante"]
+                  },
+                  "parcela": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "observacao": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "inicio": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Ligado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ligacao": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dado inválido (MESA_INEXISTENTE, FUNDO_INEXISTENTE, CLASSE_DE_OUTRO_FUNDO, PARCELA_ACIMA_DE_100)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade editar_organizacao (SEM_PERMISSAO). Pode: Administrador, Diretor de gestão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Já ligado (JA_LIGADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/management/organization/desk-funds/{id}/end": {
+      "post": {
+        "summary": "Desliga um fundo de uma mesa",
+        "description": "Fecha o período; a ligação fica no histórico.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `fim` (padrão hoje).",
+        "tags": ["Gestão › Organização"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da ligação"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fim": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Encerrada"
+          },
+          "400": {
+            "description": "Fim antes do início (DATA_INVALIDA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade editar_organizacao (SEM_PERMISSAO). Pode: Administrador, Diretor de gestão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ligação não encontrada (LIGACAO_INEXISTENTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "tags": [
@@ -6175,6 +7195,10 @@
     {
       "name": "Operação › Ativos",
       "description": "O que os fundos têm, por ativo, e quem detém cada um, a partir da última carteira de cada classe até a data. Só leitura."
+    },
+    {
+      "name": "Gestão › Organização",
+      "description": "O organograma do grupo (ADR 0012): gestoras, áreas, mesas, cargos, pessoas em cada unidade e fundos de cada mesa. O nome e o lugar das unidades são bitemporais; as ligações têm período e se encerram, não se apagam."
     }
   ]
 }

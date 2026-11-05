@@ -1,20 +1,11 @@
-import type { Role } from './types/auth.types';
+import { ROLE_NAMES, type Role } from './types/auth.types';
 
-export const ROLE_LABELS: Record<Role, string> = {
-  Administrador: 'Administrador',
-  Gestão: 'Gestão',
-  Mesa: 'Mesa',
-  'Risco e compliance': 'Risco e compliance',
-  Backoffice: 'Backoffice',
-};
+/** O rótulo de cada papel é o próprio nome; o mapa existe para a tela não depender disso. */
+export const ROLE_LABELS: Record<Role, string> = Object.fromEntries(
+  ROLE_NAMES.map((name) => [name, name])
+) as Record<Role, string>;
 
-export const ROLE_ORDER: Role[] = [
-  'Administrador',
-  'Gestão',
-  'Mesa',
-  'Risco e compliance',
-  'Backoffice',
-];
+export const ROLE_ORDER: Role[] = [...ROLE_NAMES];
 
 const VALID_ROLE_NAMES = new Set<string>(ROLE_ORDER);
 

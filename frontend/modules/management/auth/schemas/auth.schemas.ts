@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { ROLE_NAMES } from '../types/auth.types';
+
 export const loginSchema = z.object({
   email: z.string().email('E-mail inválido'),
   password: z.string().min(1, 'Senha obrigatória'),
@@ -30,13 +32,7 @@ export const resetPasswordSchema = z.object({
   newPassword: z.string().min(8, 'A nova senha deve ter ao menos 8 caracteres'),
 });
 
-export const roleSchema = z.enum([
-  'Administrador',
-  'Gestão',
-  'Mesa',
-  'Risco e compliance',
-  'Backoffice',
-]);
+export const roleSchema = z.enum(ROLE_NAMES);
 
 export const sessionSchema = z.object({
   id: z.string(),

@@ -4,7 +4,7 @@ Nov 3, 2026 · @Nathan
 
 ## Resumo
 
-A plataforma tem **6 seções, 56 páginas de lista ou painel, 8 tipos de página de entidade e 12 fluxos guiados**. A barra lateral mostra só as seções. Cada seção abre as suas páginas numa faixa no topo da tela.
+A plataforma tem **6 seções, 57 páginas de lista ou painel, 8 tipos de página de entidade e 12 fluxos guiados**. A barra lateral mostra só as seções. Cada seção abre as suas páginas numa faixa no topo da tela.
 
 A profundidade não vem do menu, e sim da **página de entidade**: gestora, fundo, ativo e lastro usam o mesmo esqueleto de sete abas, e navegar é descer pelos números. Este documento complementa a [arquitetura-alvo](https://claude.ai/artifact/6prKGJTAwA6kYopNHGggWk) e segue o `docs/design/DESIGN.md`.
 
@@ -55,11 +55,11 @@ As seis seções na ordem da barra lateral. Nas seções pequenas, cada caixa é
 flowchart LR
   D[Dashboard Geral · 4] --- D1[Visão da gestora · Mercado · Dia da operação · Painéis salvos]
   A[Atividades · 6] --- A1[Minhas tarefas · Filas por área · Pendências de dados · Aprovações · Agenda · Solicitações]
-  C[Cadastro · 6] --- C1[Instrumentos · Emissores e grupos · Pessoas · Fundos e classes · Índices e curvas · Fontes]
+  C[Cadastro · 7] --- C1[Instrumentos · Emissores e grupos · Pessoas · Fundos e classes · Classificações · Índices e curvas · Fontes]
   O[Oportunidades · 5] --- O1[Investment Solutions · Fundos Discricionários · Novos produtos · Prospecção de ativos · Relações com investidores]
   P[Operação · 28] --- P1[Carteiras 7 · Mesas 5 · Trading 5 · Controle 4 · Backoffice 7]
   P1 --> E[Entidades, sete abas cada: Gestora · Fundo · Classe · Ativo · Lastro · Emissor · Portfólio · Cotista]
-  G[Gestão · 7] --- G1[Usuários e acessos · Metodologias · Catálogo de métricas · Relatórios · Auditoria · Configurações · Pessoas]
+  G[Gestão · 7] --- G1[Usuários e acessos · Metodologias · Catálogo de métricas · Relatórios · Auditoria · Configurações · Organização]
 ```
 
 Operação concentra metade das páginas porque é onde a gestora trabalha. Ainda assim, o que a pessoa vê na faixa é menos que isso: com uma mesa escolhida, o grupo Mesas mostra só ela, e a faixa de Operação fica com 24 páginas.
@@ -125,7 +125,7 @@ Seis páginas, todas sobre o mesmo objeto: a **atividade**, que tem dono ou fila
 
 ## Cadastro
 
-A bancada do dado mestre. Seis páginas de lista, cada registro com a mesma ficha:
+A bancada do dado mestre. Sete páginas de lista, cada registro com a mesma ficha:
 
 - **Campos:** cada campo mostra a fonte, e a precedência entre fontes é editável por campo.
 - **Identificadores:** o código de cada fonte, com vigência.
@@ -141,6 +141,7 @@ Abre em **Instrumentos**, filtrado em "com pendência" (sem identificador, confl
 | Emissores e grupos | `/cadastro/emissores` | Quem deve o quê, e a que grupo pertence? | Emissores, grupos econômicos, setor, rating público | Novo emissor; mover para grupo |
 | Pessoas | `/cadastro/pessoas` | Quem é esta pessoa para a gestora? | PF e PJ com papéis (cotista, devedor, contraparte, prestador, contato), documentos, KYC | Nova pessoa; atribuir papel |
 | Fundos e classes | `/cadastro/fundos` | Como cada fundo está estruturado? | Fundo, classes e subclasses da 175; prestadores; taxas; prazos de cotização e liquidação; gestora | Novo fundo; nova classe |
+| Classificações | `/cadastro/classificacoes` | Em que classe de ativo cada coisa entra? | Classes de ativo e subclasses, versionadas; estratégia, listagem, indexador, setor e região; padrão por categoria e exceção por ativo; mandato do fundo ao lado da classificação ANBIMA e CVM (ADR 0012). "Classe de ativo" é sempre por extenso: "classe" sozinha é a do fundo | Nova versão; classificar ativo |
 | Índices, curvas e calendários | `/cadastro/mercado` | Com que réguas o sistema calcula? | Índices (CDI, IPCA, IGP-M), curvas, feriados por praça, convenções de contagem | Nova série; corrigir ponto (com aprovação) |
 | Fontes e correspondências | `/cadastro/fontes` | De onde vem cada dado, e como cada fonte chama cada coisa? | Contrato de cada fonte (o que traz, quando, dono, leiaute); tabela de correspondência de códigos | Nova fonte; nova correspondência |
 
@@ -176,7 +177,9 @@ As listas que levam às páginas de entidade. Todas são listas-grade com agrupa
 
 ### Mesas
 
-Cada mesa é um espaço de trabalho em `/operacao/mesas/:mesa`. Todas têm as mesmas três abas: Panorama, Carteira (ativos e lastros da mesa) e Risco (limites da mesa). Além delas, cada mesa tem as suas **ferramentas**, como sub-páginas. A faixa só mostra a mesa escolhida no seletor; com "Todas as mesas", mostra as cinco.
+Cada mesa é um espaço de trabalho em `/operacao/mesas/:mesa`. Todas têm as mesmas três abas: Panorama, Carteira (ativos e lastros da mesa) e Risco (limites da mesa). Além delas, cada mesa tem as suas **ferramentas**, como sub-páginas. A faixa só mostra a mesa escolhida no seletor; com "Todas as mesas", mostra todas.
+
+Pelo ADR 0012, a mesa passa a ser **dado**, cadastrado em Gestão › Organização. Ela tem nome livre e uma **especialidade**, e é a especialidade que traz as ferramentas da tabela abaixo. As cinco mesas da tabela são os primeiros registros. Entram mais duas especialidades: private equity e participações, e multiestratégia e alocação.
 
 | Mesa | Ferramentas próprias | Rotas |
 | --- | --- | --- |
@@ -231,7 +234,7 @@ Sete páginas que configuram a plataforma e a própria gestora. Abre em **Usuár
 | Relatórios | `/gestao/relatorios` | Que relatórios existem, e quando saem? | Modelos de PDF e planilha (relatório mensal, risco, cotistas, ata, lâmina); agendamentos; histórico de envios | Gerar; agendar |
 | Auditoria | `/gestao/auditoria` | Quem fez o quê, e quando? | Trilha de ações e acessos, filtrável por pessoa, entidade e período | Exportar |
 | Configurações | `/gestao/configuracoes` | Como a plataforma está regulada? | Calendários, SLAs das filas e das fontes, notificações, integrações | Editar (com aprovação quando muda número oficial) |
-| Pessoas | `/gestao/pessoas` | Como a equipe está organizada? | Estrutura, áreas, mesas e responsáveis | Editar estrutura |
+| Organização | `/gestao/organizacao` | Como a casa está organizada? | Organograma do grupo: gestoras, áreas, mesas, cargos e pessoas (uma pessoa pode estar em várias); o que é de cada mesa: fundos (vários por mesa e várias mesas por fundo), classes de ativo e exceções por posição (ADR 0012) | Editar estrutura; atribuir à mesa |
 
 A conta da própria pessoa (senha, preferências, tema, densidade das tabelas) fica em `/conta`, aberta pelo menu do usuário no rodapé da barra lateral, e não é uma página de seção.
 
@@ -345,5 +348,5 @@ Nenhuma função de hoje fica sem lugar. A coluna da direita diz a página nova,
 | Compliance & Legal | Operação › Controle › Enquadramento; Agenda regulatória em Atividades; políticas na Governança da gestora |
 | Gestão de Usuários | Gestão › Usuários e acessos |
 | Relatórios e BI | Gestão › Relatórios e Catálogo de métricas |
-| Gestão de Pessoas | Gestão › Pessoas |
+| Gestão de Pessoas | Gestão › Organização |
 | Configurações (minha conta) | `/conta`, pelo menu do usuário |

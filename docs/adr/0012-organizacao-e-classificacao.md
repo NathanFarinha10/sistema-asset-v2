@@ -1,0 +1,169 @@
+# 0012. Organização, mesas, classes de ativo e papéis como dado
+
+- Estado: aceita
+- Data: 2026-11-05
+
+## Contexto
+
+O gestor precisa configurar a casa sem depender de código. Hoje não consegue, por quatro motivos:
+
+- **As mesas são uma lista fixa.** Estão no `docs/plano/navegacao.json` (crédito, real estate,
+  renda fixa, renda variável, derivativos) e no campo `mesa` do instrumento, digitado.
+- **Não há organograma.** As gestoras do grupo, as áreas, as pessoas e os cargos não existem
+  no sistema. As filas de Atividades usam uma lista fixa de áreas (`shared/domain/areas.ts`).
+- **Não há classificação de investimento.** Na visão de portfólio, a casa precisa agrupar
+  exposição como uma grande gestora faz. A BlackRock usa classe de ativo e subclasse, com
+  estratégia, região e liquidez em eixos à parte. A palavra "classe", porém, já é a classe do
+  fundo da RCVM 175 (sênior, mezanino, subordinada).
+- **Há só cinco papéis** (Administrador, Gestão, Mesa, Risco e compliance, Backoffice). A
+  esteira de uma gestora grande tem mais funções: analista de investimentos, trader, diretor
+  de risco e outras, com segregação entre quem aprova, quem executa e quem liquida.
+
+Decisões do usuário em 05/11/2026:
+
+- As gestoras são duas por enquanto: HIGH ASSET e HIGH GESTÃO E INVESTIMENTOS.
+- As mesas atendem o grupo, mas pode haver mesa ligada a uma gestora.
+- Uma pessoa pode estar em mais de uma mesa e de uma gestora.
+- Um fundo pode ser gerido por várias mesas.
+- O mesmo ativo pode ser de mesas diferentes em fundos diferentes.
+- O nome do novo conceito é "classe de ativo", e a classificação ANBIMA e CVM do fundo
+  aparece ao lado da da casa.
+- O comitê aprova com o Diretor de Gestão e/ou o Gestor do fundo e com o Diretor de Risco e
+  Compliance.
+- Administrador e Gestão editam organograma e classificação, sem aprovação de uma segunda
+  pessoa.
+- O sistema anterior não tem nada equivalente, então não há pacote de migração.
+
+## Decisão
+
+### 1. A estrutura organizacional é dado (Gestão › Pessoas, módulo `management/people-org`)
+
+- **Níveis:** Grupo › Gestora › Área › Mesa. As áreas são Investimentos, Risco e compliance,
+  Operações, Comercial e RI, e Corporativo; a mesa só existe dentro de Investimentos.
+- **Cada unidade tem nome editável com histórico**, bitemporal (ADR 0004): renomear ou mudar
+  de lugar não apaga o que era.
+- **A mesa pertence ao grupo** e pode, opcionalmente, ser ligada a uma gestora.
+- **Pessoa e unidade se ligam em N:N**, com cargo e período. Sair de uma mesa fecha o
+  período; nada se apaga.
+- **O cargo é cadastro editável.** A lista inicial:
+  - CIO e diretor de gestão;
+  - gestor de portfólio;
+  - analista de investimentos;
+  - analista de crédito;
+  - analista de real estate;
+  - trader;
+  - diretor de risco e compliance;
+  - analista de risco e compliance;
+  - analista de operações;
+  - controller;
+  - comercial e RI;
+  - jurídico;
+  - dados e tecnologia.
+- **Quem edita:** a capacidade `editar_organizacao`, de Administrador e Gestão, sem quatro
+  olhos.
+
+### 2. Mesa é nome livre mais especialidade
+
+- O **nome** da mesa é dado. A **especialidade** é código, porque é ela que traz as
+  ferramentas: o rating de CCI vem com crédito com lastro, os empreendimentos vêm com real
+  estate.
+- **Especialidades iniciais**, inspiradas nas plataformas da BlackRock na escala da Highpar:
+  - crédito privado e estruturado;
+  - renda fixa e caixa;
+  - ações e fundos listados;
+  - real estate;
+  - private equity e participações;
+  - multiestratégia e alocação;
+  - derivativos e hedge.
+- **As cinco mesas de hoje viram os primeiros registros.** No `navegacao.json`, o que hoje é
+  lista de mesas passa a ser a lista de especialidades com as suas ferramentas.
+- **A rota fica igual**, `/operacao/mesas/:mesa`, e o `:mesa` passa a ser o identificador da
+  mesa cadastrada. O seletor de mesa da faixa lê as mesas do grupo.
+
+### 3. O que se atribui a uma mesa
+
+- **Pessoas**, com cargo (item 1).
+- **Fundos, em N:N.** Cada ligação diz o papel da mesa (`responsável` ou `participante`) e,
+  quando houver, a parcela que ela gere.
+- **Posições, por regra com exceção.** A classe de ativo define a mesa padrão (todo "crédito
+  estruturado" é da mesa de crédito). A exceção é por fundo e ativo, porque o mesmo CRI pode
+  ser de uma mesa num fundo e de outra noutro fundo.
+- **O campo `mesa` do instrumento deixa de ser digitado** e passa a sair da regra. Até a
+  regra existir, o valor de hoje vale como padrão, marcado como herdado.
+
+### 4. Classificação de investimento (Cadastro › Classificações, módulo `registration/classifications`)
+
+- **O nome é sempre "classe de ativo", por extenso.** No código, `assetClass`. A palavra
+  "classe" sozinha continua sendo a classe do fundo (`fundClass`).
+- **A classificação tem eixos, não uma árvore só:**
+  - classe de ativo › subclasse, em árvore (renda fixa, crédito privado, ações, ativos reais,
+    private equity, multiestratégia, caixa e liquidez);
+  - estratégia (renda, ganho de capital, hedge, liquidez);
+  - listagem (listado ou privado);
+  - indexador;
+  - setor;
+  - região e moeda.
+- **A categoria do instrumento sugere a classe de ativo.** Cada ativo pode ter exceção, com
+  fonte e autor (regra de dado 3).
+- **O fundo recebe a classificação do mandato.** A classificação ANBIMA e a classe da CVM
+  aparecem ao lado.
+- **A classificação é dado versionado** (metodologia, ADR 0008). Mudar a árvore gera versão
+  nova, e cada relatório de exposição guarda a versão que usou.
+
+### 5. Cargo, papel e escopo são coisas diferentes
+
+- **Cargo** é o que a pessoa é no organograma (item 1).
+- **Papel** é o que ela pode fazer no sistema; ele dá as capacidades. Os papéis passam a ser:
+  - Administrador;
+  - Diretor de gestão;
+  - Gestor de portfólio;
+  - Analista de investimentos;
+  - Trader;
+  - Diretor de risco e compliance;
+  - Analista de risco e compliance;
+  - Operações (backoffice);
+  - Controller;
+  - Comercial e RI.
+- **Escopo** é sobre o que o papel vale: gestora, mesa e fundos.
+- **Mudança dos papéis atuais:**
+  - "Gestão" vira Diretor de gestão;
+  - "Mesa" vira Gestor de portfólio;
+  - "Risco e compliance" vira Analista de risco e compliance;
+  - "Backoffice" vira Operações.
+    O Administrador pode ajustar cada pessoa depois.
+- **Cada passo da esteira vira uma capacidade:**
+  - originar;
+  - analisar e emitir parecer;
+  - submeter ao comitê;
+  - aprovar no comitê;
+  - checar enquadramento antes da operação;
+  - emitir ordem;
+  - executar e ratear;
+  - liquidar e conciliar;
+  - aprovar evento e preço manual;
+  - fechar o dia.
+- **O comitê aprova** com o Diretor de gestão e/ou o Gestor do fundo e com o Diretor de risco
+  e compliance.
+- **Segregação de funções** (arquitetura-alvo › Segurança):
+  - quem aprova não executa a mesma operação;
+  - quem executa não liquida;
+  - estorno e preço manual pedem uma segunda pessoa.
+- **As filas de Atividades passam a seguir o organograma:** cada área e cada mesa tem a sua
+  fila, no lugar da lista fixa de `shared/domain/areas.ts`.
+
+## Consequências
+
+- **O gestor configura a casa na tela:** gestoras, áreas, mesas, pessoas, cargos e o que é
+  de cada mesa. O mesmo vale para a classificação.
+- **Mesas, filas e o filtro por mesa em Operação passam a ler dado, não constante.** O
+  seletor de mesa e a faixa de Operação ficam dinâmicos.
+- **Um módulo novo em `registration`:** `classifications`, que complementa a lista do ADR 0006.
+- **Uma página nova em Cadastro:** Classificações (`/cadastro/classificacoes`), no
+  `navegacao.json`.
+- **Construção em três fases:**
+  1. organograma, cargos, ligações de pessoas e de fundos às mesas, mesas dinâmicas e os
+     papéis novos com a matriz de capacidades atual;
+  2. classificação de investimento e a regra mesa × classe de ativo, com exceção por
+     posição;
+  3. as capacidades da esteira, construídas junto com a esteira (F3).
+- **Cada fase que mexe no banco passa por migration aprovada pelo usuário.**

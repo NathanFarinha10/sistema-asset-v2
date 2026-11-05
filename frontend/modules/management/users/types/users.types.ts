@@ -31,4 +31,5 @@ export const CAPABILITY_LABELS: Record<string, string> = {
   calcular_cota: 'Calcular a cota gerencial',
   enviar_arquivo: 'Enviar e reprocessar arquivo',
   sincronizar_pendencias: 'Sincronizar pendências',
+  editar_organizacao: 'Editar a organização',
 };

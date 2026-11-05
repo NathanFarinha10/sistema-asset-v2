@@ -233,6 +233,16 @@ export const NAVIGATION_DATA: NavigationData = {
               actions: ['Novo fundo', 'Nova classe'],
             },
             {
+              id: 'classificacoes',
+              label: 'Classificações',
+              route: '/cadastro/classificacoes',
+              question: 'Em que classe de ativo cada coisa entra?',
+              content:
+                'Classes de ativo e subclasses (versionadas); estratégia, listagem, indexador, setor, região; padrão por categoria e exceções por ativo; mandato do fundo ao lado da classificação ANBIMA e CVM',
+              actions: ['Nova versão', 'Classificar ativo'],
+              comingSoon: true,
+            },
+            {
               id: 'mercado-referencias',
               label: 'Índices, curvas e calendários',
               route: '/cadastro/mercado',
@@ -725,12 +735,12 @@ export const NAVIGATION_DATA: NavigationData = {
             },
             {
               id: 'pessoas-org',
-              label: 'Pessoas',
-              route: '/gestao/pessoas',
-              question: 'Como a equipe está organizada?',
-              content: 'Estrutura, áreas, mesas e responsáveis',
-              actions: ['Editar estrutura'],
-              comingSoon: true,
+              label: 'Organização',
+              route: '/gestao/organizacao',
+              question: 'Como a casa está organizada?',
+              content:
+                'Organograma do grupo: gestoras, áreas, mesas, cargos e pessoas; o que é de cada mesa (fundos, classes de ativo, posições)',
+              actions: ['Editar estrutura', 'Atribuir à mesa'],
             },
           ],
         },

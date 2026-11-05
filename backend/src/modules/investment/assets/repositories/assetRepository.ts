@@ -126,6 +126,18 @@ export async function instruments(ids?: string[]): Promise<Map<string, Instrumen
   return map;
 }
 
+/**
+ * A especialidade da mesa cadastrada (ADR 0012), lida da organização. Até a regra mesa × classe
+ * de ativo existir (fase 2), o campo `mesa` do instrumento guarda a especialidade.
+ */
+export async function deskSpecialty(slug: string): Promise<string | null> {
+  const version = await prisma.orgUnitVersion.findFirst({
+    where: { unit: { slug, kind: 'mesa' }, knownTo: null, validTo: null },
+    select: { specialty: true },
+  });
+  return version?.specialty ?? null;
+}
+
 /** Nomes dos fundos e das classes, como o cadastro os conhece hoje. */
 export async function fundAndClassNames(fundIds: string[], classIds: string[]) {
   const [funds, classes] = await Promise.all([

@@ -1,6 +1,6 @@
 import type { SectionId } from '@/shared/config/navigation';
 
-import type { Role } from './types/auth.types';
+import { ROLE_NAMES, type Role } from './types/auth.types';
 
 /**
  * Quem vê cada seção da barra lateral (arquitetura de páginas › Acesso). As seções
@@ -8,15 +8,21 @@ import type { Role } from './types/auth.types';
  * O escopo (fundos e mesas) filtra o conteúdo depois, na API.
  */
 
-const ALL_ROLES: Role[] = ['Administrador', 'Gestão', 'Mesa', 'Risco e compliance', 'Backoffice'];
+const ALL_ROLES: Role[] = [...ROLE_NAMES];
 
 const SECTION_ROLES: Record<SectionId, Role[]> = {
   dashboard: ALL_ROLES,
   atividades: ALL_ROLES,
   cadastro: ALL_ROLES,
-  oportunidades: ['Administrador', 'Gestão', 'Mesa'],
+  oportunidades: [
+    'Administrador',
+    'Diretor de gestão',
+    'Gestor de portfólio',
+    'Analista de investimentos',
+    'Comercial e RI',
+  ],
   operacao: ALL_ROLES,
-  gestao: ['Administrador', 'Gestão'],
+  gestao: ['Administrador', 'Diretor de gestão'],
 };
 
 export function canAccessSection(role: Role, section: SectionId): boolean {

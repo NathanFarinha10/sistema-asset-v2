@@ -6,11 +6,19 @@ import type { Role } from './types/auth.types';
  * (`SEM_PERMISSAO`). Na tela vale o papel ativo.
  */
 export const CAPABILITIES = {
-  lancar_boleta: ['Administrador', 'Backoffice'],
-  estornar_lancamento: ['Administrador', 'Backoffice'],
-  calcular_cota: ['Administrador', 'Backoffice', 'Gestão', 'Risco e compliance'],
-  enviar_arquivo: ['Administrador', 'Backoffice'],
-  sincronizar_pendencias: ['Administrador', 'Backoffice'],
+  lancar_boleta: ['Administrador', 'Operações'],
+  estornar_lancamento: ['Administrador', 'Operações'],
+  calcular_cota: [
+    'Administrador',
+    'Operações',
+    'Controller',
+    'Diretor de gestão',
+    'Diretor de risco e compliance',
+    'Analista de risco e compliance',
+  ],
+  enviar_arquivo: ['Administrador', 'Operações'],
+  sincronizar_pendencias: ['Administrador', 'Operações'],
+  editar_organizacao: ['Administrador', 'Diretor de gestão'],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof CAPABILITIES;

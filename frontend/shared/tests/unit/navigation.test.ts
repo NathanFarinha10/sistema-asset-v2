@@ -71,8 +71,9 @@ describe('o mapa', () => {
     ]);
   });
 
-  it('tem 56 páginas e 8 tipos de entidade', () => {
-    expect(allPages()).toHaveLength(56);
+  // 57: Cadastro › Classificações entrou com o ADR 0012.
+  it('tem 57 páginas e 8 tipos de entidade', () => {
+    expect(allPages()).toHaveLength(57);
     expect(ENTITIES).toHaveLength(8);
   });
 

@@ -37,7 +37,7 @@ Cada funcionalidade de verdade (ingestão de carteira, cadastro de instrumentos,
 | `AGENTS.md`, `CLAUDE.md` | As regras do repositório novo, lidas pelo agente em toda sessão |
 | `PRIMEIRO-PROMPT.md` | O pedido inicial para o agente montar o rascunho |
 | `docs/referencia/arquitetura-alvo.md` | A arquitetura completa: diagnóstico, princípios, camadas, núcleo de dados, motores, UX |
-| `docs/referencia/arquitetura-de-paginas.md` | As 56 páginas, as 8 entidades, os 12 fluxos e a rastreabilidade das telas atuais |
+| `docs/referencia/arquitetura-de-paginas.md` | As 57 páginas, as 8 entidades, os 12 fluxos e a rastreabilidade das telas atuais |
 | `docs/design/DESIGN.md` | A linguagem visual (gramática da Stripe com a paleta Highpar) |
 | `docs/adr/` | As decisões registradas, uma por arquivo |
 | `docs/plano/estrutura-inicial.md` | O que o rascunho do portal precisa ter para estar "de pé" |

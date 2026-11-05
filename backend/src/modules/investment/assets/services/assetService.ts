@@ -16,9 +16,13 @@ export const assetService = {
     const summaries = summarizeHoldings(holdings);
     const info = await repository.instruments(summaries.map((s) => s.instrumentId));
     const term = params.search ? normalize(params.search) : null;
+    // `?mesa=` é o slug da mesa cadastrada; o instrumento guarda a especialidade (até a fase 2).
+    const desk = params.desk
+      ? ((await repository.deskSpecialty(params.desk)) ?? params.desk)
+      : null;
     const items = summaries
       .map((summary) => ({ summary, instrument: info.get(summary.instrumentId) ?? null }))
-      .filter(({ instrument }) => !params.desk || instrument?.desk === params.desk)
+      .filter(({ instrument }) => !desk || instrument?.desk === desk)
       .filter(({ instrument }) => !term || normalize(instrument?.name ?? '').includes(term))
       .sort((a, b) => b.summary.marketValue - a.summary.marketValue);
     return { items, unmatched };
