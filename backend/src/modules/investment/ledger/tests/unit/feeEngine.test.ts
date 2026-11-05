@@ -48,10 +48,74 @@ describe('taxas de administração e gestão', () => {
     expect(result.total).toBe(0);
   });
 
+  it('na base 252 cada dia útil apropria um dia', () => {
+    const result = monthFees(days, '2026-02', config);
+    expect(result.days.map((d) => d.accrualDays)).toEqual([1, 1]);
+    expect(result.accrualDays).toBe(2);
+  });
+
   it('mês sem carteira devolve zero sem quebrar', () => {
     const result = monthFees(days, '2026-05', config);
     expect(result.days).toHaveLength(0);
     expect(result.total).toBe(0);
     expect(result.effectiveAnnualPct).toBe(0);
+  });
+});
+
+describe('taxas em dias corridos (bases 360 e 365)', () => {
+  // Outubro/2026: começa numa quinta e termina num sábado. PL constante de R$ 3.650.000.
+  const businessDays = [
+    '2026-09-30',
+    '2026-10-01',
+    '2026-10-02',
+    '2026-10-05',
+    '2026-10-06',
+    '2026-10-07',
+    '2026-10-08',
+    '2026-10-09',
+    '2026-10-13',
+    '2026-10-14',
+    '2026-10-15',
+    '2026-10-16',
+    '2026-10-19',
+    '2026-10-20',
+    '2026-10-21',
+    '2026-10-22',
+    '2026-10-23',
+    '2026-10-26',
+    '2026-10-27',
+    '2026-10-28',
+    '2026-10-29',
+    '2026-10-30',
+  ];
+  const flat = businessDays.map((date) => ({ date, netAssets: 3_650_000 }));
+  const config = { administrationPct: 1, managementPct: null, base: 365 as const };
+
+  it('a segunda leva sábado, domingo e ela mesma; o feriado entra no dia seguinte', () => {
+    const result = monthFees(flat, '2026-10', config);
+    const byDate = Object.fromEntries(result.days.map((d) => [d.date, d.accrualDays]));
+    expect(byDate['2026-10-05']).toBe(3);
+    expect(byDate['2026-10-13']).toBe(4);
+    expect(byDate['2026-10-06']).toBe(1);
+  });
+
+  it('o fim de semana que fecha o mês fica no último dia útil do mês', () => {
+    const result = monthFees(flat, '2026-10', config);
+    expect(result.days.at(-1)).toMatchObject({ date: '2026-10-30', accrualDays: 2 });
+    expect(result.accrualDays).toBe(31);
+    expect(result.administrationTotal).toBeCloseTo((3_650_000 * 0.01 * 31) / 365, 8);
+  });
+
+  it('cada dia corrido usa o último PL anterior a ele', () => {
+    const changing = flat.map((d) =>
+      d.date === '2026-10-02' ? { ...d, netAssets: 7_300_000 } : d,
+    );
+    const monday = monthFees(changing, '2026-10', config).days.find((d) => d.date === '2026-10-05');
+    expect(monday).toMatchObject({ baseDate: '2026-10-02', baseNetAssets: 7_300_000 });
+    expect(monday?.administration).toBeCloseTo((7_300_000 * 0.01 * 3) / 365, 8);
+  });
+
+  it('o custo efetivo anualizado volta à taxa do regulamento', () => {
+    expect(monthFees(flat, '2026-10', config).effectiveAnnualPct).toBeCloseTo(1, 8);
   });
 });

@@ -386,8 +386,22 @@ portados como estão, com os 8 testes.
 **Não fecha.** Em dias corridos (base 365, 31 dias, PL médio de ≈ R$ 40,1 mi), o total dá
 ≈ 1,22% a.a., perto do 1,2% somado. Mas a divisão quase meio a meio das duas provisões
 não é a de 0,2% para 1,0%. Isso reforça a decisão pendente 2: confirmar no regulamento as
-taxas e a base (dias úteis ou corridos). O motor ainda não apropria em dias corridos
-(sexta-feira com três dias).
+taxas e a base (dias úteis ou corridos).
+
+**Dias corridos no motor (versão 1.1.0):**
+
+- Nas bases 360 e 365, cada dia corrido apropria sobre o último PL anterior a ele.
+- A segunda-feira leva o fim de semana, e o dia seguinte a um feriado leva o feriado.
+- O fim de semana que fecha o mês fica no último dia útil do mês.
+- A base 252 continua como no sistema anterior. São 5 testes novos.
+- Com 0,2% + 1,0% em base 365, julho dá **R$ 40.897,64** contra os R$ 41.517,24
+  provisionados (diferença de 1,5%, ante 5,9% na base 252).
+
+O que ler no regulamento, a pergunta ao BTG e os documentos que faltam estão em
+[`pedidos-externos.md`](livro-e-cota-gerencial/pedidos-externos.md).
+
+**Não há carteira do DAMA depois de 24/09/2026** no sistema (nem XML, nem memória). Para
+lançar e conciliar desde o corte faltam os XMLs do BTG e as notas desse período.
 
 **Lançar boleta** (Operação › Backoffice › Livro de transações, ação primária "Lançar"):
 
