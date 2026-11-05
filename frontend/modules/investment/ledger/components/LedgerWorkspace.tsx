@@ -17,17 +17,29 @@ import { useRemote } from '@/shared/lib/useRemote';
 import { formatCnpj, formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
 
 import type { StatementEntry } from '../schemas/ledger.schemas';
-import { getBook, getStatement, listBooks, reverseEntry } from '../services/ledger.service';
+import {
+  getBook,
+  getStatement,
+  getValuation,
+  listBooks,
+  reverseEntry,
+  runValuation,
+} from '../services/ledger.service';
 import { ACCOUNT_LABELS, ENTRY_KIND_LABELS, label } from '../types/ledger.types';
 import { parseLedgerState, withLedgerState, type LedgerState } from '../utils/ledgerQuery';
 
 import { BoletaFlow } from './BoletaFlow';
+import { ManagerialQuota } from './ManagerialQuota';
 
 const loadBooks = () => listBooks();
 const loadStatement = (key: string) => getStatement(key.split('#')[0]);
 const loadBook = (key: string) => {
   const [id, query = ''] = key.split('#')[0].split('?');
   return getBook(id, new URLSearchParams(query));
+};
+const loadValuation = (key: string) => {
+  const [id, date] = key.split('#')[0].split('|');
+  return getValuation(id, date);
 };
 
 const todayInSaoPaulo = () =>
@@ -250,7 +262,31 @@ export function LedgerWorkspace() {
     loadBook
   );
   const statement = useRemote(current ? `${current.classe_id}#${version}` : null, loadStatement);
+  const bookDate = book?.status === 'ready' && !book.data.antes_do_corte ? book.data.data : null;
+  const valuation = useRemote(
+    current && bookDate ? `${current.classe_id}|${bookDate}#${version}` : null,
+    loadValuation
+  );
+  const [running, setRunning] = useState<{ busy: boolean; error: string | null }>({
+    busy: false,
+    error: null,
+  });
   const refresh = () => setVersion((v) => v + 1);
+
+  const calculate = async () => {
+    if (!current || !bookDate) return;
+    setRunning({ busy: true, error: null });
+    try {
+      await runValuation(current.classe_id, bookDate, context.knownAt ?? null);
+      setRunning({ busy: false, error: null });
+      refresh();
+    } catch (error) {
+      setRunning({
+        busy: false,
+        error: error instanceof Error ? error.message : 'O cálculo da cota falhou.',
+      });
+    }
+  };
 
   if (books?.status === 'loading') return <LoadingSkeleton variant="table" rows={6} />;
   if (books?.status === 'error') return <ErrorState code={books.code}>{books.message}</ErrorState>;
@@ -305,10 +341,21 @@ export function LedgerWorkspace() {
             </EmptyState>
           ) : (
             <div className="flex flex-col gap-4">
-              <p className="text-body-md text-ink-secondary">
-                Quantidades calculadas pelo livro, sem preço: o valor e a cota gerencial entram com
-                a hierarquia de preços. <Pill>gerencial</Pill>
-              </p>
+              {valuation?.status === 'loading' ? (
+                <LoadingSkeleton variant="table" rows={2} />
+              ) : null}
+              {valuation?.status === 'error' ? (
+                <ErrorState code={valuation.code}>{valuation.message}</ErrorState>
+              ) : null}
+              {valuation?.status === 'ready' ? (
+                <ManagerialQuota
+                  view={valuation.data}
+                  date={view.data}
+                  busy={running.busy}
+                  error={running.error}
+                  onRun={() => void calculate()}
+                />
+              ) : null}
               <FactList
                 items={[
                   [
@@ -343,28 +390,30 @@ export function LedgerWorkspace() {
                   ],
                 ]}
               />
-              <DataTable
-                caption="Ativos no livro"
-                rows={view.ativos}
-                getRowKey={(row) => row.instrumento_id}
-                density="dense"
-                maxHeight={420}
-                columns={[
-                  { key: 'ativo', header: 'Ativo', render: (row) => row.instrumento_nome },
-                  {
-                    key: 'quantidade',
-                    header: 'Quantidade',
-                    numeric: true,
-                    render: (row) => formatNumber(row.quantidade, 6),
-                  },
-                  {
-                    key: 'custo',
-                    header: 'Custo',
-                    numeric: true,
-                    render: (row) => formatCurrency(row.custo),
-                  },
-                ]}
-              />
+              {valuation?.status === 'ready' && valuation.data ? null : (
+                <DataTable
+                  caption="Ativos no livro"
+                  rows={view.ativos}
+                  getRowKey={(row) => row.instrumento_id}
+                  density="dense"
+                  maxHeight={420}
+                  columns={[
+                    { key: 'ativo', header: 'Ativo', render: (row) => row.instrumento_nome },
+                    {
+                      key: 'quantidade',
+                      header: 'Quantidade',
+                      numeric: true,
+                      render: (row) => formatNumber(row.quantidade, 6),
+                    },
+                    {
+                      key: 'custo',
+                      header: 'Custo',
+                      numeric: true,
+                      render: (row) => formatCurrency(row.custo),
+                    },
+                  ]}
+                />
+              )}
             </div>
           )
         ) : null}

@@ -21,6 +21,18 @@ export const ACCOUNT_LABELS: Record<string, string> = {
   cotas: 'Cotas do fundo',
 };
 
+/** De onde veio o preço (e a cota oficial). */
+export const PRICE_SOURCE_LABELS: Record<string, string> = {
+  xml_anbima: 'Administrador (XML)',
+  memoria_de_calculo: 'Memória de cálculo',
+};
+
+/** A fonte do preço numa célula de tabela. */
+export const PRICE_SOURCE_SHORT: Record<string, string> = {
+  xml_anbima: 'XML',
+  memoria_de_calculo: 'Memória',
+};
+
 export const BOLETA_KINDS = [
   { id: 'compra', label: 'Compra' },
   { id: 'venda', label: 'Venda' },

@@ -9,17 +9,22 @@ import {
   postBoleta,
   reverseEntry,
 } from './controllers/ledgerController';
+import { getValuation, listValuations, runValuation } from './controllers/valuationController';
 import {
   boletaBodySchema,
   bookQuerySchema,
   classIdParamsSchema,
   entryIdParamsSchema,
   reverseBodySchema,
+  valuationBodySchema,
+  valuationQuerySchema,
+  valuationSeriesQuerySchema,
 } from './schemas/ledgerSchemas';
 
 /**
  * Operação › Backoffice › Livro de transações (ADR 0003 e adendo): os livros abertos, o
- * extrato, o livro num dia, a boleta e o estorno. O livro só recebe acréscimos.
+ * extrato, o livro num dia, a boleta e o estorno, e a cota gerencial (ADR 0008). O livro só
+ * recebe acréscimos; cada cálculo da cota é uma execução gravada.
  */
 export const ledgerRouter = Router();
 
@@ -41,6 +46,24 @@ ledgerRouter.post(
   authenticate,
   validateRequest({ params: classIdParamsSchema, body: boletaBodySchema }),
   postBoleta,
+);
+ledgerRouter.post(
+  '/classes/:classId/valuations',
+  authenticate,
+  validateRequest({ params: classIdParamsSchema, body: valuationBodySchema }),
+  runValuation,
+);
+ledgerRouter.get(
+  '/classes/:classId/valuation',
+  authenticate,
+  validateRequest({ params: classIdParamsSchema, query: valuationQuerySchema }),
+  getValuation,
+);
+ledgerRouter.get(
+  '/classes/:classId/valuations',
+  authenticate,
+  validateRequest({ params: classIdParamsSchema, query: valuationSeriesQuerySchema }),
+  listValuations,
 );
 ledgerRouter.post(
   '/entries/:id/reverse',

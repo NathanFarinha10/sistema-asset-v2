@@ -78,5 +78,18 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
   aceita compra, venda, aplicação e resgate, com liquidação própria e documento. O estorno
   da boleta inteira é `POST /investment/ledger/entries/:id/reverse`.
 
-  A provisão automática, os eventos, os preços e a cota gerencial esperam as decisões
-  pendentes do pacote `livro-e-cota-gerencial`.
+  A cota gerencial (`utils/pricing.ts`, ADR 0008) avalia o livro de um dia pela hierarquia de
+  preços:
+  - o preço mais recente até o dia;
+  - no mesmo dia, o XML do administrador vence a memória;
+  - para fundo da casa, a memória vence o XML.
+
+  Ela compara o resultado com a cota do XML, com tolerância de 1 pb. Cada cálculo é gravado
+  em `ledger_valuations`, e a tela lê o mais recente. As rotas:
+
+  - `POST /investment/ledger/classes/:classId/valuations` calcula;
+  - `GET .../valuation?data=` lê o cálculo do dia;
+  - `GET .../valuations` lê o histórico.
+
+  A provisão automática e os eventos esperam as decisões pendentes do pacote
+  `livro-e-cota-gerencial`.

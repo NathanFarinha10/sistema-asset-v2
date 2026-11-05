@@ -5458,6 +5458,243 @@
           }
         }
       }
+    },
+    "/investment/ledger/classes/{classId}/valuations": {
+      "post": {
+        "summary": "Calcula a cota gerencial de um dia",
+        "description": "Avalia o livro do dia pela hierarquia de preços e compara com a cota do administrador (XML ANBIMA). Selo: `oficial` (dentro de 1 pb), `quebra`, `estimado` (algum preço com mais de 4 dias), `gerencial` ou `incompleta` (falta preço). Cada cálculo é uma execução gravada, com os preços usados, as versões e a política; recalcular grava outra.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `data` (padrão hoje), `conhecido` (padrão agora).",
+        "tags": ["Operação › Backoffice › Livro de transações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "classId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da classe do fundo"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "conhecido": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Cota calculada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "cota_gerencial": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Data inválida, antes do corte ou futura (REQUEST_VALIDATION_ERROR, ANTES_DO_CORTE, DATA_FUTURA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Livro não aberto (LIVRO_NAO_ABERTO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "Histórico da cota gerencial",
+        "description": "O cálculo que vale em cada dia já calculado (o mais recente do dia), do mais novo para o mais antigo.",
+        "tags": ["Operação › Backoffice › Livro de transações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "classId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da classe do fundo"
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 60
+            },
+            "description": "Quantos dias"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cotas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "cotas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/ledger/classes/{classId}/valuation": {
+      "get": {
+        "summary": "A cota gerencial de um dia",
+        "description": "O cálculo que vale no dia: PL, cota, selo, cota oficial e diferença, e cada ativo com preço, fonte, data e se é antigo. `desatualizada` indica lançamento ou carteira de fonte conhecidos depois do cálculo. Sem cálculo no dia, `cota_gerencial` é nulo.",
+        "tags": ["Operação › Backoffice › Livro de transações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "classId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da classe do fundo"
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "O dia (AAAA-MM-DD). Ausente = hoje."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cota do dia",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "cota_gerencial": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Data inválida (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "tags": [

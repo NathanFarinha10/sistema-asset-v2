@@ -44,6 +44,21 @@ export const boletaBodySchema = z
   });
 export type BoletaBody = z.output<typeof boletaBodySchema>;
 
+/** Calcular a cota gerencial de um dia (padrão: hoje), como sabíamos em `conhecido`. */
+export const valuationBodySchema = z.object({
+  data: isoDay.optional(),
+  conhecido: isoDay.optional(),
+});
+export type ValuationBody = z.output<typeof valuationBodySchema>;
+
+export const valuationQuerySchema = z.object({ data: isoDay.optional() });
+export type ValuationQuery = z.output<typeof valuationQuerySchema>;
+
+export const valuationSeriesQuerySchema = z.object({
+  limite: z.coerce.number().int().min(1).max(500).default(60),
+});
+export type ValuationSeriesQuery = z.output<typeof valuationSeriesQuerySchema>;
+
 export const reverseBodySchema = z.object({
   motivo: z.string().trim().min(5, 'Diga o motivo do estorno (ao menos 5 letras)').max(1000),
 });

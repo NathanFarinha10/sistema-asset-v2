@@ -70,6 +70,72 @@ export const bookResponseSchema = z.object({
 });
 export type BookView = z.infer<typeof bookResponseSchema>['livro'];
 
+/** A cota gerencial de um dia: o resultado gravado do cálculo (ADR 0008). */
+export const VALUATION_SEALS = [
+  'oficial',
+  'quebra',
+  'estimado',
+  'gerencial',
+  'incompleta',
+] as const;
+
+const valuationSchema = z.object({
+  id: z.string(),
+  data: z.string(),
+  conhecido_em: z.string(),
+  calculado_em: z.string(),
+  gatilho: z.string(),
+  selo: z.enum(VALUATION_SEALS),
+  pl: z.number(),
+  cota: z.number().nullable(),
+  cotas: z.number(),
+  ativos_total: z.number(),
+  caixa: z.number(),
+  a_receber: z.number(),
+  a_pagar: z.number(),
+  precos_faltando: z.number(),
+  precos_antigos: z.number(),
+  oficial: z
+    .object({
+      fonte: z.string(),
+      carteira_id: z.string().nullable(),
+      cota: z.number().nullable(),
+      pl: z.number().nullable(),
+      diferenca_pb: z.number().nullable(),
+      diferenca_pl: z.number().nullable(),
+    })
+    .nullable(),
+  metodo: z.object({
+    posicao: z.string(),
+    preco: z.string(),
+    politica: z.object({
+      version: z.string(),
+      staleAfterDays: z.number(),
+      toleranceBps: z.number(),
+    }),
+  }),
+  lancamentos: z.number(),
+  desatualizada: z.boolean(),
+  mudancas_depois: z.object({ lancamentos: z.number(), carteiras: z.number() }).nullable(),
+  ativos: z.array(
+    z.object({
+      instrumento_id: z.string(),
+      instrumento_nome: z.string(),
+      quantidade: z.number(),
+      custo: z.number(),
+      preco: z.number().nullable(),
+      fonte: z.string().nullable(),
+      data_preco: z.string().nullable(),
+      dias: z.number().nullable(),
+      antigo: z.boolean(),
+      fundo_da_casa: z.boolean(),
+      valor: z.number().nullable(),
+    })
+  ),
+});
+export const valuationResponseSchema = z.object({ cota_gerencial: valuationSchema.nullable() });
+export type ValuationView = z.infer<typeof valuationSchema>;
+
 export const boletaResponseSchema = z.object({
   boleta: z.object({
     id: z.string(),

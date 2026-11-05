@@ -6,12 +6,14 @@ import {
   booksResponseSchema,
   instrumentSearchSchema,
   statementResponseSchema,
+  valuationResponseSchema,
   type BoletaForm,
   type BoletaResult,
   type BookView,
   type InstrumentOption,
   type OpenBook,
   type StatementEntry,
+  type ValuationView,
 } from '../schemas/ledger.schemas';
 
 const BASE = '/investment/ledger';
@@ -36,6 +38,29 @@ export async function getBook(classId: string, query: URLSearchParams): Promise<
     fallbackError: 'Não foi possível carregar o livro.',
   });
   return bookResponseSchema.parse(body).livro;
+}
+
+/** O cálculo da cota gerencial que vale no dia; nulo quando ainda não foi calculada. */
+export async function getValuation(classId: string, date: string): Promise<ValuationView | null> {
+  const query = new URLSearchParams({ data: date });
+  const body = await apiFetch<unknown>(`${BASE}/classes/${classId}/valuation?${query.toString()}`, {
+    fallbackError: 'Não foi possível carregar a cota gerencial.',
+  });
+  return valuationResponseSchema.parse(body).cota_gerencial;
+}
+
+/** Calcula (e grava) a cota gerencial do dia, como o livro sabe agora ou em `knownAt`. */
+export async function runValuation(
+  classId: string,
+  date: string,
+  knownAt: string | null
+): Promise<ValuationView | null> {
+  const body = await apiFetch<unknown>(`${BASE}/classes/${classId}/valuations`, {
+    method: 'POST',
+    body: JSON.stringify(knownAt ? { data: date, conhecido: knownAt } : { data: date }),
+    fallbackError: 'Não foi possível calcular a cota gerencial.',
+  });
+  return valuationResponseSchema.parse(body).cota_gerencial;
 }
 
 export async function postBoleta(classId: string, boleta: BoletaForm): Promise<BoletaResult> {

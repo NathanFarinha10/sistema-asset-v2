@@ -286,6 +286,7 @@ model Fund {
   queueItems     QueueItem[]
   ledgerEntries  LedgerEntry[]
   ledgerCutoffs  LedgerCutoff[]
+  ledgerValues   LedgerValuation[]
 
   @@map("funds")
 }
@@ -363,6 +364,7 @@ model FundClass {
   adminPositions AdminPosition[]
   ledgerEntries  LedgerEntry[]
   ledgerCutoff   LedgerCutoff?
+  ledgerValues   LedgerValuation[]
 
   @@unique([fundId, legacyKey])
   @@map("fund_classes")
@@ -845,4 +847,56 @@ model LedgerCutoff {
 
   @@index([fundId])
   @@map("ledger_cutoffs")
+}
+
+/// Uma execução da cota gerencial (ADR 0008): o livro de um dia avaliado com a hierarquia de
+/// preços e comparado com a cota oficial. Só se acrescenta: recalcular grava outra execução, e
+/// vale a mais recente do dia. Guarda as entradas (preços com fonte e data), as versões dos
+/// métodos e a saída.
+model LedgerValuation {
+  id                  String    @id @default(uuid())
+  fundId              String    @map("fund_id")
+  fund                Fund      @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  classId             String    @map("class_id")
+  fundClass           FundClass @relation(fields: [classId], references: [id], onDelete: Restrict)
+  /// O dia avaliado (vigência).
+  valuationDate       DateTime  @map("valuation_date") @db.Date
+  /// "Como sabíamos em": o conhecimento usado para o livro e para os preços.
+  knownAt             DateTime  @map("known_at")
+  /// O que pediu a execução: `sob_demanda`, `boleta`, `estorno`, `preco`, `rotina`.
+  trigger             String
+  positionVersion     String    @map("position_version")
+  pricingVersion      String    @map("pricing_version")
+  /// A política de preço usada: precedência, prazo de preço antigo, tolerância.
+  pricingPolicy       Json      @map("pricing_policy")
+  /// Lançamentos que entraram no livro e o último registrado até `known_at`.
+  entryCount          Int       @map("entry_count")
+  lastEntryAt         DateTime? @map("last_entry_at")
+  /// Cada ativo: quantidade, preço, fonte, data e referência do preço, valor, se é antigo.
+  lines               Json
+  assets              Decimal   @db.Decimal(30, 10)
+  cash                Decimal   @db.Decimal(30, 10)
+  receivables         Decimal   @db.Decimal(30, 10)
+  payables            Decimal   @db.Decimal(30, 10)
+  netAssets           Decimal   @map("net_assets") @db.Decimal(30, 10)
+  quotas              Decimal   @db.Decimal(30, 10)
+  /// Nula quando falta preço de algum ativo (`incompleta`).
+  quotaValue          Decimal?  @map("quota_value") @db.Decimal(30, 12)
+  missingPrices       Int       @map("missing_prices")
+  stalePrices         Int       @map("stale_prices")
+  /// `oficial`, `quebra`, `estimado`, `gerencial` ou `incompleta` (o selo).
+  status              String
+  /// A cota oficial do dia, quando há: fonte, carteira, cota e PL.
+  officialSource      String?   @map("official_source")
+  officialPositionId  String?   @map("official_position_id")
+  officialQuotaValue  Decimal?  @map("official_quota_value") @db.Decimal(30, 12)
+  officialNetAssets   Decimal?  @map("official_net_assets") @db.Decimal(30, 10)
+  differenceBps       Decimal?  @map("difference_bps") @db.Decimal(20, 8)
+  netAssetsDifference Decimal?  @map("net_assets_difference") @db.Decimal(30, 10)
+  runAt               DateTime  @default(now()) @map("run_at")
+  runBy               String?   @map("run_by")
+
+  @@index([classId, valuationDate, runAt])
+  @@index([fundId, valuationDate])
+  @@map("ledger_valuations")
 }

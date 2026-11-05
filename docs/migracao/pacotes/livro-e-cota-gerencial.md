@@ -432,9 +432,46 @@ lançar e conciliar desde o corte faltam os XMLs do BTG e as notas desse períod
 - **Quem lança e de onde vêm as notas** continua sendo a decisão pendente 1.
 - A rota ainda não restringe por área (permissão de escrita a fazer).
 
+**Preços e cota gerencial** (`ledger/utils/pricing.ts`, 11 testes; tabela `ledger_valuations`):
+
+- **Hierarquia:**
+  - vale o preço mais recente até o dia;
+  - no mesmo dia, o XML do administrador vence a memória;
+  - para cota de fundo da casa (o emissor ligado ao fundo no cadastro), a memória vence o
+    XML (armadilha 2).
+- **Preço antigo:** um preço com mais de 4 dias corridos ainda vale, mas deixa a cota
+  "estimada". Falta de preço nunca vira zero: a cota sai "incompleta".
+- **Selo:**
+  - `oficial` quando a cota confere com a do XML do administrador dentro de **1 pb**
+    (decisão do usuário, 05/11/2026);
+  - `quebra` acima disso;
+  - `gerencial` ou `estimado` sem cota oficial no dia.
+- **Execuções:** cada cálculo é gravado com os preços usados (fonte, data e carteira), as
+  versões e a política (ADR 0008). A tela lê o mais recente do dia e avisa quando um
+  lançamento ou uma carteira de fonte entrou depois dele.
+- **Aceitação no corte (24/09/2026):**
+  - o livro avaliado dá PL R$ 38.050.621,75, igual à memória;
+  - a cota é 6,872026137 contra 6,87202617 da memória, ou 0,05 pb de arredondamento;
+  - a Senior V e a Mezanino I saem como fundo da casa, a 103,32 e 123,44.
+- **Depois do corte:** em 05/11, os 16 preços têm 42 dias e a cota sai "estimada", porque
+  não há carteira do DAMA depois de 24/09 no sistema.
+
+**Divergências e limites desta versão:**
+
+- **Fontes de preço:** os preços vêm só das carteiras de fonte do próprio fundo. B3, cota
+  CVM e a cota do próprio FII HIGH ("cota da casa" por look-through) entram como fontes novas
+  na mesma precedência.
+- **Política no código:** a precedência, o prazo de preço antigo e a tolerância são uma
+  constante versionada (`PRICING_POLICY`), gravada em cada execução. Ainda não são
+  metodologia aprovada na tela de Gestão › Metodologias.
+- **Sem catálogo de métricas:** PL e cota gerencial ainda não estão no catálogo, que não
+  existe.
+- **Quebra sem pendência:** a quebra da cota ainda não abre pendência na fila do Backoffice.
+- **Só sob demanda:** o cálculo roda quando alguém pede, não a cada boleta nem a cada
+  carteira que chega.
+
 **Ainda não construído** (espera as decisões pendentes 1 a 4):
 
 - provisão automática de taxa;
 - eventos;
-- preços e cota gerencial depois do corte;
 - conferência com o informe da CVM.

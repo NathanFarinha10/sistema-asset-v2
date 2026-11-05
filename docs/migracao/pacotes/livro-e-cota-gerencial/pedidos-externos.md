@@ -70,26 +70,33 @@ Até a resposta, o motor calcula a estimativa (selo "estimado") e a provisão of
 
 ---
 
-## 3. Rendimentos (decisão 3)
+## 3. Rendimentos distribuídos pelo DAMA (decisão 3)
 
-- **Para o livro, só valem os rendimentos com data-com depois de 24/09/2026.** Os
-  anteriores já estão na carteira de abertura.
-- **Os de julho a setembro servem de gabarito** para testar o motor de eventos, não entram
-  no livro.
+É o evento de cota da regra 13: o que o DAMA distribui aos cotistas. O pacote tem os 13 de
+jun/2025 a jun/2026, com data (último dia útil do mês), total e valor por cota, mas **sem
+data-com nem data de pagamento**. Faltam jul, ago e set/2026.
 
-| O quê                                                                                      | Fonte                                       |
-| ------------------------------------------------------------------------------------------ | ------------------------------------------- |
-| Informes de rendimentos dos FIIs da carteira: valor por cota, data-com e data de pagamento | Fundos.NET (B3/CVM), um por fundo e por mês |
-| Rendimentos recebidos de fato                                                              | Extrato de conta do DAMA no BTG             |
+| O quê                                                                     | Fonte                                                              |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Valor por cota, data-com e data de pagamento de cada distribuição do DAMA | Avisos de rendimentos do próprio DAMA no Fundos.NET (B3/CVM)       |
+| Total pago                                                                | Extrato de conta do DAMA no BTG, ou o aviso × 5.537.031 cotas      |
+| Os 13 já registrados                                                      | Aba "Dados RGv1" da memória, completada com as datas do Fundos.NET |
 
-**Cotas que o DAMA tem (16 ativos em 24/09):**
+**Por que importa para o livro:**
 
-- **FIIs listados:** ARRI11, HABT11, HGIC11, IRIM11, LIFE11, QTZD11, RECD11, RECM11,
-  TGAR11, TRXY11, VIUR11, VVRI11 e ZAGH11;
-- **fundos da casa:** FII HIGH Mezanino I e Senior V;
-- **caixa:** Tesouro Selic FI RF.
+- **Retorno:** sem as distribuições, a cota cai a cada pagamento e o retorno sai errado.
+  No período do pacote, o retorno do DAMA vai de −18,0% para −7,4% com os 13 rendimentos.
+- **O a pagar do corte pode ser um rendimento.** O saldo inicial abriu com R$ 301.965,08
+  a pagar, marcado como diferença a investigar. Isso dá R$ 0,0545 por cota (5.537.031
+  cotas), na ordem de grandeza de um rendimento mensal de FII. Se o aviso de setembro
+  confirmar esse valor com data-com até 24/09, o a pagar é o rendimento declarado e ainda
+  não pago. A nota da perna deixa de ser "a investigar".
+- **Daqui em diante,** cada distribuição entra como evento registrado e aprovado
+  (regra 8), na data-com, com o pagamento na data de pagamento. Nunca é deduzida do caixa.
 
-Cada rendimento entra como evento registrado e aprovado (regra 8), nunca deduzido do caixa.
+**Rendimento recebido dos FIIs da carteira** é outra coisa. O sistema anterior não
+registrava; tinha só a provisão 28 do XML. A fonte são os avisos de cada FII investido no
+Fundos.NET. Entra no mesmo motor de eventos, depois do distribuído.
 
 ---
 
