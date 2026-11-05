@@ -1,0 +1,248 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import {
+  projectCash, suggestDates, addDays, estimateFromQuotas, monthLabel, proximosDias, somaFinanceiro,
+} from "@/lib/resgates-helpers";
+import { zRedemption, type RedemptionRow } from "@/lib/resgates-types";
+
+const perto = (a: number, b: number, tol = 0.01) => assert.ok(Math.abs(a - b) <= tol, `esperado ~${b}, veio ${a}`);
+const HOJE = "2026-08-28";
+
+const r = (over: Partial<RedemptionRow>): RedemptionRow => ({
+  id: over.id ?? "r1",
+  fund_cnpj: "43049803000143",
+  class_key: null,
+  kind: "resgate",
+  client_name: "XP INVESTIMENTOS 14917294",
+  pco_code: null,
+  request_date: null,
+  quotation_date: null,
+  settlement_date: "2026-09-10",
+  quota_count: null,
+  is_total: false,
+  amount: 100_000,
+  status: "previsto",
+  note: null,
+  created_at: "2026-08-01T00:00:00.000Z",
+  ...over,
+});
+
+const projetar = (rows: RedemptionRow[], over: Partial<Parameters<typeof projectCash>[0]> = {}) =>
+  projectCash({
+    caixa_d0: 2_217_298.9,
+    net_worth: 81_160_114.88,
+    rows,
+    consider_plan: true,
+    min_cash_pct: 5,
+    today: HOJE,
+    ...over,
+  });
+
+describe("resgates — datas e estimativas", () => {
+  test("soma dias corridos sem escorregar de mês", () => {
+    assert.equal(addDays("2026-08-28", 4), "2026-09-01");
+    assert.equal(addDays("2026-12-31", 1), "2027-01-01");
+    assert.equal(addDays("2026-03-01", -1), "2026-02-28");
+  });
+
+  test("sugere cotização e liquidação a partir do regulamento", () => {
+    const d = suggestDates("2026-09-01", 30, 3);
+    assert.equal(d.quotation_date, "2026-10-01");
+    assert.equal(d.settlement_date, "2026-10-04");
+  });
+
+  test("regulamento sem prazo devolve a própria data", () => {
+    const d = suggestDates("2026-09-01", 0, 0);
+    assert.equal(d.quotation_date, "2026-09-01");
+    assert.equal(d.settlement_date, "2026-09-01");
+  });
+
+  test("estima o financeiro do resgate total pelo PU", () => {
+    perto(estimateFromQuotas(1000, 101.877307) ?? 0, 101_877.31);
+    assert.equal(estimateFromQuotas(0, 100), null);
+    assert.equal(estimateFromQuotas(1000, null), null);
+  });
+
+  test("rótulo de mês no formato da planilha", () => {
+    assert.equal(monthLabel("2026-09"), "set/26");
+    assert.equal(monthLabel("2027-01"), "jan/27");
+  });
+});
+
+describe("resgates — escada de caixa", () => {
+  test("a abertura é o caixa de hoje e não move nada", () => {
+    const p = projetar([]);
+    assert.equal(p.rows.length, 1);
+    assert.equal(p.rows[0].kind, "abertura");
+    perto(p.rows[0].saldo, 2_217_298.9);
+    perto(p.saldo_final, 2_217_298.9);
+  });
+
+  test("resgates saem do caixa na ordem da liquidação", () => {
+    const p = projetar([
+      r({ id: "b", settlement_date: "2026-09-11", amount: 400_000 }),
+      r({ id: "a", settlement_date: "2026-09-10", amount: 100_000 }),
+    ]);
+    assert.deepEqual(p.rows.map((l) => l.id), ["abertura", "a", "b"]);
+    perto(p.rows[1].saldo, 2_117_298.9);
+    perto(p.rows[2].saldo, 1_717_298.9);
+    perto(p.total_resgates, -500_000);
+  });
+
+  test("entrada do plano de ação soma ao caixa", () => {
+    const p = projetar([
+      r({ id: "a", settlement_date: "2026-09-10", amount: 1_000_000 }),
+      r({ id: "e", kind: "entrada", client_name: "RESGATE REAL INVESTOR 1", settlement_date: "2026-09-10", amount: 2_000_000 }),
+    ]);
+    perto(p.total_entradas, 2_000_000);
+    perto(p.saldo_final, 3_217_298.9);
+  });
+
+  test("desligar o plano de ação tira as entradas e piora o mínimo", () => {
+    const rows = [
+      r({ id: "a", settlement_date: "2026-09-15", amount: 3_000_000 }),
+      r({ id: "e", kind: "entrada", settlement_date: "2026-09-10", amount: 2_000_000 }),
+    ];
+    const com = projetar(rows);
+    const sem = projetar(rows, { consider_plan: false });
+    perto(com.minimo, 1_217_298.9);
+    perto(sem.minimo, -782_701.1);
+    assert.equal(sem.data_ruptura, "2026-09-15");
+    assert.equal(com.data_ruptura, null);
+  });
+
+  test("a fila conta resgates; entrada do plano de ação é contada à parte", () => {
+    const p = projetar([
+      r({ id: "a", amount: 100_000 }),
+      r({ id: "b", amount: 200_000 }),
+      r({ id: "e", kind: "entrada", amount: 500_000 }),
+    ]);
+    assert.equal(p.fila_previstos, 2);
+    assert.equal(p.entradas_previstas, 1);
+  });
+
+  test("liquidado e cancelado ficam fora — senão a saída conta duas vezes", () => {
+    const p = projetar([
+      r({ id: "a", status: "liquidado", amount: 500_000 }),
+      r({ id: "b", status: "cancelado", amount: 700_000 }),
+      r({ id: "c", amount: 100_000 }),
+    ]);
+    assert.equal(p.fila_previstos, 1);
+    perto(p.total_resgates, -100_000);
+  });
+
+  test("liquidação vencida e ainda prevista continua pesando, marcada como vencida", () => {
+    const p = projetar([r({ id: "a", settlement_date: "2026-08-26", amount: 100_000 })]);
+    assert.equal(p.atrasados, 1);
+    assert.equal(p.rows[1].atrasado, true);
+    perto(p.saldo_final, 2_117_298.9);
+  });
+
+  test("data de liquidação inválida não entra na projeção", () => {
+    const p = projetar([r({ id: "a", settlement_date: "" }), r({ id: "b", settlement_date: "26/08/2026" })]);
+    assert.equal(p.fila_previstos, 0);
+  });
+});
+
+describe("resgates — indicadores de folga", () => {
+  test("mínimo e sua data são o pior ponto da escada", () => {
+    const p = projetar([
+      r({ id: "a", settlement_date: "2026-09-14", amount: 1_000_000 }),
+      r({ id: "e", kind: "entrada", settlement_date: "2026-09-28", amount: 5_000_000 }),
+    ]);
+    perto(p.minimo, 1_217_298.9);
+    assert.equal(p.minimo_data, "2026-09-14");
+    perto(p.saldo_final, 6_217_298.9);
+  });
+
+  test("sem fila nenhuma, o mínimo é o próprio caixa de hoje", () => {
+    const p = projetar([]);
+    perto(p.minimo, 2_217_298.9);
+    assert.equal(p.minimo_data, HOJE);
+  });
+
+  test("limite de caixa é o mínimo menos o colchão da política", () => {
+    const p = projetar([r({ id: "a", settlement_date: "2026-09-24", amount: 786_466.27 })]);
+    perto(p.politica_valor, 4_058_005.74, 0.5);
+    perto(p.minimo, 1_430_832.63, 0.5);
+    perto(p.limite_caixa, -2_627_173.11, 1);
+    perto(p.minimo_pct_pl, 1.76, 0.02);
+  });
+
+  test("política zerada não gera colchão nem falso alarme", () => {
+    const p = projetar([r({ id: "a", amount: 100_000 })], { min_cash_pct: 0 });
+    perto(p.politica_valor, 0);
+    assert.ok(p.limite_caixa > 0);
+  });
+
+  test("ruptura é a primeira data em que o saldo vira negativo", () => {
+    const p = projetar([
+      r({ id: "a", settlement_date: "2026-09-10", amount: 2_000_000 }),
+      r({ id: "b", settlement_date: "2026-09-20", amount: 1_000_000 }),
+      r({ id: "c", settlement_date: "2026-10-01", amount: 500_000 }),
+    ]);
+    assert.equal(p.data_ruptura, "2026-09-20");
+  });
+});
+
+describe("resgates — resumo mensal", () => {
+  test("agrupa por mês e fecha com o saldo da última linha", () => {
+    const p = projetar([
+      r({ id: "a", settlement_date: "2026-08-31", amount: 11_655.45 }),
+      r({ id: "b", settlement_date: "2026-09-01", amount: 100_000 }),
+      r({ id: "c", settlement_date: "2026-09-10", amount: 200_000 }),
+      r({ id: "e", kind: "entrada", settlement_date: "2026-09-28", amount: 1_000_000 }),
+    ]);
+    assert.deepEqual(p.meses.map((m) => m.label), ["ago/26", "set/26"]);
+    perto(p.meses[0].resgates, -11_655.45);
+    perto(p.meses[0].saldo, 2_205_643.45);
+    perto(p.meses[1].resgates, -300_000);
+    perto(p.meses[1].receitas, 1_000_000);
+    perto(p.meses[1].saldo, 2_905_643.45);
+  });
+
+  test("mês sem movimento repete o saldo anterior em vez de sumir da série", () => {
+    const p = projetar([
+      r({ id: "a", settlement_date: "2026-09-10", amount: 100_000 }),
+      r({ id: "b", settlement_date: "2026-12-10", amount: 100_000 }),
+    ]);
+    assert.deepEqual(p.meses.map((m) => m.label), ["set/26", "out/26", "nov/26", "dez/26"]);
+    perto(p.meses[1].saldo, 2_117_298.9);
+    perto(p.meses[2].saldo, 2_117_298.9);
+    perto(p.meses[3].saldo, 2_017_298.9);
+  });
+
+  test("a série atravessa a virada do ano", () => {
+    const p = projetar([
+      r({ id: "a", settlement_date: "2026-11-10", amount: 50_000 }),
+      r({ id: "b", settlement_date: "2027-02-10", amount: 50_000 }),
+    ]);
+    assert.deepEqual(p.meses.map((m) => m.label), ["nov/26", "dez/26", "jan/27", "fev/27"]);
+  });
+});
+
+describe("resgates — fila e validação", () => {
+  test("próximos dias traz só resgate previsto dentro da janela", () => {
+    const rows = [
+      r({ id: "a", settlement_date: "2026-09-10" }),
+      r({ id: "b", settlement_date: "2026-12-10" }),
+      r({ id: "c", settlement_date: "2026-09-05", status: "liquidado" }),
+      r({ id: "e", kind: "entrada", settlement_date: "2026-09-08" }),
+    ];
+    const proximos = proximosDias(rows, HOJE, 30);
+    assert.deepEqual(proximos.map((x) => x.id), ["a"]);
+  });
+
+  test("soma financeira ignora o sinal do tipo", () => {
+    perto(somaFinanceiro([r({ amount: 100 }), r({ id: "e", kind: "entrada", amount: 50 })]), 150);
+  });
+
+  test("a borda rejeita data fora do formato e valor não numérico", () => {
+    const base = { fund_cnpj: "43049803000143", kind: "resgate", client_name: "XP", settlement_date: "2026-09-10", amount: 1000 };
+    assert.equal(zRedemption.safeParse(base).success, true);
+    assert.equal(zRedemption.safeParse({ ...base, settlement_date: "10/09/2026" }).success, false);
+    assert.equal(zRedemption.safeParse({ ...base, amount: "mil" }).success, false);
+    assert.equal(zRedemption.safeParse({ ...base, fund_cnpj: "123" }).success, false);
+    assert.equal(zRedemption.safeParse({ ...base, kind: "aporte" }).success, false);
+  });
+});

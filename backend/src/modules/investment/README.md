@@ -55,3 +55,28 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
   npm run investment:load-reconstruction -- <exportacao>   # grava
   ```n
   ````
+
+- `ledger`: o livro de transações (ADR 0003 e adendo de 04/11/2026), com tabelas e o DAMA FII
+  aberto com corte em 24/09/2026 (`npm run ledger:open-cutoff`). O núcleo é de funções puras e
+  testadas:
+  - lançamentos com pernas sobre ativo, caixa, a receber, a pagar e cotas;
+  - estorno;
+  - o livro num dia, "como sabíamos em";
+  - o saldo inicial a partir da carteira do corte;
+  - valor e cota gerencial;
+  - reconciliação contra o administrador, que vira quebras.
+
+  O piloto é o DAMA FII. O ensaio, só de leitura:
+
+  ```bash
+  npm run ledger:plan-cutoff -- 53866872000101 2026-09-24 memoria_de_calculo
+  ```
+
+  O motor de taxa (`feeEngine`) foi portado do sistema anterior.
+
+  Para lançar boletas, a API tem `POST /investment/ledger/classes/:classId/boletas`. Ela
+  aceita compra, venda, aplicação e resgate, com liquidação própria e documento. O estorno
+  da boleta inteira é `POST /investment/ledger/entries/:id/reverse`.
+
+  A provisão automática, os eventos, os preços e a cota gerencial esperam as decisões
+  pendentes do pacote `livro-e-cota-gerencial`.

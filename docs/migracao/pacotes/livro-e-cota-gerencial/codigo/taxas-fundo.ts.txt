@@ -1,0 +1,124 @@
+/**
+ * Taxas de administração e gestão apropriadas dia a dia.
+ *
+ * Serve para conferir se o que o administrador lançou na carteira bate com o
+ * que o regulamento manda cobrar. A conta é a do mercado brasileiro: a taxa
+ * anual incide sobre o PL do dia ANTERIOR, pro rata die, e vai se acumulando ao
+ * longo da competência.
+ *
+ * Só existem snapshots de dia útil, então a base natural é 252. Fundos cujo
+ * regulamento manda contar dias corridos usam 365 — daí a base ser explícita e
+ * não um número escondido no meio da conta.
+ *
+ * Módulo puro: quem busca os PLs é a action.
+ */
+
+export type BaseDias = 252 | 360 | 365;
+
+export const BASE_DIAS_LABELS: Record<BaseDias, string> = {
+  252: "252 dias úteis",
+  360: "360 dias",
+  365: "365 dias corridos",
+};
+
+export interface DiaPL {
+  date: string; // YYYY-MM-DD
+  net_worth: number;
+}
+
+export interface ConfigTaxas {
+  /** % ao ano, como está no cadastro do fundo. Nulo = não cadastrada. */
+  taxa_adm_aa: number | null;
+  taxa_gestao_aa: number | null;
+  base_dias: BaseDias;
+}
+
+export interface DiaTaxa {
+  date: string;
+  /** PL sobre o qual a taxa do dia incidiu — o do dia anterior. */
+  pl_base: number;
+  data_pl_base: string;
+  adm: number;
+  gestao: number;
+  total: number;
+  adm_acum: number;
+  gestao_acum: number;
+  total_acum: number;
+}
+
+export interface TaxasDoMes {
+  competencia: string; // YYYY-MM
+  dias: DiaTaxa[];
+  adm_total: number;
+  gestao_total: number;
+  total: number;
+  /** Média dos PLs que serviram de base — o denominador do custo efetivo. */
+  pl_medio: number;
+  /** Custo do mês sobre o PL médio, anualizado na mesma base. */
+  custo_efetivo_aa: number;
+  /** Dias da competência que não puderam ser calculados por falta de PL anterior. */
+  dias_sem_base: string[];
+}
+
+/**
+ * Apropriação de um dia: PL anterior × taxa anual ÷ base.
+ *
+ * Linear, e não exponencial: é assim que administrador e auditoria calculam
+ * apropriação de taxa no Brasil. Usar (1+i)^(1/base) daria diferença de
+ * centavos que ninguém consegue conciliar contra o extrato.
+ */
+export function taxaDoDia(pl: number, taxaAnualPct: number | null, base: BaseDias): number {
+  if (!taxaAnualPct || pl <= 0) return 0;
+  return (pl * (taxaAnualPct / 100)) / base;
+}
+
+/**
+ * Acumula as taxas da competência.
+ *
+ * `dias` deve trazer também os PLs ANTERIORES ao mês — o primeiro dia útil da
+ * competência se apropria sobre o fechamento do mês passado. Sem esse dia, ele
+ * entra em `dias_sem_base` em vez de ser silenciosamente pulado.
+ */
+export function calcularTaxasDoMes(dias: DiaPL[], competencia: string, cfg: ConfigTaxas): TaxasDoMes {
+  const ordenado = [...dias].sort((a, b) => a.date.localeCompare(b.date));
+  const doMes = ordenado.filter((d) => d.date.slice(0, 7) === competencia);
+
+  const out: DiaTaxa[] = [];
+  const semBase: string[] = [];
+  let adm_acum = 0, gestao_acum = 0;
+
+  for (const d of doMes) {
+    // O PL de referência é o do último dia com carteira antes deste.
+    const anterior = [...ordenado].reverse().find((x) => x.date < d.date);
+    if (!anterior) { semBase.push(d.date); continue; }
+
+    const adm = taxaDoDia(anterior.net_worth, cfg.taxa_adm_aa, cfg.base_dias);
+    const gestao = taxaDoDia(anterior.net_worth, cfg.taxa_gestao_aa, cfg.base_dias);
+    adm_acum += adm;
+    gestao_acum += gestao;
+    out.push({
+      date: d.date,
+      pl_base: anterior.net_worth,
+      data_pl_base: anterior.date,
+      adm, gestao, total: adm + gestao,
+      adm_acum, gestao_acum, total_acum: adm_acum + gestao_acum,
+    });
+  }
+
+  const pl_medio = out.length ? out.reduce((s, d) => s + d.pl_base, 0) / out.length : 0;
+  const total = adm_acum + gestao_acum;
+  // Anualiza pelo mesmo denominador usado na apropriação, para o número poder
+  // ser comparado com a taxa do regulamento sem conversão no meio.
+  const custo_efetivo_aa = pl_medio > 0 && out.length > 0 ? (total / pl_medio) * (cfg.base_dias / out.length) * 100 : 0;
+
+  return {
+    competencia,
+    dias: out,
+    adm_total: adm_acum,
+    gestao_total: gestao_acum,
+    total,
+    pl_medio,
+    custo_efetivo_aa,
+    dias_sem_base: semBase,
+  };
+}

@@ -1,0 +1,120 @@
+/**
+ * Exporta a janela de aceitação do livro de transações de um fundo (pacote de
+ * migração "livro de transações — piloto DAMA"). SÓ LEITURA.
+ *
+ *   npx tsx --env-file=.env scripts/exportar-livro-piloto.ts <pasta> [cnpj] [de] [ate]
+ *   (padrão: DAMA FII, 2026-07-31 a 2026-09-24)
+ *
+ * Gera:
+ *   janela.json         série diária (header de cada carteira, todas as origens),
+ *                       as carteiras completas do primeiro e do último dia de cada
+ *                       origem, provisões por dia, eventos de cota, cadastro de
+ *                       taxas, atas de comitê, correções e o que o banco não tem
+ *   movimentos.csv      variação de quantidade entre carteiras vizinhas, por ativo
+ *                       (o que a detecção do sistema anterior gravou em
+ *                       asset_trades), com o PU do dia. É DEDUÇÃO POR FOTO: serve de
+ *                       gabarito para o livro explicar, não de boleta.
+ *   provisoes.csv       todas as provisões da janela (só XML tem)
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { prisma } from "@/lib/prisma";
+
+const dec = (v: { toString(): string } | null | undefined) => (v == null ? null : v.toString());
+const dia = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+const csv = (rows: Record<string, unknown>[]) => {
+  const cols = Object.keys(rows[0] ?? {});
+  const cel = (v: unknown) => (v == null ? "" : /[;"\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+  return "﻿" + [cols.join(";"), ...rows.map((r) => cols.map((c) => cel(r[c])).join(";"))].join("\n");
+};
+
+async function main() {
+  const [pasta, cnpj = "53866872000101", de = "2026-07-31", ate = "2026-09-24"] = process.argv.slice(2);
+  if (!pasta) throw new Error("Informe a pasta de saída.");
+  mkdirSync(pasta, { recursive: true });
+  const intervalo = { gte: new Date(`${de}T00:00:00Z`), lte: new Date(`${ate}T00:00:00Z`) };
+
+  const snaps = await prisma.portfolioSnapshot.findMany({
+    where: { fundCnpj: cnpj, positionDate: intervalo },
+    orderBy: [{ classKey: "asc" }, { positionDate: "asc" }],
+    include: { positions: { orderBy: { position: "asc" } }, provisions: { orderBy: { position: "asc" } } },
+  });
+  const linha = (p: (typeof snaps)[number]["positions"][number]) => ({
+    bloco: p.assetClass, codigo: p.code, isin: p.isin, descricao: p.description, emissor: p.issuer,
+    nome_memoria: (p.raw as { nome_memoria?: string } | null)?.nome_memoria ?? null,
+    quantidade: dec(p.quantity), pu: dec(p.unitPrice), valor: dec(p.marketValue), operacao: p.operation,
+  });
+  const header = (s: (typeof snaps)[number]) => ({
+    data: dia(s.positionDate), classe: s.classKey, origem: s.origin, arquivo: s.sourceFile,
+    pl: dec(s.netWorth), cota: dec(s.quotaValue), quantidade_cotas: dec(s.quotaQuantity),
+    ativos: dec(s.assetsValue), a_receber: dec(s.receivableValue), a_pagar: dec(s.payableValue),
+    conciliada: s.reconciled, validada: s.validated, linhas: s.positions.length,
+    provisoes_c: s.provisions.filter((p) => p.creditDebit === "C").reduce((t, p) => t + Number(p.value), 0).toFixed(2),
+    provisoes_d: s.provisions.filter((p) => p.creditDebit === "D").reduce((t, p) => t + Number(p.value), 0).toFixed(2),
+  });
+
+  // Carteiras completas nas pontas de cada origem: é o que o livro parte e onde tem de chegar.
+  const pontas = new Map<string, (typeof snaps)[number]>();
+  for (const o of [...new Set(snaps.map((s) => s.origin))]) {
+    const ds = snaps.filter((s) => s.origin === o);
+    pontas.set(`${o}:primeira`, ds[0]);
+    pontas.set(`${o}:ultima`, ds.at(-1)!);
+  }
+
+  // Variação de quantidade entre carteiras vizinhas da mesma classe, por identidade da linha.
+  const chave = (p: ReturnType<typeof linha>) => p.isin && !/^BR0{6,}$/.test(p.isin) ? p.isin : p.codigo ?? `${p.emissor ?? ""}|${p.nome_memoria ?? p.descricao}`;
+  const movimentos: Record<string, unknown>[] = [];
+  for (let i = 1; i < snaps.length; i++) {
+    const a = snaps[i - 1], b = snaps[i];
+    if (a.classKey !== b.classKey) continue;
+    const qa = new Map<string, { q: number; l: ReturnType<typeof linha> }>();
+    const qb = new Map<string, { q: number; l: ReturnType<typeof linha> }>();
+    for (const [lista, m] of [[a.positions, qa], [b.positions, qb]] as const) {
+      for (const p of lista) {
+        if (p.assetClass === "caixa") continue;
+        const l = linha(p);
+        const k = chave(l);
+        const atual = m.get(k);
+        m.set(k, { q: (atual?.q ?? 0) + Number(p.quantity ?? 0), l: atual?.l ?? l });
+      }
+    }
+    for (const k of new Set([...qa.keys(), ...qb.keys()])) {
+      const delta = (qb.get(k)?.q ?? 0) - (qa.get(k)?.q ?? 0);
+      if (Math.abs(delta) < 1e-6) continue;
+      const l = (qb.get(k) ?? qa.get(k))!.l;
+      movimentos.push({
+        data: dia(b.positionDate), de: dia(a.positionDate), origem_de: a.origin, origem_para: b.origin,
+        troca_de_origem: a.origin !== b.origin, ativo: k, descricao: l.codigo ?? l.nome_memoria ?? l.descricao,
+        quantidade_antes: qa.get(k)?.q ?? 0, quantidade_depois: qb.get(k)?.q ?? 0, variacao: delta,
+        pu_do_dia: qb.get(k)?.l.pu ?? qa.get(k)?.l.pu ?? null,
+      });
+    }
+  }
+
+  const [info, eventos, atas, correcoes, historico, resgates, esteira] = await Promise.all([
+    prisma.fundInfo.findUnique({ where: { fundCnpj: cnpj } }),
+    prisma.fundQuotaEvent.findMany({ where: { fundCnpj: cnpj }, orderBy: { date: "asc" } }),
+    prisma.$queryRawUnsafe<Record<string, unknown>[]>(`select meeting_date::text data, operation_type, segment, amount::text valor, rationale, decision from committee_minutes where fund_cnpj=$1 order by meeting_date`, cnpj),
+    prisma.positionOverride.findMany({ where: { fundCnpj: cnpj } }),
+    prisma.positionOverrideHistory.findMany({ where: { fundCnpj: cnpj }, orderBy: { changedAt: "asc" } }),
+    prisma.fundRedemption.count({ where: { fundCnpj: cnpj } }),
+    prisma.tradeOperation.count({ where: { fundCnpj: cnpj } }),
+  ]);
+
+  const janela = {
+    formato: "sistema-asset.livro-piloto", versao: 1, gerado_em: new Date().toISOString(), fundo_cnpj: cnpj, de, ate,
+    cadastro_taxas: info ? { taxa_adm_aa_pct: dec(info.taxaAdm), taxa_gestao_aa_pct: dec(info.taxaGestao), taxa_performance: dec(info.taxaPerformance), taxa_custodia: dec(info.taxaCustodia), alterado_em: info.updatedAt.toISOString() } : null,
+    serie: snaps.map(header),
+    carteiras_nas_pontas: Object.fromEntries([...pontas].map(([k, s]) => [k, { ...header(s), linhas: s.positions.map(linha), provisoes: s.provisions.map((p) => ({ codigo: p.code, credeb: p.creditDebit, data: dia(p.date), valor: dec(p.value) })) }])),
+    eventos_de_cota: eventos.map((e) => ({ data: dia(e.date), especie: e.kind, valor_total: dec(e.amount), por_cota: dec(e.perQuota), origem: e.source, nota: e.note })),
+    atas_de_comite: atas,
+    correcoes: correcoes.map((o) => ({ ativo: o.assetKey, pu: dec(o.unitPrice), taxa: dec(o.coupon), custo: dec(o.acquisitionCost), em: o.updatedAt.toISOString() })),
+    correcoes_historico: historico.map((h) => ({ ativo: h.assetKey, campo: h.field, antes: dec(h.oldValue), depois: dec(h.newValue), por: h.changedName, em: h.changedAt.toISOString() })),
+    sem_registro_no_sistema_anterior: { resgates_programados: resgates, operacoes_da_esteira: esteira, boletas: 0, notas_de_corretagem: 0 },
+  };
+  writeFileSync(join(pasta, "janela.json"), JSON.stringify(janela, null, 2));
+  writeFileSync(join(pasta, "movimentos.csv"), csv(movimentos));
+  writeFileSync(join(pasta, "provisoes.csv"), csv(snaps.flatMap((s) => s.provisions.map((p) => ({ data: dia(s.positionDate), codprov: p.code, credeb: p.creditDebit, dt: dia(p.date), valor: dec(p.value) })))));
+  console.log(JSON.stringify({ carteiras: snaps.length, movimentos: movimentos.length, eventos: eventos.length }));
+}
+main().finally(() => prisma.$disconnect());

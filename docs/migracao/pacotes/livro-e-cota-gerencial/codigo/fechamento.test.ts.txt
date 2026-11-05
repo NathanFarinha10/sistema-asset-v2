@@ -1,0 +1,132 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import {
+  montarFechamento,
+  diasEntre,
+  type ClasseConhecida,
+  type CarteiraDoDia,
+} from "@/lib/fechamento-types";
+
+const classe = (cnpj: string, nome: string, ck = ""): ClasseConhecida => ({
+  fund_cnpj: cnpj, fund_name: nome, class_key: ck, class_label: null,
+});
+const carteira = (cnpj: string, over: Partial<CarteiraDoDia> = {}): CarteiraDoDia => ({
+  fund_cnpj: cnpj, class_key: "", snapshot_id: `s-${cnpj}`, net_worth: 1000,
+  reconciled: true, validated: true, ...over,
+});
+
+describe("fechamento do dia", () => {
+  test("fundo sem carteira na data aparece como ausente", () => {
+    const f = montarFechamento("2026-08-11", [classe("111", "FII A"), classe("222", "FII B")], [carteira("111")], new Map(), null);
+    const b = f.linhas.find((l) => l.fund_cnpj === "222");
+    assert.equal(b?.status, "ausente");
+    assert.equal(b?.snapshot_id, null);
+    assert.equal(f.por_status.ausente, 1);
+  });
+
+  test("carteira que não conciliou aparece como divergente", () => {
+    const f = montarFechamento("2026-08-11", [classe("111", "FII A")], [carteira("111", { reconciled: false })], new Map(), null);
+    assert.equal(f.linhas[0].status, "divergente");
+  });
+
+  test("conciliada e não conferida fica a validar; conferida fica validada", () => {
+    const a = montarFechamento("2026-08-11", [classe("111", "A")], [carteira("111", { validated: false })], new Map(), null);
+    const b = montarFechamento("2026-08-11", [classe("111", "A")], [carteira("111", { validated: true })], new Map(), null);
+    assert.equal(a.linhas[0].status, "a_validar");
+    assert.equal(b.linhas[0].status, "validada");
+  });
+
+  test("conta como pendente tudo que exige ação, menos o que já foi validado", () => {
+    const f = montarFechamento(
+      "2026-08-11",
+      [classe("1", "A"), classe("2", "B"), classe("3", "C"), classe("4", "D")],
+      [
+        carteira("2", { reconciled: false }),
+        carteira("3", { validated: false }),
+        carteira("4", { validated: true }),
+      ],
+      new Map(),
+      null,
+    );
+    assert.equal(f.por_status.ausente, 1);
+    assert.equal(f.por_status.divergente, 1);
+    assert.equal(f.por_status.a_validar, 1);
+    assert.equal(f.por_status.validada, 1);
+    assert.equal(f.pendentes, 3, "só a validada não pendura o dia");
+    assert.equal(f.total, 4);
+  });
+
+  test("ordena pelo que exige ação primeiro", () => {
+    const f = montarFechamento(
+      "2026-08-11",
+      [classe("1", "Validado"), classe("2", "Divergente"), classe("3", "Ausente")],
+      [carteira("1", { validated: true }), carteira("2", { reconciled: false })],
+      new Map(),
+      null,
+    );
+    assert.deepEqual(f.linhas.map((l) => l.status), ["ausente", "divergente", "validada"]);
+  });
+
+  test("entre ausentes, o mais parado vem primeiro", () => {
+    const ultimas = new Map([["1|", "2026-08-10"], ["2|", "2026-07-01"]]);
+    const f = montarFechamento("2026-08-11", [classe("1", "Recente"), classe("2", "Parado")], [], ultimas, null);
+    assert.equal(f.linhas[0].fund_name, "Parado");
+    assert.equal(f.linhas[0].dias_sem_carteira, 41);
+    assert.equal(f.linhas[1].dias_sem_carteira, 1);
+  });
+
+  test("fundo que nunca teve carteira não inventa contagem de dias", () => {
+    const f = montarFechamento("2026-08-11", [classe("1", "Novo")], [], new Map(), null);
+    assert.equal(f.linhas[0].status, "ausente");
+    assert.equal(f.linhas[0].ultima_data, null);
+    assert.equal(f.linhas[0].dias_sem_carteira, null);
+  });
+
+  test("PL recebido soma só o que chegou", () => {
+    const f = montarFechamento(
+      "2026-08-11",
+      [classe("1", "A"), classe("2", "B")],
+      [carteira("1", { net_worth: 1_500_000 })],
+      new Map(),
+      null,
+    );
+    assert.equal(f.pl_recebido, 1_500_000, "o ausente não entra na soma");
+  });
+
+  test("classes do mesmo CNPJ são linhas independentes", () => {
+    // FII HIGH tem classe MZ e SUB no mesmo CNPJ: uma pode chegar e a outra não.
+    const f = montarFechamento(
+      "2026-08-11",
+      [classe("999", "FII HIGH", "MZ"), classe("999", "FII HIGH", "SUB")],
+      [carteira("999", { class_key: "MZ", snapshot_id: "s-mz" })],
+      new Map(),
+      null,
+    );
+    assert.equal(f.total, 2);
+    assert.equal(f.linhas.find((l) => l.class_key === "MZ")?.status, "validada");
+    assert.equal(f.linhas.find((l) => l.class_key === "SUB")?.status, "ausente");
+  });
+
+  test("sem fundos conhecidos, o fechamento é vazio e não quebra", () => {
+    const f = montarFechamento("2026-08-11", [], [], new Map(), null);
+    assert.equal(f.total, 0);
+    assert.equal(f.pendentes, 0);
+    assert.equal(f.pl_recebido, 0);
+  });
+});
+
+describe("dias entre datas", () => {
+  test("conta dias corridos", () => {
+    assert.equal(diasEntre("2026-08-01", "2026-08-11"), 10);
+    assert.equal(diasEntre("2026-08-11", "2026-08-11"), 0);
+  });
+
+  test("atravessa virada de mês e de ano", () => {
+    assert.equal(diasEntre("2026-01-28", "2026-02-03"), 6);
+    assert.equal(diasEntre("2025-12-30", "2026-01-02"), 3);
+  });
+
+  test("data inválida não vira NaN", () => {
+    assert.equal(diasEntre("xx", "2026-08-11"), 0);
+  });
+});

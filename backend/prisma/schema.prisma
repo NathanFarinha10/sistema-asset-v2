@@ -150,6 +150,7 @@ model Instrument {
   unionMemberships InstrumentUnionMember[]
   unionTargetOf    InstrumentUnionProposal[]
   adminLines       AdminPositionLine[]
+  ledgerLegs       LedgerLeg[]
 
   @@map("instruments")
 }
@@ -283,6 +284,8 @@ model Fund {
   issuerOf       IssuerVersion[]
   adminPositions AdminPosition[]
   queueItems     QueueItem[]
+  ledgerEntries  LedgerEntry[]
+  ledgerCutoffs  LedgerCutoff[]
 
   @@map("funds")
 }
@@ -358,6 +361,8 @@ model FundClass {
   versions       FundClassVersion[]
   identifiers    FundClassIdentifier[]
   adminPositions AdminPosition[]
+  ledgerEntries  LedgerEntry[]
+  ledgerCutoff   LedgerCutoff?
 
   @@unique([fundId, legacyKey])
   @@map("fund_classes")
@@ -586,6 +591,7 @@ model AdminPosition {
 
   lines      AdminPositionLine[]
   provisions AdminPositionProvision[]
+  cutoffs    LedgerCutoff[]
 
   @@unique([runId, fundIndex])
   @@index([fundCnpj, positionDate, knownTo])
@@ -747,4 +753,96 @@ model QueueItemEvent {
 
   @@index([itemId, at])
   @@map("queue_item_events")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// investment · livro de transações (IBOR)
+//
+// ADR 0003 e adendo de 04/11/2026; pacote `docs/migracao/pacotes/livro-e-cota-gerencial.md`.
+// A carteira da gestora é calculada a partir dos lançamentos, nunca digitada nem deduzida
+// de duas fotos. O livro só recebe acréscimos: corrigir é estornar (um lançamento que anula
+// outro) e lançar de novo. Por isso não há `known_to`: o conhecimento é `recorded_at`, e o
+// estorno registra quando o original deixou de valer.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Um lançamento do livro: o fato (boleta, evento, provisão, aplicação, resgate, ajuste,
+/// saldo inicial) e quando o livro passou a saber dele.
+model LedgerEntry {
+  id             String       @id @default(uuid())
+  fundId         String       @map("fund_id")
+  fund           Fund         @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  classId        String       @map("class_id")
+  fundClass      FundClass    @relation(fields: [classId], references: [id], onDelete: Restrict)
+  /// `LEDGER_KINDS`: saldo_inicial, compra, venda, aplicacao, resgate, provisao, liquidacao,
+  /// evento, ajuste, estorno.
+  kind           String
+  /// Quando valeu (data da operação).
+  tradeDate      DateTime     @map("trade_date") @db.Date
+  settlementDate DateTime?    @map("settlement_date") @db.Date
+  description    String
+  /// No estorno, o lançamento que ele anula. Um lançamento é anulado uma vez só.
+  reversesId     String?      @unique @map("reverses_id")
+  reverses       LedgerEntry? @relation("Reversal", fields: [reversesId], references: [id], onDelete: Restrict)
+  reversedBy     LedgerEntry? @relation("Reversal")
+  /// De onde veio: `boleta`, `evento`, `provisao_automatica`, `reconstrucao`, `ajuste_aprovado`.
+  source         String
+  /// Saldo inicial vindo da reconstrução do sistema anterior.
+  reconstruction Boolean      @default(false)
+  /// O documento ou a carteira de origem (nota de corretagem, boletim, carteira do corte).
+  sourceRef      Json?        @map("source_ref")
+  /// Quando o livro passou a saber (o conhecimento).
+  recordedAt     DateTime     @default(now()) @map("recorded_at")
+  recordedBy     String?      @map("recorded_by")
+
+  legs            LedgerLeg[]
+  openingOfCutoff LedgerCutoff?
+
+  @@index([classId, tradeDate])
+  @@index([fundId, tradeDate])
+  @@map("ledger_entries")
+}
+
+/// Uma perna do lançamento: o efeito numa conta do fundo (ativo, caixa, a receber, a pagar,
+/// cotas). O PL é ativo + caixa + a receber − a pagar.
+model LedgerLeg {
+  id           String      @id @default(uuid())
+  entryId      String      @map("entry_id")
+  entry        LedgerEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  legOrder     Int         @map("leg_order")
+  /// `LEDGER_ACCOUNTS`: ativo, caixa, a_receber, a_pagar, cotas.
+  account      String
+  instrumentId String?     @map("instrument_id")
+  instrument   Instrument? @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+  /// Quantidade do ativo (ou de cotas do fundo), com sinal.
+  quantity     Decimal?    @db.Decimal(30, 10)
+  /// Valor financeiro, com sinal (na perna de ativo, o custo).
+  amount       Decimal     @db.Decimal(30, 10)
+  /// O que a perna é, para quem lê o extrato (ex.: "diferença da memória, a investigar").
+  note         String?
+
+  @@index([entryId, legOrder])
+  @@index([instrumentId])
+  @@map("ledger_legs")
+}
+
+/// O dia de corte de uma classe: a partir dele, a carteira é o livro; antes, a reconstrução.
+/// O saldo inicial é a única foto permitida (ADR 0003, adendo).
+model LedgerCutoff {
+  id               String        @id @default(uuid())
+  fundId           String        @map("fund_id")
+  fund             Fund          @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  classId          String        @unique @map("class_id")
+  fundClass        FundClass     @relation(fields: [classId], references: [id], onDelete: Restrict)
+  cutoffDate       DateTime      @map("cutoff_date") @db.Date
+  /// A carteira de fonte de onde saiu o saldo inicial.
+  sourcePositionId String        @map("source_position_id")
+  sourcePosition   AdminPosition @relation(fields: [sourcePositionId], references: [id], onDelete: Restrict)
+  openingEntryId   String        @unique @map("opening_entry_id")
+  openingEntry     LedgerEntry   @relation(fields: [openingEntryId], references: [id], onDelete: Restrict)
+  reason           String
+  decidedBy        String?       @map("decided_by")
+  createdAt        DateTime      @default(now()) @map("created_at")
+
+  @@index([fundId])
+  @@map("ledger_cutoffs")
 }

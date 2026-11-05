@@ -1,0 +1,213 @@
+import type {
+  CashLadderRow,
+  CashMonthRow,
+  CashProjection,
+  RedemptionRow,
+} from "@/lib/resgates-types";
+
+/**
+ * Projeção de caixa do passivo (puro).
+ *
+ * A pergunta é sempre a mesma: partindo do caixa de hoje, o saldo aguenta a fila
+ * de resgates até a última liquidação? Por isso a escada é ordenada pela data de
+ * **liquidação** — cotização define o valor, liquidação define o dia em que o
+ * dinheiro sai.
+ */
+
+const nz = (v: number | null | undefined): number => (v == null || !Number.isFinite(v) ? 0 : v);
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+/** "2026-09" → "set/26", como na planilha. */
+export function monthLabel(ym: string): string {
+  const [ano, mes] = ym.split("-");
+  const i = Number(mes) - 1;
+  return `${MESES[i] ?? mes}/${ano.slice(2)}`;
+}
+
+/** Soma dias corridos a uma data ISO. */
+export function addDays(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00.000Z`);
+  if (Number.isNaN(d.getTime())) return iso;
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Datas sugeridas a partir da solicitação e do regulamento.
+ *
+ * É sugestão: o regulamento conta dias úteis e feriado de praça, que o sistema
+ * não conhece. O analista ajusta na tela, e o que vale é o que ele gravou.
+ */
+export function suggestDates(requestDate: string, cotizacaoDays: number, liquidacaoDays: number) {
+  const cot = addDays(requestDate, Math.max(0, Math.round(nz(cotizacaoDays))));
+  return { quotation_date: cot, settlement_date: addDays(cot, Math.max(0, Math.round(nz(liquidacaoDays)))) };
+}
+
+/** Financeiro estimado de um resgate total: quantidade de cotas × PU da última carteira. */
+export function estimateFromQuotas(quotas: number | null | undefined, quotaValue: number | null | undefined): number | null {
+  const q = nz(quotas);
+  const pu = nz(quotaValue);
+  return q > 0 && pu > 0 ? Math.round(q * pu * 100) / 100 : null;
+}
+
+export interface ProjectInput {
+  caixa_d0: number;
+  caixa_origem?: "carteira" | "manual";
+  net_worth: number;
+  rows: RedemptionRow[];
+  /** "Considerar Plano de Ação?" — desligado, a projeção ignora as entradas previstas. */
+  consider_plan: boolean;
+  /** Caixa mínimo desejado, em % do PL. */
+  min_cash_pct: number;
+  /** Hoje, para marcar liquidação vencida e ainda não baixada. */
+  today: string;
+}
+
+/**
+ * Monta a escada de caixa, o resumo mensal e os indicadores de folga.
+ *
+ * Só entra o que está **previsto**: liquidado já saiu do caixa (e portanto já
+ * está no saldo de hoje) e cancelado nunca vai sair. Somar os dois contaria a
+ * mesma saída duas vezes.
+ */
+export function projectCash(input: ProjectInput): CashProjection {
+  const { caixa_d0, net_worth, rows, consider_plan, min_cash_pct, today } = input;
+
+  const previstos = rows
+    .filter((r) => r.status === "previsto" && ISO.test(r.settlement_date))
+    .filter((r) => (r.kind === "entrada" ? consider_plan : true))
+    .sort((a, b) => a.settlement_date.localeCompare(b.settlement_date) || a.client_name.localeCompare(b.client_name));
+
+  const ladder: CashLadderRow[] = [
+    {
+      id: "abertura",
+      date: today,
+      operacao: "HOJE / Simulações",
+      movimento: 0,
+      saldo: caixa_d0,
+      kind: "abertura",
+      atrasado: false,
+    },
+  ];
+
+  let saldo = caixa_d0;
+  let total_resgates = 0;
+  let total_entradas = 0;
+  let atrasados = 0;
+
+  for (const r of previstos) {
+    const valor = Math.abs(nz(r.amount));
+    const movimento = r.kind === "entrada" ? valor : -valor;
+    saldo += movimento;
+    if (movimento < 0) total_resgates += movimento;
+    else total_entradas += movimento;
+    const atrasado = r.settlement_date < today;
+    if (atrasado) atrasados += 1;
+    ladder.push({
+      id: r.id,
+      date: r.settlement_date,
+      operacao: r.client_name,
+      movimento,
+      saldo,
+      kind: r.kind,
+      atrasado,
+    });
+  }
+
+  // O mínimo considera a escada inteira, inclusive a abertura: um fundo que já
+  // está abaixo da política hoje não pode parecer folgado por não ter resgate.
+  let minimo = ladder[0].saldo;
+  let minimo_data: string | null = ladder[0].date;
+  let data_ruptura: string | null = null;
+  for (const l of ladder) {
+    if (l.saldo < minimo) {
+      minimo = l.saldo;
+      minimo_data = l.date;
+    }
+    if (data_ruptura == null && l.saldo < 0) data_ruptura = l.date;
+  }
+
+  const politica_valor = (nz(min_cash_pct) / 100) * Math.max(0, nz(net_worth));
+
+  return {
+    caixa_d0,
+    caixa_origem: input.caixa_origem ?? "carteira",
+    net_worth,
+    rows: ladder,
+    meses: monthlySummary(ladder, caixa_d0),
+    total_resgates,
+    total_entradas,
+    saldo_final: saldo,
+    minimo,
+    minimo_data,
+    minimo_pct_pl: net_worth ? (minimo / net_worth) * 100 : 0,
+    politica_pct: nz(min_cash_pct),
+    politica_valor,
+    limite_caixa: minimo - politica_valor,
+    data_ruptura,
+    // Só resgates: a entrada do plano de ação não é fila a provisionar, e
+    // contá-la aqui inflaria o número que o backoffice usa para se organizar.
+    fila_previstos: previstos.filter((r) => r.kind === "resgate").length,
+    entradas_previstas: previstos.filter((r) => r.kind === "entrada").length,
+    atrasados,
+  };
+}
+
+/**
+ * Resumo mês a mês.
+ *
+ * O saldo de cada mês é o da última linha dele — não a soma das movimentações —,
+ * porque é o número que responde "com quanto eu termino o mês".
+ */
+function monthlySummary(ladder: CashLadderRow[], caixaD0: number): CashMonthRow[] {
+  const movimentos = ladder.filter((l) => l.kind !== "abertura");
+  if (movimentos.length === 0) return [];
+
+  const porMes = new Map<string, { resgates: number; receitas: number; saldo: number }>();
+  for (const l of movimentos) {
+    const ym = l.date.slice(0, 7);
+    const cur = porMes.get(ym) ?? { resgates: 0, receitas: 0, saldo: caixaD0 };
+    if (l.movimento < 0) cur.resgates += l.movimento;
+    else cur.receitas += l.movimento;
+    cur.saldo = l.saldo; // a última linha do mês vence
+    porMes.set(ym, cur);
+  }
+
+  // Meses sem movimento entram zerados, repetindo o saldo anterior: sem isso a
+  // série salta de agosto para dezembro e some com a folga do meio.
+  const chaves = [...porMes.keys()].sort();
+  const out: CashMonthRow[] = [];
+  const [a0, m0] = chaves[0].split("-").map(Number);
+  const [a1, m1] = chaves[chaves.length - 1].split("-").map(Number);
+  let ultimoSaldo = caixaD0;
+  for (let ano = a0, mes = m0; ano < a1 || (ano === a1 && mes <= m1); ) {
+    const ym = `${ano}-${String(mes).padStart(2, "0")}`;
+    const v = porMes.get(ym);
+    ultimoSaldo = v ? v.saldo : ultimoSaldo;
+    out.push({
+      month: ym,
+      label: monthLabel(ym),
+      resgates: v?.resgates ?? 0,
+      receitas: v?.receitas ?? 0,
+      saldo: ultimoSaldo,
+    });
+    mes += 1;
+    if (mes > 12) { mes = 1; ano += 1; }
+  }
+  return out;
+}
+
+/** Fila do mês corrente e dos próximos `dias` — o que o backoffice precisa provisionar. */
+export function proximosDias(rows: RedemptionRow[], today: string, dias = 30): RedemptionRow[] {
+  const limite = addDays(today, dias);
+  return rows
+    .filter((r) => r.status === "previsto" && r.kind === "resgate" && r.settlement_date <= limite)
+    .sort((a, b) => a.settlement_date.localeCompare(b.settlement_date));
+}
+
+/** Total financeiro de uma lista — usado nos rodapés da fila. */
+export function somaFinanceiro(rows: RedemptionRow[]): number {
+  return rows.reduce((a, r) => a + Math.abs(nz(r.amount)), 0);
+}

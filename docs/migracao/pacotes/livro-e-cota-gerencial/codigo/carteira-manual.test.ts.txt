@@ -1,0 +1,164 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import {
+  valorDaLinha, recalcularLinha, totalAtivos, patrimonioImplicito, conferir, cotaImplicita, linhaVazia, diffDaBase, TOLERANCIA,
+} from "@/lib/carteira-manual-helpers";
+import { zManualSnapshot, type ManualPosition } from "@/lib/carteira-manual-types";
+
+const perto = (a: number, b: number, tol = 0.01) => assert.ok(Math.abs(a - b) <= tol, `esperado ~${b}, veio ${a}`);
+
+const p = (over: Partial<ManualPosition>): ManualPosition => ({
+  key: over.key ?? "k1",
+  asset_class: "titprivado",
+  segment: "credito_privado",
+  code: null,
+  isin: null,
+  description: "CRI Exemplo",
+  issuer: null,
+  indexador: null,
+  due_date: null,
+  quantity: null,
+  unit_price: null,
+  market_value: 0,
+  operation: "C",
+  ...over,
+});
+
+describe("carteira manual — valor da linha", () => {
+  test("quantidade × PU manda quando os dois existem", () => {
+    perto(valorDaLinha(p({ quantity: 100, unit_price: 1000, market_value: 1 })), 100_000);
+  });
+
+  test("sem quantidade ou sem PU, vale o financeiro digitado", () => {
+    perto(valorDaLinha(p({ quantity: 100, unit_price: null, market_value: 55_000 })), 55_000);
+    perto(valorDaLinha(p({ quantity: null, unit_price: 1000, market_value: 55_000 })), 55_000);
+  });
+
+  test("posição vendida entra negativa e aluguel zera, como no XML", () => {
+    perto(valorDaLinha(p({ quantity: 10, unit_price: 100, operation: "V" })), -1000);
+    perto(valorDaLinha(p({ quantity: 10, unit_price: 100, operation: "T" })), 0);
+  });
+
+  test("recalcular arredonda em centavos", () => {
+    const r = recalcularLinha(p({ quantity: 3, unit_price: 33.333333 }));
+    perto(r.market_value, 100, 0.01);
+  });
+});
+
+describe("carteira manual — conferência", () => {
+  const carteira = [
+    p({ key: "a", quantity: 1000, unit_price: 1000 }), // 1.000.000
+    p({ key: "b", market_value: 500_000 }),
+  ];
+
+  test("PL implícito é ativos + a receber − a pagar", () => {
+    perto(totalAtivos(carteira), 1_500_000);
+    perto(patrimonioImplicito(carteira, 20_000, 5_000), 1_515_000);
+  });
+
+  test("carteira que fecha é conciliada", () => {
+    const r = conferir(carteira, 1_515_000, 20_000, 5_000, null, null);
+    assert.equal(r.conciliada, true);
+    perto(r.net_worth, 1_515_000);
+    perto(r.total_ativos, 1_500_000);
+  });
+
+  test("PL que não bate com a soma é erro e trava o salvamento", () => {
+    const r = conferir(carteira, 1_400_000, 0, 0, null, null);
+    assert.equal(r.conciliada, false);
+    const erro = r.checks.find((c) => c.id === "pl")!;
+    perto(erro.diferenca, -100_000);
+    assert.equal(erro.severidade, "erro");
+  });
+
+  test("diferença de centavos não é divergência", () => {
+    const r = conferir(carteira, 1_500_000 + TOLERANCIA, 0, 0, null, null);
+    assert.equal(r.conciliada, true);
+  });
+
+  test("sem PL informado, vale o implícito e a carteira fecha sozinha", () => {
+    const r = conferir(carteira, null, 10_000, 0, null, null);
+    perto(r.net_worth, 1_510_000);
+    assert.equal(r.conciliada, true);
+  });
+
+  test("cota × quantidade é alerta, não erro — não pode travar o lançamento", () => {
+    const r = conferir(carteira, 1_500_000, 0, 0, 100, 14_000); // 1.400.000 ≠ 1.500.000
+    const cota = r.checks.find((c) => c.id === "cota")!;
+    assert.equal(cota.ok, false);
+    assert.equal(cota.severidade, "alerta");
+    assert.equal(r.conciliada, true, "alerta não impede gravar");
+  });
+
+  test("sem cota ou sem quantidade, a checagem da cota nem aparece", () => {
+    assert.equal(conferir(carteira, 1_500_000, 0, 0, null, 100).checks.some((c) => c.id === "cota"), false);
+    assert.equal(conferir(carteira, 1_500_000, 0, 0, 10, null).checks.some((c) => c.id === "cota"), false);
+  });
+
+  test("posição vendida reduz o total de ativos", () => {
+    const comVenda = [...carteira, p({ key: "c", quantity: 100, unit_price: 1000, operation: "V" })];
+    perto(totalAtivos(comVenda), 1_400_000);
+  });
+});
+
+describe("carteira manual — apoio ao formulário", () => {
+  test("cota implícita é PL ÷ quantidade", () => {
+    perto(cotaImplicita(1_000_000, 10_000) ?? 0, 100);
+    assert.equal(cotaImplicita(1_000_000, 0), null);
+    assert.equal(cotaImplicita(1_000_000, null), null);
+  });
+
+  test("linha nova nasce vazia e marcada", () => {
+    const l = linhaVazia(1);
+    assert.equal(l.nova, true);
+    assert.equal(l.market_value, 0);
+    assert.equal(l.operation, "C");
+  });
+
+  test("o diff conta alteradas, novas, removidas e inalteradas", () => {
+    const base = [p({ key: "a", quantity: 10, unit_price: 100 }), p({ key: "b", market_value: 500 }), p({ key: "c", market_value: 700 })];
+    const atual = [
+      p({ key: "a", quantity: 12, unit_price: 100 }), // alterada
+      p({ key: "b", market_value: 500 }),             // inalterada
+      p({ key: "nova_1", market_value: 900, nova: true }), // nova
+      // "c" removida
+    ];
+    const d = diffDaBase(base, atual);
+    assert.equal(d.alteradas, 1);
+    assert.equal(d.novas, 1);
+    assert.equal(d.removidas, 1);
+    assert.equal(d.inalteradas, 1);
+  });
+});
+
+describe("carteira manual — validação de borda", () => {
+  const base = {
+    fund_cnpj: "43049803000143",
+    class_key: "BRXPTOCTF001",
+    position_date: "2026-09-23",
+    positions: [{ key: "a", asset_class: "titprivado", segment: "credito_privado", description: "CRI", market_value: 1000, operation: "C" }],
+  };
+
+  test("aceita o payload da tela", () => {
+    assert.equal(zManualSnapshot.safeParse(base).success, true);
+  });
+
+  test("recusa carteira sem posição — carteira vazia não é carteira", () => {
+    assert.equal(zManualSnapshot.safeParse({ ...base, positions: [] }).success, false);
+  });
+
+  test("recusa data fora do formato e CNPJ inválido", () => {
+    assert.equal(zManualSnapshot.safeParse({ ...base, position_date: "23/09/2026" }).success, false);
+    assert.equal(zManualSnapshot.safeParse({ ...base, fund_cnpj: "123" }).success, false);
+  });
+
+  test("recusa operação desconhecida", () => {
+    const ruim = { ...base, positions: [{ ...base.positions[0], operation: "X" }] };
+    assert.equal(zManualSnapshot.safeParse(ruim).success, false);
+  });
+
+  test("recusa ativo sem descrição", () => {
+    const ruim = { ...base, positions: [{ ...base.positions[0], description: "  " }] };
+    assert.equal(zManualSnapshot.safeParse(ruim).success, false);
+  });
+});

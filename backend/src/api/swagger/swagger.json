@@ -4976,6 +4976,488 @@
           }
         }
       }
+    },
+    "/investment/ledger/books": {
+      "get": {
+        "summary": "Lista os livros abertos",
+        "description": "Cada classe com dia de corte, o fundo e quantos lançamentos tem.",
+        "tags": ["Operação › Backoffice › Livro de transações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Livros",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "livros": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/ledger/classes/{classId}/entries": {
+      "get": {
+        "summary": "Extrato da classe",
+        "description": "Os lançamentos, do mais recente para o mais antigo, com as pernas, o documento de origem e o estorno quando houver.",
+        "tags": ["Operação › Backoffice › Livro de transações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "classId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da classe do fundo"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Extrato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lancamentos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Livro não aberto (LIVRO_NAO_ABERTO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/ledger/classes/{classId}/book": {
+      "get": {
+        "summary": "O livro num dia",
+        "description": "A carteira da classe vigente em `data`, como o livro sabia em `conhecido`: ativos (quantidade e custo), caixa, a receber, a pagar e cotas. Sem preço: o valor e a cota gerencial vêm do motor de valor.",
+        "tags": ["Operação › Backoffice › Livro de transações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "classId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da classe do fundo"
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Vigente em (AAAA-MM-DD). Ausente = hoje."
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como o livro sabia em (AAAA-MM-DD). Ausente = agora."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Livro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "livro": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Data inválida (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Livro não aberto (LIVRO_NAO_ABERTO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/ledger/classes/{classId}/boletas": {
+      "post": {
+        "summary": "Lança uma boleta",
+        "description": "Compra, venda, aplicação ou resgate, a partir do documento. A quantidade muda na data da operação; o caixa, na de liquidação (até lá, a pagar ou a receber). A venda baixa o custo médio. Recusa operação no dia do corte ou antes, data futura, venda acima do que o livro tem e lançamento que deixaria venda posterior sem posição.\n\n**Campos obrigatórios:** `tipo`, `data_operacao`, `data_liquidacao`, `quantidade`, `preco`, `documento.tipo`; `instrumento_id` na compra e na venda.\n\n**Campos opcionais:** `custos` (padrão 0), `documento.numero`, `documento.observacao`.",
+        "tags": ["Operação › Backoffice › Livro de transações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "classId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da classe do fundo"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "tipo",
+                  "data_operacao",
+                  "data_liquidacao",
+                  "quantidade",
+                  "preco",
+                  "documento"
+                ],
+                "properties": {
+                  "tipo": {
+                    "type": "string",
+                    "enum": ["compra", "venda", "aplicacao", "resgate"]
+                  },
+                  "data_operacao": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "data_liquidacao": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "instrumento_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "quantidade": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "preco": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "custos": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "documento": {
+                    "type": "object",
+                    "required": ["tipo"],
+                    "properties": {
+                      "tipo": {
+                        "type": "string",
+                        "enum": [
+                          "nota_de_corretagem",
+                          "boletim_de_subscricao",
+                          "extrato",
+                          "ordem",
+                          "outro"
+                        ]
+                      },
+                      "numero": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "observacao": {
+                        "type": "string",
+                        "nullable": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Boleta lançada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "boleta": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "lancamentos": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "valor_bruto": {
+                          "type": "number"
+                        },
+                        "valor_liquido": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Boleta inválida (REQUEST_VALIDATION_ERROR, BOLETA_INVALIDA, ANTES_DO_CORTE, DATA_FUTURA, ATIVO_INEXISTENTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Livro não aberto (LIVRO_NAO_ABERTO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Deixaria posição negativa depois (POSICAO_NEGATIVA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/ledger/entries/{id}/reverse": {
+      "post": {
+        "summary": "Estorna um lançamento",
+        "description": "Anula o lançamento e os outros da mesma boleta (a liquidação), com o motivo. O saldo inicial e o estorno não se estornam. O certo é lançado de novo.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Backoffice › Livro de transações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do lançamento"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 5
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Estornado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "estorno": {
+                      "type": "object",
+                      "properties": {
+                        "anulados": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "estornos": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Não se estorna (ESTORNO_DE_ESTORNO, SALDO_INICIAL, REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Lançamento não encontrado (LANCAMENTO_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Já estornado ou deixaria posição negativa (JA_ESTORNADO, POSICAO_NEGATIVA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "tags": [
@@ -4986,6 +5468,10 @@
     {
       "name": "Atividades › Filas e pendências",
       "description": "Itens de fila por área: atividades de pessoa e pendências de dado (cadastro, ingestão), com máquina de estados e um evento por mudança."
+    },
+    {
+      "name": "Operação › Backoffice › Livro de transações",
+      "description": "O livro da gestora (IBOR; ADR 0003): a carteira é calculada a partir dos lançamentos. Só recebe acréscimos: corrigir é estornar e lançar de novo."
     }
   ]
 }

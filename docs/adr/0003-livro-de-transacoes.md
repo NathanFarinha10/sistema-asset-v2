@@ -26,3 +26,31 @@ No Sistema Asset, a posição é a foto que o administrador manda em D+1, e a op
 - Para não redigitar, a boleta nasce da esteira e há importação da nota de corretagem e do arquivo da CETIP.
 - O extrato do fundo é o próprio livro.
 - A cota gerencial (shadow NAV) passa a existir e é comparada com a oficial todo dia.
+
+## Adendo (2026-11-04) — como as carteiras passam a nascer
+
+Decisão do usuário, depois de comparar as alternativas (fotos com mais fontes; livro com cota
+gerencial; híbrido):
+
+- **O livro da gestora é o caminho para todos os fundos.** A carteira diária deixa de ser
+  montada pelo backoffice, seja por XML, memória de cálculo ou carteira manual: ela é
+  calculada a partir de:
+  - saldo inicial;
+  - boletas;
+  - eventos aprovados;
+  - aplicações e resgates;
+  - provisões;
+  - preços.
+- **A cota calculada é gerencial.** Ela vira oficial quando confere com a cota do
+  administrador, por qualquer uma das duas fontes:
+  - o XML ANBIMA, quando o administrador manda;
+  - o informe diário da CVM (dados abertos), que todo fundo tem, inclusive os que só
+    tinham memória.
+- **Data de corte por fundo:** o último dia da reconstrução que concilia. Antes dele, as
+  carteiras são reconstrução (pacote carteiras-reconstrucao); a partir dele, o livro. O
+  saldo inicial é uma foto, a única permitida: cada linha da carteira do corte vira um
+  lançamento de saldo inicial, marcado como reconstrução.
+- **A carteira manual vira lançamento de ajuste com aprovação**, nunca carteira digitada.
+- **A memória de cálculo deixa de existir** para o fundo que entra no livro.
+- **Piloto: DAMA FII.** Tem XML regular do BTG para conferir, poucas operações, memória até
+  24/09/2026 e o caso real do ajuste de liquidação.

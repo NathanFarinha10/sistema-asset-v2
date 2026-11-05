@@ -1,0 +1,91 @@
+/**
+ * Recálculo da carteira a partir das correções manuais de PU e quantidade.
+ *
+ * Editar PU ou quantidade é, por padrão, apenas visual: a carteira continua
+ * somando pelo arquivo do administrador, e a conciliação segue de pé. Quando o
+ * analista sincroniza, o valor de mercado de cada posição corrigida passa a ser
+ * quantidade × PU — e aí a conciliação com o arquivo pode quebrar. Isso é
+ * esperado: a sincronização existe justamente para quando o arquivo está errado.
+ *
+ * Este módulo é puro. Quem grava é a action.
+ */
+
+import type { AnbimaOperation } from "@/lib/anbima-types";
+
+export interface PosicaoParaSync {
+  asset_key: string;
+  description: string;
+  operation: AnbimaOperation;
+  /** Valor de mercado como veio do arquivo, já com o sinal da operação. */
+  market_value: number;
+  /** Quantidade e PU EFETIVOS (override quando houver, senão o do arquivo). */
+  quantity: number | null;
+  unit_price: number | null;
+  /** Houve correção manual de quantidade ou PU neste ativo? */
+  corrigido: boolean;
+}
+
+export interface LinhaRecalculo {
+  asset_key: string;
+  description: string;
+  quantity: number;
+  unit_price: number;
+  /** Valor que o arquivo trazia. */
+  valor_arquivo: number;
+  /** Valor recalculado, já com o sinal da operação. */
+  valor_novo: number;
+  delta: number;
+}
+
+export interface ResultadoSync {
+  linhas: LinhaRecalculo[];
+  /** Posições corrigidas sem quantidade ou PU — não dá para recalcular. */
+  incompletas: { asset_key: string; description: string; falta: string }[];
+  pl_arquivo: number;
+  pl_recalculado: number;
+  delta_total: number;
+}
+
+/**
+ * Aplica o sinal da operação, na mesma convenção do parser ANBIMA:
+ * comprada entra positiva, vendida negativa, e aluguel não compõe os ativos
+ * (as ações são de terceiros), então fica zerada.
+ */
+export function valorComSinal(op: AnbimaOperation, bruto: number): number {
+  const face = Math.abs(bruto);
+  if (op === "V") return -face;
+  if (op === "T") return 0;
+  return face;
+}
+
+/** Monta o recálculo sem gravar nada — é o que a tela mostra antes de confirmar. */
+export function calcularSync(posicoes: PosicaoParaSync[]): ResultadoSync {
+  const linhas: LinhaRecalculo[] = [];
+  const incompletas: ResultadoSync["incompletas"] = [];
+
+  for (const p of posicoes) {
+    if (!p.corrigido) continue;
+    if (p.quantity == null || p.unit_price == null) {
+      const falta = p.quantity == null && p.unit_price == null ? "quantidade e PU" : p.quantity == null ? "quantidade" : "PU";
+      incompletas.push({ asset_key: p.asset_key, description: p.description, falta });
+      continue;
+    }
+    const valor_novo = valorComSinal(p.operation, p.quantity * p.unit_price);
+    linhas.push({
+      asset_key: p.asset_key,
+      description: p.description,
+      quantity: p.quantity,
+      unit_price: p.unit_price,
+      valor_arquivo: p.market_value,
+      valor_novo,
+      delta: valor_novo - p.market_value,
+    });
+  }
+
+  // O PL do arquivo é a soma de TODAS as posições, não só das corrigidas: é
+  // contra ele que a diferença precisa ser lida.
+  const pl_arquivo = posicoes.reduce((s, p) => s + p.market_value, 0);
+  const delta_total = linhas.reduce((s, l) => s + l.delta, 0);
+
+  return { linhas, incompletas, pl_arquivo, pl_recalculado: pl_arquivo + delta_total, delta_total };
+}

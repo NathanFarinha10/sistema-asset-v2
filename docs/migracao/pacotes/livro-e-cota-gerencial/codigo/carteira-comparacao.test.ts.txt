@@ -1,0 +1,144 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { compararCarteiras, type PosicaoComparavel } from "@/lib/carteira-comparacao";
+import { calcularTaxasDoMes, taxaDoDia, type DiaPL } from "@/lib/taxas-fundo";
+
+const perto = (a: number, b: number, tol = 1e-6) =>
+  assert.ok(Math.abs(a - b) <= tol, `esperado ~${b}, veio ${a}`);
+
+const p = (over: Partial<PosicaoComparavel> & { asset_key: string }): PosicaoComparavel => ({
+  description: over.asset_key, code: null, isin: null,
+  quantity: null, unit_price: null, market_value: 0,
+  ...over,
+});
+
+describe("comparação D0 × D-1", () => {
+  test("ativo só em D0 entrou; só em D-1 saiu", () => {
+    const c = compararCarteiras(
+      [p({ asset_key: "A", market_value: 100 })],
+      [p({ asset_key: "B", market_value: 200 })],
+    );
+    const porChave = new Map(c.linhas.map((l) => [l.asset_key, l]));
+    assert.equal(porChave.get("A")!.mudanca, "entrou");
+    assert.equal(porChave.get("B")!.mudanca, "saiu");
+    assert.equal(c.entraram, 1);
+    assert.equal(c.sairam, 1);
+  });
+
+  test("ativo que saiu mantém o financeiro de D-1 e zera o de D0", () => {
+    const c = compararCarteiras([], [p({ asset_key: "B", market_value: 200 })]);
+    const l = c.linhas[0];
+    perto(l.fin_d0, 0);
+    perto(l.fin_d1, 200);
+    perto(l.fin_delta, -200);
+  });
+
+  test("ativo idêntico nas duas datas não vira ruído", () => {
+    const igual = p({ asset_key: "A", quantity: 10, unit_price: 100, market_value: 1000 });
+    const c = compararCarteiras([igual], [{ ...igual }]);
+    assert.equal(c.linhas[0].mudanca, "igual");
+    assert.equal(c.alterados, 0);
+    perto(c.fin_delta, 0);
+  });
+
+  test("mudança só de PU é detectada", () => {
+    const c = compararCarteiras(
+      [p({ asset_key: "A", quantity: 10, unit_price: 110, market_value: 1100 })],
+      [p({ asset_key: "A", quantity: 10, unit_price: 100, market_value: 1000 })],
+    );
+    const l = c.linhas[0];
+    assert.equal(l.mudanca, "alterado");
+    perto(l.pu_delta_pct!, 10);
+    perto(l.qtd_delta!, 0);
+    perto(l.fin_delta, 100);
+  });
+
+  test("mudança só de quantidade é detectada", () => {
+    const c = compararCarteiras(
+      [p({ asset_key: "A", quantity: 12, unit_price: 100, market_value: 1200 })],
+      [p({ asset_key: "A", quantity: 10, unit_price: 100, market_value: 1000 })],
+    );
+    assert.equal(c.linhas[0].mudanca, "alterado");
+    perto(c.linhas[0].qtd_delta!, 2);
+    assert.equal(c.linhas[0].pu_delta_pct, 0);
+  });
+
+  test("entradas e saídas vêm antes do resto", () => {
+    const c = compararCarteiras(
+      [p({ asset_key: "IGUAL", quantity: 1, unit_price: 1, market_value: 1 }), p({ asset_key: "NOVO", market_value: 5 })],
+      [p({ asset_key: "IGUAL", quantity: 1, unit_price: 1, market_value: 1 }), p({ asset_key: "FOI", market_value: 9 })],
+    );
+    assert.deepEqual(c.linhas.map((l) => l.mudanca), ["entrou", "saiu", "igual"]);
+  });
+
+  test("carteira anterior vazia marca tudo como entrada", () => {
+    const c = compararCarteiras([p({ asset_key: "A", market_value: 1 }), p({ asset_key: "B", market_value: 2 })], []);
+    assert.equal(c.entraram, 2);
+    perto(c.fin_total_d1, 0);
+    perto(c.fin_delta, 3);
+  });
+
+  test("PU indo de zero não inventa percentual", () => {
+    const c = compararCarteiras(
+      [p({ asset_key: "A", unit_price: 100, market_value: 100 })],
+      [p({ asset_key: "A", unit_price: 0, market_value: 0 })],
+    );
+    assert.equal(c.linhas[0].pu_delta_pct, null, "dividir por zero não é variação, é ausência de base");
+  });
+});
+
+describe("taxas de administração e gestão", () => {
+  test("a taxa do dia é linear sobre a base", () => {
+    // 1% a.a. sobre 1.000.000 em 252 dias úteis
+    perto(taxaDoDia(1_000_000, 1, 252), 1_000_000 * 0.01 / 252);
+  });
+
+  test("taxa não cadastrada não cobra nada", () => perto(taxaDoDia(1_000_000, null, 252), 0));
+  test("PL zerado ou negativo não gera taxa", () => {
+    perto(taxaDoDia(0, 1, 252), 0);
+    perto(taxaDoDia(-500, 1, 252), 0);
+  });
+
+  const dias: DiaPL[] = [
+    { date: "2026-01-30", net_worth: 1_000_000 }, // fechamento do mês anterior
+    { date: "2026-02-02", net_worth: 1_010_000 },
+    { date: "2026-02-03", net_worth: 1_020_000 },
+  ];
+  const cfg = { taxa_adm_aa: 1, taxa_gestao_aa: 0.5, base_dias: 252 as const };
+
+  test("cada dia se apropria sobre o PL do dia anterior", () => {
+    const r = calcularTaxasDoMes(dias, "2026-02", cfg);
+    assert.equal(r.dias.length, 2);
+    // 02/02 usa o PL de 30/01, que é do mês passado — e é isso mesmo.
+    assert.equal(r.dias[0].data_pl_base, "2026-01-30");
+    perto(r.dias[0].pl_base, 1_000_000);
+    perto(r.dias[1].pl_base, 1_010_000);
+  });
+
+  test("adm e gestão somam e acumulam", () => {
+    const r = calcularTaxasDoMes(dias, "2026-02", cfg);
+    perto(r.adm_total, (1_000_000 + 1_010_000) * 0.01 / 252);
+    perto(r.gestao_total, (1_000_000 + 1_010_000) * 0.005 / 252);
+    perto(r.total, r.adm_total + r.gestao_total);
+    perto(r.dias[1].total_acum, r.total);
+  });
+
+  test("o custo efetivo anualizado volta à taxa do regulamento", () => {
+    // 1% + 0,5% = 1,5% a.a. — a conta tem de fechar de volta.
+    const r = calcularTaxasDoMes(dias, "2026-02", cfg);
+    perto(r.custo_efetivo_aa, 1.5, 1e-6);
+  });
+
+  test("dia sem PL anterior é reportado, não pulado em silêncio", () => {
+    const r = calcularTaxasDoMes([{ date: "2026-02-02", net_worth: 1_000_000 }], "2026-02", cfg);
+    assert.deepEqual(r.dias_sem_base, ["2026-02-02"]);
+    perto(r.total, 0);
+  });
+
+  test("mês sem carteira devolve zero sem quebrar", () => {
+    const r = calcularTaxasDoMes(dias, "2026-05", cfg);
+    assert.equal(r.dias.length, 0);
+    perto(r.total, 0);
+    perto(r.custo_efetivo_aa, 0);
+  });
+});

@@ -1,0 +1,146 @@
+import { z } from "zod";
+import { zCnpj, zIsoDate, zMoney, zNumOpt, zTextOpt } from "@/lib/validation";
+import type { AnbimaAssetClass } from "@/lib/anbima-types";
+import type { PortfolioSegment } from "@/lib/carteiras-types";
+
+/**
+ * Operação da linha. Diferente do XML, aqui nunca é nula: a carteira digitada
+ * sempre declara se a posição é comprada, vendida ou alugada — é o que define o
+ * sinal do valor de mercado.
+ */
+export type ManualOperation = "C" | "V" | "T";
+
+/**
+ * Carteira manual: a posição que o analista digita quando o arquivo do
+ * administrador ainda não chegou ou veio errado.
+ *
+ * O ponto de partida é sempre a última carteira do fundo — copiar o dia anterior
+ * e ajustar o que mudou é o que torna isso viável num fundo com 40 papéis.
+ */
+
+/** `memoria` = reconstruída da memória de cálculo do backoffice (ver `lib/memoria-calculo-*`). */
+export type SnapshotOrigin = "xml" | "manual" | "memoria";
+
+export const ORIGIN_LABELS: Record<SnapshotOrigin, string> = {
+  xml: "XML do administrador",
+  manual: "Carteira manual",
+  memoria: "Memória de cálculo",
+};
+
+/** Uma linha editável da carteira manual. */
+export interface ManualPosition {
+  /** Chave local da linha (não é o id do banco). */
+  key: string;
+  asset_class: AnbimaAssetClass;
+  segment: PortfolioSegment;
+  code: string | null;
+  isin: string | null;
+  description: string;
+  issuer: string | null;
+  indexador: string | null;
+  due_date: string | null;
+  quantity: number | null;
+  unit_price: number | null;
+  /** Já com o sinal da operação, como no XML. */
+  market_value: number;
+  operation: ManualOperation;
+  /** Linha que não existia na carteira base. */
+  nova?: boolean;
+}
+
+export interface ManualDraft {
+  fund_cnpj: string;
+  fund_name: string;
+  class_key: string;
+  isin: string | null;
+  fund_type_code: string | null;
+  admin_name: string | null;
+  manager_name: string | null;
+  custodian_name: string | null;
+  /** Carteira copiada; null quando o fundo não tem nenhuma anterior. */
+  base_snapshot_id: string | null;
+  base_date: string | null;
+  base_origin: SnapshotOrigin | null;
+  /** A carteira copiada fechava? Se não, a diferença herdada não é do analista. */
+  base_reconciled: boolean | null;
+  position_date: string;
+  quota_value: number | null;
+  quota_quantity: number | null;
+  net_worth: number | null;
+  receivable_value: number | null;
+  payable_value: number | null;
+  positions: ManualPosition[];
+  /** Já existe carteira nessa data — a tela avisa e o salvamento é recusado. */
+  ja_existe: boolean;
+}
+
+export interface ManualSnapshotInput {
+  fund_cnpj: string;
+  class_key: string;
+  position_date: string;
+  base_snapshot_id?: string | null;
+  quota_value?: number | null;
+  quota_quantity?: number | null;
+  net_worth?: number | null;
+  receivable_value?: number | null;
+  payable_value?: number | null;
+  note?: string | null;
+  positions: ManualPosition[];
+}
+
+/** Uma conferência da carteira digitada, na mesma régua da conciliação do XML. */
+export interface ManualCheck {
+  id: string;
+  label: string;
+  esperado: number;
+  informado: number;
+  diferenca: number;
+  ok: boolean;
+  /** Bloqueante trava o salvamento; alerta só avisa. */
+  severidade: "erro" | "alerta";
+  nota: string;
+}
+
+export interface ManualSummary {
+  total_ativos: number;
+  net_worth: number;
+  checks: ManualCheck[];
+  /** Nenhum erro — é o que vira `reconciled` na carteira gravada. */
+  conciliada: boolean;
+  posicoes: number;
+}
+
+// ------------------------------------------------------------------- schemas
+
+const zOperation = z.enum(["C", "V", "T"]);
+
+export const zManualPosition = z.object({
+  key: z.string().trim().max(80),
+  asset_class: z.string().trim().min(1).max(40),
+  segment: z.string().trim().min(1).max(40),
+  code: zTextOpt(80),
+  isin: zTextOpt(40),
+  description: z.string().trim().min(1, "descreva o ativo").max(300),
+  issuer: zTextOpt(200),
+  indexador: zTextOpt(40),
+  due_date: zIsoDate.nullish().transform((v) => v ?? null),
+  quantity: zNumOpt,
+  unit_price: zNumOpt,
+  market_value: zMoney,
+  operation: zOperation,
+  nova: z.boolean().optional(),
+});
+
+export const zManualSnapshot = z.object({
+  fund_cnpj: zCnpj,
+  class_key: z.string().trim().max(80),
+  position_date: zIsoDate,
+  base_snapshot_id: z.string().uuid().nullish().transform((v) => v ?? null),
+  quota_value: zNumOpt,
+  quota_quantity: zNumOpt,
+  net_worth: zNumOpt,
+  receivable_value: zNumOpt,
+  payable_value: zNumOpt,
+  note: zTextOpt(500),
+  positions: z.array(zManualPosition).min(1, "a carteira precisa de ao menos uma posição").max(1000, "no máximo 1000 posições"),
+});

@@ -1,0 +1,98 @@
+﻿// Trecho de lib/esteira-types.ts (linhas 23-52 e 250-312): etapas, a boleta (etapa "ordem") e a conferência. Não compila sozinho.
+
+export const ETAPAS = ["solicitacao", "analise", "pretrade", "aprovacao", "ordem", "conferencia"] as const;
+export type Etapa = (typeof ETAPAS)[number];
+
+export const ETAPA_LABELS: Record<Etapa, string> = {
+  solicitacao: "Solicitação",
+  analise: "Análise",
+  pretrade: "Pré-trade",
+  aprovacao: "Aprovação",
+  ordem: "Ordem",
+  conferencia: "Conferência",
+};
+
+export const ETAPA_DESCRICAO: Record<Etapa, string> = {
+  solicitacao: "O gestor abre a operação com a tese.",
+  analise: "Parecer de crédito/risco — obrigatório na compra de crédito privado.",
+  pretrade: "Simulação de enquadramento sobre a carteira atual; desenquadramento bloqueante impede seguir.",
+  aprovacao: "Parecer do gestor dentro da alçada; acima dela, a ata do comitê aprovando.",
+  ordem: "A boleta enviada: data, quantidade, preço e contraparte.",
+  conferencia: "A movimentação da carteira que executou a operação.",
+};
+
+/** Quem pode registrar cada etapa. */
+export const ETAPA_CAPABILITY: Record<Etapa, Capability> = {
+  solicitacao: "esteira_solicitar",
+  analise: "esteira_analisar",
+  pretrade: "esteira_compliance",
+  aprovacao: "esteira_aprovar",
+  ordem: "esteira_executar",
+  conferencia: "esteira_executar",
+};
+
+// ...
+
+// ----------------------------- schemas -----------------------------
+
+const SEGMENTOS = ["credito_privado", "titulos_publicos", "fundos", "renda_variavel", "imoveis", "caixa"] as const;
+const zNumPos = z.number().finite().positive("deve ser maior que zero");
+const zNumOpt = z.number().finite().nullish().transform((v) => v ?? null);
+
+export const novaOperacaoSchema = z.object({
+  fund_cnpj: zCnpj,
+  class_key: z.string().trim().max(60).default(""),
+  side: z.enum(LADOS),
+  segment: z.enum(SEGMENTOS),
+  description: zText(200),
+  asset_key: zTextOpt(200),
+  issuer: zTextOpt(200),
+  indexador: zTextOpt(40),
+  value: zNumPos,
+  quantity: zNumOpt,
+  rate: zNumOpt,
+  maturity: zIsoDate.nullish().transform((v) => v ?? null),
+  tese: zText(4000),
+  /** Compra de crédito privado exige análise. Vem marcado para o segmento de crédito; FIDC se marca à mão. */
+  credito_privado: z.boolean(),
+});
+export type NovaOperacaoInput = z.input<typeof novaOperacaoSchema>;
+
+/** Etapas registradas à mão (o pré-trade roda pela própria action, e a solicitação nasce com a operação). */
+export const registrarEtapaSchema = z.discriminatedUnion("etapa", [
+  z.object({
+    etapa: z.literal("analise"),
+    operation_id: zUuid,
+    resultado: z.enum(RESULTADOS),
+    parecer: zText(4000),
+  }),
+  z.object({
+    etapa: z.literal("aprovacao"),
+    operation_id: zUuid,
+    resultado: z.enum(RESULTADOS),
+    parecer: zText(4000),
+    /** Obrigatória acima da alçada: a ata do comitê que aprovou. */
+    ata_id: zUuid.nullish().transform((v) => v ?? null),
+  }),
+  z.object({
+    etapa: z.literal("ordem"),
+    operation_id: zUuid,
+    resultado: z.enum(RESULTADOS),
+    parecer: zTextOpt(2000),
+    data: zIsoDate,
+    quantidade: zNumOpt,
+    preco: zNumOpt,
+    contraparte: zTextOpt(200),
+  }),
+  z.object({
+    etapa: z.literal("conferencia"),
+    operation_id: zUuid,
+    resultado: z.enum(RESULTADOS),
+    parecer: zTextOpt(2000),
+    /** As movimentações da carteira que executaram a operação. */
+    movimentos: z
+      .array(z.object({ class_key: z.string().max(60), asset_key: zText(200), trade_date: zIsoDate }))
+      .max(50),
+  }),
+]);
+export type RegistrarEtapaInput = z.input<typeof registrarEtapaSchema>;

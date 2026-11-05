@@ -1,0 +1,155 @@
+import { valorComSinal } from "@/lib/carteira-sync";
+import type { ManualCheck, ManualDraft, ManualPosition, ManualSummary } from "@/lib/carteira-manual-types";
+
+/**
+ * Regras da carteira manual (puro).
+ *
+ * A conferência é a mesma do XML: a soma das posições tem de bater com os
+ * ativos, e ativos + a receber − a pagar tem de bater com o PL. Digitar à mão
+ * não afrouxa a régua — só muda quem digitou.
+ */
+
+const nz = (v: number | null | undefined): number => (v == null || !Number.isFinite(v) ? 0 : v);
+
+/** Tolerância de centavos: diferença de arredondamento não é divergência. */
+export const TOLERANCIA = 0.01;
+
+/**
+ * Valor de mercado da linha.
+ *
+ * Com quantidade e PU, o valor é o produto — com o sinal da operação, na mesma
+ * convenção do parser ANBIMA (vendida negativa, aluguel zerado). Sem os dois, o
+ * analista digita o financeiro direto, que é o caso de cota de fundo sem PU.
+ */
+export function valorDaLinha(p: ManualPosition): number {
+  if (p.quantity != null && p.unit_price != null && Number.isFinite(p.quantity) && Number.isFinite(p.unit_price)) {
+    return valorComSinal(p.operation, p.quantity * p.unit_price);
+  }
+  return nz(p.market_value);
+}
+
+/** Aplica o recálculo em uma linha — é o que a tela usa a cada tecla. */
+export function recalcularLinha(p: ManualPosition): ManualPosition {
+  return { ...p, market_value: Math.round(valorDaLinha(p) * 100) / 100 };
+}
+
+export function totalAtivos(positions: ManualPosition[]): number {
+  return positions.reduce((s, p) => s + valorDaLinha(p), 0);
+}
+
+/**
+ * PL implícito: ativos + a receber − a pagar.
+ *
+ * É a conta do XML (`patliq = valorativos + valorreceber − valorpagar`) e é o
+ * número sugerido quando o analista não digita o PL.
+ */
+export function patrimonioImplicito(positions: ManualPosition[], receber: number | null, pagar: number | null): number {
+  return totalAtivos(positions) + nz(receber) - nz(pagar);
+}
+
+const check = (
+  id: string,
+  label: string,
+  esperado: number,
+  informado: number,
+  severidade: ManualCheck["severidade"],
+  nota: string,
+): ManualCheck => {
+  // A diferença é arredondada em centavos antes de comparar: sem isso o próprio
+  // ponto flutuante gera 0,010000000237 e a tolerância de um centavo nunca é
+  // atingida justamente no caso para o qual ela existe.
+  const diferenca = Math.round((informado - esperado) * 100) / 100;
+  return { id, label, esperado, informado, diferenca, ok: Math.abs(diferenca) <= TOLERANCIA, severidade, nota };
+};
+
+/**
+ * Conferência da carteira digitada.
+ *
+ * `cota × quantidade = PL` é **alerta**, não erro: fundo com classes, cota de
+ * fechamento ainda não divulgada e arredondamento do administrador fazem essa
+ * conta não fechar no centavo em carteira legítima. Travar o salvamento nela
+ * impediria o analista de registrar o que ele tem.
+ */
+export function conferir(
+  positions: ManualPosition[],
+  netWorth: number | null,
+  receber: number | null,
+  pagar: number | null,
+  quotaValue: number | null,
+  quotaQuantity: number | null,
+): ManualSummary {
+  const total_ativos = totalAtivos(positions);
+  const implicito = patrimonioImplicito(positions, receber, pagar);
+  const pl = netWorth != null ? netWorth : implicito;
+
+  const checks: ManualCheck[] = [
+    check("pl", "PL × (ativos + a receber − a pagar)", implicito, pl, "erro", "O patrimônio tem de fechar com a soma da carteira."),
+  ];
+
+  if (quotaValue != null && quotaQuantity != null && quotaValue > 0 && quotaQuantity > 0) {
+    checks.push(
+      check("cota", "Cota × quantidade de cotas", quotaValue * quotaQuantity, pl, "alerta", "Diferença pequena é comum; grande indica cota ou quantidade errada."),
+    );
+  }
+
+  return {
+    total_ativos,
+    net_worth: pl,
+    checks,
+    conciliada: checks.filter((c) => c.severidade === "erro").every((c) => c.ok),
+    posicoes: positions.length,
+  };
+}
+
+/** Cota implícita a partir do PL e da quantidade — atalho do formulário. */
+export function cotaImplicita(netWorth: number | null, quotaQuantity: number | null): number | null {
+  const pl = nz(netWorth);
+  const qtd = nz(quotaQuantity);
+  return qtd > 0 ? pl / qtd : null;
+}
+
+/** Linha nova, em branco, para o analista incluir um ativo que não existia. */
+export function linhaVazia(seq: number): ManualPosition {
+  return {
+    key: `nova_${seq}_${Date.now().toString(36)}`,
+    asset_class: "titprivado",
+    segment: "credito_privado",
+    code: null,
+    isin: null,
+    description: "",
+    issuer: null,
+    indexador: null,
+    due_date: null,
+    quantity: null,
+    unit_price: null,
+    market_value: 0,
+    operation: "C",
+    nova: true,
+  };
+}
+
+/** O que mudou em relação à carteira base — o resumo que a tela mostra antes de salvar. */
+export function diffDaBase(base: ManualPosition[], atual: ManualPosition[]) {
+  const porChave = new Map(base.map((p) => [p.key, p]));
+  let alteradas = 0;
+  let novas = 0;
+  for (const p of atual) {
+    const b = porChave.get(p.key);
+    if (!b) { novas += 1; continue; }
+    if (
+      Math.abs(valorDaLinha(p) - valorDaLinha(b)) > TOLERANCIA ||
+      nz(p.quantity) !== nz(b.quantity) ||
+      nz(p.unit_price) !== nz(b.unit_price)
+    ) {
+      alteradas += 1;
+    }
+  }
+  const chavesAtuais = new Set(atual.map((p) => p.key));
+  const removidas = base.filter((p) => !chavesAtuais.has(p.key)).length;
+  return { alteradas, novas, removidas, inalteradas: atual.length - alteradas - novas };
+}
+
+/** Rascunho com as posições recalculadas — usado ao carregar e ao salvar. */
+export function normalizarRascunho(d: ManualDraft): ManualDraft {
+  return { ...d, positions: d.positions.map(recalcularLinha) };
+}
