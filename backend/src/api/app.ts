@@ -1,6 +1,7 @@
 import cookieParser from 'cookie-parser';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import swaggerUi from 'swagger-ui-express';
+import { assetRouter } from '@modules/investment/assets/routes';
 import { fundOverviewRouter } from '@modules/investment/funds/routes';
 import { ingestionRouter } from '@modules/investment/ingestion/routes';
 import { ledgerRouter } from '@modules/investment/ledger/routes';
@@ -47,6 +48,7 @@ app.use('/registration/issuers', issuerRouter);
 app.use('/investment/ingestion', ingestionRouter);
 app.use('/investment/ledger', ledgerRouter);
 app.use('/investment/funds', fundOverviewRouter);
+app.use('/investment/assets', assetRouter);
 app.use('/task/queues', queueRouter);
 
 app.use(notFoundHandler);

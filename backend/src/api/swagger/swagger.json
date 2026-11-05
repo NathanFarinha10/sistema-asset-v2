@@ -5959,6 +5959,200 @@
           }
         }
       }
+    },
+    "/investment/assets": {
+      "get": {
+        "summary": "Ativos detidos pelos fundos",
+        "description": "Cada instrumento com posição na última carteira de alguma classe até `data`: valor e quantidade próprios somados, quantos fundos e classes o detêm e de quando são a carteira mais antiga e a mais nova. A participação intra-fundo fica fora do total. `sem_cadastro` conta as linhas ainda sem instrumento casado.",
+        "tags": ["Operação › Ativos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Vigente em (AAAA-MM-DD). Ausente = hoje."
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como sabíamos em (AAAA-MM-DD). Ausente = agora."
+          },
+          {
+            "name": "mesa",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Mesa do instrumento (credito, real-estate, renda-fixa, renda-variavel, derivativos)"
+          },
+          {
+            "name": "busca",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Parte do nome, sem acento"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ativos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "ativos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "sem_cadastro": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/assets/{id}": {
+      "get": {
+        "summary": "Um ativo e quem o detém",
+        "description": "O instrumento como o cadastro o vê hoje, o resumo e cada classe que o detém na última carteira até `data`: fundo, classe, carteira, fonte, quantidade, PU, valor e exposição.",
+        "tags": ["Operação › Ativos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do instrumento"
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Vigente em (AAAA-MM-DD). Ausente = hoje."
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como sabíamos em (AAAA-MM-DD). Ausente = agora."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ativo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "ativo": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ativo fora do cadastro (ATIVO_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "tags": [
@@ -5977,6 +6171,10 @@
     {
       "name": "Operação › Fundos",
       "description": "Como está cada fundo no dia: a última carteira de cada classe (do administrador ou da reconstrução), a última oficial e a cota gerencial do livro. Só leitura."
+    },
+    {
+      "name": "Operação › Ativos",
+      "description": "O que os fundos têm, por ativo, e quem detém cada um, a partir da última carteira de cada classe até a data. Só leitura."
     }
   ]
 }

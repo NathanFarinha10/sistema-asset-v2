@@ -26,6 +26,17 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
 
 ## Estado
 
+- `assets`: modelo de leitura da tela Operação › Ativos (`/investment/assets`), só leitura.
+  Para cada instrumento, soma a última carteira de cada classe até a data
+  (`utils/holdings.ts`):
+  - a soma usa só a exposição própria; a participação intra-fundo aparece entre os
+    detentores, mas fica fora do total;
+  - a tela diz de quando são a carteira mais antiga e a mais nova somadas;
+  - as linhas ainda sem instrumento no cadastro são contadas à parte.
+
+  Filtra por mesa e por nome. A página do ativo tem Panorama, Carteira › Detido por e
+  Cadastro.
+
 - `funds`: modelo de leitura da tela Operação › Fundos (`/investment/funds`), só leitura e sem
   importar outros módulos. Para cada fundo e classe, mostra:
   - a última carteira até a data (XML do administrador ou memória da reconstrução);

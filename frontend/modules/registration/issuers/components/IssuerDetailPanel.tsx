@@ -5,6 +5,7 @@ import { FactList, PanelSection } from '@/shared/components/ui/FactList';
 import { PendencyTags } from '@/shared/components/ui/PendencyTags';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
+import { CATEGORY_LABELS, vocabularyLabel } from '@/shared/config/instruments';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatCnpj, formatDate } from '@/shared/utils/format';
 
@@ -15,22 +16,6 @@ const NAME_SOURCE_LABELS: Record<string, string> = {
   sistema_anterior: 'Sistema anterior',
   'cadastro de fundos': 'Cadastro de fundos (fundo da casa)',
   'prestador de fundo': 'Cabeçalho da carteira (prestador de um fundo)',
-};
-
-const CATEGORY_LABELS: Record<string, string> = {
-  cri: 'CRI',
-  cra: 'CRA',
-  debenture: 'Debênture',
-  ccb: 'CCB',
-  cci: 'CCI',
-  nota_comercial: 'Nota comercial',
-  titulo_bancario: 'Título bancário',
-  credito_outro: 'Outro crédito',
-  cota_fidc: 'Cota de FIDC',
-  cota_fii: 'Cota de FII',
-  cota_fundo: 'Cota de fundo',
-  acao: 'Ação',
-  participacao: 'Participação societária',
 };
 
 /** A chave leva o id e o contexto (`data`, `conhecido`): `<id>?<query>`. */
@@ -62,7 +47,7 @@ function IssuerInstrumentList({ cnpj, contextQuery }: { cnpj: string; contextQue
         {
           key: 'categoria',
           header: 'Categoria',
-          render: (row) => CATEGORY_LABELS[row.categoria] ?? row.categoria,
+          render: (row) => vocabularyLabel(CATEGORY_LABELS, row.categoria),
         },
         {
           key: 'id',
