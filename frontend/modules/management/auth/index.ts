@@ -6,6 +6,8 @@ export { SessionGuard } from './components/SessionGuard';
 export { LogoutButton } from './components/LogoutButton';
 export { ROLE_LABELS, ROLE_ORDER, permissionNamesToRoles } from './roles';
 export { canAccessSection } from './access';
+export { CAPABILITIES, canDo } from './capabilities';
+export type { Capability } from './capabilities';
 export { AUTH_DISABLED, DEV_SESSION } from './devSession';
 export type { DevSession } from './devSession';
 export { clearSession, setActiveRole, saveSession, getRememberedEmail } from './utils/session';

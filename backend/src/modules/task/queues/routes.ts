@@ -1,6 +1,6 @@
 import { Router } from 'express';
 
-import { authenticate, validateRequest } from '../../../api/middlewares';
+import { authenticate, requireCapability, validateRequest } from '../../../api/middlewares';
 
 import {
   actOnItem,
@@ -51,4 +51,9 @@ queueRouter.post(
   validateRequest({ params: itemIdParamsSchema, body: actionBodySchema }),
   actOnItem,
 );
-queueRouter.post('/sync/ingestion', authenticate, syncIngestion);
+queueRouter.post(
+  '/sync/ingestion',
+  authenticate,
+  requireCapability('sincronizar_pendencias'),
+  syncIngestion,
+);

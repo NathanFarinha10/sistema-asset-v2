@@ -1,13 +1,24 @@
-import { FundsListExample } from '@/modules/investment/examples';
+import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
 
-import { renderListPage } from '@/app/(hub)/(operacao)/_lib/operacaoRoutes';
+import { FundList } from '@/modules/investment/funds';
+import { PageHeader } from '@/shared/components/ui/PageHeader';
+import { LoadingSkeleton } from '@/shared/components/ui/States';
+import { findPageByPath } from '@/shared/config/navigation';
 
-export default function Page({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  return renderListPage('/operacao/fundos', searchParams, (desk) => (
-    <FundsListExample desk={desk} />
-  ));
+const ROUTE = '/operacao/fundos';
+
+/** Operação › Fundos: como está cada fundo no dia. */
+export default function Page() {
+  const located = findPageByPath(ROUTE);
+  if (!located) notFound();
+  const { page } = located;
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader title={page.label} question={page.question} />
+      <Suspense fallback={<LoadingSkeleton variant="table" rows={8} />}>
+        <FundList />
+      </Suspense>
+    </div>
+  );
 }

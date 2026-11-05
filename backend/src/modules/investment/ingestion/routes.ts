@@ -1,6 +1,11 @@
 import { Router } from 'express';
 
-import { authenticate, uploadSingleFile, validateRequest } from '../../../api/middlewares';
+import {
+  authenticate,
+  requireCapability,
+  uploadSingleFile,
+  validateRequest,
+} from '../../../api/middlewares';
 
 import {
   getFile,
@@ -45,11 +50,14 @@ ingestionRouter.get(
   getPosition,
 );
 
-ingestionRouter.post('/preview', authenticate, upload, previewFile);
-ingestionRouter.post('/files', authenticate, upload, receiveFile);
+const canSend = requireCapability('enviar_arquivo');
+
+ingestionRouter.post('/preview', authenticate, canSend, upload, previewFile);
+ingestionRouter.post('/files', authenticate, canSend, upload, receiveFile);
 ingestionRouter.post(
   '/files/:id/reprocess',
   authenticate,
+  canSend,
   validateRequest({ params: fileIdParamsSchema }),
   reprocess,
 );

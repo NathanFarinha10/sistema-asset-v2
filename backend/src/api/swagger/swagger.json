@@ -3543,6 +3543,16 @@
               }
             }
           },
+          "403": {
+            "description": "Papel sem a capacidade (SEM_PERMISSAO). Pode: Administrador, Backoffice.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "413": {
             "description": "Arquivo acima de 25 MB (ARQUIVO_GRANDE_DEMAIS)",
             "content": {
@@ -3813,6 +3823,16 @@
               }
             }
           },
+          "403": {
+            "description": "Papel sem a capacidade (SEM_PERMISSAO). Pode: Administrador, Backoffice.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Arquivo não encontrado (ARQUIVO_NAO_ENCONTRADO)",
             "content": {
@@ -4025,6 +4045,16 @@
           },
           "401": {
             "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade (SEM_PERMISSAO). Pode: Administrador, Backoffice.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4973,6 +5003,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Papel sem a capacidade (SEM_PERMISSAO). Pode: Administrador, Backoffice.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
           }
         }
       }
@@ -5324,6 +5364,16 @@
               }
             }
           },
+          "403": {
+            "description": "Papel sem a capacidade (SEM_PERMISSAO). Pode: Administrador, Backoffice.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Livro não aberto (LIVRO_NAO_ABERTO)",
             "content": {
@@ -5436,6 +5486,16 @@
               }
             }
           },
+          "403": {
+            "description": "Papel sem a capacidade (SEM_PERMISSAO). Pode: Administrador, Backoffice.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Lançamento não encontrado (LANCAMENTO_NAO_ENCONTRADO)",
             "content": {
@@ -5529,6 +5589,16 @@
           },
           "401": {
             "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade (SEM_PERMISSAO). Pode: Administrador, Backoffice, Gestão, Risco e compliance.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5695,6 +5765,200 @@
           }
         }
       }
+    },
+    "/investment/funds": {
+      "get": {
+        "summary": "Fundos no dia",
+        "description": "Cada fundo do cadastro com as classes e, por classe, a última carteira até `data`, há quantos dias, a última do administrador (XML) e o livro, se aberto. O PL do fundo só é somado quando todas as classes vivas estão no mesmo dia; senão vem nulo, com o motivo em `pl_ausente` (`sem_carteira`, `classe_sem_carteira`, `datas_diferentes`).",
+        "tags": ["Operação › Fundos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Vigente em (AAAA-MM-DD). Ausente = hoje."
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como sabíamos em (AAAA-MM-DD). Ausente = agora."
+          },
+          {
+            "name": "busca",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Nome ou CNPJ"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Fundos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "fundos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/funds/{id}": {
+      "get": {
+        "summary": "Um fundo no dia",
+        "description": "O mesmo resumo da lista para um fundo, com o histórico curto de cada classe: as últimas carteiras até `data`, de todas as fontes.",
+        "tags": ["Operação › Fundos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do fundo"
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Vigente em (AAAA-MM-DD). Ausente = hoje."
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como sabíamos em (AAAA-MM-DD). Ausente = agora."
+          },
+          {
+            "name": "historico",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 250,
+              "default": 30
+            },
+            "description": "Quantas carteiras por classe (1 a 250, padrão 30)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Fundo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "fundo": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Fundo não encontrado na data (FUNDO_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "tags": [
@@ -5709,6 +5973,10 @@
     {
       "name": "Operação › Backoffice › Livro de transações",
       "description": "O livro da gestora (IBOR; ADR 0003): a carteira é calculada a partir dos lançamentos. Só recebe acréscimos: corrigir é estornar e lançar de novo."
+    },
+    {
+      "name": "Operação › Fundos",
+      "description": "Como está cada fundo no dia: a última carteira de cada classe (do administrador ou da reconstrução), a última oficial e a cota gerencial do livro. Só leitura."
     }
   ]
 }

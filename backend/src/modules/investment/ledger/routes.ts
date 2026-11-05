@@ -1,6 +1,6 @@
 import { Router } from 'express';
 
-import { authenticate, validateRequest } from '../../../api/middlewares';
+import { authenticate, requireCapability, validateRequest } from '../../../api/middlewares';
 
 import {
   getBook,
@@ -44,12 +44,14 @@ ledgerRouter.get(
 ledgerRouter.post(
   '/classes/:classId/boletas',
   authenticate,
+  requireCapability('lancar_boleta'),
   validateRequest({ params: classIdParamsSchema, body: boletaBodySchema }),
   postBoleta,
 );
 ledgerRouter.post(
   '/classes/:classId/valuations',
   authenticate,
+  requireCapability('calcular_cota'),
   validateRequest({ params: classIdParamsSchema, body: valuationBodySchema }),
   runValuation,
 );
@@ -68,6 +70,7 @@ ledgerRouter.get(
 ledgerRouter.post(
   '/entries/:id/reverse',
   authenticate,
+  requireCapability('estornar_lancamento'),
   validateRequest({ params: entryIdParamsSchema, body: reverseBodySchema }),
   reverseEntry,
 );

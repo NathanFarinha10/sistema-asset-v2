@@ -26,6 +26,17 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
 
 ## Estado
 
+- `funds`: modelo de leitura da tela Operação › Fundos (`/investment/funds`), só leitura e sem
+  importar outros módulos. Para cada fundo e classe, mostra:
+  - a última carteira até a data (XML do administrador ou memória da reconstrução);
+  - há quantos dias ela chegou;
+  - a última carteira do administrador;
+  - o livro e a cota gerencial, quando o livro existe.
+
+  O PL do fundo só soma as classes quando todas estão no mesmo dia (`utils/fundSummary.ts`).
+  A página do fundo tem Panorama, Carteira e Cadastro; as outras abas entram quando tiverem
+  conteúdo.
+
 - `ingestion`: o pipeline do XML ANBIMA 4.01 existe, com API (`/investment/ingestion`) e a tela Operação › Backoffice › Ingestão
   (pacote `docs/migracao/pacotes/ingestao-xml-anbima.md`). Ele:
   - guarda o bruto pelo hash;

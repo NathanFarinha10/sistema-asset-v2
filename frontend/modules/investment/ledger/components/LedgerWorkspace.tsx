@@ -86,10 +86,12 @@ function entrySummary(entry: StatementEntry): string {
 
 function EntryPanel({
   entry,
+  canReverse,
   onClose,
   onReversed,
 }: {
   entry: StatementEntry;
+  canReverse: boolean;
   onClose: () => void;
   onReversed: () => void;
 }) {
@@ -99,7 +101,10 @@ function EntryPanel({
     error: null,
   });
   const reversible =
-    entry.tipo !== 'saldo_inicial' && entry.tipo !== 'estorno' && !entry.estornado_por;
+    canReverse &&
+    entry.tipo !== 'saldo_inicial' &&
+    entry.tipo !== 'estorno' &&
+    !entry.estornado_por;
 
   const run = async () => {
     setState({ busy: true, error: null });
@@ -246,7 +251,16 @@ function EntryPanel({
  * livro, não digitada) e o extrato. "Lançar" abre a boleta; cada lançamento abre o detalhe com
  * as pernas e o estorno.
  */
-export function LedgerWorkspace() {
+export interface LedgerPermissions {
+  /** Lançar boleta (capacidade `lancar_boleta`). */
+  canPost: boolean;
+  /** Estornar lançamento (`estornar_lancamento`). */
+  canReverse: boolean;
+  /** Calcular a cota gerencial (`calcular_cota`). */
+  canValue: boolean;
+}
+
+export function LedgerWorkspace({ canPost, canReverse, canValue }: LedgerPermissions) {
   const { params, state, go } = useLedgerUrl();
   const context = parseUrlContext(params);
   const [version, setVersion] = useState(0);
@@ -353,7 +367,7 @@ export function LedgerWorkspace() {
                   date={view.data}
                   busy={running.busy}
                   error={running.error}
-                  onRun={() => void calculate()}
+                  onRun={canValue ? () => void calculate() : null}
                 />
               ) : null}
               <FactList
@@ -459,6 +473,7 @@ export function LedgerWorkspace() {
       {openEntry ? (
         <EntryPanel
           entry={openEntry}
+          canReverse={canReverse}
           onClose={() => go({ entryId: null })}
           onReversed={() => {
             go({ entryId: null });
@@ -467,7 +482,7 @@ export function LedgerWorkspace() {
         />
       ) : null}
       <BoletaFlow
-        open={state.posting}
+        open={canPost && state.posting}
         book={current}
         today={todayInSaoPaulo()}
         onClose={() => go({ posting: false })}

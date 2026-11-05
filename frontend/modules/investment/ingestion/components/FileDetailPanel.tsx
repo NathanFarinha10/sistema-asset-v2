@@ -195,6 +195,8 @@ export interface FileDetailPanelProps {
   onClose: () => void;
   onOpenLines: (positionId: string) => void;
   onReprocessed: () => void;
+  /** O papel ativo pode reprocessar (capacidade `enviar_arquivo`). */
+  canReprocess: boolean;
 }
 
 /**
@@ -209,6 +211,7 @@ export function FileDetailPanel({
   onClose,
   onOpenLines,
   onReprocessed,
+  canReprocess,
 }: FileDetailPanelProps) {
   const remote = useRemote(id ? `${id}#${version}` : null, loadFile);
   const [reprocess, setReprocess] = useState<
@@ -238,21 +241,23 @@ export function FileDetailPanel({
       open
       onClose={onClose}
       footer={
-        <div className="flex flex-col items-end gap-2">
-          {reprocess.status === 'error' ? (
-            <p role="alert" className="text-body-md text-destructive">
-              {reprocess.message}
-            </p>
-          ) : null}
-          <Button
-            variant="secondary"
-            icon={<RotateCw size={16} aria-hidden="true" />}
-            onClick={run}
-            disabled={reprocess.status === 'running' || remote.status !== 'ready'}
-          >
-            {reprocess.status === 'running' ? 'Reprocessando…' : 'Reprocessar'}
-          </Button>
-        </div>
+        canReprocess ? (
+          <div className="flex flex-col items-end gap-2">
+            {reprocess.status === 'error' ? (
+              <p role="alert" className="text-body-md text-destructive">
+                {reprocess.message}
+              </p>
+            ) : null}
+            <Button
+              variant="secondary"
+              icon={<RotateCw size={16} aria-hidden="true" />}
+              onClick={run}
+              disabled={reprocess.status === 'running' || remote.status !== 'ready'}
+            >
+              {reprocess.status === 'running' ? 'Reprocessando…' : 'Reprocessar'}
+            </Button>
+          </div>
+        ) : null
       }
     >
       {remote.status === 'loading' ? <LoadingSkeleton variant="page" rows={4} /> : null}

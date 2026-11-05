@@ -71,7 +71,7 @@ export function SendFileButton() {
  * (carteiras, pendentes, não conciliadas, achados). A linha abre o arquivo; dali se vê cada
  * carteira com as conferências, as linhas e as execuções, e se reprocessa.
  */
-export function IngestionCatalog() {
+export function IngestionCatalog({ canSend }: { canSend: boolean }) {
   const { state, go } = useIngestionUrl();
   const [version, setVersion] = useState(0);
   const remote = useRemote(`${toFilesApiQuery(state).toString()}#${version}`, loadList);
@@ -211,10 +211,11 @@ export function IngestionCatalog() {
         onClose={() => go(state.positionId ? { positionId: null } : { fileId: null })}
         onOpenLines={(positionId) => go({ positionId })}
         onReprocessed={refresh}
+        canReprocess={canSend}
       />
       <PositionLinesModal id={state.positionId} onClose={() => go({ positionId: null })} />
       <SendFileFlow
-        open={state.sending}
+        open={canSend && state.sending}
         onClose={() => go({ sending: false })}
         onOpenFile={(fileId) => go({ sending: false, fileId })}
         onSent={refresh}

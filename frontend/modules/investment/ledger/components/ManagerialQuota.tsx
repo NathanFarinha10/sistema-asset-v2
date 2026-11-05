@@ -56,12 +56,13 @@ export function ManagerialQuota({
   date: string;
   busy: boolean;
   error: string | null;
-  onRun: () => void;
+  /** Nulo quando o papel ativo não calcula a cota: o botão não aparece. */
+  onRun: (() => void) | null;
 }) {
   const [provenance, setProvenance] = useState<Figure | null>(null);
   const status = view ? SEAL_STATUS[view.selo] : undefined;
 
-  const runButton = (
+  const runButton = onRun ? (
     <Button
       variant="secondary"
       icon={<Calculator size={16} aria-hidden="true" />}
@@ -70,7 +71,7 @@ export function ManagerialQuota({
     >
       {busy ? 'Calculando…' : view ? 'Recalcular cota' : 'Calcular cota'}
     </Button>
-  );
+  ) : null;
   const errorLine = error ? (
     <p role="alert" className="text-body-md text-destructive">
       {error}

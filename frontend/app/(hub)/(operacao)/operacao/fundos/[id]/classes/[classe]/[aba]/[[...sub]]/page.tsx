@@ -1,14 +1,11 @@
-import {
-  renderEntityPage,
-  type EntityRouteParams,
-} from '@/app/(hub)/(operacao)/_lib/operacaoRoutes';
+import { redirect } from 'next/navigation';
 
-export default function Page({
+/** Enquanto a classe não tem página própria, cada aba dela abre a Carteira do fundo. */
+export default async function Page({
   params,
-  searchParams,
 }: {
-  params: Promise<EntityRouteParams>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  params: Promise<{ id: string; classe: string }>;
 }) {
-  return renderEntityPage('classe', params, searchParams);
+  const { id, classe } = await params;
+  redirect(`/operacao/fundos/${id}/carteira?classe=${encodeURIComponent(classe)}`);
 }
