@@ -428,3 +428,40 @@ catálogo nascer com uma por número):
   - dias úteis entre datas.
 - Ficam para a fase B: `governanca.test.ts` (contratos a vencer, que vão para Atividades ›
   Agenda) e `indexReturn`, que não tem teste e precisa de um antes.
+
+## Fase B: Mercado (09/11/2026)
+
+Decisões do usuário:
+
+- só as séries brasileiras, sem chave de API;
+- coleta por script e botão, sem agendador interno;
+- migration `market_data` aprovada.
+
+Fica assim:
+
+- **Séries do BCB:** CDI (SGS 12), Selic diária (11), Selic meta (432), IPCA (433), IGP-M (189),
+  INCC (192), dólar (1) e euro PTAX (21619), desde 2021.
+- **Focus:** IPCA, Selic, PIB Total, Câmbio e IGP-M, desde 2025, guardado pela data da pesquisa.
+- **Curva:** a ETTJ da ANBIMA, com prefixada, real e inflação implícita.
+- **Primeira coleta (09/11/2026):** 8 séries, cerca de 11,6 mil pesquisas do Focus e 6 dias de
+  ETTJ (03/11 a 06/11/2026 e os dois anteriores). A segunda coleta não duplicou nada.
+- **Conferência contra a seção 5 do pacote:** o CDI de 0,050788% a.d. bate com o sistema
+  anterior.
+
+Divergências da fase B:
+
+| Sistema anterior                                                           | Plataforma nova                                                                              | Por quê                                                                           |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Fontes estrangeiras (Frankfurter, Treasury, FRED, Twelve Data, World Bank) | Fora                                                                                         | Decisão do usuário: a página Mercado pede as brasileiras                          |
+| Focus buscado na hora, falha silenciosa                                    | Focus guardado com a data da pesquisa; a falha aparece na coleta                             | "Não trazer" e armadilha 9                                                        |
+| Sincronização sem rotina e sem aviso de atraso                             | Coleta por script ou botão; a série atrasada aparece em terracota                            | "Não trazer" e armadilha 9                                                        |
+| `insert` que ignora o ponto existente em silêncio                          | O ponto existente com outro valor é revisão da fonte: não sobrescreve e vira aviso na coleta | Regra de dado 5 (corrigir não apaga)                                              |
+| Sem curva brasileira                                                       | ETTJ da ANBIMA (decisão do usuário), com histórico só a partir da primeira coleta            | A ANBIMA guarda poucos dias                                                       |
+| Variação em % de toda série de nível                                       | A taxa em nível (Selic meta) varia em pontos percentuais                                     | Razão entre duas taxas não diz nada (`buildTile` já usava pontos-base para juros) |
+| `indexReturn` sem teste                                                    | Portado com testes da regra 14 (pro rata die) e da regra 15 (janela comparável)              | Pacote, seção 2                                                                   |
+
+Ainda não feito:
+
+- calendário macro, sem fonte definida;
+- a tela Cadastro › Índices, curvas e calendários (nova série, corrigir ponto);
+- feriados por praça.

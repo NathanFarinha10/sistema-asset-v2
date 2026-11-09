@@ -9934,6 +9934,116 @@
           }
         }
       }
+    },
+    "/registration/market/overview": {
+      "get": {
+        "summary": "O mercado numa data",
+        "description": "Cada série com o último ponto, a taxa anualizada (diária), a variação (nível; em pontos percentuais nas taxas), 12 meses e no ano, e se está atrasada; o Focus (pesquisa mais recente e a de uma semana antes); a curva ETTJ e, com `comparar`, a de outra data; as últimas coletas.",
+        "tags": ["Cadastro › Índices, curvas e calendários"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Data (padrão: hoje)"
+          },
+          {
+            "name": "comparar",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Outra data para comparar"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Mercado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/market/collections": {
+      "post": {
+        "summary": "Coleta agora",
+        "description": "Busca no SGS, no Focus e na ANBIMA o que falta; cada série falha sozinha e a coleta fica gravada com o resultado de cada uma.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Índices, curvas e calendários"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Coleta gravada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade (SEM_PERMISSAO). Pode: Administrador, Operações, Controller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "tags": [
@@ -9980,6 +10090,10 @@
     {
       "name": "Gestão › Catálogo de métricas",
       "description": "O catálogo de métricas (ADR 0008): nome, fórmula, unidade, fonte, dono, motor, selo e telas. Só leitura."
+    },
+    {
+      "name": "Cadastro › Índices, curvas e calendários",
+      "description": "As séries do BCB (CDI, Selic diária e meta, IPCA, IGP-M, INCC, dólar e euro PTAX), o Focus guardado por data da pesquisa e a ETTJ da ANBIMA (pacote dashboard-geral, fase B). Só recebe acréscimos: a revisão da fonte vira aviso na coleta."
     }
   ]
 }

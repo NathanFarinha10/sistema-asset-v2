@@ -1,0 +1,92 @@
+import { z } from 'zod';
+
+/** Resposta de `/registration/market/overview`, validada na borda. */
+
+const point = z.object({ data: z.string(), valor: z.number() }).nullable();
+
+const curveSchema = z
+  .object({
+    data: z.string(),
+    vertices: z.array(
+      z.object({
+        dias_uteis: z.number(),
+        anos: z.number(),
+        prefixada: z.number().nullable(),
+        real: z.number().nullable(),
+        implicita: z.number().nullable(),
+      })
+    ),
+  })
+  .nullable();
+export type Curve = NonNullable<z.infer<typeof curveSchema>>;
+
+export const marketResponseSchema = z.object({
+  mercado: z.object({
+    data: z.string(),
+    comparar: z.string().nullable(),
+    versao: z.string(),
+    series: z.array(
+      z.object({
+        codigo: z.string(),
+        nome: z.string(),
+        tipo: z.enum(['taxa_diaria', 'inflacao_mensal', 'indice_nivel']),
+        categoria: z.string(),
+        unidade: z.string(),
+        fonte: z.string(),
+        ultimo: point,
+        anterior: point,
+        anualizada: z.number().nullable(),
+        variacao: z.number().nullable(),
+        em_pontos: z.boolean(),
+        doze_meses: z.number().nullable(),
+        no_ano: z.number().nullable(),
+        atrasada: z.boolean(),
+        comparado: z
+          .object({
+            ultimo: point,
+            anualizada: z.number().nullable(),
+            doze_meses: z.number().nullable(),
+          })
+          .nullable(),
+      })
+    ),
+    focus: z.array(
+      z.object({
+        indicador: z.string(),
+        unidade: z.string(),
+        pesquisa: z.string(),
+        pesquisa_anterior: z.string().nullable(),
+        anos: z.array(
+          z.object({ ano: z.number(), mediana: z.number(), anterior: z.number().nullable() })
+        ),
+      })
+    ),
+    curva: curveSchema,
+    curva_comparada: curveSchema,
+    metricas: z.array(
+      z.object({ id: z.string(), nome: z.string(), definicao: z.string(), selo: z.string() })
+    ),
+    coletas: z.array(
+      z.object({
+        id: z.string(),
+        gatilho: z.string(),
+        iniciada_em: z.string(),
+        terminada_em: z.string().nullable(),
+        resultados: z.array(
+          z.object({
+            item: z.string(),
+            ok: z.boolean(),
+            added: z.number(),
+            revisions: z
+              .array(z.object({ date: z.string(), stored: z.number(), source: z.number() }))
+              .optional(),
+            lastDate: z.string().nullable().optional(),
+            error: z.string().optional(),
+          })
+        ),
+      })
+    ),
+  }),
+});
+export type MarketOverview = z.infer<typeof marketResponseSchema>['mercado'];
+export type MarketSeries = MarketOverview['series'][number];

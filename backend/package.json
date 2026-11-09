@@ -20,6 +20,7 @@
     "org:seed": "tsx prisma/scripts/seedOrganization.ts",
     "taxonomy:seed": "tsx prisma/scripts/seedClassification.ts",
     "trading:load-legacy-minutes": "tsx prisma/scripts/loadLegacyCommitteeMinutes.ts",
+    "market:collect": "tsx prisma/scripts/collectMarket.ts",
     "ledger:open-cutoff": "tsx prisma/scripts/openLedgerCutoff.ts",
     "ledger:plan-cutoff": "tsx prisma/scripts/planLedgerCutoff.ts",
     "investment:check-legacy-export": "tsx prisma/scripts/checkLegacyExport.ts",

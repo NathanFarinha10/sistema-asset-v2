@@ -1400,3 +1400,126 @@ model CommitteeVote {
   @@unique([minuteId, userId])
   @@map("committee_votes")
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Cadastro › Índices, curvas e calendários (`registration/market-references`; pacote
+// dashboard-geral, fase B). As séries de mercado, o Focus e a ETTJ da ANBIMA. Tudo só recebe
+// acréscimos: a revisão de um valor pela fonte vira aviso na coleta, nunca sobrescreve.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Uma série de mercado: o que é, de onde vem e como se acumula.
+model MarketSeries {
+  id           String   @id @default(uuid())
+  /// Código estável (`CDI`, `IPCA`); não muda com o nome.
+  code         String   @unique
+  name         String
+  /// `taxa_diaria`, `inflacao_mensal` ou `indice_nivel`.
+  kind         String
+  /// `bcb` (SGS) por enquanto.
+  source       String
+  /// O código da série na fonte (o número do SGS).
+  providerCode String   @map("provider_code")
+  unit         String
+  /// `juros`, `inflacao`, `cambio` ou `imobiliario`.
+  category     String
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  quotes MarketQuote[]
+
+  @@map("market_series")
+}
+
+/// Um ponto da série, como a fonte o publicou na primeira coleta que o trouxe.
+model MarketQuote {
+  id           String            @id @default(uuid())
+  seriesId     String            @map("series_id")
+  series       MarketSeries      @relation(fields: [seriesId], references: [id], onDelete: Restrict)
+  /// A data do ponto (no IPCA, o dia 1º do mês de referência, como o BCB carimba).
+  date         DateTime          @db.Date
+  value        Decimal           @db.Decimal(24, 10)
+  collectionId String?           @map("collection_id")
+  collection   MarketCollection? @relation(fields: [collectionId], references: [id], onDelete: SetNull)
+  collectedAt  DateTime          @default(now()) @map("collected_at")
+
+  @@unique([seriesId, date])
+  @@index([seriesId, date])
+  @@map("market_quotes")
+}
+
+/// A mediana (e a dispersão) do Focus para um indicador e um ano, na data da pesquisa.
+model FocusExpectation {
+  id            String            @id @default(uuid())
+  /// `IPCA`, `Selic`, `PIB Total`, `Câmbio` ou `IGP-M`.
+  indicator     String
+  referenceYear Int               @map("reference_year")
+  /// A data da pesquisa (o campo `Data` do BCB).
+  surveyDate    DateTime          @map("survey_date") @db.Date
+  median        Decimal           @db.Decimal(20, 8)
+  mean          Decimal?          @db.Decimal(20, 8)
+  stdDev        Decimal?          @map("std_dev") @db.Decimal(20, 8)
+  minimum       Decimal?          @db.Decimal(20, 8)
+  maximum       Decimal?          @db.Decimal(20, 8)
+  respondents   Int?
+  collectionId  String?           @map("collection_id")
+  collection    MarketCollection? @relation(fields: [collectionId], references: [id], onDelete: SetNull)
+  collectedAt   DateTime          @default(now()) @map("collected_at")
+
+  @@unique([indicator, referenceYear, surveyDate])
+  @@index([indicator, surveyDate])
+  @@map("focus_expectations")
+}
+
+/// A estrutura a termo de um dia (ETTJ da ANBIMA), com os parâmetros do modelo.
+model YieldCurve {
+  id           String            @id @default(uuid())
+  /// `anbima_ettj`.
+  source       String
+  curveDate    DateTime          @map("curve_date") @db.Date
+  /// Os parâmetros Svensson publicados (betas e lambdas) do prefixado e do IPCA.
+  parameters   Json
+  collectionId String?           @map("collection_id")
+  collection   MarketCollection? @relation(fields: [collectionId], references: [id], onDelete: SetNull)
+  collectedAt  DateTime          @default(now()) @map("collected_at")
+
+  points YieldCurvePoint[]
+
+  @@unique([source, curveDate])
+  @@map("yield_curves")
+}
+
+/// Um vértice da curva: prazo em dias úteis e as taxas em % a.a.
+model YieldCurvePoint {
+  id               String     @id @default(uuid())
+  curveId          String     @map("curve_id")
+  curve            YieldCurve @relation(fields: [curveId], references: [id], onDelete: Cascade)
+  businessDays     Int        @map("business_days")
+  /// Prefixada (% a.a.).
+  prefixed         Decimal?   @db.Decimal(12, 6)
+  /// Real, em IPCA + (% a.a.).
+  real             Decimal?   @db.Decimal(12, 6)
+  /// Inflação implícita (% a.a.).
+  impliedInflation Decimal?   @map("implied_inflation") @db.Decimal(12, 6)
+
+  @@unique([curveId, businessDays])
+  @@map("yield_curve_points")
+}
+
+/// Uma coleta: quando, quem pediu e o resultado de cada série (ADR 0008: a execução é gravada).
+model MarketCollection {
+  id          String    @id @default(uuid())
+  /// `manual` (botão) ou `script`.
+  trigger     String
+  requestedBy String?   @map("requested_by")
+  startedAt   DateTime  @default(now()) @map("started_at")
+  finishedAt  DateTime? @map("finished_at")
+  /// Por série: incluídos, já existentes, revisões ignoradas, último dia e erro.
+  results     Json
+
+  quotes MarketQuote[]
+  focus  FocusExpectation[]
+  curves YieldCurve[]
+
+  @@index([startedAt])
+  @@map("market_collections")
+}

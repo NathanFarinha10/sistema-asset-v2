@@ -301,3 +301,16 @@ A trilha da operação só recebe acréscimos; a ata fechada não muda (a corre�
 | `committee_votes`          | Participante (usuário), papel em que vota e voto                                                                                                                                                                                          | Uma linha por pessoa e ata; o quórum é conferido ao fechar                 |
 
 A atividade de cada etapa vai para `queue_items` com origem `esteira`, gravada pela mesma transação do evento (`shared/database/workQueue.ts`).
+
+### Índices, curvas e Focus (`registration/market-references`; pacote dashboard-geral, fase B)
+
+Tudo só recebe acréscimos. Um ponto que a fonte revisa não é sobrescrito: a coleta registra a revisão como aviso.
+
+| Tabela               | O que guarda                                                                                                                           | Observação                                                         |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `market_series`      | O catálogo das séries: código, nome, tipo (`taxa_diaria`, `inflacao_mensal`, `indice_nivel`), fonte, código no SGS, unidade, categoria | Criada a partir de `utils/catalog.ts` na primeira coleta           |
+| `market_quotes`      | O ponto de cada série num dia, como chegou na primeira coleta                                                                          | Único por série e data; a inflação vem carimbada no dia 1º do mês  |
+| `focus_expectations` | A mediana anual do Focus (com média, desvio, mínimo, máximo e respondentes) por indicador, ano e data da pesquisa                      | O histórico é o que vale; guardado desde 2025                      |
+| `yield_curves`       | A ETTJ da ANBIMA de um dia, com os parâmetros Svensson                                                                                 | A ANBIMA guarda poucos dias: o histórico começa na primeira coleta |
+| `yield_curve_points` | Os vértices em dias úteis: prefixada, real e inflação implícita                                                                        | Posse da curva (`Cascade`)                                         |
+| `market_collections` | Cada coleta: gatilho (`manual` ou `script`), quem pediu, início, fim e o resultado de cada série                                       | A execução é gravada (ADR 0008)                                    |

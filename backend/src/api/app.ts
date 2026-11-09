@@ -15,6 +15,7 @@ import { userRouter } from '@modules/management/users/routes';
 import { classificationRouter } from '@modules/registration/classifications/routes';
 import { fundRouter } from '@modules/registration/fund-structures/routes';
 import { instrumentRouter } from '@modules/registration/instruments/routes';
+import { marketRouter } from '@modules/registration/market-references/routes';
 import { issuerRouter } from '@modules/registration/issuers/routes';
 import { queueRouter } from '@modules/task/queues/routes';
 
@@ -53,6 +54,7 @@ app.use('/registration/instruments', instrumentRouter);
 app.use('/registration/funds', fundRouter);
 app.use('/registration/issuers', issuerRouter);
 app.use('/registration/classifications', classificationRouter);
+app.use('/registration/market', marketRouter);
 app.use('/investment/ingestion', ingestionRouter);
 app.use('/investment/ledger', ledgerRouter);
 app.use('/investment/funds', fundOverviewRouter);

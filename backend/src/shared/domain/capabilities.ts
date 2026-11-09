@@ -66,6 +66,8 @@ export const CAPABILITIES = {
   ],
   /** Definir a alçada de um fundo. */
   definir_alcada: ['Administrador', 'Diretor de gestão', 'Diretor de risco e compliance'],
+  /** Coletar agora as séries de mercado, o Focus e a ETTJ (pacote dashboard-geral, fase B). */
+  coletar_mercado: ['Administrador', 'Operações', 'Controller'],
 } as const satisfies Record<string, readonly RoleName[]>;
 
 export type Capability = keyof typeof CAPABILITIES;
@@ -86,6 +88,7 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   esteira_conferir: 'conferir a operação',
   gerir_comite: 'redigir e fechar a ata do comitê',
   definir_alcada: 'definir a alçada do fundo',
+  coletar_mercado: 'coletar os dados de mercado',
 };
 
 /** Algum dos papéis da pessoa tem a capacidade. */
