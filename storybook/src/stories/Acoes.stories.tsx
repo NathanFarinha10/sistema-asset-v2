@@ -1,21 +1,18 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Plus } from "lucide-react";
-import { useState } from "react";
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { Plus } from 'lucide-react';
+import { useState } from 'react';
 
-import { Button } from "@/shared/components/ui/Button";
-import { Modal } from "@/shared/components/ui/Modal";
-import { SidePanel } from "@/shared/components/ui/SidePanel";
+import { Button } from '@/shared/components/ui/Button';
+import { Modal } from '@/shared/components/ui/Modal';
+import { SidePanel } from '@/shared/components/ui/SidePanel';
 
 const meta: Meta<typeof Button> = {
-  title: "Componentes/Ações/Button",
+  title: 'Componentes/Ações/Button',
   component: Button,
-  args: { children: "Nova boleta", variant: "primary", size: "md" },
+  args: { children: 'Nova boleta', variant: 'primary', size: 'md' },
   argTypes: {
-    variant: {
-      control: "inline-radio",
-      options: ["primary", "secondary", "ghost", "destructive"],
-    },
-    size: { control: "inline-radio", options: ["sm", "md"] },
+    variant: { control: 'inline-radio', options: ['primary', 'secondary', 'ghost', 'destructive'] },
+    size: { control: 'inline-radio', options: ['sm', 'md'] },
   },
 };
 export default meta;
@@ -46,15 +43,14 @@ export const Variantes: Story = {
         </Button>
       </div>
       <p className="text-caption text-ink-mute">
-        Uma ação primária por tela. O destrutivo só aparece dentro de uma
-        confirmação.
+        Uma ação primária por tela. O destrutivo só aparece dentro de uma confirmação.
       </p>
     </div>
   ),
 };
 
 export const ModalDeConfirmacao: StoryObj = {
-  name: "Modal",
+  name: 'Modal',
   render: () => {
     const [open, setOpen] = useState(true);
     return (
@@ -76,9 +72,7 @@ export const ModalDeConfirmacao: StoryObj = {
             </>
           }
         >
-          <p className="text-body-md text-ink">
-            Confirme o motivo do estorno antes de seguir.
-          </p>
+          <p className="text-body-md text-ink">Confirme o motivo do estorno antes de seguir.</p>
         </Modal>
       </>
     );
@@ -86,7 +80,7 @@ export const ModalDeConfirmacao: StoryObj = {
 };
 
 export const PainelDeFluxo: StoryObj = {
-  name: "SidePanel (fluxo guiado)",
+  name: 'SidePanel (fluxo guiado)',
   render: () => {
     const [open, setOpen] = useState(true);
     return (
@@ -96,12 +90,7 @@ export const PainelDeFluxo: StoryObj = {
           open={open}
           onClose={() => setOpen(false)}
           title="Boleta e rateio"
-          steps={[
-            "Ordem-mãe",
-            "Execuções",
-            "Regra de rateio",
-            "Conferência por fundo",
-          ]}
+          steps={['Ordem-mãe', 'Execuções', 'Regra de rateio', 'Conferência por fundo']}
           currentStep={1}
           footer={
             <>
