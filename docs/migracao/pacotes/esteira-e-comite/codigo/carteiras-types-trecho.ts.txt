@@ -1,0 +1,109 @@
+// Trecho de lib/carteiras-types.ts: o contrato do pré-trade (configuração de risco, carteira base, operação, fluxo e métricas). Não compila sozinho.
+
+// ---- lib\carteiras-types.ts, linhas 705-740
+export type LiquidityTier = "D0" | "D1" | "D5" | "D30" | "iliquido";
+
+/** Tipos de fundo investido (do InvestedFundTag) — base para limites por tipo. */
+export const INVESTED_FUND_TYPES = ["zeragem", "fidc", "fii", "multimercado", "acoes", "renda_fixa", "cambial", "outro"] as const;
+export type InvestedFundType = (typeof INVESTED_FUND_TYPES)[number];
+
+export const INVESTED_FUND_TYPE_LABELS: Record<InvestedFundType, string> = {
+  zeragem: "Zeragem",
+  fidc: "FIDC",
+  fii: "FII",
+  multimercado: "Multimercado",
+  acoes: "Ações",
+  renda_fixa: "Renda fixa",
+  cambial: "Cambial",
+  outro: "Outro",
+};
+
+/** Regra customizada: limite de concentração em cotas de fundos de um tipo. */
+export interface FundTypeLimit {
+  tipo: InvestedFundType;
+  limit_pct: number; // % do PL
+}
+
+/** Configuração de risco por fundo, editável pelo analista. */
+export interface RiskConfig {
+  open_ended: boolean; // fundo aberto (tem risco de resgate)
+  cotizacao_days: number;
+  liquidacao_days: number;
+  stress_redemption_pct: number; // % do PL resgatado no cenário de stress
+  liquidity_tiers: Partial<Record<AnbimaAssetClass, LiquidityTier>>;
+  single_issuer_limit_pct: number;
+  top5_limit_pct: number;
+  min_credit_pct: number; // enquadramento (ex.: FIDC ≥ 50%)
+  max_issuer_regulatory_pct: number;
+  fund_type_limits: FundTypeLimit[]; // regras customizadas de concentração por tipo de fundo
+}
+
+// ---- lib\carteiras-types.ts, linhas 916-983
+// ----------------------------- pré-trading -----------------------------
+
+export interface FundBaseline {
+  fund_cnpj: string;
+  fund_name: string;
+  position_date: string;
+  net_worth: number;
+  positions: PortfolioPositionRow[];
+  config: RiskConfig;
+}
+
+export type TradeSide = "comprar" | "vender";
+
+export interface PreTradeTrade {
+  id: string;
+  side: TradeSide;
+  segment: PortfolioSegment;
+  description: string;
+  issuer: string | null;
+  indexador: string | null;
+  /** Financeiro da operação. Quando há quantidade e PU, é o produto dos dois. */
+  value: number;
+  // ---- campos opcionais: atas anteriores não os têm, e a conta lida com isso ----
+  quantity?: number | null;
+  unit_price?: number | null;
+  /** Taxa/cupom do papel em % a.a. — entra no carrego projetado da carteira. */
+  rate?: number | null;
+  /** Vencimento (AAAA-MM-DD) — entra no prazo médio projetado. */
+  maturity?: string | null;
+}
+
+/** Aplicação ou resgate simulado: muda o PL, não só a composição. */
+export type PreTradeFlowKind = "captacao" | "resgate";
+
+export interface PreTradeFlow {
+  id: string;
+  kind: PreTradeFlowKind;
+  label: string | null;
+  value: number; // sempre positivo; o sentido vem de `kind`
+  /** Prazo de liquidação do resgate (D+n). Ignorado na captação. */
+  settlement_days: number;
+}
+
+export interface PreTradeMetrics {
+  by_segment: { segment: PortfolioSegment; label: string; value: number; pct: number }[];
+  by_indexador: { indexador: string; value: number; pct: number }[];
+  net_worth: number;
+  cash_pct: number;
+  largest_issuer_pct: number;
+  top5_pct: number;
+  liquid_d1_pct: number;
+  liquid_d30_pct: number;
+  illiquid_pct: number;
+  /** Taxa média ponderada (% a.a.) dos ativos que declaram taxa. */
+  carrego_pct: number;
+  /** Quanto do PL entrou nessa média — sem isso o carrego mente. */
+  carrego_coverage_pct: number;
+  /** Prazo médio ponderado até o vencimento, em anos. */
+  prazo_medio_anos: number;
+  prazo_coverage_pct: number;
+  breaches: RiskBreach[];
+}
+
+export interface PreTradeResult {
+  before: PreTradeMetrics;
+  after: PreTradeMetrics;
+  net_cash_impact: number; // negativo = consome caixa
+}

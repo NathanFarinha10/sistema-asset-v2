@@ -31,6 +31,41 @@ export const CAPABILITIES = {
   editar_organizacao: ['Administrador', 'Diretor de gestão'],
   /** Editar a classificação de investimento e as regras de mesa (ADR 0012, fase 2). */
   editar_classificacao: ['Administrador', 'Diretor de gestão'],
+  /**
+   * Esteira de operações (ADR 0012 fase 3; matriz decidida pelo usuário em 09/11/2026). A
+   * segregação de funções é conferida no serviço: quem solicita não aprova sem comitê, quem
+   * aprova não registra a ordem, quem registra a ordem não confere.
+   */
+  /** Solicitar e cancelar operação. */
+  esteira_solicitar: [
+    'Administrador',
+    'Gestor de portfólio',
+    'Analista de investimentos',
+    'Diretor de gestão',
+  ],
+  /** Registrar a análise de crédito. */
+  esteira_analisar: ['Administrador', 'Analista de investimentos'],
+  /** Rodar o pré-trade. */
+  esteira_pretrade: [
+    'Administrador',
+    'Analista de risco e compliance',
+    'Diretor de risco e compliance',
+  ],
+  /** Aprovar (dentro da alçada, ou com o item da ata). */
+  esteira_aprovar: ['Administrador', 'Gestor de portfólio', 'Diretor de gestão'],
+  /** Registrar a ordem. */
+  esteira_ordem: ['Administrador', 'Trader'],
+  /** Conferir a operação com as boletas do livro. */
+  esteira_conferir: ['Administrador', 'Operações'],
+  /** Redigir, fechar e corrigir a ata do comitê. */
+  gerir_comite: [
+    'Administrador',
+    'Diretor de gestão',
+    'Gestor de portfólio',
+    'Diretor de risco e compliance',
+  ],
+  /** Definir a alçada de um fundo. */
+  definir_alcada: ['Administrador', 'Diretor de gestão', 'Diretor de risco e compliance'],
 } as const satisfies Record<string, readonly RoleName[]>;
 
 export type Capability = keyof typeof CAPABILITIES;
@@ -43,6 +78,14 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   sincronizar_pendencias: 'sincronizar pendências',
   editar_organizacao: 'editar a organização',
   editar_classificacao: 'editar a classificação',
+  esteira_solicitar: 'solicitar ou cancelar operação',
+  esteira_analisar: 'registrar a análise da operação',
+  esteira_pretrade: 'rodar o pré-trade',
+  esteira_aprovar: 'aprovar operação',
+  esteira_ordem: 'registrar a ordem',
+  esteira_conferir: 'conferir a operação',
+  gerir_comite: 'redigir e fechar a ata do comitê',
+  definir_alcada: 'definir a alçada do fundo',
 };
 
 /** Algum dos papéis da pessoa tem a capacidade. */

@@ -1,0 +1,62 @@
+[
+  {
+    "id_sistema_anterior": "eebd37cf-73c7-45c0-850c-d5f89307f983",
+    "fundo_cnpj": "53866872000101",
+    "fundo_nome": "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+    "titulo": "Operação — DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+    "data_reuniao": "2026-07-06",
+    "tipo_operacao": "Aquisição de crédito",
+    "ativo": "",
+    "segmento": "fundos",
+    "emissor": "",
+    "indexador": "",
+    "financeiro": 2000000,
+    "taxa_texto": "",
+    "vencimento": null,
+    "justificativa": "Movimentações simuladas: Compra FII HIGH (R$ 2.000.000,00).",
+    "decisao": "aprovado",
+    "condicoes": "",
+    "participantes_texto": "",
+    "notas": "",
+    "operacoes_simuladas": [
+      {
+        "id": "t_mr9ndiyh",
+        "side": "comprar",
+        "value": 2000000,
+        "issuer": null,
+        "segment": "fundos",
+        "indexador": null,
+        "description": "FII HIGH"
+      }
+    ],
+    "fluxos_simulados": null,
+    "esg": [
+      {
+        "pillar": "ambiental",
+        "analisado": true,
+        "evidencia": null
+      },
+      {
+        "pillar": "social",
+        "analisado": true,
+        "evidencia": null
+      },
+      {
+        "pillar": "governanca",
+        "analisado": true,
+        "evidencia": null
+      }
+    ],
+    "esg_resumo": {
+      "analisados": 3,
+      "total": 3,
+      "completo": true,
+      "vazio": false,
+      "pendentes": []
+    },
+    "impacto_congelado": null,
+    "criada_em": "2026-07-06T20:03:45.517Z",
+    "alterada_em": "2026-09-21T21:07:21.133Z",
+    "criada_por": "a842d65c-20cf-456c-90a1-e1f9ffa65ccd"
+  }
+]

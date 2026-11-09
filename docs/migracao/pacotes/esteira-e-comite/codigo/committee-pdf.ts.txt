@@ -1,0 +1,213 @@
+import type { jsPDF } from "jspdf";
+import { formatBRL } from "@/lib/currency";
+import { DECISION_LABELS, ESG_INTRO, ESG_PILLARS, type CommitteeMinuteRow } from "@/lib/comite-types";
+import { normalizeEsg } from "@/lib/comite-helpers";
+import { describeTrade } from "@/lib/pretrade-helpers";
+import { preTradeValue, SEGMENT_LABELS, type PortfolioSegment } from "@/lib/carteiras";
+import { criarPdf, nomePdf, type Tom } from "@/lib/pdf-kit";
+
+const d = (s: string | null) => (s ? new Date(`${s}T00:00:00`).toLocaleDateString("pt-BR") : "—");
+
+/**
+ * Monta o PDF da ata e devolve o documento, sem baixar.
+ *
+ * Separado do download para que o layout possa ser gerado fora do navegador —
+ * é assim que dá para conferir a ata sem clicar no botão.
+ *
+ * O desenho é do `pdf-kit`: a ata é documento de governança e sai com capa
+ * própria, porque é ela que vai anexada ao processo.
+ */
+export function buildCommitteePdf(m: CommitteeMinuteRow): jsPDF {
+  const pdf = criarPdf({
+    titulo: "Ata de Comitê de Investimentos",
+    subtitulo: m.fund_name,
+    etiqueta: "Governança · Comitê de investimentos",
+    referencia: d(m.meeting_date),
+    capa: "cheia",
+    confidencial: true,
+    dados: [
+      { label: "Fundo", valor: m.fund_name },
+      { label: "CNPJ", valor: m.fund_cnpj ?? "—" },
+      { label: "Assunto", valor: m.title },
+      { label: "Data do comitê", valor: d(m.meeting_date) },
+      { label: "Decisão", valor: DECISION_LABELS[m.decision] },
+      { label: "Participantes", valor: m.participants ?? "—" },
+    ],
+  });
+
+  // A decisão abre o documento: é o que se procura ao reabrir uma ata.
+  const tomDecisao: Tom = m.decision === "aprovado" ? "pos" : m.decision === "reprovado" ? "neg" : "atencao";
+  pdf.destaque(
+    m.conditions || (m.decision === "aprovado" ? "Aprovado sem ressalvas." : "Sem ressalvas registradas."),
+    { tom: tomDecisao, titulo: DECISION_LABELS[m.decision] },
+  );
+
+  pdf.secao("Identificação");
+  pdf.campos(
+    [
+      { label: "Fundo", valor: m.fund_name },
+      { label: "CNPJ", valor: m.fund_cnpj ?? "—" },
+      { label: "Data do comitê", valor: d(m.meeting_date) },
+      { label: "Participantes", valor: m.participants ?? "—" },
+    ],
+    2,
+  );
+
+  pdf.secao("Operação");
+  const operacao: { label: string; valor: string }[] = [
+    { label: "Tipo", valor: m.operation_type },
+    { label: "Ativo", valor: m.asset_description ?? "—" },
+  ];
+  if (m.segment) operacao.push({ label: "Classe", valor: SEGMENT_LABELS[m.segment as PortfolioSegment] ?? m.segment });
+  if (m.issuer) operacao.push({ label: "Emissor", valor: m.issuer });
+  if (m.indexador) operacao.push({ label: "Indexador", valor: m.indexador });
+  if (m.amount != null) operacao.push({ label: "Montante", valor: formatBRL(m.amount) });
+  if (m.rate) operacao.push({ label: "Taxa", valor: m.rate });
+  if (m.maturity) operacao.push({ label: "Vencimento", valor: d(m.maturity) });
+  pdf.campos(operacao, 2);
+
+  pdf.secao("Análise e racional");
+  pdf.paragrafo(m.rationale ?? "—");
+
+  if (m.trades && m.trades.length) {
+    pdf.secao("Movimentações simuladas", "Pré-trading rodado na carteira do dia da decisão.");
+    pdf.tabela({
+      colunas: [
+        { titulo: "Lado", valor: (t) => (t.side === "comprar" ? "Compra" : "Venda"), largura: 62, negrito: true },
+        { titulo: "Ativo", valor: (t) => describeTrade(t) },
+        { titulo: "Classe", valor: (t) => SEGMENT_LABELS[t.segment], largura: 130 },
+        { titulo: "Valor", valor: (t) => formatBRL(preTradeValue(t)), largura: 110, alinhar: "direita" },
+      ],
+      linhas: m.trades,
+    });
+  }
+
+  if (m.flows && m.flows.length) {
+    pdf.secao("Passivo simulado");
+    pdf.tabela({
+      colunas: [
+        { titulo: "Evento", valor: (f) => (f.kind === "captacao" ? "Captação" : "Resgate"), largura: 80, negrito: true },
+        { titulo: "Descrição", valor: (f) => f.label ?? "—" },
+        { titulo: "Liquidação", valor: (f) => (f.kind === "resgate" ? `D+${f.settlement_days}` : "—"), largura: 80 },
+        { titulo: "Valor", valor: (f) => formatBRL(Math.abs(f.value)), largura: 110, alinhar: "direita" },
+      ],
+      linhas: m.flows,
+    });
+  }
+
+  // Retrato do impacto no dia da decisão. Sem isto, reabrir a ata meses depois
+  // não reconstrói o enquadramento que o comitê enxergou.
+  if (m.impact) {
+    pdf.secao(
+      "Impacto projetado na carteira",
+      m.impact.base_date ? `Carteira base de ${d(m.impact.base_date)}, congelada nesta ata.` : undefined,
+    );
+    pdf.kpis([
+      { label: "PL antes", valor: formatBRL(m.impact.net_worth_before) },
+      { label: "PL depois", valor: formatBRL(m.impact.net_worth_after) },
+      {
+        label: "Efeito no caixa",
+        valor: formatBRL(m.impact.net_cash_impact),
+        tom: m.impact.net_cash_impact >= 0 ? "pos" : "neg",
+      },
+    ]);
+
+    // Em texto corrido, "de X para Y" — a seta não existe na fonte do PDF.
+    const fmt = (v: number, unit: string) => (unit === "anos" ? `${v.toFixed(1)} anos` : `${v.toFixed(1)}%`);
+    if (m.impact.metrics.length) {
+      pdf.tabela({
+        colunas: [
+          { titulo: "Indicador", valor: (x) => x.label },
+          { titulo: "Antes", valor: (x) => fmt(x.before, x.unit), largura: 96, alinhar: "direita" },
+          { titulo: "Depois", valor: (x) => fmt(x.after, x.unit), largura: 96, alinhar: "direita", negrito: true },
+        ],
+        linhas: m.impact.metrics,
+      });
+    }
+
+    if (m.impact.compliance.length) {
+      pdf.secao("Enquadramento na carteira projetada");
+      pdf.tabela({
+        colunas: [
+          {
+            titulo: "Situação",
+            valor: (c) => (c.ok_after ? "Enquadrado" : "Rompe"),
+            largura: 74,
+            negrito: true,
+            tom: (c) => (c.ok_after ? "pos" : "neg"),
+          },
+          { titulo: "Regra", valor: (c) => `${c.name} (${c.source}${c.severity === "bloqueante" ? ", bloqueante" : ""})` },
+          { titulo: "Antes", valor: (c) => `${c.before.toFixed(1)}%`, largura: 58, alinhar: "direita" },
+          { titulo: "Depois", valor: (c) => `${c.after.toFixed(1)}%`, largura: 58, alinhar: "direita" },
+          {
+            titulo: "Limite",
+            valor: (c) => `${c.direction === "max" ? "máx." : "mín."} ${c.limit_pct.toFixed(0)}%`,
+            largura: 72,
+            alinhar: "direita",
+          },
+        ],
+        linhas: m.impact.compliance,
+      });
+    }
+
+    if (m.impact.redemption) {
+      pdf.nota(
+        `Resgate × liquidez: cobertura de ${(m.impact.redemption.coverage_ratio * 100).toFixed(0)}% — ${m.impact.redemption.note}`,
+        m.impact.redemption.coverage_ratio >= 1 ? "neutro" : "atencao",
+      );
+    }
+  }
+
+  // Seção 7 do modelo: adequação aos princípios ESG, na forma de tabela.
+  pdf.secao("Adequação aos princípios ESG", ESG_INTRO);
+  const esg = normalizeEsg(m.esg);
+  const pilares = ESG_PILLARS.map((p) => {
+    const review = esg.find((r) => r.pillar === p.key);
+    return {
+      pilar: p.label,
+      fator: `${p.factor_title}: ${p.factor}`,
+      // A evidência do comitê substitui o texto padrão quando existe; sem ela,
+      // o PDF mostra a mitigação prevista, como no modelo em branco.
+      mitigacao: review?.evidencia ?? p.mitigation,
+      analisado: !!review?.analisado,
+    };
+  });
+  pdf.tabela({
+    colunas: [
+      { titulo: "Pilar", valor: (p) => p.pilar, largura: 66, negrito: true },
+      { titulo: "Fator de análise", valor: (p) => p.fator, largura: 150 },
+      { titulo: "Mitigação / evidência", valor: (p) => p.mitigacao },
+      {
+        titulo: "Analisado",
+        valor: (p) => (p.analisado ? "Sim" : "—"),
+        largura: 56,
+        alinhar: "direita",
+        tom: (p) => (p.analisado ? "pos" : "neutro"),
+      },
+    ],
+    linhas: pilares,
+    alturaLinha: 22,
+  });
+  const faltando = pilares.filter((p) => !p.analisado).length;
+  if (faltando > 0) {
+    pdf.nota(`${faltando} de ${pilares.length} pilares não foram analisados por este comitê.`, "atencao");
+  }
+
+  pdf.secao("Decisão do comitê");
+  pdf.campos([
+    { label: "Decisão", valor: DECISION_LABELS[m.decision], tom: tomDecisao },
+    { label: "Ressalvas / condições", valor: m.conditions ?? "—" },
+  ]);
+
+  if (m.notes) {
+    pdf.secao("Observações");
+    pdf.paragrafo(m.notes);
+  }
+
+  return pdf.documento();
+}
+
+/** Gera e baixa um PDF formatado da ata de comitê. */
+export function generateCommitteePdf(m: CommitteeMinuteRow) {
+  buildCommitteePdf(m).save(nomePdf("Ata_Comite", m.fund_name, m.meeting_date));
+}

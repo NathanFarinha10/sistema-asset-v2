@@ -1,0 +1,122 @@
+"use server";
+
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { zEsgReviews, type CommitteeMinuteRow, type CommitteeInput, type CommitteeDecision } from "@/lib/comite-types";
+import { normalizeEsg, esgSummary } from "@/lib/comite-helpers";
+import { normalizeImpact } from "@/lib/pretrade-helpers";
+import type { PreTradeFlow, PreTradeTrade } from "@/lib/carteiras-types";
+import { logAudit } from "@/lib/audit";
+import { assertCapability, fetchCurrentUser } from "@/lib/usuarios-actions";
+import { parseOrThrow, zUuid, zText, zIsoDate } from "@/lib/validation";
+
+const isoDate = (d: Date | null | undefined): string | null => (d ? d.toISOString().slice(0, 10) : null);
+const dateFromIso = (s: string | null | undefined): Date | null => (s ? new Date(`${s}T00:00:00.000Z`) : null);
+
+async function currentUserId(): Promise<string | null> {
+  // Resolve os dois modos (com e sem login) — ver lib/auth-mode.ts.
+  return (await fetchCurrentUser())?.id ?? null;
+}
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function toRow(m: any): CommitteeMinuteRow {
+  return {
+    id: m.id,
+    fund_cnpj: m.fundCnpj,
+    fund_name: m.fundName,
+    title: m.title,
+    meeting_date: isoDate(m.meetingDate) ?? "",
+    operation_type: m.operationType,
+    asset_description: m.assetDescription,
+    segment: m.segment,
+    issuer: m.issuer,
+    indexador: m.indexador,
+    amount: m.amount != null ? Number(m.amount) : null,
+    rate: m.rate,
+    maturity: isoDate(m.maturity),
+    rationale: m.rationale,
+    decision: m.decision as CommitteeDecision,
+    conditions: m.conditions,
+    participants: m.participants,
+    notes: m.notes,
+    trades: (m.tradesJson as PreTradeTrade[] | null) ?? null,
+    flows: (m.flowsJson as PreTradeFlow[] | null) ?? null,
+    // Ata anterior à seção ESG chega com `esgJson` nulo; normalizar aqui evita
+    // que tela, PDF e relatório tenham cada um o seu tratamento de ausência.
+    esg: normalizeEsg(m.esgJson),
+    impact: normalizeImpact(m.impactJson),
+    created_at: m.createdAt.toISOString(),
+  };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+export async function fetchCommitteeMinutes(): Promise<CommitteeMinuteRow[]> {
+  const rows = await prisma.committeeMinute.findMany({ orderBy: { meetingDate: "desc" } });
+  return rows.map(toRow);
+}
+
+export async function fetchCommitteeMinute(id: string): Promise<CommitteeMinuteRow> {
+  const m = await prisma.committeeMinute.findUniqueOrThrow({ where: { id } });
+  return toRow(m);
+}
+
+function toData(input: CommitteeInput) {
+  const esg = normalizeEsg(parseOrThrow(zEsgReviews, input.esg ?? [], "Adequação ESG"));
+  return {
+    fundCnpj: input.fund_cnpj,
+    fundName: input.fund_name,
+    title: input.title,
+    meetingDate: dateFromIso(input.meeting_date) ?? new Date(),
+    operationType: input.operation_type,
+    assetDescription: input.asset_description ?? null,
+    segment: input.segment ?? null,
+    issuer: input.issuer ?? null,
+    indexador: input.indexador ?? null,
+    amount: input.amount ?? null,
+    rate: input.rate ?? null,
+    maturity: dateFromIso(input.maturity),
+    rationale: input.rationale ?? null,
+    decision: input.decision,
+    conditions: input.conditions ?? null,
+    participants: input.participants ?? null,
+    notes: input.notes ?? null,
+    tradesJson: input.trades ? (input.trades as unknown as Prisma.InputJsonValue) : Prisma.JsonNull,
+    flowsJson: input.flows?.length ? (input.flows as unknown as Prisma.InputJsonValue) : Prisma.JsonNull,
+    // O impacto é retrato, não entrada de usuário: entra como veio da simulação
+    // e não é recalculado depois, senão deixaria de ser o retrato daquele dia.
+    impactJson: input.impact ? (input.impact as unknown as Prisma.InputJsonValue) : Prisma.JsonNull,
+    esgJson: esg as unknown as Prisma.InputJsonValue,
+  };
+}
+
+/** Sufixo do log de auditoria: quantos pilares ESG a ata registrou. */
+function esgTrilha(input: CommitteeInput): string {
+  const s = esgSummary(normalizeEsg(input.esg ?? []));
+  return ` · ESG ${s.analisados}/${s.total}`;
+}
+
+export async function createCommitteeMinute(input: CommitteeInput): Promise<string> {
+  await assertCapability("manage_committee");
+  parseOrThrow(zText(300), input.title, "Ata de comitê");
+  parseOrThrow(zIsoDate, input.meeting_date, "Ata de comitê");
+  const userId = await currentUserId();
+  const m = await prisma.committeeMinute.create({ data: { ...toData(input), createdBy: userId } });
+  await logAudit("committee_create", input.fund_cnpj, `${input.title} · ${input.decision}${esgTrilha(input)}`);
+  return m.id;
+}
+
+export async function updateCommitteeMinute(id: string, input: CommitteeInput): Promise<void> {
+  await assertCapability("manage_committee");
+  const minuteId = parseOrThrow(zUuid, id, "Ata de comitê");
+  parseOrThrow(zText(300), input.title, "Ata de comitê");
+  await prisma.committeeMinute.update({ where: { id: minuteId }, data: toData(input) });
+  await logAudit("committee_update", input.fund_cnpj, `${input.title} · ${input.decision}${esgTrilha(input)}`);
+}
+
+export async function deleteCommitteeMinute(id: string): Promise<void> {
+  await assertCapability("manage_committee");
+  const minuteId = parseOrThrow(zUuid, id, "Ata de comitê");
+  const m = await prisma.committeeMinute.findUnique({ where: { id: minuteId }, select: { title: true, fundCnpj: true } });
+  await prisma.committeeMinute.delete({ where: { id: minuteId } });
+  await logAudit("committee_delete", m?.fundCnpj ?? null, `Excluiu a ata ${m?.title ?? minuteId}`);
+}

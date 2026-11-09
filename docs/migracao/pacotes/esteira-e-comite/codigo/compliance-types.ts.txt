@@ -1,0 +1,69 @@
+import type { FundProfile } from "@/lib/carteiras-types";
+
+export type RuleKind = "segment_min" | "segment_max" | "issuer_max" | "indexador_max" | "asset_max";
+export type RuleDirection = "max" | "min";
+export type RuleSeverity = "bloqueante" | "alerta";
+export type RuleSource = "cvm175" | "anbima" | "regulamento" | "interno";
+
+export const RULE_KIND_LABELS: Record<RuleKind, string> = {
+  segment_min: "Mínimo por segmento",
+  segment_max: "Máximo por segmento",
+  issuer_max: "Máximo por emissor",
+  indexador_max: "Máximo por indexador",
+  asset_max: "Máximo por ativo",
+};
+
+export const SOURCE_LABELS: Record<RuleSource, string> = {
+  cvm175: "CVM 175",
+  anbima: "ANBIMA",
+  regulamento: "Regulamento",
+  interno: "Interno",
+};
+
+export interface ComplianceRule {
+  id: string; // "tpl:*" para templates; uuid para custom
+  fund_cnpj: string | null;
+  name: string;
+  kind: RuleKind;
+  target: string | null;
+  limit_pct: number;
+  direction: RuleDirection;
+  severity: RuleSeverity;
+  source: RuleSource;
+  active: boolean;
+  editable: boolean; // templates = false
+}
+
+export interface EnquadramentoCheck extends ComplianceRule {
+  actual: number; // % PL
+  ok: boolean;
+}
+
+export interface EnquadramentoReport {
+  profile: FundProfile;
+  position_date: string;
+  net_worth: number;
+  compliant: boolean; // sem rompimentos bloqueantes
+  breaches: number; // total de rompimentos
+  blocking_breaches: number;
+  checks: EnquadramentoCheck[];
+}
+
+export interface ComplianceRuleInput {
+  fund_cnpj: string;
+  name: string;
+  kind: RuleKind;
+  target?: string | null;
+  limit_pct: number;
+  direction: RuleDirection;
+  severity: RuleSeverity;
+  source?: RuleSource;
+}
+
+export interface ComplianceSummaryRow {
+  fund_cnpj: string;
+  fund_name: string;
+  compliant: boolean;
+  breaches: number;
+  blocking_breaches: number;
+}

@@ -46,7 +46,10 @@ const toItem = (row: QueueItemRow, now: Date) => ({
   assunto: { tipo: row.subjectType, id: row.subjectId, rotulo: row.subjectLabel },
   fundo_id: row.fundId,
   detalhes: row.details,
-  onde_resolver: resolvedAt(row.kind),
+  onde_resolver:
+    row.origin === 'esteira' && row.subjectId
+      ? `/operacao/trading/operacoes/${row.subjectId}`
+      : resolvedAt(row.kind),
   criado_em: row.createdAt.toISOString(),
   fechado_em: row.closedAt?.toISOString() ?? null,
 });

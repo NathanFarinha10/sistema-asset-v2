@@ -1,0 +1,153 @@
+/**
+ * Exporta a esteira de operações, as atas de comitê, a configuração de alçada e
+ * a matriz de permissões da esteira para a plataforma nova (pacote de migração
+ * "esteira de operações, alçadas e comitê"). SÓ LEITURA.
+ *
+ *   npx tsx --env-file=.env scripts/exportar-esteira-plataforma.ts <pasta-de-saída>
+ *
+ * Gera:
+ * - operacoes.json: cada operação com as etapas (todas, inclusive as refeitas),
+ *   o status e as atividades da fila;
+ * - atas.json: as atas de comitê com ESG, operações simuladas e impacto congelado;
+ * - configuracoes.json: alçada, início do controle e ativos de caixa por fundo;
+ * - vinculos.json: movimentações da carteira vinculadas ou justificadas;
+ * - cenarios.json: cenários de pré-trading salvos;
+ * - permissoes.json: quem tem cada capacidade da esteira (padrão do código e
+ *   exceções gravadas);
+ * - auditoria.json: a trilha da esteira, do comitê e do pré-trading;
+ * - resumo.json: as contagens.
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { prisma } from "@/lib/prisma";
+import { PERMISSIONS, ROLES } from "@/lib/usuarios-types";
+import { situacaoDaOperacao } from "@/lib/esteira-helpers";
+import { ALCADA_PADRAO_PCT, ESTEIRA_INICIO_PADRAO, type Etapa, type EtapaRegistro, type Lado, type Resultado } from "@/lib/esteira-types";
+import { normalizeEsg, esgSummary } from "@/lib/comite-helpers";
+import { normalizeImpact } from "@/lib/pretrade-helpers";
+
+const iso = (d: Date | null) => (d ? d.toISOString() : null);
+const dia = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+const num = (v: unknown) => (v == null ? null : Number(v));
+
+const CAPS = ["esteira_solicitar", "esteira_analisar", "esteira_compliance", "esteira_aprovar", "esteira_executar", "manage_committee", "manage_compliance", "manage_tasks"] as const;
+
+async function main() {
+  const pasta = process.argv[2];
+  if (!pasta) throw new Error("Informe a pasta de saída.");
+  mkdirSync(pasta, { recursive: true });
+
+  // Em sequência: nove consultas em paralelo estouravam o tempo de conexão do banco.
+  const ops = await prisma.tradeOperation.findMany({ orderBy: { createdAt: "asc" }, include: { steps: { orderBy: { createdAt: "asc" } }, tarefas: true } });
+  const atas = await prisma.committeeMinute.findMany({ orderBy: { meetingDate: "asc" } });
+  const cfgs = await prisma.esteiraConfig.findMany();
+  const vinculos = await prisma.esteiraVinculo.findMany({ orderBy: { tradeDate: "asc" } });
+  const cenarios = await prisma.preTradeScenario.findMany({ orderBy: { createdAt: "asc" } });
+  const rolePerms = await prisma.$queryRawUnsafe<{ role: string; capability: string; allowed: boolean }[]>(`select role, capability, allowed from role_permissions`);
+  const userPerms = await prisma.$queryRawUnsafe<{ user_id: string; capability: string; allowed: boolean }[]>(`select user_id, capability, allowed from user_permissions`);
+  const usuarios = await prisma.user.findMany({ select: { id: true, fullName: true, email: true, role: true } });
+  const auditoria = await prisma.$queryRawUnsafe<{ action: string; entity: string | null; detail: string | null; user_name: string | null; created_at: Date }[]>(
+    `select action, entity, detail, user_name, created_at from audit_logs
+      where action like 'esteira%' or action like 'committee%' or action like 'pretrade%' order by created_at`,
+  );
+
+  // PL vigente por fundo|classe, para recalcular a alçada como a tela faz hoje.
+  const snaps = await prisma.portfolioSnapshot.findMany({
+    where: { fundCnpj: { in: [...new Set(ops.map((o) => o.fundCnpj))] } },
+    orderBy: { positionDate: "desc" },
+    distinct: ["fundCnpj", "classKey"],
+    select: { fundCnpj: true, classKey: true, netWorth: true, positionDate: true },
+  });
+  const pl = (cnpj: string, classe: string) => {
+    const da = snaps.find((s) => s.fundCnpj === cnpj && s.classKey === classe);
+    if (da) return Number(da.netWorth ?? 0);
+    const todas = snaps.filter((s) => s.fundCnpj === cnpj);
+    return todas.length ? todas.reduce((s, x) => s + Number(x.netWorth ?? 0), 0) : null;
+  };
+  const alcada = new Map(cfgs.map((c) => [c.fundCnpj, Number(c.alcadaPct)]));
+
+  const operacoes = ops.map((o) => {
+    const steps: EtapaRegistro[] = o.steps.map((s) => ({
+      id: s.id, etapa: s.etapa as Etapa, resultado: s.resultado as Resultado, parecer: s.parecer,
+      dados: (s.dados as Record<string, unknown> | null) ?? null, user_id: s.userId, user_name: s.userName, created_at: s.createdAt.toISOString(),
+    }));
+    const credito = Boolean(steps.find((s) => s.etapa === "solicitacao")?.dados?.["credito_privado"]);
+    const situacao = situacaoDaOperacao({ side: o.side as Lado, credito_privado: credito, value: Number(o.value) }, steps, {
+      pl: pl(o.fundCnpj, o.classKey),
+      alcada_pct: alcada.get(o.fundCnpj) ?? ALCADA_PADRAO_PCT,
+    });
+    return {
+      id_sistema_anterior: o.id,
+      fundo_cnpj: o.fundCnpj, fundo_nome: o.fundName, classe: o.classKey,
+      lado: o.side, segmento: o.segment, descricao: o.description, chave_ativo: o.assetKey, emissor: o.issuer, indexador: o.indexador,
+      financeiro: Number(o.value), quantidade: num(o.quantity), taxa: num(o.rate), vencimento: dia(o.maturity),
+      tese: o.tese, credito_privado: credito, status: o.status,
+      etapa_atual_recalculada: situacao.etapa_atual, exige_comite_hoje: situacao.exige_comite, pct_pl_hoje: situacao.pct_pl, ressalvas: situacao.ressalvas,
+      criada_em: iso(o.createdAt), criada_por: o.createdBy,
+      etapas: steps.map((s) => ({ etapa: s.etapa, resultado: s.resultado, parecer: s.parecer, dados: s.dados, por: s.user_name, em: s.created_at })),
+      atividades: o.tarefas.map((t) => ({ etapa: t.etapa, area: t.area, situacao: t.status, prazo: dia(t.dueDate), na_fila_desde: iso(t.queuedAt), puxada_em: iso(t.claimedAt) })),
+    };
+  });
+
+  const atasOut = atas.map((m) => {
+    const esg = normalizeEsg(m.esgJson);
+    return {
+      id_sistema_anterior: m.id,
+      fundo_cnpj: m.fundCnpj, fundo_nome: m.fundName, titulo: m.title, data_reuniao: dia(m.meetingDate),
+      tipo_operacao: m.operationType, ativo: m.assetDescription, segmento: m.segment, emissor: m.issuer, indexador: m.indexador,
+      financeiro: num(m.amount), taxa_texto: m.rate, vencimento: dia(m.maturity),
+      justificativa: m.rationale, decisao: m.decision, condicoes: m.conditions, participantes_texto: m.participants, notas: m.notes,
+      operacoes_simuladas: m.tradesJson, fluxos_simulados: m.flowsJson,
+      esg, esg_resumo: esgSummary(esg),
+      impacto_congelado: normalizeImpact(m.impactJson),
+      criada_em: iso(m.createdAt), alterada_em: iso(m.updatedAt), criada_por: m.createdBy,
+    };
+  });
+
+  const nomeUsuario = new Map(usuarios.map((u) => [u.id, u.fullName ?? u.email]));
+  const permissoes = {
+    papeis_do_sistema_anterior: ROLES,
+    padrao_do_codigo: Object.fromEntries(CAPS.map((c) => [c, PERMISSIONS[c]])),
+    admin: "tem todas as capacidades, sempre",
+    excecoes_por_papel: rolePerms.filter((r) => (CAPS as readonly string[]).includes(r.capability)),
+    excecoes_por_usuario: userPerms
+      .filter((r) => (CAPS as readonly string[]).includes(r.capability))
+      .map((r) => ({ usuario: nomeUsuario.get(r.user_id) ?? r.user_id, capacidade: r.capability, permitido: r.allowed })),
+    usuarios: usuarios.map((u) => ({ nome: u.fullName, email: u.email, papel: u.role })),
+  };
+
+  const contar = <T,>(xs: T[], k: (x: T) => string) => xs.reduce<Record<string, number>>((acc, x) => ((acc[k(x)] = (acc[k(x)] ?? 0) + 1), acc), {});
+  const opsNaAuditoria = new Set(auditoria.filter((a) => a.action === "esteira_operacao").map((a) => a.entity));
+  const resumo = {
+    gerado_em: new Date().toISOString(),
+    inicio_padrao_do_controle: ESTEIRA_INICIO_PADRAO,
+    alcada_padrao_pct: ALCADA_PADRAO_PCT,
+    operacoes: operacoes.length,
+    operacoes_por_status: contar(operacoes, (o) => o.status),
+    operacoes_abertas: operacoes.filter((o) => o.status === "em_andamento").length,
+    etapas_registradas: operacoes.reduce((s, o) => s + o.etapas.length, 0),
+    operacoes_na_auditoria_que_nao_existem_mais: [...opsNaAuditoria].filter((id) => !ops.some((o) => o.id === id)),
+    atas: atasOut.length,
+    atas_por_decisao: contar(atasOut, (a) => a.decisao),
+    atas_com_impacto_congelado: atasOut.filter((a) => a.impacto_congelado).length,
+    atas_com_esg_completo: atasOut.filter((a) => a.esg_resumo.completo).length,
+    configuracoes_de_alcada: cfgs.length,
+    vinculos: vinculos.length,
+    vinculos_por_tipo: contar(vinculos, (v) => (v.operationId ? "operacao" : `excecao:${v.excecao}`)),
+    cenarios_pretrade: cenarios.length,
+    usuarios_por_papel: contar(usuarios, (u) => u.role ?? "(sem papel)"),
+    excecoes_de_permissao_da_esteira: permissoes.excecoes_por_papel.length + permissoes.excecoes_por_usuario.length,
+    eventos_de_auditoria: contar(auditoria, (a) => a.action),
+  };
+
+  writeFileSync(join(pasta, "operacoes.json"), JSON.stringify(operacoes, null, 2));
+  writeFileSync(join(pasta, "atas.json"), JSON.stringify(atasOut, null, 2));
+  writeFileSync(join(pasta, "configuracoes.json"), JSON.stringify(cfgs.map((c) => ({ fundo_cnpj: c.fundCnpj, alcada_pct: Number(c.alcadaPct), inicio: dia(c.inicio), ativos_caixa: c.ativosCaixa })), null, 2));
+  writeFileSync(join(pasta, "vinculos.json"), JSON.stringify(vinculos.map((v) => ({ fundo_cnpj: v.fundCnpj, classe: v.classKey, chave_ativo: v.assetKey, data: dia(v.tradeDate), operacao: v.operationId, excecao: v.excecao, justificativa: v.justificativa, por: v.userName })), null, 2));
+  writeFileSync(join(pasta, "cenarios.json"), JSON.stringify(cenarios.map((c) => ({ fundo_cnpj: c.fundCnpj, nome: c.name, data_base: dia(c.baseDate), operacoes: c.tradesJson, fluxos: c.flowsJson, autor: c.authorName })), null, 2));
+  writeFileSync(join(pasta, "permissoes.json"), JSON.stringify(permissoes, null, 2));
+  writeFileSync(join(pasta, "auditoria.json"), JSON.stringify(auditoria.map((a) => ({ acao: a.action, entidade: a.entity, detalhe: a.detail, por: a.user_name, em: iso(a.created_at) })), null, 2));
+  writeFileSync(join(pasta, "resumo.json"), JSON.stringify(resumo, null, 2));
+  console.log(JSON.stringify(resumo, null, 2));
+}
+main().finally(() => prisma.$disconnect());

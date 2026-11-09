@@ -1,0 +1,333 @@
+/**
+ * Esteira de operações: compra e venda da solicitação à conferência com a
+ * carteira. Tipos, rótulos e schemas. Sem "use server".
+ */
+
+import { z } from "zod";
+import { zCnpj, zIsoDate, zText, zTextOpt, zUuid } from "@/lib/validation";
+import type { Capability } from "@/lib/usuarios-types";
+import type { TaskCategory, TeamArea } from "@/lib/tarefas-types";
+import type { PortfolioSegment } from "@/lib/carteiras-types";
+
+/** Data em que a esteira foi implantada: movimentação anterior não é cobrada. */
+export const ESTEIRA_INICIO_PADRAO = "2026-10-27";
+/** Alçada padrão: acima de 5% do PL a operação vai ao comitê. */
+export const ALCADA_PADRAO_PCT = 5;
+/** Dias depois da aprovação em que a execução ainda conta como desta operação. */
+export const JANELA_EXECUCAO_DIAS = 60;
+
+export const LADOS = ["compra", "venda"] as const;
+export type Lado = (typeof LADOS)[number];
+export const LADO_LABELS: Record<Lado, string> = { compra: "Compra", venda: "Venda" };
+
+export const ETAPAS = ["solicitacao", "analise", "pretrade", "aprovacao", "ordem", "conferencia"] as const;
+export type Etapa = (typeof ETAPAS)[number];
+
+export const ETAPA_LABELS: Record<Etapa, string> = {
+  solicitacao: "Solicitação",
+  analise: "Análise",
+  pretrade: "Pré-trade",
+  aprovacao: "Aprovação",
+  ordem: "Ordem",
+  conferencia: "Conferência",
+};
+
+export const ETAPA_DESCRICAO: Record<Etapa, string> = {
+  solicitacao: "O gestor abre a operação com a tese.",
+  analise: "Parecer de crédito/risco — obrigatório na compra de crédito privado.",
+  pretrade: "Simulação de enquadramento sobre a carteira atual; desenquadramento bloqueante impede seguir.",
+  aprovacao: "Parecer do gestor dentro da alçada; acima dela, a ata do comitê aprovando.",
+  ordem: "A boleta enviada: data, quantidade, preço e contraparte.",
+  conferencia: "A movimentação da carteira que executou a operação.",
+};
+
+/** Quem pode registrar cada etapa. */
+export const ETAPA_CAPABILITY: Record<Etapa, Capability> = {
+  solicitacao: "esteira_solicitar",
+  analise: "esteira_analisar",
+  pretrade: "esteira_compliance",
+  aprovacao: "esteira_aprovar",
+  ordem: "esteira_executar",
+  conferencia: "esteira_executar",
+};
+
+/**
+ * A fila de cada etapa: quando a operação chega nela, nasce uma atividade na
+ * área responsável, e quem é da área a puxa. A solicitação não tem fila — é
+ * ela que abre a operação.
+ */
+export const ETAPA_AREA: Record<Exclude<Etapa, "solicitacao">, TeamArea> = {
+  analise: "credito",
+  pretrade: "compliance",
+  aprovacao: "gestao",
+  ordem: "backoffice",
+  conferencia: "backoffice",
+};
+
+/** Prazo (dias corridos) da atividade de cada etapa. A conferência espera o XML do dia do negócio. */
+export const ETAPA_PRAZO_DIAS: Record<Exclude<Etapa, "solicitacao">, number> = {
+  analise: 3,
+  pretrade: 1,
+  aprovacao: 2,
+  ordem: 1,
+  conferencia: 5,
+};
+
+/** Categoria da atividade no quadro, para os filtros de lá continuarem fazendo sentido. */
+export const ETAPA_CATEGORIA: Record<Exclude<Etapa, "solicitacao">, TaskCategory> = {
+  analise: "analise",
+  pretrade: "risco",
+  aprovacao: "comite",
+  ordem: "operacional",
+  conferencia: "operacional",
+};
+
+/** A atividade aberta da etapa atual — onde a operação está parada e com quem. */
+export interface TarefaDaEtapa {
+  id: string;
+  etapa: Etapa;
+  area: TeamArea;
+  assignee_id: string | null;
+  assignee_name: string | null;
+  queued_at: string | null;
+  claimed_at: string | null;
+  due_date: string | null;
+}
+
+export const RESULTADOS = ["positivo", "ressalvas", "negativo"] as const;
+export type Resultado = (typeof RESULTADOS)[number];
+
+/** O nome do resultado muda com a etapa: "favorável" na análise, "aprovada" na aprovação. */
+export const RESULTADO_LABELS: Record<Etapa, Record<Resultado, string>> = {
+  solicitacao: { positivo: "Solicitada", ressalvas: "Solicitada", negativo: "Retirada" },
+  analise: { positivo: "Favorável", ressalvas: "Favorável com ressalvas", negativo: "Desfavorável" },
+  pretrade: { positivo: "Enquadrada", ressalvas: "Enquadrada com alertas", negativo: "Desenquadrada" },
+  aprovacao: { positivo: "Aprovada", ressalvas: "Aprovada com ressalvas", negativo: "Reprovada" },
+  ordem: { positivo: "Ordem enviada", ressalvas: "Ordem parcial", negativo: "Ordem cancelada" },
+  conferencia: { positivo: "Conferida", ressalvas: "Conferida com divergência", negativo: "Não executada" },
+};
+
+export const STATUS_OPERACAO = ["em_andamento", "concluida", "reprovada", "cancelada"] as const;
+export type StatusOperacao = (typeof STATUS_OPERACAO)[number];
+export const STATUS_OPERACAO_LABELS: Record<StatusOperacao, string> = {
+  em_andamento: "Em andamento",
+  concluida: "Concluída",
+  reprovada: "Reprovada",
+  cancelada: "Cancelada",
+};
+
+// ----------------------------- registros -----------------------------
+
+export interface EtapaRegistro {
+  id: string;
+  etapa: Etapa;
+  resultado: Resultado;
+  parecer: string | null;
+  dados: Record<string, unknown> | null;
+  user_id: string | null;
+  user_name: string | null;
+  created_at: string;
+}
+
+/** Como cada etapa está numa operação, calculado por `situacaoDaOperacao`. */
+export interface EtapaSituacao {
+  etapa: Etapa;
+  exigida: boolean;
+  /** Último registro da etapa (refazer acrescenta; vale o mais recente). */
+  registro: EtapaRegistro | null;
+  feita: boolean;
+}
+
+export interface SituacaoOperacao {
+  etapas: EtapaSituacao[];
+  /** Primeira etapa exigida ainda não feita; null quando terminou. */
+  etapa_atual: Etapa | null;
+  exige_comite: boolean;
+  /** Financeiro da operação em % do PL do fundo (null sem PL). */
+  pct_pl: number | null;
+  /** O que não impede, mas fica registrado: ressalvas, aprovação pelo solicitante… */
+  ressalvas: string[];
+  /**
+   * Data (AAAA-MM-DD) da aprovação: a da reunião, quando foi o comitê; a do
+   * registro, quando foi o gestor. A execução só conta depois dela.
+   */
+  aprovada_em: string | null;
+}
+
+export interface OperacaoRow {
+  id: string;
+  fund_cnpj: string;
+  fund_name: string;
+  class_key: string;
+  side: Lado;
+  segment: PortfolioSegment;
+  description: string;
+  asset_key: string | null;
+  issuer: string | null;
+  indexador: string | null;
+  value: number;
+  quantity: number | null;
+  rate: number | null;
+  maturity: string | null;
+  tese: string;
+  status: StatusOperacao;
+  credito_privado: boolean;
+  created_at: string;
+  steps: EtapaRegistro[];
+  situacao: SituacaoOperacao;
+  /** Atividade aberta na fila da etapa atual; null quando a operação terminou. */
+  tarefa: TarefaDaEtapa | null;
+}
+
+// ----------------------------- conferência com a carteira -----------------------------
+
+export const EXCECOES = ["evento_corporativo", "conversao_classe", "urgencia", "erro_de_dado", "outro"] as const;
+export type Excecao = (typeof EXCECOES)[number];
+export const EXCECAO_LABELS: Record<Excecao, string> = {
+  evento_corporativo: "Evento corporativo (bonificação, conversão, incorporação)",
+  conversao_classe: "Migração entre classes",
+  urgencia: "Ordem urgente fora do rito",
+  erro_de_dado: "Erro de dado (não houve negócio)",
+  outro: "Outro",
+};
+
+export const SITUACOES_MOVIMENTO = [
+  "fora_da_esteira",
+  "antes_da_aprovacao",
+  "casada",
+  "vinculada",
+  "excecao",
+  "isenta_caixa",
+] as const;
+export type SituacaoMovimento = (typeof SITUACOES_MOVIMENTO)[number];
+
+export const SITUACAO_MOVIMENTO_LABELS: Record<SituacaoMovimento, string> = {
+  fora_da_esteira: "Fora da esteira",
+  antes_da_aprovacao: "Executada antes da aprovação",
+  casada: "Casada (sugestão)",
+  vinculada: "Vinculada",
+  excecao: "Exceção justificada",
+  isenta_caixa: "Gestão de caixa (isenta)",
+};
+
+/** As que pedem ação de alguém. */
+export const SITUACOES_ALERTA: SituacaoMovimento[] = ["fora_da_esteira", "antes_da_aprovacao"];
+
+export interface MovimentoEsteira {
+  fund_cnpj: string;
+  fund_name: string;
+  class_key: string;
+  asset_key: string;
+  asset_label: string;
+  trade_date: string;
+  quantity_delta: number;
+  /** quantidade × PU (informado, senão o do dia); null sem PU. */
+  valor: number | null;
+  side: Lado;
+  situacao: SituacaoMovimento;
+  operation_id: string | null;
+  operation_label: string | null;
+  excecao: Excecao | null;
+  justificativa: string | null;
+  /** Por que a situação é essa, em uma frase. */
+  motivo: string;
+}
+
+export interface EsteiraConfigRow {
+  fund_cnpj: string;
+  alcada_pct: number;
+  inicio: string;
+  ativos_caixa: string[];
+}
+
+export interface ConferenciaCarteira {
+  config: EsteiraConfigRow[];
+  movimentos: MovimentoEsteira[];
+  /** Quantos movimentos pedem ação, por fundo. */
+  alertas_por_fundo: Record<string, number>;
+}
+
+// ----------------------------- schemas -----------------------------
+
+const SEGMENTOS = ["credito_privado", "titulos_publicos", "fundos", "renda_variavel", "imoveis", "caixa"] as const;
+const zNumPos = z.number().finite().positive("deve ser maior que zero");
+const zNumOpt = z.number().finite().nullish().transform((v) => v ?? null);
+
+export const novaOperacaoSchema = z.object({
+  fund_cnpj: zCnpj,
+  class_key: z.string().trim().max(60).default(""),
+  side: z.enum(LADOS),
+  segment: z.enum(SEGMENTOS),
+  description: zText(200),
+  asset_key: zTextOpt(200),
+  issuer: zTextOpt(200),
+  indexador: zTextOpt(40),
+  value: zNumPos,
+  quantity: zNumOpt,
+  rate: zNumOpt,
+  maturity: zIsoDate.nullish().transform((v) => v ?? null),
+  tese: zText(4000),
+  /** Compra de crédito privado exige análise. Vem marcado para o segmento de crédito; FIDC se marca à mão. */
+  credito_privado: z.boolean(),
+});
+export type NovaOperacaoInput = z.input<typeof novaOperacaoSchema>;
+
+/** Etapas registradas à mão (o pré-trade roda pela própria action, e a solicitação nasce com a operação). */
+export const registrarEtapaSchema = z.discriminatedUnion("etapa", [
+  z.object({
+    etapa: z.literal("analise"),
+    operation_id: zUuid,
+    resultado: z.enum(RESULTADOS),
+    parecer: zText(4000),
+  }),
+  z.object({
+    etapa: z.literal("aprovacao"),
+    operation_id: zUuid,
+    resultado: z.enum(RESULTADOS),
+    parecer: zText(4000),
+    /** Obrigatória acima da alçada: a ata do comitê que aprovou. */
+    ata_id: zUuid.nullish().transform((v) => v ?? null),
+  }),
+  z.object({
+    etapa: z.literal("ordem"),
+    operation_id: zUuid,
+    resultado: z.enum(RESULTADOS),
+    parecer: zTextOpt(2000),
+    data: zIsoDate,
+    quantidade: zNumOpt,
+    preco: zNumOpt,
+    contraparte: zTextOpt(200),
+  }),
+  z.object({
+    etapa: z.literal("conferencia"),
+    operation_id: zUuid,
+    resultado: z.enum(RESULTADOS),
+    parecer: zTextOpt(2000),
+    /** As movimentações da carteira que executaram a operação. */
+    movimentos: z
+      .array(z.object({ class_key: z.string().max(60), asset_key: zText(200), trade_date: zIsoDate }))
+      .max(50),
+  }),
+]);
+export type RegistrarEtapaInput = z.input<typeof registrarEtapaSchema>;
+
+export const esteiraConfigSchema = z.object({
+  fund_cnpj: zCnpj,
+  alcada_pct: z.number().finite().min(0).max(100),
+  inicio: zIsoDate,
+  ativos_caixa: z.array(zText(200)).max(100).transform((v) => [...new Set(v)]),
+});
+export type EsteiraConfigInput = z.input<typeof esteiraConfigSchema>;
+
+const zChaveMovimento = {
+  fund_cnpj: zCnpj,
+  class_key: z.string().trim().max(60),
+  asset_key: zText(200),
+  trade_date: zIsoDate,
+};
+
+export const vinculoSchema = z.union([
+  z.object({ ...zChaveMovimento, operation_id: zUuid }),
+  z.object({ ...zChaveMovimento, excecao: z.enum(EXCECOES), justificativa: zText(2000) }),
+]);
+export type VinculoInput = z.input<typeof vinculoSchema>;

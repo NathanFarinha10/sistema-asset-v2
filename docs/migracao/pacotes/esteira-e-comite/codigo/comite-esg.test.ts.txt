@@ -1,0 +1,116 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { ESG_PILLARS, ESG_PILLAR_KEYS, zEsgReviews, type EsgReview } from "@/lib/comite-types";
+import { normalizeEsg, esgSummary, esgPendenteNaAprovacao, esgLabel } from "@/lib/comite-helpers";
+
+const analisado = (pillar: EsgReview["pillar"], evidencia: string | null = null): EsgReview => ({
+  pillar,
+  analisado: true,
+  evidencia,
+});
+
+describe("adequação ESG — normalização", () => {
+  test("ata antiga (sem a seção) vira os três pilares em branco", () => {
+    const r = normalizeEsg(null);
+    assert.equal(r.length, 3);
+    assert.deepEqual(r.map((x) => x.pillar), ESG_PILLAR_KEYS);
+    assert.ok(r.every((x) => !x.analisado && x.evidencia === null));
+  });
+
+  test("lixo no JSON não derruba a leitura da ata", () => {
+    for (const entrada of [undefined, 42, "texto", {}, [null, 7, { pillar: "marte" }]]) {
+      const r = normalizeEsg(entrada);
+      assert.equal(r.length, 3, `entrada ${JSON.stringify(entrada)}`);
+      assert.ok(r.every((x) => x.analisado === false));
+    }
+  });
+
+  test("respeita a ordem do modelo mesmo se o JSON vier embaralhado", () => {
+    const r = normalizeEsg([analisado("governanca"), analisado("ambiental")]);
+    assert.deepEqual(r.map((x) => x.pillar), ESG_PILLAR_KEYS);
+    assert.deepEqual(r.map((x) => x.analisado), [true, false, true]);
+  });
+
+  test("evidência em branco vira null, e a preenchida é preservada sem espaços", () => {
+    const r = normalizeEsg([
+      { pillar: "ambiental", analisado: true, evidencia: "   " },
+      { pillar: "social", analisado: false, evidencia: "  NRs auditadas em 2026-08  " },
+    ]);
+    assert.equal(r[0].evidencia, null);
+    assert.equal(r[1].evidencia, "NRs auditadas em 2026-08");
+  });
+
+  test("pilar repetido não duplica linha — vale o último", () => {
+    const r = normalizeEsg([
+      { pillar: "social", analisado: false, evidencia: null },
+      { pillar: "social", analisado: true, evidencia: "auditoria ok" },
+    ]);
+    assert.equal(r.length, 3);
+    assert.equal(r[1].analisado, true);
+  });
+
+  test("valor não booleano em `analisado` não conta como analisado", () => {
+    const r = normalizeEsg([{ pillar: "ambiental", analisado: "sim" as unknown as boolean, evidencia: null }]);
+    assert.equal(r[0].analisado, false);
+  });
+});
+
+describe("adequação ESG — resumo e aviso", () => {
+  test("conta os pilares analisados", () => {
+    const s = esgSummary(normalizeEsg([analisado("ambiental"), analisado("social")]));
+    assert.equal(s.analisados, 2);
+    assert.equal(s.total, ESG_PILLARS.length);
+    assert.equal(s.completo, false);
+    assert.deepEqual(s.pendentes, ["governanca"]);
+  });
+
+  test("completo quando os três estão marcados", () => {
+    const s = esgSummary(normalizeEsg(ESG_PILLAR_KEYS.map((k) => analisado(k))));
+    assert.equal(s.completo, true);
+    assert.deepEqual(s.pendentes, []);
+    assert.equal(esgLabel(normalizeEsg(ESG_PILLAR_KEYS.map((k) => analisado(k)))), "3/3");
+  });
+
+  test("vazio distingue 'ninguém tocou' de 'analisou e não marcou'", () => {
+    assert.equal(esgSummary(normalizeEsg([])).vazio, true);
+    const comNota = normalizeEsg([{ pillar: "ambiental", analisado: false, evidencia: "aguardando LI" }]);
+    assert.equal(esgSummary(comNota).vazio, false, "há registro, ainda que sem aceite");
+  });
+
+  test("aprovar sem fechar os três pilares gera aviso", () => {
+    const parcial = normalizeEsg([analisado("ambiental")]);
+    assert.equal(esgPendenteNaAprovacao("aprovado", parcial), true);
+    assert.equal(esgPendenteNaAprovacao("aprovado_ressalvas", parcial), true);
+  });
+
+  test("reprovar ou deixar pendente não exige ESG completo", () => {
+    const parcial = normalizeEsg([analisado("ambiental")]);
+    assert.equal(esgPendenteNaAprovacao("reprovado", parcial), false);
+    assert.equal(esgPendenteNaAprovacao("pendente", parcial), false);
+  });
+
+  test("aprovar com os três analisados não gera aviso", () => {
+    const completo = normalizeEsg(ESG_PILLAR_KEYS.map((k) => analisado(k)));
+    assert.equal(esgPendenteNaAprovacao("aprovado", completo), false);
+  });
+});
+
+describe("adequação ESG — validação na borda", () => {
+  test("aceita o payload que a tela manda", () => {
+    const payload = normalizeEsg([analisado("ambiental", "LP e LI conferidas")]);
+    assert.doesNotThrow(() => zEsgReviews.parse(payload));
+  });
+
+  test("rejeita pilar inventado e evidência gigante", () => {
+    assert.equal(zEsgReviews.safeParse([{ pillar: "clima", analisado: true }]).success, false);
+    assert.equal(
+      zEsgReviews.safeParse([{ pillar: "social", analisado: true, evidencia: "x".repeat(2001) }]).success,
+      false,
+    );
+  });
+
+  test("o catálogo de pilares bate com o modelo da ata", () => {
+    assert.deepEqual(ESG_PILLAR_KEYS, ["ambiental", "social", "governanca"]);
+    assert.ok(ESG_PILLARS.every((p) => p.factor_title && p.factor && p.mitigation));
+  });
+});

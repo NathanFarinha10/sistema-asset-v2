@@ -1,0 +1,339 @@
+/**
+ * Regras puras da esteira de operações. Sem banco: é o que os testes cobrem.
+ *
+ * Duas perguntas, duas funções:
+ * - **onde está esta operação?** — `situacaoDaOperacao`, a partir das etapas
+ *   registradas; `validarRegistro` diz se uma etapa pode ser registrada agora.
+ * - **esta movimentação da carteira passou pela esteira?** —
+ *   `classificarMovimentos`, a partir das operações, dos vínculos e da
+ *   configuração do fundo.
+ */
+
+import { similaridade } from "@/lib/pretrade-helpers";
+import type { TaskCategory, TeamArea } from "@/lib/tarefas-types";
+import {
+  ETAPAS,
+  ETAPA_AREA,
+  ETAPA_CATEGORIA,
+  ETAPA_DESCRICAO,
+  ETAPA_LABELS,
+  ETAPA_PRAZO_DIAS,
+  LADO_LABELS,
+  RESULTADO_LABELS,
+  JANELA_EXECUCAO_DIAS,
+  type Etapa,
+  type EtapaRegistro,
+  type EtapaSituacao,
+  type Excecao,
+  type Lado,
+  type MovimentoEsteira,
+  type Resultado,
+  type SituacaoOperacao,
+  type StatusOperacao,
+} from "@/lib/esteira-types";
+
+// ----------------------------- a operação -----------------------------
+
+/** Compra de crédito privado passa pela análise; o resto vai direto ao pré-trade. */
+export function etapasExigidas(side: Lado, creditoPrivado: boolean): Etapa[] {
+  return ETAPAS.filter((e) => e !== "analise" || (side === "compra" && creditoPrivado));
+}
+
+/**
+ * Vai ao comitê quando passa da alçada (% do PL). Sem PL conhecido, vai: na
+ * dúvida, a instância maior decide.
+ */
+export function exigeComite(value: number, pl: number | null, alcadaPct: number): { exige: boolean; pct: number | null } {
+  if (pl == null || pl <= 0) return { exige: true, pct: null };
+  const pct = (value / pl) * 100;
+  return { exige: pct > alcadaPct, pct };
+}
+
+const ultimoPorEtapa = (steps: EtapaRegistro[]) => {
+  const m = new Map<Etapa, EtapaRegistro>();
+  for (const s of [...steps].sort((a, b) => a.created_at.localeCompare(b.created_at))) m.set(s.etapa, s);
+  return m;
+};
+
+/** Feita = registrada com resultado que deixa seguir (positivo ou com ressalvas). */
+const feita = (r: EtapaRegistro | null | undefined) => !!r && r.resultado !== "negativo";
+
+export function situacaoDaOperacao(
+  op: { side: Lado; credito_privado: boolean; value: number },
+  steps: EtapaRegistro[],
+  fundo: { pl: number | null; alcada_pct: number },
+): SituacaoOperacao {
+  const exigidas = new Set(etapasExigidas(op.side, op.credito_privado));
+  const ultimos = ultimoPorEtapa(steps);
+  const etapas: EtapaSituacao[] = ETAPAS.map((etapa) => {
+    const registro = ultimos.get(etapa) ?? null;
+    return { etapa, exigida: exigidas.has(etapa), registro, feita: feita(registro) };
+  });
+  const etapa_atual = etapas.find((e) => e.exigida && !e.feita)?.etapa ?? null;
+  const comite = exigeComite(op.value, fundo.pl, fundo.alcada_pct);
+
+  const ressalvas: string[] = [];
+  for (const e of etapas) {
+    if (e.registro?.resultado === "ressalvas") {
+      const rotulo = RESULTADO_LABELS[e.etapa].ressalvas;
+      ressalvas.push(`${ETAPA_LABELS[e.etapa]}: ${rotulo.toLowerCase()}${e.registro.parecer ? ` — ${e.registro.parecer}` : ""}`);
+    }
+  }
+  const sol = ultimos.get("solicitacao");
+  const apr = ultimos.get("aprovacao");
+  if (feita(apr) && sol?.user_id && apr?.user_id === sol.user_id && !apr?.dados?.["ata_id"]) {
+    ressalvas.push("Aprovada pela mesma pessoa que solicitou, sem comitê.");
+  }
+
+  return {
+    etapas,
+    etapa_atual,
+    exige_comite: comite.exige,
+    pct_pl: comite.pct,
+    ressalvas,
+    // Pelo comitê, vale a data da reunião (gravada em `dados`), não a do registro.
+    aprovada_em: feita(apr) ? String(apr!.dados?.["aprovada_em"] ?? apr!.created_at.slice(0, 10)) : null,
+  };
+}
+
+/**
+ * Pode registrar esta etapa agora? A esteira é em ordem: só a etapa atual, ou
+ * refazer a última feita enquanto nada depois dela foi registrado. Devolve o
+ * motivo da recusa, ou null.
+ */
+export function validarRegistro(situacao: SituacaoOperacao, status: StatusOperacao, etapa: Etapa): string | null {
+  if (status !== "em_andamento") return "A operação não está mais em andamento.";
+  const alvo = situacao.etapas.find((e) => e.etapa === etapa)!;
+  if (!alvo.exigida) return "Esta operação não passa por esta etapa.";
+  const idx = ETAPAS.indexOf(etapa);
+  const pendenteAntes = situacao.etapas.find((e, i) => i < idx && e.exigida && !e.feita);
+  if (pendenteAntes) return `Falta a etapa anterior: ${ETAPA_LABELS[pendenteAntes.etapa]}.`;
+  const feitaDepois = situacao.etapas.find((e, i) => i > idx && e.registro);
+  if (feitaDepois) return "Uma etapa posterior já foi registrada; esta não pode mais ser refeita.";
+  return null;
+}
+
+/** O status da operação depois de registrar uma etapa. */
+export function statusDepois(etapa: Etapa, resultado: Resultado, atual: StatusOperacao): StatusOperacao {
+  if (resultado === "negativo" && (etapa === "analise" || etapa === "aprovacao")) return "reprovada";
+  if (resultado === "negativo" && (etapa === "ordem" || etapa === "conferencia")) return "cancelada";
+  if (etapa === "conferencia") return "concluida";
+  return atual;
+}
+
+/**
+ * Resultado do pré-trade a partir da simulação: bloqueante desenquadra; alerta
+ * ou rompimento novo é "com alertas"; o resto enquadra.
+ */
+export function resultadoDoPreTrade(sim: { bloqueantes: number; alertas: number; novos_rompimentos: number }): Resultado {
+  if (sim.bloqueantes > 0) return "negativo";
+  if (sim.alertas > 0 || sim.novos_rompimentos > 0) return "ressalvas";
+  return "positivo";
+}
+
+// ----------------------------- a fila de cada etapa -----------------------------
+
+/** A próxima etapa exigida depois desta; null quando esta é a última. */
+export function proximaEtapa(side: Lado, creditoPrivado: boolean, etapa: Etapa): Etapa | null {
+  const exigidas = etapasExigidas(side, creditoPrivado);
+  return exigidas[exigidas.indexOf(etapa) + 1] ?? null;
+}
+
+/**
+ * A atividade que a etapa abre na fila da área responsável. O título começa
+ * por "Esteira ·" para se reconhecer no quadro; a aprovação que vai ao comitê
+ * sai com prioridade alta — é a que mais trava.
+ */
+export function tarefaDaEtapa(
+  op: { side: Lado; description: string; fund_name: string; value: number },
+  etapa: Exclude<Etapa, "solicitacao">,
+  hoje: string,
+  exigeComite: boolean,
+): { title: string; description: string; category: TaskCategory; priority: "media" | "alta"; area: TeamArea; due_date: string } {
+  const prazo = new Date(`${hoje}T00:00:00Z`);
+  prazo.setUTCDate(prazo.getUTCDate() + ETAPA_PRAZO_DIAS[etapa]);
+  const valor = op.value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  return {
+    title: `Esteira · ${ETAPA_LABELS[etapa]} · ${LADO_LABELS[op.side]} ${op.description} — ${op.fund_name}`,
+    description: `${ETAPA_DESCRICAO[etapa]} Operação de ${valor}.${etapa === "aprovacao" && exigeComite ? " Acima da alçada: precisa da ata do comitê." : ""} Registre a etapa em Trading › Esteira.`,
+    category: ETAPA_CATEGORIA[etapa],
+    priority: etapa === "aprovacao" && exigeComite ? "alta" : "media",
+    area: ETAPA_AREA[etapa],
+    due_date: prazo.toISOString().slice(0, 10),
+  };
+}
+
+/**
+ * O que o registro de uma etapa faz com as atividades da operação:
+ * - etapa feita: conclui a atividade dela e abre a da próxima etapa;
+ * - pré-trade desenquadrado: a atividade continua aberta — é para refazer;
+ * - operação reprovada ou cancelada: conclui a da etapa (o trabalho foi feito,
+ *   com resultado negativo) e cancela qualquer outra aberta.
+ */
+export function desfechoDasTarefas(
+  side: Lado,
+  creditoPrivado: boolean,
+  etapa: Etapa,
+  resultado: Resultado,
+  statusNovo: StatusOperacao,
+): { concluirDaEtapa: boolean; cancelarAbertas: boolean; abrir: Exclude<Etapa, "solicitacao"> | null } {
+  if (statusNovo === "reprovada" || statusNovo === "cancelada") return { concluirDaEtapa: true, cancelarAbertas: true, abrir: null };
+  if (resultado === "negativo") return { concluirDaEtapa: false, cancelarAbertas: false, abrir: null };
+  const proxima = statusNovo === "em_andamento" ? proximaEtapa(side, creditoPrivado, etapa) : null;
+  return { concluirDaEtapa: true, cancelarAbertas: false, abrir: proxima === "solicitacao" ? null : proxima };
+}
+
+// ----------------------------- a carteira -----------------------------
+
+export interface MovimentoCarteira {
+  fund_cnpj: string;
+  fund_name: string;
+  class_key: string;
+  asset_key: string;
+  asset_label: string;
+  trade_date: string;
+  quantity_delta: number;
+  unit_price: number | null;
+}
+
+export interface OperacaoParaCasar {
+  id: string;
+  fund_cnpj: string;
+  side: Lado;
+  description: string;
+  issuer: string | null;
+  asset_key: string | null;
+  status: StatusOperacao;
+  /** Data (AAAA-MM-DD) da aprovação; null enquanto não aprovada. */
+  aprovada_em: string | null;
+}
+
+export interface VinculoMovimento {
+  fund_cnpj: string;
+  class_key: string;
+  asset_key: string;
+  trade_date: string;
+  operation_id: string | null;
+  excecao: Excecao | null;
+  justificativa: string | null;
+}
+
+export const chaveDoMovimento = (m: { fund_cnpj: string; class_key: string; asset_key: string; trade_date: string }) =>
+  `${m.fund_cnpj}|${m.class_key}|${m.asset_key}|${m.trade_date}`;
+
+const MIN_SEMELHANCA = 0.34;
+const dias = (de: string, ate: string) => Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 86_400_000);
+
+/** Compromissada é zeragem de caixa por definição. */
+const ehCompromissada = (label: string) => /compromissada/i.test(label);
+
+/**
+ * Cada movimentação da carteira, a partir do início do controle no fundo, com a
+ * situação dela na esteira:
+ *
+ * - **isenta_caixa**: ativo de gestão de caixa do fundo, ou compromissada;
+ * - **vinculada** / **excecao**: alguém já decidiu (vínculo gravado);
+ * - **casada**: sugestão — mesma direção, ativo igual ou nome parecido, numa
+ *   operação aprovada até 60 dias antes;
+ * - **antes_da_aprovacao**: a operação que casa só foi aprovada depois do negócio,
+ *   ou ainda não foi;
+ * - **fora_da_esteira**: nenhuma operação casa.
+ *
+ * Vínculo a uma operação aprovada depois da data também é "antes da aprovação":
+ * vincular explica o negócio, não apaga a ordem trocada.
+ */
+export function classificarMovimentos(
+  movimentos: MovimentoCarteira[],
+  operacoes: OperacaoParaCasar[],
+  vinculos: VinculoMovimento[],
+  config: Map<string, { inicio: string; ativos_caixa: string[] }>,
+  inicioPadrao: string,
+  rotuloOperacao: (id: string) => string,
+): MovimentoEsteira[] {
+  const porChave = new Map(vinculos.map((v) => [chaveDoMovimento(v), v]));
+  const opPorId = new Map(operacoes.map((o) => [o.id, o]));
+  const out: MovimentoEsteira[] = [];
+
+  for (const m of movimentos) {
+    const cfg = config.get(m.fund_cnpj);
+    if (m.trade_date < (cfg?.inicio ?? inicioPadrao) || m.quantity_delta === 0) continue;
+    const side: Lado = m.quantity_delta > 0 ? "compra" : "venda";
+    const base = {
+      fund_cnpj: m.fund_cnpj,
+      fund_name: m.fund_name,
+      class_key: m.class_key,
+      asset_key: m.asset_key,
+      asset_label: m.asset_label,
+      trade_date: m.trade_date,
+      quantity_delta: m.quantity_delta,
+      valor: m.unit_price != null ? Math.abs(m.quantity_delta) * m.unit_price : null,
+      side,
+      operation_id: null as string | null,
+      operation_label: null as string | null,
+      excecao: null as Excecao | null,
+      justificativa: null as string | null,
+    };
+
+    if (cfg?.ativos_caixa.includes(m.asset_key) || ehCompromissada(m.asset_label)) {
+      out.push({ ...base, situacao: "isenta_caixa", motivo: "Ativo de gestão de caixa do fundo." });
+      continue;
+    }
+
+    const v = porChave.get(chaveDoMovimento(m));
+    if (v?.excecao) {
+      out.push({ ...base, situacao: "excecao", excecao: v.excecao, justificativa: v.justificativa, motivo: "Exceção justificada." });
+      continue;
+    }
+    if (v?.operation_id) {
+      const op = opPorId.get(v.operation_id);
+      const antes = !op?.aprovada_em || op.aprovada_em > m.trade_date;
+      out.push({
+        ...base,
+        operation_id: v.operation_id,
+        operation_label: rotuloOperacao(v.operation_id),
+        situacao: antes ? "antes_da_aprovacao" : "vinculada",
+        motivo: antes
+          ? op?.aprovada_em ? `Vinculada a uma operação aprovada só em ${op.aprovada_em.split("-").reverse().join("/")}.` : "Vinculada a uma operação ainda não aprovada."
+          : "Vinculada à operação que a aprovou.",
+      });
+      continue;
+    }
+
+    // Sugestão automática: mesmo fundo e direção, ativo igual ou nome parecido.
+    const candidatas = operacoes
+      .filter((o) => o.fund_cnpj === m.fund_cnpj && o.side === side && o.status !== "cancelada" && o.status !== "reprovada")
+      .map((o) => ({
+        o,
+        score: o.asset_key && o.asset_key === m.asset_key
+          ? 1
+          : Math.max(similaridade(o.description, m.asset_label), similaridade(o.issuer, m.asset_label)),
+      }))
+      .filter((c) => c.score >= MIN_SEMELHANCA);
+
+    const naJanela = candidatas
+      .filter((c) => c.o.aprovada_em && c.o.aprovada_em <= m.trade_date && dias(c.o.aprovada_em, m.trade_date) <= JANELA_EXECUCAO_DIAS)
+      .sort((a, b) => b.score - a.score || b.o.aprovada_em!.localeCompare(a.o.aprovada_em!));
+    if (naJanela.length) {
+      const o = naJanela[0].o;
+      out.push({ ...base, operation_id: o.id, operation_label: rotuloOperacao(o.id), situacao: "casada", motivo: "Sugestão: confirme na conferência da operação." });
+      continue;
+    }
+    const semAprovacao = candidatas
+      .filter((c) => !c.o.aprovada_em || c.o.aprovada_em > m.trade_date)
+      .sort((a, b) => b.score - a.score)[0];
+    if (semAprovacao) {
+      const o = semAprovacao.o;
+      out.push({
+        ...base,
+        operation_id: o.id,
+        operation_label: rotuloOperacao(o.id),
+        situacao: "antes_da_aprovacao",
+        motivo: o.aprovada_em ? `A operação que casa só foi aprovada em ${o.aprovada_em.split("-").reverse().join("/")}.` : "A operação que casa ainda não foi aprovada.",
+      });
+      continue;
+    }
+    out.push({ ...base, situacao: "fora_da_esteira", motivo: "Nenhuma operação da esteira explica esta movimentação." });
+  }
+
+  return out.sort((a, b) => b.trade_date.localeCompare(a.trade_date) || a.fund_name.localeCompare(b.fund_name, "pt-BR"));
+}

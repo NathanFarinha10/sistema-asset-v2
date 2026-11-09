@@ -1,0 +1,127 @@
+// Trecho de lib/carteiras-helpers.ts: taxa plausível, financeiro da operação e a projeção da carteira usada pelo pré-trade. As métricas de concentração e liquidez (preTradeMetrics por dentro) vêm no pacote de risco. Não compila sozinho.
+
+// ---- lib\carteiras-helpers.ts, linhas 1792-1915
+/** Teto de taxa que ainda faz sentido num papel de carteira (% a.a.). */
+export const TAXA_MAX_PLAUSIVEL = 60;
+
+/** A taxa informada dá para usar numa média, ou é outra coisa disfarçada de taxa? */
+export function taxaPlausivel(taxa: number | null | undefined): boolean {
+  return taxa != null && Number.isFinite(taxa) && taxa >= 0 && taxa <= TAXA_MAX_PLAUSIVEL;
+}
+
+export function preTradeMetrics(
+  positions: PortfolioPositionRow[],
+  pl: number,
+  config: RiskConfig,
+  hoje: Date = new Date(),
+): PreTradeMetrics {
+  const conc = computeConcentration(positions, pl, config);
+  const liq = computeLiquidity(positions, pl, config);
+  const segMap = new Map<PortfolioSegment, number>();
+  for (const p of positions) segMap.set(p.segment, (segMap.get(p.segment) ?? 0) + p.market_value);
+  const by_segment = SEGMENT_ORDER.filter((s) => segMap.has(s)).map((s) => ({
+    segment: s,
+    label: SEGMENT_LABELS[s],
+    value: segMap.get(s)!,
+    pct: pl ? (segMap.get(s)! / pl) * 100 : 0,
+  }));
+
+  const idxMap = new Map<string, number>();
+  for (const p of positions) {
+    const k = p.indexador?.trim();
+    if (k) idxMap.set(k, (idxMap.get(k) ?? 0) + p.market_value);
+  }
+  const by_indexador = [...idxMap.entries()]
+    .map(([indexador, value]) => ({ indexador, value, pct: pl ? (value / pl) * 100 : 0 }))
+    .sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
+
+  return {
+    by_segment,
+    by_indexador,
+    net_worth: pl,
+    cash_pct: pl ? ((segMap.get("caixa") ?? 0) / pl) * 100 : 0,
+    largest_issuer_pct: conc.largest_issuer_pct,
+    top5_pct: conc.top5_pct,
+    liquid_d1_pct: liq.liquid_d1_pct,
+    liquid_d30_pct: liq.liquid_d30_pct,
+    illiquid_pct: liq.illiquid_pct,
+    ...carregoEPrazo(positions, hoje),
+    breaches: conc.breaches,
+  };
+}
+
+/** Financeiro da operação: quantidade × PU quando os dois vieram, senão o valor digitado. */
+export function preTradeValue(t: PreTradeTrade): number {
+  if (t.quantity != null && t.unit_price != null && Number.isFinite(t.quantity) && Number.isFinite(t.unit_price)) {
+    return t.quantity * t.unit_price;
+  }
+  return t.value || 0;
+}
+
+export interface PreTradeProjection {
+  positions: PortfolioPositionRow[];
+  /** Variação do caixa: operações + captação − resgate. */
+  cash_delta: number;
+  /** Variação do PL: só captação e resgate mexem nele. */
+  pl_delta: number;
+  net_worth: number;
+}
+
+/**
+ * Carteira projetada depois das operações e dos fluxos de passivo.
+ *
+ * Comprar troca caixa por ativo (PL constante); captar e resgatar mudam o PL.
+ * Separar as duas coisas é o que permite responder "essa compra me deixa
+ * ilíquido se o resgate vier?", que com PL fixo era impossível de perguntar.
+ */
+export function projectPreTrade(
+  positions: PortfolioPositionRow[],
+  pl: number,
+  trades: PreTradeTrade[],
+  flows: PreTradeFlow[] = [],
+): PreTradeProjection {
+  const projected: PortfolioPositionRow[] = positions.map((p) => ({ ...p }));
+  let cashDelta = 0;
+
+  for (const t of trades) {
+    const valor = preTradeValue(t);
+    const sign = t.side === "comprar" ? 1 : -1;
+    projected.push({
+      asset_class: SEGMENT_TO_ASSETCLASS[t.segment],
+      segment: t.segment,
+      issuer: t.issuer,
+      indexador: t.indexador,
+      description: t.description,
+      due_date: t.maturity ?? null,
+      coupon: t.rate ?? null,
+      quantity: t.quantity ?? null,
+      unit_price: t.unit_price ?? null,
+      market_value: sign * valor,
+    } as unknown as PortfolioPositionRow);
+    cashDelta += sign * -valor;
+  }
+
+  let plDelta = 0;
+  for (const f of flows) {
+    const sinal = f.kind === "captacao" ? 1 : -1;
+    plDelta += sinal * Math.abs(f.value || 0);
+    cashDelta += sinal * Math.abs(f.value || 0);
+  }
+
+  // O caixa é somado à posição que já existe, em vez de virar uma linha
+  // separada: duas linhas de caixa que se anulam inflariam a exposição bruta da
+  // carteira, e é sobre ela que a cobertura do carrego é medida.
+  const iCaixa = projected.findIndex((p) => p.segment === "caixa");
+  if (iCaixa >= 0) {
+    projected[iCaixa] = { ...projected[iCaixa], market_value: projected[iCaixa].market_value + cashDelta };
+  } else {
+    projected.push({
+      asset_class: "caixa",
+      segment: "caixa",
+      description: "Caixa",
+      market_value: cashDelta,
+    } as unknown as PortfolioPositionRow);
+  }
+
+  return { positions: projected, cash_delta: cashDelta, pl_delta: plDelta, net_worth: pl + plDelta };
+}

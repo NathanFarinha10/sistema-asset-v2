@@ -1,0 +1,79 @@
+import {
+  ESG_PILLARS,
+  ESG_PILLAR_KEYS,
+  type CommitteeDecision,
+  type EsgPillar,
+  type EsgReview,
+} from "@/lib/comite-types";
+
+/**
+ * Regras da seção ESG da ata. Tudo puro: recebe o que está gravado no JSON e
+ * devolve o que a tela e o PDF desenham. Nada de Prisma aqui.
+ */
+
+/**
+ * Sempre devolve os três pilares, na ordem do modelo.
+ *
+ * O dado vem de uma coluna JSON, então pode chegar nulo (ata antiga, anterior à
+ * seção ESG), fora de ordem, incompleto ou com um pilar que não existe mais.
+ * Normalizar na leitura evita espalhar `?? []` por tela, PDF e relatório.
+ */
+export function normalizeEsg(raw: unknown): EsgReview[] {
+  const lista = Array.isArray(raw) ? raw : [];
+  const porPilar = new Map<EsgPillar, EsgReview>();
+
+  for (const item of lista) {
+    if (!item || typeof item !== "object") continue;
+    const r = item as Partial<EsgReview>;
+    if (!r.pillar || !ESG_PILLAR_KEYS.includes(r.pillar)) continue;
+    porPilar.set(r.pillar, {
+      pillar: r.pillar,
+      analisado: r.analisado === true,
+      evidencia: typeof r.evidencia === "string" && r.evidencia.trim() ? r.evidencia.trim() : null,
+    });
+  }
+
+  return ESG_PILLARS.map(
+    (p) => porPilar.get(p.key) ?? { pillar: p.key, analisado: false, evidencia: null },
+  );
+}
+
+export interface EsgSummary {
+  analisados: number;
+  total: number;
+  /** Todos os pilares marcados como analisados. */
+  completo: boolean;
+  /** Nenhum pilar tocado — ata que ainda não passou pelo crivo ESG. */
+  vazio: boolean;
+  pendentes: EsgPillar[];
+}
+
+export function esgSummary(esg: EsgReview[]): EsgSummary {
+  const lista = normalizeEsg(esg);
+  const analisados = lista.filter((r) => r.analisado);
+  return {
+    analisados: analisados.length,
+    total: lista.length,
+    completo: analisados.length === lista.length,
+    vazio: analisados.length === 0 && lista.every((r) => !r.evidencia),
+    pendentes: lista.filter((r) => !r.analisado).map((r) => r.pillar),
+  };
+}
+
+/**
+ * A decisão já compromete o fundo? Aprovar — com ou sem ressalvas — sem ter
+ * passado pelos três pilares é o caso que a tela precisa avisar. Reprovar ou
+ * deixar pendente, não: uma operação recusada não exige due diligence ESG.
+ *
+ * É aviso, não trava: quem preside o comitê decide, o sistema registra.
+ */
+export function esgPendenteNaAprovacao(decision: CommitteeDecision, esg: EsgReview[]): boolean {
+  const aprovando = decision === "aprovado" || decision === "aprovado_ressalvas";
+  return aprovando && !esgSummary(esg).completo;
+}
+
+/** Rótulo curto para badge e coluna de lista: "2/3". */
+export function esgLabel(esg: EsgReview[]): string {
+  const s = esgSummary(esg);
+  return `${s.analisados}/${s.total}`;
+}

@@ -1,0 +1,140 @@
+[
+  {
+    "id_sistema_anterior": "e2b10936-4b0c-4dfa-9fd6-befaea166f5c",
+    "fundo_cnpj": "38456508000171",
+    "fundo_nome": "FII HGI ATIV",
+    "classe": "BRHGICCTF009",
+    "lado": "compra",
+    "segmento": "credito_privado",
+    "descricao": "Teste de Ativo",
+    "chave_ativo": null,
+    "emissor": "Teste Emissor",
+    "indexador": "CDI",
+    "financeiro": 2500000,
+    "quantidade": 15,
+    "taxa": 14,
+    "vencimento": "2030-05-09",
+    "tese": "Teste de Ativo para compra",
+    "credito_privado": true,
+    "status": "cancelada",
+    "etapa_atual_recalculada": "solicitacao",
+    "exige_comite_hoje": false,
+    "pct_pl_hoje": 4.982807621544205,
+    "ressalvas": [],
+    "criada_em": "2026-10-27T19:20:03.164Z",
+    "criada_por": "a842d65c-20cf-456c-90a1-e1f9ffa65ccd",
+    "etapas": [
+      {
+        "etapa": "solicitacao",
+        "resultado": "positivo",
+        "parecer": "Teste de Ativo para compra",
+        "dados": {
+          "credito_privado": true
+        },
+        "por": "Nathan Farinha",
+        "em": "2026-10-27T19:20:03.184Z"
+      },
+      {
+        "etapa": "analise",
+        "resultado": "positivo",
+        "parecer": "Teste 1",
+        "dados": null,
+        "por": "Nathan Farinha",
+        "em": "2026-10-27T19:20:17.794Z"
+      },
+      {
+        "etapa": "pretrade",
+        "resultado": "negativo",
+        "parecer": "A operação deixa o caixa em -5.0% do PL — não há dinheiro para liquidá-la. · Maior emissor: 38.7% contra limite interno de 20%. · Top 5 emissores: 71.8% contra limite interno de 60%.",
+        "dados": {
+          "impacto": {
+            "metrics": [
+              {
+                "unit": "pp",
+                "after": -4.9809293223144175,
+                "label": "Caixa",
+                "before": 0.0018782992297868173
+              },
+              {
+                "unit": "pp",
+                "after": 38.70727848423761,
+                "label": "Maior emissor",
+                "before": 38.70727848423761
+              },
+              {
+                "unit": "pp",
+                "after": 71.753665167627,
+                "label": "Top 5 emissores",
+                "before": 68.86374383763277
+              },
+              {
+                "unit": "pp",
+                "after": 62.470368035341096,
+                "label": "Liquidez D+30",
+                "before": 67.45317565688529
+              },
+              {
+                "unit": "pp",
+                "after": 33.86658077523462,
+                "label": "Ativos ilíquidos",
+                "before": 28.883773153690413
+              },
+              {
+                "unit": "%",
+                "after": 14,
+                "label": "Carrego médio",
+                "before": 0
+              },
+              {
+                "unit": "anos",
+                "after": 3.529620991013258,
+                "label": "Prazo médio",
+                "before": 0
+              }
+            ],
+            "base_date": "2026-07-03",
+            "frozen_at": "2026-10-27T19:20:32.614Z",
+            "compliance": [
+              {
+                "name": "Concentração máxima por emissor",
+                "after": 38.70727848423761,
+                "before": 38.70727848423761,
+                "source": "ANBIMA",
+                "ok_after": false,
+                "severity": "alerta",
+                "direction": "max",
+                "limit_pct": 20
+              },
+              {
+                "name": "Concentração máxima por ativo",
+                "after": 38.70727848423761,
+                "before": 38.70727848423761,
+                "source": "Interno",
+                "ok_after": false,
+                "severity": "alerta",
+                "direction": "max",
+                "limit_pct": 20
+              }
+            ],
+            "redemption": null,
+            "net_cash_impact": -2500000,
+            "net_worth_after": 50172516.98,
+            "net_worth_before": 50172516.98
+          },
+          "base_date": "2026-07-03"
+        },
+        "por": "Nathan Farinha",
+        "em": "2026-10-27T19:20:32.659Z"
+      },
+      {
+        "etapa": "solicitacao",
+        "resultado": "negativo",
+        "parecer": "Cancelada",
+        "dados": null,
+        "por": "Nathan Farinha",
+        "em": "2026-10-27T19:27:02.837Z"
+      }
+    ],
+    "atividades": []
+  }
+]

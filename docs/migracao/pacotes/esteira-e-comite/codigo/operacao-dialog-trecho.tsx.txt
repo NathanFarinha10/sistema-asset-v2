@@ -1,0 +1,205 @@
+// Trecho de components/esteira/operacao-dialog.tsx: o formulário de cada etapa (ata obrigatória acima da alçada, candidatas da conferência) e o cancelamento. Não compila sozinho.
+
+// ---- components\esteira\operacao-dialog.tsx, linhas 229-430
+function FormEtapa({ op, etapa }: { op: OperacaoRow; etapa: Etapa }) {
+  const qc = useQueryClient();
+  const [resultado, setResultado] = useState<Resultado>("positivo");
+  const [parecer, setParecer] = useState("");
+  const [ataId, setAtaId] = useState("");
+  const [data, setData] = useState(new Date().toISOString().slice(0, 10));
+  const [quantidade, setQuantidade] = useState(op.quantity != null ? String(op.quantity) : "");
+  const [preco, setPreco] = useState("");
+  const [contraparte, setContraparte] = useState("");
+  const [marcados, setMarcados] = useState<Set<string> | null>(null);
+
+  const { data: atas = [] } = useQuery({
+    queryKey: ["esteira", "atas", op.fund_cnpj],
+    queryFn: () => fetchAtasAprovadas(op.fund_cnpj),
+    enabled: etapa === "aprovacao",
+  });
+  const { data: conf } = useQuery({
+    queryKey: ["esteira", "conferencia", op.fund_cnpj],
+    queryFn: () => fetchConferenciaCarteira(op.fund_cnpj),
+    enabled: etapa === "conferencia",
+  });
+  // Candidatas: mesma direção, sem dono (ou já sugeridas para esta operação), a partir da aprovação.
+  const candidatas = useMemo(
+    () =>
+      (conf?.movimentos ?? []).filter(
+        (m) =>
+          m.side === op.side &&
+          (m.operation_id === op.id || m.situacao === "fora_da_esteira" || (m.situacao === "antes_da_aprovacao" && m.operation_id === op.id)) &&
+          (!op.situacao.aprovada_em || m.trade_date >= op.situacao.aprovada_em),
+      ),
+    [conf, op],
+  );
+  const chave = (m: { class_key: string; asset_key: string; trade_date: string }) => `${m.class_key}|${m.asset_key}|${m.trade_date}`;
+  const selecionados = marcados ?? new Set(candidatas.filter((m) => m.operation_id === op.id).map(chave));
+
+  const n = (s: string) => (s.trim() === "" ? null : Number(s.replace(/\./g, "").replace(",", ".")));
+  // A etapa registrada mexe na fila: a atividade dela conclui e a próxima nasce.
+  const invalidar = () => { qc.invalidateQueries({ queryKey: ["esteira"] }); qc.invalidateQueries({ queryKey: ["tasks"] }); };
+
+  const enviar = useMutation({
+    mutationFn: async () => {
+      const base = { operation_id: op.id, resultado };
+      if (etapa === "pretrade") return rodarPreTradeDaOperacao(op.id).then(() => undefined);
+      if (etapa === "analise") return registrarAnalise({ ...base, etapa, parecer });
+      if (etapa === "aprovacao") return registrarAprovacao({ ...base, etapa, parecer, ata_id: ataId || null });
+      if (etapa === "ordem") return registrarOrdem({ ...base, etapa, parecer, data, quantidade: n(quantidade), preco: n(preco), contraparte });
+      return registrarConferencia({
+        ...base,
+        etapa: "conferencia",
+        parecer,
+        movimentos: candidatas.filter((m) => selecionados.has(chave(m))).map((m) => ({ class_key: m.class_key, asset_key: m.asset_key, trade_date: m.trade_date })),
+      });
+    },
+    onSuccess: () => { toast.success(`${ETAPA_LABELS[etapa]} registrada.`); invalidar(); },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  if (etapa === "pretrade") {
+    return (
+      <div className="mt-3 flex items-center gap-3 flex-wrap">
+        <Button size="sm" onClick={() => enviar.mutate()} disabled={enviar.isPending}>
+          {enviar.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <PlayCircle className="size-3.5" />} Rodar pré-trade
+        </Button>
+        <span className="text-[11px] text-muted-foreground">
+          Simula a operação sobre a carteira de hoje com as regras de enquadramento do fundo e congela o impacto aqui.
+        </span>
+      </div>
+    );
+  }
+
+  const exigeParecer = etapa === "analise" || etapa === "aprovacao";
+  const exigeAta = etapa === "aprovacao" && op.situacao.exige_comite && resultado !== "negativo";
+  const pronto = (!exigeParecer || parecer.trim()) && (!exigeAta || ataId) && (etapa !== "conferencia" || resultado === "negativo" || selecionados.size > 0);
+
+  return (
+    <div className="mt-3 space-y-3 rounded-md bg-muted/30 p-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <Label className="mono-label">Resultado</Label>
+          <Select value={resultado} onValueChange={(v) => setResultado(v as Resultado)}>
+            <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {(["positivo", "ressalvas", "negativo"] as Resultado[]).map((r) => (
+                <SelectItem key={r} value={r}>{RESULTADO_LABELS[etapa][r]}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {etapa === "aprovacao" && op.situacao.exige_comite && (
+          <div>
+            <Label className="mono-label">Ata do comitê</Label>
+            <Select value={ataId} onValueChange={setAtaId}>
+              <SelectTrigger className="mt-1"><SelectValue placeholder={atas.length ? "Escolha a ata" : "Nenhuma ata aprovando"} /></SelectTrigger>
+              <SelectContent>
+                {atas.map((a) => <SelectItem key={a.id} value={a.id}>{dataBr(a.meeting_date)} · {a.title}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+        {etapa === "ordem" && (
+          <>
+            <div>
+              <Label className="mono-label">Data da ordem</Label>
+              <Input type="date" className="mt-1" value={data} onChange={(e) => setData(e.target.value)} />
+            </div>
+            <div>
+              <Label className="mono-label">Quantidade</Label>
+              <Input className="mt-1 tnum" value={quantidade} onChange={(e) => setQuantidade(e.target.value)} />
+            </div>
+            <div>
+              <Label className="mono-label">Preço unitário (R$)</Label>
+              <Input className="mt-1 tnum" value={preco} onChange={(e) => setPreco(e.target.value)} />
+            </div>
+            <div>
+              <Label className="mono-label">Contraparte / corretora</Label>
+              <Input className="mt-1" value={contraparte} onChange={(e) => setContraparte(e.target.value)} />
+            </div>
+          </>
+        )}
+      </div>
+
+      {etapa === "aprovacao" && op.situacao.exige_comite && (
+        <p className="text-[11px] text-muted-foreground">
+          {op.situacao.pct_pl != null ? `${op.situacao.pct_pl.toFixed(2)}% do PL` : "PL desconhecido"} passa da alçada do fundo: a aprovação
+          precisa da ata do comitê, e a data que vale é a da reunião. A ata se registra em Trading › Comitê.
+        </p>
+      )}
+
+      {etapa === "conferencia" && (
+        <div>
+          <div className="mono-label mb-1">Movimentações da carteira</div>
+          {candidatas.length === 0 ? (
+            <p className="text-[11px] text-muted-foreground">
+              Nenhuma movimentação de {op.side} depois da aprovação ainda. A conferência espera o XML (ou a memória) do dia da
+              execução; a janela é de {JANELA_EXECUCAO_DIAS} dias.
+            </p>
+          ) : (
+            <ul className="divide-y divide-border rounded-md border border-border bg-surface">
+              {candidatas.map((m) => (
+                <li key={chave(m)} className="flex items-center gap-3 px-3 py-2 text-sm">
+                  <Checkbox
+                    checked={selecionados.has(chave(m))}
+                    onCheckedChange={(v) => {
+                      const nx = new Set(selecionados);
+                      if (v) nx.add(chave(m)); else nx.delete(chave(m));
+                      setMarcados(nx);
+                    }}
+                  />
+                  <span className="tnum text-muted-foreground w-20">{dataBr(m.trade_date)}</span>
+                  <span className="flex-1 truncate">{m.asset_label}</span>
+                  <span className="tnum text-muted-foreground">{qtd.format(m.quantity_delta)}</span>
+                  <span className="tnum w-32 text-right">{m.valor != null ? formatBRL(m.valor) : "—"}</span>
+                  {m.operation_id === op.id && <Badge variant="outline" className="text-[10px]">sugerida</Badge>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      <div>
+        <Label className="mono-label">{exigeParecer ? "Parecer" : "Observação"}</Label>
+        <Textarea className="mt-1" rows={3} value={parecer} onChange={(e) => setParecer(e.target.value)} />
+      </div>
+      <div className="flex justify-end">
+        <Button size="sm" onClick={() => enviar.mutate()} disabled={!pronto || enviar.isPending}>
+          {enviar.isPending ? "Registrando…" : `Registrar ${ETAPA_LABELS[etapa].toLowerCase()}`}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function Cancelar({ op, onDone }: { op: OperacaoRow; onDone: () => void }) {
+  const qc = useQueryClient();
+  const [aberto, setAberto] = useState(false);
+  const [motivo, setMotivo] = useState("");
+  useResetOnOpen(aberto, () => setMotivo(""));
+  const cancelar = useMutation({
+    mutationFn: () => cancelarOperacao(op.id, motivo),
+    onSuccess: () => {
+      toast.success("Operação cancelada.");
+      qc.invalidateQueries({ queryKey: ["esteira"] });
+      qc.invalidateQueries({ queryKey: ["tasks"] });
+      onDone();
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  if (!aberto) {
+    return (
+      <div className="flex justify-end">
+        <Button size="sm" variant="ghost" onClick={() => setAberto(true)}><Ban className="size-3.5" /> Cancelar operação</Button>
+      </div>
+    );
+  }
+  return (
+    <div className="rounded-md border border-border p-3 space-y-2">
+      <Label className="mono-label">Motivo do cancelamento</Label>
+      <Textarea rows={2} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+      <div className="flex justify-end gap-2">
+        <Button size="sm" variant="ghost" onClick={() => setAberto(false)}>Voltar</Button>
+        <Button size="sm" variant="outline" onClick={() => cancelar.mutate()} disabled={!motivo.trim() || cancelar.isPending}>

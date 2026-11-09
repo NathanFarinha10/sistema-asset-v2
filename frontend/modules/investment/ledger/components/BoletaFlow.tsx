@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Button } from '@/shared/components/ui/Button';
 import { FactList, PanelSection } from '@/shared/components/ui/FactList';
 import { DateInput, Field, Select, TextArea, TextInput } from '@/shared/components/ui/Field';
+import { SearchPicker, type PickerOption } from '@/shared/components/ui/SearchPicker';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
 import { formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
 
@@ -27,7 +28,7 @@ interface Draft {
   kind: Kind;
   tradeDate: string;
   settlementDate: string;
-  instrument: InstrumentOption | null;
+  instrument: PickerOption | null;
   quantity: string;
   price: string;
   costs: string;
@@ -52,102 +53,16 @@ const emptyDraft = (today: string): Draft => ({
 const message = (error: unknown) =>
   error instanceof Error ? error.message : 'Não foi possível lançar a boleta.';
 
-function InstrumentPicker({
-  value,
-  onChange,
-}: {
-  value: InstrumentOption | null;
-  onChange: (value: InstrumentOption | null) => void;
-}) {
-  const [term, setTerm] = useState('');
-  const [state, setState] = useState<
-    | { status: 'idle' }
-    | { status: 'loading' }
-    | { status: 'done'; items: InstrumentOption[] }
-    | { status: 'error'; message: string }
-  >({ status: 'idle' });
-
-  if (value) {
-    const code = value.identificadores.find((i) => i.tipo !== 'rotulo_fonte');
-    return (
-      <div className="flex items-center justify-between gap-2 rounded-lg border border-hairline px-3 py-2">
-        <span className="flex flex-col">
-          <span className="text-body-md text-ink">{value.nome}</span>
-          {code ? <span className="tnum text-caption text-ink-mute">{code.valor}</span> : null}
-        </span>
-        <Button variant="ghost" size="sm" onClick={() => onChange(null)}>
-          Trocar
-        </Button>
-      </div>
-    );
-  }
-
-  const search = async () => {
-    if (term.trim().length < 2) return;
-    setState({ status: 'loading' });
-    try {
-      setState({ status: 'done', items: await searchInstruments(term.trim()) });
-    } catch (error) {
-      setState({ status: 'error', message: message(error) });
-    }
-  };
-
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex gap-2">
-        <TextInput
-          aria-label="Buscar ativo"
-          placeholder="Ticker, ISIN, código CETIP ou nome"
-          value={term}
-          onChange={(event) => setTerm(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              event.preventDefault();
-              void search();
-            }
-          }}
-        />
-        <Button
-          variant="secondary"
-          onClick={() => void search()}
-          disabled={state.status === 'loading'}
-        >
-          Buscar
-        </Button>
-      </div>
-      {state.status === 'error' ? (
-        <p role="alert" className="text-body-md text-destructive">
-          {state.message}
-        </p>
-      ) : null}
-      {state.status === 'done' ? (
-        state.items.length === 0 ? (
-          <p className="text-body-md text-ink-mute">Nenhum ativo do cadastro com esse termo.</p>
-        ) : (
-          <ul className="flex max-h-56 flex-col overflow-y-auto rounded-lg border border-hairline">
-            {state.items.map((item) => (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  className="flex w-full cursor-pointer flex-col px-3 py-2 text-left hover:bg-primary-subdued"
-                  onClick={() => onChange(item)}
-                >
-                  <span className="text-body-md text-ink">{item.nome}</span>
-                  <span className="tnum text-caption text-ink-mute">
-                    {item.identificadores
-                      .filter((i) => i.tipo !== 'rotulo_fonte')
-                      .map((i) => i.valor)
-                      .join(' · ') || item.categoria}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )
-      ) : null}
-    </div>
-  );
-}
+const searchAssets = async (term: string): Promise<PickerOption[]> =>
+  (await searchInstruments(term)).map((item: InstrumentOption) => ({
+    id: item.id,
+    label: item.nome,
+    detail:
+      item.identificadores
+        .filter((i) => i.tipo !== 'rotulo_fonte')
+        .map((i) => i.valor)
+        .join(' · ') || item.categoria,
+  }));
 
 export interface BoletaFlowProps {
   open: boolean;
@@ -279,9 +194,13 @@ export function BoletaFlow({ open, book, today, onClose, onPosted }: BoletaFlowP
         </Field>
         {isTrade ? (
           <Field label="Ativo">
-            <InstrumentPicker
+            <SearchPicker
+              label="Buscar ativo"
+              placeholder="Ticker, ISIN, código CETIP ou nome"
               value={draft.instrument}
               onChange={(instrument) => set({ instrument })}
+              search={searchAssets}
+              emptyMessage="Nenhum ativo do cadastro com esse termo."
             />
           </Field>
         ) : null}
@@ -381,7 +300,7 @@ export function BoletaFlow({ open, book, today, onClose, onPosted }: BoletaFlowP
           <FactList
             items={[
               ['Tipo', BOLETA_KINDS.find((k) => k.id === draft.kind)?.label ?? draft.kind],
-              ['Ativo', isTrade ? (draft.instrument?.nome ?? '—') : 'Cotas do fundo'],
+              ['Ativo', isTrade ? (draft.instrument?.label ?? '—') : 'Cotas do fundo'],
               [
                 'Operação',
                 <span key="o" className="tnum">

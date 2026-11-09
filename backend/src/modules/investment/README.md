@@ -115,3 +115,28 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
 
   A provisão automática e os eventos esperam as decisões pendentes do pacote
   `livro-e-cota-gerencial`.
+
+- `trading`: a esteira de operações e o comitê (pacote `docs/migracao/pacotes/esteira-e-comite.md`;
+  ADR 0012, fase 3), com API em `/investment/trading` e as telas Operação › Trading › Esteira,
+  a página da operação e Operação › Trading › Comitê.
+  - **Motores puros** (`utils/`): `pipeline.ts` (etapas exigidas, alçada, situação, ordem,
+    segregação, status, fila), `committee.ts` (ESG, quórum, item da ata × operação),
+    `pretrade.ts` (projeção, enquadramento pelos modelos CVM/ANBIMA, impacto congelado; versão
+    `1.0.0`) e `basePortfolio.ts` (carteira do administrador → pré-trade).
+  - **Na solicitação** ficam congelados a data-base (carteira mais recente da classe), o PL e a
+    alçada aplicada. O pré-trade roda no servidor sobre essa carteira.
+  - **Aprovação acima da alçada** só com o item de uma ata fechada que nomeia a operação; o
+    item é consumido.
+  - **Conferência** liga as boletas do livro à operação; a boleta anterior à aprovação vira
+    ressalva.
+  - **A fila** de cada etapa é gravada na mesma transação (`shared/database/workQueue.ts`), em
+    dias úteis.
+  - **Ata do sistema anterior** (histórico, não aprova operação nova):
+
+    ```bash
+    npm run trading:load-legacy-minutes -- ../docs/migracao/pacotes/esteira-e-comite/exportacao/atas.json
+    ```
+
+  Ainda não feito: liquidez D+30, ilíquidos e resgate no pré-trade (pacote de risco), regras do
+  regulamento (pacote de enquadramento), o controle "boleta sem operação", o PDF da ata,
+  Ideias, Boletas e rateio e Simulador.

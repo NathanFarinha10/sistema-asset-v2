@@ -45,6 +45,7 @@ model User {
   queueItems         QueueItem[]
   queueEvents        QueueItemEvent[]
   orgMemberships     OrgMembership[]
+  committeeVotes     CommitteeVote[]
 
   @@index([statusId])
 }
@@ -152,6 +153,8 @@ model Instrument {
   unionTargetOf    InstrumentUnionProposal[]
   adminLines       AdminPositionLine[]
   ledgerLegs       LedgerLeg[]
+  tradeOperations  TradeOperation[]
+  committeeItems   CommitteeItem[]
   classifications  InstrumentClassification[]
   deskOverrides    DeskPositionOverride[]
 
@@ -281,18 +284,21 @@ model Fund {
   createdBy String?  @map("created_by")
   createdAt DateTime @default(now()) @map("created_at")
 
-  versions        FundVersion[]
-  identifiers     FundIdentifier[]
-  classes         FundClass[]
-  issuerOf        IssuerVersion[]
-  adminPositions  AdminPosition[]
-  queueItems      QueueItem[]
-  ledgerEntries   LedgerEntry[]
-  ledgerCutoffs   LedgerCutoff[]
-  ledgerValues    LedgerValuation[]
-  deskAssignments DeskFundAssignment[]
-  classifications FundClassification[]
-  deskOverrides   DeskPositionOverride[]
+  versions         FundVersion[]
+  identifiers      FundIdentifier[]
+  classes          FundClass[]
+  issuerOf         IssuerVersion[]
+  adminPositions   AdminPosition[]
+  queueItems       QueueItem[]
+  ledgerEntries    LedgerEntry[]
+  ledgerCutoffs    LedgerCutoff[]
+  ledgerValues     LedgerValuation[]
+  deskAssignments  DeskFundAssignment[]
+  classifications  FundClassification[]
+  deskOverrides    DeskPositionOverride[]
+  tradeOperations  TradeOperation[]
+  approvalLimits   TradeApprovalLimit[]
+  committeeMinutes CommitteeMinute[]
 
   @@map("funds")
 }
@@ -373,6 +379,7 @@ model FundClass {
   ledgerValues        LedgerValuation[]
   deskAssignments     DeskFundAssignment[]
   fundClassifications FundClassification[]
+  tradeOperations     TradeOperation[]
 
   @@unique([fundId, legacyKey])
   @@map("fund_classes")
@@ -602,6 +609,7 @@ model AdminPosition {
   lines      AdminPositionLine[]
   provisions AdminPositionProvision[]
   cutoffs    LedgerCutoff[]
+  tradeBases TradeOperation[]
 
   @@unique([runId, fundIndex])
   @@index([fundCnpj, positionDate, knownTo])
@@ -778,31 +786,32 @@ model QueueItemEvent {
 /// Um lançamento do livro: o fato (boleta, evento, provisão, aplicação, resgate, ajuste,
 /// saldo inicial) e quando o livro passou a saber dele.
 model LedgerEntry {
-  id             String       @id @default(uuid())
-  fundId         String       @map("fund_id")
-  fund           Fund         @relation(fields: [fundId], references: [id], onDelete: Restrict)
-  classId        String       @map("class_id")
-  fundClass      FundClass    @relation(fields: [classId], references: [id], onDelete: Restrict)
+  id             String                 @id @default(uuid())
+  fundId         String                 @map("fund_id")
+  fund           Fund                   @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  classId        String                 @map("class_id")
+  fundClass      FundClass              @relation(fields: [classId], references: [id], onDelete: Restrict)
   /// `LEDGER_KINDS`: saldo_inicial, compra, venda, aplicacao, resgate, provisao, liquidacao,
   /// evento, ajuste, estorno.
   kind           String
   /// Quando valeu (data da operação).
-  tradeDate      DateTime     @map("trade_date") @db.Date
-  settlementDate DateTime?    @map("settlement_date") @db.Date
+  tradeDate      DateTime               @map("trade_date") @db.Date
+  settlementDate DateTime?              @map("settlement_date") @db.Date
   description    String
   /// No estorno, o lançamento que ele anula. Um lançamento é anulado uma vez só.
-  reversesId     String?      @unique @map("reverses_id")
-  reverses       LedgerEntry? @relation("Reversal", fields: [reversesId], references: [id], onDelete: Restrict)
-  reversedBy     LedgerEntry? @relation("Reversal")
+  reversesId     String?                @unique @map("reverses_id")
+  reverses       LedgerEntry?           @relation("Reversal", fields: [reversesId], references: [id], onDelete: Restrict)
+  reversedBy     LedgerEntry?           @relation("Reversal")
+  tradeBooking   TradeOperationBooking?
   /// De onde veio: `boleta`, `evento`, `provisao_automatica`, `reconstrucao`, `ajuste_aprovado`.
   source         String
   /// Saldo inicial vindo da reconstrução do sistema anterior.
-  reconstruction Boolean      @default(false)
+  reconstruction Boolean                @default(false)
   /// O documento ou a carteira de origem (nota de corretagem, boletim, carteira do corte).
-  sourceRef      Json?        @map("source_ref")
+  sourceRef      Json?                  @map("source_ref")
   /// Quando o livro passou a saber (o conhecimento).
-  recordedAt     DateTime     @default(now()) @map("recorded_at")
-  recordedBy     String?      @map("recorded_by")
+  recordedAt     DateTime               @default(now()) @map("recorded_at")
+  recordedBy     String?                @map("recorded_by")
 
   legs            LedgerLeg[]
   openingOfCutoff LedgerCutoff?
@@ -1179,4 +1188,215 @@ model DeskPositionOverride {
   @@index([fundId, instrumentId, endedOn])
   @@index([deskId, endedOn])
   @@map("desk_position_overrides")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Operação › Trading: esteira de operações, alçada e comitê (pacote esteira-e-comite,
+// ADR 0012 fase 3). A trilha só recebe acréscimos; a ata fechada não muda (corrigir é uma
+// versão nova que substitui a anterior); a boleta do livro liga a operação ao negócio.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Uma operação da esteira: compra ou venda de um ativo por uma classe de fundo. Na
+/// solicitação ficam congelados a data-base, o PL dela e a alçada aplicada.
+model TradeOperation {
+  id                String              @id @default(uuid())
+  fundId            String              @map("fund_id")
+  fund              Fund                @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  classId           String              @map("class_id")
+  fundClass         FundClass           @relation(fields: [classId], references: [id], onDelete: Restrict)
+  /// O ativo do cadastro; nulo quando ainda não está cadastrado (CRI novo, por exemplo).
+  instrumentId      String?             @map("instrument_id")
+  instrument        Instrument?         @relation(fields: [instrumentId], references: [id], onDelete: SetNull)
+  /// `compra` ou `venda`.
+  side              String
+  /// Segmento do pré-trade (`credito_privado`, `titulos_publicos`, `fundos`, `renda_variavel`,
+  /// `imoveis`, `caixa`).
+  segment           String
+  /// Compra de crédito privado passa pela análise (marca da solicitação).
+  privateCredit     Boolean             @map("private_credit")
+  assetLabel        String              @map("asset_label")
+  issuerLabel       String?             @map("issuer_label")
+  indexer           String?
+  amount            Decimal             @db.Decimal(30, 10)
+  quantity          Decimal?            @db.Decimal(30, 10)
+  unitPrice         Decimal?            @map("unit_price") @db.Decimal(30, 10)
+  /// Taxa em % a.a.
+  rate              Decimal?            @db.Decimal(20, 8)
+  maturity          DateTime?           @db.Date
+  thesis            String
+  /// A carteira que serviu de base (PL da alçada e pré-trade), congelada na solicitação.
+  basePositionId    String?             @map("base_position_id")
+  basePosition      AdminPosition?      @relation(fields: [basePositionId], references: [id], onDelete: SetNull)
+  baseDate          DateTime?           @map("base_date") @db.Date
+  baseNetAssets     Decimal?            @map("base_net_assets") @db.Decimal(30, 10)
+  /// A alçada aplicada (% do PL) e de onde veio: a linha de `trade_approval_limits` ou nula
+  /// para o padrão de 5%.
+  approvalLimitPct  Decimal             @map("approval_limit_pct") @db.Decimal(9, 4)
+  approvalLimitId   String?             @map("approval_limit_id")
+  approvalLimit     TradeApprovalLimit? @relation(fields: [approvalLimitId], references: [id], onDelete: SetNull)
+  /// O valor em % do PL da data-base; nulo sem PL (e então vai ao comitê).
+  pctOfNetAssets    Decimal?            @map("pct_of_net_assets") @db.Decimal(20, 8)
+  requiresCommittee Boolean             @map("requires_committee")
+  /// O item da ata que aprovou a operação. Um item aprova uma operação só.
+  committeeItemId   String?             @unique @map("committee_item_id")
+  committeeItem     CommitteeItem?      @relation(fields: [committeeItemId], references: [id], onDelete: SetNull)
+  /// `em_andamento`, `concluida`, `reprovada` ou `cancelada`: o resumo da trilha, gravado
+  /// junto com o evento que o muda.
+  status            String              @default("em_andamento")
+  requestedBy       String?             @map("requested_by")
+  requestedAt       DateTime            @default(now()) @map("requested_at")
+  closedAt          DateTime?           @map("closed_at")
+
+  events   TradeOperationEvent[]
+  bookings TradeOperationBooking[]
+
+  @@index([fundId, status])
+  @@index([status, requestedAt])
+  @@map("trade_operations")
+}
+
+/// A trilha da operação: um registro por etapa (refazer acrescenta; vale o mais recente) e o
+/// cancelamento como evento próprio. Nunca se altera nem se apaga.
+model TradeOperationEvent {
+  id              String         @id @default(uuid())
+  operationId     String         @map("operation_id")
+  operation       TradeOperation @relation(fields: [operationId], references: [id], onDelete: Cascade)
+  /// `solicitacao`, `analise`, `pretrade`, `aprovacao`, `ordem`, `conferencia` ou `cancelamento`.
+  kind            String
+  /// `positivo`, `ressalvas` ou `negativo`; nulo no cancelamento.
+  result          String?
+  /// O parecer da etapa ou o motivo do cancelamento.
+  note            String?
+  /// Aprovação: a data que vale (a da reunião, pelo comitê; a do registro, pelo gestor).
+  approvedOn      DateTime?      @map("approved_on") @db.Date
+  committeeItemId String?        @map("committee_item_id")
+  /// Pré-trade: o impacto congelado e a versão do motor que o calculou.
+  impact          Json?
+  engineVersion   String?        @map("engine_version")
+  /// Ordem: data, quantidade, preço e contraparte.
+  orderDate       DateTime?      @map("order_date") @db.Date
+  orderQuantity   Decimal?       @map("order_quantity") @db.Decimal(30, 10)
+  orderPrice      Decimal?       @map("order_price") @db.Decimal(30, 10)
+  counterparty    String?
+  /// O status da operação depois deste evento.
+  statusAfter     String         @map("status_after")
+  recordedBy      String?        @map("recorded_by")
+  recordedAt      DateTime       @default(now()) @map("recorded_at")
+
+  bookings TradeOperationBooking[]
+
+  @@index([operationId, recordedAt])
+  @@map("trade_operation_events")
+}
+
+/// A boleta do livro que executou a operação, ligada na conferência. Uma boleta explica uma
+/// operação só.
+model TradeOperationBooking {
+  id            String              @id @default(uuid())
+  operationId   String              @map("operation_id")
+  operation     TradeOperation      @relation(fields: [operationId], references: [id], onDelete: Cascade)
+  eventId       String              @map("event_id")
+  event         TradeOperationEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  ledgerEntryId String              @unique @map("ledger_entry_id")
+  ledgerEntry   LedgerEntry         @relation(fields: [ledgerEntryId], references: [id], onDelete: Restrict)
+  linkedBy      String?             @map("linked_by")
+  linkedAt      DateTime            @default(now()) @map("linked_at")
+
+  @@index([operationId])
+  @@map("trade_operation_bookings")
+}
+
+/// A alçada de um fundo (% do PL acima do qual a aprovação exige o comitê), a partir de uma
+/// data. Só recebe acréscimos: vale a linha mais recente com início até o dia. Sem linha, 5%.
+model TradeApprovalLimit {
+  id         String   @id @default(uuid())
+  fundId     String   @map("fund_id")
+  fund       Fund     @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  limitPct   Decimal  @map("limit_pct") @db.Decimal(9, 4)
+  validFrom  DateTime @map("valid_from") @db.Date
+  reason     String
+  recordedBy String?  @map("recorded_by")
+  recordedAt DateTime @default(now()) @map("recorded_at")
+
+  operations TradeOperation[]
+
+  @@index([fundId, validFrom])
+  @@map("trade_approval_limits")
+}
+
+/// A ata do comitê de investimentos. Rascunho se edita; fechada não muda; corrigir é uma
+/// versão nova (`supersedesId`) que deixa a anterior como `substituida`.
+model CommitteeMinute {
+  id            String           @id @default(uuid())
+  fundId        String           @map("fund_id")
+  fund          Fund             @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  meetingDate   DateTime         @map("meeting_date") @db.Date
+  title         String
+  agenda        String?
+  /// `rascunho`, `fechada` ou `substituida`.
+  status        String           @default("rascunho")
+  /// Na ata fechada: `aprovado`, `aprovado_ressalvas` ou `reprovado`.
+  decision      String?
+  conditions    String?
+  notes         String?
+  /// Os três pilares do modelo de ata da Highpar, cada um com avaliação e evidência.
+  esg           Json
+  /// O impacto congelado (simulação no servidor), com a versão do motor e a data-base.
+  impact        Json?
+  engineVersion String?          @map("engine_version")
+  version       Int              @default(1)
+  supersedesId  String?          @unique @map("supersedes_id")
+  supersedes    CommitteeMinute? @relation("MinuteSupersedes", fields: [supersedesId], references: [id], onDelete: Restrict)
+  supersededBy  CommitteeMinute? @relation("MinuteSupersedes")
+  /// Ata do sistema anterior: histórico, sem quórum registrado, não aprova operação nova.
+  legacy        Boolean          @default(false)
+  legacyRef     Json?            @map("legacy_ref")
+  createdBy     String?          @map("created_by")
+  createdAt     DateTime         @default(now()) @map("created_at")
+  closedBy      String?          @map("closed_by")
+  closedAt      DateTime?        @map("closed_at")
+
+  items CommitteeItem[]
+  votes CommitteeVote[]
+
+  @@index([fundId, meetingDate])
+  @@index([status])
+  @@map("committee_minutes")
+}
+
+/// Uma operação que a ata aprova (ou reprova): ativo, sentido e valor máximo.
+model CommitteeItem {
+  id           String          @id @default(uuid())
+  minuteId     String          @map("minute_id")
+  minute       CommitteeMinute @relation(fields: [minuteId], references: [id], onDelete: Cascade)
+  side         String
+  instrumentId String?         @map("instrument_id")
+  instrument   Instrument?     @relation(fields: [instrumentId], references: [id], onDelete: SetNull)
+  assetLabel   String          @map("asset_label")
+  maxAmount    Decimal         @map("max_amount") @db.Decimal(30, 10)
+  notes        String?
+  sortOrder    Int             @default(0) @map("sort_order")
+
+  operation TradeOperation?
+
+  @@index([minuteId])
+  @@map("committee_items")
+}
+
+/// Quem participou da reunião, em que papel e como votou.
+model CommitteeVote {
+  id       String          @id @default(uuid())
+  minuteId String          @map("minute_id")
+  minute   CommitteeMinute @relation(fields: [minuteId], references: [id], onDelete: Cascade)
+  userId   String          @map("user_id")
+  user     User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  /// O papel em que a pessoa vota (`Diretor de risco e compliance`, `Diretor de gestão`,
+  /// `Gestor de portfólio` ou `Convidado`).
+  role     String
+  /// `favoravel`, `contrario` ou `abstencao`.
+  vote     String
+  note     String?
+
+  @@unique([minuteId, userId])
+  @@map("committee_votes")
 }

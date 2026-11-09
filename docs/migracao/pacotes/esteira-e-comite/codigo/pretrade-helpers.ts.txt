@@ -1,0 +1,446 @@
+import {
+  liquidableWithin,
+  preTradeMetrics,
+  preTradeValue,
+  projectPreTrade,
+  taxaPlausivel,
+  SEGMENT_LABELS,
+  TAXA_MAX_PLAUSIVEL,
+} from "@/lib/carteiras-helpers";
+import type { PortfolioPositionRow, PreTradeFlow, PreTradeTrade, RiskConfig } from "@/lib/carteiras-types";
+import { evaluateRules, type EnquadramentoPosition } from "@/lib/compliance-helpers";
+import type { ComplianceRule, EnquadramentoCheck } from "@/lib/compliance-types";
+import type { MovimentacaoRow } from "@/lib/asset-trades-helpers";
+import { SOURCE_LABELS } from "@/lib/compliance-types";
+import type {
+  ExecutionMatch,
+  ExecutionReport,
+  ExecutionStatus,
+  FrozenCheck,
+  FrozenMetric,
+  PreTradeAlert,
+  PreTradeImpact,
+  PreTradeRedemption,
+  PreTradeSimulation,
+} from "@/lib/pretrade-types";
+
+/**
+ * Motor do pré-trading. Puro: recebe carteira, regras e o que o analista
+ * desenhou, e devolve o que o comitê precisa ver. Sem Prisma, sem sessão.
+ */
+
+const toEnquadramento = (p: PortfolioPositionRow): EnquadramentoPosition => ({
+  segment: p.segment,
+  issuer: p.issuer,
+  indexador: p.indexador,
+  market_value: p.market_value,
+  description: p.description,
+});
+
+/** Chave estável de uma regra, para casar a mesma regra antes e depois. */
+const ruleKey = (c: EnquadramentoCheck) => `${c.id}|${c.kind}|${c.target ?? ""}`;
+
+export interface SimulateInput {
+  positions: PortfolioPositionRow[];
+  net_worth: number;
+  config: RiskConfig;
+  /** Templates CVM/ANBIMA + regras do regulamento do fundo. */
+  rules: ComplianceRule[];
+  trades: PreTradeTrade[];
+  flows: PreTradeFlow[];
+  /** Injetável para o teste não depender do dia em que roda. */
+  hoje?: Date;
+}
+
+/**
+ * Resgate simulado × liquidez projetada.
+ *
+ * Usa o maior entre o resgate que o analista pediu e o resgate de stress da
+ * configuração: pedir um resgate menor que o stress não pode fazer o fundo
+ * parecer mais seguro do que ele é.
+ */
+function simulateRedemption(
+  /**
+   * Carteira projetada **sem** a saída de caixa do resgate: a pergunta é quanto
+   * sobra para pagá-lo, e descontá-lo antes seria contar a mesma saída duas
+   * vezes. As compras e as captações entram normalmente — elas acontecem antes.
+   */
+  projected: PortfolioPositionRow[],
+  plAfter: number,
+  config: RiskConfig,
+  flows: PreTradeFlow[],
+): PreTradeRedemption {
+  const settlement = config.cotizacao_days + config.liquidacao_days;
+  const requested = flows.filter((f) => f.kind === "resgate").reduce((s, f) => s + Math.abs(f.value || 0), 0);
+  const stress_amount = (config.stress_redemption_pct / 100) * Math.max(plAfter, 0);
+
+  if (!config.open_ended && requested === 0) {
+    return {
+      applicable: false,
+      settlement_days: settlement,
+      requested: 0,
+      stress_amount,
+      liquidity_available: 0,
+      coverage_ratio: 0,
+      ok: true,
+      note: "Fundo fechado — sem risco de resgate.",
+    };
+  }
+
+  // O prazo que vale é o do regulamento; um resgate pedido para D+0 não ganha
+  // mais prazo só porque o regulamento é longo, então fica o menor deles.
+  const prazoPedido = flows
+    .filter((f) => f.kind === "resgate")
+    .reduce((min, f) => Math.min(min, f.settlement_days), Number.POSITIVE_INFINITY);
+  const prazo = Number.isFinite(prazoPedido) ? Math.min(prazoPedido, settlement) : settlement;
+
+  const liquidity_available = liquidableWithin(projected, config, prazo);
+  const exigido = Math.max(requested, config.open_ended ? stress_amount : 0);
+  const coverage_ratio = exigido > 0 ? liquidity_available / exigido : 99;
+
+  return {
+    applicable: true,
+    settlement_days: prazo,
+    requested,
+    stress_amount,
+    liquidity_available,
+    coverage_ratio,
+    ok: coverage_ratio >= 1,
+    note:
+      requested > 0
+        ? `Cobertura medida em D+${prazo} contra o maior entre o resgate simulado e o stress de ${config.stress_redemption_pct}% do PL.`
+        : `Resgate de stress de ${config.stress_redemption_pct}% do PL liquidável em D+${prazo}.`,
+  };
+}
+
+function buildAlerts(
+  sim: Omit<PreTradeSimulation, "alerts">,
+  config: RiskConfig,
+  trades: PreTradeTrade[],
+): PreTradeAlert[] {
+  const alerts: PreTradeAlert[] = [];
+
+  for (const c of sim.new_breaches) {
+    alerts.push({
+      id: `breach:${c.id}`,
+      level: c.severity === "bloqueante" ? "bloqueante" : "alerta",
+      message: `${c.name} passa a ${c.actual.toFixed(1)}% (limite ${c.direction === "max" ? "máx." : "mín."} ${c.limit_pct.toFixed(0)}%).`,
+    });
+  }
+  for (const c of sim.cured_breaches) {
+    alerts.push({ id: `cured:${c.id}`, level: "info", message: `${c.name} volta ao enquadramento com esta operação.` });
+  }
+
+  if (sim.after.cash_pct < 0) {
+    alerts.push({
+      id: "caixa_negativo",
+      level: "bloqueante",
+      message: `A operação deixa o caixa em ${sim.after.cash_pct.toFixed(1)}% do PL — não há dinheiro para liquidá-la.`,
+    });
+  }
+  if (!sim.redemption.ok && sim.redemption.applicable) {
+    alerts.push({
+      id: "liquidez_resgate",
+      level: "bloqueante",
+      message: `Liquidez em D+${sim.redemption.settlement_days} cobre ${(sim.redemption.coverage_ratio * 100).toFixed(0)}% do resgate considerado.`,
+    });
+  }
+
+  const limites = sim.after.breaches.filter((b) => !b.ok);
+  for (const b of limites) {
+    alerts.push({
+      id: `risco:${b.id}`,
+      level: "alerta",
+      message: `${b.label}: ${b.actual.toFixed(1)}% contra limite interno de ${b.limit.toFixed(0)}%.`,
+    });
+  }
+
+  const semTaxa = trades.filter((t) => t.side === "comprar" && !taxaPlausivel(t.rate));
+  if (semTaxa.length) {
+    alerts.push({
+      id: "sem_taxa",
+      level: "info",
+      message: `${semTaxa.length} compra(s) sem taxa utilizável (vazia ou acima de ${TAXA_MAX_PLAUSIVEL}% a.a.) — o carrego projetado não as considera.`,
+    });
+  }
+
+  if (sim.after.carrego_coverage_pct < 50) {
+    alerts.push({
+      id: "carrego_pouca_cobertura",
+      level: "info",
+      message: `O carrego médio cobre só ${sim.after.carrego_coverage_pct.toFixed(0)}% da carteira — parte dos papéis não declara taxa utilizável no XML.`,
+    });
+  }
+
+  if (config.open_ended && sim.after.illiquid_pct > sim.before.illiquid_pct + 5) {
+    alerts.push({
+      id: "iliquidez",
+      level: "alerta",
+      message: `Parcela ilíquida sobe ${(sim.after.illiquid_pct - sim.before.illiquid_pct).toFixed(1)}pp num fundo aberto.`,
+    });
+  }
+
+  return alerts;
+}
+
+export function simulatePreTrade(input: SimulateInput): PreTradeSimulation {
+  const { positions, net_worth, config, rules, trades, flows, hoje = new Date() } = input;
+
+  const before = preTradeMetrics(positions, net_worth, config, hoje);
+  const proj = projectPreTrade(positions, net_worth, trades, flows);
+  const after = preTradeMetrics(proj.positions, proj.net_worth, config, hoje);
+
+  const compliance_before = evaluateRules(rules, positions.map(toEnquadramento), net_worth);
+  const compliance_after = evaluateRules(rules, proj.positions.map(toEnquadramento), proj.net_worth);
+
+  const antesPorRegra = new Map(compliance_before.map((c) => [ruleKey(c), c]));
+  const new_breaches = compliance_after.filter((c) => !c.ok && antesPorRegra.get(ruleKey(c))?.ok !== false);
+  const cured_breaches = compliance_after.filter((c) => c.ok && antesPorRegra.get(ruleKey(c))?.ok === false);
+
+  // Base da liquidez: a carteira já com as operações e as captações, mas ainda
+  // com o dinheiro do resgate dentro dela.
+  const projParaResgate = projectPreTrade(
+    positions,
+    net_worth,
+    trades,
+    flows.filter((f) => f.kind === "captacao"),
+  );
+  const redemption = simulateRedemption(projParaResgate.positions, proj.net_worth, config, flows);
+
+  const compras = trades.filter((t) => t.side === "comprar").reduce((s, t) => s + preTradeValue(t), 0);
+  const vendas = trades.filter((t) => t.side === "vender").reduce((s, t) => s + preTradeValue(t), 0);
+
+  const parcial: Omit<PreTradeSimulation, "alerts"> = {
+    before,
+    after,
+    net_cash_impact: proj.cash_delta,
+    net_worth_before: net_worth,
+    net_worth_after: proj.net_worth,
+    financeiro_compras: compras,
+    financeiro_vendas: vendas,
+    compliance_before,
+    compliance_after,
+    new_breaches,
+    cured_breaches,
+    blocking_after: compliance_after.filter((c) => !c.ok && c.severity === "bloqueante").length,
+    redemption,
+  };
+
+  return { ...parcial, alerts: buildAlerts(parcial, config, trades) };
+}
+
+/** A operação pode ir ao comitê sem ressalva? Um bloqueante já responde que não. */
+export function hasBlockingAlert(sim: PreTradeSimulation): boolean {
+  return sim.alerts.some((a) => a.level === "bloqueante");
+}
+
+// ------------------------------------------------- impacto congelado na ata
+
+export function freezeImpact(sim: PreTradeSimulation, baseDate: string | null, agora: Date = new Date()): PreTradeImpact {
+  const metrics: FrozenMetric[] = [
+    { label: "Caixa", before: sim.before.cash_pct, after: sim.after.cash_pct, unit: "pp" },
+    { label: "Maior emissor", before: sim.before.largest_issuer_pct, after: sim.after.largest_issuer_pct, unit: "pp" },
+    { label: "Top 5 emissores", before: sim.before.top5_pct, after: sim.after.top5_pct, unit: "pp" },
+    { label: "Liquidez D+30", before: sim.before.liquid_d30_pct, after: sim.after.liquid_d30_pct, unit: "pp" },
+    { label: "Ativos ilíquidos", before: sim.before.illiquid_pct, after: sim.after.illiquid_pct, unit: "pp" },
+    { label: "Carrego médio", before: sim.before.carrego_pct, after: sim.after.carrego_pct, unit: "%" },
+    { label: "Prazo médio", before: sim.before.prazo_medio_anos, after: sim.after.prazo_medio_anos, unit: "anos" },
+  ];
+
+  const antes = new Map(sim.compliance_before.map((c) => [ruleKey(c), c.actual]));
+  const compliance: FrozenCheck[] = sim.compliance_after.map((c) => ({
+    name: c.name,
+    source: SOURCE_LABELS[c.source] ?? c.source,
+    severity: c.severity,
+    limit_pct: c.limit_pct,
+    direction: c.direction,
+    before: antes.get(ruleKey(c)) ?? c.actual,
+    after: c.actual,
+    ok_after: c.ok,
+  }));
+
+  return {
+    base_date: baseDate,
+    net_worth_before: sim.net_worth_before,
+    net_worth_after: sim.net_worth_after,
+    net_cash_impact: sim.net_cash_impact,
+    metrics,
+    compliance,
+    redemption: sim.redemption.applicable
+      ? {
+          applicable: true,
+          coverage_ratio: sim.redemption.coverage_ratio,
+          ok: sim.redemption.ok,
+          note: sim.redemption.note,
+        }
+      : null,
+    frozen_at: agora.toISOString(),
+  };
+}
+
+/** Lê o JSON da ata com desconfiança: coluna nova, ata antiga, dado de fora. */
+export function normalizeImpact(raw: unknown): PreTradeImpact | null {
+  if (!raw || typeof raw !== "object") return null;
+  const i = raw as Partial<PreTradeImpact>;
+  if (!Array.isArray(i.metrics)) return null;
+  return {
+    base_date: typeof i.base_date === "string" ? i.base_date : null,
+    net_worth_before: Number(i.net_worth_before) || 0,
+    net_worth_after: Number(i.net_worth_after) || 0,
+    net_cash_impact: Number(i.net_cash_impact) || 0,
+    metrics: i.metrics.filter((m) => m && typeof m.label === "string"),
+    compliance: Array.isArray(i.compliance) ? i.compliance.filter((c) => c && typeof c.name === "string") : [],
+    redemption: i.redemption && typeof i.redemption === "object" ? i.redemption : null,
+    frozen_at: typeof i.frozen_at === "string" ? i.frozen_at : "",
+  };
+}
+
+/** Resumo de uma operação para a ata e para a tela. */
+export function describeTrade(t: PreTradeTrade): string {
+  const partes = [
+    t.side === "comprar" ? "Compra" : "Venda",
+    t.description || SEGMENT_LABELS[t.segment],
+    t.issuer ? `— ${t.issuer}` : null,
+  ].filter(Boolean);
+  const extras = [
+    t.quantity != null && t.unit_price != null ? `${t.quantity} × ${t.unit_price}` : null,
+    t.rate != null ? `${t.rate}% a.a.` : null,
+    t.maturity ? `venc. ${t.maturity}` : null,
+  ].filter(Boolean);
+  return extras.length ? `${partes.join(" ")} (${extras.join(", ")})` : partes.join(" ");
+}
+
+// -------------------------------------------------- execução × o que foi aprovado
+
+/** Palavras que não ajudam a reconhecer o ativo numa descrição. */
+const RUIDO = new Set(["de", "da", "do", "das", "dos", "e", "a", "o", "as", "os", "cri", "cra", "cota", "cotas", "serie", "série"]);
+
+function tokens(s: string | null | undefined): Set<string> {
+  return new Set(
+    (s ?? "")
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((t) => t.length > 2 && !RUIDO.has(t)),
+  );
+}
+
+/**
+ * Semelhança de Jaccard entre duas descrições — 0 a 1. Usada também pela
+ * esteira de operações, para casar a operação com a movimentação da carteira.
+ */
+export function similaridade(a: string | null | undefined, b: string | null | undefined): number {
+  const ta = tokens(a);
+  const tb = tokens(b);
+  if (!ta.size || !tb.size) return 0;
+  let inter = 0;
+  for (const t of ta) if (tb.has(t)) inter += 1;
+  return inter / (ta.size + tb.size - inter);
+}
+
+const financeiro = (m: MovimentacaoRow) => Math.abs(m.quantity_delta) * (m.unit_price ?? m.unit_price_ref ?? 0);
+
+export interface MatchOptions {
+  /** Dias corridos após o comitê em que a execução ainda conta. */
+  window_days?: number;
+  /** Diferença de financeiro tolerada antes de marcar divergência. */
+  tolerance_pct?: number;
+  /** Semelhança mínima entre a descrição aprovada e o ativo movimentado. */
+  min_similarity?: number;
+}
+
+/**
+ * Casa o que o comitê aprovou com o que a carteira mostra que foi feito.
+ *
+ * O casamento é por semelhança de descrição e sentido da operação, dentro de
+ * uma janela após a reunião — não existe identificador comum entre a ata (texto
+ * livre digitado pelo analista) e a movimentação (derivada do XML). Por isso o
+ * resultado é uma sugestão auditável, com o movimento apontado, e não um
+ * carimbo automático.
+ */
+export function matchExecution(
+  trades: PreTradeTrade[],
+  movements: MovimentacaoRow[],
+  meetingDate: string,
+  minuteId = "",
+  options: MatchOptions = {},
+): ExecutionReport {
+  const { window_days = 45, tolerance_pct = 5, min_similarity = 0.34 } = options;
+
+  const inicio = Date.parse(`${meetingDate}T00:00:00Z`);
+  const fim = inicio + window_days * 24 * 3600 * 1000;
+  const candidatos = movements.filter((m) => {
+    const d = Date.parse(`${m.trade_date}T00:00:00Z`);
+    return !Number.isNaN(d) && d >= inicio && d <= fim;
+  });
+
+  const usados = new Set<string>();
+  const matches: ExecutionMatch[] = trades.map((t) => {
+    const planned = preTradeValue(t);
+    const sentido = t.side === "comprar" ? 1 : -1;
+
+    const melhor = candidatos
+      .filter((m) => !usados.has(m.id) && Math.sign(m.quantity_delta) === sentido)
+      .map((m) => ({
+        m,
+        score: Math.max(similaridade(t.description, m.asset_label), similaridade(t.issuer, m.asset_label)),
+      }))
+      .filter((c) => c.score >= min_similarity)
+      .sort((a, b) => b.score - a.score)[0];
+
+    if (!melhor) {
+      return {
+        trade_id: t.id,
+        side: t.side,
+        description: t.description,
+        issuer: t.issuer,
+        planned_value: planned,
+        executed_value: null,
+        executed_date: null,
+        executed_quantity: null,
+        executed_unit_price: null,
+        delta_pct: null,
+        status: "nao_localizado" as ExecutionStatus,
+        movement_ids: [],
+      };
+    }
+
+    usados.add(melhor.m.id);
+    const executado = financeiro(melhor.m);
+    const delta_pct = planned ? ((executado - planned) / planned) * 100 : null;
+    const diff = Math.abs(delta_pct ?? 0);
+    const status: ExecutionStatus =
+      executado === 0 ? "divergente" : diff <= tolerance_pct ? "executado" : executado < planned ? "parcial" : "divergente";
+
+    return {
+      trade_id: t.id,
+      side: t.side,
+      description: t.description,
+      issuer: t.issuer,
+      planned_value: planned,
+      executed_value: executado,
+      executed_date: melhor.m.trade_date,
+      executed_quantity: melhor.m.quantity_delta,
+      executed_unit_price: melhor.m.unit_price ?? melhor.m.unit_price_ref,
+      delta_pct,
+      status,
+      movement_ids: [melhor.m.id],
+    };
+  });
+
+  const planned_total = matches.reduce((s, m) => s + m.planned_value, 0);
+  const executed_total = matches.reduce((s, m) => s + (m.executed_value ?? 0), 0);
+
+  return {
+    minute_id: minuteId,
+    meeting_date: meetingDate,
+    window_days,
+    matches,
+    planned_total,
+    executed_total,
+    aderencia_pct: planned_total ? (executed_total / planned_total) * 100 : 0,
+    executed_count: matches.filter((m) => m.status !== "nao_localizado").length,
+    planned_count: matches.length,
+  };
+}

@@ -31,8 +31,17 @@ recebe 403 com `SEM_PERMISSAO`.
 | `sincronizar_pendencias` | Administrador, Operações                                                                                               |
 | `editar_organizacao`     | Administrador, Diretor de gestão                                                                                       |
 | `editar_classificacao`   | Administrador, Diretor de gestão                                                                                       |
+| `esteira_solicitar`      | Administrador, Gestor de portfólio, Analista de investimentos, Diretor de gestão                                       |
+| `esteira_analisar`       | Administrador, Analista de investimentos                                                                               |
+| `esteira_pretrade`       | Administrador, Analista de risco e compliance, Diretor de risco e compliance                                           |
+| `esteira_aprovar`        | Administrador, Gestor de portfólio, Diretor de gestão                                                                  |
+| `esteira_ordem`          | Administrador, Trader                                                                                                  |
+| `esteira_conferir`       | Administrador, Operações                                                                                               |
+| `gerir_comite`           | Administrador, Diretor de gestão, Gestor de portfólio, Diretor de risco e compliance                                   |
+| `definir_alcada`         | Administrador, Diretor de gestão, Diretor de risco e compliance                                                        |
 
-- A matriz foi decidida pelo usuário em 05/11/2026.
+- A matriz foi decidida pelo usuário em 05/11/2026; as capacidades da esteira e do comitê, em
+  09/11/2026 (ADR 0012, fase 3), com a segregação de funções conferida no serviço da esteira.
 - O frontend tem um espelho dela (`modules/management/auth/capabilities.ts`), só para esconder
   botões; quem decide é a API.
 - A tela Gestão › Usuários e acessos mostra a matriz e gerencia pessoas, papéis e áreas. Só o
@@ -65,5 +74,4 @@ A tela Gestão › Organização (`/gestao/organizacao`) e a API `/management/or
 
 - as páginas de trabalho de mesa criada depois da carga (hoje só as cinco primeiras abrem);
 - as filas de Atividades seguindo o organograma (ainda é a lista fixa de
-  `shared/domain/areas.ts`);
-- as capacidades da esteira.
+  `shared/domain/areas.ts`).

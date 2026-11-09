@@ -1,0 +1,140 @@
+import type { Prisma, QueueItemStatus, QueuePriority } from '@prisma/client';
+
+/**
+ * Escrita na fila de Atividades (`queue_items`) por quem gera trabalho dentro de uma
+ * transação própria: a esteira abre e fecha a atividade de cada etapa junto com o registro da
+ * etapa, para a fila nunca mentir sobre onde a operação está (pacote esteira-e-comite, regra
+ * 17). Promovido a `shared/` porque o módulo da fila e a esteira usam a mesma tabela e um
+ * módulo não importa o outro.
+ */
+
+type Tx = Prisma.TransactionClient;
+
+const OPEN: QueueItemStatus[] = ['OPEN', 'IN_PROGRESS', 'WAITING'];
+
+const toJson = (value: unknown): Prisma.InputJsonValue =>
+  JSON.parse(JSON.stringify(value ?? {})) as Prisma.InputJsonValue;
+
+export interface WorkItemDraft {
+  origin: string;
+  kind: string;
+  title: string;
+  description: string;
+  areaSlug: string;
+  priority: QueuePriority;
+  /** AAAA-MM-DD. */
+  dueDate: string;
+  subjectType: string;
+  subjectId: string;
+  subjectLabel: string;
+  fundId: string | null;
+  details: Record<string, unknown>;
+  sourceRef: Record<string, unknown>;
+  /** Chave do trabalho: não abre outro item igual enquanto o primeiro estiver aberto. */
+  dedupeKey: string;
+}
+
+/** Abre um item (com o evento "criado"); se já houver um aberto com a mesma chave, nada faz. */
+export async function openWorkItem(
+  tx: Tx,
+  draft: WorkItemDraft,
+  actorId: string | null,
+  now: Date,
+): Promise<void> {
+  const existing = await tx.queueItem.findUnique({ where: { openDedupeKey: draft.dedupeKey } });
+  if (existing) return;
+  await tx.queueItem.create({
+    data: {
+      origin: draft.origin,
+      kind: draft.kind,
+      title: draft.title,
+      description: draft.description,
+      areaSlug: draft.areaSlug,
+      status: 'OPEN',
+      priority: draft.priority,
+      dueDate: new Date(`${draft.dueDate}T00:00:00.000Z`),
+      queuedAt: now,
+      subjectType: draft.subjectType,
+      subjectId: draft.subjectId,
+      subjectLabel: draft.subjectLabel,
+      fundId: draft.fundId,
+      details: toJson(draft.details),
+      sourceRef: toJson(draft.sourceRef),
+      dedupeKey: draft.dedupeKey,
+      openDedupeKey: draft.dedupeKey,
+      createdBy: actorId,
+      events: { create: { kind: 'criado', toValue: 'OPEN', actorId, at: now } },
+    },
+  });
+}
+
+/**
+ * Fecha os itens abertos de um assunto (de uma origem, e opcionalmente só alguns tipos):
+ * `RESOLVED` quando o trabalho foi feito, `CANCELED` quando deixou de ser preciso. O item
+ * resolvido sem responsável fica com quem fez o trabalho.
+ */
+export async function closeWorkItems(
+  tx: Tx,
+  params: {
+    origin: string;
+    subjectId: string;
+    kinds?: string[];
+    status: 'RESOLVED' | 'CANCELED';
+    comment: string;
+    actorId: string | null;
+    now: Date;
+  },
+): Promise<number> {
+  const items = await tx.queueItem.findMany({
+    where: {
+      origin: params.origin,
+      subjectId: params.subjectId,
+      status: { in: OPEN },
+      ...(params.kinds ? { kind: { in: params.kinds } } : {}),
+    },
+    select: { id: true, status: true, assigneeId: true },
+  });
+  for (const item of items) {
+    await tx.queueItem.update({
+      where: { id: item.id },
+      data: {
+        status: params.status,
+        closedAt: params.now,
+        openDedupeKey: null,
+        ...(params.status === 'RESOLVED' && !item.assigneeId && params.actorId
+          ? { assigneeId: params.actorId }
+          : {}),
+        events: {
+          create: {
+            kind: params.status === 'RESOLVED' ? 'resolvido' : 'cancelado',
+            fromValue: item.status,
+            toValue: params.status,
+            comment: params.comment,
+            actorId: params.actorId,
+            at: params.now,
+          },
+        },
+      },
+    });
+  }
+  return items.length;
+}
+
+/** O item aberto de um assunto (onde a operação está parada e com quem). */
+export async function openWorkItemsOf(tx: Tx, origin: string, subjectIds: string[]) {
+  if (subjectIds.length === 0) return [];
+  return tx.queueItem.findMany({
+    where: { origin, subjectId: { in: subjectIds }, status: { in: OPEN } },
+    select: {
+      id: true,
+      kind: true,
+      subjectId: true,
+      areaSlug: true,
+      status: true,
+      dueDate: true,
+      queuedAt: true,
+      claimedAt: true,
+      assignee: { select: { id: true, name: true } },
+    },
+  });
+}

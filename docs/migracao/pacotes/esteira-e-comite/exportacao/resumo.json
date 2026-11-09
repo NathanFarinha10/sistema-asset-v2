@@ -1,0 +1,41 @@
+{
+  "gerado_em": "2026-11-09T13:18:50.509Z",
+  "inicio_padrao_do_controle": "2026-10-27",
+  "alcada_padrao_pct": 5,
+  "operacoes": 1,
+  "operacoes_por_status": {
+    "cancelada": 1
+  },
+  "operacoes_abertas": 0,
+  "etapas_registradas": 4,
+  "operacoes_na_auditoria_que_nao_existem_mais": [
+    "2b5ec671-691c-4c8e-9f35-de7cdd8d475d",
+    "1b0b0083-843a-4887-ad7f-0426b0d439b1"
+  ],
+  "atas": 1,
+  "atas_por_decisao": {
+    "aprovado": 1
+  },
+  "atas_com_impacto_congelado": 0,
+  "atas_com_esg_completo": 1,
+  "configuracoes_de_alcada": 0,
+  "vinculos": 0,
+  "vinculos_por_tipo": {},
+  "cenarios_pretrade": 0,
+  "usuarios_por_papel": {
+    "admin": 1
+  },
+  "excecoes_de_permissao_da_esteira": 0,
+  "eventos_de_auditoria": {
+    "committee_update": 4,
+    "pretrade_scenario_create": 1,
+    "committee_create": 1,
+    "committee_delete": 1,
+    "pretrade_scenario_delete": 1,
+    "esteira_operacao": 3,
+    "esteira_etapa": 5,
+    "esteira_config": 2,
+    "esteira_excecao": 1,
+    "esteira_cancelar": 2
+  }
+}

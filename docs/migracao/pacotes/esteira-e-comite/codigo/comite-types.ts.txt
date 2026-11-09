@@ -1,0 +1,145 @@
+import { z } from "zod";
+import type { PreTradeFlow, PreTradeTrade } from "@/lib/carteiras-types";
+import type { PreTradeImpact } from "@/lib/pretrade-types";
+
+export type CommitteeDecision = "pendente" | "aprovado" | "aprovado_ressalvas" | "reprovado";
+
+export const DECISION_LABELS: Record<CommitteeDecision, string> = {
+  pendente: "Pendente",
+  aprovado: "Aprovado",
+  aprovado_ressalvas: "Aprovado com ressalvas",
+  reprovado: "Reprovado",
+};
+
+export const OPERATION_TYPES = [
+  "Aquisição de crédito",
+  "Compra de cotas de fundo",
+  "Compra de título público",
+  "Compra de ação/cota listada",
+  "Aquisição imobiliária",
+  "Venda / desinvestimento",
+  "Outro",
+] as const;
+
+// ------------------------------------------- adequação aos princípios ESG
+
+export type EsgPillar = "ambiental" | "social" | "governanca";
+
+export interface EsgPillarSpec {
+  key: EsgPillar;
+  /** Rótulo do pilar como aparece na ata. */
+  label: string;
+  /** Título curto do fator, em negrito na primeira coluna do modelo. */
+  factor_title: string;
+  /** O risco que o comitê precisa olhar. */
+  factor: string;
+  /** Como a gestora mitiga — o que serve de evidência de adequação. */
+  mitigation: string;
+}
+
+/**
+ * Roteiro fixo da análise ESG, transcrito do modelo de ata da Highpar
+ * ("7. Análise de adequação aos princípios ESG"). O texto é o mesmo para toda
+ * operação: o que muda de ata para ata é o aceite de cada pilar e a evidência
+ * registrada pelo comitê.
+ */
+export const ESG_PILLARS: EsgPillarSpec[] = [
+  {
+    key: "ambiental",
+    label: "Ambiental (E)",
+    factor_title: "Regularidade Ambiental e Eficiência",
+    factor: "Risco de embargos por questões de licenciamento ou passivos ambientais nos terrenos do pipeline.",
+    mitigation:
+      "Verificação de licenças (LP, LI, LO) e preferência por ativos com certificações de sustentabilidade ou gestão eficiente de resíduos e água.",
+  },
+  {
+    key: "social",
+    label: "Social (S)",
+    factor_title: "Saúde, Segurança e Direitos Humanos",
+    factor: "Risco de práticas laborais inadequadas em canteiros de obra ou na cadeia de suprimentos.",
+    mitigation:
+      "Auditoria de conformidade com normas de segurança do trabalho (NRs) e verificação de listas restritivas para garantir a ausência de trabalho análogo ao escravo.",
+  },
+  {
+    key: "governanca",
+    label: "Governança (G)",
+    factor_title: "Transparência e Alinhamento",
+    factor: "Avaliação da integridade do gestor/emissor/parceiro e transparência na comunicação de dados.",
+    mitigation:
+      "Análise do histórico do gestor/emissor e conferência dos mecanismos de segregação de funções e gestão de conflitos de interesse.",
+  },
+];
+
+export const ESG_PILLAR_KEYS: EsgPillar[] = ESG_PILLARS.map((p) => p.key);
+
+/** Abertura da seção ESG da ata — vai igual para o PDF. */
+export const ESG_INTRO =
+  "Em observância à Política Socioambiental e de Governança Corporativa da Highpar e à adesão aos princípios do PRI (Principles for Responsible Investment), o Comitê avaliou a operação sob a ótica de riscos e oportunidades socioambientais e de governança.";
+
+/** O que o comitê registrou em um pilar. */
+export interface EsgReview {
+  pillar: EsgPillar;
+  /** A coluna "Analisado" do modelo. */
+  analisado: boolean;
+  /** Evidência específica desta operação (licença conferida, auditoria, etc.). */
+  evidencia: string | null;
+}
+
+export const zEsgReview = z.object({
+  pillar: z.enum(ESG_PILLAR_KEYS),
+  analisado: z.boolean(),
+  evidencia: z.string().trim().max(2000, "máximo de 2000 caracteres").nullish().transform((v) => v || null),
+});
+
+export const zEsgReviews = z.array(zEsgReview).max(ESG_PILLARS.length, "pilar ESG desconhecido");
+
+export interface CommitteeMinuteRow {
+  id: string;
+  fund_cnpj: string | null;
+  fund_name: string;
+  title: string;
+  meeting_date: string; // YYYY-MM-DD
+  operation_type: string;
+  asset_description: string | null;
+  segment: string | null;
+  issuer: string | null;
+  indexador: string | null;
+  amount: number | null;
+  rate: string | null;
+  maturity: string | null;
+  rationale: string | null;
+  decision: CommitteeDecision;
+  conditions: string | null;
+  participants: string | null;
+  notes: string | null;
+  trades: PreTradeTrade[] | null;
+  flows: PreTradeFlow[] | null;
+  esg: EsgReview[];
+  /** Retrato do impacto na carteira no dia da decisão. Null em ata sem simulação. */
+  impact: PreTradeImpact | null;
+  created_at: string;
+}
+
+export interface CommitteeInput {
+  fund_cnpj: string | null;
+  fund_name: string;
+  title: string;
+  meeting_date: string;
+  operation_type: string;
+  asset_description?: string | null;
+  segment?: string | null;
+  issuer?: string | null;
+  indexador?: string | null;
+  amount?: number | null;
+  rate?: string | null;
+  maturity?: string | null;
+  rationale?: string | null;
+  decision: CommitteeDecision;
+  conditions?: string | null;
+  participants?: string | null;
+  notes?: string | null;
+  trades?: PreTradeTrade[] | null;
+  flows?: PreTradeFlow[] | null;
+  esg?: EsgReview[] | null;
+  impact?: PreTradeImpact | null;
+}

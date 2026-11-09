@@ -1,0 +1,66 @@
+// Trecho de lib/usuarios-types.ts: papéis e o padrão das capacidades da esteira, do comitê e do enquadramento. Não compila sozinho.
+
+// ---- lib\usuarios-types.ts, linhas 5-25
+export type Role = "admin" | "gestor" | "analista" | "compliance" | "operacional" | "leitura";
+
+export const ROLE_LABELS: Record<Role, string> = {
+  admin: "Administrador",
+  gestor: "Gestor",
+  analista: "Analista",
+  compliance: "Compliance",
+  operacional: "Operacional / Backoffice",
+  leitura: "Somente leitura",
+};
+
+export const ROLE_DESCRIPTIONS: Record<Role, string> = {
+  admin: "Acesso total, incluindo gestão de usuários.",
+  gestor: "Todas as operações do sistema, exceto gestão de usuários.",
+  analista: "Análises, research, produtos, PE imobiliário e monitoramento.",
+  compliance: "Enquadramento, comitê, risco e passivo.",
+  operacional: "Carteiras, conciliação, cadastro, contábil e ativos reais.",
+  leitura: "Apenas visualização � não grava nada.",
+};
+
+export const ROLES: Role[] = ["admin", "gestor", "analista", "compliance", "operacional", "leitura"];
+
+// ---- lib\usuarios-types.ts, linhas 161-200
+/**
+ * Capacidades que a tela NÃO deixa editar.
+ *
+ * `manage_users` é a chave do cofre: quem a tem edita a própria matriz. Se um
+ * papel comum pudesse recebê-la, bastaria um clique para que alguém se
+ * promovesse a administrador de fato. Continua sendo exclusiva do `admin`.
+ */
+export const LOCKED_CAPABILITIES: Capability[] = ["manage_users"];
+
+export function isLockedCapability(cap: Capability): boolean {
+  return LOCKED_CAPABILITIES.includes(cap);
+}
+
+/** Papéis que possuem cada capacidade. `admin` tem todas, implicitamente. */
+export const PERMISSIONS: Record<Capability, Role[]> = {
+  manage_users: [],
+
+  import_portfolio: ["gestor", "operacional"],
+  delete_portfolio: ["gestor", "operacional"],
+  validate_portfolio: ["gestor", "operacional"],
+  edit_fund_info: ["gestor", "operacional"],
+  // Compliance entra: regulamento e fato relevante são matéria dele.
+  manage_fund_governance: ["gestor", "operacional", "compliance"],
+
+  manage_events: ["gestor", "operacional", "analista", "compliance"],
+  manage_tasks: ["gestor", "operacional", "analista", "compliance"],
+  manage_committee: ["gestor", "compliance"],
+
+  // Segregação de funções: cada etapa tem o seu papel. O gestor cobre todas
+  // porque responde pela gestão; ainda assim, aprovar a própria solicitação
+  // aparece como ressalva na operação.
+  esteira_solicitar: ["gestor", "analista"],
+  esteira_analisar: ["gestor", "analista"],
+  esteira_compliance: ["gestor", "compliance"],
+  esteira_aprovar: ["gestor"],
+  esteira_executar: ["gestor", "operacional"],
+
+  edit_risk_config: ["gestor", "compliance", "analista"],
+  manage_compliance: ["gestor", "compliance"],
+

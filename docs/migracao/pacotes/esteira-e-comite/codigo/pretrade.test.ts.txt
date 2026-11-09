@@ -1,0 +1,467 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { DEFAULT_LIQUIDITY_TIERS, preTradeValue, taxaPlausivel } from "@/lib/carteiras-helpers";
+import type { PortfolioPositionRow, PreTradeFlow, PreTradeTrade, RiskConfig } from "@/lib/carteiras-types";
+import type { ComplianceRule } from "@/lib/compliance-types";
+import type { MovimentacaoRow } from "@/lib/asset-trades-helpers";
+import { simulatePreTrade, freezeImpact, normalizeImpact, matchExecution, hasBlockingAlert } from "@/lib/pretrade-helpers";
+
+const perto = (a: number, b: number, tol = 0.05) => assert.ok(Math.abs(a - b) <= tol, `esperado ~${b}, veio ${a}`);
+
+const HOJE = new Date("2026-09-17T00:00:00Z");
+
+const config: RiskConfig = {
+  open_ended: true,
+  cotizacao_days: 1,
+  liquidacao_days: 29,
+  stress_redemption_pct: 10,
+  liquidity_tiers: DEFAULT_LIQUIDITY_TIERS,
+  single_issuer_limit_pct: 20,
+  top5_limit_pct: 60,
+  min_credit_pct: 0,
+  max_issuer_regulatory_pct: 20,
+  fund_type_limits: [],
+};
+
+const pos = (over: Partial<PortfolioPositionRow>): PortfolioPositionRow =>
+  ({
+    id: over.description ?? "p",
+    snapshot_id: "s",
+    asset_class: "titprivado",
+    segment: "credito_privado",
+    code: null,
+    isin: null,
+    description: "papel",
+    issuer: null,
+    indexador: null,
+    due_date: null,
+    quantity: null,
+    unit_price: null,
+    market_value: 0,
+    operation: "C",
+    notional: 0,
+    provision_pct: null,
+    risk_level: null,
+    coupon: null,
+    pct_index: null,
+    common_name: null,
+    asset_key: over.description ?? "p",
+    edited: false,
+    original_values: null,
+    acquisition_cost: null,
+    raw: {},
+    ...over,
+  }) as PortfolioPositionRow;
+
+/** Carteira de 10 milhões: 6 em crédito, 4 em caixa. */
+const carteira = (): PortfolioPositionRow[] => [
+  pos({ description: "CRI A", issuer: "Alfa", market_value: 6_000_000, coupon: 8, due_date: "2031-09-17", indexador: "IPCA" }),
+  pos({ description: "Caixa", segment: "caixa", asset_class: "caixa", market_value: 4_000_000 }),
+];
+const PL = 10_000_000;
+
+const compra = (over: Partial<PreTradeTrade> = {}): PreTradeTrade => ({
+  id: "t1",
+  side: "comprar",
+  segment: "credito_privado",
+  description: "CRI B",
+  issuer: "Beta",
+  indexador: "IPCA",
+  value: 2_000_000,
+  quantity: null,
+  unit_price: null,
+  rate: null,
+  maturity: null,
+  ...over,
+});
+
+const simular = (trades: PreTradeTrade[], flows: PreTradeFlow[] = [], rules: ComplianceRule[] = []) =>
+  simulatePreTrade({ positions: carteira(), net_worth: PL, config, rules, trades, flows, hoje: HOJE });
+
+describe("pré-trading — financeiro da operação", () => {
+  test("quantidade × PU manda quando os dois vêm preenchidos", () => {
+    assert.equal(preTradeValue(compra({ quantity: 1000, unit_price: 1500, value: 1 })), 1_500_000);
+  });
+
+  test("sem quantidade ou sem PU, vale o financeiro digitado", () => {
+    assert.equal(preTradeValue(compra({ quantity: 1000, unit_price: null, value: 900 })), 900);
+    assert.equal(preTradeValue(compra({ quantity: null, unit_price: 1500, value: 900 })), 900);
+  });
+});
+
+describe("pré-trading — caixa, PL e composição", () => {
+  test("compra troca caixa por ativo sem mexer no PL", () => {
+    const s = simular([compra()]);
+    assert.equal(s.net_worth_before, PL);
+    assert.equal(s.net_worth_after, PL, "compra não cria nem destrói PL");
+    assert.equal(s.net_cash_impact, -2_000_000);
+    perto(s.before.cash_pct, 40);
+    perto(s.after.cash_pct, 20);
+  });
+
+  test("venda devolve caixa", () => {
+    const s = simular([compra({ side: "vender", description: "CRI A", issuer: "Alfa", value: 1_000_000 })]);
+    assert.equal(s.net_cash_impact, 1_000_000);
+    perto(s.after.cash_pct, 50);
+  });
+
+  test("captação aumenta o PL e o caixa", () => {
+    const flows: PreTradeFlow[] = [{ id: "f1", kind: "captacao", label: null, value: 5_000_000, settlement_days: 0 }];
+    const s = simular([], flows);
+    assert.equal(s.net_worth_after, 15_000_000);
+    assert.equal(s.net_cash_impact, 5_000_000);
+    perto(s.after.cash_pct, (9_000_000 / 15_000_000) * 100);
+  });
+
+  test("resgate reduz o PL — o que era 60% do PL vira concentração maior", () => {
+    const flows: PreTradeFlow[] = [{ id: "f1", kind: "resgate", label: null, value: 3_000_000, settlement_days: 30 }];
+    const s = simular([], flows);
+    assert.equal(s.net_worth_after, 7_000_000);
+    perto(s.before.largest_issuer_pct, 60);
+    perto(s.after.largest_issuer_pct, (6_000_000 / 7_000_000) * 100);
+  });
+
+  test("comprar mais do que o caixa deixa o caixa negativo e isso é bloqueante", () => {
+    const s = simular([compra({ value: 6_000_000 })]);
+    assert.ok(s.after.cash_pct < 0, "caixa projetado negativo");
+    assert.ok(hasBlockingAlert(s));
+    assert.ok(s.alerts.some((a) => a.id === "caixa_negativo"));
+  });
+});
+
+describe("pré-trading — carrego e prazo", () => {
+  test("a carteira projetada tem uma única linha de caixa", () => {
+    const s = simular([compra({ value: 1_000_000 })]);
+    const caixa = s.after.by_segment.filter((b) => b.segment === "caixa");
+    assert.equal(caixa.length, 1);
+    perto(caixa[0].value, 3_000_000, 1);
+  });
+
+  test("carrego é média ponderada só dos ativos com taxa, e a cobertura acompanha", () => {
+    const s = simular([]);
+    perto(s.before.carrego_pct, 8, 0.01);
+    // 6M com taxa sobre 10M de exposição bruta.
+    perto(s.before.carrego_coverage_pct, 60, 0.01);
+  });
+
+  test("comprar papel mais caro puxa o carrego para cima", () => {
+    const s = simular([compra({ rate: 12, value: 2_000_000 })]);
+    // 6M a 8% + 2M a 12% = 9%
+    perto(s.after.carrego_pct, 9, 0.01);
+    // Cobertura sobre a exposição bruta: 8M com taxa em 10M de carteira — a
+    // compra trocou caixa por papel, não aumentou a exposição.
+    perto(s.after.carrego_coverage_pct, 80, 0.01);
+  });
+
+  test("cobertura não passa de 100% quando as posições somam mais que o PL", () => {
+    // Acontece em FIDC alavancado e em classe com PL próprio: medir contra o PL
+    // daria "cobertura de 300%", que não quer dizer nada.
+    const s = simulatePreTrade({
+      positions: carteira(),
+      net_worth: 2_000_000,
+      config,
+      rules: [],
+      trades: [],
+      flows: [],
+      hoje: HOJE,
+    });
+    assert.ok(s.before.carrego_coverage_pct <= 100, `veio ${s.before.carrego_coverage_pct}`);
+    assert.ok(s.before.prazo_coverage_pct <= 100);
+  });
+
+  test("prazo médio considera o vencimento das compras", () => {
+    const s = simular([compra({ maturity: "2027-09-17", value: 2_000_000 })]);
+    perto(s.before.prazo_medio_anos, 5, 0.05);
+    // 6M com 5 anos + 2M com 1 ano = 4 anos
+    perto(s.after.prazo_medio_anos, 4, 0.05);
+  });
+
+  test("compra sem taxa não entra na média e a tela é avisada", () => {
+    const s = simular([compra({ rate: null })]);
+    perto(s.after.carrego_pct, 8, 0.01);
+    assert.ok(s.alerts.some((a) => a.id === "sem_taxa"));
+  });
+
+  test("taxa absurda do XML é descartada em vez de estragar a média", () => {
+    // O campo `coupom` da ANBIMA às vezes traz juro acumulado em reais: na mesma
+    // carteira aparecem 11,24 e 3.960,19. Entrar com tudo dava 1.329% a.a.
+    const comLixo = [
+      pos({ description: "CRI ok", market_value: 5_000_000, coupon: 10 }),
+      pos({ description: "CRI lixo", market_value: 5_000_000, coupon: 3960.19 }),
+    ];
+    const s = simulatePreTrade({
+      positions: comLixo,
+      net_worth: 10_000_000,
+      config,
+      rules: [],
+      trades: [],
+      flows: [],
+      hoje: HOJE,
+    });
+    perto(s.before.carrego_pct, 10, 0.01);
+    perto(s.before.carrego_coverage_pct, 50, 0.01);
+    assert.equal(taxaPlausivel(3960.19), false);
+    assert.equal(taxaPlausivel(11.24), true);
+    assert.equal(taxaPlausivel(0), true, "spread zero sobre o indexador é taxa válida");
+    assert.equal(taxaPlausivel(null), false);
+  });
+
+  test("cobertura fraca do carrego é avisada, não escondida", () => {
+    const s = simular([]);
+    // 60% de cobertura ainda passa; abaixo de 50% o aviso aparece.
+    assert.ok(!s.alerts.some((a) => a.id === "carrego_pouca_cobertura"));
+    const fraca = simulatePreTrade({
+      positions: [
+        pos({ description: "sem taxa", market_value: 8_000_000 }),
+        pos({ description: "com taxa", market_value: 2_000_000, coupon: 9 }),
+      ],
+      net_worth: 10_000_000,
+      config,
+      rules: [],
+      trades: [],
+      flows: [],
+      hoje: HOJE,
+    });
+    assert.ok(fraca.alerts.some((a) => a.id === "carrego_pouca_cobertura"));
+  });
+
+  test("exposição por indexador soma a operação", () => {
+    const s = simular([compra({ indexador: "CDI", value: 2_000_000 })]);
+    const cdi = s.after.by_indexador.find((i) => i.indexador === "CDI");
+    perto(cdi?.pct ?? 0, 20);
+  });
+});
+
+describe("pré-trading — enquadramento CVM/ANBIMA", () => {
+  const regra = (over: Partial<ComplianceRule> = {}): ComplianceRule => ({
+    id: "r1",
+    fund_cnpj: null,
+    name: "Máximo por emissor",
+    kind: "issuer_max",
+    target: null,
+    limit_pct: 60,
+    direction: "max",
+    severity: "bloqueante",
+    source: "cvm175",
+    active: true,
+    editable: false,
+    ...over,
+  });
+
+  test("a regra é avaliada na carteira projetada, não só na atual", () => {
+    const s = simular([compra({ issuer: "Alfa", value: 2_000_000 })], [], [regra()]);
+    perto(s.compliance_before[0].actual, 60);
+    perto(s.compliance_after[0].actual, 80);
+    assert.equal(s.compliance_after[0].ok, false);
+  });
+
+  test("romper uma regra que estava ok aparece como rompimento novo e bloqueia", () => {
+    const s = simular([compra({ issuer: "Alfa", value: 2_000_000 })], [], [regra()]);
+    assert.equal(s.new_breaches.length, 1);
+    assert.equal(s.blocking_after, 1);
+    assert.ok(hasBlockingAlert(s));
+  });
+
+  test("regra que já estava rompida antes não vira rompimento novo", () => {
+    const s = simular([compra({ issuer: "Beta", value: 500_000 })], [], [regra({ limit_pct: 50 })]);
+    assert.equal(s.compliance_before[0].ok, false);
+    assert.deepEqual(s.new_breaches, []);
+  });
+
+  test("operação que reenquadra a carteira é reconhecida como tal", () => {
+    const s = simular(
+      [compra({ side: "vender", description: "CRI A", issuer: "Alfa", value: 2_000_000 })],
+      [],
+      [regra({ limit_pct: 50 })],
+    );
+    assert.equal(s.cured_breaches.length, 1);
+    assert.ok(s.alerts.some((a) => a.level === "info" && a.id.startsWith("cured:")));
+  });
+
+  test("regra inativa não entra na conta", () => {
+    const s = simular([compra({ issuer: "Alfa", value: 2_000_000 })], [], [regra({ active: false })]);
+    assert.deepEqual(s.compliance_after, []);
+  });
+
+  test("sem regras cadastradas, a simulação não inventa rompimento", () => {
+    const s = simular([compra()]);
+    assert.deepEqual(s.compliance_after, []);
+    assert.equal(s.blocking_after, 0);
+  });
+});
+
+describe("pré-trading — resgate × liquidez", () => {
+  test("resgate coberto pelo caixa passa", () => {
+    const flows: PreTradeFlow[] = [{ id: "f1", kind: "resgate", label: null, value: 1_000_000, settlement_days: 30 }];
+    const s = simular([], flows);
+    assert.equal(s.redemption.applicable, true);
+    assert.ok(s.redemption.ok, `cobertura ${s.redemption.coverage_ratio}`);
+  });
+
+  test("resgate maior que a liquidez disponível bloqueia", () => {
+    const flows: PreTradeFlow[] = [{ id: "f1", kind: "resgate", label: null, value: 9_000_000, settlement_days: 30 }];
+    const s = simular([], flows);
+    assert.equal(s.redemption.ok, false);
+    assert.ok(hasBlockingAlert(s));
+  });
+
+  test("a compra que consome o caixa é o que quebra o resgate", () => {
+    const flows: PreTradeFlow[] = [{ id: "f1", kind: "resgate", label: null, value: 3_000_000, settlement_days: 30 }];
+    const semCompra = simular([], flows);
+    const comCompra = simular([compra({ value: 3_500_000 })], flows);
+    assert.ok(semCompra.redemption.ok, "sozinho o resgate cabe");
+    assert.equal(comCompra.redemption.ok, false, "com a compra, não cabe mais");
+  });
+
+  test("fundo fechado sem resgate simulado não é avaliado", () => {
+    const s = simulatePreTrade({
+      positions: carteira(),
+      net_worth: PL,
+      config: { ...config, open_ended: false },
+      rules: [],
+      trades: [compra()],
+      flows: [],
+      hoje: HOJE,
+    });
+    assert.equal(s.redemption.applicable, false);
+    assert.ok(s.redemption.ok);
+  });
+
+  test("prazo do resgate pedido nunca é maior que o do regulamento", () => {
+    const flows: PreTradeFlow[] = [{ id: "f1", kind: "resgate", label: null, value: 1_000_000, settlement_days: 1 }];
+    const s = simular([], flows);
+    assert.equal(s.redemption.settlement_days, 1, "o pedido mais curto é o que vale");
+  });
+});
+
+describe("pré-trading — impacto congelado na ata", () => {
+  test("congela os números e o enquadramento do dia", () => {
+    const s = simular([compra({ issuer: "Alfa", value: 2_000_000, rate: 12 })], [], [
+      {
+        id: "r1", fund_cnpj: null, name: "Máximo por emissor", kind: "issuer_max", target: null,
+        limit_pct: 60, direction: "max", severity: "bloqueante", source: "cvm175", active: true, editable: false,
+      },
+    ]);
+    const impacto = freezeImpact(s, "2026-09-16", HOJE);
+
+    assert.equal(impacto.base_date, "2026-09-16");
+    assert.equal(impacto.net_worth_before, PL);
+    assert.equal(impacto.net_cash_impact, -2_000_000);
+    const caixa = impacto.metrics.find((m) => m.label === "Caixa")!;
+    perto(caixa.before, 40);
+    perto(caixa.after, 20);
+    assert.equal(impacto.compliance.length, 1);
+    assert.equal(impacto.compliance[0].ok_after, false);
+    perto(impacto.compliance[0].before, 60);
+    perto(impacto.compliance[0].after, 80);
+  });
+
+  test("ata antiga (sem impacto) não quebra a leitura", () => {
+    for (const entrada of [null, undefined, 42, "x", {}, { metrics: "nao é lista" }]) {
+      assert.equal(normalizeImpact(entrada), null);
+    }
+  });
+
+  test("impacto gravado volta íntegro", () => {
+    const original = freezeImpact(simular([compra()]), "2026-09-16", HOJE);
+    const lido = normalizeImpact(JSON.parse(JSON.stringify(original)))!;
+    assert.equal(lido.metrics.length, original.metrics.length);
+    assert.equal(lido.net_cash_impact, original.net_cash_impact);
+  });
+});
+
+describe("pré-trading — execução × aprovado", () => {
+  const mov = (over: Partial<MovimentacaoRow>): MovimentacaoRow => ({
+    id: "m1",
+    fund_cnpj: "43049803000143",
+    fund_name: "Fundo",
+    class_key: "unica",
+    asset_key: "k",
+    asset_label: "CRI B Beta Securitizadora",
+    trade_date: "2026-09-20",
+    quantity_delta: 2000,
+    quantity_after: 2000,
+    unit_price: 1000,
+    unit_price_ref: null,
+    notes: null,
+    source: "detectado",
+    ...over,
+  });
+
+  test("casa a compra aprovada com a movimentação do mesmo ativo", () => {
+    const r = matchExecution([compra({ description: "CRI B Beta", value: 2_000_000 })], [mov({})], "2026-09-17");
+    assert.equal(r.matches[0].status, "executado");
+    assert.equal(r.matches[0].executed_value, 2_000_000);
+    perto(r.aderencia_pct, 100);
+  });
+
+  test("execução menor que o aprovado aparece como parcial", () => {
+    const r = matchExecution([compra({ description: "CRI B Beta", value: 2_000_000 })], [mov({ quantity_delta: 1500 })], "2026-09-17");
+    assert.equal(r.matches[0].status, "parcial");
+    perto(r.matches[0].delta_pct ?? 0, -25);
+  });
+
+  test("execução acima do aprovado é divergência, não sucesso", () => {
+    const r = matchExecution([compra({ description: "CRI B Beta", value: 2_000_000 })], [mov({ quantity_delta: 3000 })], "2026-09-17");
+    assert.equal(r.matches[0].status, "divergente");
+  });
+
+  test("movimentação fora da janela não conta", () => {
+    const r = matchExecution([compra({ description: "CRI B Beta" })], [mov({ trade_date: "2026-12-30" })], "2026-09-17");
+    assert.equal(r.matches[0].status, "nao_localizado");
+    assert.equal(r.executed_count, 0);
+  });
+
+  test("movimentação anterior ao comitê não conta como execução", () => {
+    const r = matchExecution([compra({ description: "CRI B Beta" })], [mov({ trade_date: "2026-09-10" })], "2026-09-17");
+    assert.equal(r.matches[0].status, "nao_localizado");
+  });
+
+  test("sentido tem de bater: venda não casa com entrada de posição", () => {
+    const r = matchExecution(
+      [compra({ side: "vender", description: "CRI B Beta" })],
+      [mov({ quantity_delta: 2000 })],
+      "2026-09-17",
+    );
+    assert.equal(r.matches[0].status, "nao_localizado");
+  });
+
+  test("ativo sem semelhança de nome não é casado por acaso", () => {
+    const r = matchExecution(
+      [compra({ description: "Debênture Gama", issuer: "Gama Participações" })],
+      [mov({ asset_label: "CRI B Beta Securitizadora" })],
+      "2026-09-17",
+    );
+    assert.equal(r.matches[0].status, "nao_localizado");
+  });
+
+  test("o emissor sozinho basta para reconhecer o ativo", () => {
+    // A ata costuma trazer o apelido da operação, e a carteira, o nome do papel;
+    // sem casar pelo emissor, quase nada seria localizado.
+    const r = matchExecution(
+      [compra({ description: "Operação nova", issuer: "Beta Securitizadora", value: 2_000_000 })],
+      [mov({})],
+      "2026-09-17",
+    );
+    assert.equal(r.matches[0].status, "executado");
+  });
+
+  test("uma movimentação não é usada para duas operações aprovadas", () => {
+    const r = matchExecution(
+      [compra({ id: "t1", description: "CRI B Beta" }), compra({ id: "t2", description: "CRI B Beta" })],
+      [mov({})],
+      "2026-09-17",
+    );
+    assert.equal(r.matches.filter((m) => m.status !== "nao_localizado").length, 1);
+    assert.equal(r.executed_count, 1);
+  });
+
+  test("usa o PU de referência quando o PU da operação não foi informado", () => {
+    const r = matchExecution(
+      [compra({ description: "CRI B Beta", value: 2_000_000 })],
+      [mov({ unit_price: null, unit_price_ref: 1000 })],
+      "2026-09-17",
+    );
+    assert.equal(r.matches[0].executed_value, 2_000_000);
+  });
+});

@@ -1,0 +1,589 @@
+"use server";
+
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { AppError, ERROR_CODES } from "@/lib/errors";
+import { logAudit } from "@/lib/audit";
+import { assertCapability, fetchCurrentUser } from "@/lib/usuarios-actions";
+import { parseOrThrow, zCnpj, zText, zUuid } from "@/lib/validation";
+import { nomesDeCadastro } from "@/lib/carteiras-actions";
+import { fetchPreTradeContext } from "@/lib/pretrade-actions";
+import { freezeImpact, hasBlockingAlert, simulatePreTrade } from "@/lib/pretrade-helpers";
+import {
+  classificarMovimentos,
+  desfechoDasTarefas,
+  proximaEtapa,
+  tarefaDaEtapa,
+  resultadoDoPreTrade,
+  situacaoDaOperacao,
+  statusDepois,
+  validarRegistro,
+} from "@/lib/esteira-helpers";
+import {
+  ALCADA_PADRAO_PCT,
+  ESTEIRA_INICIO_PADRAO,
+  ETAPA_LABELS,
+  LADO_LABELS,
+  RESULTADO_LABELS,
+  esteiraConfigSchema,
+  novaOperacaoSchema,
+  registrarEtapaSchema,
+  vinculoSchema,
+  type ConferenciaCarteira,
+  type EsteiraConfigInput,
+  type EsteiraConfigRow,
+  type Etapa,
+  type EtapaRegistro,
+  type Excecao,
+  type Lado,
+  type NovaOperacaoInput,
+  type OperacaoRow,
+  type RegistrarEtapaInput,
+  type Resultado,
+  type StatusOperacao,
+  type TarefaDaEtapa,
+  type VinculoInput,
+} from "@/lib/esteira-types";
+import type { TeamArea } from "@/lib/tarefas-types";
+import type { PortfolioSegment, PreTradeTrade } from "@/lib/carteiras-types";
+
+const isoDate = (d: Date | null | undefined): string | null => (d ? d.toISOString().slice(0, 10) : null);
+const dateFromIso = (s: string): Date => new Date(`${s}T00:00:00.000Z`);
+const num = (v: unknown): number | null => (v == null ? null : Number(v));
+const hojeIso = () => new Date().toISOString().slice(0, 10);
+
+/** A atividade aberta da operação, com quem está — é ela que diz onde a esteira parou. */
+const TAREFAS_ABERTAS = {
+  where: { status: { in: ["a_fazer", "em_andamento"] } },
+  include: { assignee: { select: { id: true, fullName: true, email: true } } },
+  orderBy: { createdAt: "desc" as const },
+} satisfies Prisma.TradeOperation$tarefasArgs;
+
+type OpComEtapas = Prisma.TradeOperationGetPayload<{ include: { steps: true; tarefas: typeof TAREFAS_ABERTAS } }>;
+
+function toEtapa(s: OpComEtapas["steps"][number]): EtapaRegistro {
+  return {
+    id: s.id,
+    etapa: s.etapa as Etapa,
+    resultado: s.resultado as Resultado,
+    parecer: s.parecer,
+    dados: (s.dados as Record<string, unknown> | null) ?? null,
+    user_id: s.userId,
+    user_name: s.userName,
+    created_at: s.createdAt.toISOString(),
+  };
+}
+
+/** PL da classe (ou do fundo, sem classe) na carteira mais recente. */
+async function plsDasClasses(cnpjs: string[]): Promise<Map<string, number>> {
+  if (cnpjs.length === 0) return new Map();
+  const snaps = await prisma.portfolioSnapshot.findMany({
+    where: { fundCnpj: { in: cnpjs } },
+    orderBy: { positionDate: "desc" },
+    distinct: ["fundCnpj", "classKey"],
+    select: { fundCnpj: true, classKey: true, netWorth: true },
+  });
+  const m = new Map<string, number>();
+  for (const s of snaps) {
+    const pl = Number(s.netWorth ?? 0);
+    m.set(`${s.fundCnpj}|${s.classKey}`, pl);
+    m.set(`${s.fundCnpj}|*`, (m.get(`${s.fundCnpj}|*`) ?? 0) + pl);
+  }
+  return m;
+}
+
+async function configs(cnpjs?: string[]): Promise<Map<string, EsteiraConfigRow>> {
+  const rows = await prisma.esteiraConfig.findMany({ where: cnpjs ? { fundCnpj: { in: cnpjs } } : {} });
+  return new Map(
+    rows.map((r) => [
+      r.fundCnpj,
+      { fund_cnpj: r.fundCnpj, alcada_pct: Number(r.alcadaPct), inicio: isoDate(r.inicio) ?? ESTEIRA_INICIO_PADRAO, ativos_caixa: r.ativosCaixa },
+    ]),
+  );
+}
+
+function montarLinhas(ops: OpComEtapas[], pls: Map<string, number>, cfgs: Map<string, EsteiraConfigRow>): OperacaoRow[] {
+  return ops.map((o) => {
+    const steps = o.steps.map(toEtapa);
+    const credito = Boolean(steps.find((s) => s.etapa === "solicitacao")?.dados?.["credito_privado"]);
+    const pl = pls.get(`${o.fundCnpj}|${o.classKey}`) ?? pls.get(`${o.fundCnpj}|*`) ?? null;
+    const side = o.side as Lado;
+    const value = Number(o.value);
+    return {
+      id: o.id,
+      fund_cnpj: o.fundCnpj,
+      fund_name: o.fundName,
+      class_key: o.classKey,
+      side,
+      segment: o.segment as PortfolioSegment,
+      description: o.description,
+      asset_key: o.assetKey,
+      issuer: o.issuer,
+      indexador: o.indexador,
+      value,
+      quantity: num(o.quantity),
+      rate: num(o.rate),
+      maturity: isoDate(o.maturity),
+      tese: o.tese,
+      status: o.status as StatusOperacao,
+      credito_privado: credito,
+      created_at: o.createdAt.toISOString(),
+      steps,
+      situacao: situacaoDaOperacao({ side, credito_privado: credito, value }, steps, {
+        pl,
+        alcada_pct: cfgs.get(o.fundCnpj)?.alcada_pct ?? ALCADA_PADRAO_PCT,
+      }),
+      tarefa: tarefaAberta(o.tarefas),
+    };
+  });
+}
+
+function tarefaAberta(tarefas: OpComEtapas["tarefas"]): TarefaDaEtapa | null {
+  const t = tarefas[0];
+  if (!t || !t.etapa) return null;
+  return {
+    id: t.id,
+    etapa: t.etapa as Etapa,
+    area: (t.area ?? "backoffice") as TeamArea,
+    assignee_id: t.assignee?.id ?? null,
+    assignee_name: t.assignee ? t.assignee.fullName || t.assignee.email : null,
+    queued_at: t.queuedAt?.toISOString() ?? null,
+    claimed_at: t.claimedAt?.toISOString() ?? null,
+    due_date: isoDate(t.dueDate),
+  };
+}
+
+/** Abre na fila da área a atividade da etapa. Não duplica: se já há uma aberta para a etapa, fica ela. */
+async function abrirTarefa(
+  tx: Prisma.TransactionClient,
+  op: { id: string; side: Lado; description: string; fund_name: string; fund_cnpj: string; value: number },
+  etapa: Exclude<Etapa, "solicitacao">,
+  exigeComiteNaAprovacao: boolean,
+  criadoPor: string | null,
+): Promise<void> {
+  const ja = await tx.task.findFirst({ where: { operationId: op.id, etapa, status: { in: ["a_fazer", "em_andamento"] } } });
+  if (ja) return;
+  const t = tarefaDaEtapa(op, etapa, hojeIso(), exigeComiteNaAprovacao);
+  await tx.task.create({
+    data: {
+      title: t.title,
+      description: t.description,
+      category: t.category,
+      priority: t.priority,
+      status: "a_fazer",
+      dueDate: dateFromIso(t.due_date),
+      fundCnpj: op.fund_cnpj,
+      fundName: op.fund_name,
+      area: t.area,
+      queuedAt: new Date(),
+      operationId: op.id,
+      etapa,
+      createdBy: criadoPor,
+    },
+  });
+}
+
+// ----------------------------- leitura -----------------------------
+
+export async function fetchOperacoes(filtro: { fundCnpj?: string | null } = {}): Promise<OperacaoRow[]> {
+  const fundCnpj = filtro.fundCnpj ? parseOrThrow(zCnpj, filtro.fundCnpj, "Esteira") : null;
+  const ops = await prisma.tradeOperation.findMany({
+    where: fundCnpj ? { fundCnpj } : {},
+    include: { steps: true, tarefas: TAREFAS_ABERTAS },
+    orderBy: { createdAt: "desc" },
+  });
+  const cnpjs = [...new Set(ops.map((o) => o.fundCnpj))];
+  const [pls, cfgs] = await Promise.all([plsDasClasses(cnpjs), configs(cnpjs)]);
+  return montarLinhas(ops, pls, cfgs);
+}
+
+async function carregarOperacao(id: string): Promise<OperacaoRow> {
+  const op = await prisma.tradeOperation.findUnique({ where: { id }, include: { steps: true, tarefas: TAREFAS_ABERTAS } });
+  if (!op) throw new AppError(ERROR_CODES.NOT_FOUND, "Operação não encontrada.");
+  const [pls, cfgs] = await Promise.all([plsDasClasses([op.fundCnpj]), configs([op.fundCnpj])]);
+  return montarLinhas([op], pls, cfgs)[0];
+}
+
+/** Atas do fundo que aprovaram — as que podem sustentar a aprovação acima da alçada. */
+export async function fetchAtasAprovadas(fundCnpj: string): Promise<{ id: string; title: string; meeting_date: string; decision: string }[]> {
+  const cnpj = parseOrThrow(zCnpj, fundCnpj, "Atas do fundo");
+  const rows = await prisma.committeeMinute.findMany({
+    where: { fundCnpj: cnpj, decision: { in: ["aprovado", "aprovado_ressalvas"] } },
+    orderBy: { meetingDate: "desc" },
+    select: { id: true, title: true, meetingDate: true, decision: true },
+  });
+  return rows.map((r) => ({ id: r.id, title: r.title, meeting_date: isoDate(r.meetingDate) ?? "", decision: r.decision }));
+}
+
+// ----------------------------- escrita: a operação -----------------------------
+
+async function quemSou() {
+  const me = await fetchCurrentUser();
+  return { id: me?.id ?? null, name: me?.name || me?.email || null };
+}
+
+export async function criarOperacao(input: NovaOperacaoInput): Promise<string> {
+  await assertCapability("esteira_solicitar");
+  const v = parseOrThrow(novaOperacaoSchema, input, "Nova operação");
+  const snap = await prisma.portfolioSnapshot.findFirst({
+    where: { fundCnpj: v.fund_cnpj },
+    orderBy: { positionDate: "desc" },
+    select: { fundName: true },
+  });
+  if (!snap) throw new AppError(ERROR_CODES.NOT_FOUND, "Fundo sem carteira no sistema.");
+  const nomes = await nomesDeCadastro([v.fund_cnpj]);
+  const me = await quemSou();
+
+  const op = await prisma.$transaction(async (tx) => {
+    const o = await tx.tradeOperation.create({
+      data: {
+        fundCnpj: v.fund_cnpj,
+        fundName: nomes.get(v.fund_cnpj) ?? snap.fundName,
+        classKey: v.class_key,
+        side: v.side,
+        segment: v.segment,
+        description: v.description,
+        assetKey: v.asset_key,
+        issuer: v.issuer,
+        indexador: v.indexador,
+        value: v.value,
+        quantity: v.quantity,
+        rate: v.rate,
+        maturity: v.maturity ? dateFromIso(v.maturity) : null,
+        tese: v.tese,
+        createdBy: me.id,
+      },
+    });
+    await tx.tradeOperationStep.create({
+      data: {
+        operationId: o.id,
+        etapa: "solicitacao",
+        resultado: "positivo",
+        parecer: v.tese,
+        dados: { credito_privado: v.credito_privado },
+        userId: me.id,
+        userName: me.name,
+      },
+    });
+    // A primeira fila: análise (compra de crédito privado) ou pré-trade.
+    const primeira = proximaEtapa(v.side, v.credito_privado, "solicitacao");
+    if (primeira && primeira !== "solicitacao") {
+      await abrirTarefa(tx, { id: o.id, side: v.side, description: v.description, fund_name: o.fundName, fund_cnpj: v.fund_cnpj, value: v.value }, primeira, false, me.id);
+    }
+    return o;
+  });
+  await logAudit("esteira_operacao", op.id, `Solicitou ${LADO_LABELS[v.side].toLowerCase()} de ${v.description} (${o2(v.value)}) no fundo ${op.fundName}`);
+  return op.id;
+}
+
+const o2 = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+/** Grava uma etapa e o status que ela produz. A ordem da esteira é conferida aqui. */
+async function gravarEtapa(
+  op: OperacaoRow,
+  etapa: Etapa,
+  resultado: Resultado,
+  parecer: string | null,
+  dados: Record<string, unknown> | null,
+  extra?: (tx: Prisma.TransactionClient) => Promise<void>,
+): Promise<void> {
+  const erro = validarRegistro(op.situacao, op.status, etapa);
+  if (erro) throw new AppError(ERROR_CODES.CONFLICT, erro);
+  const me = await quemSou();
+  const status = statusDepois(etapa, resultado, op.status);
+  await prisma.$transaction(async (tx) => {
+    await tx.tradeOperationStep.create({
+      data: {
+        operationId: op.id,
+        etapa,
+        resultado,
+        parecer,
+        dados: (dados ?? Prisma.JsonNull) as Prisma.InputJsonValue,
+        userId: me.id,
+        userName: me.name,
+      },
+    });
+    if (status !== op.status) await tx.tradeOperation.update({ where: { id: op.id }, data: { status } });
+
+    // As atividades seguem a esteira: a da etapa conclui (fica com quem registrou,
+    // se ninguém a tinha puxado), a próxima nasce na fila da área dela.
+    const desfecho = desfechoDasTarefas(op.side, op.credito_privado, etapa, resultado, status);
+    const abertas = { operationId: op.id, status: { in: ["a_fazer", "em_andamento"] } };
+    if (desfecho.concluirDaEtapa) {
+      const agora = new Date();
+      await tx.task.updateMany({ where: { ...abertas, etapa, assigneeId: null }, data: { assigneeId: me.id, claimedAt: agora } });
+      await tx.task.updateMany({ where: { ...abertas, etapa }, data: { status: "concluida", completedAt: agora } });
+    }
+    if (desfecho.cancelarAbertas) await tx.task.updateMany({ where: abertas, data: { status: "cancelada" } });
+    if (desfecho.abrir) {
+      await abrirTarefa(tx, op, desfecho.abrir, desfecho.abrir === "aprovacao" && op.situacao.exige_comite, me.id);
+    }
+
+    if (extra) await extra(tx);
+  });
+  await logAudit("esteira_etapa", op.id, `${ETAPA_LABELS[etapa]}: ${RESULTADO_LABELS[etapa][resultado]} — ${op.description} (${op.fund_name})`);
+}
+
+/**
+ * Roda o pré-trade da operação: a mesma simulação da tela de Pré-Trading, sobre
+ * a carteira de hoje, com o impacto congelado na etapa. Bloqueante desenquadra
+ * e a operação não segue até um pré-trade enquadrado.
+ */
+export async function rodarPreTradeDaOperacao(operationId: string): Promise<Resultado> {
+  await assertCapability("esteira_compliance");
+  const id = parseOrThrow(zUuid, operationId, "Pré-trade da operação");
+  const op = await carregarOperacao(id);
+  const erro = validarRegistro(op.situacao, op.status, "pretrade");
+  if (erro) throw new AppError(ERROR_CODES.CONFLICT, erro);
+
+  const ctx = await fetchPreTradeContext(op.fund_cnpj);
+  const trade: PreTradeTrade = {
+    id: op.id,
+    side: op.side === "compra" ? "comprar" : "vender",
+    segment: op.segment,
+    description: op.description,
+    issuer: op.issuer,
+    indexador: op.indexador,
+    value: op.value,
+    quantity: op.quantity,
+    unit_price: op.quantity ? op.value / op.quantity : null,
+    rate: op.rate,
+    maturity: op.maturity,
+  };
+  const sim = simulatePreTrade({
+    positions: ctx.baseline.positions,
+    net_worth: ctx.baseline.net_worth,
+    config: ctx.baseline.config,
+    rules: ctx.rules,
+    trades: [trade],
+    flows: [],
+  });
+  const bloqueantes = sim.blocking_after + (hasBlockingAlert(sim) ? 1 : 0);
+  const resultado = resultadoDoPreTrade({
+    bloqueantes,
+    alertas: sim.alerts.filter((a) => a.level !== "info").length,
+    novos_rompimentos: sim.new_breaches.length,
+  });
+  const impacto = freezeImpact(sim, ctx.baseline.position_date);
+  const resumo = [
+    ...sim.alerts.filter((a) => a.level !== "info").map((a) => a.message),
+    ...sim.new_breaches.map((b) => `Rompe: ${b.name ?? b.id}`),
+  ];
+  await gravarEtapa(
+    op,
+    "pretrade",
+    resultado,
+    resumo.length ? resumo.join(" · ") : "Sem alertas sobre a carteira atual.",
+    { impacto: JSON.parse(JSON.stringify(impacto)), base_date: ctx.baseline.position_date },
+  );
+  return resultado;
+}
+
+export async function registrarAnalise(input: RegistrarEtapaInput): Promise<void> {
+  await assertCapability("esteira_analisar");
+  const v = parseOrThrow(registrarEtapaSchema, input, "Análise");
+  if (v.etapa !== "analise") throw new AppError(ERROR_CODES.VALIDATION, "Etapa inválida.");
+  const op = await carregarOperacao(v.operation_id);
+  await gravarEtapa(op, "analise", v.resultado, v.parecer, null);
+}
+
+/**
+ * Aprovação. Dentro da alçada, o parecer do gestor basta; acima, exige a ata do
+ * comitê do mesmo fundo aprovando — e a data que vale é a da reunião.
+ */
+export async function registrarAprovacao(input: RegistrarEtapaInput): Promise<void> {
+  await assertCapability("esteira_aprovar");
+  const v = parseOrThrow(registrarEtapaSchema, input, "Aprovação");
+  if (v.etapa !== "aprovacao") throw new AppError(ERROR_CODES.VALIDATION, "Etapa inválida.");
+  const op = await carregarOperacao(v.operation_id);
+
+  let aprovadaEm = hojeIso();
+  if (v.ata_id) {
+    const ata = await prisma.committeeMinute.findUnique({ where: { id: v.ata_id }, select: { fundCnpj: true, decision: true, meetingDate: true, title: true } });
+    if (!ata || ata.fundCnpj !== op.fund_cnpj) throw new AppError(ERROR_CODES.VALIDATION, "A ata informada não é deste fundo.");
+    if (v.resultado !== "negativo" && !["aprovado", "aprovado_ressalvas"].includes(ata.decision)) {
+      throw new AppError(ERROR_CODES.CONFLICT, "A ata informada não aprovou a operação.");
+    }
+    aprovadaEm = isoDate(ata.meetingDate) ?? aprovadaEm;
+  } else if (op.situacao.exige_comite && v.resultado !== "negativo") {
+    const pct = op.situacao.pct_pl != null ? `${op.situacao.pct_pl.toFixed(1)}% do PL` : "PL desconhecido";
+    throw new AppError(ERROR_CODES.CONFLICT, `Acima da alçada (${pct}): a aprovação exige a ata do comitê.`);
+  }
+  await gravarEtapa(op, "aprovacao", v.resultado, v.parecer, {
+    modo: v.ata_id ? "comite" : "gestor",
+    ata_id: v.ata_id,
+    aprovada_em: aprovadaEm,
+  });
+}
+
+export async function registrarOrdem(input: RegistrarEtapaInput): Promise<void> {
+  await assertCapability("esteira_executar");
+  const v = parseOrThrow(registrarEtapaSchema, input, "Ordem");
+  if (v.etapa !== "ordem") throw new AppError(ERROR_CODES.VALIDATION, "Etapa inválida.");
+  const op = await carregarOperacao(v.operation_id);
+  await gravarEtapa(op, "ordem", v.resultado, v.parecer, {
+    data: v.data,
+    quantidade: v.quantidade,
+    preco: v.preco,
+    contraparte: v.contraparte,
+  });
+}
+
+/**
+ * Conferência: as movimentações da carteira que executaram a operação viram
+ * vínculos, na mesma transação. Movimento já vinculado a outra operação, ou
+ * justificado como exceção, não é tomado em silêncio.
+ */
+export async function registrarConferencia(input: RegistrarEtapaInput): Promise<void> {
+  await assertCapability("esteira_executar");
+  const v = parseOrThrow(registrarEtapaSchema, input, "Conferência");
+  if (v.etapa !== "conferencia") throw new AppError(ERROR_CODES.VALIDATION, "Etapa inválida.");
+  if (v.resultado !== "negativo" && v.movimentos.length === 0) {
+    throw new AppError(ERROR_CODES.VALIDATION, "Indique a movimentação da carteira que executou a operação.");
+  }
+  const op = await carregarOperacao(v.operation_id);
+  const existentes = await prisma.esteiraVinculo.findMany({
+    where: {
+      fundCnpj: op.fund_cnpj,
+      OR: v.movimentos.map((m) => ({ classKey: m.class_key, assetKey: m.asset_key, tradeDate: dateFromIso(m.trade_date) })),
+    },
+  });
+  const tomado = existentes.find((e) => e.operationId !== op.id);
+  if (tomado) {
+    throw new AppError(
+      ERROR_CODES.CONFLICT,
+      tomado.excecao
+        ? `A movimentação de ${isoDate(tomado.tradeDate)} já foi justificada como exceção.`
+        : `A movimentação de ${isoDate(tomado.tradeDate)} já está vinculada a outra operação.`,
+    );
+  }
+  const me = await quemSou();
+  await gravarEtapa(op, "conferencia", v.resultado, v.parecer, { movimentos: v.movimentos }, async (tx) => {
+    for (const m of v.movimentos) {
+      await tx.esteiraVinculo.upsert({
+        where: {
+          fundCnpj_classKey_assetKey_tradeDate: { fundCnpj: op.fund_cnpj, classKey: m.class_key, assetKey: m.asset_key, tradeDate: dateFromIso(m.trade_date) },
+        },
+        create: {
+          fundCnpj: op.fund_cnpj, classKey: m.class_key, assetKey: m.asset_key, tradeDate: dateFromIso(m.trade_date),
+          operationId: op.id, userId: me.id, userName: me.name,
+        },
+        update: { operationId: op.id, excecao: null, justificativa: null, userId: me.id, userName: me.name },
+      });
+    }
+  });
+}
+
+/** Retira a operação: fica no histórico como cancelada, com o motivo. */
+export async function cancelarOperacao(operationId: string, motivo: string): Promise<void> {
+  await assertCapability("esteira_solicitar");
+  const id = parseOrThrow(zUuid, operationId, "Cancelar operação");
+  const texto = parseOrThrow(zText(2000), motivo, "Cancelar operação");
+  const op = await carregarOperacao(id);
+  if (op.status !== "em_andamento") throw new AppError(ERROR_CODES.CONFLICT, "A operação já está encerrada.");
+  const me = await quemSou();
+  await prisma.$transaction([
+    prisma.tradeOperationStep.create({
+      data: { operationId: id, etapa: "solicitacao", resultado: "negativo", parecer: texto, userId: me.id, userName: me.name },
+    }),
+    prisma.tradeOperation.update({ where: { id }, data: { status: "cancelada" } }),
+    // A atividade aberta sai da fila junto: ninguém deve puxar etapa de operação cancelada.
+    prisma.task.updateMany({ where: { operationId: id, status: { in: ["a_fazer", "em_andamento"] } }, data: { status: "cancelada" } }),
+  ]);
+  await logAudit("esteira_cancelar", id, `Cancelou ${op.description} (${op.fund_name}): ${texto}`);
+}
+
+// ----------------------------- conferência com a carteira -----------------------------
+
+/**
+ * Toda movimentação da carteira desde o início do controle, com a situação dela
+ * na esteira. É daqui que sai o aviso de "fora da esteira".
+ */
+export async function fetchConferenciaCarteira(fundCnpj?: string | null): Promise<ConferenciaCarteira> {
+  const cnpj = fundCnpj ? parseOrThrow(zCnpj, fundCnpj, "Conferência da esteira") : null;
+  const cfgs = await configs(cnpj ? [cnpj] : undefined);
+  const inicioMin = [ESTEIRA_INICIO_PADRAO, ...[...cfgs.values()].map((c) => c.inicio)].sort()[0];
+
+  const [trades, ops, vinculos, nomes] = await Promise.all([
+    prisma.assetTrade.findMany({
+      where: { ...(cnpj ? { fundCnpj: cnpj } : {}), tradeDate: { gte: dateFromIso(inicioMin) } },
+      orderBy: { tradeDate: "desc" },
+    }),
+    prisma.tradeOperation.findMany({ where: cnpj ? { fundCnpj: cnpj } : {}, include: { steps: true, tarefas: TAREFAS_ABERTAS } }),
+    prisma.esteiraVinculo.findMany({ where: cnpj ? { fundCnpj: cnpj } : {} }),
+    nomesDeCadastro(),
+  ]);
+  const pls = await plsDasClasses([...new Set(ops.map((o) => o.fundCnpj))]);
+  const linhas = montarLinhas(ops, pls, cfgs);
+  const rotulos = new Map(linhas.map((o) => [o.id, `${LADO_LABELS[o.side]} · ${o.description}`]));
+
+  const movimentos = classificarMovimentos(
+    trades.map((t) => ({
+      fund_cnpj: t.fundCnpj,
+      fund_name: nomes.get(t.fundCnpj) ?? t.fundName,
+      class_key: t.classKey,
+      asset_key: t.assetKey,
+      asset_label: t.assetLabel || t.assetKey,
+      trade_date: isoDate(t.tradeDate) ?? "",
+      quantity_delta: Number(t.quantityDelta),
+      unit_price: num(t.unitPrice) ?? num(t.unitPriceRef),
+    })),
+    linhas.map((o) => ({
+      id: o.id, fund_cnpj: o.fund_cnpj, side: o.side, description: o.description, issuer: o.issuer,
+      asset_key: o.asset_key, status: o.status, aprovada_em: o.situacao.aprovada_em,
+    })),
+    vinculos.map((v) => ({
+      fund_cnpj: v.fundCnpj, class_key: v.classKey, asset_key: v.assetKey, trade_date: isoDate(v.tradeDate) ?? "",
+      operation_id: v.operationId, excecao: (v.excecao as Excecao | null) ?? null, justificativa: v.justificativa,
+    })),
+    new Map([...cfgs.values()].map((c) => [c.fund_cnpj, { inicio: c.inicio, ativos_caixa: c.ativos_caixa }])),
+    ESTEIRA_INICIO_PADRAO,
+    (id) => rotulos.get(id) ?? "Operação",
+  );
+
+  const alertas_por_fundo: Record<string, number> = {};
+  for (const m of movimentos) {
+    if (m.situacao === "fora_da_esteira" || m.situacao === "antes_da_aprovacao") {
+      alertas_por_fundo[m.fund_cnpj] = (alertas_por_fundo[m.fund_cnpj] ?? 0) + 1;
+    }
+  }
+  return { config: [...cfgs.values()], movimentos, alertas_por_fundo };
+}
+
+export async function salvarEsteiraConfig(input: EsteiraConfigInput): Promise<void> {
+  await assertCapability("manage_compliance");
+  const v = parseOrThrow(esteiraConfigSchema, input, "Regras da esteira");
+  const me = await quemSou();
+  const data = { alcadaPct: v.alcada_pct, inicio: dateFromIso(v.inicio), ativosCaixa: v.ativos_caixa, updatedBy: me.id };
+  await prisma.esteiraConfig.upsert({ where: { fundCnpj: v.fund_cnpj }, create: { fundCnpj: v.fund_cnpj, ...data }, update: data });
+  await logAudit("esteira_config", v.fund_cnpj, `Alçada ${v.alcada_pct}% do PL · início ${v.inicio} · ${v.ativos_caixa.length} ativo(s) de caixa`);
+}
+
+/** Justifica uma movimentação fora da esteira. Quem responde pelo controle decide. */
+export async function justificarMovimento(input: VinculoInput): Promise<void> {
+  await assertCapability("manage_compliance");
+  const v = parseOrThrow(vinculoSchema, input, "Justificar movimentação");
+  if (!("excecao" in v)) throw new AppError(ERROR_CODES.VALIDATION, "Informe o motivo da exceção.");
+  const me = await quemSou();
+  const chave = { fundCnpj: v.fund_cnpj, classKey: v.class_key, assetKey: v.asset_key, tradeDate: dateFromIso(v.trade_date) };
+  const atual = await prisma.esteiraVinculo.findUnique({ where: { fundCnpj_classKey_assetKey_tradeDate: chave } });
+  if (atual?.operationId) throw new AppError(ERROR_CODES.CONFLICT, "Esta movimentação já está vinculada a uma operação.");
+  await prisma.esteiraVinculo.upsert({
+    where: { fundCnpj_classKey_assetKey_tradeDate: chave },
+    create: { ...chave, excecao: v.excecao, justificativa: v.justificativa, userId: me.id, userName: me.name },
+    update: { excecao: v.excecao, justificativa: v.justificativa, userId: me.id, userName: me.name },
+  });
+  await logAudit("esteira_excecao", v.fund_cnpj, `Exceção (${v.excecao}) para ${v.asset_key} em ${v.trade_date}: ${v.justificativa}`);
+}
+
+/** Desfaz a justificativa de uma exceção — a movimentação volta a ser cobrada. */
+export async function desfazerJustificativa(input: { fund_cnpj: string; class_key: string; asset_key: string; trade_date: string }): Promise<void> {
+  await assertCapability("manage_compliance");
+  const cnpj = parseOrThrow(zCnpj, input.fund_cnpj, "Desfazer justificativa");
+  const assetKey = parseOrThrow(zText(200), input.asset_key, "Desfazer justificativa");
+  const data = parseOrThrow(zText(10), input.trade_date, "Desfazer justificativa");
+  await prisma.esteiraVinculo.deleteMany({
+    where: { fundCnpj: cnpj, classKey: input.class_key ?? "", assetKey, tradeDate: dateFromIso(data), operationId: null },
+  });
+  await logAudit("esteira_excecao_desfeita", cnpj, `Desfez a exceção de ${assetKey} em ${data}`);
+}

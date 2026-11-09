@@ -16,6 +16,7 @@ export const SUBJECT_TYPES = [
   'proposta_de_uniao',
   'arquivo',
   'carteira',
+  'operacao',
 ] as const;
 export type SubjectType = (typeof SUBJECT_TYPES)[number];
 

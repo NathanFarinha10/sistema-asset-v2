@@ -1,0 +1,230 @@
+import { z } from "zod";
+import { zIsoDate, zMoney, zNumOpt, zPct, zText, zTextOpt, zUuid } from "@/lib/validation";
+import type {
+  PortfolioSegment,
+  PreTradeFlow,
+  PreTradeMetrics,
+  PreTradeTrade,
+} from "@/lib/carteiras-types";
+import type { EnquadramentoCheck } from "@/lib/compliance-types";
+
+/**
+ * Módulo de Pré-Trading: simula a operação antes de ela existir, guarda o
+ * cenário, congela o impacto dentro da ata e depois confere o que foi
+ * efetivamente executado.
+ *
+ * A projeção da carteira em si mora em `carteiras-helpers`; aqui ela é composta
+ * com o motor de enquadramento e com o passivo.
+ */
+
+// ------------------------------------------------------------- simulação
+
+export interface PreTradeRedemption {
+  applicable: boolean;
+  /** Cotização + liquidação do regulamento (D+n). */
+  settlement_days: number;
+  /** Resgates que o analista colocou na simulação. */
+  requested: number;
+  /** Resgate de stress previsto na configuração de risco. */
+  stress_amount: number;
+  /** Quanto da carteira projetada vira caixa dentro do prazo de liquidação. */
+  liquidity_available: number;
+  coverage_ratio: number;
+  ok: boolean;
+  note: string;
+}
+
+export type PreTradeAlertLevel = "bloqueante" | "alerta" | "info";
+
+export interface PreTradeAlert {
+  id: string;
+  level: PreTradeAlertLevel;
+  message: string;
+}
+
+export interface PreTradeSimulation {
+  before: PreTradeMetrics;
+  after: PreTradeMetrics;
+  /** Negativo = a operação consome caixa. */
+  net_cash_impact: number;
+  net_worth_before: number;
+  net_worth_after: number;
+  financeiro_compras: number;
+  financeiro_vendas: number;
+  compliance_before: EnquadramentoCheck[];
+  compliance_after: EnquadramentoCheck[];
+  /** Estava enquadrado e a operação rompe. É o que trava o comitê. */
+  new_breaches: EnquadramentoCheck[];
+  /** Estava rompido e a operação resolve — argumento a favor da operação. */
+  cured_breaches: EnquadramentoCheck[];
+  blocking_after: number;
+  redemption: PreTradeRedemption;
+  alerts: PreTradeAlert[];
+}
+
+// ------------------------------------------------------------- cenário salvo
+
+export interface PreTradeScenarioRow {
+  id: string;
+  fund_cnpj: string;
+  fund_name: string;
+  name: string;
+  notes: string | null;
+  /** Data da carteira que serviu de base quando o cenário foi montado. */
+  base_date: string | null;
+  trades: PreTradeTrade[];
+  flows: PreTradeFlow[];
+  author_name: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PreTradeScenarioInput {
+  fund_cnpj: string;
+  fund_name: string;
+  name: string;
+  notes?: string | null;
+  base_date?: string | null;
+  trades: PreTradeTrade[];
+  flows: PreTradeFlow[];
+}
+
+// --------------------------------------------- impacto congelado dentro da ata
+
+export interface FrozenMetric {
+  label: string;
+  before: number;
+  after: number;
+  /** "pp" compara percentuais do PL; "anos" é prazo; "%" é taxa. */
+  unit: "pp" | "anos" | "%";
+}
+
+export interface FrozenCheck {
+  name: string;
+  source: string;
+  severity: string;
+  limit_pct: number;
+  direction: "max" | "min";
+  before: number;
+  after: number;
+  ok_after: boolean;
+}
+
+/**
+ * Retrato do impacto no momento da decisão.
+ *
+ * A ata guardava só as operações simuladas; reabrir a ata um ano depois não
+ * reconstrói o enquadramento daquele dia, porque a carteira base mudou. Congelar
+ * os números é o que torna a ata autossuficiente para auditoria.
+ */
+export interface PreTradeImpact {
+  base_date: string | null;
+  net_worth_before: number;
+  net_worth_after: number;
+  net_cash_impact: number;
+  metrics: FrozenMetric[];
+  compliance: FrozenCheck[];
+  redemption: { applicable: boolean; coverage_ratio: number; ok: boolean; note: string } | null;
+  frozen_at: string;
+}
+
+// ------------------------------------------------------- execução x aprovado
+
+export type ExecutionStatus = "executado" | "parcial" | "divergente" | "nao_localizado";
+
+export const EXECUTION_STATUS_LABELS: Record<ExecutionStatus, string> = {
+  executado: "Executado",
+  parcial: "Parcial",
+  divergente: "Divergente",
+  nao_localizado: "Não localizado",
+};
+
+export interface ExecutionMatch {
+  trade_id: string;
+  side: string;
+  description: string;
+  issuer: string | null;
+  planned_value: number;
+  executed_value: number | null;
+  executed_date: string | null;
+  executed_quantity: number | null;
+  executed_unit_price: number | null;
+  /** Diferença do financeiro executado sobre o aprovado, em %. */
+  delta_pct: number | null;
+  status: ExecutionStatus;
+  movement_ids: string[];
+}
+
+export interface ExecutionReport {
+  minute_id: string;
+  meeting_date: string;
+  /** Janela em dias corridos após o comitê em que a execução é procurada. */
+  window_days: number;
+  matches: ExecutionMatch[];
+  planned_total: number;
+  executed_total: number;
+  /** Financeiro executado sobre o aprovado. */
+  aderencia_pct: number;
+  executed_count: number;
+  planned_count: number;
+}
+
+// ------------------------------------------------------------------- schemas
+
+export const zSegment = z.enum([
+  "credito_privado",
+  "titulos_publicos",
+  "fundos",
+  "renda_variavel",
+  "imoveis",
+  "caixa",
+]);
+
+// Trava de compilação: se um segmento novo entrar em PortfolioSegment e não
+// aqui, o build quebra aqui em vez de a validação rejeitar a operação em silêncio.
+type SegmentoValidado = z.infer<typeof zSegment> extends PortfolioSegment
+  ? PortfolioSegment extends z.infer<typeof zSegment>
+    ? true
+    : never
+  : never;
+const _segmentosEmDia: SegmentoValidado = true;
+void _segmentosEmDia;
+
+export const zPreTradeTrade = z.object({
+  id: zText(60),
+  side: z.enum(["comprar", "vender"]),
+  segment: zSegment,
+  description: z.string().trim().max(300, "máximo de 300 caracteres"),
+  issuer: zTextOpt(200),
+  indexador: zTextOpt(60),
+  value: zMoney,
+  quantity: zNumOpt,
+  unit_price: zNumOpt,
+  rate: zPct.nullish().transform((v) => v ?? null),
+  maturity: zIsoDate.nullish().transform((v) => v ?? null),
+});
+
+export const zPreTradeFlow = z.object({
+  id: zText(60),
+  kind: z.enum(["captacao", "resgate"]),
+  label: zTextOpt(200),
+  value: zMoney,
+  settlement_days: z.number().int("deve ser inteiro").min(0, "não pode ser negativo").max(3650, "prazo fora da faixa"),
+});
+
+export const zScenarioInput = z.object({
+  fund_cnpj: z.string().trim().regex(/^\d{14}$/, "CNPJ deve ter 14 dígitos, sem pontuação"),
+  fund_name: zText(300),
+  name: zText(200),
+  notes: zTextOpt(2000),
+  base_date: zIsoDate.nullish().transform((v) => v ?? null),
+  trades: z.array(zPreTradeTrade).max(100, "no máximo 100 operações por cenário"),
+  flows: z.array(zPreTradeFlow).max(50, "no máximo 50 movimentações de passivo"),
+});
+
+export const zScenarioId = zUuid;
+
+export const FLOW_KIND_LABELS: Record<PreTradeFlow["kind"], string> = {
+  captacao: "Captação",
+  resgate: "Resgate",
+};

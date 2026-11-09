@@ -1,0 +1,199 @@
+"use server";
+
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { AppError, ERROR_CODES } from "@/lib/errors";
+import { logAudit } from "@/lib/audit";
+import { assertCapability, fetchCurrentUser } from "@/lib/usuarios-actions";
+import { parseOrThrow, zCnpj, zText, zUuid } from "@/lib/validation";
+import { fetchFundBaseline } from "@/lib/carteiras-actions";
+import { fetchComplianceRules } from "@/lib/compliance-actions";
+import { fetchFundTrades } from "@/lib/asset-trades-actions";
+import { ruleTemplates } from "@/lib/compliance-helpers";
+import { fundProfile } from "@/lib/carteiras-helpers";
+import { matchExecution } from "@/lib/pretrade-helpers";
+import { zScenarioInput, type PreTradeScenarioInput, type PreTradeScenarioRow, type ExecutionReport } from "@/lib/pretrade-types";
+import type { ComplianceRule } from "@/lib/compliance-types";
+import type { FundBaseline, PreTradeFlow, PreTradeTrade } from "@/lib/carteiras-types";
+import type { MovimentacaoRow } from "@/lib/asset-trades-helpers";
+
+const isoDate = (d: Date | null | undefined): string | null => (d ? d.toISOString().slice(0, 10) : null);
+const dateFromIso = (s: string | null | undefined): Date | null => (s ? new Date(`${s}T00:00:00.000Z`) : null);
+
+export interface PreTradeContext {
+  baseline: FundBaseline;
+  /** Templates do perfil + regras do regulamento cadastradas para o fundo. */
+  rules: ComplianceRule[];
+  profile: string;
+}
+
+/**
+ * Tudo que a tela precisa para simular, numa chamada: carteira base, limites de
+ * risco e as regras de enquadramento que valem para o fundo.
+ *
+ * As regras vinham sendo aplicadas só no Compliance, depois do fato. Trazê-las
+ * para cá é o que transforma o pré-trading em porta de entrada do comitê.
+ */
+export async function fetchPreTradeContext(cnpj: string): Promise<PreTradeContext> {
+  const fundCnpj = parseOrThrow(zCnpj, cnpj, "Pré-trading");
+  const baseline = await fetchFundBaseline(fundCnpj);
+  const snap = await prisma.portfolioSnapshot.findFirst({
+    where: { fundCnpj },
+    orderBy: { positionDate: "desc" },
+    select: { fundTypeCode: true },
+  });
+  const profile = fundProfile(snap?.fundTypeCode ?? null);
+  const custom = await fetchComplianceRules(fundCnpj);
+  return { baseline, rules: [...ruleTemplates(profile), ...custom], profile };
+}
+
+// ------------------------------------------------------------------ cenários
+
+function toScenarioRow(s: {
+  id: string;
+  fundCnpj: string;
+  fundName: string;
+  name: string;
+  notes: string | null;
+  baseDate: Date | null;
+  tradesJson: Prisma.JsonValue;
+  flowsJson: Prisma.JsonValue | null;
+  authorName: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}): PreTradeScenarioRow {
+  return {
+    id: s.id,
+    fund_cnpj: s.fundCnpj,
+    fund_name: s.fundName,
+    name: s.name,
+    notes: s.notes,
+    base_date: isoDate(s.baseDate),
+    trades: (s.tradesJson as unknown as PreTradeTrade[] | null) ?? [],
+    flows: (s.flowsJson as unknown as PreTradeFlow[] | null) ?? [],
+    author_name: s.authorName,
+    created_at: s.createdAt.toISOString(),
+    updated_at: s.updatedAt.toISOString(),
+  };
+}
+
+export async function fetchScenarios(cnpj: string): Promise<PreTradeScenarioRow[]> {
+  const fundCnpj = parseOrThrow(zCnpj, cnpj, "Cenários de pré-trading");
+  const rows = await prisma.preTradeScenario.findMany({
+    where: { fundCnpj },
+    orderBy: { updatedAt: "desc" },
+  });
+  return rows.map(toScenarioRow);
+}
+
+export async function fetchScenario(id: string): Promise<PreTradeScenarioRow> {
+  const scenarioId = parseOrThrow(zUuid, id, "Cenário de pré-trading");
+  const s = await prisma.preTradeScenario.findUnique({ where: { id: scenarioId } });
+  if (!s) throw new AppError(ERROR_CODES.NOT_FOUND, "Cenário não encontrado.");
+  return toScenarioRow(s);
+}
+
+function scenarioData(input: PreTradeScenarioInput) {
+  const v = parseOrThrow(zScenarioInput, input, "Cenário de pré-trading");
+  return {
+    fundCnpj: v.fund_cnpj,
+    fundName: v.fund_name,
+    name: v.name,
+    notes: v.notes,
+    baseDate: dateFromIso(v.base_date),
+    tradesJson: v.trades as unknown as Prisma.InputJsonValue,
+    flowsJson: v.flows as unknown as Prisma.InputJsonValue,
+  };
+}
+
+export async function createScenario(input: PreTradeScenarioInput): Promise<string> {
+  await assertCapability("manage_committee");
+  const me = await fetchCurrentUser();
+  const s = await prisma.preTradeScenario.create({
+    data: { ...scenarioData(input), createdBy: me?.id ?? null, authorName: me?.name ?? me?.email ?? null },
+  });
+  await logAudit("pretrade_scenario_create", input.fund_cnpj, `Cenário "${input.name}" com ${input.trades.length} operação(ões)`);
+  return s.id;
+}
+
+export async function updateScenario(id: string, input: PreTradeScenarioInput): Promise<void> {
+  await assertCapability("manage_committee");
+  const scenarioId = parseOrThrow(zUuid, id, "Cenário de pré-trading");
+  await prisma.preTradeScenario.update({ where: { id: scenarioId }, data: scenarioData(input) });
+  await logAudit("pretrade_scenario_update", input.fund_cnpj, `Cenário "${input.name}" atualizado`);
+}
+
+export async function duplicateScenario(id: string, name: string): Promise<string> {
+  await assertCapability("manage_committee");
+  const scenarioId = parseOrThrow(zUuid, id, "Cenário de pré-trading");
+  const novoNome = parseOrThrow(zText(200), name, "Cenário de pré-trading");
+  const me = await fetchCurrentUser();
+  const origem = await prisma.preTradeScenario.findUnique({ where: { id: scenarioId } });
+  if (!origem) throw new AppError(ERROR_CODES.NOT_FOUND, "Cenário não encontrado.");
+
+  const copia = await prisma.preTradeScenario.create({
+    data: {
+      fundCnpj: origem.fundCnpj,
+      fundName: origem.fundName,
+      name: novoNome,
+      notes: origem.notes,
+      baseDate: origem.baseDate,
+      tradesJson: (origem.tradesJson ?? []) as Prisma.InputJsonValue,
+      flowsJson: (origem.flowsJson ?? []) as Prisma.InputJsonValue,
+      createdBy: me?.id ?? null,
+      authorName: me?.name ?? me?.email ?? null,
+    },
+  });
+  await logAudit("pretrade_scenario_duplicate", origem.fundCnpj, `Duplicou "${origem.name}" como "${novoNome}"`);
+  return copia.id;
+}
+
+export async function deleteScenario(id: string): Promise<void> {
+  await assertCapability("manage_committee");
+  const scenarioId = parseOrThrow(zUuid, id, "Cenário de pré-trading");
+  const s = await prisma.preTradeScenario.findUnique({ where: { id: scenarioId }, select: { name: true, fundCnpj: true } });
+  if (!s) throw new AppError(ERROR_CODES.NOT_FOUND, "Cenário não encontrado.");
+  await prisma.preTradeScenario.delete({ where: { id: scenarioId } });
+  await logAudit("pretrade_scenario_delete", s.fundCnpj, `Excluiu o cenário "${s.name}"`);
+}
+
+// ------------------------------------------------------- execução × aprovado
+
+/**
+ * Confere o que a carteira mostra que foi feito contra o que a ata aprovou.
+ *
+ * As movimentações vêm de `detectAssetTrades`, que as deriva das carteiras
+ * importadas — ou seja, a conferência usa a posição oficial, não um registro
+ * paralelo de ordens.
+ */
+export async function fetchExecutionReport(minuteId: string): Promise<ExecutionReport> {
+  const id = parseOrThrow(zUuid, minuteId, "Execução da ata");
+  const ata = await prisma.committeeMinute.findUnique({
+    where: { id },
+    select: { id: true, fundCnpj: true, meetingDate: true, tradesJson: true },
+  });
+  if (!ata) throw new AppError(ERROR_CODES.NOT_FOUND, "Ata não encontrada.");
+
+  const trades = (ata.tradesJson as unknown as PreTradeTrade[] | null) ?? [];
+  const meetingDate = isoDate(ata.meetingDate) ?? "";
+  const JANELA = 45;
+
+  if (!trades.length || !ata.fundCnpj || !meetingDate) {
+    return {
+      minute_id: ata.id,
+      meeting_date: meetingDate,
+      window_days: JANELA,
+      matches: [],
+      planned_total: 0,
+      executed_total: 0,
+      aderencia_pct: 0,
+      executed_count: 0,
+      planned_count: trades.length,
+    };
+  }
+
+  const fim = new Date(`${meetingDate}T00:00:00.000Z`);
+  fim.setUTCDate(fim.getUTCDate() + JANELA);
+  const movements: MovimentacaoRow[] = await fetchFundTrades(ata.fundCnpj, meetingDate, fim.toISOString().slice(0, 10));
+  return matchExecution(trades, movements, meetingDate, ata.id, { window_days: JANELA });
+}

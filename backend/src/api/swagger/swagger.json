@@ -8031,6 +8031,1666 @@
           }
         }
       }
+    },
+    "/investment/trading/classes": {
+      "get": {
+        "summary": "Lista as classes que podem operar",
+        "description": "Cada classe com o fundo e a carteira mais recente (data-base e PL).",
+        "tags": ["Operação › Trading › Esteira"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Classes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/trading/preview": {
+      "get": {
+        "summary": "Prévia da alçada",
+        "description": "O que a solicitação vai congelar: a data-base (carteira mais recente da classe), o PL, a alçada do fundo e se a aprovação vai ao comitê.",
+        "tags": ["Operação › Trading › Esteira"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "classe_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "valor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Prévia",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Classe não encontrada (CLASSE_NAO_ENCONTRADA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/trading/operations": {
+      "get": {
+        "summary": "Lista as operações da esteira",
+        "description": "Com a situação de cada etapa, a alçada congelada e a atividade aberta na fila.",
+        "tags": ["Operação › Trading › Esteira"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "situacao",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["em_andamento", "concluida", "reprovada", "cancelada"]
+            }
+          },
+          {
+            "name": "fundo_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operações",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Abre uma operação",
+        "description": "Grava a solicitação, congela a data-base, o PL e a alçada aplicada, e abre a atividade da próxima etapa (análise ou pré-trade).\n\n**Campos obrigatórios:** `classe_id`, `lado`, `segmento`, `credito_privado`, `ativo`, `valor`, `tese`.\n\n**Campos opcionais:** `instrumento_id`, `emissor`, `indexador`, `quantidade`, `preco`, `taxa`, `vencimento`.",
+        "tags": ["Operação › Trading › Esteira"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "classe_id",
+                  "lado",
+                  "segmento",
+                  "credito_privado",
+                  "ativo",
+                  "valor",
+                  "tese"
+                ],
+                "properties": {
+                  "classe_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "lado": {
+                    "type": "string",
+                    "enum": ["compra", "venda"]
+                  },
+                  "segmento": {
+                    "type": "string",
+                    "enum": [
+                      "credito_privado",
+                      "titulos_publicos",
+                      "fundos",
+                      "renda_variavel",
+                      "imoveis",
+                      "caixa"
+                    ]
+                  },
+                  "credito_privado": {
+                    "type": "boolean"
+                  },
+                  "instrumento_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "ativo": {
+                    "type": "string"
+                  },
+                  "emissor": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "indexador": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "valor": {
+                    "type": "number"
+                  },
+                  "quantidade": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "preco": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "taxa": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "vencimento": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "tese": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Operação aberta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dado inválido (REQUEST_VALIDATION_ERROR, ATIVO_INEXISTENTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Gestor de portfólio, Analista de investimentos, Diretor de gestão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Classe não encontrada (CLASSE_NAO_ENCONTRADA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/trading/operations/{id}": {
+      "get": {
+        "summary": "Uma operação",
+        "description": "As etapas, a trilha (com o impacto congelado do pré-trade e as boletas ligadas), a atividade aberta, os itens de ata disponíveis (na aprovação) e as boletas candidatas (na conferência).",
+        "tags": ["Operação › Trading › Esteira"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da operação"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Operação não encontrada (OPERACAO_NAO_ENCONTRADA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/trading/operations/{id}/analysis": {
+      "post": {
+        "summary": "Registra a análise",
+        "description": "Só na compra de crédito privado. Negativo reprova a operação.\n\n**Campos obrigatórios:** `resultado`, `parecer`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Trading › Esteira"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da operação"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["resultado", "parecer"],
+                "properties": {
+                  "resultado": {
+                    "type": "string",
+                    "enum": ["positivo", "ressalvas", "negativo"]
+                  },
+                  "parecer": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Registrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Analista de investimentos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Operação não encontrada (OPERACAO_NAO_ENCONTRADA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Etapa fora de ordem ou operação encerrada (ETAPA_FORA_DE_ORDEM), registro concorrente (REGISTRO_CONCORRENTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/trading/operations/{id}/pretrade": {
+      "post": {
+        "summary": "Roda o pré-trade",
+        "description": "Simula no servidor sobre a carteira-base congelada; o resultado sai da simulação (bloqueante desenquadra, alerta é ressalva) e o impacto fica congelado na etapa.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `parecer`.",
+        "tags": ["Operação › Trading › Esteira"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da operação"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "parecer": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Registrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Analista e Diretor de risco e compliance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Operação não encontrada (OPERACAO_NAO_ENCONTRADA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Etapa fora de ordem ou operação encerrada (ETAPA_FORA_DE_ORDEM), registro concorrente (REGISTRO_CONCORRENTE), sem carteira-base (SEM_CARTEIRA_BASE, BLOCO_DESCONHECIDO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/trading/operations/{id}/approval": {
+      "post": {
+        "summary": "Registra a aprovação",
+        "description": "Acima da alçada, exige o item de uma ata fechada e aprovada do mesmo fundo, sentido e ativo, com valor máximo suficiente e ainda livre; a data da aprovação é a da reunião. Sem o comitê, quem solicitou não aprova.\n\n**Campos obrigatórios:** `resultado`, `parecer`.\n\n**Campos opcionais:** `item_ata_id`.",
+        "tags": ["Operação › Trading › Esteira"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da operação"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["resultado", "parecer"],
+                "properties": {
+                  "resultado": {
+                    "type": "string",
+                    "enum": ["positivo", "ressalvas", "negativo"]
+                  },
+                  "parecer": {
+                    "type": "string"
+                  },
+                  "item_ata_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Registrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Gestor de portfólio, Diretor de gestão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Operação ou item da ata não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Etapa fora de ordem ou operação encerrada (ETAPA_FORA_DE_ORDEM), registro concorrente (REGISTRO_CONCORRENTE), ata obrigatória (ATA_OBRIGATORIA), item inválido (ITEM_DA_ATA_INVALIDO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/trading/operations/{id}/order": {
+      "post": {
+        "summary": "Registra a ordem",
+        "description": "Quem aprovou não registra a ordem. Negativo cancela a operação.\n\n**Campos obrigatórios:** `resultado`, `data`.\n\n**Campos opcionais:** `parecer`, `quantidade`, `preco`, `contraparte`.",
+        "tags": ["Operação › Trading › Esteira"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da operação"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["resultado", "data"],
+                "properties": {
+                  "resultado": {
+                    "type": "string",
+                    "enum": ["positivo", "ressalvas", "negativo"]
+                  },
+                  "data": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "parecer": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "quantidade": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "preco": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "contraparte": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Registrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Trader.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Operação não encontrada (OPERACAO_NAO_ENCONTRADA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Etapa fora de ordem ou operação encerrada (ETAPA_FORA_DE_ORDEM), registro concorrente (REGISTRO_CONCORRENTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/trading/operations/{id}/check": {
+      "post": {
+        "summary": "Confere com as boletas do livro",
+        "description": "Liga as boletas (mesma classe, mesmo sentido, não estornadas, sem outra operação) e conclui a operação. Sem resultado negativo, pede ao menos uma boleta. Quem registrou a ordem não confere.\n\n**Campos obrigatórios:** `resultado`.\n\n**Campos opcionais:** `parecer`, `lancamentos`.",
+        "tags": ["Operação › Trading › Esteira"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da operação"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["resultado"],
+                "properties": {
+                  "resultado": {
+                    "type": "string",
+                    "enum": ["positivo", "ressalvas", "negativo"]
+                  },
+                  "parecer": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "lancamentos": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Conferida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sem boleta (SEM_BOLETA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Operações.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Operação não encontrada (OPERACAO_NAO_ENCONTRADA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Etapa fora de ordem ou operação encerrada (ETAPA_FORA_DE_ORDEM), registro concorrente (REGISTRO_CONCORRENTE), boleta inválida (BOLETA_INVALIDA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/trading/operations/{id}/cancel": {
+      "post": {
+        "summary": "Cancela a operação",
+        "description": "Grava o evento de cancelamento com o motivo, libera o item da ata e cancela as atividades abertas. Nada se apaga.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Trading › Esteira"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da operação"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 5
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Cancelada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Gestor de portfólio, Analista de investimentos, Diretor de gestão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Operação não encontrada (OPERACAO_NAO_ENCONTRADA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operação encerrada (OPERACAO_ENCERRADA), registro concorrente (REGISTRO_CONCORRENTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/trading/approval-limits": {
+      "get": {
+        "summary": "Lista as alçadas",
+        "description": "As alçadas definidas por fundo (todas as linhas; vale a mais recente a partir da data) e o padrão de 5%.",
+        "tags": ["Operação › Trading › Esteira"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Alçadas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Define a alçada de um fundo",
+        "description": "Acrescenta uma linha a partir de uma data; a anterior não se apaga.\n\n**Campos obrigatórios:** `fundo_id`, `limite_pct`, `inicio`, `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Trading › Esteira"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["fundo_id", "limite_pct", "inicio", "motivo"],
+                "properties": {
+                  "fundo_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "limite_pct": {
+                    "type": "number"
+                  },
+                  "inicio": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "motivo": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Gravada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Diretor de gestão, Diretor de risco e compliance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Fundo não encontrado (FUNDO_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/trading/committee/minutes": {
+      "get": {
+        "summary": "Lista as atas",
+        "description": "Rascunhos, fechadas e substituídas, com quanto de cada uma já aprovou operação.",
+        "tags": ["Operação › Trading › Comitê"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "fundo_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "situacao",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["rascunho", "fechada", "substituida"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Atas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Abre uma ata (rascunho)",
+        "description": "A ata nasce em rascunho, com os três pilares ESG em branco.\n\n**Campos obrigatórios:** `fundo_id`, `data_reuniao`, `titulo`.\n\n**Campos opcionais:** `pauta`.",
+        "tags": ["Operação › Trading › Comitê"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["fundo_id", "data_reuniao", "titulo"],
+                "properties": {
+                  "fundo_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "data_reuniao": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "titulo": {
+                    "type": "string"
+                  },
+                  "pauta": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Aberta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Diretor de gestão, Gestor de portfólio, Diretor de risco e compliance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Fundo não encontrado (FUNDO_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/trading/committee/voters": {
+      "get": {
+        "summary": "Quem pode votar",
+        "description": "Os usuários com algum dos papéis de voto.",
+        "tags": ["Operação › Trading › Comitê"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Participantes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/trading/committee/minutes/{id}": {
+      "get": {
+        "summary": "Uma ata",
+        "description": "Itens, votos, ESG, impacto congelado, o que falta para o quórum e as versões.",
+        "tags": ["Operação › Trading › Comitê"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da ata"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ata não encontrada (ATA_NAO_ENCONTRADA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Edita o rascunho",
+        "description": "Merge parcial; `itens` e `votos`, quando vêm, substituem a lista. A ata fechada não muda. Quem vota num papel precisa tê-lo (ou vota como Convidado).\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `titulo`, `data_reuniao`, `pauta`, `condicoes`, `notas`, `esg`, `itens`, `votos`.",
+        "tags": ["Operação › Trading › Comitê"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da ata"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "titulo": {
+                    "type": "string"
+                  },
+                  "data_reuniao": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "pauta": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "condicoes": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "notas": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "esg": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "pillar": {
+                          "type": "string"
+                        },
+                        "analisado": {
+                          "type": "boolean"
+                        },
+                        "evidencia": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      }
+                    }
+                  },
+                  "itens": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "lado": {
+                          "type": "string"
+                        },
+                        "instrumento_id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "nullable": true
+                        },
+                        "ativo": {
+                          "type": "string"
+                        },
+                        "valor_maximo": {
+                          "type": "number"
+                        },
+                        "observacao": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      }
+                    }
+                  },
+                  "votos": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "usuario_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "papel": {
+                          "type": "string"
+                        },
+                        "voto": {
+                          "type": "string",
+                          "enum": ["favoravel", "contrario", "abstencao"]
+                        },
+                        "observacao": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Salvo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dado inválido (VOTO_REPETIDO, PAPEL_DO_VOTO, PARTICIPANTE_INEXISTENTE, ATIVO_INEXISTENTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Diretor de gestão, Gestor de portfólio, Diretor de risco e compliance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ata não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ata fechada (ATA_FECHADA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/trading/committee/minutes/{id}/close": {
+      "post": {
+        "summary": "Fecha a ata",
+        "description": "Confere o quórum, congela no servidor o impacto das operações aprovadas sobre a carteira do fundo na data da reunião e deixa a versão anterior como substituída.\n\n**Campos obrigatórios:** `decisao`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Trading › Comitê"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da ata"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["decisao"],
+                "properties": {
+                  "decisao": {
+                    "type": "string",
+                    "enum": ["aprovado", "aprovado_ressalvas", "reprovado"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Fechada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ata que aprova sem itens (ATA_SEM_ITENS)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Diretor de gestão, Gestor de portfólio, Diretor de risco e compliance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ata não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Sem quórum (SEM_QUORUM) ou ata já fechada (ATA_FECHADA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/trading/committee/minutes/{id}/correction": {
+      "post": {
+        "summary": "Abre a correção",
+        "description": "Cria a versão nova (rascunho) com o conteúdo da ata fechada; ao fechar, a anterior vira substituída. Não vale para ata do sistema anterior nem com item já usado.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Trading › Comitê"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da ata"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Correção aberta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade (SEM_PERMISSAO) ou segregação de funções (SEGREGACAO_DE_FUNCOES). Pode: Administrador, Diretor de gestão, Gestor de portfólio, Diretor de risco e compliance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ata não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Não se corrige (ATA_NAO_CORRIGIVEL, ATA_HISTORICA, ITEM_JA_USADO, CORRECAO_EXISTENTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "tags": [
@@ -8061,6 +9721,14 @@
     {
       "name": "Cadastro › Classificações",
       "description": "A classificação de investimento (ADR 0012, fase 2). \"Classe de ativo\" é sempre por extenso; \"classe\" sozinha é a classe do fundo. Os valores são bitemporais; padrões, exceções, mandatos e regras de mesa têm período."
+    },
+    {
+      "name": "Operação › Trading › Esteira",
+      "description": "A esteira de operações (pacote esteira-e-comite; ADR 0012, fase 3): solicitação, análise (só compra de crédito privado), pré-trade no servidor, aprovação (acima da alçada, com o item da ata), ordem e conferência com as boletas do livro. A trilha só recebe acréscimos; cancelar é um evento. Cada etapa pede a sua capacidade, e a segregação de funções é conferida no serviço."
+    },
+    {
+      "name": "Operação › Trading › Comitê",
+      "description": "A ata do comitê: rascunho editável, fechamento com quórum (Diretor de risco e compliance e mais Diretor de gestão ou Gestor de portfólio) e impacto congelado no servidor; a ata fechada não muda, e a correção é uma versão nova."
     }
   ]
 }

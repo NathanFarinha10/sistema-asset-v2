@@ -1,8 +1,20 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { DateInput, Field, Select, TextArea, TextInput } from '@/shared/components/ui/Field';
+import { useState } from "react";
 
-const meta: Meta = { title: 'Componentes/Formulário/Campos' };
+import {
+  DateInput,
+  Field,
+  Select,
+  TextArea,
+  TextInput,
+} from "@/shared/components/ui/Field";
+import {
+  SearchPicker,
+  type PickerOption,
+} from "@/shared/components/ui/SearchPicker";
+
+const meta: Meta = { title: "Componentes/Formulário/Campos" };
 export default meta;
 
 export const Campos: StoryObj = {
@@ -32,3 +44,32 @@ export const Campos: StoryObj = {
     </form>
   ),
 };
+
+const ASSETS: PickerOption[] = [
+  { id: "1", label: "CRI Exemplo 1ª série", detail: "24A01795901 · cri" },
+  { id: "2", label: "HIGH FII SRV", detail: "HGSR11 · cota_fii" },
+];
+
+function SearchPickerDemo() {
+  const [value, setValue] = useState<PickerOption | null>(null);
+  return (
+    <div className="max-w-xl">
+      <Field label="Ativo">
+        <SearchPicker
+          label="Buscar ativo"
+          placeholder="Ticker, ISIN, código CETIP ou nome"
+          value={value}
+          onChange={setValue}
+          search={async (term) =>
+            ASSETS.filter((a) =>
+              a.label.toLowerCase().includes(term.toLowerCase()),
+            )
+          }
+          emptyMessage="Nenhum ativo do cadastro com esse termo."
+        />
+      </Field>
+    </div>
+  );
+}
+
+export const BuscaEEscolha: StoryObj = { render: () => <SearchPickerDemo /> };

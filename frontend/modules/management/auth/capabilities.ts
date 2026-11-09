@@ -21,6 +21,29 @@ export const CAPABILITIES = {
   editar_organizacao: ['Administrador', 'Diretor de gestão'],
   /** Editar a classificação de investimento e as regras de mesa (ADR 0012, fase 2). */
   editar_classificacao: ['Administrador', 'Diretor de gestão'],
+  /** Esteira e comitê (ADR 0012, fase 3). */
+  esteira_solicitar: [
+    'Administrador',
+    'Gestor de portfólio',
+    'Analista de investimentos',
+    'Diretor de gestão',
+  ],
+  esteira_analisar: ['Administrador', 'Analista de investimentos'],
+  esteira_pretrade: [
+    'Administrador',
+    'Analista de risco e compliance',
+    'Diretor de risco e compliance',
+  ],
+  esteira_aprovar: ['Administrador', 'Gestor de portfólio', 'Diretor de gestão'],
+  esteira_ordem: ['Administrador', 'Trader'],
+  esteira_conferir: ['Administrador', 'Operações'],
+  gerir_comite: [
+    'Administrador',
+    'Diretor de gestão',
+    'Gestor de portfólio',
+    'Diretor de risco e compliance',
+  ],
+  definir_alcada: ['Administrador', 'Diretor de gestão', 'Diretor de risco e compliance'],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof CAPABILITIES;

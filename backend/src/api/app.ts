@@ -5,6 +5,7 @@ import { assetRouter } from '@modules/investment/assets/routes';
 import { fundOverviewRouter } from '@modules/investment/funds/routes';
 import { ingestionRouter } from '@modules/investment/ingestion/routes';
 import { ledgerRouter } from '@modules/investment/ledger/routes';
+import { tradingRouter } from '@modules/investment/trading/routes';
 import { authRouter } from '@modules/management/auth/routes';
 import { orgRouter } from '@modules/management/people-org/routes';
 import { permissionRouter } from '@modules/management/permissions/routes';
@@ -53,6 +54,7 @@ app.use('/investment/ingestion', ingestionRouter);
 app.use('/investment/ledger', ledgerRouter);
 app.use('/investment/funds', fundOverviewRouter);
 app.use('/investment/assets', assetRouter);
+app.use('/investment/trading', tradingRouter);
 app.use('/task/queues', queueRouter);
 
 app.use(notFoundHandler);

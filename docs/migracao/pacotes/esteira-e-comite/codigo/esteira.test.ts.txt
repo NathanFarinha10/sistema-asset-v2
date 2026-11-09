@@ -1,0 +1,232 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import {
+  classificarMovimentos,
+  desfechoDasTarefas,
+  proximaEtapa,
+  tarefaDaEtapa,
+  etapasExigidas,
+  exigeComite,
+  resultadoDoPreTrade,
+  situacaoDaOperacao,
+  statusDepois,
+  validarRegistro,
+  type MovimentoCarteira,
+  type OperacaoParaCasar,
+} from "@/lib/esteira-helpers";
+import type { Etapa, EtapaRegistro, Resultado } from "@/lib/esteira-types";
+
+let seq = 0;
+const reg = (etapa: Etapa, resultado: Resultado = "positivo", over: Partial<EtapaRegistro> = {}): EtapaRegistro => ({
+  id: `r${++seq}`, etapa, resultado, parecer: null, dados: null, user_id: "u-gestor", user_name: "Gestor",
+  created_at: `2026-11-0${Math.min(9, seq % 9 + 1)}T10:00:00.000Z`, ...over,
+});
+
+describe("etapas exigidas", () => {
+  test("compra de crédito privado passa pela análise; venda e compra de FII não", () => {
+    assert.ok(etapasExigidas("compra", true).includes("analise"));
+    assert.ok(!etapasExigidas("compra", false).includes("analise"));
+    assert.ok(!etapasExigidas("venda", true).includes("analise"));
+    assert.deepEqual(etapasExigidas("venda", false), ["solicitacao", "pretrade", "aprovacao", "ordem", "conferencia"]);
+  });
+
+  test("alçada: acima do % do PL vai ao comitê; sem PL, vai por precaução", () => {
+    assert.deepEqual(exigeComite(6_000_000, 100_000_000, 5), { exige: true, pct: 6 });
+    assert.equal(exigeComite(5_000_000, 100_000_000, 5).exige, false); // no limite, fica com o gestor
+    assert.equal(exigeComite(1, null, 5).exige, true);
+  });
+});
+
+describe("situação da operação", () => {
+  const op = { side: "compra" as const, credito_privado: true, value: 1_000_000 };
+  const fundo = { pl: 100_000_000, alcada_pct: 5 };
+
+  test("a etapa atual é a primeira exigida ainda não feita", () => {
+    const s = situacaoDaOperacao(op, [reg("solicitacao")], fundo);
+    assert.equal(s.etapa_atual, "analise");
+    assert.equal(s.exige_comite, false);
+  });
+
+  test("resultado negativo não conta como feita", () => {
+    const s = situacaoDaOperacao({ ...op, credito_privado: false }, [reg("solicitacao"), reg("pretrade", "negativo")], fundo);
+    assert.equal(s.etapa_atual, "pretrade");
+  });
+
+  test("vale o registro mais recente da etapa", () => {
+    const s = situacaoDaOperacao({ ...op, credito_privado: false }, [
+      reg("solicitacao"),
+      reg("pretrade", "negativo", { created_at: "2026-11-01T10:00:00Z" }),
+      reg("pretrade", "positivo", { created_at: "2026-11-02T10:00:00Z" }),
+    ], fundo);
+    assert.equal(s.etapa_atual, "aprovacao");
+  });
+
+  test("aprovação pelo próprio solicitante, sem comitê, vira ressalva", () => {
+    const s = situacaoDaOperacao({ ...op, credito_privado: false }, [reg("solicitacao"), reg("pretrade"), reg("aprovacao")], fundo);
+    assert.ok(s.ressalvas.some((r) => r.includes("mesma pessoa")));
+  });
+
+  test("pelo comitê, a data da aprovação é a da reunião", () => {
+    const s = situacaoDaOperacao({ ...op, credito_privado: false }, [
+      reg("solicitacao"), reg("pretrade"),
+      reg("aprovacao", "positivo", { created_at: "2026-11-20T10:00:00Z", dados: { ata_id: "x", aprovada_em: "2026-11-15" } }),
+    ], fundo);
+    assert.equal(s.aprovada_em, "2026-11-15");
+    assert.ok(!s.ressalvas.some((r) => r.includes("mesma pessoa")));
+  });
+});
+
+describe("ordem da esteira", () => {
+  const op = { side: "venda" as const, credito_privado: false, value: 1 };
+  const fundo = { pl: 100, alcada_pct: 5 };
+
+  test("não se aprova sem o pré-trade", () => {
+    const s = situacaoDaOperacao(op, [reg("solicitacao")], fundo);
+    assert.match(validarRegistro(s, "em_andamento", "aprovacao") ?? "", /Pré-trade/);
+    assert.equal(validarRegistro(s, "em_andamento", "pretrade"), null);
+  });
+
+  test("etapa que a operação não exige é recusada", () => {
+    const s = situacaoDaOperacao(op, [reg("solicitacao")], fundo);
+    assert.match(validarRegistro(s, "em_andamento", "analise") ?? "", /não passa/);
+  });
+
+  test("refazer o pré-trade depois da aprovação não pode", () => {
+    const s = situacaoDaOperacao(op, [reg("solicitacao"), reg("pretrade"), reg("aprovacao")], fundo);
+    assert.match(validarRegistro(s, "em_andamento", "pretrade") ?? "", /posterior/);
+  });
+
+  test("operação encerrada não recebe etapa", () => {
+    const s = situacaoDaOperacao(op, [reg("solicitacao")], fundo);
+    assert.ok(validarRegistro(s, "reprovada", "pretrade"));
+  });
+
+  test("status depois de cada desfecho", () => {
+    assert.equal(statusDepois("aprovacao", "negativo", "em_andamento"), "reprovada");
+    assert.equal(statusDepois("analise", "negativo", "em_andamento"), "reprovada");
+    assert.equal(statusDepois("ordem", "negativo", "em_andamento"), "cancelada");
+    assert.equal(statusDepois("conferencia", "ressalvas", "em_andamento"), "concluida");
+    assert.equal(statusDepois("pretrade", "negativo", "em_andamento"), "em_andamento");
+  });
+
+  test("pré-trade: bloqueante desenquadra, alerta é ressalva", () => {
+    assert.equal(resultadoDoPreTrade({ bloqueantes: 1, alertas: 0, novos_rompimentos: 0 }), "negativo");
+    assert.equal(resultadoDoPreTrade({ bloqueantes: 0, alertas: 2, novos_rompimentos: 0 }), "ressalvas");
+    assert.equal(resultadoDoPreTrade({ bloqueantes: 0, alertas: 0, novos_rompimentos: 0 }), "positivo");
+  });
+});
+
+describe("esteira na fila de atividades", () => {
+  test("a próxima fila segue as etapas exigidas", () => {
+    assert.equal(proximaEtapa("compra", true, "solicitacao"), "analise");
+    assert.equal(proximaEtapa("compra", false, "solicitacao"), "pretrade");
+    assert.equal(proximaEtapa("venda", false, "aprovacao"), "ordem");
+    assert.equal(proximaEtapa("venda", false, "conferencia"), null);
+  });
+
+  test("cada etapa vai para a fila da sua área, com prazo e categoria", () => {
+    const op = { side: "venda" as const, description: "RECD11", fund_name: "DAMA", value: 100_000 };
+    const pre = tarefaDaEtapa(op, "pretrade", "2026-11-02", false);
+    assert.equal(pre.area, "compliance");
+    assert.equal(pre.category, "risco");
+    assert.equal(pre.due_date, "2026-11-03");
+    assert.match(pre.title, /^Esteira · Pré-trade · Venda RECD11 — DAMA$/);
+    assert.equal(tarefaDaEtapa(op, "analise", "2026-11-02", false).area, "credito");
+    assert.equal(tarefaDaEtapa(op, "aprovacao", "2026-11-02", false).area, "gestao");
+    assert.equal(tarefaDaEtapa(op, "ordem", "2026-11-02", false).area, "backoffice");
+    assert.equal(tarefaDaEtapa(op, "conferencia", "2026-11-02", false).due_date, "2026-11-07");
+  });
+
+  test("aprovação que vai ao comitê sai com prioridade alta e avisa da ata", () => {
+    const op = { side: "compra" as const, description: "CRI X", fund_name: "F", value: 9_000_000 };
+    const t = tarefaDaEtapa(op, "aprovacao", "2026-11-02", true);
+    assert.equal(t.priority, "alta");
+    assert.match(t.description, /ata do comitê/);
+    assert.equal(tarefaDaEtapa(op, "aprovacao", "2026-11-02", false).priority, "media");
+  });
+
+  test("etapa feita conclui a atividade dela e abre a da próxima", () => {
+    assert.deepEqual(desfechoDasTarefas("venda", false, "pretrade", "ressalvas", "em_andamento"), { concluirDaEtapa: true, cancelarAbertas: false, abrir: "aprovacao" });
+    assert.deepEqual(desfechoDasTarefas("compra", true, "analise", "positivo", "em_andamento"), { concluirDaEtapa: true, cancelarAbertas: false, abrir: "pretrade" });
+  });
+
+  test("pré-trade desenquadrado deixa a atividade aberta para refazer", () => {
+    assert.deepEqual(desfechoDasTarefas("venda", false, "pretrade", "negativo", "em_andamento"), { concluirDaEtapa: false, cancelarAbertas: false, abrir: null });
+  });
+
+  test("reprovada ou cancelada: conclui a da etapa e tira o resto da fila", () => {
+    assert.deepEqual(desfechoDasTarefas("compra", true, "aprovacao", "negativo", "reprovada"), { concluirDaEtapa: true, cancelarAbertas: true, abrir: null });
+  });
+
+  test("conferência fecha a esteira: nada novo na fila", () => {
+    assert.deepEqual(desfechoDasTarefas("venda", false, "conferencia", "positivo", "concluida"), { concluirDaEtapa: true, cancelarAbertas: false, abrir: null });
+  });
+});
+
+describe("movimentações da carteira × esteira", () => {
+  const mov = (over: Partial<MovimentoCarteira>): MovimentoCarteira => ({
+    fund_cnpj: "F", fund_name: "Fundo", class_key: "", asset_key: "BRRECDCTF004", asset_label: "RECD11",
+    trade_date: "2026-11-10", quantity_delta: 100, unit_price: 10, ...over,
+  });
+  const op = (over: Partial<OperacaoParaCasar>): OperacaoParaCasar => ({
+    id: "op1", fund_cnpj: "F", side: "compra", description: "RECD11", issuer: null, asset_key: null,
+    status: "em_andamento", aprovada_em: "2026-11-05", ...over,
+  });
+  const cfg = new Map([["F", { inicio: "2026-10-27", ativos_caixa: ["BRCSH4CTF005"] }]]);
+  const classificar = (ms: MovimentoCarteira[], ops: OperacaoParaCasar[], vinculos: Parameters<typeof classificarMovimentos>[2] = []) =>
+    classificarMovimentos(ms, ops, vinculos, cfg, "2026-10-27", (id) => `Operação ${id}`);
+
+  test("antes do início do controle não é cobrada", () => {
+    assert.equal(classificar([mov({ trade_date: "2026-10-20" })], []).length, 0);
+  });
+
+  test("sem operação nenhuma: fora da esteira", () => {
+    assert.equal(classificar([mov({})], [])[0].situacao, "fora_da_esteira");
+  });
+
+  test("ativo de caixa e compromissada são isentos", () => {
+    const r = classificar([mov({ asset_key: "BRCSH4CTF005", asset_label: "TESOURO SELIC FI RF" }), mov({ asset_key: "X", asset_label: "100000 (compromissada)" })], []);
+    assert.deepEqual(r.map((m) => m.situacao), ["isenta_caixa", "isenta_caixa"]);
+  });
+
+  test("operação aprovada antes, na janela, mesmo sentido: casada", () => {
+    const r = classificar([mov({})], [op({})]);
+    assert.equal(r[0].situacao, "casada");
+    assert.equal(r[0].operation_id, "op1");
+  });
+
+  test("sentido oposto não casa", () => {
+    assert.equal(classificar([mov({ quantity_delta: -100 })], [op({})])[0].situacao, "fora_da_esteira");
+  });
+
+  test("negócio antes da aprovação é sinalizado, não perdoado", () => {
+    assert.equal(classificar([mov({ trade_date: "2026-11-01" })], [op({})])[0].situacao, "antes_da_aprovacao");
+    assert.equal(classificar([mov({})], [op({ aprovada_em: null })])[0].situacao, "antes_da_aprovacao");
+  });
+
+  test("fora da janela de 60 dias depois da aprovação não casa como execução", () => {
+    assert.equal(classificar([mov({ trade_date: "2027-02-01" })], [op({})])[0].situacao, "fora_da_esteira");
+  });
+
+  test("operação reprovada ou cancelada não explica movimentação", () => {
+    assert.equal(classificar([mov({})], [op({ status: "reprovada" })])[0].situacao, "fora_da_esteira");
+  });
+
+  test("chave do ativo igual casa mesmo com nome diferente", () => {
+    assert.equal(classificar([mov({})], [op({ description: "Fundo de recebíveis", asset_key: "BRRECDCTF004" })])[0].situacao, "casada");
+  });
+
+  test("vínculo manual e exceção justificada valem sobre a sugestão", () => {
+    const chave = { fund_cnpj: "F", class_key: "", asset_key: "BRRECDCTF004", trade_date: "2026-11-10" };
+    assert.equal(classificar([mov({})], [op({})], [{ ...chave, operation_id: "op1", excecao: null, justificativa: null }])[0].situacao, "vinculada");
+    const ex = classificar([mov({})], [], [{ ...chave, operation_id: null, excecao: "evento_corporativo", justificativa: "Bonificação" }])[0];
+    assert.equal(ex.situacao, "excecao");
+    assert.equal(ex.justificativa, "Bonificação");
+  });
+
+  test("vincular a uma operação aprovada depois não apaga a ordem trocada", () => {
+    const chave = { fund_cnpj: "F", class_key: "", asset_key: "BRRECDCTF004", trade_date: "2026-11-01" };
+    const r = classificar([mov({ trade_date: "2026-11-01" })], [op({})], [{ ...chave, operation_id: "op1", excecao: null, justificativa: null }]);
+    assert.equal(r[0].situacao, "antes_da_aprovacao");
+  });
+});

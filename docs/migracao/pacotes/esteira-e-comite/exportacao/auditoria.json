@@ -1,0 +1,149 @@
+[
+  {
+    "acao": "committee_update",
+    "entidade": "53866872000101",
+    "detalhe": "Operação — DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL · aprovado · ESG 2/3",
+    "por": null,
+    "em": "2026-09-17T13:28:44.318Z"
+  },
+  {
+    "acao": "committee_update",
+    "entidade": "53866872000101",
+    "detalhe": "Operação — DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL · pendente · ESG 0/3",
+    "por": null,
+    "em": "2026-09-17T13:33:07.627Z"
+  },
+  {
+    "acao": "pretrade_scenario_create",
+    "entidade": "38456508000171",
+    "detalhe": "Cenário \"CRI Pipeline Sul + resgate 4M\" com 1 operação(ões)",
+    "por": null,
+    "em": "2026-09-17T14:02:22.880Z"
+  },
+  {
+    "acao": "committee_create",
+    "entidade": "38456508000171",
+    "detalhe": "[TESTE] CRI Pipeline Sul — verificação · pendente · ESG 0/3",
+    "por": null,
+    "em": "2026-09-17T14:03:11.982Z"
+  },
+  {
+    "acao": "committee_delete",
+    "entidade": "38456508000171",
+    "detalhe": "Excluiu a ata [TESTE] CRI Pipeline Sul — verificação",
+    "por": null,
+    "em": "2026-09-17T14:04:31.151Z"
+  },
+  {
+    "acao": "pretrade_scenario_delete",
+    "entidade": "38456508000171",
+    "detalhe": "Excluiu o cenário \"CRI Pipeline Sul + resgate 4M\"",
+    "por": null,
+    "em": "2026-09-17T14:05:03.803Z"
+  },
+  {
+    "acao": "committee_update",
+    "entidade": "53866872000101",
+    "detalhe": "Operação — DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL · pendente · ESG 3/3",
+    "por": null,
+    "em": "2026-09-21T20:57:05.848Z"
+  },
+  {
+    "acao": "committee_update",
+    "entidade": "53866872000101",
+    "detalhe": "Operação — DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL · aprovado · ESG 3/3",
+    "por": null,
+    "em": "2026-09-21T21:07:21.166Z"
+  },
+  {
+    "acao": "esteira_operacao",
+    "entidade": "2b5ec671-691c-4c8e-9f35-de7cdd8d475d",
+    "detalhe": "Solicitou venda de RECD11 (R$ 100.000,00) no fundo DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+    "por": null,
+    "em": "2026-10-27T19:14:46.623Z"
+  },
+  {
+    "acao": "esteira_etapa",
+    "entidade": "2b5ec671-691c-4c8e-9f35-de7cdd8d475d",
+    "detalhe": "Pré-trade: Enquadrada com alertas — RECD11 (DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL)",
+    "por": null,
+    "em": "2026-10-27T19:14:55.776Z"
+  },
+  {
+    "acao": "esteira_etapa",
+    "entidade": "2b5ec671-691c-4c8e-9f35-de7cdd8d475d",
+    "detalhe": "Aprovação: Aprovada — RECD11 (DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL)",
+    "por": null,
+    "em": "2026-10-27T19:15:16.013Z"
+  },
+  {
+    "acao": "esteira_config",
+    "entidade": "53866872000101",
+    "detalhe": "Alçada 5% do PL · início 2026-09-01 · 0 ativo(s) de caixa",
+    "por": null,
+    "em": "2026-10-27T19:15:52.167Z"
+  },
+  {
+    "acao": "esteira_config",
+    "entidade": "53866872000101",
+    "detalhe": "Alçada 5% do PL · início 2026-09-01 · 1 ativo(s) de caixa",
+    "por": null,
+    "em": "2026-10-27T19:16:06.392Z"
+  },
+  {
+    "acao": "esteira_excecao",
+    "entidade": "53866872000101",
+    "detalhe": "Exceção (evento_corporativo) para BRZAGHCTF007 em 2026-09-23: TESTE — ajuste de lote residual, pode apagar.",
+    "por": null,
+    "em": "2026-10-27T19:16:29.266Z"
+  },
+  {
+    "acao": "esteira_operacao",
+    "entidade": "e2b10936-4b0c-4dfa-9fd6-befaea166f5c",
+    "detalhe": "Solicitou compra de Teste de Ativo (R$ 2.500.000,00) no fundo FII HGI ATIV",
+    "por": null,
+    "em": "2026-10-27T19:20:03.239Z"
+  },
+  {
+    "acao": "esteira_etapa",
+    "entidade": "e2b10936-4b0c-4dfa-9fd6-befaea166f5c",
+    "detalhe": "Análise: Favorável — Teste de Ativo (FII HGI ATIV)",
+    "por": null,
+    "em": "2026-10-27T19:20:17.845Z"
+  },
+  {
+    "acao": "esteira_etapa",
+    "entidade": "e2b10936-4b0c-4dfa-9fd6-befaea166f5c",
+    "detalhe": "Pré-trade: Desenquadrada — Teste de Ativo (FII HGI ATIV)",
+    "por": null,
+    "em": "2026-10-27T19:20:32.707Z"
+  },
+  {
+    "acao": "esteira_cancelar",
+    "entidade": "e2b10936-4b0c-4dfa-9fd6-befaea166f5c",
+    "detalhe": "Cancelou Teste de Ativo (FII HGI ATIV): Cancelada",
+    "por": null,
+    "em": "2026-10-27T19:27:02.929Z"
+  },
+  {
+    "acao": "esteira_operacao",
+    "entidade": "1b0b0083-843a-4887-ad7f-0426b0d439b1",
+    "detalhe": "Solicitou compra de TESTE CRI esteira (R$ 100.000,00) no fundo DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+    "por": null,
+    "em": "2026-10-27T19:34:29.860Z"
+  },
+  {
+    "acao": "esteira_etapa",
+    "entidade": "1b0b0083-843a-4887-ad7f-0426b0d439b1",
+    "detalhe": "Análise: Favorável — TESTE CRI esteira (DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL)",
+    "por": null,
+    "em": "2026-10-27T19:34:47.413Z"
+  },
+  {
+    "acao": "esteira_cancelar",
+    "entidade": "1b0b0083-843a-4887-ad7f-0426b0d439b1",
+    "detalhe": "Cancelou TESTE CRI esteira (DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL): TESTE — fim do teste.",
+    "por": null,
+    "em": "2026-10-27T19:35:59.991Z"
+  }
+]

@@ -1,0 +1,37 @@
+// Trecho de components/esteira/nova-operacao-dialog.tsx: de onde vem a marca de crédito privado e a classe da operação. Não compila sozinho.
+
+// ---- components\esteira\nova-operacao-dialog.tsx, linhas 77-110
+  const escolherAtivo = (k: string) => {
+    setAtivo(k);
+    const p = posicoes.find((x) => x.asset_key === k);
+    if (!p) return;
+    setDescricao(p.common_name || p.code || p.description);
+    setSegmento(p.segment);
+    setEmissor(p.issuer ?? "");
+    setIndexador(p.indexador ?? "");
+    setCredito(p.segment === "credito_privado");
+    if (p.coupon != null) setTaxa(String(p.coupon));
+    if (p.due_date) setVencimento(p.due_date);
+  };
+
+  const n = (s: string) => (s.trim() === "" ? null : Number(s.replace(/\./g, "").replace(",", ".")));
+  const valorNum = n(valor);
+
+  const criar = useMutation({
+    mutationFn: () =>
+      criarOperacao({
+        fund_cnpj: fundo,
+        class_key: classe || classes[0]?.class_key || "",
+        side,
+        segment: segmento,
+        description: descricao,
+        asset_key: ativo === NOVO ? null : ativo,
+        issuer: emissor || null,
+        indexador: indexador || null,
+        value: valorNum ?? 0,
+        quantity: n(quantidade),
+        rate: n(taxa),
+        maturity: vencimento || null,
+        tese,
+        credito_privado: side === "compra" && credito,
+      }),

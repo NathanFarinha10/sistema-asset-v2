@@ -165,5 +165,12 @@ Decisões do usuário em 05/11/2026:
      papéis novos com a matriz de capacidades atual;
   2. classificação de investimento e a regra mesa × classe de ativo, com exceção por
      posição;
-  3. as capacidades da esteira, construídas junto com a esteira (F3).
+  3. as capacidades da esteira, construídas junto com a esteira (F3). **Feita em 09/11/2026**
+     (pacote `esteira-e-comite`): uma capacidade por etapa (`esteira_solicitar`,
+     `esteira_analisar`, `esteira_pretrade`, `esteira_aprovar`, `esteira_ordem`,
+     `esteira_conferir`), mais `gerir_comite` e `definir_alcada`. A segregação é bloqueio:
+     quem solicita não aprova sem o comitê, quem aprova não registra a ordem, quem registra a
+     ordem não confere. O quórum do comitê é o Diretor de risco e compliance e mais o Diretor de
+     gestão ou o Gestor de portfólio. Ficam para depois as capacidades de rateio, liquidação,
+     evento, preço manual e fechamento do dia, que nascem com as suas telas.
 - **Cada fase que mexe no banco passa por migration aprovada pelo usuário.**

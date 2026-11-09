@@ -1,0 +1,55 @@
+{
+  "papeis_do_sistema_anterior": [
+    "admin",
+    "gestor",
+    "analista",
+    "compliance",
+    "operacional",
+    "leitura"
+  ],
+  "padrao_do_codigo": {
+    "esteira_solicitar": [
+      "gestor",
+      "analista"
+    ],
+    "esteira_analisar": [
+      "gestor",
+      "analista"
+    ],
+    "esteira_compliance": [
+      "gestor",
+      "compliance"
+    ],
+    "esteira_aprovar": [
+      "gestor"
+    ],
+    "esteira_executar": [
+      "gestor",
+      "operacional"
+    ],
+    "manage_committee": [
+      "gestor",
+      "compliance"
+    ],
+    "manage_compliance": [
+      "gestor",
+      "compliance"
+    ],
+    "manage_tasks": [
+      "gestor",
+      "operacional",
+      "analista",
+      "compliance"
+    ]
+  },
+  "admin": "tem todas as capacidades, sempre",
+  "excecoes_por_papel": [],
+  "excecoes_por_usuario": [],
+  "usuarios": [
+    {
+      "nome": "Nathan Farinha",
+      "email": "nathan.farinha@highpar.com.br",
+      "papel": "admin"
+    }
+  ]
+}
