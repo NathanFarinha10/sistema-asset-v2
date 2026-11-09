@@ -183,7 +183,7 @@ Espelho do `backend/prisma/schema.prisma`. As migrations ficam em `backend/prism
 | `20261105131820_investment_ledger_valuations`    | A cota gerencial: cada cálculo do livro avaliado, com preços, versões e a comparação com a cota oficial  |
 | `20261105142621_management_organization`         | A organização (ADR 0012): unidades com versões, cargos, pessoas nas unidades e fundos nas mesas          |
 
-Aplicar migration (`npm run prisma:migrate:deploy`) pede autorização a cada vez. No banco local de desenvolvimento estão aplicadas as nove.
+Aplicar migration (`npm run prisma:migrate:deploy`) pede autorização a cada vez. No banco local de desenvolvimento estão aplicadas as dez.
 
 A carga inicial da organização é `npm run org:seed`: o grupo, as duas gestoras, as cinco áreas, as cinco mesas de antes do ADR 0012 e os cargos. Os papéis novos (e a troca de nome dos antigos) entram pelo `npm run prisma:seed`.
 
@@ -269,3 +269,19 @@ O nome e o lugar de cada unidade são bitemporais: renomear ou mover fecha o con
 | `job_titles`            | Os cargos: nome, descrição, área típica, ordem e se está ativo                                       | Cargo fora de uso fica inativo; não se apaga                                                              |
 | `org_memberships`       | Pessoa × unidade × cargo, com início e fim                                                           | Uma pessoa pode estar em várias unidades. Posse do usuário (`Cascade`); unidade e cargo, `Restrict`       |
 | `desk_fund_assignments` | Mesa × fundo (ou uma classe dele), papel (`responsavel`, `participante`), parcela em %, início e fim | Um fundo pode ter várias mesas; as parcelas somam até 100%                                                |
+
+### Classificação de investimento (`registration/classifications`, ADR 0012, fase 2)
+
+"Classe de ativo" é sempre por extenso: "classe" sozinha é a classe do fundo. O nome e o lugar de cada valor são bitemporais; as ligações têm período e se fecham, não se apagam.
+
+| Tabela                       | O que guarda                                                                                                          | Observação                                                          |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `taxonomy_nodes`             | A identidade de um valor: eixo (`classe_de_ativo`, `estrategia`, `listagem`, `indexador`, `setor`, `regiao`) e código | O código é único e não muda com o nome                              |
+| `taxonomy_node_versions`     | Nome, valor-pai (só a subclasse, dentro de uma classe de ativo), descrição e ordem                                    | Bitemporal. Dois níveis só na classe de ativo                       |
+| `taxonomy_category_defaults` | A classe de ativo padrão de cada categoria de instrumento, com período                                                | Uma aberta por categoria                                            |
+| `instrument_classifications` | A classificação de um ativo num eixo; na classe de ativo, é a exceção ao padrão                                       | Uma aberta por ativo e eixo                                         |
+| `fund_classifications`       | O mandato do fundo (ou de uma classe dele) num eixo, ao lado do tipo ANBIMA                                           | Uma aberta por fundo, classe e eixo                                 |
+| `desk_asset_class_rules`     | A mesa padrão de uma classe de ativo ou subclasse                                                                     | Vale a do valor mais específico                                     |
+| `desk_position_overrides`    | A mesa de um ativo dentro de um fundo, quando foge da regra                                                           | Vence a regra; o mesmo ativo pode ser de mesas diferentes por fundo |
+
+A mesa de cada posição é calculada em `shared/domain/deskResolution.ts`: a exceção da posição, depois a regra da classe de ativo, depois o campo `mesa` herdado do instrumento.

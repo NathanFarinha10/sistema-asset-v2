@@ -29,6 +29,8 @@ export const CAPABILITIES = {
   sincronizar_pendencias: ['Administrador', 'Operações'],
   /** Editar o organograma: unidades, cargos, pessoas e fundos das mesas (ADR 0012). */
   editar_organizacao: ['Administrador', 'Diretor de gestão'],
+  /** Editar a classificação de investimento e as regras de mesa (ADR 0012, fase 2). */
+  editar_classificacao: ['Administrador', 'Diretor de gestão'],
 } as const satisfies Record<string, readonly RoleName[]>;
 
 export type Capability = keyof typeof CAPABILITIES;
@@ -40,6 +42,7 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   enviar_arquivo: 'enviar ou reprocessar arquivo',
   sincronizar_pendencias: 'sincronizar pendências',
   editar_organizacao: 'editar a organização',
+  editar_classificacao: 'editar a classificação',
 };
 
 /** Algum dos papéis da pessoa tem a capacidade. */

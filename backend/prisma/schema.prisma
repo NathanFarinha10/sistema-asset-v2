@@ -152,6 +152,8 @@ model Instrument {
   unionTargetOf    InstrumentUnionProposal[]
   adminLines       AdminPositionLine[]
   ledgerLegs       LedgerLeg[]
+  classifications  InstrumentClassification[]
+  deskOverrides    DeskPositionOverride[]
 
   @@map("instruments")
 }
@@ -289,6 +291,8 @@ model Fund {
   ledgerCutoffs   LedgerCutoff[]
   ledgerValues    LedgerValuation[]
   deskAssignments DeskFundAssignment[]
+  classifications FundClassification[]
+  deskOverrides   DeskPositionOverride[]
 
   @@map("funds")
 }
@@ -361,13 +365,14 @@ model FundClass {
   createdBy String?  @map("created_by")
   createdAt DateTime @default(now()) @map("created_at")
 
-  versions        FundClassVersion[]
-  identifiers     FundClassIdentifier[]
-  adminPositions  AdminPosition[]
-  ledgerEntries   LedgerEntry[]
-  ledgerCutoff    LedgerCutoff?
-  ledgerValues    LedgerValuation[]
-  deskAssignments DeskFundAssignment[]
+  versions            FundClassVersion[]
+  identifiers         FundClassIdentifier[]
+  adminPositions      AdminPosition[]
+  ledgerEntries       LedgerEntry[]
+  ledgerCutoff        LedgerCutoff?
+  ledgerValues        LedgerValuation[]
+  deskAssignments     DeskFundAssignment[]
+  fundClassifications FundClassification[]
 
   @@unique([fundId, legacyKey])
   @@map("fund_classes")
@@ -922,11 +927,13 @@ model OrgUnit {
   createdBy String?  @map("created_by")
   createdAt DateTime @default(now()) @map("created_at")
 
-  versions      OrgUnitVersion[]
-  childVersions OrgUnitVersion[]     @relation("OrgUnitParent")
-  linkedDesks   OrgUnitVersion[]     @relation("OrgUnitManager")
-  memberships   OrgMembership[]
-  deskFunds     DeskFundAssignment[]
+  versions          OrgUnitVersion[]
+  childVersions     OrgUnitVersion[]       @relation("OrgUnitParent")
+  linkedDesks       OrgUnitVersion[]       @relation("OrgUnitManager")
+  memberships       OrgMembership[]
+  deskFunds         DeskFundAssignment[]
+  assetClassRules   DeskAssetClassRule[]   @relation("DeskAssetClassRules")
+  positionOverrides DeskPositionOverride[] @relation("DeskPositionOverrides")
 
   @@index([kind])
   @@map("org_units")
@@ -1024,4 +1031,152 @@ model DeskFundAssignment {
   @@index([deskId, endedOn])
   @@index([fundId, endedOn])
   @@map("desk_fund_assignments")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// registration · classificação de investimento (ADR 0012, fase 2)
+//
+// "Classe de ativo" é sempre por extenso: "classe" sozinha é a classe do fundo (RCVM 175).
+// Os nós são bitemporais (renomear ou mover não apaga o que era). As ligações (padrão por
+// categoria, exceção por ativo, mandato do fundo, mesa por classe e por posição) têm período.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Um valor da classificação: classe de ativo ou subclasse (árvore) ou o valor de um eixo.
+model TaxonomyNode {
+  id        String   @id @default(uuid())
+  /// `classe_de_ativo`, `estrategia`, `listagem`, `indexador`, `setor` ou `regiao`.
+  axis      String
+  /// Código estável (`credito-estruturado`); não muda com o nome.
+  code      String   @unique
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  versions                  TaxonomyNodeVersion[]
+  childVersions             TaxonomyNodeVersion[]      @relation("TaxonomyParent")
+  categoryDefaults          TaxonomyCategoryDefault[]
+  instrumentClassifications InstrumentClassification[]
+  fundClassifications       FundClassification[]
+  deskRules                 DeskAssetClassRule[]
+
+  @@index([axis])
+  @@map("taxonomy_nodes")
+}
+
+/// O que o nó é em cada vigência: nome, nó-pai (só na classe de ativo) e ordem.
+model TaxonomyNodeVersion {
+  id          String        @id @default(uuid())
+  nodeId      String        @map("node_id")
+  node        TaxonomyNode  @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  name        String
+  /// A classe de ativo de uma subclasse; nulo no topo e nos outros eixos.
+  parentId    String?       @map("parent_id")
+  parent      TaxonomyNode? @relation("TaxonomyParent", fields: [parentId], references: [id], onDelete: Restrict)
+  description String?
+  sortOrder   Int           @default(0) @map("sort_order")
+  validFrom   DateTime      @map("valid_from")
+  validTo     DateTime?     @map("valid_to")
+  knownFrom   DateTime      @map("known_from")
+  knownTo     DateTime?     @map("known_to")
+  recordedBy  String?       @map("recorded_by")
+
+  @@index([nodeId, knownTo, validFrom])
+  @@index([parentId])
+  @@map("taxonomy_node_versions")
+}
+
+/// A classe de ativo padrão de uma categoria de instrumento (`cri`, `cota_fii`...), com período.
+model TaxonomyCategoryDefault {
+  id         String       @id @default(uuid())
+  category   String
+  nodeId     String       @map("node_id")
+  node       TaxonomyNode @relation(fields: [nodeId], references: [id], onDelete: Restrict)
+  startedOn  DateTime     @map("started_on") @db.Date
+  endedOn    DateTime?    @map("ended_on") @db.Date
+  assignedBy String?      @map("assigned_by")
+  endedBy    String?      @map("ended_by")
+  createdAt  DateTime     @default(now()) @map("created_at")
+
+  @@index([category, endedOn])
+  @@map("taxonomy_category_defaults")
+}
+
+/// A classificação de um ativo num eixo, quando foge do padrão da categoria (ou o eixo não tem
+/// padrão). Uma ligação aberta por ativo e eixo.
+model InstrumentClassification {
+  id           String       @id @default(uuid())
+  instrumentId String       @map("instrument_id")
+  instrument   Instrument   @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+  axis         String
+  nodeId       String       @map("node_id")
+  node         TaxonomyNode @relation(fields: [nodeId], references: [id], onDelete: Restrict)
+  note         String?
+  startedOn    DateTime     @map("started_on") @db.Date
+  endedOn      DateTime?    @map("ended_on") @db.Date
+  assignedBy   String?      @map("assigned_by")
+  endedBy      String?      @map("ended_by")
+  createdAt    DateTime     @default(now()) @map("created_at")
+
+  @@index([instrumentId, endedOn])
+  @@index([nodeId])
+  @@map("instrument_classifications")
+}
+
+/// A classificação do mandato do fundo (ou de uma classe dele) num eixo, ao lado da ANBIMA e CVM.
+model FundClassification {
+  id         String       @id @default(uuid())
+  fundId     String       @map("fund_id")
+  fund       Fund         @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  classId    String?      @map("class_id")
+  fundClass  FundClass?   @relation(fields: [classId], references: [id], onDelete: SetNull)
+  axis       String
+  nodeId     String       @map("node_id")
+  node       TaxonomyNode @relation(fields: [nodeId], references: [id], onDelete: Restrict)
+  startedOn  DateTime     @map("started_on") @db.Date
+  endedOn    DateTime?    @map("ended_on") @db.Date
+  assignedBy String?      @map("assigned_by")
+  endedBy    String?      @map("ended_by")
+  createdAt  DateTime     @default(now()) @map("created_at")
+
+  @@index([fundId, endedOn])
+  @@map("fund_classifications")
+}
+
+/// A mesa padrão de uma classe de ativo ou subclasse: vale a regra do nó mais específico.
+model DeskAssetClassRule {
+  id         String       @id @default(uuid())
+  deskId     String       @map("desk_id")
+  desk       OrgUnit      @relation("DeskAssetClassRules", fields: [deskId], references: [id], onDelete: Restrict)
+  nodeId     String       @map("node_id")
+  node       TaxonomyNode @relation(fields: [nodeId], references: [id], onDelete: Restrict)
+  startedOn  DateTime     @map("started_on") @db.Date
+  endedOn    DateTime?    @map("ended_on") @db.Date
+  assignedBy String?      @map("assigned_by")
+  endedBy    String?      @map("ended_by")
+  createdAt  DateTime     @default(now()) @map("created_at")
+
+  @@index([nodeId, endedOn])
+  @@index([deskId, endedOn])
+  @@map("desk_asset_class_rules")
+}
+
+/// A exceção de mesa para um ativo dentro de um fundo: o mesmo CRI pode ser de mesas
+/// diferentes em fundos diferentes.
+model DeskPositionOverride {
+  id           String     @id @default(uuid())
+  deskId       String     @map("desk_id")
+  desk         OrgUnit    @relation("DeskPositionOverrides", fields: [deskId], references: [id], onDelete: Restrict)
+  fundId       String     @map("fund_id")
+  fund         Fund       @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  instrumentId String     @map("instrument_id")
+  instrument   Instrument @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+  note         String?
+  startedOn    DateTime   @map("started_on") @db.Date
+  endedOn      DateTime?  @map("ended_on") @db.Date
+  assignedBy   String?    @map("assigned_by")
+  endedBy      String?    @map("ended_by")
+  createdAt    DateTime   @default(now()) @map("created_at")
+
+  @@index([fundId, instrumentId, endedOn])
+  @@index([deskId, endedOn])
+  @@map("desk_position_overrides")
 }

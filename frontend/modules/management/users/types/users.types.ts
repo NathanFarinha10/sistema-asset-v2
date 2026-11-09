@@ -32,4 +32,5 @@ export const CAPABILITY_LABELS: Record<string, string> = {
   enviar_arquivo: 'Enviar e reprocessar arquivo',
   sincronizar_pendencias: 'Sincronizar pendências',
   editar_organizacao: 'Editar a organização',
+  editar_classificacao: 'Editar a classificação',
 };

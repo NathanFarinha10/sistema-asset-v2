@@ -31,6 +31,7 @@ import {
 import type { AssetDetail, AssetHolder } from '../schemas/assets.schemas';
 import { getAsset, getInstrumentRegistry } from '../services/assets.service';
 import {
+  DESK_ORIGIN_LABELS,
   EXPOSURE_LABELS,
   isAssetTab,
   positionWindow,
@@ -122,6 +123,20 @@ function Holders({ asset, full }: { asset: AssetDetail; full: boolean }) {
           header: 'Valor',
           numeric: true,
           render: (row) => formatCurrency(row.valor),
+        },
+        {
+          key: 'mesa',
+          header: 'Mesa',
+          render: (row) => (
+            <span className="flex flex-col">
+              <span>{row.mesa.nome ?? '—'}</span>
+              {row.mesa.origem ? (
+                <span className="text-caption text-ink-mute">
+                  {DESK_ORIGIN_LABELS[row.mesa.origem]}
+                </span>
+              ) : null}
+            </span>
+          ),
         },
         {
           key: 'exposicao',
@@ -242,7 +257,6 @@ export function AssetPage({ id, tab }: { id: string; tab: AssetTab }) {
       href: `${entityHref({ entityType: 'ativo', id: asset.id, tab: item.id })}${suffix}`,
     }));
   const active = definition ? tabsForEntity(definition).find((item) => item.id === tab) : null;
-  const desk = DESKS.find((d) => d.id === asset.mesa)?.label;
 
   const figures: Figure[] = [
     {
@@ -280,7 +294,13 @@ export function AssetPage({ id, tab }: { id: string; tab: AssetTab }) {
             {asset.categoria ? (
               <Pill>{vocabularyLabel(CATEGORY_LABELS, asset.categoria)}</Pill>
             ) : null}
-            {desk ? <Pill>{desk}</Pill> : null}
+            {asset.classe_de_ativo ? (
+              <Pill tone="gold">
+                {asset.subclasse
+                  ? `${asset.classe_de_ativo} › ${asset.subclasse}`
+                  : asset.classe_de_ativo}
+              </Pill>
+            ) : null}
           </>
         }
       />

@@ -21,9 +21,22 @@ const instrumentFields = {
   emissor_cnpj: z.string().nullable(),
 };
 
+const classificationFields = {
+  classe_de_ativo: z.string().nullable(),
+  subclasse: z.string().nullable(),
+  origem_da_classe: z.enum(['excecao_do_ativo', 'padrao_da_categoria']).nullable(),
+};
+
 export const assetListResponseSchema = z.object({
   data: z.string(),
-  ativos: z.array(z.object({ ...instrumentFields, ...summaryFields })),
+  ativos: z.array(
+    z.object({
+      ...instrumentFields,
+      ...summaryFields,
+      ...classificationFields,
+      mesas: z.array(z.string()),
+    })
+  ),
   sem_cadastro: z.object({ linhas: z.number(), valor: z.number(), carteiras: z.number() }),
 });
 export type AssetList = z.infer<typeof assetListResponseSchema>;
@@ -33,6 +46,7 @@ export const assetDetailResponseSchema = z.object({
   data: z.string(),
   ativo: z.object({
     ...instrumentFields,
+    ...classificationFields,
     resumo: z.object(summaryFields).nullable(),
     detentores: z.array(
       z.object({
@@ -48,6 +62,11 @@ export const assetDetailResponseSchema = z.object({
         pu: z.number().nullable(),
         valor: z.number(),
         exposicao: z.string(),
+        mesa: z.object({
+          slug: z.string().nullable(),
+          nome: z.string().nullable(),
+          origem: z.enum(['excecao_da_posicao', 'regra_da_classe', 'herdado_do_ativo']).nullable(),
+        }),
       })
     ),
   }),

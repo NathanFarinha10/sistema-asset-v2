@@ -29,6 +29,10 @@ describe('ativos na tela', () => {
       carteira_mais_antiga: '2026-09-24',
       carteira_mais_nova: '2026-09-24',
       tem_intra_fundo: false,
+      classe_de_ativo: 'Ativos reais',
+      subclasse: 'Fundos imobiliários',
+      origem_da_classe: 'padrao_da_categoria',
+      mesas: ['Real estate'],
     };
     const body = {
       data: '2026-11-05',

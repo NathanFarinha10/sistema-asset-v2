@@ -30,6 +30,7 @@ recebe 403 com `SEM_PERMISSAO`.
 | `enviar_arquivo`         | Administrador, Operações                                                                                               |
 | `sincronizar_pendencias` | Administrador, Operações                                                                                               |
 | `editar_organizacao`     | Administrador, Diretor de gestão                                                                                       |
+| `editar_classificacao`   | Administrador, Diretor de gestão                                                                                       |
 
 - A matriz foi decidida pelo usuário em 05/11/2026.
 - O frontend tem um espelho dela (`modules/management/auth/capabilities.ts`), só para esconder
@@ -58,9 +59,10 @@ A tela Gestão › Organização (`/gestao/organizacao`) e a API `/management/or
 **Papéis (ADR 0012):** os papéis passaram a ser os dez de `shared/domain/roles.ts`; o
 `npm run prisma:seed` renomeia os antigos (Gestão, Mesa, Risco e compliance, Backoffice).
 
-**Ainda não feito, nas fases 2 e 3:**
+**Fase 2 (feita):** a mesa de cada posição sai da classificação (Cadastro › Classificações): exceção da posição, regra da classe de ativo ou o valor herdado. Operação › Ativos já filtra e mostra a mesa por posição.
 
-- a regra mesa × classe de ativo, com exceção por posição;
+**Ainda não feito:**
+
 - as páginas de trabalho de mesa criada depois da carga (hoje só as cinco primeiras abrem);
 - as filas de Atividades seguindo o organograma (ainda é a lista fixa de
   `shared/domain/areas.ts`);

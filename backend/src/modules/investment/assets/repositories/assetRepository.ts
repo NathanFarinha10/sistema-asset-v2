@@ -126,16 +126,58 @@ export async function instruments(ids?: string[]): Promise<Map<string, Instrumen
   return map;
 }
 
+export interface DeskInputs {
+  /** Categoria do instrumento → subclasse padrão. */
+  categoryDefault: Map<string, string>;
+  /** Instrumento → classe de ativo da exceção. */
+  assetClassException: Map<string, string>;
+  /** Nó → nó-pai (para subir da subclasse à classe de ativo). */
+  parentOf: Map<string, string | null>;
+  nodeName: Map<string, string>;
+  /** Nó → mesa padrão (id da unidade). */
+  rules: Map<string, string>;
+  /** `fundo|instrumento` → mesa da exceção. */
+  overrides: Map<string, string>;
+  /** Mesas vivas: id → slug e nome. */
+  desks: Map<string, { slug: string; name: string }>;
+}
+
 /**
- * A especialidade da mesa cadastrada (ADR 0012), lida da organização. Até a regra mesa × classe
- * de ativo existir (fase 2), o campo `mesa` do instrumento guarda a especialidade.
+ * O que o motor precisa para dizer a classe de ativo e a mesa de cada posição (ADR 0012, fase
+ * 2), lido da classificação e da organização (só leitura; o módulo não importa outros).
  */
-export async function deskSpecialty(slug: string): Promise<string | null> {
-  const version = await prisma.orgUnitVersion.findFirst({
-    where: { unit: { slug, kind: 'mesa' }, knownTo: null, validTo: null },
-    select: { specialty: true },
-  });
-  return version?.specialty ?? null;
+export async function deskInputs(): Promise<DeskInputs> {
+  const [defaults, exceptions, nodes, rules, overrides, desks] = await Promise.all([
+    prisma.taxonomyCategoryDefault.findMany({ where: { endedOn: null } }),
+    prisma.instrumentClassification.findMany({
+      where: { endedOn: null, axis: 'classe_de_ativo' },
+    }),
+    prisma.taxonomyNodeVersion.findMany({
+      where: { knownTo: null, validTo: null, node: { axis: 'classe_de_ativo' } },
+      select: { nodeId: true, name: true, parentId: true },
+    }),
+    prisma.deskAssetClassRule.findMany({ where: { endedOn: null } }),
+    prisma.deskPositionOverride.findMany({ where: { endedOn: null } }),
+    prisma.orgUnit.findMany({
+      where: { kind: 'mesa' },
+      include: {
+        versions: { where: { knownTo: null, validTo: null }, select: { name: true }, take: 1 },
+      },
+    }),
+  ]);
+  return {
+    categoryDefault: new Map(defaults.map((d) => [d.category, d.nodeId])),
+    assetClassException: new Map(exceptions.map((e) => [e.instrumentId, e.nodeId])),
+    parentOf: new Map(nodes.map((n) => [n.nodeId, n.parentId])),
+    nodeName: new Map(nodes.map((n) => [n.nodeId, n.name])),
+    rules: new Map(rules.map((r) => [r.nodeId, r.deskId])),
+    overrides: new Map(overrides.map((o) => [`${o.fundId}|${o.instrumentId}`, o.deskId])),
+    desks: new Map(
+      desks
+        .filter((d) => d.versions[0])
+        .map((d) => [d.id, { slug: d.slug, name: d.versions[0].name }]),
+    ),
+  };
 }
 
 /** Nomes dos fundos e das classes, como o cadastro os conhece hoje. */

@@ -47,6 +47,10 @@ export const listAssets: RequestHandler = async (req, res, next) => {
       ativos: items.map((item) => ({
         ...instrument(item.instrument, item.summary.instrumentId),
         ...summary(item.summary),
+        classe_de_ativo: item.classification.assetClass,
+        subclasse: item.classification.subclass,
+        origem_da_classe: item.classification.source,
+        mesas: item.desks,
       })),
       sem_cadastro: {
         linhas: unmatched.lines,
@@ -75,6 +79,9 @@ export const getAsset: RequestHandler<{ id: string }> = async (req, res, next) =
       ativo: {
         ...instrument(detail.instrument, detail.instrument.id),
         resumo: summary(detail.summary),
+        classe_de_ativo: detail.classification.assetClass,
+        subclasse: detail.classification.subclass,
+        origem_da_classe: detail.classification.source,
         detentores: detail.holders.map((h) => ({
           fundo_id: h.fundId,
           fundo_nome: h.fundName,
@@ -88,6 +95,7 @@ export const getAsset: RequestHandler<{ id: string }> = async (req, res, next) =
           pu: h.unitPrice,
           valor: h.marketValue,
           exposicao: h.exposure,
+          mesa: { slug: h.desk.slug, nome: h.desk.name, origem: h.desk.source },
         })),
       },
     });

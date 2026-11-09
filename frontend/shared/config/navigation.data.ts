@@ -240,7 +240,6 @@ export const NAVIGATION_DATA: NavigationData = {
               content:
                 'Classes de ativo e subclasses (versionadas); estratégia, listagem, indexador, setor, região; padrão por categoria e exceções por ativo; mandato do fundo ao lado da classificação ANBIMA e CVM',
               actions: ['Nova versão', 'Classificar ativo'],
-              comingSoon: true,
             },
             {
               id: 'mercado-referencias',

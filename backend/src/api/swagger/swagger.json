@@ -7173,6 +7173,864 @@
           }
         }
       }
+    },
+    "/registration/classifications": {
+      "get": {
+        "summary": "A classificação de hoje",
+        "description": "Os eixos, os valores vivos (com quantos ativos caem em cada um), o padrão de cada categoria, a mesa padrão de cada classe de ativo, as mesas, cada ativo com a classe de ativo que resulta e a origem (`excecao_do_ativo` ou `padrao_da_categoria`), as exceções por ativo, os fundos com o tipo ANBIMA, os mandatos e as exceções de mesa por posição.",
+        "tags": ["Cadastro › Classificações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Classificação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "eixos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "nos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/classifications/nodes": {
+      "post": {
+        "summary": "Cria um valor",
+        "description": "Uma classe de ativo, uma subclasse (dentro de uma classe de ativo de topo) ou um valor de outro eixo. O código sai do nome.\n\n**Campos obrigatórios:** `eixo`, `nome`.\n\n**Campos opcionais:** `mae_id` (só subclasse), `descricao`.",
+        "tags": ["Cadastro › Classificações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["eixo", "nome"],
+                "properties": {
+                  "eixo": {
+                    "type": "string",
+                    "enum": [
+                      "classe_de_ativo",
+                      "estrategia",
+                      "listagem",
+                      "indexador",
+                      "setor",
+                      "regiao"
+                    ]
+                  },
+                  "nome": {
+                    "type": "string"
+                  },
+                  "mae_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "descricao": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Criado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "no": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dado inválido (REQUEST_VALIDATION_ERROR, LUGAR_INVALIDO, MAE_INEXISTENTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade editar_classificacao (SEM_PERMISSAO). Pode: Administrador, Diretor de gestão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/classifications/nodes/{id}": {
+      "patch": {
+        "summary": "Renomeia um valor",
+        "description": "Vale a partir de agora; o nome anterior fica no histórico.\n\n**Campos obrigatórios:** ao menos um.\n\n**Campos opcionais:** `nome`, `descricao`.",
+        "tags": ["Cadastro › Classificações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do valor"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "nome": {
+                    "type": "string"
+                  },
+                  "descricao": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Feito"
+          },
+          "400": {
+            "description": "Dado inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade editar_classificacao (SEM_PERMISSAO). Pode: Administrador, Diretor de gestão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Valor não encontrado (VALOR_INEXISTENTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/classifications/nodes/{id}/close": {
+      "post": {
+        "summary": "Encerra um valor",
+        "description": "Só o valor sem subclasses vivas e sem nenhuma ligação aberta (padrão, exceção, mandato, regra de mesa).\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Classificações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do valor"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Feito"
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade editar_classificacao (SEM_PERMISSAO). Pode: Administrador, Diretor de gestão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Valor não encontrado (VALOR_INEXISTENTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Valor em uso (VALOR_EM_USO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/classifications/category-defaults": {
+      "post": {
+        "summary": "Define a classe de ativo padrão de uma categoria",
+        "description": "Fecha o padrão anterior e abre o novo; `no_id` nulo tira o padrão.\n\n**Campos obrigatórios:** `categoria`, `no_id` (pode ser nulo).\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Classificações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["categoria", "no_id"],
+                "properties": {
+                  "categoria": {
+                    "type": "string"
+                  },
+                  "no_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Feito"
+          },
+          "400": {
+            "description": "Dado inválido (REQUEST_VALIDATION_ERROR, VALOR_INEXISTENTE, EIXO_DIFERENTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade editar_classificacao (SEM_PERMISSAO). Pode: Administrador, Diretor de gestão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/classifications/instrument-classifications": {
+      "post": {
+        "summary": "Classifica um ativo num eixo",
+        "description": "Na classe de ativo, é a exceção ao padrão da categoria. Fecha a classificação aberta do mesmo eixo.\n\n**Campos obrigatórios:** `instrumento_id`, `eixo`, `no_id`.\n\n**Campos opcionais:** `observacao`.",
+        "tags": ["Cadastro › Classificações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["instrumento_id", "eixo", "no_id"],
+                "properties": {
+                  "instrumento_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "eixo": {
+                    "type": "string",
+                    "enum": [
+                      "classe_de_ativo",
+                      "estrategia",
+                      "listagem",
+                      "indexador",
+                      "setor",
+                      "regiao"
+                    ]
+                  },
+                  "no_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "observacao": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Feito"
+          },
+          "400": {
+            "description": "Dado inválido (ATIVO_INEXISTENTE, VALOR_INEXISTENTE, EIXO_DIFERENTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade editar_classificacao (SEM_PERMISSAO). Pode: Administrador, Diretor de gestão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/classifications/instrument-classifications/{id}/end": {
+      "post": {
+        "summary": "Tira a classificação de um ativo",
+        "description": "Fecha o período; na classe de ativo, o ativo volta ao padrão da categoria.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Classificações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da classificação"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Feito"
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade editar_classificacao (SEM_PERMISSAO). Pode: Administrador, Diretor de gestão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrada (LIGACAO_INEXISTENTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/classifications/fund-classifications": {
+      "post": {
+        "summary": "Classifica o mandato de um fundo num eixo",
+        "description": "Do fundo inteiro ou de uma classe dele. Fecha a classificação aberta do mesmo eixo.\n\n**Campos obrigatórios:** `fundo_id`, `eixo`, `no_id`.\n\n**Campos opcionais:** `classe_id`.",
+        "tags": ["Cadastro › Classificações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["fundo_id", "eixo", "no_id"],
+                "properties": {
+                  "fundo_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "classe_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "eixo": {
+                    "type": "string",
+                    "enum": [
+                      "classe_de_ativo",
+                      "estrategia",
+                      "listagem",
+                      "indexador",
+                      "setor",
+                      "regiao"
+                    ]
+                  },
+                  "no_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Feito"
+          },
+          "400": {
+            "description": "Dado inválido (FUNDO_INEXISTENTE, CLASSE_DE_OUTRO_FUNDO, VALOR_INEXISTENTE, EIXO_DIFERENTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade editar_classificacao (SEM_PERMISSAO). Pode: Administrador, Diretor de gestão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/classifications/fund-classifications/{id}/end": {
+      "post": {
+        "summary": "Tira a classificação do mandato",
+        "description": "**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Classificações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da classificação"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Feito"
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade editar_classificacao (SEM_PERMISSAO). Pode: Administrador, Diretor de gestão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrada (LIGACAO_INEXISTENTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/classifications/desk-rules": {
+      "post": {
+        "summary": "Define a mesa padrão de uma classe de ativo",
+        "description": "Vale a regra do valor mais específico (a subclasse vence a classe de ativo). Fecha a regra anterior; `mesa_id` nulo tira a regra.\n\n**Campos obrigatórios:** `no_id`, `mesa_id` (pode ser nulo).\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Classificações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["no_id", "mesa_id"],
+                "properties": {
+                  "no_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "mesa_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Feito"
+          },
+          "400": {
+            "description": "Dado inválido (VALOR_INEXISTENTE, EIXO_DIFERENTE, MESA_INEXISTENTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade editar_classificacao (SEM_PERMISSAO). Pode: Administrador, Diretor de gestão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/classifications/desk-overrides": {
+      "post": {
+        "summary": "Põe a exceção de mesa de um ativo num fundo",
+        "description": "O mesmo ativo pode ser de mesas diferentes em fundos diferentes. Fecha a exceção aberta do mesmo par.\n\n**Campos obrigatórios:** `fundo_id`, `instrumento_id`, `mesa_id`.\n\n**Campos opcionais:** `observacao`.",
+        "tags": ["Cadastro › Classificações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["fundo_id", "instrumento_id", "mesa_id"],
+                "properties": {
+                  "fundo_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "instrumento_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "mesa_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "observacao": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Feito"
+          },
+          "400": {
+            "description": "Dado inválido (FUNDO_INEXISTENTE, ATIVO_INEXISTENTE, MESA_INEXISTENTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade editar_classificacao (SEM_PERMISSAO). Pode: Administrador, Diretor de gestão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/classifications/desk-overrides/{id}/end": {
+      "post": {
+        "summary": "Tira a exceção de mesa",
+        "description": "A posição volta à regra da classe de ativo.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Classificações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da exceção"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Feito"
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Papel sem a capacidade editar_classificacao (SEM_PERMISSAO). Pode: Administrador, Diretor de gestão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrada (LIGACAO_INEXISTENTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "tags": [
@@ -7199,6 +8057,10 @@
     {
       "name": "Gestão › Organização",
       "description": "O organograma do grupo (ADR 0012): gestoras, áreas, mesas, cargos, pessoas em cada unidade e fundos de cada mesa. O nome e o lugar das unidades são bitemporais; as ligações têm período e se encerram, não se apagam."
+    },
+    {
+      "name": "Cadastro › Classificações",
+      "description": "A classificação de investimento (ADR 0012, fase 2). \"Classe de ativo\" é sempre por extenso; \"classe\" sozinha é a classe do fundo. Os valores são bitemporais; padrões, exceções, mandatos e regras de mesa têm período."
     }
   ]
 }

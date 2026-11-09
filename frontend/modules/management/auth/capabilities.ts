@@ -19,6 +19,8 @@ export const CAPABILITIES = {
   enviar_arquivo: ['Administrador', 'Operações'],
   sincronizar_pendencias: ['Administrador', 'Operações'],
   editar_organizacao: ['Administrador', 'Diretor de gestão'],
+  /** Editar a classificação de investimento e as regras de mesa (ADR 0012, fase 2). */
+  editar_classificacao: ['Administrador', 'Diretor de gestão'],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof CAPABILITIES;

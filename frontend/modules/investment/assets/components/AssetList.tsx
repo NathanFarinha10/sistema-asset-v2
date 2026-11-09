@@ -90,7 +90,27 @@ export function AssetList() {
                     </span>
                   ),
                 },
-                { key: 'mesa', header: 'Mesa', render: (row) => deskLabel(row.mesa) },
+                {
+                  key: 'classe',
+                  header: 'Classe de ativo',
+                  render: (row) =>
+                    row.classe_de_ativo ? (
+                      <span className="flex flex-col">
+                        <span>{row.classe_de_ativo}</span>
+                        {row.subclasse ? (
+                          <span className="text-caption text-ink-mute">{row.subclasse}</span>
+                        ) : null}
+                      </span>
+                    ) : (
+                      <span className="text-overdue">Sem classe de ativo</span>
+                    ),
+                },
+                {
+                  key: 'mesa',
+                  header: 'Mesa',
+                  // A mesa é da posição: o mesmo ativo pode ser de mesas diferentes por fundo.
+                  render: (row) => (row.mesas.length > 0 ? row.mesas.join(' · ') : '—'),
+                },
                 {
                   key: 'valor',
                   header: 'Valor',

@@ -18,6 +18,7 @@
     "prisma:migrate:deploy": "prisma migrate deploy",
     "prisma:seed": "tsx prisma/seed.ts",
     "org:seed": "tsx prisma/scripts/seedOrganization.ts",
+    "taxonomy:seed": "tsx prisma/scripts/seedClassification.ts",
     "ledger:open-cutoff": "tsx prisma/scripts/openLedgerCutoff.ts",
     "ledger:plan-cutoff": "tsx prisma/scripts/planLedgerCutoff.ts",
     "investment:check-legacy-export": "tsx prisma/scripts/checkLegacyExport.ts",
