@@ -3,10 +3,12 @@ import { Router } from 'express';
 import { authenticate, validateRequest } from '../../../api/middlewares';
 
 import { getFundOverview, listFundOverview } from './controllers/fundOverviewController';
+import { getHouse } from './controllers/houseController';
 import {
   fundDetailQuerySchema,
   fundIdParamsSchema,
   fundOverviewQuerySchema,
+  houseQuerySchema,
 } from './schemas/fundOverviewSchemas';
 
 /**
@@ -20,6 +22,13 @@ fundOverviewRouter.get(
   authenticate,
   validateRequest({ query: fundOverviewQuerySchema }),
   listFundOverview,
+);
+// Antes de /:id: os Big Numbers da casa (Dashboard Geral › Visão da gestora).
+fundOverviewRouter.get(
+  '/house',
+  authenticate,
+  validateRequest({ query: houseQuerySchema }),
+  getHouse,
 );
 fundOverviewRouter.get(
   '/:id',

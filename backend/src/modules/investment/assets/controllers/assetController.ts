@@ -103,3 +103,30 @@ export const getAsset: RequestHandler<{ id: string }> = async (req, res, next) =
     next(error);
   }
 };
+
+/** A exposição própria de cada mesa (catálogo: `exposicao_por_mesa`). */
+export const listDeskExposure: RequestHandler = async (req, res, next) => {
+  try {
+    const query = req.query as unknown as AssetDetailQuery;
+    const now = new Date();
+    const date = query.data ?? dayInSaoPaulo(now);
+    const asOf = asOfFromDates(date, query.conhecido, now);
+    const r = await assetService.byDesk({ date, knownAt: asOf.knownAt });
+    res.json({
+      exposicao: {
+        data: date,
+        janela: { de: r.window.from, ate: r.window.to },
+        mesas: r.desks.map((d) => ({
+          mesa: d.slug,
+          nome: d.name,
+          valor: d.value,
+          posicoes: d.positions,
+          pct: d.pct,
+        })),
+        sem_ativo: { linhas: r.unmatched.lines, valor: r.unmatched.marketValue },
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};

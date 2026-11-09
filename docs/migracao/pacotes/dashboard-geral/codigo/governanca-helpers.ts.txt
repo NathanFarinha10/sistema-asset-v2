@@ -1,0 +1,80 @@
+/**
+ * Regras puras da governança do fundo. Sem banco: é o que os testes cobrem.
+ */
+
+import type { FundProfile } from "@/lib/carteiras-types";
+import {
+  OBRIGACOES_MODELO,
+  REG_SECOES,
+  SUGESTOES_REGULAMENTO,
+  type ObrigacaoModelo,
+  type RegSecao,
+  type RegulationItemRow,
+  type SugestaoRegulamento,
+  type VigenciaStatus,
+} from "@/lib/governanca-types";
+
+const DIA = 86_400_000;
+const dias = (de: string, ate: string) =>
+  Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / DIA);
+
+/**
+ * Situação do contrato pela data de fim. "A vencer" é dentro da janela
+ * (padrão 60 dias): é o prazo para renegociar antes de ficar descoberto. O dia
+ * do vencimento ainda é vigente — o contrato vale até o fim dele.
+ */
+export function statusVigencia(
+  fim: string | null,
+  hoje: string,
+  janelaDias = 60,
+): { status: VigenciaStatus; dias: number | null } {
+  if (!fim) return { status: "sem_prazo", dias: null };
+  const d = dias(hoje, fim);
+  if (d < 0) return { status: "vencido", dias: d };
+  if (d <= janelaDias) return { status: "a_vencer", dias: d };
+  return { status: "vigente", dias: d };
+}
+
+/** Compara tópicos sem caixa, acento nem pontuação: "Quórum" e "quorum" são o mesmo tema. */
+export function chaveDeTopico(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+const valeParaPerfil = (perfis: FundProfile[] | undefined, perfil: FundProfile) => !perfis || perfis.includes(perfil);
+
+/** Temas do regulamento que ainda não têm destaque, para o tipo do fundo. */
+export function sugestoesPendentes(
+  perfil: FundProfile,
+  itens: Pick<RegulationItemRow, "secao" | "topico">[],
+): SugestaoRegulamento[] {
+  const feitos = new Set(itens.map((i) => `${i.secao}|${chaveDeTopico(i.topico)}`));
+  return SUGESTOES_REGULAMENTO.filter(
+    (s) => valeParaPerfil(s.perfis, perfil) && !feitos.has(`${s.secao}|${chaveDeTopico(s.topico)}`),
+  );
+}
+
+/** Obrigações-modelo do tipo do fundo que ainda não estão na agenda (pelo título). */
+export function obrigacoesSugeridas(perfil: FundProfile, existentes: { title: string }[]): ObrigacaoModelo[] {
+  const feitos = new Set(existentes.map((e) => chaveDeTopico(e.title)));
+  return OBRIGACOES_MODELO.filter((o) => valeParaPerfil(o.perfis, perfil) && !feitos.has(chaveDeTopico(o.titulo)));
+}
+
+/**
+ * Destaques agrupados na ordem fixa das seções, só as que têm conteúdo. Dentro
+ * da seção: a posição que o analista deu e, empatando, o tópico.
+ */
+export function agruparPorSecao<T extends Pick<RegulationItemRow, "secao" | "posicao" | "topico">>(
+  itens: T[],
+): { secao: RegSecao; itens: T[] }[] {
+  return REG_SECOES.map((secao) => ({
+    secao,
+    itens: itens
+      .filter((i) => i.secao === secao)
+      .sort((a, b) => a.posicao - b.posicao || a.topico.localeCompare(b.topico, "pt-BR")),
+  })).filter((g) => g.itens.length > 0);
+}

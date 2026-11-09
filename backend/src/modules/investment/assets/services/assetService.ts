@@ -2,6 +2,7 @@ import { pathToRoot, resolveAssetClass, resolveDesk } from '@shared/domain/deskR
 import { AppError } from '@shared/errors';
 
 import * as repository from '../repositories/assetRepository';
+import { exposureByDesk } from '../utils/deskExposure';
 import { summarizeHoldings, type Holding } from '../utils/holdings';
 
 /** Sem acento e em minúsculas, para a busca achar "Imobiliário" digitando "imobiliario". */
@@ -65,6 +66,33 @@ function classifier(inputs: repository.DeskInputs, info: Map<string, repository.
  * classe até o dia. Filtra por mesa (a de cada posição) e por busca no nome.
  */
 export const assetService = {
+  /** A exposição própria de cada mesa na data (Dashboard Geral › Visão da gestora). */
+  async byDesk(params: { date: string; knownAt: Date }) {
+    const { holdings, unmatched } = await repository.latestLines(params.date, params.knownAt);
+    const [info, inputs] = await Promise.all([
+      repository.instruments([...new Set(holdings.map((h) => h.instrumentId))]),
+      repository.deskInputs(),
+    ]);
+    const { deskOf } = classifier(inputs, info);
+    const desks = exposureByDesk(
+      holdings.map((h) => {
+        const desk = deskOf(h);
+        return {
+          deskSlug: desk.slug,
+          deskName: desk.name,
+          marketValue: h.marketValue,
+          exposure: h.exposure,
+        };
+      }),
+    );
+    const dates = holdings.map((h) => h.date).sort();
+    return {
+      desks,
+      unmatched,
+      window: { from: dates[0] ?? null, to: dates[dates.length - 1] ?? null },
+    };
+  },
+
   async list(params: { date: string; knownAt: Date; desk?: string; search?: string }) {
     const { holdings, unmatched } = await repository.latestLines(params.date, params.knownAt);
     const [info, inputs] = await Promise.all([

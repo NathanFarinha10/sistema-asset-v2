@@ -1,0 +1,205 @@
+import { businessDaysBetween } from '@shared/domain/calendar';
+
+import * as repository from '../repositories/houseRepository';
+import {
+  aumChange,
+  bucketize,
+  fundManagers,
+  fundTypeLabel,
+  grossAumAt,
+  latestByClass,
+  managementRevenue,
+  managerOptions,
+  monthlyNetFlows,
+} from '../utils/bigNumbers';
+
+/**
+ * Big Numbers da gestora (Dashboard Geral › Visão da gestora; pacote dashboard-geral). Os
+ * cálculos moram nos motores de `utils/bigNumbers.ts`; aqui se lê, filtra pela gestora e monta.
+ */
+
+/** Acima disto, em dias úteis, a classe entra no AUM com aviso de carteira parada. */
+export const STALE_AFTER_BUSINESS_DAYS = 5;
+
+const shiftDays = (date: string, days: number): string => {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - days);
+  return d.toISOString().slice(0, 10);
+};
+
+const twelveMonthsFrom = (date: string): string => {
+  const d = new Date(`${date.slice(0, 7)}-01T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() - 11);
+  return d.toISOString().slice(0, 10);
+};
+
+export const houseService = {
+  async overview(params: { date?: string; knownAt: Date; manager?: string }) {
+    const [points, registry] = await Promise.all([
+      repository.points(params.knownAt),
+      repository.registry(),
+    ]);
+    if (points.length === 0) return null;
+
+    // A régua de datas vem da base inteira: trocar de gestora não muda as datas.
+    const dates = points.map((p) => p.date).sort();
+    const minDate = dates[0];
+    const maxDate = dates[dates.length - 1];
+    const asOf =
+      params.date && params.date >= minDate
+        ? params.date > maxDate
+          ? maxDate
+          : params.date
+        : maxDate;
+
+    const managers = fundManagers(
+      points,
+      new Map(
+        [...registry].map(([fundId, r]) => [
+          fundId,
+          { managerCnpj: r.managerCnpj, managerName: r.managerName },
+        ]),
+      ),
+    );
+    const fundName = (fundId: string) => registry.get(fundId)?.name ?? fundId;
+    const options = managerOptions(
+      latestByClass(points, asOf).map((p) => ({
+        fundId: p.fundId,
+        fundName: fundName(p.fundId),
+        netAssets: p.netAssets,
+      })),
+      managers,
+    );
+
+    const kept = params.manager
+      ? points.filter((p) => managers.get(p.fundId)?.key === params.manager)
+      : points;
+    const allVigentes = latestByClass(kept, asOf);
+    const classNames = await repository.classNames(allVigentes.map((v) => v.classId));
+    // A classe encerrada no cadastro até a data sai da lista e da janela (o PL dela é zero; no
+    // sistema anterior as Seniores I a IV esticavam a janela até 2025, armadilha 3).
+    const vigentes = allVigentes.filter((v) => {
+      const closed = classNames.get(v.classId)?.closedOn;
+      return !closed || closed > asOf;
+    });
+
+    // O tipo: o cadastro, depois a carteira do dia, depois qualquer carteira do fundo (regra 11).
+    const anyType = new Map<string, string>();
+    for (const p of [...kept].reverse()) {
+      if (p.fundTypeCode && !anyType.has(p.fundId)) anyType.set(p.fundId, p.fundTypeCode);
+    }
+    const typeOf = (p: repository.HousePoint) =>
+      registry.get(p.fundId)?.typeCode ?? p.fundTypeCode ?? anyType.get(p.fundId) ?? null;
+
+    // A variação da cota desde a carteira anterior da mesma fonte, por classe.
+    const previousSameSource = (v: repository.HousePoint) =>
+      kept
+        .filter((p) => p.classId === v.classId && p.source === v.source && p.date < v.date)
+        .sort((a, b) => b.date.localeCompare(a.date))[0];
+    const variations = vigentes
+      .map((v) => {
+        const previous = previousSameSource(v);
+        const change =
+          previous?.quotaValue && v.quotaValue ? v.quotaValue / previous.quotaValue - 1 : null;
+        return { v, previous, change };
+      })
+      .filter((x) => x.change !== null)
+      .sort((a, b) => Math.abs(b.change ?? 0) - Math.abs(a.change ?? 0))
+      .slice(0, 5);
+
+    // O administrador pelo CNPJ (o BTG e a Vórtx chegam com dois nomes); o rótulo é o mais longo.
+    const adminNames = new Map<string, string>();
+    for (const p of kept) {
+      if (!p.administratorCnpj || !p.administratorName) continue;
+      const current = adminNames.get(p.administratorCnpj);
+      if (!current || p.administratorName.length > current.length) {
+        adminNames.set(p.administratorCnpj, p.administratorName);
+      }
+    }
+
+    const aum = vigentes.reduce((s, p) => s + p.netAssets, 0);
+    const flows = monthlyNetFlows(kept, twelveMonthsFrom(asOf), asOf);
+    const windowDates = vigentes.map((v) => v.date).sort();
+    const fundIds = [...new Set(vigentes.map((v) => v.fundId))];
+
+    return {
+      asOf,
+      minDate,
+      maxDate,
+      manager: params.manager ?? null,
+      managers: options,
+      aum,
+      fundCount: fundIds.length,
+      classCount: vigentes.length,
+      window: { from: windowDates[0] ?? null, to: windowDates[windowDates.length - 1] ?? null },
+      comparisons: {
+        days30: aumChange(aum, grossAumAt(kept, shiftDays(asOf, 30), minDate)),
+        yearEnd: aumChange(aum, grossAumAt(kept, `${Number(asOf.slice(0, 4)) - 1}-12-31`, minDate)),
+        months12: aumChange(aum, grossAumAt(kept, shiftDays(asOf, 365), minDate)),
+      },
+      byManager: bucketize(
+        vigentes.map((v) => {
+          const m = managers.get(v.fundId);
+          return {
+            key: m?.key ?? 'nao_informada',
+            label: m?.label ?? 'Gestora não informada',
+            value: v.netAssets,
+          };
+        }),
+      ),
+      byType: bucketize(
+        vigentes.map((v) => {
+          const type = typeOf(v);
+          return { key: type ?? '—', label: fundTypeLabel(type), value: v.netAssets };
+        }),
+      ),
+      byAdministrator: bucketize(
+        vigentes.map((v) => ({
+          key: v.administratorCnpj ?? v.administratorName ?? '—',
+          label: v.administratorCnpj
+            ? (adminNames.get(v.administratorCnpj) ?? v.administratorCnpj)
+            : (v.administratorName ?? 'Sem administrador na carteira'),
+          value: v.netAssets,
+        })),
+      ),
+      revenue: managementRevenue(
+        vigentes.map((v) => ({
+          netAssets: v.netAssets,
+          feePct: registry.get(v.fundId)?.managementFeePct ?? null,
+        })),
+      ),
+      flows,
+      flowsTotal: {
+        inflows: flows.reduce((s, f) => s + f.inflows, 0),
+        outflows: flows.reduce((s, f) => s + f.outflows, 0),
+        net: flows.reduce((s, f) => s + f.net, 0),
+      },
+      classes: vigentes
+        .map((v) => {
+          const age = businessDaysBetween(v.date, asOf);
+          return {
+            fundId: v.fundId,
+            fundName: fundName(v.fundId),
+            classId: v.classId,
+            className: classNames.get(v.classId)?.name ?? null,
+            date: v.date,
+            source: v.source,
+            netAssets: v.netAssets,
+            businessDaysOld: age,
+            stale: age > STALE_AFTER_BUSINESS_DAYS,
+            manager: managers.get(v.fundId) ?? null,
+          };
+        })
+        .sort((a, b) => b.netAssets - a.netAssets),
+      variations: variations.map(({ v, previous, change }) => ({
+        fundId: v.fundId,
+        fundName: fundName(v.fundId),
+        classId: v.classId,
+        className: classNames.get(v.classId)?.name ?? null,
+        from: previous?.date ?? null,
+        to: v.date,
+        change: change ?? 0,
+      })),
+    };
+  },
+};

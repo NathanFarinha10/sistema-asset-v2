@@ -9691,6 +9691,249 @@
           }
         }
       }
+    },
+    "/investment/funds/house": {
+      "get": {
+        "summary": "Big Numbers da casa",
+        "description": "AUM bruto (soma do PL da carteira vigente de cada classe até a data, sem corte por idade, com a idade de cada classe), variações contra 30 dias, fim do ano e 12 meses, quebras por gestora, tipo e administrador, receita de gestão estimada, captação líquida estimada por mês e as maiores variações de cota. Sem `data`, usa a última data com carteira; data fora da base é presa nos limites.",
+        "tags": ["Dashboard Geral"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Data de referência"
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como sabíamos em"
+          },
+          {
+            "name": "gestora",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(\\d{14}|nao_informada)$"
+            },
+            "description": "CNPJ da gestora ou nao_informada"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Big Numbers da casa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/assets/desks": {
+      "get": {
+        "summary": "Exposição por mesa",
+        "description": "A soma das posições próprias da carteira vigente de cada classe, pela mesa de cada posição (regra da classe de ativo ou exceção). Linhas sem ativo no cadastro ficam fora e são declaradas.",
+        "tags": ["Dashboard Geral"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Data de referência (padrão: hoje)"
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como sabíamos em"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Exposição por mesa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/closing/day": {
+      "get": {
+        "summary": "Dia da operação",
+        "description": "O fechamento por classe já vista (não recebida, não conciliou, a validar, fechada), a cota oficial contra a gerencial das classes com livro e as liquidações do livro na data. Classe encerrada no cadastro não espera carteira.",
+        "tags": ["Dashboard Geral"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Data (padrão: hoje, em Brasília)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dia da operação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/management/metrics": {
+      "get": {
+        "summary": "Catálogo de métricas",
+        "description": "Cada métrica com nome, definição, fórmula, unidade, fonte, dono, motor, selo, telas e observações.",
+        "tags": ["Gestão › Catálogo de métricas"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Catálogo de métricas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "tags": [
@@ -9729,6 +9972,14 @@
     {
       "name": "Operação › Trading › Comitê",
       "description": "A ata do comitê: rascunho editável, fechamento com quórum (Diretor de risco e compliance e mais Diretor de gestão ou Gestor de portfólio) e impacto congelado no servidor; a ata fechada não muda, e a correção é uma versão nova."
+    },
+    {
+      "name": "Dashboard Geral",
+      "description": "Os números do Dashboard Geral (pacote dashboard-geral), cada um no módulo que o calcula e no catálogo de métricas: Big Numbers (investment/funds), exposição por mesa (investment/assets) e o dia da operação (investment/closing). Só leitura."
+    },
+    {
+      "name": "Gestão › Catálogo de métricas",
+      "description": "O catálogo de métricas (ADR 0008): nome, fórmula, unidade, fonte, dono, motor, selo e telas. Só leitura."
     }
   ]
 }

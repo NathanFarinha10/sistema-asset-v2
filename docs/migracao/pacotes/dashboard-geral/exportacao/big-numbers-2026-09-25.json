@@ -1,0 +1,577 @@
+{
+  "formato": "sistema-asset.big-numbers",
+  "versao": 1,
+  "gerado_em": "2026-11-09T18:03:40.172Z",
+  "data_referencia": "2026-09-25",
+  "primeira_data_da_base": "2017-06-05",
+  "ultima_data_da_base": "2026-09-28",
+  "entrada": [
+    {
+      "fundo_cnpj": "20132453000189",
+      "fundo": "FII BTOWERS",
+      "classe": "BRBTWRCTF004",
+      "data_da_carteira": "2026-09-24",
+      "origem": "memoria",
+      "pl": 102969509.81,
+      "cota": 127.23756793,
+      "quantidade_cotas": 809269.71085469,
+      "conciliada": true,
+      "tipo": "1353",
+      "gestora": "HIGH GESTAO E INVESTIMENTOS LTDA",
+      "gestora_por_nome": false,
+      "administrador": null,
+      "taxa_gestao_aa": null
+    },
+    {
+      "fundo_cnpj": "22922145000182",
+      "fundo": "HIGH MULTIESTRATÉGIA FIF",
+      "classe": "",
+      "data_da_carteira": "2026-09-23",
+      "origem": "memoria",
+      "pl": 76934927.18,
+      "cota": 4.47655671,
+      "quantidade_cotas": 17186183.99743098,
+      "conciliada": true,
+      "tipo": null,
+      "gestora": "HIGH ASSET",
+      "gestora_por_nome": true,
+      "administrador": "Vórtx",
+      "taxa_gestao_aa": null
+    },
+    {
+      "fundo_cnpj": "38456508000171",
+      "fundo": "FII HGI ATIV",
+      "classe": "BRHGICCTF009",
+      "data_da_carteira": "2026-07-03",
+      "origem": "memoria",
+      "pl": 50172516.98,
+      "cota": 108.43259572,
+      "quantidade_cotas": 462706.9623,
+      "conciliada": true,
+      "tipo": "374",
+      "gestora": "HIGH GESTAO E INVESTIMENTOS LTDA",
+      "gestora_por_nome": false,
+      "administrador": "VORTX DTVM LTDA",
+      "taxa_gestao_aa": 1
+    },
+    {
+      "fundo_cnpj": "40343867000164",
+      "fundo": "HIGH FUNDO DE INVESTIMENTO AGRO - FIAGRO - IMOBILIÁRIO",
+      "classe": "BRHGAGCTF007",
+      "data_da_carteira": "2026-09-03",
+      "origem": "memoria",
+      "pl": 5153080.79,
+      "cota": 20.75745867,
+      "quantidade_cotas": 248252,
+      "conciliada": true,
+      "tipo": "374",
+      "gestora": "HIGH ASSET",
+      "gestora_por_nome": false,
+      "administrador": "VORTX DTVM LTDA",
+      "taxa_gestao_aa": null
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "fundo": "FII HIGH",
+      "classe": "MEMORIA-SENIOR-V",
+      "data_da_carteira": "2026-09-23",
+      "origem": "memoria",
+      "pl": 77186011.54,
+      "cota": 103.26024038,
+      "quantidade_cotas": 747490.14,
+      "conciliada": true,
+      "tipo": "1353",
+      "gestora": "HIGH ASSET",
+      "gestora_por_nome": false,
+      "administrador": "VORTX DTVM LTDA",
+      "taxa_gestao_aa": null
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "fundo": "FII HIGH",
+      "classe": "BR0E33CTF067",
+      "data_da_carteira": "2026-09-23",
+      "origem": "memoria",
+      "pl": 40670843.55,
+      "cota": 123.35818214,
+      "quantidade_cotas": 329697.17,
+      "conciliada": true,
+      "tipo": "1353",
+      "gestora": "HIGH ASSET",
+      "gestora_por_nome": false,
+      "administrador": "VORTX DTVM LTDA",
+      "taxa_gestao_aa": null
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "fundo": "FII HIGH",
+      "classe": "BR0E33CTF018",
+      "data_da_carteira": "2026-09-23",
+      "origem": "memoria",
+      "pl": 36947116.37,
+      "cota": 627.70083991,
+      "quantidade_cotas": 58633.42797469,
+      "conciliada": true,
+      "tipo": "1353",
+      "gestora": "HIGH ASSET",
+      "gestora_por_nome": false,
+      "administrador": "VORTX DTVM LTDA",
+      "taxa_gestao_aa": null
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "fundo": "FII HIGH",
+      "classe": "BR0E33CTF034",
+      "data_da_carteira": "2025-02-07",
+      "origem": "memoria",
+      "pl": 0,
+      "cota": 100.9062058,
+      "quantidade_cotas": 0,
+      "conciliada": true,
+      "tipo": "1353",
+      "gestora": "HIGH ASSET",
+      "gestora_por_nome": false,
+      "administrador": "VORTX DTVM LTDA",
+      "taxa_gestao_aa": null
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "fundo": "FII HIGH",
+      "classe": "BR0E33CTF042",
+      "data_da_carteira": "2025-02-07",
+      "origem": "memoria",
+      "pl": 0,
+      "cota": 109.23079968,
+      "quantidade_cotas": 0,
+      "conciliada": true,
+      "tipo": "1353",
+      "gestora": "HIGH ASSET",
+      "gestora_por_nome": false,
+      "administrador": "VORTX DTVM LTDA",
+      "taxa_gestao_aa": null
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "fundo": "FII HIGH",
+      "classe": "BR0E33CTF000",
+      "data_da_carteira": "2025-02-07",
+      "origem": "memoria",
+      "pl": 0,
+      "cota": 53.57980774,
+      "quantidade_cotas": 0,
+      "conciliada": true,
+      "tipo": "1353",
+      "gestora": "HIGH ASSET",
+      "gestora_por_nome": false,
+      "administrador": "VORTX DTVM LTDA",
+      "taxa_gestao_aa": null
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "fundo": "FII HIGH",
+      "classe": "BR0E33CTF026",
+      "data_da_carteira": "2025-02-07",
+      "origem": "memoria",
+      "pl": 0,
+      "cota": 120.27720872,
+      "quantidade_cotas": 0,
+      "conciliada": true,
+      "tipo": "1353",
+      "gestora": "HIGH ASSET",
+      "gestora_por_nome": false,
+      "administrador": "VORTX DTVM LTDA",
+      "taxa_gestao_aa": null
+    },
+    {
+      "fundo_cnpj": "43049803000143",
+      "fundo": "XEQUE-MATE FIMM",
+      "classe": "BR0AB2CTF003",
+      "data_da_carteira": "2026-09-25",
+      "origem": "xml",
+      "pl": 11842545.72,
+      "cota": 1.24403009,
+      "quantidade_cotas": 9519501.05120698,
+      "conciliada": true,
+      "tipo": "331",
+      "gestora": "HIGH GESTAO E INVESTIMENTOS LTDA",
+      "gestora_por_nome": false,
+      "administrador": "BTG PACTUAL SERVICOS FINANCEIROS S.A. DISTRIBUIDOR",
+      "taxa_gestao_aa": 1.8
+    },
+    {
+      "fundo_cnpj": "43961015000129",
+      "fundo": "B2C WAREHOUSE FIM",
+      "classe": "BR0AGFCTF001",
+      "data_da_carteira": "2026-09-24",
+      "origem": "memoria",
+      "pl": 16832622.21,
+      "cota": 0.74279169,
+      "quantidade_cotas": 22641871.87963441,
+      "conciliada": true,
+      "tipo": "331",
+      "gestora": "HIGH ASSET",
+      "gestora_por_nome": false,
+      "administrador": "VORTX DTVM LTDA",
+      "taxa_gestao_aa": null
+    },
+    {
+      "fundo_cnpj": "53866872000101",
+      "fundo": "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+      "classe": "BRDAMACTF007",
+      "data_da_carteira": "2026-09-24",
+      "origem": "memoria",
+      "pl": 38050621.75,
+      "cota": 6.87202617,
+      "quantidade_cotas": 5537031,
+      "conciliada": true,
+      "tipo": "431",
+      "gestora": "HIGH GESTAO E INVESTIMENTOS LTDA",
+      "gestora_por_nome": false,
+      "administrador": "BTG PACTUAL SERVICOS FINANCEIROS S.A. DISTRIBUIDOR",
+      "taxa_gestao_aa": 1
+    },
+    {
+      "fundo_cnpj": "57620020000182",
+      "fundo": "Real Estate Related FIDC",
+      "classe": "BR0P5JCTF002",
+      "data_da_carteira": "2026-09-25",
+      "origem": "memoria",
+      "pl": 10609941.71,
+      "cota": 1.05603696,
+      "quantidade_cotas": 10049503.98449842,
+      "conciliada": true,
+      "tipo": "348",
+      "gestora": "HIGH ASSET",
+      "gestora_por_nome": false,
+      "administrador": "VORTX DTVM LTDA",
+      "taxa_gestao_aa": null
+    },
+    {
+      "fundo_cnpj": "66940344000199",
+      "fundo": "FIDC HIGH BRAVE",
+      "classe": "BR0SKGCTF003",
+      "data_da_carteira": "2026-09-25",
+      "origem": "xml",
+      "pl": 6832945.65,
+      "cota": 1172.32452901,
+      "quantidade_cotas": 5828.54446949,
+      "conciliada": true,
+      "tipo": "348",
+      "gestora": "HIGH ASSET",
+      "gestora_por_nome": false,
+      "administrador": "VORTX DTVM LTDA",
+      "taxa_gestao_aa": null
+    },
+    {
+      "fundo_cnpj": "66940344000199",
+      "fundo": "FIDC HIGH BRAVE",
+      "classe": "BR0000000000",
+      "data_da_carteira": "2026-07-08",
+      "origem": "xml",
+      "pl": 4569444.25,
+      "cota": 1023.07226144,
+      "quantidade_cotas": 4466.39443,
+      "conciliada": true,
+      "tipo": "348",
+      "gestora": "HIGH ASSET",
+      "gestora_por_nome": false,
+      "administrador": "VORTX DTVM LTDA",
+      "taxa_gestao_aa": null
+    }
+  ],
+  "big_numbers": {
+    "aum_total": 478772127.51,
+    "fundos": 10,
+    "carteiras_classes": 17,
+    "janela_de_datas": {
+      "de": "2025-02-07",
+      "ate": "2026-09-25"
+    },
+    "aum_30_dias_antes": 482131206.19,
+    "aum_fim_do_ano_anterior": 442721924.30999994,
+    "aum_12_meses_antes": 414309973.10999995,
+    "receita_de_gestao": {
+      "anual": 1095397.21026,
+      "aum_com_taxa": 100065684.44999999,
+      "aum_sem_taxa": 378706443.05999994,
+      "taxa_media_aa": 1.09467817692022
+    },
+    "por_gestora": [
+      {
+        "key": "45036300000169",
+        "label": "HIGH ASSET",
+        "cnpj": "45036300000169",
+        "fund_count": 6,
+        "aum": 275736933.25,
+        "por_nome": [
+          "HIGH MULTIESTRATÉGIA FIF"
+        ]
+      },
+      {
+        "key": "08647754000140",
+        "label": "HIGH GESTAO E INVESTIMENTOS LTDA",
+        "cnpj": "08647754000140",
+        "fund_count": 4,
+        "aum": 203035194.26,
+        "por_nome": []
+      }
+    ],
+    "por_tipo": [
+      {
+        "key": "1353",
+        "label": "FII (1353)",
+        "value": 257773481.27000004,
+        "count": 8,
+        "pct": 53.84053633419084
+      },
+      {
+        "key": "—",
+        "label": "Sem tipo informado",
+        "value": 76934927.18,
+        "count": 1,
+        "pct": 16.069215971306324
+      },
+      {
+        "key": "374",
+        "label": "FII / FIAGRO (374)",
+        "value": 55325597.769999996,
+        "count": 2,
+        "pct": 11.5557265327323
+      },
+      {
+        "key": "431",
+        "label": "Tipo 431",
+        "value": 38050621.75,
+        "count": 1,
+        "pct": 7.947543218084524
+      },
+      {
+        "key": "331",
+        "label": "Multimercado (331)",
+        "value": 28675167.93,
+        "count": 2,
+        "pct": 5.989314390362264
+      },
+      {
+        "key": "348",
+        "label": "FIDC (348)",
+        "value": 22012331.61,
+        "count": 3,
+        "pct": 4.597663553323753
+      }
+    ],
+    "por_administrador": [
+      {
+        "key": "VORTX DTVM LTDA",
+        "label": "VORTX DTVM LTDA",
+        "value": 248974523.05000004,
+        "count": 13,
+        "pct": 52.002718776648024
+      },
+      {
+        "key": "—",
+        "label": "Sem administrador",
+        "value": 102969509.81,
+        "count": 1,
+        "pct": 21.506997565945248
+      },
+      {
+        "key": "Vórtx",
+        "label": "Vórtx",
+        "value": 76934927.18,
+        "count": 1,
+        "pct": 16.06921597130632
+      },
+      {
+        "key": "BTG PACTUAL SERVICOS FINANCEIROS S.A. DISTRIBUIDOR",
+        "label": "BTG PACTUAL SERVICOS FINANCEIROS S.A. DISTRIBUIDOR",
+        "value": 49893167.47,
+        "count": 2,
+        "pct": 10.421067686100395
+      }
+    ],
+    "captacao_liquida_12m": [
+      {
+        "month": "2025-10",
+        "entradas": 9241552.905142788,
+        "saidas": -4694954.194968963,
+        "liquida": 4546598.710173825
+      },
+      {
+        "month": "2025-11",
+        "entradas": 10630460.276285492,
+        "saidas": -6671221.373073522,
+        "liquida": 3959238.903211968
+      },
+      {
+        "month": "2025-12",
+        "entradas": 9509872.153113209,
+        "saidas": -2192974.277204489,
+        "liquida": 7316897.875908721
+      },
+      {
+        "month": "2026-01",
+        "entradas": 6235651.538979078,
+        "saidas": -1321606.8465369807,
+        "liquida": 4914044.692442096
+      },
+      {
+        "month": "2026-02",
+        "entradas": 3825664.3242930146,
+        "saidas": -2715813.4319243515,
+        "liquida": 1109850.8923686636
+      },
+      {
+        "month": "2026-03",
+        "entradas": 4669855.646250754,
+        "saidas": -2624996.989693016,
+        "liquida": 2044858.6565577374
+      },
+      {
+        "month": "2026-04",
+        "entradas": 11235677.573480226,
+        "saidas": -9909271.836245338,
+        "liquida": 1326405.7372348902
+      },
+      {
+        "month": "2026-05",
+        "entradas": 4590025.0183779225,
+        "saidas": -4484544.337260587,
+        "liquida": 105480.68111733557
+      },
+      {
+        "month": "2026-06",
+        "entradas": 3622632.687660368,
+        "saidas": -608466.4581183284,
+        "liquida": 3014166.22954204
+      },
+      {
+        "month": "2026-07",
+        "entradas": 13734429.16589962,
+        "saidas": -684249.0794809863,
+        "liquida": 13050180.086418632
+      },
+      {
+        "month": "2026-08",
+        "entradas": 9018271.623295102,
+        "saidas": -869600.2608329137,
+        "liquida": 8148671.362462189
+      },
+      {
+        "month": "2026-09",
+        "entradas": 3299595.461156967,
+        "saidas": -6204435.443892518,
+        "liquida": -2904839.982735552
+      }
+    ]
+  },
+  "dupla_contagem": [
+    {
+      "detentor": "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+      "classe_detentora": "BRDAMACTF007",
+      "fundo_investido": "FII HIGH",
+      "isin": null,
+      "descricao": "HIGH FII SRV",
+      "bloco": "cotas",
+      "valor": 6453209.49
+    },
+    {
+      "detentor": "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+      "classe_detentora": "BRDAMACTF007",
+      "fundo_investido": "FII HIGH",
+      "isin": "BR0E33CTF067",
+      "descricao": "HIGH FII MEZ",
+      "bloco": "cotas",
+      "valor": 7452075.44
+    },
+    {
+      "detentor": "HIGH FUNDO DE INVESTIMENTO AGRO - FIAGRO - IMOBILIÁRIO",
+      "classe_detentora": "BRHGAGCTF007",
+      "fundo_investido": "FII HIGH",
+      "isin": "BR0E33CTF067",
+      "descricao": "FII HIGH MEZA",
+      "bloco": "cotas",
+      "valor": 5841971.32
+    },
+    {
+      "detentor": "HIGH MULTIESTRATÉGIA FIF",
+      "classe_detentora": "",
+      "fundo_investido": "FII HIGH",
+      "isin": null,
+      "descricao": "FII HIGH - Senior 5",
+      "bloco": "cotas",
+      "valor": 68173872.34
+    },
+    {
+      "detentor": "FII BTOWERS",
+      "classe_detentora": "BRBTWRCTF004",
+      "fundo_investido": "FII HIGH",
+      "isin": null,
+      "descricao": "HIGH FUNDO DE INVEST IMOBIL MEZA",
+      "bloco": "cotas",
+      "valor": 878173.48
+    },
+    {
+      "detentor": "FII HGI ATIV",
+      "classe_detentora": "BRHGICCTF009",
+      "fundo_investido": "FII HIGH",
+      "isin": "BR0E33CTF067",
+      "descricao": "HIGH FII MEZ",
+      "bloco": "cotas",
+      "valor": 19420415.87
+    },
+    {
+      "detentor": "FII HGI ATIV",
+      "classe_detentora": "BRHGICCTF009",
+      "fundo_investido": "Real Estate Related FIDC",
+      "isin": "BR0P5JCTF002",
+      "descricao": "FIDC HIGH",
+      "bloco": "cotas",
+      "valor": 10078769.11
+    }
+  ],
+  "taxas_cadastradas": [
+    {
+      "fundo_cnpj": "43049803000143",
+      "adm": 0.2,
+      "gestao": 1.8,
+      "performance": null
+    },
+    {
+      "fundo_cnpj": "38456508000171",
+      "adm": null,
+      "gestao": 1,
+      "performance": null
+    },
+    {
+      "fundo_cnpj": "53866872000101",
+      "adm": 0.2,
+      "gestao": 1,
+      "performance": null
+    },
+    {
+      "fundo_cnpj": "57620020000182",
+      "adm": null,
+      "gestao": null,
+      "performance": null
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "adm": null,
+      "gestao": null,
+      "performance": null
+    },
+    {
+      "fundo_cnpj": "66940344000199",
+      "adm": null,
+      "gestao": null,
+      "performance": null
+    },
+    {
+      "fundo_cnpj": "20132453000189",
+      "adm": null,
+      "gestao": null,
+      "performance": null
+    }
+  ]
+}

@@ -1,0 +1,196 @@
+/** Catálogo e cálculos de índices de mercado (puro). */
+
+import type {
+  IndexKind, IndexSource, MacroCategory, MarketQuote, IndexSeriesPoint, BenchmarkPoint,
+  MacroTile, ChangeKind,
+} from "@/lib/market-types";
+
+export interface CatalogEntry {
+  code: string;
+  name: string;
+  kind: IndexKind;
+  source: IndexSource;
+  unit: string | null;
+  sgs_code: number | null;
+  /** id da série na fonte: FRED series id, símbolo Twelve Data, moeda-alvo Frankfurter, coluna Treasury. */
+  provider_code: string | null;
+  category: MacroCategory | null;
+  /** transformação FRED opcional (ex.: "pc1" = variação % 12m). */
+  fred_units?: string;
+  /** aparece como tile no topo do Painel Macro. */
+  tile?: boolean;
+}
+
+const E = (
+  code: string, name: string, kind: IndexKind, source: IndexSource,
+  unit: string | null, opts: Partial<CatalogEntry> = {},
+): CatalogEntry => ({
+  code, name, kind, source, unit,
+  sgs_code: opts.sgs_code ?? null,
+  provider_code: opts.provider_code ?? null,
+  category: opts.category ?? null,
+  fred_units: opts.fred_units,
+  tile: opts.tile,
+});
+
+/**
+ * Catálogo do Painel Macro. Fontes gratuitas:
+ * - bcb (SGS) e frankfurter (FX) e ustreasury: sem chave.
+ * - fred e twelvedata: exigem chave em .env (degradam com elegância se ausente).
+ */
+export const MARKET_CATALOG: CatalogEntry[] = [
+  // ---- BCB SGS (sem chave) ----
+  E("CDI", "CDI", "taxa_diaria", "bcb", "% a.d.", { sgs_code: 12, category: "juros" }),
+  E("SELIC", "Selic", "taxa_diaria", "bcb", "% a.d.", { sgs_code: 11, category: "juros" }),
+  E("IPCA", "IPCA", "inflacao_mensal", "bcb", "% mês", { sgs_code: 433, category: "inflacao" }),
+  E("IGPM", "IGP-M", "inflacao_mensal", "bcb", "% mês", { sgs_code: 189, category: "inflacao" }),
+  E("INCC", "INCC (custo de construção)", "inflacao_mensal", "bcb", "% mês", { sgs_code: 192, category: "imobiliario" }),
+  E("USD", "Dólar (PTAX venda)", "indice_nivel", "bcb", "R$/US$", { sgs_code: 1, category: "cambio", tile: true }),
+
+  // ---- Frankfurter FX (sem chave; provider_code = "BASE/QUOTE") ----
+  E("EURUSD", "Euro / Dólar", "indice_nivel", "frankfurter", "US$/€", { provider_code: "EUR/USD", category: "cambio", tile: true }),
+  E("EURBRL", "Euro / Real", "indice_nivel", "frankfurter", "R$/€", { provider_code: "EUR/BRL", category: "cambio" }),
+  E("GBPUSD", "Libra / Dólar", "indice_nivel", "frankfurter", "US$/£", { provider_code: "GBP/USD", category: "cambio" }),
+  E("USDCNY", "Dólar / Yuan", "indice_nivel", "frankfurter", "¥/US$", { provider_code: "USD/CNY", category: "cambio" }),
+  E("USDJPY", "Dólar / Iene", "indice_nivel", "frankfurter", "¥/US$", { provider_code: "USD/JPY", category: "cambio" }),
+
+  // ---- US Treasury (sem chave; provider_code = coluna do CSV) ----
+  E("UST2Y", "Treasury 2 anos", "indice_nivel", "ustreasury", "% a.a.", { provider_code: "2 Yr", category: "juros" }),
+  E("UST5Y", "Treasury 5 anos", "indice_nivel", "ustreasury", "% a.a.", { provider_code: "5 Yr", category: "juros" }),
+  E("UST10Y", "Treasury 10 anos", "indice_nivel", "ustreasury", "% a.a.", { provider_code: "10 Yr", category: "juros", tile: true }),
+  E("UST30Y", "Treasury 30 anos", "indice_nivel", "ustreasury", "% a.a.", { provider_code: "30 Yr", category: "juros" }),
+
+  // ---- FRED (chave) ----
+  E("DXY", "Índice do dólar (amplo)", "indice_nivel", "fred", "índice", { provider_code: "DTWEXBGS", category: "cambio", tile: true }),
+  E("VIX", "VIX (volatilidade)", "indice_nivel", "fred", "índice", { provider_code: "VIXCLS", category: "bolsa", tile: true }),
+  E("USHY", "US High Yield (OAS)", "indice_nivel", "fred", "% (spread)", { provider_code: "BAMLH0A0HYM2", category: "credito", tile: true }),
+  E("USIG", "US Investment Grade (OAS)", "indice_nivel", "fred", "% (spread)", { provider_code: "BAMLC0A0CM", category: "credito", tile: true }),
+  E("EMOAS", "Emergentes corp. (OAS)", "indice_nivel", "fred", "% (spread)", { provider_code: "BAMLEMCBPIOAS", category: "credito" }),
+  E("FEDFUNDS", "Fed Funds (efetiva)", "indice_nivel", "fred", "% a.a.", { provider_code: "DFF", category: "juros" }),
+  E("USCPI", "CPI EUA (12m)", "indice_nivel", "fred", "% a.a.", { provider_code: "CPIAUCSL", fred_units: "pc1", category: "inflacao" }),
+  E("WTI", "Petróleo WTI", "indice_nivel", "fred", "US$/bbl", { provider_code: "DCOILWTICO", category: "commodity", tile: true }),
+  E("BRENT", "Petróleo Brent", "indice_nivel", "fred", "US$/bbl", { provider_code: "DCOILBRENTEU", category: "commodity" }),
+  E("IRONORE", "Minério de ferro", "indice_nivel", "fred", "US$/t", { provider_code: "PIORECRUSDM", category: "commodity", tile: true }),
+  // bolsas dos EUA via FRED (o free tier do Twelve Data não libera índices)
+  E("SP500", "S&P 500", "indice_nivel", "fred", "pontos", { provider_code: "SP500", category: "bolsa", tile: true }),
+  E("NASDAQ", "Nasdaq Composite", "indice_nivel", "fred", "pontos", { provider_code: "NASDAQCOM", category: "bolsa" }),
+  E("DJIA", "Dow Jones", "indice_nivel", "fred", "pontos", { provider_code: "DJIA", category: "bolsa" }),
+
+  // ---- Twelve Data (chave; free tier = forex/cripto) ----
+  E("GOLD", "Ouro", "indice_nivel", "twelvedata", "US$/oz", { provider_code: "XAU/USD", category: "commodity", tile: true }),
+  E("BTC", "Bitcoin", "indice_nivel", "twelvedata", "US$", { provider_code: "BTC/USD", category: "cripto", tile: true }),
+];
+
+export const CATALOG_BY_CODE: Record<string, CatalogEntry> = Object.fromEntries(
+  MARKET_CATALOG.map((c) => [c.code, c]),
+);
+
+function sortAsc(quotes: MarketQuote[]): MarketQuote[] {
+  return [...quotes].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function lastAtOrBefore(sorted: MarketQuote[], target: string): MarketQuote | null {
+  let found: MarketQuote | null = null;
+  for (const q of sorted) {
+    if (q.date <= target) found = q;
+    else break;
+  }
+  return found;
+}
+
+const daysInMonth = (ym: string): number => new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).getUTCDate();
+
+/**
+ * Nível acumulado (base 1) de um índice de inflação mensal em qualquer data.
+ *
+ * As séries do BCB carimbam a variação do mês no dia 1º (ex.: 2026-06-01 = IPCA de junho),
+ * então acumular só nas datas carimbadas daria zero dentro do mês e um degrau no dia 1º.
+ * Aqui o mês corrente é apropriado *pro rata die*: cada dia rende (1 + r)^(1/dias do mês),
+ * que é a convenção de mercado e produz uma curva diária contínua.
+ */
+function inflationLevelAt(sorted: MarketQuote[], date: string): number {
+  const ym = date.slice(0, 7);
+  const day = Number(date.slice(8, 10));
+  let level = 1;
+  for (const q of sorted) {
+    const qym = q.date.slice(0, 7);
+    if (qym > ym) break;
+    const r = 1 + q.value / 100;
+    level *= qym === ym ? Math.pow(r, Math.min(1, day / daysInMonth(qym))) : r;
+  }
+  return level;
+}
+
+/** Retorno (fração) de um índice entre duas datas, respeitando o tipo. */
+export function indexReturn(kind: IndexKind, quotes: MarketQuote[], from: string, to: string): number {
+  const sorted = sortAsc(quotes);
+  if (kind === "indice_nivel") {
+    const a = lastAtOrBefore(sorted, from);
+    const b = lastAtOrBefore(sorted, to);
+    if (!a || !b || a.value === 0) return 0;
+    return b.value / a.value - 1;
+  }
+  if (kind === "inflacao_mensal") {
+    const a = inflationLevelAt(sorted, from);
+    return a === 0 ? 0 : inflationLevelAt(sorted, to) / a - 1;
+  }
+  // taxa_diaria: produto de (1 + valor/100) para datas em (from, to]
+  let factor = 1;
+  for (const q of sorted) {
+    if (q.date > from && q.date <= to) factor *= 1 + q.value / 100;
+  }
+  return factor - 1;
+}
+
+/** Série do índice acumulado (base 100) para gráficos. */
+export function accumulatedSeries(kind: IndexKind, quotes: MarketQuote[], base = 100): IndexSeriesPoint[] {
+  const sorted = sortAsc(quotes);
+  if (sorted.length === 0) return [];
+  if (kind === "indice_nivel") {
+    const first = sorted[0].value || 1;
+    return sorted.map((q) => ({ date: q.date, value: q.value, index: (q.value / first) * base }));
+  }
+  let idx = base;
+  return sorted.map((q) => {
+    idx *= 1 + q.value / 100;
+    return { date: q.date, value: q.value, index: idx };
+  });
+}
+
+/** Retorno acumulado desde a 1ª data, avaliado em cada data informada. */
+export function benchmarkAtDates(kind: IndexKind, quotes: MarketQuote[], dates: string[]): BenchmarkPoint[] {
+  if (dates.length === 0) return [];
+  const base = dates[0];
+  return dates.map((d) => ({ date: d, cum_return: indexReturn(kind, quotes, base, d) }));
+}
+
+/** Categorias cuja variação diária faz sentido em pontos-base (juros/crédito). */
+const BPS_CATEGORIES: MacroCategory[] = ["juros", "credito"];
+
+/** Monta um tile (valor, variação e sparkline) a partir das cotações recentes de um índice. */
+export function buildTile(entry: CatalogEntry, quotes: MarketQuote[]): MacroTile {
+  const sorted = sortAsc(quotes);
+  const last = sorted[sorted.length - 1] ?? null;
+  const prev = sorted.length >= 2 ? sorted[sorted.length - 2] : null;
+  const category = (entry.category ?? "juros") as MacroCategory;
+  const change_kind: ChangeKind = BPS_CATEGORIES.includes(category) ? "bps" : "pct";
+
+  let change: number | null = null;
+  if (last && prev) {
+    change = change_kind === "bps" ? (last.value - prev.value) * 100 : (prev.value !== 0 ? last.value / prev.value - 1 : null);
+  }
+
+  return {
+    code: entry.code,
+    name: entry.name,
+    category,
+    source: entry.source,
+    unit: entry.unit,
+    last_value: last?.value ?? null,
+    last_date: last?.date ?? null,
+    prev_value: prev?.value ?? null,
+    change,
+    change_kind,
+    spark: sorted.slice(-30).map((q) => q.value),
+  };
+}

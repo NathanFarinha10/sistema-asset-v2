@@ -1,0 +1,166 @@
+/**
+ * Catálogo de métricas (ADR 0008): todo número exibido tem nome, fórmula, unidade, fonte e
+ * dono, e duas telas que mostram o mesmo número leem a mesma métrica. Nasce com os números do
+ * Dashboard Geral (pacote dashboard-geral), que no sistema anterior tinham definições
+ * diferentes em telas diferentes. Uma métrica nova entra aqui antes de entrar numa tela.
+ */
+
+export type MetricUnit = 'BRL' | 'pct' | 'pct_aa' | 'quantidade' | 'dias';
+
+/** O selo do dado que a tela mostra junto do número (DESIGN.md). */
+export type MetricSeal = 'oficial' | 'gerencial' | 'estimado';
+
+export interface Metric {
+  id: string;
+  name: string;
+  /** O que o número responde, numa frase. */
+  definition: string;
+  formula: string;
+  unit: MetricUnit;
+  /** De onde vêm as entradas. */
+  source: string;
+  /** Quem responde pela definição. */
+  owner: string;
+  /** Onde é calculada: o motor e a versão. */
+  engine: string;
+  seal: MetricSeal;
+  /** As telas que a mostram. */
+  screens: string[];
+  /** O que a métrica não é, quando o sistema anterior confundia. */
+  notes: string[];
+}
+
+export const METRICS: Metric[] = [
+  {
+    id: 'aum_bruto',
+    name: 'AUM bruto',
+    definition: 'O patrimônio sob gestão da casa numa data, somando o PL de cada classe.',
+    formula:
+      'Σ PL da carteira vigente de cada classe (a mais recente em ou antes da data, de qualquer fonte).',
+    unit: 'BRL',
+    source: 'Carteiras do administrador (XML ANBIMA) e memória de cálculo',
+    owner: 'Controller',
+    engine: 'investment/funds › bigNumbers.grossAumAt 1.0.0',
+    seal: 'oficial',
+    screens: ['Dashboard Geral › Visão da gestora'],
+    notes: [
+      'Conta duas vezes a cota de um fundo da casa dentro de outro (decisão de 09/11/2026: a capa mostra só o bruto).',
+      'Soma carteiras de dias diferentes; a tela declara a janela e a idade de cada classe. Não há corte por idade.',
+      'Não é a soma das posições (Operação › Ativos), que exclui a receber e a pagar.',
+    ],
+  },
+  {
+    id: 'aum_variacao',
+    name: 'Variação do AUM bruto',
+    definition: 'Quanto o AUM bruto mudou contra 30 dias, o fim do ano anterior e 12 meses.',
+    formula: 'AUM bruto na data − AUM bruto na data de comparação, pela mesma regra.',
+    unit: 'BRL',
+    source: 'Carteiras do administrador e memória de cálculo',
+    owner: 'Controller',
+    engine: 'investment/funds › bigNumbers.aumChange 1.0.0',
+    seal: 'oficial',
+    screens: ['Dashboard Geral › Visão da gestora'],
+    notes: ['Antes da primeira carteira da base não há variação: seria só a entrada de dados.'],
+  },
+  {
+    id: 'receita_gestao_estimada',
+    name: 'Receita de gestão estimada',
+    definition: 'Quanto a taxa de gestão renderia num ano sobre o PL de hoje.',
+    formula: 'Σ PL da classe × taxa de gestão anual do fundo; PL sem taxa fica fora e é declarado.',
+    unit: 'BRL',
+    source: 'Cadastro do fundo (taxa de gestão) e carteiras',
+    owner: 'Controller',
+    engine: 'investment/funds › bigNumbers.managementRevenue 1.0.0',
+    seal: 'estimado',
+    screens: ['Dashboard Geral › Visão da gestora'],
+    notes: [
+      'Não é a receita apropriada: não tem período, não inclui performance e não divide entre gestoras.',
+      'A receita apropriada dia a dia sai do motor de taxas do livro.',
+    ],
+  },
+  {
+    id: 'captacao_liquida_estimada',
+    name: 'Captação líquida estimada',
+    definition: 'Quanto dinheiro entrou e saiu dos fundos, por mês.',
+    formula:
+      'Σ variação da quantidade de cotas × cota do dia, por classe, compensada por fundo e dia.',
+    unit: 'BRL',
+    source: 'Carteiras do administrador e memória de cálculo (quantidade e valor da cota)',
+    owner: 'Controller',
+    engine: 'investment/funds › bigNumbers.monthlyNetFlows 1.0.0',
+    seal: 'estimado',
+    screens: ['Dashboard Geral › Visão da gestora'],
+    notes: [
+      'É deduzida das carteiras porque ainda não há passivo; com o passivo, a variação de cotas vira conferência.',
+      'Fora: grupamento, troca de fonte, primeira carteira e migração entre classes do mesmo fundo.',
+      'Inclui o dinheiro de um fundo da casa aplicado em outro.',
+    ],
+  },
+  {
+    id: 'exposicao_por_mesa',
+    name: 'Exposição por mesa',
+    definition: 'Quanto da carteira própria dos fundos está com cada mesa.',
+    formula:
+      'Σ valor das posições próprias da carteira vigente de cada classe, pela mesa da posição.',
+    unit: 'BRL',
+    source: 'Carteiras do administrador, cadastro de ativos e regras de mesa',
+    owner: 'Diretor de gestão',
+    engine: 'investment/assets › holdings + deskResolution',
+    seal: 'oficial',
+    screens: ['Dashboard Geral › Visão da gestora', 'Operação › Ativos'],
+    notes: [
+      'É soma de posições, não de PL: não bate com o AUM (não inclui caixa a receber e a pagar).',
+      'Linhas sem ativo casado no cadastro ficam fora e são declaradas.',
+    ],
+  },
+  {
+    id: 'variacao_cota',
+    name: 'Variação da cota',
+    definition: 'Quanto a cota de cada classe mudou desde a carteira anterior da mesma fonte.',
+    formula: 'cota da carteira vigente ÷ cota da carteira anterior da mesma fonte − 1.',
+    unit: 'pct',
+    source: 'Carteiras do administrador e memória de cálculo',
+    owner: 'Controller',
+    engine: 'investment/funds › fundOverviewService.house 1.0.0',
+    seal: 'oficial',
+    screens: ['Dashboard Geral › Visão da gestora'],
+    notes: [
+      'É a cota patrimonial divulgada, sem ajuste por grupamento ou evento; não é o retorno do período.',
+    ],
+  },
+  {
+    id: 'fechamento_do_dia',
+    name: 'Fechamento do dia',
+    definition: 'Quantas classes já vistas fecharam a data.',
+    formula:
+      'Por classe: sem carteira na data = não recebida; não conciliou = divergente; com livro e sem cota gerencial que confere = a validar; o resto = fechada.',
+    unit: 'quantidade',
+    source: 'Carteiras do administrador, ingestão e cota gerencial do livro',
+    owner: 'Operações',
+    engine: 'investment/closing › closing.buildClosing 1.0.0',
+    seal: 'oficial',
+    screens: ['Dashboard Geral › Dia da operação'],
+    notes: ['Fundo que nunca teve carteira não aparece: não há como saber que falta.'],
+  },
+  {
+    id: 'cota_oficial_vs_gerencial',
+    name: 'Cota oficial contra gerencial',
+    definition: 'A diferença entre a cota do administrador e a do livro no dia.',
+    formula: '(cota gerencial ÷ cota oficial − 1) em pontos-base; tolerância de 1 pb.',
+    unit: 'pct',
+    source: 'Livro de transações e carteira do administrador',
+    owner: 'Operações',
+    engine: 'investment/ledger › pricing 1.0.0',
+    seal: 'gerencial',
+    screens: ['Dashboard Geral › Dia da operação', 'Operação › Backoffice › Livro de transações'],
+    notes: ['Só existe para as classes com livro aberto.'],
+  },
+];
+
+const BY_ID = new Map(METRICS.map((m) => [m.id, m]));
+
+export function metric(id: string): Metric {
+  const found = BY_ID.get(id);
+  if (!found) throw new Error(`Métrica fora do catálogo: ${id}`);
+  return found;
+}

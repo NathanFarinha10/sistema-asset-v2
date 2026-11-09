@@ -1,0 +1,379 @@
+"use server";
+
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { assertCapability } from "@/lib/usuarios-actions";
+import { logAudit } from "@/lib/audit";
+import { fetchComTimeout } from "@/lib/http";
+import {
+  MARKET_CATALOG, CATALOG_BY_CODE, indexReturn, accumulatedSeries, benchmarkAtDates, buildTile,
+} from "@/lib/market-helpers";
+import type {
+  MarketIndexRow, IndexSeriesPoint, MarketQuote, SyncResult, BenchmarkPoint, IndexKind,
+  MacroCategory, MacroDashboard, MacroTile, FocusExpectation, YieldCurvePoint, GlobalSnapshotRow, IndexSource,
+} from "@/lib/market-types";
+
+const isoDate = (d: Date): string => d.toISOString().slice(0, 10);
+const num = (v: Prisma.Decimal): number => Number(v);
+function isoMonthsAgo(n: number): string {
+  const d = new Date();
+  d.setMonth(d.getMonth() - n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Garante que o catálogo padrão existe no banco. */
+async function ensureCatalog(): Promise<void> {
+  for (const c of MARKET_CATALOG) {
+    await prisma.marketIndex.upsert({
+      where: { code: c.code },
+      create: { code: c.code, name: c.name, kind: c.kind, source: c.source, unit: c.unit, sgsCode: c.sgs_code, providerCode: c.provider_code, category: c.category },
+      update: { name: c.name, kind: c.kind, source: c.source, unit: c.unit, sgsCode: c.sgs_code, providerCode: c.provider_code, category: c.category },
+    });
+  }
+}
+
+function kindOf(code: string): IndexKind {
+  return (CATALOG_BY_CODE[code]?.kind ?? "indice_nivel") as IndexKind;
+}
+
+export async function fetchMarketIndices(): Promise<MarketIndexRow[]> {
+  await ensureCatalog();
+  const indices = await prisma.marketIndex.findMany({ orderBy: { code: "asc" } });
+  const year = new Date().getFullYear();
+  const from13m = isoMonthsAgo(13);
+
+  const out: MarketIndexRow[] = [];
+  for (const idx of indices) {
+    const [count, last, recent] = await Promise.all([
+      prisma.marketQuote.count({ where: { indexCode: idx.code } }),
+      prisma.marketQuote.findFirst({ where: { indexCode: idx.code }, orderBy: { date: "desc" } }),
+      prisma.marketQuote.findMany({ where: { indexCode: idx.code, date: { gte: new Date(`${from13m}T00:00:00.000Z`) } }, orderBy: { date: "asc" } }),
+    ]);
+    const quotes: MarketQuote[] = recent.map((q) => ({ date: isoDate(q.date), value: num(q.value) }));
+    const lastDate = last ? isoDate(last.date) : null;
+    const kind = idx.kind as IndexKind;
+    out.push({
+      code: idx.code,
+      name: idx.name,
+      kind,
+      source: idx.source as IndexSource,
+      category: (idx.category ?? null) as MacroCategory | null,
+      unit: idx.unit,
+      sgs_code: idx.sgsCode,
+      quote_count: count,
+      last_date: lastDate,
+      last_value: last ? num(last.value) : null,
+      ytd_return: lastDate ? indexReturn(kind, quotes, `${year}-01-01`, lastDate) : null,
+      return_12m: lastDate ? indexReturn(kind, quotes, isoMonthsAgo(12), lastDate) : null,
+    });
+  }
+  return out;
+}
+
+export async function fetchIndexSeries(code: string, monthsBack = 36): Promise<IndexSeriesPoint[]> {
+  const rows = await prisma.marketQuote.findMany({
+    where: { indexCode: code, date: { gte: new Date(`${isoMonthsAgo(monthsBack)}T00:00:00.000Z`) } },
+    orderBy: { date: "asc" },
+  });
+  const quotes: MarketQuote[] = rows.map((q) => ({ date: isoDate(q.date), value: num(q.value) }));
+  return accumulatedSeries(kindOf(code), quotes);
+}
+
+// =========================== ingestão por fonte ===========================
+
+async function fetchBcbSeries(sgs: number, fromIso: string): Promise<MarketQuote[]> {
+  const [y, m, d] = fromIso.split("-");
+  const url = `https://api.bcb.gov.br/dados/serie/bcdata.sgs.${sgs}/dados?formato=json&dataInicial=${d}/${m}/${y}`;
+  const res = await fetchComTimeout(url, { cache: "no-store" });
+  if (!res.ok) throw new Error(`BCB SGS ${sgs}: HTTP ${res.status}`);
+  const json = (await res.json()) as { data: string; valor: string }[];
+  return json
+    .map((r) => {
+      const [dd, mm, yy] = r.data.split("/");
+      return { date: `${yy}-${mm}-${dd}`, value: Number(r.valor) };
+    })
+    .filter((q) => Number.isFinite(q.value));
+}
+
+/** Frankfurter: série diária de um par "BASE/QUOTE". */
+async function fetchFrankfurter(pair: string, fromIso: string): Promise<MarketQuote[]> {
+  const [base, quote] = pair.split("/");
+  const url = `https://api.frankfurter.app/${fromIso}..?from=${base}&to=${quote}`;
+  const res = await fetchComTimeout(url, { cache: "no-store" });
+  if (!res.ok) throw new Error(`Frankfurter ${pair}: HTTP ${res.status}`);
+  const json = (await res.json()) as { rates: Record<string, Record<string, number>> };
+  return Object.entries(json.rates)
+    .map(([date, o]) => ({ date, value: o[quote] }))
+    .filter((q) => Number.isFinite(q.value));
+}
+
+/** US Treasury: baixa o CSV da curva de um ano e devolve um mapa coluna -> cotações. */
+async function fetchTreasuryYear(year: number): Promise<Record<string, MarketQuote[]>> {
+  const url = `https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/${year}/all?type=daily_treasury_yield_curve&field_tdr_date_value=${year}&page&_format=csv`;
+  const res = await fetchComTimeout(url, { cache: "no-store" });
+  if (!res.ok) throw new Error(`US Treasury ${year}: HTTP ${res.status}`);
+  const txt = await res.text();
+  const lines = txt.trim().split(/\r?\n/);
+  const header = lines[0].split(",").map((s) => s.replace(/"/g, "").trim());
+  const idxDate = header.indexOf("Date");
+  const parseDate = (d: string) => { const [m, dd, y] = d.split("/"); return `${y}-${m.padStart(2, "0")}-${dd.padStart(2, "0")}`; };
+  const out: Record<string, MarketQuote[]> = {};
+  for (let i = 1; i < lines.length; i++) {
+    const cells = lines[i].split(",").map((s) => s.replace(/"/g, "").trim());
+    if (!cells[idxDate]) continue;
+    const date = parseDate(cells[idxDate]);
+    for (let c = 0; c < header.length; c++) {
+      if (c === idxDate) continue;
+      const v = Number(cells[c]);
+      if (!Number.isFinite(v)) continue;
+      (out[header[c]] ??= []).push({ date, value: v });
+    }
+  }
+  return out;
+}
+
+/** FRED: observações de uma série (exige FRED_API_KEY). */
+async function fetchFred(seriesId: string, fromIso: string, units?: string): Promise<MarketQuote[]> {
+  const key = process.env.FRED_API_KEY;
+  if (!key) throw new Error("FRED_API_KEY ausente");
+  const u = units ? `&units=${units}` : "";
+  const url = `https://api.stlouisfed.org/fred/series/observations?series_id=${seriesId}&api_key=${key}&file_type=json&observation_start=${fromIso}${u}`;
+  const res = await fetchComTimeout(url, { cache: "no-store" });
+  if (!res.ok) throw new Error(`FRED ${seriesId}: HTTP ${res.status}`);
+  const json = (await res.json()) as { observations?: { date: string; value: string }[] };
+  return (json.observations ?? [])
+    .map((o) => ({ date: o.date, value: Number(o.value) }))
+    .filter((q) => Number.isFinite(q.value));
+}
+
+/** Twelve Data: série diária de um símbolo (exige TWELVEDATA_API_KEY). */
+async function fetchTwelveData(symbol: string): Promise<MarketQuote[]> {
+  const key = process.env.TWELVEDATA_API_KEY;
+  if (!key) throw new Error("TWELVEDATA_API_KEY ausente");
+  const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=1day&outputsize=400&apikey=${key}`;
+  const res = await fetchComTimeout(url, { cache: "no-store" });
+  if (!res.ok) throw new Error(`Twelve Data ${symbol}: HTTP ${res.status}`);
+  const json = (await res.json()) as { status?: string; message?: string; values?: { datetime: string; close: string }[] };
+  if (json.status === "error") throw new Error(`Twelve Data ${symbol}: ${json.message ?? "erro"}`);
+  return (json.values ?? [])
+    .map((v) => ({ date: v.datetime.slice(0, 10), value: Number(v.close) }))
+    .filter((q) => Number.isFinite(q.value));
+}
+
+async function insertQuotes(code: string, quotes: MarketQuote[]): Promise<number> {
+  if (quotes.length === 0) return 0;
+  const r = await prisma.marketQuote.createMany({
+    data: quotes.map((q) => ({ indexCode: code, date: new Date(`${q.date}T00:00:00.000Z`), value: q.value })),
+    skipDuplicates: true,
+  });
+  return r.count;
+}
+
+/** Sincroniza todas as séries armazenáveis (BCB, FX, Treasury, FRED, Twelve Data). */
+export async function syncMarketData(yearsBack = 5): Promise<SyncResult[]> {
+  await assertCapability("sync_market_data");
+  await ensureCatalog();
+  const from = isoMonthsAgo(yearsBack * 12);
+  const results: SyncResult[] = [];
+  const push = (code: string, name: string, added: number, ok: boolean, error?: string) => results.push({ code, name, added, ok, error });
+
+  // BCB SGS
+  for (const c of MARKET_CATALOG.filter((x) => x.source === "bcb" && x.sgs_code != null)) {
+    try { push(c.code, c.name, await insertQuotes(c.code, await fetchBcbSeries(c.sgs_code as number, from)), true); }
+    catch (e) { push(c.code, c.name, 0, false, e instanceof Error ? e.message : "erro"); }
+  }
+
+  // Frankfurter FX
+  for (const c of MARKET_CATALOG.filter((x) => x.source === "frankfurter" && x.provider_code)) {
+    try { push(c.code, c.name, await insertQuotes(c.code, await fetchFrankfurter(c.provider_code as string, from)), true); }
+    catch (e) { push(c.code, c.name, 0, false, e instanceof Error ? e.message : "erro"); }
+  }
+
+  // US Treasury (um CSV por ano cobre todas as tenores)
+  try {
+    const nowYear = new Date().getFullYear();
+    const byCol: Record<string, MarketQuote[]> = {};
+    for (const y of [nowYear - 1, nowYear]) {
+      const map = await fetchTreasuryYear(y);
+      for (const [col, arr] of Object.entries(map)) (byCol[col] ??= []).push(...arr);
+    }
+    for (const c of MARKET_CATALOG.filter((x) => x.source === "ustreasury" && x.provider_code)) {
+      const arr = byCol[c.provider_code as string] ?? [];
+      push(c.code, c.name, await insertQuotes(c.code, arr), true);
+    }
+  } catch (e) {
+    for (const c of MARKET_CATALOG.filter((x) => x.source === "ustreasury")) push(c.code, c.name, 0, false, e instanceof Error ? e.message : "erro");
+  }
+
+  // FRED
+  const hasFred = !!process.env.FRED_API_KEY;
+  for (const c of MARKET_CATALOG.filter((x) => x.source === "fred" && x.provider_code)) {
+    if (!hasFred) { push(c.code, c.name, 0, false, "FRED_API_KEY ausente"); continue; }
+    try { push(c.code, c.name, await insertQuotes(c.code, await fetchFred(c.provider_code as string, from, c.fred_units)), true); }
+    catch (e) { push(c.code, c.name, 0, false, e instanceof Error ? e.message : "erro"); }
+  }
+
+  // Twelve Data
+  const hasTd = !!process.env.TWELVEDATA_API_KEY;
+  for (const c of MARKET_CATALOG.filter((x) => x.source === "twelvedata" && x.provider_code)) {
+    if (!hasTd) { push(c.code, c.name, 0, false, "TWELVEDATA_API_KEY ausente"); continue; }
+    try { push(c.code, c.name, await insertQuotes(c.code, await fetchTwelveData(c.provider_code as string)), true); }
+    catch (e) { push(c.code, c.name, 0, false, e instanceof Error ? e.message : "erro"); }
+  }
+
+  await logAudit("market_sync", null, `Macro: ${results.filter((r) => r.ok).reduce((s, r) => s + r.added, 0)} cotações de ${results.filter((r) => r.ok).length} séries`);
+  return results;
+}
+
+export async function addManualQuote(code: string, date: string, value: number): Promise<void> {
+  await assertCapability("sync_market_data");
+  await ensureCatalog();
+  await prisma.marketQuote.upsert({
+    where: { indexCode_date: { indexCode: code, date: new Date(`${date}T00:00:00.000Z`) } },
+    create: { indexCode: code, date: new Date(`${date}T00:00:00.000Z`), value },
+    update: { value },
+  });
+}
+
+/** Retorno acumulado do índice desde a 1ª data, em cada data (p/ overlay de benchmark). */
+export async function fetchBenchmarkForDates(code: string, dates: string[]): Promise<BenchmarkPoint[]> {
+  if (dates.length === 0) return [];
+  const sorted = [...dates].sort();
+  // Recua o início: séries mensais (IPCA/IGP-M) são carimbadas no dia 1º e índices de nível
+  // precisam de uma cotação em ou antes da data-base. Sem essa folga o retorno sai zerado.
+  const from = new Date(`${sorted[0]}T00:00:00.000Z`);
+  from.setUTCDate(from.getUTCDate() - 45);
+  const rows = await prisma.marketQuote.findMany({
+    where: { indexCode: code, date: { gte: from, lte: new Date(`${sorted[sorted.length - 1]}T00:00:00.000Z`) } },
+    orderBy: { date: "asc" },
+  });
+  const quotes: MarketQuote[] = rows.map((q) => ({ date: isoDate(q.date), value: num(q.value) }));
+  return benchmarkAtDates(kindOf(code), quotes, dates);
+}
+
+// =========================== Painel Macro ===========================
+
+/** Boletim Focus (mediana anual) � live com cache de 1h. */
+export async function fetchFocusExpectations(): Promise<FocusExpectation[]> {
+  const ROOT = "https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais";
+  const specs: { indicator: string; unit: string }[] = [
+    { indicator: "IPCA", unit: "% a.a." },
+    { indicator: "Selic", unit: "% a.a." },
+    { indicator: "PIB Total", unit: "% a.a." },
+    { indicator: "Câmbio", unit: "R$/US$" },
+    { indicator: "IGP-M", unit: "% a.a." },
+  ];
+  const thisYear = new Date().getFullYear();
+  const out: FocusExpectation[] = [];
+  for (const s of specs) {
+    try {
+      const filter = encodeURIComponent(`Indicador eq '${s.indicator}' and baseCalculo eq 0`);
+      const order = encodeURIComponent("Data desc");
+      const url = `${ROOT}?%24top=80&%24filter=${filter}&%24orderby=${order}&%24format=json`;
+      const res = await fetchComTimeout(url, { next: { revalidate: 3600 } });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = (await res.json()) as { value: { DataReferencia: string; Data: string; Mediana: number }[] };
+      const rows = json.value ?? [];
+      if (rows.length === 0) { out.push({ indicator: s.indicator, unit: s.unit, updated_at: null, by_year: [] }); continue; }
+      const latest = rows[0].Data;
+      const byYear = rows
+        .filter((r) => r.Data === latest && Number(r.DataReferencia) >= thisYear)
+        .map((r) => ({ year: r.DataReferencia, median: r.Mediana }))
+        .sort((a, b) => a.year.localeCompare(b.year))
+        .slice(0, 4);
+      out.push({ indicator: s.indicator, unit: s.unit, updated_at: latest, by_year: byYear });
+    } catch {
+      out.push({ indicator: s.indicator, unit: s.unit, updated_at: null, by_year: [] });
+    }
+  }
+  return out;
+}
+
+/** Snapshot global (World Bank) � live com cache de 24h. */
+export async function fetchGlobalSnapshot(): Promise<GlobalSnapshotRow[]> {
+  const countries: { code: string; name: string }[] = [
+    { code: "BRA", name: "Brasil" },
+    { code: "USA", name: "EUA" },
+    { code: "CHN", name: "China" },
+    { code: "EMU", name: "Zona Euro" },
+  ];
+  async function wb(country: string, indicator: string): Promise<{ date: string; value: number } | null> {
+    try {
+      const res = await fetchComTimeout(`https://api.worldbank.org/v2/country/${country}/indicator/${indicator}?format=json&per_page=1&mrv=1`, { next: { revalidate: 86400 } });
+      if (!res.ok) return null;
+      const j = (await res.json()) as [unknown, { date: string; value: number | null }[]];
+      const v = j[1]?.[0];
+      return v && v.value != null ? { date: v.date, value: v.value } : null;
+    } catch { return null; }
+  }
+  const out: GlobalSnapshotRow[] = [];
+  for (const c of countries) {
+    const [gdp, cpi] = await Promise.all([wb(c.code, "NY.GDP.MKTP.KD.ZG"), wb(c.code, "FP.CPI.TOTL.ZG")]);
+    out.push({
+      country_code: c.code, country: c.name,
+      gdp_growth: gdp?.value ?? null, gdp_year: gdp?.date ?? null,
+      cpi: cpi?.value ?? null, cpi_year: cpi?.date ?? null,
+    });
+  }
+  return out;
+}
+
+const TENOR_MONTHS: Record<string, { tenor: string; months: number }> = {
+  UST2Y: { tenor: "2A", months: 24 },
+  UST5Y: { tenor: "5A", months: 60 },
+  UST10Y: { tenor: "10A", months: 120 },
+  UST30Y: { tenor: "30A", months: 360 },
+};
+
+/** Curva de juros dos EUA (última data disponível). */
+export async function fetchUsCurve(): Promise<{ points: YieldCurvePoint[]; date: string | null }> {
+  const codes = Object.keys(TENOR_MONTHS);
+  const points: YieldCurvePoint[] = [];
+  let curveDate: string | null = null;
+  for (const code of codes) {
+    const last = await prisma.marketQuote.findFirst({ where: { indexCode: code }, orderBy: { date: "desc" } });
+    if (!last) continue;
+    const meta = TENOR_MONTHS[code];
+    points.push({ tenor: meta.tenor, months: meta.months, yield: num(last.value) });
+    const d = isoDate(last.date);
+    if (!curveDate || d > curveDate) curveDate = d;
+  }
+  points.sort((a, b) => a.months - b.months);
+  return { points, date: curveDate };
+}
+
+/** Payload agregado do Painel Macro (tiles + Focus + curva + snapshot global). */
+export async function fetchMacroDashboard(): Promise<MacroDashboard> {
+  await ensureCatalog();
+  const tileEntries = MARKET_CATALOG.filter((c) => c.tile);
+  const tiles: MacroTile[] = [];
+  for (const entry of tileEntries) {
+    const rows = await prisma.marketQuote.findMany({
+      where: { indexCode: entry.code },
+      orderBy: { date: "desc" },
+      take: 40,
+    });
+    if (rows.length === 0) continue;
+    const quotes: MarketQuote[] = rows.map((q) => ({ date: isoDate(q.date), value: num(q.value) })).reverse();
+    tiles.push(buildTile(entry, quotes));
+  }
+
+  const [focus, curve, global] = await Promise.all([
+    fetchFocusExpectations(),
+    fetchUsCurve(),
+    fetchGlobalSnapshot(),
+  ]);
+
+  const last_sync = tiles.reduce<string | null>((mx, t) => (t.last_date && (!mx || t.last_date > mx) ? t.last_date : mx), null);
+
+  const sources_active: Record<IndexSource, boolean> = {
+    bcb: true,
+    manual: true,
+    frankfurter: true,
+    ustreasury: true,
+    fred: !!process.env.FRED_API_KEY,
+    twelvedata: !!process.env.TWELVEDATA_API_KEY,
+  };
+
+  return { tiles, focus, us_curve: curve.points, us_curve_date: curve.date, global, sources_active, last_sync };
+}

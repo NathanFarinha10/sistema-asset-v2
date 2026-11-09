@@ -17,3 +17,16 @@ export const fundDetailQuerySchema = z.object({
   historico: z.coerce.number().int().min(1).max(250).default(30),
 });
 export type FundDetailQuery = z.output<typeof fundDetailQuerySchema>;
+
+/** A gestora do filtro: o CNPJ (14 dígitos) ou "não informada" (pacote dashboard-geral). */
+export const managerFilterSchema = z
+  .string()
+  .regex(/^(\d{14}|nao_informada)$/, 'Gestora: CNPJ com 14 dígitos ou nao_informada')
+  .optional();
+
+export const houseQuerySchema = z.object({
+  data: isoDay.optional(),
+  conhecido: isoDay.optional(),
+  gestora: managerFilterSchema,
+});
+export type HouseQuery = z.output<typeof houseQuerySchema>;

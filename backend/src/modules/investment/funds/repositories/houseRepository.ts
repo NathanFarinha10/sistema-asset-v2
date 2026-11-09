@@ -1,0 +1,128 @@
+import { prisma } from '@shared/database/prisma';
+
+/**
+ * As entradas do Big Numbers (pacote dashboard-geral), lidas das carteiras do administrador e
+ * do cadastro de fundos, só leitura. Tudo "como sabíamos em" `knownAt` (ADR 0004).
+ */
+
+const iso = (date: Date): string => date.toISOString().slice(0, 10);
+const num = (value: { toString(): string } | null): number | null =>
+  value === null ? null : Number(value.toString());
+
+export interface HousePoint {
+  positionId: string;
+  fundId: string;
+  classId: string;
+  date: string;
+  source: string;
+  netAssets: number;
+  quotaValue: number | null;
+  quotaCount: number | null;
+  managerCnpj: string | null;
+  managerName: string | null;
+  fundTypeCode: string | null;
+  administratorCnpj: string | null;
+  administratorName: string | null;
+}
+
+/** Cada carteira de classe casada com o cadastro, a de cada fonte e dia. */
+export async function points(knownAt: Date): Promise<HousePoint[]> {
+  const rows = await prisma.adminPosition.findMany({
+    where: {
+      classId: { not: null },
+      fundId: { not: null },
+      knownFrom: { lte: knownAt },
+      OR: [{ knownTo: null }, { knownTo: { gt: knownAt } }],
+    },
+    orderBy: [{ positionDate: 'asc' }, { knownFrom: 'asc' }],
+    select: {
+      id: true,
+      fundId: true,
+      classId: true,
+      positionDate: true,
+      source: true,
+      netAssets: true,
+      quotaValue: true,
+      quotaCount: true,
+      managerCnpj: true,
+      managerName: true,
+      fundTypeCode: true,
+      administratorCnpj: true,
+      administratorName: true,
+    },
+  });
+  // No mesmo dia e classe, duas fontes: a conhecida por último (como o cadastro de carteiras).
+  const byClassDay = new Map<string, HousePoint>();
+  for (const r of rows) {
+    if (!r.classId || !r.fundId) continue;
+    byClassDay.set(`${r.classId}|${iso(r.positionDate)}`, {
+      positionId: r.id,
+      fundId: r.fundId,
+      classId: r.classId,
+      date: iso(r.positionDate),
+      source: r.source,
+      netAssets: Number(r.netAssets.toString()),
+      quotaValue: num(r.quotaValue),
+      quotaCount: num(r.quotaCount),
+      managerCnpj: r.managerCnpj?.replace(/\D/g, '') || null,
+      managerName: r.managerName,
+      fundTypeCode: r.fundTypeCode,
+      administratorCnpj: r.administratorCnpj?.replace(/\D/g, '') || null,
+      administratorName: r.administratorName,
+    });
+  }
+  return [...byClassDay.values()];
+}
+
+export interface FundRegistry {
+  name: string;
+  managerCnpj: string | null;
+  managerName: string | null;
+  typeCode: string | null;
+  managementFeePct: number | null;
+}
+
+/** O cadastro de hoje de cada fundo: nome, gestora, tipo e taxa de gestão. */
+export async function registry(): Promise<Map<string, FundRegistry>> {
+  const rows = await prisma.fundVersion.findMany({
+    where: { knownTo: null, validTo: null },
+    select: {
+      fundId: true,
+      name: true,
+      managerCnpj: true,
+      managerName: true,
+      anbimaTypeCode: true,
+      managementFee: true,
+    },
+  });
+  return new Map(
+    rows.map((r) => [
+      r.fundId,
+      {
+        name: r.name,
+        managerCnpj: r.managerCnpj,
+        managerName: r.managerName,
+        typeCode: r.anbimaTypeCode,
+        managementFeePct: num(r.managementFee),
+      },
+    ]),
+  );
+}
+
+/** O nome de cada classe e, se encerrada no cadastro, desde quando. */
+export async function classNames(
+  classIds: string[],
+): Promise<Map<string, { name: string; closedOn: string | null }>> {
+  const rows = await prisma.fundClassVersion.findMany({
+    where: { classId: { in: classIds }, knownTo: null },
+    orderBy: { validFrom: 'desc' },
+    select: { classId: true, name: true, validTo: true },
+  });
+  const names = new Map<string, { name: string; closedOn: string | null }>();
+  for (const r of rows) {
+    if (!names.has(r.classId)) {
+      names.set(r.classId, { name: r.name, closedOn: r.validTo ? iso(r.validTo) : null });
+    }
+  }
+  return names;
+}

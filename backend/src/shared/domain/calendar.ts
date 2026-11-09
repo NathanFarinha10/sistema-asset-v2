@@ -77,6 +77,15 @@ export function addBusinessDays(iso: string, days: number): string {
   return current;
 }
 
+/** Dias úteis de `from` (exclusive) até `to` (inclusive); zero quando `to` não é depois. */
+export function businessDaysBetween(from: string, to: string): number {
+  let count = 0;
+  for (let current = addDays(from, 1); current <= to; current = addDays(current, 1)) {
+    if (isBusinessDay(current)) count += 1;
+  }
+  return count;
+}
+
 /** O dia do calendário em Brasília para um instante. */
 export function dayInSaoPaulo(instant: Date): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(instant);

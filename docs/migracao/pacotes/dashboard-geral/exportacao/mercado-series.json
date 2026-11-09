@@ -1,0 +1,616 @@
+{
+  "series": [
+    {
+      "code": "BRENT",
+      "n": 1327,
+      "desde": "2021-07-08",
+      "ate": "2026-10-06",
+      "ultimo": "125.44000000",
+      "cadastro": {
+        "id": "a157bb92-bc09-456d-9cb2-c580d015515b",
+        "code": "BRENT",
+        "name": "Petróleo Brent",
+        "kind": "indice_nivel",
+        "source": "fred",
+        "unit": "US$/bbl",
+        "sgsCode": null,
+        "providerCode": "DCOILBRENTEU",
+        "category": "commodity",
+        "createdAt": "2026-07-08T18:30:03.692Z"
+      }
+    },
+    {
+      "code": "BTC",
+      "n": 1593,
+      "desde": "2022-05-31",
+      "ate": "2026-10-09",
+      "ultimo": "82402.51000000",
+      "cadastro": {
+        "id": "19745fb0-e0ff-46fc-81cb-c12bf861f9e8",
+        "code": "BTC",
+        "name": "Bitcoin",
+        "kind": "indice_nivel",
+        "source": "twelvedata",
+        "unit": "US$",
+        "sgsCode": null,
+        "providerCode": "BTC/USD",
+        "category": "cripto",
+        "createdAt": "2026-07-08T18:30:03.918Z"
+      }
+    },
+    {
+      "code": "CDI",
+      "n": 1322,
+      "desde": "2021-07-07",
+      "ate": "2026-10-08",
+      "ultimo": "0.05078800",
+      "cadastro": {
+        "id": "51cf5352-eb71-46f5-88d6-a60871c9ad3b",
+        "code": "CDI",
+        "name": "CDI",
+        "kind": "taxa_diaria",
+        "source": "bcb",
+        "unit": "% a.d.",
+        "sgsCode": 12,
+        "providerCode": null,
+        "category": "juros",
+        "createdAt": "2026-07-07T19:35:49.781Z"
+      }
+    },
+    {
+      "code": "DJIA",
+      "n": 1320,
+      "desde": "2021-07-08",
+      "ate": "2026-10-08",
+      "ultimo": "51231.64000000",
+      "cadastro": {
+        "id": "9eeac052-9f15-4845-8279-bd2aa6dea374",
+        "code": "DJIA",
+        "name": "Dow Jones",
+        "kind": "indice_nivel",
+        "source": "fred",
+        "unit": "pontos",
+        "sgsCode": null,
+        "providerCode": "DJIA",
+        "category": "bolsa",
+        "createdAt": "2026-07-08T18:57:20.275Z"
+      }
+    },
+    {
+      "code": "DXY",
+      "n": 1311,
+      "desde": "2021-07-08",
+      "ate": "2026-10-02",
+      "ultimo": "121.38480000",
+      "cadastro": {
+        "id": "5a28c1db-8333-4ef8-8d4e-12fc3d6ad65f",
+        "code": "DXY",
+        "name": "Índice do dólar (amplo)",
+        "kind": "indice_nivel",
+        "source": "fred",
+        "unit": "índice",
+        "sgsCode": null,
+        "providerCode": "DTWEXBGS",
+        "category": "cambio",
+        "createdAt": "2026-07-08T18:30:03.486Z"
+      }
+    },
+    {
+      "code": "EMOAS",
+      "n": 853,
+      "desde": "2023-07-10",
+      "ate": "2026-10-08",
+      "ultimo": "1.58000000",
+      "cadastro": {
+        "id": "26b1f540-30ce-4f79-a3c5-553946f34700",
+        "code": "EMOAS",
+        "name": "Emergentes corp. (OAS)",
+        "kind": "indice_nivel",
+        "source": "fred",
+        "unit": "% (spread)",
+        "sgsCode": null,
+        "providerCode": "BAMLEMCBPIOAS",
+        "category": "credito",
+        "createdAt": "2026-07-08T18:30:03.588Z"
+      }
+    },
+    {
+      "code": "EURBRL",
+      "n": 1348,
+      "desde": "2021-07-08",
+      "ate": "2026-10-09",
+      "ultimo": "5.60860000",
+      "cadastro": {
+        "id": "5bf67079-b6cf-41d5-81ff-d0b295b27305",
+        "code": "EURBRL",
+        "name": "Euro / Real",
+        "kind": "indice_nivel",
+        "source": "frankfurter",
+        "unit": "R$/€",
+        "sgsCode": null,
+        "providerCode": "EUR/BRL",
+        "category": "cambio",
+        "createdAt": "2026-07-08T18:30:03.285Z"
+      }
+    },
+    {
+      "code": "EURUSD",
+      "n": 1348,
+      "desde": "2021-07-08",
+      "ate": "2026-10-09",
+      "ultimo": "1.12060000",
+      "cadastro": {
+        "id": "437e2435-bbcb-499b-af69-07de493e0c3c",
+        "code": "EURUSD",
+        "name": "Euro / Dólar",
+        "kind": "indice_nivel",
+        "source": "frankfurter",
+        "unit": "US$/€",
+        "sgsCode": null,
+        "providerCode": "EUR/USD",
+        "category": "cambio",
+        "createdAt": "2026-07-08T18:30:03.262Z"
+      }
+    },
+    {
+      "code": "FEDFUNDS",
+      "n": 1919,
+      "desde": "2021-07-08",
+      "ate": "2026-10-08",
+      "ultimo": "3.88000000",
+      "cadastro": {
+        "id": "31054869-f384-4d28-b80f-ac2d9b458153",
+        "code": "FEDFUNDS",
+        "name": "Fed Funds (efetiva)",
+        "kind": "indice_nivel",
+        "source": "fred",
+        "unit": "% a.a.",
+        "sgsCode": null,
+        "providerCode": "DFF",
+        "category": "juros",
+        "createdAt": "2026-07-08T18:30:03.611Z"
+      }
+    },
+    {
+      "code": "GBPUSD",
+      "n": 1348,
+      "desde": "2021-07-08",
+      "ate": "2026-10-09",
+      "ultimo": "1.32200000",
+      "cadastro": {
+        "id": "fd681c56-11c6-4919-ae3d-adf869e2cb4a",
+        "code": "GBPUSD",
+        "name": "Libra / Dólar",
+        "kind": "indice_nivel",
+        "source": "frankfurter",
+        "unit": "US$/£",
+        "sgsCode": null,
+        "providerCode": "GBP/USD",
+        "category": "cambio",
+        "createdAt": "2026-07-08T18:30:03.310Z"
+      }
+    },
+    {
+      "code": "GOLD",
+      "n": 1594,
+      "desde": "2021-04-08",
+      "ate": "2026-10-10",
+      "ultimo": "4195.03522000",
+      "cadastro": {
+        "id": "79edec55-0ad9-4598-8b3c-39906cb693a6",
+        "code": "GOLD",
+        "name": "Ouro",
+        "kind": "indice_nivel",
+        "source": "twelvedata",
+        "unit": "US$/oz",
+        "sgsCode": null,
+        "providerCode": "XAU/USD",
+        "category": "commodity",
+        "createdAt": "2026-07-08T18:30:03.884Z"
+      }
+    },
+    {
+      "code": "IGPM",
+      "n": 63,
+      "desde": "2021-07-01",
+      "ate": "2026-09-01",
+      "ultimo": "1.57000000",
+      "cadastro": {
+        "id": "d813bbc2-577f-4e6f-8dc7-3a5298fc8bf4",
+        "code": "IGPM",
+        "name": "IGP-M",
+        "kind": "inflacao_mensal",
+        "source": "bcb",
+        "unit": "% mês",
+        "sgsCode": 189,
+        "providerCode": null,
+        "category": "inflacao",
+        "createdAt": "2026-07-07T19:35:49.864Z"
+      }
+    },
+    {
+      "code": "INCC",
+      "n": 63,
+      "desde": "2021-07-01",
+      "ate": "2026-09-01",
+      "ultimo": "0.22000000",
+      "cadastro": {
+        "id": "75984fdc-1085-47ae-b12a-f296ad6c8d99",
+        "code": "INCC",
+        "name": "INCC (custo de construção)",
+        "kind": "inflacao_mensal",
+        "source": "bcb",
+        "unit": "% mês",
+        "sgsCode": 192,
+        "providerCode": null,
+        "category": "imobiliario",
+        "createdAt": "2026-07-08T18:30:03.211Z"
+      }
+    },
+    {
+      "code": "IPCA",
+      "n": 63,
+      "desde": "2021-07-01",
+      "ate": "2026-09-01",
+      "ultimo": "0.82000000",
+      "cadastro": {
+        "id": "b24b73a4-7d9d-43e9-a9a8-4059d490104c",
+        "code": "IPCA",
+        "name": "IPCA",
+        "kind": "inflacao_mensal",
+        "source": "bcb",
+        "unit": "% mês",
+        "sgsCode": 433,
+        "providerCode": null,
+        "category": "inflacao",
+        "createdAt": "2026-07-07T19:35:49.840Z"
+      }
+    },
+    {
+      "code": "IRONORE",
+      "n": 61,
+      "desde": "2021-07-01",
+      "ate": "2026-07-01",
+      "ultimo": "101.59565217",
+      "cadastro": {
+        "id": "ecb783b8-ff54-4478-9d9a-93f41776f765",
+        "code": "IRONORE",
+        "name": "Minério de ferro",
+        "kind": "indice_nivel",
+        "source": "fred",
+        "unit": "US$/t",
+        "sgsCode": null,
+        "providerCode": "PIORECRUSDM",
+        "category": "commodity",
+        "createdAt": "2026-07-08T18:30:03.719Z"
+      }
+    },
+    {
+      "code": "NASDAQ",
+      "n": 1320,
+      "desde": "2021-07-08",
+      "ate": "2026-10-08",
+      "ultimo": "27193.34000000",
+      "cadastro": {
+        "id": "be249949-bf50-422b-9ca9-20d43413d9e4",
+        "code": "NASDAQ",
+        "name": "Nasdaq Composite",
+        "kind": "indice_nivel",
+        "source": "fred",
+        "unit": "pontos",
+        "sgsCode": null,
+        "providerCode": "NASDAQCOM",
+        "category": "bolsa",
+        "createdAt": "2026-07-08T18:57:20.254Z"
+      }
+    },
+    {
+      "code": "SELIC",
+      "n": 1322,
+      "desde": "2021-07-07",
+      "ate": "2026-10-08",
+      "ultimo": "0.05078800",
+      "cadastro": {
+        "id": "2495993a-5652-45fd-93eb-b70296c47980",
+        "code": "SELIC",
+        "name": "Selic",
+        "kind": "taxa_diaria",
+        "source": "bcb",
+        "unit": "% a.d.",
+        "sgsCode": 11,
+        "providerCode": null,
+        "category": "juros",
+        "createdAt": "2026-07-07T19:35:49.816Z"
+      }
+    },
+    {
+      "code": "SP500",
+      "n": 1320,
+      "desde": "2021-07-08",
+      "ate": "2026-10-08",
+      "ultimo": "7765.36000000",
+      "cadastro": {
+        "id": "b8a20758-2704-401b-9d46-f465c423b638",
+        "code": "SP500",
+        "name": "S&P 500",
+        "kind": "indice_nivel",
+        "source": "fred",
+        "unit": "pontos",
+        "sgsCode": null,
+        "providerCode": "SP500",
+        "category": "bolsa",
+        "createdAt": "2026-07-08T18:57:20.231Z"
+      }
+    },
+    {
+      "code": "USCPI",
+      "n": 61,
+      "desde": "2021-07-01",
+      "ate": "2026-08-01",
+      "ultimo": "3.35302000",
+      "cadastro": {
+        "id": "fddad7e4-eda9-4f69-9ac7-dd1f500f2654",
+        "code": "USCPI",
+        "name": "CPI EUA (12m)",
+        "kind": "indice_nivel",
+        "source": "fred",
+        "unit": "% a.a.",
+        "sgsCode": null,
+        "providerCode": "CPIAUCSL",
+        "category": "inflacao",
+        "createdAt": "2026-07-08T18:30:03.633Z"
+      }
+    },
+    {
+      "code": "USD",
+      "n": 1323,
+      "desde": "2021-07-07",
+      "ate": "2026-10-09",
+      "ultimo": "4.98920000",
+      "cadastro": {
+        "id": "6728af92-ca39-4246-8905-5831d0e78647",
+        "code": "USD",
+        "name": "Dólar (PTAX venda)",
+        "kind": "indice_nivel",
+        "source": "bcb",
+        "unit": "R$/US$",
+        "sgsCode": 1,
+        "providerCode": null,
+        "category": "cambio",
+        "createdAt": "2026-07-07T19:35:49.889Z"
+      }
+    },
+    {
+      "code": "USDCNY",
+      "n": 1348,
+      "desde": "2021-07-08",
+      "ate": "2026-10-09",
+      "ultimo": "6.69210000",
+      "cadastro": {
+        "id": "479dd3e7-34f0-49aa-872f-83040af970e8",
+        "code": "USDCNY",
+        "name": "Dólar / Yuan",
+        "kind": "indice_nivel",
+        "source": "frankfurter",
+        "unit": "¥/US$",
+        "sgsCode": null,
+        "providerCode": "USD/CNY",
+        "category": "cambio",
+        "createdAt": "2026-07-08T18:30:03.333Z"
+      }
+    },
+    {
+      "code": "USDJPY",
+      "n": 1348,
+      "desde": "2021-07-08",
+      "ate": "2026-10-09",
+      "ultimo": "158.25000000",
+      "cadastro": {
+        "id": "d0a91195-bd87-4b2f-9eba-4704824ae718",
+        "code": "USDJPY",
+        "name": "Dólar / Iene",
+        "kind": "indice_nivel",
+        "source": "frankfurter",
+        "unit": "¥/US$",
+        "sgsCode": null,
+        "providerCode": "USD/JPY",
+        "category": "cambio",
+        "createdAt": "2026-07-08T18:30:03.354Z"
+      }
+    },
+    {
+      "code": "USHY",
+      "n": 853,
+      "desde": "2023-07-10",
+      "ate": "2026-10-08",
+      "ultimo": "3.15000000",
+      "cadastro": {
+        "id": "99c4d062-3e7a-4287-b95c-ee2e50af4aa0",
+        "code": "USHY",
+        "name": "US High Yield (OAS)",
+        "kind": "indice_nivel",
+        "source": "fred",
+        "unit": "% (spread)",
+        "sgsCode": null,
+        "providerCode": "BAMLH0A0HYM2",
+        "category": "credito",
+        "createdAt": "2026-07-08T18:30:03.541Z"
+      }
+    },
+    {
+      "code": "USIG",
+      "n": 852,
+      "desde": "2023-07-10",
+      "ate": "2026-10-08",
+      "ultimo": "0.82000000",
+      "cadastro": {
+        "id": "72a1bc3c-5814-4009-a4b9-491b60927219",
+        "code": "USIG",
+        "name": "US Investment Grade (OAS)",
+        "kind": "indice_nivel",
+        "source": "fred",
+        "unit": "% (spread)",
+        "sgsCode": null,
+        "providerCode": "BAMLC0A0CM",
+        "category": "credito",
+        "createdAt": "2026-07-08T18:30:03.564Z"
+      }
+    },
+    {
+      "code": "UST10Y",
+      "n": 444,
+      "desde": "2025-01-02",
+      "ate": "2026-10-09",
+      "ultimo": "5.24000000",
+      "cadastro": {
+        "id": "b55a5a8d-f60a-4e3b-bf4c-373aefe3d769",
+        "code": "UST10Y",
+        "name": "Treasury 10 anos",
+        "kind": "indice_nivel",
+        "source": "ustreasury",
+        "unit": "% a.a.",
+        "sgsCode": null,
+        "providerCode": "10 Yr",
+        "category": "juros",
+        "createdAt": "2026-07-08T18:30:03.424Z"
+      }
+    },
+    {
+      "code": "UST2Y",
+      "n": 444,
+      "desde": "2025-01-02",
+      "ate": "2026-10-09",
+      "ultimo": "4.80000000",
+      "cadastro": {
+        "id": "a8304d87-5560-47b9-a85b-d414091dc8c4",
+        "code": "UST2Y",
+        "name": "Treasury 2 anos",
+        "kind": "indice_nivel",
+        "source": "ustreasury",
+        "unit": "% a.a.",
+        "sgsCode": null,
+        "providerCode": "2 Yr",
+        "category": "juros",
+        "createdAt": "2026-07-08T18:30:03.378Z"
+      }
+    },
+    {
+      "code": "UST30Y",
+      "n": 444,
+      "desde": "2025-01-02",
+      "ate": "2026-10-09",
+      "ultimo": "5.60000000",
+      "cadastro": {
+        "id": "0296a5c5-2330-41c7-8b96-00c9e2a075be",
+        "code": "UST30Y",
+        "name": "Treasury 30 anos",
+        "kind": "indice_nivel",
+        "source": "ustreasury",
+        "unit": "% a.a.",
+        "sgsCode": null,
+        "providerCode": "30 Yr",
+        "category": "juros",
+        "createdAt": "2026-07-08T18:30:03.447Z"
+      }
+    },
+    {
+      "code": "UST5Y",
+      "n": 444,
+      "desde": "2025-01-02",
+      "ate": "2026-10-09",
+      "ultimo": "5.02000000",
+      "cadastro": {
+        "id": "e2eb2140-0143-43ba-9e88-ad1bc28fd935",
+        "code": "UST5Y",
+        "name": "Treasury 5 anos",
+        "kind": "indice_nivel",
+        "source": "ustreasury",
+        "unit": "% a.a.",
+        "sgsCode": null,
+        "providerCode": "5 Yr",
+        "category": "juros",
+        "createdAt": "2026-07-08T18:30:03.401Z"
+      }
+    },
+    {
+      "code": "VIX",
+      "n": 1353,
+      "desde": "2021-07-08",
+      "ate": "2026-10-08",
+      "ultimo": "15.41000000",
+      "cadastro": {
+        "id": "55a3b1ae-3c1d-48cb-9a21-39d7682a3d99",
+        "code": "VIX",
+        "name": "VIX (volatilidade)",
+        "kind": "indice_nivel",
+        "source": "fred",
+        "unit": "índice",
+        "sgsCode": null,
+        "providerCode": "VIXCLS",
+        "category": "bolsa",
+        "createdAt": "2026-07-08T18:30:03.518Z"
+      }
+    },
+    {
+      "code": "WTI",
+      "n": 1311,
+      "desde": "2021-07-08",
+      "ate": "2026-10-06",
+      "ultimo": "96.24000000",
+      "cadastro": {
+        "id": "b8447b77-938c-4db0-bfdd-5805dc2f8afd",
+        "code": "WTI",
+        "name": "Petróleo WTI",
+        "kind": "indice_nivel",
+        "source": "fred",
+        "unit": "US$/bbl",
+        "sgsCode": null,
+        "providerCode": "DCOILWTICO",
+        "category": "commodity",
+        "createdAt": "2026-07-08T18:30:03.669Z"
+      }
+    }
+  ],
+  "ultimas_sincronizacoes": [
+    {
+      "em": "2026-10-09T20:19:58.340Z",
+      "detalhe": "Macro: 276 cotações de 30 séries"
+    },
+    {
+      "em": "2026-09-25T18:40:08.904Z",
+      "detalhe": "Macro: 76 cotações de 29 séries"
+    },
+    {
+      "em": "2026-09-22T18:26:57.201Z",
+      "detalhe": "Macro: 434 cotações de 30 séries"
+    },
+    {
+      "em": "2026-08-28T14:17:58.931Z",
+      "detalhe": "Macro: 22 cotações de 30 séries"
+    },
+    {
+      "em": "2026-08-27T18:35:42.048Z",
+      "detalhe": "Macro: 718 cotações de 30 séries"
+    },
+    {
+      "em": "2026-07-21T18:44:15.571Z",
+      "detalhe": "Macro: 159 cotações de 30 séries"
+    },
+    {
+      "em": "2026-07-13T17:50:34.259Z",
+      "detalhe": "Macro: 38 cotações de 30 séries"
+    },
+    {
+      "em": "2026-07-10T12:38:05.963Z",
+      "detalhe": "Macro: 12 cotações de 30 séries"
+    },
+    {
+      "em": "2026-07-09T19:37:56.149Z",
+      "detalhe": "Macro: 10 cotações de 30 séries"
+    },
+    {
+      "em": "2026-07-09T12:41:06.478Z",
+      "detalhe": "Macro: 12 cotações de 30 séries"
+    }
+  ]
+}

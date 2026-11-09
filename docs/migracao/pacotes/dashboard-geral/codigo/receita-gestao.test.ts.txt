@@ -1,0 +1,115 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { receitaDeGestao, captacaoLiquidaMensal } from "@/lib/carteiras-helpers";
+import type { PontoDeFluxo } from "@/lib/carteiras-types";
+
+describe("receita de gestão estimada", () => {
+  test("soma PL × taxa de cada classe", () => {
+    const r = receitaDeGestao([
+      { net_worth: 100_000_000, taxa_gestao_aa: 1 },
+      { net_worth: 50_000_000, taxa_gestao_aa: 2 },
+      { net_worth: 10_000_000, taxa_gestao_aa: 0.5 },
+    ]);
+    assert.equal(r.anual, 1_000_000 + 1_000_000 + 50_000);
+    assert.equal(r.aum_com_taxa, 160_000_000);
+  });
+
+  test("PL sem taxa cadastrada fica declarado, não vira receita zero", () => {
+    const r = receitaDeGestao([
+      { net_worth: 100, taxa_gestao_aa: 1 },
+      { net_worth: 300, taxa_gestao_aa: null },
+    ]);
+    assert.equal(r.aum_sem_taxa, 300);
+    assert.equal(r.aum_com_taxa, 100);
+    // a taxa média é sobre o PL coberto, não sobre o AUM inteiro
+    assert.equal(r.taxa_media_aa, 1);
+  });
+
+  test("sem nenhuma taxa, a taxa média é nula", () => {
+    const r = receitaDeGestao([{ net_worth: 100, taxa_gestao_aa: null }]);
+    assert.equal(r.anual, 0);
+    assert.equal(r.taxa_media_aa, null);
+  });
+});
+
+const pt = (date: string, quota_quantity: number | null, quota_value: number | null, over: Partial<PontoDeFluxo> = {}): PontoDeFluxo => ({
+  fund: "F", key: "F|", date, origin: "xml", quota_value, quota_quantity, ...over,
+});
+
+const mes = (r: ReturnType<typeof captacaoLiquidaMensal>, m: string) => r.find((x) => x.month === m)!;
+
+describe("captação líquida mensal", () => {
+  test("variação de quantidade × cota do dia, separando entrada e saída", () => {
+    const r = captacaoLiquidaMensal(
+      [pt("2026-01-10", 1000, 10), pt("2026-01-20", 1100, 10), pt("2026-02-05", 1050, 12)],
+      "2026-01-01", "2026-02-28",
+    );
+    assert.deepEqual(mes(r, "2026-01"), { month: "2026-01", entradas: 1000, saidas: 0, liquida: 1000 });
+    assert.deepEqual(mes(r, "2026-02"), { month: "2026-02", entradas: 0, saidas: -600, liquida: -600 });
+  });
+
+  test("rendimento e amortização não são captação: a quantidade fica parada", () => {
+    const r = captacaoLiquidaMensal([pt("2026-01-10", 1000, 10), pt("2026-01-11", 1000, 8)], "2026-01-01", "2026-01-31");
+    assert.equal(mes(r, "2026-01").liquida, 0);
+  });
+
+  test("a primeira carteira da classe é o começo da base, não emissão", () => {
+    const r = captacaoLiquidaMensal([pt("2026-01-10", 1000, 10)], "2026-01-01", "2026-01-31");
+    assert.equal(mes(r, "2026-01").entradas, 0);
+  });
+
+  test("grupamento não vira resgate", () => {
+    // 20 para 1: quantidade cai 20 vezes, cota sobe 20 vezes, PL parado
+    const r = captacaoLiquidaMensal([pt("2026-01-10", 20_000, 5), pt("2026-01-11", 1_000, 100)], "2026-01-01", "2026-01-31");
+    assert.equal(mes(r, "2026-01").saidas, 0);
+  });
+
+  test("troca de origem memória/XML não é fluxo", () => {
+    const r = captacaoLiquidaMensal(
+      [pt("2026-01-10", 58_633, 100, { origin: "memoria" }), pt("2026-01-11", 58_851, 100)],
+      "2026-01-01", "2026-01-31",
+    );
+    assert.equal(mes(r, "2026-01").entradas, 0);
+  });
+
+  test("resgate total usa a cota da véspera", () => {
+    const r = captacaoLiquidaMensal([pt("2026-01-10", 1000, 10), pt("2026-01-11", 0, null)], "2026-01-01", "2026-01-31");
+    assert.equal(mes(r, "2026-01").saidas, -10_000);
+  });
+
+  test("migração entre classes do mesmo fundo se anula (Mezanino I para Senior V)", () => {
+    const r = captacaoLiquidaMensal(
+      [
+        pt("2026-07-09", 873_220, 119.02, { key: "F|MZ" }),
+        pt("2026-07-10", 329_697.17, 119.11, { key: "F|MZ" }),
+        pt("2026-07-10", 647_367.17, 100, { key: "F|SR5" }),
+      ],
+      "2026-07-01", "2026-07-31",
+    );
+    const jul = mes(r, "2026-07");
+    assert.ok(Math.abs(jul.liquida) < 0.01 * 64_736_717, `sobrou ${jul.liquida}`);
+    assert.ok(jul.saidas > -1_000_000, "a migração não pode virar resgate");
+  });
+
+  test("classe nova de um fundo existente é emissão; a de um fundo novo é começo da base", () => {
+    const r = captacaoLiquidaMensal(
+      [
+        pt("2026-01-10", 1000, 10, { key: "F|A" }),
+        pt("2026-01-20", 500, 10, { key: "F|B" }),
+        pt("2026-01-20", 900, 10, { fund: "G", key: "G|" }),
+      ],
+      "2026-01-01", "2026-01-31",
+    );
+    assert.equal(mes(r, "2026-01").entradas, 5000);
+  });
+
+  test("devolve todos os meses da janela, inclusive os sem movimento, e ignora o que está fora", () => {
+    const r = captacaoLiquidaMensal(
+      [pt("2025-12-30", 1000, 10), pt("2025-12-31", 2000, 10), pt("2026-03-02", 2100, 10)],
+      "2026-01-01", "2026-03-31",
+    );
+    assert.deepEqual(r.map((m) => m.month), ["2026-01", "2026-02", "2026-03"]);
+    assert.equal(mes(r, "2026-01").entradas, 0);
+    assert.equal(mes(r, "2026-03").entradas, 1000);
+  });
+});

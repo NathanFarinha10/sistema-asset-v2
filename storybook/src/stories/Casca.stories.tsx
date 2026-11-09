@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
   CheckSquare,
   Cog,
@@ -7,38 +7,56 @@ import {
   Target,
   UserRound,
   Users2,
-} from 'lucide-react';
-import { useState } from 'react';
+} from "lucide-react";
+import { useState } from "react";
 
-import { AtmosphericBand } from '@/shared/components/ui/AtmosphericBand';
-import { Breadcrumb } from '@/shared/components/ui/Breadcrumb';
-import { Button } from '@/shared/components/ui/Button';
-import { CommandPalette } from '@/shared/components/ui/CommandPalette';
-import { ContextPanel } from '@/shared/components/ui/ContextPanel';
-import { EntityHeader } from '@/shared/components/ui/EntityHeader';
-import { MesaSelector } from '@/shared/components/ui/MesaSelector';
-import { PageHeader } from '@/shared/components/ui/PageHeader';
-import { Pill } from '@/shared/components/ui/Pill';
-import { ReferenceDatePicker } from '@/shared/components/ui/ReferenceDatePicker';
-import { SectionBand } from '@/shared/components/ui/SectionBand';
-import { Sidebar } from '@/shared/components/ui/Sidebar';
-import { StatusSeal } from '@/shared/components/ui/StatusSeal';
+import { AtmosphericBand } from "@/shared/components/ui/AtmosphericBand";
+import { Breadcrumb } from "@/shared/components/ui/Breadcrumb";
+import { Button } from "@/shared/components/ui/Button";
+import { CommandPalette } from "@/shared/components/ui/CommandPalette";
+import { ContextPanel } from "@/shared/components/ui/ContextPanel";
+import { EntityHeader } from "@/shared/components/ui/EntityHeader";
+import { MesaSelector } from "@/shared/components/ui/MesaSelector";
+import { PageHeader } from "@/shared/components/ui/PageHeader";
+import { Pill } from "@/shared/components/ui/Pill";
+import { ReferenceDatePicker } from "@/shared/components/ui/ReferenceDatePicker";
+import { SectionBand } from "@/shared/components/ui/SectionBand";
+import { Sidebar } from "@/shared/components/ui/Sidebar";
+import { StatusSeal } from "@/shared/components/ui/StatusSeal";
 
-const meta: Meta = { title: 'Componentes/Casca', parameters: { layout: 'fullscreen' } };
+const meta: Meta = {
+  title: "Componentes/Casca",
+  parameters: { layout: "fullscreen" },
+};
 export default meta;
 
 const SECTIONS = [
-  { id: 'dashboard', label: 'Dashboard Geral', href: '#', icon: <LayoutDashboard size={18} /> },
-  { id: 'atividades', label: 'Atividades', href: '#', icon: <CheckSquare size={18} /> },
-  { id: 'cadastro', label: 'Cadastro', href: '#', icon: <Contact size={18} /> },
-  { id: 'oportunidades', label: 'Oportunidades', href: '#', icon: <Target size={18} /> },
-  { id: 'operacao', label: 'Operação', href: '#', icon: <Cog size={18} /> },
-  { id: 'gestao', label: 'Gestão', href: '#', icon: <Users2 size={18} /> },
+  {
+    id: "dashboard",
+    label: "Dashboard Geral",
+    href: "#",
+    icon: <LayoutDashboard size={18} />,
+  },
+  {
+    id: "atividades",
+    label: "Atividades",
+    href: "#",
+    icon: <CheckSquare size={18} />,
+  },
+  { id: "cadastro", label: "Cadastro", href: "#", icon: <Contact size={18} /> },
+  {
+    id: "oportunidades",
+    label: "Oportunidades",
+    href: "#",
+    icon: <Target size={18} />,
+  },
+  { id: "operacao", label: "Operação", href: "#", icon: <Cog size={18} /> },
+  { id: "gestao", label: "Gestão", href: "#", icon: <Users2 size={18} /> },
 ];
 
 const MESAS = [
-  { id: 'credito', label: 'Crédito privado' },
-  { id: 'real-estate', label: 'Real estate' },
+  { id: "credito", label: "Crédito privado" },
+  { id: "real-estate", label: "Real estate" },
 ];
 
 const userMenu = (
@@ -49,7 +67,7 @@ const userMenu = (
 );
 
 export const BarraLateral: StoryObj = {
-  name: 'Sidebar',
+  name: "Sidebar",
   render: () => {
     const [collapsed, setCollapsed] = useState(false);
     return (
@@ -68,10 +86,10 @@ export const BarraLateral: StoryObj = {
 };
 
 export const FaixaDaSecao: StoryObj = {
-  name: 'SectionBand com mesa e data',
+  name: "SectionBand com mesa e data",
   render: () => {
-    const [mesa, setMesa] = useState<string | null>('credito');
-    const [date, setDate] = useState('2026-09-30');
+    const [mesa, setMesa] = useState<string | null>("credito");
+    const [date, setDate] = useState("2026-09-30");
     return (
       <SectionBand
         sectionLabel="Operação"
@@ -89,19 +107,24 @@ export const FaixaDaSecao: StoryObj = {
         }
         groups={[
           {
-            label: 'Carteiras',
+            label: "Carteiras",
             pages: [
-              { id: 'gestoras', label: 'Gestoras', href: '#' },
-              { id: 'fundos', label: 'Fundos', href: '#' },
-              { id: 'ativos', label: 'Ativos', href: '#' },
+              { id: "gestoras", label: "Gestoras", href: "#" },
+              { id: "fundos", label: "Fundos", href: "#" },
+              { id: "ativos", label: "Ativos", href: "#" },
             ],
           },
-          { label: 'Mesas', pages: [{ id: 'mesa-credito', label: 'Crédito privado', href: '#' }] },
           {
-            label: 'Backoffice',
+            label: "Mesas",
             pages: [
-              { id: 'ingestao', label: 'Ingestão', href: '#' },
-              { id: 'passivo', label: 'Passivo', href: '#', comingSoon: true },
+              { id: "mesa-credito", label: "Crédito privado", href: "#" },
+            ],
+          },
+          {
+            label: "Backoffice",
+            pages: [
+              { id: "ingestao", label: "Ingestão", href: "#" },
+              { id: "passivo", label: "Passivo", href: "#", comingSoon: true },
             ],
           },
         ]}
@@ -111,7 +134,7 @@ export const FaixaDaSecao: StoryObj = {
 };
 
 export const Cabecalhos: StoryObj = {
-  name: 'PageHeader, EntityHeader e Breadcrumb',
+  name: "PageHeader, EntityHeader e Breadcrumb",
   render: () => (
     <div className="flex flex-col gap-10 bg-canvas-soft p-8">
       <PageHeader
@@ -131,9 +154,9 @@ export const Cabecalhos: StoryObj = {
       />
       <EntityHeader
         path={[
-          { label: 'Gestora Exemplo', href: '#' },
-          { label: 'Fundo Exemplo FIM', href: '#' },
-          { label: 'CRI Exemplo' },
+          { label: "Gestora Exemplo", href: "#" },
+          { label: "Fundo Exemplo FIM", href: "#" },
+          { label: "CRI Exemplo" },
         ]}
         name="CRI Exemplo"
         seals={
@@ -149,22 +172,31 @@ export const Cabecalhos: StoryObj = {
           </Button>
         }
       />
-      <Breadcrumb items={[{ label: 'Gestora', href: '#' }, { label: 'Fundo' }]} />
+      <Breadcrumb
+        items={[{ label: "Gestora", href: "#" }, { label: "Fundo" }]}
+      />
     </div>
   ),
 };
 
 export const PainelDeContexto: StoryObj = {
-  name: 'ContextPanel (visível a partir de 1440px)',
+  name: "ContextPanel (visível a partir de 1440px)",
   render: () => (
     <div className="flex bg-canvas-soft p-8">
       <div className="flex-1" />
       <ContextPanel
         className="flex"
         sections={[
-          { title: 'Quem detém', items: ['Fundo Exemplo FIM · 12,4% do PL'] },
-          { title: 'Eventos próximos', items: ['15/10/2026 · Juros (exemplo)'] },
-          { title: 'Pendências', items: [], emptyText: 'Nenhuma pendência aberta.' },
+          { title: "Quem detém", items: ["Fundo Exemplo FIM · 12,4% do PL"] },
+          {
+            title: "Eventos próximos",
+            items: ["15/10/2026 · Juros (exemplo)"],
+          },
+          {
+            title: "Pendências",
+            items: [],
+            emptyText: "Nenhuma pendência aberta.",
+          },
         ]}
       />
     </div>
@@ -172,7 +204,7 @@ export const PainelDeContexto: StoryObj = {
 };
 
 export const FaixaAtmosferica: StoryObj = {
-  name: 'AtmosphericBand',
+  name: "AtmosphericBand",
   render: () => (
     <div className="bg-canvas-soft p-8">
       <AtmosphericBand>
@@ -184,7 +216,7 @@ export const FaixaAtmosferica: StoryObj = {
 };
 
 export const Busca: StoryObj = {
-  name: 'CommandPalette (Ctrl+K)',
+  name: "CommandPalette (Ctrl+K)",
   render: () => {
     const [open, setOpen] = useState(true);
     return (
@@ -195,10 +227,33 @@ export const Busca: StoryObj = {
           onOpenChange={setOpen}
           onSelect={() => undefined}
           items={[
-            { id: 't1', label: 'Fundos', group: 'Telas', href: '#', keywords: 'Operação' },
-            { id: 't2', label: 'Reconciliação', group: 'Telas', href: '#', keywords: 'Backoffice' },
-            { id: 'f1', label: 'Fundo Exemplo FIM', group: 'Fundos', href: '#' },
-            { id: 'a1', label: 'CRI Exemplo', group: 'Ativos', href: '#', keywords: 'exemplo' },
+            {
+              id: "t1",
+              label: "Fundos",
+              group: "Telas",
+              href: "#",
+              keywords: "Operação",
+            },
+            {
+              id: "t2",
+              label: "Reconciliação",
+              group: "Telas",
+              href: "#",
+              keywords: "Backoffice",
+            },
+            {
+              id: "f1",
+              label: "Fundo Exemplo FIM",
+              group: "Fundos",
+              href: "#",
+            },
+            {
+              id: "a1",
+              label: "CRI Exemplo",
+              group: "Ativos",
+              href: "#",
+              keywords: "exemplo",
+            },
           ]}
         />
       </div>

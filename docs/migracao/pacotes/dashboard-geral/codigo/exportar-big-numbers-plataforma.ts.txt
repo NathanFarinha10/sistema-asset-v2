@@ -1,0 +1,126 @@
+/**
+ * Reproduz os Big Numbers do Dashboard Geral numa data de referência, com a
+ * entrada que os produziu, e exporta o inventário das séries de mercado
+ * (pacote de migração "Dashboard Geral"). SÓ LEITURA.
+ *
+ *   npx tsx --env-file=.env scripts/exportar-big-numbers-plataforma.ts <pasta> [data]
+ *
+ * Usa as mesmas funções puras da tela (`receitaDeGestao`, `captacaoLiquidaMensal`,
+ * `gestorasDosFundos`, `opcoesDeGestora`, `bucketize`) e a mesma seleção de
+ * carteiras de `fetchConsolidation`: a mais recente de cada fundo × classe em ou
+ * antes da data, de qualquer origem.
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { prisma } from "@/lib/prisma";
+import { bucketize, captacaoLiquidaMensal, fundTypeLabel, gestorasDosFundos, opcoesDeGestora, receitaDeGestao } from "@/lib/carteiras-helpers";
+
+const dia = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
+const n = (v: unknown) => (v == null ? null : Number(v));
+
+async function main() {
+  const [pasta, dataPedida] = process.argv.slice(2);
+  if (!pasta) throw new Error("Informe a pasta de saída.");
+  mkdirSync(pasta, { recursive: true });
+
+  const todas = await prisma.portfolioSnapshot.findMany({
+    orderBy: [{ fundCnpj: "asc" }, { positionDate: "desc" }],
+    select: { id: true, fundCnpj: true, classKey: true, fundName: true, adminName: true, fundTypeCode: true, positionDate: true, netWorth: true, reconciled: true, origin: true, quotaValue: true, quotaQuantity: true, managerCnpj: true, managerName: true },
+  });
+  const datas = [...new Set(todas.map((s) => dia(s.positionDate)))].sort();
+  const max = datas.at(-1)!;
+  const asOf = dataPedida && dataPedida <= max ? dataPedida : max;
+
+  const [infos, classInfos] = await Promise.all([
+    prisma.fundInfo.findMany({ select: { fundCnpj: true, fundName: true, taxaGestao: true, taxaAdm: true, taxaPerformance: true, managerCnpj: true, managerName: true, fundTypeCode: true } }),
+    prisma.fundClassInfo.findMany({ select: { fundCnpj: true, classKey: true, taxaGestao: true, kind: true, apelido: true } }),
+  ]);
+  const fichas = new Map(infos.filter((i) => i.managerCnpj || i.managerName || i.fundTypeCode).map((i) => [i.fundCnpj, { manager_cnpj: i.managerCnpj, manager_name: i.managerName, fund_type_code: i.fundTypeCode }]));
+  const nomeCadastro = new Map(infos.filter((i) => i.fundName).map((i) => [i.fundCnpj, i.fundName as string]));
+  const gestoraDoFundo = gestorasDosFundos(
+    todas.map((s) => ({ fund_cnpj: s.fundCnpj, date: dia(s.positionDate), manager_cnpj: s.managerCnpj?.replace(/\D/g, "") || null, manager_name: s.managerName })),
+    fichas,
+  );
+
+  const latestAt = (d: string) => {
+    const m = new Map<string, (typeof todas)[number]>();
+    for (const s of todas) {
+      const sd = dia(s.positionDate);
+      if (sd > d) continue;
+      const k = `${s.fundCnpj}|${s.classKey}`;
+      const cur = m.get(k);
+      if (!cur || sd > dia(cur.positionDate)) m.set(k, s);
+    }
+    return [...m.values()];
+  };
+  const vigentes = latestAt(asOf);
+  const aum = (ss: typeof vigentes) => ss.reduce((t, s) => t + Number(s.netWorth ?? 0), 0);
+  const shift = (dias: number) => { const d = new Date(`${asOf}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - dias); return d.toISOString().slice(0, 10); };
+  const aumAt = (d: string) => (d < datas[0] ? null : aum(latestAt(d)));
+
+  const tipoDoFundo = new Map<string, string>();
+  for (const s of todas) if (s.fundTypeCode && !tipoDoFundo.has(s.fundCnpj)) tipoDoFundo.set(s.fundCnpj, s.fundTypeCode);
+  const taxaFundo = new Map(infos.map((i) => [i.fundCnpj, n(i.taxaGestao)]));
+  const taxaClasse = new Map(classInfos.filter((c) => c.taxaGestao != null).map((c) => [`${c.fundCnpj}|${c.classKey}`, n(c.taxaGestao)]));
+
+  const inicio = new Date(`${asOf.slice(0, 7)}-01T00:00:00Z`);
+  inicio.setUTCMonth(inicio.getUTCMonth() - 11);
+
+  // Dupla contagem: cota de fundo da casa nas carteiras vigentes da casa.
+  const casa = new Set(todas.map((s) => s.fundCnpj));
+  const posCasa = await prisma.portfolioPosition.findMany({
+    where: { snapshotId: { in: vigentes.map((s) => s.id) }, issuer: { in: [...casa] } },
+    select: { snapshotId: true, issuer: true, isin: true, description: true, marketValue: true, assetClass: true },
+  });
+  const deQuem = new Map(vigentes.map((s) => [s.id, s]));
+
+  const resultado = {
+    formato: "sistema-asset.big-numbers", versao: 1, gerado_em: new Date().toISOString(),
+    data_referencia: asOf, primeira_data_da_base: datas[0], ultima_data_da_base: max,
+    entrada: vigentes.map((s) => ({
+      fundo_cnpj: s.fundCnpj, fundo: nomeCadastro.get(s.fundCnpj) ?? s.fundName, classe: s.classKey, data_da_carteira: dia(s.positionDate),
+      origem: s.origin, pl: n(s.netWorth), cota: n(s.quotaValue), quantidade_cotas: n(s.quotaQuantity), conciliada: s.reconciled,
+      tipo: fichas.get(s.fundCnpj)?.fund_type_code ?? s.fundTypeCode ?? tipoDoFundo.get(s.fundCnpj) ?? null,
+      gestora: gestoraDoFundo.get(s.fundCnpj)?.label ?? "Gestora não informada", gestora_por_nome: gestoraDoFundo.get(s.fundCnpj)?.por_nome ?? false,
+      administrador: s.adminName,
+      taxa_gestao_aa: taxaClasse.get(`${s.fundCnpj}|${s.classKey}`) ?? taxaFundo.get(s.fundCnpj) ?? null,
+    })),
+    big_numbers: {
+      aum_total: aum(vigentes),
+      fundos: new Set(vigentes.map((s) => s.fundCnpj)).size,
+      carteiras_classes: vigentes.length,
+      janela_de_datas: { de: vigentes.map((s) => dia(s.positionDate)).sort()[0], ate: vigentes.map((s) => dia(s.positionDate)).sort().at(-1) },
+      aum_30_dias_antes: aumAt(shift(30)),
+      aum_fim_do_ano_anterior: aumAt(`${Number(asOf.slice(0, 4)) - 1}-12-31`),
+      aum_12_meses_antes: aumAt(shift(365)),
+      receita_de_gestao: receitaDeGestao(vigentes.map((s) => ({ net_worth: Number(s.netWorth ?? 0), taxa_gestao_aa: taxaClasse.get(`${s.fundCnpj}|${s.classKey}`) ?? taxaFundo.get(s.fundCnpj) ?? null }))),
+      por_gestora: opcoesDeGestora(vigentes.map((s) => ({ fund_cnpj: s.fundCnpj, fund_name: nomeCadastro.get(s.fundCnpj) ?? s.fundName, net_worth: Number(s.netWorth ?? 0) })), gestoraDoFundo),
+      por_tipo: bucketize(vigentes.map((s) => { const t = fichas.get(s.fundCnpj)?.fund_type_code ?? s.fundTypeCode ?? tipoDoFundo.get(s.fundCnpj) ?? null; return { key: t ?? "—", label: t ? fundTypeLabel(t) : "Sem tipo informado", value: Number(s.netWorth ?? 0) }; })),
+      por_administrador: bucketize(vigentes.map((s) => ({ key: s.adminName ?? "—", label: s.adminName ?? "Sem administrador", value: Number(s.netWorth ?? 0) }))),
+      captacao_liquida_12m: captacaoLiquidaMensal(
+        todas.map((s) => ({ fund: s.fundCnpj, key: `${s.fundCnpj}|${s.classKey}`, date: dia(s.positionDate), origin: s.origin, quota_value: n(s.quotaValue), quota_quantity: n(s.quotaQuantity) })),
+        inicio.toISOString().slice(0, 10), asOf,
+      ),
+    },
+    dupla_contagem: posCasa.map((p) => ({
+      detentor: nomeCadastro.get(deQuem.get(p.snapshotId)!.fundCnpj) ?? deQuem.get(p.snapshotId)!.fundName, classe_detentora: deQuem.get(p.snapshotId)!.classKey,
+      fundo_investido: nomeCadastro.get(p.issuer!) ?? p.issuer, isin: p.isin, descricao: p.description, bloco: p.assetClass, valor: n(p.marketValue),
+    })),
+    taxas_cadastradas: infos.map((i) => ({ fundo_cnpj: i.fundCnpj, adm: n(i.taxaAdm), gestao: n(i.taxaGestao), performance: n(i.taxaPerformance) })),
+  };
+  writeFileSync(join(pasta, `big-numbers-${asOf}.json`), JSON.stringify(resultado, null, 2));
+
+  // Séries de mercado guardadas.
+  const series = await prisma.$queryRawUnsafe<{ code: string; n: bigint; desde: string; ate: string; ultimo: string }[]>(
+    `select q.index_code code, count(*) n, min(q.date)::text desde, max(q.date)::text ate,
+       (select value::text from market_quotes x where x.index_code=q.index_code order by date desc limit 1) ultimo
+     from market_quotes q group by 1 order by 1`);
+  const indices = await prisma.marketIndex.findMany();
+  const sync = await prisma.auditLog.findMany({ where: { action: "market_sync" }, orderBy: { createdAt: "desc" }, take: 10, select: { detail: true, createdAt: true } });
+  writeFileSync(join(pasta, "mercado-series.json"), JSON.stringify({
+    series: series.map((s) => ({ ...s, n: Number(s.n), cadastro: indices.find((i) => i.code === s.code) ?? null })),
+    ultimas_sincronizacoes: sync.map((s) => ({ em: s.createdAt.toISOString(), detalhe: s.detail })),
+  }, null, 2));
+  console.log(JSON.stringify({ data: asOf, aum: resultado.big_numbers.aum_total, carteiras: vigentes.length, series: series.length, dupla: posCasa.length }));
+}
+main().finally(() => prisma.$disconnect());

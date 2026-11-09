@@ -1,5 +1,7 @@
 import { apiFetch } from '@/shared/lib/api';
 
+import { houseResponseSchema, type HouseOverview } from '../schemas/house.schemas';
+
 import {
   fundDetailResponseSchema,
   fundListResponseSchema,
@@ -39,4 +41,12 @@ export async function getFundRegistry(id: string, query: URLSearchParams): Promi
     fallbackError: 'Não foi possível carregar o cadastro do fundo.',
   });
   return registryResponseSchema.parse(body).fundo;
+}
+
+/** Os Big Numbers da casa (Dashboard Geral › Visão da gestora); nulo sem carteira nenhuma. */
+export async function getHouse(query: URLSearchParams): Promise<HouseOverview | null> {
+  const body = await apiFetch<unknown>(`/investment/funds/house${suffix(query)}`, {
+    fallbackError: 'Não foi possível carregar a visão da gestora.',
+  });
+  return houseResponseSchema.parse(body).visao;
 }

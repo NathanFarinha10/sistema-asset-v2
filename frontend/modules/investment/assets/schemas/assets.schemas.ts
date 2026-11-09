@@ -97,3 +97,22 @@ export const instrumentRegistrySchema = z.object({
   }),
 });
 export type InstrumentRegistry = z.infer<typeof instrumentRegistrySchema>['instrumento'];
+
+/** Resposta de `/investment/assets/desks` (catálogo: `exposicao_por_mesa`). */
+export const deskExposureResponseSchema = z.object({
+  exposicao: z.object({
+    data: z.string(),
+    janela: z.object({ de: z.string().nullable(), ate: z.string().nullable() }),
+    mesas: z.array(
+      z.object({
+        mesa: z.string(),
+        nome: z.string(),
+        valor: z.number(),
+        posicoes: z.number(),
+        pct: z.number(),
+      })
+    ),
+    sem_ativo: z.object({ linhas: z.number(), valor: z.number() }),
+  }),
+});
+export type DeskExposure = z.infer<typeof deskExposureResponseSchema>['exposicao'];

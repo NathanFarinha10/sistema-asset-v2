@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   addBusinessDays,
+  businessDaysBetween,
   dayInSaoPaulo,
   easterSunday,
   isBusinessDay,
@@ -50,5 +51,14 @@ describe('calendário de dias úteis (ANBIMA, fuso de Brasília)', () => {
     expect(isOverdue('2026-11-04', lateEvening)).toBe(false);
     expect(isOverdue('2026-11-03', lateEvening)).toBe(true);
     expect(isOverdue(null, lateEvening)).toBe(false);
+  });
+});
+
+describe('dias úteis entre duas datas', () => {
+  it('conta os úteis depois de from, até to, sem fim de semana nem feriado', () => {
+    // 30/10/2026 (sexta) a 04/11/2026: 02/11 é Finados.
+    expect(businessDaysBetween('2026-10-30', '2026-11-04')).toBe(2);
+    expect(businessDaysBetween('2026-11-04', '2026-11-04')).toBe(0);
+    expect(businessDaysBetween('2026-11-05', '2026-11-04')).toBe(0);
   });
 });

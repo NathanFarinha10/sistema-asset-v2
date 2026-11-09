@@ -20,7 +20,7 @@ Módulos previstos (ADR 0006). Cada um nasce pelo protocolo de migração (`docs
 | `events`         | Eventos registrados e aprovados                       | Backoffice › Eventos             |
 | `prices`         | Hierarquia de preços                                  | Backoffice › Preços              |
 | `liabilities`    | Passivo: aplicações e resgates                        | Backoffice › Passivo             |
-| `closing`        | Fechamento do dia                                     | Backoffice › Fechamento do dia   |
+| `closing`        | Fechamento do dia (e Dashboard › Dia da operação)     | Backoffice › Fechamento do dia   |
 
 Os motores de cálculo são funções puras, com metodologia versionada e execução gravada (ADR 0008). Especialidade (CCI, incorporação, derivativo) estende estes módulos, nunca cria um núcleo paralelo.
 
@@ -140,3 +140,17 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
   Ainda não feito: liquidez D+30, ilíquidos e resgate no pré-trade (pacote de risco), regras do
   regulamento (pacote de enquadramento), o controle "boleta sem operação", o PDF da ata,
   Ideias, Boletas e rateio e Simulador.
+
+- **Dashboard Geral, fase A** (pacote `docs/migracao/pacotes/dashboard-geral.md`). Cada número
+  mora no módulo que o calcula e está no catálogo de métricas (`shared/domain/metrics.ts`):
+  - `funds`, `GET /investment/funds/house`: os Big Numbers. Os motores ficam em
+    `utils/bigNumbers.ts`, versão `1.0.0`:
+    - AUM bruto e variações;
+    - gestora pelo CNPJ;
+    - tipo e administrador;
+    - receita de gestão estimada;
+    - captação líquida estimada;
+    - eventos de cota.
+  - `assets`, `GET /investment/assets/desks`: a exposição própria por mesa.
+  - `closing`, `GET /investment/closing/day`: o fechamento por classe já vista
+    (`utils/closing.ts`), a cota oficial contra a gerencial e as liquidações do livro na data.

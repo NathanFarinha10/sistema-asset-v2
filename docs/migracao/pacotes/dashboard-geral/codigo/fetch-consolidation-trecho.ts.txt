@@ -1,0 +1,229 @@
+﻿// Trecho de lib/carteiras-actions.ts (linhas 674-900): fetchConsolidation, a action do Big Numbers. Não compila sozinho.
+
+// ----------------------------- consolidação -----------------------------
+
+const EMPTY_CONSOLIDATION: PortfolioConsolidation = {
+  total_aum: 0, fund_count: 0, reconciled_count: 0, by_segment: [], by_asset_class: [],
+  by_administrator: [], by_fund_type: [], by_fund: [], as_of: "", min_date: "", max_date: "",
+  cash_value: 0, aum_prev: null, aum_year_start: null, aum_12m: null,
+  receita_gestao: { anual: 0, aum_com_taxa: 0, aum_sem_taxa: 0, taxa_media_aa: null },
+  captacao_mensal: [],
+  gestoras: [],
+  gestora: null,
+};
+
+/** Gestora e tipo informados na ficha de cada fundo — valem sobre a carteira. */
+async function identidadeDasFichas() {
+  const rows = await prisma.fundInfo.findMany({
+    where: { OR: [{ managerCnpj: { not: null } }, { managerName: { not: null } }, { fundTypeCode: { not: null } }] },
+    select: { fundCnpj: true, managerCnpj: true, managerName: true, fundTypeCode: true },
+  });
+  return new Map(
+    rows.map((r) => [r.fundCnpj, { manager_cnpj: r.managerCnpj, manager_name: r.managerName, fund_type_code: r.fundTypeCode }]),
+  );
+}
+
+/** Gestora de cada fundo: a ficha e depois as carteiras (ver `gestorasDosFundos`). */
+function gestorasDasCarteiras(
+  snaps: { fundCnpj: string; positionDate: Date; managerCnpj: string | null; managerName: string | null }[],
+  fichas: Map<string, { manager_cnpj: string | null; manager_name: string | null }>,
+) {
+  return gestorasDosFundos(
+    snaps.map((s) => ({
+      fund_cnpj: s.fundCnpj,
+      date: isoDate(s.positionDate) ?? "",
+      manager_cnpj: s.managerCnpj?.replace(/\D/g, "") || null,
+      manager_name: s.managerName,
+    })),
+    fichas,
+  );
+}
+
+/**
+ * Consolidação da gestora numa data de referência (default: última carteira
+ * disponível). Com `gestora`, só os fundos dela entram — inclusive no histórico.
+ */
+export async function fetchConsolidation(asOf?: string, gestora?: string | null): Promise<PortfolioConsolidation> {
+  const filtro = parseOrThrow(zGestoraFiltro, gestora, "Filtro de gestora");
+  const todas = await prisma.portfolioSnapshot.findMany({
+    orderBy: [{ fundCnpj: "asc" }, { positionDate: "desc" }],
+    select: { id: true, fundCnpj: true, classKey: true, fundName: true, adminName: true, fundTypeCode: true, positionDate: true, netWorth: true, reconciled: true, origin: true, quotaValue: true, quotaQuantity: true, managerCnpj: true, managerName: true },
+  });
+  if (todas.length === 0) return EMPTY_CONSOLIDATION;
+
+  // As datas vêm da base inteira: trocar de gestora não muda a régua de datas.
+  const allDates = [...new Set(todas.map((s) => isoDate(s.positionDate) ?? ""))].filter(Boolean).sort();
+  const min_date = allDates[0];
+  const max_date = allDates[allDates.length - 1];
+  const as_of = asOf && asOf >= min_date ? (asOf > max_date ? max_date : asOf) : max_date;
+
+  const [fichas, nomesCadastro] = await Promise.all([identidadeDasFichas(), nomesDeCadastro()]);
+  const gestoraDoFundo = gestorasDasCarteiras(todas, fichas);
+  const vigentesTodas = new Map<string, (typeof todas)[number]>();
+  for (const s of todas) {
+    const d = isoDate(s.positionDate) ?? "";
+    const k = `${s.fundCnpj}|${s.classKey}`;
+    const cur = vigentesTodas.get(k);
+    if (d <= as_of && (!cur || d > (isoDate(cur.positionDate) ?? ""))) vigentesTodas.set(k, s);
+  }
+  const gestoras = opcoesDeGestora(
+    [...vigentesTodas.values()].map((s) => ({
+      fund_cnpj: s.fundCnpj,
+      fund_name: nomesCadastro.get(s.fundCnpj) ?? s.fundName,
+      net_worth: numReq(s.netWorth),
+    })),
+    gestoraDoFundo,
+  );
+
+  const snaps = filtro ? todas.filter((s) => gestoraDoFundo.get(s.fundCnpj)?.key === filtro) : todas;
+  if (snaps.length === 0) return { ...EMPTY_CONSOLIDATION, as_of, min_date, max_date, gestoras, gestora: filtro };
+
+  /** �altima posição de cada CLASSE de cada fundo em/antes de uma data. */
+  const latestAt = (date: string) => {
+    const m = new Map<string, (typeof snaps)[number]>();
+    for (const s of snaps) {
+      const d = isoDate(s.positionDate) ?? "";
+      if (d > date) continue;
+      const k = `${s.fundCnpj}|${s.classKey}`;
+      const cur = m.get(k);
+      if (!cur || d > (isoDate(cur.positionDate) ?? "")) m.set(k, s);
+    }
+    return [...m.values()];
+  };
+
+  const latest = latestAt(as_of);
+  const ids = latest.map((s) => s.id);
+
+  const [positions, fundInfos, classInfos] = await Promise.all([
+    ids.length
+      ? prisma.portfolioPosition.findMany({
+          where: { snapshotId: { in: ids } },
+          select: { assetClass: true, segment: true, marketValue: true },
+        })
+      : [],
+    prisma.fundInfo.findMany({ select: { fundCnpj: true, taxaGestao: true } }),
+    prisma.fundClassInfo.findMany({ where: { taxaGestao: { not: null } }, select: { fundCnpj: true, classKey: true, taxaGestao: true } }),
+  ]);
+
+  const total_aum = latest.reduce((s, f) => s + numReq(f.netWorth), 0);
+
+  // AUM numa data anterior à de referência (variação). Só quando a base já
+  // existia: antes da primeira carteira, "variação" seria só a entrada de dados.
+  const aumAt = (iso: string): number | null => {
+    if (iso < min_date) return null;
+    const ss = latestAt(iso);
+    return ss.length ? ss.reduce((s, f) => s + numReq(f.netWorth), 0) : null;
+  };
+  const shift = (days: number) => {
+    const d = new Date(`${as_of}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - days);
+    return d.toISOString().slice(0, 10);
+  };
+  const aum_prev = aumAt(shift(30));
+  const aum_12m = aumAt(shift(365));
+  const aum_year_start = aumAt(`${Number(as_of.slice(0, 4)) - 1}-12-31`);
+
+  const by_segment = bucketize(
+    positions.map((p) => ({
+      key: p.segment,
+      label: SEGMENT_LABELS[p.segment as PortfolioSegment] ?? p.segment,
+      value: numReq(p.marketValue),
+    })),
+  );
+
+  const by_asset_class = bucketize(
+    positions.map((p) => ({
+      key: p.assetClass,
+      label: ASSET_CLASS_LABELS[p.assetClass as AnbimaAssetClass] ?? p.assetClass,
+      value: numReq(p.marketValue),
+    })),
+  );
+
+  const cash_value = positions.filter((p) => p.segment === "caixa").reduce((s, p) => s + numReq(p.marketValue), 0);
+
+  const by_administrator = bucketize(
+    latest.map((f) => ({
+      key: f.adminName ?? "�",
+      label: f.adminName ?? "Sem administrador",
+      value: numReq(f.netWorth),
+    })),
+  );
+
+  // Agrupa as classes por fundo (CNPJ) para a visão consolidada.
+  const fundsMap = new Map<string, { fund_cnpj: string; fund_name: string; position_date: string; net_worth: number; reconciled: boolean; _primaryPl: number }>();
+  for (const s of latest) {
+    const pl = numReq(s.netWorth);
+    const d = isoDate(s.positionDate) ?? "";
+    const f = fundsMap.get(s.fundCnpj);
+    if (!f) {
+      fundsMap.set(s.fundCnpj, { fund_cnpj: s.fundCnpj, fund_name: s.fundName, position_date: d, net_worth: pl, reconciled: s.reconciled, _primaryPl: pl });
+    } else {
+      f.net_worth += pl;
+      if (!s.reconciled) f.reconciled = false;
+      if (d > f.position_date) f.position_date = d;
+      if (pl > f._primaryPl) { f._primaryPl = pl; f.fund_name = s.fundName; }
+    }
+  }
+  const funds = [...fundsMap.values()].map((f) => ({ ...f, fund_name: nomesCadastro.get(f.fund_cnpj) ?? f.fund_name }));
+
+  // Carteira da memória de cálculo costuma vir sem `tipofundo`; o tipo do fundo
+  // não muda de um dia para o outro, então vale o de qualquer carteira dele que
+  // o traga (snaps vem do mais recente para o mais antigo dentro do CNPJ).
+  const tipoDoFundo = new Map<string, string>();
+  for (const s of snaps) if (s.fundTypeCode && !tipoDoFundo.has(s.fundCnpj)) tipoDoFundo.set(s.fundCnpj, s.fundTypeCode);
+  const by_fund_type = bucketize(
+    latest.map((s) => {
+      // A ficha manda; depois a carteira do dia; depois qualquer carteira do fundo.
+      const tipo = fichas.get(s.fundCnpj)?.fund_type_code ?? s.fundTypeCode ?? tipoDoFundo.get(s.fundCnpj) ?? null;
+      return { key: tipo ?? "—", label: tipo ? fundTypeLabel(tipo) : "Sem tipo informado", value: numReq(s.netWorth) };
+    }),
+  );
+
+  // A taxa da classe sobrepõe a do fundo, como na ficha.
+  const taxaFundo = new Map(fundInfos.map((i) => [i.fundCnpj, num(i.taxaGestao)]));
+  const taxaClasse = new Map(classInfos.map((i) => [`${i.fundCnpj}|${i.classKey}`, num(i.taxaGestao)]));
+  const receita_gestao = receitaDeGestao(
+    latest.map((s) => ({
+      net_worth: numReq(s.netWorth),
+      taxa_gestao_aa: taxaClasse.get(`${s.fundCnpj}|${s.classKey}`) ?? taxaFundo.get(s.fundCnpj) ?? null,
+    })),
+  );
+
+  // Doze meses fechando no mês da data de referência.
+  const inicio = new Date(`${as_of.slice(0, 7)}-01T00:00:00Z`);
+  inicio.setUTCMonth(inicio.getUTCMonth() - 11);
+  const captacao_mensal = captacaoLiquidaMensal(
+    snaps.map((s) => ({
+      fund: s.fundCnpj,
+      key: `${s.fundCnpj}|${s.classKey}`,
+      date: isoDate(s.positionDate) ?? "",
+      origin: s.origin,
+      quota_value: num(s.quotaValue),
+      quota_quantity: num(s.quotaQuantity),
+    })),
+    inicio.toISOString().slice(0, 10),
+    as_of,
+  );
+
+  return {
+    total_aum,
+    fund_count: funds.length,
+    reconciled_count: funds.filter((f) => f.reconciled).length,
+    by_segment,
+    by_asset_class,
+    by_administrator,
+    by_fund_type,
+    captacao_mensal,
+    by_fund: funds
+      .map(({ _primaryPl, ...f }) => f)
+      .sort((a, b) => b.net_worth - a.net_worth),
+    as_of, min_date, max_date,
+    cash_value, aum_prev, aum_year_start, aum_12m, receita_gestao,
+    gestoras, gestora: filtro,
+  };
+}
+
+/** Evolução do AUM consolidado (total e por segmento) ao longo do tempo. */
+export async function fetchAumEvolution(gestora?: string | null): Promise<AumEvolutionPoint[]> {
+  const filtro = parseOrThrow(zGestoraFiltro, gestora, "Filtro de gestora");
+  const todas = await prisma.portfolioSnapshot.findMany({

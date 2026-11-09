@@ -2,7 +2,7 @@ import { Router } from 'express';
 
 import { authenticate, validateRequest } from '../../../api/middlewares';
 
-import { getAsset, listAssets } from './controllers/assetController';
+import { getAsset, listAssets, listDeskExposure } from './controllers/assetController';
 import {
   assetDetailQuerySchema,
   assetIdParamsSchema,
@@ -16,6 +16,12 @@ import {
 export const assetRouter = Router();
 
 assetRouter.get('/', authenticate, validateRequest({ query: assetListQuerySchema }), listAssets);
+assetRouter.get(
+  '/desks',
+  authenticate,
+  validateRequest({ query: assetDetailQuerySchema }),
+  listDeskExposure,
+);
 assetRouter.get(
   '/:id',
   authenticate,

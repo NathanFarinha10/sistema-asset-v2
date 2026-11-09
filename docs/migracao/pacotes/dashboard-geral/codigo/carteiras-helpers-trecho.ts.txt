@@ -1,0 +1,230 @@
+﻿// Trecho de lib/carteiras-helpers.ts (linhas 411-638): bucketize, receitaDeGestao, gestorasDosFundos, opcoesDeGestora, captacaoLiquidaMensal. Não compila sozinho.
+
+/** Agrega uma lista em buckets ordenados por valor, com % sobre o total. */
+export function bucketize(items: BucketInput[], limit?: number): ConsolidationBucket[] {
+  const map = new Map<string, { label: string; value: number; count: number }>();
+  for (const it of items) {
+    const cur = map.get(it.key) ?? { label: it.label, value: 0, count: 0 };
+    cur.value += it.value;
+    cur.count += 1;
+    map.set(it.key, cur);
+  }
+  const total = [...map.values()].reduce((s, v) => s + v.value, 0) || 1;
+  const buckets = [...map.entries()]
+    .map(([key, v]) => ({ key, label: v.label, value: v.value, count: v.count, pct: (v.value / total) * 100 }))
+    .sort((a, b) => b.value - a.value);
+  return limit ? buckets.slice(0, limit) : buckets;
+}
+
+/**
+ * Receita de gestão estimada da gestora: Σ PL × taxa de gestão, anualizada.
+ * Entra por classe, porque a taxa pode diferir entre sênior e subordinada. PL
+ * sem taxa cadastrada não vira receita zero: fica em `aum_sem_taxa`, para a
+ * tela dizer quanto do AUM a estimativa não cobre.
+ */
+export function receitaDeGestao(classes: PlComTaxa[]): ReceitaDeGestao {
+  let anual = 0;
+  let aum_com_taxa = 0;
+  let aum_sem_taxa = 0;
+  for (const c of classes) {
+    if (c.net_worth <= 0) continue;
+    if (c.taxa_gestao_aa == null) {
+      aum_sem_taxa += c.net_worth;
+      continue;
+    }
+    anual += c.net_worth * (c.taxa_gestao_aa / 100);
+    aum_com_taxa += c.net_worth;
+  }
+  return {
+    anual,
+    aum_com_taxa,
+    aum_sem_taxa,
+    taxa_media_aa: aum_com_taxa > 0 ? (anual / aum_com_taxa) * 100 : null,
+  };
+}
+
+const nomeNormalizado = (s: string) =>
+  s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/** Um nome é prefixo do outro, palavra a palavra ("high asset" e "high asset management"). */
+const mesmoNomeBase = (a: string, b: string) => `${a} `.startsWith(`${b} `) || `${b} `.startsWith(`${a} `);
+
+/**
+ * A gestora de cada fundo, para o filtro do Big Numbers.
+ *
+ * Quem identifica é o **CNPJ**: a mesma gestora chega com nomes diferentes
+ * ("HIGH GESTAO" e "HIGH GESTAO E INVESTIMENTOS LTDA"), e o nome mostrado é o
+ * mais completo que apareceu. Vale a carteira mais recente que traz o CNPJ — o
+ * fundo é filtrado inteiro pela gestora de hoje, inclusive no histórico.
+ *
+ * Fundo cujas carteiras nunca trazem o CNPJ pode entrar pelo nome, se ele casar
+ * com **uma** gestora só ("High Asset Management" com "HIGH ASSET"); fica
+ * marcado como tal. O que não casa, ou casa com duas, vai para "Gestora não
+ * informada" — atribuir por palpite poria o AUM de um fundo na gestora errada.
+ *
+ * A **ficha do fundo** vem antes de tudo: CNPJ informado lá decide, e nome sem
+ * CNPJ entra na mesma regra do nome da carteira. É o caminho para o fundo cujo
+ * arquivo não declara gestora (a memória do BTowers não tem cabeçalho).
+ */
+export function gestorasDosFundos(
+  snaps: { fund_cnpj: string; date: string; manager_cnpj: string | null; manager_name: string | null }[],
+  fichas: Map<string, { manager_cnpj: string | null; manager_name: string | null }> = new Map(),
+): Map<string, GestoraDoFundo> {
+  const ordenadas = [...snaps].sort((a, b) => b.date.localeCompare(a.date));
+
+  // Nomes vistos para cada CNPJ de gestora; o rótulo é o mais longo.
+  const nomesPorCnpj = new Map<string, Set<string>>();
+  const anotar = (cnpj: string, nome: string | null) => {
+    const set = nomesPorCnpj.get(cnpj) ?? new Set<string>();
+    if (nome?.trim()) set.add(nome.trim());
+    nomesPorCnpj.set(cnpj, set);
+  };
+  for (const s of ordenadas) if (s.manager_cnpj) anotar(s.manager_cnpj, s.manager_name);
+  for (const f of fichas.values()) if (f.manager_cnpj) anotar(f.manager_cnpj, f.manager_name);
+  const rotulo = (cnpj: string) =>
+    [...(nomesPorCnpj.get(cnpj) ?? [])].sort((a, b) => b.length - a.length)[0] ?? `Gestora ${cnpj}`;
+
+  const porFundo = new Map<string, GestoraDoFundo>();
+  const semCnpj = new Map<string, string | null>(); // fundo → nome mais recente
+  for (const [fundo, f] of fichas) {
+    if (f.manager_cnpj) porFundo.set(fundo, { key: f.manager_cnpj, label: rotulo(f.manager_cnpj), cnpj: f.manager_cnpj, por_nome: false });
+    else if (f.manager_name?.trim()) semCnpj.set(fundo, f.manager_name.trim());
+  }
+  for (const s of ordenadas) {
+    if (porFundo.has(s.fund_cnpj)) continue;
+    if (s.manager_cnpj) {
+      porFundo.set(s.fund_cnpj, { key: s.manager_cnpj, label: rotulo(s.manager_cnpj), cnpj: s.manager_cnpj, por_nome: false });
+      semCnpj.delete(s.fund_cnpj);
+    } else if (!semCnpj.has(s.fund_cnpj) || (!semCnpj.get(s.fund_cnpj) && s.manager_name?.trim())) {
+      semCnpj.set(s.fund_cnpj, s.manager_name?.trim() || null);
+    }
+  }
+
+  for (const [fundo, nome] of semCnpj) {
+    if (porFundo.has(fundo)) continue;
+    const alvo = nome ? nomeNormalizado(nome) : "";
+    const candidatas = alvo
+      ? [...nomesPorCnpj.entries()]
+          .filter(([, nomes]) => [...nomes].some((n) => mesmoNomeBase(alvo, nomeNormalizado(n))))
+          .map(([cnpj]) => cnpj)
+      : [];
+    porFundo.set(
+      fundo,
+      candidatas.length === 1
+        ? { key: candidatas[0], label: rotulo(candidatas[0]), cnpj: candidatas[0], por_nome: true }
+        : { key: GESTORA_NAO_INFORMADA, label: "Gestora não informada", cnpj: null, por_nome: false },
+    );
+  }
+  return porFundo;
+}
+
+/**
+ * As opções do filtro: cada gestora com seus fundos e o AUM na data. Maior
+ * primeiro; "não informada" sempre por último, para não parecer uma gestora.
+ */
+export function opcoesDeGestora(
+  vigentes: { fund_cnpj: string; fund_name: string; net_worth: number }[],
+  gestoras: Map<string, GestoraDoFundo>,
+): GestoraOpcao[] {
+  const m = new Map<string, GestoraOpcao>();
+  const contados = new Set<string>(); // fundo já contado (várias classes, um fundo)
+  for (const v of vigentes) {
+    const g = gestoras.get(v.fund_cnpj) ?? { key: GESTORA_NAO_INFORMADA, label: "Gestora não informada", cnpj: null, por_nome: false };
+    const o = m.get(g.key) ?? { key: g.key, label: g.label, cnpj: g.cnpj, fund_count: 0, aum: 0, por_nome: [] };
+    o.aum += v.net_worth;
+    if (!contados.has(v.fund_cnpj)) {
+      contados.add(v.fund_cnpj);
+      o.fund_count += 1;
+      if (g.por_nome) o.por_nome.push(v.fund_name);
+    }
+    m.set(g.key, o);
+  }
+  return [...m.values()].sort((a, b) =>
+      a.key === GESTORA_NAO_INFORMADA ? 1 : b.key === GESTORA_NAO_INFORMADA ? -1 : b.aum - a.aum,
+    );
+}
+
+/**
+ * Captação líquida por mês: a variação da quantidade de cotas de cada classe
+ * entre duas carteiras seguidas, valorizada pela cota do dia. É o dinheiro que
+ * entrou ou saiu — o rendimento mexe na cota, não na quantidade.
+ *
+ * O que não é fluxo fica de fora, pelos mesmos motivos do resto do módulo:
+ * - **grupamento/desdobramento** (`eventosDeCota`): a quantidade muda sem
+ *   dinheiro nenhum;
+ * - **troca de origem** (memória ↔ XML): as fontes contam cotas com
+ *   arredondamento diferente, e 218 cotas a mais na subordinada do FII HIGH
+ *   virariam captação que não houve;
+ * - **primeira carteira do fundo**: é o começo da base, não uma emissão;
+ * - variação abaixo de um milionésimo da quantidade (arredondamento).
+ *
+ * **Migração entre classes não é captação.** Em 10/07/2026 a Mezanino I do FII
+ * HIGH passou R$ 64,7 mi para a Senior V, que nasceu nesse dia: o PL do fundo
+ * não mudou. Por isso a classe que nasce num fundo que já existia entra como
+ * emissão (quantidade a partir de zero), e o fluxo é compensado por fundo e
+ * dia antes de virar entrada ou saída — a troca se anula.
+ *
+ * Amortização não aparece: a quantidade fica parada. Resgate total usa a cota
+ * da véspera, porque a classe zerada termina com cota nula.
+ */
+export function captacaoLiquidaMensal(pontos: PontoDeFluxo[], desde: string, ate: string): CaptacaoMes[] {
+  const meses = new Map<string, CaptacaoMes>();
+  for (let m = desde.slice(0, 7); m <= ate.slice(0, 7); m = proximoMes(m)) {
+    meses.set(m, { month: m, entradas: 0, saidas: 0, liquida: 0 });
+  }
+
+  const porClasse = new Map<string, PontoDeFluxo[]>();
+  const inicioDoFundo = new Map<string, string>();
+  for (const p of pontos) {
+    if (p.quota_quantity == null) continue;
+    const arr = porClasse.get(p.key) ?? [];
+    arr.push(p);
+    porClasse.set(p.key, arr);
+    const ini = inicioDoFundo.get(p.fund);
+    if (!ini || p.date < ini) inicioDoFundo.set(p.fund, p.date);
+  }
+
+  const dentro = (d: string) => d >= desde && d <= ate;
+  const porFundoDia = new Map<string, number>(); // fundo|data → fluxo líquido
+  const somar = (fund: string, date: string, valor: number) => {
+    const k = `${fund}|${date}`;
+    porFundoDia.set(k, (porFundoDia.get(k) ?? 0) + valor);
+  };
+
+  for (const serie of porClasse.values()) {
+    serie.sort((a, b) => a.date.localeCompare(b.date));
+    const primeira = serie[0];
+    // Classe nova num fundo que já tinha carteira: a quantidade inicial é emissão.
+    if (dentro(primeira.date) && primeira.date > (inicioDoFundo.get(primeira.fund) ?? primeira.date)) {
+      const cota = primeira.quota_value;
+      if (cota != null && cota > 0) somar(primeira.fund, primeira.date, (primeira.quota_quantity as number) * cota);
+    }
+    const eventos = new Set(eventosDeCota(serie).map((e) => e.date));
+    for (let i = 1; i < serie.length; i++) {
+      const antes = serie[i - 1];
+      const depois = serie[i];
+      if (!dentro(depois.date)) continue;
+      if (antes.origin !== depois.origin || eventos.has(depois.date)) continue;
+      const qa = antes.quota_quantity as number;
+      const delta = (depois.quota_quantity as number) - qa;
+      if (Math.abs(delta) <= Math.abs(qa) * 1e-6) continue;
+      const cota = depois.quota_value != null && depois.quota_value > 0 ? depois.quota_value : antes.quota_value;
+      if (cota == null || cota <= 0) continue;
+      somar(depois.fund, depois.date, delta * cota);
+    }
+  }
+
+  for (const [k, valor] of porFundoDia) {
+    const mes = meses.get(k.slice(k.lastIndexOf("|") + 1, k.lastIndexOf("|") + 8));
+    if (!mes) continue;
+    if (valor > 0) mes.entradas += valor;
+    else mes.saidas += valor;
+    mes.liquida += valor;
+  }
+  return [...meses.values()];
+}
+
+function proximoMes(m: string): string {
+  const [a, mm] = m.split("-").map(Number);
+  return mm === 12 ? `${a + 1}-01` : `${a}-${String(mm + 1).padStart(2, "0")}`;
+}

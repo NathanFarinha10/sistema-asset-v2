@@ -1,0 +1,134 @@
+export type IndexKind = "taxa_diaria" | "inflacao_mensal" | "indice_nivel";
+export type IndexSource = "bcb" | "manual" | "frankfurter" | "ustreasury" | "fred" | "twelvedata";
+
+export type MacroCategory =
+  | "juros"
+  | "cambio"
+  | "inflacao"
+  | "bolsa"
+  | "credito"
+  | "commodity"
+  | "imobiliario"
+  | "cripto";
+
+export const INDEX_KIND_LABELS: Record<IndexKind, string> = {
+  taxa_diaria: "Taxa diária",
+  inflacao_mensal: "Variação mensal",
+  indice_nivel: "Índice / cotação",
+};
+
+export const CATEGORY_LABELS: Record<MacroCategory, string> = {
+  juros: "Juros & Curvas",
+  cambio: "Câmbio",
+  inflacao: "Inflação",
+  bolsa: "Bolsas globais",
+  credito: "Crédito",
+  commodity: "Commodities",
+  imobiliario: "Imobiliário",
+  cripto: "Cripto",
+};
+
+export const SOURCE_LABELS: Record<IndexSource, string> = {
+  bcb: "BCB",
+  manual: "Manual",
+  frankfurter: "Frankfurter (ECB)",
+  ustreasury: "US Treasury",
+  fred: "FRED (St. Louis Fed)",
+  twelvedata: "Twelve Data",
+};
+
+export interface MarketQuote {
+  date: string; // YYYY-MM-DD
+  value: number;
+}
+
+export interface MarketIndexRow {
+  code: string;
+  name: string;
+  kind: IndexKind;
+  source: IndexSource;
+  category: MacroCategory | null;
+  unit: string | null;
+  sgs_code: number | null;
+  quote_count: number;
+  last_date: string | null;
+  last_value: number | null;
+  ytd_return: number | null; // acumulado no ano (fração) — nulo p/ nível
+  return_12m: number | null; // 12 meses (fração)
+}
+
+export interface IndexSeriesPoint {
+  date: string;
+  value: number; // valor publicado
+  index: number; // índice acumulado base 100
+}
+
+export interface SyncResult {
+  code: string;
+  name: string;
+  added: number;
+  ok: boolean;
+  error?: string;
+}
+
+/** Ponto de comparação com benchmark (retorno acumulado desde uma data-base). */
+export interface BenchmarkPoint {
+  date: string;
+  cum_return: number; // fração acumulada desde a data-base
+}
+
+// ------------------------- Painel Macro Global -------------------------
+
+/** Como interpretar a variação do dia num tile. */
+export type ChangeKind = "pct" | "bps";
+
+/** Card ao vivo do topo do Painel Macro. */
+export interface MacroTile {
+  code: string;
+  name: string;
+  category: MacroCategory;
+  source: IndexSource;
+  unit: string | null;
+  last_value: number | null;
+  last_date: string | null;
+  prev_value: number | null;
+  change: number | null; // pct (fração) p/ níveis; diferença em bps p/ juros/crédito
+  change_kind: ChangeKind;
+  spark: number[]; // últimos pontos p/ sparkline
+}
+
+/** Projeção do Boletim Focus (mediana) por ano de referência. */
+export interface FocusExpectation {
+  indicator: string; // IPCA | Selic | PIB Total | Câmbio | IGP-M
+  unit: string;
+  updated_at: string | null; // data da coleta mais recente
+  by_year: { year: string; median: number }[];
+}
+
+/** Ponto da curva de juros (US Treasury ou DI). */
+export interface YieldCurvePoint {
+  tenor: string; // "2A", "10A"...
+  months: number; // p/ ordenar
+  yield: number; // % a.a.
+}
+
+/** Linha do snapshot global (World Bank). */
+export interface GlobalSnapshotRow {
+  country_code: string;
+  country: string;
+  gdp_growth: number | null;
+  gdp_year: string | null;
+  cpi: number | null;
+  cpi_year: string | null;
+}
+
+/** Payload agregado do Painel Macro. */
+export interface MacroDashboard {
+  tiles: MacroTile[];
+  focus: FocusExpectation[];
+  us_curve: YieldCurvePoint[];
+  us_curve_date: string | null;
+  global: GlobalSnapshotRow[];
+  sources_active: Record<IndexSource, boolean>; // quais fontes têm dado/chave
+  last_sync: string | null;
+}

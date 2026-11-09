@@ -75,3 +75,17 @@ A tela Gestão › Organização (`/gestao/organizacao`) e a API `/management/or
 - as páginas de trabalho de mesa criada depois da carga (hoje só as cinco primeiras abrem);
 - as filas de Atividades seguindo o organograma (ainda é a lista fixa de
   `shared/domain/areas.ts`).
+
+## Catálogo de métricas (`metrics-catalog`, ADR 0008)
+
+A tela é Gestão › Catálogo de métricas (`/gestao/metricas`), e a API é
+`GET /management/metrics`, só leitura.
+
+- **Onde mora:** o catálogo é código versionado em `shared/domain/metrics.ts`.
+- **O que cada métrica traz:** nome, definição, fórmula, unidade, fonte, dono, o motor que a
+  calcula, o selo e as telas que a mostram.
+- **Regra de entrada:** número novo entra no catálogo antes de entrar numa tela. As respostas
+  da API citam as métricas que mostram.
+- **Primeiras métricas:** nasceu com os números do Dashboard Geral (pacote
+  `dashboard-geral`).
+- **Ainda não:** a edição com aprovação vem com Gestão › Metodologias.
