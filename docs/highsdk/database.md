@@ -314,3 +314,10 @@ Tudo só recebe acréscimos. Um ponto que a fonte revisa não é sobrescrito: a 
 | `yield_curves`       | A ETTJ da ANBIMA de um dia, com os parâmetros Svensson                                                                                 | A ANBIMA guarda poucos dias: o histórico começa na primeira coleta |
 | `yield_curve_points` | Os vértices em dias úteis: prefixada, real e inflação implícita                                                                        | Posse da curva (`Cascade`)                                         |
 | `market_collections` | Cada coleta: gatilho (`manual` ou `script`), quem pediu, início, fim e o resultado de cada série                                       | A execução é gravada (ADR 0008)                                    |
+
+### Painéis salvos (`management/panels`; pacote dashboard-geral, fase C)
+
+| Tabela                  | O que guarda                                                                                                      | Observação                                                        |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `dashboard_panels`      | Nome, descrição, dono, visibilidade (`privado` ou `compartilhado`), de qual painel é cópia e quando foi arquivado | Não se apaga: arquiva. Dono é referência obrigatória (`Restrict`) |
+| `dashboard_panel_cards` | Cada cartão: a métrica do catálogo, os parâmetros (JSON validado por tipo) e a ordem                              | Configuração do painel: salvar substitui a lista (`Cascade`)      |

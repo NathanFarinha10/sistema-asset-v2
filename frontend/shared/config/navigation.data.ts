@@ -109,6 +109,7 @@ export const NAVIGATION_DATA: NavigationData = {
               route: '/inicio/paineis',
               question: 'O que eu acompanho?',
               content: 'Painéis montados a partir do catálogo de métricas',
+              detailRoute: '/inicio/paineis/:id',
               actions: ['Novo painel', 'Compartilhar'],
             },
           ],

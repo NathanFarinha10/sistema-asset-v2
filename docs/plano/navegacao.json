@@ -32,7 +32,7 @@
             { "id": "visao-gestora", "label": "Visão da gestora", "rota": "/inicio", "pergunta": "Como está a casa hoje, e o que mudou desde ontem?", "conteudo": "AUM total e por gestora, mesa e tipo de fundo; receita de gestão; captação líquida; maiores variações do dia; contadores de pendência", "acoes": ["Trocar gestora e data", "Exportar"] },
             { "id": "mercado", "label": "Mercado", "rota": "/inicio/mercado", "pergunta": "O que o mercado fez e espera?", "conteudo": "Curvas DI, pré e IPCA; CDI, Selic, IPCA, câmbio; Focus; calendário macro", "acoes": ["Comparar duas datas"] },
             { "id": "dia-operacao", "label": "Dia da operação", "rota": "/inicio/dia", "pergunta": "O dia fechou?", "conteudo": "Arquivos recebidos contra esperados; cota oficial contra gerencial; quebras abertas; eventos, liquidações e resgates do dia", "acoes": ["Abrir a pendência", "Cobrar arquivo atrasado"] },
-            { "id": "paineis", "label": "Painéis salvos", "rota": "/inicio/paineis", "pergunta": "O que eu acompanho?", "conteudo": "Painéis montados a partir do catálogo de métricas", "acoes": ["Novo painel", "Compartilhar"] }
+            { "id": "paineis", "label": "Painéis salvos", "rota": "/inicio/paineis", "pergunta": "O que eu acompanho?", "conteudo": "Painéis montados a partir do catálogo de métricas", "detalhe": "/inicio/paineis/:id", "acoes": ["Novo painel", "Compartilhar"] }
           ]
         }
       ]

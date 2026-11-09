@@ -10044,6 +10044,435 @@
           }
         }
       }
+    },
+    "/management/panels": {
+      "get": {
+        "summary": "Lista os painéis",
+        "description": "Os meus (não arquivados) e os compartilhados por outras pessoas.",
+        "tags": ["Dashboard Geral › Painéis salvos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Painéis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Cria um painel",
+        "description": "O painel nasce privado e vazio.\n\n**Campos obrigatórios:** `nome`.\n\n**Campos opcionais:** `descricao`.",
+        "tags": ["Dashboard Geral › Painéis salvos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["nome"],
+                "properties": {
+                  "nome": {
+                    "type": "string"
+                  },
+                  "descricao": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Criado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dado inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/management/panels/card-types": {
+      "get": {
+        "summary": "As métricas que viram cartão",
+        "description": "As métricas do catálogo que o painel aceita.",
+        "tags": ["Dashboard Geral › Painéis salvos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tipos de cartão",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/management/panels/{id}": {
+      "get": {
+        "summary": "Um painel",
+        "description": "Com os cartões e se a pessoa pode editar. Painel privado de outra pessoa responde 404.",
+        "tags": ["Dashboard Geral › Painéis salvos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do painel"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Painel",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Painel não encontrado (PAINEL_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Salva o painel",
+        "description": "Merge parcial; `cartoes`, quando vem, substitui a lista. Cada cartão é uma métrica do catálogo com os parâmetros dela. Só o dono.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `nome`, `descricao`, `visibilidade`, `cartoes`.",
+        "tags": ["Dashboard Geral › Painéis salvos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do painel"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": {
+                    "type": "string"
+                  },
+                  "descricao": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "visibilidade": {
+                    "type": "string",
+                    "enum": ["privado", "compartilhado"]
+                  },
+                  "cartoes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "metrica": {
+                          "type": "string"
+                        },
+                        "parametros": {
+                          "type": "object"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Salvo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Cartão inválido (CARTAO_INVALIDO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Painel de outra pessoa (PAINEL_DE_OUTRA_PESSOA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Painel não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Painel arquivado (PAINEL_ARQUIVADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/management/panels/{id}/archive": {
+      "post": {
+        "summary": "Arquiva o painel",
+        "description": "O link deixa de abrir para os outros. Só o dono.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Dashboard Geral › Painéis salvos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do painel"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Arquivado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Painel de outra pessoa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Painel não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/management/panels/{id}/duplicate": {
+      "post": {
+        "summary": "Duplica para mim",
+        "description": "Cria um painel privado da pessoa com os mesmos cartões.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Dashboard Geral › Painéis salvos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do painel"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Duplicado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Painel não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "tags": [
@@ -10094,6 +10523,10 @@
     {
       "name": "Cadastro › Índices, curvas e calendários",
       "description": "As séries do BCB (CDI, Selic diária e meta, IPCA, IGP-M, INCC, dólar e euro PTAX), o Focus guardado por data da pesquisa e a ETTJ da ANBIMA (pacote dashboard-geral, fase B). Só recebe acréscimos: a revisão da fonte vira aviso na coleta."
+    },
+    {
+      "name": "Dashboard Geral › Painéis salvos",
+      "description": "Painéis da pessoa, montados com métricas do catálogo (pacote dashboard-geral, fase C). O compartilhado abre por link para quem está logado, só leitura; só o dono edita. Não se apaga: arquiva."
     }
   ]
 }

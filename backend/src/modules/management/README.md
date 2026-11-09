@@ -11,6 +11,7 @@ Módulos previstos (ADR 0006). Cada um nasce pelo protocolo de migração (`docs
 | `permissions`     | Papéis (HighSDK)                                         | Gestão › Usuários e acessos (já existe) |
 | `methodologies`   | Versões de metodologia com aprovação                     | Gestão › Metodologias                   |
 | `metrics-catalog` | Catálogo de métricas (ADR 0008)                          | Gestão › Catálogo de métricas           |
+| `panels`          | Painéis salvos, montados com métricas do catálogo        | Dashboard Geral › Painéis salvos        |
 | `reports`         | Modelos e agendamentos de relatórios                     | Gestão › Relatórios                     |
 | `audit`           | Trilha de ações e acessos                                | Gestão › Auditoria                      |
 | `settings`        | Calendários, SLAs, notificações, integrações             | Gestão › Configurações                  |
@@ -89,3 +90,17 @@ A tela é Gestão › Catálogo de métricas (`/gestao/metricas`), e a API é
 - **Primeiras métricas:** nasceu com os números do Dashboard Geral (pacote
   `dashboard-geral`).
 - **Ainda não:** a edição com aprovação vem com Gestão › Metodologias.
+
+## Painéis salvos (`panels`; pacote dashboard-geral, fase C)
+
+A tela é Dashboard Geral › Painéis salvos (`/inicio/paineis`, e cada painel em
+`/inicio/paineis/:id`). A API é `/management/panels`.
+
+- **O que é:** o painel é da pessoa, com uma lista ordenada de cartões.
+- **Cartão:** uma métrica do catálogo (`utils/cards.ts`, `CARD_PARAMS`), com os parâmetros
+  dela: a gestora, a comparação, a série, o período ou o indicador.
+- **Números:** o painel não cria número. A tela lê cada cartão do módulo que o calcula.
+- **Compartilhar** (decisão do usuário de 09/11/2026): o dono marca o painel como
+  compartilhado. Quem tem o link e está logado vê, só para leitura, e pode duplicar para si.
+- **Quem edita:** só o dono edita, compartilha e arquiva. Não há capacidade.
+- **Arquivar:** o painel não se apaga, arquiva; o link deixa de abrir para os outros.

@@ -465,3 +465,20 @@ Ainda não feito:
 - calendário macro, sem fonte definida;
 - a tela Cadastro › Índices, curvas e calendários (nova série, corrigir ponto);
 - feriados por praça.
+
+## Fase C: Painéis salvos (09/11/2026)
+
+O sistema anterior não tinha painel configurável nem catálogo (seção "Painéis salvos e
+catálogo"): não há regra a portar. Decisões do usuário: migration `management_panels`
+aprovada e o painel compartilhado abre para qualquer pessoa logada que tenha o link, só para
+leitura.
+
+- **Cartões:** cada um é uma métrica do catálogo. São 12 tipos: os números da Visão da
+  gestora, do Dia da operação e do Mercado.
+- **Números:** a tela busca cada cartão no contrato público do módulo dono. O painel não
+  recalcula nada.
+- **Teste no navegador:**
+  - um painel com AUM bruto, variação do AUM de uma gestora, IPCA de 12 meses e Focus do IPCA
+    foi criado, salvo, compartilhado e arquivado;
+  - não foi possível testar a visão de outra pessoa (só há um usuário no ambiente local); as
+    regras estão nos testes.

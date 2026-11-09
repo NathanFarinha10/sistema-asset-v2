@@ -46,6 +46,7 @@ model User {
   queueEvents        QueueItemEvent[]
   orgMemberships     OrgMembership[]
   committeeVotes     CommitteeVote[]
+  dashboardPanels    DashboardPanel[]
 
   @@index([statusId])
 }
@@ -1522,4 +1523,46 @@ model MarketCollection {
 
   @@index([startedAt])
   @@map("market_collections")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Dashboard Geral › Painéis salvos (`management/panels`; pacote dashboard-geral, fase C). O
+// painel é da pessoa, montado com métricas do catálogo (ADR 0008), e se compartilha por link
+// com quem está logado (só leitura). Não se apaga: arquiva.
+// ─────────────────────────────────────────────────────────────────────────────
+
+model DashboardPanel {
+  id           String    @id @default(uuid())
+  name         String
+  description  String?
+  ownerId      String    @map("owner_id")
+  owner        User      @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  /// `privado` ou `compartilhado` (quem tem o link e está logado vê).
+  visibility   String    @default("privado")
+  /// O painel duplicado de outro, quando é cópia.
+  copiedFromId String?   @map("copied_from_id")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  archivedAt   DateTime? @map("archived_at")
+
+  cards DashboardPanelCard[]
+
+  @@index([ownerId, archivedAt])
+  @@index([visibility, archivedAt])
+  @@map("dashboard_panels")
+}
+
+/// Um cartão do painel: uma métrica do catálogo, com os parâmetros e a ordem.
+model DashboardPanelCard {
+  id       String         @id @default(uuid())
+  panelId  String         @map("panel_id")
+  panel    DashboardPanel @relation(fields: [panelId], references: [id], onDelete: Cascade)
+  /// O id da métrica em `shared/domain/metrics.ts`.
+  metricId String         @map("metric_id")
+  /// Os parâmetros do cartão (a gestora, a série, o indicador), validados por tipo.
+  params   Json
+  position Int
+
+  @@index([panelId, position])
+  @@map("dashboard_panel_cards")
 }

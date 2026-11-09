@@ -3,3 +3,5 @@ export { FundPage } from './components/FundPage';
 export { HouseOverview } from './components/HouseOverview';
 export { isFundTab } from './utils/fundView';
 export type { FundTab } from './utils/fundView';
+export { getHouse } from './services/funds.service';
+export type { HouseOverview as HouseData } from './schemas/house.schemas';
