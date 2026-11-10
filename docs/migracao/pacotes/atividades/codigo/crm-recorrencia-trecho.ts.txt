@@ -1,0 +1,58 @@
+﻿// lib/crm-actions.ts, linhas 578-634 (recorrência do CRM; note cancelRecurrence SEM assertCapability)
+// ============ RECORRÊNCIA ============
+
+/** Regenera ocorrências futuras pendentes de uma tarefa mãe recorrente. */
+export async function syncRecurrenceOccurrences(parentId: string) {
+  await assertCapability("manage_crm");
+  const parent = await prisma.crmTask.findUniqueOrThrow({ where: { id: parentId } });
+  if (!parent.recurrenceType || !parent.recurrenceConfig || !parent.dueDate) return;
+
+  const now = new Date();
+  await prisma.crmTask.deleteMany({
+    where: { recurrenceParentId: parentId, status: { not: "concluida" }, dueDate: { gte: now } },
+  });
+
+  const dates = generateRecurrenceDates(parent.dueDate.toISOString(), {
+    ...(parent.recurrenceConfig as unknown as RecurrenceConfig),
+    endDate: parent.recurrenceEndDate ? parent.recurrenceEndDate.toISOString() : null,
+  });
+  if (dates.length === 0) return;
+
+  const existing = await prisma.crmTask.findMany({
+    where: { recurrenceParentId: parentId },
+    select: { dueDate: true },
+  });
+  const existingSet = new Set(existing.map((r) => (r.dueDate ? r.dueDate.toISOString() : "")));
+
+  const userId = await currentUserId();
+  const rows = dates
+    .filter((d) => !existingSet.has(d))
+    .map((d) => ({
+      title: parent.title,
+      description: parent.description,
+      dueDate: new Date(d),
+      status: "pendente" as TaskStatus,
+      priority: parent.priority,
+      area: parent.area,
+      assignedTo: parent.assignedTo,
+      companyId: parent.companyId,
+      contactId: parent.contactId,
+      columnId: parent.columnId,
+      recurrenceParentId: parentId,
+      createdBy: userId,
+    }));
+  if (rows.length === 0) return;
+  await prisma.crmTask.createMany({ data: rows });
+}
+
+export async function cancelRecurrence(parentId: string) {
+  const now = new Date();
+  await prisma.crmTask.deleteMany({
+    where: { recurrenceParentId: parentId, status: { not: "concluida" }, dueDate: { gte: now } },
+  });
+  await prisma.crmTask.update({
+    where: { id: parentId },
+    data: { recurrenceType: null, recurrenceConfig: Prisma.DbNull, recurrenceEndDate: null },
+  });
+}
+

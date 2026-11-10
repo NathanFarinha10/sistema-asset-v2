@@ -1,0 +1,94 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import {
+  agruparPorSecao,
+  chaveDeTopico,
+  obrigacoesSugeridas,
+  statusVigencia,
+  sugestoesPendentes,
+} from "@/lib/governanca-helpers";
+import { fundDocumentSchema, grupoDoTipo, isContrato } from "@/lib/governanca-types";
+
+describe("vigência de contrato", () => {
+  test("sem data de fim é prazo indeterminado", () => {
+    assert.deepEqual(statusVigencia(null, "2026-10-14"), { status: "sem_prazo", dias: null });
+  });
+
+  test("o dia do vencimento ainda é vigente, e entra na janela", () => {
+    assert.deepEqual(statusVigencia("2026-10-14", "2026-10-14"), { status: "a_vencer", dias: 0 });
+  });
+
+  test("vence dentro da janela de 60 dias: a vencer", () => {
+    assert.equal(statusVigencia("2026-12-13", "2026-10-14").status, "a_vencer");
+    assert.equal(statusVigencia("2026-12-14", "2026-10-14").status, "vigente");
+  });
+
+  test("venceu ontem: vencido, com dias negativos", () => {
+    assert.deepEqual(statusVigencia("2026-10-13", "2026-10-14"), { status: "vencido", dias: -1 });
+  });
+});
+
+describe("temas do regulamento", () => {
+  test("tópico casa sem acento, caixa ou pontuação", () => {
+    assert.equal(chaveDeTopico("Quórum para alteração do regulamento"), chaveDeTopico("quorum para alteracao do regulamento."));
+  });
+
+  test("FIDC recebe subordinação; FII não", () => {
+    const fidc = sugestoesPendentes("FIDC", []).map((s) => s.topico);
+    const fii = sugestoesPendentes("FII", []).map((s) => s.topico);
+    assert.ok(fidc.includes("Índice de subordinação mínima"));
+    assert.ok(!fii.includes("Índice de subordinação mínima"));
+    assert.ok(fii.includes("Política de distribuição de rendimentos"));
+  });
+
+  test("tema já preenchido sai da lista, mesmo escrito diferente", () => {
+    const pend = sugestoesPendentes("FIDC", [{ secao: "subordinacao", topico: "indice de subordinacao minima" }]);
+    assert.ok(!pend.some((s) => s.topico === "Índice de subordinação mínima"));
+  });
+
+  test("o mesmo tópico em outra seção não conta como preenchido", () => {
+    const pend = sugestoesPendentes("FIDC", [{ secao: "outros", topico: "Índice de subordinação mínima" }]);
+    assert.ok(pend.some((s) => s.topico === "Índice de subordinação mínima"));
+  });
+
+  test("agrupa na ordem fixa das seções e ordena por posição dentro delas", () => {
+    const g = agruparPorSecao([
+      { secao: "assembleia", posicao: 2, topico: "B" },
+      { secao: "politica", posicao: 0, topico: "P" },
+      { secao: "assembleia", posicao: 1, topico: "A" },
+    ]);
+    assert.deepEqual(g.map((x) => x.secao), ["politica", "assembleia"]);
+    assert.deepEqual(g[1].itens.map((i) => i.topico), ["A", "B"]);
+  });
+});
+
+describe("obrigações sugeridas", () => {
+  test("filtra pelo tipo do fundo e tira o que já está na agenda", () => {
+    const fii = obrigacoesSugeridas("FII", [{ title: "Auditoria das demonstrações financeiras" }]).map((o) => o.titulo);
+    assert.ok(!fii.includes("Auditoria das demonstrações financeiras"));
+    assert.ok(fii.includes("Distribuição de rendimentos"));
+    assert.ok(!fii.includes("Renovação do rating"));
+  });
+});
+
+describe("documento do fundo", () => {
+  const base = { fund_cnpj: "41778415000178", tipo: "contrato_custodia" as const, titulo: "Custódia", data_ref: "2026-01-02" };
+
+  test("o grupo sai do tipo", () => {
+    assert.equal(grupoDoTipo("fato_relevante"), "comunicado");
+    assert.equal(grupoDoTipo("contrato_gestao"), "gestao");
+    assert.ok(isContrato("contrato_gestao"));
+    assert.ok(!isContrato("regulamento"));
+  });
+
+  test("fim de vigência antes do início é recusado", () => {
+    const r = fundDocumentSchema.safeParse({ ...base, vigencia_inicio: "2026-05-01", vigencia_fim: "2026-04-30" });
+    assert.equal(r.success, false);
+  });
+
+  test("HTML anexado é recusado; PDF passa", () => {
+    const arquivo = (data: string) => ({ nome: "x", data, tamanho: 10 });
+    assert.equal(fundDocumentSchema.safeParse({ ...base, arquivo: arquivo("data:text/html;base64,PGgxPg==") }).success, false);
+    assert.equal(fundDocumentSchema.safeParse({ ...base, arquivo: arquivo("data:application/pdf;base64,JVBERi0=") }).success, true);
+  });
+});

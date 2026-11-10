@@ -1,0 +1,118 @@
+/**
+ * Exporta o que existe hoje para a seção Atividades da plataforma nova (pacote
+ * de migração "Atividades": Agenda, Aprovações, Solicitações e Minhas tarefas).
+ * SÓ LEITURA.
+ *
+ *   npx tsx --env-file=.env scripts/exportar-atividades-plataforma.ts <pasta>
+ *
+ * Gera `atividades.json` com:
+ *   - agenda: obrigações (fund_events), documentos e comunicados (fund_documents,
+ *     sem o arquivo), destaques do regulamento, e as outras "datas" que o sistema
+ *     guarda fora da agenda (resgates programados, marcos de CCI, eventos de imóvel);
+ *   - tarefas: tasks e o CRM (crm_tasks, atividades de estruturação), com contagem;
+ *   - segundo_olho: as trilhas das ações que hoje NÃO pedem segunda pessoa —
+ *     correção de PU/taxa, sincronização no PL, validação de carteira, eventos de
+ *     cota, versões da metodologia de CCI, exceções da esteira;
+ *   - capacidades: quem pode cada uma dessas ações (PERMISSIONS).
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { prisma } from "@/lib/prisma";
+import { PERMISSIONS } from "@/lib/usuarios-types";
+
+const dia = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
+const dec = (v: { toString(): string } | null | undefined) => (v == null ? null : v.toString());
+const q = <T = Record<string, unknown>>(sql: string) => prisma.$queryRawUnsafe<T[]>(sql);
+const json = (v: unknown) => JSON.stringify(v, (_, x) => (typeof x === "bigint" ? Number(x) : x), 2);
+
+async function main() {
+  const [pasta] = process.argv.slice(2);
+  if (!pasta) throw new Error("Informe a pasta de saída.");
+  mkdirSync(pasta, { recursive: true });
+
+  const [eventos, documentos, regulamento, tasks, auditoria, overrides, validadas, eventosCota, metodologia] = await Promise.all([
+    prisma.fundEvent.findMany({ orderBy: { eventDate: "asc" } }),
+    prisma.fundDocument.findMany({
+      select: { id: true, fundCnpj: true, classKey: true, grupo: true, tipo: true, titulo: true, dataRef: true, contraparte: true, vigenciaInicio: true, vigenciaFim: true, protocolo: true, eventId: true, arquivoNome: true, arquivoTamanho: true, createdAt: true },
+    }),
+    prisma.fundRegulationItem.findMany(),
+    prisma.task.findMany({ select: { id: true, title: true, category: true, status: true, priority: true, dueDate: true, area: true, assigneeId: true, operationId: true, etapa: true, recurrenceUnit: true, recurrenceInterval: true, createdAt: true } }),
+    prisma.auditLog.findMany({
+      where: { action: { in: ["snapshot_validation", "position_override", "esteira_excecao", "esteira_excecao_desfeita", "real_estate_event", "fund_document_create", "fund_document_update", "fund_document_delete", "fund_regulation_create", "fund_regulation_update", "fund_regulation_delete", "fund_event_delete", "task_claim", "task_release", "task_delete", "fund_quota_event", "cci_metodologia"] } },
+      orderBy: { createdAt: "asc" },
+      select: { action: true, entity: true, userName: true, detail: true, createdAt: true },
+    }),
+    prisma.positionOverrideHistory.findMany({ orderBy: { changedAt: "asc" } }),
+    prisma.portfolioSnapshot.findMany({ where: { validated: true }, select: { fundCnpj: true, classKey: true, positionDate: true, origin: true, validatedBy: true, validatedAt: true } }),
+    q(`select fund_cnpj, kind, source, count(*)::int n, min(date)::text de, max(date)::text ate, sum(amount)::text total from fund_quota_events group by 1,2,3 order by 1,2`),
+    q(`select id::text, nome, ativa, criado_nome, created_at::text, origem_id::text from cci_configuracoes order by created_at`),
+  ]);
+
+  const contagens = await q(`select
+    (select count(*) from fund_events) fund_events,
+    (select count(*) from fund_documents) fund_documents,
+    (select count(*) from fund_regulation_items) fund_regulation_items,
+    (select count(*) from tasks) tasks,
+    (select count(*) from crm_tasks) crm_tasks,
+    (select count(*) from crm_task_columns) crm_task_columns,
+    (select count(*) from crm_task_stage_history) crm_task_stage_history,
+    (select count(*) from crm_fund_activities) crm_fund_activities,
+    (select count(*) from crm_fund_subtasks) crm_fund_subtasks,
+    (select count(*) from crm_companies) crm_companies,
+    (select count(*) from crm_contacts) crm_contacts,
+    (select count(*) from fund_redemptions) fund_redemptions,
+    (select count(*) from cci_status_hist) cci_status_hist,
+    (select count(*) from real_estate_unit_events) real_estate_unit_events,
+    (select count(*) from research_events) research_events,
+    (select count(*) from committee_minutes) committee_minutes,
+    (select count(*) from trade_operations) trade_operations,
+    (select count(*) from esteira_vinculos) esteira_vinculos,
+    (select count(*) from position_overrides) position_overrides,
+    (select count(*) from portfolio_snapshots) portfolio_snapshots,
+    (select count(*) from portfolio_snapshots where validated) portfolio_snapshots_validadas,
+    (select count(*) from users) users`);
+
+  const caps = ["validate_portfolio", "edit_fund_info", "import_portfolio", "delete_portfolio", "manage_fund_governance", "manage_events", "manage_tasks", "manage_committee", "manage_compliance", "esteira_solicitar", "esteira_aprovar", "esteira_executar"] as const;
+  const capacidades = Object.fromEntries(
+    caps.map((c) => [c, ["admin", ...((PERMISSIONS as Record<string, readonly string[]>)[c] ?? [])]]),
+  );
+  // Capacidades do CCI e do CRM ficam fora de PERMISSIONS em alguns ambientes; registra se existirem.
+  for (const c of ["edit_cci_metodologia", "manage_cci", "manage_crm"]) {
+    const papeis = (PERMISSIONS as Record<string, readonly string[] | undefined>)[c];
+    if (papeis) capacidades[c] = ["admin", ...papeis];
+  }
+
+  const saida = {
+    formato: "sistema-asset.atividades", versao: 1, gerado_em: new Date().toISOString(),
+    contagens: contagens[0],
+    agenda: {
+      obrigacoes: eventos.map((e) => ({
+        id: e.id, fundo_cnpj: e.fundCnpj, fundo: e.fundName, titulo: e.title, categoria: e.category, data: dia(e.eventDate),
+        situacao: e.status, recorrencia: e.recurrenceUnit === "none" ? null : { unidade: e.recurrenceUnit, intervalo: e.recurrenceInterval },
+        notas: e.notes, criada_em: e.createdAt.toISOString(),
+      })),
+      documentos: documentos.map((d) => ({
+        id: d.id, fundo_cnpj: d.fundCnpj, classe: d.classKey || null, grupo: d.grupo, tipo: d.tipo, titulo: d.titulo, data_ref: dia(d.dataRef),
+        contraparte: d.contraparte, vigencia: { inicio: dia(d.vigenciaInicio), fim: dia(d.vigenciaFim) }, protocolo: d.protocolo,
+        obrigacao_id: d.eventId, arquivo: d.arquivoNome ? { nome: d.arquivoNome, bytes: d.arquivoTamanho } : null,
+      })),
+      regulamento: regulamento.map((r) => ({ fundo_cnpj: r.fundCnpj, classe: r.classKey || null, secao: r.secao, topico: r.topico, referencia: r.referencia, destaque: r.destaque, documento_id: r.documentId })),
+    },
+    tarefas: tasks.map((t) => ({
+      id: t.id, titulo: t.title, categoria: t.category, situacao: t.status, prioridade: t.priority, prazo: dia(t.dueDate), area: t.area,
+      com_responsavel: !!t.assigneeId, da_esteira: !!t.operationId, etapa: t.etapa,
+      recorrencia: t.recurrenceUnit === "none" ? null : { unidade: t.recurrenceUnit, intervalo: t.recurrenceInterval }, criada_em: t.createdAt.toISOString(),
+    })),
+    segundo_olho: {
+      correcoes_de_preco: overrides.map((h) => ({ fundo_cnpj: h.fundCnpj, ativo: h.assetKey, campo: h.field, antes: dec(h.oldValue), depois: dec(h.newValue), por: h.changedName, em: h.changedAt.toISOString() })),
+      carteiras_validadas: validadas.map((s) => ({ fundo_cnpj: s.fundCnpj, classe: s.classKey, data: dia(s.positionDate), origem: s.origin, validada_em: s.validatedAt?.toISOString() ?? null, por_id: s.validatedBy })),
+      eventos_de_cota: eventosCota,
+      metodologia_cci: metodologia,
+      trilha: auditoria.map((a) => ({ em: a.createdAt.toISOString(), acao: a.action, entidade: a.entity, por: a.userName, detalhe: a.detail })),
+    },
+    capacidades,
+  };
+  writeFileSync(join(pasta, "atividades.json"), json(saida));
+  console.log(json(saida.contagens));
+}
+main().finally(() => prisma.$disconnect());

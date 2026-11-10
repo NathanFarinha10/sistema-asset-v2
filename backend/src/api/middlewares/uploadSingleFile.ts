@@ -5,12 +5,13 @@ import { AppError } from '@shared/errors';
 
 /**
  * Recebe um arquivo só, em memória (`multipart/form-data`, campo `field`). O arquivo fica em
- * `req.file`; quem guarda o bruto é o service (ADR 0007). Falta de arquivo, extensão fora da
- * lista e tamanho acima do limite viram `AppError` com código estável.
+ * `req.file`; quem guarda o bruto é o service (ADR 0007). Falta de arquivo (salvo com
+ * `optional`), extensão fora da lista e tamanho acima do limite viram `AppError` com código
+ * estável.
  */
 export function uploadSingleFile(
   field: string,
-  options: { maxBytes: number; extensions: string[] },
+  options: { maxBytes: number; extensions: string[]; optional?: boolean },
 ): RequestHandler {
   const upload = multer({
     storage: multer.memoryStorage(),
@@ -35,6 +36,10 @@ export function uploadSingleFile(
       }
       if (error) {
         next(error);
+        return;
+      }
+      if (!req.file && options.optional) {
+        next();
         return;
       }
       if (!req.file) {

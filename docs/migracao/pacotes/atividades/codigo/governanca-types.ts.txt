@@ -1,0 +1,318 @@
+/**
+ * Governança do fundo: o que foi divulgado ao mercado, os documentos que
+ * sustentam a gestão e o que o regulamento diz de importante.
+ *
+ * Tipos, rótulos, schemas e os modelos que a tela sugere. Sem "use server".
+ */
+
+import { z } from "zod";
+import { zCnpj, zIsoDate, zText, zTextOpt, zUuid } from "@/lib/validation";
+import type { FundEventCategory, FundProfile, RecurrenceUnit } from "@/lib/carteiras-types";
+
+// ----------------------------- documentos -----------------------------
+
+export const DOC_GRUPOS = ["comunicado", "gestao"] as const;
+export type DocGrupo = (typeof DOC_GRUPOS)[number];
+
+export const COMUNICADO_TIPOS = [
+  "fato_relevante",
+  "comunicado_mercado",
+  "convocacao",
+  "ata_assembleia",
+  "aviso_cotistas",
+  "informe",
+  "outro_comunicado",
+] as const;
+
+export const GESTAO_TIPOS = [
+  "regulamento",
+  "contrato_administracao",
+  "contrato_gestao",
+  "contrato_custodia",
+  "contrato_escrituracao",
+  "contrato_distribuicao",
+  "contrato_consultoria",
+  "contrato_outro",
+  "politica",
+  "parecer_auditoria",
+  "laudo",
+  "outro_documento",
+] as const;
+
+export type ComunicadoTipo = (typeof COMUNICADO_TIPOS)[number];
+export type GestaoTipo = (typeof GESTAO_TIPOS)[number];
+export type DocTipoFundo = ComunicadoTipo | GestaoTipo;
+
+export const DOC_TIPOS_POR_GRUPO: Record<DocGrupo, readonly DocTipoFundo[]> = {
+  comunicado: COMUNICADO_TIPOS,
+  gestao: GESTAO_TIPOS,
+};
+
+export const DOC_TIPO_FUNDO_LABELS: Record<DocTipoFundo, string> = {
+  fato_relevante: "Fato relevante",
+  comunicado_mercado: "Comunicado ao mercado",
+  convocacao: "Convocação de assembleia",
+  ata_assembleia: "Ata de assembleia",
+  aviso_cotistas: "Aviso aos cotistas",
+  informe: "Informe periódico",
+  outro_comunicado: "Outro comunicado",
+  regulamento: "Regulamento",
+  contrato_administracao: "Contrato de administração",
+  contrato_gestao: "Contrato de gestão",
+  contrato_custodia: "Contrato de custódia",
+  contrato_escrituracao: "Contrato de escrituração",
+  contrato_distribuicao: "Contrato de distribuição",
+  contrato_consultoria: "Contrato de consultoria",
+  contrato_outro: "Outro contrato",
+  politica: "Política / manual",
+  parecer_auditoria: "Parecer de auditoria",
+  laudo: "Laudo de avaliação",
+  outro_documento: "Outro documento",
+};
+
+export const DOC_GRUPO_LABELS: Record<DocGrupo, string> = {
+  comunicado: "Comunicados",
+  gestao: "Documentos",
+};
+
+/** Contrato tem prestador e vigência; o resto não. */
+export function isContrato(tipo: DocTipoFundo): boolean {
+  return tipo.startsWith("contrato_");
+}
+
+export function grupoDoTipo(tipo: DocTipoFundo): DocGrupo {
+  return (COMUNICADO_TIPOS as readonly string[]).includes(tipo) ? "comunicado" : "gestao";
+}
+
+/** Linha da listagem — sem o arquivo, que vem sob demanda. */
+export interface FundDocumentRow {
+  id: string;
+  fund_cnpj: string;
+  class_key: string;
+  grupo: DocGrupo;
+  tipo: DocTipoFundo;
+  titulo: string;
+  data_ref: string;
+  resumo: string | null;
+  contraparte: string | null;
+  vigencia_inicio: string | null;
+  vigencia_fim: string | null;
+  protocolo: string | null;
+  event_id: string | null;
+  event_title: string | null;
+  arquivo_nome: string | null;
+  arquivo_tamanho: number | null;
+  created_at: string;
+}
+
+/**
+ * O que pode ser anexado. Só PDF, imagem e Office: o valor vira `href` de
+ * download, e HTML ou SVG anexado executaria script no domínio da aplicação.
+ */
+export const ARQUIVO_DATA_URL =
+  /^data:(application\/pdf|image\/(png|jpe?g|webp)|application\/vnd\.openxmlformats-officedocument\.[a-z.]+|application\/msword|application\/vnd\.ms-excel);base64,[A-Za-z0-9+/=]+$/;
+
+export const ARQUIVO_MAX_BYTES = 10 * 1024 * 1024;
+
+const zTipo = z.enum([...COMUNICADO_TIPOS, ...GESTAO_TIPOS] as [DocTipoFundo, ...DocTipoFundo[]]);
+const zDataOpt = zIsoDate.nullish().transform((v) => v ?? null);
+
+export const fundDocumentSchema = z
+  .object({
+    id: zUuid.nullish().transform((v) => v ?? null),
+    fund_cnpj: zCnpj,
+    class_key: z.string().trim().max(60).default(""),
+    tipo: zTipo,
+    titulo: zText(200),
+    data_ref: zIsoDate,
+    resumo: zTextOpt(4000),
+    contraparte: zTextOpt(200),
+    vigencia_inicio: zDataOpt,
+    vigencia_fim: zDataOpt,
+    protocolo: zTextOpt(100),
+    event_id: zUuid.nullish().transform((v) => v ?? null),
+    /** Só quando há arquivo novo; ausente mantém o que já está gravado. */
+    arquivo: z
+      .object({
+        nome: zText(200),
+        data: z.string().regex(ARQUIVO_DATA_URL, "formato não aceito: anexe PDF, imagem ou documento do Office"),
+        tamanho: z.number().int().min(0).max(ARQUIVO_MAX_BYTES, `arquivo acima de ${ARQUIVO_MAX_BYTES / (1024 * 1024)} MB`),
+      })
+      .nullish()
+      .transform((v) => v ?? null),
+  })
+  .refine((d) => !d.vigencia_inicio || !d.vigencia_fim || d.vigencia_fim >= d.vigencia_inicio, {
+    message: "o fim da vigência é anterior ao início",
+    path: ["vigencia_fim"],
+  });
+
+export type FundDocumentInput = z.input<typeof fundDocumentSchema>;
+
+/** Situação de um contrato pela data de fim da vigência. */
+export type VigenciaStatus = "vigente" | "a_vencer" | "vencido" | "sem_prazo";
+
+export const VIGENCIA_LABELS: Record<VigenciaStatus, string> = {
+  vigente: "Vigente",
+  a_vencer: "A vencer",
+  vencido: "Vencido",
+  sem_prazo: "Prazo indeterminado",
+};
+
+/** Contrato que vence (ou venceu) na janela — para o dashboard Operacional. */
+export interface ContratoAVencerRow {
+  id: string;
+  fund_cnpj: string;
+  fund_name: string;
+  tipo: DocTipoFundo;
+  titulo: string;
+  contraparte: string | null;
+  vigencia_fim: string;
+  dias: number;
+  status: VigenciaStatus;
+}
+
+// ----------------------------- regulamento -----------------------------
+
+export const REG_SECOES = [
+  "politica",
+  "limites",
+  "vedacoes",
+  "assembleia",
+  "prazo",
+  "amortizacao",
+  "subordinacao",
+  "eventos_avaliacao",
+  "liquidez",
+  "taxas",
+  "outros",
+] as const;
+export type RegSecao = (typeof REG_SECOES)[number];
+
+export const REG_SECAO_LABELS: Record<RegSecao, string> = {
+  politica: "Política de investimento",
+  limites: "Limites de concentração",
+  vedacoes: "Vedações",
+  assembleia: "Assembleia e quóruns",
+  prazo: "Prazo e duração",
+  amortizacao: "Amortização e distribuição",
+  subordinacao: "Subordinação e classes",
+  eventos_avaliacao: "Eventos de avaliação e liquidação",
+  liquidez: "Liquidez e resgate",
+  taxas: "Taxas e encargos",
+  outros: "Outros",
+};
+
+export interface RegulationItemRow {
+  id: string;
+  fund_cnpj: string;
+  class_key: string;
+  secao: RegSecao;
+  topico: string;
+  conteudo: string;
+  referencia: string | null;
+  destaque: boolean;
+  posicao: number;
+  document_id: string | null;
+  /** Título e data da versão do regulamento de onde o destaque saiu. */
+  document_label: string | null;
+  updated_at: string;
+}
+
+export const regulationItemSchema = z.object({
+  id: zUuid.nullish().transform((v) => v ?? null),
+  fund_cnpj: zCnpj,
+  class_key: z.string().trim().max(60).default(""),
+  secao: z.enum(REG_SECOES),
+  topico: zText(200),
+  conteudo: zText(8000),
+  referencia: zTextOpt(120),
+  destaque: z.boolean().default(false),
+  posicao: z.number().int().min(0).max(10_000).default(0),
+  document_id: zUuid.nullish().transform((v) => v ?? null),
+});
+
+export type RegulationItemInput = z.input<typeof regulationItemSchema>;
+
+/**
+ * Temas que todo regulamento do tipo responde. A tela os oferece como
+ * "ainda não preenchido" — não são campos obrigatórios: regulamento que não
+ * trata do tema é informação também, e quem decide é o analista.
+ */
+export interface SugestaoRegulamento {
+  secao: RegSecao;
+  topico: string;
+  dica: string;
+  /** Ausente = vale para todo tipo de fundo. */
+  perfis?: FundProfile[];
+}
+
+export const SUGESTOES_REGULAMENTO: SugestaoRegulamento[] = [
+  { secao: "politica", topico: "Objetivo e política de investimento", dica: "O que o fundo compra e com que objetivo de retorno." },
+  { secao: "politica", topico: "Alocação mínima no ativo-alvo", dica: "Ex.: mínimo de 67% em direitos creditórios." , perfis: ["FIDC", "FII"] },
+  { secao: "limites", topico: "Concentração por emissor / devedor", dica: "Limite por cedente, sacado, emissor ou devedor." },
+  { secao: "limites", topico: "Concentração por modalidade de ativo", dica: "Limites por tipo de ativo ou setor." },
+  { secao: "vedacoes", topico: "Operações vedadas", dica: "Derivativos, alavancagem, operações com partes relacionadas…" },
+  { secao: "vedacoes", topico: "Conflito de interesses e partes relacionadas", dica: "O que exige aprovação em assembleia." },
+  { secao: "assembleia", topico: "Prazo e forma de convocação", dica: "Antecedência e meio (e-mail, site, CVM)." },
+  { secao: "assembleia", topico: "Quórum geral de deliberação", dica: "Maioria simples dos presentes, salvo exceções." },
+  { secao: "assembleia", topico: "Quórum para alteração do regulamento", dica: "Matérias que exigem quórum qualificado." },
+  { secao: "assembleia", topico: "Quórum para substituição do gestor ou administrador", dica: "Destituição, renúncia e substituição." },
+  { secao: "assembleia", topico: "Quórum para liquidação ou incorporação", dica: "Fusão, cisão, incorporação e liquidação." },
+  { secao: "prazo", topico: "Prazo de duração", dica: "Indeterminado ou data de término." },
+  { secao: "prazo", topico: "Período de investimento / desinvestimento", dica: "Quando o fundo pode comprar e quando passa a só vender.", perfis: ["FIDC", "FII"] },
+  { secao: "amortizacao", topico: "Política de distribuição de rendimentos", dica: "Mínimo de 95% do resultado semestral (FII).", perfis: ["FII"] },
+  { secao: "amortizacao", topico: "Cronograma ou regra de amortização", dica: "Amortização programada ou a critério do gestor.", perfis: ["FIDC", "FII"] },
+  { secao: "subordinacao", topico: "Índice de subordinação mínima", dica: "Razão mínima de subordinação entre as classes.", perfis: ["FIDC"] },
+  { secao: "subordinacao", topico: "Ordem de prioridade (cascata) de pagamentos", dica: "Sênior, mezanino e subordinada.", perfis: ["FIDC"] },
+  { secao: "eventos_avaliacao", topico: "Eventos de avaliação", dica: "Gatilhos que convocam assembleia para avaliar o fundo.", perfis: ["FIDC"] },
+  { secao: "eventos_avaliacao", topico: "Eventos de liquidação antecipada", dica: "O que leva à liquidação antecipada.", perfis: ["FIDC"] },
+  { secao: "liquidez", topico: "Regras de resgate e carência", dica: "Cotização, liquidação, carência e taxa de saída.", perfis: ["MULTIMERCADO", "OUTRO"] },
+  { secao: "liquidez", topico: "Fechamento para resgates / gates", dica: "Quando o fundo pode suspender resgates.", perfis: ["MULTIMERCADO", "OUTRO"] },
+  { secao: "taxas", topico: "Taxa de performance — regra de cálculo", dica: "Benchmark, período de apuração e marca d'água." },
+  { secao: "taxas", topico: "Encargos do fundo", dica: "Despesas que podem ser cobradas do fundo." },
+];
+
+// ----------------------------- agenda -----------------------------
+
+/**
+ * Obrigações que se repetem na vida do fundo. A tela as oferece como modelo:
+ * um clique preenche título, categoria e recorrência, e o analista põe a data.
+ */
+export interface ObrigacaoModelo {
+  titulo: string;
+  categoria: FundEventCategory;
+  unidade: RecurrenceUnit;
+  intervalo: number;
+  dica: string;
+  perfis?: FundProfile[];
+}
+
+/**
+ * Que documento comprova cada tipo de obrigação. A ata de assembleia e o informe
+ * são comunicados (foram divulgados); parecer e contrato são documentos de gestão.
+ */
+export const EVIDENCIA_POR_CATEGORIA: Record<FundEventCategory, { grupo: DocGrupo; tipo: DocTipoFundo }> = {
+  auditoria: { grupo: "gestao", tipo: "parecer_auditoria" },
+  assembleia: { grupo: "comunicado", tipo: "ata_assembleia" },
+  regulatorio: { grupo: "comunicado", tipo: "informe" },
+  analise: { grupo: "gestao", tipo: "outro_documento" },
+  contratual: { grupo: "gestao", tipo: "contrato_outro" },
+  operacional: { grupo: "gestao", tipo: "outro_documento" },
+  financeiro: { grupo: "comunicado", tipo: "aviso_cotistas" },
+  outro: { grupo: "gestao", tipo: "outro_documento" },
+};
+
+export const OBRIGACOES_MODELO: ObrigacaoModelo[] = [
+  { titulo: "Auditoria das demonstrações financeiras", categoria: "auditoria", unidade: "year", intervalo: 1, dica: "Parecer do auditor independente sobre o exercício." },
+  { titulo: "Assembleia geral ordinária — aprovação das contas", categoria: "assembleia", unidade: "year", intervalo: 1, dica: "Até 120 dias após o fim do exercício." },
+  { titulo: "Informe mensal (CVM)", categoria: "regulatorio", unidade: "month", intervalo: 1, dica: "Envio pelo administrador; conferir os números.", perfis: ["FII", "FIDC"] },
+  { titulo: "Informe trimestral (CVM)", categoria: "regulatorio", unidade: "month", intervalo: 3, dica: "Até 45 dias após o trimestre.", perfis: ["FII", "FIDC"] },
+  { titulo: "Informe anual (CVM)", categoria: "regulatorio", unidade: "year", intervalo: 1, dica: "Até 90 dias após o exercício.", perfis: ["FII"] },
+  { titulo: "Distribuição de rendimentos", categoria: "financeiro", unidade: "month", intervalo: 1, dica: "Anúncio e pagamento do rendimento mensal.", perfis: ["FII"] },
+  { titulo: "Lâmina e perfil mensal", categoria: "regulatorio", unidade: "month", intervalo: 1, dica: "Atualização da lâmina e do perfil mensal.", perfis: ["MULTIMERCADO", "OUTRO"] },
+  { titulo: "Renovação do rating", categoria: "analise", unidade: "year", intervalo: 1, dica: "Revisão anual da agência de rating.", perfis: ["FIDC"] },
+  { titulo: "Verificação do índice de subordinação", categoria: "analise", unidade: "month", intervalo: 1, dica: "Conferir a subordinação mínima do regulamento.", perfis: ["FIDC"] },
+  { titulo: "Revisão anual da carteira e dos limites", categoria: "analise", unidade: "year", intervalo: 1, dica: "Revisar política, limites e enquadramento." },
+  { titulo: "Reavaliação dos imóveis (laudo)", categoria: "analise", unidade: "year", intervalo: 1, dica: "Laudo de avaliação dos imóveis do fundo.", perfis: ["FII"] },
+  { titulo: "Renovação de contratos de prestadores", categoria: "contratual", unidade: "year", intervalo: 1, dica: "Revisar vigência e condições dos contratos." },
+];

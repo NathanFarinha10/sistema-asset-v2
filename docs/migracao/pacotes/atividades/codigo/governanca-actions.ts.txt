@@ -1,0 +1,239 @@
+"use server";
+
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { assertCapability } from "@/lib/usuarios-actions";
+import { logAudit } from "@/lib/audit";
+import { nomesDeCadastro } from "@/lib/carteiras-actions";
+import { parseOrThrow, zCnpj, zUuid } from "@/lib/validation";
+import { AppError, ERROR_CODES } from "@/lib/errors";
+import { statusVigencia } from "@/lib/governanca-helpers";
+import {
+  DOC_TIPO_FUNDO_LABELS,
+  fundDocumentSchema,
+  grupoDoTipo,
+  regulationItemSchema,
+  type ContratoAVencerRow,
+  type DocGrupo,
+  type DocTipoFundo,
+  type FundDocumentInput,
+  type FundDocumentRow,
+  type RegSecao,
+  type RegulationItemInput,
+  type RegulationItemRow,
+} from "@/lib/governanca-types";
+
+const isoDate = (d: Date | null | undefined): string | null => (d ? d.toISOString().slice(0, 10) : null);
+const dateFromIso = (s: string): Date => new Date(`${s}T00:00:00.000Z`);
+const todayIso = () => new Date().toISOString().slice(0, 10);
+
+/** Teto por fundo: muito acima do uso real, só para não virar depósito de arquivo. */
+const DOCS_MAX_POR_FUNDO = 300;
+
+// Tudo menos o arquivo: a listagem nunca o traz.
+const docSelect = {
+  id: true, fundCnpj: true, classKey: true, grupo: true, tipo: true, titulo: true, dataRef: true, resumo: true,
+  contraparte: true, vigenciaInicio: true, vigenciaFim: true, protocolo: true, eventId: true,
+  arquivoNome: true, arquivoTamanho: true, createdAt: true,
+  event: { select: { title: true } },
+} as const;
+
+/* ============================== documentos ============================== */
+
+export async function fetchFundDocuments(cnpj: string, grupo?: DocGrupo): Promise<FundDocumentRow[]> {
+  const fundCnpj = parseOrThrow(zCnpj, cnpj, "Documentos do fundo");
+  const rows = await prisma.fundDocument.findMany({
+    where: { fundCnpj, ...(grupo ? { grupo } : {}) },
+    select: docSelect,
+    orderBy: [{ dataRef: "desc" }, { createdAt: "desc" }],
+  });
+  return rows.map((d) => ({
+    id: d.id,
+    fund_cnpj: d.fundCnpj,
+    class_key: d.classKey,
+    grupo: d.grupo as DocGrupo,
+    tipo: d.tipo as DocTipoFundo,
+    titulo: d.titulo,
+    data_ref: isoDate(d.dataRef) ?? "",
+    resumo: d.resumo,
+    contraparte: d.contraparte,
+    vigencia_inicio: isoDate(d.vigenciaInicio),
+    vigencia_fim: isoDate(d.vigenciaFim),
+    protocolo: d.protocolo,
+    event_id: d.eventId,
+    event_title: d.event?.title ?? null,
+    arquivo_nome: d.arquivoNome,
+    arquivo_tamanho: d.arquivoTamanho,
+    created_at: d.createdAt.toISOString(),
+  }));
+}
+
+/** O arquivo de um documento, para baixar. */
+export async function fetchFundDocumentFile(id: string): Promise<{ nome: string; data: string }> {
+  const docId = parseOrThrow(zUuid, id, "Documento");
+  const d = await prisma.fundDocument.findUnique({ where: { id: docId }, select: { arquivoNome: true, arquivoData: true } });
+  if (!d?.arquivoData) throw new AppError(ERROR_CODES.NOT_FOUND, "Este documento não tem arquivo anexado.");
+  return { nome: d.arquivoNome ?? "documento", data: d.arquivoData };
+}
+
+/** Cria ou atualiza. Sem `arquivo`, a atualização mantém o anexo que já existe. */
+export async function saveFundDocument(input: FundDocumentInput): Promise<string> {
+  const me = await assertCapability("manage_fund_governance");
+  const v = parseOrThrow(fundDocumentSchema, input, "Documento do fundo");
+
+  if (v.event_id) {
+    const ev = await prisma.fundEvent.findUnique({ where: { id: v.event_id }, select: { fundCnpj: true } });
+    if (!ev || ev.fundCnpj !== v.fund_cnpj) throw new AppError(ERROR_CODES.VALIDATION, "A obrigação informada não é deste fundo.");
+  }
+
+  const data = {
+    classKey: v.class_key,
+    grupo: grupoDoTipo(v.tipo),
+    tipo: v.tipo,
+    titulo: v.titulo,
+    dataRef: dateFromIso(v.data_ref),
+    resumo: v.resumo,
+    contraparte: v.contraparte,
+    vigenciaInicio: v.vigencia_inicio ? dateFromIso(v.vigencia_inicio) : null,
+    vigenciaFim: v.vigencia_fim ? dateFromIso(v.vigencia_fim) : null,
+    protocolo: v.protocolo,
+    eventId: v.event_id,
+    ...(v.arquivo ? { arquivoNome: v.arquivo.nome, arquivoData: v.arquivo.data, arquivoTamanho: v.arquivo.tamanho } : {}),
+  };
+  const rotulo = `${DOC_TIPO_FUNDO_LABELS[v.tipo]} "${v.titulo}"`;
+
+  if (v.id) {
+    const atual = await prisma.fundDocument.findUnique({ where: { id: v.id }, select: { fundCnpj: true } });
+    if (!atual || atual.fundCnpj !== v.fund_cnpj) throw new AppError(ERROR_CODES.NOT_FOUND, "Documento não encontrado.");
+    await prisma.fundDocument.update({ where: { id: v.id }, data });
+    await logAudit("fund_document_update", v.fund_cnpj, `Alterou ${rotulo}`);
+    return v.id;
+  }
+
+  const quantos = await prisma.fundDocument.count({ where: { fundCnpj: v.fund_cnpj } });
+  if (quantos >= DOCS_MAX_POR_FUNDO) {
+    throw new AppError(ERROR_CODES.CONFLICT, `Este fundo já tem ${DOCS_MAX_POR_FUNDO} documentos cadastrados.`);
+  }
+  const d = await prisma.fundDocument.create({ data: { ...data, fundCnpj: v.fund_cnpj, createdBy: me.id }, select: { id: true } });
+  await logAudit("fund_document_create", v.fund_cnpj, `Cadastrou ${rotulo}`);
+  return d.id;
+}
+
+export async function deleteFundDocument(id: string): Promise<void> {
+  await assertCapability("manage_fund_governance");
+  const docId = parseOrThrow(zUuid, id, "Documento");
+  const d = await prisma.fundDocument.findUnique({ where: { id: docId }, select: { fundCnpj: true, tipo: true, titulo: true } });
+  if (!d) return;
+  // Os destaques que apontavam para esta versão ficam sem fonte (SetNull), não somem.
+  await prisma.fundDocument.delete({ where: { id: docId } });
+  await logAudit("fund_document_delete", d.fundCnpj, `Excluiu ${DOC_TIPO_FUNDO_LABELS[d.tipo as DocTipoFundo] ?? d.tipo} "${d.titulo}"`);
+}
+
+/** Contratos que vencem na janela ou já venceram, de todos os fundos. */
+export async function fetchContratosAVencer(janela = 60): Promise<ContratoAVencerRow[]> {
+  const janelaDias = parseOrThrow(z.number().int().min(0).max(3650), janela, "Contratos a vencer");
+  const hoje = todayIso();
+  const limite = new Date(`${hoje}T00:00:00.000Z`);
+  limite.setUTCDate(limite.getUTCDate() + janelaDias);
+  const rows = await prisma.fundDocument.findMany({
+    where: { grupo: "gestao", tipo: { startsWith: "contrato_" }, vigenciaFim: { not: null, lte: limite } },
+    select: { id: true, fundCnpj: true, tipo: true, titulo: true, contraparte: true, vigenciaFim: true },
+    orderBy: { vigenciaFim: "asc" },
+  });
+  if (rows.length === 0) return [];
+  const cnpjs = [...new Set(rows.map((r) => r.fundCnpj))];
+  const [nomes, snaps] = await Promise.all([
+    nomesDeCadastro(cnpjs),
+    prisma.portfolioSnapshot.findMany({
+      where: { fundCnpj: { in: cnpjs } },
+      orderBy: { positionDate: "desc" },
+      distinct: ["fundCnpj"],
+      select: { fundCnpj: true, fundName: true },
+    }),
+  ]);
+  const nomeXml = new Map(snaps.map((s) => [s.fundCnpj, s.fundName]));
+  return rows.map((r) => {
+    const fim = isoDate(r.vigenciaFim) as string;
+    const s = statusVigencia(fim, hoje, janelaDias);
+    return {
+      id: r.id,
+      fund_cnpj: r.fundCnpj,
+      fund_name: nomes.get(r.fundCnpj) ?? nomeXml.get(r.fundCnpj) ?? r.fundCnpj,
+      tipo: r.tipo as DocTipoFundo,
+      titulo: r.titulo,
+      contraparte: r.contraparte,
+      vigencia_fim: fim,
+      dias: s.dias ?? 0,
+      status: s.status,
+    };
+  });
+}
+
+/* ============================== regulamento ============================== */
+
+export async function fetchRegulationItems(cnpj: string): Promise<RegulationItemRow[]> {
+  const fundCnpj = parseOrThrow(zCnpj, cnpj, "Regulamento");
+  const rows = await prisma.fundRegulationItem.findMany({
+    where: { fundCnpj },
+    include: { document: { select: { titulo: true, dataRef: true } } },
+    orderBy: [{ secao: "asc" }, { posicao: "asc" }, { topico: "asc" }],
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    fund_cnpj: r.fundCnpj,
+    class_key: r.classKey,
+    secao: r.secao as RegSecao,
+    topico: r.topico,
+    conteudo: r.conteudo,
+    referencia: r.referencia,
+    destaque: r.destaque,
+    posicao: r.posicao,
+    document_id: r.documentId,
+    document_label: r.document
+      ? `${r.document.titulo} · ${r.document.dataRef.toISOString().slice(0, 10).split("-").reverse().join("/")}`
+      : null,
+    updated_at: r.updatedAt.toISOString(),
+  }));
+}
+
+export async function saveRegulationItem(input: RegulationItemInput): Promise<string> {
+  const me = await assertCapability("manage_fund_governance");
+  const v = parseOrThrow(regulationItemSchema, input, "Destaque do regulamento");
+
+  if (v.document_id) {
+    const d = await prisma.fundDocument.findUnique({ where: { id: v.document_id }, select: { fundCnpj: true } });
+    if (!d || d.fundCnpj !== v.fund_cnpj) throw new AppError(ERROR_CODES.VALIDATION, "O documento de origem não é deste fundo.");
+  }
+
+  const data = {
+    classKey: v.class_key,
+    secao: v.secao,
+    topico: v.topico,
+    conteudo: v.conteudo,
+    referencia: v.referencia,
+    destaque: v.destaque,
+    posicao: v.posicao,
+    documentId: v.document_id,
+    updatedBy: me.id,
+  };
+
+  if (v.id) {
+    const atual = await prisma.fundRegulationItem.findUnique({ where: { id: v.id }, select: { fundCnpj: true } });
+    if (!atual || atual.fundCnpj !== v.fund_cnpj) throw new AppError(ERROR_CODES.NOT_FOUND, "Destaque não encontrado.");
+    await prisma.fundRegulationItem.update({ where: { id: v.id }, data });
+    await logAudit("fund_regulation_update", v.fund_cnpj, `Alterou o destaque "${v.topico}" do regulamento`);
+    return v.id;
+  }
+  const r = await prisma.fundRegulationItem.create({ data: { ...data, fundCnpj: v.fund_cnpj }, select: { id: true } });
+  await logAudit("fund_regulation_create", v.fund_cnpj, `Incluiu o destaque "${v.topico}" no regulamento`);
+  return r.id;
+}
+
+export async function deleteRegulationItem(id: string): Promise<void> {
+  await assertCapability("manage_fund_governance");
+  const itemId = parseOrThrow(zUuid, id, "Destaque do regulamento");
+  const r = await prisma.fundRegulationItem.findUnique({ where: { id: itemId }, select: { fundCnpj: true, topico: true } });
+  if (!r) return;
+  await prisma.fundRegulationItem.delete({ where: { id: itemId } });
+  await logAudit("fund_regulation_delete", r.fundCnpj, `Excluiu o destaque "${r.topico}" do regulamento`);
+}

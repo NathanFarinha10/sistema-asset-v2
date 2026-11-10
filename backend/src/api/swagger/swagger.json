@@ -4163,7 +4163,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["abertos", "na_fila", "comigo", "fechados", "todos"],
+              "enum": ["abertos", "na_fila", "comigo", "fechados", "todos", "fechados_comigo"],
               "default": "abertos"
             }
           },
@@ -4332,7 +4332,7 @@
       },
       "post": {
         "summary": "Cria uma atividade",
-        "description": "Atividade de pessoa. Com área, entra na fila; sem área, fica sem fila.\n\n**Campos obrigatórios:** `titulo`.\n\n**Campos opcionais:** `descricao`, `area`, `prioridade` (padrão `media`), `prazo`, `fundo_id`.",
+        "description": "Cria uma atividade de pessoa: fica com quem cria (`para_mim`) ou vai para a fila de uma área. Com `recorrencia`, o prazo é a primeira ocorrência e resolver abre a próxima pela regra (a de uma área volta para a fila).\n\n**Campos obrigatórios:** `titulo`.\n\n**Campos opcionais:** `descricao`, `area`, `prioridade`, `prazo` (obrigatório com recorrência), `fundo_id`, `para_mim` (sem área, é sempre verdadeiro), `recorrencia` (`regra`, `fim`).",
         "tags": ["Atividades › Filas e pendências"],
         "security": [
           {
@@ -4373,6 +4373,47 @@
                     "type": "string",
                     "format": "uuid",
                     "nullable": true
+                  },
+                  "para_mim": {
+                    "type": "boolean"
+                  },
+                  "recorrencia": {
+                    "type": "object",
+                    "nullable": true,
+                    "properties": {
+                      "regra": {
+                        "type": "object",
+                        "description": "Regra de repetição. `unidade` nula = uma vez só.",
+                        "properties": {
+                          "unidade": {
+                            "type": "string",
+                            "nullable": true,
+                            "enum": ["dia", "semana", "mes", "ano"]
+                          },
+                          "intervalo": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "ancora": {
+                            "type": "string",
+                            "enum": ["mesmo_dia", "ultimo_dia_util", "dias_uteis_apos_periodo"]
+                          },
+                          "deslocamento": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "ajuste": {
+                            "type": "string",
+                            "enum": ["anterior", "seguinte", "manter"]
+                          }
+                        }
+                      },
+                      "fim": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                      }
+                    }
                   }
                 }
               }
@@ -4735,7 +4776,7 @@
     "/task/queues/items/{id}/actions": {
       "post": {
         "summary": "Age sobre um item",
-        "description": "Puxar (só item aberto e sem responsável; quem é da área, a Gestão ou o Administrador), devolver, aguardar terceiro (pede comentário), retomar, resolver (pede o item puxado), cancelar e reabrir (pedem comentário), mover de área (pede `area`) e comentar. Cada ação grava um evento.\n\n**Campos obrigatórios:** `acao`.\n\n**Campos opcionais:** `comentario` (obrigatório em aguardar, cancelar, reabrir e comentar), `area` (obrigatório em mover).",
+        "description": "Puxar, devolver, aguardar, retomar, resolver, cancelar, reabrir, mover de área, delegar a uma pessoa e comentar. Item da esteira e da agenda não se resolve nem se cancela aqui (`ITEM_DA_ESTEIRA`, `ITEM_DA_AGENDA`). Delegar fora da área do item é só da gestão ou do administrador.\n\n**Campos obrigatórios:** `acao`.\n\n**Campos opcionais:** `comentario` (obrigatório para aguardar, cancelar, reabrir e comentar), `area` (obrigatória para mover), `pessoa_id` (obrigatório para delegar).",
         "tags": ["Atividades › Filas e pendências"],
         "security": [
           {
@@ -4773,7 +4814,8 @@
                       "cancelar",
                       "reabrir",
                       "mover",
-                      "comentar"
+                      "comentar",
+                      "delegar"
                     ]
                   },
                   "comentario": {
@@ -4781,6 +4823,10 @@
                   },
                   "area": {
                     "type": "string"
+                  },
+                  "pessoa_id": {
+                    "type": "string",
+                    "format": "uuid"
                   }
                 }
               }
@@ -5399,8 +5445,8 @@
     },
     "/investment/ledger/entries/{id}/reverse": {
       "post": {
-        "summary": "Estorna um lançamento",
-        "description": "Anula o lançamento e os outros da mesma boleta (a liquidação), com o motivo. O saldo inicial e o estorno não se estornam. O certo é lançado de novo.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "summary": "Pede o estorno de um lançamento",
+        "description": "O estorno passa pelo segundo olho (pacote atividades): confere as regras do estorno e abre um pedido em Atividades › Aprovações. Quem estorna é a aprovação de outra pessoa, que confere as regras de novo. Um pedido aberto por boleta (`PEDIDO_JA_ABERTO`). Requer `estornar_lancamento`.\n\n**Campos obrigatórios:** `motivo` (ao menos 5 letras).\n\n**Campos opcionais:** nenhum.",
         "tags": ["Operação › Backoffice › Livro de transações"],
         "security": [
           {
@@ -5437,84 +5483,14 @@
           }
         },
         "responses": {
-          "201": {
-            "description": "Estornado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "estorno": {
-                      "type": "object",
-                      "properties": {
-                        "anulados": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        },
-                        "estornos": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
+          "202": {
+            "description": "Pedido aberto: `pedido.id` e os lançamentos que serão anulados"
           },
           "400": {
-            "description": "Não se estorna (ESTORNO_DE_ESTORNO, SALDO_INICIAL, REQUEST_VALIDATION_ERROR)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Não autenticado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Papel sem a capacidade (SEM_PERMISSAO). Pode: Administrador, Backoffice.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Lançamento não encontrado (LANCAMENTO_NAO_ENCONTRADO)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
+            "description": "Estorno de estorno ou do saldo inicial"
           },
           "409": {
-            "description": "Já estornado ou deixaria posição negativa (JA_ESTORNADO, POSICAO_NEGATIVA)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
+            "description": "Já estornado, posição negativa ou pedido já aberto"
           }
         }
       }
@@ -10473,6 +10449,1001 @@
           }
         }
       }
+    },
+    "/task/agenda/options": {
+      "get": {
+        "summary": "Opções da Agenda",
+        "description": "Fundos, áreas, categorias de obrigação (com a área padrão e o tipo de evidência) e tipos de documento.",
+        "tags": ["Atividades › Agenda"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      }
+    },
+    "/task/agenda/overview": {
+      "get": {
+        "summary": "O que vence ou acontece no intervalo",
+        "description": "Vencimentos do intervalo (com os atrasados de antes na frente), contratos vencidos ou a vencer em 60 dias e liquidações do livro.",
+        "tags": ["Atividades › Agenda"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "de",
+            "in": "query",
+            "description": "Início (AAAA-MM-DD)",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "ate",
+            "in": "query",
+            "description": "Fim (AAAA-MM-DD), até 400 dias depois",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "fundo_id",
+            "in": "query",
+            "description": "Filtra por fundo",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/task/agenda/series": {
+      "get": {
+        "summary": "Lista as obrigações cadastradas",
+        "description": "As séries, com a regra descrita e quantos vencimentos pendentes cada uma tem.",
+        "tags": ["Atividades › Agenda"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "fundo_id",
+            "in": "query",
+            "description": "Filtra por fundo",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      },
+      "post": {
+        "summary": "Cria uma obrigação",
+        "description": "Cria a série e os vencimentos até o horizonte de 400 dias; o que já entrou na janela de antecedência abre na fila da área. Requer `gerir_agenda`.\n\n**Campos obrigatórios:** `fundo_id`, `titulo`, `categoria`, `area`, `regra`, `inicio`.\n\n**Campos opcionais:** `classe_id`, `fim`, `antecedencia_dias_uteis` (padrão 10), `observacoes`, `modelo`.",
+        "tags": ["Atividades › Agenda"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Criada"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "403": {
+            "description": "Sem permissão"
+          },
+          "404": {
+            "description": "Fundo não encontrado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["fundo_id", "titulo", "categoria", "area", "regra", "inicio"],
+                "properties": {
+                  "fundo_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "classe_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "titulo": {
+                    "type": "string"
+                  },
+                  "categoria": {
+                    "type": "string",
+                    "enum": [
+                      "auditoria",
+                      "assembleia",
+                      "regulatorio",
+                      "analise",
+                      "contratual",
+                      "operacional",
+                      "financeiro",
+                      "outro"
+                    ]
+                  },
+                  "area": {
+                    "type": "string"
+                  },
+                  "regra": {
+                    "type": "object",
+                    "description": "Regra de repetição. `unidade` nula = uma vez só.",
+                    "properties": {
+                      "unidade": {
+                        "type": "string",
+                        "nullable": true,
+                        "enum": ["dia", "semana", "mes", "ano"]
+                      },
+                      "intervalo": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "ancora": {
+                        "type": "string",
+                        "enum": ["mesmo_dia", "ultimo_dia_util", "dias_uteis_apos_periodo"]
+                      },
+                      "deslocamento": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "ajuste": {
+                        "type": "string",
+                        "enum": ["anterior", "seguinte", "manter"]
+                      }
+                    }
+                  },
+                  "inicio": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "fim": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "antecedencia_dias_uteis": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 60
+                  },
+                  "observacoes": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "modelo": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/task/agenda/series/{id}/stop": {
+      "post": {
+        "summary": "Encerra a série",
+        "description": "A série deixa de gerar vencimentos; os pendentes futuros são cancelados com as atividades da fila. Os vencidos continuam devidos. Requer `gerir_agenda`.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Atividades › Agenda"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "motivo": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/task/agenda/occurrences/{id}/close": {
+      "post": {
+        "summary": "Cumpre ou cancela um vencimento",
+        "description": "Fecha a ocorrência e a atividade da fila na mesma transação. Cumprir não exige evidência; cancelar exige o motivo. Requer `gerir_agenda`.\n\n**Campos obrigatórios:** `situacao` (`cumprida` ou `cancelada`).\n\n**Campos opcionais:** `observacao` (obrigatória ao cancelar).",
+        "tags": ["Atividades › Agenda"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Fechada"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "409": {
+            "description": "A ocorrência não está mais pendente"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["situacao"],
+                "properties": {
+                  "situacao": {
+                    "type": "string",
+                    "enum": ["cumprida", "cancelada"]
+                  },
+                  "observacao": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/task/agenda/templates": {
+      "get": {
+        "summary": "Modelos de obrigação do fundo",
+        "description": "Os modelos do perfil do fundo que ainda não estão na agenda. São sugestão do sistema anterior, a confirmar pelo compliance.",
+        "tags": ["Atividades › Agenda"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "fundo_id",
+            "in": "query",
+            "description": "O fundo",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ]
+      }
+    },
+    "/task/agenda/sync": {
+      "post": {
+        "summary": "Sincroniza a agenda",
+        "description": "Cria os vencimentos que faltam e abre na fila os que entraram na janela. Idempotente; também roda por `npm run agenda:sync`. Requer `gerir_agenda`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Atividades › Agenda"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      }
+    },
+    "/task/agenda/documents": {
+      "get": {
+        "summary": "Lista os documentos do fundo",
+        "description": "Contratos, atas, pareceres, informes e comunicados que não foram retirados.",
+        "tags": ["Atividades › Agenda"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "fundo_id",
+            "in": "query",
+            "description": "Filtra por fundo",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      },
+      "post": {
+        "summary": "Guarda um documento",
+        "description": "Envio em `multipart/form-data`. O arquivo (PDF, imagem ou Office, até 10 MB) é guardado pelo SHA-256 do conteúdo (ADR 0007). Com `ocorrencia_id`, o documento é a evidência do vencimento e tem de ser do mesmo fundo. Requer `gerir_agenda`.\n\n**Campos obrigatórios:** `fundo_id`, `tipo`, `titulo`, `data_ref`, e ao menos um entre `arquivo`, `protocolo` e `resumo`.\n\n**Campos opcionais:** `classe_id`, `contraparte`, `vigencia_inicio` e `vigencia_fim` (só contrato), `ocorrencia_id`.",
+        "tags": ["Atividades › Agenda"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Guardado"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "413": {
+            "description": "Arquivo acima de 10 MB"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["fundo_id", "tipo", "titulo", "data_ref"],
+                "properties": {
+                  "fundo_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "classe_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "tipo": {
+                    "type": "string"
+                  },
+                  "titulo": {
+                    "type": "string"
+                  },
+                  "data_ref": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "resumo": {
+                    "type": "string"
+                  },
+                  "contraparte": {
+                    "type": "string"
+                  },
+                  "vigencia_inicio": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "vigencia_fim": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "protocolo": {
+                    "type": "string"
+                  },
+                  "ocorrencia_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "arquivo": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/task/agenda/documents/{id}/file": {
+      "get": {
+        "summary": "Baixa o arquivo do documento",
+        "description": "Devolve os bytes guardados, com o nome original.",
+        "tags": ["Atividades › Agenda"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "O arquivo"
+          },
+          "404": {
+            "description": "Documento sem arquivo"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/task/agenda/documents/{id}/withdraw": {
+      "post": {
+        "summary": "Retira um documento",
+        "description": "O documento sai das listas, com o motivo; nada é apagado. Requer `gerir_agenda`.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Atividades › Agenda"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Retirado"
+          },
+          "409": {
+            "description": "Já retirado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "motivo": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/task/approvals": {
+      "get": {
+        "summary": "Lista os pedidos de aprovação",
+        "description": "Cada pedido traz o antes e o depois e o que quem está olhando pode fazer (`pode`).",
+        "tags": ["Atividades › Aprovações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "visao",
+            "in": "query",
+            "description": "Padrão: pendentes",
+            "schema": {
+              "type": "string",
+              "enum": ["pendentes", "meus", "decididos"]
+            }
+          }
+        ]
+      }
+    },
+    "/task/approvals/{id}/decision": {
+      "post": {
+        "summary": "Aprova, devolve ou cancela um pedido",
+        "description": "Aprovar executa o pedido pelo executor do tipo (o estorno, no livro), que confere as regras de novo; se a execução falhar, o pedido volta a pendente. Quem pediu não aprova nem devolve (`AUTOAPROVACAO`); aprovar e devolver pedem a capacidade do tipo; cancelar é de quem pediu.\n\n**Campos obrigatórios:** `decisao` (`aprovar`, `devolver` ou `cancelar`).\n\n**Campos opcionais:** `observacao` (obrigatória ao devolver).",
+        "tags": ["Atividades › Aprovações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Decisão registrada"
+          },
+          "403": {
+            "description": "Autoaprovação ou sem permissão"
+          },
+          "409": {
+            "description": "O pedido não está mais pendente"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["decisao"],
+                "properties": {
+                  "decisao": {
+                    "type": "string",
+                    "enum": ["aprovar", "devolver", "cancelar"]
+                  },
+                  "observacao": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/task/requests/options": {
+      "get": {
+        "summary": "Opções das solicitações",
+        "description": "Fundos, tipos de solicitante, canais e áreas.",
+        "tags": ["Atividades › Solicitações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      }
+    },
+    "/task/requests": {
+      "get": {
+        "summary": "Lista as solicitações",
+        "description": "Com a tarefa gerada (situação e responsável), quando houver.",
+        "tags": ["Atividades › Solicitações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "visao",
+            "in": "query",
+            "description": "Padrão: abertas",
+            "schema": {
+              "type": "string",
+              "enum": ["abertas", "encerradas", "todas"]
+            }
+          }
+        ]
+      },
+      "post": {
+        "summary": "Registra uma solicitação",
+        "description": "Qualquer pessoa registra. Pedido interno sem nome fica em nome de quem registra.\n\n**Campos obrigatórios:** `titulo`, `solicitante_tipo`, `canal`.\n\n**Campos opcionais:** `descricao`, `solicitante_nome` (obrigatório quando o solicitante não é interno), `fundo_id`, `recebida_em` (padrão: hoje), `prazo`.",
+        "tags": ["Atividades › Solicitações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Registrada"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["titulo", "solicitante_tipo", "canal"],
+                "properties": {
+                  "titulo": {
+                    "type": "string"
+                  },
+                  "descricao": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "solicitante_tipo": {
+                    "type": "string",
+                    "enum": ["interno", "cotista", "administrador", "auditor", "regulador", "outro"]
+                  },
+                  "solicitante_nome": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "canal": {
+                    "type": "string",
+                    "enum": ["email", "telefone", "reuniao", "sistema", "outro"]
+                  },
+                  "fundo_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "recebida_em": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "prazo": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/task/requests/{id}/triage": {
+      "post": {
+        "summary": "Faz a triagem",
+        "description": "Escolhe a área que atende, enquanto a solicitação não virou tarefa. Requer `gerir_solicitacoes`.\n\n**Campos obrigatórios:** `area`.\n\n**Campos opcionais:** `prazo` (ausente não muda; nulo limpa).",
+        "tags": ["Atividades › Solicitações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Triada"
+          },
+          "400": {
+            "description": "Já virou tarefa"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["area"],
+                "properties": {
+                  "area": {
+                    "type": "string"
+                  },
+                  "prazo": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/task/requests/{id}/convert": {
+      "post": {
+        "summary": "Converte em tarefa",
+        "description": "Abre a tarefa na fila da área da triagem (origem `solicitacao`), na mesma transação. Sem prazo na solicitação, a tarefa vence em 5 dias úteis. Requer `gerir_solicitacoes`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `pessoa_id` (já entrega a tarefa a uma pessoa).",
+        "tags": ["Atividades › Solicitações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Tarefa aberta"
+          },
+          "400": {
+            "description": "Sem triagem ou já convertida"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "pessoa_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/task/requests/{id}/close": {
+      "post": {
+        "summary": "Encerra a solicitação",
+        "description": "Atendida resolve a tarefa aberta; recusada a cancela. Requer `gerir_solicitacoes`.\n\n**Campos obrigatórios:** `situacao` (`atendida` ou `recusada`), `resposta`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Atividades › Solicitações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Encerrada"
+          },
+          "409": {
+            "description": "Já encerrada"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["situacao", "resposta"],
+                "properties": {
+                  "situacao": {
+                    "type": "string",
+                    "enum": ["atendida", "recusada"]
+                  },
+                  "resposta": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/task/queues/people": {
+      "get": {
+        "summary": "Pessoas a quem se pode delegar",
+        "description": "Os usuários ativos, com as áreas de hoje.",
+        "tags": ["Atividades › Filas e pendências"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      }
+    },
+    "/task/queues/recurrences/{id}/stop": {
+      "post": {
+        "summary": "Encerra a recorrência de uma tarefa",
+        "description": "A ocorrência aberta continua; concluir não abre outra. Encerra quem criou, a gestão ou o administrador.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Atividades › Filas e pendências"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Encerrada"
+          },
+          "403": {
+            "description": "Sem permissão"
+          },
+          "409": {
+            "description": "Já encerrada"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
     }
   },
   "tags": [
@@ -10527,6 +11498,18 @@
     {
       "name": "Dashboard Geral › Painéis salvos",
       "description": "Painéis da pessoa, montados com métricas do catálogo (pacote dashboard-geral, fase C). O compartilhado abre por link para quem está logado, só leitura; só o dono edita. Não se apaga: arquiva."
+    },
+    {
+      "name": "Atividades › Agenda",
+      "description": "Obrigações do fundo, os vencimentos que a regra cria, a evidência de cumprimento e os documentos (pacote atividades). Perto do vencimento, a atividade abre na fila da área dona."
+    },
+    {
+      "name": "Atividades › Aprovações",
+      "description": "O segundo olho: o módulo dono do dado abre o pedido, outra pessoa aprova ou devolve. Quem pede nunca aprova o próprio pedido. Primeiro corte: estorno do livro."
+    },
+    {
+      "name": "Atividades › Solicitações",
+      "description": "Pedidos de outras áreas e de fora: registro, triagem, a tarefa gerada e a resposta."
     }
   ]
 }

@@ -3,6 +3,11 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 
 import { DateInput, Field, Select, TextArea, TextInput } from '@/shared/components/ui/Field';
+import {
+  ONCE,
+  RecurrenceFields,
+  type RecurrenceValue,
+} from '@/shared/components/ui/RecurrenceFields';
 import { SearchPicker, type PickerOption } from '@/shared/components/ui/SearchPicker';
 
 const meta: Meta = { title: 'Componentes/Formulário/Campos' };
@@ -62,3 +67,29 @@ function SearchPickerDemo() {
 }
 
 export const BuscaEEscolha: StoryObj = { render: () => <SearchPickerDemo /> };
+
+function RecurrenceDemo({ initial }: { initial: RecurrenceValue }) {
+  const [value, setValue] = useState<RecurrenceValue>(initial);
+  return (
+    <div className="max-w-xl">
+      <RecurrenceFields value={value} onChange={setValue} />
+    </div>
+  );
+}
+
+/** A regra de repetição da Agenda e das tarefas recorrentes. */
+export const Recorrencia: StoryObj = { render: () => <RecurrenceDemo initial={ONCE} /> };
+
+export const RecorrenciaTrimestral: StoryObj = {
+  render: () => (
+    <RecurrenceDemo
+      initial={{
+        unidade: 'mes',
+        intervalo: 3,
+        ancora: 'dias_uteis_apos_periodo',
+        deslocamento: 45,
+        ajuste: 'anterior',
+      }}
+    />
+  ),
+};

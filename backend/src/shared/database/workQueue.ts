@@ -34,16 +34,19 @@ export interface WorkItemDraft {
   dedupeKey: string;
 }
 
-/** Abre um item (com o evento "criado"); se já houver um aberto com a mesma chave, nada faz. */
+/**
+ * Abre um item (com o evento "criado") e devolve o id; se já houver um aberto com a mesma chave,
+ * devolve o dele e nada muda.
+ */
 export async function openWorkItem(
   tx: Tx,
   draft: WorkItemDraft,
   actorId: string | null,
   now: Date,
-): Promise<void> {
+): Promise<string> {
   const existing = await tx.queueItem.findUnique({ where: { openDedupeKey: draft.dedupeKey } });
-  if (existing) return;
-  await tx.queueItem.create({
+  if (existing) return existing.id;
+  const created = await tx.queueItem.create({
     data: {
       origin: draft.origin,
       kind: draft.kind,
@@ -66,6 +69,7 @@ export async function openWorkItem(
       events: { create: { kind: 'criado', toValue: 'OPEN', actorId, at: now } },
     },
   });
+  return created.id;
 }
 
 /**

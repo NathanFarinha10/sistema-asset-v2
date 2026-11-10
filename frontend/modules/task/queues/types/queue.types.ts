@@ -21,6 +21,8 @@ export const ORIGIN_LABELS: Record<string, string> = {
   ingestao: 'Ingestão',
   cadastro: 'Cadastro',
   reconciliacao: 'Reconciliação',
+  agenda: 'Agenda',
+  solicitacao: 'Solicitação',
 };
 
 export const EVENT_LABELS: Record<string, string> = {
@@ -34,6 +36,7 @@ export const EVENT_LABELS: Record<string, string> = {
   cancelado: 'Cancelado',
   reaberto: 'Reaberto',
   area_alterada: 'Mudou de área',
+  atribuido: 'Delegado',
   comentario: 'Comentário',
 };
 
@@ -60,7 +63,15 @@ export const DETAIL_LABELS: Record<string, string> = {
 };
 
 export type QueueActionName =
-  'puxar' | 'devolver' | 'aguardar' | 'retomar' | 'resolver' | 'cancelar' | 'reabrir' | 'comentar';
+  | 'puxar'
+  | 'devolver'
+  | 'aguardar'
+  | 'retomar'
+  | 'resolver'
+  | 'cancelar'
+  | 'reabrir'
+  | 'delegar'
+  | 'comentar';
 
 /** As ações que pedem comentário (o motivo fica no evento). */
 export const ACTIONS_NEEDING_COMMENT: readonly QueueActionName[] = [
@@ -72,3 +83,12 @@ export const ACTIONS_NEEDING_COMMENT: readonly QueueActionName[] = [
 
 export const label = (labels: Record<string, string>, value: string | null) =>
   value === null ? '—' : (labels[value] ?? value);
+
+/** As colunas do quadro de Minhas tarefas: a faixa do prazo, que a API calcula. */
+export const DUE_BUCKETS = [
+  { id: 'atrasado', label: 'Atrasadas' },
+  { id: 'hoje', label: 'Hoje' },
+  { id: 'proximos_dias', label: 'Próximos 5 dias úteis' },
+  { id: 'depois', label: 'Depois' },
+  { id: 'sem_prazo', label: 'Sem prazo' },
+] as const;

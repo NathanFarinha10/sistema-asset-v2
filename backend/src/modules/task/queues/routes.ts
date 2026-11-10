@@ -8,6 +8,8 @@ import {
   getItem,
   getSummary,
   listItems,
+  listPeople,
+  stopRecurrence,
   syncIngestion,
 } from './controllers/queueController';
 import { registerQueueListeners } from './listeners';
@@ -16,6 +18,7 @@ import {
   createItemBodySchema,
   itemIdParamsSchema,
   listItemsQuerySchema,
+  recurrenceIdParamsSchema,
 } from './schemas/queueSchemas';
 
 registerQueueListeners();
@@ -50,6 +53,13 @@ queueRouter.post(
   authenticate,
   validateRequest({ params: itemIdParamsSchema, body: actionBodySchema }),
   actOnItem,
+);
+queueRouter.get('/people', authenticate, listPeople);
+queueRouter.post(
+  '/recurrences/:id/stop',
+  authenticate,
+  validateRequest({ params: recurrenceIdParamsSchema }),
+  stopRecurrence,
 );
 queueRouter.post(
   '/sync/ingestion',

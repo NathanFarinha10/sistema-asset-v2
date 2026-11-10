@@ -1,0 +1,142 @@
+﻿// lib/tarefas-actions.ts, linhas 32-42 e 171-299 (recorrência, delegação, puxar e devolver)
+/** Próxima data de uma recorrência a partir de uma data base (UTC). */
+function nextRecurrence(from: Date, unit: RecurrenceUnit, interval: number): Date | null {
+  if (unit === "none") return null;
+  const n = Math.max(1, interval);
+  const d = new Date(from);
+  if (unit === "day") d.setUTCDate(d.getUTCDate() + n);
+  else if (unit === "week") d.setUTCDate(d.getUTCDate() + n * 7);
+  else if (unit === "month") d.setUTCMonth(d.getUTCMonth() + n);
+  else if (unit === "year") d.setUTCFullYear(d.getUTCFullYear() + n);
+  return d;
+}
+
+export async function updateTask(id: string, patch: Partial<TaskInput>): Promise<void> {
+  await assertCapability("manage_tasks");
+  parseOrThrow(zUuid, id, "Atividade");
+  const atual = await prisma.task.findUnique({ where: { id } });
+  if (!atual) throw new AppError(ERROR_CODES.NOT_FOUND, "Atividade não encontrada.");
+  // Atividade da esteira: quem conclui é o registro da etapa, e a área é a da
+  // etapa. Concluir aqui diria que a etapa andou sem ela ter andado.
+  if (atual.operationId) {
+    if (patch.status === "concluida" || patch.status === "cancelada") {
+      throw new AppError(ERROR_CODES.CONFLICT, "Atividade da esteira: conclua registrando a etapa na operação (Trading › Esteira).");
+    }
+    if (patch.area !== undefined && patch.area !== atual.area) {
+      throw new AppError(ERROR_CODES.CONFLICT, "Atividade da esteira: a área é a responsável pela etapa e não muda aqui.");
+    }
+  }
+
+  const data: Record<string, unknown> = {};
+  if (patch.title !== undefined) data.title = parseOrThrow(zText(300), patch.title, "Atividade");
+  if (patch.description !== undefined) data.description = patch.description;
+  if (patch.category !== undefined) data.category = patch.category;
+  if (patch.priority !== undefined) data.priority = patch.priority;
+  if (patch.due_date !== undefined) data.dueDate = dateFromIso(patch.due_date);
+  if (patch.fund_cnpj !== undefined) data.fundCnpj = patch.fund_cnpj;
+  if (patch.fund_name !== undefined) data.fundName = patch.fund_name;
+  if (patch.recurrence_unit !== undefined) data.recurrenceUnit = patch.recurrence_unit;
+  if (patch.recurrence_interval !== undefined) data.recurrenceInterval = Math.max(1, patch.recurrence_interval);
+
+  // Área e responsável mexem nos marcos da fila (entrou quando, foi puxada quando).
+  if (patch.area !== undefined || patch.assignee_id !== undefined) {
+    const area = patch.area !== undefined ? parseOrThrow(zTeamAreaOpt, patch.area, "Atividade") : (atual.area as TeamArea | null);
+    const assigneeId = patch.assignee_id !== undefined ? parseOrThrow(zUuidOpt, patch.assignee_id, "Atividade") : atual.assigneeId;
+    const marcos = marcosDaFila(
+      {
+        area: atual.area,
+        assignee_id: atual.assigneeId,
+        queued_at: atual.queuedAt?.toISOString() ?? null,
+        claimed_at: atual.claimedAt?.toISOString() ?? null,
+      },
+      { area, assignee_id: assigneeId },
+      new Date().toISOString(),
+    );
+    data.area = area;
+    data.assigneeId = assigneeId;
+    data.queuedAt = marcos.queued_at ? new Date(marcos.queued_at) : null;
+    data.claimedAt = marcos.claimed_at ? new Date(marcos.claimed_at) : null;
+  }
+
+  if (patch.status !== undefined) {
+    data.status = patch.status;
+    data.completedAt = patch.status === "concluida" ? new Date() : null;
+  }
+
+  // Concluir uma atividade recorrente gera a próxima ocorrência. Se ela é de uma
+  // área, a próxima volta para a fila — quem fez esta não é dono da rotina.
+  const proxima =
+    patch.status === "concluida" && atual.recurrenceUnit !== "none"
+      ? nextRecurrence(atual.dueDate ?? new Date(), atual.recurrenceUnit as RecurrenceUnit, atual.recurrenceInterval)
+      : null;
+
+  await prisma.$transaction(async (tx) => {
+    if (proxima) {
+      await tx.task.create({
+        data: {
+          title: atual.title, description: atual.description, category: atual.category, status: "a_fazer",
+          priority: atual.priority, dueDate: proxima, fundCnpj: atual.fundCnpj, fundName: atual.fundName,
+          area: atual.area,
+          assigneeId: atual.area ? null : atual.assigneeId,
+          queuedAt: atual.area ? new Date() : null,
+          recurrenceUnit: atual.recurrenceUnit, recurrenceInterval: atual.recurrenceInterval,
+          createdBy: atual.createdBy,
+        },
+      });
+    }
+    await tx.task.update({ where: { id }, data });
+  });
+}
+
+/**
+ * Puxa da fila para si. A gravação só acontece se a atividade ainda estiver sem
+ * responsável: dois analistas clicando ao mesmo tempo não ficam os dois com ela —
+ * o segundo recebe CONFLICT.
+ */
+export async function claimTask(id: string): Promise<void> {
+  await assertCapability("manage_tasks");
+  const taskId = parseOrThrow(zUuid, id, "Atividade");
+  const me = await fetchCurrentUser();
+  if (!me) throw new AppError(ERROR_CODES.UNAUTHENTICATED, "Entre no sistema para puxar atividades.");
+  const [t, u] = await Promise.all([
+    prisma.task.findUnique({ where: { id: taskId }, select: { title: true, area: true, assigneeId: true, status: true } }),
+    prisma.user.findUnique({ where: { id: me.id }, select: { areas: true } }),
+  ]);
+  if (!t) throw new AppError(ERROR_CODES.NOT_FOUND, "Atividade não encontrada.");
+  if (!t.area) throw new AppError(ERROR_CODES.VALIDATION, "Esta atividade não está em fila nenhuma.");
+  if (!podePuxar({ role: me.role, areas: areasValidas(u?.areas) }, t.area)) {
+    throw new AppError(
+      ERROR_CODES.FORBIDDEN,
+      `Só quem é da área ${TEAM_AREA_LABELS[t.area as TeamArea] ?? t.area} puxa desta fila. Peça a um administrador para incluir você na área.`,
+    );
+  }
+  const r = await prisma.task.updateMany({
+    where: { id: taskId, assigneeId: null, status: { in: ["a_fazer", "em_andamento"] } },
+    data: { assigneeId: me.id, claimedAt: new Date() },
+  });
+  if (r.count === 0) throw new AppError(ERROR_CODES.CONFLICT, "Outra pessoa já puxou esta atividade, ou ela foi concluída.");
+  await logAudit("task_claim", taskId, `Puxou da fila ${TEAM_AREA_LABELS[t.area as TeamArea] ?? t.area}: ${t.title}`);
+}
+
+/**
+ * Devolve à fila da área. Quem está com a atividade devolve a sua; gestor e
+ * admin devolvem qualquer uma — é assim que se redistribui quando alguém sai.
+ */
+export async function releaseTask(id: string): Promise<void> {
+  await assertCapability("manage_tasks");
+  const taskId = parseOrThrow(zUuid, id, "Atividade");
+  const me = await fetchCurrentUser();
+  if (!me) throw new AppError(ERROR_CODES.UNAUTHENTICATED, "Entre no sistema para devolver atividades.");
+  const t = await prisma.task.findUnique({ where: { id: taskId }, select: { title: true, area: true, assigneeId: true } });
+  if (!t) throw new AppError(ERROR_CODES.NOT_FOUND, "Atividade não encontrada.");
+  if (!t.area) throw new AppError(ERROR_CODES.VALIDATION, "Esta atividade não tem área — não há fila para onde devolver.");
+  if (!t.assigneeId) return; // já está na fila
+  const ehMinha = t.assigneeId === me.id;
+  if (!ehMinha && !podePuxar({ role: me.role, areas: [] }, t.area)) {
+    throw new AppError(ERROR_CODES.FORBIDDEN, "Só quem está com a atividade, ou um gestor, pode devolvê-la à fila.");
+  }
+  await prisma.task.update({ where: { id: taskId }, data: { assigneeId: null, claimedAt: null, queuedAt: new Date() } });
+  await logAudit("task_release", taskId, `Devolveu à fila ${TEAM_AREA_LABELS[t.area as TeamArea] ?? t.area}: ${t.title}`);
+}
+
+export async function deleteTask(id: string): Promise<void> {

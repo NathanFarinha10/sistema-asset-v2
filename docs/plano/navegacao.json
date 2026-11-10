@@ -53,7 +53,7 @@
             { "id": "pendencias", "label": "Pendências de dados", "rota": "/atividades/pendencias", "pergunta": "O que não fechou no dado?", "conteudo": "Exceções de ingestão, quebras, cadastros sem par, conflitos de fonte, preços faltando", "acoes": ["Resolver", "Reprocessar"] },
             { "id": "aprovacoes", "label": "Aprovações", "rota": "/atividades/aprovacoes", "pergunta": "O que espera o meu segundo olho?", "conteudo": "Evento manual, preço manual, estorno, metodologia, operação na alçada; antes e depois", "acoes": ["Aprovar", "Devolver com motivo"] },
             { "id": "agenda", "label": "Agenda", "rota": "/atividades/agenda", "pergunta": "O que vence ou acontece nos próximos dias?", "conteudo": "Obrigações regulatórias, assembleias, contratos a vencer, eventos de ativos, liquidações", "acoes": ["Nova obrigação", "Anexar evidência"] },
-            { "id": "solicitacoes", "label": "Solicitações", "rota": "/atividades/solicitacoes", "pergunta": "O que outras áreas e pessoas de fora pediram?", "conteudo": "Pedidos internos e externos com triagem, responsável e prazo", "acoes": ["Nova solicitação", "Converter em tarefa"], "emBreve": true }
+            { "id": "solicitacoes", "label": "Solicitações", "rota": "/atividades/solicitacoes", "pergunta": "O que outras áreas e pessoas de fora pediram?", "conteudo": "Pedidos internos e externos com triagem, responsável e prazo", "acoes": ["Nova solicitação", "Converter em tarefa"] }
           ]
         }
       ]

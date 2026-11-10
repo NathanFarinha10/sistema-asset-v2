@@ -1,4 +1,4 @@
-import { isOverdue } from '@shared/domain/calendar';
+import { addBusinessDays, isOverdue } from '@shared/domain/calendar';
 
 import {
   OPEN_STATUSES,
@@ -79,6 +79,19 @@ export function queueMilestones(
   };
 }
 
+export type DueBucket = 'atrasado' | 'hoje' | 'proximos_dias' | 'depois' | 'sem_prazo';
+
+/** Quantos dias úteis à frente ainda contam como "próximos dias" no quadro de Minhas tarefas. */
+export const NEAR_BUSINESS_DAYS = 5;
+
+/** A faixa do prazo para o quadro: a tela agrupa pelo que a API diz, sem comparar datas. */
+export function dueBucket(dueDate: string | null, today: string): DueBucket {
+  if (!dueDate) return 'sem_prazo';
+  if (dueDate < today) return 'atrasado';
+  if (dueDate === today) return 'hoje';
+  return dueDate <= addBusinessDays(today, NEAR_BUSINESS_DAYS) ? 'proximos_dias' : 'depois';
+}
+
 /** Dias inteiros desde um instante: a espera na fila, nunca negativa. */
 export function daysSince(instant: Date | null, now: Date): number | null {
   if (!instant) return null;
@@ -140,6 +153,8 @@ export type QueueAction =
   | { type: 'cancel'; comment: string }
   | { type: 'reopen'; comment: string }
   | { type: 'move'; areaSlug: string; comment?: string }
+  /** Delegar a uma pessoa; `targetAreas` são as áreas dela hoje. */
+  | { type: 'assign'; assigneeId: string; targetAreas: readonly string[]; comment?: string }
   | { type: 'comment'; comment: string };
 
 export type QueuePatch = Partial<
@@ -193,6 +208,16 @@ export function applyAction(
     return refuse(
       'ITEM_DA_ESTEIRA',
       'A atividade da esteira só anda pelo registro da etapa; puxar e devolver continuam valendo.',
+    );
+  }
+
+  if (
+    item.origin === 'agenda' &&
+    (action.type === 'resolve' || action.type === 'cancel' || action.type === 'move')
+  ) {
+    return refuse(
+      'ITEM_DA_AGENDA',
+      'A atividade da agenda só anda pela obrigação: cumpra ou cancele a ocorrência na Agenda.',
     );
   }
 
@@ -309,6 +334,40 @@ export function applyAction(
         ok: true,
         patch: { ...after, ...queueMilestones(item, after, now), status: 'OPEN' },
         event: event('area_alterada', item.areaSlug, action.areaSlug, action.comment),
+      };
+    }
+    case 'assign': {
+      if (!isOpen(item)) return refuse('ITEM_FECHADO', 'O item já está fechado.');
+      const creator = item.origin === 'pessoa' && item.createdBy === actor.userId;
+      const holds = isAssignee || (!item.assigneeId && creator);
+      // Da fila da área, delega quem poderia puxar; com alguém, quem está com o item.
+      const fromQueue = !item.assigneeId && canClaim(actor, item.areaSlug);
+      if (!manager && !holds && !fromQueue) {
+        return refuse(
+          'NAO_E_RESPONSAVEL',
+          'Delega quem está com o item, quem o criou, a gestão ou o administrador.',
+        );
+      }
+      if (action.assigneeId === item.assigneeId) {
+        return refuse('MESMA_PESSOA', 'O item já está com essa pessoa.');
+      }
+      if (item.areaSlug && !manager && !action.targetAreas.includes(item.areaSlug)) {
+        return refuse(
+          'FORA_DA_AREA',
+          'Só a gestão ou o administrador delega a alguém de fora da área do item.',
+        );
+      }
+      const after = { areaSlug: item.areaSlug, assigneeId: action.assigneeId };
+      return {
+        ok: true,
+        patch: {
+          ...after,
+          ...queueMilestones(item, after, now),
+          // Sem área não há marcos de fila, mas a pessoa pegou agora.
+          ...(item.areaSlug ? {} : { claimedAt: now }),
+          status: item.status === 'WAITING' ? 'WAITING' : 'IN_PROGRESS',
+        },
+        event: event('atribuido', item.assigneeId, action.assigneeId, action.comment),
       };
     }
     case 'comment': {

@@ -4,6 +4,7 @@ import {
   applyAction,
   canClaim,
   daysSince,
+  dueBucket,
   isInQueue,
   orderQueue,
   queueMilestones,
@@ -294,5 +295,87 @@ describe('máquina de estados', () => {
       });
     }
     expect(applyAction(fromPipeline, { type: 'release' }, ana, NOW)).toMatchObject({ ok: true });
+  });
+});
+
+describe('item da agenda (pacote atividades)', () => {
+  const agenda = item({ origin: 'agenda', assigneeId: 'u-ana', status: 'IN_PROGRESS' });
+
+  it('só anda pela obrigação: não se resolve, cancela nem muda de área na fila', () => {
+    for (const action of [
+      { type: 'resolve' },
+      { type: 'cancel', comment: 'não precisa' },
+      { type: 'move', areaSlug: 'gestao' },
+    ] as const) {
+      expect(applyAction(agenda, action, gestor, NOW)).toMatchObject({
+        ok: false,
+        code: 'ITEM_DA_AGENDA',
+      });
+    }
+  });
+
+  it('puxar e devolver continuam valendo', () => {
+    expect(applyAction(agenda, { type: 'release' }, ana, NOW)).toMatchObject({ ok: true });
+  });
+});
+
+describe('delegar (pacote atividades)', () => {
+  const comAna = item({ assigneeId: 'u-ana', status: 'IN_PROGRESS', claimedAt: BEFORE });
+  const paraBia = { type: 'assign', assigneeId: 'u-bia', targetAreas: ['backoffice'] } as const;
+
+  it('quem está com o item delega a alguém da área; a pessoa nova pega agora', () => {
+    expect(applyAction(comAna, paraBia, ana, NOW)).toMatchObject({
+      ok: true,
+      patch: { assigneeId: 'u-bia', status: 'IN_PROGRESS', claimedAt: NOW, queuedAt: BEFORE },
+      event: { kind: 'atribuido', fromValue: 'u-ana', toValue: 'u-bia' },
+    });
+  });
+
+  it('fora da área do item, só a gestão ou o administrador', () => {
+    const fora = { ...paraBia, targetAreas: ['mesa-credito'] };
+    expect(applyAction(comAna, fora, ana, NOW)).toMatchObject({ ok: false, code: 'FORA_DA_AREA' });
+    expect(applyAction(comAna, fora, gestor, NOW)).toMatchObject({ ok: true });
+  });
+
+  it('quem não está com o item, não criou e não é da área não delega', () => {
+    expect(applyAction(comAna, paraBia, outro, NOW)).toMatchObject({
+      ok: false,
+      code: 'NAO_E_RESPONSAVEL',
+    });
+    expect(applyAction(item(), paraBia, outro, NOW)).toMatchObject({
+      ok: false,
+      code: 'NAO_E_RESPONSAVEL',
+    });
+  });
+
+  it('da fila, delega quem poderia puxar; quem criou delega a tarefa sem área', () => {
+    expect(applyAction(item(), paraBia, ana, NOW)).toMatchObject({ ok: true });
+    const semArea = item({ areaSlug: null, createdBy: 'u-outro', queuedAt: null });
+    expect(applyAction(semArea, { ...paraBia, targetAreas: [] }, outro, NOW)).toMatchObject({
+      ok: true,
+      patch: { assigneeId: 'u-bia', claimedAt: NOW, queuedAt: null },
+    });
+  });
+
+  it('a mesma pessoa e o item fechado são recusados', () => {
+    expect(applyAction(comAna, { ...paraBia, assigneeId: 'u-ana' }, gestor, NOW)).toMatchObject({
+      ok: false,
+      code: 'MESMA_PESSOA',
+    });
+    expect(applyAction(item({ status: 'RESOLVED' }), paraBia, gestor, NOW)).toMatchObject({
+      ok: false,
+      code: 'ITEM_FECHADO',
+    });
+  });
+});
+
+describe('faixa do prazo (quadro de Minhas tarefas)', () => {
+  it('atrasado, hoje, próximos 5 dias úteis, depois e sem prazo', () => {
+    // 27/10/2026 é terça; 5 dias úteis depois é 04/11 (02/11 é Finados).
+    expect(dueBucket('2026-10-26', '2026-10-27')).toBe('atrasado');
+    expect(dueBucket('2026-10-27', '2026-10-27')).toBe('hoje');
+    expect(dueBucket('2026-11-04', '2026-10-27')).toBe('proximos_dias');
+    expect(dueBucket('2026-11-05', '2026-10-27')).toBe('depois');
+    expect(dueBucket(null, '2026-10-27')).toBe('sem_prazo');
   });
 });

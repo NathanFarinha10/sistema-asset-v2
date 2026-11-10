@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
+import { openApprovalRequest, pendingApprovalKeys } from '@shared/database/approvalRequests';
+import type { ApprovalExecutor } from '@shared/domain/approvals';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
 import { AppError } from '@shared/errors';
 
@@ -97,6 +99,10 @@ export async function openLedgerCutoff(input: {
 
 /* ------------------------------ boletas e estornos ------------------------------ */
 
+/** O tipo do pedido de aprovação do estorno, e a chave que impede dois pedidos da mesma boleta. */
+export const REVERSAL_KIND = 'estorno';
+const reversalKey = (groupKey: string) => `${REVERSAL_KIND}:${groupKey}`;
+
 const noLaterNegative = (entries: LedgerEntry[], fromDate: string): string[] => {
   const dates = [...new Set(entries.map((e) => e.tradeDate).filter((d) => d >= fromDate))].sort();
   const problems: string[] = [];
@@ -138,9 +144,17 @@ export const ledgerService = {
     return cutoff;
   },
 
+  /** O extrato, com o pedido de estorno pendente de cada lançamento (se houver). */
   async statement(classId: string) {
     await this.openBookOrFail(classId);
-    return repository.statementOf(classId);
+    const [rows, pending] = await Promise.all([
+      repository.statementOf(classId),
+      pendingApprovalKeys(REVERSAL_KIND),
+    ]);
+    return rows.map((row) => {
+      const boleta = (row.sourceRef as { boleta?: string } | null)?.boleta;
+      return { ...row, pendingReversalId: pending.get(reversalKey(boleta ?? row.id)) ?? null };
+    });
   },
 
   /** O livro "vigente em `date`, como sabíamos em `knownAt`", com os nomes dos ativos. */
@@ -211,6 +225,48 @@ export const ledgerService = {
    * posição.
    */
   async reverse(entryId: string, reason: string, userId: string | null) {
+    const { group } = await this.reversalPlan(entryId);
+    const ids = await repository.reverseEntries({ entries: group, reason, userId });
+    return { reversed: group.map((g) => g.id), reversalIds: ids };
+  },
+
+  /**
+   * Pede o estorno (pacote atividades: o estorno passa pelo segundo olho). Confere agora as
+   * mesmas regras do estorno, para não mandar à aprovação o que já se sabe que não passa, e abre
+   * o pedido; quem estorna é a aprovação, que confere de novo.
+   */
+  async requestReversal(entryId: string, reason: string, userId: string | null) {
+    if (!userId) {
+      throw new AppError('O pedido de estorno precisa de quem pede.', 401, {
+        code: 'UNAUTHENTICATED',
+      });
+    }
+    const { entry, group, groupKey } = await this.reversalPlan(entryId);
+    const requestId = await openApprovalRequest({
+      kind: REVERSAL_KIND,
+      subjectType: 'lancamento',
+      subjectId: entry.id,
+      subjectLabel: entry.description,
+      fundId: entry.fundId,
+      payload: { entry_id: entry.id, class_id: entry.classId },
+      before: {
+        lancamentos: group.map((g) => ({
+          id: g.id,
+          tipo: g.kind,
+          data_operacao: g.tradeDate.toISOString().slice(0, 10),
+          descricao: g.description,
+        })),
+      },
+      after: { efeito: 'Os lançamentos ficam anulados por estorno; nada é apagado.' },
+      reason,
+      requestedBy: userId,
+      openKey: reversalKey(groupKey),
+    });
+    return { requestId, entries: group.map((g) => g.id) };
+  },
+
+  /** O que o estorno anula (a boleta inteira) e se ele pode acontecer agora. */
+  async reversalPlan(entryId: string) {
     const entry = await repository.findEntry(entryId);
     if (!entry)
       throw new AppError('Lançamento não encontrado.', 404, { code: 'LANCAMENTO_NAO_ENCONTRADO' });
@@ -238,7 +294,26 @@ export const ledgerService = {
     if (later.length > 0) {
       throw new AppError(later.join(' '), 409, { code: 'POSICAO_NEGATIVA', details: later });
     }
-    const ids = await repository.reverseEntries({ entries: group, reason, userId });
-    return { reversed: group.map((g) => g.id), reversalIds: ids };
+    return { entry, group, groupKey: ref?.boleta ?? entry.id };
+  },
+};
+
+/**
+ * O executor do pedido de estorno: registrado no `app.ts`, para o módulo de Aprovações aplicar
+ * a decisão sem importar o livro. O estorno fica em nome de quem pediu; quem aprovou fica no
+ * pedido.
+ */
+export const reversalExecutor: ApprovalExecutor = {
+  kind: REVERSAL_KIND,
+  label: 'Estorno de lançamento',
+  capability: 'estornar_lancamento',
+  whereToSee: () => '/operacao/backoffice/lancamentos',
+  async execute(request) {
+    const result = await ledgerService.reverse(
+      request.subjectId,
+      request.reason,
+      request.requestedBy,
+    );
+    return { anulados: result.reversed, estornos: result.reversalIds };
   },
 };

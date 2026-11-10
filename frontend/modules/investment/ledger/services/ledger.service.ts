@@ -72,11 +72,12 @@ export async function postBoleta(classId: string, boleta: BoletaForm): Promise<B
   return boletaResponseSchema.parse(body).boleta;
 }
 
+/** Pede o estorno: ele vai para Atividades › Aprovações, e outra pessoa aprova. */
 export async function reverseEntry(id: string, motivo: string): Promise<void> {
   await apiFetch<unknown>(`${BASE}/entries/${id}/reverse`, {
     method: 'POST',
     body: JSON.stringify({ motivo }),
-    fallbackError: 'Não foi possível estornar o lançamento.',
+    fallbackError: 'Não foi possível pedir o estorno do lançamento.',
   });
 }
 

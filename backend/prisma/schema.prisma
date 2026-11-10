@@ -300,6 +300,9 @@ model Fund {
   tradeOperations  TradeOperation[]
   approvalLimits   TradeApprovalLimit[]
   committeeMinutes CommitteeMinute[]
+  obligationSeries ObligationSeries[]
+  fundDocuments    FundDocument[]
+  serviceRequests  ServiceRequest[]
 
   @@map("funds")
 }
@@ -381,6 +384,8 @@ model FundClass {
   deskAssignments     DeskFundAssignment[]
   fundClassifications FundClassification[]
   tradeOperations     TradeOperation[]
+  obligationSeries    ObligationSeries[]
+  fundDocuments       FundDocument[]
 
   @@unique([fundId, legacyKey])
   @@map("fund_classes")
@@ -742,6 +747,9 @@ model QueueItem {
   createdAt     DateTime        @default(now()) @map("created_at")
   updatedAt     DateTime        @updatedAt @map("updated_at")
   closedAt      DateTime?       @map("closed_at")
+  /// A recorrência de onde a tarefa veio (Minhas tarefas).
+  recurrenceId  String?         @map("recurrence_id")
+  recurrence    TaskRecurrence? @relation(fields: [recurrenceId], references: [id], onDelete: SetNull)
 
   events QueueItemEvent[]
 
@@ -1565,4 +1573,196 @@ model DashboardPanelCard {
 
   @@index([panelId, position])
   @@map("dashboard_panel_cards")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Atividades: Agenda, Aprovações, Solicitações e a recorrência de Minhas tarefas (pacote
+// atividades). A obrigação não é atividade: é o calendário do fundo, com área dona, e na janela
+// de antecedência abre o item na fila. Nada aqui se apaga.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Uma obrigação do fundo (ou de uma classe) e a regra que dá os vencimentos.
+model ObligationSeries {
+  id          String     @id @default(uuid())
+  fundId      String     @map("fund_id")
+  fund        Fund       @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  classId     String?    @map("class_id")
+  fundClass   FundClass? @relation(fields: [classId], references: [id], onDelete: SetNull)
+  title       String
+  /// `auditoria`, `assembleia`, `regulatorio`, `analise`, `contratual`, `operacional`,
+  /// `financeiro` ou `outro`.
+  category    String
+  /// A área dona (`shared/domain/areas.ts`): recebe o item na fila.
+  areaSlug    String     @map("area_slug")
+  /// A regra (`shared/domain/recurrence.ts`): unidade, intervalo, âncora e ajuste ao dia útil.
+  rule        Json
+  /// A primeira data devida da série.
+  startsOn    DateTime   @map("starts_on") @db.Date
+  /// O fim da série; nulo = sem fim.
+  endsOn      DateTime?  @map("ends_on") @db.Date
+  /// Quantos dias úteis antes do vencimento o item abre na fila.
+  leadDays    Int        @default(10) @map("lead_days")
+  notes       String?
+  /// O modelo de onde veio (sugestão a confirmar pelo compliance).
+  templateKey String?    @map("template_key")
+  /// Obrigação do sistema anterior: o registro original.
+  legacyRef   Json?      @map("legacy_ref")
+  createdBy   String?    @map("created_by")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  /// Série encerrada: não gera ocorrência depois desta data.
+  stoppedAt   DateTime?  @map("stopped_at")
+  stoppedBy   String?    @map("stopped_by")
+  stopReason  String?    @map("stop_reason")
+
+  occurrences ObligationOccurrence[]
+
+  @@index([fundId])
+  @@index([areaSlug])
+  @@map("obligation_series")
+}
+
+/// Um vencimento da obrigação. Único por série e data: concluir duas vezes não cria outro.
+model ObligationOccurrence {
+  id          String           @id @default(uuid())
+  seriesId    String           @map("series_id")
+  series      ObligationSeries @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  dueDate     DateTime         @map("due_date") @db.Date
+  /// `pendente`, `cumprida` ou `cancelada`.
+  status      String           @default("pendente")
+  closedAt    DateTime?        @map("closed_at")
+  closedBy    String?          @map("closed_by")
+  closeNote   String?          @map("close_note")
+  /// O item aberto na fila da área dona, quando entrou na janela.
+  queueItemId String?          @map("queue_item_id")
+  createdAt   DateTime         @default(now()) @map("created_at")
+
+  evidence FundDocument[]
+
+  @@unique([seriesId, dueDate])
+  @@index([dueDate, status])
+  @@map("obligation_occurrences")
+}
+
+/// Documento ou comunicado do fundo (o grupo sai do tipo). Retira-se com motivo, não se apaga.
+model FundDocument {
+  id             String                @id @default(uuid())
+  fundId         String                @map("fund_id")
+  fund           Fund                  @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  classId        String?               @map("class_id")
+  fundClass      FundClass?            @relation(fields: [classId], references: [id], onDelete: SetNull)
+  /// `comunicado` ou `gestao`, sempre derivado do tipo.
+  group          String
+  type           String
+  title          String
+  refDate        DateTime              @map("ref_date") @db.Date
+  summary        String?
+  counterparty   String?
+  /// Vigência (só contrato).
+  validFrom      DateTime?             @map("valid_from") @db.Date
+  validTo        DateTime?             @map("valid_to") @db.Date
+  /// Protocolo CVM ou B3, quando o registro é só por ele.
+  protocol       String?
+  /// A ocorrência da obrigação que este documento comprova.
+  occurrenceId   String?               @map("occurrence_id")
+  occurrence     ObligationOccurrence? @relation(fields: [occurrenceId], references: [id], onDelete: SetNull)
+  /// O arquivo, guardado por hash no armazenamento de objetos (ADR 0007).
+  fileName       String?               @map("file_name")
+  fileSha256     String?               @map("file_sha256") @db.Char(64)
+  fileSize       Int?                  @map("file_size")
+  fileType       String?               @map("file_type")
+  createdBy      String?               @map("created_by")
+  createdAt      DateTime              @default(now()) @map("created_at")
+  withdrawnAt    DateTime?             @map("withdrawn_at")
+  withdrawnBy    String?               @map("withdrawn_by")
+  withdrawReason String?               @map("withdraw_reason")
+
+  @@index([fundId, group])
+  @@index([type, validTo])
+  @@map("fund_documents")
+}
+
+/// Um pedido de segundo olho: o que se quer fazer, o antes e o depois, quem pediu e quem decidiu.
+/// Quem pede nunca aprova (decisão do usuário de 09/11/2026).
+model ApprovalRequest {
+  id           String    @id @default(uuid())
+  /// `estorno` (o primeiro corte); preço manual, evento de cota e reprocessamento depois.
+  kind         String
+  /// Sobre o que é: o tipo e o id do objeto, e um rótulo para a lista.
+  subjectType  String    @map("subject_type")
+  subjectId    String    @map("subject_id")
+  subjectLabel String    @map("subject_label")
+  fundId       String?   @map("fund_id")
+  /// O que o executor precisa para aplicar a decisão.
+  payload      Json
+  before       Json?
+  after        Json?
+  reason       String
+  /// `pendente`, `aprovado`, `devolvido` ou `cancelado`.
+  status       String    @default("pendente")
+  requestedBy  String    @map("requested_by")
+  requestedAt  DateTime  @default(now()) @map("requested_at")
+  decidedBy    String?   @map("decided_by")
+  decidedAt    DateTime? @map("decided_at")
+  decisionNote String?   @map("decision_note")
+  /// O resultado da execução depois de aprovado.
+  result       Json?
+  /// Um pedido aberto por objeto: a chave fica nula quando o pedido fecha.
+  openKey      String?   @unique @map("open_key")
+
+  @@index([status, kind])
+  @@index([requestedBy])
+  @@map("approval_requests")
+}
+
+/// Uma solicitação de outra área ou de fora, com triagem e a tarefa que ela gerou.
+model ServiceRequest {
+  id              String    @id @default(uuid())
+  title           String
+  description     String?
+  /// `interno`, `cotista`, `administrador`, `auditor`, `regulador` ou `outro`.
+  requesterKind   String    @map("requester_kind")
+  requesterName   String    @map("requester_name")
+  requesterUserId String?   @map("requester_user_id")
+  /// `email`, `telefone`, `reuniao`, `sistema` ou `outro`.
+  channel         String
+  fundId          String?   @map("fund_id")
+  fund            Fund?     @relation(fields: [fundId], references: [id], onDelete: SetNull)
+  receivedOn      DateTime  @map("received_on") @db.Date
+  dueDate         DateTime? @map("due_date") @db.Date
+  /// `nova`, `triada`, `em_atendimento`, `atendida` ou `recusada`.
+  status          String    @default("nova")
+  areaSlug        String?   @map("area_slug")
+  /// A tarefa aberta ao converter (o item de fila de origem `solicitacao`).
+  queueItemId     String?   @map("queue_item_id")
+  closeNote       String?   @map("close_note")
+  createdBy       String?   @map("created_by")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  closedAt        DateTime? @map("closed_at")
+  closedBy        String?   @map("closed_by")
+
+  @@index([status])
+  @@map("service_requests")
+}
+
+/// A recorrência de uma tarefa de pessoa: concluir a ocorrência abre a próxima pela regra.
+model TaskRecurrence {
+  id          String    @id @default(uuid())
+  title       String
+  description String?
+  areaSlug    String?   @map("area_slug")
+  /// Sem área, a próxima ocorrência fica com esta pessoa.
+  assigneeId  String?   @map("assignee_id")
+  priority    String
+  fundId      String?   @map("fund_id")
+  rule        Json
+  startsOn    DateTime  @map("starts_on") @db.Date
+  endsOn      DateTime? @map("ends_on") @db.Date
+  createdBy   String?   @map("created_by")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  stoppedAt   DateTime? @map("stopped_at")
+  stoppedBy   String?   @map("stopped_by")
+
+  items QueueItem[]
+
+  @@map("task_recurrences")
 }

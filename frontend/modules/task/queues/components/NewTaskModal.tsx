@@ -1,0 +1,180 @@
+'use client';
+
+import { useState } from 'react';
+
+import { Button } from '@/shared/components/ui/Button';
+import { DateInput, Field, Select, TextArea, TextInput } from '@/shared/components/ui/Field';
+import { Modal } from '@/shared/components/ui/Modal';
+import { RecurrenceFields, type RecurrenceValue } from '@/shared/components/ui/RecurrenceFields';
+
+import { newTaskSchema, type NewTaskForm } from '../schemas/queue.schemas';
+import { createTask } from '../services/queue.service';
+
+const EMPTY: NewTaskForm = {
+  titulo: '',
+  descricao: '',
+  destino: 'comigo',
+  area: '',
+  prioridade: 'media',
+  prazo: '',
+  repete: false,
+  fim: '',
+};
+
+const MONTHLY: RecurrenceValue = {
+  unidade: 'mes',
+  intervalo: 1,
+  ancora: 'mesmo_dia',
+  deslocamento: 0,
+  ajuste: 'anterior',
+};
+
+export interface NewTaskModalProps {
+  open: boolean;
+  areas: { area: string; nome: string }[];
+  onClose: () => void;
+  onCreated: (id: string) => void;
+}
+
+/**
+ * Nova tarefa: fica comigo ou vai para a fila de uma área. A recorrente nasce como a primeira
+ * ocorrência; concluir abre a próxima pela regra (a de uma área volta para a fila).
+ */
+export function NewTaskModal({ open, areas, onClose, onCreated }: NewTaskModalProps) {
+  const [form, setForm] = useState<NewTaskForm>(EMPTY);
+  const [rule, setRule] = useState<RecurrenceValue>(MONTHLY);
+  const [state, setState] = useState<{ busy: boolean; error: string | null }>({
+    busy: false,
+    error: null,
+  });
+  const set = (change: Partial<NewTaskForm>) => setForm((current) => ({ ...current, ...change }));
+
+  const submit = async () => {
+    const parsed = newTaskSchema.safeParse(form);
+    if (!parsed.success) {
+      setState({ busy: false, error: parsed.error.issues[0]?.message ?? 'Confira os campos.' });
+      return;
+    }
+    const task = parsed.data;
+    setState({ busy: true, error: null });
+    try {
+      const created = await createTask({
+        titulo: task.titulo,
+        descricao: task.descricao || null,
+        area: task.destino === 'area' ? task.area : null,
+        prioridade: task.prioridade,
+        prazo: task.prazo || null,
+        para_mim: task.destino === 'comigo',
+        recorrencia: task.repete ? { regra: rule, fim: task.fim || null } : null,
+      });
+      setForm(EMPTY);
+      setRule(MONTHLY);
+      setState({ busy: false, error: null });
+      onCreated(created.id);
+    } catch (error) {
+      setState({
+        busy: false,
+        error: error instanceof Error ? error.message : 'Não foi possível criar a tarefa.',
+      });
+    }
+  };
+
+  return (
+    <Modal
+      title="Nova tarefa"
+      open={open}
+      onClose={onClose}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose} disabled={state.busy}>
+            Cancelar
+          </Button>
+          <Button variant="primary" onClick={() => void submit()} disabled={state.busy}>
+            {state.busy ? 'Criando…' : 'Criar tarefa'}
+          </Button>
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <Field label="Título">
+          <TextInput
+            value={form.titulo}
+            onChange={(event) => set({ titulo: event.target.value })}
+          />
+        </Field>
+        <Field label="Descrição">
+          <TextArea
+            rows={2}
+            value={form.descricao}
+            onChange={(event) => set({ descricao: event.target.value })}
+          />
+        </Field>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field label="Para quem">
+            <Select
+              value={form.destino}
+              onChange={(event) =>
+                set({ destino: event.target.value === 'area' ? 'area' : 'comigo' })
+              }
+            >
+              <option value="comigo">Fica comigo</option>
+              <option value="area">Vai para a fila de uma área</option>
+            </Select>
+          </Field>
+          {form.destino === 'area' ? (
+            <Field label="Área">
+              <Select value={form.area} onChange={(event) => set({ area: event.target.value })}>
+                <option value="">Escolha a área</option>
+                {areas.map((area) => (
+                  <option key={area.area} value={area.area}>
+                    {area.nome}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : null}
+          <Field label="Prioridade">
+            <Select
+              value={form.prioridade}
+              onChange={(event) =>
+                set({ prioridade: event.target.value as NewTaskForm['prioridade'] })
+              }
+            >
+              <option value="urgente">Urgente</option>
+              <option value="alta">Alta</option>
+              <option value="media">Média</option>
+              <option value="baixa">Baixa</option>
+            </Select>
+          </Field>
+          <Field label={form.repete ? 'Prazo da primeira ocorrência' : 'Prazo'}>
+            <DateInput
+              value={form.prazo}
+              onChange={(event) => set({ prazo: event.target.value })}
+            />
+          </Field>
+        </div>
+        <label className="flex items-center gap-2 text-body-md text-ink">
+          <input
+            type="checkbox"
+            checked={form.repete}
+            onChange={(event) => set({ repete: event.target.checked })}
+          />
+          Tarefa recorrente
+        </label>
+        {form.repete ? (
+          <>
+            <RecurrenceFields value={rule} onChange={setRule} onceLabel="Escolha a repetição" />
+            <Field label="Repetir até" hint="Em branco, repete até alguém encerrar.">
+              <DateInput value={form.fim} onChange={(event) => set({ fim: event.target.value })} />
+            </Field>
+          </>
+        ) : null}
+        {state.error ? (
+          <p role="alert" className="text-body-md text-destructive">
+            {state.error}
+          </p>
+        ) : null}
+      </div>
+    </Modal>
+  );
+}

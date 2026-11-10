@@ -15,6 +15,7 @@ export const itemSchema = z.object({
   prioridade: z.string(),
   prazo: z.string().nullable(),
   atrasado: z.boolean(),
+  faixa_prazo: z.enum(['atrasado', 'hoje', 'proximos_dias', 'depois', 'sem_prazo']),
   na_fila_desde: z.string().nullable(),
   puxado_em: z.string().nullable(),
   espera_dias: z.number().nullable(),
@@ -26,6 +27,15 @@ export const itemSchema = z.object({
   fundo_id: z.string().nullable(),
   detalhes: z.record(z.string(), z.unknown()),
   onde_resolver: z.string().nullable(),
+  recorrencia: z
+    .object({
+      id: z.string(),
+      regra: z.object({ descricao: z.string() }),
+      fim: z.string().nullable(),
+      encerrada: z.boolean(),
+    })
+    .nullable(),
+  criado_por: z.string().nullable(),
   criado_em: z.string(),
   fechado_em: z.string().nullable(),
 });
@@ -70,3 +80,36 @@ export const itemDetailResponseSchema = z.object({
   }),
 });
 export type QueueItemDetail = z.infer<typeof itemDetailResponseSchema>['item'];
+
+export const peopleResponseSchema = z.object({
+  pessoas: z.array(
+    z.object({
+      id: z.string(),
+      nome: z.string(),
+      areas: z.array(z.object({ area: z.string(), nome: z.string() })),
+    })
+  ),
+});
+export type QueuePerson = z.infer<typeof peopleResponseSchema>['pessoas'][number];
+
+/** O formulário da nova tarefa. */
+export const newTaskSchema = z
+  .object({
+    titulo: z.string().trim().min(3, 'O título tem pelo menos 3 letras').max(200),
+    descricao: z.string().trim().max(4000),
+    destino: z.enum(['comigo', 'area']),
+    area: z.string(),
+    prioridade: z.enum(['urgente', 'alta', 'media', 'baixa']),
+    prazo: z.string(),
+    repete: z.boolean(),
+    fim: z.string(),
+  })
+  .refine((t) => t.destino !== 'area' || t.area !== '', {
+    message: 'Escolha a área',
+    path: ['area'],
+  })
+  .refine((t) => !t.repete || t.prazo !== '', {
+    message: 'A tarefa recorrente precisa do prazo da primeira ocorrência',
+    path: ['prazo'],
+  });
+export type NewTaskForm = z.infer<typeof newTaskSchema>;

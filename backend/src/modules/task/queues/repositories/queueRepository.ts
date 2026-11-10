@@ -15,6 +15,7 @@ const OPEN: QueueItemStatus[] = ['OPEN', 'IN_PROGRESS', 'WAITING'];
 const itemInclude = {
   assignee: { select: { id: true, name: true } },
   fund: { select: { id: true, cnpj: true } },
+  recurrence: { select: { id: true, rule: true, startsOn: true, endsOn: true, stoppedAt: true } },
 } satisfies Prisma.QueueItemInclude;
 
 export type QueueItemRow = Prisma.QueueItemGetPayload<{ include: typeof itemInclude }>;
@@ -158,37 +159,92 @@ export async function findItem(id: string) {
 }
 export type QueueItemDetailRow = NonNullable<Awaited<ReturnType<typeof findItem>>>;
 
-export async function createItem(data: {
+export interface ItemDraft {
   origin: string;
   kind: string;
   title: string;
   description: string | null;
   areaSlug: string | null;
+  assigneeId: string | null;
   priority: QueuePriority;
   dueDate: string | null;
   fundId: string | null;
   createdBy: string | null;
   queuedAt: Date | null;
-}) {
-  return prisma.queueItem.create({
-    data: {
-      ...data,
-      dueDate: data.dueDate ? day(data.dueDate) : null,
-      status: 'OPEN',
-      details: {},
-      events: {
-        create: {
-          kind: 'criado',
-          toValue: 'OPEN',
-          actorId: data.createdBy,
-          ...(data.areaSlug ? { comment: `Na fila de ${data.areaSlug}` } : {}),
-        },
-      },
+  claimedAt: Date | null;
+}
+
+const itemData = (data: ItemDraft, recurrenceId: string | null, note: string | null) => ({
+  ...data,
+  dueDate: data.dueDate ? day(data.dueDate) : null,
+  status: (data.assigneeId ? 'IN_PROGRESS' : 'OPEN') as QueueItemStatus,
+  details: {},
+  recurrenceId,
+  events: {
+    create: {
+      kind: 'criado',
+      toValue: data.assigneeId ? 'IN_PROGRESS' : 'OPEN',
+      actorId: data.createdBy,
+      comment: note ?? (data.areaSlug ? `Na fila de ${data.areaSlug}` : null),
     },
-    include: itemInclude,
+  },
+});
+
+/**
+ * Cria a atividade de pessoa. Com recorrência, a regra é gravada junto (na mesma transação) e
+ * a atividade nasce como a primeira ocorrência.
+ */
+export async function createItem(
+  data: ItemDraft,
+  recurrence: { rule: unknown; startsOn: string; endsOn: string | null } | null,
+) {
+  return prisma.$transaction(async (tx) => {
+    const created = recurrence
+      ? await tx.taskRecurrence.create({
+          data: {
+            title: data.title,
+            description: data.description,
+            areaSlug: data.areaSlug,
+            assigneeId: data.assigneeId,
+            priority: data.priority,
+            fundId: data.fundId,
+            rule: toJson(recurrence.rule),
+            startsOn: day(recurrence.startsOn),
+            endsOn: recurrence.endsOn ? day(recurrence.endsOn) : null,
+            createdBy: data.createdBy,
+          },
+          select: { id: true },
+        })
+      : null;
+    return tx.queueItem.create({
+      data: itemData(data, created?.id ?? null, null),
+      include: itemInclude,
+    });
   });
 }
 
+/** A recorrência com quem a criou, para encerrar. */
+export async function findRecurrence(id: string) {
+  return prisma.taskRecurrence.findUnique({ where: { id } });
+}
+
+export async function stopRecurrence(id: string, by: string | null, now: Date) {
+  await prisma.taskRecurrence.update({ where: { id }, data: { stoppedAt: now, stoppedBy: by } });
+}
+
+/** As pessoas ativas, com as áreas de hoje (para delegar). */
+export async function people() {
+  const rows = await prisma.user.findMany({
+    where: { status: { name: 'ACTIVE' } },
+    select: {
+      id: true,
+      name: true,
+      areas: { where: { leftAt: null }, select: { areaSlug: true } },
+    },
+    orderBy: { name: 'asc' },
+  });
+  return rows.map((r) => ({ id: r.id, name: r.name, areas: r.areas.map((a) => a.areaSlug) }));
+}
 /**
  * Grava a mudança só se o item ainda está como foi lido (situação e responsável): a segunda
  * puxada simultânea, ou qualquer ação sobre um item que mudou no meio, não grava (regra 5).
@@ -201,6 +257,8 @@ export async function updateGuarded(params: {
   patch: QueuePatch;
   event: QueueEventDraft;
   dedupeKey: string | null;
+  /** A próxima ocorrência de uma tarefa recorrente, aberta junto com a conclusão desta. */
+  followUp?: { draft: ItemDraft; recurrenceId: string; note: string };
 }): Promise<'ok' | 'conflito' | 'duplicado'> {
   const { patch } = params;
   const closing = patch.status === 'RESOLVED' || patch.status === 'CANCELED';
@@ -221,6 +279,14 @@ export async function updateGuarded(params: {
       });
       if (updated.count === 0) return 'conflito' as const;
       await tx.queueItemEvent.create({ data: { itemId: params.id, ...params.event } });
+      if (params.followUp?.draft.dueDate) {
+        const { draft, recurrenceId, note } = params.followUp;
+        // Resolver, reabrir e resolver de novo não abre a mesma ocorrência duas vezes.
+        const exists = await tx.queueItem.count({
+          where: { recurrenceId, dueDate: day(params.followUp.draft.dueDate) },
+        });
+        if (exists === 0) await tx.queueItem.create({ data: itemData(draft, recurrenceId, note) });
+      }
       return 'ok' as const;
     });
   } catch (error) {

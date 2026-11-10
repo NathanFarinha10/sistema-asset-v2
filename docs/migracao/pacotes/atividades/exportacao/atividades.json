@@ -1,0 +1,741 @@
+{
+  "formato": "sistema-asset.atividades",
+  "versao": 1,
+  "gerado_em": "2026-11-09T19:35:25.628Z",
+  "contagens": {
+    "fund_events": 1,
+    "fund_documents": 0,
+    "fund_regulation_items": 0,
+    "tasks": 2,
+    "crm_tasks": 0,
+    "crm_task_columns": 0,
+    "crm_task_stage_history": 0,
+    "crm_fund_activities": 0,
+    "crm_fund_subtasks": 0,
+    "crm_companies": 0,
+    "crm_contacts": 0,
+    "fund_redemptions": 0,
+    "cci_status_hist": 0,
+    "real_estate_unit_events": 0,
+    "research_events": 0,
+    "committee_minutes": 1,
+    "trade_operations": 1,
+    "esteira_vinculos": 0,
+    "position_overrides": 4,
+    "portfolio_snapshots": 11923,
+    "portfolio_snapshots_validadas": 2,
+    "users": 1
+  },
+  "agenda": {
+    "obrigacoes": [
+      {
+        "id": "50816a7c-6368-447a-9fb2-9ed20ccb475a",
+        "fundo_cnpj": "53866872000101",
+        "fundo": "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+        "titulo": "Auditoria Anual",
+        "categoria": "auditoria",
+        "data": "2026-07-10",
+        "situacao": "pendente",
+        "recorrencia": null,
+        "notas": null,
+        "criada_em": "2026-07-07T14:44:52.515Z"
+      }
+    ],
+    "documentos": [],
+    "regulamento": []
+  },
+  "tarefas": [
+    {
+      "id": "72e4577e-bc76-4976-9286-1cf79e2d1b7e",
+      "titulo": "Conciliar PL do FII HIGH",
+      "categoria": "geral",
+      "situacao": "a_fazer",
+      "prioridade": "media",
+      "prazo": "2026-07-09",
+      "area": null,
+      "com_responsavel": true,
+      "da_esteira": false,
+      "etapa": null,
+      "recorrencia": null,
+      "criada_em": "2026-07-07T14:26:30.986Z"
+    },
+    {
+      "id": "968d7b37-4784-4cdd-b8d6-e65e2486245b",
+      "titulo": "Conciliar PL",
+      "categoria": "risco",
+      "situacao": "a_fazer",
+      "prioridade": "alta",
+      "prazo": "2026-09-24",
+      "area": null,
+      "com_responsavel": true,
+      "da_esteira": false,
+      "etapa": null,
+      "recorrencia": null,
+      "criada_em": "2026-09-17T12:42:08.748Z"
+    }
+  ],
+  "segundo_olho": {
+    "correcoes_de_preco": [
+      {
+        "fundo_cnpj": "53866872000101",
+        "ativo": "BRCSH4CTF005",
+        "campo": "unit_price",
+        "antes": null,
+        "depois": "5.54",
+        "por": "Nathan Farinha",
+        "em": "2026-08-28T14:24:27.761Z"
+      },
+      {
+        "fundo_cnpj": "53866872000101",
+        "ativo": "BRCSH4CTF005",
+        "campo": "unit_price",
+        "antes": "5.54",
+        "depois": "2",
+        "por": "Nathan Farinha",
+        "em": "2026-08-28T14:24:35.850Z"
+      },
+      {
+        "fundo_cnpj": "53866872000101",
+        "ativo": "BRCSH4CTF005",
+        "campo": "unit_price",
+        "antes": "2",
+        "depois": "5.647",
+        "por": "Nathan Farinha",
+        "em": "2026-08-28T14:27:02.602Z"
+      },
+      {
+        "fundo_cnpj": "53866872000101",
+        "ativo": "BRCSH4CTF005",
+        "campo": "unit_price",
+        "antes": "5.647",
+        "depois": "5.2",
+        "por": "Nathan Farinha",
+        "em": "2026-08-28T14:27:12.041Z"
+      },
+      {
+        "fundo_cnpj": "38456508000171",
+        "ativo": "BRIMWLCRICW3",
+        "campo": "unit_price",
+        "antes": "1002.7786",
+        "depois": "990",
+        "por": "Nathan Farinha",
+        "em": "2026-08-31T13:42:07.732Z"
+      }
+    ],
+    "carteiras_validadas": [
+      {
+        "fundo_cnpj": "41778415000178",
+        "classe": "BR0E33CTF067",
+        "data": "2026-05-04",
+        "origem": "xml",
+        "validada_em": "2026-08-10T13:01:50.988Z",
+        "por_id": "a842d65c-20cf-456c-90a1-e1f9ffa65ccd"
+      },
+      {
+        "fundo_cnpj": "53866872000101",
+        "classe": "BRDAMACTF007",
+        "data": "2026-08-24",
+        "origem": "xml",
+        "validada_em": "2026-08-28T14:24:00.472Z",
+        "por_id": "a842d65c-20cf-456c-90a1-e1f9ffa65ccd"
+      }
+    ],
+    "eventos_de_cota": [
+      {
+        "fund_cnpj": "38456508000171",
+        "kind": "rendimento",
+        "source": "manual",
+        "n": 66,
+        "de": "2020-12-31",
+        "ate": "2026-05-29",
+        "total": "22528067.72"
+      },
+      {
+        "fund_cnpj": "40343867000164",
+        "kind": "amortizacao",
+        "source": "memoria",
+        "n": 1,
+        "de": "2023-01-05",
+        "ate": "2023-01-05",
+        "total": "19006503.27"
+      },
+      {
+        "fund_cnpj": "41778415000178",
+        "kind": "amortizacao",
+        "source": "memoria",
+        "n": 4,
+        "de": "2022-12-28",
+        "ate": "2026-01-30",
+        "total": "15903654.14"
+      },
+      {
+        "fund_cnpj": "43961015000129",
+        "kind": "amortizacao",
+        "source": "memoria",
+        "n": 2,
+        "de": "2022-10-21",
+        "ate": "2024-06-07",
+        "total": "4899999.92"
+      },
+      {
+        "fund_cnpj": "53866872000101",
+        "kind": "rendimento",
+        "source": "manual",
+        "n": 13,
+        "de": "2025-06-30",
+        "ate": "2026-06-30",
+        "total": "5467835.31"
+      },
+      {
+        "fund_cnpj": "57620020000182",
+        "kind": "amortizacao",
+        "source": "memoria",
+        "n": 1,
+        "de": "2026-06-16",
+        "ate": "2026-06-16",
+        "total": "2281002.14"
+      }
+    ],
+    "metodologia_cci": [
+      {
+        "id": "542587bc-da0d-42c0-9802-97eac3672e10",
+        "nome": "Réguas por veículo do painel (2026-09-01)",
+        "ativa": true,
+        "criado_nome": null,
+        "created_at": "2026-09-01 19:05:17.941+00",
+        "origem_id": null
+      }
+    ],
+    "trilha": [
+      {
+        "em": "2026-07-23T13:02:11.362Z",
+        "acao": "position_override",
+        "entidade": "38456508000171",
+        "por": "Nathan Farinha",
+        "detalhe": "Corrigiu taxa/PU de BRIMWLCRICW3"
+      },
+      {
+        "em": "2026-07-23T13:30:08.365Z",
+        "acao": "snapshot_validation",
+        "entidade": "38456508000171",
+        "por": "Nathan Farinha",
+        "detalhe": "Validou FII HGI ATIV · 2026-06-26"
+      },
+      {
+        "em": "2026-07-23T13:30:13.346Z",
+        "acao": "snapshot_validation",
+        "entidade": "38456508000171",
+        "por": "Nathan Farinha",
+        "detalhe": "Removeu validação de FII HGI ATIV · 2026-06-26"
+      },
+      {
+        "em": "2026-07-23T13:33:49.501Z",
+        "acao": "position_override",
+        "entidade": "38456508000171",
+        "por": "Nathan Farinha",
+        "detalhe": "Ajustou taxa/PU/custo de BRTSSACRI331"
+      },
+      {
+        "em": "2026-07-23T14:05:38.865Z",
+        "acao": "position_override",
+        "entidade": "38456508000171",
+        "por": "Nathan Farinha",
+        "detalhe": "Ajustou taxa/PU/custo de BRASTECRI1O6"
+      },
+      {
+        "em": "2026-08-10T13:01:51.080Z",
+        "acao": "snapshot_validation",
+        "entidade": "41778415000178",
+        "por": "Nathan Farinha",
+        "detalhe": "Validou FII HIGH MZ · 2026-05-04"
+      },
+      {
+        "em": "2026-08-13T17:41:51.537Z",
+        "acao": "snapshot_validation",
+        "entidade": "20132453000189",
+        "por": null,
+        "detalhe": "Validou FII BTOWERS · 2026-05-25"
+      },
+      {
+        "em": "2026-08-28T14:24:00.482Z",
+        "acao": "snapshot_validation",
+        "entidade": "53866872000101",
+        "por": null,
+        "detalhe": "Validou DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL · 2026-08-24"
+      },
+      {
+        "em": "2026-08-28T14:24:27.784Z",
+        "acao": "position_override",
+        "entidade": "53866872000101",
+        "por": null,
+        "detalhe": "BRCSH4CTF005 — PU: — → 5,54000000"
+      },
+      {
+        "em": "2026-08-28T14:24:35.858Z",
+        "acao": "position_override",
+        "entidade": "53866872000101",
+        "por": null,
+        "detalhe": "BRCSH4CTF005 — PU: 5,54000000 → 2,00000000"
+      },
+      {
+        "em": "2026-08-28T14:27:02.613Z",
+        "acao": "position_override",
+        "entidade": "53866872000101",
+        "por": null,
+        "detalhe": "BRCSH4CTF005 — PU: 2,00000000 → 5,64700000"
+      },
+      {
+        "em": "2026-08-28T14:27:12.051Z",
+        "acao": "position_override",
+        "entidade": "53866872000101",
+        "por": null,
+        "detalhe": "BRCSH4CTF005 — PU: 5,64700000 → 5,20000000"
+      },
+      {
+        "em": "2026-08-31T13:42:07.774Z",
+        "acao": "position_override",
+        "entidade": "38456508000171",
+        "por": null,
+        "detalhe": "CRI YES Jundiaí II — PU: 1.002,77860000 → 990,00000000"
+      },
+      {
+        "em": "2026-08-31T14:12:01.230Z",
+        "acao": "position_override",
+        "entidade": "43049803000143",
+        "por": null,
+        "detalhe": "CASH3 — PU: — → 3,85000000 · Quantidade: — → 480.000,00000000"
+      },
+      {
+        "em": "2026-08-31T14:12:31.601Z",
+        "acao": "position_override",
+        "entidade": "43049803000143",
+        "por": null,
+        "detalhe": "Sincronizou 1 posição(ões) da carteira — PL de 12808021.48 para 12846521.48"
+      },
+      {
+        "em": "2026-08-31T17:31:02.943Z",
+        "acao": "position_override",
+        "entidade": "53866872000101",
+        "por": null,
+        "detalhe": "Sincronizou 1 posição(ões) da carteira — PL de 30726513.79 para 30508314.06"
+      },
+      {
+        "em": "2026-09-23T19:25:53.247Z",
+        "acao": "real_estate_event",
+        "entidade": "6b29a9de-6b2c-4252-98d4-ef6d8f290cd8",
+        "por": null,
+        "detalhe": "Lançou o evento \"Vistoria de teste\" em 2026-09-23"
+      },
+      {
+        "em": "2026-09-23T19:26:28.653Z",
+        "acao": "real_estate_event",
+        "entidade": "6b29a9de-6b2c-4252-98d4-ef6d8f290cd8",
+        "por": null,
+        "detalhe": "Editou o evento \"Vistoria de teste\" (2026-09-10 — Vistoria corrigida)"
+      },
+      {
+        "em": "2026-09-23T19:26:42.208Z",
+        "acao": "real_estate_event",
+        "entidade": "6b29a9de-6b2c-4252-98d4-ef6d8f290cd8",
+        "por": null,
+        "detalhe": "Excluiu o evento \"Vistoria corrigida\" de 2026-09-10"
+      },
+      {
+        "em": "2026-09-23T19:30:12.906Z",
+        "acao": "real_estate_event",
+        "entidade": "6b29a9de-6b2c-4252-98d4-ef6d8f290cd8",
+        "por": null,
+        "detalhe": "Lançou o evento \"teste\" em 2026-09-23"
+      },
+      {
+        "em": "2026-09-23T19:30:16.564Z",
+        "acao": "real_estate_event",
+        "entidade": "6b29a9de-6b2c-4252-98d4-ef6d8f290cd8",
+        "por": null,
+        "detalhe": "Excluiu o evento \"teste\" de 2026-09-23"
+      },
+      {
+        "em": "2026-09-28T17:25:53.306Z",
+        "acao": "fund_quota_event",
+        "entidade": "43961015000129",
+        "por": null,
+        "detalhe": "Memória de cálculo: 2 evento(s) de cota confirmados de 2022-02-23 a 2026-09-24"
+      },
+      {
+        "em": "2026-09-28T17:27:05.908Z",
+        "acao": "fund_quota_event",
+        "entidade": "43961015000129",
+        "por": null,
+        "detalhe": "Memória de cálculo: 2 evento(s) de cota confirmados de 2022-02-23 a 2026-09-24"
+      },
+      {
+        "em": "2026-09-28T17:28:22.575Z",
+        "acao": "fund_quota_event",
+        "entidade": "40343867000164",
+        "por": null,
+        "detalhe": "Memória de cálculo: 1 evento(s) de cota confirmados de 2022-05-02 a 2026-09-03"
+      },
+      {
+        "em": "2026-09-28T17:43:50.212Z",
+        "acao": "fund_quota_event",
+        "entidade": "38456508000171",
+        "por": null,
+        "detalhe": "Memória de cálculo: 0 evento(s) de cota confirmados de 2020-12-18 a 2026-07-03"
+      },
+      {
+        "em": "2026-09-28T17:45:50.787Z",
+        "acao": "fund_quota_event",
+        "entidade": "38456508000171",
+        "por": null,
+        "detalhe": "Memória de cálculo: 0 evento(s) de cota confirmados de 2020-12-18 a 2026-07-03"
+      },
+      {
+        "em": "2026-09-28T17:47:00.484Z",
+        "acao": "fund_quota_event",
+        "entidade": "38456508000171",
+        "por": null,
+        "detalhe": "Registrou 66 rendimento(s) por lista · R$ 22.528.067,72 de 2020-12-31 a 2026-05-29"
+      },
+      {
+        "em": "2026-09-28T18:36:04.055Z",
+        "acao": "fund_quota_event",
+        "entidade": "57620020000182",
+        "por": null,
+        "detalhe": "Memória de cálculo: 1 evento(s) de cota confirmados de 2024-11-13 a 2026-09-25"
+      },
+      {
+        "em": "2026-09-28T18:38:37.142Z",
+        "acao": "fund_quota_event",
+        "entidade": "22922145000182",
+        "por": null,
+        "detalhe": "Memória de cálculo: 0 evento(s) de cota confirmados de 2019-04-01 a 2026-09-23"
+      },
+      {
+        "em": "2026-09-28T18:39:55.581Z",
+        "acao": "fund_quota_event",
+        "entidade": "20132453000189",
+        "por": null,
+        "detalhe": "Memória de cálculo: 0 evento(s) de cota confirmados de 2017-06-05 a 2026-09-24"
+      },
+      {
+        "em": "2026-09-28T19:31:40.589Z",
+        "acao": "fund_quota_event",
+        "entidade": "41778415000178",
+        "por": null,
+        "detalhe": "Memória de cálculo: 0 evento(s) de cota confirmados de 2022-11-04 a 2026-09-23"
+      },
+      {
+        "em": "2026-09-28T19:31:40.775Z",
+        "acao": "fund_quota_event",
+        "entidade": "41778415000178",
+        "por": null,
+        "detalhe": "Memória de cálculo: 0 evento(s) de cota confirmados de 2026-07-10 a 2026-09-23"
+      },
+      {
+        "em": "2026-09-28T19:31:41.120Z",
+        "acao": "fund_quota_event",
+        "entidade": "41778415000178",
+        "por": null,
+        "detalhe": "Memória de cálculo: 2 evento(s) de cota confirmados de 2025-02-07 a 2026-09-23"
+      },
+      {
+        "em": "2026-09-28T19:31:41.417Z",
+        "acao": "fund_quota_event",
+        "entidade": "41778415000178",
+        "por": null,
+        "detalhe": "Memória de cálculo: 1 evento(s) de cota confirmados de 2022-11-04 a 2025-02-07"
+      },
+      {
+        "em": "2026-09-28T19:31:41.729Z",
+        "acao": "fund_quota_event",
+        "entidade": "41778415000178",
+        "por": null,
+        "detalhe": "Memória de cálculo: 0 evento(s) de cota confirmados de 2023-06-29 a 2025-02-07"
+      },
+      {
+        "em": "2026-09-28T19:31:42.028Z",
+        "acao": "fund_quota_event",
+        "entidade": "41778415000178",
+        "por": null,
+        "detalhe": "Memória de cálculo: 1 evento(s) de cota confirmados de 2023-12-08 a 2025-02-07"
+      },
+      {
+        "em": "2026-09-28T19:31:42.324Z",
+        "acao": "fund_quota_event",
+        "entidade": "41778415000178",
+        "por": null,
+        "detalhe": "Memória de cálculo: 0 evento(s) de cota confirmados de 2024-06-05 a 2025-02-07"
+      },
+      {
+        "em": "2026-09-28T19:34:25.066Z",
+        "acao": "fund_quota_event",
+        "entidade": "41778415000178",
+        "por": null,
+        "detalhe": "Memória de cálculo: 0 evento(s) de cota confirmados de 2022-11-04 a 2026-09-23"
+      },
+      {
+        "em": "2026-09-28T19:34:25.237Z",
+        "acao": "fund_quota_event",
+        "entidade": "41778415000178",
+        "por": null,
+        "detalhe": "Memória de cálculo: 0 evento(s) de cota confirmados de 2026-07-10 a 2026-09-23"
+      },
+      {
+        "em": "2026-09-28T19:34:25.423Z",
+        "acao": "fund_quota_event",
+        "entidade": "41778415000178",
+        "por": null,
+        "detalhe": "Memória de cálculo: 2 evento(s) de cota confirmados de 2025-02-07 a 2026-09-23"
+      },
+      {
+        "em": "2026-09-28T19:34:25.627Z",
+        "acao": "fund_quota_event",
+        "entidade": "41778415000178",
+        "por": null,
+        "detalhe": "Memória de cálculo: 1 evento(s) de cota confirmados de 2022-11-04 a 2025-02-07"
+      },
+      {
+        "em": "2026-09-28T19:34:25.778Z",
+        "acao": "fund_quota_event",
+        "entidade": "41778415000178",
+        "por": null,
+        "detalhe": "Memória de cálculo: 0 evento(s) de cota confirmados de 2023-06-29 a 2025-02-07"
+      },
+      {
+        "em": "2026-09-28T19:34:25.968Z",
+        "acao": "fund_quota_event",
+        "entidade": "41778415000178",
+        "por": null,
+        "detalhe": "Memória de cálculo: 1 evento(s) de cota confirmados de 2023-12-08 a 2025-02-07"
+      },
+      {
+        "em": "2026-09-28T19:34:26.151Z",
+        "acao": "fund_quota_event",
+        "entidade": "41778415000178",
+        "por": null,
+        "detalhe": "Memória de cálculo: 0 evento(s) de cota confirmados de 2024-06-05 a 2025-02-07"
+      },
+      {
+        "em": "2026-09-28T19:36:29.944Z",
+        "acao": "fund_quota_event",
+        "entidade": "41778415000178",
+        "por": null,
+        "detalhe": "Memória de cálculo: 0 evento(s) de cota confirmados de 2022-11-04 a 2026-09-23"
+      },
+      {
+        "em": "2026-09-28T19:36:30.110Z",
+        "acao": "fund_quota_event",
+        "entidade": "41778415000178",
+        "por": null,
+        "detalhe": "Memória de cálculo: 0 evento(s) de cota confirmados de 2026-07-10 a 2026-09-23"
+      },
+      {
+        "em": "2026-09-28T19:36:30.316Z",
+        "acao": "fund_quota_event",
+        "entidade": "41778415000178",
+        "por": null,
+        "detalhe": "Memória de cálculo: 2 evento(s) de cota confirmados de 2025-02-07 a 2026-09-23"
+      },
+      {
+        "em": "2026-09-28T19:36:30.517Z",
+        "acao": "fund_quota_event",
+        "entidade": "41778415000178",
+        "por": null,
+        "detalhe": "Memória de cálculo: 1 evento(s) de cota confirmados de 2022-11-04 a 2025-02-07"
+      },
+      {
+        "em": "2026-09-28T19:36:30.690Z",
+        "acao": "fund_quota_event",
+        "entidade": "41778415000178",
+        "por": null,
+        "detalhe": "Memória de cálculo: 0 evento(s) de cota confirmados de 2023-06-29 a 2025-02-07"
+      },
+      {
+        "em": "2026-09-28T19:36:30.878Z",
+        "acao": "fund_quota_event",
+        "entidade": "41778415000178",
+        "por": null,
+        "detalhe": "Memória de cálculo: 1 evento(s) de cota confirmados de 2023-12-08 a 2025-02-07"
+      },
+      {
+        "em": "2026-09-28T19:36:31.044Z",
+        "acao": "fund_quota_event",
+        "entidade": "41778415000178",
+        "por": null,
+        "detalhe": "Memória de cálculo: 0 evento(s) de cota confirmados de 2024-06-05 a 2025-02-07"
+      },
+      {
+        "em": "2026-09-29T18:20:26.973Z",
+        "acao": "fund_quota_event",
+        "entidade": "53866872000101",
+        "por": null,
+        "detalhe": "Memória de cálculo: 0 evento(s) de cota confirmados de 2025-06-24 a 2026-09-24"
+      },
+      {
+        "em": "2026-09-29T18:22:29.553Z",
+        "acao": "fund_quota_event",
+        "entidade": "53866872000101",
+        "por": null,
+        "detalhe": "Registrou 13 rendimento(s) por lista · R$ 5.467.835,31 de 2025-06-30 a 2026-06-30"
+      },
+      {
+        "em": "2026-09-29T20:23:37.890Z",
+        "acao": "fund_quota_event",
+        "entidade": "53866872000101",
+        "por": null,
+        "detalhe": "Memória de cálculo: 0 evento(s) de cota confirmados de 2025-06-24 a 2026-09-24"
+      },
+      {
+        "em": "2026-09-29T20:26:11.486Z",
+        "acao": "fund_quota_event",
+        "entidade": "38456508000171",
+        "por": null,
+        "detalhe": "Memória de cálculo: 0 evento(s) de cota confirmados de 2020-12-18 a 2026-07-03"
+      },
+      {
+        "em": "2026-10-14T14:13:13.742Z",
+        "acao": "fund_regulation_create",
+        "entidade": "41778415000178",
+        "por": null,
+        "detalhe": "Incluiu o destaque \"Quórum geral de deliberação\" no regulamento"
+      },
+      {
+        "em": "2026-10-14T14:14:00.709Z",
+        "acao": "fund_document_create",
+        "entidade": "41778415000178",
+        "por": null,
+        "detalhe": "Cadastrou Contrato de custódia \"TESTE - contrato de custodia (pode apagar)\""
+      },
+      {
+        "em": "2026-10-14T14:15:15.223Z",
+        "acao": "fund_regulation_delete",
+        "entidade": "41778415000178",
+        "por": null,
+        "detalhe": "Excluiu o destaque \"Quórum geral de deliberação\" do regulamento"
+      },
+      {
+        "em": "2026-10-14T14:15:20.254Z",
+        "acao": "fund_document_delete",
+        "entidade": "41778415000178",
+        "por": null,
+        "detalhe": "Excluiu Contrato de custódia \"TESTE - contrato de custodia (pode apagar)\""
+      },
+      {
+        "em": "2026-10-27T17:51:10.810Z",
+        "acao": "task_claim",
+        "entidade": "7ad749b4-247c-4aaf-afaf-cb79c3881f85",
+        "por": null,
+        "detalhe": "Puxou da fila Backoffice: TESTE fila - pode apagar"
+      },
+      {
+        "em": "2026-10-27T17:51:18.690Z",
+        "acao": "task_release",
+        "entidade": "7ad749b4-247c-4aaf-afaf-cb79c3881f85",
+        "por": null,
+        "detalhe": "Devolveu à fila Backoffice: TESTE fila - pode apagar"
+      },
+      {
+        "em": "2026-10-27T17:51:44.313Z",
+        "acao": "task_delete",
+        "entidade": null,
+        "por": null,
+        "detalhe": "Excluiu a atividade TESTE fila - pode apagar"
+      },
+      {
+        "em": "2026-10-27T19:16:29.266Z",
+        "acao": "esteira_excecao",
+        "entidade": "53866872000101",
+        "por": null,
+        "detalhe": "Exceção (evento_corporativo) para BRZAGHCTF007 em 2026-09-23: TESTE — ajuste de lote residual, pode apagar."
+      },
+      {
+        "em": "2026-10-27T19:34:43.103Z",
+        "acao": "task_claim",
+        "entidade": "f3c1af70-fb34-4911-9959-cbe876e34e38",
+        "por": null,
+        "detalhe": "Puxou da fila Crédito / Análise: Esteira · Análise · Compra TESTE CRI esteira — DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL"
+      }
+    ]
+  },
+  "capacidades": {
+    "validate_portfolio": [
+      "admin",
+      "gestor",
+      "operacional"
+    ],
+    "edit_fund_info": [
+      "admin",
+      "gestor",
+      "operacional"
+    ],
+    "import_portfolio": [
+      "admin",
+      "gestor",
+      "operacional"
+    ],
+    "delete_portfolio": [
+      "admin",
+      "gestor",
+      "operacional"
+    ],
+    "manage_fund_governance": [
+      "admin",
+      "gestor",
+      "operacional",
+      "compliance"
+    ],
+    "manage_events": [
+      "admin",
+      "gestor",
+      "operacional",
+      "analista",
+      "compliance"
+    ],
+    "manage_tasks": [
+      "admin",
+      "gestor",
+      "operacional",
+      "analista",
+      "compliance"
+    ],
+    "manage_committee": [
+      "admin",
+      "gestor",
+      "compliance"
+    ],
+    "manage_compliance": [
+      "admin",
+      "gestor",
+      "compliance"
+    ],
+    "esteira_solicitar": [
+      "admin",
+      "gestor",
+      "analista"
+    ],
+    "esteira_aprovar": [
+      "admin",
+      "gestor"
+    ],
+    "esteira_executar": [
+      "admin",
+      "gestor",
+      "operacional"
+    ],
+    "edit_cci_metodologia": [
+      "admin",
+      "gestor"
+    ],
+    "manage_cci": [
+      "admin",
+      "gestor",
+      "analista"
+    ],
+    "manage_crm": [
+      "admin",
+      "gestor",
+      "analista",
+      "operacional"
+    ]
+  }
+}

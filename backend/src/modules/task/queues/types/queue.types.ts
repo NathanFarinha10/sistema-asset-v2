@@ -14,6 +14,8 @@ export const QUEUE_ORIGINS = [
   'ingestao',
   'cadastro',
   'reconciliacao',
+  'agenda',
+  'solicitacao',
 ] as const;
 export type QueueOrigin = (typeof QUEUE_ORIGINS)[number];
 
@@ -61,6 +63,7 @@ export const QUEUE_EVENT_KINDS = [
   'cancelado',
   'reaberto',
   'area_alterada',
+  'atribuido',
   'comentario',
 ] as const;
 export type QueueEventKind = (typeof QUEUE_EVENT_KINDS)[number];

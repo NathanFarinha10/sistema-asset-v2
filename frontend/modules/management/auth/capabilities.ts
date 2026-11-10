@@ -45,6 +45,23 @@ export const CAPABILITIES = {
   ],
   definir_alcada: ['Administrador', 'Diretor de gestão', 'Diretor de risco e compliance'],
   coletar_mercado: ['Administrador', 'Operações', 'Controller'],
+  gerir_agenda: [
+    'Administrador',
+    'Diretor de gestão',
+    'Gestor de portfólio',
+    'Operações',
+    'Diretor de risco e compliance',
+    'Analista de risco e compliance',
+  ],
+  gerir_solicitacoes: [
+    'Administrador',
+    'Diretor de gestão',
+    'Gestor de portfólio',
+    'Operações',
+    'Controller',
+    'Diretor de risco e compliance',
+    'Analista de risco e compliance',
+  ],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof CAPABILITIES;

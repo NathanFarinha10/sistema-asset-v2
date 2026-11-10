@@ -180,7 +180,6 @@ export const NAVIGATION_DATA: NavigationData = {
               question: 'O que outras áreas e pessoas de fora pediram?',
               content: 'Pedidos internos e externos com triagem, responsável e prazo',
               actions: ['Nova solicitação', 'Converter em tarefa'],
-              comingSoon: true,
             },
           ],
         },

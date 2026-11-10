@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { isValidArea } from '@shared/domain/areas';
+import { recurrenceRuleSchema } from '@shared/domain/recurrence';
 
 const area = z.string().refine(isValidArea, { message: 'Área inválida' });
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a data no formato AAAA-MM-DD');
@@ -14,7 +15,9 @@ export const PRIORITY_FROM_PT = {
 
 export const listItemsQuerySchema = z.object({
   visao: z
-    .enum(['abertos', 'na_fila', 'comigo', 'fechados', 'todos'], { message: 'Visão inválida' })
+    .enum(['abertos', 'na_fila', 'comigo', 'fechados', 'fechados_comigo', 'todos'], {
+      message: 'Visão inválida',
+    })
     .default('abertos'),
   area: area.optional(),
   pendencias: z
@@ -27,6 +30,7 @@ export const listItemsQuerySchema = z.object({
 export type ListItemsQuery = z.output<typeof listItemsQuerySchema>;
 
 export const itemIdParamsSchema = z.object({ id: z.uuid('Informe um id de item válido') });
+export const recurrenceIdParamsSchema = z.object({ id: z.uuid('Identificador inválido') });
 
 export const createItemBodySchema = z.object({
   titulo: z.string().trim().min(3, 'O título tem pelo menos 3 caracteres').max(200),
@@ -35,6 +39,13 @@ export const createItemBodySchema = z.object({
   prioridade: z.enum(['urgente', 'alta', 'media', 'baixa']).default('media'),
   prazo: isoDay.nullable().optional(),
   fundo_id: z.uuid('Informe um id de fundo válido').nullable().optional(),
+  /** Fica com quem cria (sem área, é sempre assim). */
+  para_mim: z.boolean().optional(),
+  /** Tarefa recorrente: o prazo é a primeira ocorrência. */
+  recorrencia: z
+    .object({ regra: recurrenceRuleSchema, fim: isoDay.nullable().optional() })
+    .nullable()
+    .optional(),
 });
 export type CreateItemBody = z.output<typeof createItemBodySchema>;
 
@@ -47,6 +58,7 @@ export const QUEUE_ACTIONS_PT = [
   'cancelar',
   'reabrir',
   'mover',
+  'delegar',
   'comentar',
 ] as const;
 
@@ -55,9 +67,14 @@ export const actionBodySchema = z
     acao: z.enum(QUEUE_ACTIONS_PT, { message: 'Ação inválida' }),
     comentario: z.string().trim().max(4000).optional(),
     area: area.optional(),
+    pessoa_id: z.uuid('Escolha a pessoa').optional(),
   })
   .refine((body) => body.acao !== 'mover' || !!body.area, {
     message: 'Informe a área de destino',
     path: ['area'],
+  })
+  .refine((body) => body.acao !== 'delegar' || !!body.pessoa_id, {
+    message: 'Escolha a pessoa',
+    path: ['pessoa_id'],
   });
 export type ActionBody = z.output<typeof actionBodySchema>;

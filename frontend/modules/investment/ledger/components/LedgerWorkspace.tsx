@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { Plus } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
@@ -115,7 +116,7 @@ function EntryPanel({
     } catch (error) {
       setState({
         busy: false,
-        error: error instanceof Error ? error.message : 'O estorno falhou.',
+        error: error instanceof Error ? error.message : 'O pedido de estorno falhou.',
       });
     }
   };
@@ -126,11 +127,22 @@ function EntryPanel({
       open
       onClose={onClose}
       footer={
-        reversible ? (
+        entry.estorno_pendente ? (
+          <p role="status" className="text-body-md text-ink-secondary">
+            O estorno desta boleta foi pedido e espera o segundo olho de outra pessoa, em{' '}
+            <Link
+              className="text-primary underline-offset-2 hover:underline"
+              href={`/atividades/aprovacoes?pedido=${entry.estorno_pendente}`}
+            >
+              Atividades › Aprovações
+            </Link>
+            .
+          </p>
+        ) : reversible ? (
           <div className="flex flex-col gap-3">
             <Field
               label="Motivo do estorno"
-              hint="Estornar anula esta boleta inteira (com a liquidação); o certo se lança de novo."
+              hint="O pedido vai para aprovação de outra pessoa. Aprovado, anula esta boleta inteira (com a liquidação); o certo se lança de novo."
             >
               <TextArea
                 rows={2}
@@ -149,7 +161,7 @@ function EntryPanel({
                 disabled={state.busy || reason.trim().length < 5}
                 onClick={() => void run()}
               >
-                {state.busy ? 'Estornando…' : 'Estornar'}
+                {state.busy ? 'Pedindo…' : 'Pedir estorno'}
               </Button>
             </div>
           </div>
@@ -461,6 +473,8 @@ export function LedgerWorkspace({ canPost, canReverse, canValue }: LedgerPermiss
                 render: (row) =>
                   row.estornado_por ? (
                     <span className="text-overdue">Estornado</span>
+                  ) : row.estorno_pendente ? (
+                    <span className="text-ink-secondary">Estorno pedido</span>
                   ) : row.reconstrucao ? (
                     <Pill tone="gold">reconstrução</Pill>
                   ) : null,

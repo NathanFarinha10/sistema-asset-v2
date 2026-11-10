@@ -40,6 +40,7 @@ export const statementResponseSchema = z.object({
       documento: z.record(z.string(), z.unknown()).nullable(),
       estorna: z.string().nullable(),
       estornado_por: z.object({ id: z.string(), em: z.string() }).nullable(),
+      estorno_pendente: z.string().nullable(),
       registrado_em: z.string(),
       pernas: z.array(legSchema),
     })

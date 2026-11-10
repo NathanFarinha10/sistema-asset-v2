@@ -1,4 +1,5 @@
 import { dayInSaoPaulo } from '@shared/domain/calendar';
+import { nextOccurrence, type RecurrenceRule } from '@shared/domain/recurrence';
 import { isValidArea, WORK_AREAS } from '@shared/domain/areas';
 import { AppError } from '@shared/errors';
 
@@ -10,6 +11,7 @@ import { pendenciesFromIngestion } from '../utils/fromIngestion';
 import { pendenciesFromLoadReports, type LoadFinding } from '../utils/fromLoadReports';
 import {
   applyAction,
+  isManager,
   orderQueue,
   queueMilestones,
   queueSummary,
@@ -24,13 +26,14 @@ const areaOf = () => 'backoffice';
 const titleOf = (kind: string) =>
   kind in PENDENCY_KINDS ? PENDENCY_KINDS[kind as PendencyKind].label : kind;
 
-export type ItemView = 'abertos' | 'na_fila' | 'comigo' | 'fechados' | 'todos';
+export type ItemView = 'abertos' | 'na_fila' | 'comigo' | 'fechados' | 'fechados_comigo' | 'todos';
 
 const STATUSES_OF: Record<ItemView, QueueStatus[] | undefined> = {
   abertos: ['OPEN', 'IN_PROGRESS', 'WAITING'],
   na_fila: ['OPEN'],
   comigo: ['OPEN', 'IN_PROGRESS', 'WAITING'],
   fechados: ['RESOLVED', 'CANCELED'],
+  fechados_comigo: ['RESOLVED', 'CANCELED'],
   todos: undefined,
 };
 
@@ -42,6 +45,47 @@ const toState = (row: repository.QueueItemRow) => ({
   /** A linha do banco, para quem monta a resposta. */
   row,
 });
+
+/**
+ * A próxima ocorrência de uma tarefa recorrente (regra do pacote atividades): nasce da regra,
+ * contada da primeira data, não da data em que se concluiu. A tarefa de uma área volta para a
+ * fila, porque quem fez esta não é dono da rotina; sem área, fica com a pessoa da recorrência.
+ */
+async function nextOfRecurrence(item: repository.QueueItemDetailRow) {
+  if (!item.recurrenceId || !item.recurrence || item.recurrence.stoppedAt || !item.dueDate) {
+    return undefined;
+  }
+  const recurrence = await repository.findRecurrence(item.recurrenceId);
+  if (!recurrence) return undefined;
+  const iso = (date: Date) => date.toISOString().slice(0, 10);
+  const next = nextOccurrence(
+    recurrence.rule as unknown as RecurrenceRule,
+    iso(recurrence.startsOn),
+    recurrence.endsOn ? iso(recurrence.endsOn) : null,
+    iso(item.dueDate),
+  );
+  if (!next) return undefined;
+  const assigneeId = recurrence.areaSlug ? null : recurrence.assigneeId;
+  const now = new Date();
+  return {
+    recurrenceId: recurrence.id,
+    note: 'Próxima ocorrência da tarefa recorrente.',
+    draft: {
+      origin: 'pessoa',
+      kind: 'atividade',
+      title: recurrence.title,
+      description: recurrence.description,
+      areaSlug: recurrence.areaSlug,
+      assigneeId,
+      priority: recurrence.priority as QueuePriority,
+      dueDate: next,
+      fundId: recurrence.fundId,
+      createdBy: recurrence.createdBy,
+      queuedAt: recurrence.areaSlug ? now : null,
+      claimedAt: assigneeId ? now : null,
+    },
+  };
+}
 
 export const queueService = {
   /** Os itens de uma visão, na ordem da fila quando a visão é de itens abertos. */
@@ -57,14 +101,18 @@ export const queueService = {
       areaSlug: params.area,
       statuses: STATUSES_OF[params.view],
       ...(params.view === 'na_fila' ? { assigneeId: null } : {}),
-      ...(params.view === 'comigo' ? { assigneeId: params.userId } : {}),
+      ...(params.view === 'comigo' || params.view === 'fechados_comigo'
+        ? { assigneeId: params.userId }
+        : {}),
       ...(params.pendencies === true ? { excludeOrigins: ['pessoa', 'esteira'] } : {}),
       kind: params.kind,
       fundId: params.fundId,
     });
     const states = rows.map(toState);
     const ordered =
-      params.view === 'fechados' || params.view === 'todos' ? states : orderQueue(states);
+      params.view === 'fechados' || params.view === 'fechados_comigo' || params.view === 'todos'
+        ? states
+        : orderQueue(states);
     return {
       items: ordered.map((state) => state.row),
       limit: repository.ITEM_LIST_LIMIT,
@@ -88,7 +136,10 @@ export const queueService = {
     return { ...item, dueDateIso: item.dueDate ? item.dueDate.toISOString().slice(0, 10) : null };
   },
 
-  /** Atividade de pessoa: quem cria escolhe a área (ou nenhuma) e o prazo. */
+  /**
+   * Atividade de pessoa: quem cria escolhe a área (ou nenhuma), o prazo e se fica com ela. Com
+   * recorrência, o prazo é a primeira ocorrência e concluir abre a próxima.
+   */
   async create(
     input: {
       title: string;
@@ -97,6 +148,8 @@ export const queueService = {
       priority: QueuePriority;
       dueDate: string | null;
       fundId: string | null;
+      mine: boolean;
+      recurrence: { rule: RecurrenceRule; endsOn: string | null } | null;
     },
     actor: QueueActor,
     now: Date,
@@ -105,13 +158,78 @@ export const queueService = {
       throw new AppError('Área inválida.', 400, { code: 'AREA_INVALIDA' });
     }
     const createdBy = (await repository.userExists(actor.userId)) ? actor.userId : null;
-    return repository.createItem({
-      origin: 'pessoa',
-      kind: 'atividade',
-      ...input,
-      createdBy,
-      queuedAt: queueMilestones(null, { areaSlug: input.areaSlug, assigneeId: null }, now).queuedAt,
-    });
+    if (input.mine && !createdBy) {
+      throw new AppError('Seu usuário não está no cadastro de usuários; peça à Gestão.', 409, {
+        code: 'USUARIO_SEM_CADASTRO',
+      });
+    }
+    if (!input.areaSlug && !input.mine) {
+      throw new AppError('Escolha uma área ou fique com a tarefa.', 400, {
+        code: 'TAREFA_SEM_DONO',
+      });
+    }
+    if (input.recurrence) {
+      if (!input.recurrence.rule.unit) {
+        throw new AppError('Escolha de quanto em quanto a tarefa se repete.', 400, {
+          code: 'RECORRENCIA_INVALIDA',
+        });
+      }
+      if (!input.dueDate) {
+        throw new AppError('A tarefa recorrente precisa do prazo da primeira ocorrência.', 400, {
+          code: 'RECORRENCIA_SEM_PRAZO',
+        });
+      }
+      if (input.recurrence.endsOn && input.recurrence.endsOn < input.dueDate) {
+        throw new AppError('O fim da recorrência é anterior à primeira ocorrência.', 400, {
+          code: 'RECORRENCIA_INVALIDA',
+        });
+      }
+    }
+    const assigneeId = input.mine ? createdBy : null;
+    const milestones = queueMilestones(null, { areaSlug: input.areaSlug, assigneeId }, now);
+    return repository.createItem(
+      {
+        origin: 'pessoa',
+        kind: 'atividade',
+        title: input.title,
+        description: input.description,
+        areaSlug: input.areaSlug,
+        assigneeId,
+        priority: input.priority,
+        dueDate: input.dueDate,
+        fundId: input.fundId,
+        createdBy,
+        queuedAt: milestones.queuedAt,
+        claimedAt: assigneeId ? (milestones.claimedAt ?? now) : null,
+      },
+      input.recurrence && input.dueDate
+        ? {
+            rule: input.recurrence.rule,
+            startsOn: input.dueDate,
+            endsOn: input.recurrence.endsOn,
+          }
+        : null,
+    );
+  },
+
+  /** As pessoas a quem se pode delegar, com as áreas de hoje. */
+  people: () => repository.people(),
+
+  /** Encerra a recorrência: a ocorrência aberta continua, e concluir não abre outra. */
+  async stopRecurrence(id: string, actor: QueueActor, now: Date) {
+    const recurrence = await repository.findRecurrence(id);
+    if (!recurrence) {
+      throw new AppError('Recorrência não encontrada.', 404, { code: 'NAO_ENCONTRADO' });
+    }
+    if (recurrence.stoppedAt) {
+      throw new AppError('A recorrência já foi encerrada.', 409, { code: 'RECORRENCIA_ENCERRADA' });
+    }
+    if (recurrence.createdBy !== actor.userId && !isManager(actor)) {
+      throw new AppError('Encerra quem criou a tarefa, a gestão ou o administrador.', 403, {
+        code: 'SEM_PERMISSAO',
+      });
+    }
+    await repository.stopRecurrence(id, actor.userId, now);
   },
 
   /** Puxar, devolver, aguardar, retomar, resolver, cancelar, reabrir, mudar de área, comentar. */
@@ -120,6 +238,14 @@ export const queueService = {
     if (!item) throw new AppError('Item não encontrado.', 404, { code: 'ITEM_NAO_ENCONTRADO' });
     if (action.type === 'move' && !isValidArea(action.areaSlug)) {
       throw new AppError('Área inválida.', 400, { code: 'AREA_INVALIDA' });
+    }
+    if (action.type === 'assign') {
+      if (!(await repository.userExists(action.assigneeId))) {
+        throw new AppError('A pessoa escolhida não está no cadastro de usuários.', 400, {
+          code: 'PESSOA_INVALIDA',
+        });
+      }
+      action = { ...action, targetAreas: await repository.currentAreasOf(action.assigneeId) };
     }
     if (action.type === 'claim' && !(await repository.userExists(actor.userId))) {
       throw new AppError('Seu usuário não está no cadastro de usuários; peça à Gestão.', 409, {
@@ -140,6 +266,7 @@ export const queueService = {
       patch: result.patch,
       event: { ...result.event, actorId },
       dedupeKey: item.dedupeKey,
+      followUp: action.type === 'resolve' ? await nextOfRecurrence(item) : undefined,
     });
     if (saved === 'duplicado') {
       throw new AppError('Já existe um item aberto para o mesmo problema.', 409, {

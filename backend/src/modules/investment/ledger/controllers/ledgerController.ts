@@ -63,6 +63,7 @@ export const getStatement: RequestHandler<{ classId: string }> = async (req, res
           estornado_por: row.reversedBy
             ? { id: row.reversedBy.id, em: row.reversedBy.recordedAt.toISOString() }
             : null,
+          estorno_pendente: row.pendingReversalId,
           registrado_em: row.recordedAt.toISOString(),
           pernas: row.legs.map((leg) => ({
             conta: leg.account,
@@ -162,12 +163,12 @@ export const postBoleta: RequestHandler<{ classId: string }> = async (req, res, 
 export const reverseEntry: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
     const body = req.body as ReverseBody;
-    const result = await ledgerService.reverse(
+    const result = await ledgerService.requestReversal(
       req.params.id,
       body.motivo,
       req.auth?.userId ?? null,
     );
-    res.status(201).json({ estorno: { anulados: result.reversed, estornos: result.reversalIds } });
+    res.status(202).json({ pedido: { id: result.requestId, lancamentos: result.entries } });
   } catch (error) {
     next(error);
   }

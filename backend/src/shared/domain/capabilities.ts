@@ -68,6 +68,25 @@ export const CAPABILITIES = {
   definir_alcada: ['Administrador', 'Diretor de gestão', 'Diretor de risco e compliance'],
   /** Coletar agora as séries de mercado, o Focus e a ETTJ (pacote dashboard-geral, fase B). */
   coletar_mercado: ['Administrador', 'Operações', 'Controller'],
+  /** Criar e encerrar obrigação, cumprir ou cancelar ocorrência e guardar documento do fundo. */
+  gerir_agenda: [
+    'Administrador',
+    'Diretor de gestão',
+    'Gestor de portfólio',
+    'Operações',
+    'Diretor de risco e compliance',
+    'Analista de risco e compliance',
+  ],
+  /** Triar, converter em tarefa e encerrar solicitação (registrar, qualquer pessoa registra). */
+  gerir_solicitacoes: [
+    'Administrador',
+    'Diretor de gestão',
+    'Gestor de portfólio',
+    'Operações',
+    'Controller',
+    'Diretor de risco e compliance',
+    'Analista de risco e compliance',
+  ],
 } as const satisfies Record<string, readonly RoleName[]>;
 
 export type Capability = keyof typeof CAPABILITIES;
@@ -89,6 +108,8 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   gerir_comite: 'redigir e fechar a ata do comitê',
   definir_alcada: 'definir a alçada do fundo',
   coletar_mercado: 'coletar os dados de mercado',
+  gerir_agenda: 'gerir a agenda do fundo',
+  gerir_solicitacoes: 'triar e encerrar solicitações',
 };
 
 /** Algum dos papéis da pessoa tem a capacidade. */

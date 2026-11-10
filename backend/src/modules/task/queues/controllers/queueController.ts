@@ -1,7 +1,8 @@
 import type { Request, RequestHandler } from 'express';
 
 import { areaLabel } from '@shared/domain/areas';
-import { isOverdue } from '@shared/domain/calendar';
+import { dayInSaoPaulo, isOverdue } from '@shared/domain/calendar';
+import { ruleOut, type RecurrenceRule } from '@shared/domain/recurrence';
 
 import type { QueueItemRow } from '../repositories/queueRepository';
 import {
@@ -13,7 +14,7 @@ import {
 import { queueService } from '../services/queueService';
 import { PENDENCY_KINDS, type PendencyKind } from '../types/dataPendency.types';
 import { PRIORITY_LABELS, QUEUE_STATUS_LABELS } from '../types/queue.types';
-import { daysSince, type QueueAction, type QueueActor } from '../utils/queueRules';
+import { daysSince, dueBucket, type QueueAction, type QueueActor } from '../utils/queueRules';
 
 const day = (date: Date | null): string | null => (date ? date.toISOString().slice(0, 10) : null);
 
@@ -40,6 +41,7 @@ const toItem = (row: QueueItemRow, now: Date) => ({
   prazo: day(row.dueDate),
   atrasado:
     ['OPEN', 'IN_PROGRESS', 'WAITING'].includes(row.status) && isOverdue(day(row.dueDate), now),
+  faixa_prazo: dueBucket(day(row.dueDate), dayInSaoPaulo(now)),
   na_fila_desde: row.queuedAt?.toISOString() ?? null,
   puxado_em: row.claimedAt?.toISOString() ?? null,
   espera_dias: row.assigneeId ? null : daysSince(row.queuedAt, now),
@@ -49,7 +51,20 @@ const toItem = (row: QueueItemRow, now: Date) => ({
   onde_resolver:
     row.origin === 'esteira' && row.subjectId
       ? `/operacao/trading/operacoes/${row.subjectId}`
-      : resolvedAt(row.kind),
+      : row.origin === 'agenda' && row.subjectId
+        ? `/atividades/agenda?mes=${(day(row.dueDate) ?? '').slice(0, 7)}&ocorrencia=${row.subjectId}`
+        : row.origin === 'solicitacao' && row.subjectId
+          ? `/atividades/solicitacoes?solicitacao=${row.subjectId}`
+          : resolvedAt(row.kind),
+  recorrencia: row.recurrence
+    ? {
+        id: row.recurrence.id,
+        regra: ruleOut(row.recurrence.rule as unknown as RecurrenceRule),
+        fim: day(row.recurrence.endsOn),
+        encerrada: row.recurrence.stoppedAt !== null,
+      }
+    : null,
+  criado_por: row.createdBy,
   criado_em: row.createdAt.toISOString(),
   fechado_em: row.closedAt?.toISOString() ?? null,
 });
@@ -73,6 +88,8 @@ const ACTION_FROM_PT = (body: ActionBody): QueueAction => {
       return { type: 'reopen', comment };
     case 'mover':
       return { type: 'move', areaSlug: body.area ?? '', comment };
+    case 'delegar':
+      return { type: 'assign', assigneeId: body.pessoa_id ?? '', targetAreas: [], comment };
     case 'comentar':
       return { type: 'comment', comment };
   }
@@ -158,6 +175,10 @@ export const createItem: RequestHandler = async (req, res, next) => {
         priority: PRIORITY_FROM_PT[body.prioridade],
         dueDate: body.prazo ?? null,
         fundId: body.fundo_id ?? null,
+        mine: body.para_mim ?? !body.area,
+        recurrence: body.recorrencia
+          ? { rule: body.recorrencia.regra, endsOn: body.recorrencia.fim ?? null }
+          : null,
       },
       actorOf(req),
       now,
@@ -196,6 +217,31 @@ export const syncIngestion: RequestHandler = async (req, res, next) => {
         fechados: result.closed,
       },
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** As pessoas a quem se pode delegar, com as áreas de hoje. */
+export const listPeople: RequestHandler = async (_req, res, next) => {
+  try {
+    const people = await queueService.people();
+    res.json({
+      pessoas: people.map((p) => ({
+        id: p.id,
+        nome: p.name,
+        areas: p.areas.map((slug) => ({ area: slug, nome: areaLabel(slug) })),
+      })),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const stopRecurrence: RequestHandler<{ id: string }> = async (req, res, next) => {
+  try {
+    await queueService.stopRecurrence(req.params.id, actorOf(req), new Date());
+    res.status(204).end();
   } catch (error) {
     next(error);
   }

@@ -5,14 +5,14 @@ import { useState } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
 import { FactList, PanelSection } from '@/shared/components/ui/FactList';
-import { Field, TextArea } from '@/shared/components/ui/Field';
+import { Field, Select, TextArea } from '@/shared/components/ui/Field';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatDate } from '@/shared/utils/format';
 
 import type { QueueItemDetail } from '../schemas/queue.schemas';
-import { actOnItem, getItem } from '../services/queue.service';
+import { actOnItem, getItem, listPeople, stopRecurrence } from '../services/queue.service';
 import {
   ACTIONS_NEEDING_COMMENT,
   DETAIL_LABELS,
@@ -26,6 +26,20 @@ import {
 
 /** A chave leva a versão (`id#n`): agir muda a versão e recarrega. */
 const loadItem = (key: string) => getItem(key.split('#')[0]);
+const loadPeople = () => listPeople();
+
+/** Itens que só andam pelo objeto de origem (a etapa da esteira, a ocorrência da agenda). */
+const DRIVEN_BY_SOURCE = ['esteira', 'agenda'];
+const OPEN_STATUSES = ['aberto', 'em_andamento', 'aguardando_terceiro'];
+
+const repeatText = (recurrence: NonNullable<QueueItemDetail['recorrencia']>) =>
+  [
+    recurrence.regra.descricao,
+    recurrence.fim ? `até ${formatDate(recurrence.fim)}` : null,
+    recurrence.encerrada ? 'encerrada' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
 const instant = (iso: string) =>
   new Date(iso).toLocaleString('pt-BR', {
@@ -100,6 +114,7 @@ function Body({ item }: { item: QueueItemDetail }) {
                 </span>
               ) : null,
             ],
+            ['Repete', item.recorrencia ? repeatText(item.recorrencia) : null],
             [
               'Na fila desde',
               item.na_fila_desde ? (
@@ -111,7 +126,19 @@ function Body({ item }: { item: QueueItemDetail }) {
           ]}
         />
         {item.descricao ? (
-          <p className="mt-3 text-body-md text-ink-secondary">{item.descricao}</p>
+          <p className="mt-3 text-body-md whitespace-pre-line text-ink-secondary">
+            {item.descricao}
+          </p>
+        ) : null}
+        {item.onde_resolver ? (
+          <p className="mt-3 text-body-md">
+            <Link
+              className="text-primary underline-offset-2 hover:underline"
+              href={item.onde_resolver}
+            >
+              Abrir onde se resolve
+            </Link>
+          </p>
         ) : null}
       </PanelSection>
 
@@ -125,16 +152,6 @@ function Body({ item }: { item: QueueItemDetail }) {
               </span>,
             ])}
           />
-          {item.onde_resolver ? (
-            <p className="mt-3 text-body-md">
-              <Link
-                className="text-primary underline-offset-2 hover:underline"
-                href={item.onde_resolver}
-              >
-                Abrir onde se resolve
-              </Link>
-            </p>
-          ) : null}
         </PanelSection>
       ) : null}
 
@@ -180,7 +197,9 @@ export function QueueItemPanel({ id, fallbackTitle, onClose, onChanged }: QueueI
     busy: false,
     error: null,
   });
+  const [delegateTo, setDelegateTo] = useState('');
   const remote = useRemote(id ? `${id}#${version}` : null, loadItem);
+  const people = useRemote(id ? 'pessoas' : null, loadPeople);
   if (!id || !remote) return null;
 
   const item = remote.status === 'ready' ? remote.data : null;
@@ -193,9 +212,11 @@ export function QueueItemPanel({ id, fallbackTitle, onClose, onChanged }: QueueI
     try {
       await actOnItem(id, {
         acao: name,
+        ...(name === 'delegar' ? { pessoa_id: delegateTo } : {}),
         ...(comment.trim() ? { comentario: comment.trim() } : {}),
       });
       setComment('');
+      setDelegateTo('');
       setState({ busy: false, error: null });
       setVersion((v) => v + 1);
       onChanged();
@@ -204,7 +225,27 @@ export function QueueItemPanel({ id, fallbackTitle, onClose, onChanged }: QueueI
     }
   };
 
-  const actions = item ? actionsFor(item) : [];
+  const stop = async (recurrenceId: string) => {
+    setState({ busy: true, error: null });
+    try {
+      await stopRecurrence(recurrenceId);
+      setState({ busy: false, error: null });
+      setVersion((v) => v + 1);
+      onChanged();
+    } catch (error) {
+      setState({ busy: false, error: error instanceof Error ? error.message : 'A ação falhou.' });
+    }
+  };
+
+  const actions = item
+    ? actionsFor(item).filter(
+        (action) =>
+          !DRIVEN_BY_SOURCE.includes(item.origem) ||
+          (action.name !== 'resolver' && action.name !== 'cancelar')
+      )
+    : [];
+  const open = item ? OPEN_STATUSES.includes(item.situacao) : false;
+  const recurrence = item?.recorrencia && !item.recorrencia.encerrada ? item.recorrencia : null;
 
   return (
     <SidePanel
@@ -224,12 +265,43 @@ export function QueueItemPanel({ id, fallbackTitle, onClose, onChanged }: QueueI
                 onChange={(event) => setComment(event.target.value)}
               />
             </Field>
+            {open && people?.status === 'ready' ? (
+              <div className="flex items-end gap-2">
+                <Field label="Delegar a" className="min-w-0 flex-1">
+                  <Select
+                    value={delegateTo}
+                    onChange={(event) => setDelegateTo(event.target.value)}
+                  >
+                    <option value="">Escolha a pessoa</option>
+                    {people.data
+                      .filter((person) => person.id !== item.responsavel?.id)
+                      .map((person) => (
+                        <option key={person.id} value={person.id}>
+                          {[person.nome, ...person.areas.map((a) => a.nome)].join(' · ')}
+                        </option>
+                      ))}
+                  </Select>
+                </Field>
+                <Button disabled={state.busy || !delegateTo} onClick={() => run('delegar')}>
+                  Delegar
+                </Button>
+              </div>
+            ) : null}
             {state.error ? (
               <p role="alert" className="text-body-md text-destructive">
                 {state.error}
               </p>
             ) : null}
             <div className="flex flex-wrap justify-end gap-2">
+              {recurrence ? (
+                <Button
+                  variant="ghost"
+                  disabled={state.busy}
+                  onClick={() => void stop(recurrence.id)}
+                >
+                  Encerrar recorrência
+                </Button>
+              ) : null}
               <Button variant="ghost" disabled={state.busy} onClick={() => run('comentar')}>
                 Comentar
               </Button>

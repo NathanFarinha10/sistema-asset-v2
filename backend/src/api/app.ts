@@ -5,7 +5,7 @@ import { assetRouter } from '@modules/investment/assets/routes';
 import { closingRouter } from '@modules/investment/closing/routes';
 import { fundOverviewRouter } from '@modules/investment/funds/routes';
 import { ingestionRouter } from '@modules/investment/ingestion/routes';
-import { ledgerRouter } from '@modules/investment/ledger/routes';
+import { ledgerRouter, reversalExecutor } from '@modules/investment/ledger/routes';
 import { tradingRouter } from '@modules/investment/trading/routes';
 import { authRouter } from '@modules/management/auth/routes';
 import { metricsCatalogRouter } from '@modules/management/metrics-catalog/routes';
@@ -18,10 +18,17 @@ import { fundRouter } from '@modules/registration/fund-structures/routes';
 import { instrumentRouter } from '@modules/registration/instruments/routes';
 import { marketRouter } from '@modules/registration/market-references/routes';
 import { issuerRouter } from '@modules/registration/issuers/routes';
+import { agendaRouter } from '@modules/task/agenda/routes';
+import { approvalRouter } from '@modules/task/approvals/routes';
 import { queueRouter } from '@modules/task/queues/routes';
+import { requestRouter } from '@modules/task/requests/routes';
+import { registerApprovalExecutor } from '@shared/domain/approvals';
 
 import { corsMiddleware, csrfOriginGuard, errorHandler, notFoundHandler } from './middlewares';
 import swaggerDocument from './swagger/swagger.json';
+
+// Cada módulo dono de dado registra quem executa o seu pedido aprovado (segundo olho).
+registerApprovalExecutor(reversalExecutor);
 
 export const app = express();
 
@@ -64,6 +71,9 @@ app.use('/investment/assets', assetRouter);
 app.use('/investment/trading', tradingRouter);
 app.use('/investment/closing', closingRouter);
 app.use('/task/queues', queueRouter);
+app.use('/task/agenda', agendaRouter);
+app.use('/task/approvals', approvalRouter);
+app.use('/task/requests', requestRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

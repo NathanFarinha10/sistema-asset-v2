@@ -1,0 +1,192 @@
+﻿// lib/carteiras-types.ts, linhas 1123-1192
+// ----------------------------- eventos monitorados -----------------------------
+
+export type FundEventCategory =
+  | "auditoria" | "assembleia" | "regulatorio" | "analise" | "contratual" | "operacional" | "financeiro" | "outro";
+
+export const EVENT_CATEGORY_LABELS: Record<FundEventCategory, string> = {
+  auditoria: "Auditoria",
+  assembleia: "Assembleia",
+  regulatorio: "Regulatório (CVM/B3)",
+  analise: "Análise e rating",
+  contratual: "Contratos",
+  operacional: "Operacional",
+  financeiro: "Financeiro",
+  outro: "Outro",
+};
+
+export type FundEventStatus = "pendente" | "concluido";
+
+/** Unidade de recorrência de um evento. `none` = evento único. */
+export type RecurrenceUnit = "none" | "day" | "week" | "month" | "year";
+
+export const RECURRENCE_UNIT_LABELS: Record<RecurrenceUnit, string> = {
+  none: "Não se repete",
+  day: "dia(s)",
+  week: "semana(s)",
+  month: "mês(es)",
+  year: "ano(s)",
+};
+
+/** Descrição amigável de uma recorrência (ex.: "A cada 2 semanas"). */
+export function recurrenceLabel(unit: RecurrenceUnit, interval: number): string {
+  if (unit === "none") return "Único";
+  const n = Math.max(1, interval);
+  const base: Record<Exclude<RecurrenceUnit, "none">, [string, string]> = {
+    day: ["Diário", "dias"],
+    week: ["Semanal", "semanas"],
+    month: ["Mensal", "meses"],
+    year: ["Anual", "anos"],
+  };
+  const [single, plural] = base[unit];
+  return n === 1 ? single : `A cada ${n} ${plural}`;
+}
+
+export interface FundEventRow {
+  id: string;
+  fund_cnpj: string;
+  fund_name: string;
+  title: string;
+  category: FundEventCategory;
+  event_date: string;
+  notes: string | null;
+  status: FundEventStatus;
+  recurrence_unit: RecurrenceUnit;
+  recurrence_interval: number;
+  is_overdue: boolean;
+  days_until: number; // negativo = já passou
+  created_at: string;
+}
+
+export interface FundEventInput {
+  fund_cnpj: string;
+  fund_name: string;
+  title: string;
+  category: FundEventCategory;
+  event_date: string;
+  notes?: string | null;
+  status?: FundEventStatus;
+  recurrence_unit?: RecurrenceUnit;
+  recurrence_interval?: number;
+}
+
+// lib/carteiras-actions.ts, linhas 2231-2350
+// ----------------------------- eventos monitorados -----------------------------
+
+const DAY = 86400000;
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function mapEvent(e: any, refMs: number): FundEventRow {
+  const date = isoDate(e.eventDate) ?? "";
+  const dateMs = new Date(`${date}T00:00:00.000Z`).getTime();
+  const days = Math.round((dateMs - refMs) / DAY);
+  return {
+    id: e.id,
+    fund_cnpj: e.fundCnpj,
+    fund_name: e.fundName,
+    title: e.title,
+    category: e.category as FundEventCategory,
+    event_date: date,
+    notes: e.notes,
+    status: e.status as FundEventStatus,
+    recurrence_unit: (e.recurrenceUnit ?? "none") as RecurrenceUnit,
+    recurrence_interval: e.recurrenceInterval ?? 1,
+    is_overdue: e.status === "pendente" && days < 0,
+    days_until: days,
+    created_at: e.createdAt.toISOString(),
+  };
+}
+
+/** Próxima data de uma recorrência a partir de uma data base (UTC). */
+function nextRecurrence(from: Date, unit: RecurrenceUnit, interval: number): Date | null {
+  if (unit === "none") return null;
+  const n = Math.max(1, interval);
+  const d = new Date(from);
+  if (unit === "day") d.setUTCDate(d.getUTCDate() + n);
+  else if (unit === "week") d.setUTCDate(d.getUTCDate() + n * 7);
+  else if (unit === "month") d.setUTCMonth(d.getUTCMonth() + n);
+  else if (unit === "year") d.setUTCFullYear(d.getUTCFullYear() + n);
+  return d;
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+const todayMs = () => new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`).getTime();
+
+export async function fetchFundEvents(cnpj: string): Promise<FundEventRow[]> {
+  const rows = await prisma.fundEvent.findMany({ where: { fundCnpj: cnpj }, orderBy: { eventDate: "asc" } });
+  const ref = todayMs();
+  return rows.map((e) => mapEvent(e, ref));
+}
+
+export async function fetchUpcomingEvents(limit = 12): Promise<FundEventRow[]> {
+  const rows = await prisma.fundEvent.findMany({
+    where: { status: "pendente" },
+    orderBy: { eventDate: "asc" },
+    take: limit,
+  });
+  const ref = todayMs();
+  return rows.map((e) => mapEvent(e, ref));
+}
+
+export async function createFundEvent(input: FundEventInput): Promise<string> {
+  await assertCapability("manage_events");
+  parseOrThrow(zCnpj, input.fund_cnpj, "Evento");
+  parseOrThrow(zText(200), input.title, "Evento");
+  parseOrThrow(zIsoDate, input.event_date, "Evento");
+  const uid = await currentUserId();
+  const e = await prisma.fundEvent.create({
+    data: {
+      fundCnpj: input.fund_cnpj,
+      fundName: input.fund_name,
+      title: input.title,
+      category: input.category,
+      eventDate: dateFromIso(input.event_date) ?? new Date(),
+      notes: input.notes ?? null,
+      status: input.status ?? "pendente",
+      recurrenceUnit: input.recurrence_unit ?? "none",
+      recurrenceInterval: Math.max(1, input.recurrence_interval ?? 1),
+      createdBy: uid,
+    },
+  });
+  return e.id;
+}
+
+export async function updateFundEvent(
+  id: string,
+  patch: Partial<Pick<FundEventInput, "title" | "category" | "event_date" | "notes" | "status" | "recurrence_unit" | "recurrence_interval">>,
+): Promise<void> {
+  await assertCapability("manage_events");
+  parseOrThrow(zUuid, id, "Evento");
+  const data: Record<string, unknown> = {};
+  if (patch.title !== undefined) data.title = patch.title;
+  if (patch.category !== undefined) data.category = patch.category;
+  if (patch.event_date !== undefined) data.eventDate = dateFromIso(patch.event_date);
+  if (patch.notes !== undefined) data.notes = patch.notes;
+  if (patch.recurrence_unit !== undefined) data.recurrenceUnit = patch.recurrence_unit;
+  if (patch.recurrence_interval !== undefined) data.recurrenceInterval = Math.max(1, patch.recurrence_interval);
+
+  // Concluir um evento recorrente gera automaticamente a próxima ocorrência.
+  if (patch.status === "concluido") {
+    const ev = await prisma.fundEvent.findUnique({ where: { id } });
+    if (ev && ev.recurrenceUnit !== "none") {
+      const next = nextRecurrence(ev.eventDate, ev.recurrenceUnit as RecurrenceUnit, ev.recurrenceInterval);
+      if (next) {
+        await prisma.fundEvent.create({
+          data: {
+            fundCnpj: ev.fundCnpj, fundName: ev.fundName, title: ev.title, category: ev.category,
+            eventDate: next, notes: ev.notes, status: "pendente",
+            recurrenceUnit: ev.recurrenceUnit, recurrenceInterval: ev.recurrenceInterval, createdBy: ev.createdBy,
+          },
+        });
+      }
+    }
+  }
+  if (patch.status !== undefined) data.status = patch.status;
+  await prisma.fundEvent.update({ where: { id }, data });
+}
+
+export async function deleteFundEvent(id: string): Promise<void> {
+  await assertCapability("manage_events");
+  await prisma.fundEvent.delete({ where: { id: parseOrThrow(zUuid, id, "Evento") } });
+  await logAudit("fund_event_delete", id, "Removeu um evento do fundo");
+}
