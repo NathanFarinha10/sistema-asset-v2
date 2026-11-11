@@ -143,7 +143,7 @@ Abre em **Instrumentos**, filtrado em "com pendência" (sem identificador, confl
 | Fundos e classes | `/cadastro/fundos` | Como cada fundo está estruturado? | Fundo, classes e subclasses da 175; prestadores; taxas; prazos de cotização e liquidação; gestora | Novo fundo; nova classe |
 | Classificações | `/cadastro/classificacoes` | Em que classe de ativo cada coisa entra? | Classes de ativo e subclasses, versionadas; estratégia, listagem, indexador, setor e região; padrão por categoria e exceção por ativo; mandato do fundo ao lado da classificação ANBIMA e CVM (ADR 0012). "Classe de ativo" é sempre por extenso: "classe" sozinha é a do fundo | Nova versão; classificar ativo |
 | Índices, curvas e calendários | `/cadastro/mercado` | Com que réguas o sistema calcula? | Índices (CDI, IPCA, IGP-M), curvas, feriados por praça, convenções de contagem | Nova série; corrigir ponto (com aprovação) |
-| Fontes e correspondências | `/cadastro/fontes` | De onde vem cada dado, e como cada fonte chama cada coisa? | Contrato de cada fonte (o que traz, quando, dono, leiaute); tabela de correspondência de códigos | Nova fonte; nova correspondência |
+| Fontes e correspondências | `/cadastro/fontes` | De onde vem cada dado, e como cada fonte chama cada coisa? | Contrato de cada fonte (o que traz, quando, dono, leiaute, precedência), com a saúde ao vivo; tabela de correspondência de códigos; linhas de carteira sem par | Nova correspondência; ligar linha sem par |
 
 ## Oportunidades
 

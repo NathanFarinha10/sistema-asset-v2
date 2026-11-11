@@ -421,3 +421,13 @@ Do sistema anterior só vieram os 15 CNPJs, sem nome, grupo, setor nem rating (s
 - **Pendências da fila:** gravar taxa fecha "Taxas do fundo a confirmar"; confirmar ou trocar a gestora fecha "Gestora achada pelo nome" e "Fundo sem gestora"; a mudança de tipo aprovada fecha "Tipo de classe a confirmar". A sincronização das cargas não reabre o que o cadastro já resolveu.
 - **Continua aberto, para decisão sua:** as taxas do XEQUE-MATE (0,2% de administração, 1,8% de gestão, 0,05% de custódia, possivelmente de teste), a gestora do HIGH Multiestratégia e a "classe" de preenchimento do FIDC HIGH BRAVE. Agora há onde resolver as duas primeiras; a terceira se resolve na própria fila.
 - **Não muda sozinho:** a taxa da classe ainda não entra na receita de gestão do Dashboard, que lê a taxa do fundo.
+
+### Fontes e correspondências (11/11/2026)
+
+A correspondência de códigos do sistema anterior não tinha fonte nem vigência ("Divergências", item 2). Na plataforma ela tem, e a página Cadastro › Fontes e correspondências é onde se lê e se corrige.
+
+- **Fontes:** onze contratos no catálogo, sete em uso (XML ANBIMA, memória de cálculo, sistema anterior, lançamento manual, BCB SGS, Focus e ETTJ da ANBIMA) e quatro previstas (CVM, B3/CETIP/SELIC, passivo e servicer).
+- **Correspondências:** 553 vigentes na carga (instrumentos, fundos e classes), com busca pelo código ou pelo nome na fonte.
+- **A saúde conta pela fonte da carteira.** As carteiras da reconstrução chegaram em arquivos do sistema anterior, mas cada uma guarda se veio do XML (501) ou da memória de cálculo (11.422).
+- **A única linha sem par de hoje não se liga por correspondência:** é uma cota do FII HIGH (emissor 41.778.415/0001-78) na carteira do DAMA de 04/05/2026, de R$ 3.056.513,08, só com o ISIN de preenchimento. Falta decidir a classe (é uma das propostas de união "classe a confirmar").
+- **Não testado com dado real:** ligar uma linha com código e reprocessar o arquivo, porque não há linha assim aberta.

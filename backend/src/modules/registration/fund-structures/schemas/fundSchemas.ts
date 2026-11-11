@@ -135,3 +135,16 @@ export const classKindBodySchema = z.object({
   motivo: z.string().trim().min(5, 'Diga o motivo (ao menos 5 letras)').max(1000),
 });
 export type ClassKindBody = z.output<typeof classKindBodySchema>;
+
+/** O nome que uma fonte de arquivo dá ao fundo ou à classe. */
+export const labelBodySchema = z.object({
+  valor: z.string().trim().min(2, 'Informe o nome como a fonte escreve').max(200),
+  fonte: z.enum(['xml_anbima', 'memoria_de_calculo', 'sistema_anterior'], {
+    message: 'Escolha a fonte que usa esse nome',
+  }),
+});
+export type LabelBody = z.output<typeof labelBodySchema>;
+
+export const identifierIdParamsSchema = z.object({
+  id: z.uuid('Informe um id de correspondência válido'),
+});

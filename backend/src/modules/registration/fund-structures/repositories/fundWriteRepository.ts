@@ -470,6 +470,120 @@ export async function endClass(params: {
   });
 }
 
+/* ------------------------------------ correspondências ------------------------------------ */
+
+/** O nome do fundo numa fonte já está cadastrado para ele? */
+export async function fundLabelExists(fundId: string, value: string, source: string) {
+  const rows = await prisma.fundIdentifier.findMany({
+    where: { fundId, kind: 'rotulo_fonte', source, knownTo: null, validTo: null },
+    select: { value: true },
+  });
+  const fold = (text: string) => text.trim().toLowerCase();
+  return rows.some((row) => fold(row.value) === fold(value));
+}
+
+export async function addFundLabel(params: {
+  fundId: string;
+  value: string;
+  source: string;
+  by: string | null;
+  now: Date;
+}) {
+  const created = await prisma.fundIdentifier.create({
+    data: {
+      fundId: params.fundId,
+      kind: 'rotulo_fonte',
+      value: params.value,
+      source: params.source,
+      validFrom: params.now,
+      knownFrom: params.now,
+      recordedBy: params.by,
+    },
+    select: { id: true },
+  });
+  return created.id;
+}
+
+export async function classLabelExists(classId: string, value: string, source: string) {
+  const rows = await prisma.fundClassIdentifier.findMany({
+    where: { classId, kind: 'rotulo_fonte', source, knownTo: null, validTo: null },
+    select: { value: true },
+  });
+  const fold = (text: string) => text.trim().toLowerCase();
+  return rows.some((row) => fold(row.value) === fold(value));
+}
+
+export async function addClassLabel(params: {
+  classId: string;
+  value: string;
+  source: string;
+  by: string | null;
+  now: Date;
+}) {
+  const created = await prisma.fundClassIdentifier.create({
+    data: {
+      classId: params.classId,
+      kind: 'rotulo_fonte',
+      value: params.value,
+      source: params.source,
+      validFrom: params.now,
+      knownFrom: params.now,
+      recordedBy: params.by,
+    },
+    select: { id: true },
+  });
+  return created.id;
+}
+
+/** Encerra a correspondência de um fundo: a linha antiga fica no histórico, fechada. */
+export async function endFundIdentifier(id: string, by: string | null, now: Date) {
+  return prisma.$transaction(async (tx) => {
+    const row = await tx.fundIdentifier.findFirst({ where: { id, knownTo: null, validTo: null } });
+    if (!row) return false;
+    await tx.fundIdentifier.update({ where: { id }, data: { knownTo: now } });
+    await tx.fundIdentifier.create({
+      data: {
+        fundId: row.fundId,
+        kind: row.kind,
+        value: row.value,
+        source: row.source,
+        firstSeenOn: row.firstSeenOn,
+        lastSeenOn: row.lastSeenOn,
+        validFrom: row.validFrom,
+        validTo: now,
+        knownFrom: now,
+        recordedBy: by,
+      },
+    });
+    return true;
+  });
+}
+
+export async function endClassIdentifier(id: string, by: string | null, now: Date) {
+  return prisma.$transaction(async (tx) => {
+    const row = await tx.fundClassIdentifier.findFirst({
+      where: { id, knownTo: null, validTo: null },
+    });
+    if (!row) return false;
+    await tx.fundClassIdentifier.update({ where: { id }, data: { knownTo: now } });
+    await tx.fundClassIdentifier.create({
+      data: {
+        classId: row.classId,
+        kind: row.kind,
+        value: row.value,
+        source: row.source,
+        firstSeenOn: row.firstSeenOn,
+        lastSeenOn: row.lastSeenOn,
+        validFrom: row.validFrom,
+        validTo: now,
+        knownFrom: now,
+        recordedBy: by,
+      },
+    });
+    return true;
+  });
+}
+
 /* ------------------------------------ histórico ------------------------------------ */
 
 export async function fundHistory(fundId: string) {

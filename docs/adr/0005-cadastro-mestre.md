@@ -60,3 +60,10 @@ Fica para depois: dividir um cadastro que nunca foi dois (escolher identificador
 - **Confirmar sem mudar:** a pessoa pode marcar um grupo de campos como conferido (a gestora achada pelo nome). O valor fica, a fonte passa a ser manual e a pendência da fila fecha.
 - **O tipo de uma classe existente muda por aprovação** (decisão do usuário de 11/11/2026; a inversão do FII HIGH no sistema anterior é o motivo). Aprovado, o tipo vale desde o início da versão da classe, porque é correção: o que se sabia antes continua consultável pela data de conhecimento.
 - **Encerrar a classe** é terminar a vigência numa data; ela continua na estrutura do fundo. **O fundo criado à mão** que ainda não tem carteira, livro, operação nem obrigação se encerra.
+
+### Fontes e correspondências (2026-11-11)
+
+- **O contrato de cada fonte mora no código** (`shared/domain/sources.ts`), junto do leitor: fonte nova exige leitor novo, e por isso "Nova fonte" não é botão. A tela mostra o contrato e a saúde ao vivo (carteiras, chegadas, coletas, correspondências e pendências).
+- **A precedência por campo é exibida, não editada.** Ela continua fixa nas regras das cargas e da ingestão; torna-se editável quando duas fontes disputarem o mesmo campo no dia a dia.
+- **A correspondência se escreve no dono da entidade.** O instrumento recebe qualquer identificador; o fundo e a classe recebem o nome que uma fonte de arquivo dá a eles. A tabela de correspondência é a leitura única das três.
+- **Linha de carteira sem par** se resolve criando a correspondência no instrumento e reprocessando o arquivo bruto (ADR 0007). A linha que não traz código nenhum não se resolve assim: precisa de decisão sobre qual papel ela é.

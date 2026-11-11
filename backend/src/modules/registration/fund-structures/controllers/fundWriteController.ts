@@ -4,6 +4,7 @@ import type {
   ClassKindBody,
   CreateClassBody,
   CreateFundBody,
+  LabelBody,
   UpdateClassBody,
   UpdateFundBody,
 } from '../schemas/fundSchemas';
@@ -195,6 +196,54 @@ export const requestClassKind: RequestHandler<{ id: string }> = async (req, res,
 export const endFund: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
     await fundWriteService.end(req.params.id, actor(req));
+    res.status(204).end();
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const addFundLabel: RequestHandler<{ id: string }> = async (req, res, next) => {
+  try {
+    const body = req.body as LabelBody;
+    const id = await fundWriteService.addFundLabel(
+      req.params.id,
+      body.valor,
+      body.fonte,
+      actor(req),
+    );
+    res.status(201).json({ id });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const addClassLabel: RequestHandler<{ id: string }> = async (req, res, next) => {
+  try {
+    const body = req.body as LabelBody;
+    const id = await fundWriteService.addClassLabel(
+      req.params.id,
+      body.valor,
+      body.fonte,
+      actor(req),
+    );
+    res.status(201).json({ id });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const endFundIdentifier: RequestHandler<{ id: string }> = async (req, res, next) => {
+  try {
+    await fundWriteService.endIdentifier('fundo', req.params.id, actor(req));
+    res.status(204).end();
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const endClassIdentifier: RequestHandler<{ id: string }> = async (req, res, next) => {
+  try {
+    await fundWriteService.endIdentifier('classe', req.params.id, actor(req));
     res.status(204).end();
   } catch (error) {
     next(error);

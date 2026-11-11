@@ -13118,6 +13118,298 @@
           }
         }
       }
+    },
+    "/registration/sources": {
+      "get": {
+        "summary": "O contrato de cada fonte, com a saúde ao vivo",
+        "description": "Para cada fonte do catálogo (`shared/domain/sources.ts`): o que traz, quando, o papel, o dono, como chega, o leiaute, os tipos de identificador e a precedência que vale hoje. Do banco: carteiras e a mais recente (pela fonte da carteira), arquivos e a última chegada, a última coleta de mercado, correspondências e pendências abertas.",
+        "tags": ["Cadastro › Fontes e correspondências"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      }
+    },
+    "/registration/sources/correspondences": {
+      "get": {
+        "summary": "A tabela de correspondência de códigos",
+        "description": "Os identificadores vigentes de instrumentos, fundos e classes numa lista só. A busca casa com o código ou o nome na fonte (sem acento nem caixa) ou com o nome da entidade. `por_fonte` conta no recorte da busca, antes do filtro de fonte.",
+        "tags": ["Cadastro › Fontes e correspondências"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "busca",
+            "in": "query",
+            "description": "Código, nome na fonte ou nome da entidade",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fonte",
+            "in": "query",
+            "description": "Filtra pela fonte (`xml_anbima`, `memoria_de_calculo`, …)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tipo",
+            "in": "query",
+            "description": "Filtra pelo tipo de identificador",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entidade",
+            "in": "query",
+            "description": "Filtra por dono",
+            "schema": {
+              "type": "string",
+              "enum": ["instrumento", "fundo", "classe"]
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "description": "Página (padrão 1)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "por_pagina",
+            "in": "query",
+            "description": "Itens por página (padrão 100, máximo 500)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/registration/sources/unmatched": {
+      "get": {
+        "summary": "Linhas de carteira sem par ou em conflito",
+        "description": "As linhas abertas na fila (`linha_sem_par` e `linha_em_conflito`), com a linha do arquivo, a fonte da carteira, o arquivo e os identificadores que a linha carrega. A linha com identificador se liga criando a correspondência no instrumento e reprocessando o arquivo; a sem identificador precisa de decisão.",
+        "tags": ["Cadastro › Fontes e correspondências"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      }
+    },
+    "/registration/funds/{id}/labels": {
+      "post": {
+        "summary": "Acrescenta o nome do fundo numa fonte",
+        "description": "Como uma fonte de arquivo chama o fundo: a correspondência vale só para aquela fonte. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `valor`, `fonte`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Fundos e classes"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Criada: `id`"
+          },
+          "404": {
+            "description": "Fundo não encontrado"
+          },
+          "409": {
+            "description": "O fundo já tem esse nome nessa fonte"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["valor", "fonte"],
+                "properties": {
+                  "valor": {
+                    "type": "string",
+                    "description": "O nome como a fonte escreve"
+                  },
+                  "fonte": {
+                    "type": "string",
+                    "enum": ["xml_anbima", "memoria_de_calculo", "sistema_anterior"]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/funds/classes/{id}/labels": {
+      "post": {
+        "summary": "Acrescenta o nome da classe numa fonte",
+        "description": "Como uma fonte de arquivo chama a classe. O ISIN da classe entra pela edição da classe. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `valor`, `fonte`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Fundos e classes"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Criada: `id`"
+          },
+          "404": {
+            "description": "Classe não encontrada"
+          },
+          "409": {
+            "description": "A classe já tem esse nome nessa fonte"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["valor", "fonte"],
+                "properties": {
+                  "valor": {
+                    "type": "string",
+                    "description": "O nome como a fonte escreve"
+                  },
+                  "fonte": {
+                    "type": "string",
+                    "enum": ["xml_anbima", "memoria_de_calculo", "sistema_anterior"]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/funds/identifiers/{id}/end": {
+      "post": {
+        "summary": "Encerra uma correspondência do fundo",
+        "description": "A vigência termina agora; a linha fica no histórico. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Fundos e classes"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Encerrada"
+          },
+          "404": {
+            "description": "Não encontrada, ou já encerrada"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/registration/funds/classes/identifiers/{id}/end": {
+      "post": {
+        "summary": "Encerra uma correspondência da classe",
+        "description": "A vigência termina agora; a linha fica no histórico. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Fundos e classes"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Encerrada"
+          },
+          "404": {
+            "description": "Não encontrada, ou já encerrada"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
     }
   },
   "tags": [
@@ -13184,6 +13476,10 @@
     {
       "name": "Atividades › Solicitações",
       "description": "Pedidos de outras áreas e de fora: registro, triagem, a tarefa gerada e a resposta."
+    },
+    {
+      "name": "Cadastro › Fontes e correspondências",
+      "description": "O contrato de cada fonte (catálogo no código, com a saúde ao vivo), a tabela de correspondência de códigos de instrumentos, fundos e classes, e as linhas de carteira que não casaram com o cadastro. Só leitura: a correspondência se escreve no dono da entidade."
     }
   ]
 }

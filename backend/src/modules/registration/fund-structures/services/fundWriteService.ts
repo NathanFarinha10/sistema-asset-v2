@@ -192,6 +192,54 @@ export const fundWriteService = {
     return { ...h, manual: usage.manual };
   },
 
+  /* ------------------------------------ correspondências ------------------------------------ */
+
+  /** Como uma fonte chama o fundo (o nome no arquivo): correspondência só daquela fonte. */
+  async addFundLabel(
+    fundId: string,
+    value: string,
+    source: string,
+    by: string | null,
+    now = new Date(),
+  ) {
+    if (!versionAt(await repository.knownFundVersions(fundId), now)) throw fundNotFound();
+    if (await repository.fundLabelExists(fundId, value, source)) {
+      throw new AppError('O fundo já tem esse nome nessa fonte.', 409, {
+        code: 'CORRESPONDENCIA_REPETIDA',
+      });
+    }
+    return repository.addFundLabel({ fundId, value, source, by, now });
+  },
+
+  /** Como uma fonte chama a classe: o nome no arquivo (o ISIN entra pela edição da classe). */
+  async addClassLabel(
+    classId: string,
+    value: string,
+    source: string,
+    by: string | null,
+    now = new Date(),
+  ) {
+    if (!versionAt(await repository.knownClassVersions(classId), now)) throw classNotFound();
+    if (await repository.classLabelExists(classId, value, source)) {
+      throw new AppError('A classe já tem esse nome nessa fonte.', 409, {
+        code: 'CORRESPONDENCIA_REPETIDA',
+      });
+    }
+    return repository.addClassLabel({ classId, value, source, by, now });
+  },
+
+  async endIdentifier(owner: 'fundo' | 'classe', id: string, by: string | null, now = new Date()) {
+    const ended =
+      owner === 'fundo'
+        ? await repository.endFundIdentifier(id, by, now)
+        : await repository.endClassIdentifier(id, by, now);
+    if (!ended) {
+      throw new AppError('Correspondência não encontrada, ou já encerrada.', 404, {
+        code: 'IDENTIFICADOR_NAO_ENCONTRADO',
+      });
+    }
+  },
+
   /* ------------------------------------ classes ------------------------------------ */
 
   async createClass(

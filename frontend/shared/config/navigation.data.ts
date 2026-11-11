@@ -254,8 +254,9 @@ export const NAVIGATION_DATA: NavigationData = {
               label: 'Fontes e correspondências',
               route: '/cadastro/fontes',
               question: 'De onde vem cada dado, e como cada fonte chama cada coisa?',
-              content: 'Contrato de cada fonte; tabela de correspondência de códigos',
-              actions: ['Nova fonte', 'Nova correspondência'],
+              content:
+                'Contrato de cada fonte, com a saúde ao vivo; tabela de correspondência de códigos; linhas de carteira sem par',
+              actions: ['Nova correspondência', 'Ligar linha sem par'],
             },
           ],
         },

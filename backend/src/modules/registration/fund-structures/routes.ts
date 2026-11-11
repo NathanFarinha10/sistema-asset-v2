@@ -4,10 +4,14 @@ import { authenticate, requireCapability, validateRequest } from '../../../api/m
 
 import { getFund, listFunds } from './controllers/fundController';
 import {
+  addClassLabel,
+  addFundLabel,
   createClass,
   createFund,
   endClass,
+  endClassIdentifier,
   endFund,
+  endFundIdentifier,
   getFundHistory,
   requestClassKind,
   updateClass,
@@ -21,6 +25,8 @@ import {
   endClassBodySchema,
   fundDetailQuerySchema,
   fundIdParamsSchema,
+  identifierIdParamsSchema,
+  labelBodySchema,
   listFundsQuerySchema,
   updateClassBodySchema,
   updateFundBodySchema,
@@ -58,6 +64,25 @@ fundRouter.post(
   requestClassKind,
 );
 
+fundRouter.post(
+  '/classes/:id/labels',
+  ...canEdit,
+  validateRequest({ params: classIdParamsSchema, body: labelBodySchema }),
+  addClassLabel,
+);
+fundRouter.post(
+  '/classes/identifiers/:id/end',
+  ...canEdit,
+  validateRequest({ params: identifierIdParamsSchema }),
+  endClassIdentifier,
+);
+fundRouter.post(
+  '/identifiers/:id/end',
+  ...canEdit,
+  validateRequest({ params: identifierIdParamsSchema }),
+  endFundIdentifier,
+);
+
 fundRouter.get(
   '/:id',
   authenticate,
@@ -77,6 +102,12 @@ fundRouter.get(
   getFundHistory,
 );
 fundRouter.post('/:id/end', ...canEdit, validateRequest({ params: fundIdParamsSchema }), endFund);
+fundRouter.post(
+  '/:id/labels',
+  ...canEdit,
+  validateRequest({ params: fundIdParamsSchema, body: labelBodySchema }),
+  addFundLabel,
+);
 fundRouter.post(
   '/:id/classes',
   ...canEdit,
