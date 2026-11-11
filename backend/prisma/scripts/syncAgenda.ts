@@ -7,9 +7,11 @@
  *   npm run agenda:sync
  */
 import { agendaService } from '../../src/modules/task/agenda/services/agendaService';
+import { loadExtraHolidays } from '../../src/shared/database/calendarHolidays';
 import { prisma } from '../../src/shared/database/prisma';
 
 async function main(): Promise<void> {
+  await loadExtraHolidays();
   const r = await agendaService.sync();
   console.log(`Ocorrências criadas: ${r.created}. Itens abertos na fila: ${r.opened}.`);
 }

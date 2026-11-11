@@ -20,8 +20,12 @@ import {
   mergeExecutor,
   splitExecutor,
 } from '@modules/registration/instruments/routes';
-import { marketRouter } from '@modules/registration/market-references/routes';
+import {
+  marketRouter,
+  quoteCorrectionExecutor,
+} from '@modules/registration/market-references/routes';
 import { issuerRouter } from '@modules/registration/issuers/routes';
+import { personRouter } from '@modules/registration/people/routes';
 import { sourceRouter } from '@modules/registration/sources/routes';
 import { agendaRouter } from '@modules/task/agenda/routes';
 import { approvalRouter } from '@modules/task/approvals/routes';
@@ -37,6 +41,7 @@ registerApprovalExecutor(reversalExecutor);
 registerApprovalExecutor(mergeExecutor);
 registerApprovalExecutor(splitExecutor);
 registerApprovalExecutor(classKindExecutor);
+registerApprovalExecutor(quoteCorrectionExecutor);
 
 export const app = express();
 
@@ -70,6 +75,7 @@ app.use('/management/panels', panelRouter);
 app.use('/registration/instruments', instrumentRouter);
 app.use('/registration/funds', fundRouter);
 app.use('/registration/issuers', issuerRouter);
+app.use('/registration/people', personRouter);
 app.use('/registration/classifications', classificationRouter);
 app.use('/registration/market', marketRouter);
 app.use('/registration/sources', sourceRouter);

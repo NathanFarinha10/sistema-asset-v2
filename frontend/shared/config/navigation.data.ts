@@ -247,7 +247,7 @@ export const NAVIGATION_DATA: NavigationData = {
               route: '/cadastro/mercado',
               question: 'Com que réguas o sistema calcula?',
               content: 'Índices, curvas, feriados por praça, convenções de contagem',
-              actions: ['Nova série', 'Corrigir ponto'],
+              actions: ['Nova série', 'Corrigir ponto', 'Lançar feriado'],
             },
             {
               id: 'fontes',

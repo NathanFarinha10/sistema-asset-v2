@@ -462,9 +462,11 @@ Divergências da fase B:
 
 Ainda não feito:
 
-- calendário macro, sem fonte definida;
-- a tela Cadastro › Índices, curvas e calendários (nova série, corrigir ponto);
-- feriados por praça.
+- calendário macro, sem fonte definida.
+
+Feito em 11/11/2026 (ADR 0005, adendo "Índices, curvas e calendários"): a tela Cadastro ›
+Índices, curvas e calendários, com nova série do SGS, correção de ponto por aprovação e
+feriados por praça.
 
 ## Fase C: Painéis salvos (09/11/2026)
 

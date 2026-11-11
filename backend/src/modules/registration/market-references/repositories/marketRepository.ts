@@ -4,6 +4,7 @@ import { prisma } from '@shared/database/prisma';
 
 import type { SeriesSpec } from '../utils/catalog';
 import type { Quote } from '../utils/indices';
+import { applyCorrections, type Correction } from '../utils/references';
 import type { EttjCurve, FocusRow } from '../utils/sources';
 
 /** Leitura e escrita das séries, do Focus e das curvas. Tudo só recebe acréscimos. */
@@ -63,6 +64,24 @@ export async function quotesBetween(from: string, to: string): Promise<Map<strin
     const list = bySeries.get(r.seriesId) ?? [];
     list.push({ date: iso(r.date), value: Number(r.value.toString()) });
     bySeries.set(r.seriesId, list);
+  }
+  // O ponto corrigido (com aprovação) vale no lugar do da fonte.
+  const corrections = await prisma.marketQuoteCorrection.findMany({
+    where: { date: { gte: day(from), lte: day(to) } },
+    select: { seriesId: true, date: true, value: true, appliedAt: true },
+  });
+  const corrected = new Map<string, Correction[]>();
+  for (const c of corrections) {
+    const list = corrected.get(c.seriesId) ?? [];
+    list.push({
+      date: iso(c.date),
+      value: Number(c.value.toString()),
+      appliedAt: c.appliedAt.toISOString(),
+    });
+    corrected.set(c.seriesId, list);
+  }
+  for (const [seriesId, list] of corrected) {
+    bySeries.set(seriesId, applyCorrections(bySeries.get(seriesId) ?? [], list));
   }
   return bySeries;
 }

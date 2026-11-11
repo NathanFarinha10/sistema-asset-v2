@@ -332,6 +332,7 @@ model Fund {
   obligationSeries ObligationSeries[]
   fundDocuments    FundDocument[]
   serviceRequests  ServiceRequest[]
+  personRoles      PersonRole[]
 
   @@map("funds")
 }
@@ -1506,25 +1507,67 @@ model CommitteeVote {
 
 /// Uma série de mercado: o que é, de onde vem e como se acumula.
 model MarketSeries {
-  id           String   @id @default(uuid())
+  id           String    @id @default(uuid())
   /// Código estável (`CDI`, `IPCA`); não muda com o nome.
-  code         String   @unique
+  code         String    @unique
   name         String
   /// `taxa_diaria`, `inflacao_mensal` ou `indice_nivel`.
   kind         String
   /// `bcb` (SGS) por enquanto.
   source       String
   /// O código da série na fonte (o número do SGS).
-  providerCode String   @map("provider_code")
+  providerCode String    @map("provider_code")
   unit         String
   /// `juros`, `inflacao`, `cambio` ou `imobiliario`.
   category     String
-  active       Boolean  @default(true)
-  createdAt    DateTime @default(now()) @map("created_at")
+  active       Boolean   @default(true)
+  createdAt    DateTime  @default(now()) @map("created_at")
+  /// Quem criou a série no Cadastro; nulo é a série do catálogo do código.
+  createdBy    String?   @map("created_by")
+  /// A série criada à mão se encerra (deixa de ser coletada); os pontos ficam.
+  endedAt      DateTime? @map("ended_at")
+  endedBy      String?   @map("ended_by")
 
-  quotes MarketQuote[]
+  quotes      MarketQuote[]
+  corrections MarketQuoteCorrection[]
 
   @@map("market_series")
+}
+
+/// A correção aprovada de um ponto (Cadastro › Índices, curvas e calendários). O ponto da fonte
+/// não é reescrito: vale a correção mais recente da série naquela data.
+model MarketQuoteCorrection {
+  id            String       @id @default(uuid())
+  seriesId      String       @map("series_id")
+  series        MarketSeries @relation(fields: [seriesId], references: [id], onDelete: Restrict)
+  date          DateTime     @db.Date
+  /// O valor que valia antes (nulo quando a fonte não trouxe o ponto).
+  previousValue Decimal?     @map("previous_value") @db.Decimal(24, 10)
+  value         Decimal      @db.Decimal(24, 10)
+  reason        String
+  requestedBy   String       @map("requested_by")
+  approvedBy    String       @map("approved_by")
+  appliedAt     DateTime     @default(now()) @map("applied_at")
+
+  @@index([seriesId, date, appliedAt])
+  @@map("market_quote_corrections")
+}
+
+/// Feriado lançado à mão numa praça (o nacional da ANBIMA é calculado no código). O da praça
+/// `nacional` entra na contagem de dias úteis. Não se apaga: retira-se.
+model CalendarHoliday {
+  id          String    @id @default(uuid())
+  /// `nacional`, `b3` ou `sao_paulo`.
+  calendar    String
+  date        DateTime  @db.Date
+  name        String
+  createdBy   String?   @map("created_by")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  withdrawnAt DateTime? @map("withdrawn_at")
+  withdrawnBy String?   @map("withdrawn_by")
+
+  @@index([calendar, date])
+  @@map("calendar_holidays")
 }
 
 /// Um ponto da série, como a fonte o publicou na primeira coleta que o trouxe.
@@ -1853,4 +1896,114 @@ model TaskRecurrence {
   items QueueItem[]
 
   @@map("task_recurrences")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// registration · pessoas (Cadastro › Pessoas). PF e PJ com papéis para a gestora (cotista,
+// devedor, contraparte, prestador, contato), KYC e documentos. A identidade é o UUID; o
+// documento (CPF ou CNPJ) é único quando existe. A versão é bitemporal (ADR 0004); o papel tem
+// vigência; o documento se retira com motivo. Nada se apaga.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// A identidade da pessoa. Imutável.
+model Person {
+  id        String   @id @default(uuid())
+  /// `pf` ou `pj`.
+  kind      String
+  /// CPF (11) ou CNPJ (14), só dígitos. Nulo enquanto não se sabe (pendência "sem documento").
+  document  String?  @unique @db.VarChar(14)
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  versions  PersonVersion[]
+  roles     PersonRole[]     @relation("roleOwner")
+  contactOf PersonRole[]     @relation("roleRelated")
+  documents PersonDocument[]
+
+  @@map("people")
+}
+
+/// O que a pessoa é em cada vigência, e como se sabia em cada momento.
+model PersonVersion {
+  id            String    @id @default(uuid())
+  personId      String    @map("person_id")
+  person        Person    @relation(fields: [personId], references: [id], onDelete: Cascade)
+  name          String
+  /// Nome fantasia (PJ) ou nome social (PF).
+  tradeName     String?   @map("trade_name")
+  email         String?
+  phone         String?
+  notes         String?
+  /// KYC: `nao_iniciado`, `em_analise`, `aprovado` ou `reprovado`. "Vencido" sai da validade.
+  kycStatus     String    @default("nao_iniciado") @map("kyc_status")
+  kycDate       DateTime? @map("kyc_date") @db.Date
+  kycValidUntil DateTime? @map("kyc_valid_until") @db.Date
+  /// `baixo`, `medio` ou `alto`.
+  riskLevel     String?   @map("risk_level")
+  /// Pessoa exposta politicamente; nulo = não avaliado.
+  pep           Boolean?
+  /// Fonte de cada campo: `{ campo: { fonte, autor, em } }`.
+  fieldSources  Json      @map("field_sources")
+  validFrom     DateTime  @map("valid_from")
+  validTo       DateTime? @map("valid_to")
+  knownFrom     DateTime  @map("known_from")
+  knownTo       DateTime? @map("known_to")
+  recordedBy    String?   @map("recorded_by")
+
+  @@index([personId, knownTo, validFrom])
+  @@map("person_versions")
+}
+
+/// Um papel da pessoa para a gestora, com vigência. Encerra-se; não se apaga.
+model PersonRole {
+  id              String    @id @default(uuid())
+  personId        String    @map("person_id")
+  person          Person    @relation("roleOwner", fields: [personId], references: [id], onDelete: Restrict)
+  /// `cotista`, `devedor`, `contraparte`, `prestador` ou `contato`.
+  role            String
+  /// O que faz no papel ("administrador", "auditor", "diretor financeiro").
+  detail          String?
+  /// O fundo a que o papel se refere, quando é de um fundo só.
+  fundId          String?   @map("fund_id")
+  fund            Fund?     @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  /// No papel `contato`: de quem a pessoa é contato.
+  relatedPersonId String?   @map("related_person_id")
+  relatedPerson   Person?   @relation("roleRelated", fields: [relatedPersonId], references: [id], onDelete: Restrict)
+  validFrom       DateTime  @map("valid_from") @db.Date
+  validTo         DateTime? @map("valid_to") @db.Date
+  /// `manual` ou a carga que o trouxe.
+  source          String    @default("manual")
+  createdBy       String?   @map("created_by")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  endedBy         String?   @map("ended_by")
+  endedAt         DateTime? @map("ended_at")
+
+  @@index([personId, validTo])
+  @@index([role, validTo])
+  @@index([fundId])
+  @@map("person_roles")
+}
+
+/// Documento da pessoa (identidade, contrato social, ficha cadastral, KYC). O arquivo fica no
+/// armazenamento de bruto, pela chave do hash (ADR 0007). Retira-se com motivo.
+model PersonDocument {
+  id             String    @id @default(uuid())
+  personId       String    @map("person_id")
+  person         Person    @relation(fields: [personId], references: [id], onDelete: Restrict)
+  type           String
+  title          String
+  refDate        DateTime  @map("ref_date") @db.Date
+  validTo        DateTime? @map("valid_to") @db.Date
+  fileName       String    @map("file_name")
+  fileSha256     String    @map("file_sha256") @db.Char(64)
+  fileSize       Int       @map("file_size")
+  fileType       String    @map("file_type")
+  createdBy      String?   @map("created_by")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  withdrawnAt    DateTime? @map("withdrawn_at")
+  withdrawnBy    String?   @map("withdrawn_by")
+  withdrawReason String?   @map("withdraw_reason")
+
+  @@index([personId])
+  @@map("person_documents")
 }

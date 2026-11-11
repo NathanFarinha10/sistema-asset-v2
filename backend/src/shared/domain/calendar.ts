@@ -13,7 +13,21 @@
  * Datas em `AAAA-MM-DD`.
  */
 
-const FIXED_HOLIDAYS = ['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '12-25'];
+const FIXED_HOLIDAYS: [string, string][] = [
+  ['01-01', 'Confraternização Universal'],
+  ['04-21', 'Tiradentes'],
+  ['05-01', 'Dia do Trabalho'],
+  ['09-07', 'Independência do Brasil'],
+  ['10-12', 'Nossa Senhora Aparecida'],
+  ['11-02', 'Finados'],
+  ['11-15', 'Proclamação da República'],
+  ['12-25', 'Natal'],
+];
+
+export interface Holiday {
+  date: string;
+  name: string;
+}
 
 const pad = (n: number): string => String(n).padStart(2, '0');
 const toIso = (date: Date): string =>
@@ -41,28 +55,46 @@ export function easterSunday(year: number): string {
   return `${year}-${pad(month)}-${pad(day)}`;
 }
 
+/** Os feriados nacionais (ANBIMA) de um ano, com o nome, em ordem de data. */
+export function nationalHolidayList(year: number): Holiday[] {
+  const easter = easterSunday(year);
+  const list: Holiday[] = [
+    ...FIXED_HOLIDAYS.map(([md, name]) => ({ date: `${year}-${md}`, name })),
+    ...(year >= 2024 ? [{ date: `${year}-11-20`, name: 'Consciência Negra' }] : []),
+    { date: addDays(easter, -48), name: 'Carnaval (segunda-feira)' },
+    { date: addDays(easter, -47), name: 'Carnaval (terça-feira)' },
+    { date: addDays(easter, -2), name: 'Sexta-feira Santa' },
+    { date: addDays(easter, 60), name: 'Corpus Christi' },
+  ];
+  return list.sort((a, b) => a.date.localeCompare(b.date));
+}
+
 const cache = new Map<number, ReadonlySet<string>>();
 
 /** Os feriados nacionais (ANBIMA) de um ano. */
 export function nationalHolidays(year: number): ReadonlySet<string> {
   const cached = cache.get(year);
   if (cached) return cached;
-  const easter = easterSunday(year);
-  const holidays = new Set([
-    ...FIXED_HOLIDAYS.map((md) => `${year}-${md}`),
-    ...(year >= 2024 ? [`${year}-11-20`] : []),
-    addDays(easter, -48),
-    addDays(easter, -47),
-    addDays(easter, -2),
-    addDays(easter, 60),
-  ]);
+  const holidays = new Set(nationalHolidayList(year).map((h) => h.date));
   cache.set(year, holidays);
   return holidays;
+}
+
+/**
+ * Os feriados lançados à mão na praça nacional (Cadastro › Índices, curvas e calendários;
+ * decisão do usuário de 11/11/2026). O domínio continua puro: quem lê o banco é
+ * `shared/database/calendarHolidays`, na subida do servidor e a cada lançamento.
+ */
+let extraHolidays: ReadonlySet<string> = new Set();
+
+export function setExtraHolidays(dates: Iterable<string>): void {
+  extraHolidays = new Set(dates);
 }
 
 export function isBusinessDay(iso: string): boolean {
   const weekday = fromIso(iso).getUTCDay();
   if (weekday === 0 || weekday === 6) return false;
+  if (extraHolidays.has(iso)) return false;
   return !nationalHolidays(Number(iso.slice(0, 4))).has(iso);
 }
 

@@ -13410,6 +13410,988 @@
           }
         ]
       }
+    },
+    "/registration/market/references": {
+      "get": {
+        "summary": "As séries com a cobertura, a curva, o Focus e as convenções",
+        "description": "Cada série com a cobertura (pontos, primeiro e último dia), o último valor que vale (com a correção, se houver), as correções aprovadas, os pedidos aguardando e se está atrasada. Mais a cobertura da ETTJ e do Focus, as convenções de contagem e a última coleta.",
+        "tags": ["Cadastro › Índices, curvas e calendários"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      }
+    },
+    "/registration/market/series": {
+      "post": {
+        "summary": "Nova série do SGS do Banco Central",
+        "description": "O número é conferido na fonte e o histórico desde 2021 já entra, numa coleta gravada. A série criada à mão e encerrada volta a ser coletada se for criada de novo com o mesmo código e número. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `codigo`, `nome`, `tipo`, `numero_sgs`, `unidade`, `categoria`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Índices, curvas e calendários"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Criada: `id`, `pontos`, `ultimo_dia`"
+          },
+          "400": {
+            "description": "O SGS não devolveu a série"
+          },
+          "409": {
+            "description": "Código ou número já existe"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["codigo", "nome", "tipo", "numero_sgs", "unidade", "categoria"],
+                "properties": {
+                  "codigo": {
+                    "type": "string",
+                    "description": "Código estável, em maiúsculas (`TR`)"
+                  },
+                  "nome": {
+                    "type": "string",
+                    "description": "Nome da série"
+                  },
+                  "tipo": {
+                    "type": "string",
+                    "description": "Como a série se acumula",
+                    "enum": ["taxa_diaria", "inflacao_mensal", "indice_nivel"]
+                  },
+                  "numero_sgs": {
+                    "type": "string",
+                    "description": "O número da série no SGS"
+                  },
+                  "unidade": {
+                    "type": "string",
+                    "description": "Unidade (`% a.d.`, `% mês`, `R$/US$`)"
+                  },
+                  "categoria": {
+                    "type": "string",
+                    "description": "Categoria",
+                    "enum": ["juros", "inflacao", "cambio", "imobiliario"]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/market/series/{id}/points": {
+      "get": {
+        "summary": "Os últimos pontos da série, como valem",
+        "description": "Do mais novo para o mais velho: o valor que vale, o que a fonte publicou e a correção (motivo, quem pediu, quem aprovou). Traz também as datas com pedido de correção aguardando aprovação.",
+        "tags": ["Cadastro › Índices, curvas e calendários"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Série não encontrada"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "description": "Quantos pontos (padrão 60, máximo 500)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/registration/market/series/{id}/end": {
+      "post": {
+        "summary": "Encerra uma série criada à mão",
+        "description": "A série deixa de ser coletada; os pontos ficam. A série do catálogo da plataforma não se encerra pela tela. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Índices, curvas e calendários"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Encerrada"
+          },
+          "404": {
+            "description": "Série não encontrada"
+          },
+          "409": {
+            "description": "Série do catálogo, ou já encerrada"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/registration/market/series/{id}/corrections": {
+      "post": {
+        "summary": "Pede a correção de um ponto",
+        "description": "Abre um pedido de aprovação (segundo olho): quem pede não aprova. Aprovado, o valor passa a valer em toda leitura da série; o ponto da fonte continua guardado. O índice mensal usa o dia 1º do mês. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `data`, `valor`, `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Índices, curvas e calendários"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Pedido aberto: `pedido_id`"
+          },
+          "400": {
+            "description": "Data fora do padrão da série, ou valor igual ao que vale"
+          },
+          "404": {
+            "description": "Série não encontrada"
+          },
+          "409": {
+            "description": "Já há pedido aberto para este ponto"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["data", "valor", "motivo"],
+                "properties": {
+                  "data": {
+                    "type": "string",
+                    "description": "Data do ponto (AAAA-MM-DD)"
+                  },
+                  "valor": {
+                    "type": "number",
+                    "description": "O valor certo, na unidade da série"
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "description": "Por que o ponto está errado (mínimo 10 caracteres)"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/market/calendar": {
+      "get": {
+        "summary": "O calendário de um ano",
+        "description": "Os feriados nacionais do calendário ANBIMA (calculados) e os lançados à mão por praça, com os dias úteis do ano na praça nacional.",
+        "tags": ["Cadastro › Índices, curvas e calendários"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "ano",
+            "in": "query",
+            "description": "Ano (padrão: o ano corrente)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/registration/market/calendar/holidays": {
+      "post": {
+        "summary": "Lança um feriado numa praça",
+        "description": "O feriado da praça `nacional` passa a contar nos dias úteis de prazos e SLAs calculados daqui em diante; as praças `b3` e `sao_paulo` são só registro. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `praca`, `data`, `nome`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Índices, curvas e calendários"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Lançado: `id`"
+          },
+          "409": {
+            "description": "A data já é feriado nessa praça"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["praca", "data", "nome"],
+                "properties": {
+                  "praca": {
+                    "type": "string",
+                    "description": "Praça",
+                    "enum": ["nacional", "b3", "sao_paulo"]
+                  },
+                  "data": {
+                    "type": "string",
+                    "description": "Data (AAAA-MM-DD)"
+                  },
+                  "nome": {
+                    "type": "string",
+                    "description": "Nome do feriado"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/market/calendar/holidays/{id}/withdraw": {
+      "post": {
+        "summary": "Retira um feriado lançado",
+        "description": "O feriado deixa de valer; o registro fica. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Índices, curvas e calendários"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Retirado"
+          },
+          "404": {
+            "description": "Não encontrado, ou já retirado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/registration/people": {
+      "get": {
+        "summary": "Lista as pessoas vigentes",
+        "description": "Com os papéis abertos, a situação do KYC (o aprovado com a validade passada sai como `vencido`) e as pendências. As contagens por papel e por pendência valem no recorte da busca. O CPF vai mascarado para quem não tem `editar_cadastro`.",
+        "tags": ["Cadastro › Pessoas"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "busca",
+            "in": "query",
+            "description": "Nome, nome fantasia ou documento",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "papel",
+            "in": "query",
+            "description": "Filtra por papel",
+            "schema": {
+              "type": "string",
+              "enum": ["cotista", "devedor", "contraparte", "prestador", "contato"]
+            }
+          },
+          {
+            "name": "tipo",
+            "in": "query",
+            "description": "PF ou PJ",
+            "schema": {
+              "type": "string",
+              "enum": ["pf", "pj"]
+            }
+          },
+          {
+            "name": "pendencia",
+            "in": "query",
+            "description": "Filtra por pendência",
+            "schema": {
+              "type": "string",
+              "enum": ["com_pendencia", "sem_documento", "sem_papel", "kyc_pendente", "kyc_vencido"]
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "description": "Página (padrão 1)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "por_pagina",
+            "in": "query",
+            "description": "Itens por página (padrão 50, máximo 200)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "summary": "Nova pessoa",
+        "description": "CPF para PF e CNPJ para PJ, com os dígitos conferidos. Sem documento, a pessoa nasce com a pendência \"sem documento\". O documento de uma pessoa encerrada reabre o mesmo cadastro. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `tipo`, `nome`.\n\n**Campos opcionais:** `documento`, `nome_fantasia`, `email`, `telefone`, `observacoes`, `kyc_situacao`, `kyc_data`, `kyc_validade`, `risco`, `pep`.",
+        "tags": ["Cadastro › Pessoas"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Criada: `id`"
+          },
+          "400": {
+            "description": "Documento inválido, ou KYC incompleto"
+          },
+          "409": {
+            "description": "Já existe uma pessoa com este documento"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["tipo", "nome"],
+                "properties": {
+                  "tipo": {
+                    "type": "string",
+                    "description": "Pessoa física ou jurídica",
+                    "enum": ["pf", "pj"]
+                  },
+                  "documento": {
+                    "type": "string",
+                    "description": "CPF ou CNPJ, com ou sem pontuação"
+                  },
+                  "nome": {
+                    "type": "string",
+                    "description": "Nome ou razão social"
+                  },
+                  "nome_fantasia": {
+                    "type": "string",
+                    "description": "Nome fantasia (PJ) ou nome social (PF)"
+                  },
+                  "email": {
+                    "type": "string",
+                    "description": "E-mail"
+                  },
+                  "telefone": {
+                    "type": "string",
+                    "description": "Telefone"
+                  },
+                  "observacoes": {
+                    "type": "string",
+                    "description": "Observações"
+                  },
+                  "kyc_situacao": {
+                    "type": "string",
+                    "description": "Situação do KYC",
+                    "enum": ["nao_iniciado", "em_analise", "aprovado", "reprovado"]
+                  },
+                  "kyc_data": {
+                    "type": "string",
+                    "description": "Data da análise (AAAA-MM-DD)"
+                  },
+                  "kyc_validade": {
+                    "type": "string",
+                    "description": "Validade do KYC aprovado (AAAA-MM-DD)"
+                  },
+                  "risco": {
+                    "type": "string",
+                    "description": "Classificação de risco",
+                    "enum": ["baixo", "medio", "alto"]
+                  },
+                  "pep": {
+                    "type": "boolean",
+                    "description": "Pessoa exposta politicamente; nulo = não avaliado",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/people/options": {
+      "get": {
+        "summary": "As listas da tela",
+        "description": "Os fundos vigentes, para o papel que é de um fundo só.",
+        "tags": ["Cadastro › Pessoas"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      }
+    },
+    "/registration/people/{id}": {
+      "get": {
+        "summary": "A pessoa por inteiro",
+        "description": "Dados, KYC, papéis (vigentes e encerrados), quem é contato dela, documentos, onde o CNPJ já aparece no cadastro (emissor, fundo da casa, prestador de fundo) e a fonte de cada campo.",
+        "tags": ["Cadastro › Pessoas"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Pessoa não encontrada"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "summary": "Edita a pessoa",
+        "description": "Merge parcial: ausente não muda; `null` limpa. O documento só entra quando a pessoa ainda não tem: depois é a identidade e não se troca. Fora de \"não iniciado\" o KYC pede a data; aprovado pede também o risco. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `nome`, `documento`, `nome_fantasia`, `email`, `telefone`, `observacoes`, `kyc_situacao`, `kyc_data`, `kyc_validade`, `risco`, `pep`.",
+        "tags": ["Cadastro › Pessoas"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Editada: `campos_alterados`"
+          },
+          "400": {
+            "description": "Nada mudou, ou KYC incompleto"
+          },
+          "404": {
+            "description": "Pessoa não encontrada"
+          },
+          "409": {
+            "description": "Documento imutável, ou já usado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "description": "Nome ou razão social"
+                  },
+                  "documento": {
+                    "type": "string",
+                    "description": "CPF ou CNPJ, só quando faltava"
+                  },
+                  "nome_fantasia": {
+                    "type": "string",
+                    "description": "Nome fantasia (PJ) ou nome social (PF)"
+                  },
+                  "email": {
+                    "type": "string",
+                    "description": "E-mail"
+                  },
+                  "telefone": {
+                    "type": "string",
+                    "description": "Telefone"
+                  },
+                  "observacoes": {
+                    "type": "string",
+                    "description": "Observações"
+                  },
+                  "kyc_situacao": {
+                    "type": "string",
+                    "description": "Situação do KYC",
+                    "enum": ["nao_iniciado", "em_analise", "aprovado", "reprovado"]
+                  },
+                  "kyc_data": {
+                    "type": "string",
+                    "description": "Data da análise (AAAA-MM-DD)"
+                  },
+                  "kyc_validade": {
+                    "type": "string",
+                    "description": "Validade do KYC aprovado (AAAA-MM-DD)"
+                  },
+                  "risco": {
+                    "type": "string",
+                    "description": "Classificação de risco",
+                    "enum": ["baixo", "medio", "alto"]
+                  },
+                  "pep": {
+                    "type": "boolean",
+                    "description": "Pessoa exposta politicamente; nulo = não avaliado",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/people/{id}/history": {
+      "get": {
+        "summary": "O histórico da pessoa",
+        "description": "Todas as versões, com a vigência, quando se soube e quem registrou.",
+        "tags": ["Cadastro › Pessoas"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Pessoa não encontrada"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/registration/people/{id}/end": {
+      "post": {
+        "summary": "Encerra a pessoa",
+        "description": "Só a pessoa sem papel vigente e sem contato ligado a ela. Deixa de valer; o histórico fica. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Pessoas"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Encerrada"
+          },
+          "404": {
+            "description": "Pessoa não encontrada"
+          },
+          "409": {
+            "description": "Ainda tem papel vigente ou contato"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/registration/people/{id}/roles": {
+      "post": {
+        "summary": "Atribui um papel",
+        "description": "O papel tem vigência e pode ser de um fundo só. O papel `contato` pede de quem a pessoa é contato; os outros não apontam para ninguém. Não se repete o mesmo papel vigente. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `papel`.\n\n**Campos opcionais:** `detalhe`, `fundo_id`, `de_quem_id`, `desde`.",
+        "tags": ["Cadastro › Pessoas"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Atribuído: `id`"
+          },
+          "400": {
+            "description": "Papel repetido, contato sem dono, ou início no futuro"
+          },
+          "404": {
+            "description": "Pessoa não encontrada"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["papel"],
+                "properties": {
+                  "papel": {
+                    "type": "string",
+                    "description": "Papel",
+                    "enum": ["cotista", "devedor", "contraparte", "prestador", "contato"]
+                  },
+                  "detalhe": {
+                    "type": "string",
+                    "description": "O que faz no papel (\"administrador\", \"diretor financeiro\")"
+                  },
+                  "fundo_id": {
+                    "type": "string",
+                    "description": "O fundo a que o papel se refere",
+                    "format": "uuid"
+                  },
+                  "de_quem_id": {
+                    "type": "string",
+                    "description": "No papel `contato`: de quem a pessoa é contato",
+                    "format": "uuid"
+                  },
+                  "desde": {
+                    "type": "string",
+                    "description": "Início (AAAA-MM-DD); padrão: hoje"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/people/roles/{id}/end": {
+      "post": {
+        "summary": "Encerra um papel",
+        "description": "O papel termina na data (padrão: hoje) e fica no histórico. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `ate`.",
+        "tags": ["Cadastro › Pessoas"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Encerrado"
+          },
+          "404": {
+            "description": "Não encontrado, ou já encerrado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "ate": {
+                    "type": "string",
+                    "description": "Fim (AAAA-MM-DD), entre o começo do papel e hoje"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/people/{id}/documents": {
+      "post": {
+        "summary": "Anexa um documento da pessoa",
+        "description": "O arquivo fica no armazenamento de bruto, pela chave do hash (ADR 0007). PDF, imagem ou Word, até 10 MB. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `tipo`, `titulo`, `data_ref`, `arquivo`.\n\n**Campos opcionais:** `validade`.",
+        "tags": ["Cadastro › Pessoas"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Guardado: `id`"
+          },
+          "400": {
+            "description": "Sem arquivo, ou formato não aceito"
+          },
+          "404": {
+            "description": "Pessoa não encontrada"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["tipo", "titulo", "data_ref", "arquivo"],
+                "properties": {
+                  "tipo": {
+                    "type": "string",
+                    "description": "Tipo",
+                    "enum": [
+                      "identidade",
+                      "comprovante_endereco",
+                      "contrato_social",
+                      "procuracao",
+                      "ficha_cadastral",
+                      "kyc",
+                      "outro"
+                    ]
+                  },
+                  "titulo": {
+                    "type": "string",
+                    "description": "Título"
+                  },
+                  "data_ref": {
+                    "type": "string",
+                    "description": "Data do documento (AAAA-MM-DD)"
+                  },
+                  "validade": {
+                    "type": "string",
+                    "description": "Validade (AAAA-MM-DD)"
+                  },
+                  "arquivo": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/people/documents/{id}/file": {
+      "get": {
+        "summary": "Baixa o arquivo de um documento",
+        "description": "Dado pessoal: Requer `editar_cadastro`.",
+        "tags": ["Cadastro › Pessoas"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "O arquivo"
+          },
+          "404": {
+            "description": "Documento não encontrado, ou retirado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/registration/people/documents/{id}/withdraw": {
+      "post": {
+        "summary": "Retira um documento",
+        "description": "O documento sai da lista de vigentes, com o motivo; o registro fica. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Pessoas"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Retirado"
+          },
+          "404": {
+            "description": "Documento não encontrado"
+          },
+          "409": {
+            "description": "Já retirado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "description": "Por que o documento sai (mínimo 5 caracteres)"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "tags": [
@@ -13480,6 +14462,10 @@
     {
       "name": "Cadastro › Fontes e correspondências",
       "description": "O contrato de cada fonte (catálogo no código, com a saúde ao vivo), a tabela de correspondência de códigos de instrumentos, fundos e classes, e as linhas de carteira que não casaram com o cadastro. Só leitura: a correspondência se escreve no dono da entidade."
+    },
+    {
+      "name": "Cadastro › Pessoas",
+      "description": "PF e PJ com papéis para a gestora (cotista, devedor, contraparte, prestador, contato), KYC e documentos. O CPF vai mascarado para quem não edita o cadastro. Nada se apaga."
     }
   ]
 }

@@ -1,5 +1,6 @@
 import { app } from './app';
 import { env } from '@shared/config/env';
+import { loadExtraHolidays } from '@shared/database/calendarHolidays';
 
 app.listen(env.port, () => {
   console.log(`Server running on http://localhost:${env.port}`);
@@ -13,4 +14,12 @@ app.listen(env.port, () => {
         '      Uso local apenas — nunca exponha esta porta na rede.\n',
     );
   }
+
+  // Os feriados lançados no Cadastro entram na contagem de dias úteis.
+  loadExtraHolidays().catch((error: unknown) => {
+    console.error(
+      'Feriados lançados não carregados:',
+      error instanceof Error ? error.message : error,
+    );
+  });
 });

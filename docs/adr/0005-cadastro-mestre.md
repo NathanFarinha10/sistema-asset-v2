@@ -67,3 +67,20 @@ Fica para depois: dividir um cadastro que nunca foi dois (escolher identificador
 - **A precedência por campo é exibida, não editada.** Ela continua fixa nas regras das cargas e da ingestão; torna-se editável quando duas fontes disputarem o mesmo campo no dia a dia.
 - **A correspondência se escreve no dono da entidade.** O instrumento recebe qualquer identificador; o fundo e a classe recebem o nome que uma fonte de arquivo dá a eles. A tabela de correspondência é a leitura única das três.
 - **Linha de carteira sem par** se resolve criando a correspondência no instrumento e reprocessando o arquivo bruto (ADR 0007). A linha que não traz código nenhum não se resolve assim: precisa de decisão sobre qual papel ela é.
+
+### Índices, curvas e calendários (2026-11-11)
+
+- **A série nova é do SGS do Banco Central**, pelo número: o backend confere o número na fonte e guarda o histórico na hora, numa coleta gravada. A série do catálogo do código não se encerra pela tela; a criada à mão se encerra (deixa de ser coletada) e volta se for criada de novo.
+- **Corrigir um ponto pede a aprovação de outra pessoa** (tipo `correcao_de_ponto`) e não reescreve o que a fonte publicou: a correção fica em `market_quote_corrections`, e vale a mais recente da data em toda leitura da série.
+- **Curva e Focus não se editam:** a tela mostra a cobertura do que a ANBIMA e o BCB publicaram.
+- **Feriados** (decisão do usuário): o nacional da ANBIMA continua calculado no código; a tela permite lançar feriado por praça. O lançado na praça `nacional` passa a contar nos dias úteis de prazos e SLAs calculados dali em diante (os prazos já gravados não mudam). `b3` e `sao_paulo` são registro, até um motor precisar delas.
+- **Convenções de contagem** são um catálogo no código, com o que está em uso e o que é previsto.
+
+### Pessoas (2026-11-11)
+
+- **O cadastro nasce pela arquitetura nova** (decisão do usuário): PF e PJ, com a identidade no UUID e o documento (CPF ou CNPJ, com os dígitos conferidos) único quando existe. Os cotistas do sistema anterior entram depois, pelo protocolo (`docs/migracao/pedidos/cotistas.md`).
+- **O documento é imutável:** entra quando faltava e não se troca. Documento digitado errado é outro cadastro.
+- **Papel tem vigência** e pode ser de um fundo só; `contato` é sempre de outra pessoa. O papel não é deduzido do resto do cadastro: a tela só mostra, ao lado, onde aquele CNPJ já aparece (emissor, fundo da casa, prestador de fundo).
+- **KYC** é situação, data, validade, risco e PEP, na versão da pessoa. "Vencido" não se grava: sai da validade. Quem só é contato não pede KYC.
+- **Dado pessoal:** o CPF vai mascarado para quem não tem `editar_cadastro`, e baixar documento pede essa capacidade.
+- **Sem documento, sem papel, KYC pendente e KYC vencido** são pendências calculadas na lista; ainda não abrem item na fila.
