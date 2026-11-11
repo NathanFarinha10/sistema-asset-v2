@@ -47,4 +47,19 @@ export const FIELD_LABELS: Record<string, string> = {
   listed: 'Listado',
   ticker: 'Ticker',
   condominium: 'Condomínio',
+  auditor: 'Auditor',
+  registrar: 'Escriturador',
+  distributor: 'Distribuidor',
+  terms: 'Prazos',
+  kind: 'Tipo',
 };
+
+/** Os prestadores do fundo, na ordem em que a ficha os mostra. */
+export const PROVIDERS = [
+  { key: 'gestora', label: 'Gestora', group: 'manager' },
+  { key: 'administrador', label: 'Administrador', group: 'administrator' },
+  { key: 'custodiante', label: 'Custodiante', group: 'custodian' },
+  { key: 'auditor', label: 'Auditor', group: 'auditor' },
+  { key: 'escriturador', label: 'Escriturador', group: 'registrar' },
+  { key: 'distribuidor', label: 'Distribuidor', group: 'distributor' },
+] as const;

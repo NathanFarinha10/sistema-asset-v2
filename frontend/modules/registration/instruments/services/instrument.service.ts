@@ -3,8 +3,10 @@ import { apiFetch } from '@/shared/lib/api';
 import {
   instrumentDetailResponseSchema,
   instrumentListResponseSchema,
+  instrumentRecordResponseSchema,
   type InstrumentDetail,
   type InstrumentListResponse,
+  type InstrumentRecord,
 } from '../schemas/instrument.schemas';
 
 /** A lista do cadastro de instrumentos, com filtros, pendências e paginação. */
@@ -25,4 +27,97 @@ export async function getInstrument(
     fallbackError: 'Não foi possível carregar o instrumento.',
   });
   return instrumentDetailResponseSchema.parse(body).instrumento;
+}
+
+const BASE = '/registration/instruments';
+
+export interface InstrumentPayload {
+  nome?: string;
+  categoria?: string;
+  mesa?: string;
+  emissor_cnpj?: string | null;
+  observacoes?: string | null;
+  vigente_desde?: string | null;
+  identificadores?: { tipo: string; valor: string; fonte?: string }[];
+}
+
+const post = <T>(path: string, body: unknown, fallbackError: string) =>
+  apiFetch<T>(`${BASE}${path}`, { method: 'POST', body: JSON.stringify(body), fallbackError });
+
+export async function createInstrument(payload: InstrumentPayload): Promise<string> {
+  const body = await post<{ id: string }>('', payload, 'Não foi possível criar o instrumento.');
+  return body.id;
+}
+
+/** Edita só o que mudou: campo ausente não muda; `null` limpa. */
+export async function updateInstrument(id: string, payload: InstrumentPayload): Promise<void> {
+  await apiFetch<unknown>(`${BASE}/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+    fallbackError: 'Não foi possível salvar o instrumento.',
+  });
+}
+
+/** A ficha de edição: identificadores com id, histórico, onde é usado e uniões. */
+export async function getInstrumentRecord(id: string): Promise<InstrumentRecord> {
+  const body = await apiFetch<unknown>(`${BASE}/${id}/record`, {
+    fallbackError: 'Não foi possível carregar a ficha do instrumento.',
+  });
+  return instrumentRecordResponseSchema.parse(body).ficha;
+}
+
+export async function addIdentifier(
+  id: string,
+  identifier: { tipo: string; valor: string; fonte?: string }
+): Promise<void> {
+  await post(`/${id}/identifiers`, identifier, 'Não foi possível acrescentar o identificador.');
+}
+
+export async function endIdentifier(id: string, identifierId: string): Promise<void> {
+  await apiFetch<unknown>(`${BASE}/${id}/identifiers/${identifierId}/end`, {
+    method: 'POST',
+    fallbackError: 'Não foi possível encerrar o identificador.',
+  });
+}
+
+/** Pede a união: este cadastro sai e tudo passa para o destino. Outra pessoa aprova. */
+export async function requestMerge(id: string, destinoId: string, motivo: string): Promise<void> {
+  await post(`/${id}/merge`, { destino_id: destinoId, motivo }, 'Não foi possível pedir a união.');
+}
+
+export async function decideProposal(
+  proposalId: string,
+  decision: { decisao: 'unir' | 'rejeitar'; destino_id: string | null; motivo: string }
+): Promise<void> {
+  await post(
+    `/union-proposals/${proposalId}/decision`,
+    decision,
+    'Não foi possível registrar a decisão.'
+  );
+}
+
+/** Pede a separação: desfazer uma união registrada. Outra pessoa aprova. */
+export async function requestSplit(mergeId: string, motivo: string): Promise<void> {
+  await post(`/merges/${mergeId}/split`, { motivo }, 'Não foi possível pedir a separação.');
+}
+
+/** Busca no cadastro, para escolher o cadastro que fica numa união. */
+export async function searchInstruments(
+  term: string
+): Promise<{ id: string; label: string; detail: string | null }[]> {
+  const query = new URLSearchParams({ busca: term, por_pagina: '20' });
+  const list = await listInstruments(query);
+  return list.instrumentos.map((row) => ({
+    id: row.id,
+    label: row.nome,
+    detail: row.identificadores[0]?.valor ?? null,
+  }));
+}
+
+/** Encerra um cadastro criado à mão que ninguém usa; o histórico fica. */
+export async function endInstrument(id: string): Promise<void> {
+  await apiFetch<unknown>(`${BASE}/${id}/end`, {
+    method: 'POST',
+    fallbackError: 'Não foi possível encerrar o cadastro.',
+  });
 }

@@ -15,6 +15,11 @@ const toClass = (fundClass: FundSnapshot['classes'][number], validAt: Date) => (
   encerrada: isClassClosed(fundClass, validAt),
   vigente_desde: day(fundClass.validFrom),
   vigente_ate: day(fundClass.validTo),
+  taxas: {
+    gestao: fundClass.managementFee,
+    administracao: fundClass.administrationFee,
+    custodia: fundClass.custodyFee,
+  },
   identificadores: fundClass.identifiers.map((i) => ({
     tipo: i.kind,
     valor: i.value,
@@ -61,6 +66,20 @@ export const getFund: RequestHandler<{ id: string }> = async (req, res, next) =>
           fund.custodianName || fund.custodianCnpj
             ? { cnpj: fund.custodianCnpj, nome: fund.custodianName }
             : null,
+        auditor: fund.auditorCnpj ? { cnpj: fund.auditorCnpj, nome: fund.auditorName } : null,
+        escriturador: fund.registrarCnpj
+          ? { cnpj: fund.registrarCnpj, nome: fund.registrarName }
+          : null,
+        distribuidor: fund.distributorCnpj
+          ? { cnpj: fund.distributorCnpj, nome: fund.distributorName }
+          : null,
+        prazos: {
+          aplicacao_cotizacao: fund.applicationQuotaDays,
+          aplicacao_liquidacao: fund.applicationSettlementDays,
+          resgate_cotizacao: fund.redemptionQuotaDays,
+          resgate_liquidacao: fund.redemptionSettlementDays,
+          contagem: fund.termsDayCount,
+        },
         listado: fund.listed,
         ticker: fund.ticker,
         condominio: fund.condominium,

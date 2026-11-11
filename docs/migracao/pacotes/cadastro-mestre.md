@@ -376,3 +376,48 @@ Nathan Farinha aceitou as sugestões abaixo antes da carga.
 6. **Classes do FII HIGH pela tabela da seção 5:** Senior I a IV (encerradas em 07/02/2025), Subordinada (BR0E33CTF018), Mezanino I (BR0E33CTF067) e Senior V (provisória `MEMORIA-SENIOR-V`). O tipo vem dessa tabela, não da ficha nem do nome.
 7. **Achado na carga de fundos (fora do pacote):** o FIDC HIGH BRAVE (66.940.344/0001-99) tem uma "classe" chaveada pelo ISIN de preenchimento `BR0000000000`, de 29/05/2026 a 08/07/2026, logo antes da classe real `BR0SKGCTF003` (desde 09/07/2026). Ela não vira classe; fica como pendência, com a sugestão de que é a mesma classe única antes de o ISIN chegar.
 8. **Fundos de terceiros sem CNPJ** (BRL Referenciado DI, ARX Soberano, Beyond e outros) entram como pendência "sem CNPJ", a ser resolvida pelo cadastro de fundos da CVM.
+
+## Escrita do cadastro (10/11/2026)
+
+A carga inicial deixou o cadastro só de leitura. A escrita entra em fases (decisão do usuário de 10/11/2026): A, instrumentos; B, emissores e grupos; C, fundos e classes. As decisões estão no adendo do ADR 0005.
+
+### Fase A: instrumentos
+
+| Regra do pacote | Como ficou |
+| --- | --- |
+| 2, 5 e 6 (o que não identifica) | `checkIdentifier`: recusa ISIN de preenchimento ou de banco, o código SELIC do tipo como código do título, e ISIN ou código no caixa. O rótulo só vale com a fonte que o usa |
+| 8 (campo vazio não apaga) | A edição é merge parcial: ausente não muda, nulo limpa só emissor e observações. Só o campo alterado muda de fonte |
+| 10 (mesa editável) | Trocar a categoria muda o molde, não a mesa: a mesa só muda quando a pessoa manda |
+| 11 (unir) | Os identificadores passam para o destino, que mantém nome, categoria e mesa; a origem sai. **Diverge:** a união também reaponta carteiras, livro, operações e atas, e pode ser desfeita |
+| 11 (excluir só o criado à mão) | "Encerrar cadastro": só o criado à mão e sem uso; a vigência termina e o histórico fica |
+
+- **Identificador com dono** é recusado, com o nome do dono e a sugestão de pedir a união.
+- **Pendências da fila:** preencher o CNPJ do emissor ou o ISIN de uma cota fecha a pendência "Cota de fundo sem CNPJ"; decidir a proposta fecha "União de cadastros a decidir". A sincronização das cargas deixou de reabrir o que o cadastro já resolveu.
+- **As 9 propostas de união** são decididas na ficha do instrumento: rejeitar vale na hora; unir abre o pedido de aprovação.
+- **Não testado com dado real:** o reapontamento de referências foi exercitado só com cadastros de teste sem carteira nem lançamento.
+
+### Fase B: emissores e grupos
+
+Do sistema anterior só vieram os 15 CNPJs, sem nome, grupo, setor nem rating (seção "Emissores e grupos"). Tudo o mais nasce na plataforma.
+
+- **Novo emissor e edição:** nome, grupo econômico, setor e rating público (nota, agência e data, sempre juntos). O CNPJ tem os dígitos verificadores conferidos, também no campo de emissor do instrumento.
+- **Grupos econômicos:** criar, renomear e encerrar o vazio; a visão Grupos mostra os emissores de cada um.
+- **Setor:** a lista é o eixo Setor de Cadastro › Classificações (decisão do usuário de 10/11/2026).
+- **Emissor criado pelo instrumento:** gravar num instrumento um CNPJ que não está em Emissores cria o emissor sem nome e abre a pendência (decisão do usuário de 10/11/2026).
+- **Pendência "Emissor sem nome":** fecha quando o emissor ganha nome. As 11 da carga continuam abertas, esperando o nome de cada um.
+- **Ainda não há:** busca do nome na Receita ou na CVM (o nome é digitado), nem a exposição somada por grupo (é leitura da Operação, não do Cadastro).
+
+### Fase C: fundos e classes
+
+| Regra do pacote | Como ficou |
+| --- | --- |
+| 15 (o nome do fundo é o do cadastro) | O nome se edita na ficha; os nomes de cada fonte continuam listados, sem mudar |
+| 16 (a gestora se identifica pelo CNPJ) | Todo prestador pede o CNPJ, com os dígitos conferidos. A gestora achada pelo nome pode ser confirmada sem mudar |
+| Armadilha 1 e "Não trazer" (tipo de classe com aprovação) | Criar a classe já com o tipo é direto; mudar o tipo de uma classe existente abre pedido de aprovação |
+| Armadilha 8 (classe sem CNPJ; subclasse não existe) | A classe continua identificada pelo ISIN, que pode ser acrescentado quando chega. Subclasse não foi construída: não há dado |
+
+- **Ficha do fundo:** identificação, os seis prestadores, taxas e prazos de aplicação e resgate. Auditor, escriturador, distribuidor e prazos são campos novos (estavam vazios em todos os fundos do sistema anterior).
+- **Classes:** nova classe, edição de nome e taxas, ISIN quando chega, encerramento com data e pedido de mudança de tipo.
+- **Pendências da fila:** gravar taxa fecha "Taxas do fundo a confirmar"; confirmar ou trocar a gestora fecha "Gestora achada pelo nome" e "Fundo sem gestora"; a mudança de tipo aprovada fecha "Tipo de classe a confirmar". A sincronização das cargas não reabre o que o cadastro já resolveu.
+- **Continua aberto, para decisão sua:** as taxas do XEQUE-MATE (0,2% de administração, 1,8% de gestão, 0,05% de custódia, possivelmente de teste), a gestora do HIGH Multiestratégia e a "classe" de preenchimento do FIDC HIGH BRAVE. Agora há onde resolver as duas primeiras; a terceira se resolve na própria fila.
+- **Não muda sozinho:** a taxa da classe ainda não entra na receita de gestão do Dashboard, que lê a taxa do fundo.

@@ -94,3 +94,66 @@ describe('catálogo de pendências', () => {
     expect(isValidArea('backoffice')).toBe(true);
   });
 });
+
+describe('o cadastro vale sobre o relatório da carga', () => {
+  it('cota que já ganhou CNPJ ou ISIN, e emissor que já tem nome, não reabrem', () => {
+    const fixed: SubjectResolver = {
+      ...resolver,
+      instrumentByLegacyId: new Map([
+        ['cota-ok', { id: 'i-1', name: 'BRL Referenciado DI', identified: true }],
+        ['cota-aberta', { id: 'i-2', name: 'ARX Soberano', identified: false }],
+      ]),
+      issuerByCnpj: new Map([['32402502000135', { id: 'e-1', name: 'Securitizadora X' }]]),
+    };
+    const drafts = pendenciesFromLoadReports(
+      [
+        { kind: 'cota_sem_cnpj', legacyId: 'cota-ok', name: 'BRL Referenciado DI' },
+        { kind: 'cota_sem_cnpj', legacyId: 'cota-aberta', name: 'ARX Soberano' },
+        { kind: 'emissor_sem_nome', cnpj: '32402502000135', instrumentCount: 20 },
+      ],
+      fixed,
+      OPTIONS,
+    );
+    expect(drafts.map((d) => d.subjectId)).toEqual(['i-2']);
+  });
+});
+
+describe('o cadastro de fundos vale sobre o relatório da carga', () => {
+  it('gestora conferida, taxas gravadas e tipo de classe decidido não reabrem', () => {
+    const fixed: SubjectResolver = {
+      ...resolver,
+      fundByCnpj: new Map([
+        [
+          '22922145000182',
+          {
+            id: 'f-multi',
+            name: 'HIGH MULTI',
+            hasManager: true,
+            managerConfirmed: true,
+            hasFees: true,
+          },
+        ],
+        ['66940344000199', { id: 'f-brave', name: 'FIDC HIGH BRAVE', hasManager: false }],
+      ]),
+      classByFundAndKey: new Map([
+        ['22922145000182|', { id: 'c-1', name: 'Classe única', kindConfirmed: true }],
+      ]),
+    };
+    const drafts = pendenciesFromLoadReports(
+      [
+        { kind: 'gestora_pelo_nome', fundCnpj: '22922145000182', managerCnpj: '45036300000169' },
+        { kind: 'taxas_a_confirmar', fundCnpj: '22922145000182', fees: { management: 1.8 } },
+        {
+          kind: 'tipo_de_classe_sugerido',
+          fundCnpj: '22922145000182',
+          classKey: '',
+          classKind: 'senior',
+        },
+        { kind: 'fundo_sem_gestora', fundCnpj: '66940344000199' },
+      ],
+      fixed,
+      OPTIONS,
+    );
+    expect(drafts.map((d) => [d.kind, d.subjectId])).toEqual([['fundo_sem_gestora', 'f-brave']]);
+  });
+});

@@ -4,6 +4,12 @@ import { z } from 'zod';
 
 const party = z.object({ cnpj: z.string().nullable(), nome: z.string().nullable() }).nullable();
 
+const fees = z.object({
+  gestao: z.number().nullable(),
+  administracao: z.number().nullable(),
+  custodia: z.number().nullable(),
+});
+
 const listItemSchema = z.object({
   id: z.string(),
   cnpj: z.string(),
@@ -34,19 +40,26 @@ const classSchema = z.object({
   encerrada: z.boolean(),
   vigente_desde: z.string().nullable(),
   vigente_ate: z.string().nullable(),
+  taxas: fees,
   identificadores: z.array(z.object({ tipo: z.string(), valor: z.string(), fonte: z.string() })),
 });
 
 export const fundDetailResponseSchema = z.object({
   fundo: listItemSchema.extend({
     custodiante: party,
+    auditor: party,
+    escriturador: party,
+    distribuidor: party,
     listado: z.boolean().nullable(),
     ticker: z.string().nullable(),
     condominio: z.string().nullable(),
-    taxas: z.object({
-      gestao: z.number().nullable(),
-      administracao: z.number().nullable(),
-      custodia: z.number().nullable(),
+    taxas: fees,
+    prazos: z.object({
+      aplicacao_cotizacao: z.number().nullable(),
+      aplicacao_liquidacao: z.number().nullable(),
+      resgate_cotizacao: z.number().nullable(),
+      resgate_liquidacao: z.number().nullable(),
+      contagem: z.string().nullable(),
     }),
     vigente_desde: z.string().nullable(),
     conhecido_desde: z.string(),
@@ -66,6 +79,96 @@ export const fundDetailResponseSchema = z.object({
   }),
 });
 
+const span = {
+  vigente_desde: z.string().nullable(),
+  vigente_ate: z.string().nullable(),
+  conhecido_desde: z.string(),
+  conhecido_ate: z.string().nullable(),
+  por: z.string().nullable(),
+};
+
+export const fundHistoryResponseSchema = z.object({
+  criado_a_mao: z.boolean(),
+  historico: z.array(
+    z.object({
+      nome: z.string(),
+      gestora: z.string().nullable(),
+      administrador: z.string().nullable(),
+      taxas: fees,
+      ...span,
+    })
+  ),
+  historico_classes: z.array(
+    z.object({
+      classe_id: z.string(),
+      nome: z.string(),
+      tipo: z.string(),
+      origem_do_tipo: z.string(),
+      ...span,
+    })
+  ),
+});
+
 export type FundListResponse = z.infer<typeof fundListResponseSchema>;
 export type FundListItem = FundListResponse['fundos'][number];
 export type FundDetail = z.infer<typeof fundDetailResponseSchema>['fundo'];
+export type FundClass = FundDetail['classes'][number];
+export type FundHistory = z.infer<typeof fundHistoryResponseSchema>;
+
+/* ------------------------------------ formulários ------------------------------------ */
+
+const onlyDigits = (value: string) => value.replace(/\D/g, '');
+const cnpjField = z
+  .string()
+  .transform(onlyDigits)
+  .refine((v) => v === '' || v.length === 14, 'O CNPJ tem 14 dígitos');
+/** Taxa em % ao ano, digitada com vírgula ou ponto; vazio = sem taxa. */
+const feeField = z
+  .string()
+  .trim()
+  .transform((v) => v.replace(',', '.'))
+  .refine((v) => v === '' || (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 100), {
+    message: 'A taxa é um percentual ao ano, entre 0 e 100',
+  });
+const daysField = z
+  .string()
+  .trim()
+  .refine((v) => v === '' || /^\d{1,4}$/.test(v), 'O prazo é um número inteiro de dias');
+
+const providerForm = z.object({ cnpj: cnpjField, nome: z.string().trim() });
+
+export const fundFormSchema = z.object({
+  cnpj: cnpjField.refine((v) => v.length === 14, 'O CNPJ tem 14 dígitos'),
+  nome: z.string().trim().min(2, 'Dê um nome ao fundo'),
+  tipo_anbima: z.string().trim(),
+  condominio: z.string(),
+  listado: z.string(),
+  ticker: z.string().trim(),
+  gestora: providerForm,
+  administrador: providerForm,
+  custodiante: providerForm,
+  auditor: providerForm,
+  escriturador: providerForm,
+  distribuidor: providerForm,
+  taxa_gestao: feeField,
+  taxa_administracao: feeField,
+  taxa_custodia: feeField,
+  aplicacao_cotizacao: daysField,
+  aplicacao_liquidacao: daysField,
+  resgate_cotizacao: daysField,
+  resgate_liquidacao: daysField,
+  contagem: z.string(),
+});
+export type FundForm = z.input<typeof fundFormSchema>;
+export type FundFormData = z.output<typeof fundFormSchema>;
+
+export const classFormSchema = z.object({
+  nome: z.string().trim().min(2, 'Dê um nome à classe'),
+  tipo: z.string().min(1, 'Escolha o tipo'),
+  isin: z.string().trim(),
+  taxa_gestao: feeField,
+  taxa_administracao: feeField,
+  taxa_custodia: feeField,
+  vigente_desde: z.string(),
+});
+export type ClassForm = z.input<typeof classFormSchema>;

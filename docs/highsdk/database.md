@@ -336,3 +336,22 @@ Nada aqui se apaga: a série se encerra, a ocorrência se cumpre ou se cancela, 
 | `task_recurrences`       | A recorrência de uma tarefa de pessoa: o que a próxima ocorrência herda, a regra, a primeira data e o fim                                                | `queue_items.recurrence_id` aponta para cá (`SetNull`). Encerrar não apaga                                                                |
 
 A atividade da obrigação e a tarefa da solicitação vão para `queue_items` (origens `agenda` e `solicitacao`), gravadas na mesma transação da mudança (`shared/database/workQueue.ts`).
+
+### União de cadastros (`registration/instruments`, ADR 0005, adendo de 10/11/2026)
+
+| Tabela              | O que guarda                                                                                                                                                                  | Observação                                                                                                      |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `instrument_merges` | Uma união executada: o cadastro que saiu, o que ficou, a proposta de origem, motivo, quem pediu e quem aprovou, o que foi movido (JSON) e, se desfeita, quando, quem e por quê | Origem e destino são referências obrigatórias (`Restrict`). Não se apaga: desfaz-se, e a linha guarda o desfazer |
+
+### Grupos econômicos (`registration/issuers`, ADR 0005, fase B)
+
+| Tabela                    | O que guarda                                                              | Observação                                                                          |
+| ------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `economic_groups`         | A identidade do grupo econômico                                           | O nome é da versão                                                                  |
+| `economic_group_versions` | Nome e observações do grupo em cada vigência (bitemporal)                 | Posse do grupo (`Cascade`). Encerrar o grupo é terminar a vigência; nada se apaga   |
+
+`issuer_versions` ganhou o grupo (`group_id`, `Restrict`), o setor (`sector_node_id`, um nó do eixo `setor` de `taxonomy_nodes`, `Restrict`) e o rating público (`public_rating`, `rating_agency`, `rating_date`).
+
+### Ficha do fundo e da classe (`registration/fund-structures`, ADR 0005, fase C)
+
+`fund_versions` ganhou os demais prestadores (`auditor_*`, `registrar_*`, `distributor_*`, CNPJ e nome) e os prazos (`application_quota_days`, `application_settlement_days`, `redemption_quota_days`, `redemption_settlement_days` e `terms_day_count`, `uteis` ou `corridos`). `fund_class_versions` ganhou as taxas da classe (`management_fee`, `administration_fee`, `custody_fee`), nulas quando valem as do fundo.

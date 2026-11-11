@@ -62,6 +62,7 @@ export const CAPABILITIES = {
     'Diretor de risco e compliance',
     'Analista de risco e compliance',
   ],
+  editar_cadastro: ['Administrador', 'Operações', 'Controller'],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof CAPABILITIES;

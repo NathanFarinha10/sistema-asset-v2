@@ -8,9 +8,14 @@ import { findPageByPath } from '@/shared/config/navigation';
 
 /**
  * Página do Cadastro com dado real: título e pergunta do mapa de navegação, as ações ainda
- * desativadas (os fluxos de escrita entram depois) e o conteúdo, que lê a URL.
+ * desativadas enquanto a página não tem os fluxos de escrita, e o conteúdo, que lê a URL.
  */
-export function renderRegistrationPage(route: string, content: ReactNode) {
+export function renderRegistrationPage(
+  route: string,
+  content: ReactNode,
+  /** A página já tem os fluxos de escrita: as ações do mapa não aparecem desativadas. */
+  options: { written?: boolean } = {}
+) {
   const located = findPageByPath(route);
   if (!located) notFound();
   const { page } = located;
@@ -19,7 +24,11 @@ export function renderRegistrationPage(route: string, content: ReactNode) {
       <PageHeader
         title={page.label}
         question={page.question}
-        actions={page.actions.length > 0 ? <DraftActions actions={page.actions} /> : null}
+        actions={
+          !options.written && page.actions.length > 0 ? (
+            <DraftActions actions={page.actions} />
+          ) : null
+        }
       />
       <Suspense fallback={<LoadingSkeleton variant="table" rows={8} />}>{content}</Suspense>
     </div>

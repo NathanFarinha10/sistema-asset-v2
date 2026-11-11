@@ -14,8 +14,12 @@ import { orgRouter } from '@modules/management/people-org/routes';
 import { permissionRouter } from '@modules/management/permissions/routes';
 import { userRouter } from '@modules/management/users/routes';
 import { classificationRouter } from '@modules/registration/classifications/routes';
-import { fundRouter } from '@modules/registration/fund-structures/routes';
-import { instrumentRouter } from '@modules/registration/instruments/routes';
+import { classKindExecutor, fundRouter } from '@modules/registration/fund-structures/routes';
+import {
+  instrumentRouter,
+  mergeExecutor,
+  splitExecutor,
+} from '@modules/registration/instruments/routes';
 import { marketRouter } from '@modules/registration/market-references/routes';
 import { issuerRouter } from '@modules/registration/issuers/routes';
 import { agendaRouter } from '@modules/task/agenda/routes';
@@ -29,6 +33,9 @@ import swaggerDocument from './swagger/swagger.json';
 
 // Cada módulo dono de dado registra quem executa o seu pedido aprovado (segundo olho).
 registerApprovalExecutor(reversalExecutor);
+registerApprovalExecutor(mergeExecutor);
+registerApprovalExecutor(splitExecutor);
+registerApprovalExecutor(classKindExecutor);
 
 export const app = express();
 

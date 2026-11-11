@@ -2,6 +2,7 @@
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useState } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
 import { DataTable } from '@/shared/components/ui/DataTable';
@@ -33,8 +34,10 @@ import {
 } from '../utils/catalogQuery';
 
 import { InstrumentDetailPanel } from './InstrumentDetailPanel';
+import { InstrumentFormModal } from './InstrumentFormModal';
 
-const loadList = (key: string) => listInstruments(new URLSearchParams(key));
+/** A chave leva a versão (`query#n`): escrever muda a versão e recarrega. */
+const loadList = (key: string) => listInstruments(new URLSearchParams(key.split('#')[0]));
 
 const deskLabel = (id: string) => DESKS.find((desk) => desk.id === id)?.label ?? id;
 
@@ -75,14 +78,21 @@ const issueLabel = (issue: string) => ISSUE_LABELS[issue as keyof typeof ISSUE_L
  * linha abre o instrumento num painel lateral, com identificadores, a fonte de cada campo e
  * as propostas de união. Tudo obedece à data e ao conhecimento da URL (ADR 0004).
  */
-export function InstrumentCatalog() {
+export interface InstrumentCatalogProps {
+  /** Criar e editar instrumento, e pedir união ou separação (`editar_cadastro`). */
+  canEdit: boolean;
+}
+
+export function InstrumentCatalog({ canEdit }: InstrumentCatalogProps) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const state = parseCatalogState(params);
   const context = parseUrlContext(params);
   const apiQuery = toApiQuery(state, context).toString();
-  const remote = useRemote(apiQuery, loadList);
+  const [version, setVersion] = useState(0);
+  const [creating, setCreating] = useState(false);
+  const remote = useRemote(`${apiQuery}#${version}`, loadList);
 
   const go = (change: Partial<CatalogState>) => {
     const next = withCatalogState(new URLSearchParams(params.toString()), change);
@@ -120,6 +130,11 @@ export function InstrumentCatalog() {
             ))}
           </Select>
         </Field>
+        {canEdit ? (
+          <Button variant="primary" onClick={() => setCreating(true)}>
+            Novo instrumento
+          </Button>
+        ) : null}
       </div>
 
       <FilterChips<IssueFilter>
@@ -217,8 +232,20 @@ export function InstrumentCatalog() {
         id={state.openId}
         contextQuery={contextQuery}
         fallbackTitle={openName}
+        canEdit={canEdit}
         onClose={() => go({ openId: null })}
+        onChanged={() => setVersion((v) => v + 1)}
       />
+      {creating ? (
+        <InstrumentFormModal
+          onClose={() => setCreating(false)}
+          onSaved={(id) => {
+            setCreating(false);
+            setVersion((v) => v + 1);
+            go({ openId: id, issue: 'todos' });
+          }}
+        />
+      ) : null}
     </section>
   );
 }

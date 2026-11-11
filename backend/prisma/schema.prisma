@@ -152,6 +152,8 @@ model Instrument {
   identifiers      InstrumentIdentifier[]
   unionMemberships InstrumentUnionMember[]
   unionTargetOf    InstrumentUnionProposal[]
+  mergesAsOrigin   InstrumentMerge[]          @relation("MergeOrigin")
+  mergesAsTarget   InstrumentMerge[]          @relation("MergeTarget")
   adminLines       AdminPositionLine[]
   ledgerLegs       LedgerLeg[]
   tradeOperations  TradeOperation[]
@@ -250,6 +252,33 @@ model InstrumentUnionProposal {
   @@map("instrument_union_proposals")
 }
 
+/// Uma união de cadastros executada (ADR 0005, adendo de 10/11/2026): o cadastro de origem sai
+/// e tudo que apontava para ele passa a apontar para o destino. Guarda exatamente o que foi
+/// movido, para a separação desfazer. Nunca se apaga: desfaz-se, com motivo.
+model InstrumentMerge {
+  id                 String     @id @default(uuid())
+  originInstrumentId String     @map("origin_instrument_id")
+  originInstrument   Instrument @relation("MergeOrigin", fields: [originInstrumentId], references: [id], onDelete: Restrict)
+  targetInstrumentId String     @map("target_instrument_id")
+  targetInstrument   Instrument @relation("MergeTarget", fields: [targetInstrumentId], references: [id], onDelete: Restrict)
+  /// A proposta de união que originou, quando houve.
+  proposalId         String?    @map("proposal_id")
+  reason             String
+  requestedBy        String?    @map("requested_by")
+  approvedBy         String?    @map("approved_by")
+  mergedAt           DateTime   @map("merged_at")
+  /// O que a união moveu: linhas de identificador fechadas e abertas, a versão encerrada e os
+  /// ids reapontados em cada tabela.
+  moved              Json
+  undoneAt           DateTime?  @map("undone_at")
+  undoneBy           String?    @map("undone_by")
+  undoReason         String?    @map("undo_reason")
+
+  @@index([originInstrumentId])
+  @@index([targetInstrumentId, undoneAt])
+  @@map("instrument_merges")
+}
+
 enum UnionMemberRole {
   /// Entra na união.
   MEMBER
@@ -309,34 +338,48 @@ model Fund {
 
 /// O que o fundo é, em cada vigência e como se sabia em cada momento.
 model FundVersion {
-  id                String    @id @default(uuid())
-  fundId            String    @map("fund_id")
-  fund              Fund      @relation(fields: [fundId], references: [id], onDelete: Cascade)
-  name              String
+  id                        String    @id @default(uuid())
+  fundId                    String    @map("fund_id")
+  fund                      Fund      @relation(fields: [fundId], references: [id], onDelete: Cascade)
+  name                      String
   /// Código do tipo do fundo no leiaute ANBIMA (ex.: 1353, 374, 331).
-  anbimaTypeCode    String?   @map("anbima_type_code")
+  anbimaTypeCode            String?   @map("anbima_type_code")
   /// Gestora (CNPJ e nome), resolvida por ficha, carteira ou nome único (§24).
-  managerCnpj       String?   @map("manager_cnpj") @db.VarChar(14)
-  managerName       String?   @map("manager_name")
-  administratorCnpj String?   @map("administrator_cnpj") @db.VarChar(14)
-  administratorName String?   @map("administrator_name")
-  custodianCnpj     String?   @map("custodian_cnpj") @db.VarChar(14)
-  custodianName     String?   @map("custodian_name")
-  listed            Boolean?
-  ticker            String?
+  managerCnpj               String?   @map("manager_cnpj") @db.VarChar(14)
+  managerName               String?   @map("manager_name")
+  administratorCnpj         String?   @map("administrator_cnpj") @db.VarChar(14)
+  administratorName         String?   @map("administrator_name")
+  custodianCnpj             String?   @map("custodian_cnpj") @db.VarChar(14)
+  custodianName             String?   @map("custodian_name")
+  listed                    Boolean?
+  ticker                    String?
   /// `aberto` ou `fechado`, como a ficha registra.
-  condominium       String?
+  condominium               String?
   /// Taxas em % ao ano.
-  managementFee     Decimal?  @map("management_fee") @db.Decimal(9, 6)
-  administrationFee Decimal?  @map("administration_fee") @db.Decimal(9, 6)
-  custodyFee        Decimal?  @map("custody_fee") @db.Decimal(9, 6)
+  managementFee             Decimal?  @map("management_fee") @db.Decimal(9, 6)
+  administrationFee         Decimal?  @map("administration_fee") @db.Decimal(9, 6)
+  custodyFee                Decimal?  @map("custody_fee") @db.Decimal(9, 6)
+  /// Os demais prestadores (CNPJ e nome), que o cabeçalho da carteira não traz.
+  auditorCnpj               String?   @map("auditor_cnpj") @db.VarChar(14)
+  auditorName               String?   @map("auditor_name")
+  registrarCnpj             String?   @map("registrar_cnpj") @db.VarChar(14)
+  registrarName             String?   @map("registrar_name")
+  distributorCnpj           String?   @map("distributor_cnpj") @db.VarChar(14)
+  distributorName           String?   @map("distributor_name")
+  /// Prazos, em dias depois do pedido: até a cotização e até a liquidação financeira.
+  applicationQuotaDays      Int?      @map("application_quota_days")
+  applicationSettlementDays Int?      @map("application_settlement_days")
+  redemptionQuotaDays       Int?      @map("redemption_quota_days")
+  redemptionSettlementDays  Int?      @map("redemption_settlement_days")
+  /// Os prazos contam em dias `uteis` ou `corridos`.
+  termsDayCount             String?   @map("terms_day_count")
   /// Fonte de cada campo: `{ campo: { fonte, autor, em } }`.
-  fieldSources      Json      @map("field_sources")
-  validFrom         DateTime  @map("valid_from")
-  validTo           DateTime? @map("valid_to")
-  knownFrom         DateTime  @map("known_from")
-  knownTo           DateTime? @map("known_to")
-  recordedBy        String?   @map("recorded_by")
+  fieldSources              Json      @map("field_sources")
+  validFrom                 DateTime  @map("valid_from")
+  validTo                   DateTime? @map("valid_to")
+  knownFrom                 DateTime  @map("known_from")
+  knownTo                   DateTime? @map("known_to")
+  recordedBy                String?   @map("recorded_by")
 
   @@index([fundId, knownTo, validFrom])
   @@index([managerCnpj, knownTo])
@@ -393,20 +436,24 @@ model FundClass {
 
 /// O que a classe é em cada vigência. A classe encerrada tem `valid_to`.
 model FundClassVersion {
-  id           String    @id @default(uuid())
-  classId      String    @map("class_id")
-  fundClass    FundClass @relation(fields: [classId], references: [id], onDelete: Cascade)
-  name         String
+  id                String    @id @default(uuid())
+  classId           String    @map("class_id")
+  fundClass         FundClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+  name              String
   /// `CLASS_KINDS`: unica, senior, mezanino, subordinada.
-  kind         String
+  kind              String
   /// De onde veio o tipo: `decisao`, `classe_unica` ou `nome` (sugestão a confirmar).
-  kindSource   String    @map("kind_source")
-  fieldSources Json      @map("field_sources")
-  validFrom    DateTime  @map("valid_from")
-  validTo      DateTime? @map("valid_to")
-  knownFrom    DateTime  @map("known_from")
-  knownTo      DateTime? @map("known_to")
-  recordedBy   String?   @map("recorded_by")
+  kindSource        String    @map("kind_source")
+  /// Taxas da classe, em % ao ano; nulas = valem as do fundo.
+  managementFee     Decimal?  @map("management_fee") @db.Decimal(9, 6)
+  administrationFee Decimal?  @map("administration_fee") @db.Decimal(9, 6)
+  custodyFee        Decimal?  @map("custody_fee") @db.Decimal(9, 6)
+  fieldSources      Json      @map("field_sources")
+  validFrom         DateTime  @map("valid_from")
+  validTo           DateTime? @map("valid_to")
+  knownFrom         DateTime  @map("known_from")
+  knownTo           DateTime? @map("known_to")
+  recordedBy        String?   @map("recorded_by")
 
   @@index([classId, knownTo, validFrom])
   @@map("fund_class_versions")
@@ -447,25 +494,65 @@ model Issuer {
 }
 
 /// Nome do emissor e a ligação ao fundo da casa, em cada vigência.
+/// Grupo econômico (ADR 0005): a identidade é o UUID; o nome é da versão.
+model EconomicGroup {
+  id        String   @id @default(uuid())
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  versions EconomicGroupVersion[]
+  issuers  IssuerVersion[]
+
+  @@map("economic_groups")
+}
+
+/// O que o grupo é em cada vigência: nome e observações.
+model EconomicGroupVersion {
+  id         String        @id @default(uuid())
+  groupId    String        @map("group_id")
+  group      EconomicGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  name       String
+  notes      String?
+  validFrom  DateTime      @map("valid_from")
+  validTo    DateTime?     @map("valid_to")
+  knownFrom  DateTime      @map("known_from")
+  knownTo    DateTime?     @map("known_to")
+  recordedBy String?       @map("recorded_by")
+
+  @@index([groupId, knownTo, validFrom])
+  @@map("economic_group_versions")
+}
+
 model IssuerVersion {
-  id           String    @id @default(uuid())
-  issuerId     String    @map("issuer_id")
-  issuer       Issuer    @relation(fields: [issuerId], references: [id], onDelete: Cascade)
+  id           String         @id @default(uuid())
+  issuerId     String         @map("issuer_id")
+  issuer       Issuer         @relation(fields: [issuerId], references: [id], onDelete: Cascade)
   /// Nulo até o nome vir da Receita ou da CVM (pendência "emissor sem nome").
   name         String?
-  nameSource   String?   @map("name_source")
+  nameSource   String?        @map("name_source")
   /// O fundo da casa quando o emissor é ele (a cota do próprio fundo).
-  houseFundId  String?   @map("house_fund_id")
-  houseFund    Fund?     @relation(fields: [houseFundId], references: [id], onDelete: SetNull)
-  fieldSources Json      @map("field_sources")
-  validFrom    DateTime  @map("valid_from")
-  validTo      DateTime? @map("valid_to")
-  knownFrom    DateTime  @map("known_from")
-  knownTo      DateTime? @map("known_to")
-  recordedBy   String?   @map("recorded_by")
+  houseFundId  String?        @map("house_fund_id")
+  houseFund    Fund?          @relation(fields: [houseFundId], references: [id], onDelete: SetNull)
+  /// O grupo econômico a que o emissor pertence nesta vigência.
+  groupId      String?        @map("group_id")
+  group        EconomicGroup? @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  /// O setor: um nó do eixo `setor` das Classificações.
+  sectorNodeId String?        @map("sector_node_id")
+  sectorNode   TaxonomyNode?  @relation(fields: [sectorNodeId], references: [id], onDelete: Restrict)
+  /// Rating público: a nota como a agência a escreve (`brAA+`), a agência e a data.
+  publicRating String?        @map("public_rating")
+  ratingAgency String?        @map("rating_agency")
+  ratingDate   DateTime?      @map("rating_date") @db.Date
+  fieldSources Json           @map("field_sources")
+  validFrom    DateTime       @map("valid_from")
+  validTo      DateTime?      @map("valid_to")
+  knownFrom    DateTime       @map("known_from")
+  knownTo      DateTime?      @map("known_to")
+  recordedBy   String?        @map("recorded_by")
 
   @@index([issuerId, knownTo, validFrom])
   @@index([houseFundId])
+  @@index([groupId, knownTo])
   @@map("issuer_versions")
 }
 
@@ -1075,6 +1162,7 @@ model TaxonomyNode {
   instrumentClassifications InstrumentClassification[]
   fundClassifications       FundClassification[]
   deskRules                 DeskAssetClassRule[]
+  issuerSectors             IssuerVersion[]
 
   @@index([axis])
   @@map("taxonomy_nodes")

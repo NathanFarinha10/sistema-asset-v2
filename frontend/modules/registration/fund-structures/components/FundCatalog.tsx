@@ -1,6 +1,9 @@
 'use client';
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useState } from 'react';
+
+import { Button } from '@/shared/components/ui/Button';
 
 import { DataTable } from '@/shared/components/ui/DataTable';
 import { FilterChips } from '@/shared/components/ui/FilterChips';
@@ -21,8 +24,10 @@ import {
 } from '../utils/fundQuery';
 
 import { FundDetailPanel } from './FundDetailPanel';
+import { FundFormModal } from './FundFormModal';
 
-const loadList = (key: string) => listFunds(new URLSearchParams(key));
+/** A chave leva a versão (`query#n`): escrever muda a versão e recarrega. */
+const loadList = (key: string) => listFunds(new URLSearchParams(key.split('#')[0]));
 
 const FILTERS: { id: FundIssueFilter; label: string }[] = [
   { id: 'todos', label: 'Todos' },
@@ -40,13 +45,21 @@ const issueLabel = (issue: string) =>
  * fundo num painel lateral com a estrutura de classes (inclusive as encerradas), taxas, o nome
  * em cada fonte e a fonte de cada campo.
  */
-export function FundCatalog() {
+export interface FundCatalogProps {
+  /** Criar e editar fundo e classe (`editar_cadastro`). */
+  canEdit: boolean;
+}
+
+export function FundCatalog({ canEdit }: FundCatalogProps) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const state = parseFundListState(params);
   const context = parseUrlContext(params);
-  const remote = useRemote(toFundApiQuery(state, context).toString(), loadList);
+  const [version, setVersion] = useState(0);
+  const [creating, setCreating] = useState(false);
+  const apiQuery = toFundApiQuery(state, context).toString();
+  const remote = useRemote([apiQuery, version].join('#'), loadList);
 
   const go = (change: Partial<FundListState>) => {
     const query = withFundListState(new URLSearchParams(params.toString()), change).toString();
@@ -61,13 +74,20 @@ export function FundCatalog() {
 
   return (
     <section className="flex flex-col gap-4" aria-label="Fundos">
-      <SearchBox
-        key={state.search}
-        initial={state.search}
-        onSubmit={(search) => go({ search })}
-        hint="Nome, CNPJ, ISIN de classe ou nome em qualquer fonte"
-        placeholder="Ex.: FII HIGH, 41.778.415/0001-78"
-      />
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <SearchBox
+          key={state.search}
+          initial={state.search}
+          onSubmit={(search) => go({ search })}
+          hint="Nome, CNPJ, ISIN de classe ou nome em qualquer fonte"
+          placeholder="Ex.: FII HIGH, 41.778.415/0001-78"
+        />
+        {canEdit ? (
+          <Button variant="primary" onClick={() => setCreating(true)}>
+            Novo fundo
+          </Button>
+        ) : null}
+      </div>
       <FilterChips<FundIssueFilter>
         label="Filtrar por pendência"
         value={state.issue}
@@ -135,8 +155,20 @@ export function FundCatalog() {
         id={state.openId}
         contextQuery={contextQuery}
         fallbackTitle={data?.fundos.find((row) => row.id === state.openId)?.nome}
+        canEdit={canEdit}
         onClose={() => go({ openId: null })}
+        onChanged={() => setVersion((v) => v + 1)}
       />
+      {creating ? (
+        <FundFormModal
+          onClose={() => setCreating(false)}
+          onSaved={(id) => {
+            setCreating(false);
+            setVersion((v) => v + 1);
+            go({ openId: id, issue: 'todos' });
+          }}
+        />
+      ) : null}
     </section>
   );
 }

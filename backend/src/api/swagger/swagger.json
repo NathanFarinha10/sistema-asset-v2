@@ -1917,6 +1917,97 @@
             }
           }
         }
+      },
+      "post": {
+        "summary": "Cria um instrumento",
+        "description": "O molde sai da categoria e a mesa parte dela. Os identificadores passam pelas regras da identidade (preenchimento não identifica; o código SELIC do tipo não é código do título; o caixa não casa por ISIN nem por código) e não podem ter dono. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `nome`, `categoria`.\n\n**Campos opcionais:** `mesa`, `emissor_cnpj`, `observacoes`, `vigente_desde` (padrão: agora), `identificadores`.",
+        "tags": ["Cadastro › Instrumentos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Criado: `id`"
+          },
+          "400": {
+            "description": "Dados ou identificador inválidos"
+          },
+          "409": {
+            "description": "Identificador com dono"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["nome", "categoria"],
+                "properties": {
+                  "nome": {
+                    "type": "string"
+                  },
+                  "categoria": {
+                    "type": "string"
+                  },
+                  "mesa": {
+                    "type": "string",
+                    "enum": [
+                      "credito",
+                      "real-estate",
+                      "renda-fixa",
+                      "renda-variavel",
+                      "derivativos"
+                    ]
+                  },
+                  "emissor_cnpj": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "14 dígitos"
+                  },
+                  "observacoes": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "vigente_desde": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "identificadores": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["tipo", "valor"],
+                      "properties": {
+                        "tipo": {
+                          "type": "string",
+                          "enum": [
+                            "isin",
+                            "cetip",
+                            "ticker",
+                            "matricula",
+                            "selic_vencimento",
+                            "rotulo_fonte"
+                          ]
+                        },
+                        "valor": {
+                          "type": "string"
+                        },
+                        "fonte": {
+                          "type": "string",
+                          "enum": ["xml_anbima", "memoria_de_calculo", "manual", "sistema_anterior"]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/registration/instruments/union-proposals": {
@@ -2336,6 +2427,81 @@
             }
           }
         }
+      },
+      "patch": {
+        "summary": "Edita os campos do instrumento",
+        "description": "Merge parcial: campo ausente não muda; `null` limpa (só emissor e observações). A mudança vale a partir de `vigente_desde` e fica no histórico bitemporal; só o campo alterado muda de fonte. Trocar a categoria muda o molde, não a mesa. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum (ao menos um campo tem de mudar).\n\n**Campos opcionais:** `nome`, `categoria`, `mesa`, `emissor_cnpj`, `observacoes`, `vigente_desde` (padrão: agora).",
+        "tags": ["Cadastro › Instrumentos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`campos_alterados`"
+          },
+          "400": {
+            "description": "Nada mudou ou dados inválidos"
+          },
+          "404": {
+            "description": "Instrumento não encontrado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "nome": {
+                    "type": "string"
+                  },
+                  "categoria": {
+                    "type": "string"
+                  },
+                  "mesa": {
+                    "type": "string",
+                    "enum": [
+                      "credito",
+                      "real-estate",
+                      "renda-fixa",
+                      "renda-variavel",
+                      "derivativos"
+                    ]
+                  },
+                  "emissor_cnpj": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "14 dígitos"
+                  },
+                  "observacoes": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "vigente_desde": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/registration/funds": {
@@ -2516,6 +2682,227 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Cria um fundo",
+        "description": "O fundo é o CNPJ (com os dígitos verificadores conferidos). Por padrão cria junto a classe única; para fundo com senioridade, mande `classe_unica: false` e crie as classes. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `cnpj`, `nome`.\n\n**Campos opcionais:** `tipo_anbima`, `gestora`, `administrador`, `custodiante`, `auditor`, `escriturador`, `distribuidor`, `listado`, `ticker`, `condominio`, `taxas`, `prazos`, `classe_unica` (padrão verdadeiro), `vigente_desde` (padrão: agora).",
+        "tags": ["Cadastro › Fundos e classes"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Criado: `id`"
+          },
+          "400": {
+            "description": "CNPJ inválido ou regra da ficha"
+          },
+          "409": {
+            "description": "Já existe um fundo com este CNPJ"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["cnpj", "nome"],
+                "properties": {
+                  "cnpj": {
+                    "type": "string"
+                  },
+                  "nome": {
+                    "type": "string"
+                  },
+                  "tipo_anbima": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "gestora": {
+                    "type": "object",
+                    "nullable": true,
+                    "description": "`null` limpa o prestador",
+                    "properties": {
+                      "cnpj": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "14 dígitos, com ou sem pontuação"
+                      },
+                      "nome": {
+                        "type": "string",
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "administrador": {
+                    "type": "object",
+                    "nullable": true,
+                    "description": "`null` limpa o prestador",
+                    "properties": {
+                      "cnpj": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "14 dígitos, com ou sem pontuação"
+                      },
+                      "nome": {
+                        "type": "string",
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "custodiante": {
+                    "type": "object",
+                    "nullable": true,
+                    "description": "`null` limpa o prestador",
+                    "properties": {
+                      "cnpj": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "14 dígitos, com ou sem pontuação"
+                      },
+                      "nome": {
+                        "type": "string",
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "auditor": {
+                    "type": "object",
+                    "nullable": true,
+                    "description": "`null` limpa o prestador",
+                    "properties": {
+                      "cnpj": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "14 dígitos, com ou sem pontuação"
+                      },
+                      "nome": {
+                        "type": "string",
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "escriturador": {
+                    "type": "object",
+                    "nullable": true,
+                    "description": "`null` limpa o prestador",
+                    "properties": {
+                      "cnpj": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "14 dígitos, com ou sem pontuação"
+                      },
+                      "nome": {
+                        "type": "string",
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "distribuidor": {
+                    "type": "object",
+                    "nullable": true,
+                    "description": "`null` limpa o prestador",
+                    "properties": {
+                      "cnpj": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "14 dígitos, com ou sem pontuação"
+                      },
+                      "nome": {
+                        "type": "string",
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "listado": {
+                    "type": "boolean",
+                    "nullable": true
+                  },
+                  "ticker": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "condominio": {
+                    "type": "string",
+                    "nullable": true,
+                    "enum": ["aberto", "fechado"]
+                  },
+                  "taxas": {
+                    "type": "object",
+                    "properties": {
+                      "gestao": {
+                        "type": "number",
+                        "nullable": true,
+                        "minimum": 0,
+                        "maximum": 100,
+                        "description": "% ao ano"
+                      },
+                      "administracao": {
+                        "type": "number",
+                        "nullable": true,
+                        "minimum": 0,
+                        "maximum": 100,
+                        "description": "% ao ano"
+                      },
+                      "custodia": {
+                        "type": "number",
+                        "nullable": true,
+                        "minimum": 0,
+                        "maximum": 100,
+                        "description": "% ao ano"
+                      }
+                    }
+                  },
+                  "prazos": {
+                    "type": "object",
+                    "properties": {
+                      "aplicacao_cotizacao": {
+                        "type": "integer",
+                        "nullable": true,
+                        "minimum": 0,
+                        "description": "dias depois do pedido"
+                      },
+                      "aplicacao_liquidacao": {
+                        "type": "integer",
+                        "nullable": true,
+                        "minimum": 0,
+                        "description": "dias depois do pedido"
+                      },
+                      "resgate_cotizacao": {
+                        "type": "integer",
+                        "nullable": true,
+                        "minimum": 0,
+                        "description": "dias depois do pedido"
+                      },
+                      "resgate_liquidacao": {
+                        "type": "integer",
+                        "nullable": true,
+                        "minimum": 0,
+                        "description": "dias depois do pedido"
+                      },
+                      "contagem": {
+                        "type": "string",
+                        "nullable": true,
+                        "enum": ["uteis", "corridos"]
+                      }
+                    }
+                  },
+                  "classe_unica": {
+                    "type": "boolean"
+                  },
+                  "vigente_desde": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  }
                 }
               }
             }
@@ -2841,6 +3228,253 @@
             }
           }
         }
+      },
+      "patch": {
+        "summary": "Edita a ficha do fundo",
+        "description": "Merge parcial: ausente não muda; `null` limpa. As três taxas têm uma fonte só, e os prazos também. Regras: prestador com nome pede o CNPJ; só fundo listado tem ticker; prazo pede a contagem (dias úteis ou corridos). `confirmar` marca um grupo como conferido sem mudar o valor (a gestora achada pelo nome, por exemplo) e fecha a pendência da fila. Gravar taxa fecha \"Taxas do fundo a confirmar\". Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum (algo tem de mudar ou ser confirmado).\n\n**Campos opcionais:** `nome`, `tipo_anbima`, `gestora`, `administrador`, `custodiante`, `auditor`, `escriturador`, `distribuidor`, `listado`, `ticker`, `condominio`, `taxas`, `prazos`, `confirmar`, `vigente_desde` (padrão: agora).",
+        "tags": ["Cadastro › Fundos e classes"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`grupos_alterados`"
+          },
+          "400": {
+            "description": "Nada mudou ou regra da ficha"
+          },
+          "404": {
+            "description": "Fundo não encontrado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "nome": {
+                    "type": "string"
+                  },
+                  "tipo_anbima": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "gestora": {
+                    "type": "object",
+                    "nullable": true,
+                    "description": "`null` limpa o prestador",
+                    "properties": {
+                      "cnpj": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "14 dígitos, com ou sem pontuação"
+                      },
+                      "nome": {
+                        "type": "string",
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "administrador": {
+                    "type": "object",
+                    "nullable": true,
+                    "description": "`null` limpa o prestador",
+                    "properties": {
+                      "cnpj": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "14 dígitos, com ou sem pontuação"
+                      },
+                      "nome": {
+                        "type": "string",
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "custodiante": {
+                    "type": "object",
+                    "nullable": true,
+                    "description": "`null` limpa o prestador",
+                    "properties": {
+                      "cnpj": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "14 dígitos, com ou sem pontuação"
+                      },
+                      "nome": {
+                        "type": "string",
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "auditor": {
+                    "type": "object",
+                    "nullable": true,
+                    "description": "`null` limpa o prestador",
+                    "properties": {
+                      "cnpj": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "14 dígitos, com ou sem pontuação"
+                      },
+                      "nome": {
+                        "type": "string",
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "escriturador": {
+                    "type": "object",
+                    "nullable": true,
+                    "description": "`null` limpa o prestador",
+                    "properties": {
+                      "cnpj": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "14 dígitos, com ou sem pontuação"
+                      },
+                      "nome": {
+                        "type": "string",
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "distribuidor": {
+                    "type": "object",
+                    "nullable": true,
+                    "description": "`null` limpa o prestador",
+                    "properties": {
+                      "cnpj": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "14 dígitos, com ou sem pontuação"
+                      },
+                      "nome": {
+                        "type": "string",
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "listado": {
+                    "type": "boolean",
+                    "nullable": true
+                  },
+                  "ticker": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "condominio": {
+                    "type": "string",
+                    "nullable": true,
+                    "enum": ["aberto", "fechado"]
+                  },
+                  "taxas": {
+                    "type": "object",
+                    "properties": {
+                      "gestao": {
+                        "type": "number",
+                        "nullable": true,
+                        "minimum": 0,
+                        "maximum": 100,
+                        "description": "% ao ano"
+                      },
+                      "administracao": {
+                        "type": "number",
+                        "nullable": true,
+                        "minimum": 0,
+                        "maximum": 100,
+                        "description": "% ao ano"
+                      },
+                      "custodia": {
+                        "type": "number",
+                        "nullable": true,
+                        "minimum": 0,
+                        "maximum": 100,
+                        "description": "% ao ano"
+                      }
+                    }
+                  },
+                  "prazos": {
+                    "type": "object",
+                    "properties": {
+                      "aplicacao_cotizacao": {
+                        "type": "integer",
+                        "nullable": true,
+                        "minimum": 0,
+                        "description": "dias depois do pedido"
+                      },
+                      "aplicacao_liquidacao": {
+                        "type": "integer",
+                        "nullable": true,
+                        "minimum": 0,
+                        "description": "dias depois do pedido"
+                      },
+                      "resgate_cotizacao": {
+                        "type": "integer",
+                        "nullable": true,
+                        "minimum": 0,
+                        "description": "dias depois do pedido"
+                      },
+                      "resgate_liquidacao": {
+                        "type": "integer",
+                        "nullable": true,
+                        "minimum": 0,
+                        "description": "dias depois do pedido"
+                      },
+                      "contagem": {
+                        "type": "string",
+                        "nullable": true,
+                        "enum": ["uteis", "corridos"]
+                      }
+                    }
+                  },
+                  "confirmar": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "name",
+                        "anbimaTypeCode",
+                        "manager",
+                        "administrator",
+                        "custodian",
+                        "auditor",
+                        "registrar",
+                        "distributor",
+                        "listed",
+                        "ticker",
+                        "condominium",
+                        "fees",
+                        "terms"
+                      ]
+                    }
+                  },
+                  "vigente_desde": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/registration/issuers": {
@@ -2971,6 +3605,73 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Cria um emissor",
+        "description": "O emissor se identifica pelo CNPJ (com os dígitos verificadores conferidos); o nome pode vir depois. Um CNPJ que já foi emissor e foi encerrado volta a valer. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `cnpj`.\n\n**Campos opcionais:** `nome`, `grupo_id`, `setor_id`, `rating_publico` (com `rating_agencia` e `rating_data`).",
+        "tags": ["Cadastro › Emissores e grupos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Criado: `id`"
+          },
+          "400": {
+            "description": "CNPJ inválido, rating incompleto ou referência inválida"
+          },
+          "409": {
+            "description": "Já existe um emissor com este CNPJ"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["cnpj"],
+                "properties": {
+                  "cnpj": {
+                    "type": "string",
+                    "description": "14 dígitos, com ou sem pontuação"
+                  },
+                  "nome": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "grupo_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "setor_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true,
+                    "description": "Um nó do eixo `setor` das Classificações"
+                  },
+                  "rating_publico": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "A nota como a agência a escreve (`brAA+`)"
+                  },
+                  "rating_agencia": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "rating_data": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  }
                 }
               }
             }
@@ -3118,6 +3819,85 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Edita o emissor",
+        "description": "Merge parcial: campo ausente não muda; `null` limpa. Mover para um grupo é mandar `grupo_id`. O rating é um conjunto: a nota pede a agência e a data, e limpar a nota limpa as duas. Dar o nome a quem só tinha CNPJ fecha a pendência \"Emissor sem nome\"; quem tem nome não volta a ficar sem. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum (ao menos um campo tem de mudar).\n\n**Campos opcionais:** `nome`, `grupo_id`, `setor_id`, `rating_publico`, `rating_agencia`, `rating_data`, `vigente_desde` (padrão: agora).",
+        "tags": ["Cadastro › Emissores e grupos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`campos_alterados`"
+          },
+          "400": {
+            "description": "Nada mudou ou dados inválidos"
+          },
+          "404": {
+            "description": "Emissor não encontrado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "grupo_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "setor_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true,
+                    "description": "Um nó do eixo `setor` das Classificações"
+                  },
+                  "rating_publico": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "A nota como a agência a escreve (`brAA+`)"
+                  },
+                  "rating_agencia": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "rating_data": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "vigente_desde": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  }
                 }
               }
             }
@@ -11443,6 +12223,900 @@
             }
           }
         ]
+      }
+    },
+    "/registration/instruments/{id}/record": {
+      "get": {
+        "summary": "A ficha de edição do instrumento",
+        "description": "Identificadores vigentes (com o id da linha), histórico bitemporal das versões e dos identificadores, onde o instrumento é usado e as uniões de que participou.",
+        "tags": ["Cadastro › Instrumentos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Sem a capacidade `editar_cadastro`"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/registration/instruments/{id}/identifiers": {
+      "post": {
+        "summary": "Acrescenta um identificador",
+        "description": "Recusa o que não identifica e o que já é de outro cadastro (`IDENTIFICADOR_COM_DONO`). Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `tipo`, `valor`.\n\n**Campos opcionais:** `fonte` (obrigatória para `rotulo_fonte`).",
+        "tags": ["Cadastro › Instrumentos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Acrescentado"
+          },
+          "400": {
+            "description": "Não identifica"
+          },
+          "409": {
+            "description": "Identificador com dono ou repetido"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["tipo", "valor"],
+                "properties": {
+                  "tipo": {
+                    "type": "string",
+                    "enum": [
+                      "isin",
+                      "cetip",
+                      "ticker",
+                      "matricula",
+                      "selic_vencimento",
+                      "rotulo_fonte"
+                    ]
+                  },
+                  "valor": {
+                    "type": "string"
+                  },
+                  "fonte": {
+                    "type": "string",
+                    "enum": ["xml_anbima", "memoria_de_calculo", "manual", "sistema_anterior"]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/instruments/{id}/identifiers/{identifierId}/end": {
+      "post": {
+        "summary": "Encerra um identificador",
+        "description": "A vigência termina agora; a linha fica no histórico. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Instrumentos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Encerrado"
+          },
+          "404": {
+            "description": "Identificador não encontrado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "identifierId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/registration/instruments/{id}/end": {
+      "post": {
+        "summary": "Encerra um cadastro criado à mão",
+        "description": "Só o instrumento criado à mão e sem uso (carteira, livro, operação, ata). A vigência termina e o histórico fica. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Instrumentos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Encerrado"
+          },
+          "409": {
+            "description": "Não é manual, ou está em uso"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/registration/instruments/{id}/merge": {
+      "post": {
+        "summary": "Pede a união a outro cadastro",
+        "description": "Este cadastro sai e tudo passa para o destino. Abre um pedido em Atividades › Aprovações; quem executa é a aprovação de outra pessoa. Só une papéis do mesmo molde. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `destino_id`, `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Instrumentos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Pedido aberto: `pedido.id`"
+          },
+          "400": {
+            "description": "Mesmo cadastro ou moldes diferentes"
+          },
+          "409": {
+            "description": "Já há pedido aberto"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["destino_id", "motivo"],
+                "properties": {
+                  "destino_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "motivo": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/instruments/union-proposals/{id}/decision": {
+      "post": {
+        "summary": "Decide uma proposta de união",
+        "description": "Rejeitar vale na hora e fecha a pendência da fila. Unir abre o pedido de aprovação: saem os cadastros que entram na união, e fica o destino escolhido entre os da proposta. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `decisao` (`unir` ou `rejeitar`), `motivo`.\n\n**Campos opcionais:** `destino_id` (obrigatório para unir quando a proposta não tem destino).",
+        "tags": ["Cadastro › Instrumentos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rejeitada"
+          },
+          "202": {
+            "description": "Pedido de união aberto"
+          },
+          "409": {
+            "description": "Proposta já decidida"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["decisao", "motivo"],
+                "properties": {
+                  "decisao": {
+                    "type": "string",
+                    "enum": ["unir", "rejeitar"]
+                  },
+                  "destino_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "motivo": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/instruments/merges/{id}/split": {
+      "post": {
+        "summary": "Pede a separação (desfazer uma união)",
+        "description": "Abre um pedido em Atividades › Aprovações. Aprovado, a origem volta a valer com os identificadores e as referências que a união moveu. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Instrumentos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Pedido aberto"
+          },
+          "409": {
+            "description": "União já desfeita ou pedido já aberto"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "motivo": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/issuers/options": {
+      "get": {
+        "summary": "Grupos e setores",
+        "description": "Os grupos econômicos vigentes, com os emissores de cada um, e os setores (o eixo `setor` das Classificações).",
+        "tags": ["Cadastro › Emissores e grupos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Sem a capacidade `editar_cadastro`"
+          }
+        }
+      }
+    },
+    "/registration/issuers/{id}/history": {
+      "get": {
+        "summary": "O histórico do emissor",
+        "description": "Cada versão (nome, grupo, setor, rating), de quando a quando valeu, quem registrou e quando; e se o emissor foi criado à mão.",
+        "tags": ["Cadastro › Emissores e grupos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Sem a capacidade `editar_cadastro`"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/registration/issuers/{id}/end": {
+      "post": {
+        "summary": "Encerra um emissor criado à mão",
+        "description": "Só o emissor criado à mão para o qual nenhum papel vigente aponta. A vigência termina e o histórico fica. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Emissores e grupos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Encerrado"
+          },
+          "409": {
+            "description": "Veio da carga, ou tem papéis apontando para ele"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/registration/issuers/groups": {
+      "post": {
+        "summary": "Cria um grupo econômico",
+        "description": "O nome é único entre os grupos vigentes (sem diferenciar maiúsculas). Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `nome`.\n\n**Campos opcionais:** `observacoes`.",
+        "tags": ["Cadastro › Emissores e grupos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Criado: `id`"
+          },
+          "409": {
+            "description": "Já existe um grupo com este nome"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["nome"],
+                "properties": {
+                  "nome": {
+                    "type": "string"
+                  },
+                  "observacoes": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/issuers/groups/{id}": {
+      "patch": {
+        "summary": "Edita um grupo econômico",
+        "description": "Merge parcial; a versão anterior fica no histórico. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum (ao menos um campo tem de mudar).\n\n**Campos opcionais:** `nome`, `observacoes` (`null` limpa).",
+        "tags": ["Cadastro › Emissores e grupos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Salvo"
+          },
+          "404": {
+            "description": "Grupo não encontrado"
+          },
+          "409": {
+            "description": "Já existe um grupo com este nome"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "nome": {
+                    "type": "string"
+                  },
+                  "observacoes": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/issuers/groups/{id}/end": {
+      "post": {
+        "summary": "Encerra um grupo econômico vazio",
+        "description": "Com emissores dentro, é preciso movê-los antes. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Emissores e grupos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Encerrado"
+          },
+          "409": {
+            "description": "O grupo ainda tem emissores"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/registration/funds/{id}/history": {
+      "get": {
+        "summary": "O histórico do fundo e das classes",
+        "description": "Cada versão do fundo e de cada classe, de quando a quando valeu, quem registrou e quando; e se o fundo foi criado à mão.",
+        "tags": ["Cadastro › Fundos e classes"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Sem a capacidade `editar_cadastro`"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/registration/funds/{id}/end": {
+      "post": {
+        "summary": "Encerra um fundo criado à mão",
+        "description": "Só o fundo criado à mão que ainda não tem carteira, lançamento, operação nem obrigação. O fundo e as classes abertas deixam de valer; o histórico fica. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Fundos e classes"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Encerrado"
+          },
+          "409": {
+            "description": "Veio da carga, ou já está em uso"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/registration/funds/{id}/classes": {
+      "post": {
+        "summary": "Cria uma classe",
+        "description": "A classe única não convive com outras classes abertas. O ISIN tem de ser de cota de fundo (CTF), real e sem dono. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `nome`, `tipo`.\n\n**Campos opcionais:** `isin`, `taxas` (valem sobre as do fundo), `vigente_desde` (padrão: agora).",
+        "tags": ["Cadastro › Fundos e classes"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Criada: `id`"
+          },
+          "400": {
+            "description": "ISIN que não identifica"
+          },
+          "409": {
+            "description": "Estrutura do fundo não comporta, ou ISIN com dono"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["nome", "tipo"],
+                "properties": {
+                  "nome": {
+                    "type": "string"
+                  },
+                  "tipo": {
+                    "type": "string",
+                    "enum": ["unica", "senior", "mezanino", "subordinada"]
+                  },
+                  "isin": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "taxas": {
+                    "type": "object",
+                    "properties": {
+                      "gestao": {
+                        "type": "number",
+                        "nullable": true,
+                        "minimum": 0,
+                        "maximum": 100,
+                        "description": "% ao ano"
+                      },
+                      "administracao": {
+                        "type": "number",
+                        "nullable": true,
+                        "minimum": 0,
+                        "maximum": 100,
+                        "description": "% ao ano"
+                      },
+                      "custodia": {
+                        "type": "number",
+                        "nullable": true,
+                        "minimum": 0,
+                        "maximum": 100,
+                        "description": "% ao ano"
+                      }
+                    }
+                  },
+                  "vigente_desde": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/funds/classes/{id}": {
+      "patch": {
+        "summary": "Edita uma classe",
+        "description": "Nome e taxas, e acrescenta o ISIN quando ele chega. O tipo não muda aqui: ver `/classes/{id}/kind`. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum (ao menos um campo tem de mudar).\n\n**Campos opcionais:** `nome`, `isin`, `taxas`.",
+        "tags": ["Cadastro › Fundos e classes"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`campos_alterados`"
+          },
+          "404": {
+            "description": "Classe não encontrada"
+          },
+          "409": {
+            "description": "ISIN com dono"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "nome": {
+                    "type": "string"
+                  },
+                  "isin": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "taxas": {
+                    "type": "object",
+                    "properties": {
+                      "gestao": {
+                        "type": "number",
+                        "nullable": true,
+                        "minimum": 0,
+                        "maximum": 100,
+                        "description": "% ao ano"
+                      },
+                      "administracao": {
+                        "type": "number",
+                        "nullable": true,
+                        "minimum": 0,
+                        "maximum": 100,
+                        "description": "% ao ano"
+                      },
+                      "custodia": {
+                        "type": "number",
+                        "nullable": true,
+                        "minimum": 0,
+                        "maximum": 100,
+                        "description": "% ao ano"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/funds/classes/{id}/end": {
+      "post": {
+        "summary": "Encerra uma classe",
+        "description": "A vigência termina na data informada, entre o início da classe e hoje. A classe continua na estrutura do fundo, marcada como encerrada. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `encerrada_em`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Fundos e classes"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Encerrada"
+          },
+          "400": {
+            "description": "Data fora do intervalo"
+          },
+          "404": {
+            "description": "Classe não encontrada ou já encerrada"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["encerrada_em"],
+                "properties": {
+                  "encerrada_em": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/funds/classes/{id}/kind": {
+      "post": {
+        "summary": "Pede a mudança do tipo da classe",
+        "description": "O tipo define a senioridade na cascata, e por isso passa pelo segundo olho: abre um pedido em Atividades › Aprovações. Aprovado, o tipo vale desde o início da versão da classe (é correção) e fica marcado como decisão. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `tipo`, `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Fundos e classes"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Pedido aberto: `pedido.id`"
+          },
+          "400": {
+            "description": "Mesmo tipo, ou classe única com outras abertas"
+          },
+          "409": {
+            "description": "Já há pedido aberto"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["tipo", "motivo"],
+                "properties": {
+                  "tipo": {
+                    "type": "string",
+                    "enum": ["unica", "senior", "mezanino", "subordinada"]
+                  },
+                  "motivo": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     }
   },

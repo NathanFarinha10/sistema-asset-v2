@@ -9,6 +9,10 @@ export interface ClassSnapshot {
   kindSource: string;
   validFrom: Date;
   validTo: Date | null;
+  /** Taxas da classe; nulas = valem as do fundo. */
+  managementFee: number | null;
+  administrationFee: number | null;
+  custodyFee: number | null;
   identifiers: { kind: string; value: string; source: string }[];
 }
 
@@ -30,6 +34,17 @@ export interface FundSnapshot {
   managementFee: number | null;
   administrationFee: number | null;
   custodyFee: number | null;
+  auditorCnpj: string | null;
+  auditorName: string | null;
+  registrarCnpj: string | null;
+  registrarName: string | null;
+  distributorCnpj: string | null;
+  distributorName: string | null;
+  applicationQuotaDays: number | null;
+  applicationSettlementDays: number | null;
+  redemptionQuotaDays: number | null;
+  redemptionSettlementDays: number | null;
+  termsDayCount: string | null;
   fieldSources: unknown;
   validFrom: Date;
   knownFrom: Date;
@@ -97,6 +112,9 @@ async function snapshots(asOf: AsOf, fundIds?: string[]): Promise<FundSnapshot[]
         kindSource: version.kindSource,
         validFrom: version.validFrom,
         validTo: version.validTo,
+        managementFee: decimal(version.managementFee),
+        administrationFee: decimal(version.administrationFee),
+        custodyFee: decimal(version.custodyFee),
         identifiers: fundClass.identifiers.map(({ kind, value, source }) => ({
           kind,
           value,
@@ -123,6 +141,17 @@ async function snapshots(asOf: AsOf, fundIds?: string[]): Promise<FundSnapshot[]
     managementFee: decimal(version.managementFee),
     administrationFee: decimal(version.administrationFee),
     custodyFee: decimal(version.custodyFee),
+    auditorCnpj: version.auditorCnpj,
+    auditorName: version.auditorName,
+    registrarCnpj: version.registrarCnpj,
+    registrarName: version.registrarName,
+    distributorCnpj: version.distributorCnpj,
+    distributorName: version.distributorName,
+    applicationQuotaDays: version.applicationQuotaDays,
+    applicationSettlementDays: version.applicationSettlementDays,
+    redemptionQuotaDays: version.redemptionQuotaDays,
+    redemptionSettlementDays: version.redemptionSettlementDays,
+    termsDayCount: version.termsDayCount,
     fieldSources: version.fieldSources,
     validFrom: version.validFrom,
     knownFrom: version.knownFrom,

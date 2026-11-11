@@ -49,4 +49,15 @@ export const FIELD_LABELS: Record<string, string> = {
   mold: 'Molde',
   desk: 'Mesa',
   issuerCnpj: 'CNPJ do emissor',
+  notes: 'Observações',
 };
+
+/** Os tipos de identificador que uma pessoa pode digitar, e a dica de cada um. */
+export const MANUAL_IDENTIFIER_KINDS = [
+  { id: 'isin', hint: 'BRIMWLCRICW3' },
+  { id: 'cetip', hint: '22G0893940' },
+  { id: 'ticker', hint: 'HGAG11' },
+  { id: 'matricula', hint: 'Matrícula do imóvel' },
+  { id: 'selic_vencimento', hint: '210100|2026-09-01' },
+  { id: 'rotulo_fonte', hint: 'O nome que a fonte dá ao papel' },
+] as const;

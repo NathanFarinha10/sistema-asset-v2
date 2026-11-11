@@ -49,3 +49,8 @@ export const reversalBeforeSchema = z.object({
   ),
 });
 export const effectSchema = z.object({ efeito: z.string() });
+
+/** O "antes" genérico: pares de rótulo e valor (a união de cadastros, por exemplo). */
+export const itemsBeforeSchema = z.object({
+  itens: z.array(z.object({ rotulo: z.string(), valor: z.string() })),
+});

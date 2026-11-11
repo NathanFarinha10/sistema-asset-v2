@@ -99,7 +99,12 @@ export async function registrySubjects(): Promise<SubjectResolver> {
           where: { knownTo: null },
           orderBy: { validFrom: 'desc' },
           take: 1,
-          select: { name: true },
+          select: { name: true, issuerCnpj: true },
+        },
+        identifiers: {
+          where: { kind: 'isin', knownTo: null, validTo: null },
+          take: 1,
+          select: { id: true },
         },
       },
     }),
@@ -111,7 +116,14 @@ export async function registrySubjects(): Promise<SubjectResolver> {
           where: { knownTo: null },
           orderBy: { validFrom: 'desc' },
           take: 1,
-          select: { name: true },
+          select: {
+            name: true,
+            managerCnpj: true,
+            managementFee: true,
+            administrationFee: true,
+            custodyFee: true,
+            fieldSources: true,
+          },
         },
         classes: {
           select: {
@@ -121,7 +133,7 @@ export async function registrySubjects(): Promise<SubjectResolver> {
               where: { knownTo: null },
               orderBy: { validFrom: 'desc' },
               take: 1,
-              select: { name: true },
+              select: { name: true, kindSource: true },
             },
           },
         },
@@ -145,17 +157,40 @@ export async function registrySubjects(): Promise<SubjectResolver> {
     instrumentByLegacyId: new Map(
       instruments.map((i) => [
         i.legacyId ?? '',
-        { id: i.id, name: i.versions[0]?.name ?? i.legacyId ?? '' },
+        {
+          id: i.id,
+          name: i.versions[0]?.name ?? i.legacyId ?? '',
+          identified: Boolean(i.versions[0]?.issuerCnpj) || i.identifiers.length > 0,
+        },
       ]),
     ),
     fundByCnpj: new Map(
-      funds.map((f) => [f.cnpj, { id: f.id, name: f.versions[0]?.name ?? f.cnpj }]),
+      funds.map((f) => {
+        const [version] = f.versions;
+        const sources = (version?.fieldSources ?? {}) as Record<string, { fonte?: string }>;
+        return [
+          f.cnpj,
+          {
+            id: f.id,
+            name: version?.name ?? f.cnpj,
+            hasManager: Boolean(version?.managerCnpj),
+            managerConfirmed: sources.manager?.fonte === 'manual',
+            hasFees: [version?.managementFee, version?.administrationFee, version?.custodyFee].some(
+              (fee) => fee !== null && fee !== undefined,
+            ),
+          },
+        ];
+      }),
     ),
     classByFundAndKey: new Map(
       funds.flatMap((f) =>
         f.classes.map((c) => [
           `${f.cnpj}|${c.legacyKey ?? ''}`,
-          { id: c.id, name: c.versions[0]?.name ?? c.legacyKey ?? '' },
+          {
+            id: c.id,
+            name: c.versions[0]?.name ?? c.legacyKey ?? '',
+            kindConfirmed: c.versions[0] ? c.versions[0].kindSource !== 'nome' : false,
+          },
         ]),
       ),
     ),

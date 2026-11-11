@@ -27,3 +27,36 @@ O cadastro mestre só veio na fase 1 da arquitetura (414 ativos), depois de tudo
 - Posição, operação, preço e evento sempre apontam para o UUID; o código de mercado é atributo.
 - Instrumento sem par na ingestão vira pendência ("sem par"), resolvida no fluxo Novo instrumento.
 - A seção Cadastro deixa de ser vazia: é a bancada do dado mestre.
+
+## Adendo (2026-11-10) — a escrita do cadastro, a união e a separação
+
+Decisões do usuário em 10/11/2026, ao construir a escrita de Cadastro › Instrumentos.
+
+- **Quem edita:** a capacidade `editar_cadastro` é do backoffice (Administrador, Operações e Controller). Os demais perfis só leem.
+- **Editar campo e identificador vale na hora**, com autor e histórico. A edição é um fato novo na tabela bitemporal: fecha o conhecimento da versão anterior e abre a nova, com a fonte do campo alterado marcada como `manual`.
+- **Unir e separar passam pelo segundo olho.** Abrem pedido em Atividades › Aprovações, e outra pessoa aprova. Quem pede nunca aprova o próprio pedido. A aprovação confere as regras de novo antes de executar.
+- **A união reaponta as referências.** Na mesma transação, o que apontava para o cadastro que sai passa a apontar para o que fica: linhas de carteira do administrador, pernas do livro, operações da esteira e itens de ata. A classificação e a exceção de mesa só vêm quando o destino não tem a sua.
+  - No livro (ADR 0003), a união muda só **qual cadastro representa o papel** na perna, nunca quantidade, valor ou data. É a única escrita sobre uma perna já gravada, e fica registrada.
+  - `instrument_merges` guarda exatamente o que moveu: identificadores, versões e os ids reapontados por tabela.
+- **Separar é desfazer uma união registrada.** Devolve à origem as referências que ainda estão no destino, os identificadores e as versões, como se ela nunca tivesse saído. O que nasceu no destino depois da união fica com ele.
+- **Só une papéis do mesmo molde.** Molde diferente é categoria errada, e se corrige antes.
+- **O cadastro criado à mão que ninguém usa se encerra;** o que veio de carteira se une a outro, porque voltaria na ingestão seguinte.
+
+Fica para depois: dividir um cadastro que nunca foi dois (escolher identificadores e criar um instrumento novo com eles), que depende de reprocessar as carteiras para saber qual posição é de qual papel.
+
+### Emissores e grupos (fase B, 2026-11-10)
+
+- **O emissor se identifica pelo CNPJ**, com os dígitos verificadores conferidos. Nome, grupo econômico, setor e rating público são campos da versão, bitemporais.
+- **Grupo econômico** tem identidade própria (UUID) e nome com vigência. Mover um emissor para um grupo é editar o emissor; o grupo só se encerra vazio.
+- **O setor do emissor é um nó do eixo Setor das Classificações** (ADR 0012): uma lista só para instrumento e emissor.
+- **Todo CNPJ de emissor gravado num instrumento existe em Emissores.** Se não existe, o emissor nasce só com o CNPJ, na mesma transação, e abre a pendência "Emissor sem nome" na fila do backoffice.
+- **O emissor criado à mão e sem papéis se encerra;** o que veio da carga fica.
+
+### Fundos e classes (fase C, 2026-11-11)
+
+- **O fundo é o CNPJ; a classe é a unidade da carteira.** O fundo novo nasce com a classe única, salvo quando tem senioridade. A classe única não convive com outras classes abertas.
+- **A ficha do fundo** ganhou auditor, escriturador e distribuidor, e os prazos de aplicação e de resgate (dias até a cotização e até a liquidação, em dias úteis ou corridos). **A classe** pode ter taxas próprias, que valem sobre as do fundo.
+- **O prestador se identifica pelo CNPJ** (pacote, regra 16): nome sem CNPJ é recusado.
+- **Confirmar sem mudar:** a pessoa pode marcar um grupo de campos como conferido (a gestora achada pelo nome). O valor fica, a fonte passa a ser manual e a pendência da fila fecha.
+- **O tipo de uma classe existente muda por aprovação** (decisão do usuário de 11/11/2026; a inversão do FII HIGH no sistema anterior é o motivo). Aprovado, o tipo vale desde o início da versão da classe, porque é correção: o que se sabia antes continua consultável pela data de conhecimento.
+- **Encerrar a classe** é terminar a vigência numa data; ela continua na estrutura do fundo. **O fundo criado à mão** que ainda não tem carteira, livro, operação nem obrigação se encerra.

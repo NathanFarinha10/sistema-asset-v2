@@ -25,9 +25,21 @@ export type LoadFinding =
 
 /** Como achar a entidade de cada achado no cadastro já gravado. */
 export interface SubjectResolver {
-  instrumentByLegacyId: ReadonlyMap<string, { id: string; name: string }>;
-  fundByCnpj: ReadonlyMap<string, { id: string; name: string }>;
-  classByFundAndKey: ReadonlyMap<string, { id: string; name: string }>;
+  /** `identified`: a cota já tem CNPJ do emissor ou ISIN no cadastro (resolvida na tela). */
+  instrumentByLegacyId: ReadonlyMap<string, { id: string; name: string; identified?: boolean }>;
+  /** O que o cadastro já resolveu no fundo: gestora preenchida, gestora conferida e taxas. */
+  fundByCnpj: ReadonlyMap<
+    string,
+    {
+      id: string;
+      name: string;
+      hasManager?: boolean;
+      managerConfirmed?: boolean;
+      hasFees?: boolean;
+    }
+  >;
+  /** `kindConfirmed`: o tipo da classe já é decisão, não palpite pelo nome. */
+  classByFundAndKey: ReadonlyMap<string, { id: string; name: string; kindConfirmed?: boolean }>;
   issuerByCnpj: ReadonlyMap<string, { id: string; name: string | null }>;
 }
 
@@ -109,6 +121,8 @@ export function pendenciesFromLoadReports(
   for (const finding of findings) {
     switch (finding.kind) {
       case 'cota_sem_cnpj':
+        // O cadastro vale sobre o relatório da carga: o que já foi resolvido não reabre.
+        if (resolver.instrumentByLegacyId.get(finding.legacyId)?.identified) break;
         add(
           finding.kind,
           instrument(finding.legacyId, finding.name),
@@ -163,6 +177,7 @@ export function pendenciesFromLoadReports(
         break;
       case 'emissor_sem_nome': {
         const found = resolver.issuerByCnpj.get(finding.cnpj);
+        if (found?.name) break;
         add(
           finding.kind,
           { id: found?.id ?? null, label: formatCnpj(finding.cnpj) },
@@ -173,6 +188,7 @@ export function pendenciesFromLoadReports(
         break;
       }
       case 'gestora_pelo_nome': {
+        if (resolver.fundByCnpj.get(finding.fundCnpj)?.managerConfirmed) break;
         const subject = fund(finding.fundCnpj);
         add(
           finding.kind,
@@ -185,6 +201,8 @@ export function pendenciesFromLoadReports(
       }
       case 'fundo_sem_gestora':
       case 'taxas_a_confirmar': {
+        const state = resolver.fundByCnpj.get(finding.fundCnpj);
+        if (finding.kind === 'fundo_sem_gestora' ? state?.hasManager : state?.hasFees) break;
         const subject = fund(finding.fundCnpj);
         const details = finding.kind === 'taxas_a_confirmar' ? { taxas: finding.fees } : {};
         add(finding.kind, subject, subject.id, details, finding.fundCnpj);
@@ -204,6 +222,7 @@ export function pendenciesFromLoadReports(
       case 'tipo_de_classe_sugerido': {
         const owner = fund(finding.fundCnpj);
         const found = resolver.classByFundAndKey.get(`${finding.fundCnpj}|${finding.classKey}`);
+        if (found?.kindConfirmed) break;
         add(
           finding.kind,
           { id: found?.id ?? null, label: `${owner.label} › ${found?.name ?? finding.classKey}` },

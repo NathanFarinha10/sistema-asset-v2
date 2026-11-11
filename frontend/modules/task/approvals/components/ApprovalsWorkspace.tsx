@@ -16,6 +16,7 @@ import { formatDate } from '@/shared/utils/format';
 
 import {
   effectSchema,
+  itemsBeforeSchema,
   reversalBeforeSchema,
   type Approval,
   type ApprovalDecision,
@@ -47,10 +48,17 @@ const instant = (iso: string) =>
 /** O antes e o depois do pedido. Cada tipo tem o seu formato; o desconhecido não aparece. */
 function BeforeAfter({ approval }: { approval: Approval }) {
   const before = reversalBeforeSchema.safeParse(approval.antes);
+  const items = itemsBeforeSchema.safeParse(approval.antes);
   const after = effectSchema.safeParse(approval.depois);
-  if (!before.success && !after.success) return null;
+  if (!before.success && !items.success && !after.success) return null;
   return (
     <PanelSection title="Antes e depois">
+      {items.success ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-caption text-ink-mute">Hoje</p>
+          <FactList items={items.data.itens.map((item) => [item.rotulo, item.valor])} />
+        </div>
+      ) : null}
       {before.success ? (
         <div className="flex flex-col gap-2">
           <p className="text-caption text-ink-mute">Hoje, no livro</p>
