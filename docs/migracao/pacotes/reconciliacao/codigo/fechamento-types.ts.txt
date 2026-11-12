@@ -1,0 +1,157 @@
+/**
+ * Fechamento do dia: a carteira de cada fundo chegou, fechou e foi conferida?
+ *
+ * É o painel que responde "o dia fechou?". O administrador manda o XML de
+ * posição por fundo; se um não chega, hoje ninguém percebe até alguém procurar.
+ */
+
+/** Em que ponto do caminho a carteira de um fundo está, numa data. */
+export type StatusFechamento =
+  | "ausente" // o administrador não mandou (ou ninguém importou)
+  | "divergente" // importada, mas a conciliação automática não fechou
+  | "a_validar" // conciliada, aguardando a conferência do analista
+  | "validada"; // conciliada e conferida
+
+export const STATUS_FECHAMENTO_LABELS: Record<StatusFechamento, string> = {
+  ausente: "Não recebida",
+  divergente: "Não conciliou",
+  a_validar: "A validar",
+  validada: "Validada",
+};
+
+/** Ordem de urgência — o que exige ação aparece primeiro na tela. */
+export const STATUS_FECHAMENTO_ORDER: StatusFechamento[] = ["ausente", "divergente", "a_validar", "validada"];
+
+export interface LinhaFechamento {
+  fund_cnpj: string;
+  fund_name: string;
+  class_key: string;
+  class_label: string | null; // apelido da classe, quando o fundo tem mais de uma
+  status: StatusFechamento;
+  snapshot_id: string | null;
+  net_worth: number | null;
+  /** Última data com carteira, quando a data pedida está ausente. */
+  ultima_data: string | null;
+  /** Dias corridos entre a última carteira e a data de referência. */
+  dias_sem_carteira: number | null;
+}
+
+export interface Fechamento {
+  /** Data de referência consultada. */
+  date: string;
+  /** Data com carteira mais recente em todo o sistema — o "hoje" real. */
+  ultima_data_sistema: string | null;
+  linhas: LinhaFechamento[];
+  total: number;
+  por_status: Record<StatusFechamento, number>;
+  /** Quantas exigem alguma ação (ausente + divergente + a validar). */
+  pendentes: number;
+  /** PL somado das carteiras recebidas nessa data. */
+  pl_recebido: number;
+}
+
+/** Dias corridos entre duas datas ISO. */
+export function diasEntre(de: string, ate: string): number {
+  const a = Date.parse(`${de}T00:00:00Z`);
+  const b = Date.parse(`${ate}T00:00:00Z`);
+  if (Number.isNaN(a) || Number.isNaN(b)) return 0;
+  return Math.round((b - a) / 86_400_000);
+}
+
+/** Entrada do motor: uma classe de fundo já vista alguma vez pelo sistema. */
+export interface ClasseConhecida {
+  fund_cnpj: string;
+  fund_name: string;
+  class_key: string;
+  class_label: string | null;
+}
+
+/** Entrada do motor: as carteiras existentes de uma data. */
+export interface CarteiraDoDia {
+  fund_cnpj: string;
+  class_key: string;
+  snapshot_id: string;
+  net_worth: number | null;
+  reconciled: boolean;
+  validated: boolean;
+}
+
+/**
+ * Monta o fechamento cruzando o que o sistema conhece com o que chegou.
+ *
+ * O universo é o conjunto de classes já vistas alguma vez — é isso que permite
+ * dizer "faltou", em vez de simplesmente não mostrar nada. Um fundo que nunca
+ * teve carteira importada não aparece: não há como saber que ele existe.
+ */
+export function montarFechamento(
+  date: string,
+  conhecidas: ClasseConhecida[],
+  doDia: CarteiraDoDia[],
+  ultimaPorClasse: Map<string, string>,
+  ultimaDataSistema: string | null,
+): Fechamento {
+  const chave = (cnpj: string, ck: string) => `${cnpj}|${ck}`;
+  const porChave = new Map(doDia.map((c) => [chave(c.fund_cnpj, c.class_key), c]));
+
+  const linhas: LinhaFechamento[] = conhecidas.map((c) => {
+    const k = chave(c.fund_cnpj, c.class_key);
+    const carteira = porChave.get(k);
+
+    if (!carteira) {
+      const ultima = ultimaPorClasse.get(k) ?? null;
+      return {
+        fund_cnpj: c.fund_cnpj,
+        fund_name: c.fund_name,
+        class_key: c.class_key,
+        class_label: c.class_label,
+        status: "ausente" as const,
+        snapshot_id: null,
+        net_worth: null,
+        ultima_data: ultima,
+        dias_sem_carteira: ultima ? diasEntre(ultima, date) : null,
+      };
+    }
+
+    const status: StatusFechamento = !carteira.reconciled
+      ? "divergente"
+      : carteira.validated
+        ? "validada"
+        : "a_validar";
+
+    return {
+      fund_cnpj: c.fund_cnpj,
+      fund_name: c.fund_name,
+      class_key: c.class_key,
+      class_label: c.class_label,
+      status,
+      snapshot_id: carteira.snapshot_id,
+      net_worth: carteira.net_worth,
+      ultima_data: date,
+      dias_sem_carteira: 0,
+    };
+  });
+
+  // O que exige ação primeiro; dentro do mesmo status, o mais parado no topo.
+  linhas.sort((a, b) => {
+    const oa = STATUS_FECHAMENTO_ORDER.indexOf(a.status);
+    const ob = STATUS_FECHAMENTO_ORDER.indexOf(b.status);
+    if (oa !== ob) return oa - ob;
+    const da = a.dias_sem_carteira ?? -1;
+    const db = b.dias_sem_carteira ?? -1;
+    if (da !== db) return db - da;
+    return a.fund_name.localeCompare(b.fund_name, "pt-BR");
+  });
+
+  const por_status: Record<StatusFechamento, number> = { ausente: 0, divergente: 0, a_validar: 0, validada: 0 };
+  for (const l of linhas) por_status[l.status] += 1;
+
+  return {
+    date,
+    ultima_data_sistema: ultimaDataSistema,
+    linhas,
+    total: linhas.length,
+    por_status,
+    pendentes: por_status.ausente + por_status.divergente + por_status.a_validar,
+    pl_recebido: linhas.reduce((s, l) => s + (l.net_worth ?? 0), 0),
+  };
+}

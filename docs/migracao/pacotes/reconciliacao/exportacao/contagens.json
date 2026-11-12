@@ -1,0 +1,92 @@
+{
+  "linhas": {
+    "portfolio_snapshots": 11923,
+    "portfolio_positions": 116448,
+    "portfolio_provisions": 6391,
+    "asset_trades": 5303,
+    "position_overrides": 4,
+    "position_override_history": 5,
+    "fund_quota_events": 87,
+    "esteira_vinculos": 0,
+    "trade_operations": 1
+  },
+  "carteiras_por_estado": [
+    {
+      "origem": "memoria",
+      "conciliada": false,
+      "validada": false,
+      "carteiras": 1,
+      "fundos": 1
+    },
+    {
+      "origem": "memoria",
+      "conciliada": true,
+      "validada": false,
+      "carteiras": 11421,
+      "fundos": 8
+    },
+    {
+      "origem": "xml",
+      "conciliada": false,
+      "validada": false,
+      "carteiras": 58,
+      "fundos": 3
+    },
+    {
+      "origem": "xml",
+      "conciliada": true,
+      "validada": false,
+      "carteiras": 441,
+      "fundos": 5
+    },
+    {
+      "origem": "xml",
+      "conciliada": true,
+      "validada": true,
+      "carteiras": 2,
+      "fundos": 2
+    }
+  ],
+  "negociacoes_por_fonte": [
+    {
+      "fonte": "detectado",
+      "linhas": 5303,
+      "com_pu_do_operador": 0,
+      "com_observacao": 0,
+      "de": "2017-06-05",
+      "ate": "2026-09-28"
+    }
+  ],
+  "auditoria": [
+    {
+      "acao": "asset_trade",
+      "eventos": 159,
+      "ultima": "2026-09-29T20:26:15.429Z"
+    },
+    {
+      "acao": "esteira_excecao",
+      "eventos": 1,
+      "ultima": "2026-10-27T19:16:29.266Z"
+    },
+    {
+      "acao": "portfolio_manual",
+      "eventos": 2,
+      "ultima": "2026-09-22T14:34:18.234Z"
+    },
+    {
+      "acao": "portfolio_memoria",
+      "eventos": 301,
+      "ultima": "2026-09-29T20:26:11.993Z"
+    },
+    {
+      "acao": "position_override",
+      "eventos": 11,
+      "ultima": "2026-08-31T17:31:02.943Z"
+    },
+    {
+      "acao": "snapshot_validation",
+      "eventos": 5,
+      "ultima": "2026-08-28T14:24:00.482Z"
+    }
+  ]
+}

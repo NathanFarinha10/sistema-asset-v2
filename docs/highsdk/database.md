@@ -373,3 +373,13 @@ A atividade da obrigação e a tarefa da solicitação vão para `queue_items` (
 | `person_versions`  | Nome, nome fantasia ou social, e-mail, telefone, observações e o KYC (situação, data, validade, risco, PEP), com a fonte por campo | Bitemporal (ADR 0004). Posse da pessoa (`Cascade`)                                               |
 | `person_roles`     | Um papel com vigência: `cotista`, `devedor`, `contraparte`, `prestador` ou `contato`; detalhe, fundo e, no contato, de quem        | Pessoa, fundo e pessoa relacionada são referências (`Restrict`). Encerra-se; não se apaga        |
 | `person_documents` | Documento da pessoa: tipo, título, data, validade e o arquivo (nome, SHA-256, tamanho, tipo)                                       | O arquivo fica no armazenamento de bruto, pela chave do hash (ADR 0007). Retira-se com motivo    |
+
+### Reconciliação (`investment/reconciliation`; pacote reconciliacao)
+
+| Tabela                        | O que guarda                                                                                                                                             | Observação                                                                                      |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `reconciliation_runs`         | Uma execução por classe e dia: a carteira do administrador e a avaliação do livro comparadas, a versão do motor, a política e o resultado                | A execução é gravada (ADR 0008). Só recebe acréscimos                                           |
+| `reconciliation_breaks`       | A quebra: tipo, instrumento, os dois lados, a diferença, o tamanho em reais, de quando a quando, situação (`aberta`, `resolvida`, `justificada`) e causa | Uma aberta por classe e chave. A justificada guarda a diferença aceita: com outro valor, é nova |
+| `reconciliation_break_events` | O histórico da quebra: aberta, atualizada, causa, chamado, pedido de justificativa, justificada, resolvida                                               | Posse da quebra (`Cascade`)                                                                     |
+
+A pendência de cada quebra vai para `queue_items` (origem `reconciliacao`), aberta e fechada na mesma transação da execução (`shared/database/workQueue.ts`).

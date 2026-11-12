@@ -1,0 +1,391 @@
+/**
+ * Exporta o que o sistema anterior sabe sobre conferir carteira para o pacote de
+ * migração "reconciliação: livro da gestora × carteira do administrador". SÓ LEITURA.
+ *
+ *   npx tsx --env-file=.env scripts/exportar-reconciliacao-plataforma.ts <pasta> [cnpj] [de] [ate]
+ *   (padrão: DAMA FII, 2026-07-31 a 2026-09-24)
+ *
+ * Gera:
+ * - contagens.json: linhas de cada tabela envolvida e o estado das carteiras
+ *   (origem × conciliada × validada);
+ * - manuais.json: o que só existe porque alguém digitou (correções de posição e
+ *   o histórico delas, negociações lançadas ou complementadas, carteiras
+ *   validadas, carteiras manuais, eventos de cota por fonte, vínculos da esteira);
+ * - nao-conciliadas.json: carteiras que não fecharam consigo mesmas, com as
+ *   contas refeitas a partir do cabeçalho gravado;
+ * - deteccao.json: onde a detecção por foto erra (troca de origem, começo de
+ *   série, ida e volta, lotes com a mesma chave);
+ * - dias.json: cada par de carteiras vizinhas do fundo na janela, com o que
+ *   mudou linha a linha, o efeito de quantidade e o de preço, as provisões que
+ *   apareceram e as baixadas, as negociações detectadas e a ponte do PL;
+ * - fechamento.json: `montarFechamento` em três datas;
+ * - resumo.json: as contagens principais.
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { prisma } from "@/lib/prisma";
+import { assetIdKey } from "@/lib/carteiras-helpers";
+import { compararCarteiras } from "@/lib/carteira-comparacao";
+import { provisoesBaixadas, chaveDeProvisao } from "@/lib/extrato-helpers";
+import { montarFechamento, type ClasseConhecida, type CarteiraDoDia } from "@/lib/fechamento-types";
+
+const dia = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
+const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
+const num = (v: unknown) => (v == null ? null : Number(v));
+const r2 = (v: number | null) => (v == null ? null : Math.round(v * 100) / 100);
+
+/** A mesma chave de `assetIdKey`, em SQL, para contar lotes sem carregar todas as posições. */
+const CHAVE_SQL = `case when p.isin is null or p.isin = '' or p.isin ~ '^BR0{6,}$' or p.isin ~ '^0+$'
+  then coalesce(p.code, p.issuer, p.description) else p.isin end`;
+
+async function contar(tabela: string): Promise<number> {
+  const r = await prisma.$queryRawUnsafe<{ n: bigint }[]>(`select count(*)::bigint as n from ${tabela}`);
+  return Number(r[0]?.n ?? 0);
+}
+
+async function main() {
+  const [pasta, cnpj = "53866872000101", de = "2026-07-31", ate = "2026-09-24"] = process.argv.slice(2);
+  if (!pasta) throw new Error("Informe a pasta de saída.");
+  mkdirSync(pasta, { recursive: true });
+
+  // Em sequência: consultas em paralelo estouravam o tempo de conexão do banco.
+
+  // ---------------------------------------------------------------- contagens
+  const tabelas = [
+    "portfolio_snapshots", "portfolio_positions", "portfolio_provisions", "asset_trades",
+    "position_overrides", "position_override_history", "fund_quota_events",
+    "esteira_vinculos", "trade_operations",
+  ];
+  const linhas: Record<string, number> = {};
+  for (const t of tabelas) linhas[t] = await contar(t);
+
+  const estado = await prisma.$queryRawUnsafe<{ origin: string; reconciled: boolean; validated: boolean; n: bigint; fundos: bigint }[]>(
+    `select origin, reconciled, validated, count(*)::bigint as n, count(distinct fund_cnpj)::bigint as fundos
+       from portfolio_snapshots group by 1, 2, 3 order by 1, 2, 3`,
+  );
+  const tradesPorFonte = await prisma.$queryRawUnsafe<{ source: string; n: bigint; com_pu: bigint; com_nota: bigint; min: Date; max: Date }[]>(
+    `select source, count(*)::bigint as n, count(unit_price)::bigint as com_pu, count(notes)::bigint as com_nota,
+            min(trade_date) as min, max(trade_date) as max
+       from asset_trades group by 1`,
+  );
+  const auditoria = await prisma.$queryRawUnsafe<{ action: string; n: bigint; ultima: Date }[]>(
+    `select action, count(*)::bigint as n, max(created_at) as ultima from audit_logs
+      where action in ('snapshot_validation', 'position_override', 'asset_trade', 'asset_trade_redetect', 'esteira_vinculo', 'esteira_excecao', 'snapshot_delete')
+         or action like 'portfolio%'
+      group by 1 order by 1`,
+  );
+
+  const contagens = {
+    linhas,
+    carteiras_por_estado: estado.map((e) => ({ origem: e.origin, conciliada: e.reconciled, validada: e.validated, carteiras: Number(e.n), fundos: Number(e.fundos) })),
+    negociacoes_por_fonte: tradesPorFonte.map((t) => ({ fonte: t.source, linhas: Number(t.n), com_pu_do_operador: Number(t.com_pu), com_observacao: Number(t.com_nota), de: dia(t.min), ate: dia(t.max) })),
+    auditoria: auditoria.map((a) => ({ acao: a.action, eventos: Number(a.n), ultima: iso(a.ultima) })),
+  };
+
+  // ------------------------------------------------------------------ manuais
+  const overrides = await prisma.positionOverride.findMany({ orderBy: [{ fundCnpj: "asc" }, { assetKey: "asc" }] });
+  const historico = await prisma.positionOverrideHistory.findMany({ orderBy: { changedAt: "asc" } });
+  const tradesManuais = await prisma.assetTrade.findMany({
+    where: { OR: [{ source: { not: "detectado" } }, { unitPrice: { not: null } }, { notes: { not: null } }] },
+    orderBy: [{ fundCnpj: "asc" }, { tradeDate: "asc" }],
+  });
+  const validadas = await prisma.portfolioSnapshot.findMany({
+    where: { validated: true },
+    orderBy: [{ fundCnpj: "asc" }, { positionDate: "asc" }],
+    select: { fundCnpj: true, fundName: true, classKey: true, positionDate: true, origin: true, reconciled: true, validatedAt: true, validatedBy: true },
+  });
+  const manuais = await prisma.portfolioSnapshot.findMany({
+    where: { origin: "manual" },
+    select: { fundCnpj: true, fundName: true, classKey: true, positionDate: true, manualNote: true, reconciled: true },
+  });
+  const usuarios = await prisma.user.findMany({ select: { id: true, fullName: true, email: true } });
+  const nome = new Map(usuarios.map((u) => [u.id, u.fullName ?? u.email]));
+  const eventos = await prisma.$queryRawUnsafe<{ fund_cnpj: string; kind: string; source: string; n: bigint; total: number }[]>(
+    `select fund_cnpj, kind, source, count(*)::bigint as n, sum(amount)::float as total from fund_quota_events group by 1, 2, 3 order by 1, 2, 3`,
+  );
+  const vinculos = await prisma.esteiraVinculo.findMany();
+
+  const manuaisOut = {
+    correcoes_de_posicao: overrides.map((o) => ({
+      fundo_cnpj: o.fundCnpj, chave_ativo: o.assetKey,
+      taxa: num(o.coupon), pct_indexador: num(o.pctIndex), pu: num(o.unitPrice), quantidade: num(o.quantity),
+      valor_sincronizado: num(o.marketValue), sincronizada_em: iso(o.syncedAt), custo_aquisicao: num(o.acquisitionCost),
+      alterada_em: iso(o.updatedAt), por: o.updatedBy,
+      observacao: "vale para TODAS as datas do fundo: a chave é (fundo, ativo), sem data",
+    })),
+    historico_das_correcoes: historico.map((h) => ({
+      fundo_cnpj: h.fundCnpj, chave_ativo: h.assetKey, ativo: h.assetLabel, campo: h.field,
+      de: num(h.oldValue), para: num(h.newValue), por: h.changedName, em: iso(h.changedAt),
+    })),
+    negociacoes_lancadas_ou_complementadas: tradesManuais.map((t) => ({
+      fundo_cnpj: t.fundCnpj, fundo: t.fundName, classe: t.classKey, chave_ativo: t.assetKey, ativo: t.assetLabel,
+      data: dia(t.tradeDate), quantidade: num(t.quantityDelta), pu_operador: num(t.unitPrice), pu_carteira: num(t.unitPriceRef),
+      observacao: t.notes, fonte: t.source,
+    })),
+    carteiras_validadas: validadas.map((s) => ({
+      fundo_cnpj: s.fundCnpj, fundo: s.fundName, classe: s.classKey, data: dia(s.positionDate), origem: s.origin,
+      conciliada: s.reconciled, validada_em: iso(s.validatedAt), por: s.validatedBy ? nome.get(s.validatedBy) ?? s.validatedBy : null,
+    })),
+    carteiras_manuais: manuais.map((s) => ({ fundo_cnpj: s.fundCnpj, fundo: s.fundName, classe: s.classKey, data: dia(s.positionDate), nota: s.manualNote, conciliada: s.reconciled })),
+    eventos_de_cota_por_fonte: eventos.map((e) => ({ fundo_cnpj: e.fund_cnpj, tipo: e.kind, fonte: e.source, eventos: Number(e.n), total: r2(e.total) })),
+    vinculos_e_excecoes_da_esteira: vinculos.length,
+  };
+
+  // ---------------------------------------------------------- não conciliadas
+  const naoConc = await prisma.$queryRawUnsafe<{
+    fund_cnpj: string; fund_name: string; class_key: string; position_date: Date; origin: string;
+    net_worth: number | null; quota_value: number | null; quota_quantity: number | null;
+    assets_value: number | null; receivable_value: number | null; payable_value: number | null; soma_linhas: number | null;
+  }[]>(
+    `select s.fund_cnpj, s.fund_name, s.class_key, s.position_date, s.origin,
+            s.net_worth::float, s.quota_value::float, s.quota_quantity::float,
+            s.assets_value::float, s.receivable_value::float, s.payable_value::float,
+            (select sum(market_value)::float from portfolio_positions p where p.snapshot_id = s.id) as soma_linhas
+       from portfolio_snapshots s where not s.reconciled order by s.fund_cnpj, s.position_date`,
+  );
+  const naoConcOut = naoConc.map((s) => {
+    const pl = s.net_worth ?? 0;
+    return {
+      fundo_cnpj: s.fund_cnpj, fundo: s.fund_name, classe: s.class_key, data: dia(s.position_date), origem: s.origin, pl: r2(pl),
+      dif_pl_cota: s.quota_value != null && s.quota_quantity != null ? r2(s.quota_value * s.quota_quantity - pl) : null,
+      dif_pl_ativos: r2((s.assets_value ?? 0) + (s.receivable_value ?? 0) - (s.payable_value ?? 0) - pl),
+      dif_ativos_linhas: s.soma_linhas != null && s.assets_value != null ? r2(s.soma_linhas - s.assets_value) : null,
+    };
+  });
+  const naoConcPorFundo: Record<string, { fundo: string; origem: string; carteiras: number; de: string; ate: string }> = {};
+  for (const s of naoConcOut) {
+    const k = `${s.fundo_cnpj}|${s.origem}`;
+    const a = (naoConcPorFundo[k] ??= { fundo: s.fundo, origem: s.origem, carteiras: 0, de: s.data ?? "", ate: s.data ?? "" });
+    a.carteiras += 1;
+    if ((s.data ?? "") < a.de) a.de = s.data ?? "";
+    if ((s.data ?? "") > a.ate) a.ate = s.data ?? "";
+  }
+
+  // ---------------------------------------------------------------- detecção
+  const snaps = await prisma.portfolioSnapshot.findMany({
+    orderBy: { positionDate: "asc" },
+    select: { id: true, fundCnpj: true, fundName: true, classKey: true, positionDate: true, origin: true },
+  });
+  const trades = await prisma.assetTrade.findMany({
+    where: { source: "detectado" },
+    select: { fundCnpj: true, fundName: true, classKey: true, assetKey: true, assetLabel: true, tradeDate: true, quantityDelta: true, quantityAfter: true, unitPriceRef: true },
+    orderBy: { tradeDate: "asc" },
+  });
+  const porClasse = new Map<string, { date: string; origin: string }[]>();
+  for (const s of snaps) {
+    const k = `${s.fundCnpj}|${s.classKey}`;
+    porClasse.set(k, [...(porClasse.get(k) ?? []), { date: dia(s.positionDate) ?? "", origin: s.origin }]);
+  }
+  const trocaDeOrigem = new Set<string>();
+  const comecoDeSerie = new Set<string>();
+  const lacunas: { classe: string; de: string; ate: string; dias: number }[] = [];
+  for (const [k, ds] of porClasse) {
+    if (ds.length) comecoDeSerie.add(`${k}|${ds[0].date}`);
+    for (let i = 1; i < ds.length; i++) {
+      if ((ds[i].origin === "memoria") !== (ds[i - 1].origin === "memoria")) trocaDeOrigem.add(`${k}|${ds[i].date}`);
+      const gap = Math.round((Date.parse(ds[i].date) - Date.parse(ds[i - 1].date)) / 86_400_000);
+      if (gap > 7) lacunas.push({ classe: k, de: ds[i - 1].date, ate: ds[i].date, dias: gap });
+    }
+  }
+  const tk = (t: (typeof trades)[number]) => `${t.fundCnpj}|${t.classKey}|${dia(t.tradeDate)}`;
+  const naTroca = trades.filter((t) => trocaDeOrigem.has(tk(t)));
+  const noComeco = trades.filter((t) => comecoDeSerie.has(tk(t)));
+
+  // Ida e volta: movimento seguido, no mesmo ativo, de outro de sinal oposto que
+  // o anula (até um milionésimo) em no máximo cinco carteiras da classe.
+  const porAtivo = new Map<string, typeof trades>();
+  for (const t of trades) {
+    const k = `${t.fundCnpj}|${t.classKey}|${t.assetKey}`;
+    porAtivo.set(k, [...(porAtivo.get(k) ?? []), t]);
+  }
+  const idaVolta: { fundo: string; ativo: string; ida: string; volta: string; quantidade: number }[] = [];
+  for (const [k, ts] of porAtivo) {
+    const [f, c] = k.split("|");
+    const datas = (porClasse.get(`${f}|${c}`) ?? []).map((d) => d.date);
+    for (let i = 0; i < ts.length - 1; i++) {
+      const a = ts[i];
+      const b = ts[i + 1];
+      const qa = Number(a.quantityDelta);
+      const qb = Number(b.quantityDelta);
+      const passos = datas.indexOf(dia(b.tradeDate) ?? "") - datas.indexOf(dia(a.tradeDate) ?? "");
+      if (Math.sign(qa) !== Math.sign(qb) && Math.abs(qa + qb) <= Math.max(Math.abs(qa), Math.abs(qb)) * 1e-6 && passos <= 5) {
+        idaVolta.push({ fundo: a.fundName, ativo: a.assetLabel ?? a.assetKey, ida: dia(a.tradeDate) ?? "", volta: dia(b.tradeDate) ?? "", quantidade: qa });
+      }
+    }
+  }
+
+  const lotes = await prisma.$queryRawUnsafe<{ fund_cnpj: string; fund_name: string; origin: string; chave: string; carteiras: bigint; de: Date; ate: Date; linhas_max: bigint }[]>(
+    `select s.fund_cnpj, s.fund_name, s.origin, d.chave, count(*)::bigint as carteiras,
+            min(s.position_date) as de, max(s.position_date) as ate, max(d.c)::bigint as linhas_max
+       from (select p.snapshot_id, ${CHAVE_SQL} as chave, count(*) as c
+               from portfolio_positions p group by 1, 2 having count(*) > 1) d
+       join portfolio_snapshots s on s.id = d.snapshot_id
+      group by 1, 2, 3, 4 order by carteiras desc`,
+  );
+
+  const porFundo = (xs: typeof trades) =>
+    Object.entries(xs.reduce<Record<string, number>>((acc, t) => ((acc[t.fundName] = (acc[t.fundName] ?? 0) + 1), acc), {}))
+      .sort((a, b) => b[1] - a[1]).map(([fundo, n]) => ({ fundo, n }));
+
+  const deteccao = {
+    detectadas: trades.length,
+    na_troca_de_origem: { total: naTroca.length, por_fundo: porFundo(naTroca), dias_de_troca: trocaDeOrigem.size },
+    no_comeco_da_serie: { total: noComeco.length, por_fundo: porFundo(noComeco), observacao: "a primeira carteira vira 'entrada' pela posição inteira" },
+    ida_e_volta_em_ate_5_carteiras: { total: idaVolta.length, exemplos: idaVolta.slice(0, 40) },
+    lacunas_de_mais_de_7_dias: { total: lacunas.length, exemplos: lacunas.sort((a, b) => b.dias - a.dias).slice(0, 20) },
+    lotes_com_a_mesma_chave: lotes.slice(0, 60).map((l) => ({ fundo: l.fund_name, origem: l.origin, chave: l.chave, carteiras: Number(l.carteiras), de: dia(l.de), ate: dia(l.ate), linhas_no_dia: Number(l.linhas_max) })),
+    lotes_total_de_pares_fundo_chave: lotes.length,
+  };
+
+  // --------------------------------------------------------------- dias do fundo
+  const janela = await prisma.portfolioSnapshot.findMany({
+    where: { fundCnpj: cnpj, positionDate: { gte: new Date(`${de}T00:00:00Z`), lte: new Date(`${ate}T00:00:00Z`) } },
+    orderBy: [{ classKey: "asc" }, { positionDate: "asc" }],
+    include: { positions: true, provisions: true },
+  });
+  // A carteira de antes da janela, para o primeiro dia ter com o que comparar.
+  const anterior = janela.length
+    ? await prisma.portfolioSnapshot.findFirst({
+        where: { fundCnpj: cnpj, classKey: janela[0].classKey, positionDate: { lt: janela[0].positionDate } },
+        orderBy: { positionDate: "desc" },
+        include: { positions: true, provisions: true },
+      })
+    : null;
+  const serie = anterior ? [anterior, ...janela] : janela;
+  const tradesFundo = trades.filter((t) => t.fundCnpj === cnpj);
+  const eventosFundo = await prisma.fundQuotaEvent.findMany({ where: { fundCnpj: cnpj } });
+
+  const posComparavel = (s: (typeof serie)[number]) =>
+    s.positions.map((p) => ({
+      asset_key: assetIdKey({ isin: p.isin, code: p.code, issuer: p.issuer, description: p.description }),
+      description: (p.raw as { nome_memoria?: string } | null)?.nome_memoria ?? p.description,
+      code: p.code, isin: p.isin,
+      quantity: num(p.quantity), unit_price: num(p.unitPrice), market_value: Number(p.marketValue),
+    }));
+  const provs = (s: (typeof serie)[number]) =>
+    s.provisions.map((p) => ({ code: p.code, credeb: (p.creditDebit as "C" | "D" | null) ?? null, date: dia(p.date), value: Number(p.value) }));
+
+  const dias = [];
+  for (let i = 1; i < serie.length; i++) {
+    const d1 = serie[i - 1];
+    const d0 = serie[i];
+    if (d0.classKey !== d1.classKey) continue;
+    const a = posComparavel(d0);
+    const b = posComparavel(d1);
+    const chavesRepetidas = [a, b].flatMap((xs) => {
+      const vistas = new Map<string, number>();
+      xs.forEach((x) => vistas.set(x.asset_key, (vistas.get(x.asset_key) ?? 0) + 1));
+      return [...vistas].filter(([, n]) => n > 1).map(([k]) => k);
+    });
+    const cmp = compararCarteiras(a, b);
+    const mexeu = cmp.linhas.filter((l) => l.mudanca !== "igual").map((l) => {
+      const efeitoQtd = l.qtd_d0 != null && l.qtd_d1 != null && l.pu_d0 != null ? (l.qtd_d0 - l.qtd_d1) * l.pu_d0 : l.mudanca === "entrou" ? l.fin_d0 : l.mudanca === "saiu" ? -l.fin_d1 : 0;
+      return {
+        ativo: l.description, codigo: l.code, isin: l.isin, chave: l.asset_key, mudanca: l.mudanca,
+        qtd_d1: l.qtd_d1, qtd_d0: l.qtd_d0, qtd_delta: l.qtd_delta,
+        pu_d1: l.pu_d1, pu_d0: l.pu_d0, pu_var_pct: l.pu_delta_pct != null ? Math.round(l.pu_delta_pct * 10000) / 10000 : null,
+        valor_d1: r2(l.fin_d1), valor_d0: r2(l.fin_d0), valor_delta: r2(l.fin_delta),
+        efeito_quantidade: r2(efeitoQtd), efeito_preco: r2(l.fin_delta - efeitoQtd),
+      };
+    });
+    const p0 = provs(d0);
+    const p1 = provs(d1);
+    const baixadas = provisoesBaixadas(p1, p0);
+    const novas = provisoesBaixadas(p0, p1); // o que está no dia e não estava na véspera
+    const somaProv = (ps: typeof p0, cd: "C" | "D") => ps.filter((p) => p.credeb === cd).reduce((s, p) => s + p.value, 0);
+    const data = dia(d0.positionDate) ?? "";
+    const pl0 = Number(d0.netWorth ?? 0);
+    const pl1 = Number(d1.netWorth ?? 0);
+    const dRec = Number(d0.receivableValue ?? 0) - Number(d1.receivableValue ?? 0);
+    const dPag = Number(d0.payableValue ?? 0) - Number(d1.payableValue ?? 0);
+    const efeitoQtd = mexeu.reduce((s, l) => s + (l.efeito_quantidade ?? 0), 0);
+    const efeitoPreco = mexeu.reduce((s, l) => s + (l.efeito_preco ?? 0), 0);
+    dias.push({
+      data, anterior: dia(d1.positionDate), classe: d0.classKey,
+      origem: `${d1.origin} -> ${d0.origin}`,
+      conciliada: d0.reconciled, validada: d0.validated,
+      pl_d1: r2(pl1), pl_d0: r2(pl0), pl_delta: r2(pl0 - pl1),
+      cotas_d1: num(d1.quotaQuantity), cotas_d0: num(d0.quotaQuantity), cota_d1: num(d1.quotaValue), cota_d0: num(d0.quotaValue),
+      ativos_d1: r2(num(d1.assetsValue)), ativos_d0: r2(num(d0.assetsValue)),
+      receber_d1: r2(num(d1.receivableValue)), receber_d0: r2(num(d0.receivableValue)),
+      pagar_d1: r2(num(d1.payableValue)), pagar_d0: r2(num(d0.payableValue)),
+      ponte_do_pl: {
+        variacao_das_linhas: r2(cmp.fin_delta),
+        dos_quais_quantidade: r2(efeitoQtd),
+        dos_quais_preco: r2(efeitoPreco),
+        variacao_a_receber: r2(dRec),
+        variacao_a_pagar: r2(-dPag),
+        residuo: r2(pl0 - pl1 - (cmp.fin_delta + dRec - dPag)),
+      },
+      linhas_que_mudaram: mexeu,
+      chaves_repetidas_no_dia: chavesRepetidas,
+      provisoes: {
+        receber_d1: r2(somaProv(p1, "C")), receber_d0: r2(somaProv(p0, "C")),
+        pagar_d1: r2(somaProv(p1, "D")), pagar_d0: r2(somaProv(p0, "D")),
+        novas: novas.map((p) => ({ chave: chaveDeProvisao(p), valor: r2(p.value) })),
+        baixadas: baixadas.map((p) => ({ chave: chaveDeProvisao(p), valor: r2(p.value) })),
+      },
+      negociacoes_detectadas: tradesFundo.filter((t) => dia(t.tradeDate) === data && t.classKey === d0.classKey).map((t) => ({
+        ativo: t.assetLabel, chave: t.assetKey, quantidade: Number(t.quantityDelta), pu_carteira: num(t.unitPriceRef),
+        na_troca_de_origem: trocaDeOrigem.has(`${cnpj}|${t.classKey}|${data}`),
+      })),
+      eventos_de_cota: eventosFundo.filter((e) => dia(e.date) === data).map((e) => ({ tipo: e.kind, total: Number(e.amount), por_cota: num(e.perQuota) })),
+    });
+  }
+
+  // --------------------------------------------------------------- fechamento
+  const todos = await prisma.portfolioSnapshot.findMany({
+    orderBy: { positionDate: "desc" },
+    select: { id: true, fundCnpj: true, fundName: true, classKey: true, positionDate: true, netWorth: true, reconciled: true, validated: true },
+  });
+  const ultimaSistema = dia(todos[0]?.positionDate);
+  const fechar = (alvo: string) => {
+    const conhecidas = new Map<string, ClasseConhecida>();
+    const ultimaPorClasse = new Map<string, string>();
+    const doDia: CarteiraDoDia[] = [];
+    for (const s of todos) {
+      const k = `${s.fundCnpj}|${s.classKey}`;
+      const d = dia(s.positionDate) ?? "";
+      // Como a tela: o universo é toda classe já vista, inclusive as que só apareceram depois da data.
+      if (!conhecidas.has(k)) {
+        conhecidas.set(k, { fund_cnpj: s.fundCnpj, fund_name: s.fundName, class_key: s.classKey, class_label: null });
+      }
+      if (d <= alvo && !ultimaPorClasse.has(k)) ultimaPorClasse.set(k, d);
+      if (d === alvo) doDia.push({ fund_cnpj: s.fundCnpj, class_key: s.classKey, snapshot_id: s.id, net_worth: num(s.netWorth), reconciled: s.reconciled, validated: s.validated });
+    }
+    const f = montarFechamento(alvo, [...conhecidas.values()], doDia, ultimaPorClasse, ultimaSistema);
+    return { data: f.date, classes: f.total, por_status: f.por_status, pendentes: f.pendentes, pl_recebido: r2(f.pl_recebido), linhas: f.linhas.map((l) => ({ fundo: l.fund_name, classe: l.class_key, status: l.status, ultima: l.ultima_data, dias_sem: l.dias_sem_carteira })) };
+  };
+  const fechamento = [fechar("2026-08-25"), fechar("2026-09-24"), ...(ultimaSistema ? [fechar(ultimaSistema)] : [])];
+
+  // ------------------------------------------------------------------- resumo
+  const resumo = {
+    gerado_em: new Date().toISOString(),
+    fundo_da_janela: cnpj, janela: { de, ate },
+    linhas,
+    carteiras_nao_conciliadas: naoConcOut.length,
+    nao_conciliadas_por_fundo: Object.values(naoConcPorFundo).sort((a, b) => b.carteiras - a.carteiras),
+    carteiras_validadas: validadas.length,
+    carteiras_manuais: manuais.length,
+    correcoes_de_posicao: overrides.length,
+    correcoes_sincronizadas: overrides.filter((o) => o.marketValue != null).length,
+    negociacoes_detectadas: trades.length,
+    negociacoes_manuais_ou_complementadas: tradesManuais.length,
+    deteccao_na_troca_de_origem: naTroca.length,
+    deteccao_no_comeco_da_serie: noComeco.length,
+    deteccao_ida_e_volta: idaVolta.length,
+    pares_fundo_chave_com_lotes: lotes.length,
+    dias_exportados: dias.length,
+    ultima_data_do_sistema: ultimaSistema,
+  };
+
+  writeFileSync(join(pasta, "contagens.json"), JSON.stringify(contagens, null, 2));
+  writeFileSync(join(pasta, "manuais.json"), JSON.stringify(manuaisOut, null, 2));
+  writeFileSync(join(pasta, "nao-conciliadas.json"), JSON.stringify(naoConcOut, null, 2));
+  writeFileSync(join(pasta, "deteccao.json"), JSON.stringify(deteccao, null, 2));
+  writeFileSync(join(pasta, "dias.json"), JSON.stringify(dias, null, 2));
+  writeFileSync(join(pasta, "fechamento.json"), JSON.stringify(fechamento, null, 2));
+  writeFileSync(join(pasta, "resumo.json"), JSON.stringify(resumo, null, 2));
+  console.log(JSON.stringify(resumo, null, 2));
+}
+main().finally(() => prisma.$disconnect());

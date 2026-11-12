@@ -1,0 +1,80 @@
+﻿// Conciliação do XML consigo mesmo (validatePosition, tolerância) e a chave do ativo (assetIdKey, isinReal). Não compila sozinho.
+
+// ---- lib/carteiras-helpers.ts, linhas 159-220
+// ----------------------------- conciliação -----------------------------
+
+const n0 = (v: number | null | undefined): number => v ?? 0;
+
+/** Tolerância de conciliação: R$1,00 ou 0,05% do valor esperado (o maior). */
+function tolerance(expected: number): number {
+  return Math.max(1, Math.abs(expected) * 0.0005);
+}
+
+function makeCheck(
+  id: string,
+  label: string,
+  expected: number,
+  actual: number,
+  severity: "error" | "warning" = "error",
+): ValidationCheck {
+  const diff = actual - expected;
+  return { id, label, expected, actual, diff, ok: Math.abs(diff) <= tolerance(expected), severity };
+}
+
+/**
+ * Valida a consistência interna de uma posição (o XML fechar consigo mesmo).
+ * Regras verificadas nos arquivos reais (diferença zero):
+ *  1. PL = valor da cota × quantidade de cotas
+ *  2. PL = ativos + a receber − a pagar
+ *  3. Ativos = soma das linhas de ativo (líquido de tributos)
+ *  4. A receber = soma das provisões de crédito (C)
+ *  5. A pagar = soma das provisões de débito (D)
+ */
+export function validatePosition(
+  header: AnbimaHeader,
+  assets: NormalizedAsset[],
+  provisoes: AnbimaProvisao[],
+): ValidationResult {
+  const patliq = n0(header.patliq);
+  const ativos = n0(header.valorativos);
+  const receber = n0(header.valorreceber);
+  const pagar = n0(header.valorpagar);
+  // Cotas em trânsito: a emitir soma ao PL, a resgatar subtrai. Sem esses termos
+  // a conta não fecha em fundos com movimentação pendente na data-base.
+  const emitir = n0(header.vlcotasemitir);
+  const resgatar = n0(header.vlcotasresgatar);
+
+  const assetSum = assets.reduce((s, a) => s + a.marketValue, 0);
+  const provC = provisoes.filter((p) => p.credeb === "C").reduce((s, p) => s + n0(p.valor), 0);
+  const provD = provisoes.filter((p) => p.credeb === "D").reduce((s, p) => s + n0(p.valor), 0);
+
+  const checks: ValidationCheck[] = [
+    makeCheck("pl_cota", "PL × (cota × quantidade)", patliq, n0(header.valorcota) * n0(header.quantidade)),
+    makeCheck(
+      "pl_ativos",
+      "PL × (ativos + a receber − a pagar ± cotas em trânsito)",
+      patliq,
+      ativos + receber - pagar + emitir - resgatar,
+    ),
+    makeCheck("ativos_linhas", "Ativos × soma das linhas", ativos, assetSum),
+    makeCheck("receber_prov", "A receber × provisões (C)", receber, provC, "warning"),
+    makeCheck("pagar_prov", "A pagar × provisões (D)", pagar, provD, "warning"),
+  ];
+
+  return { ok: checks.every((c) => c.ok || c.severity === "warning"), checks };
+}
+
+// ---- lib/carteiras-helpers.ts, linhas 876-887
+/** ISIN placeholder da ANBIMA (ex.: "BR0000000000") — não identifica o ativo. */
+const PLACEHOLDER_ISIN = /^BR0{6,}$|^0+$|^$/;
+
+/** O ISIN quando ele identifica o papel; o de preenchimento vira null. */
+export function isinReal(isin: string | null): string | null {
+  return isin && !PLACEHOLDER_ISIN.test(isin) ? isin : null;
+}
+
+/** Chave estável de um ativo: ISIN real quando existe, senão o código (codativo). */
+export function assetIdKey(p: { isin: string | null; code: string | null; issuer?: string | null; description: string }): string {
+  return isinReal(p.isin) ?? p.code ?? p.issuer ?? p.description;
+}
+

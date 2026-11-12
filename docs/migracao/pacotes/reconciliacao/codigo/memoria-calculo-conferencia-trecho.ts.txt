@@ -1,0 +1,107 @@
+﻿// A conferência da memória de cálculo (o que "conciliada" quer dizer numa carteira de memória) e o a receber/a pagar por diferença. Não compila sozinho.
+
+// ---- lib/memoria-calculo-helpers.ts, linhas 778-880
+  if (Math.abs(dia.caixa) >= 0.005) {
+    posicoes.push({
+      asset_class: "caixa",
+      segment: "caixa",
+      description: "Caixa",
+      isin: null,
+      code: null,
+      issuer: null,
+      quantity: null,
+      unit_price: null,
+      market_value: dia.caixa,
+      operation: dia.caixa < 0 ? "V" : "C",
+      nome_memoria: "Caixa",
+      linha: "caixa",
+    });
+  }
+  const total = posicoes.reduce((s, p) => s + p.market_value, 0);
+  const lacuna = Math.round((dia.pl_liquido - total) * 100) / 100;
+  return {
+    posicoes,
+    total_ativos: total,
+    receivable_value: lacuna > 0 ? lacuna : 0,
+    payable_value: lacuna < 0 ? -lacuna : 0,
+  };
+}
+
+// ------------------------------------------------------------------ conferência
+
+/** Diferença de ativos aceita: centavos de arredondamento da planilha. */
+export const TOLERANCIA_ATIVOS = 0.05;
+/**
+ * Cota em 8 casas sobre milhões de cotas passa de centavos sem erro nenhum; um
+ * real é o que separa arredondamento de cota ou quantidade errada.
+ */
+export const TOLERANCIA_COTA = 1;
+
+const arred = (v: number) => Math.round(v * 100) / 100;
+
+/**
+ * Conferência de um dia.
+ *
+ * Só a soma dos ativos contra o PL bruto é **erro**: é a única conta que junta
+ * duas abas diferentes da planilha. As outras são alertas — o passivo porque a
+ * planilha nem sempre abre o resgate do dia em coluna própria, a cota porque
+ * arredondamento a faz não fechar no centavo em dia legítimo.
+ */
+export function conferirDia(dia: MemoriaDia): ConferenciaDia {
+  const soma = dia.posicoes.reduce((s, p) => s + p.valor, 0);
+  const alertas: string[] = [];
+
+  const dif_ativos = dia.pl_bruto != null ? arred(soma - dia.pl_bruto) : null;
+  const ativosOk = dif_ativos != null && Math.abs(dif_ativos) <= TOLERANCIA_ATIVOS;
+  if (dif_ativos == null) alertas.push("sem PL bruto para conferir os ativos");
+
+  let dif_passivo: number | null = null;
+  if (dia.pl_bruto != null && dia.despesas_acumuladas != null) {
+    // O resgate reduz o PL no dia da cotização e só sai do caixa na liquidação:
+    // até lá ele é a pagar. O sinal na planilha varia; o efeito é sempre saída.
+    // Com uma aba por classe, o PL das outras classes também sai: os ativos são
+    // do fundo, e o PL da aba de cota é o de uma classe só.
+    const explicado = dia.pl_bruto + dia.caixa + dia.despesas_acumuladas - Math.abs(dia.resgate ?? 0) - (dia.outras_classes ?? 0);
+    dif_passivo = arred(explicado - dia.pl_liquido);
+    if (Math.abs(dif_passivo) > TOLERANCIA_COTA) alertas.push("passivo do dia não explicado por despesas e resgate");
+  }
+
+  let dif_cota: number | null = null;
+  if (dia.qtd_cotas != null && dia.qtd_cotas > 0) {
+    dif_cota = arred(dia.cota * dia.qtd_cotas - dia.pl_liquido);
+    if (Math.abs(dif_cota) > TOLERANCIA_COTA) alertas.push("cota × quantidade não fecha com o PL");
+  }
+
+  return { data: dia.data, soma_ativos: soma, dif_ativos, dif_passivo, dif_cota, conciliada: ativosOk, alertas };
+}
+
+/**
+ * Conferência de um dia de aba de classe. Não há ativo para somar — a carteira é
+ * do fundo e está na série da aba de cota —, então a conta que resta é a da
+ * própria classe: cota × quantidade = PL. Aqui ela decide, porque é a única; o
+ * dia em que a classe foi zerada fecha com tudo a zero.
+ */
+export function conferirDiaDeClasse(dia: MemoriaDia): ConferenciaDia {
+  const alertas: string[] = [];
+  const qtd = dia.qtd_cotas ?? 0;
+  const dif_cota = arred(dia.cota * qtd - dia.pl_liquido);
+  const conciliada = qtd > 0 ? Math.abs(dif_cota) <= TOLERANCIA_COTA : dia.pl_liquido === 0;
+  if (!conciliada) alertas.push("cota × quantidade não fecha com o PL");
+  return { data: dia.data, soma_ativos: 0, dif_ativos: null, dif_passivo: null, dif_cota, conciliada, alertas };
+}
+
+export function resumirConferencia(dias: MemoriaDia[], conferir: (d: MemoriaDia) => ConferenciaDia = conferirDia): ResumoConferencia {
+  const conf = dias.map(conferir);
+  const piores = conf
+    .filter((c) => !c.conciliada)
+    .sort((a, b) => Math.abs(b.dif_ativos ?? Infinity) - Math.abs(a.dif_ativos ?? Infinity))
+    .slice(0, 5);
+  return {
+    dias: conf.length,
+    conciliados: conf.filter((c) => c.conciliada).length,
+    alerta_passivo: conf.filter((c) => c.alertas.some((a) => a.startsWith("passivo"))).length,
+    alerta_cota: conf.filter((c) => c.alertas.some((a) => a.startsWith("cota"))).length,
+    piores,
+  };
+}
+

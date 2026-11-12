@@ -1,0 +1,306 @@
+"use server";
+
+import { prisma } from "@/lib/prisma";
+import { assertCapability, fetchCurrentUser } from "@/lib/usuarios-actions";
+import { logAudit } from "@/lib/audit";
+import { AppError, ERROR_CODES } from "@/lib/errors";
+import { parseOrThrow, zUuid, zCnpj, zText, zIsoDate } from "@/lib/validation";
+import { assetIdKey } from "@/lib/carteiras-helpers";
+import { descartarMovimentosDeEmenda, detectarMovimentacoes, unificarIdentidades, type MovimentacaoRow } from "@/lib/asset-trades-helpers";
+import { tradeInputSchema, type TradeInput } from "@/lib/asset-trades-types";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const num = (v: any): number | null => (v == null ? null : Number(v));
+const numReq = (v: any): number => (v == null ? 0 : Number(v));
+const isoDate = (d: Date | null | undefined): string | null => (d ? d.toISOString().slice(0, 10) : null);
+
+function toRow(t: any): MovimentacaoRow {
+  return {
+    id: t.id,
+    fund_cnpj: t.fundCnpj,
+    fund_name: t.fundName,
+    class_key: t.classKey,
+    asset_key: t.assetKey,
+    asset_label: t.assetLabel,
+    trade_date: isoDate(t.tradeDate) ?? "",
+    quantity_delta: numReq(t.quantityDelta),
+    quantity_after: numReq(t.quantityAfter),
+    unit_price: num(t.unitPrice),
+    unit_price_ref: num(t.unitPriceRef),
+    notes: t.notes,
+    source: t.source,
+  };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+/** Histórico de um ativo, opcionalmente filtrado por fundo. */
+export async function fetchAssetTrades(assetKey: string, fundCnpj?: string): Promise<MovimentacaoRow[]> {
+  parseOrThrow(zText(200), assetKey, "Histórico de negociações");
+  if (fundCnpj) parseOrThrow(zCnpj, fundCnpj, "Histórico de negociações");
+  const rows = await prisma.assetTrade.findMany({
+    where: { assetKey, ...(fundCnpj ? { fundCnpj } : {}) },
+    orderBy: [{ tradeDate: "desc" }, { fundCnpj: "asc" }],
+  });
+  return rows.map(toRow);
+}
+
+/**
+ * Movimentações de um fundo num intervalo de datas.
+ *
+ * É o que a conferência de execução da ata consome: ali a pergunta não é "o que
+ * aconteceu com este ativo", e sim "o que este fundo negociou depois do comitê".
+ */
+export async function fetchFundTrades(fundCnpj: string, fromIso: string, toIso: string): Promise<MovimentacaoRow[]> {
+  const cnpj = parseOrThrow(zCnpj, fundCnpj, "Movimentações do fundo");
+  const de = parseOrThrow(zIsoDate, fromIso, "Movimentações do fundo");
+  const ate = parseOrThrow(zIsoDate, toIso, "Movimentações do fundo");
+  const rows = await prisma.assetTrade.findMany({
+    where: { fundCnpj: cnpj, tradeDate: { gte: new Date(`${de}T00:00:00.000Z`), lte: new Date(`${ate}T00:00:00.000Z`) } },
+    orderBy: [{ tradeDate: "asc" }],
+  });
+  return rows.map(toRow);
+}
+
+/** Fundos que já negociaram este ativo — alimenta o filtro da tela. */
+export async function fetchAssetTradeFunds(assetKey: string): Promise<{ cnpj: string; name: string; count: number }[]> {
+  parseOrThrow(zText(200), assetKey, "Histórico de negociações");
+  const rows = await prisma.assetTrade.groupBy({
+    by: ["fundCnpj", "fundName"],
+    where: { assetKey },
+    _count: { id: true },
+  });
+  return rows
+    .map((r) => ({ cnpj: r.fundCnpj, name: r.fundName, count: r._count.id }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * Varre as carteiras e cria os marcos de movimentação que faltam.
+ *
+ * Idempotente: a chave (fundo, classe, ativo, data) impede duplicar, e o
+ * `skipDuplicates` deixa rodar de novo sem apagar o que o operador já
+ * complementou com PU. Movimento lançado à mão nunca é tocado.
+ */
+export async function detectAssetTrades(assetKey?: string, fundCnpj?: string): Promise<{ criados: number; analisados: number }> {
+  await assertCapability("import_portfolio");
+  if (assetKey) parseOrThrow(zText(200), assetKey, "Detecção de negociações");
+  if (fundCnpj) parseOrThrow(zCnpj, fundCnpj, "Detecção de negociações");
+
+  const { novos, analisados } = await calcularNegociacoes(fundCnpj, assetKey);
+  if (novos.length === 0) return { criados: 0, analisados };
+
+  const { count } = await prisma.assetTrade.createMany({ data: novos, skipDuplicates: true });
+  if (count > 0) await logAudit("asset_trade", assetKey ?? "todos", `Detectou ${count} movimentação(ões) a partir das carteiras`);
+  return { criados: count, analisados };
+}
+
+/**
+ * Refaz do zero as negociações detectadas de um fundo.
+ *
+ * A detecção normal só acrescenta (`skipDuplicates`), então um defeito já
+ * gravado não sai sozinho — foi o caso do ISIN de preenchimento do DAMA e dos
+ * lotes do mesmo papel. Apaga só `source = "detectado"` do fundo e grava o que
+ * a detecção atual encontra, na mesma transação; o lançado à mão fica. Recusa se
+ * alguma detectada já tiver PU ou observação do operador — apagar esse trabalho
+ * não é efeito colateral aceitável.
+ */
+export async function redetectFundTrades(fundCnpj: string): Promise<{ removidos: number; criados: number }> {
+  await assertCapability("import_portfolio");
+  const cnpj = parseOrThrow(zCnpj, fundCnpj, "Refazer negociações");
+  const complementadas = await prisma.assetTrade.count({
+    where: { fundCnpj: cnpj, source: "detectado", OR: [{ unitPrice: { not: null } }, { notes: { not: null } }] },
+  });
+  if (complementadas > 0) {
+    throw new AppError(
+      ERROR_CODES.CONFLICT,
+      `${complementadas} negociação(ões) detectada(s) deste fundo já têm PU ou observação do operador; refazer apagaria esse trabalho.`,
+    );
+  }
+  const { novos } = await calcularNegociacoes(cnpj);
+  const [removidos, criados] = await prisma.$transaction(async (tx) => {
+    const r = await tx.assetTrade.deleteMany({ where: { fundCnpj: cnpj, source: "detectado" } });
+    const c = novos.length ? await tx.assetTrade.createMany({ data: novos, skipDuplicates: true }) : { count: 0 };
+    return [r.count, c.count] as const;
+  });
+  await logAudit("asset_trade_redetect", cnpj, `Refez as negociações detectadas: ${removidos} removida(s), ${criados} criada(s)`);
+  return { removidos, criados };
+}
+
+/** O que a detecção encontra hoje nas carteiras — sem gravar. */
+async function calcularNegociacoes(fundCnpj?: string, assetKey?: string) {
+  // A varredura carrega as posições das carteiras envolvidas de uma vez, então
+  // filtrar por fundo é o que a mantém barata conforme o histórico cresce — a
+  // importação chama sempre com o fundo do arquivo.
+  const snaps = await prisma.portfolioSnapshot.findMany({
+    where: fundCnpj ? { fundCnpj } : {},
+    orderBy: { positionDate: "asc" },
+    select: { id: true, fundCnpj: true, fundName: true, classKey: true, positionDate: true, origin: true },
+  });
+  if (snaps.length === 0) return { novos: [], analisados: 0 };
+
+  // O emissor entra na chave: sem ele, o ISIN de preenchimento ("BR0000000000")
+  // caía na descrição — que no XML do DAMA é o próprio "BR0000000000" — e
+  // juntava RECD11 e FII HIGH MEZ num ativo só.
+  const positions = await prisma.portfolioPosition.findMany({
+    where: { snapshotId: { in: snaps.map((s) => s.id) } },
+    select: { snapshotId: true, quantity: true, unitPrice: true, description: true, code: true, isin: true, issuer: true },
+  });
+
+  // posições por snapshot, já com a chave estável do ativo. Lotes do mesmo papel
+  // (mesma chave no dia) somam — pegar só o primeiro inventava movimento.
+  const porSnapshot = new Map<string, { key: string; label: string; quantity: number | null; unit_price: number | null; fraca: boolean }[]>();
+  for (const p of positions) {
+    const arr = porSnapshot.get(p.snapshotId) ?? [];
+    const key = assetIdKey(p);
+    const q = num(p.quantity);
+    const existente = arr.find((x) => x.key === key);
+    if (existente) {
+      existente.quantity = existente.quantity == null && q == null ? null : (existente.quantity ?? 0) + (q ?? 0);
+      existente.unit_price ??= num(p.unitPrice);
+    } else {
+      // A descrição continua sendo o rótulo; só quando ela é o próprio ISIN de
+      // preenchimento cai para o código ou o emissor, que dizem alguma coisa.
+      const label = /^BR0{6,}$/.test(p.description) ? (p.code || (p.issuer ? `Emissor ${p.issuer}` : p.description)) : p.description;
+      // Identidade fraca: sem ISIN real e sem código, a chave caiu no emissor.
+      const fraca = !p.code && (!p.isin || /^BR0{6,}$/.test(p.isin));
+      arr.push({ key, label, quantity: q, unit_price: num(p.unitPrice), fraca });
+    }
+    porSnapshot.set(p.snapshotId, arr);
+  }
+
+  // agrupa as carteiras por (fundo, classe) — é dentro de uma classe que a
+  // ausência de um ativo significa venda, e não "está na outra classe".
+  const porClasse = new Map<string, typeof snaps>();
+  for (const s of snaps) {
+    const k = `${s.fundCnpj}|${s.classKey ?? ""}`;
+    porClasse.set(k, [...(porClasse.get(k) ?? []), s]);
+  }
+
+  const novos: {
+    fundCnpj: string; fundName: string; classKey: string; assetKey: string; assetLabel: string;
+    tradeDate: Date; quantityDelta: number; quantityAfter: number; unitPriceRef: number | null;
+  }[] = [];
+  let analisados = 0;
+
+  for (const [, doGrupo] of porClasse) {
+    const datas = [...doGrupo].sort((a, b) => a.positionDate.getTime() - b.positionDate.getTime());
+
+    // O mesmo ativo com duas identidades na classe (ISIN real num dia, CNPJ do
+    // emissor no outro) vira uma chave só antes de comparar os dias.
+    const alias = unificarIdentidades(
+      datas.map((s) => ({ date: isoDate(s.positionDate) ?? "", origin: s.origin, itens: porSnapshot.get(s.id) ?? [] })),
+    );
+    if (alias.size > 0) {
+      for (const s of datas) {
+        const unificados: { key: string; label: string; quantity: number | null; unit_price: number | null; fraca: boolean }[] = [];
+        for (const p of porSnapshot.get(s.id) ?? []) {
+          const key = alias.get(p.key) ?? p.key;
+          const existente = unificados.find((x) => x.key === key);
+          if (existente) existente.quantity = (existente.quantity ?? 0) + (p.quantity ?? 0);
+          else unificados.push({ ...p, key });
+        }
+        porSnapshot.set(s.id, unificados);
+      }
+    }
+
+    // todo ativo que apareceu em qualquer dia da classe; o rótulo é o do dia
+    // mais recente, preferindo o que não é "Emissor …" (o da identidade real)
+    const chaves = new Set<string>();
+    const rotulos = new Map<string, string>();
+    for (const s of datas) {
+      for (const p of porSnapshot.get(s.id) ?? []) {
+        chaves.add(p.key);
+        if (!p.label.startsWith("Emissor ") || !rotulos.has(p.key)) rotulos.set(p.key, p.label);
+      }
+    }
+
+    for (const chave of chaves) {
+      if (assetKey && chave !== assetKey) continue;
+      analisados++;
+      // uma linha por data da classe: quantidade nula quando o ativo não estava
+      const serie = datas.map((s) => {
+        const p = (porSnapshot.get(s.id) ?? []).find((x) => x.key === chave);
+        return { date: isoDate(s.positionDate) ?? "", quantity: p?.quantity ?? null, unit_price: p?.unit_price ?? null, origin: s.origin };
+      });
+
+      for (const m of descartarMovimentosDeEmenda(serie, detectarMovimentacoes(serie))) {
+        const s = datas.find((x) => isoDate(x.positionDate) === m.date)!;
+        novos.push({
+          fundCnpj: s.fundCnpj,
+          fundName: s.fundName,
+          classKey: s.classKey ?? "",
+          assetKey: chave,
+          assetLabel: rotulos.get(chave) ?? chave,
+          tradeDate: new Date(`${m.date}T00:00:00.000Z`),
+          quantityDelta: m.quantity_delta,
+          quantityAfter: m.quantity_after,
+          unitPriceRef: m.unit_price_ref,
+        });
+      }
+    }
+  }
+
+  return { novos, analisados };
+}
+
+/** Complementa um marco com o PU de aquisição e a observação do operador. */
+export async function updateAssetTrade(id: string, input: TradeInput): Promise<void> {
+  await assertCapability("import_portfolio");
+  const tradeId = parseOrThrow(zUuid, id, "Movimentação");
+  const v = parseOrThrow(tradeInputSchema, input, "Movimentação") as TradeInput;
+  await prisma.assetTrade.update({
+    where: { id: tradeId },
+    data: { unitPrice: v.unit_price ?? null, notes: v.notes ?? null },
+  });
+  await logAudit("asset_trade", tradeId, `Ajustou a movimentação (PU ${v.unit_price ?? "—"})`);
+}
+
+/** Lança um marco à mão, para o que a carteira não registrou. */
+export async function createAssetTrade(
+  assetKey: string,
+  fundCnpj: string,
+  input: TradeInput & { trade_date: string; quantity_delta: number },
+): Promise<void> {
+  await assertCapability("import_portfolio");
+  parseOrThrow(zText(200), assetKey, "Movimentação");
+  parseOrThrow(zCnpj, fundCnpj, "Movimentação");
+  parseOrThrow(zIsoDate, input.trade_date, "Movimentação");
+  const v = parseOrThrow(tradeInputSchema, input, "Movimentação") as TradeInput;
+
+  const fundo = await prisma.portfolioSnapshot.findFirst({
+    where: { fundCnpj },
+    orderBy: { positionDate: "desc" },
+    select: { fundName: true, classKey: true },
+  });
+  if (!fundo) throw new Error("Fundo sem carteiras importadas.");
+
+  await prisma.assetTrade.create({
+    data: {
+      fundCnpj, fundName: fundo.fundName, classKey: fundo.classKey ?? "",
+      assetKey, assetLabel: assetKey,
+      tradeDate: new Date(`${input.trade_date}T00:00:00.000Z`),
+      quantityDelta: input.quantity_delta,
+      quantityAfter: 0,
+      unitPrice: v.unit_price ?? null,
+      notes: v.notes ?? null,
+      source: "manual",
+      createdBy: (await fetchCurrentUser())?.id ?? null,
+    },
+  });
+  await logAudit("asset_trade", assetKey, `Lançou movimentação manual em ${input.trade_date}`);
+}
+
+/**
+ * Remove um marco.
+ *
+ * Um marco detectado volta na próxima detecção — é derivado das carteiras, e a
+ * carteira não mudou. Serve para ajuste pontual, não para esconder o
+ * movimento; para isso, corrija a carteira.
+ */
+export async function deleteAssetTrade(id: string): Promise<void> {
+  await assertCapability("import_portfolio");
+  const tradeId = parseOrThrow(zUuid, id, "Movimentação");
+  const t = await prisma.assetTrade.findUnique({ where: { id: tradeId }, select: { assetKey: true, tradeDate: true, source: true } });
+  await prisma.assetTrade.delete({ where: { id: tradeId } });
+  await logAudit("asset_trade", t?.assetKey ?? tradeId, `Removeu a movimentação de ${isoDate(t?.tradeDate) ?? "—"} (${t?.source ?? "—"})`);
+}

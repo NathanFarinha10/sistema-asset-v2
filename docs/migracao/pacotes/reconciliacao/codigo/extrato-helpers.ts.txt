@@ -1,0 +1,217 @@
+/**
+ * Regras puras do histórico de movimentações. Sem banco: é o que os testes cobrem.
+ *
+ * O extrato é deduzido, e cada dedução tem um limite que a tela declara:
+ * - **compra e venda** saem das negociações detectadas; o valor é quantidade ×
+ *   PU de aquisição quando informado, senão × PU da carteira do dia (estimado);
+ * - **pagamento e recebimento** são provisões do XML que existiam na véspera e
+ *   foram baixadas — pagas, recebidas ou estornadas, o arquivo não distingue;
+ * - **aplicação e resgate** são a variação da quantidade de cotas × cota do dia,
+ *   com as mesmas exclusões da captação (grupamento, troca de origem);
+ * - **amortização e rendimento** são os eventos de cota já registrados.
+ */
+
+import { eventosDeCota } from "@/lib/carteiras-helpers";
+import {
+  LANCAMENTO_TIPOS,
+  type DiaDeCarteira,
+  type EventoCotaDoDia,
+  type Extrato,
+  type ExtratoDia,
+  type Lancamento,
+  type LancamentoTipo,
+  type NegociacaoDoDia,
+  type ProvisaoDoDia,
+} from "@/lib/extrato-types";
+
+const qtd = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 6 });
+const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 8 });
+const dataBr = (iso: string) => iso.split("-").reverse().join("/");
+
+/** Mesma provisão em dois dias: mesmo código, mesmo sentido, mesmo vencimento. */
+export const chaveDeProvisao = (p: Pick<ProvisaoDoDia, "code" | "credeb" | "date">) =>
+  `${p.code ?? ""}|${p.credeb ?? ""}|${p.date ?? ""}`;
+
+/**
+ * As provisões da véspera que não estão mais no dia — as baixadas.
+ *
+ * Linhas de mesma chave se casam pela proximidade do valor: a taxa
+ * provisionada cresce todo dia (R$ 11.541 → R$ 12.503), e o que importa é qual
+ * linha sumiu, não se o valor mudou. Linha que continua no dia, mesmo com outro
+ * valor, é a mesma provisão acumulando — não é pagamento.
+ */
+export function provisoesBaixadas(antes: ProvisaoDoDia[], depois: ProvisaoDoDia[]): ProvisaoDoDia[] {
+  const restantes = new Map<string, ProvisaoDoDia[]>();
+  for (const p of antes) {
+    const k = chaveDeProvisao(p);
+    restantes.set(k, [...(restantes.get(k) ?? []), p]);
+  }
+  for (const p of depois) {
+    const lista = restantes.get(chaveDeProvisao(p));
+    if (!lista?.length) continue;
+    let melhor = 0;
+    for (let i = 1; i < lista.length; i++) {
+      if (Math.abs(lista[i].value - p.value) < Math.abs(lista[melhor].value - p.value)) melhor = i;
+    }
+    lista.splice(melhor, 1);
+  }
+  return [...restantes.values()].flat().filter((p) => Math.abs(p.value) > 0.005);
+}
+
+/**
+ * Aplicações e resgates de cotistas entre carteiras seguidas da mesma classe.
+ * Grupamento e troca de origem (memória ↔ XML) não são fluxo — as fontes contam
+ * cotas diferente; variação abaixo de um milionésimo é arredondamento.
+ */
+export function fluxoDeCotistas(dias: DiaDeCarteira[]): { date: string; quantidade: number; cota: number; valor: number }[] {
+  const serie = [...dias].filter((d) => d.quota_quantity != null).sort((a, b) => a.date.localeCompare(b.date));
+  const eventos = new Set(eventosDeCota(serie).map((e) => e.date));
+  const out: { date: string; quantidade: number; cota: number; valor: number }[] = [];
+  for (let i = 1; i < serie.length; i++) {
+    const antes = serie[i - 1];
+    const depois = serie[i];
+    if (antes.origin !== depois.origin || eventos.has(depois.date)) continue;
+    const qa = antes.quota_quantity as number;
+    const delta = (depois.quota_quantity as number) - qa;
+    if (Math.abs(delta) <= Math.abs(qa) * 1e-6) continue;
+    const cota = depois.quota_value != null && depois.quota_value > 0 ? depois.quota_value : antes.quota_value;
+    if (cota == null || cota <= 0) continue;
+    out.push({ date: depois.date, quantidade: delta, cota, valor: delta * cota });
+  }
+  return out;
+}
+
+const ORDEM_NO_DIA: Record<LancamentoTipo, number> = {
+  aplicacao_cotista: 0,
+  resgate_cotista: 1,
+  amortizacao_cotista: 2,
+  rendimento_cotista: 3,
+  venda: 4,
+  compra: 5,
+  recebimento: 6,
+  pagamento: 7,
+};
+
+/**
+ * O extrato do período: lançamentos agrupados por dia, do mais recente para o
+ * mais antigo, com entradas e saídas de cada dia e o total por tipo.
+ *
+ * `dias` deve trazer a carteira imediatamente anterior a `de`, para o primeiro
+ * dia do período ter com o que comparar.
+ */
+export function montarExtrato(input: {
+  fund_cnpj: string;
+  class_key: string;
+  de: string;
+  ate: string;
+  dias: DiaDeCarteira[];
+  negociacoes: NegociacaoDoDia[];
+  eventos: EventoCotaDoDia[];
+  rotuloProvisao: (code: string | null, credeb: "C" | "D" | null) => string;
+}): Extrato {
+  const { de, ate } = input;
+  const dentro = (d: string) => d >= de && d <= ate;
+  const lancamentos: Lancamento[] = [];
+
+  // Negociações
+  for (const n of input.negociacoes) {
+    if (!dentro(n.date) || n.quantity_delta === 0) continue;
+    const pu = n.unit_price ?? n.unit_price_ref;
+    const compra = n.quantity_delta > 0;
+    lancamentos.push({
+      id: `neg-${n.id}`,
+      date: n.date,
+      tipo: compra ? "compra" : "venda",
+      descricao: n.asset_label,
+      detalhe: `${compra ? "+" : "−"}${qtd.format(Math.abs(n.quantity_delta))}${pu != null ? ` × ${brl.format(pu)}` : " · sem PU no dia"}`,
+      valor: pu != null ? -n.quantity_delta * pu : null,
+      estimado: n.unit_price == null,
+      fonte: "negociacao",
+    });
+  }
+
+  // Provisões baixadas — só entre carteiras que trazem provisão (a memória não traz)
+  const ordenados = [...input.dias].sort((a, b) => a.date.localeCompare(b.date));
+  let diasSemProvisao = 0;
+  for (let i = 0; i < ordenados.length; i++) {
+    const dia = ordenados[i];
+    if (!dentro(dia.date)) continue;
+    if (dia.origin === "memoria") diasSemProvisao += 1;
+    const antes = ordenados[i - 1];
+    if (!antes || antes.origin === "memoria" || dia.origin === "memoria") continue;
+    provisoesBaixadas(antes.provisoes, dia.provisoes).forEach((p, j) => {
+      const pagar = p.credeb !== "C";
+      lancamentos.push({
+        id: `prov-${dia.date}-${chaveDeProvisao(p)}-${j}`,
+        date: dia.date,
+        tipo: pagar ? "pagamento" : "recebimento",
+        descricao: input.rotuloProvisao(p.code, p.credeb),
+        detalhe: `provisão baixada${p.date ? ` · vencimento ${dataBr(p.date)}` : ""}`,
+        valor: pagar ? -Math.abs(p.value) : Math.abs(p.value),
+        estimado: false,
+        fonte: "provisao",
+      });
+    });
+  }
+
+  // Cotistas
+  for (const f of fluxoDeCotistas(input.dias)) {
+    if (!dentro(f.date)) continue;
+    const aplicacao = f.quantidade > 0;
+    lancamentos.push({
+      id: `cot-${f.date}`,
+      date: f.date,
+      tipo: aplicacao ? "aplicacao_cotista" : "resgate_cotista",
+      descricao: aplicacao ? "Emissão de cotas" : "Resgate de cotas",
+      detalhe: `${aplicacao ? "+" : "−"}${qtd.format(Math.abs(f.quantidade))} cotas × ${brl.format(f.cota)}`,
+      valor: f.valor,
+      estimado: true,
+      fonte: "cotas",
+    });
+  }
+
+  // Eventos de cota registrados
+  for (const e of input.eventos) {
+    if (!dentro(e.date)) continue;
+    lancamentos.push({
+      id: `evt-${e.id}`,
+      date: e.date,
+      tipo: e.kind === "amortizacao" ? "amortizacao_cotista" : "rendimento_cotista",
+      descricao: e.kind === "amortizacao" ? "Amortização de cotas" : "Distribuição de rendimentos",
+      detalhe: "evento de cota registrado",
+      valor: -Math.abs(e.amount),
+      estimado: false,
+      fonte: "evento_cota",
+    });
+  }
+
+  const porDia = new Map<string, Lancamento[]>();
+  for (const l of lancamentos) porDia.set(l.date, [...(porDia.get(l.date) ?? []), l]);
+  const dias: ExtratoDia[] = [...porDia.entries()]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([date, ls]) => {
+      const ordenadas = ls.sort((a, b) => ORDEM_NO_DIA[a.tipo] - ORDEM_NO_DIA[b.tipo] || a.descricao.localeCompare(b.descricao, "pt-BR"));
+      return {
+        date,
+        lancamentos: ordenadas,
+        entradas: ordenadas.reduce((s, l) => s + Math.max(0, l.valor ?? 0), 0),
+        saidas: ordenadas.reduce((s, l) => s + Math.min(0, l.valor ?? 0), 0),
+      };
+    });
+
+  const totais = Object.fromEntries(LANCAMENTO_TIPOS.map((t) => [t, 0])) as Record<LancamentoTipo, number>;
+  for (const l of lancamentos) totais[l.tipo] += l.valor ?? 0;
+
+  const datas = ordenados.map((d) => d.date);
+  return {
+    fund_cnpj: input.fund_cnpj,
+    class_key: input.class_key,
+    de,
+    ate,
+    dias,
+    totais,
+    dias_sem_provisao: diasSemProvisao,
+    primeira_data: datas[0] ?? null,
+    ultima_data: datas[datas.length - 1] ?? null,
+  };
+}

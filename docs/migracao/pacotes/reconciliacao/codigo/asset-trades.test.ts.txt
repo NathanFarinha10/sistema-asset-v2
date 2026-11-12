@@ -1,0 +1,224 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { detectarMovimentacoes, resumirNegociacoes, unificarIdentidades, type PosicaoDiaria, type MovimentacaoRow } from "@/lib/asset-trades-helpers";
+
+describe("mesmo ativo com duas identidades (DAMA, agosto/2026)", () => {
+  // RECD11 alterna entre o ISIN real e o CNPJ do emissor; o FII HIGH MEZ vem
+  // sempre pelo CNPJ do emissor e nunca troca.
+  const RECD = "BRRECDCTF004";
+  const RECD_EMISSOR = "53260548000137";
+  const MEZ = "41778415000178";
+  // As duas chaves por CNPJ vêm de ISIN de preenchimento sem código: são fracas.
+  const dia = (date: string, recdKey: string, recd: number, mez = 19875.76) => ({
+    date,
+    itens: [
+      // O preenchimento traz o RECD11 a 6,69; o ISIN real, a 6,50 — 3% de diferença.
+      { key: recdKey, quantity: recd, unit_price: recdKey === RECD_EMISSOR ? 6.69 : 6.5, fraca: recdKey === RECD_EMISSOR },
+      { key: MEZ, quantity: mez, unit_price: 101.8, fraca: true },
+    ],
+  });
+  const agosto = [
+    dia("2026-08-06", RECD_EMISSOR, 280470),
+    dia("2026-08-07", RECD, 280470),
+    dia("2026-08-11", RECD, 280470),
+    dia("2026-08-12", RECD_EMISSOR, 280470),
+    dia("2026-08-14", RECD_EMISSOR, 280470),
+    dia("2026-08-17", RECD, 275073),
+  ];
+
+  test("o CNPJ do emissor vira apelido do ISIN real; o FII HIGH MEZ fica como está", () => {
+    const alias = unificarIdentidades(agosto);
+    assert.deepEqual([...alias.entries()], [[RECD_EMISSOR, RECD]]);
+  });
+
+  test("unificado, sobra só a venda real de 5.397 cotas em 17/08", () => {
+    const alias = unificarIdentidades(agosto);
+    const serie = agosto.map((d) => ({
+      date: d.date,
+      quantity: d.itens.filter((i) => (alias.get(i.key) ?? i.key) === RECD).reduce((s, i) => s + (i.quantity ?? 0), 0),
+      unit_price: null,
+    }));
+    const m = detectarMovimentacoes(serie).filter((x) => x.tipo !== "entrada");
+    assert.deepEqual(m.map((x) => [x.date, x.quantity_delta]), [["2026-08-17", -5397]]);
+  });
+
+  test("mesmo CNPJ de fundo multiclasse com outro preço é outra classe: Senior V não vira Mezanino", () => {
+    // O preenchimento do XML (PU 101,8, a Senior V) e a HIGH FII MEZ da memória
+    // (PU 120,4) trocam de lugar com a mesma quantidade — por acaso.
+    const alias = unificarIdentidades([
+      { date: "2026-07-31", itens: [{ key: "BR0E33CTF067", quantity: 19875.76, unit_price: 120.4 }] },
+      { date: "2026-08-03", itens: [{ key: "41778415000178", quantity: 19875.76, unit_price: 101.8, fraca: true }] },
+    ]);
+    assert.equal(alias.size, 0);
+  });
+
+  test("troca de origem (memória ↔ XML) não é prova: fica com a emenda", () => {
+    const alias = unificarIdentidades([
+      { date: "2026-07-31", origin: "memoria", itens: [{ key: "BR0E33CTF067", quantity: 100, unit_price: 120 }] },
+      { date: "2026-08-03", origin: "xml", itens: [{ key: "41778415000178", quantity: 100, unit_price: 120, fraca: true }] },
+    ]);
+    assert.equal(alias.size, 0);
+  });
+
+  test("sem PU de um lado da troca não há prova: não se unifica", () => {
+    const alias = unificarIdentidades([
+      { date: "2026-01-01", itens: [{ key: "11111111000111", quantity: 100, fraca: true }] },
+      { date: "2026-01-02", itens: [{ key: "BRAAAACTF001", quantity: 100, unit_price: 10 }] },
+    ]);
+    assert.equal(alias.size, 0);
+  });
+
+  test("entre dois ISINs reais a troca é negócio: rolagem de opção não vira o mesmo ativo (Xeque-Mate)", () => {
+    const alias = unificarIdentidades([
+      { date: "2026-01-01", itens: [{ key: "BRBOVA9K0QF1", quantity: 500, unit_price: 2 }] },
+      { date: "2026-01-02", itens: [{ key: "BRBOVA9K0XG5", quantity: 500, unit_price: 2 }] },
+      { date: "2026-01-03", itens: [{ key: "BRSMTOACNOR3", quantity: 500, unit_price: 2 }] },
+    ]);
+    assert.equal(alias.size, 0);
+  });
+
+  test("identidade fraca com chave que não é ISIN (código de CRI) não se unifica", () => {
+    const alias = unificarIdentidades([
+      { date: "2026-01-01", itens: [{ key: "32402502000135", quantity: 10, unit_price: 1000, fraca: true }] },
+      { date: "2026-01-02", itens: [{ key: "24H01163551", quantity: 10, unit_price: 1000 }] },
+    ]);
+    assert.equal(alias.size, 0);
+  });
+
+  test("chaves que dividem um dia nunca se unificam, mesmo com quantidade e preço iguais", () => {
+    const alias = unificarIdentidades([
+      { date: "2026-01-01", itens: [{ key: "11111111000111", quantity: 100, unit_price: 10, fraca: true }, { key: "BRAAAACTF001", quantity: 50, unit_price: 10 }] },
+      { date: "2026-01-02", itens: [{ key: "BRAAAACTF001", quantity: 100, unit_price: 10 }] },
+    ]);
+    assert.equal(alias.size, 0);
+  });
+
+  test("troca com quantidade diferente é venda e compra, não troca de nome", () => {
+    const alias = unificarIdentidades([
+      { date: "2026-01-01", itens: [{ key: "11111111000111", quantity: 100, unit_price: 10, fraca: true }] },
+      { date: "2026-01-02", itens: [{ key: "BRAAAACTF001", quantity: 90, unit_price: 10 }] },
+    ]);
+    assert.equal(alias.size, 0);
+  });
+
+  test("par ambíguo não se unifica: a fraca que casaria com dois ISINs fica sozinha", () => {
+    const alias = unificarIdentidades([
+      { date: "2026-01-01", itens: [{ key: "11111111000111", quantity: 100, unit_price: 10, fraca: true }] },
+      { date: "2026-01-02", itens: [{ key: "BRAAAACTF001", quantity: 100, unit_price: 10 }] },
+      { date: "2026-01-03", itens: [{ key: "11111111000111", quantity: 100, unit_price: 10, fraca: true }] },
+      { date: "2026-01-04", itens: [{ key: "BRBBBBCTF002", quantity: 100, unit_price: 10 }] },
+    ]);
+    assert.equal(alias.size, 0);
+  });
+});
+
+const perto = (a: number, b: number, tol = 1e-6) =>
+  assert.ok(Math.abs(a - b) <= tol, `esperado ~${b}, veio ${a}`);
+
+const dia = (date: string, quantity: number | null, unit_price: number | null = 10): PosicaoDiaria => ({ date, quantity, unit_price });
+
+describe("detecção de movimentações", () => {
+  test("posição estável só gera a entrada inicial", () => {
+    const m = detectarMovimentacoes([dia("2026-01-02", 100), dia("2026-01-05", 100), dia("2026-01-06", 100)]);
+    assert.deepEqual(m.map((x) => x.tipo), ["entrada"], "dia parado não é negociação");
+  });
+
+  test("primeira aparição é entrada pela posição inteira", () => {
+    const m = detectarMovimentacoes([dia("2026-01-02", 100)]);
+    assert.equal(m.length, 1);
+    assert.equal(m[0].tipo, "entrada");
+    perto(m[0].quantity_delta, 100);
+    perto(m[0].quantity_after, 100);
+  });
+
+  test("aumento e redução saem com o sinal certo", () => {
+    const m = detectarMovimentacoes([dia("2026-01-02", 100), dia("2026-01-05", 150), dia("2026-01-06", 120)]);
+    assert.deepEqual(m.map((x) => x.tipo), ["entrada", "aumento", "reducao"]);
+    perto(m[1].quantity_delta, 50);
+    perto(m[2].quantity_delta, -30);
+    perto(m[2].quantity_after, 120);
+  });
+
+  test("sumir da carteira é saída total", () => {
+    const m = detectarMovimentacoes([dia("2026-01-02", 100), dia("2026-01-05", null, null)]);
+    assert.equal(m.length, 2);
+    assert.equal(m[1].tipo, "saida");
+    perto(m[1].quantity_delta, -100);
+    perto(m[1].quantity_after, 0);
+  });
+
+  test("na saída total o PU de referência é o do último dia com posição", () => {
+    const m = detectarMovimentacoes([dia("2026-01-02", 100, 12.5), dia("2026-01-05", null, null)]);
+    perto(m[1].unit_price_ref!, 12.5, 1e-9);
+  });
+
+  test("ativo que volta depois de sair conta como nova entrada", () => {
+    const m = detectarMovimentacoes([dia("2026-01-02", 100), dia("2026-01-05", null, null), dia("2026-01-06", 80)]);
+    assert.deepEqual(m.map((x) => x.tipo), ["entrada", "saida", "entrada"]);
+    perto(m[2].quantity_delta, 80);
+  });
+
+  test("ordena por data, não pela ordem de entrada", () => {
+    const m = detectarMovimentacoes([dia("2026-01-06", 120), dia("2026-01-02", 100)]);
+    assert.deepEqual(m.map((x) => x.date), ["2026-01-02", "2026-01-06"]);
+    perto(m[1].quantity_delta, 20);
+  });
+
+  test("ruído de ponto flutuante não vira negociação", () => {
+    const m = detectarMovimentacoes([dia("2026-01-02", 100), dia("2026-01-05", 100 + 1e-12)]);
+    assert.deepEqual(m.map((x) => x.tipo), ["entrada"], "diferença de 1e-12 em quantidade é arredondamento, não trade");
+  });
+
+  test("série vazia não quebra", () => assert.deepEqual(detectarMovimentacoes([]), []));
+
+  test("zerar a posição sem sumir também é saída", () => {
+    const m = detectarMovimentacoes([dia("2026-01-02", 100), dia("2026-01-05", 0)]);
+    assert.equal(m[1].tipo, "saida");
+    perto(m[1].quantity_delta, -100);
+  });
+});
+
+describe("resumo do histórico", () => {
+  const row = (over: Partial<MovimentacaoRow> & { id: string; quantity_delta: number }): MovimentacaoRow => ({
+    fund_cnpj: "1", fund_name: "F", class_key: "C", asset_key: "A", asset_label: null,
+    trade_date: "2026-01-02", quantity_after: 0, unit_price: null, unit_price_ref: null,
+    notes: null, source: "detectado",
+    ...over,
+  });
+
+  test("conta entradas e saídas e soma a quantidade líquida", () => {
+    const r = resumirNegociacoes([
+      row({ id: "1", quantity_delta: 100 }),
+      row({ id: "2", quantity_delta: 50 }),
+      row({ id: "3", quantity_delta: -30 }),
+    ]);
+    assert.equal(r.entradas, 2);
+    assert.equal(r.saidas, 1);
+    perto(r.quantidade_liquida, 120);
+  });
+
+  test("o custo só considera movimento com PU informado", () => {
+    const r = resumirNegociacoes([
+      row({ id: "1", quantity_delta: 100, unit_price: 10 }),
+      row({ id: "2", quantity_delta: 50, unit_price: null, unit_price_ref: 99 }),
+    ]);
+    // O PU de referência do XML NÃO entra: daria um custo com cara de apurado.
+    perto(r.custo_informado, 1000);
+    assert.equal(r.sem_pu, 1);
+  });
+
+  test("saída com PU reduz o custo acumulado", () => {
+    const r = resumirNegociacoes([
+      row({ id: "1", quantity_delta: 100, unit_price: 10 }),
+      row({ id: "2", quantity_delta: -40, unit_price: 12 }),
+    ]);
+    perto(r.custo_informado, 1000 - 480);
+  });
+
+  test("histórico vazio devolve zeros", () => {
+    const r = resumirNegociacoes([]);
+    assert.equal(r.total, 0);
+    perto(r.quantidade_liquida, 0);
+    perto(r.custo_informado, 0);
+  });
+});

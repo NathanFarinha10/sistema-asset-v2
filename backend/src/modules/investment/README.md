@@ -154,3 +154,16 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
   - `assets`, `GET /investment/assets/desks`: a exposição própria por mesa.
   - `closing`, `GET /investment/closing/day`: o fechamento por classe já vista
     (`utils/closing.ts`), a cota oficial contra a gerencial e as liquidações do livro na data.
+
+- `reconciliation`: Operação › Backoffice › Reconciliação (`/investment/reconciliation`; pacote
+  `docs/migracao/pacotes/reconciliacao.md`). Os motores são funções puras, versão `1.0.0`, com
+  a política de tolerâncias gravada em cada execução:
+  - `utils/reconcile.ts`: o livro (a cota gerencial do dia, já gravada) contra a carteira do
+    administrador, por instrumento e com os lotes somados: posição, preço, caixa, a receber, a
+    pagar, cotas, PL e cota;
+  - `utils/investigate.ts`: a carteira do administrador de um dia contra a anterior que
+    existe, com o efeito de quantidade e o de preço, o saldo das provisões por código, a ponte
+    do PL e as sugestões de causa. Sugestão não é lançamento;
+  - a quebra tem causa, histórico e pendência na fila do backoffice; fecha sozinha quando some
+    e, para aceitar a diferença, pede aprovação (`justificativa_de_quebra`);
+  - o arquivo que não fecha consigo mesmo é uma quebra só por classe.

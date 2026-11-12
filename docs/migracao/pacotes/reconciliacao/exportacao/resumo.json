@@ -1,0 +1,62 @@
+{
+  "gerado_em": "2026-11-11T19:42:38.812Z",
+  "fundo_da_janela": "53866872000101",
+  "janela": {
+    "de": "2026-07-31",
+    "ate": "2026-09-24"
+  },
+  "linhas": {
+    "portfolio_snapshots": 11923,
+    "portfolio_positions": 116448,
+    "portfolio_provisions": 6391,
+    "asset_trades": 5303,
+    "position_overrides": 4,
+    "position_override_history": 5,
+    "fund_quota_events": 87,
+    "esteira_vinculos": 0,
+    "trade_operations": 1
+  },
+  "carteiras_nao_conciliadas": 59,
+  "nao_conciliadas_por_fundo": [
+    {
+      "fundo": "FII HIGH SUB",
+      "origem": "xml",
+      "carteiras": 20,
+      "de": "2026-05-04",
+      "ate": "2026-08-27"
+    },
+    {
+      "fundo": "FII HGI ATIV",
+      "origem": "xml",
+      "carteiras": 19,
+      "de": "2026-06-01",
+      "ate": "2026-06-26"
+    },
+    {
+      "fundo": "XEQUE-MATE FIMM",
+      "origem": "xml",
+      "carteiras": 19,
+      "de": "2025-08-12",
+      "ate": "2025-11-24"
+    },
+    {
+      "fundo": "FII HIGH SUB",
+      "origem": "memoria",
+      "carteiras": 1,
+      "de": "2022-11-04",
+      "ate": "2022-11-04"
+    }
+  ],
+  "carteiras_validadas": 2,
+  "carteiras_manuais": 0,
+  "correcoes_de_posicao": 4,
+  "correcoes_sincronizadas": 1,
+  "negociacoes_detectadas": 5303,
+  "negociacoes_manuais_ou_complementadas": 0,
+  "deteccao_na_troca_de_origem": 5,
+  "deteccao_no_comeco_da_serie": 96,
+  "deteccao_ida_e_volta": 194,
+  "pares_fundo_chave_com_lotes": 7,
+  "dias_exportados": 39,
+  "ultima_data_do_sistema": "2026-09-28"
+}

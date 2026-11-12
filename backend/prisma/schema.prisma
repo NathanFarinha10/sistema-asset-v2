@@ -314,25 +314,27 @@ model Fund {
   createdBy String?  @map("created_by")
   createdAt DateTime @default(now()) @map("created_at")
 
-  versions         FundVersion[]
-  identifiers      FundIdentifier[]
-  classes          FundClass[]
-  issuerOf         IssuerVersion[]
-  adminPositions   AdminPosition[]
-  queueItems       QueueItem[]
-  ledgerEntries    LedgerEntry[]
-  ledgerCutoffs    LedgerCutoff[]
-  ledgerValues     LedgerValuation[]
-  deskAssignments  DeskFundAssignment[]
-  classifications  FundClassification[]
-  deskOverrides    DeskPositionOverride[]
-  tradeOperations  TradeOperation[]
-  approvalLimits   TradeApprovalLimit[]
-  committeeMinutes CommitteeMinute[]
-  obligationSeries ObligationSeries[]
-  fundDocuments    FundDocument[]
-  serviceRequests  ServiceRequest[]
-  personRoles      PersonRole[]
+  versions             FundVersion[]
+  identifiers          FundIdentifier[]
+  classes              FundClass[]
+  issuerOf             IssuerVersion[]
+  adminPositions       AdminPosition[]
+  queueItems           QueueItem[]
+  ledgerEntries        LedgerEntry[]
+  ledgerCutoffs        LedgerCutoff[]
+  ledgerValues         LedgerValuation[]
+  deskAssignments      DeskFundAssignment[]
+  classifications      FundClassification[]
+  deskOverrides        DeskPositionOverride[]
+  tradeOperations      TradeOperation[]
+  approvalLimits       TradeApprovalLimit[]
+  committeeMinutes     CommitteeMinute[]
+  obligationSeries     ObligationSeries[]
+  fundDocuments        FundDocument[]
+  serviceRequests      ServiceRequest[]
+  personRoles          PersonRole[]
+  reconciliationRuns   ReconciliationRun[]
+  reconciliationBreaks ReconciliationBreak[]
 
   @@map("funds")
 }
@@ -419,17 +421,19 @@ model FundClass {
   createdBy String?  @map("created_by")
   createdAt DateTime @default(now()) @map("created_at")
 
-  versions            FundClassVersion[]
-  identifiers         FundClassIdentifier[]
-  adminPositions      AdminPosition[]
-  ledgerEntries       LedgerEntry[]
-  ledgerCutoff        LedgerCutoff?
-  ledgerValues        LedgerValuation[]
-  deskAssignments     DeskFundAssignment[]
-  fundClassifications FundClassification[]
-  tradeOperations     TradeOperation[]
-  obligationSeries    ObligationSeries[]
-  fundDocuments       FundDocument[]
+  versions             FundClassVersion[]
+  identifiers          FundClassIdentifier[]
+  adminPositions       AdminPosition[]
+  ledgerEntries        LedgerEntry[]
+  ledgerCutoff         LedgerCutoff?
+  ledgerValues         LedgerValuation[]
+  deskAssignments      DeskFundAssignment[]
+  fundClassifications  FundClassification[]
+  tradeOperations      TradeOperation[]
+  obligationSeries     ObligationSeries[]
+  fundDocuments        FundDocument[]
+  reconciliationRuns   ReconciliationRun[]
+  reconciliationBreaks ReconciliationBreak[]
 
   @@unique([fundId, legacyKey])
   @@map("fund_classes")
@@ -2006,4 +2010,99 @@ model PersonDocument {
 
   @@index([personId])
   @@map("person_documents")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// investment · reconciliação (Backoffice › Reconciliação; pacote reconciliacao). O livro da
+// gestora contra a carteira do administrador, no mesmo dia. A execução é gravada (ADR 0008), a
+// quebra tem causa, dono e histórico, e nenhuma operação nasce daqui (regra de dado 1).
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Uma execução da reconciliação de uma classe num dia: o que foi comparado, com que política e
+/// o resultado.
+model ReconciliationRun {
+  id              String    @id @default(uuid())
+  fundId          String    @map("fund_id")
+  fund            Fund      @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  classId         String    @map("class_id")
+  fundClass       FundClass @relation(fields: [classId], references: [id], onDelete: Restrict)
+  date            DateTime  @db.Date
+  /// A carteira do administrador comparada e a avaliação do livro usada (cota gerencial).
+  adminPositionId String?   @map("admin_position_id")
+  valuationId     String?   @map("valuation_id")
+  methodVersion   String    @map("method_version")
+  /// As tolerâncias que valeram nesta execução.
+  policy          Json
+  /// Os totais dos dois lados e as quebras calculadas.
+  result          Json
+  breakCount      Int       @map("break_count")
+  runAt           DateTime  @default(now()) @map("run_at")
+  runBy           String?   @map("run_by")
+
+  @@index([classId, date, runAt])
+  @@map("reconciliation_runs")
+}
+
+/// Uma quebra: o que não bate entre o livro e o administrador, numa classe. Fica aberta do
+/// primeiro ao último dia em que apareceu; fecha quando some (resolvida) ou quando a diferença
+/// é aceita com aprovação (justificada). Não se apaga.
+model ReconciliationBreak {
+  id                  String    @id @default(uuid())
+  fundId              String    @map("fund_id")
+  fund                Fund      @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  classId             String    @map("class_id")
+  fundClass           FundClass @relation(fields: [classId], references: [id], onDelete: Restrict)
+  /// A identidade da quebra na classe: o tipo e, quando há, o instrumento.
+  key                 String
+  kind                String
+  instrumentId        String?   @map("instrument_id")
+  label               String
+  /// `quantidade`, `preco`, `valor` ou `cota`.
+  unit                String
+  book                Decimal?  @db.Decimal(30, 10)
+  administrator       Decimal?  @db.Decimal(30, 10)
+  difference          Decimal?  @db.Decimal(30, 10)
+  /// O tamanho da quebra em reais, quando dá para dizer.
+  financialImpact     Decimal?  @map("financial_impact") @db.Decimal(30, 10)
+  firstDate           DateTime  @map("first_date") @db.Date
+  lastDate            DateTime  @map("last_date") @db.Date
+  /// Em quantas carteiras apareceu (a quebra de arquivo conta as carteiras que não fecham).
+  occurrences         Int       @default(1)
+  /// `aberta`, `resolvida` ou `justificada`.
+  status              String    @default("aberta")
+  /// A causa apontada por uma pessoa (catálogo no código); nula enquanto ninguém disse.
+  cause               String?
+  causeNote           String?   @map("cause_note")
+  causeBy             String?   @map("cause_by")
+  /// A diferença que foi aceita: a mesma quebra com outro valor é quebra nova.
+  justifiedDifference Decimal?  @map("justified_difference") @db.Decimal(30, 10)
+  details             Json
+  lastRunId           String?   @map("last_run_id")
+  openedAt            DateTime  @default(now()) @map("opened_at")
+  closedAt            DateTime? @map("closed_at")
+  closedBy            String?   @map("closed_by")
+  closeNote           String?   @map("close_note")
+
+  events ReconciliationBreakEvent[]
+
+  @@index([classId, key, status])
+  @@index([status, lastDate])
+  @@index([fundId, status])
+  @@map("reconciliation_breaks")
+}
+
+/// O que aconteceu com a quebra: abriu, mudou de valor, ganhou causa, teve chamado ao
+/// administrador, foi justificada, resolvida ou reaberta.
+model ReconciliationBreakEvent {
+  id      String              @id @default(uuid())
+  breakId String              @map("break_id")
+  break   ReconciliationBreak @relation(fields: [breakId], references: [id], onDelete: Cascade)
+  kind    String
+  note    String?
+  data    Json?
+  actorId String?             @map("actor_id")
+  at      DateTime            @default(now())
+
+  @@index([breakId, at])
+  @@map("reconciliation_break_events")
 }

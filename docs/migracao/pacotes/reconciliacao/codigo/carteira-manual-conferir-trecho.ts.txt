@@ -1,0 +1,67 @@
+﻿// A conferência da carteira manual (§13). Não compila sozinho.
+
+// ---- lib/carteira-manual-helpers.ts, linhas 40-102
+/**
+ * PL implícito: ativos + a receber − a pagar.
+ *
+ * É a conta do XML (`patliq = valorativos + valorreceber − valorpagar`) e é o
+ * número sugerido quando o analista não digita o PL.
+ */
+export function patrimonioImplicito(positions: ManualPosition[], receber: number | null, pagar: number | null): number {
+  return totalAtivos(positions) + nz(receber) - nz(pagar);
+}
+
+const check = (
+  id: string,
+  label: string,
+  esperado: number,
+  informado: number,
+  severidade: ManualCheck["severidade"],
+  nota: string,
+): ManualCheck => {
+  // A diferença é arredondada em centavos antes de comparar: sem isso o próprio
+  // ponto flutuante gera 0,010000000237 e a tolerância de um centavo nunca é
+  // atingida justamente no caso para o qual ela existe.
+  const diferenca = Math.round((informado - esperado) * 100) / 100;
+  return { id, label, esperado, informado, diferenca, ok: Math.abs(diferenca) <= TOLERANCIA, severidade, nota };
+};
+
+/**
+ * Conferência da carteira digitada.
+ *
+ * `cota × quantidade = PL` é **alerta**, não erro: fundo com classes, cota de
+ * fechamento ainda não divulgada e arredondamento do administrador fazem essa
+ * conta não fechar no centavo em carteira legítima. Travar o salvamento nela
+ * impediria o analista de registrar o que ele tem.
+ */
+export function conferir(
+  positions: ManualPosition[],
+  netWorth: number | null,
+  receber: number | null,
+  pagar: number | null,
+  quotaValue: number | null,
+  quotaQuantity: number | null,
+): ManualSummary {
+  const total_ativos = totalAtivos(positions);
+  const implicito = patrimonioImplicito(positions, receber, pagar);
+  const pl = netWorth != null ? netWorth : implicito;
+
+  const checks: ManualCheck[] = [
+    check("pl", "PL × (ativos + a receber − a pagar)", implicito, pl, "erro", "O patrimônio tem de fechar com a soma da carteira."),
+  ];
+
+  if (quotaValue != null && quotaQuantity != null && quotaValue > 0 && quotaQuantity > 0) {
+    checks.push(
+      check("cota", "Cota × quantidade de cotas", quotaValue * quotaQuantity, pl, "alerta", "Diferença pequena é comum; grande indica cota ou quantidade errada."),
+    );
+  }
+
+  return {
+    total_ativos,
+    net_worth: pl,
+    checks,
+    conciliada: checks.filter((c) => c.severidade === "erro").every((c) => c.ok),
+    posicoes: positions.length,
+  };
+}
+

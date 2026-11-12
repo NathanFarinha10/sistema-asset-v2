@@ -1,0 +1,158 @@
+﻿// classificarMovimentos: a conferência da carteira contra a esteira (pacote esteira-operacoes tem o módulo inteiro). Não compila sozinho.
+
+// ---- lib/esteira-helpers.ts, linhas 186-339
+// ----------------------------- a carteira -----------------------------
+
+export interface MovimentoCarteira {
+  fund_cnpj: string;
+  fund_name: string;
+  class_key: string;
+  asset_key: string;
+  asset_label: string;
+  trade_date: string;
+  quantity_delta: number;
+  unit_price: number | null;
+}
+
+export interface OperacaoParaCasar {
+  id: string;
+  fund_cnpj: string;
+  side: Lado;
+  description: string;
+  issuer: string | null;
+  asset_key: string | null;
+  status: StatusOperacao;
+  /** Data (AAAA-MM-DD) da aprovação; null enquanto não aprovada. */
+  aprovada_em: string | null;
+}
+
+export interface VinculoMovimento {
+  fund_cnpj: string;
+  class_key: string;
+  asset_key: string;
+  trade_date: string;
+  operation_id: string | null;
+  excecao: Excecao | null;
+  justificativa: string | null;
+}
+
+export const chaveDoMovimento = (m: { fund_cnpj: string; class_key: string; asset_key: string; trade_date: string }) =>
+  `${m.fund_cnpj}|${m.class_key}|${m.asset_key}|${m.trade_date}`;
+
+const MIN_SEMELHANCA = 0.34;
+const dias = (de: string, ate: string) => Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 86_400_000);
+
+/** Compromissada é zeragem de caixa por definição. */
+const ehCompromissada = (label: string) => /compromissada/i.test(label);
+
+/**
+ * Cada movimentação da carteira, a partir do início do controle no fundo, com a
+ * situação dela na esteira:
+ *
+ * - **isenta_caixa**: ativo de gestão de caixa do fundo, ou compromissada;
+ * - **vinculada** / **excecao**: alguém já decidiu (vínculo gravado);
+ * - **casada**: sugestão — mesma direção, ativo igual ou nome parecido, numa
+ *   operação aprovada até 60 dias antes;
+ * - **antes_da_aprovacao**: a operação que casa só foi aprovada depois do negócio,
+ *   ou ainda não foi;
+ * - **fora_da_esteira**: nenhuma operação casa.
+ *
+ * Vínculo a uma operação aprovada depois da data também é "antes da aprovação":
+ * vincular explica o negócio, não apaga a ordem trocada.
+ */
+export function classificarMovimentos(
+  movimentos: MovimentoCarteira[],
+  operacoes: OperacaoParaCasar[],
+  vinculos: VinculoMovimento[],
+  config: Map<string, { inicio: string; ativos_caixa: string[] }>,
+  inicioPadrao: string,
+  rotuloOperacao: (id: string) => string,
+): MovimentoEsteira[] {
+  const porChave = new Map(vinculos.map((v) => [chaveDoMovimento(v), v]));
+  const opPorId = new Map(operacoes.map((o) => [o.id, o]));
+  const out: MovimentoEsteira[] = [];
+
+  for (const m of movimentos) {
+    const cfg = config.get(m.fund_cnpj);
+    if (m.trade_date < (cfg?.inicio ?? inicioPadrao) || m.quantity_delta === 0) continue;
+    const side: Lado = m.quantity_delta > 0 ? "compra" : "venda";
+    const base = {
+      fund_cnpj: m.fund_cnpj,
+      fund_name: m.fund_name,
+      class_key: m.class_key,
+      asset_key: m.asset_key,
+      asset_label: m.asset_label,
+      trade_date: m.trade_date,
+      quantity_delta: m.quantity_delta,
+      valor: m.unit_price != null ? Math.abs(m.quantity_delta) * m.unit_price : null,
+      side,
+      operation_id: null as string | null,
+      operation_label: null as string | null,
+      excecao: null as Excecao | null,
+      justificativa: null as string | null,
+    };
+
+    if (cfg?.ativos_caixa.includes(m.asset_key) || ehCompromissada(m.asset_label)) {
+      out.push({ ...base, situacao: "isenta_caixa", motivo: "Ativo de gestão de caixa do fundo." });
+      continue;
+    }
+
+    const v = porChave.get(chaveDoMovimento(m));
+    if (v?.excecao) {
+      out.push({ ...base, situacao: "excecao", excecao: v.excecao, justificativa: v.justificativa, motivo: "Exceção justificada." });
+      continue;
+    }
+    if (v?.operation_id) {
+      const op = opPorId.get(v.operation_id);
+      const antes = !op?.aprovada_em || op.aprovada_em > m.trade_date;
+      out.push({
+        ...base,
+        operation_id: v.operation_id,
+        operation_label: rotuloOperacao(v.operation_id),
+        situacao: antes ? "antes_da_aprovacao" : "vinculada",
+        motivo: antes
+          ? op?.aprovada_em ? `Vinculada a uma operação aprovada só em ${op.aprovada_em.split("-").reverse().join("/")}.` : "Vinculada a uma operação ainda não aprovada."
+          : "Vinculada à operação que a aprovou.",
+      });
+      continue;
+    }
+
+    // Sugestão automática: mesmo fundo e direção, ativo igual ou nome parecido.
+    const candidatas = operacoes
+      .filter((o) => o.fund_cnpj === m.fund_cnpj && o.side === side && o.status !== "cancelada" && o.status !== "reprovada")
+      .map((o) => ({
+        o,
+        score: o.asset_key && o.asset_key === m.asset_key
+          ? 1
+          : Math.max(similaridade(o.description, m.asset_label), similaridade(o.issuer, m.asset_label)),
+      }))
+      .filter((c) => c.score >= MIN_SEMELHANCA);
+
+    const naJanela = candidatas
+      .filter((c) => c.o.aprovada_em && c.o.aprovada_em <= m.trade_date && dias(c.o.aprovada_em, m.trade_date) <= JANELA_EXECUCAO_DIAS)
+      .sort((a, b) => b.score - a.score || b.o.aprovada_em!.localeCompare(a.o.aprovada_em!));
+    if (naJanela.length) {
+      const o = naJanela[0].o;
+      out.push({ ...base, operation_id: o.id, operation_label: rotuloOperacao(o.id), situacao: "casada", motivo: "Sugestão: confirme na conferência da operação." });
+      continue;
+    }
+    const semAprovacao = candidatas
+      .filter((c) => !c.o.aprovada_em || c.o.aprovada_em > m.trade_date)
+      .sort((a, b) => b.score - a.score)[0];
+    if (semAprovacao) {
+      const o = semAprovacao.o;
+      out.push({
+        ...base,
+        operation_id: o.id,
+        operation_label: rotuloOperacao(o.id),
+        situacao: "antes_da_aprovacao",
+        motivo: o.aprovada_em ? `A operação que casa só foi aprovada em ${o.aprovada_em.split("-").reverse().join("/")}.` : "A operação que casa ainda não foi aprovada.",
+      });
+      continue;
+    }
+    out.push({ ...base, situacao: "fora_da_esteira", motivo: "Nenhuma operação da esteira explica esta movimentação." });
+  }
+
+  return out.sort((a, b) => b.trade_date.localeCompare(a.trade_date) || a.fund_name.localeCompare(b.fund_name, "pt-BR"));
+}
+

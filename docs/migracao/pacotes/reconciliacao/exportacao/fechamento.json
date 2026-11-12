@@ -1,0 +1,401 @@
+[
+  {
+    "data": "2026-08-25",
+    "classes": 17,
+    "por_status": {
+      "ausente": 6,
+      "divergente": 1,
+      "a_validar": 10,
+      "validada": 0
+    },
+    "pendentes": 17,
+    "pl_recebido": 427049849.31,
+    "linhas": [
+      {
+        "fundo": "FII HIGH SENIOR I",
+        "classe": "BR0E33CTF000",
+        "status": "ausente",
+        "ultima": "2025-02-07",
+        "dias_sem": 564
+      },
+      {
+        "fundo": "FII HIGH SENIOR II",
+        "classe": "BR0E33CTF026",
+        "status": "ausente",
+        "ultima": "2025-02-07",
+        "dias_sem": 564
+      },
+      {
+        "fundo": "FII HIGH SENIOR III",
+        "classe": "BR0E33CTF034",
+        "status": "ausente",
+        "ultima": "2025-02-07",
+        "dias_sem": 564
+      },
+      {
+        "fundo": "FII HIGH SENIOR IV",
+        "classe": "BR0E33CTF042",
+        "status": "ausente",
+        "ultima": "2025-02-07",
+        "dias_sem": 564
+      },
+      {
+        "fundo": "FII HGI ATIV",
+        "classe": "BRHGICCTF009",
+        "status": "ausente",
+        "ultima": "2026-07-03",
+        "dias_sem": 53
+      },
+      {
+        "fundo": "FIDC HIGH",
+        "classe": "BR0000000000",
+        "status": "ausente",
+        "ultima": "2026-07-08",
+        "dias_sem": 48
+      },
+      {
+        "fundo": "FII HIGH SUB",
+        "classe": "BR0E33CTF018",
+        "status": "divergente",
+        "ultima": "2026-08-25",
+        "dias_sem": 0
+      },
+      {
+        "fundo": "B2C WAREHOUSE FIM",
+        "classe": "BR0AGFCTF001",
+        "status": "a_validar",
+        "ultima": "2026-08-25",
+        "dias_sem": 0
+      },
+      {
+        "fundo": "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+        "classe": "BRDAMACTF007",
+        "status": "a_validar",
+        "ultima": "2026-08-25",
+        "dias_sem": 0
+      },
+      {
+        "fundo": "FIDC HIGH",
+        "classe": "BR0SKGCTF003",
+        "status": "a_validar",
+        "ultima": "2026-08-25",
+        "dias_sem": 0
+      },
+      {
+        "fundo": "FII BTOWERS",
+        "classe": "BRBTWRCTF004",
+        "status": "a_validar",
+        "ultima": "2026-08-25",
+        "dias_sem": 0
+      },
+      {
+        "fundo": "FII HIGH MZ",
+        "classe": "BR0E33CTF067",
+        "status": "a_validar",
+        "ultima": "2026-08-25",
+        "dias_sem": 0
+      },
+      {
+        "fundo": "FII HIGH SENIOR V",
+        "classe": "MEMORIA-SENIOR-V",
+        "status": "a_validar",
+        "ultima": "2026-08-25",
+        "dias_sem": 0
+      },
+      {
+        "fundo": "HIGH FUNDO DE INVESTIMENTO AGRO - FIAGRO - IMOBILIÁRIO",
+        "classe": "BRHGAGCTF007",
+        "status": "a_validar",
+        "ultima": "2026-08-25",
+        "dias_sem": 0
+      },
+      {
+        "fundo": "HIGH MULTIESTRATÉGIA FIF",
+        "classe": "",
+        "status": "a_validar",
+        "ultima": "2026-08-25",
+        "dias_sem": 0
+      },
+      {
+        "fundo": "Real Estate Related FIDC",
+        "classe": "BR0P5JCTF002",
+        "status": "a_validar",
+        "ultima": "2026-08-25",
+        "dias_sem": 0
+      },
+      {
+        "fundo": "XEQUE-MATE FIMM",
+        "classe": "BR0AB2CTF003",
+        "status": "a_validar",
+        "ultima": "2026-08-25",
+        "dias_sem": 0
+      }
+    ]
+  },
+  {
+    "data": "2026-09-24",
+    "classes": 17,
+    "por_status": {
+      "ausente": 11,
+      "divergente": 0,
+      "a_validar": 6,
+      "validada": 0
+    },
+    "pendentes": 17,
+    "pl_recebido": 187117921.64,
+    "linhas": [
+      {
+        "fundo": "FII HIGH SENIOR I",
+        "classe": "BR0E33CTF000",
+        "status": "ausente",
+        "ultima": "2025-02-07",
+        "dias_sem": 594
+      },
+      {
+        "fundo": "FII HIGH SENIOR II",
+        "classe": "BR0E33CTF026",
+        "status": "ausente",
+        "ultima": "2025-02-07",
+        "dias_sem": 594
+      },
+      {
+        "fundo": "FII HIGH SENIOR III",
+        "classe": "BR0E33CTF034",
+        "status": "ausente",
+        "ultima": "2025-02-07",
+        "dias_sem": 594
+      },
+      {
+        "fundo": "FII HIGH SENIOR IV",
+        "classe": "BR0E33CTF042",
+        "status": "ausente",
+        "ultima": "2025-02-07",
+        "dias_sem": 594
+      },
+      {
+        "fundo": "FII HGI ATIV",
+        "classe": "BRHGICCTF009",
+        "status": "ausente",
+        "ultima": "2026-07-03",
+        "dias_sem": 83
+      },
+      {
+        "fundo": "FIDC HIGH",
+        "classe": "BR0000000000",
+        "status": "ausente",
+        "ultima": "2026-07-08",
+        "dias_sem": 78
+      },
+      {
+        "fundo": "HIGH FUNDO DE INVESTIMENTO AGRO - FIAGRO - IMOBILIÁRIO",
+        "classe": "BRHGAGCTF007",
+        "status": "ausente",
+        "ultima": "2026-09-03",
+        "dias_sem": 21
+      },
+      {
+        "fundo": "FII HIGH MZ",
+        "classe": "BR0E33CTF067",
+        "status": "ausente",
+        "ultima": "2026-09-23",
+        "dias_sem": 1
+      },
+      {
+        "fundo": "FII HIGH SENIOR V",
+        "classe": "MEMORIA-SENIOR-V",
+        "status": "ausente",
+        "ultima": "2026-09-23",
+        "dias_sem": 1
+      },
+      {
+        "fundo": "FII HIGH SUB",
+        "classe": "BR0E33CTF018",
+        "status": "ausente",
+        "ultima": "2026-09-23",
+        "dias_sem": 1
+      },
+      {
+        "fundo": "HIGH MULTIESTRATÉGIA FIF",
+        "classe": "",
+        "status": "ausente",
+        "ultima": "2026-09-23",
+        "dias_sem": 1
+      },
+      {
+        "fundo": "B2C WAREHOUSE FIM",
+        "classe": "BR0AGFCTF001",
+        "status": "a_validar",
+        "ultima": "2026-09-24",
+        "dias_sem": 0
+      },
+      {
+        "fundo": "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+        "classe": "BRDAMACTF007",
+        "status": "a_validar",
+        "ultima": "2026-09-24",
+        "dias_sem": 0
+      },
+      {
+        "fundo": "FIDC HIGH",
+        "classe": "BR0SKGCTF003",
+        "status": "a_validar",
+        "ultima": "2026-09-24",
+        "dias_sem": 0
+      },
+      {
+        "fundo": "FII BTOWERS",
+        "classe": "BRBTWRCTF004",
+        "status": "a_validar",
+        "ultima": "2026-09-24",
+        "dias_sem": 0
+      },
+      {
+        "fundo": "Real Estate Related FIDC",
+        "classe": "BR0P5JCTF002",
+        "status": "a_validar",
+        "ultima": "2026-09-24",
+        "dias_sem": 0
+      },
+      {
+        "fundo": "XEQUE-MATE FIMM",
+        "classe": "BR0AB2CTF003",
+        "status": "a_validar",
+        "ultima": "2026-09-24",
+        "dias_sem": 0
+      }
+    ]
+  },
+  {
+    "data": "2026-09-28",
+    "classes": 17,
+    "por_status": {
+      "ausente": 16,
+      "divergente": 0,
+      "a_validar": 1,
+      "validada": 0
+    },
+    "pendentes": 17,
+    "pl_recebido": 11773351.5,
+    "linhas": [
+      {
+        "fundo": "FII HIGH SENIOR I",
+        "classe": "BR0E33CTF000",
+        "status": "ausente",
+        "ultima": "2025-02-07",
+        "dias_sem": 598
+      },
+      {
+        "fundo": "FII HIGH SENIOR II",
+        "classe": "BR0E33CTF026",
+        "status": "ausente",
+        "ultima": "2025-02-07",
+        "dias_sem": 598
+      },
+      {
+        "fundo": "FII HIGH SENIOR III",
+        "classe": "BR0E33CTF034",
+        "status": "ausente",
+        "ultima": "2025-02-07",
+        "dias_sem": 598
+      },
+      {
+        "fundo": "FII HIGH SENIOR IV",
+        "classe": "BR0E33CTF042",
+        "status": "ausente",
+        "ultima": "2025-02-07",
+        "dias_sem": 598
+      },
+      {
+        "fundo": "FII HGI ATIV",
+        "classe": "BRHGICCTF009",
+        "status": "ausente",
+        "ultima": "2026-07-03",
+        "dias_sem": 87
+      },
+      {
+        "fundo": "FIDC HIGH",
+        "classe": "BR0000000000",
+        "status": "ausente",
+        "ultima": "2026-07-08",
+        "dias_sem": 82
+      },
+      {
+        "fundo": "HIGH FUNDO DE INVESTIMENTO AGRO - FIAGRO - IMOBILIÁRIO",
+        "classe": "BRHGAGCTF007",
+        "status": "ausente",
+        "ultima": "2026-09-03",
+        "dias_sem": 25
+      },
+      {
+        "fundo": "FII HIGH MZ",
+        "classe": "BR0E33CTF067",
+        "status": "ausente",
+        "ultima": "2026-09-23",
+        "dias_sem": 5
+      },
+      {
+        "fundo": "FII HIGH SENIOR V",
+        "classe": "MEMORIA-SENIOR-V",
+        "status": "ausente",
+        "ultima": "2026-09-23",
+        "dias_sem": 5
+      },
+      {
+        "fundo": "FII HIGH SUB",
+        "classe": "BR0E33CTF018",
+        "status": "ausente",
+        "ultima": "2026-09-23",
+        "dias_sem": 5
+      },
+      {
+        "fundo": "HIGH MULTIESTRATÉGIA FIF",
+        "classe": "",
+        "status": "ausente",
+        "ultima": "2026-09-23",
+        "dias_sem": 5
+      },
+      {
+        "fundo": "B2C WAREHOUSE FIM",
+        "classe": "BR0AGFCTF001",
+        "status": "ausente",
+        "ultima": "2026-09-24",
+        "dias_sem": 4
+      },
+      {
+        "fundo": "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+        "classe": "BRDAMACTF007",
+        "status": "ausente",
+        "ultima": "2026-09-24",
+        "dias_sem": 4
+      },
+      {
+        "fundo": "FII BTOWERS",
+        "classe": "BRBTWRCTF004",
+        "status": "ausente",
+        "ultima": "2026-09-24",
+        "dias_sem": 4
+      },
+      {
+        "fundo": "FIDC HIGH",
+        "classe": "BR0SKGCTF003",
+        "status": "ausente",
+        "ultima": "2026-09-25",
+        "dias_sem": 3
+      },
+      {
+        "fundo": "Real Estate Related FIDC",
+        "classe": "BR0P5JCTF002",
+        "status": "ausente",
+        "ultima": "2026-09-25",
+        "dias_sem": 3
+      },
+      {
+        "fundo": "XEQUE-MATE FIMM",
+        "classe": "BR0AB2CTF003",
+        "status": "a_validar",
+        "ultima": "2026-09-28",
+        "dias_sem": 0
+      }
+    ]
+  }
+]

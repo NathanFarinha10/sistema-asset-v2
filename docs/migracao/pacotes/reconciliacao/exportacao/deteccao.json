@@ -1,0 +1,402 @@
+{
+  "detectadas": 5303,
+  "na_troca_de_origem": {
+    "total": 5,
+    "por_fundo": [
+      {
+        "fundo": "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+        "n": 4
+      },
+      {
+        "fundo": "FII HIGH SUB",
+        "n": 1
+      }
+    ],
+    "dias_de_troca": 16
+  },
+  "no_comeco_da_serie": {
+    "total": 96,
+    "por_fundo": [
+      {
+        "fundo": "XEQUE-MATE FIMM",
+        "n": 43
+      },
+      {
+        "fundo": "FIDC HIGH",
+        "n": 25
+      },
+      {
+        "fundo": "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+        "n": 20
+      },
+      {
+        "fundo": "HIGH MULTIESTRATÉGIA FIF",
+        "n": 5
+      },
+      {
+        "fundo": "FII BTOWERS",
+        "n": 2
+      },
+      {
+        "fundo": "B2C WAREHOUSE FIM",
+        "n": 1
+      }
+    ],
+    "observacao": "a primeira carteira vira 'entrada' pela posição inteira"
+  },
+  "ida_e_volta_em_ate_5_carteiras": {
+    "total": 194,
+    "exemplos": [
+      {
+        "fundo": "HIGH MULTIESTRATÉGIA FIF",
+        "ativo": "HGIC11",
+        "ida": "2021-09-30",
+        "volta": "2021-10-01",
+        "quantidade": 1
+      },
+      {
+        "fundo": "FII HGI ATIV",
+        "ativo": "TGAR11 (2)",
+        "ida": "2021-05-31",
+        "volta": "2021-06-01",
+        "quantidade": 311
+      },
+      {
+        "fundo": "FII HGI ATIV",
+        "ativo": "KNIP11",
+        "ida": "2021-05-31",
+        "volta": "2021-06-01",
+        "quantidade": 3100
+      },
+      {
+        "fundo": "FII HGI ATIV",
+        "ativo": "MXRF11",
+        "ida": "2021-05-31",
+        "volta": "2021-06-08",
+        "quantidade": 19000
+      },
+      {
+        "fundo": "FII HGI ATIV",
+        "ativo": "CRI 21F0930064",
+        "ida": "2022-11-07",
+        "volta": "2022-11-14",
+        "quantidade": 1850
+      },
+      {
+        "fundo": "FII HGI ATIV",
+        "ativo": "Compromissadas",
+        "ida": "2021-12-10",
+        "volta": "2021-12-13",
+        "quantidade": -1
+      },
+      {
+        "fundo": "FII HGI ATIV",
+        "ativo": "Compromissadas",
+        "ida": "2022-12-01",
+        "volta": "2022-12-02",
+        "quantidade": -1
+      },
+      {
+        "fundo": "FII HGI ATIV",
+        "ativo": "Compromissadas",
+        "ida": "2023-01-23",
+        "volta": "2023-01-24",
+        "quantidade": -1
+      },
+      {
+        "fundo": "HIGH MULTIESTRATÉGIA FIF",
+        "ativo": "Operação Compromissada",
+        "ida": "2022-10-25",
+        "volta": "2022-10-31",
+        "quantidade": -1
+      },
+      {
+        "fundo": "HIGH MULTIESTRATÉGIA FIF",
+        "ativo": "Operação Compromissada",
+        "ida": "2022-11-18",
+        "volta": "2022-11-21",
+        "quantidade": -1
+      },
+      {
+        "fundo": "HIGH MULTIESTRATÉGIA FIF",
+        "ativo": "Operação Compromissada",
+        "ida": "2022-11-21",
+        "volta": "2022-11-24",
+        "quantidade": 1
+      },
+      {
+        "fundo": "HIGH MULTIESTRATÉGIA FIF",
+        "ativo": "Operação Compromissada",
+        "ida": "2023-06-26",
+        "volta": "2023-06-27",
+        "quantidade": -1
+      },
+      {
+        "fundo": "HIGH MULTIESTRATÉGIA FIF",
+        "ativo": "Operação Compromissada",
+        "ida": "2024-04-08",
+        "volta": "2024-04-09",
+        "quantidade": -1
+      },
+      {
+        "fundo": "HIGH MULTIESTRATÉGIA FIF",
+        "ativo": "Operação Compromissada",
+        "ida": "2024-04-30",
+        "volta": "2024-05-03",
+        "quantidade": -1
+      },
+      {
+        "fundo": "HIGH MULTIESTRATÉGIA FIF",
+        "ativo": "Operação Compromissada",
+        "ida": "2024-07-10",
+        "volta": "2024-07-12",
+        "quantidade": -1
+      },
+      {
+        "fundo": "HIGH MULTIESTRATÉGIA FIF",
+        "ativo": "Operação Compromissada",
+        "ida": "2024-07-12",
+        "volta": "2024-07-15",
+        "quantidade": 1
+      },
+      {
+        "fundo": "HIGH MULTIESTRATÉGIA FIF",
+        "ativo": "Operação Compromissada",
+        "ida": "2024-07-15",
+        "volta": "2024-07-16",
+        "quantidade": -1
+      },
+      {
+        "fundo": "HIGH MULTIESTRATÉGIA FIF",
+        "ativo": "Operação Compromissada",
+        "ida": "2024-08-07",
+        "volta": "2024-08-09",
+        "quantidade": -1
+      },
+      {
+        "fundo": "HIGH MULTIESTRATÉGIA FIF",
+        "ativo": "Operação Compromissada",
+        "ida": "2024-08-09",
+        "volta": "2024-08-13",
+        "quantidade": 1
+      },
+      {
+        "fundo": "HIGH MULTIESTRATÉGIA FIF",
+        "ativo": "WARREN CASH CLASH",
+        "ida": "2022-08-16",
+        "volta": "2022-08-19",
+        "quantidade": 1170889.64077817
+      },
+      {
+        "fundo": "HIGH MULTIESTRATÉGIA FIF",
+        "ativo": "WARREN CASH CLASH",
+        "ida": "2022-10-11",
+        "volta": "2022-10-18",
+        "quantidade": 44041.38628965
+      },
+      {
+        "fundo": "HIGH MULTIESTRATÉGIA FIF",
+        "ativo": "WARREN CASH CLASH",
+        "ida": "2024-02-27",
+        "volta": "2024-02-28",
+        "quantidade": 2047.56133591
+      },
+      {
+        "fundo": "B2C WAREHOUSE FIM",
+        "ativo": "Operação Compromissada",
+        "ida": "2023-10-10",
+        "volta": "2023-10-16",
+        "quantidade": -1
+      },
+      {
+        "fundo": "B2C WAREHOUSE FIM",
+        "ativo": "Operação Compromissada",
+        "ida": "2025-04-22",
+        "volta": "2025-04-23",
+        "quantidade": 1
+      },
+      {
+        "fundo": "FII HGI ATIV",
+        "ativo": "CRI 22D0059915",
+        "ida": "2023-03-30",
+        "volta": "2023-03-31",
+        "quantidade": -7119
+      },
+      {
+        "fundo": "HIGH MULTIESTRATÉGIA FIF",
+        "ativo": "HGAG11",
+        "ida": "2022-10-31",
+        "volta": "2022-11-03",
+        "quantidade": 5388
+      },
+      {
+        "fundo": "HIGH FUNDO DE INVESTIMENTO AGRO - FIAGRO - IMOBILIÁRIO",
+        "ativo": "Operações Compromissadas",
+        "ida": "2023-05-08",
+        "volta": "2023-05-09",
+        "quantidade": -1
+      },
+      {
+        "fundo": "HIGH FUNDO DE INVESTIMENTO AGRO - FIAGRO - IMOBILIÁRIO",
+        "ativo": "Operações Compromissadas",
+        "ida": "2026-03-06",
+        "volta": "2026-03-11",
+        "quantidade": -1
+      },
+      {
+        "fundo": "HIGH FUNDO DE INVESTIMENTO AGRO - FIAGRO - IMOBILIÁRIO",
+        "ativo": "Operações Compromissadas",
+        "ida": "2026-03-11",
+        "volta": "2026-03-12",
+        "quantidade": 1
+      },
+      {
+        "fundo": "FII HGI ATIV",
+        "ativo": "CRI 22G0893940",
+        "ida": "2025-03-25",
+        "volta": "2025-03-28",
+        "quantidade": -4700
+      },
+      {
+        "fundo": "B2C WAREHOUSE FIM",
+        "ativo": "WARREN CASH CLASH",
+        "ida": "2023-03-23",
+        "volta": "2023-03-27",
+        "quantidade": 4068710.08413769
+      },
+      {
+        "fundo": "B2C WAREHOUSE FIM",
+        "ativo": "WARREN CASH CLASH",
+        "ida": "2023-05-09",
+        "volta": "2023-05-10",
+        "quantidade": 7767670.0040638
+      },
+      {
+        "fundo": "FII HGI ATIV",
+        "ativo": "HGAG11",
+        "ida": "2022-10-31",
+        "volta": "2022-11-03",
+        "quantidade": -5388
+      },
+      {
+        "fundo": "FII HIGH SUB",
+        "ativo": "OPERAÇÃO COMPROMISSADA",
+        "ida": "2024-02-07",
+        "volta": "2024-02-08",
+        "quantidade": -1
+      },
+      {
+        "fundo": "FII HIGH SUB",
+        "ativo": "OPERAÇÃO COMPROMISSADA",
+        "ida": "2024-02-08",
+        "volta": "2024-02-15",
+        "quantidade": 1
+      },
+      {
+        "fundo": "FII HIGH SUB",
+        "ativo": "OPERAÇÃO COMPROMISSADA",
+        "ida": "2024-03-07",
+        "volta": "2024-03-11",
+        "quantidade": -1
+      },
+      {
+        "fundo": "FII HIGH SUB",
+        "ativo": "OPERAÇÃO COMPROMISSADA",
+        "ida": "2024-03-11",
+        "volta": "2024-03-15",
+        "quantidade": 1
+      },
+      {
+        "fundo": "FII HIGH SUB",
+        "ativo": "OPERAÇÃO COMPROMISSADA",
+        "ida": "2024-03-28",
+        "volta": "2024-04-05",
+        "quantidade": 1
+      },
+      {
+        "fundo": "FII HIGH SUB",
+        "ativo": "OPERAÇÃO COMPROMISSADA",
+        "ida": "2024-06-17",
+        "volta": "2024-06-24",
+        "quantidade": -1
+      },
+      {
+        "fundo": "FII HIGH SUB",
+        "ativo": "OPERAÇÃO COMPROMISSADA",
+        "ida": "2024-06-24",
+        "volta": "2024-06-28",
+        "quantidade": 1
+      }
+    ]
+  },
+  "lacunas_de_mais_de_7_dias": {
+    "total": 0,
+    "exemplos": []
+  },
+  "lotes_com_a_mesma_chave": [
+    {
+      "fundo": "XEQUE-MATE FIMM",
+      "origem": "xml",
+      "chave": "BRSTNCLF1RH3",
+      "carteiras": 321,
+      "de": "2025-06-23",
+      "ate": "2026-09-28",
+      "linhas_no_dia": 2
+    },
+    {
+      "fundo": "XEQUE-MATE FIMM",
+      "origem": "xml",
+      "chave": "BRBOVACTF003",
+      "carteiras": 300,
+      "de": "2025-06-23",
+      "ate": "2026-09-28",
+      "linhas_no_dia": 13
+    },
+    {
+      "fundo": "XEQUE-MATE FIMM",
+      "origem": "xml",
+      "chave": "BRIVVBCTF001",
+      "carteiras": 153,
+      "de": "2025-07-23",
+      "ate": "2026-03-02",
+      "linhas_no_dia": 4
+    },
+    {
+      "fundo": "XEQUE-MATE FIMM",
+      "origem": "xml",
+      "chave": "BRPETRACNPR6",
+      "carteiras": 137,
+      "de": "2026-03-13",
+      "ate": "2026-09-28",
+      "linhas_no_dia": 3
+    },
+    {
+      "fundo": "XEQUE-MATE FIMM",
+      "origem": "xml",
+      "chave": "BRVALEACNOR0",
+      "carteiras": 47,
+      "de": "2026-03-04",
+      "ate": "2026-05-12",
+      "linhas_no_dia": 2
+    },
+    {
+      "fundo": "FII HGI ATIV",
+      "origem": "xml",
+      "chave": "BRIMWLCRICW3",
+      "carteiras": 19,
+      "de": "2026-06-01",
+      "ate": "2026-06-26",
+      "linhas_no_dia": 2
+    },
+    {
+      "fundo": "FII HIGH MZ",
+      "origem": "xml",
+      "chave": "BR0E33CTF018",
+      "carteiras": 1,
+      "de": "2026-05-04",
+      "ate": "2026-05-04",
+      "linhas_no_dia": 87
+    }
+  ],
+  "lotes_total_de_pares_fundo_chave": 7
+}

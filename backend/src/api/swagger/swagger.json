@@ -14392,6 +14392,412 @@
           }
         }
       }
+    },
+    "/investment/reconciliation/overview": {
+      "get": {
+        "summary": "As classes e a situação de cada uma",
+        "description": "Para cada classe com carteira ou livro: desde quando o livro está aberto, a última carteira do administrador, a última execução e as quebras abertas, justificadas e resolvidas. Traz a versão do motor, as tolerâncias, o catálogo de causas e as métricas da tela.",
+        "tags": ["Operação › Reconciliação"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      }
+    },
+    "/investment/reconciliation/runs": {
+      "post": {
+        "summary": "Reconcilia o livro de uma classe com o administrador num dia",
+        "description": "Compara posição (por instrumento, com os lotes somados), preço, caixa, a receber, a pagar, cotas, PL e cota. A quebra nova abre com pendência na fila do backoffice; a que continua é atualizada; a que sumiu fecha como resolvida. A diferença já justificada, com o mesmo valor, não reabre. O livro é o da cota gerencial do dia: se ela não foi calculada, ou há lançamento depois dela, a rota recusa. Requer `reconciliar`.\n\n**Campos obrigatórios:** `classe_id`, `data`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Reconciliação"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Executada: `execucao_id`, `quebras`, `novas`, `mantidas`, `resolvidas`, `ja_justificadas`"
+          },
+          "400": {
+            "description": "Antes do corte do livro"
+          },
+          "404": {
+            "description": "Classe ou carteira do administrador não encontrada"
+          },
+          "409": {
+            "description": "Livro não aberto, cota gerencial não calculada ou desatualizada, ou arquivo que não fecha"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["classe_id", "data"],
+                "properties": {
+                  "classe_id": {
+                    "type": "string",
+                    "description": "A classe",
+                    "format": "uuid"
+                  },
+                  "data": {
+                    "type": "string",
+                    "description": "O dia (AAAA-MM-DD), no corte do livro ou depois"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/reconciliation/file-checks": {
+      "post": {
+        "summary": "Confere os arquivos que não fecham consigo mesmos",
+        "description": "As carteiras do administrador em que ativos + a receber − a pagar não dá o PL (ou a soma das linhas não dá os ativos) viram **uma quebra por classe**, com quantas carteiras, o período e a diferença refeita pelo cabeçalho. Requer `reconciliar`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Reconciliação"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`classes`, `carteiras`, `novas`, `mantidas`"
+          }
+        }
+      }
+    },
+    "/investment/reconciliation/investigation": {
+      "get": {
+        "summary": "A carteira do administrador de um dia contra a anterior que existe",
+        "description": "Ferramenta de investigação: linha a linha por instrumento (lotes somados), com o efeito de quantidade e o de preço; o saldo das provisões por código e sentido; a ponte do PL; a variação do PL que não é preço nem cotista; e sugestões de causa (\"parece venda\", \"troca de código\", \"giro de caixa\", \"valor fora do arquivo\"). Sugestão não é lançamento.",
+        "tags": ["Operação › Reconciliação"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Classe sem carteira, ou sem carteira nesse dia"
+          }
+        },
+        "parameters": [
+          {
+            "name": "classe_id",
+            "in": "query",
+            "description": "A classe",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "description": "O dia (AAAA-MM-DD); padrão: a carteira mais recente",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/investment/reconciliation/breaks": {
+      "get": {
+        "summary": "Lista as quebras",
+        "description": "Com o livro, o administrador, a diferença (administrador − livro), o tamanho em reais, desde quando, a causa apontada e se há pedido de justificativa aguardando aprovação.",
+        "tags": ["Operação › Reconciliação"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "situacao",
+            "in": "query",
+            "description": "Filtra pela situação",
+            "schema": {
+              "type": "string",
+              "enum": ["aberta", "resolvida", "justificada"]
+            }
+          },
+          {
+            "name": "classe_id",
+            "in": "query",
+            "description": "Filtra pela classe",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fundo_id",
+            "in": "query",
+            "description": "Filtra pelo fundo",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/investment/reconciliation/breaks/{id}": {
+      "get": {
+        "summary": "A quebra por inteiro",
+        "description": "Os dois lados, os detalhes (na quebra de arquivo, a conta e as carteiras), a causa, quem apontou e o histórico (abertura, mudança de valor, causa, chamado, pedido de justificativa, justificativa, resolução).",
+        "tags": ["Operação › Reconciliação"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Quebra não encontrada"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/investment/reconciliation/breaks/{id}/cause": {
+      "post": {
+        "summary": "Aponta a causa de uma quebra aberta",
+        "description": "A causa é dita por uma pessoa, nunca deduzida. A quebra continua aberta até sumir ou ser justificada. Requer `reconciliar`.\n\n**Campos obrigatórios:** `causa`.\n\n**Campos opcionais:** `observacao`.",
+        "tags": ["Operação › Reconciliação"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Registrada"
+          },
+          "404": {
+            "description": "Quebra não encontrada"
+          },
+          "409": {
+            "description": "Quebra já fechada"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["causa"],
+                "properties": {
+                  "causa": {
+                    "type": "string",
+                    "description": "Causa",
+                    "enum": [
+                      "boleta_faltando",
+                      "boleta_errada",
+                      "evento_nao_lancado",
+                      "liquidacao_em_transito",
+                      "provisao",
+                      "preco_do_administrador",
+                      "preco_da_casa",
+                      "cadastro",
+                      "troca_de_fonte",
+                      "desenho_do_arquivo",
+                      "erro_do_administrador",
+                      "arredondamento",
+                      "outra"
+                    ]
+                  },
+                  "observacao": {
+                    "type": "string",
+                    "description": "Observação"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/reconciliation/breaks/{id}/ticket": {
+      "post": {
+        "summary": "Registra um chamado ao administrador",
+        "description": "Só registra que o chamado foi aberto (protocolo e o que foi perguntado): o envio é fora da plataforma. Requer `reconciliar`.\n\n**Campos obrigatórios:** `texto`.\n\n**Campos opcionais:** `referencia`.",
+        "tags": ["Operação › Reconciliação"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Registrado"
+          },
+          "404": {
+            "description": "Quebra não encontrada"
+          },
+          "409": {
+            "description": "Quebra já fechada"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["texto"],
+                "properties": {
+                  "referencia": {
+                    "type": "string",
+                    "description": "Protocolo ou assunto"
+                  },
+                  "texto": {
+                    "type": "string",
+                    "description": "O que foi perguntado (mínimo 5 caracteres)"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/reconciliation/breaks/{id}/justify": {
+      "post": {
+        "summary": "Pede para aceitar a diferença",
+        "description": "Abre um pedido de aprovação (segundo olho): quem pede não aprova. Aprovado, a quebra fecha como justificada e não reabre enquanto a diferença for a mesma. Nenhum lançamento entra no livro. Requer `reconciliar`.\n\n**Campos obrigatórios:** `causa`, `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Reconciliação"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Pedido aberto: `pedido_id`"
+          },
+          "404": {
+            "description": "Quebra não encontrada"
+          },
+          "409": {
+            "description": "Quebra já fechada, ou já há pedido aberto"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["causa", "motivo"],
+                "properties": {
+                  "causa": {
+                    "type": "string",
+                    "description": "Causa",
+                    "enum": [
+                      "boleta_faltando",
+                      "boleta_errada",
+                      "evento_nao_lancado",
+                      "liquidacao_em_transito",
+                      "provisao",
+                      "preco_do_administrador",
+                      "preco_da_casa",
+                      "cadastro",
+                      "troca_de_fonte",
+                      "desenho_do_arquivo",
+                      "erro_do_administrador",
+                      "arredondamento",
+                      "outra"
+                    ]
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "description": "Por que a diferença é aceita (mínimo 10 caracteres)"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "tags": [
@@ -14466,6 +14872,10 @@
     {
       "name": "Cadastro › Pessoas",
       "description": "PF e PJ com papéis para a gestora (cotista, devedor, contraparte, prestador, contato), KYC e documentos. O CPF vai mascarado para quem não edita o cadastro. Nada se apaga."
+    },
+    {
+      "name": "Operação › Reconciliação",
+      "description": "O livro da gestora contra a carteira do administrador, no mesmo dia. O que não bate é quebra, com causa, dono e histórico; nenhuma operação nasce da diferença. Justificar pede a aprovação de outra pessoa."
     }
   ]
 }

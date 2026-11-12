@@ -1,0 +1,167 @@
+﻿// Onde o fechamento, a comparação D-1, a correção manual de posição e a conciliação da importação são montados. Não compila sozinho.
+
+// ---- lib/carteiras-actions.ts, linhas 140-207
+ * O universo são as classes já vistas alguma vez — é o que permite dizer
+ * "faltou". Um fundo que nunca teve carteira importada não tem como aparecer.
+ *
+ * Sem `date`, usa a data mais recente com carteira no sistema: em vez de mostrar
+ * um dia vazio quando ninguém importou hoje, mostra o último fechamento real.
+ */
+export async function fetchFechamento(date?: string): Promise<Fechamento> {
+  if (date) parseOrThrow(zIsoDate, date, "Fechamento");
+
+  const ultimo = await prisma.portfolioSnapshot.findFirst({
+    orderBy: { positionDate: "desc" },
+    select: { positionDate: true },
+  });
+  const ultimaDataSistema = isoDate(ultimo?.positionDate);
+  const alvo = date ?? ultimaDataSistema;
+
+  if (!alvo) {
+    return {
+      date: new Date().toISOString().slice(0, 10),
+      ultima_data_sistema: null,
+      linhas: [], total: 0,
+      por_status: { ausente: 0, divergente: 0, a_validar: 0, validada: 0 },
+      pendentes: 0, pl_recebido: 0,
+    };
+  }
+
+  // Só as colunas necessárias: a tabela tem 368 linhas e cresce todo dia.
+  const todos = await prisma.portfolioSnapshot.findMany({
+    orderBy: { positionDate: "desc" },
+    select: {
+      id: true, fundCnpj: true, fundName: true, classKey: true, positionDate: true,
+      netWorth: true, reconciled: true, validated: true,
+    },
+  });
+
+  const apelidos = await prisma.fundClassInfo.findMany({ select: { fundCnpj: true, classKey: true, apelido: true } });
+  const apelidoPor = new Map(apelidos.map((a) => [`${a.fundCnpj}|${a.classKey}`, a.apelido]));
+
+  const conhecidas = new Map<string, ClasseConhecida>();
+  const ultimaPorClasse = new Map<string, string>();
+  const doDia: CarteiraDoDia[] = [];
+
+  for (const s of todos) {
+    const k = `${s.fundCnpj}|${s.classKey}`;
+    const d = isoDate(s.positionDate) ?? "";
+
+    // `todos` vem ordenado da data mais recente: o primeiro que aparece é o
+    // nome e a data mais atuais daquela classe.
+    if (!conhecidas.has(k)) {
+      conhecidas.set(k, {
+        fund_cnpj: s.fundCnpj,
+        fund_name: s.fundName,
+        class_key: s.classKey,
+        class_label: apelidoPor.get(k) ?? null,
+      });
+      ultimaPorClasse.set(k, d);
+    }
+
+    if (d === alvo) {
+      doDia.push({
+        fund_cnpj: s.fundCnpj, class_key: s.classKey, snapshot_id: s.id,
+        net_worth: num(s.netWorth), reconciled: s.reconciled, validated: s.validated ?? false,
+      });
+    }
+  }
+
+  return montarFechamento(alvo, [...conhecidas.values()], doDia, ultimaPorClasse, ultimaDataSistema);
+}
+
+// ---- lib/carteiras-actions.ts, linhas 256-272
+export async function importPositionXml(input: { xml: string; sourceFile?: string | null }): Promise<ImportResult[]> {
+  await assertCapability("import_portfolio");
+  const parsedList = parseAnbimaPositions(input.xml);
+  const userId = await currentUserId();
+  const results: ImportResult[] = [];
+
+  for (const parsed of parsedList) {
+    const { header } = parsed;
+    if (!header.cnpj) throw new Error("XML sem CNPJ do fundo no header.");
+    if (!header.dtposicao) throw new Error("XML sem data de posição (dtposicao) válida.");
+
+    const classKey = header.isin ?? "";
+    const assets = normalizeAssets(parsed);
+    const validation = validatePosition(header, assets, parsed.provisoes);
+    const reconciled = validation.checks.filter((c) => c.severity === "error").every((c) => c.ok);
+    const positionDate = dateFromIso(header.dtposicao);
+
+
+// ---- lib/carteiras-actions.ts, linhas 2012-2045
+/**
+ * Aplica dados manuais por ativo às linhas de uma carteira: correção de taxa,
+ * PU e quantidade (guardando os originais e marcando `edited`) e o custo de
+ * aquisição cadastrado.
+ *
+ * O valor de mercado só muda quando a correção foi SINCRONIZADA — é o que
+ * `market_value` do override guarda. Enquanto não for, a carteira continua
+ * somando pelo arquivo do administrador e a conciliação segue de pé.
+ */
+async function applyPositionOverrides(cnpj: string, rows: PortfolioPositionRow[]): Promise<PortfolioPositionRow[]> {
+  const overrides = await fetchPositionOverrides(cnpj);
+  if (overrides.size === 0) return rows;
+  return rows.map((r) => {
+    const ov = overrides.get(r.asset_key);
+    if (!ov) return r;
+    const coupon = ov.coupon ?? r.coupon;
+    const pct_index = ov.pct_index ?? r.pct_index;
+    const unit_price = ov.unit_price ?? r.unit_price;
+    const quantity = ov.quantity ?? r.quantity;
+    const edited =
+      coupon !== r.coupon || pct_index !== r.pct_index || unit_price !== r.unit_price || quantity !== r.quantity;
+    return {
+      ...r,
+      coupon, pct_index, unit_price, quantity,
+      market_value: ov.market_value ?? r.market_value,
+      synced: ov.market_value != null,
+      edited,
+      original_values: edited
+        ? { coupon: r.coupon, pct_index: r.pct_index, unit_price: r.unit_price, quantity: r.quantity, market_value: r.market_value }
+        : null,
+      acquisition_cost: ov.acquisition_cost,
+    };
+  });
+}
+
+// ---- lib/carteiras-actions.ts, linhas 2097-2134
+/**
+ * Compara a carteira em exibição com a do dia útil imediatamente anterior.
+ *
+ * "Anterior" é a carteira anterior QUE EXISTE, não D-1 do calendário: entre
+ * uma sexta e a segunda seguinte não há nada no meio, e o analista não quer
+ * ver um dia vazio. A data comparada volta no retorno, para a tela dizer
+ * contra o que está comparando.
+ */
+export async function fetchComparacaoCarteira(
+  cnpj: string,
+  snapshotId?: string,
+  classKey?: string,
+): Promise<{ data_d0: string; data_d1: string | null; comparacao: ComparacaoCarteira }> {
+  parseOrThrow(zCnpj, cnpj, "Comparação de carteira");
+  const atual = await loadSnapshotWithPositions(cnpj, snapshotId, classKey);
+  const anterior = await prisma.portfolioSnapshot.findFirst({
+    where: { fundCnpj: cnpj, classKey: atual.classKey, positionDate: { lt: atual.positionDate } },
+    orderBy: { positionDate: "desc" },
+    include: { positions: true },
+  });
+
+  const paraComparar = (rows: PortfolioPositionRow[]) =>
+    rows.map((p) => ({
+      asset_key: p.asset_key,
+      description: p.common_name ?? p.description,
+      code: p.code, isin: p.isin,
+      quantity: p.quantity, unit_price: p.unit_price, market_value: p.market_value,
+    }));
+
+  const d0 = await applyPositionOverrides(cnpj, atual.positions.map(toPositionRow));
+  const d1 = anterior ? await applyPositionOverrides(cnpj, anterior.positions.map(toPositionRow)) : [];
+
+  return {
+    data_d0: isoDate(atual.positionDate) ?? "",
+    data_d1: anterior ? isoDate(anterior.positionDate) : null,
+    comparacao: compararCarteiras(paraComparar(d0), paraComparar(d1)),
+  };
+}
+

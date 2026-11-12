@@ -214,6 +214,43 @@ export const METRICS: Metric[] = [
       'A ANBIMA guarda só os últimos dias: o histórico começa na primeira coleta (09/11/2026).',
     ],
   },
+  {
+    id: 'quebras_abertas',
+    name: 'Quebras abertas',
+    definition:
+      'O que não bate entre o livro da gestora e a carteira do administrador, por classe.',
+    formula:
+      'Contagem das quebras em situação "aberta": posição, preço, caixa, a receber, a pagar, cotas, PL e cota fora da tolerância, mais a quebra de arquivo que não fecha consigo mesmo.',
+    unit: 'quantidade',
+    source:
+      'Livro de transações (cota gerencial do dia) e carteira do administrador (XML ANBIMA ou memória)',
+    owner: 'Operações',
+    engine: 'investment/reconciliation › reconcile 1.0.0',
+    seal: 'gerencial',
+    screens: ['Operação › Backoffice › Reconciliação'],
+    notes: [
+      'Não é o "conciliada" do sistema anterior, que só dizia que o arquivo fechava consigo mesmo.',
+      'A quebra justificada com aprovação não conta; com outro valor, é quebra nova.',
+    ],
+  },
+  {
+    id: 'pl_nao_explicado_por_preco',
+    name: 'Variação do PL não explicada por preço',
+    definition:
+      'Quanto o PL do administrador mudou entre duas carteiras sem ser marcação nem entrada ou saída de cotista.',
+    formula: 'ΔPL − efeito de preço das linhas − (Δ cotas × cota do dia).',
+    unit: 'BRL',
+    source: 'Duas carteiras do administrador da mesma classe (a do dia e a anterior que existe)',
+    owner: 'Operações',
+    engine: 'investment/reconciliation › investigate.bridge 1.0.0',
+    seal: 'gerencial',
+    screens: ['Operação › Backoffice › Reconciliação'],
+    notes: [
+      'Inclui despesa apropriada e a diferença entre preço de execução e de fechamento: é normal ser pequena.',
+      'Grande, aponta dinheiro fora do arquivo (DAMA, 19/08/2026: liquidação em trânsito).',
+      'É ferramenta de investigação: não cria lançamento.',
+    ],
+  },
 ];
 
 const BY_ID = new Map(METRICS.map((m) => [m.id, m]));

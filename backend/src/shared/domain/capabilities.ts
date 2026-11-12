@@ -92,6 +92,11 @@ export const CAPABILITIES = {
    * 10/11/2026: o backoffice é o dono). Unir e separar cadastros abrem pedido de aprovação.
    */
   editar_cadastro: ['Administrador', 'Operações', 'Controller'],
+  /**
+   * Reconciliar o livro com o administrador, apontar a causa de uma quebra, registrar chamado e
+   * pedir (ou aprovar) justificativa. Matriz proposta em 11/11/2026, a confirmar pelo usuário.
+   */
+  reconciliar: ['Administrador', 'Operações', 'Controller'],
 } as const satisfies Record<string, readonly RoleName[]>;
 
 export type Capability = keyof typeof CAPABILITIES;
@@ -116,6 +121,7 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   gerir_agenda: 'gerir a agenda do fundo',
   gerir_solicitacoes: 'triar e encerrar solicitações',
   editar_cadastro: 'editar o cadastro mestre',
+  reconciliar: 'reconciliar o livro com o administrador',
 };
 
 /** Algum dos papéis da pessoa tem a capacidade. */

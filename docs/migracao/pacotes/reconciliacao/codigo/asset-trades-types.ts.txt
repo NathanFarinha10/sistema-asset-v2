@@ -1,0 +1,20 @@
+import { z } from "zod";
+import { zNumOpt, zTextOpt } from "@/lib/validation";
+
+/** O que o operador complementa num marco de movimentação. */
+export interface TradeInput {
+  unit_price?: number | null;
+  notes?: string | null;
+}
+
+export const tradeInputSchema = z.object({
+  unit_price: zNumOpt,
+  notes: zTextOpt(300),
+});
+
+export const TRADE_TIPO_LABELS = {
+  entrada: "Entrada",
+  aumento: "Aumento",
+  reducao: "Redução",
+  saida: "Saída",
+} as const;

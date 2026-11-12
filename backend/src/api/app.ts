@@ -6,6 +6,10 @@ import { closingRouter } from '@modules/investment/closing/routes';
 import { fundOverviewRouter } from '@modules/investment/funds/routes';
 import { ingestionRouter } from '@modules/investment/ingestion/routes';
 import { ledgerRouter, reversalExecutor } from '@modules/investment/ledger/routes';
+import {
+  breakJustificationExecutor,
+  reconciliationRouter,
+} from '@modules/investment/reconciliation/routes';
 import { tradingRouter } from '@modules/investment/trading/routes';
 import { authRouter } from '@modules/management/auth/routes';
 import { metricsCatalogRouter } from '@modules/management/metrics-catalog/routes';
@@ -42,6 +46,7 @@ registerApprovalExecutor(mergeExecutor);
 registerApprovalExecutor(splitExecutor);
 registerApprovalExecutor(classKindExecutor);
 registerApprovalExecutor(quoteCorrectionExecutor);
+registerApprovalExecutor(breakJustificationExecutor);
 
 export const app = express();
 
@@ -85,6 +90,7 @@ app.use('/investment/funds', fundOverviewRouter);
 app.use('/investment/assets', assetRouter);
 app.use('/investment/trading', tradingRouter);
 app.use('/investment/closing', closingRouter);
+app.use('/investment/reconciliation', reconciliationRouter);
 app.use('/task/queues', queueRouter);
 app.use('/task/agenda', agendaRouter);
 app.use('/task/approvals', approvalRouter);

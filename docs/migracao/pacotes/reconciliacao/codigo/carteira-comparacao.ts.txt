@@ -1,0 +1,121 @@
+/**
+ * Comparação de uma carteira com a do dia imediatamente anterior.
+ *
+ * Serve para caçar gap e erro de alocação: ativo que sumiu sem ter sido
+ * vendido, quantidade que mudou sem movimentação, PU que saltou. Os dois lados
+ * entram numa lista só, casados pela chave estável do ativo, para nada passar
+ * despercebido por estar em apenas uma das carteiras.
+ *
+ * Módulo puro: quem carrega as duas carteiras é a action.
+ */
+
+export type MudancaAtivo = "entrou" | "saiu" | "alterado" | "igual";
+
+export interface PosicaoComparavel {
+  asset_key: string;
+  description: string;
+  code: string | null;
+  isin: string | null;
+  quantity: number | null;
+  unit_price: number | null;
+  market_value: number;
+}
+
+export interface LinhaComparacao {
+  asset_key: string;
+  description: string;
+  code: string | null;
+  isin: string | null;
+  mudanca: MudancaAtivo;
+  qtd_d0: number | null;
+  qtd_d1: number | null;
+  qtd_delta: number | null;
+  pu_d0: number | null;
+  pu_d1: number | null;
+  pu_delta_pct: number | null;
+  fin_d0: number;
+  fin_d1: number;
+  fin_delta: number;
+  fin_delta_pct: number | null;
+}
+
+export interface ComparacaoCarteira {
+  linhas: LinhaComparacao[];
+  entraram: number;
+  sairam: number;
+  alterados: number;
+  fin_total_d0: number;
+  fin_total_d1: number;
+  fin_delta: number;
+}
+
+/** Duas quantidades em ponto flutuante só diferem se diferirem de verdade. */
+const TOL = 1e-6;
+const difere = (a: number | null, b: number | null): boolean => {
+  if (a == null && b == null) return false;
+  if (a == null || b == null) return true;
+  return Math.abs(a - b) > TOL;
+};
+
+const variacao = (novo: number | null, velho: number | null): number | null =>
+  novo == null || velho == null || velho === 0 ? null : ((novo - velho) / Math.abs(velho)) * 100;
+
+/**
+ * Casa as duas carteiras pela chave do ativo.
+ *
+ * A ordenação põe primeiro o que mais chama atenção: quem entrou ou saiu, e
+ * depois o resto pelo tamanho da diferença financeira. Um ativo idêntico nas
+ * duas datas não é erro, mas continua na lista — some-lo esconderia o
+ * denominador de "quanto da carteira realmente mexeu".
+ */
+export function compararCarteiras(d0: PosicaoComparavel[], d1: PosicaoComparavel[]): ComparacaoCarteira {
+  const porChaveD1 = new Map(d1.map((p) => [p.asset_key, p]));
+  const chaves = [...new Set([...d0.map((p) => p.asset_key), ...d1.map((p) => p.asset_key)])];
+  const porChaveD0 = new Map(d0.map((p) => [p.asset_key, p]));
+
+  const linhas: LinhaComparacao[] = chaves.map((k) => {
+    const a = porChaveD0.get(k) ?? null;
+    const b = porChaveD1.get(k) ?? null;
+    const ref = a ?? b!; // uma das duas existe, senão a chave não estaria aqui
+
+    const fin_d0 = a?.market_value ?? 0;
+    const fin_d1 = b?.market_value ?? 0;
+    const mudanca: MudancaAtivo =
+      !b ? "entrou"
+      : !a ? "saiu"
+      : difere(a.quantity, b.quantity) || difere(a.unit_price, b.unit_price) || difere(fin_d0, fin_d1) ? "alterado"
+      : "igual";
+
+    return {
+      asset_key: k,
+      description: ref.description,
+      code: ref.code,
+      isin: ref.isin,
+      mudanca,
+      qtd_d0: a?.quantity ?? null,
+      qtd_d1: b?.quantity ?? null,
+      qtd_delta: a?.quantity != null && b?.quantity != null ? a.quantity - b.quantity : null,
+      pu_d0: a?.unit_price ?? null,
+      pu_d1: b?.unit_price ?? null,
+      pu_delta_pct: variacao(a?.unit_price ?? null, b?.unit_price ?? null),
+      fin_d0, fin_d1,
+      fin_delta: fin_d0 - fin_d1,
+      fin_delta_pct: b ? variacao(fin_d0, fin_d1) : null,
+    };
+  });
+
+  const peso = { entrou: 0, saiu: 1, alterado: 2, igual: 3 } as const;
+  linhas.sort((x, y) => peso[x.mudanca] - peso[y.mudanca] || Math.abs(y.fin_delta) - Math.abs(x.fin_delta));
+
+  const fin_total_d0 = d0.reduce((s, p) => s + p.market_value, 0);
+  const fin_total_d1 = d1.reduce((s, p) => s + p.market_value, 0);
+
+  return {
+    linhas,
+    entraram: linhas.filter((l) => l.mudanca === "entrou").length,
+    sairam: linhas.filter((l) => l.mudanca === "saiu").length,
+    alterados: linhas.filter((l) => l.mudanca === "alterado").length,
+    fin_total_d0, fin_total_d1,
+    fin_delta: fin_total_d0 - fin_total_d1,
+  };
+}

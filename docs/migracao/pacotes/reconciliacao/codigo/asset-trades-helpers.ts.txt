@@ -1,0 +1,258 @@
+/**
+ * Detecção de movimentações a partir das carteiras.
+ *
+ * O arquivo do administrador não traz negociação — traz posição. O movimento é
+ * inferido: se a quantidade de um ativo mudou de uma carteira para a seguinte,
+ * houve compra ou venda no meio. É aproximação honesta, e a única possível sem
+ * boleta; por isso o PU de aquisição de verdade fica a cargo do operador, e o
+ * PU do dia entra só como referência.
+ *
+ * Módulo puro. Quem lê as carteiras e grava é a action.
+ */
+
+export interface PosicaoDiaria {
+  date: string; // YYYY-MM-DD
+  quantity: number | null;
+  unit_price: number | null;
+  /** Origem da carteira do dia ("xml" | "manual" | "memoria"); só importa na emenda. */
+  origin?: string | null;
+}
+
+const daMemoria = (o: string | null | undefined) => o === "memoria";
+
+/**
+ * Descarta o que é troca de identidade, não negócio.
+ *
+ * Onde a série passa da memória de cálculo para o XML (ou volta), o mesmo ativo
+ * pode mudar de chave: a memória o identifica pelo nome do bloco, o XML pelo
+ * ISIN. Quando a emenda não conseguiu casar os dois, um ativo "some" no último
+ * dia da memória e outro "aparece" no primeiro do XML — lido como movimento,
+ * seria uma venda total e uma compra que não existiram. Nesse dia, só conta o
+ * movimento de quem está presente dos dois lados; aparecer ou sumir exatamente na
+ * troca de origem não é evidência de negócio.
+ */
+export function descartarMovimentosDeEmenda(dias: PosicaoDiaria[], movimentos: MovimentacaoDetectada[]): MovimentacaoDetectada[] {
+  const ordenado = [...dias].sort((a, b) => a.date.localeCompare(b.date));
+  const indice = new Map(ordenado.map((d, i) => [d.date, i]));
+  return movimentos.filter((m) => {
+    const i = indice.get(m.date);
+    if (i == null || i === 0) return true;
+    const antes = ordenado[i - 1];
+    const depois = ordenado[i];
+    if (daMemoria(antes.origin) === daMemoria(depois.origin)) return true;
+    if (antes.quantity == null || depois.quantity == null) return false;
+    // A memória e o XML arredondam a quantidade de cota de jeitos diferentes:
+    // 0,008 de 543 mil cotas na troca de origem é casa decimal, não negócio.
+    const escala = Math.max(Math.abs(antes.quantity), Math.abs(depois.quantity));
+    if (Math.abs(depois.quantity - antes.quantity) <= escala * TOLERANCIA_RELATIVA_EMENDA) return false;
+    // Unidade diferente, mesma posição: a memória do FII HIGH conta 76,0 milhões
+    // de quotas da HIGH Desenvolvimento a PU 1,78, e o XML 65,6 milhões a 2,06 —
+    // R$ 135.284.000 dos dois lados. Quantidade que muda com o valor parado não é negócio.
+    if (antes.unit_price != null && depois.unit_price != null) {
+      const va = antes.quantity * antes.unit_price;
+      const vd = depois.quantity * depois.unit_price;
+      const maior = Math.max(Math.abs(va), Math.abs(vd));
+      if (maior > 0 && Math.abs(vd - va) <= maior * TOLERANCIA_VALOR_EMENDA) return false;
+    }
+    return true;
+  });
+}
+
+/** Variação de quantidade que, na troca de origem, ainda é arredondamento. */
+const TOLERANCIA_RELATIVA_EMENDA = 1e-6;
+/** Variação de valor que, na troca de origem, ainda é a mesma posição. */
+const TOLERANCIA_VALOR_EMENDA = 1e-3;
+
+export interface MovimentacaoDetectada {
+  date: string;
+  /** Positivo = entrada, negativo = saída. */
+  quantity_delta: number;
+  /** Posição depois do movimento. */
+  quantity_after: number;
+  /** PU que a carteira do dia trazia. Na saída total é o do último dia com posição. */
+  unit_price_ref: number | null;
+  tipo: "entrada" | "aumento" | "reducao" | "saida";
+}
+
+/** Quantidades em ponto flutuante só diferem se diferirem de verdade. */
+const TOL = 1e-8;
+
+const pareceIsin = (k: string) => /^[A-Z]{2}[A-Z0-9]{9}\d$/.test(k);
+
+/**
+ * Duas chaves que são o mesmo ativo dentro de uma classe — o mapa de apelido
+ * para a chave que fica.
+ *
+ * O XML do administrador do DAMA traz o RECD11 ora pelo ISIN real
+ * (BRRECDCTF004), ora pelo ISIN de preenchimento com o CNPJ do emissor — e a
+ * chave do ativo cai no CNPJ. Sem unificar, cada troca vira uma venda total e
+ * uma compra que não existiram (280.470 cotas, R$ 1,8 mi, ida e volta).
+ *
+ * Só se unifica uma identidade **fraca** — a que veio de ISIN de preenchimento
+ * e sem código, de modo que a chave caiu no emissor — com uma de **ISIN real**.
+ * Entre ISINs reais a troca é negócio: no Xeque-Mate, a regra frouxa juntava a
+ * rolagem BOVAK156 → BOVAK146W2, uma opção com SMTO3 e a WDCN3 com a LVTC3.
+ * O par ainda tem de **nunca aparecer no mesmo dia** e **trocar de lugar com a
+ * quantidade idêntica** em algum par de dias seguidos — a quantidade de cota é
+ * a digital da posição, como na emenda memória × XML — **com o PU batendo**
+ * (até 10%) e ser único: chave que casaria com duas outras fica como está. A
+ * que fica é a de ISIN real.
+ *
+ * O PU entrou depois de um erro: o CNPJ do emissor do FII HIGH é o mesmo para as
+ * sete classes, e a linha de preenchimento do XML do DAMA (PU ~101,8, a Senior V)
+ * foi unificada com a HIGH FII MEZ da memória (PU ~120). Quantidade igual por
+ * acaso acontece; quantidade e preço iguais, não.
+ *
+ * E só vale troca entre **dois dias da mesma origem**: a passagem memória ↔ XML
+ * tem tratamento próprio (a emenda, AGENTS §20), e foi nela que a linha do FII
+ * HIGH — Mezanino num dia, Senior V no outro, sempre o mesmo CNPJ — casou.
+ */
+export function unificarIdentidades(
+  dias: {
+    date: string;
+    origin?: string | null;
+    itens: { key: string; quantity: number | null; unit_price?: number | null; fraca?: boolean }[];
+  }[],
+): Map<string, string> {
+  const ordenado = [...dias].sort((a, b) => a.date.localeCompare(b.date));
+  const fracas = new Set(ordenado.flatMap((d) => d.itens.filter((i) => i.fraca).map((i) => i.key)));
+  const unificavel = (a: string, b: string) =>
+    (fracas.has(a) && !fracas.has(b) && pareceIsin(b)) || (fracas.has(b) && !fracas.has(a) && pareceIsin(a));
+  const presentes = ordenado.map((d) => new Map(d.itens.filter((i) => i.quantity != null).map((i) => [i.key, i.quantity as number])));
+  const precos = ordenado.map((d) => new Map(d.itens.map((i) => [i.key, i.unit_price ?? null])));
+  /** PU dos dois lados da troca até 10% um do outro; sem PU de um lado, não há prova. */
+  const mesmoPreco = (a: number | null | undefined, b: number | null | undefined) =>
+    a != null && b != null && a > 0 && b > 0 && Math.abs(a - b) <= Math.max(a, b) * 0.1;
+
+  const juntos = new Set<string>(); // "a|b" que dividiram um dia
+  presentes.forEach((m) => {
+    const ks = [...m.keys()];
+    for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) {
+      juntos.add(`${ks[i]}|${ks[j]}`);
+      juntos.add(`${ks[j]}|${ks[i]}`);
+    }
+  });
+
+  const candidatos = new Map<string, Set<string>>();
+  const anotar = (a: string, b: string) => {
+    candidatos.set(a, (candidatos.get(a) ?? new Set()).add(b));
+    candidatos.set(b, (candidatos.get(b) ?? new Set()).add(a));
+  };
+  for (let i = 1; i < presentes.length; i++) {
+    if ((ordenado[i - 1].origin ?? null) !== (ordenado[i].origin ?? null)) continue;
+    const antes = presentes[i - 1];
+    const depois = presentes[i];
+    for (const [sai, qa] of antes) {
+      if (depois.has(sai)) continue;
+      for (const [entra, qd] of depois) {
+        if (antes.has(entra) || juntos.has(`${sai}|${entra}`) || !unificavel(sai, entra)) continue;
+        const mesmaQuantidade = Math.abs(qa - qd) <= Math.max(Math.abs(qa), Math.abs(qd)) * 1e-6 + TOL;
+        if (mesmaQuantidade && mesmoPreco(precos[i - 1].get(sai), precos[i].get(entra))) anotar(sai, entra);
+      }
+    }
+  }
+
+  const alias = new Map<string, string>();
+  for (const [a, bs] of candidatos) {
+    if (bs.size !== 1) continue;
+    const b = [...bs][0];
+    if ((candidatos.get(b)?.size ?? 0) !== 1) continue;
+    const fica = fracas.has(a) ? b : a;
+    alias.set(fica === a ? b : a, fica);
+  }
+  return alias;
+}
+
+/**
+ * Compara dias consecutivos e devolve um movimento por mudança de quantidade.
+ *
+ * Duas decisões que não são óbvias:
+ *
+ * - **A primeira carteira em que o ativo aparece vira uma entrada**, com delta
+ *   igual à posição inteira. É onde o PU de aquisição interessa, então some-la
+ *   esvaziaria a funcionalidade. O custo é que, para um ativo que já existia
+ *   antes do histórico importado, essa "entrada" é na verdade o começo da
+ *   série — daí `tipo` distinguir entrada de aumento.
+ *
+ * - **Sumir da carteira conta como saída total.** `dias` deve conter uma linha
+ *   por data em que a CLASSE foi importada, com `quantity` nulo quando o ativo
+ *   não estava lá. Sem isso, não há como separar "vendeu" de "não importaram
+ *   aquele dia" — e chutar entre as duas produziria venda fantasma.
+ */
+export function detectarMovimentacoes(dias: PosicaoDiaria[]): MovimentacaoDetectada[] {
+  const ordenado = [...dias].sort((a, b) => a.date.localeCompare(b.date));
+  const out: MovimentacaoDetectada[] = [];
+
+  let anterior: number | null = null; // quantidade no último dia observado
+  let puUltimo: number | null = null;
+
+  for (const d of ordenado) {
+    const atual = d.quantity;
+    const antes = anterior ?? 0;
+    const depois = atual ?? 0;
+    const delta = depois - antes;
+
+    if (Math.abs(delta) > TOL) {
+      out.push({
+        date: d.date,
+        quantity_delta: delta,
+        quantity_after: depois,
+        // Numa saída total o dia não tem PU: vale o do último dia com posição.
+        unit_price_ref: atual == null ? puUltimo : d.unit_price,
+        tipo:
+          anterior == null || Math.abs(antes) <= TOL ? "entrada"
+          : Math.abs(depois) <= TOL ? "saida"
+          : delta > 0 ? "aumento"
+          : "reducao",
+      });
+    }
+
+    anterior = atual;
+    if (atual != null && d.unit_price != null) puUltimo = d.unit_price;
+  }
+
+  return out;
+}
+
+/** Resumo do histórico, para o cabeçalho da aba. */
+export interface ResumoNegociacoes {
+  total: number;
+  entradas: number;
+  saidas: number;
+  /** Quantidade líquida acumulada — deve bater com a posição atual. */
+  quantidade_liquida: number;
+  /** Custo total das movimentações com PU de aquisição informado. */
+  custo_informado: number;
+  /** Movimentos de entrada ainda sem PU de aquisição. */
+  sem_pu: number;
+}
+
+export interface MovimentacaoRow {
+  id: string;
+  fund_cnpj: string;
+  fund_name: string;
+  class_key: string;
+  asset_key: string;
+  asset_label: string | null;
+  trade_date: string;
+  quantity_delta: number;
+  quantity_after: number;
+  unit_price: number | null;
+  unit_price_ref: number | null;
+  notes: string | null;
+  source: string;
+}
+
+export function resumirNegociacoes(rows: MovimentacaoRow[]): ResumoNegociacoes {
+  const entradas = rows.filter((r) => r.quantity_delta > 0);
+  return {
+    total: rows.length,
+    entradas: entradas.length,
+    saidas: rows.filter((r) => r.quantity_delta < 0).length,
+    quantidade_liquida: rows.reduce((s, r) => s + r.quantity_delta, 0),
+    // Só entra o que tem PU informado: estimar com o PU do XML daria um custo
+    // que parece apurado e não é.
+    custo_informado: rows.reduce((s, r) => s + (r.unit_price != null ? r.quantity_delta * r.unit_price : 0), 0),
+    sem_pu: entradas.filter((r) => r.unit_price == null).length,
+  };
+}

@@ -1,0 +1,125 @@
+/**
+ * Histórico de movimentações do fundo — o "extrato".
+ *
+ * Não é tabela: cada lançamento é derivado do que o sistema já guarda
+ * (negociações, provisões do XML, carteiras e eventos de cota). Por isso ele
+ * diz de onde veio cada linha, e o que não sabe deduzir fica declarado.
+ */
+
+import { z } from "zod";
+import { zCnpj, zIsoDate } from "@/lib/validation";
+
+export const LANCAMENTO_TIPOS = [
+  "compra",
+  "venda",
+  "pagamento",
+  "recebimento",
+  "aplicacao_cotista",
+  "resgate_cotista",
+  "amortizacao_cotista",
+  "rendimento_cotista",
+] as const;
+export type LancamentoTipo = (typeof LANCAMENTO_TIPOS)[number];
+
+export const LANCAMENTO_LABELS: Record<LancamentoTipo, string> = {
+  compra: "Compra",
+  venda: "Venda",
+  pagamento: "Pagamento",
+  recebimento: "Recebimento",
+  aplicacao_cotista: "Aplicação de cotistas",
+  resgate_cotista: "Resgate de cotistas",
+  amortizacao_cotista: "Amortização paga",
+  rendimento_cotista: "Rendimento pago",
+};
+
+/** De onde o lançamento foi deduzido — a tela mostra para ninguém tomar estimativa por fato. */
+export type LancamentoFonte = "negociacao" | "provisao" | "cotas" | "evento_cota";
+
+export interface Lancamento {
+  /** Estável para a tela: tipo + origem + chave do item. */
+  id: string;
+  date: string;
+  tipo: LancamentoTipo;
+  descricao: string;
+  /** Quantidade, PU, código da provisão… o que explica o valor. */
+  detalhe: string | null;
+  /** Visto do caixa do fundo: positivo entra, negativo sai. Null = sem valor apurável. */
+  valor: number | null;
+  /** O valor saiu do PU do dia, não do preço da operação. */
+  estimado: boolean;
+  fonte: LancamentoFonte;
+}
+
+export interface ExtratoDia {
+  date: string;
+  lancamentos: Lancamento[];
+  entradas: number;
+  saidas: number;
+}
+
+export interface Extrato {
+  fund_cnpj: string;
+  class_key: string;
+  de: string;
+  ate: string;
+  dias: ExtratoDia[];
+  totais: Record<LancamentoTipo, number>;
+  /** Dias do período cuja carteira é da memória de cálculo — sem provisões, sem pagamento a deduzir. */
+  dias_sem_provisao: number;
+  /** Primeiro e último dia com carteira, para o seletor de período. */
+  primeira_data: string | null;
+  ultima_data: string | null;
+}
+
+export const extratoQuerySchema = z
+  .object({
+    fund_cnpj: zCnpj,
+    class_key: z.string().trim().max(60).default(""),
+    de: zIsoDate,
+    ate: zIsoDate,
+  })
+  .refine((v) => v.ate >= v.de, { message: "o fim do período é anterior ao início", path: ["ate"] })
+  .refine((v) => Date.parse(v.ate) - Date.parse(v.de) <= 400 * 86_400_000, {
+    message: "período de no máximo um ano por consulta",
+    path: ["ate"],
+  });
+
+export type ExtratoQuery = z.input<typeof extratoQuerySchema>;
+
+// ----------------------------- entradas dos helpers -----------------------------
+
+/** Linha de provisão como o XML a traz num dia. */
+export interface ProvisaoDoDia {
+  code: string | null;
+  credeb: "C" | "D" | null;
+  /** Vencimento, quando o administrador informa. */
+  date: string | null;
+  value: number;
+}
+
+/** A carteira de um dia, só com o que o extrato usa. */
+export interface DiaDeCarteira {
+  date: string;
+  origin: string;
+  quota_value: number | null;
+  quota_quantity: number | null;
+  provisoes: ProvisaoDoDia[];
+}
+
+export interface NegociacaoDoDia {
+  id: string;
+  date: string;
+  asset_label: string;
+  quantity_delta: number;
+  /** PU de aquisição informado pelo operador. */
+  unit_price: number | null;
+  /** PU da carteira do dia. */
+  unit_price_ref: number | null;
+}
+
+export interface EventoCotaDoDia {
+  id: string;
+  date: string;
+  kind: "amortizacao" | "rendimento";
+  amount: number;
+}
