@@ -1,7 +1,7 @@
 import { nationalHolidayList } from '@shared/domain/calendar';
 
 import { SERIES_KINDS, type SeriesKind } from './catalog';
-import type { Quote } from './indices';
+import { applyCorrections, type QuoteCorrection } from '@shared/domain/marketIndex';
 
 /**
  * Cadastro › Índices, curvas e calendários (decisões do usuário de 11/11/2026): a série nova
@@ -81,22 +81,7 @@ export const DAY_COUNTS = [
   },
 ] as const;
 
-export interface Correction {
-  date: string;
-  value: number;
-  /** Instante em que a correção passou a valer (ISO). */
-  appliedAt: string;
-}
-
-/** Os pontos como valem: o da fonte, ou a correção mais recente da data. Em ordem de data. */
-export function applyCorrections(quotes: Quote[], corrections: Correction[]): Quote[] {
-  const byDate = new Map(quotes.map((q) => [q.date, q.value]));
-  const ordered = [...corrections].sort((a, b) => a.appliedAt.localeCompare(b.appliedAt));
-  for (const c of ordered) byDate.set(c.date, c.value);
-  return [...byDate.entries()]
-    .map(([date, value]) => ({ date, value }))
-    .sort((a, b) => a.date.localeCompare(b.date));
-}
+export { applyCorrections, type QuoteCorrection as Correction };
 
 export type Check = { ok: true } | { ok: false; code: string; message: string };
 const refuse = (code: string, message: string): Check => ({ ok: false, code, message });

@@ -1,0 +1,137 @@
+import type { BenchmarkComparison, CoberturaDoBenchmark, JanelaComparada } from "@/lib/performance-types";
+
+/**
+ * Comparação contra benchmark (puro).
+ *
+ * Duas regras que evitam número bonito e errado:
+ *
+ * 1. Cada ponta é comparada **na sua própria janela**. Um ativo que entrou em
+ *    março não pode ser medido contra o CDI do ano inteiro.
+ * 2. "% do benchmark" só existe quando **os dois lados são positivos**. Com CDI
+ *    negativo a divisão inverte o sinal e um prejuízo apareceria como 150% da
+ *    meta; com retorno negativo sai "−2023% do CDI", que é razão correta e
+ *    leitura inútil. Nesses casos vale a distância em pontos percentuais.
+ */
+
+const nz = (v: number | null | undefined): number => (v == null || !Number.isFinite(v) ? 0 : v);
+
+/** Série de retorno acumulado do benchmark, indexada por data (0 = data-base). */
+export type BenchmarkSeries = Map<string, number>;
+
+export function benchmarkSeries(points: { date: string; cum_return: number }[]): BenchmarkSeries {
+  return new Map(points.map((p) => [p.date, p.cum_return]));
+}
+
+/**
+ * Retorno do benchmark entre duas datas, a partir do acumulado desde a base.
+ *
+ * (1 + acum_fim) / (1 + acum_ini) − 1 — encadear é o certo; subtrair os
+ * acumulados erra quanto maior for o período.
+ */
+export function benchmarkBetween(serie: BenchmarkSeries, from: string, to: string): number | null {
+  const ini = serie.get(from);
+  const fim = serie.get(to);
+  if (ini == null || fim == null) return null;
+  const base = 1 + ini;
+  if (base === 0) return null;
+  return (1 + fim) / base - 1;
+}
+
+/** Monta a comparação de uma ponta contra o benchmark da mesma janela. */
+export function compareToBenchmark(retorno: number, benchmark: number | null): BenchmarkComparison {
+  const r = nz(retorno);
+  if (benchmark == null || !Number.isFinite(benchmark)) {
+    return { retorno: r, benchmark: null, excesso: null, pct_benchmark: null };
+  }
+  return {
+    retorno: r,
+    benchmark,
+    excesso: (r - benchmark) * 100,
+    pct_benchmark: benchmark > 0 && r > 0 ? (r / benchmark) * 100 : null,
+  };
+}
+
+/**
+ * Folga, em dias corridos, entre a data-base e a primeira cotação do benchmark.
+ * Num índice diário, a base de sexta é coberta por uma série que começa na
+ * segunda: o rendimento conta a partir do dia seguinte à base.
+ */
+export const FOLGA_INICIO_BENCHMARK_DIAS = 5;
+
+const menosDias = (iso: string, dias: number) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - dias);
+  return d.toISOString().slice(0, 10);
+};
+
+/** A base `data` está coberta pela série que começa em `primeira`? */
+export function cobreInicio(data: string, primeira: string | null): boolean {
+  return primeira != null && data >= menosDias(primeira, FOLGA_INICIO_BENCHMARK_DIAS);
+}
+
+/**
+ * O trecho da janela do fundo que a série do benchmark cobre.
+ *
+ * Dia sem cotação não rende nada no cálculo do índice: a série do CDI no sistema
+ * começa em 07/07/2021, e o FII BTowers (desde 2017) aparecia contra um "CDI no
+ * período" que era só o dos últimos cinco anos, medido contra nove anos de fundo —
+ * o CDI saía pequeno pelo pedaço em que não foi contado. Comparar só o trecho em comum,
+ * e dizer qual é, é a única leitura honesta. No fim vale o mesmo: o CDI chega com
+ * atraso de dias, e a comparação para na última cotação.
+ */
+export function janelaComparavel(datas: string[], cobertura: CoberturaDoBenchmark): JanelaComparada | null {
+  if (!datas.length || !cobertura.primeira || !cobertura.ultima) return null;
+  const ordenadas = [...datas].sort();
+  const de = ordenadas.find((d) => cobreInicio(d, cobertura.primeira));
+  const ate = [...ordenadas].reverse().find((d) => d <= cobertura.ultima!);
+  if (!de || !ate || de >= ate) return null;
+  return { de, ate, recortada_inicio: de !== ordenadas[0], recortada_fim: ate !== ordenadas[ordenadas.length - 1] };
+}
+
+/** Retorno entre duas datas a partir do acumulado desde a base da série. */
+export function retornoEntre(pontos: { date: string; cumulative_return: number }[], de: string, ate: string): number | null {
+  const ini = pontos.find((p) => p.date === de);
+  const fim = pontos.find((p) => p.date === ate);
+  if (!ini || !fim || 1 + ini.cumulative_return === 0) return null;
+  return (1 + fim.cumulative_return) / (1 + ini.cumulative_return) - 1;
+}
+
+/** Retorno simples entre dois preços unitários. */
+export function retornoPU(inicial: number, final: number): number {
+  return inicial > 0 ? final / inicial - 1 : 0;
+}
+
+/** Anualiza um retorno de `dias` corridos (base 365). */
+export function anualizar(retorno: number, dias: number): number | null {
+  if (dias <= 0) return null;
+  return Math.pow(1 + retorno, 365 / dias) - 1;
+}
+
+/**
+ * Data da série mais próxima de `alvo` sem passá-la.
+ *
+ * O ativo pode ter PU num dia em que o índice não tem cotação (feriado de praça,
+ * série mensal). Sem esse encaixe a comparação sumiria justamente nos ativos
+ * mais ilíquidos, que são os que mais importam aqui.
+ */
+export function dataMaisProxima(datas: string[], alvo: string): string | null {
+  let melhor: string | null = null;
+  for (const d of datas) {
+    if (d <= alvo && (melhor == null || d > melhor)) melhor = d;
+  }
+  return melhor ?? (datas.length ? datas.reduce((a, b) => (a < b ? a : b)) : null);
+}
+
+/**
+ * Como a tela resume a comparação.
+ *
+ * "% do CDI" só é dito quando os dois lados são positivos: com retorno negativo
+ * a razão existe ("−27% do CDI") mas não se lê — o que informa ali é a distância
+ * em pontos percentuais.
+ */
+export function resumoComparacao(c: BenchmarkComparison, benchCode: string): string {
+  if (c.benchmark == null) return "sem série do benchmark no período";
+  if (c.pct_benchmark != null) return `${c.pct_benchmark.toFixed(0)}% do ${benchCode}`;
+  const d = c.excesso!;
+  return d >= 0 ? `+${d.toFixed(2)} pp sobre o ${benchCode}` : `${Math.abs(d).toFixed(2)} pp abaixo do ${benchCode}`;
+}

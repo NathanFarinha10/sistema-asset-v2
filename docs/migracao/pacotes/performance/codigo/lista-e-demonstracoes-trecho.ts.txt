@@ -1,0 +1,97 @@
+// lib/carteiras-actions.ts — lista de fundos: cotaReturns (dia, mês, ano) — privada, sem teste
+/** Rentabilidade da cota a partir de uma série desc (índice 0 = mais recente). */
+function cotaReturns(desc: { date: string; quota: number }[]): {
+  cota_return_day: number | null; cota_return_mtd: number | null; cota_return_ytd: number | null;
+} {
+  if (desc.length === 0) return { cota_return_day: null, cota_return_mtd: null, cota_return_ytd: null };
+  const latest = desc[0];
+  if (latest.quota === 0) return { cota_return_day: null, cota_return_mtd: null, cota_return_ytd: null };
+  const monthStart = `${latest.date.slice(0, 7)}-01`;
+  const yearStart = `${latest.date.slice(0, 4)}-01-01`;
+  // baseline preferencial = último fechamento ANTES do período (desc �  primeiro match).
+  const baseBefore = (boundary: string) => desc.find((p) => p.date < boundary && p.quota > 0) ?? null;
+  // fallback = primeira posição DENTRO do período (desc �  último match = data mais antiga).
+  const firstIn = (boundary: string) => {
+    let found: { date: string; quota: number } | null = null;
+    for (const p of desc) if (p.date >= boundary && p.quota > 0) found = p;
+    return found;
+  };
+  const periodReturn = (boundary: string) => {
+    const base = baseBefore(boundary) ?? firstIn(boundary);
+    return base && base.date !== latest.date ? latest.quota / base.quota - 1 : null;
+  };
+  const prev = desc.length >= 2 ? desc[1] : null;
+  return {
+    cota_return_day: prev && prev.quota > 0 ? latest.quota / prev.quota - 1 : null,
+    cota_return_mtd: periodReturn(monthStart),
+    cota_return_ytd: periodReturn(yearStart),
+  };
+}
+
+/** Panorama completo de um fundo: identidade, série diária e estatísticas. */
+export async function fetchFundOverview(cnpj: string, classKey?: string): Promise<FundOverview> {
+
+// lib/carteiras-actions.ts — Demonstrações: rentabilidade mensal SEM ajuste de eventos
+/** Demonstrações (DRE / Fluxo de Caixa / Balanço) consolidadas das carteiras diárias. */
+export async function fetchFundStatements(cnpj: string, classKey?: string, granularity: StatementGranularity = "mensal"): Promise<FundStatements> {
+  const ck = classKey ?? (await primaryClassKey(cnpj));
+  const snaps = await prisma.portfolioSnapshot.findMany({
+    where: { fundCnpj: cnpj, classKey: ck },
+    orderBy: { positionDate: "asc" },
+    select: { id: true, fundName: true, positionDate: true, quotaValue: true, quotaQuantity: true, netWorth: true, assetsValue: true, receivableValue: true, payableValue: true, despesas: true },
+  });
+  if (snaps.length === 0) throw new Error("Fundo sem carteiras importadas.");
+
+  const segRows = await prisma.portfolioPosition.groupBy({ by: ["snapshotId", "segment"], where: { snapshotId: { in: snaps.map((s) => s.id) } }, _sum: { marketValue: true } });
+  const segBySnap = new Map<string, Partial<Record<PortfolioSegment, number>>>();
+  for (const g of segRows) {
+    const m = segBySnap.get(g.snapshotId) ?? {};
+    m[g.segment as PortfolioSegment] = numReq(g._sum.marketValue);
+    segBySnap.set(g.snapshotId, m);
+  }
+
+  const norm = snaps.map((s) => {
+    const seg = segBySnap.get(s.id) ?? {};
+    const sumSeg = Object.values(seg).reduce((a, b) => a + (b ?? 0), 0);
+    return {
+      date: isoDate(s.positionDate) ?? "", cota: num(s.quotaValue), quotas: num(s.quotaQuantity) ?? 0,
+      pl: numReq(s.netWorth), ativos: num(s.assetsValue) ?? sumSeg, caixa: seg.caixa ?? 0,
+      receber: num(s.receivableValue) ?? 0, pagar: num(s.payableValue) ?? 0, seg,
+      desp: { adm: rawNumOf(s.despesas, "txadm"), perf: rawNumOf(s.despesas, "vltxperf"), trib: rawNumOf(s.despesas, "tributos"), out: rawNumOf(s.despesas, "outtax") },
+    };
+  });
+  type Norm = (typeof norm)[number];
+  const hasReal = norm.some((n) => n.desp.adm || n.desp.perf || n.desp.trib || n.desp.out);
+
+  type Col = { snap: Norm; baseline: Norm | null; desp: { adm: number; perf: number; trib: number; out: number }; key: string; partial: boolean };
+  const columns: Col[] = [];
+  if (granularity === "diario") {
+    norm.forEach((snap, i) => columns.push({ snap, baseline: i > 0 ? norm[i - 1] : null, desp: snap.desp, key: fmtDayKey(snap.date), partial: i === 0 }));
+  } else {
+    const byMonth = new Map<string, Norm[]>();
+    for (const n of norm) { const mk = n.date.slice(0, 7); (byMonth.get(mk) ?? byMonth.set(mk, []).get(mk)!).push(n); }
+    const keys = [...byMonth.keys()].sort();
+    keys.forEach((mk, idx) => {
+      const arr = byMonth.get(mk)!;
+      const prev = idx > 0 ? byMonth.get(keys[idx - 1])! : null;
+      const baseline = prev ? prev[prev.length - 1] : (arr.length > 1 ? arr[0] : null);
+      const desp = arr.reduce((a, n) => ({ adm: Math.max(a.adm, n.desp.adm), perf: Math.max(a.perf, n.desp.perf), trib: Math.max(a.trib, n.desp.trib), out: Math.max(a.out, n.desp.out) }), { adm: 0, perf: 0, trib: 0, out: 0 });
+      columns.push({ snap: arr[arr.length - 1], baseline, desp, key: fmtMonthKey(mk), partial: !prev });
+    });
+  }
+
+  const periods: StatementPeriod[] = columns.map(({ snap, baseline, desp, key, partial }) => {
+    const rent = baseline?.cota && snap.cota ? snap.cota / baseline.cota - 1 : null;
+    const plBase = baseline?.pl ?? snap.pl;
+    const resultado = rent != null ? rent * plBase : 0;
+    const desp_total = desp.adm + desp.perf + desp.trib + desp.out;
+    const captacao = baseline ? (snap.quotas - baseline.quotas) * (snap.cota ?? 0) : 0;
+    const cf_ini = baseline?.caixa ?? 0;
+    return {
+      key, date: snap.date, partial,
+      cota: snap.cota, quotas: snap.quotas, pl: snap.pl, ativos: snap.ativos, caixa: snap.caixa, receber: snap.receber, pagar: snap.pagar, segments: snap.seg,
+      resultado_liquido: resultado, rentabilidade: rent,
+      desp_adm: desp.adm, desp_perf: desp.perf, desp_tributos: desp.trib, desp_outras: desp.out, desp_total,
+      receita_bruta: resultado + desp_total,
+      captacao_liquida: captacao, cf_saldo_inicial: cf_ini, cf_var_carteira: cf_ini + captacao + resultado - snap.caixa, cf_saldo_final: snap.caixa,
+    };

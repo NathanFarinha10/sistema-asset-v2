@@ -391,3 +391,11 @@ A pendência de cada quebra vai para `queue_items` (origem `reconciliacao`), abe
 | `fund_quota_events` | O evento de uma classe: data, tipo (`amortizacao`, `rendimento`, `grupamento`), total, valor por cota ou fator, origem, se passou por segunda pessoa, quem pediu e aprovou | Fundo e classe são referências obrigatórias (`Restrict`). Não se apaga: anula-se, com aprovação e motivo |
 
 O evento importado do sistema anterior guarda como nasceu lá (`legacy_origin`: `manual` ou `memoria`), o autor e a data originais, e entra com `second_eye = false`.
+
+### Benchmark da classe (`investment/performance`; pacote performance)
+
+| Tabela             | O que guarda                                                                                                                              | Observação                                                                                               |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `class_benchmarks` | O benchmark de uma classe numa vigência: tipo (`indice`, `percentual`, `spread`), o código da série, o percentual ou o spread, e a origem | Classe é referência obrigatória (`Restrict`). Um aberto por classe: o novo encerra o anterior na véspera |
+
+O resultado do motor de performance não é gravado: é recalculado a cada leitura, com a versão na resposta.

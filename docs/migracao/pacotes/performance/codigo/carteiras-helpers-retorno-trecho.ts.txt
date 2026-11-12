@@ -1,0 +1,245 @@
+// lib/carteiras-types.ts, linhas 298-365 — tipos
+export interface ReturnPoint {
+  date: string;
+  quota_value: number;
+  daily_return: number | null; // fração (0.0123 = 1,23%)
+  cumulative_return: number; // fração acumulada desde o início
+  drawdown: number; // fração (<= 0)
+}
+
+/** Estatísticas de performance calculadas a partir da série de cotas. */
+export interface ReturnStats {
+  points: ReturnPoint[];
+  total_days: number; // nº de retornos diários observados
+  period_return: number;
+  annualized_return: number;
+  volatility: number; // anualizada
+  best_day: { date: string; ret: number } | null;
+  worst_day: { date: string; ret: number } | null;
+  positive_days: number;
+  negative_days: number;
+  max_drawdown: number;
+  first_date: string | null;
+  last_date: string | null;
+  first_quota: number | null;
+  last_quota: number | null;
+}
+
+export interface FundOverview {
+  identity: FundIdentity;
+  /** Classe cuja série está aqui — a mesma chave dos eventos de cota. */
+  class_key: string;
+  series: FundQuotePoint[];
+  latest: FundQuotePoint | null;
+  stats: ReturnStats;
+  /** Grupamentos e desdobramentos reconhecidos na série — a rentabilidade os atravessa. */
+  eventos_cota: EventoDeCota[];
+  /** Amortizações e rendimentos registrados — a rentabilidade os soma de volta. */
+  pagamentos: PagamentoDeCota[];
+}
+
+/**
+ * Valor devolvido ao cotista num dia: amortização ou rendimento. A cota cai
+ * nesse dia sem que haja perda; o retorno total soma o pagamento de volta.
+ */
+export interface PagamentoDeCota {
+  /** Dia em que a cota cai (data-ex). */
+  date: string;
+  kind: "amortizacao" | "rendimento";
+  /** Total pago aos cotistas, em reais. */
+  amount: number;
+  /** Por cota, quando informado; senão sai do total ÷ quantidade de cotas do dia. */
+  per_quota: number | null;
+}
+
+/**
+ * Grupamento (fator > 1) ou desdobramento (fator < 1) de cotas entre dois dias.
+ * `fator` = quantidade anterior ÷ quantidade nova: num grupamento de 20 para 1,
+ * é 20, e a cota do dia sobe 20 vezes sem que o cotista tenha ganho nada.
+ */
+export interface EventoDeCota {
+  date: string;
+  fator: number;
+}
+
+/** Alocação por segmento em uma data (para o gráfico de evolução da alocação). */
+export interface FundAllocationPoint {
+  date: string;
+  segments: Partial<Record<PortfolioSegment, number>>;
+  total: number;
+
+// lib/carteiras-helpers.ts, linhas 236-409 — eventos de cota, cota ajustada e estatísticas
+const TRADING_DAYS = 252;
+
+/** Variação de cota a partir da qual o dia é candidato a grupamento/desdobramento. */
+const LIMIAR_EVENTO_COTA = 1.5;
+/** Quanto a cota pode se afastar do inverso da quantidade e ainda ser o mesmo evento. */
+const TOLERANCIA_EVENTO_COTA = 0.02;
+
+type PontoDeCota = { date: string; quota_value: number | null; quota_quantity?: number | null };
+
+/**
+ * Grupamentos e desdobramentos na série de cotas.
+ *
+ * O sinal é inequívoco: a cota muda pelo mesmo fator que a quantidade muda ao
+ * contrário, e o PL fica onde estava. No FII BTowers, em 30/12/2020, 16,19 mi de
+ * cotas viraram 809 mil e a cota foi de 5,32 a 106,44 — lida como retorno, seria
+ * um dia de +1.900%. Emissão não confunde (a quantidade sobe com a cota parada), e
+ * reavaliação do imóvel também não (a cota sobe com a quantidade parada).
+ */
+export function eventosDeCota(series: PontoDeCota[]): EventoDeCota[] {
+  const s = series
+    .filter((p) => p.quota_value != null && p.quota_value > 0)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const eventos: EventoDeCota[] = [];
+  for (let i = 1; i < s.length; i++) {
+    const antes = s[i - 1];
+    const depois = s[i];
+    const qa = antes.quota_quantity;
+    const qd = depois.quota_quantity;
+    if (qa == null || qd == null || qa <= 0 || qd <= 0) continue;
+    const cota = (depois.quota_value as number) / (antes.quota_value as number);
+    const fator = qa / qd;
+    const grande = cota > LIMIAR_EVENTO_COTA || cota < 1 / LIMIAR_EVENTO_COTA;
+    if (grande && Math.abs(cota / fator - 1) <= TOLERANCIA_EVENTO_COTA) eventos.push({ date: depois.date, fator });
+  }
+  return eventos;
+}
+
+/**
+ * Fator de cada pagamento (amortização ou rendimento) sobre a série.
+ *
+ * No dia em que a cota cai pelo pagamento, o cotista tem a cota nova **mais** o
+ * que recebeu: o retorno do dia é (cota + pagamento por cota) ÷ cota anterior.
+ * Levar o passado à escala de hoje com o fator cota ÷ (cota + pagamento) dá
+ * exatamente esse retorno. O pagamento cai no primeiro dia da série na data ou
+ * depois dela — quando a carteira do dia não existe, é na seguinte que a cota
+ * aparece reduzida. Sem valor por cota e sem quantidade no dia, não há como
+ * converter o total, e o pagamento fica de fora em vez de virar um número inventado.
+ */
+export function fatoresDePagamento(series: PontoDeCota[], pagamentos: PagamentoDeCota[]): EventoDeCota[] {
+  if (pagamentos.length === 0) return [];
+  const s = series
+    .filter((p) => p.quota_value != null && p.quota_value > 0)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const fatores: EventoDeCota[] = [];
+  for (const pg of pagamentos) {
+    const dia = s.find((p) => p.date >= pg.date);
+    if (!dia || dia === s[0]) continue; // pagamento antes do começo da série não muda retorno nenhum
+    const cota = dia.quota_value as number;
+    const qtd = dia.quota_quantity;
+    const porCota = pg.per_quota ?? (qtd != null && qtd > 0 ? pg.amount / qtd : null);
+    if (porCota == null || porCota <= 0) continue;
+    fatores.push({ date: dia.date, fator: cota / (cota + porCota) });
+  }
+  return fatores;
+}
+
+/**
+ * A série com a cota **ajustada**: cada data anterior a um evento é levada à
+ * escala da cota de hoje, multiplicada pelo fator do evento. É a série sobre a
+ * qual retorno, volatilidade e drawdown fazem sentido; a cota gravada continua
+ * sendo a que o fundo divulgou no dia.
+ *
+ * Dois tipos de evento: grupamento/desdobramento (reconhecidos na própria série;
+ * o fator vem da quantidade, e o dia do evento conserva o retorno que teve) e
+ * pagamento ao cotista — amortização ou rendimento — informado em `pagamentos`,
+ * que o retorno soma de volta (`fatoresDePagamento`).
+ */
+export function ajustarCotaPorEventos<T extends PontoDeCota>(series: T[], pagamentos: PagamentoDeCota[] = []): T[] {
+  const eventos = [...eventosDeCota(series), ...fatoresDePagamento(series, pagamentos)];
+  if (eventos.length === 0) return series;
+  return series.map((p) => {
+    if (p.quota_value == null) return p;
+    const fator = eventos.filter((e) => e.date > p.date).reduce((acc, e) => acc * e.fator, 1);
+    return fator === 1 ? p : { ...p, quota_value: p.quota_value * fator };
+  });
+}
+
+/**
+ * Calcula estatísticas de performance a partir da série diária do valor da cota.
+ * Retornos são frações (0.0123 = 1,23%). A série de entrada pode vir fora de
+ * ordem; é ordenada por data e limpa de cotas nulas/≤0 antes do cálculo.
+ */
+export function computeReturnStats(input: Array<{ date: string; quota_value: number | null }>): ReturnStats {
+  const series = input
+    .filter((p) => p.quota_value != null && p.quota_value > 0)
+    .map((p) => ({ date: p.date, quota: p.quota_value as number }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  const empty: ReturnStats = {
+    points: [],
+    total_days: 0,
+    period_return: 0,
+    annualized_return: 0,
+    volatility: 0,
+    best_day: null,
+    worst_day: null,
+    positive_days: 0,
+    negative_days: 0,
+    max_drawdown: 0,
+    first_date: null,
+    last_date: null,
+    first_quota: null,
+    last_quota: null,
+  };
+  if (series.length === 0) return empty;
+
+  const base = series[0].quota;
+  let peak = series[0].quota;
+  const dailyReturns: number[] = [];
+  const points: ReturnPoint[] = series.map((p, i) => {
+    const daily = i === 0 ? null : p.quota / series[i - 1].quota - 1;
+    if (daily != null) dailyReturns.push(daily);
+    peak = Math.max(peak, p.quota);
+    return {
+      date: p.date,
+      quota_value: p.quota,
+      daily_return: daily,
+      cumulative_return: p.quota / base - 1,
+      drawdown: p.quota / peak - 1,
+    };
+  });
+
+  const first = series[0];
+  const last = series[series.length - 1];
+  const periodReturn = last.quota / first.quota - 1;
+  const obs = dailyReturns.length;
+  const annualized = obs > 0 ? Math.pow(last.quota / first.quota, TRADING_DAYS / obs) - 1 : 0;
+
+  const meanDaily = obs > 0 ? dailyReturns.reduce((s, r) => s + r, 0) / obs : 0;
+  const variance = obs > 1 ? dailyReturns.reduce((s, r) => s + (r - meanDaily) ** 2, 0) / (obs - 1) : 0;
+  const volatility = Math.sqrt(variance) * Math.sqrt(TRADING_DAYS);
+
+  let best: ReturnPoint | null = null;
+  let worst: ReturnPoint | null = null;
+  let positive = 0;
+  let negative = 0;
+  let maxDd = 0;
+  for (const pt of points) {
+    if (pt.daily_return != null) {
+      if (!best || pt.daily_return > (best.daily_return as number)) best = pt;
+      if (!worst || pt.daily_return < (worst.daily_return as number)) worst = pt;
+      if (pt.daily_return > 0) positive++;
+      else if (pt.daily_return < 0) negative++;
+    }
+    maxDd = Math.min(maxDd, pt.drawdown);
+  }
+
+  return {
+    points,
+    total_days: obs,
+    period_return: periodReturn,
+    annualized_return: annualized,
+    volatility,
+    best_day: best ? { date: best.date, ret: best.daily_return as number } : null,
+    worst_day: worst ? { date: worst.date, ret: worst.daily_return as number } : null,
+    positive_days: positive,
+    negative_days: negative,
+    max_drawdown: maxDd,
+    first_date: first.date,
+    last_date: last.date,
+    first_quota: first.quota,
+    last_quota: last.quota,
+  };
+}

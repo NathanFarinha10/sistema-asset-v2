@@ -285,6 +285,89 @@ export const METRICS: Metric[] = [
       'Sem os eventos, o HGI ATIV mostrava +8,4% no lugar de +83,5% (pacote atividades).',
     ],
   },
+  {
+    id: 'retorno_na_janela',
+    name: 'Retorno na janela',
+    definition:
+      'Quanto a cota da classe rendeu numa janela (dia, mês, ano, 12, 24 ou 36 meses, ou desde o início).',
+    formula:
+      'Cota ajustada final ÷ cota ajustada inicial − 1. A final é a última em ou antes da data; a inicial é a última em ou antes do fim do período anterior (mês: último dia do mês anterior; ano: 31/12; N meses: a mesma data N meses antes). Sem cota antes, conta da primeira e a janela é parcial.',
+    unit: 'pct',
+    source: 'Cota ajustada por eventos',
+    owner: 'Diretor de gestão',
+    engine: 'investment/performance › performance.windowReturn 1.0.0',
+    seal: 'gerencial',
+    screens: ['Operação › Controle › Performance'],
+    notes: [
+      'Uma definição só: o sistema anterior tinha quatro, uma por tela (pacote performance).',
+      'A data de referência é por classe: a última carteira até a data pedida. A tela mostra qual é.',
+      'A cota é patrimonial (PL ÷ quantidade), não a cotação em bolsa.',
+    ],
+  },
+  {
+    id: 'retorno_anualizado',
+    name: 'Retorno anualizado',
+    definition: 'O retorno da série inteira levado a um ano.',
+    formula:
+      '(1 + retorno do período)^(252 ÷ dias úteis do calendário entre a primeira e a última cota) − 1. Com menos de 21 dias úteis, não se calcula.',
+    unit: 'pct_aa',
+    source: 'Cota ajustada por eventos; calendário de dias úteis',
+    owner: 'Diretor de gestão',
+    engine: 'investment/performance › performance.stats 1.0.0',
+    seal: 'gerencial',
+    screens: ['Operação › Controle › Performance'],
+    notes: [
+      'O sistema anterior dividia pelo número de linhas da série: quando a série pulava dias, o tempo encolhia e o anualizado subia.',
+    ],
+  },
+  {
+    id: 'volatilidade_anualizada',
+    name: 'Volatilidade anualizada',
+    definition: 'O quanto o retorno diário da cota oscila, em base anual.',
+    formula: 'Desvio-padrão amostral (n − 1) dos retornos diários simples × √252.',
+    unit: 'pct_aa',
+    source: 'Cota ajustada por eventos',
+    owner: 'Diretor de risco e compliance',
+    engine: 'investment/performance › performance.stats 1.0.0',
+    seal: 'gerencial',
+    screens: ['Operação › Controle › Performance'],
+    notes: [
+      'Um lançamento e estorno da planilha vira volatilidade: a Subordinada do FII HIGH mostra 3.548% por uma reavaliação lançada e estornada (pacote performance, armadilha 9).',
+    ],
+  },
+  {
+    id: 'drawdown_maximo',
+    name: 'Drawdown máximo',
+    definition: 'A maior queda da cota desde um pico, na série inteira.',
+    formula:
+      'O menor valor de cota ÷ maior cota até o dia − 1, com a data do pico, a do vale e a da recuperação.',
+    unit: 'pct',
+    source: 'Cota ajustada por eventos',
+    owner: 'Diretor de risco e compliance',
+    engine: 'investment/performance › performance.stats 1.0.0',
+    seal: 'gerencial',
+    screens: ['Operação › Controle › Performance'],
+    notes: ['Sem o evento registrado, uma amortização aparece como drawdown.'],
+  },
+  {
+    id: 'excesso_sobre_o_benchmark',
+    name: 'Excesso sobre o benchmark',
+    definition:
+      'Quanto a classe rendeu a mais ou a menos que o benchmark, no trecho em que os dois existem.',
+    formula:
+      '(Retorno da classe no trecho comparável − retorno do benchmark no mesmo trecho) × 100, em pontos percentuais. O “% do benchmark” só é mostrado quando os dois são positivos.',
+    unit: 'pct',
+    source: 'Cota ajustada por eventos; séries de mercado; benchmark cadastrado da classe',
+    owner: 'Diretor de gestão',
+    engine: 'investment/performance › performance.compareWindow 1.0.0',
+    seal: 'gerencial',
+    screens: ['Operação › Controle › Performance'],
+    notes: [
+      'O trecho comparável começa onde a série do benchmark começa (com folga de 5 dias) e para na última cotação. A tela diz quando houve recorte.',
+      'A classe sem benchmark cadastrado é comparada com o CDI, marcado como provisório.',
+      'Índice + spread capitaliza o spread por dia útil, em base 252; % do CDI aplica o percentual sobre a taxa de cada dia; o IPCA é o do próprio mês, pro rata.',
+    ],
+  },
 ];
 
 const BY_ID = new Map(METRICS.map((m) => [m.id, m]));

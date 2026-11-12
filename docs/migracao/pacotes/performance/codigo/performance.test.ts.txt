@@ -1,0 +1,121 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import {
+  benchmarkSeries, benchmarkBetween, compareToBenchmark, retornoPU, anualizar, dataMaisProxima, resumoComparacao,
+} from "@/lib/performance-helpers";
+
+const perto = (a: number | null, b: number, tol = 1e-6) =>
+  assert.ok(a != null && Math.abs(a - b) <= tol, `esperado ~${b}, veio ${a}`);
+
+/** Série de CDI: 1% no primeiro mês, 2,01% acumulado no segundo, 3,03% no terceiro. */
+const serie = benchmarkSeries([
+  { date: "2026-01-31", cum_return: 0 },
+  { date: "2026-02-28", cum_return: 0.01 },
+  { date: "2026-03-31", cum_return: 0.0201 },
+  { date: "2026-04-30", cum_return: 0.030301 },
+]);
+
+describe("performance — benchmark entre duas datas", () => {
+  test("da base até o fim é o próprio acumulado", () => {
+    perto(benchmarkBetween(serie, "2026-01-31", "2026-04-30"), 0.030301);
+  });
+
+  test("encadeia em vez de subtrair acumulados", () => {
+    // De fev a abr: 1,01 × 1,01 − 1 = 2,01%. Subtrair daria 2,0301%.
+    perto(benchmarkBetween(serie, "2026-02-28", "2026-04-30"), 0.0201, 1e-9);
+  });
+
+  test("data fora da série não inventa retorno", () => {
+    assert.equal(benchmarkBetween(serie, "2026-02-15", "2026-04-30"), null);
+    assert.equal(benchmarkBetween(serie, "2026-01-31", "2026-12-31"), null);
+  });
+
+  test("janela de um ponto só rende zero", () => {
+    perto(benchmarkBetween(serie, "2026-02-28", "2026-02-28"), 0);
+  });
+});
+
+describe("performance — comparação contra o benchmark", () => {
+  test("excesso em pontos percentuais e % do benchmark", () => {
+    const c = compareToBenchmark(0.05, 0.04);
+    perto(c.excesso, 1, 1e-9);
+    perto(c.pct_benchmark, 125, 1e-9);
+  });
+
+  test("renda abaixo do benchmark fica negativa e abaixo de 100%", () => {
+    const c = compareToBenchmark(0.02, 0.04);
+    perto(c.excesso, -2, 1e-9);
+    perto(c.pct_benchmark, 50, 1e-9);
+  });
+
+  test("benchmark negativo não vira '% do benchmark' — senão perder viraria bater a meta", () => {
+    const c = compareToBenchmark(-0.01, -0.02);
+    assert.equal(c.pct_benchmark, null);
+    perto(c.excesso, 1, 1e-9);
+  });
+
+  test("benchmark zerado também não gera percentual", () => {
+    const c = compareToBenchmark(0.03, 0);
+    assert.equal(c.pct_benchmark, null);
+    perto(c.excesso, 3, 1e-9);
+  });
+
+  test("sem série do benchmark, sobra só o retorno da ponta", () => {
+    const c = compareToBenchmark(0.07, null);
+    assert.equal(c.benchmark, null);
+    assert.equal(c.excesso, null);
+    assert.equal(c.pct_benchmark, null);
+    perto(c.retorno, 0.07);
+  });
+
+  test("o resumo da tela troca de forma conforme o caso", () => {
+    assert.equal(resumoComparacao(compareToBenchmark(0.05, 0.04), "CDI"), "125% do CDI");
+    assert.equal(resumoComparacao(compareToBenchmark(0.01, -0.02), "IPCA"), "+3.00 pp sobre o IPCA");
+    assert.equal(resumoComparacao(compareToBenchmark(0.01, null), "CDI"), "sem série do benchmark no período");
+  });
+
+  test("retorno negativo não vira '% do CDI' — a razão seria correta e ilegível", () => {
+    // -0,26% contra CDI de 0,96% daria "-27% do CDI"; e um ativo que caiu 19%
+    // apareceria como "-2023% do CDI".
+    const c = compareToBenchmark(-0.0026, 0.0096);
+    assert.equal(c.pct_benchmark, null);
+    perto(c.excesso, -1.22, 0.001);
+    assert.equal(resumoComparacao(c, "CDI"), "1.22 pp abaixo do CDI");
+  });
+});
+
+describe("performance — retorno do ativo", () => {
+  test("retorno pelo PU", () => {
+    perto(retornoPU(1000, 1100), 0.1);
+    perto(retornoPU(1000, 900), -0.1);
+  });
+
+  test("PU inicial zerado ou ausente não vira retorno infinito", () => {
+    assert.equal(retornoPU(0, 1000), 0);
+    assert.equal(retornoPU(-5, 1000), 0);
+  });
+
+  test("anualização usa base 365 e rejeita janela nula", () => {
+    perto(anualizar(0.1, 365) ?? 0, 0.1, 1e-9);
+    perto(anualizar(0.05, 182) ?? 0, Math.pow(1.05, 365 / 182) - 1, 1e-9);
+    assert.equal(anualizar(0.1, 0), null);
+  });
+});
+
+describe("performance — encaixe de datas", () => {
+  const datas = ["2026-01-31", "2026-02-28", "2026-03-31"];
+
+  test("usa a última data do índice em ou antes do alvo", () => {
+    assert.equal(dataMaisProxima(datas, "2026-03-15"), "2026-02-28");
+    assert.equal(dataMaisProxima(datas, "2026-02-28"), "2026-02-28");
+  });
+
+  test("alvo anterior a toda a série cai na primeira data disponível", () => {
+    // Melhor comparar contra a primeira cotação do que sumir com a linha.
+    assert.equal(dataMaisProxima(datas, "2025-12-01"), "2026-01-31");
+  });
+
+  test("série vazia devolve nulo", () => {
+    assert.equal(dataMaisProxima([], "2026-03-15"), null);
+  });
+});

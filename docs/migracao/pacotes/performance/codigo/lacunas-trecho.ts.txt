@@ -1,0 +1,27 @@
+// lib/memoria-calculo-helpers.ts, linhas 904-929 — lacunas na importação da memória
+/** Intervalo em dias corridos a partir do qual a série é considerada interrompida. */
+export const LACUNA_MINIMA_DIAS = 30;
+
+const diasCorridos = (de: string, ate: string) => Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 86400000);
+
+/**
+ * Trechos em que a memória não tem cota válida por mais de um mês.
+ *
+ * Atravessar uma lacuna faz a rentabilidade ligar as duas pontas como se fossem
+ * dias seguidos: no BTowers, de 21/11/2014 a 05/06/2017 a coluna de cota vem
+ * negativa (fórmula quebrada), e a série emendada daria +471% num "dia" que
+ * ninguém consegue auditar. A tela mostra a lacuna e deixa começar depois dela.
+ */
+export function lacunasNaSerie(dias: MemoriaDia[], minimo = LACUNA_MINIMA_DIAS): LacunaNaSerie[] {
+  const ordenados = [...dias].sort((a, b) => a.data.localeCompare(b.data));
+  const lacunas: LacunaNaSerie[] = [];
+  for (let i = 1; i < ordenados.length; i++) {
+    const antes = ordenados[i - 1];
+    const depois = ordenados[i];
+    const corridos = diasCorridos(antes.data, depois.data);
+    if (corridos > minimo) {
+      lacunas.push({ ultimo_antes: antes.data, primeiro_depois: depois.data, dias_corridos: corridos, variacao_cota: depois.cota / antes.cota - 1 });
+    }
+  }
+  return lacunas;
+}

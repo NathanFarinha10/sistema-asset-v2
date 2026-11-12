@@ -1,0 +1,167 @@
+"use server";
+
+import { prisma } from "@/lib/prisma";
+import { parseOrThrow, zCnpj, zIsoDate, zText } from "@/lib/validation";
+import { assetIdKey } from "@/lib/carteiras-helpers";
+import { fetchBenchmarkForDates } from "@/lib/market-actions";
+import {
+  benchmarkBetween, benchmarkSeries, cobreInicio, compareToBenchmark, dataMaisProxima, retornoPU,
+} from "@/lib/performance-helpers";
+import type { AssetPerformanceResult, AssetPerformanceRow, BenchmarkOption, CoberturaDoBenchmark } from "@/lib/performance-types";
+import type { PortfolioSegment } from "@/lib/carteiras-types";
+
+const isoDate = (d: Date): string => d.toISOString().slice(0, 10);
+const num = (v: unknown): number => (v == null ? 0 : Number(v));
+
+/** Índices com cotação carregada — é a lista que o seletor de benchmark mostra. */
+export async function fetchBenchmarkOptions(): Promise<BenchmarkOption[]> {
+  const [indices, comCotacao] = await Promise.all([
+    prisma.marketIndex.findMany({ select: { code: true, name: true } }),
+    prisma.marketQuote.groupBy({ by: ["indexCode"], _count: { indexCode: true } }),
+  ]);
+  const disponiveis = new Map(comCotacao.map((q) => [q.indexCode, q._count.indexCode]));
+  return indices
+    .filter((i) => (disponiveis.get(i.code) ?? 0) > 1)
+    .map((i) => ({ code: i.code, name: i.name }))
+    // CDI primeiro: é o padrão da casa e o que o analista procura antes de tudo.
+    .sort((a, b) => (a.code === "CDI" ? -1 : b.code === "CDI" ? 1 : a.code.localeCompare(b.code)));
+}
+
+/**
+ * Primeiro e último dia com cotação do benchmark. É o que a tela usa para dizer
+ * de quando a quando o CDI foi de fato comparado: fora da série, o índice não
+ * rende nada no cálculo, e a comparação mentiria sem avisar.
+ */
+export async function fetchBenchmarkCobertura(benchCode: string): Promise<CoberturaDoBenchmark> {
+  const code = parseOrThrow(zText(40), benchCode, "Cobertura do benchmark");
+  const r = await prisma.marketQuote.aggregate({ where: { indexCode: code }, _min: { date: true }, _max: { date: true } });
+  return { primeira: r._min.date ? isoDate(r._min.date) : null, ultima: r._max.date ? isoDate(r._max.date) : null };
+}
+
+/**
+ * Rentabilidade de cada ativo da carteira contra o benchmark, na janela pedida.
+ *
+ * O retorno vem do **PU** das carteiras importadas: primeira e última cotação do
+ * ativo dentro da janela. Quem entrou ou saiu no meio é medido na própria
+ * janela, e a linha fica marcada — comparar um ativo de dois meses com o CDI do
+ * ano seria um número errado com cara de certo.
+ */
+export async function fetchAssetPerformance(
+  cnpj: string,
+  from: string,
+  to: string,
+  benchCode = "CDI",
+  classKey?: string,
+): Promise<AssetPerformanceResult> {
+  const fundCnpj = parseOrThrow(zCnpj, cnpj, "Performance dos ativos");
+  const de = parseOrThrow(zIsoDate, from, "Performance dos ativos");
+  const ate = parseOrThrow(zIsoDate, to, "Performance dos ativos");
+  const code = parseOrThrow(zText(40), benchCode, "Performance dos ativos");
+
+  const snaps = await prisma.portfolioSnapshot.findMany({
+    where: {
+      fundCnpj,
+      ...(classKey != null ? { classKey } : {}),
+      positionDate: { gte: new Date(`${de}T00:00:00.000Z`), lte: new Date(`${ate}T00:00:00.000Z`) },
+    },
+    orderBy: { positionDate: "asc" },
+    select: { id: true, positionDate: true, netWorth: true },
+  });
+
+  const cobertura = await fetchBenchmarkCobertura(code);
+  const vazio: AssetPerformanceResult = {
+    benchmark_code: code, from: de, to: ate, snapshots: snaps.length, net_worth: 0, rows: [], sem_pu: 0, cobertura,
+  };
+  if (snaps.length < 2) return vazio;
+
+  const dataPorSnapshot = new Map(snaps.map((s) => [s.id, isoDate(s.positionDate)]));
+  const ultimoSnapshot = snaps[snaps.length - 1];
+  const netWorth = num(ultimoSnapshot.netWorth);
+
+  // Só as colunas necessárias: a janela pode ter centenas de carteiras e a
+  // consulta cresce no produto carteiras × posições.
+  const positions = await prisma.portfolioPosition.findMany({
+    where: { snapshotId: { in: snaps.map((s) => s.id) } },
+    select: {
+      snapshotId: true, assetClass: true, segment: true, code: true, isin: true,
+      description: true, issuer: true, indexador: true, unitPrice: true, marketValue: true,
+    },
+  });
+
+  type Obs = { date: string; pu: number; valor: number };
+  const porAtivo = new Map<string, {
+    description: string; segment: string; indexador: string | null; primeira: Obs; ultima: Obs;
+  }>();
+  let semPu = 0;
+
+  for (const p of positions) {
+    const date = dataPorSnapshot.get(p.snapshotId);
+    const pu = num(p.unitPrice);
+    if (!date) continue;
+    if (!(pu > 0)) { semPu += 1; continue; }
+
+    const key = assetIdKey({ isin: p.isin, code: p.code, issuer: p.issuer, description: p.description });
+    const obs: Obs = { date, pu, valor: num(p.marketValue) };
+    const atual = porAtivo.get(key);
+    if (!atual) {
+      porAtivo.set(key, { description: p.description, segment: p.segment, indexador: p.indexador, primeira: obs, ultima: obs });
+      continue;
+    }
+    if (obs.date < atual.primeira.date) atual.primeira = obs;
+    if (obs.date >= atual.ultima.date) {
+      atual.ultima = obs;
+      atual.description = p.description;
+      atual.indexador = p.indexador;
+      atual.segment = p.segment;
+    }
+  }
+
+  // Apelidos das fichas, quando existirem — é como o analista chama o papel.
+  const fichas = await prisma.creditAssetTag.findMany({
+    where: { assetKey: { in: [...porAtivo.keys()] } },
+    select: { assetKey: true, commonName: true },
+  });
+  const apelido = new Map(fichas.map((f) => [f.assetKey, f.commonName]));
+
+  const datas = snaps.map((s) => isoDate(s.positionDate));
+  const bench = await fetchBenchmarkForDates(code, datas).catch(() => []);
+  const serie = benchmarkSeries(bench);
+  const datasBench = [...serie.keys()];
+
+  const rows: AssetPerformanceRow[] = [];
+  for (const [key, a] of porAtivo) {
+    if (a.primeira.date === a.ultima.date) continue; // uma observação só não tem retorno
+    const retorno = retornoPU(a.primeira.pu, a.ultima.pu);
+    const dias = Math.round(
+      (Date.parse(`${a.ultima.date}T00:00:00Z`) - Date.parse(`${a.primeira.date}T00:00:00Z`)) / 86_400_000,
+    );
+
+    // Ativo que já estava na carteira antes da série do benchmark começar: o
+    // índice não renderia nada nesse trecho, e o ativo bateria o CDI só por isso.
+    const foraDaSerie = !cobreInicio(a.primeira.date, cobertura.primeira);
+    const bIni = dataMaisProxima(datasBench, a.primeira.date);
+    const bFim = dataMaisProxima(datasBench, a.ultima.date);
+    const benchmark = !foraDaSerie && bIni && bFim ? benchmarkBetween(serie, bIni, bFim) : null;
+
+    rows.push({
+      asset_key: key,
+      description: a.description,
+      common_name: apelido.get(key) ?? null,
+      segment: a.segment as PortfolioSegment,
+      indexador: a.indexador,
+      from: a.primeira.date,
+      to: a.ultima.date,
+      dias,
+      pu_inicial: a.primeira.pu,
+      pu_final: a.ultima.pu,
+      valor_final: a.ultima.valor,
+      peso_pct: netWorth ? (a.ultima.valor / netWorth) * 100 : 0,
+      janela_parcial: a.primeira.date > datas[0] || a.ultima.date < datas[datas.length - 1],
+      benchmark_fora_da_serie: foraDaSerie,
+      comparacao: compareToBenchmark(retorno, benchmark),
+    });
+  }
+
+  rows.sort((a, b) => b.valor_final - a.valor_final);
+  return { ...vazio, net_worth: netWorth, rows, sem_pu: semPu };
+}

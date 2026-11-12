@@ -1,0 +1,91 @@
+import type { PortfolioSegment } from "@/lib/carteiras-types";
+
+/**
+ * Rentabilidade contra benchmark — do fundo e de cada ativo da carteira.
+ *
+ * O benchmark é escolhido pelo analista (CDI por padrão) e vale para a aba
+ * inteira: comparar o fundo com o CDI e os ativos com outra régua daria uma
+ * leitura incoerente da mesma tela.
+ */
+
+/** Retorno de uma ponta (fundo ou ativo) contra o benchmark, na MESMA janela. */
+export interface BenchmarkComparison {
+  /** Retorno da ponta na janela (fração). */
+  retorno: number;
+  /** Retorno do benchmark na mesma janela (fração). Null quando não há série. */
+  benchmark: number | null;
+  /** retorno − benchmark, em pontos percentuais. */
+  excesso: number | null;
+  /**
+   * Quanto do benchmark a ponta entregou (112 = 112% do CDI).
+   *
+   * Só faz sentido com benchmark positivo: com CDI negativo — ou zerado — a
+   * divisão inverte o sinal e diria que perder é bater a meta.
+   */
+  pct_benchmark: number | null;
+}
+
+/** Uma linha da tabela de ativos. */
+export interface AssetPerformanceRow {
+  asset_key: string;
+  description: string;
+  common_name: string | null;
+  segment: PortfolioSegment;
+  indexador: string | null;
+  /** Janela efetiva do ativo: ele pode ter entrado ou saído no meio do período. */
+  from: string;
+  to: string;
+  dias: number;
+  pu_inicial: number;
+  pu_final: number;
+  /** Valor de mercado na última data observada. */
+  valor_final: number;
+  /** Peso no PL da última carteira da janela (%). */
+  peso_pct: number;
+  /** Entrou depois do início da janela ou saiu antes do fim. */
+  janela_parcial: boolean;
+  /**
+   * A janela do ativo começa antes da série do benchmark no sistema. A
+   * comparação fica vazia: o índice não teria rendido nada no trecho sem série,
+   * e o ativo pareceria bater o CDI só por isso.
+   */
+  benchmark_fora_da_serie: boolean;
+  comparacao: BenchmarkComparison;
+}
+
+/** Primeiro e último dia com cotação do benchmark no sistema. */
+export interface CoberturaDoBenchmark {
+  primeira: string | null;
+  ultima: string | null;
+}
+
+/**
+ * Trecho da janela em que o fundo e o benchmark podem ser comparados: as datas
+ * do fundo que a série do benchmark cobre.
+ */
+export interface JanelaComparada {
+  de: string;
+  ate: string;
+  /** A janela do fundo começa antes da série do benchmark. */
+  recortada_inicio: boolean;
+  /** A janela do fundo vai além da última cotação do benchmark. */
+  recortada_fim: boolean;
+}
+
+export interface AssetPerformanceResult {
+  benchmark_code: string;
+  from: string;
+  to: string;
+  /** Datas de carteira usadas na janela. */
+  snapshots: number;
+  net_worth: number;
+  rows: AssetPerformanceRow[];
+  /** Ativos ignorados por não terem PU nas duas pontas (caixa, provisões…). */
+  sem_pu: number;
+  cobertura: CoberturaDoBenchmark;
+}
+
+export interface BenchmarkOption {
+  code: string;
+  name: string;
+}

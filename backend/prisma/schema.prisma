@@ -436,6 +436,7 @@ model FundClass {
   reconciliationRuns   ReconciliationRun[]
   reconciliationBreaks ReconciliationBreak[]
   quotaEvents          FundQuotaEvent[]
+  benchmarks           ClassBenchmark[]
 
   @@unique([fundId, legacyKey])
   @@map("fund_classes")
@@ -2153,4 +2154,37 @@ model FundQuotaEvent {
   @@index([classId, date])
   @@index([fundId, kind])
   @@map("fund_quota_events")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// investment · performance (Controle › Performance; pacote performance). O motor é função pura
+// e a tela lê o resultado. O que se guarda é o benchmark de cada classe, com vigência: o
+// sistema anterior não tinha nenhum cadastrado.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// O benchmark de uma classe numa vigência: um índice puro, um percentual de uma taxa diária
+/// (110% do CDI) ou um índice mais um spread ao ano (IPCA + 6%). Encerra-se; não se apaga.
+model ClassBenchmark {
+  id        String    @id @default(uuid())
+  classId   String    @map("class_id")
+  fundClass FundClass @relation(fields: [classId], references: [id], onDelete: Restrict)
+  /// `indice`, `percentual` ou `spread`.
+  kind      String
+  /// O código da série de mercado (`CDI`, `IPCA`).
+  indexCode String    @map("index_code")
+  /// `percentual`: quanto da taxa (110 = 110%).
+  percent   Decimal?  @db.Decimal(12, 6)
+  /// `spread`: quanto ao ano, em % (6 = 6% a.a.), capitalizado em 252 dias úteis.
+  spread    Decimal?  @db.Decimal(12, 6)
+  validFrom DateTime  @map("valid_from") @db.Date
+  validTo   DateTime? @map("valid_to") @db.Date
+  /// De onde vem: o regulamento, a lâmina, a ata.
+  note      String
+  createdBy String?   @map("created_by")
+  createdAt DateTime  @default(now()) @map("created_at")
+  endedBy   String?   @map("ended_by")
+  endedAt   DateTime? @map("ended_at")
+
+  @@index([classId, validTo])
+  @@map("class_benchmarks")
 }

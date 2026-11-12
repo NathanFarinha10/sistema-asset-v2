@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { QUOTA_EVENT_KINDS } from '../utils/quotaEvents';
+import { QUOTA_EVENT_KINDS } from '@shared/domain/quotaEvents';
 
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a data no formato AAAA-MM-DD');
 const positive = z.number({ message: 'Informe um número' }).positive('O valor tem de ser positivo');

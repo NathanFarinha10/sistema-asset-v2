@@ -1,0 +1,123 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { ajustarCotaPorEventos, computeReturnStats, eventosDeCota, fatoresDePagamento } from "@/lib/carteiras-helpers";
+
+const p = (date: string, quota_value: number, quota_quantity: number | null) => ({ date, quota_value, quota_quantity });
+
+/** O grupamento do FII BTowers, com os números da memória de cálculo. */
+const btowers = () => [
+  p("2020-12-28", 5.3198, 16_185_394),
+  p("2020-12-29", 5.3212, 16_185_394),
+  p("2020-12-30", 106.4399, 809_270),
+  p("2020-12-31", 106.4613, 809_270),
+];
+
+describe("eventos de cota", () => {
+  test("grupamento: a cota sobe pelo fator que a quantidade cai, com o PL parado", () => {
+    const ev = eventosDeCota(btowers());
+    assert.equal(ev.length, 1);
+    assert.equal(ev[0].date, "2020-12-30");
+    assert.ok(Math.abs(ev[0].fator - 20) < 0.001);
+  });
+
+  test("desdobramento é o mesmo evento ao contrário", () => {
+    const ev = eventosDeCota([p("2021-01-04", 100, 1000), p("2021-01-05", 25.01, 4000)]);
+    assert.equal(ev.length, 1);
+    assert.equal(ev[0].fator, 0.25);
+  });
+
+  test("emissão não é evento: a quantidade sobe com a cota parada", () => {
+    assert.deepEqual(eventosDeCota([p("2020-11-27", 5.3178, 8_628_009), p("2020-11-30", 5.3159, 16_185_394)]), []);
+  });
+
+  test("reavaliação não é evento: a cota sobe com a quantidade parada", () => {
+    assert.deepEqual(eventosDeCota([p("2018-06-28", 4.1642, 8_625_376), p("2018-06-29", 4.8936, 8_625_376)]), []);
+  });
+
+  test("salto de cota e de quantidade que não se compensam não é evento", () => {
+    // A emenda da lacuna do BTowers: cota ×5,7 e quantidade ×25,9.
+    assert.deepEqual(eventosDeCota([p("2014-11-21", 0.7974, 323_185), p("2017-06-05", 4.5591, 8_364_984)]), []);
+  });
+
+  test("sem quantidade não há como reconhecer evento — a série fica como está", () => {
+    const s = [p("2020-12-29", 5.3212, null), p("2020-12-30", 106.4399, null)];
+    assert.deepEqual(eventosDeCota(s), []);
+    assert.equal(ajustarCotaPorEventos(s), s);
+  });
+
+  test("a ordem da série não importa", () => {
+    assert.equal(eventosDeCota([...btowers()].reverse()).length, 1);
+  });
+});
+
+describe("pagamento ao cotista (amortização e rendimento)", () => {
+  // A amortização do B2C Warehouse em 21/10/2022: R$ 2,4 mi saem com 7.212.208,53
+  // cotas paradas, e a cota vai de 1,068820 a 0,736067.
+  const b2c = () => [
+    p("2022-10-19", 1.068788, 7_212_208.528275),
+    p("2022-10-20", 1.06882, 7_212_208.528275),
+    p("2022-10-21", 0.736067, 7_212_208.528275),
+    p("2022-10-24", 0.736157, 7_212_208.528275),
+  ];
+  const amortizacao = { date: "2022-10-21", kind: "amortizacao" as const, amount: 2_399_999.92, per_quota: null };
+
+  test("sem o evento, a amortização aparece como prejuízo de 31%", () => {
+    const r = computeReturnStats(ajustarCotaPorEventos(b2c()));
+    assert.ok(r.worst_day!.ret < -0.31);
+  });
+
+  test("com o evento, o dia da amortização tem o retorno de um dia comum", () => {
+    const aj = ajustarCotaPorEventos(b2c(), [amortizacao]);
+    const dia = aj[2].quota_value / aj[1].quota_value - 1;
+    // (0,736067 + 2.399.999,92 / 7.212.208,53) / 1,068820 − 1
+    const esperado = (0.736067 + 2_399_999.92 / 7_212_208.528275) / 1.06882 - 1;
+    assert.ok(Math.abs(dia - esperado) < 1e-12);
+    assert.ok(Math.abs(dia) < 0.001, `retorno no dia: ${dia}`);
+    // A cota de hoje não muda: o ajuste é todo no passado.
+    assert.equal(aj[3].quota_value, 0.736157);
+  });
+
+  test("valor por cota informado prevalece sobre o total", () => {
+    const aj = ajustarCotaPorEventos(b2c(), [{ ...amortizacao, amount: 1, per_quota: 0.3327 }]);
+    assert.ok(Math.abs(aj[2].quota_value / aj[1].quota_value - (0.736067 + 0.3327) / 1.06882) < 1e-12);
+  });
+
+  test("pagamento num dia sem carteira cai no dia seguinte da série", () => {
+    const serie = b2c().filter((x) => x.date !== "2022-10-21");
+    const [f] = fatoresDePagamento(serie, [amortizacao]);
+    assert.equal(f.date, "2022-10-24");
+  });
+
+  test("sem quantidade de cotas nem valor por cota, o pagamento fica de fora em vez de virar número inventado", () => {
+    const serie = b2c().map((x) => ({ ...x, quota_quantity: null }));
+    assert.deepEqual(fatoresDePagamento(serie, [amortizacao]), []);
+  });
+
+  test("grupamento e amortização se compõem", () => {
+    const serie = [...btowers(), p("2021-01-04", 90, 809_270)];
+    const aj = ajustarCotaPorEventos(serie, [{ date: "2021-01-04", kind: "rendimento", amount: 809_270 * 16.4613, per_quota: null }]);
+    const dia = aj[4].quota_value / aj[3].quota_value - 1;
+    assert.ok(Math.abs(dia) < 1e-9, `retorno com o rendimento somado: ${dia}`);
+    assert.ok(Math.abs(aj[2].quota_value / aj[1].quota_value - 1) < 0.001);
+  });
+});
+
+describe("cota ajustada", () => {
+  test("o passado vai para a escala de hoje e a série fica contínua", () => {
+    const aj = ajustarCotaPorEventos(btowers());
+    assert.ok(Math.abs(aj[1].quota_value / aj[0].quota_value - 5.3212 / 5.3198) < 1e-12);
+    // Dia do evento: o retorno que o fundo teve, não +1.900%.
+    const diaDoEvento = aj[2].quota_value / aj[1].quota_value - 1;
+    assert.ok(Math.abs(diaDoEvento) < 0.001, `retorno no dia do evento: ${diaDoEvento}`);
+    // A cota de depois do evento não muda.
+    assert.equal(aj[2].quota_value, 106.4399);
+  });
+
+  test("as estatísticas deixam de ver o grupamento como retorno", () => {
+    const bruta = computeReturnStats(btowers());
+    const ajustada = computeReturnStats(ajustarCotaPorEventos(btowers()));
+    assert.ok(bruta.best_day!.ret > 18);
+    assert.ok(ajustada.best_day!.ret < 0.001);
+    assert.ok(Math.abs(ajustada.period_return - (106.4613 / (5.3198 * 16_185_394 / 809_270) - 1)) < 1e-9);
+  });
+});

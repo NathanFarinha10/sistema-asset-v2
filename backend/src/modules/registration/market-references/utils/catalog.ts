@@ -4,10 +4,11 @@
  * anterior, sem as fontes estrangeiras, com a Selic meta e o euro da PTAX.
  */
 
+import { SERIES_KINDS, type SeriesKind } from '@shared/domain/marketIndex';
+
 export const MARKET_ENGINE_VERSION = '1.0.0';
 
-export const SERIES_KINDS = ['taxa_diaria', 'inflacao_mensal', 'indice_nivel'] as const;
-export type SeriesKind = (typeof SERIES_KINDS)[number];
+export { SERIES_KINDS, type SeriesKind };
 
 export type SeriesCategory = 'juros' | 'inflacao' | 'cambio' | 'imobiliario';
 

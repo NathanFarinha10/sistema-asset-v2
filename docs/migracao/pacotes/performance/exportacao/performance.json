@@ -1,0 +1,2415 @@
+{
+  "formato": "sistema-asset.performance",
+  "versao": 1,
+  "gerado_em": "2026-11-12T14:02:23.597Z",
+  "cdi": {
+    "primeira": "2021-07-07",
+    "ultima": "2026-10-08",
+    "cotacoes": 1322
+  },
+  "classes": [
+    {
+      "fundo_cnpj": "20132453000189",
+      "fundo": "FII BTOWERS",
+      "classe": "BRBTWRCTF004",
+      "carteiras": 2337,
+      "origens": {
+        "memoria": 2337
+      },
+      "primeira_data": "2017-06-05",
+      "data_referencia": "2026-09-24",
+      "pl_ultimo": 102969509.81,
+      "encerrada": false,
+      "benchmark_cadastrado": {
+        "fundo": null,
+        "classe": null
+      },
+      "eventos": {
+        "pagamentos": 0,
+        "total_pago": 0
+      },
+      "serie_inteira": {
+        "retorno": 0.395438,
+        "retorno_sem_ajuste": 26.908766,
+        "anualizado_252": 0.036599,
+        "volatilidade_aa": 0.077386,
+        "drawdown_maximo": -0.096591,
+        "melhor_dia": {
+          "date": "2018-06-29",
+          "ret": 0.17514480699366497
+        },
+        "pior_dia": {
+          "date": "2017-06-30",
+          "ret": -0.07353622587324593
+        },
+        "dias_positivos": 1697,
+        "dias_negativos": 594,
+        "retornos_diarios": 2336
+      },
+      "contra_cdi_trecho_comparavel": {
+        "de": "2021-07-02",
+        "ate": "2026-09-24",
+        "recortada_inicio": true,
+        "recortada_fim": false,
+        "retorno_fundo": 0.175883,
+        "cdi": 0.829986,
+        "excesso_pp": -65.410339,
+        "pct_cdi": 21.191069
+      },
+      "janelas": [
+        {
+          "janela": "dia",
+          "base": "2026-09-23",
+          "retorno": 0.000344,
+          "cdi": 0.000508,
+          "parcial": false
+        },
+        {
+          "janela": "mes_corrente",
+          "inicio_pedido": "2026-09-01",
+          "base": "2026-08-31",
+          "cota_base": 126.779771,
+          "retorno": 0.003611,
+          "cdi": 0.008766,
+          "comparacao": {
+            "retorno": 0.0036109621153379567,
+            "benchmark": 0.00876583600972336,
+            "excesso": -0.5154873894385403,
+            "pct_benchmark": 41.19358508797742
+          },
+          "parcial": false
+        },
+        {
+          "janela": "ano_corrente",
+          "inicio_pedido": "2026-01-01",
+          "base": "2025-12-31",
+          "cota_base": 118.323373,
+          "retorno": 0.075338,
+          "cdi": 0.102823,
+          "comparacao": {
+            "retorno": 0.07533756642496581,
+            "benchmark": 0.10282264758196491,
+            "excesso": -2.7485081156999103,
+            "pct_benchmark": 73.26942866833942
+          },
+          "parcial": false
+        },
+        {
+          "janela": "12m",
+          "inicio_pedido": "2025-09-24",
+          "base": "2025-09-24",
+          "cota_base": 119.338169,
+          "retorno": 0.066193,
+          "cdi": 0.144939,
+          "comparacao": {
+            "retorno": 0.06619339917929534,
+            "benchmark": 0.14493937286015113,
+            "excesso": -7.8745973680855785,
+            "pct_benchmark": 45.669715463143284
+          },
+          "parcial": false
+        },
+        {
+          "janela": "24m",
+          "inicio_pedido": "2024-09-24",
+          "base": "2024-09-24",
+          "cota_base": 114.298942,
+          "retorno": 0.1132,
+          "cdi": 0.296611,
+          "comparacao": {
+            "retorno": 0.11319987679885934,
+            "benchmark": 0.2966114278774967,
+            "excesso": -18.341155107863738,
+            "pct_benchmark": 38.16436797762625
+          },
+          "parcial": false
+        },
+        {
+          "janela": "36m",
+          "inicio_pedido": "2023-09-24",
+          "base": "2023-09-22",
+          "cota_base": 113.840655,
+          "retorno": 0.117681,
+          "cdi": 0.440941,
+          "comparacao": {
+            "retorno": 0.11768127033764486,
+            "benchmark": 0.4409414314883835,
+            "excesso": -32.32601611507386,
+            "pct_benchmark": 26.688639790644203
+          },
+          "parcial": false
+        },
+        {
+          "janela": "desde_o_inicio",
+          "base": "2017-06-05",
+          "retorno": 0.395438,
+          "cdi": null,
+          "parcial": false
+        }
+      ],
+      "lacunas": []
+    },
+    {
+      "fundo_cnpj": "22922145000182",
+      "fundo": "HIGH MULTIESTRATÉGIA FIF",
+      "classe": "",
+      "carteiras": 1881,
+      "origens": {
+        "memoria": 1881
+      },
+      "primeira_data": "2019-04-01",
+      "data_referencia": "2026-09-23",
+      "pl_ultimo": 76934927.18,
+      "encerrada": false,
+      "benchmark_cadastrado": {
+        "fundo": null,
+        "classe": null
+      },
+      "eventos": {
+        "pagamentos": 0,
+        "total_pago": 0
+      },
+      "serie_inteira": {
+        "retorno": 1.967275,
+        "retorno_sem_ajuste": 1.967275,
+        "anualizado_252": 0.156954,
+        "volatilidade_aa": 0.02863,
+        "drawdown_maximo": -0.024904,
+        "melhor_dia": {
+          "date": "2022-03-11",
+          "ret": 0.019488854838442204
+        },
+        "pior_dia": {
+          "date": "2020-05-27",
+          "ret": -0.02490408019930035
+        },
+        "dias_positivos": 1617,
+        "dias_negativos": 263,
+        "retornos_diarios": 1880
+      },
+      "contra_cdi_trecho_comparavel": {
+        "de": "2021-07-02",
+        "ate": "2026-09-23",
+        "recortada_inicio": true,
+        "recortada_fim": false,
+        "retorno_fundo": 1.051464,
+        "cdi": 0.829057,
+        "excesso_pp": 22.240638,
+        "pct_cdi": 126.826414
+      },
+      "janelas": [
+        {
+          "janela": "dia",
+          "base": "2026-09-22",
+          "retorno": 0.000582,
+          "cdi": 0.000508,
+          "parcial": false
+        },
+        {
+          "janela": "mes_corrente",
+          "inicio_pedido": "2026-09-01",
+          "base": "2026-08-31",
+          "cota_base": 4.435088,
+          "retorno": 0.00935,
+          "cdi": 0.008254,
+          "comparacao": {
+            "retorno": 0.009350198292355616,
+            "benchmark": 0.008253764088018256,
+            "excesso": 0.10964342043373598,
+            "pct_benchmark": 113.2840506785143
+          },
+          "parcial": false
+        },
+        {
+          "janela": "ano_corrente",
+          "inicio_pedido": "2026-01-01",
+          "base": "2025-12-31",
+          "cota_base": 4.014207,
+          "retorno": 0.115178,
+          "cdi": 0.102263,
+          "comparacao": {
+            "retorno": 0.11517829281546943,
+            "benchmark": 0.10226283033569405,
+            "excesso": 1.2915462479775375,
+            "pct_benchmark": 112.62967437668048
+          },
+          "parcial": false
+        },
+        {
+          "janela": "12m",
+          "inicio_pedido": "2025-09-23",
+          "base": "2025-09-23",
+          "cota_base": 3.850024,
+          "retorno": 0.162735,
+          "cdi": 0.144989,
+          "comparacao": {
+            "retorno": 0.1627346154574818,
+            "benchmark": 0.14498907233574587,
+            "excesso": 1.774554312173593,
+            "pct_benchmark": 112.23922798860539
+          },
+          "parcial": false
+        },
+        {
+          "janela": "24m",
+          "inicio_pedido": "2024-09-23",
+          "base": "2024-09-23",
+          "cota_base": 3.319746,
+          "retorno": 0.348464,
+          "cdi": 0.296474,
+          "comparacao": {
+            "retorno": 0.34846353510860695,
+            "benchmark": 0.296473797643501,
+            "excesso": 5.198973746510593,
+            "pct_benchmark": 117.53603113608769
+          },
+          "parcial": false
+        },
+        {
+          "janela": "36m",
+          "inicio_pedido": "2023-09-23",
+          "base": "2023-09-22",
+          "cota_base": 2.944753,
+          "retorno": 0.520181,
+          "cdi": 0.44021,
+          "comparacao": {
+            "retorno": 0.5201809590437159,
+            "benchmark": 0.4402099776449371,
+            "excesso": 7.997098139877878,
+            "pct_benchmark": 118.16655356759802
+          },
+          "parcial": false
+        },
+        {
+          "janela": "desde_o_inicio",
+          "base": "2019-04-01",
+          "retorno": 1.967275,
+          "cdi": null,
+          "parcial": false
+        }
+      ],
+      "lacunas": []
+    },
+    {
+      "fundo_cnpj": "38456508000171",
+      "fundo": "FII HGI ATIV",
+      "classe": "BRHGICCTF009",
+      "carteiras": 1390,
+      "origens": {
+        "memoria": 1371,
+        "xml": 19
+      },
+      "primeira_data": "2020-12-18",
+      "data_referencia": "2026-07-03",
+      "pl_ultimo": 50172516.98,
+      "encerrada": false,
+      "benchmark_cadastrado": {
+        "fundo": null,
+        "classe": null
+      },
+      "eventos": {
+        "pagamentos": 66,
+        "total_pago": 22528067.72000001
+      },
+      "serie_inteira": {
+        "retorno": 0.835356,
+        "retorno_sem_ajuste": 0.084326,
+        "anualizado_252": 0.116466,
+        "volatilidade_aa": 0.115674,
+        "drawdown_maximo": -0.145791,
+        "melhor_dia": {
+          "date": "2023-02-22",
+          "ret": 0.17203167605223624
+        },
+        "pior_dia": {
+          "date": "2023-02-17",
+          "ret": -0.14579069277261736
+        },
+        "dias_positivos": 696,
+        "dias_negativos": 273,
+        "retornos_diarios": 1389
+      },
+      "contra_cdi_trecho_comparavel": {
+        "de": "2021-07-02",
+        "ate": "2026-07-03",
+        "recortada_inicio": true,
+        "recortada_fim": false,
+        "retorno_fundo": 0.686146,
+        "cdi": 0.775719,
+        "excesso_pp": -8.957339,
+        "pct_cdi": 88.45286
+      },
+      "janelas": [
+        {
+          "janela": "dia",
+          "base": "2026-07-02",
+          "retorno": 0.00039,
+          "cdi": 0.000525,
+          "parcial": false
+        },
+        {
+          "janela": "mes_corrente",
+          "inicio_pedido": "2026-07-01",
+          "base": "2026-06-30",
+          "cota_base": 107.943081,
+          "retorno": 0.004535,
+          "cdi": 0.001577,
+          "comparacao": {
+            "retorno": 0.004534937741401013,
+            "benchmark": 0.0015767579967480572,
+            "excesso": 0.29581797446529556,
+            "pct_benchmark": 287.6115263568649
+          },
+          "parcial": false
+        },
+        {
+          "janela": "ano_corrente",
+          "inicio_pedido": "2026-01-01",
+          "base": "2025-12-31",
+          "cota_base": 107.712904,
+          "retorno": 0.006682,
+          "cdi": 0.070119,
+          "comparacao": {
+            "retorno": 0.006681573696754928,
+            "benchmark": 0.07011908924633103,
+            "excesso": -6.343751554957611,
+            "pct_benchmark": 9.528894012416938
+          },
+          "parcial": false
+        },
+        {
+          "janela": "12m",
+          "inicio_pedido": "2025-07-03",
+          "base": "2025-07-03",
+          "cota_base": 103.257162,
+          "retorno": 0.050122,
+          "cdi": 0.147708,
+          "comparacao": {
+            "retorno": 0.05012178449302662,
+            "benchmark": 0.14770812306537895,
+            "excesso": -9.758633857235232,
+            "pct_benchmark": 33.932991261991454
+          },
+          "parcial": false
+        },
+        {
+          "janela": "24m",
+          "inicio_pedido": "2024-07-03",
+          "base": "2024-07-03",
+          "cota_base": 95.887764,
+          "retorno": 0.130828,
+          "cdi": 0.287693,
+          "comparacao": {
+            "retorno": 0.13082828096370158,
+            "benchmark": 0.2876925932153471,
+            "excesso": -15.686431225164554,
+            "pct_benchmark": 45.47502579107847
+          },
+          "parcial": false
+        },
+        {
+          "janela": "36m",
+          "inicio_pedido": "2023-07-03",
+          "base": "2023-07-03",
+          "cota_base": 90.023307,
+          "retorno": 0.204495,
+          "cdi": 0.439043,
+          "comparacao": {
+            "retorno": 0.20449469936491727,
+            "benchmark": 0.43904262638614244,
+            "excesso": -23.454792702122518,
+            "pct_benchmark": 46.57741346168563
+          },
+          "parcial": false
+        },
+        {
+          "janela": "desde_o_inicio",
+          "base": "2020-12-18",
+          "retorno": 0.835356,
+          "cdi": null,
+          "parcial": false
+        }
+      ],
+      "lacunas": []
+    },
+    {
+      "fundo_cnpj": "40343867000164",
+      "fundo": "HIGH FUNDO DE INVESTIMENTO AGRO - FIAGRO - IMOBILIÁRIO",
+      "classe": "BRHGAGCTF007",
+      "carteiras": 1093,
+      "origens": {
+        "memoria": 1073,
+        "xml": 20
+      },
+      "primeira_data": "2022-05-02",
+      "data_referencia": "2026-09-03",
+      "pl_ultimo": 5153080.79,
+      "encerrada": false,
+      "benchmark_cadastrado": {
+        "fundo": null,
+        "classe": null
+      },
+      "eventos": {
+        "pagamentos": 1,
+        "total_pago": 19006503.27
+      },
+      "serie_inteira": {
+        "retorno": -0.144505,
+        "retorno_sem_ajuste": -0.792425,
+        "anualizado_252": -0.035376,
+        "volatilidade_aa": 0.096249,
+        "drawdown_maximo": -0.170827,
+        "melhor_dia": {
+          "date": "2023-06-20",
+          "ret": 0.053681881974630086
+        },
+        "pior_dia": {
+          "date": "2026-09-02",
+          "ret": -0.11307915379866529
+        },
+        "dias_positivos": 647,
+        "dias_negativos": 445,
+        "retornos_diarios": 1092
+      },
+      "contra_cdi_trecho_comparavel": {
+        "de": "2022-05-02",
+        "ate": "2026-09-03",
+        "recortada_inicio": false,
+        "recortada_fim": false,
+        "retorno_fundo": -0.144505,
+        "cdi": 0.706413,
+        "excesso_pp": -85.0918,
+        "pct_cdi": null
+      },
+      "janelas": [
+        {
+          "janela": "dia",
+          "base": "2026-09-02",
+          "retorno": -0.00639,
+          "cdi": 0.000517,
+          "parcial": false
+        },
+        {
+          "janela": "mes_corrente",
+          "inicio_pedido": "2026-09-01",
+          "base": "2026-08-31",
+          "cota_base": 23.574852,
+          "retorno": -0.119508,
+          "cdi": 0.001551,
+          "comparacao": {
+            "retorno": -0.11950842104140968,
+            "benchmark": 0.0015506007645482711,
+            "excesso": -12.105902180595795,
+            "pct_benchmark": null
+          },
+          "parcial": false
+        },
+        {
+          "janela": "ano_corrente",
+          "inicio_pedido": "2026-01-01",
+          "base": "2025-12-31",
+          "cota_base": 23.504919,
+          "retorno": -0.116889,
+          "cdi": 0.094935,
+          "comparacao": {
+            "retorno": -0.11688875200633753,
+            "benchmark": 0.09493466748592394,
+            "excesso": -21.182341949226146,
+            "pct_benchmark": null
+          },
+          "parcial": false
+        },
+        {
+          "janela": "12m",
+          "inicio_pedido": "2025-09-03",
+          "base": "2025-09-03",
+          "cota_base": 23.509713,
+          "retorno": -0.117069,
+          "cdi": 0.146187,
+          "comparacao": {
+            "retorno": -0.11706882287854514,
+            "benchmark": 0.14618704224549917,
+            "excesso": -26.32558651240443,
+            "pct_benchmark": null
+          },
+          "parcial": false
+        },
+        {
+          "janela": "24m",
+          "inicio_pedido": "2024-09-03",
+          "base": "2024-09-03",
+          "cota_base": 23.844867,
+          "retorno": -0.129479,
+          "cdi": 0.294988,
+          "comparacao": {
+            "retorno": -0.12947895497081852,
+            "benchmark": 0.2949878043113232,
+            "excesso": -42.44667592821417,
+            "pct_benchmark": null
+          },
+          "parcial": false
+        },
+        {
+          "janela": "36m",
+          "inicio_pedido": "2023-09-03",
+          "base": "2023-09-01",
+          "cota_base": 24.012856,
+          "retorno": -0.135569,
+          "cdi": 0.440437,
+          "comparacao": {
+            "retorno": -0.13556894177657508,
+            "benchmark": 0.4404373557902772,
+            "excesso": -57.60062975668523,
+            "pct_benchmark": null
+          },
+          "parcial": false
+        },
+        {
+          "janela": "desde_o_inicio",
+          "base": "2022-05-02",
+          "retorno": -0.144505,
+          "cdi": 0.706413,
+          "parcial": false
+        }
+      ],
+      "lacunas": []
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "fundo": "FII HIGH",
+      "classe": "BR0E33CTF000",
+      "carteiras": 569,
+      "origens": {
+        "memoria": 569
+      },
+      "primeira_data": "2022-11-04",
+      "data_referencia": "2025-02-07",
+      "pl_ultimo": 0,
+      "encerrada": true,
+      "benchmark_cadastrado": {
+        "fundo": null,
+        "classe": null
+      },
+      "eventos": {
+        "pagamentos": 1,
+        "total_pago": 9969689.99
+      },
+      "serie_inteira": {
+        "retorno": 0.355503,
+        "retorno_sem_ajuste": -0.464202,
+        "anualizado_252": 0.14448,
+        "volatilidade_aa": 0.001439,
+        "drawdown_maximo": -0.00125,
+        "melhor_dia": {
+          "date": "2025-01-31",
+          "ret": 0.0006461024979902419
+        },
+        "pior_dia": {
+          "date": "2022-12-28",
+          "ret": -0.0012496879282354323
+        },
+        "dias_positivos": 567,
+        "dias_negativos": 1,
+        "retornos_diarios": 568
+      },
+      "contra_cdi_trecho_comparavel": {
+        "de": "2022-11-04",
+        "ate": "2025-02-07",
+        "recortada_inicio": false,
+        "recortada_fim": false,
+        "retorno_fundo": 0.355503,
+        "cdi": 0.294524,
+        "excesso_pp": 6.097925,
+        "pct_cdi": 120.704325
+      },
+      "janelas": [
+        {
+          "janela": "dia",
+          "base": "2025-02-06",
+          "retorno": 0.000646,
+          "cdi": 0.00049,
+          "parcial": false
+        },
+        {
+          "janela": "mes_corrente",
+          "inicio_pedido": "2025-02-01",
+          "base": "2025-01-31",
+          "cota_base": 53.407053,
+          "retorno": 0.003235,
+          "cdi": 0.002454,
+          "comparacao": {
+            "retorno": 0.003234681949051188,
+            "benchmark": 0.002454255806815686,
+            "excesso": 0.07804261422355019,
+            "pct_benchmark": 131.79889154456473
+          },
+          "parcial": false
+        },
+        {
+          "janela": "ano_corrente",
+          "inicio_pedido": "2025-01-01",
+          "base": "2024-12-31",
+          "cota_base": 52.69249,
+          "retorno": 0.01684,
+          "cdi": 0.012611,
+          "comparacao": {
+            "retorno": 0.016839550411907878,
+            "benchmark": 0.012611135924088579,
+            "excesso": 0.42284144878192986,
+            "pct_benchmark": 133.5292119066181
+          },
+          "parcial": false
+        },
+        {
+          "janela": "12m",
+          "inicio_pedido": "2024-02-07",
+          "base": "2024-02-07",
+          "cota_base": 47.184891,
+          "retorno": 0.135529,
+          "cdi": 0.109663,
+          "comparacao": {
+            "retorno": 0.13552889861500406,
+            "benchmark": 0.10966316424540645,
+            "excesso": 2.5865734369597604,
+            "pct_benchmark": 123.58652930323508
+          },
+          "parcial": false
+        },
+        {
+          "janela": "24m",
+          "inicio_pedido": "2023-02-07",
+          "base": "2023-02-07",
+          "cota_base": 41.011828,
+          "retorno": 0.306448,
+          "cdi": 0.251862,
+          "comparacao": {
+            "retorno": 0.30644770009020084,
+            "benchmark": 0.25186153417357793,
+            "excesso": 5.458616591662291,
+            "pct_benchmark": 121.67308560861987
+          },
+          "parcial": false
+        },
+        {
+          "janela": "36m",
+          "inicio_pedido": "2022-02-07",
+          "base": "2022-11-04",
+          "cota_base": 39.527606,
+          "retorno": 0.355503,
+          "cdi": 0.294524,
+          "comparacao": {
+            "retorno": 0.3555034889215736,
+            "benchmark": 0.29452423512596715,
+            "excesso": 6.0979253795606425,
+            "pct_benchmark": 120.70432464395529
+          },
+          "parcial": true
+        },
+        {
+          "janela": "desde_o_inicio",
+          "base": "2022-11-04",
+          "retorno": 0.355503,
+          "cdi": 0.294524,
+          "parcial": false
+        }
+      ],
+      "lacunas": []
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "fundo": "FII HIGH",
+      "classe": "BR0E33CTF018",
+      "carteiras": 976,
+      "origens": {
+        "memoria": 956,
+        "xml": 20
+      },
+      "primeira_data": "2022-11-04",
+      "data_referencia": "2026-09-23",
+      "pl_ultimo": 36947116.37,
+      "encerrada": false,
+      "benchmark_cadastrado": {
+        "fundo": null,
+        "classe": null
+      },
+      "eventos": {
+        "pagamentos": 0,
+        "total_pago": 0
+      },
+      "serie_inteira": {
+        "retorno": 5.277008,
+        "retorno_sem_ajuste": 5.277008,
+        "anualizado_252": 0.607638,
+        "volatilidade_aa": 35.480447,
+        "drawdown_maximo": -0.977947,
+        "melhor_dia": {
+          "date": "2024-03-21",
+          "ret": 46.33206838143316
+        },
+        "pior_dia": {
+          "date": "2024-03-01",
+          "ret": -0.9739492842726496
+        },
+        "dias_positivos": 37,
+        "dias_negativos": 938,
+        "retornos_diarios": 975
+      },
+      "contra_cdi_trecho_comparavel": {
+        "de": "2022-11-04",
+        "ate": "2026-09-23",
+        "recortada_inicio": false,
+        "recortada_fim": false,
+        "retorno_fundo": 5.277008,
+        "cdi": 0.610983,
+        "excesso_pp": 466.602553,
+        "pct_cdi": 863.691712
+      },
+      "janelas": [
+        {
+          "janela": "dia",
+          "base": "2026-09-22",
+          "retorno": -0.002253,
+          "cdi": 0.000508,
+          "parcial": false
+        },
+        {
+          "janela": "mes_corrente",
+          "inicio_pedido": "2026-09-01",
+          "base": "2026-08-31",
+          "cota_base": 650.573807,
+          "retorno": -0.035158,
+          "cdi": 0.008254,
+          "comparacao": {
+            "retorno": -0.03515814252090821,
+            "benchmark": 0.008253764088018256,
+            "excesso": -4.3411906608926465,
+            "pct_benchmark": null
+          },
+          "parcial": false
+        },
+        {
+          "janela": "ano_corrente",
+          "inicio_pedido": "2026-01-01",
+          "base": "2025-12-31",
+          "cota_base": 848.39753,
+          "retorno": -0.260134,
+          "cdi": 0.102263,
+          "comparacao": {
+            "retorno": -0.26013358425142186,
+            "benchmark": 0.10226283033569405,
+            "excesso": -36.23964145871159,
+            "pct_benchmark": null
+          },
+          "parcial": false
+        },
+        {
+          "janela": "12m",
+          "inicio_pedido": "2025-09-23",
+          "base": "2025-09-23",
+          "cota_base": 720.667488,
+          "retorno": -0.129001,
+          "cdi": 0.144989,
+          "comparacao": {
+            "retorno": -0.1290007527917365,
+            "benchmark": 0.14498907233574587,
+            "excesso": -27.398982512748237,
+            "pct_benchmark": null
+          },
+          "parcial": false
+        },
+        {
+          "janela": "24m",
+          "inicio_pedido": "2024-09-23",
+          "base": "2024-09-23",
+          "cota_base": 765.32992,
+          "retorno": -0.17983,
+          "cdi": 0.296474,
+          "comparacao": {
+            "retorno": -0.17982973948151482,
+            "benchmark": 0.296473797643501,
+            "excesso": -47.63035371250158,
+            "pct_benchmark": null
+          },
+          "parcial": false
+        },
+        {
+          "janela": "36m",
+          "inicio_pedido": "2023-09-23",
+          "base": "2023-09-22",
+          "cota_base": 48.111219,
+          "retorno": 12.04687,
+          "cdi": 0.44021,
+          "comparacao": {
+            "retorno": 12.046870363035822,
+            "benchmark": 0.4402099776449371,
+            "excesso": 1160.6660385390885,
+            "pct_benchmark": 2736.6191078823163
+          },
+          "parcial": false
+        },
+        {
+          "janela": "desde_o_inicio",
+          "base": "2022-11-04",
+          "retorno": 5.277008,
+          "cdi": 0.610983,
+          "parcial": false
+        }
+      ],
+      "lacunas": []
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "fundo": "FII HIGH",
+      "classe": "BR0E33CTF026",
+      "carteiras": 407,
+      "origens": {
+        "memoria": 407
+      },
+      "primeira_data": "2023-06-29",
+      "data_referencia": "2025-02-07",
+      "pl_ultimo": 0,
+      "encerrada": true,
+      "benchmark_cadastrado": {
+        "fundo": null,
+        "classe": null
+      },
+      "eventos": {
+        "pagamentos": 0,
+        "total_pago": 0
+      },
+      "serie_inteira": {
+        "retorno": 0.238822,
+        "retorno_sem_ajuste": 0.238822,
+        "anualizado_252": 0.142167,
+        "volatilidade_aa": 0.026033,
+        "drawdown_maximo": -0.006545,
+        "melhor_dia": {
+          "date": "2023-09-20",
+          "ret": 0.03013674529947652
+        },
+        "pior_dia": {
+          "date": "2023-12-13",
+          "ret": -0.006544984488708994
+        },
+        "dias_positivos": 395,
+        "dias_negativos": 11,
+        "retornos_diarios": 406
+      },
+      "contra_cdi_trecho_comparavel": {
+        "de": "2023-06-29",
+        "ate": "2025-02-07",
+        "recortada_inicio": false,
+        "recortada_fim": false,
+        "retorno_fundo": 0.238822,
+        "cdi": 0.192304,
+        "excesso_pp": 4.65178,
+        "pct_cdi": 124.189723
+      },
+      "janelas": [
+        {
+          "janela": "dia",
+          "base": "2025-02-06",
+          "retorno": 0.000633,
+          "cdi": 0.00049,
+          "parcial": false
+        },
+        {
+          "janela": "mes_corrente",
+          "inicio_pedido": "2025-02-01",
+          "base": "2025-01-31",
+          "cota_base": 119.897551,
+          "retorno": 0.003167,
+          "cdi": 0.002454,
+          "comparacao": {
+            "retorno": 0.003166515378728363,
+            "benchmark": 0.002454255806815686,
+            "excesso": 0.07122595719126767,
+            "pct_benchmark": 129.02140721984517
+          },
+          "parcial": false
+        },
+        {
+          "janela": "ano_corrente",
+          "inicio_pedido": "2025-01-01",
+          "base": "2024-12-31",
+          "cota_base": 118.327181,
+          "retorno": 0.01648,
+          "cdi": 0.012611,
+          "comparacao": {
+            "retorno": 0.01647996749028935,
+            "benchmark": 0.012611135924088579,
+            "excesso": 0.386883156620077,
+            "pct_benchmark": 130.677899195511
+          },
+          "parcial": false
+        },
+        {
+          "janela": "12m",
+          "inicio_pedido": "2024-02-07",
+          "base": "2024-02-07",
+          "cota_base": 106.224374,
+          "retorno": 0.132294,
+          "cdi": 0.109663,
+          "comparacao": {
+            "retorno": 0.13229387666820847,
+            "benchmark": 0.10966316424540645,
+            "excesso": 2.2630712422802013,
+            "pct_benchmark": 120.63656705378165
+          },
+          "parcial": false
+        },
+        {
+          "janela": "24m",
+          "inicio_pedido": "2023-02-07",
+          "base": "2023-06-29",
+          "cota_base": 97.09,
+          "retorno": 0.238822,
+          "cdi": 0.192304,
+          "comparacao": {
+            "retorno": 0.238821801627356,
+            "benchmark": 0.19230399785275387,
+            "excesso": 4.651780377460213,
+            "pct_benchmark": 124.18972267556319
+          },
+          "parcial": true
+        },
+        {
+          "janela": "36m",
+          "inicio_pedido": "2022-02-07",
+          "base": "2023-06-29",
+          "cota_base": 97.09,
+          "retorno": 0.238822,
+          "cdi": 0.192304,
+          "comparacao": {
+            "retorno": 0.238821801627356,
+            "benchmark": 0.19230399785275387,
+            "excesso": 4.651780377460213,
+            "pct_benchmark": 124.18972267556319
+          },
+          "parcial": true
+        },
+        {
+          "janela": "desde_o_inicio",
+          "base": "2023-06-29",
+          "retorno": 0.238822,
+          "cdi": 0.192304,
+          "parcial": false
+        }
+      ],
+      "lacunas": []
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "fundo": "FII HIGH",
+      "classe": "BR0E33CTF034",
+      "carteiras": 295,
+      "origens": {
+        "memoria": 295
+      },
+      "primeira_data": "2023-12-08",
+      "data_referencia": "2025-02-07",
+      "pl_ultimo": 0,
+      "encerrada": true,
+      "benchmark_cadastrado": {
+        "fundo": null,
+        "classe": null
+      },
+      "eventos": {
+        "pagamentos": 1,
+        "total_pago": 1395000
+      },
+      "serie_inteira": {
+        "retorno": 0.158536,
+        "retorno_sem_ajuste": 0.009062,
+        "anualizado_252": 0.134435,
+        "volatilidade_aa": 0.001732,
+        "drawdown_maximo": 0,
+        "melhor_dia": {
+          "date": "2024-01-19",
+          "ret": 0.0021039825384872035
+        },
+        "pior_dia": {
+          "date": "2024-01-18",
+          "ret": 0.0003178946829414109
+        },
+        "dias_positivos": 294,
+        "dias_negativos": 0,
+        "retornos_diarios": 294
+      },
+      "contra_cdi_trecho_comparavel": {
+        "de": "2023-12-08",
+        "ate": "2025-02-07",
+        "recortada_inicio": false,
+        "recortada_fim": false,
+        "retorno_fundo": 0.158536,
+        "cdi": 0.129697,
+        "excesso_pp": 2.883875,
+        "pct_cdi": 122.235429
+      },
+      "janelas": [
+        {
+          "janela": "dia",
+          "base": "2025-02-06",
+          "retorno": 0.000646,
+          "cdi": 0.00049,
+          "parcial": false
+        },
+        {
+          "janela": "mes_corrente",
+          "inicio_pedido": "2025-02-01",
+          "base": "2025-01-31",
+          "cota_base": 100.580859,
+          "retorno": 0.003235,
+          "cdi": 0.002454,
+          "comparacao": {
+            "retorno": 0.003234682865744576,
+            "benchmark": 0.002454255806815686,
+            "excesso": 0.07804270589288897,
+            "pct_benchmark": 131.79892889573998
+          },
+          "parcial": false
+        },
+        {
+          "janela": "ano_corrente",
+          "inicio_pedido": "2025-01-01",
+          "base": "2024-12-31",
+          "cota_base": 99.235131,
+          "retorno": 0.01684,
+          "cdi": 0.012611,
+          "comparacao": {
+            "retorno": 0.016839550740399556,
+            "benchmark": 0.012611135924088579,
+            "excesso": 0.4228414816310977,
+            "pct_benchmark": 133.52921451139278
+          },
+          "parcial": false
+        },
+        {
+          "janela": "12m",
+          "inicio_pedido": "2024-02-07",
+          "base": "2024-02-07",
+          "cota_base": 88.912731,
+          "retorno": 0.13489,
+          "cdi": 0.109663,
+          "comparacao": {
+            "retorno": 0.13489040918182083,
+            "benchmark": 0.10966316424540645,
+            "excesso": 2.5227244936414372,
+            "pct_benchmark": 123.00430149905243
+          },
+          "parcial": false
+        },
+        {
+          "janela": "24m",
+          "inicio_pedido": "2023-02-07",
+          "base": "2023-12-08",
+          "cota_base": 87.098029,
+          "retorno": 0.158536,
+          "cdi": 0.129697,
+          "comparacao": {
+            "retorno": 0.15853604651223074,
+            "benchmark": 0.12969729617537906,
+            "excesso": 2.883875033685168,
+            "pct_benchmark": 122.23542910089304
+          },
+          "parcial": true
+        },
+        {
+          "janela": "36m",
+          "inicio_pedido": "2022-02-07",
+          "base": "2023-12-08",
+          "cota_base": 87.098029,
+          "retorno": 0.158536,
+          "cdi": 0.129697,
+          "comparacao": {
+            "retorno": 0.15853604651223074,
+            "benchmark": 0.12969729617537906,
+            "excesso": 2.883875033685168,
+            "pct_benchmark": 122.23542910089304
+          },
+          "parcial": true
+        },
+        {
+          "janela": "desde_o_inicio",
+          "base": "2023-12-08",
+          "retorno": 0.158536,
+          "cdi": 0.129697,
+          "parcial": false
+        }
+      ],
+      "lacunas": []
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "fundo": "FII HIGH",
+      "classe": "BR0E33CTF042",
+      "carteiras": 174,
+      "origens": {
+        "memoria": 174
+      },
+      "primeira_data": "2024-06-05",
+      "data_referencia": "2025-02-07",
+      "pl_ultimo": 0,
+      "encerrada": true,
+      "benchmark_cadastrado": {
+        "fundo": null,
+        "classe": null
+      },
+      "eventos": {
+        "pagamentos": 0,
+        "total_pago": 0
+      },
+      "serie_inteira": {
+        "retorno": 0.092308,
+        "retorno_sem_ajuste": 0.092308,
+        "anualizado_252": 0.137248,
+        "volatilidade_aa": 0.000939,
+        "drawdown_maximo": 0,
+        "melhor_dia": {
+          "date": "2025-02-07",
+          "ret": 0.0006461026469855025
+        },
+        "pior_dia": {
+          "date": "2024-07-04",
+          "ret": 0.00047123135427229457
+        },
+        "dias_positivos": 173,
+        "dias_negativos": 0,
+        "retornos_diarios": 173
+      },
+      "contra_cdi_trecho_comparavel": {
+        "de": "2024-06-05",
+        "ate": "2025-02-07",
+        "recortada_inicio": false,
+        "recortada_fim": false,
+        "retorno_fundo": 0.092308,
+        "cdi": 0.074224,
+        "excesso_pp": 1.808414,
+        "pct_cdi": 124.364329
+      },
+      "janelas": [
+        {
+          "janela": "dia",
+          "base": "2025-02-06",
+          "retorno": 0.000646,
+          "cdi": 0.00049,
+          "parcial": false
+        },
+        {
+          "janela": "mes_corrente",
+          "inicio_pedido": "2025-02-01",
+          "base": "2025-01-31",
+          "cota_base": 108.878612,
+          "retorno": 0.003235,
+          "cdi": 0.002454,
+          "comparacao": {
+            "retorno": 0.0032346839681574036,
+            "benchmark": 0.002454255806815686,
+            "excesso": 0.07804281613417174,
+            "pct_benchmark": 131.79897381415577
+          },
+          "parcial": false
+        },
+        {
+          "janela": "ano_corrente",
+          "inicio_pedido": "2025-01-01",
+          "base": "2024-12-31",
+          "cota_base": 107.421864,
+          "retorno": 0.01684,
+          "cdi": 0.012611,
+          "comparacao": {
+            "retorno": 0.01683955106862678,
+            "benchmark": 0.012611135924088579,
+            "excesso": 0.42284151445382,
+            "pct_benchmark": 133.5292171140705
+          },
+          "parcial": false
+        },
+        {
+          "janela": "12m",
+          "inicio_pedido": "2024-02-07",
+          "base": "2024-06-05",
+          "cota_base": 100,
+          "retorno": 0.092308,
+          "cdi": 0.074224,
+          "comparacao": {
+            "retorno": 0.09230799680000001,
+            "benchmark": 0.07422385304514001,
+            "excesso": 1.8084143754860005,
+            "pct_benchmark": 124.36432900332181
+          },
+          "parcial": true
+        },
+        {
+          "janela": "24m",
+          "inicio_pedido": "2023-02-07",
+          "base": "2024-06-05",
+          "cota_base": 100,
+          "retorno": 0.092308,
+          "cdi": 0.074224,
+          "comparacao": {
+            "retorno": 0.09230799680000001,
+            "benchmark": 0.07422385304514001,
+            "excesso": 1.8084143754860005,
+            "pct_benchmark": 124.36432900332181
+          },
+          "parcial": true
+        },
+        {
+          "janela": "36m",
+          "inicio_pedido": "2022-02-07",
+          "base": "2024-06-05",
+          "cota_base": 100,
+          "retorno": 0.092308,
+          "cdi": 0.074224,
+          "comparacao": {
+            "retorno": 0.09230799680000001,
+            "benchmark": 0.07422385304514001,
+            "excesso": 1.8084143754860005,
+            "pct_benchmark": 124.36432900332181
+          },
+          "parcial": true
+        },
+        {
+          "janela": "desde_o_inicio",
+          "base": "2024-06-05",
+          "retorno": 0.092308,
+          "cdi": 0.074224,
+          "parcial": false
+        }
+      ],
+      "lacunas": []
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "fundo": "FII HIGH",
+      "classe": "BR0E33CTF067",
+      "carteiras": 408,
+      "origens": {
+        "memoria": 407,
+        "xml": 1
+      },
+      "primeira_data": "2025-02-07",
+      "data_referencia": "2026-09-23",
+      "pl_ultimo": 40670843.55,
+      "encerrada": false,
+      "benchmark_cadastrado": {
+        "fundo": null,
+        "classe": null
+      },
+      "eventos": {
+        "pagamentos": 2,
+        "total_pago": 4538964.15
+      },
+      "serie_inteira": {
+        "retorno": 0.314373,
+        "retorno_sem_ajuste": 0.233582,
+        "anualizado_252": 0.184422,
+        "volatilidade_aa": 0.012071,
+        "drawdown_maximo": -0.008248,
+        "melhor_dia": {
+          "date": "2026-04-01",
+          "ret": 0.009716242973176303
+        },
+        "pior_dia": {
+          "date": "2026-03-31",
+          "ret": -0.008248129126130044
+        },
+        "dias_positivos": 405,
+        "dias_negativos": 2,
+        "retornos_diarios": 407
+      },
+      "contra_cdi_trecho_comparavel": {
+        "de": "2025-02-07",
+        "ate": "2026-09-23",
+        "recortada_inicio": false,
+        "recortada_fim": false,
+        "retorno_fundo": 0.314373,
+        "cdi": 0.244459,
+        "excesso_pp": 6.991375,
+        "pct_cdi": 128.59933
+      },
+      "janelas": [
+        {
+          "janela": "dia",
+          "base": "2026-09-22",
+          "retorno": 0.000664,
+          "cdi": 0.000508,
+          "parcial": false
+        },
+        {
+          "janela": "mes_corrente",
+          "inicio_pedido": "2026-09-01",
+          "base": "2026-08-31",
+          "cota_base": 122.042984,
+          "retorno": 0.010777,
+          "cdi": 0.008254,
+          "comparacao": {
+            "retorno": 0.010776513354301409,
+            "benchmark": 0.008253764088018256,
+            "excesso": 0.2522749266283153,
+            "pct_benchmark": 130.56483368534063
+          },
+          "parcial": false
+        },
+        {
+          "janela": "ano_corrente",
+          "inicio_pedido": "2026-01-01",
+          "base": "2025-12-31",
+          "cota_base": 109.730373,
+          "retorno": 0.124194,
+          "cdi": 0.102263,
+          "comparacao": {
+            "retorno": 0.12419359584868017,
+            "benchmark": 0.10226283033569405,
+            "excesso": 2.1930765512986117,
+            "pct_benchmark": 121.44549044945742
+          },
+          "parcial": false
+        },
+        {
+          "janela": "12m",
+          "inicio_pedido": "2025-09-23",
+          "base": "2025-09-23",
+          "cota_base": 104.507333,
+          "retorno": 0.180378,
+          "cdi": 0.144989,
+          "comparacao": {
+            "retorno": 0.18037824266360825,
+            "benchmark": 0.14498907233574587,
+            "excesso": 3.5389170327862374,
+            "pct_benchmark": 124.40816384141901
+          },
+          "parcial": false
+        },
+        {
+          "janela": "24m",
+          "inicio_pedido": "2024-09-23",
+          "base": "2025-02-07",
+          "cota_base": 93.853241,
+          "retorno": 0.314373,
+          "cdi": 0.244459,
+          "comparacao": {
+            "retorno": 0.3143731657772695,
+            "benchmark": 0.24445941230136348,
+            "excesso": 6.9913753475906,
+            "pct_benchmark": 128.59932976919623
+          },
+          "parcial": true
+        },
+        {
+          "janela": "36m",
+          "inicio_pedido": "2023-09-23",
+          "base": "2025-02-07",
+          "cota_base": 93.853241,
+          "retorno": 0.314373,
+          "cdi": 0.244459,
+          "comparacao": {
+            "retorno": 0.3143731657772695,
+            "benchmark": 0.24445941230136348,
+            "excesso": 6.9913753475906,
+            "pct_benchmark": 128.59932976919623
+          },
+          "parcial": true
+        },
+        {
+          "janela": "desde_o_inicio",
+          "base": "2025-02-07",
+          "retorno": 0.314373,
+          "cdi": 0.244459,
+          "parcial": false
+        }
+      ],
+      "lacunas": []
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "fundo": "FII HIGH",
+      "classe": "MEMORIA-SENIOR-V",
+      "carteiras": 53,
+      "origens": {
+        "memoria": 53
+      },
+      "primeira_data": "2026-07-10",
+      "data_referencia": "2026-09-23",
+      "pl_ultimo": 77186011.54,
+      "encerrada": false,
+      "benchmark_cadastrado": {
+        "fundo": null,
+        "classe": null
+      },
+      "eventos": {
+        "pagamentos": 0,
+        "total_pago": 0
+      },
+      "serie_inteira": {
+        "retorno": 0.032602,
+        "retorno_sem_ajuste": 0.032602,
+        "anualizado_252": 0.168213,
+        "volatilidade_aa": 0.000084,
+        "drawdown_maximo": 0,
+        "melhor_dia": {
+          "date": "2026-07-21",
+          "ret": 0.0006233524553633796
+        },
+        "pior_dia": {
+          "date": "2026-09-18",
+          "ret": 0.0006059213550322351
+        },
+        "dias_positivos": 52,
+        "dias_negativos": 0,
+        "retornos_diarios": 52
+      },
+      "contra_cdi_trecho_comparavel": {
+        "de": "2026-07-10",
+        "ate": "2026-09-23",
+        "recortada_inicio": false,
+        "recortada_fim": false,
+        "retorno_fundo": 0.032602,
+        "cdi": 0.027336,
+        "excesso_pp": 0.526605,
+        "pct_cdi": 119.263926
+      },
+      "janelas": [
+        {
+          "janela": "dia",
+          "base": "2026-09-22",
+          "retorno": 0.000606,
+          "cdi": 0.000508,
+          "parcial": false
+        },
+        {
+          "janela": "mes_corrente",
+          "inicio_pedido": "2026-09-01",
+          "base": "2026-08-31",
+          "cota_base": 102.253596,
+          "retorno": 0.009845,
+          "cdi": 0.008254,
+          "comparacao": {
+            "retorno": 0.009844585207758882,
+            "benchmark": 0.008253764088018256,
+            "excesso": 0.15908211197406263,
+            "pct_benchmark": 119.27388646896237
+          },
+          "parcial": false
+        },
+        {
+          "janela": "ano_corrente",
+          "inicio_pedido": "2026-01-01",
+          "base": "2026-07-10",
+          "cota_base": 100,
+          "retorno": 0.032602,
+          "cdi": 0.027336,
+          "comparacao": {
+            "retorno": 0.0326024037999999,
+            "benchmark": 0.027336349674565774,
+            "excesso": 0.5266054125434128,
+            "pct_benchmark": 119.2639258281575
+          },
+          "parcial": true
+        },
+        {
+          "janela": "12m",
+          "inicio_pedido": "2025-09-23",
+          "base": "2026-07-10",
+          "cota_base": 100,
+          "retorno": 0.032602,
+          "cdi": 0.027336,
+          "comparacao": {
+            "retorno": 0.0326024037999999,
+            "benchmark": 0.027336349674565774,
+            "excesso": 0.5266054125434128,
+            "pct_benchmark": 119.2639258281575
+          },
+          "parcial": true
+        },
+        {
+          "janela": "24m",
+          "inicio_pedido": "2024-09-23",
+          "base": "2026-07-10",
+          "cota_base": 100,
+          "retorno": 0.032602,
+          "cdi": 0.027336,
+          "comparacao": {
+            "retorno": 0.0326024037999999,
+            "benchmark": 0.027336349674565774,
+            "excesso": 0.5266054125434128,
+            "pct_benchmark": 119.2639258281575
+          },
+          "parcial": true
+        },
+        {
+          "janela": "36m",
+          "inicio_pedido": "2023-09-23",
+          "base": "2026-07-10",
+          "cota_base": 100,
+          "retorno": 0.032602,
+          "cdi": 0.027336,
+          "comparacao": {
+            "retorno": 0.0326024037999999,
+            "benchmark": 0.027336349674565774,
+            "excesso": 0.5266054125434128,
+            "pct_benchmark": 119.2639258281575
+          },
+          "parcial": true
+        },
+        {
+          "janela": "desde_o_inicio",
+          "base": "2026-07-10",
+          "retorno": 0.032602,
+          "cdi": 0.027336,
+          "parcial": false
+        }
+      ],
+      "lacunas": []
+    },
+    {
+      "fundo_cnpj": "43049803000143",
+      "fundo": "XEQUE-MATE FIMM",
+      "classe": "BR0AB2CTF003",
+      "carteiras": 321,
+      "origens": {
+        "xml": 321
+      },
+      "primeira_data": "2025-06-23",
+      "data_referencia": "2026-09-28",
+      "pl_ultimo": 11773351.5,
+      "encerrada": false,
+      "benchmark_cadastrado": {
+        "fundo": null,
+        "classe": null
+      },
+      "eventos": {
+        "pagamentos": 0,
+        "total_pago": 0
+      },
+      "serie_inteira": {
+        "retorno": 0.013665,
+        "retorno_sem_ajuste": 0.013665,
+        "anualizado_252": 0.010745,
+        "volatilidade_aa": 0.229417,
+        "drawdown_maximo": -0.277341,
+        "melhor_dia": {
+          "date": "2026-03-23",
+          "ret": 0.04752027623060351
+        },
+        "pior_dia": {
+          "date": "2026-02-05",
+          "ret": -0.041476839720036796
+        },
+        "dias_positivos": 168,
+        "dias_negativos": 152,
+        "retornos_diarios": 320
+      },
+      "contra_cdi_trecho_comparavel": {
+        "de": "2025-06-23",
+        "ate": "2026-09-28",
+        "recortada_inicio": false,
+        "recortada_fim": false,
+        "retorno_fundo": 0.013665,
+        "cdi": 0.189217,
+        "excesso_pp": -17.555199,
+        "pct_cdi": 7.221682
+      },
+      "janelas": [
+        {
+          "janela": "dia",
+          "base": "2026-09-25",
+          "retorno": -0.005843,
+          "cdi": 0.000508,
+          "parcial": false
+        },
+        {
+          "janela": "mes_corrente",
+          "inicio_pedido": "2026-09-01",
+          "base": "2026-08-31",
+          "cota_base": 1.18419,
+          "retorno": 0.044394,
+          "cdi": 0.009791,
+          "comparacao": {
+            "retorno": 0.04439441343360784,
+            "benchmark": 0.009790760198481241,
+            "excesso": 3.4603653235126597,
+            "pct_benchmark": 453.4317308730978
+          },
+          "parcial": false
+        },
+        {
+          "janela": "ano_corrente",
+          "inicio_pedido": "2026-01-01",
+          "base": "2025-12-31",
+          "cota_base": 1.377814,
+          "retorno": -0.102374,
+          "cdi": 0.103943,
+          "comparacao": {
+            "retorno": -0.10237388218999421,
+            "benchmark": 0.10394313517885623,
+            "excesso": -20.631701736885045,
+            "pct_benchmark": null
+          },
+          "parcial": false
+        },
+        {
+          "janela": "12m",
+          "inicio_pedido": "2025-09-28",
+          "base": "2025-09-26",
+          "cota_base": 1.374765,
+          "retorno": -0.100383,
+          "cdi": 0.14484,
+          "comparacao": {
+            "retorno": -0.10038325320192787,
+            "benchmark": 0.14483998038064705,
+            "excesso": -24.52232335825749,
+            "pct_benchmark": null
+          },
+          "parcial": false
+        },
+        {
+          "janela": "24m",
+          "inicio_pedido": "2024-09-28",
+          "base": "2025-06-23",
+          "cota_base": 1.220089,
+          "retorno": 0.013665,
+          "cdi": 0.189217,
+          "comparacao": {
+            "retorno": 0.013664622185252107,
+            "benchmark": 0.18921661062425077,
+            "excesso": -17.555198843899866,
+            "pct_benchmark": 7.221682145225358
+          },
+          "parcial": true
+        },
+        {
+          "janela": "36m",
+          "inicio_pedido": "2023-09-28",
+          "base": "2025-06-23",
+          "cota_base": 1.220089,
+          "retorno": 0.013665,
+          "cdi": 0.189217,
+          "comparacao": {
+            "retorno": 0.013664622185252107,
+            "benchmark": 0.18921661062425077,
+            "excesso": -17.555198843899866,
+            "pct_benchmark": 7.221682145225358
+          },
+          "parcial": true
+        },
+        {
+          "janela": "desde_o_inicio",
+          "base": "2025-06-23",
+          "retorno": 0.013665,
+          "cdi": 0.189217,
+          "parcial": false
+        }
+      ],
+      "lacunas": []
+    },
+    {
+      "fundo_cnpj": "43961015000129",
+      "fundo": "B2C WAREHOUSE FIM",
+      "classe": "BR0AGFCTF001",
+      "carteiras": 1151,
+      "origens": {
+        "memoria": 1151
+      },
+      "primeira_data": "2022-02-23",
+      "data_referencia": "2026-09-24",
+      "pl_ultimo": 16832622.21,
+      "encerrada": false,
+      "benchmark_cadastrado": {
+        "fundo": null,
+        "classe": null
+      },
+      "eventos": {
+        "pagamentos": 2,
+        "total_pago": 4899999.92
+      },
+      "serie_inteira": {
+        "retorno": 0.202384,
+        "retorno_sem_ajuste": -0.257208,
+        "anualizado_252": 0.041214,
+        "volatilidade_aa": 0.224954,
+        "drawdown_maximo": -0.389906,
+        "melhor_dia": {
+          "date": "2026-03-18",
+          "ret": 0.2903509410043532
+        },
+        "pior_dia": {
+          "date": "2026-02-20",
+          "ret": -0.3385419432700403
+        },
+        "dias_positivos": 879,
+        "dias_negativos": 271,
+        "retornos_diarios": 1150
+      },
+      "contra_cdi_trecho_comparavel": {
+        "de": "2022-02-23",
+        "ate": "2026-09-24",
+        "recortada_inicio": false,
+        "recortada_fim": false,
+        "retorno_fundo": 0.202384,
+        "cdi": 0.751283,
+        "excesso_pp": -54.889878,
+        "pct_cdi": 26.938476
+      },
+      "janelas": [
+        {
+          "janela": "dia",
+          "base": "2026-09-23",
+          "retorno": 0.00121,
+          "cdi": 0.000508,
+          "parcial": false
+        },
+        {
+          "janela": "mes_corrente",
+          "inicio_pedido": "2026-09-01",
+          "base": "2026-08-31",
+          "cota_base": 0.761365,
+          "retorno": -0.024395,
+          "cdi": 0.008766,
+          "comparacao": {
+            "retorno": -0.024395251273504837,
+            "benchmark": 0.00876583600972336,
+            "excesso": -3.3161087283228197,
+            "pct_benchmark": null
+          },
+          "parcial": false
+        },
+        {
+          "janela": "ano_corrente",
+          "inicio_pedido": "2026-01-01",
+          "base": "2025-12-31",
+          "cota_base": 0.738075,
+          "retorno": 0.006391,
+          "cdi": 0.102823,
+          "comparacao": {
+            "retorno": 0.0063905021470580525,
+            "benchmark": 0.10282264758196491,
+            "excesso": -9.643214543490686,
+            "pct_benchmark": 6.215072551952987
+          },
+          "parcial": false
+        },
+        {
+          "janela": "12m",
+          "inicio_pedido": "2025-09-24",
+          "base": "2025-09-24",
+          "cota_base": 0.742536,
+          "retorno": 0.000344,
+          "cdi": 0.144939,
+          "comparacao": {
+            "retorno": 0.0003442661087731391,
+            "benchmark": 0.14493937286015113,
+            "excesso": -14.4595106751378,
+            "pct_benchmark": 0.23752421580112262
+          },
+          "parcial": false
+        },
+        {
+          "janela": "24m",
+          "inicio_pedido": "2024-09-24",
+          "base": "2024-09-24",
+          "cota_base": 0.856879,
+          "retorno": -0.133143,
+          "cdi": 0.296611,
+          "comparacao": {
+            "retorno": -0.13314277665807472,
+            "benchmark": 0.2966114278774967,
+            "excesso": -42.97542045355714,
+            "pct_benchmark": null
+          },
+          "parcial": false
+        },
+        {
+          "janela": "36m",
+          "inicio_pedido": "2023-09-24",
+          "base": "2023-09-22",
+          "cota_base": 0.73853,
+          "retorno": 0.005771,
+          "cdi": 0.440941,
+          "comparacao": {
+            "retorno": 0.005770690598556616,
+            "benchmark": 0.4409414314883835,
+            "excesso": -43.51707408898269,
+            "pct_benchmark": 1.3087204300756763
+          },
+          "parcial": false
+        },
+        {
+          "janela": "desde_o_inicio",
+          "base": "2022-02-23",
+          "retorno": 0.202384,
+          "cdi": 0.751283,
+          "parcial": false
+        }
+      ],
+      "lacunas": []
+    },
+    {
+      "fundo_cnpj": "53866872000101",
+      "fundo": "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+      "classe": "BRDAMACTF007",
+      "carteiras": 318,
+      "origens": {
+        "memoria": 281,
+        "xml": 37
+      },
+      "primeira_data": "2025-06-24",
+      "data_referencia": "2026-09-24",
+      "pl_ultimo": 38050621.75,
+      "encerrada": false,
+      "benchmark_cadastrado": {
+        "fundo": null,
+        "classe": null
+      },
+      "eventos": {
+        "pagamentos": 13,
+        "total_pago": 5467835.3100000005
+      },
+      "serie_inteira": {
+        "retorno": -0.074159,
+        "retorno_sem_ajuste": -0.179549,
+        "anualizado_252": -0.059415,
+        "volatilidade_aa": 0.121719,
+        "drawdown_maximo": -0.160927,
+        "melhor_dia": {
+          "date": "2025-07-31",
+          "ret": 0.028304663721881784
+        },
+        "pior_dia": {
+          "date": "2026-06-25",
+          "ret": -0.027910234492249608
+        },
+        "dias_positivos": 150,
+        "dias_negativos": 166,
+        "retornos_diarios": 317
+      },
+      "contra_cdi_trecho_comparavel": {
+        "de": "2025-06-24",
+        "ate": "2026-09-24",
+        "recortada_inicio": false,
+        "recortada_fim": false,
+        "retorno_fundo": -0.074159,
+        "cdi": 0.187355,
+        "excesso_pp": -26.151395,
+        "pct_cdi": null
+      },
+      "janelas": [
+        {
+          "janela": "dia",
+          "base": "2026-09-23",
+          "retorno": -0.004031,
+          "cdi": 0.000508,
+          "parcial": false
+        },
+        {
+          "janela": "mes_corrente",
+          "inicio_pedido": "2026-09-01",
+          "base": "2026-08-31",
+          "cota_base": 6.905402,
+          "retorno": -0.004833,
+          "cdi": 0.008766,
+          "comparacao": {
+            "retorno": -0.00483331445077384,
+            "benchmark": 0.00876583600972336,
+            "excesso": -1.35991504604972,
+            "pct_benchmark": null
+          },
+          "parcial": false
+        },
+        {
+          "janela": "ano_corrente",
+          "inicio_pedido": "2026-01-01",
+          "base": "2025-12-31",
+          "cota_base": 7.997175,
+          "retorno": -0.140693,
+          "cdi": 0.102823,
+          "comparacao": {
+            "retorno": -0.1406933356509129,
+            "benchmark": 0.10282264758196491,
+            "excesso": -24.35159832328778,
+            "pct_benchmark": null
+          },
+          "parcial": false
+        },
+        {
+          "janela": "12m",
+          "inicio_pedido": "2025-09-24",
+          "base": "2025-09-24",
+          "cota_base": 7.560614,
+          "retorno": -0.091076,
+          "cdi": 0.144939,
+          "comparacao": {
+            "retorno": -0.0910756632291354,
+            "benchmark": 0.14493937286015113,
+            "excesso": -23.601503608928653,
+            "pct_benchmark": null
+          },
+          "parcial": false
+        },
+        {
+          "janela": "24m",
+          "inicio_pedido": "2024-09-24",
+          "base": "2025-06-24",
+          "cota_base": 7.422469,
+          "retorno": -0.074159,
+          "cdi": 0.187355,
+          "comparacao": {
+            "retorno": -0.07415898210202765,
+            "benchmark": 0.18735497091512743,
+            "excesso": -26.151395301715507,
+            "pct_benchmark": null
+          },
+          "parcial": true
+        },
+        {
+          "janela": "36m",
+          "inicio_pedido": "2023-09-24",
+          "base": "2025-06-24",
+          "cota_base": 7.422469,
+          "retorno": -0.074159,
+          "cdi": 0.187355,
+          "comparacao": {
+            "retorno": -0.07415898210202765,
+            "benchmark": 0.18735497091512743,
+            "excesso": -26.151395301715507,
+            "pct_benchmark": null
+          },
+          "parcial": true
+        },
+        {
+          "janela": "desde_o_inicio",
+          "base": "2025-06-24",
+          "retorno": -0.074159,
+          "cdi": 0.187355,
+          "parcial": false
+        }
+      ],
+      "lacunas": []
+    },
+    {
+      "fundo_cnpj": "57620020000182",
+      "fundo": "Real Estate Related FIDC",
+      "classe": "BR0P5JCTF002",
+      "carteiras": 468,
+      "origens": {
+        "memoria": 467,
+        "xml": 1
+      },
+      "primeira_data": "2024-11-13",
+      "data_referencia": "2026-09-25",
+      "pl_ultimo": 10609941.71,
+      "encerrada": false,
+      "benchmark_cadastrado": {
+        "fundo": null,
+        "classe": null
+      },
+      "eventos": {
+        "pagamentos": 1,
+        "total_pago": 2281002.14
+      },
+      "serie_inteira": {
+        "retorno": 0.328288,
+        "retorno_sem_ajuste": 0.056037,
+        "anualizado_252": 0.165548,
+        "volatilidade_aa": 0.144266,
+        "drawdown_maximo": -0.119084,
+        "melhor_dia": {
+          "date": "2025-09-11",
+          "ret": 0.13658072645366515
+        },
+        "pior_dia": {
+          "date": "2025-08-28",
+          "ret": -0.11908444499927962
+        },
+        "dias_positivos": 382,
+        "dias_negativos": 85,
+        "retornos_diarios": 467
+      },
+      "contra_cdi_trecho_comparavel": {
+        "de": "2024-11-13",
+        "ate": "2026-09-25",
+        "recortada_inicio": false,
+        "recortada_fim": false,
+        "retorno_fundo": 0.328288,
+        "cdi": 0.278535,
+        "excesso_pp": 4.975273,
+        "pct_cdi": 117.862279
+      },
+      "janelas": [
+        {
+          "janela": "dia",
+          "base": "2026-09-24",
+          "retorno": -0.002697,
+          "cdi": 0.000508,
+          "parcial": false
+        },
+        {
+          "janela": "mes_corrente",
+          "inicio_pedido": "2026-09-01",
+          "base": "2026-08-31",
+          "cota_base": 1.053681,
+          "retorno": 0.002236,
+          "cdi": 0.009278,
+          "comparacao": {
+            "retorno": 0.0022360470278248723,
+            "benchmark": 0.009278168002516018,
+            "excesso": -0.7042120974691146,
+            "pct_benchmark": 24.100092035609936
+          },
+          "parcial": false
+        },
+        {
+          "janela": "ano_corrente",
+          "inicio_pedido": "2026-01-01",
+          "base": "2025-12-31",
+          "cota_base": 0.947942,
+          "retorno": 0.114031,
+          "cdi": 0.103383,
+          "comparacao": {
+            "retorno": 0.11403103035481554,
+            "benchmark": 0.10338274914821888,
+            "excesso": 1.0648281206596666,
+            "pct_benchmark": 110.2998626892097
+          },
+          "parcial": false
+        },
+        {
+          "janela": "12m",
+          "inicio_pedido": "2025-09-25",
+          "base": "2025-09-25",
+          "cota_base": 0.918043,
+          "retorno": 0.150314,
+          "cdi": 0.14489,
+          "comparacao": {
+            "retorno": 0.15031371476347255,
+            "benchmark": 0.14488967554181675,
+            "excesso": 0.5424039221655796,
+            "pct_benchmark": 103.74356502723367
+          },
+          "parcial": false
+        },
+        {
+          "janela": "24m",
+          "inicio_pedido": "2024-09-25",
+          "base": "2024-11-13",
+          "cota_base": 0.795036,
+          "retorno": 0.328288,
+          "cdi": 0.278535,
+          "comparacao": {
+            "retorno": 0.3282879060716988,
+            "benchmark": 0.2785351757909169,
+            "excesso": 4.9752730280781865,
+            "pct_benchmark": 117.86227902436599
+          },
+          "parcial": true
+        },
+        {
+          "janela": "36m",
+          "inicio_pedido": "2023-09-25",
+          "base": "2024-11-13",
+          "cota_base": 0.795036,
+          "retorno": 0.328288,
+          "cdi": 0.278535,
+          "comparacao": {
+            "retorno": 0.3282879060716988,
+            "benchmark": 0.2785351757909169,
+            "excesso": 4.9752730280781865,
+            "pct_benchmark": 117.86227902436599
+          },
+          "parcial": true
+        },
+        {
+          "janela": "desde_o_inicio",
+          "base": "2024-11-13",
+          "retorno": 0.328288,
+          "cdi": 0.278535,
+          "parcial": false
+        }
+      ],
+      "lacunas": []
+    },
+    {
+      "fundo_cnpj": "66940344000199",
+      "fundo": "FIDC HIGH BRAVE",
+      "classe": "BR0000000000",
+      "carteiras": 26,
+      "origens": {
+        "xml": 26
+      },
+      "primeira_data": "2026-05-29",
+      "data_referencia": "2026-07-08",
+      "pl_ultimo": 4569444.25,
+      "encerrada": false,
+      "benchmark_cadastrado": {
+        "fundo": null,
+        "classe": null
+      },
+      "eventos": {
+        "pagamentos": 0,
+        "total_pago": 0
+      },
+      "serie_inteira": {
+        "retorno": 0.023072,
+        "retorno_sem_ajuste": 0.023072,
+        "anualizado_252": 0.258507,
+        "volatilidade_aa": 0.185992,
+        "drawdown_maximo": -0.05786,
+        "melhor_dia": {
+          "date": "2026-06-22",
+          "ret": 0.031658436336575724
+        },
+        "pior_dia": {
+          "date": "2026-06-15",
+          "ret": -0.03147009510002241
+        },
+        "dias_positivos": 21,
+        "dias_negativos": 4,
+        "retornos_diarios": 25
+      },
+      "contra_cdi_trecho_comparavel": {
+        "de": "2026-05-29",
+        "ate": "2026-07-08",
+        "recortada_inicio": false,
+        "recortada_fim": false,
+        "retorno_fundo": 0.023072,
+        "cdi": 0.014386,
+        "excesso_pp": 0.868589,
+        "pct_cdi": 160.375808
+      },
+      "janelas": [
+        {
+          "janela": "dia",
+          "base": "2026-07-07",
+          "retorno": 0.000381,
+          "cdi": 0.000525,
+          "parcial": false
+        },
+        {
+          "janela": "mes_corrente",
+          "inicio_pedido": "2026-07-01",
+          "base": "2026-06-30",
+          "cota_base": 1017.226723,
+          "retorno": 0.005747,
+          "cdi": 0.003156,
+          "comparacao": {
+            "retorno": 0.00574654423381693,
+            "benchmark": 0.00315600215927625,
+            "excesso": 0.25905420745406804,
+            "pct_benchmark": 182.08302605010752
+          },
+          "parcial": false
+        },
+        {
+          "janela": "ano_corrente",
+          "inicio_pedido": "2026-01-01",
+          "base": "2026-05-29",
+          "cota_base": 1000,
+          "retorno": 0.023072,
+          "cdi": 0.014386,
+          "comparacao": {
+            "retorno": 0.023072261440000075,
+            "benchmark": 0.014386372709967121,
+            "excesso": 0.8685888730032953,
+            "pct_benchmark": 160.37580775323042
+          },
+          "parcial": true
+        },
+        {
+          "janela": "12m",
+          "inicio_pedido": "2025-07-08",
+          "base": "2026-05-29",
+          "cota_base": 1000,
+          "retorno": 0.023072,
+          "cdi": 0.014386,
+          "comparacao": {
+            "retorno": 0.023072261440000075,
+            "benchmark": 0.014386372709967121,
+            "excesso": 0.8685888730032953,
+            "pct_benchmark": 160.37580775323042
+          },
+          "parcial": true
+        },
+        {
+          "janela": "24m",
+          "inicio_pedido": "2024-07-08",
+          "base": "2026-05-29",
+          "cota_base": 1000,
+          "retorno": 0.023072,
+          "cdi": 0.014386,
+          "comparacao": {
+            "retorno": 0.023072261440000075,
+            "benchmark": 0.014386372709967121,
+            "excesso": 0.8685888730032953,
+            "pct_benchmark": 160.37580775323042
+          },
+          "parcial": true
+        },
+        {
+          "janela": "36m",
+          "inicio_pedido": "2023-07-08",
+          "base": "2026-05-29",
+          "cota_base": 1000,
+          "retorno": 0.023072,
+          "cdi": 0.014386,
+          "comparacao": {
+            "retorno": 0.023072261440000075,
+            "benchmark": 0.014386372709967121,
+            "excesso": 0.8685888730032953,
+            "pct_benchmark": 160.37580775323042
+          },
+          "parcial": true
+        },
+        {
+          "janela": "desde_o_inicio",
+          "base": "2026-05-29",
+          "retorno": 0.023072,
+          "cdi": 0.014386,
+          "parcial": false
+        }
+      ],
+      "lacunas": []
+    },
+    {
+      "fundo_cnpj": "66940344000199",
+      "fundo": "FIDC HIGH BRAVE",
+      "classe": "BR0SKGCTF003",
+      "carteiras": 56,
+      "origens": {
+        "xml": 56
+      },
+      "primeira_data": "2026-07-09",
+      "data_referencia": "2026-09-25",
+      "pl_ultimo": 6832945.65,
+      "encerrada": false,
+      "benchmark_cadastrado": {
+        "fundo": null,
+        "classe": null
+      },
+      "eventos": {
+        "pagamentos": 0,
+        "total_pago": 0
+      },
+      "serie_inteira": {
+        "retorno": 0.145443,
+        "retorno_sem_ajuste": 0.145443,
+        "anualizado_252": 0.862973,
+        "volatilidade_aa": 0.500326,
+        "drawdown_maximo": -0.083203,
+        "melhor_dia": {
+          "date": "2026-08-07",
+          "ret": 0.2240838518652981
+        },
+        "pior_dia": {
+          "date": "2026-08-10",
+          "ret": -0.03401017469956391
+        },
+        "dias_positivos": 24,
+        "dias_negativos": 31,
+        "retornos_diarios": 55
+      },
+      "contra_cdi_trecho_comparavel": {
+        "de": "2026-07-09",
+        "ate": "2026-09-25",
+        "recortada_inicio": false,
+        "recortada_fim": false,
+        "retorno_fundo": 0.145443,
+        "cdi": 0.02892,
+        "excesso_pp": 11.652303,
+        "pct_cdi": 502.910024
+      },
+      "janelas": [
+        {
+          "janela": "dia",
+          "base": "2026-09-24",
+          "retorno": -0.001469,
+          "cdi": 0.000508,
+          "parcial": false
+        },
+        {
+          "janela": "mes_corrente",
+          "inicio_pedido": "2026-09-01",
+          "base": "2026-08-31",
+          "cota_base": 1207.609378,
+          "retorno": -0.029219,
+          "cdi": 0.009278,
+          "comparacao": {
+            "retorno": -0.02921876013064928,
+            "benchmark": 0.009278168002516018,
+            "excesso": -3.84969281331653,
+            "pct_benchmark": null
+          },
+          "parcial": false
+        },
+        {
+          "janela": "ano_corrente",
+          "inicio_pedido": "2026-01-01",
+          "base": "2026-07-09",
+          "cota_base": 1023.467889,
+          "retorno": 0.145443,
+          "cdi": 0.02892,
+          "comparacao": {
+            "retorno": 0.14544339033759512,
+            "benchmark": 0.028920360210710205,
+            "excesso": 11.652303012688492,
+            "pct_benchmark": 502.91002351945957
+          },
+          "parcial": true
+        },
+        {
+          "janela": "12m",
+          "inicio_pedido": "2025-09-25",
+          "base": "2026-07-09",
+          "cota_base": 1023.467889,
+          "retorno": 0.145443,
+          "cdi": 0.02892,
+          "comparacao": {
+            "retorno": 0.14544339033759512,
+            "benchmark": 0.028920360210710205,
+            "excesso": 11.652303012688492,
+            "pct_benchmark": 502.91002351945957
+          },
+          "parcial": true
+        },
+        {
+          "janela": "24m",
+          "inicio_pedido": "2024-09-25",
+          "base": "2026-07-09",
+          "cota_base": 1023.467889,
+          "retorno": 0.145443,
+          "cdi": 0.02892,
+          "comparacao": {
+            "retorno": 0.14544339033759512,
+            "benchmark": 0.028920360210710205,
+            "excesso": 11.652303012688492,
+            "pct_benchmark": 502.91002351945957
+          },
+          "parcial": true
+        },
+        {
+          "janela": "36m",
+          "inicio_pedido": "2023-09-25",
+          "base": "2026-07-09",
+          "cota_base": 1023.467889,
+          "retorno": 0.145443,
+          "cdi": 0.02892,
+          "comparacao": {
+            "retorno": 0.14544339033759512,
+            "benchmark": 0.028920360210710205,
+            "excesso": 11.652303012688492,
+            "pct_benchmark": 502.91002351945957
+          },
+          "parcial": true
+        },
+        {
+          "janela": "desde_o_inicio",
+          "base": "2026-07-09",
+          "retorno": 0.145443,
+          "cdi": 0.02892,
+          "parcial": false
+        }
+      ],
+      "lacunas": []
+    }
+  ]
+}

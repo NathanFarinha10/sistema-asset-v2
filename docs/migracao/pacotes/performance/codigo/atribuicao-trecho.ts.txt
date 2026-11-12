@@ -1,0 +1,112 @@
+// lib/carteiras-types.ts, linhas 676-705 — tipos
+export interface AttributionItem {
+  key: string;
+  description: string;
+  segment: PortfolioSegment;
+  weight: number; // peso no PL no dia anterior
+  asset_return: number; // variação do PU
+  contribution: number; // weight * asset_return
+}
+
+export interface AttributionSegment {
+  segment: PortfolioSegment;
+  label: string;
+  contribution: number;
+}
+
+export interface FundAttribution {
+  has_previous: boolean;
+  from_date: string | null;
+  to_date: string | null;
+  fund_return: number;
+  explained: number;
+  residual: number; // fund_return - explained (fluxos, entradas/saídas, caixa, taxas)
+  by_segment: AttributionSegment[];
+  top_contributors: AttributionItem[];
+  top_detractors: AttributionItem[];
+}
+
+// ----------------------------- risco -----------------------------
+
+export type LiquidityTier = "D0" | "D1" | "D5" | "D30" | "iliquido";
+
+// lib/carteiras-helpers.ts, linhas 1303-1349 — atribuição (sem teste)
+// ----------------------------- atribuição de performance -----------------------------
+
+type AttribPos = Pick<PortfolioPositionRow, "asset_class" | "code" | "isin" | "description" | "segment" | "market_value" | "unit_price">;
+
+const attribKey = (p: AttribPos) => `${p.asset_class}:${p.code ?? p.isin ?? p.description}`;
+
+/**
+ * Atribuição de performance por ativo, baseada na variação do PU entre duas
+ * posições: contribuição_i = peso_i(t-1) × retorno_i(t). O resíduo (retorno do
+ * fundo − explicado) captura fluxos, entradas/saídas, caixa e taxas.
+ */
+export function computeAttribution(
+  prev: AttribPos[],
+  cur: AttribPos[],
+  prevPL: number,
+  prevCota: number | null,
+  curCota: number | null,
+) {
+  const prevMap = new Map<string, { mv: number; pu: number | null }>();
+  for (const p of prev) prevMap.set(attribKey(p), { mv: p.market_value, pu: p.unit_price });
+
+  const fund_return = prevCota && curCota ? curCota / prevCota - 1 : 0;
+  const items: AttributionItem[] = [];
+  const segMap = new Map<PortfolioSegment, number>();
+
+  for (const c of cur) {
+    const pv = prevMap.get(attribKey(c));
+    if (!pv || pv.pu == null || pv.pu <= 0 || c.unit_price == null) continue;
+    const asset_return = c.unit_price / pv.pu - 1;
+    const weight = prevPL ? pv.mv / prevPL : 0;
+    const contribution = weight * asset_return;
+    if (!Number.isFinite(contribution)) continue;
+    items.push({ key: attribKey(c), description: c.description, segment: c.segment, weight, asset_return, contribution });
+    segMap.set(c.segment, (segMap.get(c.segment) ?? 0) + contribution);
+  }
+
+  const explained = items.reduce((s, i) => s + i.contribution, 0);
+  const by_segment: AttributionSegment[] = [...segMap.entries()]
+    .map(([segment, contribution]) => ({ segment, label: SEGMENT_LABELS[segment], contribution }))
+    .sort((a, b) => Math.abs(b.contribution) - Math.abs(a.contribution));
+
+  const sorted = items.slice().sort((a, b) => b.contribution - a.contribution);
+  const top_contributors = sorted.filter((i) => i.contribution > 0).slice(0, 8);
+  const top_detractors = sorted.filter((i) => i.contribution < 0).slice(-8).reverse();
+
+  return { fund_return, explained, residual: fund_return - explained, by_segment, top_contributors, top_detractors };
+}
+
+// lib/carteiras-actions.ts — fetchFundAttribution
+export async function fetchFundAttribution(cnpj: string, snapshotId?: string, classKey?: string): Promise<FundAttribution> {
+  const cur = await loadSnapshotWithPositions(cnpj, snapshotId, classKey);
+  const prev = await prisma.portfolioSnapshot.findFirst({
+    where: { fundCnpj: cnpj, classKey: cur.classKey, positionDate: { lt: cur.positionDate } },
+    orderBy: { positionDate: "desc" },
+    include: { positions: true },
+  });
+  if (!prev) {
+    return {
+      has_previous: false,
+      from_date: null,
+      to_date: isoDate(cur.positionDate),
+      fund_return: 0,
+      explained: 0,
+      residual: 0,
+      by_segment: [],
+      top_contributors: [],
+      top_detractors: [],
+    };
+  }
+  const res = computeAttribution(
+    prev.positions.map(toPositionRow),
+    cur.positions.map(toPositionRow),
+    numReq(prev.netWorth),
+    num(prev.quotaValue),
+    num(cur.quotaValue),
+  );
+  return { has_previous: true, from_date: isoDate(prev.positionDate), to_date: isoDate(cur.positionDate), ...res };
+}
+

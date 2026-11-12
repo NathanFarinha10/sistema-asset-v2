@@ -178,3 +178,16 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
   - os 87 eventos do sistema anterior entram por `npm run events:load-legacy`, marcados como
     "sem segundo olho";
   - fase B, ainda não feita: eventos de ativos e o lançamento do evento no livro.
+
+- `performance`: Operação › Controle › Performance (`/investment/performance`; pacote
+  `docs/migracao/pacotes/performance.md`). O motor é `utils/performance.ts`, versão `1.0.0`:
+  - o retorno é o da cota ajustada por eventos, numa janela com uma regra só: a cota inicial
+    é a última em ou antes do fim do período anterior;
+  - estatísticas da série (anualizado por dias úteis do calendário, volatilidade, drawdown com
+    as datas), rentabilidade mensal e lacunas;
+  - o benchmark da classe é cadastrado com vigência (`class_benchmarks`): índice puro, % de
+    uma taxa diária ou índice + spread. Sem cadastro, vale o CDI, marcado como provisório;
+  - a comparação é só no trecho que a série do benchmark cobre, e a resposta diz o recorte;
+  - a cota ajustada (`shared/domain/quotaEvents`), o retorno de índice
+    (`shared/domain/marketIndex`) e a série de cota (`shared/database/classQuotaSeries`) foram
+    promovidos a `shared/`, porque Eventos, Mercado e Performance usam os mesmos.

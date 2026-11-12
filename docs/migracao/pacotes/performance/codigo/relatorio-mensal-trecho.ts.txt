@@ -1,0 +1,88 @@
+// lib/relatorio-mensal-actions.ts, linhas 1-87 — janelas do relatório mensal
+"use server";
+
+import { prisma } from "@/lib/prisma";
+import { ajustarCotaPorEventos, formatRate, SEGMENT_ORDER } from "@/lib/carteiras-helpers";
+import {
+  fetchFundOverview, fetchFundMaturities, fetchFundAnalysis, fetchFundInfo, fetchFundStatements,
+} from "@/lib/carteiras-actions";
+import { fetchBenchmarkForDates } from "@/lib/market-actions";
+import { fetchFundPassivo } from "@/lib/cotistas-actions";
+import { fetchFundLiquidity } from "@/lib/liquidez-actions";
+import type { FundMonthlyReport, ReportPerfWindow, ReportSegment, ReportPosition } from "@/lib/relatorio-mensal-types";
+import type { PortfolioSegment, FundQuotePoint } from "@/lib/carteiras-types";
+
+const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+const num = (v: unknown): number => (v == null ? 0 : Number(v));
+function rawNum(raw: unknown, k: string): number | null {
+  const v = (raw as Record<string, unknown> | null)?.[k];
+  if (v == null) return null;
+  const n = typeof v === "number" ? v : Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+const iso = (d: Date | null): string | null => (d ? d.toISOString().slice(0, 10) : null);
+
+/** Última cota conhecida em ou antes de uma data. */
+function quotaAt(series: FundQuotePoint[], boundary: string): number | null {
+  let q: number | null = null;
+  for (const p of series) { if (p.date <= boundary && p.quota_value != null) q = p.quota_value; else if (p.date > boundary) break; }
+  return q;
+}
+function monthsAgoIso(base: string, n: number): string {
+  const d = new Date(`${base}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - n); return d.toISOString().slice(0, 10);
+}
+
+export async function fetchFundMonthlyReport(cnpj: string, classKey?: string): Promise<FundMonthlyReport> {
+  const ck = classKey ?? (await prisma.portfolioSnapshot.findFirst({ where: { fundCnpj: cnpj }, orderBy: { positionDate: "desc" }, select: { classKey: true } }))?.classKey ?? "";
+
+  const snap = await prisma.portfolioSnapshot.findFirst({
+    where: { fundCnpj: cnpj, classKey: ck }, orderBy: { positionDate: "desc" },
+    include: { positions: true },
+  });
+  if (!snap) throw new Error("Fundo sem carteiras importadas.");
+  const pl = num(snap.netWorth);
+  const posDate = iso(snap.positionDate) ?? "";
+
+  const [overview, maturities, analysis, info, statements, passivo, liquidez] = await Promise.all([
+    fetchFundOverview(cnpj, ck),
+    fetchFundMaturities(cnpj, undefined, ck),
+    fetchFundAnalysis(cnpj, undefined, ck),
+    fetchFundInfo(cnpj),
+    fetchFundStatements(cnpj, ck, "mensal"),
+    fetchFundPassivo(cnpj, ck).catch(() => null),
+    fetchFundLiquidity(cnpj, ck).catch(() => null),
+  ]);
+
+  // Retornos sobre a cota ajustada por grupamento/desdobramento e pelos
+  // pagamentos ao cotista, como no panorama.
+  const series = ajustarCotaPorEventos(overview.series, overview.pagamentos);
+  const firstDate = series[0]?.date ?? null;
+  const year = posDate.slice(0, 4);
+
+  // performance (fundo)
+  const lastQ = quotaAt(series, posDate);
+  const fundRet = (from: string) => { const a = quotaAt(series, from), b = lastQ; return a && b ? b / a - 1 : null; };
+  const lastPeriod = statements.periods[statements.periods.length - 1];
+  const monthBase = statements.periods.length >= 2 ? statements.periods[statements.periods.length - 2].date : firstDate;
+  const ytdBase = `${year}-01-01`;
+  const m12Base = monthsAgoIso(posDate, 12);
+
+  // CDI acumulado nas mesmas janelas (uma chamada, cum desde a 1ª data)
+  const boundarySet = [...new Set([firstDate, monthBase, ytdBase, m12Base, posDate].filter(Boolean) as string[])].sort();
+  const cdiPts = await fetchBenchmarkForDates("CDI", boundarySet).catch(() => []);
+  const cumMap = new Map(cdiPts.map((p) => [p.date, p.cum_return]));
+  const cdiWin = (from: string | null) => {
+    if (!from) return null;
+    const cf = cumMap.get(from), ct = cumMap.get(posDate);
+    return cf != null && ct != null ? (1 + ct) / (1 + cf) - 1 : null;
+  };
+
+  const performance: ReportPerfWindow[] = [
+    { label: "No mês", fundo: lastPeriod?.rentabilidade ?? null, cdi: cdiWin(monthBase) },
+    { label: "No ano", fundo: fundRet(ytdBase), cdi: cdiWin(ytdBase) },
+    { label: "12 meses", fundo: fundRet(m12Base), cdi: cdiWin(m12Base) },
+    { label: "Desde o início", fundo: firstDate ? fundRet(firstDate) : null, cdi: cdiWin(firstDate) },
+  ];
+
+  // carteira — alocação por segmento + principais posições
+  const bySeg = new Map<PortfolioSegment, number>();

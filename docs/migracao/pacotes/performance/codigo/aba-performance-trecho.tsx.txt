@@ -1,0 +1,81 @@
+// components/fund-page.tsx — aba Resultados › Performance: janelas e comparação (o cálculo mora na TELA)
+
+type RangePreset = "1m" | "3m" | "6m" | "ytd" | "12m" | "max" | "custom";
+const RANGE_LABELS: Record<RangePreset, string> = { "1m": "1 mês", "3m": "3 meses", "6m": "6 meses", ytd: "No ano", "12m": "12 meses", max: "Máximo", custom: "Personalizado" };
+
+/** Data inicial de um range relativa à última data da série. */
+function rangeStart(preset: RangePreset, first: string, last: string, customFrom: string): string {
+  if (preset === "max") return first;
+  if (preset === "custom") return customFrom || first;
+  if (preset === "ytd") return `${last.slice(0, 4)}-01-01`;
+  const months = preset === "1m" ? 1 : preset === "3m" ? 3 : preset === "6m" ? 6 : 12;
+  const d = new Date(`${last}T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() - months);
+  return d.toISOString().slice(0, 10);
+}
+
+function PerformanceTab({ cnpj, classKey, series, pagamentos }: { cnpj: string; classKey?: string; series: import("@/lib/carteiras").FundQuotePoint[]; pagamentos: import("@/lib/carteiras").PagamentoDeCota[] }) {
+  // CDI é o padrão da casa; a escolha vale para a aba inteira, fundo e ativos.
+  const [benchCode, setBenchCode] = useState("CDI");
+  const { data: benchOptions = [] } = useQuery({ queryKey: ["benchmark-options"], queryFn: fetchBenchmarkOptions });
+  const [preset, setPreset] = useState<RangePreset>("max");
+  const [customFrom, setCustomFrom] = useState("");
+  const [customTo, setCustomTo] = useState("");
+
+  const { data: allocation = [] } = useQuery({
+    queryKey: ["portfolio", "fund", cnpj, "allocation", classKey],
+    queryFn: () => fetchFundAllocationSeries(cnpj, classKey),
+  });
+
+  // Cota ajustada por grupamento/desdobramento: é sobre ela que retorno e risco fazem sentido.
+  const quotePoints = useMemo(
+    () => ajustarCotaPorEventos(series, pagamentos).filter((p) => p.quota_value != null).map((p) => ({ date: p.date, quota_value: p.quota_value })),
+    [series, pagamentos],
+  );
+  const fullFirst = quotePoints[0]?.date ?? "";
+  const fullLast = quotePoints[quotePoints.length - 1]?.date ?? "";
+  const from = rangeStart(preset, fullFirst, fullLast, customFrom);
+  const to = preset === "custom" && customTo ? customTo : fullLast;
+
+  // Recalcula as estatísticas apenas sobre a janela selecionada.
+  const stats = useMemo(
+    () => computeReturnStats(quotePoints.filter((p) => p.date >= from && p.date <= to)),
+    [quotePoints, from, to],
+  );
+
+  const dates = useMemo(() => stats.points.map((p) => p.date), [stats]);
+  const { data: bench = [] } = useQuery({
+    queryKey: ["bench", benchCode, dates],
+    queryFn: () => fetchBenchmarkForDates(benchCode, dates),
+    enabled: dates.length > 0,
+  });
+  const { data: cobertura = { primeira: null, ultima: null } } = useQuery({
+    queryKey: ["bench-cobertura", benchCode],
+    queryFn: () => fetchBenchmarkCobertura(benchCode),
+  });
+
+  // O benchmark só é comparado onde a série dele existe: dia sem cotação não
+  // rende nada no cálculo do índice, e o CDI do sistema começa em 07/2021. A
+  // comparação usa o trecho em comum — e a tela diz qual é.
+  const janela = useMemo(() => janelaComparavel(dates, cobertura), [dates, cobertura]);
+  const benchSerie = useMemo(() => benchmarkSeries(bench), [bench]);
+  const benchPeriodo = janela ? benchmarkBetween(benchSerie, janela.de, janela.ate) : null;
+  const retornoComparado = janela ? retornoEntre(stats.points, janela.de, janela.ate) : null;
+  const comparacao = useMemo(
+    () => compareToBenchmark(retornoComparado ?? stats.period_return, retornoComparado == null ? null : benchPeriodo),
+    [stats, retornoComparado, benchPeriodo],
+  );
+  const recortada = !!janela && (janela.recortada_inicio || janela.recortada_fim);
+  const trechoComparado = janela ? `${fullDate(janela.de)} a ${fullDate(janela.ate)}` : null;
+
+  // No gráfico, a linha do benchmark nasce no início do trecho comparado, no
+  // mesmo ponto em que o fundo está: as duas curvas saem juntas dali.
+  const cumulative = useMemo(() => {
+    const baseFundo = janela ? stats.points.find((p) => p.date === janela.de)?.cumulative_return ?? 0 : 0;
+    return stats.points.map((p) => {
+      const dentro = janela && p.date >= janela.de && p.date <= janela.ate;
+      const b = dentro ? benchmarkBetween(benchSerie, janela!.de, p.date) : null;
+      return { date: p.date, ret: p.cumulative_return * 100, bench: b == null ? null : ((1 + baseFundo) * (1 + b) - 1) * 100 };
+    });
+  }, [stats, janela, benchSerie]);
+  const nomeDoBench = janela?.recortada_inicio ? `${benchCode} (desde ${fullDate(janela.de)})` : benchCode;

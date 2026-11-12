@@ -11,6 +11,7 @@ import {
 } from '@modules/investment/events/routes';
 import { ingestionRouter } from '@modules/investment/ingestion/routes';
 import { ledgerRouter, reversalExecutor } from '@modules/investment/ledger/routes';
+import { performanceRouter } from '@modules/investment/performance/routes';
 import {
   breakJustificationExecutor,
   reconciliationRouter,
@@ -99,6 +100,7 @@ app.use('/investment/trading', tradingRouter);
 app.use('/investment/closing', closingRouter);
 app.use('/investment/reconciliation', reconciliationRouter);
 app.use('/investment/events', eventRouter);
+app.use('/investment/performance', performanceRouter);
 app.use('/task/queues', queueRouter);
 app.use('/task/agenda', agendaRouter);
 app.use('/task/approvals', approvalRouter);

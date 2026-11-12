@@ -11,7 +11,7 @@ import {
   readEventList,
   type QuotaEvent,
   type QuotaPoint,
-} from '../../utils/quotaEvents';
+} from './quotaEvents';
 
 const p = (date: string, quotaValue: number, quotaCount: number | null): QuotaPoint => ({
   date,

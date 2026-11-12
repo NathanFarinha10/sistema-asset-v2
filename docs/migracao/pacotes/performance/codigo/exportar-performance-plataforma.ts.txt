@@ -1,0 +1,170 @@
+/**
+ * Números de aceitação do motor de performance (pacote de migração
+ * "Performance e benchmark"). SÓ LEITURA.
+ *
+ *   npx tsx --env-file=.env scripts/exportar-performance-plataforma.ts <pasta>
+ *
+ * Para cada fundo × classe, sobre a cota AJUSTADA por eventos (grupamento,
+ * desdobramento, amortização e rendimento registrados) — as mesmas funções puras
+ * da tela (`ajustarCotaPorEventos`, `computeReturnStats`, `janelaComparavel`,
+ * `retornoEntre`, `benchmarkAtDates`, `compareToBenchmark`):
+ *
+ *   performance.json   estatísticas da série inteira (= aba Resultados › Performance
+ *                      com "Máx."), a comparação com o CDI no trecho comparável,
+ *                      as janelas (dia, mês, ano, 12/24/36 meses, início) com a
+ *                      data-base de cada uma, o retorno SEM ajuste para contraste,
+ *                      as lacunas e o benchmark cadastrado (texto)
+ *   mensal.csv         a tabela mês a mês (ajustada, a "bruta" das Demonstrações e o CDI)
+ *
+ * Regra das janelas usada aqui (a do relatório mensal): base = última cota em ou
+ * antes do início da janela; se não há, a primeira cota (janela marcada parcial).
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { prisma } from "@/lib/prisma";
+import { ajustarCotaPorEventos, computeReturnStats } from "@/lib/carteiras-helpers";
+import { benchmarkAtDates, indexReturn } from "@/lib/market-helpers";
+import { benchmarkBetween, benchmarkSeries, cobreInicio, compareToBenchmark, janelaComparavel, retornoEntre } from "@/lib/performance-helpers";
+import type { PagamentoDeCota } from "@/lib/carteiras-types";
+
+const dia = (d: Date) => d.toISOString().slice(0, 10);
+const n = (v: unknown) => (v == null ? null : Number(v));
+const r6 = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 1e6) / 1e6);
+const mesesAntes = (iso: string, m: number) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - m); return dia(d); };
+const LACUNA_DIAS = 31;
+
+async function main() {
+  const [pasta] = process.argv.slice(2);
+  if (!pasta) throw new Error("Informe a pasta de saída.");
+  mkdirSync(pasta, { recursive: true });
+
+  const [snaps, eventos, cdiRows, infos, classInfos, nomes] = await Promise.all([
+    prisma.portfolioSnapshot.findMany({
+      orderBy: [{ fundCnpj: "asc" }, { classKey: "asc" }, { positionDate: "asc" }],
+      select: { fundCnpj: true, classKey: true, positionDate: true, quotaValue: true, quotaQuantity: true, netWorth: true, origin: true, fundName: true },
+    }),
+    prisma.fundQuotaEvent.findMany({ orderBy: { date: "asc" } }),
+    prisma.marketQuote.findMany({ where: { indexCode: "CDI" }, orderBy: { date: "asc" }, select: { date: true, value: true } }),
+    prisma.fundInfo.findMany({ select: { fundCnpj: true, fundName: true, benchmark: true, taxaPerformance: true } }),
+    prisma.fundClassInfo.findMany({ select: { fundCnpj: true, classKey: true, benchmark: true } }),
+    prisma.fundInfo.findMany({ select: { fundCnpj: true, fundName: true } }),
+  ]);
+  const cdi = cdiRows.map((q) => ({ date: dia(q.date), value: Number(q.value) }));
+  const cobertura = { primeira: cdi[0]?.date ?? null, ultima: cdi.at(-1)?.date ?? null };
+  const cdiEntre = (de: string, ate: string) => (cobreInicio(de, cobertura.primeira) && ate <= cobertura.ultima! ? indexReturn("taxa_diaria", cdi, de, ate) : null);
+  const nome = new Map(nomes.filter((x) => x.fundName).map((x) => [x.fundCnpj, x.fundName as string]));
+
+  const pagamentos = new Map<string, PagamentoDeCota[]>();
+  for (const e of eventos) {
+    const k = `${e.fundCnpj}|${e.classKey}`;
+    (pagamentos.get(k) ?? pagamentos.set(k, []).get(k)!).push({ date: dia(e.date), kind: e.kind as PagamentoDeCota["kind"], amount: Number(e.amount), per_quota: n(e.perQuota) });
+  }
+
+  const porClasse = new Map<string, typeof snaps>();
+  for (const s of snaps) {
+    const k = `${s.fundCnpj}|${s.classKey}`;
+    (porClasse.get(k) ?? porClasse.set(k, []).get(k)!).push(s);
+  }
+
+  const saida: unknown[] = [];
+  const mensal: Record<string, unknown>[] = [];
+  for (const [chave, ss] of porClasse) {
+    const [cnpj, classe] = chave.split("|");
+    const bruta = ss.map((s) => ({ date: dia(s.positionDate), quota_value: n(s.quotaValue), quota_quantity: n(s.quotaQuantity) }));
+    const pg = pagamentos.get(chave) ?? [];
+    const ajust = ajustarCotaPorEventos(bruta, pg);
+    const stats = computeReturnStats(ajust);
+    const statsBruta = computeReturnStats(bruta);
+    if (stats.points.length === 0) continue;
+
+    // Comparação da aba Performance com o período "Máx." e o CDI.
+    const datas = stats.points.map((p) => p.date);
+    const janela = janelaComparavel(datas, cobertura);
+    const benchPts = janela ? benchmarkAtDates("taxa_diaria", cdi, datas) : [];
+    const serie = benchmarkSeries(benchPts);
+    const comp = janela ? compareToBenchmark(retornoEntre(stats.points, janela.de, janela.ate) ?? 0, benchmarkBetween(serie, janela.de, janela.ate)) : null;
+
+    // Janelas a partir da última data da classe.
+    const ref = stats.last_date!;
+    const qRef = stats.last_quota!;
+    const pts = stats.points;
+    const base = (inicio: string, estrito: boolean) => {
+      let b: (typeof pts)[number] | null = null;
+      for (const p of pts) { if (estrito ? p.date < inicio : p.date <= inicio) b = p; else break; }
+      return b ? { p: b, parcial: false } : { p: pts[0], parcial: true };
+    };
+    const janelaDe = (rotulo: string, inicio: string, estrito: boolean) => {
+      const { p, parcial } = base(inicio, estrito);
+      if (p.date === ref) return { janela: rotulo, inicio_pedido: inicio, base: null, retorno: null, cdi: null, parcial };
+      const ret = qRef / p.quota_value - 1;
+      const c = cdiEntre(p.date, ref);
+      return { janela: rotulo, inicio_pedido: inicio, base: p.date, cota_base: r6(p.quota_value), retorno: r6(ret), cdi: r6(c), comparacao: c == null ? null : compareToBenchmark(ret, c), parcial };
+    };
+    const anterior = pts.length >= 2 ? pts[pts.length - 2] : null;
+    const janelas = [
+      anterior ? { janela: "dia", base: anterior.date, retorno: r6(qRef / anterior.quota_value - 1), cdi: r6(cdiEntre(anterior.date, ref)), parcial: false } : null,
+      janelaDe("mes_corrente", `${ref.slice(0, 7)}-01`, true),
+      janelaDe("ano_corrente", `${ref.slice(0, 4)}-01-01`, true),
+      janelaDe("12m", mesesAntes(ref, 12), false),
+      janelaDe("24m", mesesAntes(ref, 24), false),
+      janelaDe("36m", mesesAntes(ref, 36), false),
+      { janela: "desde_o_inicio", base: pts[0].date, retorno: r6(stats.period_return), cdi: r6(cdiEntre(pts[0].date, ref)), parcial: false },
+    ].filter(Boolean);
+
+    // Lacunas: mais de 31 dias corridos entre duas carteiras.
+    const lacunas: { de: string; ate: string; dias: number; retorno_atravessado: number | null }[] = [];
+    for (let i = 1; i < pts.length; i++) {
+      const d = Math.round((Date.parse(pts[i].date) - Date.parse(pts[i - 1].date)) / 86_400_000);
+      if (d > LACUNA_DIAS) lacunas.push({ de: pts[i - 1].date, ate: pts[i].date, dias: d, retorno_atravessado: r6(pts[i].daily_return) });
+    }
+
+    // Tabela mensal: base = último dia do mês anterior; primeiro mês parcial, desde o primeiro dia.
+    const porMes = new Map<string, { ult: number; ultBruta: number; data: string }>();
+    ajust.forEach((p, i) => {
+      if (p.quota_value == null || !(p.quota_value > 0)) return;
+      porMes.set(p.date.slice(0, 7), { ult: p.quota_value, ultBruta: bruta[i].quota_value as number, data: p.date });
+    });
+    const meses = [...porMes.keys()].sort();
+    meses.forEach((m, i) => {
+      const fim = porMes.get(m)!;
+      const ant = i > 0 ? porMes.get(meses[i - 1])! : null;
+      const ini = ant ?? { ult: pts[0].quota_value, ultBruta: bruta.find((b) => b.quota_value && b.quota_value > 0)!.quota_value as number, data: pts[0].date };
+      mensal.push({
+        fundo_cnpj: cnpj, classe, mes: m, de: ini.data, ate: fim.data, primeiro_mes_parcial: !ant,
+        mes_corrente_incompleto: m === ref.slice(0, 7),
+        retorno_ajustado: r6(fim.ult / ini.ult - 1),
+        retorno_bruto_demonstracoes: r6(fim.ultBruta / ini.ultBruta - 1),
+        cdi: r6(cdiEntre(ini.data, fim.data)),
+      });
+    });
+
+    const origens: Record<string, number> = {};
+    for (const s of ss) origens[s.origin ?? "xml"] = (origens[s.origin ?? "xml"] ?? 0) + 1;
+    const ultima = ss[ss.length - 1];
+    saida.push({
+      fundo_cnpj: cnpj, fundo: nome.get(cnpj) ?? ultima.fundName, classe,
+      carteiras: ss.length, origens, primeira_data: stats.first_date, data_referencia: ref,
+      pl_ultimo: n(ultima.netWorth), encerrada: Number(ultima.netWorth ?? 0) === 0,
+      benchmark_cadastrado: { fundo: infos.find((i) => i.fundCnpj === cnpj)?.benchmark ?? null, classe: classInfos.find((c) => c.fundCnpj === cnpj && c.classKey === classe)?.benchmark ?? null },
+      eventos: { pagamentos: pg.length, total_pago: pg.reduce((t, p) => t + p.amount, 0) },
+      serie_inteira: {
+        retorno: r6(stats.period_return), retorno_sem_ajuste: r6(statsBruta.period_return),
+        anualizado_252: r6(stats.annualized_return), volatilidade_aa: r6(stats.volatility), drawdown_maximo: r6(stats.max_drawdown),
+        melhor_dia: stats.best_day, pior_dia: stats.worst_day, dias_positivos: stats.positive_days, dias_negativos: stats.negative_days, retornos_diarios: stats.total_days,
+      },
+      contra_cdi_trecho_comparavel: janela ? { ...janela, retorno_fundo: r6(comp!.retorno), cdi: r6(comp!.benchmark), excesso_pp: r6(comp!.excesso), pct_cdi: r6(comp!.pct_benchmark) } : null,
+      janelas,
+      lacunas,
+    });
+  }
+
+  writeFileSync(join(pasta, "performance.json"), JSON.stringify({
+    formato: "sistema-asset.performance", versao: 1, gerado_em: new Date().toISOString(),
+    cdi: { ...cobertura, cotacoes: cdi.length },
+    classes: saida,
+  }, null, 2));
+  const cols = Object.keys(mensal[0] ?? {});
+  writeFileSync(join(pasta, "mensal.csv"), "﻿" + [cols.join(";"), ...mensal.map((r) => cols.map((c) => (r[c] == null ? "" : String(r[c]))).join(";"))].join("\n"));
+  console.log(JSON.stringify({ classes: saida.length, meses: mensal.length, cdi: cobertura }));
+}
+main().finally(() => prisma.$disconnect());

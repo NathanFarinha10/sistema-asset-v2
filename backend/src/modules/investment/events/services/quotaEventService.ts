@@ -14,7 +14,7 @@ import {
   type EventDraft,
   type QuotaEvent,
   type QuotaEventKind,
-} from '../utils/quotaEvents';
+} from '@shared/domain/quotaEvents';
 
 /**
  * Operação › Backoffice › Eventos, fase A: eventos de cota (decisões do usuário de 12/11/2026).

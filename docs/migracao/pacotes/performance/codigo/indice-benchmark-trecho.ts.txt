@@ -1,0 +1,98 @@
+// lib/market-helpers.ts, linhas 88-165 — retorno de índice (sem teste)
+function sortAsc(quotes: MarketQuote[]): MarketQuote[] {
+  return [...quotes].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function lastAtOrBefore(sorted: MarketQuote[], target: string): MarketQuote | null {
+  let found: MarketQuote | null = null;
+  for (const q of sorted) {
+    if (q.date <= target) found = q;
+    else break;
+  }
+  return found;
+}
+
+const daysInMonth = (ym: string): number => new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).getUTCDate();
+
+/**
+ * Nível acumulado (base 1) de um índice de inflação mensal em qualquer data.
+ *
+ * As séries do BCB carimbam a variação do mês no dia 1º (ex.: 2026-06-01 = IPCA de junho),
+ * então acumular só nas datas carimbadas daria zero dentro do mês e um degrau no dia 1º.
+ * Aqui o mês corrente é apropriado *pro rata die*: cada dia rende (1 + r)^(1/dias do mês),
+ * que é a convenção de mercado e produz uma curva diária contínua.
+ */
+function inflationLevelAt(sorted: MarketQuote[], date: string): number {
+  const ym = date.slice(0, 7);
+  const day = Number(date.slice(8, 10));
+  let level = 1;
+  for (const q of sorted) {
+    const qym = q.date.slice(0, 7);
+    if (qym > ym) break;
+    const r = 1 + q.value / 100;
+    level *= qym === ym ? Math.pow(r, Math.min(1, day / daysInMonth(qym))) : r;
+  }
+  return level;
+}
+
+/** Retorno (fração) de um índice entre duas datas, respeitando o tipo. */
+export function indexReturn(kind: IndexKind, quotes: MarketQuote[], from: string, to: string): number {
+  const sorted = sortAsc(quotes);
+  if (kind === "indice_nivel") {
+    const a = lastAtOrBefore(sorted, from);
+    const b = lastAtOrBefore(sorted, to);
+    if (!a || !b || a.value === 0) return 0;
+    return b.value / a.value - 1;
+  }
+  if (kind === "inflacao_mensal") {
+    const a = inflationLevelAt(sorted, from);
+    return a === 0 ? 0 : inflationLevelAt(sorted, to) / a - 1;
+  }
+  // taxa_diaria: produto de (1 + valor/100) para datas em (from, to]
+  let factor = 1;
+  for (const q of sorted) {
+    if (q.date > from && q.date <= to) factor *= 1 + q.value / 100;
+  }
+  return factor - 1;
+}
+
+/** Série do índice acumulado (base 100) para gráficos. */
+export function accumulatedSeries(kind: IndexKind, quotes: MarketQuote[], base = 100): IndexSeriesPoint[] {
+  const sorted = sortAsc(quotes);
+  if (sorted.length === 0) return [];
+  if (kind === "indice_nivel") {
+    const first = sorted[0].value || 1;
+    return sorted.map((q) => ({ date: q.date, value: q.value, index: (q.value / first) * base }));
+  }
+  let idx = base;
+  return sorted.map((q) => {
+    idx *= 1 + q.value / 100;
+    return { date: q.date, value: q.value, index: idx };
+  });
+}
+
+/** Retorno acumulado desde a 1ª data, avaliado em cada data informada. */
+export function benchmarkAtDates(kind: IndexKind, quotes: MarketQuote[], dates: string[]): BenchmarkPoint[] {
+  if (dates.length === 0) return [];
+  const base = dates[0];
+  return dates.map((d) => ({ date: d, cum_return: indexReturn(kind, quotes, base, d) }));
+}
+
+// lib/market-actions.ts — fetchBenchmarkForDates
+/** Retorno acumulado do índice desde a 1ª data, em cada data (p/ overlay de benchmark). */
+export async function fetchBenchmarkForDates(code: string, dates: string[]): Promise<BenchmarkPoint[]> {
+  if (dates.length === 0) return [];
+  const sorted = [...dates].sort();
+  // Recua o início: séries mensais (IPCA/IGP-M) são carimbadas no dia 1º e índices de nível
+  // precisam de uma cotação em ou antes da data-base. Sem essa folga o retorno sai zerado.
+  const from = new Date(`${sorted[0]}T00:00:00.000Z`);
+  from.setUTCDate(from.getUTCDate() - 45);
+  const rows = await prisma.marketQuote.findMany({
+    where: { indexCode: code, date: { gte: from, lte: new Date(`${sorted[sorted.length - 1]}T00:00:00.000Z`) } },
+    orderBy: { date: "asc" },
+  });
+  const quotes: MarketQuote[] = rows.map((q) => ({ date: isoDate(q.date), value: num(q.value) }));
+  return benchmarkAtDates(kindOf(code), quotes, dates);
+}
+
+// =========================== Painel Macro ===========================

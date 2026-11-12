@@ -10,7 +10,7 @@ import {
   QUOTA_EVENT_KINDS,
   QUOTA_EVENT_METHOD_VERSION,
   type QuotaEventKind,
-} from '../utils/quotaEvents';
+} from '@shared/domain/quotaEvents';
 
 const actor = (req: Parameters<RequestHandler>[0]) => req.auth?.userId ?? null;
 

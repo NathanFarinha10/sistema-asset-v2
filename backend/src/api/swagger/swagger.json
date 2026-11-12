@@ -15037,6 +15037,216 @@
           }
         }
       }
+    },
+    "/investment/performance/ranking": {
+      "get": {
+        "summary": "Todas as classes numa data",
+        "description": "Para cada classe com cota: a data de referência dela, o benchmark (cadastrado ou o CDI provisório) e o retorno em cada janela (dia, mês, ano, 12, 24 e 36 meses, desde o início), com a comparação no trecho que a série do benchmark cobre. A cota inicial de uma janela é a última em ou antes do fim do período anterior; sem cota antes, a janela é parcial.",
+        "tags": ["Operação › Performance"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "data",
+            "in": "query",
+            "description": "Até quando calcular (AAAA-MM-DD); padrão: hoje. Cada classe conta até a sua última carteira em ou antes da data.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/investment/performance/classes/{id}": {
+      "get": {
+        "summary": "Uma classe por inteiro",
+        "description": "As estatísticas da série inteira (retorno, anualizado por dias úteis, volatilidade, drawdown com as datas, melhores e piores dias), as janelas, a rentabilidade mensal com o benchmark de cada mês, os pontos para o gráfico (cota ajustada, acumulado, drawdown e o acumulado do benchmark no trecho comparável) e os avisos: lacunas, eventos fora do ajuste e candidatos a evento.",
+        "tags": ["Operação › Performance"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Classe não encontrada, ou sem cota até a data"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "description": "Até quando calcular (AAAA-MM-DD); padrão: hoje. Cada classe conta até a sua última carteira em ou antes da data.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/investment/performance/benchmarks": {
+      "get": {
+        "summary": "Os benchmarks cadastrados",
+        "description": "Os benchmarks de cada classe com a vigência e a origem, mais as listas da tela: tipos, índices disponíveis e classes.",
+        "tags": ["Operação › Performance"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      },
+      "post": {
+        "summary": "Cadastra o benchmark de uma classe",
+        "description": "Um índice puro, um percentual de uma taxa diária (110% do CDI) ou um índice mais spread ao ano (IPCA + 6%, com o spread capitalizado em 252 dias úteis). O novo começa depois do que está aberto e o encerra na véspera; a vigência não começa no futuro. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `classe_id`, `tipo`, `indice`, `vigente_desde`, `origem`.\n\n**Campos opcionais:** `percentual` (tipo `percentual`), `spread` (tipo `spread`).",
+        "tags": ["Operação › Performance"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Cadastrado: `id`"
+          },
+          "400": {
+            "description": "Índice inválido, percentual ou spread faltando, ou vigência futura"
+          },
+          "404": {
+            "description": "Classe não encontrada"
+          },
+          "409": {
+            "description": "A classe já tem benchmark aberto a partir dessa data ou depois"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["classe_id", "tipo", "indice", "vigente_desde", "origem"],
+                "properties": {
+                  "classe_id": {
+                    "type": "string",
+                    "description": "A classe",
+                    "format": "uuid"
+                  },
+                  "tipo": {
+                    "type": "string",
+                    "description": "Tipo",
+                    "enum": ["indice", "percentual", "spread"]
+                  },
+                  "indice": {
+                    "type": "string",
+                    "description": "Código da série de mercado (`CDI`, `IPCA`)"
+                  },
+                  "percentual": {
+                    "type": "number",
+                    "description": "110 = 110% da taxa de cada dia"
+                  },
+                  "spread": {
+                    "type": "number",
+                    "description": "6 = + 6% a.a."
+                  },
+                  "vigente_desde": {
+                    "type": "string",
+                    "description": "Início da vigência (AAAA-MM-DD)"
+                  },
+                  "origem": {
+                    "type": "string",
+                    "description": "De onde vem: regulamento, lâmina, ata"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/performance/benchmarks/{id}/end": {
+      "post": {
+        "summary": "Encerra a vigência de um benchmark",
+        "description": "A classe volta a ser comparada com o CDI provisório depois da data. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `ate`.",
+        "tags": ["Operação › Performance"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Encerrado"
+          },
+          "404": {
+            "description": "Não encontrado, ou já encerrado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "ate": {
+                    "type": "string",
+                    "description": "Fim (AAAA-MM-DD), entre o começo da vigência e hoje; padrão: hoje"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "tags": [
@@ -15119,6 +15329,10 @@
     {
       "name": "Operação › Eventos",
       "description": "Eventos de cota (fase A): amortização, rendimento distribuído e grupamento de uma classe. O evento é registrado e aprovado, nunca inferido de uma queda de cota; a série só sugere candidatos. O lançamento no livro de transações é a fase B."
+    },
+    {
+      "name": "Operação › Performance",
+      "description": "O retorno da cota ajustada por eventos de cada classe, em janelas com uma regra só, contra o benchmark da classe no trecho em que a série dele existe. A classe sem benchmark cadastrado é comparada com o CDI, marcado como provisório."
     }
   ]
 }

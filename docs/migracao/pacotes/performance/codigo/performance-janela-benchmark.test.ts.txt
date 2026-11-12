@@ -1,0 +1,48 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { cobreInicio, janelaComparavel, retornoEntre } from "@/lib/performance-helpers";
+
+/** A série do CDI no sistema: 07/07/2021 a 24/09/2026. */
+const CDI = { primeira: "2021-07-07", ultima: "2026-09-24" };
+
+describe("trecho comparável com o benchmark", () => {
+  test("janela dentro da série não é recortada", () => {
+    const j = janelaComparavel(["2025-06-24", "2025-12-30", "2026-09-24"], CDI);
+    assert.deepEqual(j, { de: "2025-06-24", ate: "2026-09-24", recortada_inicio: false, recortada_fim: false });
+  });
+
+  test("fundo que começa antes da série é comparado a partir dela", () => {
+    // FII BTowers: memória desde 06/2017.
+    const j = janelaComparavel(["2017-06-05", "2020-12-30", "2021-07-02", "2021-07-08", "2026-09-24"], CDI);
+    assert.equal(j?.de, "2021-07-02"); // sexta antes da primeira cotação: coberta pela folga
+    assert.equal(j?.recortada_inicio, true);
+    assert.equal(j?.recortada_fim, false);
+  });
+
+  test("o CDI que chega atrasado recorta o fim, e a tela diz", () => {
+    const j = janelaComparavel(["2026-09-01", "2026-09-24", "2026-09-25", "2026-09-28"], CDI);
+    assert.equal(j?.ate, "2026-09-24");
+    assert.equal(j?.recortada_fim, true);
+  });
+
+  test("sem série ou sem trecho em comum não há comparação", () => {
+    assert.equal(janelaComparavel(["2026-01-02", "2026-02-02"], { primeira: null, ultima: null }), null);
+    assert.equal(janelaComparavel(["2018-01-02", "2019-01-02"], CDI), null);
+  });
+
+  test("a base coberta tolera o fim de semana antes da primeira cotação", () => {
+    assert.equal(cobreInicio("2021-07-02", CDI.primeira), true);
+    assert.equal(cobreInicio("2021-06-25", CDI.primeira), false);
+    assert.equal(cobreInicio("2021-07-02", null), false);
+  });
+
+  test("retorno do fundo no trecho sai do acumulado encadeado", () => {
+    const pontos = [
+      { date: "2017-06-05", cumulative_return: 0 },
+      { date: "2021-07-02", cumulative_return: 0.2 },
+      { date: "2026-09-24", cumulative_return: 0.5 },
+    ];
+    assert.ok(Math.abs(retornoEntre(pontos, "2021-07-02", "2026-09-24")! - 0.25) < 1e-12);
+    assert.equal(retornoEntre(pontos, "2021-07-03", "2026-09-24"), null);
+  });
+});
