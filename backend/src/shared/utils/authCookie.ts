@@ -3,6 +3,13 @@ import type { CookieOptions } from 'express';
 export const AUTH_COOKIE_NAME = 'token';
 
 /**
+ * Só no modo sem login (`AUTH_DISABLED=true`, proibido em produção): o cookie que diz qual dos
+ * dois usuários fixos de desenvolvimento responde. Com o valor `segundo`, é o segundo.
+ */
+export const DEV_USER_COOKIE = 'hp_dev_user';
+export const DEV_SECOND_USER = 'segundo';
+
+/**
  * Cookie httpOnly usado para transportar o JWT de autenticação. O token nunca
  * é exposto para JavaScript do cliente: é definido aqui no login e lido de
  * volta pelo middleware `authenticate`.

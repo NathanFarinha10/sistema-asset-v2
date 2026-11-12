@@ -26,3 +26,23 @@ export const DEV_SESSION: DevSession = {
   name: 'Desenvolvimento',
   roles: ['Administrador'],
 };
+
+/**
+ * O segundo usuário fixo de desenvolvimento: existe para testar o segundo olho (quem pede não
+ * aprova) num ambiente que só tem uma pessoa. O id é o mesmo do backend (`env.devSecondUserId`).
+ */
+export const DEV_SECOND_SESSION: DevSession = {
+  id: 'a1b2c3d4-0000-4000-8000-000000000002',
+  email: 'dev2@highpar.local',
+  name: 'Desenvolvimento 2 (segundo olho)',
+  roles: ['Administrador'],
+};
+
+/** O cookie que diz qual dos dois responde; o backend lê o mesmo (`DEV_USER_COOKIE`). */
+export const DEV_USER_COOKIE = 'hp_dev_user';
+export const DEV_SECOND_USER = 'segundo';
+
+/** A identidade de desenvolvimento para o valor do cookie. */
+export function devSessionFor(cookieValue: string | null | undefined): DevSession {
+  return cookieValue === DEV_SECOND_USER ? DEV_SECOND_SESSION : DEV_SESSION;
+}

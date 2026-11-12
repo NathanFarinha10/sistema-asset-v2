@@ -1,7 +1,13 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
-import { AUTH_DISABLED, DEV_SESSION, sessionSchema, type Role } from '@/modules/management/auth';
+import {
+  AUTH_DISABLED,
+  DEV_USER_COOKIE,
+  devSessionFor,
+  sessionSchema,
+  type Role,
+} from '@/modules/management/auth';
 
 interface HubSession {
   id: string;
@@ -20,8 +26,10 @@ export interface HubContext {
 // quando ausente/inválida. Fonte única do contexto autenticado nas páginas.
 export async function getHubContext(): Promise<HubContext> {
   // Desenvolvimento sem autenticação: nenhuma sessão é lida nem exigida.
+  // O cookie só escolhe entre os dois usuários fixos (para testar o segundo olho).
   if (AUTH_DISABLED) {
-    return buildContext(DEV_SESSION, DEV_SESSION.roles[0]);
+    const dev = devSessionFor((await cookies()).get(DEV_USER_COOKIE)?.value);
+    return buildContext(dev, dev.roles[0]);
   }
 
   const store = await cookies();

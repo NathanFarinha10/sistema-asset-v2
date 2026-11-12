@@ -2,7 +2,7 @@ import type { RequestHandler } from 'express';
 
 import { env } from '@shared/config/env';
 import { AppError } from '@shared/errors';
-import { AUTH_COOKIE_NAME } from '@shared/utils/authCookie';
+import { AUTH_COOKIE_NAME, DEV_SECOND_USER, DEV_USER_COOKIE } from '@shared/utils/authCookie';
 import { verifyAuthToken } from '@shared/utils/jwt';
 
 /**
@@ -14,9 +14,11 @@ const DEV_PERMISSIONS = ['Administrador'];
 
 export const authenticate: RequestHandler = (req, _res, next) => {
   if (env.authDisabled) {
+    // Dois usuários fixos, para o segundo olho poder ser testado: o cookie escolhe qual.
+    const second = req.cookies?.[DEV_USER_COOKIE] === DEV_SECOND_USER;
     req.auth = {
-      userId: env.devUserId,
-      email: env.devUserEmail,
+      userId: second ? env.devSecondUserId : env.devUserId,
+      email: second ? env.devSecondUserEmail : env.devUserEmail,
       permissions: DEV_PERMISSIONS,
     };
     next();

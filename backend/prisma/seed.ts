@@ -37,22 +37,30 @@ async function ensureRoles(): Promise<void> {
 async function ensureDevUser(): Promise<void> {
   const active = await prisma.status.findUniqueOrThrow({ where: { name: 'ACTIVE' } });
   const admin = await prisma.permission.findUniqueOrThrow({ where: { name: 'Administrador' } });
-  await prisma.user.upsert({
-    where: { id: env.devUserId },
-    update: {},
-    create: {
-      id: env.devUserId,
-      name: 'Desenvolvimento',
-      email: env.devUserEmail,
-      password: await hashPassword(randomBytes(32).toString('hex')),
-      statusId: active.id,
-      scopeAll: true,
-      permissions: { create: { permissionId: admin.id } },
+  // Dois usuários fixos: o segundo existe para o segundo olho (quem pede não aprova).
+  const identities = [
+    { id: env.devUserId, name: 'Desenvolvimento', email: env.devUserEmail },
+    {
+      id: env.devSecondUserId,
+      name: 'Desenvolvimento 2 (segundo olho)',
+      email: env.devSecondUserEmail,
     },
-  });
-  console.log(`Usuário de desenvolvimento garantido (${env.devUserEmail}).`);
+  ];
+  for (const identity of identities) {
+    await prisma.user.upsert({
+      where: { id: identity.id },
+      update: {},
+      create: {
+        ...identity,
+        password: await hashPassword(randomBytes(32).toString('hex')),
+        statusId: active.id,
+        scopeAll: true,
+        permissions: { create: { permissionId: admin.id } },
+      },
+    });
+    console.log(`Usuário de desenvolvimento garantido (${identity.email}).`);
+  }
 }
-
 async function main() {
   for (const name of statuses) {
     await prisma.status.upsert({ where: { name }, update: {}, create: { name } });

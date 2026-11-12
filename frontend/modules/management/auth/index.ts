@@ -8,7 +8,14 @@ export { ROLE_LABELS, ROLE_ORDER, permissionNamesToRoles } from './roles';
 export { canAccessSection } from './access';
 export { CAPABILITIES, canDo } from './capabilities';
 export type { Capability } from './capabilities';
-export { AUTH_DISABLED, DEV_SESSION } from './devSession';
+export {
+  AUTH_DISABLED,
+  DEV_SECOND_SESSION,
+  DEV_SECOND_USER,
+  DEV_SESSION,
+  DEV_USER_COOKIE,
+  devSessionFor,
+} from './devSession';
 export type { DevSession } from './devSession';
 export { clearSession, setActiveRole, saveSession, getRememberedEmail } from './utils/session';
 export { login, logout, sendForgotPasswordEmail, resetPassword } from './services/auth.service';

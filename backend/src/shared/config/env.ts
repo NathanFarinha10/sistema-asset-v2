@@ -159,6 +159,10 @@ export const env = {
   // um usuário que exista no banco se for gravar registros que guardam o autor.
   devUserId: DEV_USER_ID ?? 'a1b2c3d4-0000-4000-8000-000000000001',
   devUserEmail: DEV_USER_EMAIL ?? 'dev@highpar.local',
+  // O segundo usuário fixo de desenvolvimento: existe para testar o segundo olho (quem pede
+  // não aprova) num ambiente que só tem uma pessoa. Só vale com uthDisabled.
+  devSecondUserId: 'a1b2c3d4-0000-4000-8000-000000000002',
+  devSecondUserEmail: 'dev2@highpar.local',
   port: Number(PORT),
   databaseUrl: DATABASE_URL,
   databasePoolMax,

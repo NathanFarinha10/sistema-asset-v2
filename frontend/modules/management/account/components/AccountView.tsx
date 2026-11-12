@@ -3,12 +3,15 @@
 import { Moon, Sun } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 
+import { AUTH_DISABLED } from '@/modules/management/auth';
 import { Card } from '@/shared/components/ui/Card';
 import { PageHeader } from '@/shared/components/ui/PageHeader';
 import { Pill } from '@/shared/components/ui/Pill';
 import { cn } from '@/shared/utils/cn';
 
 import { applyTheme, readTheme, type Theme } from '../utils/theme';
+
+import { DevUserCard } from './DevUserCard';
 
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => {
@@ -59,6 +62,7 @@ export function AccountView() {
           ))}
         </div>
       </Card>
+      {AUTH_DISABLED ? <DevUserCard /> : null}
     </div>
   );
 }

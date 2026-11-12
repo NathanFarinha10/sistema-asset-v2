@@ -556,3 +556,10 @@ classes). As 24 que divergem têm duas causas, as duas esperadas:
   livro), performance por ativo, retorno da casa ou de portfólio, e a aba Resultados da página
   do fundo.
 - **O resultado não é gravado:** é recalculado a cada leitura, com a versão na resposta.
+
+### Depois da construção (12/11/2026)
+
+O grupamento 20:1 do FII BTowers, de 30/12/2020, foi lançado e aprovado em Backoffice › Eventos
+(pedido por um usuário de desenvolvimento, aprovado pelo outro). A série inteira passou a dar
+**39,54%**, volatilidade de **7,74%** e drawdown de **−9,66%**, como no gabarito (39,5%, 7,7%,
+−9,7%). Esse evento está só no banco local: em outro ambiente, é preciso lançá-lo de novo.
