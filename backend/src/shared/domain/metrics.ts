@@ -251,6 +251,40 @@ export const METRICS: Metric[] = [
       'É ferramenta de investigação: não cria lançamento.',
     ],
   },
+  {
+    id: 'cota_ajustada_por_eventos',
+    name: 'Cota ajustada por eventos',
+    definition:
+      'A cota da classe com o passado na escala de hoje: os pagamentos ao cotista somados de volta e os grupamentos desfeitos.',
+    formula:
+      'Cada cota anterior a um evento é multiplicada pelo fator dele: cota ÷ (cota + valor por cota) no pagamento, ou o fator do grupamento. A cota do dia do evento e as de depois não mudam.',
+    unit: 'BRL',
+    source: 'Cota da carteira do administrador e os eventos de cota registrados',
+    owner: 'Operações',
+    engine: 'investment/events › quotaEvents.adjustQuota 1.0.0',
+    seal: 'gerencial',
+    screens: ['Operação › Backoffice › Eventos'],
+    notes: [
+      'Só entra evento registrado: a queda da cota nunca vira evento sozinha.',
+      'O evento sem valor por cota e sem quantidade de cotas no dia fica de fora, e a tela diz.',
+    ],
+  },
+  {
+    id: 'retorno_ajustado_por_eventos',
+    name: 'Retorno ajustado por eventos',
+    definition: 'O retorno da classe na série inteira, sem contar pagamento ao cotista como perda.',
+    formula: 'Última cota ÷ primeira cota ajustada − 1, da primeira à última carteira da classe.',
+    unit: 'pct',
+    source: 'Cota ajustada por eventos',
+    owner: 'Operações',
+    engine: 'investment/events › quotaEvents.periodReturn 1.0.0',
+    seal: 'gerencial',
+    screens: ['Operação › Backoffice › Eventos'],
+    notes: [
+      'É o retorno da série inteira, não o de uma janela: o motor de performance ainda não existe.',
+      'Sem os eventos, o HGI ATIV mostrava +8,4% no lugar de +83,5% (pacote atividades).',
+    ],
+  },
 ];
 
 const BY_ID = new Map(METRICS.map((m) => [m.id, m]));

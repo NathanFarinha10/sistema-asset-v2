@@ -383,3 +383,11 @@ A atividade da obrigação e a tarefa da solicitação vão para `queue_items` (
 | `reconciliation_break_events` | O histórico da quebra: aberta, atualizada, causa, chamado, pedido de justificativa, justificada, resolvida                                               | Posse da quebra (`Cascade`)                                                                     |
 
 A pendência de cada quebra vai para `queue_items` (origem `reconciliacao`), aberta e fechada na mesma transação da execução (`shared/database/workQueue.ts`).
+
+### Eventos de cota (`investment/events`; pacote carteiras-reconstrucao, regras 16 e 17)
+
+| Tabela              | O que guarda                                                                                                                                                               | Observação                                                                                               |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `fund_quota_events` | O evento de uma classe: data, tipo (`amortizacao`, `rendimento`, `grupamento`), total, valor por cota ou fator, origem, se passou por segunda pessoa, quem pediu e aprovou | Fundo e classe são referências obrigatórias (`Restrict`). Não se apaga: anula-se, com aprovação e motivo |
+
+O evento importado do sistema anterior guarda como nasceu lá (`legacy_origin`: `manual` ou `memoria`), o autor e a data originais, e entra com `second_eye = false`.

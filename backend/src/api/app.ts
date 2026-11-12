@@ -4,6 +4,11 @@ import swaggerUi from 'swagger-ui-express';
 import { assetRouter } from '@modules/investment/assets/routes';
 import { closingRouter } from '@modules/investment/closing/routes';
 import { fundOverviewRouter } from '@modules/investment/funds/routes';
+import {
+  eventRouter,
+  quotaEventAnnulmentExecutor,
+  quotaEventExecutor,
+} from '@modules/investment/events/routes';
 import { ingestionRouter } from '@modules/investment/ingestion/routes';
 import { ledgerRouter, reversalExecutor } from '@modules/investment/ledger/routes';
 import {
@@ -47,6 +52,8 @@ registerApprovalExecutor(splitExecutor);
 registerApprovalExecutor(classKindExecutor);
 registerApprovalExecutor(quoteCorrectionExecutor);
 registerApprovalExecutor(breakJustificationExecutor);
+registerApprovalExecutor(quotaEventExecutor);
+registerApprovalExecutor(quotaEventAnnulmentExecutor);
 
 export const app = express();
 
@@ -91,6 +98,7 @@ app.use('/investment/assets', assetRouter);
 app.use('/investment/trading', tradingRouter);
 app.use('/investment/closing', closingRouter);
 app.use('/investment/reconciliation', reconciliationRouter);
+app.use('/investment/events', eventRouter);
 app.use('/task/queues', queueRouter);
 app.use('/task/agenda', agendaRouter);
 app.use('/task/approvals', approvalRouter);

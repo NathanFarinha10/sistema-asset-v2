@@ -167,3 +167,14 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
   - a quebra tem causa, histórico e pendência na fila do backoffice; fecha sozinha quando some
     e, para aceitar a diferença, pede aprovação (`justificativa_de_quebra`);
   - o arquivo que não fecha consigo mesmo é uma quebra só por classe.
+
+- `events`: Operação › Backoffice › Eventos, fase A, eventos de cota (`/investment/events`;
+  pacote `docs/migracao/pacotes/carteiras-reconstrucao.md`, regras 16 e 17). O motor é
+  `utils/quotaEvents.ts`, versão `1.0.0`:
+  - amortização, rendimento distribuído e grupamento são registrados e aprovados
+    (`evento_de_cota`, `anulacao_de_evento_de_cota`); a série só sugere candidatos;
+  - a cota ajustada leva o passado para a escala de hoje; o retorno ajustado é o da série
+    inteira da classe;
+  - os 87 eventos do sistema anterior entram por `npm run events:load-legacy`, marcados como
+    "sem segundo olho";
+  - fase B, ainda não feita: eventos de ativos e o lançamento do evento no livro.

@@ -523,3 +523,51 @@ sintéticos usados nos testes da ingestão:
 
 Resultado: 11.923 carteiras, todas vigentes; só os 10 arquivos da reconstrução; na fila,
 76 pendências do cadastro e 1 da reconstrução.
+
+---
+
+## Eventos de cota: construção (12/11/2026)
+
+Decisões do usuário: os eventos de cota vêm primeiro (fase A) e os de ativos, com o lançamento
+no livro, depois (fase B); os 87 eventos do sistema anterior entram como registrados, com a
+proveniência e marcados como "sem segundo olho"; os novos passam por aprovação.
+
+O que foi construído (`investment/events`, versão `1.0.0`; tela Operação › Backoffice › Eventos):
+
+- **Cota ajustada** (`adjustQuota`): o corpo de `ajustarCotaPorEventos` e de
+  `fatoresDePagamento` não veio no pacote, só os testes. Foi reescrito a partir deles, e os
+  testes de `eventos-de-cota.test.ts` e de `eventos-cota-lista.test.ts` foram portados.
+- **Lançar e anular por pedido de aprovação** (`evento_de_cota`,
+  `anulacao_de_evento_de_cota`). Um pedido leva de 1 a 1.000 eventos da mesma classe e do mesmo
+  tipo, com o retorno da série antes e depois.
+- **Lista colada** (`readEventList`), com a conferência de cada linha contra a série e os
+  eventos da classe antes de pedir.
+- **Candidatos** (`eventCandidates`): a queda de cota acima de 2% com a quantidade parada e o
+  grupamento que a série deixa ver. São sugestão: nunca viram evento sozinhos.
+
+Aceitação com o dado real (banco local, série inteira de cada classe):
+
+| Classe                  | Pacote                                      | Obtido                                |
+| ----------------------- | ------------------------------------------- | ------------------------------------- |
+| FII HGI ATIV            | +8,4% para +83,5% com os 66 rendimentos     | +8,4% e +83,5%                        |
+| DAMA FII                | −18,0% para −7,4% com os 13 rendimentos     | −18,0% e −7,4%                        |
+| B2C Warehouse           | −25,7% para +20,2% com as duas amortizações | −25,7% e +20,2%                       |
+| HIGH FIAGRO (HGAG11)    | −79,2% para −14,5%                          | −79,2% e −14,5%                       |
+| Carga                   | 87 eventos                                  | 87 criados, 0 fora do ajuste          |
+| FII BTowers, 30/12/2020 | grupamento 20:1                             | candidato a grupamento, fator 20,0000 |
+
+### Divergências
+
+- **Grupamento deixou de ser reconhecido sozinho.** No sistema anterior, `eventosDeCota` achava
+  o grupamento na série e `ajustarCotaPorEventos` o aplicava sem ninguém registrar. Aqui ele é
+  evento registrado e aprovado (regra de dado 8); o que a série acha é candidato. Efeito: o
+  FII BTowers mostra +2.690,9% até o grupamento de 30/12/2020 ser lançado e aprovado.
+- **O valor do candidato a pagamento é a queda do PL.** As colunas "Resgate" e "Despesas Ac."
+  da memória, que o sistema anterior usava como evidência melhor, não estão na carteira
+  guardada. O candidato não vem pré-marcado como amortização.
+- **O retorno é o da série inteira,** da primeira à última carteira da classe. Retorno por
+  janela é do motor de performance, que ainda não existe.
+- **O evento não gera lançamento no livro** (fase B). Para o DAMA, os 13 rendimentos são
+  anteriores ao corte de 24/09/2026 e não afetam o livro.
+- **Capacidade `lancar_evento`** (Administrador, Operações, Controller): matriz proposta, a
+  confirmar.

@@ -97,6 +97,11 @@ export const CAPABILITIES = {
    * pedir (ou aprovar) justificativa. Matriz proposta em 11/11/2026, a confirmar pelo usuário.
    */
   reconciliar: ['Administrador', 'Operações', 'Controller'],
+  /**
+   * Pedir (e aprovar) o lançamento e a anulação de evento de cota. Matriz proposta em
+   * 12/11/2026, a confirmar pelo usuário.
+   */
+  lancar_evento: ['Administrador', 'Operações', 'Controller'],
 } as const satisfies Record<string, readonly RoleName[]>;
 
 export type Capability = keyof typeof CAPABILITIES;
@@ -122,6 +127,7 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   gerir_solicitacoes: 'triar e encerrar solicitações',
   editar_cadastro: 'editar o cadastro mestre',
   reconciliar: 'reconciliar o livro com o administrador',
+  lancar_evento: 'lançar ou anular evento de cota',
 };
 
 /** Algum dos papéis da pessoa tem a capacidade. */

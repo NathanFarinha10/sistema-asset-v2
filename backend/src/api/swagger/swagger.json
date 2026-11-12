@@ -14798,6 +14798,245 @@
           }
         }
       }
+    },
+    "/investment/events/quota/overview": {
+      "get": {
+        "summary": "As classes, os eventos de cada uma e o efeito no retorno",
+        "description": "Para cada classe com carteira ou evento: o período da série, quantos eventos (e quantos sem segundo olho), o total pago, o retorno da série inteira pela cota do arquivo e pela cota ajustada, os eventos que ficaram fora do ajuste e quantos dias a série sugere como candidatos.",
+        "tags": ["Operação › Eventos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      }
+    },
+    "/investment/events/quota/classes/{id}": {
+      "get": {
+        "summary": "A classe por inteiro",
+        "description": "A série (cota do arquivo e cota ajustada), os eventos (vigentes e anulados), o fator de cada evento sobre o passado, os que ficaram fora do ajuste, os candidatos e os pedidos de lançamento aguardando aprovação.",
+        "tags": ["Operação › Eventos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Classe não encontrada"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/investment/events/quota/preview": {
+      "post": {
+        "summary": "Confere uma lista colada de eventos",
+        "description": "Uma linha por evento, com a data e o valor por cota separados por ponto e vírgula, tabulação ou espaço. Devolve o que entraria (com o total pela quantidade de cotas do dia) e o que foi recusado, com o motivo. Não grava nada. Requer `lancar_evento`.\n\n**Campos obrigatórios:** `classe_id`, `tipo`, `texto`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Eventos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["classe_id", "tipo", "texto"],
+                "properties": {
+                  "classe_id": {
+                    "type": "string",
+                    "description": "A classe",
+                    "format": "uuid"
+                  },
+                  "tipo": {
+                    "type": "string",
+                    "description": "Tipo",
+                    "enum": ["amortizacao", "rendimento"]
+                  },
+                  "texto": {
+                    "type": "string",
+                    "description": "A lista colada"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/events/quota": {
+      "post": {
+        "summary": "Pede o lançamento de eventos de cota",
+        "description": "Abre um pedido de aprovação (segundo olho): quem pede não aprova. Amortização e rendimento levam o valor total ou o valor por cota (o outro sai da quantidade de cotas da carteira do dia); grupamento leva o fator (20 para 20:1; 0,25 para desdobrar 1:4). Recusa data futura e dia que já tem evento do mesmo tipo. Requer `lancar_evento`.\n\n**Campos obrigatórios:** `classe_id`, `tipo`, `eventos`, `motivo`.\n\n**Campos opcionais:** `nota`; em cada evento, `valor_total`, `valor_por_cota` ou `fator`.",
+        "tags": ["Operação › Eventos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Pedido aberto: `pedido_id`, `eventos`"
+          },
+          "400": {
+            "description": "Evento repetido, data futura ou sem valor"
+          },
+          "404": {
+            "description": "Classe não encontrada"
+          },
+          "409": {
+            "description": "Já há pedido igual aberto"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["classe_id", "tipo", "eventos", "motivo"],
+                "properties": {
+                  "classe_id": {
+                    "type": "string",
+                    "description": "A classe",
+                    "format": "uuid"
+                  },
+                  "tipo": {
+                    "type": "string",
+                    "description": "Tipo",
+                    "enum": ["amortizacao", "rendimento", "grupamento"]
+                  },
+                  "eventos": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 1000,
+                    "items": {
+                      "type": "object",
+                      "required": ["data"],
+                      "properties": {
+                        "data": {
+                          "type": "string",
+                          "description": "Data do evento (AAAA-MM-DD)"
+                        },
+                        "valor_total": {
+                          "type": "number",
+                          "description": "Total pago"
+                        },
+                        "valor_por_cota": {
+                          "type": "number",
+                          "description": "Valor por cota"
+                        },
+                        "fator": {
+                          "type": "number",
+                          "description": "Grupamento: quantas cotas viram uma"
+                        }
+                      }
+                    }
+                  },
+                  "nota": {
+                    "type": "string",
+                    "description": "Nota"
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "description": "De onde vem o evento: comunicado, informe, ata (mínimo 10 caracteres)"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/events/quota/{id}/annul": {
+      "post": {
+        "summary": "Pede a anulação de um evento de cota",
+        "description": "Abre um pedido de aprovação. Aprovado, o evento deixa de valer na cota ajustada e fica no histórico como anulado. Requer `lancar_evento`.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Eventos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Pedido aberto: `pedido_id`"
+          },
+          "404": {
+            "description": "Evento não encontrado"
+          },
+          "409": {
+            "description": "Evento já anulado, ou já há pedido aberto"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "description": "Por que o evento é anulado (mínimo 10 caracteres)"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "tags": [
@@ -14876,6 +15115,10 @@
     {
       "name": "Operação › Reconciliação",
       "description": "O livro da gestora contra a carteira do administrador, no mesmo dia. O que não bate é quebra, com causa, dono e histórico; nenhuma operação nasce da diferença. Justificar pede a aprovação de outra pessoa."
+    },
+    {
+      "name": "Operação › Eventos",
+      "description": "Eventos de cota (fase A): amortização, rendimento distribuído e grupamento de uma classe. O evento é registrado e aprovado, nunca inferido de uma queda de cota; a série só sugere candidatos. O lançamento no livro de transações é a fase B."
     }
   ]
 }

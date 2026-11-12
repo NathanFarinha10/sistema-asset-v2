@@ -64,6 +64,7 @@ export const CAPABILITIES = {
   ],
   editar_cadastro: ['Administrador', 'Operações', 'Controller'],
   reconciliar: ['Administrador', 'Operações', 'Controller'],
+  lancar_evento: ['Administrador', 'Operações', 'Controller'],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof CAPABILITIES;

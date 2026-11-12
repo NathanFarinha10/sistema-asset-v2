@@ -335,6 +335,7 @@ model Fund {
   personRoles          PersonRole[]
   reconciliationRuns   ReconciliationRun[]
   reconciliationBreaks ReconciliationBreak[]
+  quotaEvents          FundQuotaEvent[]
 
   @@map("funds")
 }
@@ -434,6 +435,7 @@ model FundClass {
   fundDocuments        FundDocument[]
   reconciliationRuns   ReconciliationRun[]
   reconciliationBreaks ReconciliationBreak[]
+  quotaEvents          FundQuotaEvent[]
 
   @@unique([fundId, legacyKey])
   @@map("fund_classes")
@@ -2105,4 +2107,50 @@ model ReconciliationBreakEvent {
 
   @@index([breakId, at])
   @@map("reconciliation_break_events")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// investment · eventos (Backoffice › Eventos, fase A: eventos de cota; pacote
+// carteiras-reconstrucao, regras 16 e 17). Amortização, rendimento distribuído e grupamento
+// são registrados e aprovados, nunca inferidos de uma queda de cota (regra de dado 8). Não se
+// apaga: anula-se, com aprovação.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Um evento da cota de uma classe: o valor que sai da cota sem ser perda (amortização,
+/// rendimento) ou a troca de escala (grupamento e desdobramento).
+model FundQuotaEvent {
+  id              String    @id @default(uuid())
+  fundId          String    @map("fund_id")
+  fund            Fund      @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  classId         String    @map("class_id")
+  fundClass       FundClass @relation(fields: [classId], references: [id], onDelete: Restrict)
+  date            DateTime  @db.Date
+  /// `amortizacao`, `rendimento` ou `grupamento`.
+  kind            String
+  /// Valor total pago e valor por cota (amortização e rendimento).
+  amount          Decimal?  @db.Decimal(30, 10)
+  perQuota        Decimal?  @map("per_quota") @db.Decimal(30, 12)
+  /// Grupamento: quantas cotas viram uma (20 = 20:1; 0,25 = desdobramento 1:4).
+  factor          Decimal?  @db.Decimal(30, 12)
+  note            String?
+  /// `manual` (lançado aqui, com aprovação) ou `sistema_anterior` (importado).
+  source          String
+  /// Passou por segunda pessoa? Os importados do sistema anterior não passaram.
+  secondEye       Boolean   @map("second_eye")
+  requestedBy     String?   @map("requested_by")
+  approvedBy      String?   @map("approved_by")
+  /// O pedido de aprovação que o criou.
+  approvalId      String?   @map("approval_id")
+  /// Proveniência do importado: como nasceu lá (`manual` ou `memoria`), quem e quando.
+  legacyOrigin    String?   @map("legacy_origin")
+  legacyAuthor    String?   @map("legacy_author")
+  legacyCreatedAt DateTime? @map("legacy_created_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  annulledAt      DateTime? @map("annulled_at")
+  annulledBy      String?   @map("annulled_by")
+  annulReason     String?   @map("annul_reason")
+
+  @@index([classId, date])
+  @@index([fundId, kind])
+  @@map("fund_quota_events")
 }
