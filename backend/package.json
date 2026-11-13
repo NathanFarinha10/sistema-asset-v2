@@ -24,6 +24,7 @@
     "agenda:sync": "tsx prisma/scripts/syncAgenda.ts",
     "agenda:load-legacy": "tsx prisma/scripts/loadLegacyObligations.ts",
     "events:load-legacy": "tsx prisma/scripts/loadLegacyQuotaEvents.ts",
+    "liquidity:load-legacy": "tsx prisma/scripts/loadLegacyLiquidity.ts",
     "ledger:open-cutoff": "tsx prisma/scripts/openLedgerCutoff.ts",
     "ledger:plan-cutoff": "tsx prisma/scripts/planLedgerCutoff.ts",
     "investment:check-legacy-export": "tsx prisma/scripts/checkLegacyExport.ts",

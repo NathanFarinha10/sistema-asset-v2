@@ -5,7 +5,7 @@
  * diferentes em telas diferentes. Uma métrica nova entra aqui antes de entrar numa tela.
  */
 
-export type MetricUnit = 'BRL' | 'pct' | 'pct_aa' | 'quantidade' | 'dias';
+export type MetricUnit = 'BRL' | 'pct' | 'pct_aa' | 'quantidade' | 'dias' | 'razao';
 
 /** O selo do dado que a tela mostra junto do número (DESIGN.md). */
 export type MetricSeal = 'oficial' | 'gerencial' | 'estimado';
@@ -406,6 +406,57 @@ export const METRICS: Metric[] = [
       'O emissor de CRI e CRA é a securitizadora, e a tela avisa; o devedor entra quando o cadastro tiver o campo.',
       'O ativo de crédito ou de renda variável sem emissor fica fora da regra, e a execução avisa quantos são e quanto somam.',
       'Na base "fundo inteiro", o denominador é a soma do PL das classes e as cotas de classes do próprio fundo ficam de fora.',
+    ],
+  },
+  {
+    id: 'caixa_de_hoje',
+    name: 'Caixa de hoje',
+    definition: 'O que o fundo tem para pagar hoje, sem vender nada.',
+    formula:
+      'Soma, na carteira mais recente de cada classe, do caixa, das compromissadas e das cotas de fundo com prazo de resgate em D0. Sem a receber, a pagar nem provisões. A política de caixa pode trocá-lo por um valor informado à mão, marcado como manual.',
+    unit: 'BRL',
+    source: 'Carteira do administrador; perfil de liquidez do instrumento',
+    owner: 'Operações',
+    engine: 'investment/liquidity › liquidationCurve 1.0.0',
+    seal: 'gerencial',
+    screens: ['Operação › Controle › Liquidez'],
+    notes: [
+      'É a definição B do pacote controle (pergunta 12): a compromissada de um dia é caixa. A definição A, só o segmento caixa, deixava de fora R$ 3,86 mi no FIDC HIGH.',
+      'É o D0 da mesma curva de onde saem os degraus: não há uma segunda conta.',
+    ],
+  },
+  {
+    id: 'liquidavel_ate',
+    name: 'Liquidável até D+n',
+    definition: 'Quanto da carteira vira caixa até n dias corridos.',
+    formula:
+      'Soma do valor de cada ativo que vira caixa até o dia n, pela curva de desmonte: caixa e compromissada em D0, título público e opção em D+1, ação em D+2, renda fixa e derivativo no vencimento, cota pelo giro diário, pelo prazo de resgate ou por 30 dias; participação e imóvel ilíquidos. Em % do PL e em % dos ativos.',
+    unit: 'pct',
+    source: 'Carteira do administrador; cadastro de instrumentos; perfil de liquidez',
+    owner: 'Diretor de risco e compliance',
+    engine: 'investment/liquidity › liquidationCurve 1.0.0',
+    seal: 'gerencial',
+    screens: ['Operação › Controle › Liquidez'],
+    notes: [
+      'Uma escada só (decisão de 13/11/2026): as duas do sistema anterior davam números diferentes para a mesma carteira.',
+      'O que não vira caixa em 360 dias é ilíquido, e não empurrado para o último dia.',
+    ],
+  },
+  {
+    id: 'cobertura_de_resgate',
+    name: 'Cobertura de resgate',
+    definition: 'Se o fundo aberto paga o resgate exigido dentro do prazo do regulamento.',
+    formula:
+      'Liquidável até o prazo de resgate (cotização + liquidação, em dias corridos) ÷ o maior entre 20% do PL e a fila de resgates previstos no mesmo prazo. Cobre quando é ao menos 1.',
+    unit: 'razao',
+    source: 'Curva de desmonte; condomínio e prazos do cadastro do fundo; resgates programados',
+    owner: 'Diretor de risco e compliance',
+    engine: 'investment/liquidity › redemptionCoverage 1.0.0',
+    seal: 'gerencial',
+    screens: ['Operação › Controle › Liquidez'],
+    notes: [
+      'Fundo fechado: não se aplica. Fundo sem condomínio ou sem prazos no cadastro: não é avaliado, e abre pendência no backoffice.',
+      'Prazo em dias úteis é convertido pelo calendário de feriados.',
     ],
   },
 ];

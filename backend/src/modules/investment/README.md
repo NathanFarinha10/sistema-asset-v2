@@ -210,3 +210,16 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
   - os segmentos (`shared/domain/segments`) e o motor de regras foram promovidos a `shared/`,
     porque a esteira e o enquadramento usam os mesmos;
   - ainda não feito: look-through, devedor do CRI, covenants do FIDC, Liquidez e Risco.
+
+- `liquidity`: Operação › Controle › Liquidez (`/investment/liquidity`; pacote
+  `docs/migracao/pacotes/controle.md`). O motor é `utils/liquidity.ts`, versão `1.0.0`:
+  - uma escada só, a curva de desmonte por ativo: a natureza vem do cadastro e o prazo, da regra
+    da natureza ou do perfil de liquidez do instrumento (giro diário e prazo de resgate, com
+    vigência);
+  - os degraus, o caixa de hoje (o D0 da curva) e a cobertura de resgate do fundo aberto, contra
+    o maior entre o stress de 20% do PL e a fila prevista no prazo;
+  - `utils/cashProjection.ts`: a projeção do caixa do passivo pela data de liquidação, com a
+    política de caixa;
+  - a execução é gravada por fundo; o fundo sem condomínio ou sem prazos abre pendência no
+    backoffice;
+  - a fila de resgates mora aqui até a página Backoffice › Passivo existir.

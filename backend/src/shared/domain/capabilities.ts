@@ -113,6 +113,17 @@ export const CAPABILITIES = {
     'Analista de risco e compliance',
     'Diretor de gestão',
   ],
+  /**
+   * Avaliar a liquidez, lançar, liquidar e cancelar resgate programado, gravar a política de
+   * caixa e o perfil de liquidez de um instrumento. No sistema anterior eram `manage_cotistas` e
+   * `edit_fund_info` (gestor e operacional). Matriz proposta em 13/11/2026, a confirmar.
+   */
+  gerir_liquidez: [
+    'Administrador',
+    'Operações',
+    'Diretor de risco e compliance',
+    'Analista de risco e compliance',
+  ],
 } as const satisfies Record<string, readonly RoleName[]>;
 
 export type Capability = keyof typeof CAPABILITIES;
@@ -140,6 +151,7 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   reconciliar: 'reconciliar o livro com o administrador',
   lancar_evento: 'lançar ou anular evento de cota',
   gerir_enquadramento: 'avaliar o enquadramento e gerir as regras',
+  gerir_liquidez: 'avaliar a liquidez e gerir os resgates programados',
 };
 
 /** Algum dos papéis da pessoa tem a capacidade. */

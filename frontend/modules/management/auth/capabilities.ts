@@ -72,6 +72,13 @@ export const CAPABILITIES = {
     'Analista de risco e compliance',
     'Diretor de gestão',
   ],
+  /** Avaliar a liquidez e gerir os resgates programados. */
+  gerir_liquidez: [
+    'Administrador',
+    'Operações',
+    'Diretor de risco e compliance',
+    'Analista de risco e compliance',
+  ],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof CAPABILITIES;

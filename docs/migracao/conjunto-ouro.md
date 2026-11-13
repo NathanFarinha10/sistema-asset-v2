@@ -100,3 +100,16 @@ regras do motor estão travadas em `shared/domain/complianceRules.test.ts` e em
 | Lotes do mesmo papel              | Somam na regra por ativo                                                      | Pegar a maior linha deixava passar o CRI que vem em dois lotes                                               | controle, armadilha 6 |
 | Classe com PL zero                | A regra não se aplica                                                         | Passar com 0%                                                                                                | controle, armadilha 8 |
 | Ativo sem emissor                 | Fica fora da regra por emissor, e a execução avisa quantos são e quanto somam | Sumir da regra em silêncio (R$ 181 mi em três fundos)                                                        | controle, armadilha 2 |
+
+## Liquidez
+
+Pacote `controle`, carteiras vigentes em 13/11/2026. A curva e a projeção do caixa estão
+travadas em `investment/liquidity/tests/unit/`.
+
+| Caso                                | Resultado esperado                                                            | Erro que trava                            | Seção                   |
+| ----------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------- | ----------------------- |
+| FIDC HIGH, caixa de hoje            | R$ 3.859.750 (caixa + compromissada)                                          | Somar só o segmento caixa dava R$ 905     | controle, pergunta 12   |
+| FII HIGH, participação HIGH DES IMO | Ilíquida (100% dos ativos)                                                    | Ler o bloco "ação" do XML a vendia em D+2 | controle, armadilha 11  |
+| DAMA, cotas sem giro nem prazo      | 16 cotas em 30 dias, com aviso                                                | Entrar em qualquer horizonte em silêncio  | controle, armadilha 10  |
+| Fundo sem condomínio no cadastro    | Cobertura "não avaliada" e pendência no backoffice                            | Tratar como fechado em silêncio           | controle, pergunta 14   |
+| Projeção do caixa                   | Ordem pela liquidação; liquidado e cancelado fora; o mínimo inclui a abertura | Contar a mesma saída duas vezes           | controle, regras 7 a 11 |

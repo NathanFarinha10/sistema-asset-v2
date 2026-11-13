@@ -731,3 +731,88 @@ HGAG11, 115%; Xeque-Mate, 148%).
 - No banco local ficou uma exceção de teste no rompimento "ativo" do FIDC HIGH (BRAVE), pedida
   por um usuário de desenvolvimento e aprovada pelo outro, válida até 14/11/2026. Na primeira
   avaliação depois dessa data ela vence e a pendência volta.
+
+---
+
+## Construção — Liquidez (13/11/2026)
+
+Segunda das três entregas. Risco ainda não foi construído.
+
+Decisões do usuário (13/11/2026):
+
+1. **Uma escada só:** a curva de desmonte por ativo. Os degraus, o caixa de hoje e a cobertura
+   de resgate são lidos dela; as duas escadas do sistema anterior não vieram.
+2. **A fila de resgates entra** nesta entrega, com a projeção do caixa e a política de caixa.
+3. **O fundo sem condomínio ou sem prazos no cadastro** não é tratado como fechado: a cobertura
+   fica "não avaliada" e abre uma pendência no backoffice.
+
+O que foi construído (`investment/liquidity`, versão `1.0.0`; tela Operação › Controle ›
+Liquidez):
+
+- **A curva** (`utils/liquidity.ts`): caixa e compromissada em D0; título público e opção em
+  D+1; ação em D+2; renda fixa e derivativo no vencimento; cota pelo giro diário (aos poucos),
+  pelo prazo de resgate ou, sem nada, em 30 dias, com aviso; participação, imóvel e o que não
+  tem classificação, ilíquidos. Horizonte de 360 dias; o resto é ilíquido declarado.
+- **Os degraus** D0, D+1, D+5, D+30, D+90 e D+360, em % do PL e em % dos ativos.
+- **A cobertura de resgate:** o liquidável até o prazo do regulamento contra o maior entre o
+  stress de 20% do PL e a fila prevista no mesmo prazo (regra 4). O prazo em dias úteis é
+  convertido pelo calendário de feriados.
+- **A projeção do caixa** (`utils/cashProjection.ts`): `projectCash` portada com os testes de
+  `resgates.test` e os mesmos números.
+- **Perfil de liquidez do instrumento** (`instrument_liquidity_profiles`): giro diário e prazo de
+  resgate, com vigência. Substitui a ficha do fundo investido e a marca de zeragem.
+- **Resgates programados** (`fund_redemptions`) e **política de caixa** (`fund_cash_policies`,
+  com vigência). O resgate não se edita: liquida-se ou cancela-se, com quem e por quê.
+- **Execução gravada por fundo** (`liquidity_runs`) e pendência "condomínio e prazos de resgate
+  a preencher" na fila do backoffice, que fecha quando o cadastro é preenchido.
+- **Importados** (`npm run liquidity:load-legacy`): a política do FIDC HIGH (5% do PL) e o giro
+  do FYTO11 (R$ 111 mil por dia), com `origem = sistema_anterior`.
+
+Aceitação contra a tabela de liquidez da seção 6 (banco local, 13/11/2026, mesmas carteiras):
+
+| Fundo                    | Caixa de hoje | Curva até D+30 | Ilíquido | Cotas no prazo padrão | Confere?                                                                                              |
+| ------------------------ | ------------- | -------------- | -------- | --------------------- | ----------------------------------------------------------------------------------------------------- |
+| FII BTowers              | R$ 513.769    | 1,4%           | 98,6%    | 1                     | Sim                                                                                                   |
+| HIGH Multi               | 0             | 100%           | 0%       | 4                     | Sim                                                                                                   |
+| HGI ATIV                 | R$ 1.280.855  | 70,0%          | 30,0%    | 4                     | Sim                                                                                                   |
+| HGAG11                   | R$ 68.363     | 100%           | 0%       | 2                     | Sim                                                                                                   |
+| Xeque-Mate               | 0             | 100%           | 0%       | 8                     | Sim                                                                                                   |
+| B2C Warehouse            | 0             | 4,2%           | 95,8%    | 4                     | Sim                                                                                                   |
+| DAMA                     | 0             | 100%           | 0%       | 16                    | Sim                                                                                                   |
+| Real Estate Related FIDC | 0             | 3,6%           | 96,4%    | 1                     | Sim                                                                                                   |
+| FIDC HIGH (BRAVE)        | R$ 3.859.750  | 16,2%          | 80,7%    | 0                     | Sim                                                                                                   |
+| FII HIGH (fundo inteiro) | R$ 35.487     | **0%**         | **100%** | 0                     | Mudou: a participação HIGH DES IMO é ilíquida pelo cadastro, e não ação vendida em D+2 (armadilha 11) |
+
+### Divergências
+
+- **A compromissada é caixa de hoje também na curva** (no sistema anterior, a curva a punha em
+  D+1 e o nível D0 a contava como caixa). Agora o caixa de hoje é o D0 da mesma curva.
+- **Zeragem virou prazo de resgate 0** no perfil do instrumento: a cota de fundo de zeragem é
+  caixa de hoje porque resgata em D0, não por uma marca por fundo.
+- **A natureza vem do cadastro** (categoria), e o bloco do arquivo só vale sem cadastro.
+- **Liquidez por fundo, não pela classe de maior PL:** a carteira de todas as classes, sem as
+  cotas de classes do próprio fundo, sobre a soma do PL delas. O passivo é do fundo.
+- **Prazos em dias úteis** quando o cadastro diz; sem a contagem, corridos, com aviso.
+- **O exigido na cobertura considera a fila no prazo,** além do stress (no sistema anterior, a
+  fila só entrava no pré-trade).
+- **"Fundo sob pressão"** é critério proposto, a confirmar: cobertura que não paga o exigido,
+  ruptura do caixa ou pior saldo abaixo da política.
+- **Níveis configuráveis por fundo e % de participação no giro** não vieram (0 configurados no
+  sistema anterior): os degraus são fixos e a participação é 100%.
+- **Não construídos:** resgate do maior cotista (falta o passivo por cotista), obrigações
+  conhecidas na projeção (amortização aprovada, rendimento, taxas, chamada de capital), a
+  página Backoffice › Passivo (a fila mora na Liquidez por ora) e a sub-aba Liquidez da página
+  do fundo. O risco e o pré-trade ainda não leem a curva.
+
+### Pendências do usuário
+
+- Condomínio e prazos de resgate de 9 dos 10 fundos (só o HGI ATIV está como fechado). Sem
+  isso, nenhuma cobertura de resgate é avaliada; as pendências estão na fila do backoffice.
+- O giro ou o prazo de resgate das cotas investidas (as cotas do FII HIGH nos fundos da casa
+  entram em 30 dias).
+- O critério de "fundo sob pressão" e o stress de 20% do PL.
+- A capacidade `gerir_liquidez` (Administrador, Operações, Diretor e Analista de risco e
+  compliance): proposta, a confirmar.
+- No banco local ficaram dois resgates de teste do FIDC HIGH, "TESTE (desenvolvimento) A e B",
+  cancelados. Com eles, a projeção levou o caixa a −R$ 640 mil em 05/12/2026 e o fundo ficou
+  sob pressão (ruptura e abaixo da política); cancelados, saíram da projeção.

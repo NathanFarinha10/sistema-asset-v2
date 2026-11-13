@@ -148,18 +148,19 @@ model Instrument {
   createdBy String?  @map("created_by")
   createdAt DateTime @default(now()) @map("created_at")
 
-  versions         InstrumentVersion[]
-  identifiers      InstrumentIdentifier[]
-  unionMemberships InstrumentUnionMember[]
-  unionTargetOf    InstrumentUnionProposal[]
-  mergesAsOrigin   InstrumentMerge[]          @relation("MergeOrigin")
-  mergesAsTarget   InstrumentMerge[]          @relation("MergeTarget")
-  adminLines       AdminPositionLine[]
-  ledgerLegs       LedgerLeg[]
-  tradeOperations  TradeOperation[]
-  committeeItems   CommitteeItem[]
-  classifications  InstrumentClassification[]
-  deskOverrides    DeskPositionOverride[]
+  versions          InstrumentVersion[]
+  identifiers       InstrumentIdentifier[]
+  unionMemberships  InstrumentUnionMember[]
+  unionTargetOf     InstrumentUnionProposal[]
+  mergesAsOrigin    InstrumentMerge[]            @relation("MergeOrigin")
+  mergesAsTarget    InstrumentMerge[]            @relation("MergeTarget")
+  adminLines        AdminPositionLine[]
+  ledgerLegs        LedgerLeg[]
+  tradeOperations   TradeOperation[]
+  committeeItems    CommitteeItem[]
+  classifications   InstrumentClassification[]
+  deskOverrides     DeskPositionOverride[]
+  liquidityProfiles InstrumentLiquidityProfile[]
 
   @@map("instruments")
 }
@@ -340,6 +341,9 @@ model Fund {
   complianceRules      ComplianceRule[]
   complianceRuns       ComplianceRun[]
   complianceBreaches   ComplianceBreach[]
+  liquidityRuns        LiquidityRun[]
+  redemptions          FundRedemption[]
+  cashPolicies         FundCashPolicy[]
 
   @@map("funds")
 }
@@ -444,6 +448,7 @@ model FundClass {
   complianceRules      ComplianceRule[]
   complianceRuns       ComplianceRun[]
   complianceBreaches   ComplianceBreach[]
+  redemptions          FundRedemption[]
 
   @@unique([fundId, legacyKey])
   @@map("fund_classes")
@@ -2352,4 +2357,113 @@ model ComplianceBreachEvent {
 
   @@index([breachId, at])
   @@map("compliance_breach_events")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// investment · liquidez (Controle › Liquidez; pacote controle). Uma escada só: a curva de
+// desmonte por ativo, de onde saem os degraus, o caixa de hoje e a cobertura de resgate. A
+// execução é gravada (ADR 0008). O passivo programado (a fila de resgates) e a política de caixa
+// moram aqui até a página do Passivo existir. Nada se apaga: cancela-se ou encerra-se.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Como um instrumento vira caixa, quando o tipo não basta: o giro diário médio (cota negociada
+/// em bolsa) e o prazo de resgate (cota de fundo aberto). Com vigência; encerra-se.
+model InstrumentLiquidityProfile {
+  id             String     @id @default(uuid())
+  instrumentId   String     @map("instrument_id")
+  instrument     Instrument @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+  /// Giro diário médio em R$; nulo = sem giro conhecido.
+  dailyVolume    Decimal?   @map("daily_volume") @db.Decimal(30, 2)
+  /// Prazo de resgate em dias corridos (cotização + liquidação); nulo = sem prazo conhecido.
+  redemptionDays Int?       @map("redemption_days")
+  note           String
+  /// `manual` ou `sistema_anterior`.
+  source         String
+  validFrom      DateTime   @map("valid_from") @db.Date
+  validTo        DateTime?  @map("valid_to") @db.Date
+  createdBy      String?    @map("created_by")
+  createdAt      DateTime   @default(now()) @map("created_at")
+  endedBy        String?    @map("ended_by")
+  endedAt        DateTime?  @map("ended_at")
+
+  @@index([instrumentId, validTo])
+  @@map("instrument_liquidity_profiles")
+}
+
+/// Uma execução da liquidez de um fundo numa data: as carteiras lidas, os parâmetros, a curva,
+/// os degraus, a cobertura de resgate e a projeção do caixa.
+model LiquidityRun {
+  id            String   @id @default(uuid())
+  fundId        String   @map("fund_id")
+  fund          Fund     @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  date          DateTime @db.Date
+  baseDate      DateTime @map("base_date") @db.Date
+  netAssets     Decimal  @map("net_assets") @db.Decimal(30, 10)
+  methodVersion String   @map("method_version")
+  /// Os parâmetros que valeram: condomínio, prazos, política, stress, horizonte.
+  inputs        Json
+  result        Json
+  /// O fundo está sob pressão (critério na versão do motor).
+  underPressure Boolean  @map("under_pressure")
+  runAt         DateTime @default(now()) @map("run_at")
+  runBy         String?  @map("run_by")
+
+  @@index([fundId, runAt])
+  @@map("liquidity_runs")
+}
+
+/// Um resgate programado (saída) ou uma entrada prevista do plano de ação, com as três datas. A
+/// data que move o caixa é a de liquidação. Não se edita: cancela-se e lança-se de novo.
+model FundRedemption {
+  id             String     @id @default(uuid())
+  fundId         String     @map("fund_id")
+  fund           Fund       @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  classId        String?    @map("class_id")
+  fundClass      FundClass? @relation(fields: [classId], references: [id], onDelete: Restrict)
+  /// `resgate` ou `entrada`.
+  kind           String
+  /// Distribuidor e conta, como a planilha do passivo escreve.
+  clientName     String     @map("client_name")
+  pcoCode        String?    @map("pco_code")
+  requestDate    DateTime?  @map("request_date") @db.Date
+  quotationDate  DateTime?  @map("quotation_date") @db.Date
+  settlementDate DateTime   @map("settlement_date") @db.Date
+  quotaCount     Decimal?   @map("quota_count") @db.Decimal(30, 10)
+  isTotal        Boolean    @default(false) @map("is_total")
+  /// Sempre positivo; o sinal vem do tipo.
+  amount         Decimal    @db.Decimal(30, 2)
+  /// `previsto`, `liquidado` ou `cancelado`.
+  status         String     @default("previsto")
+  note           String?
+  createdBy      String?    @map("created_by")
+  createdAt      DateTime   @default(now()) @map("created_at")
+  closedBy       String?    @map("closed_by")
+  closedAt       DateTime?  @map("closed_at")
+  closeNote      String?    @map("close_note")
+
+  @@index([fundId, status, settlementDate])
+  @@map("fund_redemptions")
+}
+
+/// A política de caixa do fundo, com vigência: o caixa mínimo em % do PL, o caixa de hoje
+/// informado à mão (nulo = o da carteira) e se as entradas do plano de ação contam.
+model FundCashPolicy {
+  id           String    @id @default(uuid())
+  fundId       String    @map("fund_id")
+  fund         Fund      @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  minCashPct   Decimal   @map("min_cash_pct") @db.Decimal(9, 4)
+  cashOverride Decimal?  @map("cash_override") @db.Decimal(30, 2)
+  considerPlan Boolean   @map("consider_plan")
+  note         String
+  /// `manual` ou `sistema_anterior`.
+  source       String
+  validFrom    DateTime  @map("valid_from") @db.Date
+  validTo      DateTime? @map("valid_to") @db.Date
+  createdBy    String?   @map("created_by")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  endedBy      String?   @map("ended_by")
+  endedAt      DateTime? @map("ended_at")
+
+  @@index([fundId, validTo])
+  @@map("fund_cash_policies")
 }
