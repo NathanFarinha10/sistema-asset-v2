@@ -1,0 +1,217 @@
+import { formatBRL } from "@/lib/currency";
+import { criarPdf, nomePdf, type Tom } from "@/lib/pdf-kit";
+import type { FundRiskReport, FundIdentity, LiquidationCurveLike } from "@/lib/relatorio-risco-types";
+
+const pctF = (v: number, d = 2) => `${(v * 100).toFixed(d).replace(".", ",")}%`;
+const pp = (v: number, d = 1) => `${v.toFixed(d).replace(".", ",")}%`;
+const dt = (s: string | null) => (s ? s.split("-").reverse().join("/") : "—");
+
+const LEVEL_LABEL: Record<FundRiskReport["summary"]["level"], string> = {
+  baixo: "BAIXO", medio: "MÉDIO", alto: "ALTO",
+};
+const LEVEL_TOM: Record<FundRiskReport["summary"]["level"], Tom> = {
+  baixo: "pos", medio: "atencao", alto: "neg",
+};
+
+export interface RiskPdfInput {
+  identity: Pick<FundIdentity, "fund_name" | "fund_cnpj" | "isin" | "admin_name" | "manager_name">;
+  class_key: string | null;
+  risk: FundRiskReport;
+  curve: LiquidationCurveLike | null;
+}
+
+/**
+ * Relatório de risco do fundo.
+ *
+ * Capa própria e o nível de risco logo na abertura: é o documento que vai para
+ * o comitê e para o regulador, e o veredito não pode estar na página quatro.
+ */
+export function generateRiskReportPdf({ identity, class_key, risk, curve }: RiskPdfInput) {
+  const pdf = criarPdf({
+    titulo: "Relatório de Risco",
+    subtitulo: identity.fund_name,
+    etiqueta: "Gestão de risco",
+    referencia: `Posição de ${dt(risk.position_date)}`,
+    capa: "cheia",
+    confidencial: true,
+    dados: [
+      { label: "CNPJ", valor: identity.fund_cnpj },
+      { label: "Classe", valor: identity.isin ?? class_key ?? "—" },
+      { label: "Administrador", valor: identity.admin_name ?? "—" },
+      { label: "Gestor", valor: identity.manager_name ?? "—" },
+      { label: "Nível de risco", valor: `${LEVEL_LABEL[risk.summary.level]} (score ${risk.summary.score.toFixed(0)}/100)` },
+      { label: "Limites rompidos", valor: String(risk.summary.breaches) },
+    ],
+  });
+
+  pdf.destaque(
+    risk.summary.breaches === 0
+      ? "Nenhum limite rompido na posição analisada."
+      : `${risk.summary.breaches} limite(s) rompido(s) — ver a seção de enquadramento.`,
+    {
+      tom: LEVEL_TOM[risk.summary.level],
+      titulo: `Risco ${LEVEL_LABEL[risk.summary.level]} · score ${risk.summary.score.toFixed(0)}/100`,
+    },
+  );
+
+  pdf.secao("Sumário");
+  pdf.kpis([
+    { label: "Patrimônio líquido", valor: formatBRL(risk.net_worth) },
+    { label: "Limites rompidos", valor: String(risk.summary.breaches), tom: risk.summary.breaches ? "neg" : "pos" },
+    { label: "Score de risco", valor: `${risk.summary.score.toFixed(0)}/100`, tom: LEVEL_TOM[risk.summary.level] },
+  ]);
+  if (risk.summary.headline.length) {
+    pdf.tabela({
+      colunas: [
+        { titulo: "Indicador", valor: (h) => h.label },
+        { titulo: "Valor", valor: (h) => h.value, largura: 150, alinhar: "direita", negrito: true },
+      ],
+      linhas: risk.summary.headline,
+    });
+  }
+
+  pdf.secao("Risco de mercado");
+  if (!risk.market.applicable) {
+    pdf.nota("Série de cotas insuficiente para estimativas estatísticas (mínimo de 5 observações diárias).");
+  } else {
+    pdf.kpis([
+      { label: "Observações", valor: String(risk.market.observations) },
+      { label: "Volatilidade anual", valor: pctF(risk.market.annual_vol) },
+      { label: "Volatilidade diária", valor: pctF(risk.market.daily_vol, 3) },
+      { label: "Pior dia observado", valor: pctF(risk.market.worst_day, 3), tom: "neg" },
+    ]);
+    pdf.tabela({
+      colunas: [
+        { titulo: "Métrica", valor: (l) => l.metrica },
+        { titulo: "Histórico", valor: (l) => l.hist, largura: 110, alinhar: "direita" },
+        { titulo: "Paramétrico", valor: (l) => l.param, largura: 110, alinhar: "direita" },
+      ],
+      linhas: [
+        { metrica: "VaR 95% (1 dia)", hist: pctF(risk.market.var_hist_95, 3), param: pctF(risk.market.var_param_95, 3) },
+        { metrica: "VaR 99% (1 dia)", hist: pctF(risk.market.var_hist_99, 3), param: pctF(risk.market.var_param_99, 3) },
+        { metrica: "CVaR 95% (perda média na cauda)", hist: pctF(risk.market.cvar_95, 3), param: "—" },
+        { metrica: "VaR 95% em reais", hist: formatBRL(risk.market.var_hist_95_brl), param: "—" },
+      ],
+    });
+    pdf.nota(
+      "VaR histórico usa a distribuição empírica dos retornos; o paramétrico assume normalidade (1,645σ e 2,326σ). Divergência relevante entre os dois indica caudas gordas.",
+    );
+  }
+
+  const c = risk.concentration;
+  pdf.secao("Concentração");
+  pdf.kpis([
+    { label: "HHI de emissores", valor: c.hhi_issuer.toFixed(4).replace(".", ",") },
+    { label: "Emissores efetivos", valor: c.effective_issuers.toFixed(1).replace(".", ",") },
+    { label: "Maior emissor", valor: pp(c.largest_issuer_pct) },
+    { label: "Top 5 emissores", valor: pp(c.top5_pct) },
+  ]);
+  pdf.campos([
+    { label: "Top 10 emissores", valor: pp(c.top10_pct) },
+    { label: "Maior segmento", valor: pp(c.largest_segment_pct) },
+  ], 2);
+  if (c.top_issuers.length) {
+    pdf.tabela({
+      colunas: [
+        { titulo: "Maiores emissores", valor: (b) => b.label },
+        { titulo: "Valor", valor: (b) => formatBRL(b.value), largura: 130, alinhar: "direita" },
+        { titulo: "% PL", valor: (b) => pp(b.pct), largura: 70, alinhar: "direita", negrito: true },
+      ],
+      linhas: c.top_issuers.slice(0, 10),
+    });
+  }
+
+  pdf.secao("Liquidez");
+  pdf.kpis([
+    { label: "Líquido em D+1", valor: pp(risk.liquidity.liquid_d1_pct) },
+    { label: "Líquido em D+5", valor: pp(risk.liquidity.liquid_d5_pct) },
+    { label: "Líquido em D+30", valor: pp(risk.liquidity.liquid_d30_pct) },
+    { label: "Ilíquido", valor: pp(risk.liquidity.illiquid_pct), tom: risk.liquidity.illiquid_pct > 0 ? "atencao" : "neutro" },
+  ]);
+  if (risk.liquidity.tiers.length) {
+    pdf.tabela({
+      colunas: [
+        { titulo: "Faixa", valor: (t) => t.label },
+        { titulo: "Ativos", valor: (t) => String(t.count), largura: 66, alinhar: "direita" },
+        { titulo: "Valor", valor: (t) => formatBRL(t.value), largura: 130, alinhar: "direita" },
+        { titulo: "% PL", valor: (t) => pp(t.pct), largura: 70, alinhar: "direita", negrito: true },
+      ],
+      linhas: risk.liquidity.tiers,
+    });
+  }
+
+  if (curve && curve.points.length > 1) {
+    const ultimo = curve.points[curve.points.length - 1].day;
+    const marcos = [1, 5, 30, 60, 90].filter((d) => d <= ultimo);
+    const linhas = marcos
+      .map((d) => {
+        const p = [...curve.points].reverse().find((x) => x.day <= d);
+        return p ? { horizonte: `D+${d}`, caixa: formatBRL(p.cash), pct: pp(p.cash_pct) } : null;
+      })
+      .filter((l): l is { horizonte: string; caixa: string; pct: string } => l != null);
+
+    pdf.secao("Curva de desmonte");
+    pdf.tabela({
+      colunas: [
+        { titulo: "Horizonte", valor: (l) => l.horizonte },
+        { titulo: "Caixa acumulado", valor: (l) => l.caixa, largura: 150, alinhar: "direita" },
+        { titulo: "% carteira", valor: (l) => l.pct, largura: 90, alinhar: "direita", negrito: true },
+      ],
+      linhas,
+      totais: [
+        curve.full_liquidity_day != null ? `Liquidez total em D+${curve.full_liquidity_day}` : `Não liquida até D+${curve.horizon_days}`,
+        formatBRL(curve.illiquid_value),
+        `${pp(curve.illiquid_pct)} ilíquido`,
+      ],
+    });
+    pdf.nota(
+      `Percentuais sobre a carteira de ${formatBRL(curve.total_assets)}. Simulação com participação de ${curve.participation_pct}% do giro diário médio das cotas de fundos investidos.`,
+    );
+  }
+
+  pdf.secao("Risco de resgate");
+  if (!risk.redemption.applicable) {
+    pdf.nota(risk.redemption.note);
+  } else {
+    pdf.kpis([
+      { label: "Prazo de liquidação", valor: `D+${risk.redemption.settlement_days}` },
+      { label: "Resgate simulado", valor: pp(risk.redemption.stress_redemption_pct) },
+      { label: "Valor do resgate", valor: formatBRL(risk.redemption.redemption_amount) },
+      { label: "Liquidez disponível", valor: formatBRL(risk.redemption.liquidity_available) },
+    ]);
+    pdf.destaque(risk.redemption.note, {
+      tom: risk.redemption.ok ? "pos" : "neg",
+      titulo: `Cobertura de ${risk.redemption.coverage_ratio.toFixed(2).replace(".", ",")}x — ${risk.redemption.ok ? "cobre o resgate simulado" : "NÃO cobre o resgate simulado"}`,
+    });
+  }
+
+  const checks = [...risk.concentration.breaches, ...risk.regulatory.checks];
+  if (checks.length) {
+    pdf.secao("Limites e enquadramento");
+    pdf.tabela({
+      colunas: [
+        { titulo: "Limite", valor: (b) => b.label },
+        { titulo: "Atual", valor: (b) => pp(b.actual), largura: 76, alinhar: "direita" },
+        { titulo: "Limite", valor: (b) => `${b.direction === "max" ? "máx. " : "mín. "}${pp(b.limit)}`, largura: 96, alinhar: "direita" },
+        {
+          titulo: "Situação", valor: (b) => (b.ok ? "Enquadrado" : "Rompido"), largura: 84, alinhar: "direita",
+          negrito: true, tom: (b) => (b.ok ? "pos" : "neg"),
+        },
+      ],
+      linhas: checks,
+    });
+  }
+
+  const cfg = risk.config;
+  pdf.secao("Parâmetros utilizados");
+  pdf.campos([
+    { label: "Fundo aberto", valor: cfg.open_ended ? "Sim" : "Não" },
+    { label: "Cotização / liquidação", valor: `D+${cfg.cotizacao_days} / D+${cfg.liquidacao_days}` },
+    { label: "Resgate em stress", valor: pp(cfg.stress_redemption_pct) },
+    { label: "Limite por emissor", valor: pp(cfg.single_issuer_limit_pct) },
+    { label: "Limite top 5", valor: pp(cfg.top5_limit_pct) },
+    { label: "Limite regulatório por emissor", valor: pp(cfg.max_issuer_regulatory_pct) },
+  ], 2);
+
+  pdf.salvar(nomePdf("Relatorio_Risco", identity.fund_name, risk.position_date));
+}

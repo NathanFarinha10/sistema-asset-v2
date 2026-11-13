@@ -1,0 +1,144 @@
+export type AgingBucket = "a_vencer" | "vencido_1_30" | "vencido_31_60" | "vencido_61_90" | "vencido_91_180" | "vencido_180_mais";
+
+export const AGING_LABELS: Record<AgingBucket, string> = {
+  a_vencer: "A vencer",
+  vencido_1_30: "1–30 dias",
+  vencido_31_60: "31–60 dias",
+  vencido_61_90: "61–90 dias",
+  vencido_91_180: "91–180 dias",
+  vencido_180_mais: "180+ dias",
+};
+
+export const AGING_ORDER: AgingBucket[] = ["a_vencer", "vencido_1_30", "vencido_31_60", "vencido_61_90", "vencido_91_180", "vencido_180_mais"];
+
+export interface FidcReportRow {
+  id: string;
+  fund_cnpj: string;
+  fund_name: string;
+  reference_date: string;
+  pl: number;
+  senior_value: number | null;
+  mezzanine_value: number | null;
+  subordinated_value: number | null;
+  carteira_total: number | null;
+  a_vencer: number | null;
+  vencido_1_30: number | null;
+  vencido_31_60: number | null;
+  vencido_61_90: number | null;
+  vencido_91_180: number | null;
+  vencido_180_mais: number | null;
+  pdd: number | null;
+  num_cedentes: number | null;
+  num_sacados: number | null;
+  notes: string | null;
+  created_at: string;
+}
+
+/** Indicadores calculados a partir de um relatório (percentuais 0..100). */
+export interface FidcMetrics {
+  subordination_ratio: number; // (mezz + sub) / PL
+  senior_ratio: number;
+  overdue_total: number; // R$
+  inadimplencia: number; // vencidos / carteira
+  pdd_ratio: number; // PDD / carteira
+  aging: { bucket: AgingBucket; label: string; value: number; pct: number }[];
+}
+
+export type FidcReportWithMetrics = FidcReportRow & { metrics: FidcMetrics };
+
+export interface FidcReportInput {
+  fund_cnpj: string;
+  fund_name: string;
+  reference_date: string;
+  pl: number;
+  senior_value?: number | null;
+  mezzanine_value?: number | null;
+  subordinated_value?: number | null;
+  carteira_total?: number | null;
+  a_vencer?: number | null;
+  vencido_1_30?: number | null;
+  vencido_31_60?: number | null;
+  vencido_61_90?: number | null;
+  vencido_91_180?: number | null;
+  vencido_180_mais?: number | null;
+  pdd?: number | null;
+  num_cedentes?: number | null;
+  num_sacados?: number | null;
+  notes?: string | null;
+}
+
+export type WatchKind = "cedente" | "sacado" | "ativo" | "outro";
+export type WatchSeverity = "baixa" | "media" | "alta";
+export type WatchStatus = "aberto" | "resolvido";
+
+export const WATCH_KIND_LABELS: Record<WatchKind, string> = {
+  cedente: "Cedente",
+  sacado: "Sacado",
+  ativo: "Ativo",
+  outro: "Outro",
+};
+
+export interface FidcWatchRow {
+  id: string;
+  fund_cnpj: string;
+  name: string;
+  kind: WatchKind;
+  reason: string | null;
+  severity: WatchSeverity;
+  status: WatchStatus;
+  created_at: string;
+}
+
+export interface FidcWatchInput {
+  fund_cnpj: string;
+  name: string;
+  kind: WatchKind;
+  reason?: string | null;
+  severity: WatchSeverity;
+}
+
+export type CovenantMetric = "subordinacao" | "inadimplencia" | "pdd";
+
+export const COVENANT_METRIC_LABELS: Record<CovenantMetric, string> = {
+  subordinacao: "Subordinação",
+  inadimplencia: "Inadimplência",
+  pdd: "PDD / carteira",
+};
+
+export interface FidcCovenantRow {
+  id: string;
+  fund_cnpj: string;
+  name: string;
+  metric: CovenantMetric;
+  direction: "min" | "max";
+  limit_pct: number;
+}
+
+export interface FidcCovenantCheck extends FidcCovenantRow {
+  actual: number | null;
+  ok: boolean;
+}
+
+export interface FidcCovenantInput {
+  fund_cnpj: string;
+  name: string;
+  metric: CovenantMetric;
+  direction: "min" | "max";
+  limit_pct: number;
+}
+
+export interface FidcSeriesPoint {
+  reference_date: string;
+  subordination_ratio: number;
+  inadimplencia: number;
+  pdd_ratio: number;
+  carteira_total: number;
+}
+
+export interface FidcOverview {
+  latest: FidcReportWithMetrics | null;
+  reports: FidcReportRow[];
+  series: FidcSeriesPoint[];
+  watch: FidcWatchRow[];
+  covenants: FidcCovenantCheck[];
+}

@@ -368,6 +368,46 @@ export const METRICS: Metric[] = [
       'Índice + spread capitaliza o spread por dia útil, em base 252; % do CDI aplica o percentual sobre a taxa de cada dia; o IPCA é o do próprio mês, pro rata.',
     ],
   },
+  {
+    id: 'regras_fora_do_limite',
+    name: 'Regras fora do limite',
+    definition:
+      'As regras de enquadramento que a carteira não cumpre, por base de avaliação (a classe ou o fundo inteiro).',
+    formula:
+      'Contagem dos rompimentos em situação "aberto" ou "com exceção". A regra de máximo rompe quando o número passa do limite mais 0,1 p.p.; a de mínimo, quando fica abaixo do limite menos 0,1 p.p.',
+    unit: 'quantidade',
+    source:
+      'Carteira do administrador mais recente até a data; cadastro de instrumentos e emissores; regras cadastradas do fundo e regras-modelo',
+    owner: 'Diretor de risco e compliance',
+    engine: 'shared/domain/complianceRules › evaluateRules 1.1.0',
+    seal: 'gerencial',
+    screens: ['Operação › Controle › Enquadramento'],
+    notes: [
+      'É o mesmo motor do pré-trade: a simulação e a carteira do dia passam pelas mesmas regras.',
+      'As regras-modelo são ponto de partida, com a origem a confirmar; a regra cadastrada do mesmo tipo e alvo as substitui.',
+      'Com PL zero, a regra não se aplica (no sistema anterior passava com 0%).',
+    ],
+  },
+  {
+    id: 'concentracao_por_emissor',
+    name: 'Concentração por emissor',
+    definition: 'Quanto do PL da base está no maior emissor.',
+    formula:
+      '|Soma do valor das posições do emissor| ÷ PL da base × 100. A exposição é compensada dentro do emissor e tomada em módulo.',
+    unit: 'pct',
+    source:
+      'Carteira do administrador; emissor do cadastro de instrumentos (ou do arquivo, sem cadastro)',
+    owner: 'Diretor de risco e compliance',
+    engine: 'shared/domain/complianceRules › ruleActual 1.1.0',
+    seal: 'gerencial',
+    screens: ['Operação › Controle › Enquadramento'],
+    notes: [
+      'A cota de fundo é emissor por classe investida, não por CNPJ (decisão de 13/11/2026); não há look-through.',
+      'O emissor de CRI e CRA é a securitizadora, e a tela avisa; o devedor entra quando o cadastro tiver o campo.',
+      'O ativo de crédito ou de renda variável sem emissor fica fora da regra, e a execução avisa quantos são e quanto somam.',
+      'Na base "fundo inteiro", o denominador é a soma do PL das classes e as cotas de classes do próprio fundo ficam de fora.',
+    ],
+  },
 ];
 
 const BY_ID = new Map(METRICS.map((m) => [m.id, m]));

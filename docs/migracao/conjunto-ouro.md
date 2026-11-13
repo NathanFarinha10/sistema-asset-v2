@@ -84,3 +84,19 @@ Gabarito: `docs/migracao/pacotes/ingestao-xml-anbima/exportacao/xml-resumo.csv`.
 | -------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- | ----- |
 | Casamento das 28 CCIs com as carteiras | Nenhuma casa hoje (os FIDCs que as detêm não têm carteira importada), e a tela avisa             | Somar a carteira de CCIs à exposição de crédito conta duas vezes | §19   |
 | Importação do painel                   | Campo em branco no arquivo não apaga a classificação feita na tela; extrato e fotos não duplicam | Reimportar apagava a análise                                     | §14   |
+
+## Enquadramento
+
+Pacote `controle`, carteiras vigentes em 13/11/2026. Conferido pela API no banco local; as
+regras do motor estão travadas em `shared/domain/complianceRules.test.ts` e em
+`investment/compliance/tests/unit/assessment.test.ts`.
+
+| Caso                              | Resultado esperado                                                            | Erro que trava                                                                                               | Seção                 |
+| --------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------- |
+| FII HIGH, base "fundo inteiro"    | Maior ativo em 100,2% da soma do PL das três classes                          | Medir a carteira do fundo sobre o PL só da Subordinada dava 419,6%, e as outras duas classes passavam com 0% | controle, armadilha 3 |
+| DAMA, maior emissor               | 19,6% (a maior cota, por classe investida)                                    | Somar as classes do FII HIGH pelo CNPJ dava 36,5%                                                            | controle, armadilha 1 |
+| FIDC HIGH (BRAVE), emissor        | 204,7%, com a marca de que o emissor medido é a securitizadora                | Ler o número como concentração no devedor                                                                    | controle, armadilha 4 |
+| Real Estate Related FIDC, crédito | 86,6% do PL, acima do mínimo de 50%                                           | —                                                                                                            | controle, seção 6     |
+| Lotes do mesmo papel              | Somam na regra por ativo                                                      | Pegar a maior linha deixava passar o CRI que vem em dois lotes                                               | controle, armadilha 6 |
+| Classe com PL zero                | A regra não se aplica                                                         | Passar com 0%                                                                                                | controle, armadilha 8 |
+| Ativo sem emissor                 | Fica fora da regra por emissor, e a execução avisa quantos são e quanto somam | Sumir da regra em silêncio (R$ 181 mi em três fundos)                                                        | controle, armadilha 2 |

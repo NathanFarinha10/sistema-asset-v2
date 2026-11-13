@@ -1,0 +1,130 @@
+// lib/carteiras-types.ts, linhas 705-833 — tipos do risco
+export type LiquidityTier = "D0" | "D1" | "D5" | "D30" | "iliquido";
+
+/** Tipos de fundo investido (do InvestedFundTag) — base para limites por tipo. */
+export const INVESTED_FUND_TYPES = ["zeragem", "fidc", "fii", "multimercado", "acoes", "renda_fixa", "cambial", "outro"] as const;
+export type InvestedFundType = (typeof INVESTED_FUND_TYPES)[number];
+
+export const INVESTED_FUND_TYPE_LABELS: Record<InvestedFundType, string> = {
+  zeragem: "Zeragem",
+  fidc: "FIDC",
+  fii: "FII",
+  multimercado: "Multimercado",
+  acoes: "Ações",
+  renda_fixa: "Renda fixa",
+  cambial: "Cambial",
+  outro: "Outro",
+};
+
+/** Regra customizada: limite de concentração em cotas de fundos de um tipo. */
+export interface FundTypeLimit {
+  tipo: InvestedFundType;
+  limit_pct: number; // % do PL
+}
+
+/** Configuração de risco por fundo, editável pelo analista. */
+export interface RiskConfig {
+  open_ended: boolean; // fundo aberto (tem risco de resgate)
+  cotizacao_days: number;
+  liquidacao_days: number;
+  stress_redemption_pct: number; // % do PL resgatado no cenário de stress
+  liquidity_tiers: Partial<Record<AnbimaAssetClass, LiquidityTier>>;
+  single_issuer_limit_pct: number;
+  top5_limit_pct: number;
+  min_credit_pct: number; // enquadramento (ex.: FIDC ≥ 50%)
+  max_issuer_regulatory_pct: number;
+  fund_type_limits: FundTypeLimit[]; // regras customizadas de concentração por tipo de fundo
+}
+
+/** Um ativo que contribui para um limite (usado para explicar o desenquadramento). */
+export interface BreachContributor {
+  label: string;
+  issuer: string | null;
+  value: number;
+  pct: number; // % do PL
+}
+
+export interface RiskBreach {
+  id: string;
+  label: string;
+  actual: number;
+  limit: number;
+  direction: "max" | "min";
+  ok: boolean;
+  contributors?: BreachContributor[]; // ativos que causam/compõem o limite
+}
+
+export interface ConcentrationRisk {
+  hhi_issuer: number; // 0..1
+  effective_issuers: number;
+  largest_issuer_pct: number; // % PL
+  top5_pct: number;
+  top10_pct: number;
+  hhi_segment: number;
+  largest_segment_pct: number;
+  hhi_indexador: number;
+  top_issuers: ConsolidationBucket[]; // pct = % PL
+  breaches: RiskBreach[];
+}
+
+export interface LiquidityTierRow {
+  tier: LiquidityTier;
+  label: string;
+  value: number;
+  pct: number; // % PL
+  count: number;
+}
+
+export interface LiquidityRisk {
+  tiers: LiquidityTierRow[];
+  liquid_d1_pct: number;
+  liquid_d5_pct: number;
+  liquid_d30_pct: number;
+  illiquid_pct: number;
+}
+
+export interface RedemptionRisk {
+  applicable: boolean;
+  settlement_days: number;
+  stress_redemption_pct: number;
+  redemption_amount: number;
+  liquidity_available: number;
+  coverage_ratio: number; // available / redemption_amount
+  ok: boolean;
+  note: string;
+}
+
+export interface MarketRisk {
+  applicable: boolean;
+  observations: number;
+  daily_vol: number;
+  annual_vol: number;
+  var_hist_95: number; // fração de perda (positiva)
+  var_hist_99: number;
+  var_param_95: number;
+  var_param_99: number;
+  cvar_95: number;
+  var_hist_95_brl: number;
+  worst_day: number;
+}
+
+export interface RiskSummary {
+  level: "baixo" | "medio" | "alto";
+  score: number; // 0..100 (maior = mais risco)
+  breaches: number;
+  headline: { label: string; value: string }[];
+}
+
+export interface FundRiskReport {
+  position_date: string;
+  net_worth: number;
+  profile: FundProfile;
+  config: RiskConfig;
+  summary: RiskSummary;
+  concentration: ConcentrationRisk;
+  liquidity: LiquidityRisk;
+  redemption: RedemptionRisk;
+  market: MarketRisk;
+  regulatory: { checks: RiskBreach[] };
+}
+

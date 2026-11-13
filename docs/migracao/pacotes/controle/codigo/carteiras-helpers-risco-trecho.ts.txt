@@ -1,0 +1,500 @@
+// lib/carteiras-helpers.ts, linhas 643-649 — perfil do fundo pelo tipo ANBIMA
+export function fundProfile(code: string | null): FundProfile {
+  if (code === "348") return "FIDC";
+  if (code === "374" || code === "1353") return "FII";
+  if (code === "331") return "MULTIMERCADO";
+  return "OUTRO";
+}
+
+
+// lib/carteiras-helpers.ts, linhas 1351-1840 — motor de risco (concentração, liquidez por classe de ativo, resgate, mercado, limites), métricas do pré-trade. SEM TESTE próprio
+// ============================================================
+// Análise de risco (estilo Aladdin/BlackRock)
+// ============================================================
+
+export const LIQUIDITY_TIER_LABELS: Record<LiquidityTier, string> = {
+  D0: "D+0 (imediata)",
+  D1: "D+1",
+  D5: "D+5",
+  D30: "D+30",
+  iliquido: "Ilíquido / carregar",
+};
+
+export const LIQUIDITY_TIER_DAYS: Record<LiquidityTier, number> = { D0: 0, D1: 1, D5: 5, D30: 30, iliquido: 9999 };
+const LIQUIDITY_TIER_ORDER: LiquidityTier[] = ["D0", "D1", "D5", "D30", "iliquido"];
+
+/** Mapa padrão de liquidez por classe de ativo (editável pelo analista). */
+export const DEFAULT_LIQUIDITY_TIERS: Record<AnbimaAssetClass, LiquidityTier> = {
+  caixa: "D0",
+  titpublico: "D1",
+  acoes: "D5",
+  cotas: "D30",
+  titprivado: "iliquido",
+  imoveis: "iliquido",
+  swap: "D5",
+  termo: "D5",
+  opcoes: "D5",
+  futuro: "D5",
+};
+
+/** Configuração de risco padrão (ajustada ao perfil do fundo). */
+export function defaultRiskConfig(profile: FundProfile): RiskConfig {
+  return {
+    open_ended: false, // FII/FIDC costumam ser fechados; o analista habilita quando aberto
+    cotizacao_days: 30,
+    liquidacao_days: 1,
+    stress_redemption_pct: 20,
+    liquidity_tiers: {},
+    single_issuer_limit_pct: 20,
+    top5_limit_pct: 60,
+    min_credit_pct: profile === "FIDC" ? 50 : 0,
+    max_issuer_regulatory_pct: 20,
+    fund_type_limits: [],
+  };
+}
+
+export function mergeRiskConfig(profile: FundProfile, partial: Partial<RiskConfig> | null | undefined): RiskConfig {
+  const base = defaultRiskConfig(profile);
+  if (!partial) return base;
+  return {
+    ...base,
+    ...partial,
+    liquidity_tiers: { ...base.liquidity_tiers, ...(partial.liquidity_tiers ?? {}) },
+    fund_type_limits: partial.fund_type_limits ?? base.fund_type_limits,
+  };
+}
+
+// --------- utilidades ---------
+
+function hhi(values: number[]): number {
+  const total = values.reduce((s, v) => s + v, 0);
+  if (total <= 0) return 0;
+  return values.reduce((s, v) => s + (v / total) ** 2, 0);
+}
+
+function quantile(sortedAsc: number[], p: number): number {
+  if (sortedAsc.length === 0) return 0;
+  const idx = p * (sortedAsc.length - 1);
+  const lo = Math.floor(idx);
+  const hi = Math.ceil(idx);
+  if (lo === hi) return sortedAsc[lo];
+  return sortedAsc[lo] + (sortedAsc[hi] - sortedAsc[lo]) * (idx - lo);
+}
+
+// --------- blocos de risco ---------
+
+function computeConcentration(positions: PortfolioPositionRow[], pl: number, cfg: RiskConfig): ConcentrationRisk {
+  const pct = (v: number) => (pl ? (v / pl) * 100 : 0);
+  // Concentração mede tamanho de exposição, não direção: as posições são
+  // compensadas dentro de cada emissor/segmento e depois tomadas em módulo,
+  // senão um vendido cancelaria o risco de um comprado de outro emissor.
+  const exposure = (m: Map<string, number>) => [...m.entries()].map(([key, v]) => ({ key, value: Math.abs(v) }));
+
+  const issuerMap = new Map<string, number>();
+  for (const p of positions) if (p.issuer) issuerMap.set(p.issuer, (issuerMap.get(p.issuer) ?? 0) + p.market_value);
+  const issuerVals = exposure(issuerMap).sort((a, b) => b.value - a.value);
+
+  const hhi_issuer = hhi(issuerVals.map((i) => i.value));
+  const largest_issuer_pct = issuerVals.length ? pct(issuerVals[0].value) : 0;
+  const top5_pct = pct(issuerVals.slice(0, 5).reduce((s, i) => s + i.value, 0));
+  const top10_pct = pct(issuerVals.slice(0, 10).reduce((s, i) => s + i.value, 0));
+
+  const segMap = new Map<string, number>();
+  for (const p of positions) segMap.set(p.segment, (segMap.get(p.segment) ?? 0) + p.market_value);
+  const segVals = exposure(segMap).map((s) => s.value);
+  const hhi_segment = hhi(segVals);
+  const largest_segment_pct = segVals.length ? pct(Math.max(...segVals)) : 0;
+
+  const idxMap = new Map<string, number>();
+  for (const p of positions) if (p.indexador) idxMap.set(p.indexador, (idxMap.get(p.indexador) ?? 0) + p.market_value);
+  const hhi_indexador = hhi(exposure(idxMap).map((i) => i.value));
+
+  const top_issuers = issuerVals.slice(0, 10).map((i) => ({ key: i.key, label: i.key, value: i.value, count: 1, pct: pct(i.value) }));
+
+  // Ativos que compõem uma lista de emissores — usados para explicar o desenquadramento.
+  const contributorsOfIssuers = (issuerKeys: Set<string>): BreachContributor[] =>
+    positions
+      .filter((p) => p.issuer && issuerKeys.has(p.issuer))
+      .map((p) => ({ label: p.common_name ? `${p.description} · ${p.common_name}` : p.description, issuer: p.issuer, value: Math.abs(p.market_value), pct: pct(Math.abs(p.market_value)) }))
+      .sort((a, b) => b.value - a.value);
+
+  const topIssuerKey = issuerVals[0]?.key;
+  const top5Keys = new Set(issuerVals.slice(0, 5).map((i) => i.key));
+
+  const breaches: RiskBreach[] = [
+    { id: "single_issuer", label: "Maior emissor", actual: largest_issuer_pct, limit: cfg.single_issuer_limit_pct, direction: "max", ok: largest_issuer_pct <= cfg.single_issuer_limit_pct, contributors: topIssuerKey ? contributorsOfIssuers(new Set([topIssuerKey])) : [] },
+    { id: "top5", label: "Top 5 emissores", actual: top5_pct, limit: cfg.top5_limit_pct, direction: "max", ok: top5_pct <= cfg.top5_limit_pct, contributors: contributorsOfIssuers(top5Keys) },
+  ];
+
+  return {
+    hhi_issuer,
+    effective_issuers: hhi_issuer ? 1 / hhi_issuer : 0,
+    largest_issuer_pct,
+    top5_pct,
+    top10_pct,
+    hhi_segment,
+    largest_segment_pct,
+    hhi_indexador,
+    top_issuers,
+    breaches,
+  };
+}
+
+function tierOf(cls: AnbimaAssetClass, cfg: RiskConfig): LiquidityTier {
+  return cfg.liquidity_tiers[cls] ?? DEFAULT_LIQUIDITY_TIERS[cls] ?? "D5";
+}
+
+/**
+ * Quanto da carteira vira caixa dentro de `days` dias corridos.
+ *
+ * `computeLiquidity` só publica os cortes fixos (D+1, D+5, D+30); o resgate
+ * simulado precisa do prazo do regulamento, que é qualquer número.
+ */
+export function liquidableWithin(positions: PortfolioPositionRow[], cfg: RiskConfig, days: number): number {
+  return positions
+    .filter((p) => LIQUIDITY_TIER_DAYS[tierOf(p.asset_class, cfg)] <= days)
+    .reduce((s, p) => s + p.market_value, 0);
+}
+
+function computeLiquidity(positions: PortfolioPositionRow[], pl: number, cfg: RiskConfig): LiquidityRisk {
+  const map = new Map<LiquidityTier, { value: number; count: number }>();
+  for (const t of LIQUIDITY_TIER_ORDER) map.set(t, { value: 0, count: 0 });
+  for (const p of positions) {
+    const t = tierOf(p.asset_class, cfg);
+    const cur = map.get(t)!;
+    cur.value += p.market_value;
+    cur.count += 1;
+  }
+  const pct = (v: number) => (pl ? (v / pl) * 100 : 0);
+  const tiers: LiquidityTierRow[] = LIQUIDITY_TIER_ORDER.map((t) => {
+    const c = map.get(t)!;
+    return { tier: t, label: LIQUIDITY_TIER_LABELS[t], value: c.value, pct: pct(c.value), count: c.count };
+  });
+  const within = (days: number) =>
+    pct(LIQUIDITY_TIER_ORDER.filter((t) => LIQUIDITY_TIER_DAYS[t] <= days).reduce((s, t) => s + map.get(t)!.value, 0));
+
+  return {
+    tiers,
+    liquid_d1_pct: within(1),
+    liquid_d5_pct: within(5),
+    liquid_d30_pct: within(30),
+    illiquid_pct: pct(map.get("iliquido")!.value),
+  };
+}
+
+function computeRedemption(positions: PortfolioPositionRow[], pl: number, cfg: RiskConfig): RedemptionRisk {
+  const settlement = cfg.cotizacao_days + cfg.liquidacao_days;
+  if (!cfg.open_ended) {
+    return {
+      applicable: false,
+      settlement_days: settlement,
+      stress_redemption_pct: cfg.stress_redemption_pct,
+      redemption_amount: 0,
+      liquidity_available: 0,
+      coverage_ratio: 0,
+      ok: true,
+      note: "Fundo fechado — sem risco de resgate.",
+    };
+  }
+  const available = positions
+    .filter((p) => LIQUIDITY_TIER_DAYS[tierOf(p.asset_class, cfg)] <= settlement)
+    .reduce((s, p) => s + p.market_value, 0);
+  const redemption_amount = (cfg.stress_redemption_pct / 100) * pl;
+  const coverage_ratio = redemption_amount > 0 ? available / redemption_amount : 99;
+  return {
+    applicable: true,
+    settlement_days: settlement,
+    stress_redemption_pct: cfg.stress_redemption_pct,
+    redemption_amount,
+    liquidity_available: available,
+    coverage_ratio,
+    ok: coverage_ratio >= 1,
+    note: `Resgate de ${cfg.stress_redemption_pct}% do PL liquidável em D+${settlement}.`,
+  };
+}
+
+function computeMarket(dailyReturns: number[], pl: number): MarketRisk {
+  const obs = dailyReturns.length;
+  const zero: MarketRisk = {
+    applicable: false,
+    observations: obs,
+    daily_vol: 0,
+    annual_vol: 0,
+    var_hist_95: 0,
+    var_hist_99: 0,
+    var_param_95: 0,
+    var_param_99: 0,
+    cvar_95: 0,
+    var_hist_95_brl: 0,
+    worst_day: 0,
+  };
+  if (obs < 5) return zero;
+
+  const mean = dailyReturns.reduce((s, r) => s + r, 0) / obs;
+  const variance = dailyReturns.reduce((s, r) => s + (r - mean) ** 2, 0) / (obs - 1);
+  const daily_vol = Math.sqrt(variance);
+  const sorted = [...dailyReturns].sort((a, b) => a - b);
+  const q05 = quantile(sorted, 0.05);
+  const q01 = quantile(sorted, 0.01);
+  const tail = sorted.filter((r) => r <= q05);
+  const cvar_95 = tail.length ? Math.max(0, -(tail.reduce((s, r) => s + r, 0) / tail.length)) : Math.max(0, -q05);
+  const var_hist_95 = Math.max(0, -q05);
+
+  return {
+    applicable: true,
+    observations: obs,
+    daily_vol,
+    annual_vol: daily_vol * Math.sqrt(252),
+    var_hist_95,
+    var_hist_99: Math.max(0, -q01),
+    var_param_95: 1.645 * daily_vol,
+    var_param_99: 2.326 * daily_vol,
+    cvar_95,
+    var_hist_95_brl: var_hist_95 * pl,
+    worst_day: Math.max(0, -sorted[0]),
+  };
+}
+
+function computeRegulatory(concentration: ConcentrationRisk, creditPctPL: number, cfg: RiskConfig, profile: FundProfile): RiskBreach[] {
+  // Reaproveita os contributors já calculados para o maior emissor.
+  const singleIssuerContrib = concentration.breaches.find((b) => b.id === "single_issuer")?.contributors ?? [];
+  const checks: RiskBreach[] = [
+    {
+      id: "reg_issuer",
+      label: "Limite por emissor",
+      actual: concentration.largest_issuer_pct,
+      limit: cfg.max_issuer_regulatory_pct,
+      direction: "max",
+      ok: concentration.largest_issuer_pct <= cfg.max_issuer_regulatory_pct,
+      contributors: singleIssuerContrib,
+    },
+  ];
+  if (cfg.min_credit_pct > 0) {
+    checks.push({
+      id: "reg_min_credit",
+      label: profile === "FIDC" ? "Mínimo em direitos creditórios" : "Mínimo em crédito",
+      actual: creditPctPL,
+      limit: cfg.min_credit_pct,
+      direction: "min",
+      ok: creditPctPL >= cfg.min_credit_pct,
+    });
+  }
+  return checks;
+}
+
+/**
+ * Regras customizadas de concentração por tipo de fundo investido. Agrupa as
+ * cotas de fundos pelo `tipo` da ficha (InvestedFundTag) e checa cada limite,
+ * listando os ativos que compõem a exposição para explicar o desenquadramento.
+ */
+function computeFundTypeLimits(
+  positions: PortfolioPositionRow[],
+  pl: number,
+  limits: FundTypeLimit[],
+  tipoByKey: Map<string, string>,
+): RiskBreach[] {
+  if (limits.length === 0) return [];
+  const pct = (v: number) => (pl ? (v / pl) * 100 : 0);
+
+  return limits.map((lim) => {
+    const matched = positions.filter((p) => tipoByKey.get(p.asset_key) === lim.tipo);
+    const value = matched.reduce((s, p) => s + Math.abs(p.market_value), 0);
+    const actual = pct(value);
+    return {
+      id: `fund_type_${lim.tipo}`,
+      label: `Concentração em ${INVESTED_FUND_TYPE_LABELS[lim.tipo]}`,
+      actual,
+      limit: lim.limit_pct,
+      direction: "max" as const,
+      ok: actual <= lim.limit_pct,
+      contributors: matched
+        .map((p) => ({ label: p.common_name ? `${p.description} · ${p.common_name}` : p.description, issuer: p.issuer, value: Math.abs(p.market_value), pct: pct(Math.abs(p.market_value)) }))
+        .sort((a, b) => b.value - a.value),
+    };
+  });
+}
+
+/** Orquestra todos os blocos de risco de um fundo. */
+export function computeRiskReport(args: {
+  profile: FundProfile;
+  positions: PortfolioPositionRow[];
+  netWorth: number;
+  positionDate: string;
+  dailyReturns: number[];
+  config: RiskConfig;
+  /** Tipo (InvestedFundTag) de cada cota, por asset_key — para limites por tipo de fundo. */
+  fundTypeByKey?: Map<string, string>;
+}): FundRiskReport {
+  const { profile, positions, netWorth, positionDate, dailyReturns, config, fundTypeByKey } = args;
+  const pl = netWorth || 0;
+
+  const creditExposure = positions.filter((p) => p.segment === "credito_privado").reduce((s, p) => s + p.market_value, 0);
+  const creditPctPL = pl ? (creditExposure / pl) * 100 : 0;
+
+  const concentration = computeConcentration(positions, pl, config);
+  const liquidity = computeLiquidity(positions, pl, config);
+  const redemption = computeRedemption(positions, pl, config);
+  const market = computeMarket(dailyReturns, pl);
+  const fundTypeChecks = computeFundTypeLimits(positions, pl, config.fund_type_limits ?? [], fundTypeByKey ?? new Map());
+  const regulatory = { checks: [...computeRegulatory(concentration, creditPctPL, config, profile), ...fundTypeChecks] };
+
+  const breaches =
+    concentration.breaches.filter((b) => !b.ok).length +
+    regulatory.checks.filter((b) => !b.ok).length +
+    (redemption.applicable && !redemption.ok ? 1 : 0);
+
+  // Score heurístico 0..100 (maior = mais risco).
+  const concTerm = Math.min(100, concentration.largest_issuer_pct * 2.5);
+  const liqTerm = Math.min(100, liquidity.illiquid_pct);
+  const volTerm = market.applicable ? Math.min(100, market.annual_vol * 100 * 4) : null;
+  const breachTerm = Math.min(100, breaches * 25);
+  const terms = volTerm != null
+    ? 0.3 * concTerm + 0.25 * liqTerm + 0.25 * volTerm + 0.2 * breachTerm
+    : (0.3 * concTerm + 0.25 * liqTerm + 0.2 * breachTerm) / 0.75;
+  const score = Math.round(Math.max(0, Math.min(100, terms)));
+  const level: RiskSummary["level"] = score < 33 ? "baixo" : score < 66 ? "medio" : "alto";
+
+  const summary: RiskSummary = {
+    level,
+    score,
+    breaches,
+    headline: [
+      { label: "VaR 95% (1d)", value: market.applicable ? formatPct(market.var_hist_95) : "s/ histórico" },
+      { label: "Vol. anualizada", value: market.applicable ? formatPct(market.annual_vol) : "s/ histórico" },
+      { label: "Maior emissor", value: `${concentration.largest_issuer_pct.toFixed(1)}% do PL` },
+      { label: "Ativos ilíquidos", value: `${liquidity.illiquid_pct.toFixed(1)}% do PL` },
+      {
+        label: "Cobertura de resgate",
+        value: redemption.applicable ? `${redemption.coverage_ratio.toFixed(1)}x` : "fundo fechado",
+      },
+    ],
+  };
+
+  return {
+    position_date: positionDate,
+    net_worth: pl,
+    profile,
+    config,
+    summary,
+    concentration,
+    liquidity,
+    redemption,
+    market,
+    regulatory,
+  };
+}
+
+// ============================================================
+// Pré-trading — simulação de operações e impacto na carteira
+// ============================================================
+
+const SEGMENT_TO_ASSETCLASS: Record<PortfolioSegment, AnbimaAssetClass> = {
+  credito_privado: "titprivado",
+  titulos_publicos: "titpublico",
+  fundos: "cotas",
+  renda_variavel: "acoes",
+  imoveis: "imoveis",
+  caixa: "caixa",
+};
+
+/**
+ * Taxa e prazo da carteira.
+ *
+ * Só entram os ativos que declaram taxa (ou vencimento): o XML da ANBIMA não
+ * traz cupom de cota de fundo nem de ação, e fingir zero puxaria a média para
+ * baixo. Por isso a cobertura viaja junto — uma média sobre 30% da carteira não
+ * vale a mesma coisa que uma sobre 90%, e a tela precisa dizer isso.
+ *
+ * A cobertura é medida sobre a exposição bruta, não sobre o PL: há carteira cuja
+ * soma de posições não bate com o patrimônio (FIDC alavancado, classe com PL
+ * próprio), e ali a fração do PL passaria de 100% sem querer dizer nada.
+ *
+ * O `coupom` do XML da ANBIMA **não é confiável como taxa**: na mesma carteira
+ * vêm 11,24 e 3.960,19 para papéis equivalentes — em parte dos emissores o campo
+ * carrega juro acumulado em reais, não a taxa a.a. Entrar com tudo produzia
+ * "carrego médio de 1.329% a.a.". Só passa o que cabe numa taxa de papel, e o
+ * resto fica de fora da média e da cobertura, à vista de quem lê.
+ */
+function carregoEPrazo(positions: PortfolioPositionRow[], hoje: Date) {
+  let taxaPeso = 0;
+  let taxaSoma = 0;
+  let prazoPeso = 0;
+  let prazoSoma = 0;
+  let bruto = 0;
+
+  for (const p of positions) {
+    const peso = Math.abs(p.market_value);
+    if (!peso) continue;
+    bruto += peso;
+    if (taxaPlausivel(p.coupon)) {
+      taxaPeso += peso;
+      taxaSoma += peso * p.coupon!;
+    }
+    if (p.due_date) {
+      const venc = Date.parse(`${p.due_date}T00:00:00Z`);
+      if (!Number.isNaN(venc)) {
+        const anos = Math.max(0, (venc - hoje.getTime()) / (365.25 * 24 * 3600 * 1000));
+        prazoPeso += peso;
+        prazoSoma += peso * anos;
+      }
+    }
+  }
+
+  const base = bruto || 1;
+  return {
+    carrego_pct: taxaPeso ? taxaSoma / taxaPeso : 0,
+    carrego_coverage_pct: (taxaPeso / base) * 100,
+    prazo_medio_anos: prazoPeso ? prazoSoma / prazoPeso : 0,
+    prazo_coverage_pct: (prazoPeso / base) * 100,
+  };
+}
+
+/** Teto de taxa que ainda faz sentido num papel de carteira (% a.a.). */
+export const TAXA_MAX_PLAUSIVEL = 60;
+
+/** A taxa informada dá para usar numa média, ou é outra coisa disfarçada de taxa? */
+export function taxaPlausivel(taxa: number | null | undefined): boolean {
+  return taxa != null && Number.isFinite(taxa) && taxa >= 0 && taxa <= TAXA_MAX_PLAUSIVEL;
+}
+
+export function preTradeMetrics(
+  positions: PortfolioPositionRow[],
+  pl: number,
+  config: RiskConfig,
+  hoje: Date = new Date(),
+): PreTradeMetrics {
+  const conc = computeConcentration(positions, pl, config);
+  const liq = computeLiquidity(positions, pl, config);
+  const segMap = new Map<PortfolioSegment, number>();
+  for (const p of positions) segMap.set(p.segment, (segMap.get(p.segment) ?? 0) + p.market_value);
+  const by_segment = SEGMENT_ORDER.filter((s) => segMap.has(s)).map((s) => ({
+    segment: s,
+    label: SEGMENT_LABELS[s],
+    value: segMap.get(s)!,
+    pct: pl ? (segMap.get(s)! / pl) * 100 : 0,
+  }));
+
+  const idxMap = new Map<string, number>();
+  for (const p of positions) {
+    const k = p.indexador?.trim();
+    if (k) idxMap.set(k, (idxMap.get(k) ?? 0) + p.market_value);
+  }
+  const by_indexador = [...idxMap.entries()]
+    .map(([indexador, value]) => ({ indexador, value, pct: pl ? (value / pl) * 100 : 0 }))
+    .sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
+
+  return {
+    by_segment,
+    by_indexador,
+    net_worth: pl,
+    cash_pct: pl ? ((segMap.get("caixa") ?? 0) / pl) * 100 : 0,
+    largest_issuer_pct: conc.largest_issuer_pct,
+    top5_pct: conc.top5_pct,
+    liquid_d1_pct: liq.liquid_d1_pct,
+    liquid_d30_pct: liq.liquid_d30_pct,
+    illiquid_pct: liq.illiquid_pct,
+    ...carregoEPrazo(positions, hoje),
+    breaches: conc.breaches,
+  };
+}
+

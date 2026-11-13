@@ -1,0 +1,13 @@
+/** Tipos do relatório de risco em PDF (re-exportados para manter o gerador desacoplado). */
+export type { FundRiskReport, FundIdentity } from "@/lib/carteiras-types";
+
+/** Recorte da curva de desmonte que o PDF consome (evita acoplar ao módulo de liquidez). */
+export interface LiquidationCurveLike {
+  points: { day: number; cash: number; cash_pct: number }[];
+  horizon_days: number;
+  full_liquidity_day: number | null;
+  total_assets: number;
+  illiquid_value: number;
+  illiquid_pct: number;
+  participation_pct: number;
+}

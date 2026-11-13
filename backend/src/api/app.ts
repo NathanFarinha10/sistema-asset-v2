@@ -3,6 +3,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import swaggerUi from 'swagger-ui-express';
 import { assetRouter } from '@modules/investment/assets/routes';
 import { closingRouter } from '@modules/investment/closing/routes';
+import { breachExceptionExecutor, complianceRouter } from '@modules/investment/compliance/routes';
 import { fundOverviewRouter } from '@modules/investment/funds/routes';
 import {
   eventRouter,
@@ -55,6 +56,7 @@ registerApprovalExecutor(quoteCorrectionExecutor);
 registerApprovalExecutor(breakJustificationExecutor);
 registerApprovalExecutor(quotaEventExecutor);
 registerApprovalExecutor(quotaEventAnnulmentExecutor);
+registerApprovalExecutor(breachExceptionExecutor);
 
 export const app = express();
 
@@ -101,6 +103,7 @@ app.use('/investment/closing', closingRouter);
 app.use('/investment/reconciliation', reconciliationRouter);
 app.use('/investment/events', eventRouter);
 app.use('/investment/performance', performanceRouter);
+app.use('/investment/compliance', complianceRouter);
 app.use('/task/queues', queueRouter);
 app.use('/task/agenda', agendaRouter);
 app.use('/task/approvals', approvalRouter);

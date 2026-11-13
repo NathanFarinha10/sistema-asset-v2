@@ -1,0 +1,185 @@
+"use client";
+
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ShieldCheck, ShieldAlert, CheckCircle2, XCircle, Plus, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { toast } from "sonner";
+import { SEGMENT_LABELS, SEGMENT_ORDER, type PortfolioSegment } from "@/lib/carteiras";
+import {
+  fetchEnquadramento,
+  fetchComplianceRules,
+  addComplianceRule,
+  deleteComplianceRule,
+  RULE_KIND_LABELS,
+  SOURCE_LABELS,
+  type RuleKind,
+  type RuleSeverity,
+} from "@/lib/compliance";
+
+const KINDS: RuleKind[] = ["segment_min", "segment_max", "issuer_max", "indexador_max", "asset_max"];
+
+export function FundEnquadramentoTab({ cnpj, classKey }: { cnpj: string; classKey?: string }) {
+  const { data: report } = useQuery({ queryKey: ["compliance", cnpj, "report", classKey], queryFn: () => fetchEnquadramento(cnpj, undefined, classKey) });
+
+  if (!report) return <div className="p-10 text-center text-sm text-muted-foreground">Calculando enquadramento…</div>;
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5">
+        <div className="flex items-center gap-3">
+          {report.compliant ? <ShieldCheck className="size-8 text-success" /> : <ShieldAlert className="size-8 text-destructive" />}
+          <div>
+            <div className={`text-lg font-semibold ${report.compliant ? "text-success" : "text-destructive"}`}>
+              {report.compliant ? "Enquadrado" : "Desenquadrado"}
+            </div>
+            <div className="text-xs text-muted-foreground">
+              {report.breaches} rompimento(s){report.blocking_breaches > 0 ? ` · ${report.blocking_breaches} bloqueante(s)` : ""} · posição de {new Date(`${report.position_date}T00:00:00`).toLocaleDateString("pt-BR")}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+        <div className="px-5 py-3 border-b border-border mono-label">Checagens de enquadramento</div>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Regra</TableHead>
+              <TableHead>Fonte</TableHead>
+              <TableHead className="text-right">Limite</TableHead>
+              <TableHead className="text-right">Atual</TableHead>
+              <TableHead className="text-center">Situação</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {report.checks.map((c) => (
+              <TableRow key={c.id} className={!c.ok ? (c.severity === "bloqueante" ? "bg-destructive/5" : "bg-cta/5") : undefined}>
+                <TableCell className="text-sm">
+                  <div className="font-medium text-foreground">{c.name}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {RULE_KIND_LABELS[c.kind]}{c.target ? ` · ${SEGMENT_LABELS[c.target as PortfolioSegment] ?? c.target}` : ""} ·{" "}
+                    {c.severity === "bloqueante" ? "bloqueante" : "alerta"}
+                  </div>
+                </TableCell>
+                <TableCell><Badge variant="outline">{SOURCE_LABELS[c.source]}</Badge></TableCell>
+                <TableCell className="text-right text-sm font-mono">{c.direction === "max" ? "≤" : "≥"} {c.limit_pct.toFixed(1)}%</TableCell>
+                <TableCell className="text-right text-sm font-mono">{c.actual.toFixed(1)}%</TableCell>
+                <TableCell className="text-center">
+                  {c.ok ? <CheckCircle2 className="size-4 text-success inline" /> : <XCircle className={`size-4 inline ${c.severity === "bloqueante" ? "text-destructive" : "text-cta"}`} />}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+
+      <RulesEditor cnpj={cnpj} />
+    </div>
+  );
+}
+
+function RulesEditor({ cnpj }: { cnpj: string }) {
+  const qc = useQueryClient();
+  const { data: rules = [] } = useQuery({ queryKey: ["compliance", cnpj, "rules"], queryFn: () => fetchComplianceRules(cnpj) });
+  const [name, setName] = useState("");
+  const [kind, setKind] = useState<RuleKind>("segment_max");
+  const [target, setTarget] = useState<string>("");
+  const [limit, setLimit] = useState<string>("");
+  const [severity, setSeverity] = useState<RuleSeverity>("alerta");
+
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ["compliance", cnpj] });
+    qc.invalidateQueries({ queryKey: ["compliance", "summary"] });
+  };
+  const isSegment = kind === "segment_min" || kind === "segment_max";
+
+  const add = useMutation({
+    mutationFn: () =>
+      addComplianceRule({
+        fund_cnpj: cnpj,
+        name: name || RULE_KIND_LABELS[kind],
+        kind,
+        target: isSegment ? target || null : null,
+        limit_pct: Number(limit) || 0,
+        direction: kind === "segment_min" ? "min" : "max",
+        severity,
+        source: "regulamento",
+      }),
+    onSuccess: () => { toast.success("Regra adicionada."); setName(""); setLimit(""); setTarget(""); invalidate(); },
+    onError: () => toast.error("Erro ao adicionar regra."),
+  });
+  const del = useMutation({
+    mutationFn: (id: string) => deleteComplianceRule(id),
+    onSuccess: () => { toast.success("Regra removida."); invalidate(); },
+  });
+
+  return (
+    <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5">
+      <h3 className="text-sm font-semibold text-primary mb-4">Regras do regulamento (customizadas)</h3>
+
+      <div className="grid grid-cols-[1fr_150px_150px_100px_120px_auto] gap-2 items-end mb-4">
+        <div>
+          <Label className="mono-label">Nome</Label>
+          <Input className="mt-1" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Máx. 10% em RV" />
+        </div>
+        <div>
+          <Label className="mono-label">Tipo</Label>
+          <Select value={kind} onValueChange={(v) => setKind(v as RuleKind)}>
+            <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+            <SelectContent>{KINDS.map((k) => <SelectItem key={k} value={k}>{RULE_KIND_LABELS[k]}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label className="mono-label">Segmento</Label>
+          <Select value={target} onValueChange={setTarget} disabled={!isSegment}>
+            <SelectTrigger className="mt-1"><SelectValue placeholder={isSegment ? "Selecionar" : "—"} /></SelectTrigger>
+            <SelectContent>
+              {SEGMENT_ORDER.map((s) => <SelectItem key={s} value={s}>{SEGMENT_LABELS[s]}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label className="mono-label">Limite %</Label>
+          <Input type="number" className="mt-1" value={limit} onChange={(e) => setLimit(e.target.value)} />
+        </div>
+        <div>
+          <Label className="mono-label">Severidade</Label>
+          <Select value={severity} onValueChange={(v) => setSeverity(v as RuleSeverity)}>
+            <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="bloqueante">Bloqueante</SelectItem>
+              <SelectItem value="alerta">Alerta</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <Button size="sm" onClick={() => add.mutate()} disabled={!limit || (isSegment && !target) || add.isPending}>
+          <Plus className="size-3.5" /> Adicionar
+        </Button>
+      </div>
+
+      {rules.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nenhuma regra customizada. As regras-modelo (CVM/ANBIMA) já são aplicadas automaticamente acima.</p>
+      ) : (
+        <div className="divide-y divide-border">
+          {rules.map((r) => (
+            <div key={r.id} className="flex items-center justify-between py-2 text-sm">
+              <div>
+                <span className="text-foreground">{r.name}</span>
+                <span className="text-xs text-muted-foreground ml-2">
+                  {RULE_KIND_LABELS[r.kind]}{r.target ? ` · ${SEGMENT_LABELS[r.target as PortfolioSegment] ?? r.target}` : ""} · {r.direction === "max" ? "≤" : "≥"} {r.limit_pct.toFixed(1)}% · {r.severity}
+                </span>
+              </div>
+              <button onClick={() => del.mutate(r.id)} className="text-muted-foreground hover:text-destructive"><Trash2 className="size-4" /></button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

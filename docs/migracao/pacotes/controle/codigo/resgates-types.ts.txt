@@ -1,0 +1,182 @@
+import { z } from "zod";
+import { zCnpj, zIsoDate, zMoney, zNumOpt, zPct, zText, zTextOpt, zUuid } from "@/lib/validation";
+
+/**
+ * Resgates programados do passivo de um fundo aberto.
+ *
+ * Espelha a planilha de controle da gestora: cada solicitação entra na fila com
+ * as três datas (solicitação, cotização, liquidação) e o sistema projeta o caixa
+ * até a última liquidação, para responder a pergunta que a planilha responde —
+ * *o caixa aguenta?*
+ */
+
+/** Saída de caixa (resgate do cotista) ou entrada prevista (plano de ação). */
+export type RedemptionKind = "resgate" | "entrada";
+
+export const REDEMPTION_KINDS = ["resgate", "entrada"] as const;
+
+export const REDEMPTION_KIND_LABELS: Record<RedemptionKind, string> = {
+  resgate: "Resgate",
+  entrada: "Entrada (plano de ação)",
+};
+
+export type RedemptionStatus = "previsto" | "liquidado" | "cancelado";
+
+export const REDEMPTION_STATUSES = ["previsto", "liquidado", "cancelado"] as const;
+
+export const REDEMPTION_STATUS_LABELS: Record<RedemptionStatus, string> = {
+  previsto: "Previsto",
+  liquidado: "Liquidado",
+  cancelado: "Cancelado",
+};
+
+export interface RedemptionRow {
+  id: string;
+  fund_cnpj: string;
+  class_key: string | null;
+  kind: RedemptionKind;
+  /** "Clientes-Resgatados" da planilha: distribuidor + conta. */
+  client_name: string;
+  /** "Código PCO — atualizado". */
+  pco_code: string | null;
+  request_date: string | null;
+  quotation_date: string | null;
+  /** A data que move o caixa. É a única obrigatória. */
+  settlement_date: string;
+  quota_count: number | null;
+  /** Resgate total: o financeiro sai da cota do dia, não de um valor pedido. */
+  is_total: boolean;
+  /** Sempre positivo; o sinal vem de `kind`. */
+  amount: number;
+  status: RedemptionStatus;
+  note: string | null;
+  created_at: string;
+}
+
+export interface RedemptionInput {
+  id?: string;
+  fund_cnpj: string;
+  class_key?: string | null;
+  kind: RedemptionKind;
+  client_name: string;
+  pco_code?: string | null;
+  request_date?: string | null;
+  quotation_date?: string | null;
+  settlement_date: string;
+  quota_count?: number | null;
+  is_total?: boolean;
+  amount: number;
+  status?: RedemptionStatus;
+  note?: string | null;
+}
+
+/** Política de caixa do fundo — o "% em ativos" e o "Considerar Plano de Ação?" da planilha. */
+export interface CashPolicy {
+  fund_cnpj: string;
+  /** Caixa mínimo desejado, em % do PL (padrão 5%). */
+  min_cash_pct: number;
+  /** Caixa de hoje informado à mão; null = usa o nível D0 da carteira. */
+  cash_override: number | null;
+  consider_plan: boolean;
+}
+
+export interface CashPolicyInput {
+  min_cash_pct: number;
+  cash_override?: number | null;
+  consider_plan: boolean;
+}
+
+// ----------------------------- projeção de caixa -----------------------------
+
+/** Uma linha da escada de caixa (a tabela da esquerda da planilha). */
+export interface CashLadderRow {
+  id: string;
+  date: string;
+  /** "HOJE / Simulações" na linha de abertura; o nome do cliente nas demais. */
+  operacao: string;
+  movimento: number; // negativo = saída
+  saldo: number; // acumulado após a linha
+  kind: RedemptionKind | "abertura";
+  /** Liquidação já vencida e ainda não baixada — a planilha as mantém no topo. */
+  atrasado: boolean;
+}
+
+export interface CashMonthRow {
+  month: string; // YYYY-MM
+  label: string; // mmm/aa
+  resgates: number; // negativo
+  receitas: number;
+  /** Saldo ao fim do mês, já com o caixa de hoje. */
+  saldo: number;
+}
+
+export interface CashProjection {
+  caixa_d0: number;
+  /** Fonte do caixa inicial: carteira importada ou valor digitado pelo analista. */
+  caixa_origem: "carteira" | "manual";
+  net_worth: number;
+  rows: CashLadderRow[];
+  meses: CashMonthRow[];
+  total_resgates: number; // negativo
+  total_entradas: number;
+  saldo_final: number;
+  /** Menor saldo da projeção — o "Valor Mínimo para movimentação" da planilha. */
+  minimo: number;
+  minimo_data: string | null;
+  minimo_pct_pl: number;
+  /** Política: % do PL e o valor correspondente. */
+  politica_pct: number;
+  politica_valor: number;
+  /** mínimo − política. Negativo = fura o colchão de caixa. */
+  limite_caixa: number;
+  /** Primeira data em que o saldo projetado fica negativo. */
+  data_ruptura: string | null;
+  /** Resgates previstos (não conta as entradas do plano de ação). */
+  fila_previstos: number;
+  entradas_previstas: number;
+  atrasados: number;
+}
+
+// ------------------------------------------------------------------- schemas
+
+export const zRedemptionKind = z.enum(REDEMPTION_KINDS);
+export const zRedemptionStatus = z.enum(REDEMPTION_STATUSES);
+
+export const zRedemption = z.object({
+  id: zUuid.optional(),
+  fund_cnpj: zCnpj,
+  class_key: zTextOpt(80),
+  kind: zRedemptionKind,
+  client_name: zText(300),
+  pco_code: zTextOpt(80),
+  request_date: zIsoDate.nullish().transform((v) => v ?? null),
+  quotation_date: zIsoDate.nullish().transform((v) => v ?? null),
+  settlement_date: zIsoDate,
+  quota_count: zNumOpt,
+  is_total: z.boolean().optional().transform((v) => v === true),
+  amount: zMoney,
+  status: zRedemptionStatus.optional(),
+  note: zTextOpt(500),
+});
+
+export const zCashPolicy = z.object({
+  min_cash_pct: zPct,
+  cash_override: zNumOpt,
+  consider_plan: z.boolean(),
+});
+
+/** Payload completo da aba — uma chamada, porque tudo aqui é lido junto. */
+export interface RedemptionDashboard {
+  fund_cnpj: string;
+  position_date: string | null;
+  net_worth: number;
+  /** Nível D0 da carteira (caixa + compromissadas + zeragem). */
+  caixa_carteira: number;
+  open_ended: boolean;
+  /** Cotização + liquidação do regulamento, para sugerir as datas na fila. */
+  redemption_days: number;
+  cotizacao_dias: number;
+  liquidacao_dias: number;
+  policy: CashPolicy;
+  rows: RedemptionRow[];
+}

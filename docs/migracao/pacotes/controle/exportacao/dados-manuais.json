@@ -1,0 +1,126 @@
+{
+  "formato": "sistema-asset.controle-manual",
+  "versao": 1,
+  "gerado_em": "2026-11-13T13:06:35.874Z",
+  "compliance_rules": [],
+  "fund_risk_configs": [],
+  "fund_liquidity_configs": [],
+  "position_liquidity_tags": [],
+  "fund_cash_policies": [
+    {
+      "fundCnpj": "66940344000199",
+      "minCashPct": 5,
+      "cashOverride": null,
+      "considerPlan": true,
+      "updatedBy": "a842d65c-20cf-456c-90a1-e1f9ffa65ccd",
+      "updatedAt": "2026-09-22T13:44:40.687Z"
+    }
+  ],
+  "fund_redemptions": [],
+  "fidc_covenants": [
+    {
+      "id": "c75bdf2b-346a-46a2-b4e3-38506b02ef24",
+      "fundCnpj": "66940344000199",
+      "name": "Subordinação Mínima",
+      "metric": "subordinacao",
+      "direction": "min",
+      "limitPct": "20",
+      "createdAt": "2026-07-20T13:32:15.738Z"
+    }
+  ],
+  "invested_fund_tags": [
+    {
+      "asset_key": "FYTO11",
+      "tipo": null,
+      "liquidez_diaria_media": 111000,
+      "cotizacao_resgate": null,
+      "liquidacao_resgate": null,
+      "benchmark": null
+    },
+    {
+      "asset_key": "41778415000178",
+      "tipo": null,
+      "liquidez_diaria_media": null,
+      "cotizacao_resgate": null,
+      "liquidacao_resgate": null,
+      "benchmark": null
+    }
+  ],
+  "prazos_de_resgate_por_fundo": [
+    {
+      "fundo_cnpj": "43049803000143",
+      "cotizacao_resgate": null,
+      "liquidacao_resgate": null
+    },
+    {
+      "fundo_cnpj": "38456508000171",
+      "cotizacao_resgate": null,
+      "liquidacao_resgate": null
+    },
+    {
+      "fundo_cnpj": "53866872000101",
+      "cotizacao_resgate": null,
+      "liquidacao_resgate": null
+    },
+    {
+      "fundo_cnpj": "57620020000182",
+      "cotizacao_resgate": null,
+      "liquidacao_resgate": null
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "cotizacao_resgate": null,
+      "liquidacao_resgate": null
+    },
+    {
+      "fundo_cnpj": "66940344000199",
+      "cotizacao_resgate": null,
+      "liquidacao_resgate": null
+    },
+    {
+      "fundo_cnpj": "20132453000189",
+      "cotizacao_resgate": null,
+      "liquidacao_resgate": null
+    }
+  ],
+  "prazos_por_classe": [
+    {
+      "id": "5d774bc8-797a-491a-a916-4dd03fb3d63d",
+      "fundCnpj": "41778415000178",
+      "classKey": "BR0E33CTF067",
+      "kind": "subordinada",
+      "seniority": null,
+      "apelido": null,
+      "taxaAdm": null,
+      "taxaGestao": null,
+      "taxaPerformance": null,
+      "benchmark": null,
+      "cotizacaoResgate": null,
+      "liquidacaoResgate": null,
+      "publicoAlvo": null,
+      "tributacao": null,
+      "observacoes": null,
+      "updatedBy": "a842d65c-20cf-456c-90a1-e1f9ffa65ccd",
+      "updatedAt": "2026-08-13T17:57:07.806Z"
+    },
+    {
+      "id": "78948c9b-b335-4cc1-b54f-9c0104c91146",
+      "fundCnpj": "41778415000178",
+      "classKey": "BR0E33CTF018",
+      "kind": "senior",
+      "seniority": null,
+      "apelido": null,
+      "taxaAdm": null,
+      "taxaGestao": null,
+      "taxaPerformance": null,
+      "benchmark": null,
+      "cotizacaoResgate": null,
+      "liquidacaoResgate": null,
+      "publicoAlvo": null,
+      "tributacao": null,
+      "observacoes": null,
+      "updatedBy": "a842d65c-20cf-456c-90a1-e1f9ffa65ccd",
+      "updatedAt": "2026-08-13T17:57:14.019Z"
+    }
+  ]
+}

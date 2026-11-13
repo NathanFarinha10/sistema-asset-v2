@@ -1,0 +1,245 @@
+/** Motor de liquidez (puro, sem Prisma). */
+
+import type {
+  LiquiditySource, LiquidityConfig, LiquidityLevelConfig, LiquidityLevelResult, RedemptionCoverage,
+  LiquidationCurve, LiquidationPoint,
+} from "@/lib/liquidez-types";
+
+/** Posição simplificada para o cálculo de liquidez. */
+export interface LiqPos {
+  asset_key: string;
+  asset_class: string; // AnbimaAssetClass
+  segment: string; // PortfolioSegment
+  market_value: number;
+  due_date: string | null;
+  is_compromissada: boolean;
+  /** Liquidez diária média de mercado (R$/dia), da ficha do fundo investido. */
+  daily_liquidity: number | null;
+  /** Cotização + liquidação de resgate da ficha do fundo investido. */
+  redemption_days: number | null;
+  /** Cota de fundo (inclui FII listado) — desmonta pelo giro, não por vencimento. */
+  is_fund_like: boolean;
+}
+
+/** % do giro diário que o analista assume capturar sem afetar o preço. */
+export const DEFAULT_PARTICIPATION_PCT = 100;
+/** Prazo assumido para cotas sem liquidez nem prazo de resgate na ficha. */
+export const DEFAULT_FUND_DAYS = 30;
+/** Teto da simulação de desmonte. */
+export const LIQUIDATION_HORIZON = 360;
+
+const clampPart = (pct: number | undefined): number =>
+  Math.max(0, Math.min(100, pct ?? DEFAULT_PARTICIPATION_PCT));
+
+/**
+ * Dias estimados para liquidar a posição ao volume médio diário.
+ * `participationPct` limita quanto do giro diário o fundo assume capturar: com 20%,
+ * uma posição que gira em 1 dia ao volume cheio leva 5 dias.
+ */
+export function liquidityDays(
+  p: { market_value: number; daily_liquidity: number | null },
+  participationPct = DEFAULT_PARTICIPATION_PCT,
+): number | null {
+  const capacity = (p.daily_liquidity ?? 0) * (clampPart(participationPct) / 100);
+  return capacity > 0 ? p.market_value / capacity : null;
+}
+
+/** Níveis padrão (template) — editáveis por fundo. */
+export const DEFAULT_LEVELS: LiquidityLevelConfig[] = [
+  { key: "d0", label: "Imediata (D0)", horizon_days: 0, sources: ["caixa", "compromissadas", "zeragem"] },
+  { key: "d30", label: "Curta (D+30)", horizon_days: 30, sources: ["caixa", "compromissadas", "zeragem", "titulos_publicos", "vencimentos"] },
+  { key: "d90", label: "Média (D+90)", horizon_days: 90, sources: ["caixa", "compromissadas", "zeragem", "titulos_publicos", "fundos", "vencimentos"] },
+];
+
+export const DEFAULT_CONFIG: LiquidityConfig = { levels: DEFAULT_LEVELS };
+
+const DAY_MS = 86_400_000;
+const isRF = (p: LiqPos) => p.asset_class === "titprivado" || p.asset_class === "titpublico";
+
+/** Fontes de base (não dependem de horizonte) a que uma posição pertence. */
+function baseSources(p: LiqPos, zeragem: Set<string>): Set<LiquiditySource> {
+  const s = new Set<LiquiditySource>();
+  if (zeragem.has(p.asset_key)) s.add("zeragem");
+  if (p.segment === "caixa") s.add("caixa");
+  if (p.is_compromissada) s.add("compromissadas");
+  if (p.asset_class === "titpublico" && !p.is_compromissada) s.add("titulos_publicos");
+  if (p.segment === "fundos" && !zeragem.has(p.asset_key)) s.add("fundos");
+  return s;
+}
+
+function daysTo(due: string | null, asOfMs: number): number | null {
+  if (!due) return null;
+  return Math.round((new Date(`${due}T00:00:00Z`).getTime() - asOfMs) / DAY_MS);
+}
+
+/** A posição conta para um conjunto de fontes+horizonte? */
+function matches(p: LiqPos, sources: LiquiditySource[], horizonDays: number, zeragem: Set<string>, asOfMs: number, partPct: number): boolean {
+  const base = baseSources(p, zeragem);
+  for (const src of sources) {
+    if (src === "vencimentos") {
+      const d = daysTo(p.due_date, asOfMs);
+      if (isRF(p) && d != null && d >= 0 && d <= horizonDays) return true;
+    } else if (src === "fundos") {
+      if (!base.has("fundos")) continue;
+      // Com liquidez de mercado conhecida (ficha do fundo), a cota só entra no nível
+      // se der para desmontar a posição dentro do horizonte, ao % de participação
+      // configurado. Sem giro na ficha, cai no prazo de resgate; sem nada, entra sempre.
+      const days = liquidityDays(p, partPct);
+      if (days != null) { if (days <= horizonDays) return true; continue; }
+      if (p.redemption_days != null) { if (p.redemption_days <= horizonDays) return true; continue; }
+      return true;
+    } else if (base.has(src)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Curva de desmonte: quanto da carteira já virou caixa em cada dia até a liquidez total.
+ *
+ * Cada posição converte segundo a sua natureza — caixa em D0; compromissadas e títulos
+ * públicos em D+1; cotas de fundo pelo giro diário (ou pelo prazo de resgate da ficha);
+ * renda fixa no vencimento; renda variável em D+2. O que não liquida dentro do horizonte
+ * fica registrado como residual ilíquido em vez de ser empurrado para o último dia.
+ */
+export function liquidationCurve(input: {
+  positions: LiqPos[];
+  net_worth: number;
+  as_of: string;
+  zeragem_keys: string[];
+  participation_pct?: number;
+  default_fund_days?: number;
+  horizon_days?: number;
+}): LiquidationCurve {
+  const zeragem = new Set(input.zeragem_keys);
+  const asOfMs = new Date(`${input.as_of}T00:00:00Z`).getTime();
+  const part = clampPart(input.participation_pct) / 100;
+  const fundDays = input.default_fund_days ?? DEFAULT_FUND_DAYS;
+  const horizon = input.horizon_days ?? LIQUIDATION_HORIZON;
+  const pl = input.net_worth || 1;
+
+  const flow = new Map<number, number>(); // dia -> valor que vira caixa
+  let illiquid = 0;
+  let assumed_count = 0;
+  const add = (day: number, v: number) => {
+    if (day > horizon) { illiquid += v; return; }
+    const d = Math.max(0, Math.ceil(day));
+    flow.set(d, (flow.get(d) ?? 0) + v);
+  };
+
+  for (const p of input.positions) {
+    if (p.market_value <= 0) continue;
+
+    if (p.segment === "caixa") { add(0, p.market_value); continue; }
+    if (p.is_compromissada) { add(1, p.market_value); continue; }
+
+    if (p.is_fund_like || p.segment === "fundos") {
+      const capacity = (p.daily_liquidity ?? 0) * part;
+      if (capacity > 0) {
+        // desmonte gradual: cada dia absorve no máximo o giro capturável
+        let rem = p.market_value;
+        for (let d = 1; d <= horizon && rem > 0.005; d++) {
+          const take = Math.min(capacity, rem);
+          add(d, take);
+          rem -= take;
+        }
+        if (rem > 0.005) illiquid += rem;
+        continue;
+      }
+      if (p.redemption_days != null) { add(p.redemption_days, p.market_value); continue; }
+      // sem giro e sem prazo na ficha: entra pelo padrão, e o card avisa
+      if (!zeragem.has(p.asset_key)) assumed_count += 1;
+      add(zeragem.has(p.asset_key) ? 1 : fundDays, p.market_value);
+      continue;
+    }
+
+    if (p.asset_class === "titpublico") { add(1, p.market_value); continue; }
+    // Opções listadas liquidam junto com a bolsa; o vencimento é exercício, não desmonte.
+    if (p.asset_class === "opcoes") { add(1, p.market_value); continue; }
+
+    const dd = daysTo(p.due_date, asOfMs);
+    if (dd != null && dd >= 0) { add(dd, p.market_value); continue; }
+    if (p.segment === "renda_variavel") { add(2, p.market_value); continue; }
+
+    illiquid += p.market_value; // imóveis e afins: sem prazo estimável
+  }
+
+  // Os percentuais da curva são sobre o total da carteira, não sobre o PL: a pergunta aqui é
+  // "quanto dos ativos já virou caixa", e alguns administradores mandam a carteira inteira do
+  // fundo no arquivo de uma classe, o que faria % do PL passar de 100%.
+  const total = input.positions.reduce((s, p) => s + Math.max(0, p.market_value), 0);
+  const base = total || pl;
+  const lastDay = flow.size ? Math.max(...flow.keys()) : 0;
+  const points: LiquidationPoint[] = [];
+  let cash = 0;
+  let full: number | null = null;
+  for (let d = 0; d <= lastDay; d++) {
+    cash += flow.get(d) ?? 0;
+    const assets = Math.max(0, total - cash);
+    if (full == null && assets <= 0.005 && illiquid <= 0.005) full = d;
+    points.push({ day: d, cash, assets, cash_pct: (cash / base) * 100 });
+  }
+
+  return {
+    points, horizon_days: horizon, full_liquidity_day: full, total_assets: total,
+    illiquid_value: illiquid, illiquid_pct: (illiquid / base) * 100, assumed_count,
+  };
+}
+
+export interface LiquidityComputeInput {
+  positions: LiqPos[];
+  net_worth: number;
+  as_of: string;
+  config: LiquidityConfig;
+  zeragem_keys: string[];
+  redemption: { open_ended: boolean; cotizacao_days: number; liquidacao_days: number };
+}
+
+export function computeLiquidity(input: LiquidityComputeInput): {
+  levels: LiquidityLevelResult[]; coverage: RedemptionCoverage; zeragem_value: number; zeragem_pct: number;
+} {
+  const { positions, net_worth, as_of, config, redemption } = input;
+  const zeragem = new Set(input.zeragem_keys);
+  const asOfMs = new Date(`${as_of}T00:00:00Z`).getTime();
+  const pl = net_worth || 1;
+  const partPct = clampPart(config.participation_pct);
+
+  const levels: LiquidityLevelResult[] = config.levels.map((lvl) => {
+    let value = 0;
+    let count = 0;
+    for (const p of positions) {
+      if (p.market_value <= 0) continue;
+      if (matches(p, lvl.sources, lvl.horizon_days, zeragem, asOfMs, partPct)) {
+        value += p.market_value;
+        count += 1;
+      }
+    }
+    return { key: lvl.key, label: lvl.label, horizon_days: lvl.horizon_days, sources: lvl.sources, value, pct_pl: (value / pl) * 100, count };
+  });
+
+  const zeragem_value = positions.filter((p) => zeragem.has(p.asset_key)).reduce((s, p) => s + p.market_value, 0);
+
+  // Cobertura de resgate: liquidez disponível até o horizonte de resgate (todas as fontes).
+  const allSources: LiquiditySource[] = ["caixa", "compromissadas", "zeragem", "titulos_publicos", "fundos", "vencimentos"];
+  const redemptionDays = redemption.cotizacao_days + redemption.liquidacao_days;
+  let liquidity_available = 0;
+  for (const p of positions) {
+    if (p.market_value <= 0) continue;
+    if (matches(p, allSources, redemptionDays, zeragem, asOfMs, partPct)) liquidity_available += p.market_value;
+  }
+  const liquidity_pct = (liquidity_available / pl) * 100;
+  const coverage: RedemptionCoverage = redemption.open_ended
+    ? {
+        applicable: true, open_ended: true, redemption_days: redemptionDays,
+        liquidity_available, liquidity_pct, ok: liquidity_pct >= 100,
+        note: `Até D+${redemptionDays} (prazo de resgate), ${liquidity_pct.toFixed(0)}% do PL está líquido.`,
+      }
+    : {
+        applicable: false, open_ended: false, redemption_days: redemptionDays,
+        liquidity_available, liquidity_pct, ok: true,
+        note: "Fundo fechado — sem resgates. Níveis de liquidez apenas informativos.",
+      };
+
+  return { levels, coverage, zeragem_value, zeragem_pct: (zeragem_value / pl) * 100 };
+}

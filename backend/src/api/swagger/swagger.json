@@ -15247,6 +15247,456 @@
           }
         }
       }
+    },
+    "/investment/compliance/overview": {
+      "get": {
+        "summary": "As bases e a última avaliação de cada uma",
+        "description": "Para cada base (classe, ou fundo inteiro quando o fundo está configurado assim): o perfil (configurado ou sugerido pelo tipo ANBIMA da ficha), a última execução com o resultado de cada regra (número, limite, situação, quem compõe a exposição), os avisos (ativo sem emissor, carteira maior que o PL da base, classe defasada) e quantos rompimentos estão abertos ou com exceção. Traz também os catálogos da tela: perfis, bases, tipos de regra, fontes, segmentos e métricas.",
+        "tags": ["Operação › Enquadramento"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      }
+    },
+    "/investment/compliance/runs": {
+      "post": {
+        "summary": "Avalia todas as bases numa data",
+        "description": "Para cada base, lê a carteira mais recente até a data, avalia as regras que valem (as cadastradas, mais os modelos que nenhuma cadastrada substitui) e grava a execução. A regra rompida abre um rompimento (ou atualiza o que já havia); a que voltou ao limite o resolve. Requer `gerir_enquadramento`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `data`.",
+        "tags": ["Operação › Enquadramento"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Avaliado: `data`, `avaliadas`, `sem_carteira`, `novos`, `mantidos`, `resolvidos`"
+          },
+          "403": {
+            "description": "Sem a capacidade"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "data": {
+                    "type": "string",
+                    "description": "Data de referência (AAAA-MM-DD); padrão: hoje"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/compliance/breaches": {
+      "get": {
+        "summary": "Os rompimentos",
+        "description": "As regras fora do limite, com a base, o número, o limite, desde quando, a situação e o pedido de exceção pendente, quando há.",
+        "tags": ["Operação › Enquadramento"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "situacao",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["aberto", "excecao", "resolvido"]
+            }
+          },
+          {
+            "name": "fundo_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/investment/compliance/breaches/{id}": {
+      "get": {
+        "summary": "Um rompimento por inteiro",
+        "description": "O rompimento com quem compõe a exposição, a cláusula da regra, a exceção (quando há) e o histórico: abertura, mudanças de valor, pedido de exceção, aprovação, vencimento e resolução.",
+        "tags": ["Operação › Enquadramento"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Rompimento não encontrado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/investment/compliance/breaches/{id}/exception": {
+      "post": {
+        "summary": "Pede a exceção de um rompimento",
+        "description": "Abre um pedido de aprovação: quem pede não aprova. Aprovada, a regra continua medida e mostrada como fora do limite, com a exceção, até a validade; a pendência sai da fila e volta se a exceção vencer com a regra ainda fora. Requer `gerir_enquadramento`.\n\n**Campos obrigatórios:** `motivo`, `valida_ate`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Enquadramento"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Pedido aberto: `pedido_id`"
+          },
+          "404": {
+            "description": "Rompimento não encontrado"
+          },
+          "409": {
+            "description": "O rompimento não está aberto, ou já há pedido pendente"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo", "valida_ate"],
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "description": "Por que a regra fica fora do limite (mínimo de 10 caracteres)"
+                  },
+                  "valida_ate": {
+                    "type": "string",
+                    "description": "Até quando a exceção vale (AAAA-MM-DD), no futuro"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/compliance/rules": {
+      "get": {
+        "summary": "As regras cadastradas",
+        "description": "As regras de cada fundo com a vigência, a fonte e a cláusula, e a lista de fundos e classes para o formulário. As regras-modelo não aparecem aqui: são do código.",
+        "tags": ["Operação › Enquadramento"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "fundo_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      },
+      "post": {
+        "summary": "Cadastra uma regra do fundo",
+        "description": "A regra cadastrada do mesmo tipo e alvo substitui a regra-modelo. O sentido vem do tipo (mínimo num segmento é mínimo; os demais, máximo). Requer `gerir_enquadramento`.\n\n**Campos obrigatórios:** `fundo_id`, `nome`, `tipo`, `limite`, `severidade`, `fonte`, `clausula`, `vigencia_desde`.\n\n**Campos opcionais:** `classe_id` (vazio = o fundo e todas as classes), `alvo` (segmento nos tipos de segmento; CNPJ do emissor ou vazio em `issuer_max`; indexador ou vazio em `indexador_max`; quantos emissores em `top_issuers_max`), `observacao`.",
+        "tags": ["Operação › Enquadramento"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Cadastrada: `id`"
+          },
+          "400": {
+            "description": "Alvo inválido para o tipo, ou classe de outro fundo"
+          },
+          "404": {
+            "description": "Fundo não encontrado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "fundo_id",
+                  "nome",
+                  "tipo",
+                  "limite",
+                  "severidade",
+                  "fonte",
+                  "clausula",
+                  "vigencia_desde"
+                ],
+                "properties": {
+                  "fundo_id": {
+                    "type": "string",
+                    "description": "O fundo",
+                    "format": "uuid"
+                  },
+                  "classe_id": {
+                    "type": "string",
+                    "description": "A classe; vazio = o fundo inteiro",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "nome": {
+                    "type": "string",
+                    "description": "Nome da regra"
+                  },
+                  "tipo": {
+                    "type": "string",
+                    "description": "Tipo",
+                    "enum": [
+                      "segment_min",
+                      "segment_max",
+                      "issuer_max",
+                      "indexador_max",
+                      "asset_max",
+                      "top_issuers_max"
+                    ]
+                  },
+                  "alvo": {
+                    "type": "string",
+                    "description": "O alvo, conforme o tipo",
+                    "nullable": true
+                  },
+                  "limite": {
+                    "type": "number",
+                    "description": "Em % do PL da base, de 0 a 100"
+                  },
+                  "severidade": {
+                    "type": "string",
+                    "description": "Severidade",
+                    "enum": ["bloqueante", "alerta"]
+                  },
+                  "fonte": {
+                    "type": "string",
+                    "description": "Fonte",
+                    "enum": ["cvm175", "anbima", "regulamento", "interno"]
+                  },
+                  "clausula": {
+                    "type": "string",
+                    "description": "O artigo ou a cláusula de onde o limite vem"
+                  },
+                  "observacao": {
+                    "type": "string",
+                    "description": "Observação",
+                    "nullable": true
+                  },
+                  "vigencia_desde": {
+                    "type": "string",
+                    "description": "Início da vigência (AAAA-MM-DD)"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/compliance/rules/{id}/end": {
+      "post": {
+        "summary": "Encerra a vigência de uma regra",
+        "description": "A regra deixa de valer depois da data; não se apaga. Requer `gerir_enquadramento`.\n\n**Campos obrigatórios:** `ate`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Enquadramento"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Encerrada"
+          },
+          "404": {
+            "description": "Regra não encontrada"
+          },
+          "409": {
+            "description": "Já encerrada"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["ate"],
+                "properties": {
+                  "ate": {
+                    "type": "string",
+                    "description": "Fim da vigência (AAAA-MM-DD), a partir do início"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/compliance/settings": {
+      "get": {
+        "summary": "A base e o perfil de cada fundo",
+        "description": "Para cada fundo: se está configurado, a base da avaliação (cada classe, ou o fundo inteiro) e o perfil das regras-modelo, com o perfil sugerido pelo tipo ANBIMA da ficha.",
+        "tags": ["Operação › Enquadramento"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      },
+      "post": {
+        "summary": "Configura a base e o perfil de um fundo",
+        "description": "A configuração nova encerra a anterior na véspera. Na base `fundo`, a carteira de todas as classes é medida sobre a soma do PL delas, e as cotas de classes do próprio fundo ficam de fora. Requer `gerir_enquadramento`.\n\n**Campos obrigatórios:** `fundo_id`, `base`, `perfil`, `nota`, `vigencia_desde`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Enquadramento"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Configurado: `id`"
+          },
+          "404": {
+            "description": "Fundo não encontrado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["fundo_id", "base", "perfil", "nota", "vigencia_desde"],
+                "properties": {
+                  "fundo_id": {
+                    "type": "string",
+                    "description": "O fundo",
+                    "format": "uuid"
+                  },
+                  "base": {
+                    "type": "string",
+                    "description": "Base",
+                    "enum": ["classe", "fundo"]
+                  },
+                  "perfil": {
+                    "type": "string",
+                    "description": "Perfil",
+                    "enum": ["FII", "FIDC", "FIM", "FIP", "FIAGRO", "outro"]
+                  },
+                  "nota": {
+                    "type": "string",
+                    "description": "De onde vem a decisão"
+                  },
+                  "vigencia_desde": {
+                    "type": "string",
+                    "description": "Início da vigência (AAAA-MM-DD)"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "tags": [
@@ -15333,6 +15783,10 @@
     {
       "name": "Operação › Performance",
       "description": "O retorno da cota ajustada por eventos de cada classe, em janelas com uma regra só, contra o benchmark da classe no trecho em que a série dele existe. A classe sem benchmark cadastrado é comparada com o CDI, marcado como provisório."
+    },
+    {
+      "name": "Operação › Enquadramento",
+      "description": "As regras de enquadramento de cada base (a classe ou o fundo inteiro) contra a carteira do administrador. Um motor só, o do pré-trade. A execução é gravada; a regra fora do limite vira rompimento com \"desde quando\" e pendência na fila de risco e compliance; a exceção pede a aprovação de outra pessoa e tem validade."
     }
   ]
 }

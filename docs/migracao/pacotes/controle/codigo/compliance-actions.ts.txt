@@ -1,0 +1,151 @@
+"use server";
+
+import { prisma } from "@/lib/prisma";
+import { fundProfile } from "@/lib/carteiras-helpers";
+import { ruleTemplates, evaluateRules, type EnquadramentoPosition } from "@/lib/compliance-helpers";
+import { logAudit } from "@/lib/audit";
+import { assertCapability } from "@/lib/usuarios-actions";
+import { parseOrThrow, zUuid, zCnpj, zText, zPct } from "@/lib/validation";
+import type {
+  ComplianceRule,
+  ComplianceRuleInput,
+  EnquadramentoReport,
+  ComplianceSummaryRow,
+  RuleKind,
+  RuleDirection,
+  RuleSeverity,
+  RuleSource,
+} from "@/lib/compliance-types";
+
+const numReq = (v: unknown): number => (v == null ? 0 : Number(v));
+const isoDate = (d: Date | null | undefined): string => (d ? d.toISOString().slice(0, 10) : "");
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function mapRule(r: any): ComplianceRule {
+  return {
+    id: r.id,
+    fund_cnpj: r.fundCnpj,
+    name: r.name,
+    kind: r.kind as RuleKind,
+    target: r.target,
+    limit_pct: Number(r.limitPct),
+    direction: r.direction as RuleDirection,
+    severity: r.severity as RuleSeverity,
+    source: r.source as RuleSource,
+    active: r.active,
+    editable: true,
+  };
+}
+function mapPositions(rows: any[]): EnquadramentoPosition[] {
+  return rows.map((p) => ({
+    segment: p.segment,
+    issuer: p.issuer,
+    indexador: p.indexador,
+    market_value: numReq(p.marketValue),
+    description: p.description,
+  }));
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+const posSelect = { select: { segment: true, issuer: true, indexador: true, marketValue: true, description: true } } as const;
+
+export async function fetchComplianceRules(cnpj: string): Promise<ComplianceRule[]> {
+  const rows = await prisma.complianceRule.findMany({ where: { fundCnpj: cnpj }, orderBy: { createdAt: "asc" } });
+  return rows.map(mapRule);
+}
+
+export async function fetchEnquadramento(cnpj: string, snapshotId?: string, classKey?: string): Promise<EnquadramentoReport> {
+  const snap = snapshotId
+    ? await prisma.portfolioSnapshot.findUniqueOrThrow({ where: { id: snapshotId }, include: { positions: posSelect } })
+    : await prisma.portfolioSnapshot.findFirstOrThrow({
+        where: { fundCnpj: cnpj, ...(classKey != null ? { classKey } : {}) },
+        orderBy: { positionDate: "desc" },
+        include: { positions: posSelect },
+      });
+
+  const profile = fundProfile(snap.fundTypeCode);
+  const pl = numReq(snap.netWorth);
+  const positions = mapPositions(snap.positions);
+  const custom = await fetchComplianceRules(cnpj);
+  const rules = [...ruleTemplates(profile), ...custom];
+  const checks = evaluateRules(rules, positions, pl);
+  const breaches = checks.filter((c) => !c.ok).length;
+  const blocking = checks.filter((c) => !c.ok && c.severity === "bloqueante").length;
+
+  return {
+    profile,
+    position_date: isoDate(snap.positionDate),
+    net_worth: pl,
+    compliant: blocking === 0,
+    breaches,
+    blocking_breaches: blocking,
+    checks,
+  };
+}
+
+export async function addComplianceRule(input: ComplianceRuleInput): Promise<string> {
+  await assertCapability("manage_compliance");
+  parseOrThrow(zCnpj, input.fund_cnpj, "Regra de enquadramento");
+  parseOrThrow(zText(200), input.name, "Regra de enquadramento");
+  parseOrThrow(zPct, input.limit_pct, "Regra de enquadramento");
+  const r = await prisma.complianceRule.create({
+    data: {
+      fundCnpj: input.fund_cnpj,
+      name: input.name,
+      kind: input.kind,
+      target: input.target ?? null,
+      limitPct: input.limit_pct,
+      direction: input.direction,
+      severity: input.severity,
+      source: input.source ?? "regulamento",
+    },
+  });
+  await logAudit("compliance_rule_add", input.fund_cnpj, `${input.name} (${input.limit_pct}%)`);
+  return r.id;
+}
+
+export async function toggleComplianceRule(id: string, active: boolean): Promise<void> {
+  await assertCapability("manage_compliance");
+  const ruleId = parseOrThrow(zUuid, id, "Regra de enquadramento");
+  const r = await prisma.complianceRule.update({ where: { id: ruleId }, data: { active }, select: { name: true, fundCnpj: true } });
+  await logAudit("compliance_rule_toggle", r.fundCnpj, `${active ? "Ativou" : "Desativou"} a regra ${r.name}`);
+}
+
+export async function deleteComplianceRule(id: string): Promise<void> {
+  await assertCapability("manage_compliance");
+  const ruleId = parseOrThrow(zUuid, id, "Regra de enquadramento");
+  const r = await prisma.complianceRule.findUnique({ where: { id: ruleId }, select: { name: true, fundCnpj: true } });
+  await prisma.complianceRule.delete({ where: { id: ruleId } });
+  await logAudit("compliance_rule_delete", r?.fundCnpj ?? null, `Excluiu a regra ${r?.name ?? ruleId}`);
+}
+
+/** Resumo de enquadramento de todos os fundos (última posição). */
+export async function fetchComplianceSummary(): Promise<ComplianceSummaryRow[]> {
+  const snaps = await prisma.portfolioSnapshot.findMany({
+    orderBy: [{ fundCnpj: "asc" }, { positionDate: "desc" }],
+    select: { id: true, fundCnpj: true, fundName: true, fundTypeCode: true, netWorth: true },
+  });
+  const latestByFund = new Map<string, (typeof snaps)[number]>();
+  for (const s of snaps) if (!latestByFund.has(s.fundCnpj)) latestByFund.set(s.fundCnpj, s);
+  const latest = [...latestByFund.values()];
+
+  const allRules = await prisma.complianceRule.findMany();
+  const rulesByFund = new Map<string, ComplianceRule[]>();
+  for (const r of allRules) {
+    const arr = rulesByFund.get(r.fundCnpj) ?? [];
+    arr.push(mapRule(r));
+    rulesByFund.set(r.fundCnpj, arr);
+  }
+
+  const out: ComplianceSummaryRow[] = [];
+  for (const s of latest) {
+    const positions = mapPositions(await prisma.portfolioPosition.findMany({ where: { snapshotId: s.id }, ...posSelect }));
+    const profile = fundProfile(s.fundTypeCode);
+    const rules = [...ruleTemplates(profile), ...(rulesByFund.get(s.fundCnpj) ?? [])];
+    const checks = evaluateRules(rules, positions, numReq(s.netWorth));
+    const breaches = checks.filter((c) => !c.ok).length;
+    const blocking = checks.filter((c) => !c.ok && c.severity === "bloqueante").length;
+    out.push({ fund_cnpj: s.fundCnpj, fund_name: s.fundName, compliant: blocking === 0, breaches, blocking_breaches: blocking });
+  }
+  return out.sort((a, b) => b.breaches - a.breaches);
+}

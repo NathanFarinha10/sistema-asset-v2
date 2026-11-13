@@ -102,6 +102,17 @@ export const CAPABILITIES = {
    * 12/11/2026, a confirmar pelo usuário.
    */
   lancar_evento: ['Administrador', 'Operações', 'Controller'],
+  /**
+   * Avaliar o enquadramento, cadastrar e encerrar regra, configurar a base e o perfil do fundo e
+   * pedir (ou aprovar) exceção. No sistema anterior era `manage_compliance` (gestor e
+   * compliance). Matriz proposta em 13/11/2026, a confirmar pelo usuário.
+   */
+  gerir_enquadramento: [
+    'Administrador',
+    'Diretor de risco e compliance',
+    'Analista de risco e compliance',
+    'Diretor de gestão',
+  ],
 } as const satisfies Record<string, readonly RoleName[]>;
 
 export type Capability = keyof typeof CAPABILITIES;
@@ -128,6 +139,7 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   editar_cadastro: 'editar o cadastro mestre',
   reconciliar: 'reconciliar o livro com o administrador',
   lancar_evento: 'lançar ou anular evento de cota',
+  gerir_enquadramento: 'avaliar o enquadramento e gerir as regras',
 };
 
 /** Algum dos papéis da pessoa tem a capacidade. */

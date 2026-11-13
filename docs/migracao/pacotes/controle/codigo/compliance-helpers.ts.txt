@@ -1,0 +1,103 @@
+/** Motor de enquadramento (puro). Templates de regras por perfil de fundo
+ * (CVM 175 / ANBIMA) + avaliação da carteira contra as regras. */
+
+import type { FundProfile } from "@/lib/carteiras-types";
+import type { ComplianceRule, EnquadramentoCheck, RuleKind } from "@/lib/compliance-types";
+
+export interface EnquadramentoPosition {
+  segment: string;
+  issuer: string | null;
+  indexador: string | null;
+  market_value: number;
+  description: string;
+}
+
+function tpl(
+  name: string,
+  kind: RuleKind,
+  target: string | null,
+  limit: number,
+  direction: "max" | "min",
+  severity: "bloqueante" | "alerta",
+  source: ComplianceRule["source"],
+): ComplianceRule {
+  return {
+    id: `tpl:${kind}:${target ?? "all"}`,
+    fund_cnpj: null,
+    name,
+    kind,
+    target,
+    limit_pct: limit,
+    direction,
+    severity,
+    source,
+    active: true,
+    editable: false,
+  };
+}
+
+/** Regras-modelo (CVM/ANBIMA) aplicáveis por perfil. O analista pode adicionar
+ * regras próprias do regulamento por fundo. */
+export function ruleTemplates(profile: FundProfile): ComplianceRule[] {
+  const base: ComplianceRule[] = [
+    tpl("Concentração máxima por emissor", "issuer_max", null, 20, "max", "alerta", "anbima"),
+    tpl("Concentração máxima por ativo", "asset_max", null, 20, "max", "alerta", "interno"),
+  ];
+  if (profile === "FIDC") {
+    base.unshift(tpl("Mínimo em direitos creditórios", "segment_min", "credito_privado", 50, "min", "bloqueante", "cvm175"));
+  }
+  return base;
+}
+
+function pct(v: number, pl: number): number {
+  return pl ? (v / pl) * 100 : 0;
+}
+
+function segmentShare(positions: EnquadramentoPosition[], segment: string, pl: number): number {
+  return pct(positions.filter((p) => p.segment === segment).reduce((s, p) => s + p.market_value, 0), pl);
+}
+
+function largestBy(positions: EnquadramentoPosition[], key: "issuer" | "indexador", pl: number, target: string | null): number {
+  if (target) return pct(positions.filter((p) => p[key] === target).reduce((s, p) => s + p.market_value, 0), pl);
+  const map = new Map<string, number>();
+  for (const p of positions) {
+    const k = p[key];
+    if (k) map.set(k, (map.get(k) ?? 0) + p.market_value);
+  }
+  const max = map.size ? Math.max(...map.values()) : 0;
+  return pct(max, pl);
+}
+
+function largestAsset(positions: EnquadramentoPosition[], pl: number): number {
+  const max = positions.length ? Math.max(...positions.map((p) => p.market_value)) : 0;
+  return pct(max, pl);
+}
+
+function actualFor(rule: ComplianceRule, positions: EnquadramentoPosition[], pl: number): number {
+  switch (rule.kind) {
+    case "segment_min":
+    case "segment_max":
+      return segmentShare(positions, rule.target ?? "", pl);
+    case "issuer_max":
+      return largestBy(positions, "issuer", pl, rule.target);
+    case "indexador_max":
+      return largestBy(positions, "indexador", pl, rule.target);
+    case "asset_max":
+      return largestAsset(positions, pl);
+  }
+}
+
+/** Avalia todas as regras ativas contra a carteira. tolerância 0,1 pp. */
+export function evaluateRules(
+  rules: ComplianceRule[],
+  positions: EnquadramentoPosition[],
+  pl: number,
+): EnquadramentoCheck[] {
+  return rules
+    .filter((r) => r.active)
+    .map((r) => {
+      const actual = actualFor(r, positions, pl);
+      const ok = r.direction === "max" ? actual <= r.limit_pct + 0.1 : actual >= r.limit_pct - 0.1;
+      return { ...r, actual, ok };
+    });
+}

@@ -1,0 +1,4956 @@
+{
+  "formato": "sistema-asset.controle",
+  "versao": 1,
+  "gerado_em": "2026-11-13T13:06:35.867Z",
+  "classes": [
+    {
+      "fundo_cnpj": "20132453000189",
+      "fundo": "FII BTOWERS",
+      "classe": "BRBTWRCTF004",
+      "data_da_carteira": "2026-09-24",
+      "origem": "memoria",
+      "tipo": "1353",
+      "perfil": "OUTRO",
+      "pl": 102969509.81,
+      "ativos": 102591942.14,
+      "a_receber": 377567.67,
+      "a_pagar": 0,
+      "linhas": 4,
+      "linhas_sem_emissor": {
+        "quantidade": 2,
+        "valor": 101712341.65
+      },
+      "enquadramento": {
+        "compliant": true,
+        "regras": [
+          {
+            "regra": "Concentração máxima por emissor",
+            "tipo": "issuer_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "anbima",
+            "valor": 0.8528,
+            "ok": true
+          },
+          {
+            "regra": "Concentração máxima por ativo",
+            "tipo": "asset_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "interno",
+            "valor": 98.2815,
+            "ok": false
+          }
+        ]
+      },
+      "risco": {
+        "resumo": {
+          "nivel": "medio",
+          "score": 33,
+          "rompimentos": 0
+        },
+        "mercado": {
+          "observacoes": 2336,
+          "vol_aa": 0.0774,
+          "var_hist_95": 0.0015,
+          "var_hist_99": 0.0057,
+          "var_param_95": 0.008,
+          "cvar_95": 0.0053,
+          "var_hist_95_brl": 158943.2522,
+          "pior_dia": 0.0735
+        },
+        "concentracao": {
+          "maior_emissor_pct": 0.8528,
+          "top5_pct": 0.8528,
+          "top10_pct": 0.8528,
+          "hhi_emissor": 1,
+          "emissores_efetivos": 1,
+          "hhi_segmento": 0.9731,
+          "hhi_indexador": 0,
+          "maiores": [
+            {
+              "emissor": "41778415000178",
+              "pct": 0.8528
+            }
+          ]
+        },
+        "liquidez_por_classe_de_ativo": {
+          "d1_pct": 0.499,
+          "d5_pct": 0.499,
+          "d30_pct": 1.3518,
+          "iliquido_pct": 98.2815,
+          "degraus": [
+            {
+              "degrau": "D0",
+              "valor": 1427.01,
+              "pct": 0.0014,
+              "linhas": 1
+            },
+            {
+              "degrau": "D1",
+              "valor": 512341.65,
+              "pct": 0.4976,
+              "linhas": 1
+            },
+            {
+              "degrau": "D5",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D30",
+              "valor": 878173.48,
+              "pct": 0.8528,
+              "linhas": 1
+            },
+            {
+              "degrau": "iliquido",
+              "valor": 101200000,
+              "pct": 98.2815,
+              "linhas": 1
+            }
+          ]
+        },
+        "resgate_stress": {
+          "applicable": false,
+          "settlement_days": 31,
+          "stress_redemption_pct": 20,
+          "redemption_amount": 0,
+          "liquidity_available": 0,
+          "coverage_ratio": 0,
+          "ok": true,
+          "note": "Fundo fechado — sem risco de resgate."
+        },
+        "limites": [
+          {
+            "id": "single_issuer",
+            "rotulo": "Maior emissor",
+            "valor": 0.8528,
+            "limite": 20,
+            "direcao": "max",
+            "ok": true
+          },
+          {
+            "id": "top5",
+            "rotulo": "Top 5 emissores",
+            "valor": 0.8528,
+            "limite": 60,
+            "direcao": "max",
+            "ok": true
+          },
+          {
+            "id": "reg_issuer",
+            "rotulo": "Limite por emissor",
+            "valor": 0.8528,
+            "limite": 20,
+            "direcao": "max",
+            "ok": true
+          }
+        ],
+        "config_aplicada": {
+          "open_ended": false,
+          "cotizacao_days": 30,
+          "liquidacao_days": 1,
+          "stress_redemption_pct": 20,
+          "liquidity_tiers": {},
+          "single_issuer_limit_pct": 20,
+          "top5_limit_pct": 60,
+          "min_credit_pct": 0,
+          "max_issuer_regulatory_pct": 20,
+          "fund_type_limits": []
+        },
+        "config_gravada": false
+      },
+      "pre_trade": {
+        "carrego_pct": 0,
+        "carrego_cobertura_pct": 0,
+        "prazo_medio_anos": 0,
+        "prazo_cobertura_pct": 0,
+        "caixa_pct": 0.0014
+      },
+      "liquidez": {
+        "config_gravada": false,
+        "niveis": [
+          {
+            "nivel": "Imediata (D0)",
+            "horizonte": 0,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem"
+            ],
+            "valor": 513768.66,
+            "pct_pl": 0.499,
+            "linhas": 2
+          },
+          {
+            "nivel": "Curta (D+30)",
+            "horizonte": 30,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "vencimentos"
+            ],
+            "valor": 513768.66,
+            "pct_pl": 0.499,
+            "linhas": 2
+          },
+          {
+            "nivel": "Média (D+90)",
+            "horizonte": 90,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "fundos",
+              "vencimentos"
+            ],
+            "valor": 1391942.14,
+            "pct_pl": 1.3518,
+            "linhas": 3
+          }
+        ],
+        "cobertura": {
+          "applicable": false,
+          "open_ended": false,
+          "redemption_days": 31,
+          "liquidity_available": 1391942.14,
+          "liquidity_pct": 1.3518002975525671,
+          "ok": true,
+          "note": "Fundo fechado — sem resgates. Níveis de liquidez apenas informativos."
+        },
+        "zeragem": {
+          "chaves": [],
+          "valor": 0,
+          "pct": 0
+        },
+        "curva": {
+          "dia_liquidez_total": null,
+          "iliquido_valor": 101200000,
+          "iliquido_pct": 98.6432,
+          "cotas_com_prazo_padrao": 1,
+          "marcos": [
+            {
+              "dia": 0,
+              "caixa_pct": 0.0014
+            },
+            {
+              "dia": 1,
+              "caixa_pct": 0.5008
+            },
+            {
+              "dia": 5,
+              "caixa_pct": 0.5008
+            },
+            {
+              "dia": 30,
+              "caixa_pct": 1.3568
+            },
+            {
+              "dia": 60,
+              "caixa_pct": 1.3568
+            },
+            {
+              "dia": 90,
+              "caixa_pct": 1.3568
+            },
+            {
+              "dia": 180,
+              "caixa_pct": 1.3568
+            },
+            {
+              "dia": 360,
+              "caixa_pct": 1.3568
+            }
+          ]
+        }
+      },
+      "resgates": {
+        "fila": 0,
+        "politica_gravada": false,
+        "caixa_d0": 513768.66000000003,
+        "caixa_origem": "carteira",
+        "politica_pct": 5,
+        "politica_valor": 5148475.4905,
+        "minimo": 513768.66,
+        "limite_caixa": -4634706.8305,
+        "data_ruptura": null
+      },
+      "caixas_de_hoje": {
+        "segmento_caixa_big_numbers": 1427.01,
+        "liquidez_nivel_d0": 513768.66,
+        "risco_degrau_d0": 1427.01,
+        "passivo_caixa_d0": 513768.66,
+        "compromissadas": 512341.65
+      }
+    },
+    {
+      "fundo_cnpj": "22922145000182",
+      "fundo": "HIGH MULTIESTRATÉGIA FIF",
+      "classe": "",
+      "data_da_carteira": "2026-09-23",
+      "origem": "memoria",
+      "tipo": null,
+      "perfil": "OUTRO",
+      "pl": 76934927.18,
+      "ativos": 77022575.86,
+      "a_receber": 0,
+      "a_pagar": 87648.68,
+      "linhas": 4,
+      "linhas_sem_emissor": {
+        "quantidade": 3,
+        "valor": 8848703.53
+      },
+      "enquadramento": {
+        "compliant": true,
+        "regras": [
+          {
+            "regra": "Concentração máxima por emissor",
+            "tipo": "issuer_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "anbima",
+            "valor": 88.6124,
+            "ok": false
+          },
+          {
+            "regra": "Concentração máxima por ativo",
+            "tipo": "asset_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "interno",
+            "valor": 88.6124,
+            "ok": false
+          }
+        ]
+      },
+      "risco": {
+        "resumo": {
+          "nivel": "medio",
+          "score": 48,
+          "rompimentos": 3
+        },
+        "mercado": {
+          "observacoes": 1880,
+          "vol_aa": 0.0286,
+          "var_hist_95": 0.0009,
+          "var_hist_99": 0.0041,
+          "var_param_95": 0.003,
+          "cvar_95": 0.0032,
+          "var_hist_95_brl": 68300.4795,
+          "pior_dia": 0.0249
+        },
+        "concentracao": {
+          "maior_emissor_pct": 88.6124,
+          "top5_pct": 88.6124,
+          "top10_pct": 88.6124,
+          "hhi_emissor": 1,
+          "emissores_efetivos": 1,
+          "hhi_segmento": 1,
+          "hhi_indexador": 0,
+          "maiores": [
+            {
+              "emissor": "41778415000178",
+              "pct": 88.6124
+            }
+          ]
+        },
+        "liquidez_por_classe_de_ativo": {
+          "d1_pct": 0,
+          "d5_pct": 0,
+          "d30_pct": 100.1139,
+          "iliquido_pct": 0,
+          "degraus": [
+            {
+              "degrau": "D0",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D1",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D5",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D30",
+              "valor": 77022575.87,
+              "pct": 100.1139,
+              "linhas": 4
+            },
+            {
+              "degrau": "iliquido",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            }
+          ]
+        },
+        "resgate_stress": {
+          "applicable": false,
+          "settlement_days": 31,
+          "stress_redemption_pct": 20,
+          "redemption_amount": 0,
+          "liquidity_available": 0,
+          "coverage_ratio": 0,
+          "ok": true,
+          "note": "Fundo fechado — sem risco de resgate."
+        },
+        "limites": [
+          {
+            "id": "single_issuer",
+            "rotulo": "Maior emissor",
+            "valor": 88.6124,
+            "limite": 20,
+            "direcao": "max",
+            "ok": false
+          },
+          {
+            "id": "top5",
+            "rotulo": "Top 5 emissores",
+            "valor": 88.6124,
+            "limite": 60,
+            "direcao": "max",
+            "ok": false
+          },
+          {
+            "id": "reg_issuer",
+            "rotulo": "Limite por emissor",
+            "valor": 88.6124,
+            "limite": 20,
+            "direcao": "max",
+            "ok": false
+          }
+        ],
+        "config_aplicada": {
+          "open_ended": false,
+          "cotizacao_days": 30,
+          "liquidacao_days": 1,
+          "stress_redemption_pct": 20,
+          "liquidity_tiers": {},
+          "single_issuer_limit_pct": 20,
+          "top5_limit_pct": 60,
+          "min_credit_pct": 0,
+          "max_issuer_regulatory_pct": 20,
+          "fund_type_limits": []
+        },
+        "config_gravada": false
+      },
+      "pre_trade": {
+        "carrego_pct": 0,
+        "carrego_cobertura_pct": 0,
+        "prazo_medio_anos": 0,
+        "prazo_cobertura_pct": 0,
+        "caixa_pct": 0
+      },
+      "liquidez": {
+        "config_gravada": false,
+        "niveis": [
+          {
+            "nivel": "Imediata (D0)",
+            "horizonte": 0,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem"
+            ],
+            "valor": 0,
+            "pct_pl": 0,
+            "linhas": 0
+          },
+          {
+            "nivel": "Curta (D+30)",
+            "horizonte": 30,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "vencimentos"
+            ],
+            "valor": 0,
+            "pct_pl": 0,
+            "linhas": 0
+          },
+          {
+            "nivel": "Média (D+90)",
+            "horizonte": 90,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "fundos",
+              "vencimentos"
+            ],
+            "valor": 77022575.87,
+            "pct_pl": 100.1139,
+            "linhas": 4
+          }
+        ],
+        "cobertura": {
+          "applicable": false,
+          "open_ended": false,
+          "redemption_days": 31,
+          "liquidity_available": 77022575.87,
+          "liquidity_pct": 100.11392574635826,
+          "ok": true,
+          "note": "Fundo fechado — sem resgates. Níveis de liquidez apenas informativos."
+        },
+        "zeragem": {
+          "chaves": [],
+          "valor": 0,
+          "pct": 0
+        },
+        "curva": {
+          "dia_liquidez_total": 30,
+          "iliquido_valor": 0,
+          "iliquido_pct": 0,
+          "cotas_com_prazo_padrao": 4,
+          "marcos": [
+            {
+              "dia": 0,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 1,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 5,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 30,
+              "caixa_pct": 100
+            },
+            {
+              "dia": 60,
+              "caixa_pct": 100
+            },
+            {
+              "dia": 90,
+              "caixa_pct": 100
+            },
+            {
+              "dia": 180,
+              "caixa_pct": 100
+            },
+            {
+              "dia": 360,
+              "caixa_pct": 100
+            }
+          ]
+        }
+      },
+      "resgates": {
+        "fila": 0,
+        "politica_gravada": false,
+        "caixa_d0": 0,
+        "caixa_origem": "carteira",
+        "politica_pct": 5,
+        "politica_valor": 3846746.359,
+        "minimo": 0,
+        "limite_caixa": -3846746.359,
+        "data_ruptura": null
+      },
+      "caixas_de_hoje": {
+        "segmento_caixa_big_numbers": 0,
+        "liquidez_nivel_d0": 0,
+        "risco_degrau_d0": 0,
+        "passivo_caixa_d0": 0,
+        "compromissadas": 0
+      }
+    },
+    {
+      "fundo_cnpj": "38456508000171",
+      "fundo": "FII HGI ATIV",
+      "classe": "BRHGICCTF009",
+      "data_da_carteira": "2026-07-03",
+      "origem": "memoria",
+      "tipo": "374",
+      "perfil": "FII",
+      "pl": 50172516.98,
+      "ativos": 48334672.03,
+      "a_receber": 1837844.95,
+      "a_pagar": 0,
+      "linhas": 35,
+      "linhas_sem_emissor": {
+        "quantidade": 28,
+        "valor": 13587182.530000001
+      },
+      "enquadramento": {
+        "compliant": true,
+        "regras": [
+          {
+            "regra": "Concentração máxima por emissor",
+            "tipo": "issuer_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "anbima",
+            "valor": 38.7073,
+            "ok": false
+          },
+          {
+            "regra": "Concentração máxima por ativo",
+            "tipo": "asset_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "interno",
+            "valor": 38.7073,
+            "ok": false
+          }
+        ]
+      },
+      "risco": {
+        "resumo": {
+          "nivel": "medio",
+          "score": 63,
+          "rompimentos": 3
+        },
+        "mercado": {
+          "observacoes": 1389,
+          "vol_aa": 0.1157,
+          "var_hist_95": 0.0038,
+          "var_hist_99": 0.0109,
+          "var_param_95": 0.012,
+          "cvar_95": 0.0113,
+          "var_hist_95_brl": 192647.7339,
+          "pior_dia": 0.1458
+        },
+        "concentracao": {
+          "maior_emissor_pct": 38.7073,
+          "top5_pct": 68.8637,
+          "top10_pct": 69.2541,
+          "hhi_emissor": 0.4041,
+          "emissores_efetivos": 2.4746,
+          "hhi_segmento": 0.4871,
+          "hhi_indexador": 0,
+          "maiores": [
+            {
+              "emissor": "41778415000178",
+              "pct": 38.7073
+            },
+            {
+              "emissor": "57620020000182",
+              "pct": 20.0882
+            },
+            {
+              "emissor": "63352779000124",
+              "pct": 4.1402
+            },
+            {
+              "emissor": "10608405000160",
+              "pct": 3.8352
+            },
+            {
+              "emissor": "26609050000164",
+              "pct": 2.0929
+            }
+          ]
+        },
+        "liquidez_por_classe_de_ativo": {
+          "d1_pct": 2.5529,
+          "d5_pct": 4.5175,
+          "d30_pct": 67.4532,
+          "iliquido_pct": 28.8838,
+          "degraus": [
+            {
+              "degrau": "D0",
+              "valor": 942.39,
+              "pct": 0.0019,
+              "linhas": 1
+            },
+            {
+              "degrau": "D1",
+              "valor": 1279912.42,
+              "pct": 2.551,
+              "linhas": 1
+            },
+            {
+              "degrau": "D5",
+              "valor": 985689.24,
+              "pct": 1.9646,
+              "linhas": 1
+            },
+            {
+              "degrau": "D30",
+              "valor": 31576411.96,
+              "pct": 62.9357,
+              "linhas": 3
+            },
+            {
+              "degrau": "iliquido",
+              "valor": 14491715.99,
+              "pct": 28.8838,
+              "linhas": 29
+            }
+          ]
+        },
+        "resgate_stress": {
+          "applicable": false,
+          "settlement_days": 31,
+          "stress_redemption_pct": 20,
+          "redemption_amount": 0,
+          "liquidity_available": 0,
+          "coverage_ratio": 0,
+          "ok": true,
+          "note": "Fundo fechado — sem risco de resgate."
+        },
+        "limites": [
+          {
+            "id": "single_issuer",
+            "rotulo": "Maior emissor",
+            "valor": 38.7073,
+            "limite": 20,
+            "direcao": "max",
+            "ok": false
+          },
+          {
+            "id": "top5",
+            "rotulo": "Top 5 emissores",
+            "valor": 68.8637,
+            "limite": 60,
+            "direcao": "max",
+            "ok": false
+          },
+          {
+            "id": "reg_issuer",
+            "rotulo": "Limite por emissor",
+            "valor": 38.7073,
+            "limite": 20,
+            "direcao": "max",
+            "ok": false
+          }
+        ],
+        "config_aplicada": {
+          "open_ended": false,
+          "cotizacao_days": 30,
+          "liquidacao_days": 1,
+          "stress_redemption_pct": 20,
+          "liquidity_tiers": {},
+          "single_issuer_limit_pct": 20,
+          "top5_limit_pct": 60,
+          "min_credit_pct": 0,
+          "max_issuer_regulatory_pct": 20,
+          "fund_type_limits": []
+        },
+        "config_gravada": false
+      },
+      "pre_trade": {
+        "carrego_pct": 0,
+        "carrego_cobertura_pct": 0,
+        "prazo_medio_anos": 0,
+        "prazo_cobertura_pct": 0,
+        "caixa_pct": 0.0019
+      },
+      "liquidez": {
+        "config_gravada": false,
+        "niveis": [
+          {
+            "nivel": "Imediata (D0)",
+            "horizonte": 0,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem"
+            ],
+            "valor": 1280854.81,
+            "pct_pl": 2.5529,
+            "linhas": 2
+          },
+          {
+            "nivel": "Curta (D+30)",
+            "horizonte": 30,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "vencimentos"
+            ],
+            "valor": 1280854.81,
+            "pct_pl": 2.5529,
+            "linhas": 2
+          },
+          {
+            "nivel": "Média (D+90)",
+            "horizonte": 90,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "fundos",
+              "vencimentos"
+            ],
+            "valor": 32857266.77,
+            "pct_pl": 65.4886,
+            "linhas": 5
+          }
+        ],
+        "cobertura": {
+          "applicable": false,
+          "open_ended": false,
+          "redemption_days": 31,
+          "liquidity_available": 32857266.77,
+          "liquidity_pct": 65.48857571386685,
+          "ok": true,
+          "note": "Fundo fechado — sem resgates. Níveis de liquidez apenas informativos."
+        },
+        "zeragem": {
+          "chaves": [],
+          "valor": 0,
+          "pct": 0
+        },
+        "curva": {
+          "dia_liquidez_total": null,
+          "iliquido_valor": 14491715.99,
+          "iliquido_pct": 29.982,
+          "cotas_com_prazo_padrao": 4,
+          "marcos": [
+            {
+              "dia": 0,
+              "caixa_pct": 0.0019
+            },
+            {
+              "dia": 1,
+              "caixa_pct": 2.65
+            },
+            {
+              "dia": 5,
+              "caixa_pct": 2.65
+            },
+            {
+              "dia": 30,
+              "caixa_pct": 70.018
+            },
+            {
+              "dia": 60,
+              "caixa_pct": 70.018
+            },
+            {
+              "dia": 90,
+              "caixa_pct": 70.018
+            },
+            {
+              "dia": 180,
+              "caixa_pct": 70.018
+            },
+            {
+              "dia": 360,
+              "caixa_pct": 70.018
+            }
+          ]
+        }
+      },
+      "resgates": {
+        "fila": 0,
+        "politica_gravada": false,
+        "caixa_d0": 1280854.8099999998,
+        "caixa_origem": "carteira",
+        "politica_pct": 5,
+        "politica_valor": 2508625.849,
+        "minimo": 1280854.81,
+        "limite_caixa": -1227771.039,
+        "data_ruptura": null
+      },
+      "caixas_de_hoje": {
+        "segmento_caixa_big_numbers": 942.39,
+        "liquidez_nivel_d0": 1280854.81,
+        "risco_degrau_d0": 942.39,
+        "passivo_caixa_d0": 1280854.81,
+        "compromissadas": 1279912.42
+      }
+    },
+    {
+      "fundo_cnpj": "40343867000164",
+      "fundo": "HIGH FUNDO DE INVESTIMENTO AGRO - FIAGRO - IMOBILIÁRIO",
+      "classe": "BRHGAGCTF007",
+      "data_da_carteira": "2026-09-03",
+      "origem": "memoria",
+      "tipo": "374",
+      "perfil": "FII",
+      "pl": 5153080.79,
+      "ativos": 5950150.52,
+      "a_receber": 0,
+      "a_pagar": 797069.73,
+      "linhas": 4,
+      "linhas_sem_emissor": {
+        "quantidade": 2,
+        "valor": 106149.48
+      },
+      "enquadramento": {
+        "compliant": true,
+        "regras": [
+          {
+            "regra": "Concentração máxima por emissor",
+            "tipo": "issuer_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "anbima",
+            "valor": 113.3685,
+            "ok": false
+          },
+          {
+            "regra": "Concentração máxima por ativo",
+            "tipo": "asset_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "interno",
+            "valor": 113.3685,
+            "ok": false
+          }
+        ]
+      },
+      "risco": {
+        "resumo": {
+          "nivel": "medio",
+          "score": 55,
+          "rompimentos": 3
+        },
+        "mercado": {
+          "observacoes": 1092,
+          "vol_aa": 0.0962,
+          "var_hist_95": 0.0075,
+          "var_hist_99": 0.0137,
+          "var_param_95": 0.01,
+          "cvar_95": 0.0139,
+          "var_hist_95_brl": 38431.051,
+          "pior_dia": 0.1131
+        },
+        "concentracao": {
+          "maior_emissor_pct": 113.3685,
+          "top5_pct": 113.3685,
+          "top10_pct": 113.3685,
+          "hhi_emissor": 1,
+          "emissores_efetivos": 1,
+          "hhi_segmento": 0.9641,
+          "hhi_indexador": 0,
+          "maiores": [
+            {
+              "emissor": "41778415000178",
+              "pct": 113.3685
+            }
+          ]
+        },
+        "liquidez_por_classe_de_ativo": {
+          "d1_pct": 1.3266,
+          "d5_pct": 2.0993,
+          "d30_pct": 115.4678,
+          "iliquido_pct": 0,
+          "degraus": [
+            {
+              "degrau": "D0",
+              "valor": 2029.72,
+              "pct": 0.0394,
+              "linhas": 1
+            },
+            {
+              "degrau": "D1",
+              "valor": 66333.48,
+              "pct": 1.2873,
+              "linhas": 1
+            },
+            {
+              "degrau": "D5",
+              "valor": 39816,
+              "pct": 0.7727,
+              "linhas": 1
+            },
+            {
+              "degrau": "D30",
+              "valor": 5841971.32,
+              "pct": 113.3685,
+              "linhas": 1
+            },
+            {
+              "degrau": "iliquido",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            }
+          ]
+        },
+        "resgate_stress": {
+          "applicable": false,
+          "settlement_days": 31,
+          "stress_redemption_pct": 20,
+          "redemption_amount": 0,
+          "liquidity_available": 0,
+          "coverage_ratio": 0,
+          "ok": true,
+          "note": "Fundo fechado — sem risco de resgate."
+        },
+        "limites": [
+          {
+            "id": "single_issuer",
+            "rotulo": "Maior emissor",
+            "valor": 113.3685,
+            "limite": 20,
+            "direcao": "max",
+            "ok": false
+          },
+          {
+            "id": "top5",
+            "rotulo": "Top 5 emissores",
+            "valor": 113.3685,
+            "limite": 60,
+            "direcao": "max",
+            "ok": false
+          },
+          {
+            "id": "reg_issuer",
+            "rotulo": "Limite por emissor",
+            "valor": 113.3685,
+            "limite": 20,
+            "direcao": "max",
+            "ok": false
+          }
+        ],
+        "config_aplicada": {
+          "open_ended": false,
+          "cotizacao_days": 30,
+          "liquidacao_days": 1,
+          "stress_redemption_pct": 20,
+          "liquidity_tiers": {},
+          "single_issuer_limit_pct": 20,
+          "top5_limit_pct": 60,
+          "min_credit_pct": 0,
+          "max_issuer_regulatory_pct": 20,
+          "fund_type_limits": []
+        },
+        "config_gravada": false
+      },
+      "pre_trade": {
+        "carrego_pct": 0,
+        "carrego_cobertura_pct": 0,
+        "prazo_medio_anos": 0,
+        "prazo_cobertura_pct": 0,
+        "caixa_pct": 0.0394
+      },
+      "liquidez": {
+        "config_gravada": false,
+        "niveis": [
+          {
+            "nivel": "Imediata (D0)",
+            "horizonte": 0,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem"
+            ],
+            "valor": 68363.2,
+            "pct_pl": 1.3266,
+            "linhas": 2
+          },
+          {
+            "nivel": "Curta (D+30)",
+            "horizonte": 30,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "vencimentos"
+            ],
+            "valor": 68363.2,
+            "pct_pl": 1.3266,
+            "linhas": 2
+          },
+          {
+            "nivel": "Média (D+90)",
+            "horizonte": 90,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "fundos",
+              "vencimentos"
+            ],
+            "valor": 5910334.52,
+            "pct_pl": 114.6952,
+            "linhas": 3
+          }
+        ],
+        "cobertura": {
+          "applicable": false,
+          "open_ended": false,
+          "redemption_days": 31,
+          "liquidity_available": 5910334.5200000005,
+          "liquidity_pct": 114.69516510335947,
+          "ok": true,
+          "note": "Fundo fechado — sem resgates. Níveis de liquidez apenas informativos."
+        },
+        "zeragem": {
+          "chaves": [],
+          "valor": 0,
+          "pct": 0
+        },
+        "curva": {
+          "dia_liquidez_total": 30,
+          "iliquido_valor": 0,
+          "iliquido_pct": 0,
+          "cotas_com_prazo_padrao": 2,
+          "marcos": [
+            {
+              "dia": 0,
+              "caixa_pct": 0.0341
+            },
+            {
+              "dia": 1,
+              "caixa_pct": 1.1489
+            },
+            {
+              "dia": 5,
+              "caixa_pct": 1.1489
+            },
+            {
+              "dia": 30,
+              "caixa_pct": 100
+            },
+            {
+              "dia": 60,
+              "caixa_pct": 100
+            },
+            {
+              "dia": 90,
+              "caixa_pct": 100
+            },
+            {
+              "dia": 180,
+              "caixa_pct": 100
+            },
+            {
+              "dia": 360,
+              "caixa_pct": 100
+            }
+          ]
+        }
+      },
+      "resgates": {
+        "fila": 0,
+        "politica_gravada": false,
+        "caixa_d0": 68363.2,
+        "caixa_origem": "carteira",
+        "politica_pct": 5,
+        "politica_valor": 257654.0395,
+        "minimo": 68363.2,
+        "limite_caixa": -189290.8395,
+        "data_ruptura": null
+      },
+      "caixas_de_hoje": {
+        "segmento_caixa_big_numbers": 2029.72,
+        "liquidez_nivel_d0": 68363.2,
+        "risco_degrau_d0": 2029.72,
+        "passivo_caixa_d0": 68363.2,
+        "compromissadas": 66333.48
+      }
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "fundo": "FII HIGH",
+      "classe": "BR0E33CTF000",
+      "data_da_carteira": "2025-02-07",
+      "origem": "memoria",
+      "tipo": "1353",
+      "perfil": "FII",
+      "pl": 0,
+      "ativos": 0,
+      "a_receber": 0,
+      "a_pagar": 0,
+      "linhas": 0,
+      "linhas_sem_emissor": {
+        "quantidade": 0,
+        "valor": 0
+      },
+      "enquadramento": {
+        "compliant": true,
+        "regras": [
+          {
+            "regra": "Concentração máxima por emissor",
+            "tipo": "issuer_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "anbima",
+            "valor": 0,
+            "ok": true
+          },
+          {
+            "regra": "Concentração máxima por ativo",
+            "tipo": "asset_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "interno",
+            "valor": 0,
+            "ok": true
+          }
+        ]
+      },
+      "risco": {
+        "resumo": {
+          "nivel": "baixo",
+          "score": 0,
+          "rompimentos": 0
+        },
+        "mercado": {
+          "observacoes": 568,
+          "vol_aa": 0.0014,
+          "var_hist_95": 0,
+          "var_hist_99": 0,
+          "var_param_95": 0.0001,
+          "cvar_95": 0,
+          "var_hist_95_brl": 0,
+          "pior_dia": 0.0012
+        },
+        "concentracao": {
+          "maior_emissor_pct": 0,
+          "top5_pct": 0,
+          "top10_pct": 0,
+          "hhi_emissor": 0,
+          "emissores_efetivos": 0,
+          "hhi_segmento": 0,
+          "hhi_indexador": 0,
+          "maiores": []
+        },
+        "liquidez_por_classe_de_ativo": {
+          "d1_pct": 0,
+          "d5_pct": 0,
+          "d30_pct": 0,
+          "iliquido_pct": 0,
+          "degraus": [
+            {
+              "degrau": "D0",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D1",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D5",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D30",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "iliquido",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            }
+          ]
+        },
+        "resgate_stress": {
+          "applicable": false,
+          "settlement_days": 31,
+          "stress_redemption_pct": 20,
+          "redemption_amount": 0,
+          "liquidity_available": 0,
+          "coverage_ratio": 0,
+          "ok": true,
+          "note": "Fundo fechado — sem risco de resgate."
+        },
+        "limites": [
+          {
+            "id": "single_issuer",
+            "rotulo": "Maior emissor",
+            "valor": 0,
+            "limite": 20,
+            "direcao": "max",
+            "ok": true
+          },
+          {
+            "id": "top5",
+            "rotulo": "Top 5 emissores",
+            "valor": 0,
+            "limite": 60,
+            "direcao": "max",
+            "ok": true
+          },
+          {
+            "id": "reg_issuer",
+            "rotulo": "Limite por emissor",
+            "valor": 0,
+            "limite": 20,
+            "direcao": "max",
+            "ok": true
+          }
+        ],
+        "config_aplicada": {
+          "open_ended": false,
+          "cotizacao_days": 30,
+          "liquidacao_days": 1,
+          "stress_redemption_pct": 20,
+          "liquidity_tiers": {},
+          "single_issuer_limit_pct": 20,
+          "top5_limit_pct": 60,
+          "min_credit_pct": 0,
+          "max_issuer_regulatory_pct": 20,
+          "fund_type_limits": []
+        },
+        "config_gravada": false
+      },
+      "pre_trade": {
+        "carrego_pct": 0,
+        "carrego_cobertura_pct": 0,
+        "prazo_medio_anos": 0,
+        "prazo_cobertura_pct": 0,
+        "caixa_pct": 0
+      },
+      "liquidez": {
+        "config_gravada": false,
+        "niveis": [
+          {
+            "nivel": "Imediata (D0)",
+            "horizonte": 0,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem"
+            ],
+            "valor": 0,
+            "pct_pl": 0,
+            "linhas": 0
+          },
+          {
+            "nivel": "Curta (D+30)",
+            "horizonte": 30,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "vencimentos"
+            ],
+            "valor": 0,
+            "pct_pl": 0,
+            "linhas": 0
+          },
+          {
+            "nivel": "Média (D+90)",
+            "horizonte": 90,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "fundos",
+              "vencimentos"
+            ],
+            "valor": 0,
+            "pct_pl": 0,
+            "linhas": 0
+          }
+        ],
+        "cobertura": {
+          "applicable": false,
+          "open_ended": false,
+          "redemption_days": 31,
+          "liquidity_available": 0,
+          "liquidity_pct": 0,
+          "ok": true,
+          "note": "Fundo fechado — sem resgates. Níveis de liquidez apenas informativos."
+        },
+        "zeragem": {
+          "chaves": [],
+          "valor": 0,
+          "pct": 0
+        },
+        "curva": {
+          "dia_liquidez_total": 0,
+          "iliquido_valor": 0,
+          "iliquido_pct": 0,
+          "cotas_com_prazo_padrao": 0,
+          "marcos": [
+            {
+              "dia": 0,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 1,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 5,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 30,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 60,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 90,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 180,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 360,
+              "caixa_pct": 0
+            }
+          ]
+        }
+      },
+      "resgates": {
+        "fila": 0,
+        "politica_gravada": false,
+        "caixa_d0": 0,
+        "caixa_origem": "carteira",
+        "politica_pct": 5,
+        "politica_valor": 0,
+        "minimo": 0,
+        "limite_caixa": 0,
+        "data_ruptura": null
+      },
+      "caixas_de_hoje": {
+        "segmento_caixa_big_numbers": 0,
+        "liquidez_nivel_d0": 0,
+        "risco_degrau_d0": 0,
+        "passivo_caixa_d0": 0,
+        "compromissadas": 0
+      }
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "fundo": "FII HIGH",
+      "classe": "BR0E33CTF018",
+      "data_da_carteira": "2026-09-23",
+      "origem": "memoria",
+      "tipo": "1353",
+      "perfil": "FII",
+      "pl": 36947116.37,
+      "ativos": 155080493.84,
+      "a_receber": 0,
+      "a_pagar": 118133377.47,
+      "linhas": 3,
+      "linhas_sem_emissor": {
+        "quantidade": 2,
+        "valor": 155064935.82
+      },
+      "enquadramento": {
+        "compliant": true,
+        "regras": [
+          {
+            "regra": "Concentração máxima por emissor",
+            "tipo": "issuer_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "anbima",
+            "valor": 0,
+            "ok": true
+          },
+          {
+            "regra": "Concentração máxima por ativo",
+            "tipo": "asset_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "interno",
+            "valor": 419.6403,
+            "ok": false
+          }
+        ]
+      },
+      "risco": {
+        "resumo": {
+          "nivel": "baixo",
+          "score": 25,
+          "rompimentos": 0
+        },
+        "mercado": {
+          "observacoes": 975,
+          "vol_aa": 35.4804,
+          "var_hist_95": 0.0154,
+          "var_hist_99": 0.0288,
+          "var_param_95": 3.6767,
+          "cvar_95": 0.0918,
+          "var_hist_95_brl": 567542.6594,
+          "pior_dia": 0.9739
+        },
+        "concentracao": {
+          "maior_emissor_pct": 0,
+          "top5_pct": 0,
+          "top10_pct": 0,
+          "hhi_emissor": 0,
+          "emissores_efetivos": 0,
+          "hhi_segmento": 0.9995,
+          "hhi_indexador": 0,
+          "maiores": []
+        },
+        "liquidez_por_classe_de_ativo": {
+          "d1_pct": 0.096,
+          "d5_pct": 419.7364,
+          "d30_pct": 419.7364,
+          "iliquido_pct": 0,
+          "degraus": [
+            {
+              "degrau": "D0",
+              "valor": 15558.02,
+              "pct": 0.0421,
+              "linhas": 1
+            },
+            {
+              "degrau": "D1",
+              "valor": 19928.92,
+              "pct": 0.0539,
+              "linhas": 1
+            },
+            {
+              "degrau": "D5",
+              "valor": 155045006.9,
+              "pct": 419.6403,
+              "linhas": 1
+            },
+            {
+              "degrau": "D30",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "iliquido",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            }
+          ]
+        },
+        "resgate_stress": {
+          "applicable": false,
+          "settlement_days": 31,
+          "stress_redemption_pct": 20,
+          "redemption_amount": 0,
+          "liquidity_available": 0,
+          "coverage_ratio": 0,
+          "ok": true,
+          "note": "Fundo fechado — sem risco de resgate."
+        },
+        "limites": [
+          {
+            "id": "single_issuer",
+            "rotulo": "Maior emissor",
+            "valor": 0,
+            "limite": 20,
+            "direcao": "max",
+            "ok": true
+          },
+          {
+            "id": "top5",
+            "rotulo": "Top 5 emissores",
+            "valor": 0,
+            "limite": 60,
+            "direcao": "max",
+            "ok": true
+          },
+          {
+            "id": "reg_issuer",
+            "rotulo": "Limite por emissor",
+            "valor": 0,
+            "limite": 20,
+            "direcao": "max",
+            "ok": true
+          }
+        ],
+        "config_aplicada": {
+          "open_ended": false,
+          "cotizacao_days": 30,
+          "liquidacao_days": 1,
+          "stress_redemption_pct": 20,
+          "liquidity_tiers": {},
+          "single_issuer_limit_pct": 20,
+          "top5_limit_pct": 60,
+          "min_credit_pct": 0,
+          "max_issuer_regulatory_pct": 20,
+          "fund_type_limits": []
+        },
+        "config_gravada": false
+      },
+      "pre_trade": {
+        "carrego_pct": 0,
+        "carrego_cobertura_pct": 0,
+        "prazo_medio_anos": 0,
+        "prazo_cobertura_pct": 0,
+        "caixa_pct": 0.0421
+      },
+      "liquidez": {
+        "config_gravada": false,
+        "niveis": [
+          {
+            "nivel": "Imediata (D0)",
+            "horizonte": 0,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem"
+            ],
+            "valor": 35486.94,
+            "pct_pl": 0.096,
+            "linhas": 2
+          },
+          {
+            "nivel": "Curta (D+30)",
+            "horizonte": 30,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "vencimentos"
+            ],
+            "valor": 35486.94,
+            "pct_pl": 0.096,
+            "linhas": 2
+          },
+          {
+            "nivel": "Média (D+90)",
+            "horizonte": 90,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "fundos",
+              "vencimentos"
+            ],
+            "valor": 35486.94,
+            "pct_pl": 0.096,
+            "linhas": 2
+          }
+        ],
+        "cobertura": {
+          "applicable": false,
+          "open_ended": false,
+          "redemption_days": 31,
+          "liquidity_available": 35486.94,
+          "liquidity_pct": 0.09604792873311863,
+          "ok": true,
+          "note": "Fundo fechado — sem resgates. Níveis de liquidez apenas informativos."
+        },
+        "zeragem": {
+          "chaves": [],
+          "valor": 0,
+          "pct": 0
+        },
+        "curva": {
+          "dia_liquidez_total": 2,
+          "iliquido_valor": 0,
+          "iliquido_pct": 0,
+          "cotas_com_prazo_padrao": 0,
+          "marcos": [
+            {
+              "dia": 0,
+              "caixa_pct": 0.01
+            },
+            {
+              "dia": 1,
+              "caixa_pct": 0.0229
+            },
+            {
+              "dia": 5,
+              "caixa_pct": 100
+            },
+            {
+              "dia": 30,
+              "caixa_pct": 100
+            },
+            {
+              "dia": 60,
+              "caixa_pct": 100
+            },
+            {
+              "dia": 90,
+              "caixa_pct": 100
+            },
+            {
+              "dia": 180,
+              "caixa_pct": 100
+            },
+            {
+              "dia": 360,
+              "caixa_pct": 100
+            }
+          ]
+        }
+      },
+      "resgates": {
+        "fila": 0,
+        "politica_gravada": false,
+        "caixa_d0": 35486.94,
+        "caixa_origem": "carteira",
+        "politica_pct": 5,
+        "politica_valor": 1847355.8185,
+        "minimo": 35486.94,
+        "limite_caixa": -1811868.8785,
+        "data_ruptura": null
+      },
+      "caixas_de_hoje": {
+        "segmento_caixa_big_numbers": 15558.02,
+        "liquidez_nivel_d0": 35486.94,
+        "risco_degrau_d0": 15558.02,
+        "passivo_caixa_d0": 35486.94,
+        "compromissadas": 19928.92
+      }
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "fundo": "FII HIGH",
+      "classe": "BR0E33CTF026",
+      "data_da_carteira": "2025-02-07",
+      "origem": "memoria",
+      "tipo": "1353",
+      "perfil": "FII",
+      "pl": 0,
+      "ativos": 0,
+      "a_receber": 0,
+      "a_pagar": 0,
+      "linhas": 0,
+      "linhas_sem_emissor": {
+        "quantidade": 0,
+        "valor": 0
+      },
+      "enquadramento": {
+        "compliant": true,
+        "regras": [
+          {
+            "regra": "Concentração máxima por emissor",
+            "tipo": "issuer_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "anbima",
+            "valor": 0,
+            "ok": true
+          },
+          {
+            "regra": "Concentração máxima por ativo",
+            "tipo": "asset_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "interno",
+            "valor": 0,
+            "ok": true
+          }
+        ]
+      },
+      "risco": {
+        "resumo": {
+          "nivel": "baixo",
+          "score": 3,
+          "rompimentos": 0
+        },
+        "mercado": {
+          "observacoes": 406,
+          "vol_aa": 0.026,
+          "var_hist_95": 0,
+          "var_hist_99": 0.0021,
+          "var_param_95": 0.0027,
+          "cvar_95": 0.0011,
+          "var_hist_95_brl": 0,
+          "pior_dia": 0.0065
+        },
+        "concentracao": {
+          "maior_emissor_pct": 0,
+          "top5_pct": 0,
+          "top10_pct": 0,
+          "hhi_emissor": 0,
+          "emissores_efetivos": 0,
+          "hhi_segmento": 0,
+          "hhi_indexador": 0,
+          "maiores": []
+        },
+        "liquidez_por_classe_de_ativo": {
+          "d1_pct": 0,
+          "d5_pct": 0,
+          "d30_pct": 0,
+          "iliquido_pct": 0,
+          "degraus": [
+            {
+              "degrau": "D0",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D1",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D5",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D30",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "iliquido",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            }
+          ]
+        },
+        "resgate_stress": {
+          "applicable": false,
+          "settlement_days": 31,
+          "stress_redemption_pct": 20,
+          "redemption_amount": 0,
+          "liquidity_available": 0,
+          "coverage_ratio": 0,
+          "ok": true,
+          "note": "Fundo fechado — sem risco de resgate."
+        },
+        "limites": [
+          {
+            "id": "single_issuer",
+            "rotulo": "Maior emissor",
+            "valor": 0,
+            "limite": 20,
+            "direcao": "max",
+            "ok": true
+          },
+          {
+            "id": "top5",
+            "rotulo": "Top 5 emissores",
+            "valor": 0,
+            "limite": 60,
+            "direcao": "max",
+            "ok": true
+          },
+          {
+            "id": "reg_issuer",
+            "rotulo": "Limite por emissor",
+            "valor": 0,
+            "limite": 20,
+            "direcao": "max",
+            "ok": true
+          }
+        ],
+        "config_aplicada": {
+          "open_ended": false,
+          "cotizacao_days": 30,
+          "liquidacao_days": 1,
+          "stress_redemption_pct": 20,
+          "liquidity_tiers": {},
+          "single_issuer_limit_pct": 20,
+          "top5_limit_pct": 60,
+          "min_credit_pct": 0,
+          "max_issuer_regulatory_pct": 20,
+          "fund_type_limits": []
+        },
+        "config_gravada": false
+      },
+      "pre_trade": {
+        "carrego_pct": 0,
+        "carrego_cobertura_pct": 0,
+        "prazo_medio_anos": 0,
+        "prazo_cobertura_pct": 0,
+        "caixa_pct": 0
+      },
+      "liquidez": {
+        "config_gravada": false,
+        "niveis": [
+          {
+            "nivel": "Imediata (D0)",
+            "horizonte": 0,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem"
+            ],
+            "valor": 0,
+            "pct_pl": 0,
+            "linhas": 0
+          },
+          {
+            "nivel": "Curta (D+30)",
+            "horizonte": 30,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "vencimentos"
+            ],
+            "valor": 0,
+            "pct_pl": 0,
+            "linhas": 0
+          },
+          {
+            "nivel": "Média (D+90)",
+            "horizonte": 90,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "fundos",
+              "vencimentos"
+            ],
+            "valor": 0,
+            "pct_pl": 0,
+            "linhas": 0
+          }
+        ],
+        "cobertura": {
+          "applicable": false,
+          "open_ended": false,
+          "redemption_days": 31,
+          "liquidity_available": 0,
+          "liquidity_pct": 0,
+          "ok": true,
+          "note": "Fundo fechado — sem resgates. Níveis de liquidez apenas informativos."
+        },
+        "zeragem": {
+          "chaves": [],
+          "valor": 0,
+          "pct": 0
+        },
+        "curva": {
+          "dia_liquidez_total": 0,
+          "iliquido_valor": 0,
+          "iliquido_pct": 0,
+          "cotas_com_prazo_padrao": 0,
+          "marcos": [
+            {
+              "dia": 0,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 1,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 5,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 30,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 60,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 90,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 180,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 360,
+              "caixa_pct": 0
+            }
+          ]
+        }
+      },
+      "resgates": {
+        "fila": 0,
+        "politica_gravada": false,
+        "caixa_d0": 0,
+        "caixa_origem": "carteira",
+        "politica_pct": 5,
+        "politica_valor": 0,
+        "minimo": 0,
+        "limite_caixa": 0,
+        "data_ruptura": null
+      },
+      "caixas_de_hoje": {
+        "segmento_caixa_big_numbers": 0,
+        "liquidez_nivel_d0": 0,
+        "risco_degrau_d0": 0,
+        "passivo_caixa_d0": 0,
+        "compromissadas": 0
+      }
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "fundo": "FII HIGH",
+      "classe": "BR0E33CTF034",
+      "data_da_carteira": "2025-02-07",
+      "origem": "memoria",
+      "tipo": "1353",
+      "perfil": "FII",
+      "pl": 0,
+      "ativos": 0,
+      "a_receber": 0,
+      "a_pagar": 0,
+      "linhas": 0,
+      "linhas_sem_emissor": {
+        "quantidade": 0,
+        "valor": 0
+      },
+      "enquadramento": {
+        "compliant": true,
+        "regras": [
+          {
+            "regra": "Concentração máxima por emissor",
+            "tipo": "issuer_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "anbima",
+            "valor": 0,
+            "ok": true
+          },
+          {
+            "regra": "Concentração máxima por ativo",
+            "tipo": "asset_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "interno",
+            "valor": 0,
+            "ok": true
+          }
+        ]
+      },
+      "risco": {
+        "resumo": {
+          "nivel": "baixo",
+          "score": 0,
+          "rompimentos": 0
+        },
+        "mercado": {
+          "observacoes": 294,
+          "vol_aa": 0.0017,
+          "var_hist_95": 0,
+          "var_hist_99": 0,
+          "var_param_95": 0.0002,
+          "cvar_95": 0,
+          "var_hist_95_brl": 0,
+          "pior_dia": 0
+        },
+        "concentracao": {
+          "maior_emissor_pct": 0,
+          "top5_pct": 0,
+          "top10_pct": 0,
+          "hhi_emissor": 0,
+          "emissores_efetivos": 0,
+          "hhi_segmento": 0,
+          "hhi_indexador": 0,
+          "maiores": []
+        },
+        "liquidez_por_classe_de_ativo": {
+          "d1_pct": 0,
+          "d5_pct": 0,
+          "d30_pct": 0,
+          "iliquido_pct": 0,
+          "degraus": [
+            {
+              "degrau": "D0",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D1",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D5",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D30",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "iliquido",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            }
+          ]
+        },
+        "resgate_stress": {
+          "applicable": false,
+          "settlement_days": 31,
+          "stress_redemption_pct": 20,
+          "redemption_amount": 0,
+          "liquidity_available": 0,
+          "coverage_ratio": 0,
+          "ok": true,
+          "note": "Fundo fechado — sem risco de resgate."
+        },
+        "limites": [
+          {
+            "id": "single_issuer",
+            "rotulo": "Maior emissor",
+            "valor": 0,
+            "limite": 20,
+            "direcao": "max",
+            "ok": true
+          },
+          {
+            "id": "top5",
+            "rotulo": "Top 5 emissores",
+            "valor": 0,
+            "limite": 60,
+            "direcao": "max",
+            "ok": true
+          },
+          {
+            "id": "reg_issuer",
+            "rotulo": "Limite por emissor",
+            "valor": 0,
+            "limite": 20,
+            "direcao": "max",
+            "ok": true
+          }
+        ],
+        "config_aplicada": {
+          "open_ended": false,
+          "cotizacao_days": 30,
+          "liquidacao_days": 1,
+          "stress_redemption_pct": 20,
+          "liquidity_tiers": {},
+          "single_issuer_limit_pct": 20,
+          "top5_limit_pct": 60,
+          "min_credit_pct": 0,
+          "max_issuer_regulatory_pct": 20,
+          "fund_type_limits": []
+        },
+        "config_gravada": false
+      },
+      "pre_trade": {
+        "carrego_pct": 0,
+        "carrego_cobertura_pct": 0,
+        "prazo_medio_anos": 0,
+        "prazo_cobertura_pct": 0,
+        "caixa_pct": 0
+      },
+      "liquidez": {
+        "config_gravada": false,
+        "niveis": [
+          {
+            "nivel": "Imediata (D0)",
+            "horizonte": 0,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem"
+            ],
+            "valor": 0,
+            "pct_pl": 0,
+            "linhas": 0
+          },
+          {
+            "nivel": "Curta (D+30)",
+            "horizonte": 30,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "vencimentos"
+            ],
+            "valor": 0,
+            "pct_pl": 0,
+            "linhas": 0
+          },
+          {
+            "nivel": "Média (D+90)",
+            "horizonte": 90,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "fundos",
+              "vencimentos"
+            ],
+            "valor": 0,
+            "pct_pl": 0,
+            "linhas": 0
+          }
+        ],
+        "cobertura": {
+          "applicable": false,
+          "open_ended": false,
+          "redemption_days": 31,
+          "liquidity_available": 0,
+          "liquidity_pct": 0,
+          "ok": true,
+          "note": "Fundo fechado — sem resgates. Níveis de liquidez apenas informativos."
+        },
+        "zeragem": {
+          "chaves": [],
+          "valor": 0,
+          "pct": 0
+        },
+        "curva": {
+          "dia_liquidez_total": 0,
+          "iliquido_valor": 0,
+          "iliquido_pct": 0,
+          "cotas_com_prazo_padrao": 0,
+          "marcos": [
+            {
+              "dia": 0,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 1,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 5,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 30,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 60,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 90,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 180,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 360,
+              "caixa_pct": 0
+            }
+          ]
+        }
+      },
+      "resgates": {
+        "fila": 0,
+        "politica_gravada": false,
+        "caixa_d0": 0,
+        "caixa_origem": "carteira",
+        "politica_pct": 5,
+        "politica_valor": 0,
+        "minimo": 0,
+        "limite_caixa": 0,
+        "data_ruptura": null
+      },
+      "caixas_de_hoje": {
+        "segmento_caixa_big_numbers": 0,
+        "liquidez_nivel_d0": 0,
+        "risco_degrau_d0": 0,
+        "passivo_caixa_d0": 0,
+        "compromissadas": 0
+      }
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "fundo": "FII HIGH",
+      "classe": "BR0E33CTF042",
+      "data_da_carteira": "2025-02-07",
+      "origem": "memoria",
+      "tipo": "1353",
+      "perfil": "FII",
+      "pl": 0,
+      "ativos": 0,
+      "a_receber": 0,
+      "a_pagar": 0,
+      "linhas": 0,
+      "linhas_sem_emissor": {
+        "quantidade": 0,
+        "valor": 0
+      },
+      "enquadramento": {
+        "compliant": true,
+        "regras": [
+          {
+            "regra": "Concentração máxima por emissor",
+            "tipo": "issuer_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "anbima",
+            "valor": 0,
+            "ok": true
+          },
+          {
+            "regra": "Concentração máxima por ativo",
+            "tipo": "asset_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "interno",
+            "valor": 0,
+            "ok": true
+          }
+        ]
+      },
+      "risco": {
+        "resumo": {
+          "nivel": "baixo",
+          "score": 0,
+          "rompimentos": 0
+        },
+        "mercado": {
+          "observacoes": 173,
+          "vol_aa": 0.0009,
+          "var_hist_95": 0,
+          "var_hist_99": 0,
+          "var_param_95": 0.0001,
+          "cvar_95": 0,
+          "var_hist_95_brl": 0,
+          "pior_dia": 0
+        },
+        "concentracao": {
+          "maior_emissor_pct": 0,
+          "top5_pct": 0,
+          "top10_pct": 0,
+          "hhi_emissor": 0,
+          "emissores_efetivos": 0,
+          "hhi_segmento": 0,
+          "hhi_indexador": 0,
+          "maiores": []
+        },
+        "liquidez_por_classe_de_ativo": {
+          "d1_pct": 0,
+          "d5_pct": 0,
+          "d30_pct": 0,
+          "iliquido_pct": 0,
+          "degraus": [
+            {
+              "degrau": "D0",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D1",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D5",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D30",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "iliquido",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            }
+          ]
+        },
+        "resgate_stress": {
+          "applicable": false,
+          "settlement_days": 31,
+          "stress_redemption_pct": 20,
+          "redemption_amount": 0,
+          "liquidity_available": 0,
+          "coverage_ratio": 0,
+          "ok": true,
+          "note": "Fundo fechado — sem risco de resgate."
+        },
+        "limites": [
+          {
+            "id": "single_issuer",
+            "rotulo": "Maior emissor",
+            "valor": 0,
+            "limite": 20,
+            "direcao": "max",
+            "ok": true
+          },
+          {
+            "id": "top5",
+            "rotulo": "Top 5 emissores",
+            "valor": 0,
+            "limite": 60,
+            "direcao": "max",
+            "ok": true
+          },
+          {
+            "id": "reg_issuer",
+            "rotulo": "Limite por emissor",
+            "valor": 0,
+            "limite": 20,
+            "direcao": "max",
+            "ok": true
+          }
+        ],
+        "config_aplicada": {
+          "open_ended": false,
+          "cotizacao_days": 30,
+          "liquidacao_days": 1,
+          "stress_redemption_pct": 20,
+          "liquidity_tiers": {},
+          "single_issuer_limit_pct": 20,
+          "top5_limit_pct": 60,
+          "min_credit_pct": 0,
+          "max_issuer_regulatory_pct": 20,
+          "fund_type_limits": []
+        },
+        "config_gravada": false
+      },
+      "pre_trade": {
+        "carrego_pct": 0,
+        "carrego_cobertura_pct": 0,
+        "prazo_medio_anos": 0,
+        "prazo_cobertura_pct": 0,
+        "caixa_pct": 0
+      },
+      "liquidez": {
+        "config_gravada": false,
+        "niveis": [
+          {
+            "nivel": "Imediata (D0)",
+            "horizonte": 0,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem"
+            ],
+            "valor": 0,
+            "pct_pl": 0,
+            "linhas": 0
+          },
+          {
+            "nivel": "Curta (D+30)",
+            "horizonte": 30,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "vencimentos"
+            ],
+            "valor": 0,
+            "pct_pl": 0,
+            "linhas": 0
+          },
+          {
+            "nivel": "Média (D+90)",
+            "horizonte": 90,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "fundos",
+              "vencimentos"
+            ],
+            "valor": 0,
+            "pct_pl": 0,
+            "linhas": 0
+          }
+        ],
+        "cobertura": {
+          "applicable": false,
+          "open_ended": false,
+          "redemption_days": 31,
+          "liquidity_available": 0,
+          "liquidity_pct": 0,
+          "ok": true,
+          "note": "Fundo fechado — sem resgates. Níveis de liquidez apenas informativos."
+        },
+        "zeragem": {
+          "chaves": [],
+          "valor": 0,
+          "pct": 0
+        },
+        "curva": {
+          "dia_liquidez_total": 0,
+          "iliquido_valor": 0,
+          "iliquido_pct": 0,
+          "cotas_com_prazo_padrao": 0,
+          "marcos": [
+            {
+              "dia": 0,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 1,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 5,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 30,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 60,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 90,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 180,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 360,
+              "caixa_pct": 0
+            }
+          ]
+        }
+      },
+      "resgates": {
+        "fila": 0,
+        "politica_gravada": false,
+        "caixa_d0": 0,
+        "caixa_origem": "carteira",
+        "politica_pct": 5,
+        "politica_valor": 0,
+        "minimo": 0,
+        "limite_caixa": 0,
+        "data_ruptura": null
+      },
+      "caixas_de_hoje": {
+        "segmento_caixa_big_numbers": 0,
+        "liquidez_nivel_d0": 0,
+        "risco_degrau_d0": 0,
+        "passivo_caixa_d0": 0,
+        "compromissadas": 0
+      }
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "fundo": "FII HIGH",
+      "classe": "BR0E33CTF067",
+      "data_da_carteira": "2026-09-23",
+      "origem": "memoria",
+      "tipo": "1353",
+      "perfil": "FII",
+      "pl": 40670843.55,
+      "ativos": 0,
+      "a_receber": 40670843.55,
+      "a_pagar": 0,
+      "linhas": 0,
+      "linhas_sem_emissor": {
+        "quantidade": 0,
+        "valor": 0
+      },
+      "enquadramento": {
+        "compliant": true,
+        "regras": [
+          {
+            "regra": "Concentração máxima por emissor",
+            "tipo": "issuer_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "anbima",
+            "valor": 0,
+            "ok": true
+          },
+          {
+            "regra": "Concentração máxima por ativo",
+            "tipo": "asset_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "interno",
+            "valor": 0,
+            "ok": true
+          }
+        ]
+      },
+      "risco": {
+        "resumo": {
+          "nivel": "baixo",
+          "score": 1,
+          "rompimentos": 0
+        },
+        "mercado": {
+          "observacoes": 407,
+          "vol_aa": 0.0121,
+          "var_hist_95": 0,
+          "var_hist_99": 0,
+          "var_param_95": 0.0013,
+          "cvar_95": 0.0002,
+          "var_hist_95_brl": 0,
+          "pior_dia": 0.0082
+        },
+        "concentracao": {
+          "maior_emissor_pct": 0,
+          "top5_pct": 0,
+          "top10_pct": 0,
+          "hhi_emissor": 0,
+          "emissores_efetivos": 0,
+          "hhi_segmento": 0,
+          "hhi_indexador": 0,
+          "maiores": []
+        },
+        "liquidez_por_classe_de_ativo": {
+          "d1_pct": 0,
+          "d5_pct": 0,
+          "d30_pct": 0,
+          "iliquido_pct": 0,
+          "degraus": [
+            {
+              "degrau": "D0",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D1",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D5",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D30",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "iliquido",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            }
+          ]
+        },
+        "resgate_stress": {
+          "applicable": false,
+          "settlement_days": 31,
+          "stress_redemption_pct": 20,
+          "redemption_amount": 0,
+          "liquidity_available": 0,
+          "coverage_ratio": 0,
+          "ok": true,
+          "note": "Fundo fechado — sem risco de resgate."
+        },
+        "limites": [
+          {
+            "id": "single_issuer",
+            "rotulo": "Maior emissor",
+            "valor": 0,
+            "limite": 20,
+            "direcao": "max",
+            "ok": true
+          },
+          {
+            "id": "top5",
+            "rotulo": "Top 5 emissores",
+            "valor": 0,
+            "limite": 60,
+            "direcao": "max",
+            "ok": true
+          },
+          {
+            "id": "reg_issuer",
+            "rotulo": "Limite por emissor",
+            "valor": 0,
+            "limite": 20,
+            "direcao": "max",
+            "ok": true
+          }
+        ],
+        "config_aplicada": {
+          "open_ended": false,
+          "cotizacao_days": 30,
+          "liquidacao_days": 1,
+          "stress_redemption_pct": 20,
+          "liquidity_tiers": {},
+          "single_issuer_limit_pct": 20,
+          "top5_limit_pct": 60,
+          "min_credit_pct": 0,
+          "max_issuer_regulatory_pct": 20,
+          "fund_type_limits": []
+        },
+        "config_gravada": false
+      },
+      "pre_trade": {
+        "carrego_pct": 0,
+        "carrego_cobertura_pct": 0,
+        "prazo_medio_anos": 0,
+        "prazo_cobertura_pct": 0,
+        "caixa_pct": 0
+      },
+      "liquidez": {
+        "config_gravada": false,
+        "niveis": [
+          {
+            "nivel": "Imediata (D0)",
+            "horizonte": 0,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem"
+            ],
+            "valor": 0,
+            "pct_pl": 0,
+            "linhas": 0
+          },
+          {
+            "nivel": "Curta (D+30)",
+            "horizonte": 30,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "vencimentos"
+            ],
+            "valor": 0,
+            "pct_pl": 0,
+            "linhas": 0
+          },
+          {
+            "nivel": "Média (D+90)",
+            "horizonte": 90,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "fundos",
+              "vencimentos"
+            ],
+            "valor": 0,
+            "pct_pl": 0,
+            "linhas": 0
+          }
+        ],
+        "cobertura": {
+          "applicable": false,
+          "open_ended": false,
+          "redemption_days": 31,
+          "liquidity_available": 0,
+          "liquidity_pct": 0,
+          "ok": true,
+          "note": "Fundo fechado — sem resgates. Níveis de liquidez apenas informativos."
+        },
+        "zeragem": {
+          "chaves": [],
+          "valor": 0,
+          "pct": 0
+        },
+        "curva": {
+          "dia_liquidez_total": 0,
+          "iliquido_valor": 0,
+          "iliquido_pct": 0,
+          "cotas_com_prazo_padrao": 0,
+          "marcos": [
+            {
+              "dia": 0,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 1,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 5,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 30,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 60,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 90,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 180,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 360,
+              "caixa_pct": 0
+            }
+          ]
+        }
+      },
+      "resgates": {
+        "fila": 0,
+        "politica_gravada": false,
+        "caixa_d0": 0,
+        "caixa_origem": "carteira",
+        "politica_pct": 5,
+        "politica_valor": 2033542.1775,
+        "minimo": 0,
+        "limite_caixa": -2033542.1775,
+        "data_ruptura": null
+      },
+      "caixas_de_hoje": {
+        "segmento_caixa_big_numbers": 0,
+        "liquidez_nivel_d0": 0,
+        "risco_degrau_d0": 0,
+        "passivo_caixa_d0": 0,
+        "compromissadas": 0
+      }
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "fundo": "FII HIGH",
+      "classe": "MEMORIA-SENIOR-V",
+      "data_da_carteira": "2026-09-23",
+      "origem": "memoria",
+      "tipo": "1353",
+      "perfil": "FII",
+      "pl": 77186011.54,
+      "ativos": 0,
+      "a_receber": 77186011.54,
+      "a_pagar": 0,
+      "linhas": 0,
+      "linhas_sem_emissor": {
+        "quantidade": 0,
+        "valor": 0
+      },
+      "enquadramento": {
+        "compliant": true,
+        "regras": [
+          {
+            "regra": "Concentração máxima por emissor",
+            "tipo": "issuer_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "anbima",
+            "valor": 0,
+            "ok": true
+          },
+          {
+            "regra": "Concentração máxima por ativo",
+            "tipo": "asset_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "interno",
+            "valor": 0,
+            "ok": true
+          }
+        ]
+      },
+      "risco": {
+        "resumo": {
+          "nivel": "baixo",
+          "score": 0,
+          "rompimentos": 0
+        },
+        "mercado": {
+          "observacoes": 52,
+          "vol_aa": 0.0001,
+          "var_hist_95": 0,
+          "var_hist_99": 0,
+          "var_param_95": 0,
+          "cvar_95": 0,
+          "var_hist_95_brl": 0,
+          "pior_dia": 0
+        },
+        "concentracao": {
+          "maior_emissor_pct": 0,
+          "top5_pct": 0,
+          "top10_pct": 0,
+          "hhi_emissor": 0,
+          "emissores_efetivos": 0,
+          "hhi_segmento": 0,
+          "hhi_indexador": 0,
+          "maiores": []
+        },
+        "liquidez_por_classe_de_ativo": {
+          "d1_pct": 0,
+          "d5_pct": 0,
+          "d30_pct": 0,
+          "iliquido_pct": 0,
+          "degraus": [
+            {
+              "degrau": "D0",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D1",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D5",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D30",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "iliquido",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            }
+          ]
+        },
+        "resgate_stress": {
+          "applicable": false,
+          "settlement_days": 31,
+          "stress_redemption_pct": 20,
+          "redemption_amount": 0,
+          "liquidity_available": 0,
+          "coverage_ratio": 0,
+          "ok": true,
+          "note": "Fundo fechado — sem risco de resgate."
+        },
+        "limites": [
+          {
+            "id": "single_issuer",
+            "rotulo": "Maior emissor",
+            "valor": 0,
+            "limite": 20,
+            "direcao": "max",
+            "ok": true
+          },
+          {
+            "id": "top5",
+            "rotulo": "Top 5 emissores",
+            "valor": 0,
+            "limite": 60,
+            "direcao": "max",
+            "ok": true
+          },
+          {
+            "id": "reg_issuer",
+            "rotulo": "Limite por emissor",
+            "valor": 0,
+            "limite": 20,
+            "direcao": "max",
+            "ok": true
+          }
+        ],
+        "config_aplicada": {
+          "open_ended": false,
+          "cotizacao_days": 30,
+          "liquidacao_days": 1,
+          "stress_redemption_pct": 20,
+          "liquidity_tiers": {},
+          "single_issuer_limit_pct": 20,
+          "top5_limit_pct": 60,
+          "min_credit_pct": 0,
+          "max_issuer_regulatory_pct": 20,
+          "fund_type_limits": []
+        },
+        "config_gravada": false
+      },
+      "pre_trade": {
+        "carrego_pct": 0,
+        "carrego_cobertura_pct": 0,
+        "prazo_medio_anos": 0,
+        "prazo_cobertura_pct": 0,
+        "caixa_pct": 0
+      },
+      "liquidez": {
+        "config_gravada": false,
+        "niveis": [
+          {
+            "nivel": "Imediata (D0)",
+            "horizonte": 0,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem"
+            ],
+            "valor": 0,
+            "pct_pl": 0,
+            "linhas": 0
+          },
+          {
+            "nivel": "Curta (D+30)",
+            "horizonte": 30,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "vencimentos"
+            ],
+            "valor": 0,
+            "pct_pl": 0,
+            "linhas": 0
+          },
+          {
+            "nivel": "Média (D+90)",
+            "horizonte": 90,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "fundos",
+              "vencimentos"
+            ],
+            "valor": 0,
+            "pct_pl": 0,
+            "linhas": 0
+          }
+        ],
+        "cobertura": {
+          "applicable": false,
+          "open_ended": false,
+          "redemption_days": 31,
+          "liquidity_available": 0,
+          "liquidity_pct": 0,
+          "ok": true,
+          "note": "Fundo fechado — sem resgates. Níveis de liquidez apenas informativos."
+        },
+        "zeragem": {
+          "chaves": [],
+          "valor": 0,
+          "pct": 0
+        },
+        "curva": {
+          "dia_liquidez_total": 0,
+          "iliquido_valor": 0,
+          "iliquido_pct": 0,
+          "cotas_com_prazo_padrao": 0,
+          "marcos": [
+            {
+              "dia": 0,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 1,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 5,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 30,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 60,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 90,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 180,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 360,
+              "caixa_pct": 0
+            }
+          ]
+        }
+      },
+      "resgates": {
+        "fila": 0,
+        "politica_gravada": false,
+        "caixa_d0": 0,
+        "caixa_origem": "carteira",
+        "politica_pct": 5,
+        "politica_valor": 3859300.577,
+        "minimo": 0,
+        "limite_caixa": -3859300.577,
+        "data_ruptura": null
+      },
+      "caixas_de_hoje": {
+        "segmento_caixa_big_numbers": 0,
+        "liquidez_nivel_d0": 0,
+        "risco_degrau_d0": 0,
+        "passivo_caixa_d0": 0,
+        "compromissadas": 0
+      }
+    },
+    {
+      "fundo_cnpj": "43049803000143",
+      "fundo": "XEQUE-MATE FIMM",
+      "classe": "BR0AB2CTF003",
+      "data_da_carteira": "2026-09-28",
+      "origem": "xml",
+      "tipo": "331",
+      "perfil": "MULTIMERCADO",
+      "pl": 11773351.5,
+      "ativos": 14923938.06,
+      "a_receber": 102610.22,
+      "a_pagar": 3253196.78,
+      "linhas": 50,
+      "linhas_sem_emissor": {
+        "quantidade": 48,
+        "valor": 14012246.92
+      },
+      "enquadramento": {
+        "compliant": true,
+        "regras": [
+          {
+            "regra": "Concentração máxima por emissor",
+            "tipo": "issuer_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "anbima",
+            "valor": 7.7437,
+            "ok": true
+          },
+          {
+            "regra": "Concentração máxima por ativo",
+            "tipo": "asset_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "interno",
+            "valor": 31.6409,
+            "ok": false
+          }
+        ]
+      },
+      "risco": {
+        "resumo": {
+          "nivel": "baixo",
+          "score": 29,
+          "rompimentos": 0
+        },
+        "mercado": {
+          "observacoes": 320,
+          "vol_aa": 0.2294,
+          "var_hist_95": 0.0232,
+          "var_hist_99": 0.0335,
+          "var_param_95": 0.0238,
+          "cvar_95": 0.0285,
+          "var_hist_95_brl": 273210.5616,
+          "pior_dia": 0.0415
+        },
+        "concentracao": {
+          "maior_emissor_pct": 7.7437,
+          "top5_pct": 7.7437,
+          "top10_pct": 7.7437,
+          "hhi_emissor": 1,
+          "emissores_efetivos": 1,
+          "hhi_segmento": 0.8853,
+          "hhi_indexador": 1,
+          "maiores": [
+            {
+              "emissor": "09215250000113",
+              "pct": 7.7437
+            }
+          ]
+        },
+        "liquidez_por_classe_de_ativo": {
+          "d1_pct": 0,
+          "d5_pct": 119.0166,
+          "d30_pct": 126.7603,
+          "iliquido_pct": 0,
+          "degraus": [
+            {
+              "degrau": "D0",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 1
+            },
+            {
+              "degrau": "D1",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 2
+            },
+            {
+              "degrau": "D5",
+              "valor": 14012246.92,
+              "pct": 119.0166,
+              "linhas": 46
+            },
+            {
+              "degrau": "D30",
+              "valor": 911691.14,
+              "pct": 7.7437,
+              "linhas": 1
+            },
+            {
+              "degrau": "iliquido",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            }
+          ]
+        },
+        "resgate_stress": {
+          "applicable": false,
+          "settlement_days": 31,
+          "stress_redemption_pct": 20,
+          "redemption_amount": 0,
+          "liquidity_available": 0,
+          "coverage_ratio": 0,
+          "ok": true,
+          "note": "Fundo fechado — sem risco de resgate."
+        },
+        "limites": [
+          {
+            "id": "single_issuer",
+            "rotulo": "Maior emissor",
+            "valor": 7.7437,
+            "limite": 20,
+            "direcao": "max",
+            "ok": true
+          },
+          {
+            "id": "top5",
+            "rotulo": "Top 5 emissores",
+            "valor": 7.7437,
+            "limite": 60,
+            "direcao": "max",
+            "ok": true
+          },
+          {
+            "id": "reg_issuer",
+            "rotulo": "Limite por emissor",
+            "valor": 7.7437,
+            "limite": 20,
+            "direcao": "max",
+            "ok": true
+          }
+        ],
+        "config_aplicada": {
+          "open_ended": false,
+          "cotizacao_days": 30,
+          "liquidacao_days": 1,
+          "stress_redemption_pct": 20,
+          "liquidity_tiers": {},
+          "single_issuer_limit_pct": 20,
+          "top5_limit_pct": 60,
+          "min_credit_pct": 0,
+          "max_issuer_regulatory_pct": 20,
+          "fund_type_limits": []
+        },
+        "config_gravada": false
+      },
+      "pre_trade": {
+        "carrego_pct": 1.87,
+        "carrego_cobertura_pct": 14.6189,
+        "prazo_medio_anos": 0.9254,
+        "prazo_cobertura_pct": 14.6189,
+        "caixa_pct": 0
+      },
+      "liquidez": {
+        "config_gravada": false,
+        "niveis": [
+          {
+            "nivel": "Imediata (D0)",
+            "horizonte": 0,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem"
+            ],
+            "valor": 0,
+            "pct_pl": 0,
+            "linhas": 0
+          },
+          {
+            "nivel": "Curta (D+30)",
+            "horizonte": 30,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "vencimentos"
+            ],
+            "valor": 1277635.49,
+            "pct_pl": 10.8519,
+            "linhas": 1
+          },
+          {
+            "nivel": "Média (D+90)",
+            "horizonte": 90,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "fundos",
+              "vencimentos"
+            ],
+            "valor": 2189326.63,
+            "pct_pl": 18.5956,
+            "linhas": 2
+          }
+        ],
+        "cobertura": {
+          "applicable": false,
+          "open_ended": false,
+          "redemption_days": 31,
+          "liquidity_available": 2189326.63,
+          "liquidity_pct": 18.59561085898098,
+          "ok": true,
+          "note": "Fundo fechado — sem resgates. Níveis de liquidez apenas informativos."
+        },
+        "zeragem": {
+          "chaves": [],
+          "valor": 0,
+          "pct": 0
+        },
+        "curva": {
+          "dia_liquidez_total": 30,
+          "iliquido_valor": 0,
+          "iliquido_pct": 0,
+          "cotas_com_prazo_padrao": 8,
+          "marcos": [
+            {
+              "dia": 0,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 1,
+              "caixa_pct": 7.8859
+            },
+            {
+              "dia": 5,
+              "caixa_pct": 61.8055
+            },
+            {
+              "dia": 30,
+              "caixa_pct": 100
+            },
+            {
+              "dia": 60,
+              "caixa_pct": 100
+            },
+            {
+              "dia": 90,
+              "caixa_pct": 100
+            },
+            {
+              "dia": 180,
+              "caixa_pct": 100
+            },
+            {
+              "dia": 360,
+              "caixa_pct": 100
+            }
+          ]
+        }
+      },
+      "resgates": {
+        "fila": 0,
+        "politica_gravada": false,
+        "caixa_d0": 0,
+        "caixa_origem": "carteira",
+        "politica_pct": 5,
+        "politica_valor": 588667.575,
+        "minimo": 0,
+        "limite_caixa": -588667.575,
+        "data_ruptura": null
+      },
+      "caixas_de_hoje": {
+        "segmento_caixa_big_numbers": 0,
+        "liquidez_nivel_d0": 0,
+        "risco_degrau_d0": 0,
+        "passivo_caixa_d0": 0,
+        "compromissadas": 0
+      }
+    },
+    {
+      "fundo_cnpj": "43961015000129",
+      "fundo": "B2C WAREHOUSE FIM",
+      "classe": "BR0AGFCTF001",
+      "data_da_carteira": "2026-09-24",
+      "origem": "memoria",
+      "tipo": "331",
+      "perfil": "MULTIMERCADO",
+      "pl": 16832622.21,
+      "ativos": 16727595.56,
+      "a_receber": 105026.65,
+      "a_pagar": 0,
+      "linhas": 16,
+      "linhas_sem_emissor": {
+        "quantidade": 16,
+        "valor": 16727595.539999997
+      },
+      "enquadramento": {
+        "compliant": true,
+        "regras": [
+          {
+            "regra": "Concentração máxima por emissor",
+            "tipo": "issuer_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "anbima",
+            "valor": 0,
+            "ok": true
+          },
+          {
+            "regra": "Concentração máxima por ativo",
+            "tipo": "asset_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "interno",
+            "valor": 40.0874,
+            "ok": false
+          }
+        ]
+      },
+      "risco": {
+        "resumo": {
+          "nivel": "medio",
+          "score": 46,
+          "rompimentos": 0
+        },
+        "mercado": {
+          "observacoes": 1150,
+          "vol_aa": 0.225,
+          "var_hist_95": 0.0041,
+          "var_hist_99": 0.0147,
+          "var_param_95": 0.0233,
+          "cvar_95": 0.0175,
+          "var_hist_95_brl": 68429.4542,
+          "pior_dia": 0.3385
+        },
+        "concentracao": {
+          "maior_emissor_pct": 0,
+          "top5_pct": 0,
+          "top10_pct": 0,
+          "hhi_emissor": 0,
+          "emissores_efetivos": 0,
+          "hhi_segmento": 0.9192,
+          "hhi_indexador": 0,
+          "maiores": []
+        },
+        "liquidez_por_classe_de_ativo": {
+          "d1_pct": 0,
+          "d5_pct": 3.8261,
+          "d30_pct": 4.1792,
+          "iliquido_pct": 95.1969,
+          "degraus": [
+            {
+              "degrau": "D0",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D1",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D5",
+              "valor": 644027.38,
+              "pct": 3.8261,
+              "linhas": 3
+            },
+            {
+              "degrau": "D30",
+              "valor": 59435.37,
+              "pct": 0.3531,
+              "linhas": 1
+            },
+            {
+              "degrau": "iliquido",
+              "valor": 16024132.79,
+              "pct": 95.1969,
+              "linhas": 12
+            }
+          ]
+        },
+        "resgate_stress": {
+          "applicable": false,
+          "settlement_days": 31,
+          "stress_redemption_pct": 20,
+          "redemption_amount": 0,
+          "liquidity_available": 0,
+          "coverage_ratio": 0,
+          "ok": true,
+          "note": "Fundo fechado — sem risco de resgate."
+        },
+        "limites": [
+          {
+            "id": "single_issuer",
+            "rotulo": "Maior emissor",
+            "valor": 0,
+            "limite": 20,
+            "direcao": "max",
+            "ok": true
+          },
+          {
+            "id": "top5",
+            "rotulo": "Top 5 emissores",
+            "valor": 0,
+            "limite": 60,
+            "direcao": "max",
+            "ok": true
+          },
+          {
+            "id": "reg_issuer",
+            "rotulo": "Limite por emissor",
+            "valor": 0,
+            "limite": 20,
+            "direcao": "max",
+            "ok": true
+          }
+        ],
+        "config_aplicada": {
+          "open_ended": false,
+          "cotizacao_days": 30,
+          "liquidacao_days": 1,
+          "stress_redemption_pct": 20,
+          "liquidity_tiers": {},
+          "single_issuer_limit_pct": 20,
+          "top5_limit_pct": 60,
+          "min_credit_pct": 0,
+          "max_issuer_regulatory_pct": 20,
+          "fund_type_limits": []
+        },
+        "config_gravada": false
+      },
+      "pre_trade": {
+        "carrego_pct": 0,
+        "carrego_cobertura_pct": 0,
+        "prazo_medio_anos": 0,
+        "prazo_cobertura_pct": 0,
+        "caixa_pct": 0
+      },
+      "liquidez": {
+        "config_gravada": false,
+        "niveis": [
+          {
+            "nivel": "Imediata (D0)",
+            "horizonte": 0,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem"
+            ],
+            "valor": 0,
+            "pct_pl": 0,
+            "linhas": 0
+          },
+          {
+            "nivel": "Curta (D+30)",
+            "horizonte": 30,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "vencimentos"
+            ],
+            "valor": 0,
+            "pct_pl": 0,
+            "linhas": 0
+          },
+          {
+            "nivel": "Média (D+90)",
+            "horizonte": 90,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "fundos",
+              "vencimentos"
+            ],
+            "valor": 59435.37,
+            "pct_pl": 0.3531,
+            "linhas": 1
+          }
+        ],
+        "cobertura": {
+          "applicable": false,
+          "open_ended": false,
+          "redemption_days": 31,
+          "liquidity_available": 59435.37,
+          "liquidity_pct": 0.3530963224772571,
+          "ok": true,
+          "note": "Fundo fechado — sem resgates. Níveis de liquidez apenas informativos."
+        },
+        "zeragem": {
+          "chaves": [],
+          "valor": 0,
+          "pct": 0
+        },
+        "curva": {
+          "dia_liquidez_total": null,
+          "iliquido_valor": 16024132.79,
+          "iliquido_pct": 95.7946,
+          "cotas_com_prazo_padrao": 4,
+          "marcos": [
+            {
+              "dia": 0,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 1,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 5,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 30,
+              "caixa_pct": 4.2054
+            },
+            {
+              "dia": 60,
+              "caixa_pct": 4.2054
+            },
+            {
+              "dia": 90,
+              "caixa_pct": 4.2054
+            },
+            {
+              "dia": 180,
+              "caixa_pct": 4.2054
+            },
+            {
+              "dia": 360,
+              "caixa_pct": 4.2054
+            }
+          ]
+        }
+      },
+      "resgates": {
+        "fila": 0,
+        "politica_gravada": false,
+        "caixa_d0": 0,
+        "caixa_origem": "carteira",
+        "politica_pct": 5,
+        "politica_valor": 841631.1105,
+        "minimo": 0,
+        "limite_caixa": -841631.1105,
+        "data_ruptura": null
+      },
+      "caixas_de_hoje": {
+        "segmento_caixa_big_numbers": 0,
+        "liquidez_nivel_d0": 0,
+        "risco_degrau_d0": 0,
+        "passivo_caixa_d0": 0,
+        "compromissadas": 0
+      }
+    },
+    {
+      "fundo_cnpj": "53866872000101",
+      "fundo": "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+      "classe": "BRDAMACTF007",
+      "data_da_carteira": "2026-09-24",
+      "origem": "memoria",
+      "tipo": "431",
+      "perfil": "OUTRO",
+      "pl": 38050621.75,
+      "ativos": 38352586.83,
+      "a_receber": 0,
+      "a_pagar": 301965.08,
+      "linhas": 16,
+      "linhas_sem_emissor": {
+        "quantidade": 13,
+        "valor": 23455881.51
+      },
+      "enquadramento": {
+        "compliant": true,
+        "regras": [
+          {
+            "regra": "Concentração máxima por emissor",
+            "tipo": "issuer_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "anbima",
+            "valor": 36.5442,
+            "ok": false
+          },
+          {
+            "regra": "Concentração máxima por ativo",
+            "tipo": "asset_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "interno",
+            "valor": 19.5846,
+            "ok": true
+          }
+        ]
+      },
+      "risco": {
+        "resumo": {
+          "nivel": "medio",
+          "score": 50,
+          "rompimentos": 2
+        },
+        "mercado": {
+          "observacoes": 317,
+          "vol_aa": 0.1217,
+          "var_hist_95": 0.0143,
+          "var_hist_99": 0.0201,
+          "var_param_95": 0.0126,
+          "cvar_95": 0.0181,
+          "var_hist_95_brl": 543102.0115,
+          "pior_dia": 0.0279
+        },
+        "concentracao": {
+          "maior_emissor_pct": 36.5442,
+          "top5_pct": 39.1497,
+          "top10_pct": 39.1497,
+          "hhi_emissor": 0.8758,
+          "emissores_efetivos": 1.1419,
+          "hhi_segmento": 0.5,
+          "hhi_indexador": 0,
+          "maiores": [
+            {
+              "emissor": "41778415000178",
+              "pct": 36.5442
+            },
+            {
+              "emissor": "53260548000137",
+              "pct": 2.6055
+            }
+          ]
+        },
+        "liquidez_por_classe_de_ativo": {
+          "d1_pct": 0,
+          "d5_pct": 52.1912,
+          "d30_pct": 103.869,
+          "iliquido_pct": 0,
+          "degraus": [
+            {
+              "degrau": "D0",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D1",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D5",
+              "valor": 19859073.18,
+              "pct": 52.1912,
+              "linhas": 12
+            },
+            {
+              "degrau": "D30",
+              "valor": 19663724.41,
+              "pct": 51.6778,
+              "linhas": 4
+            },
+            {
+              "degrau": "iliquido",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            }
+          ]
+        },
+        "resgate_stress": {
+          "applicable": false,
+          "settlement_days": 31,
+          "stress_redemption_pct": 20,
+          "redemption_amount": 0,
+          "liquidity_available": 0,
+          "coverage_ratio": 0,
+          "ok": true,
+          "note": "Fundo fechado — sem risco de resgate."
+        },
+        "limites": [
+          {
+            "id": "single_issuer",
+            "rotulo": "Maior emissor",
+            "valor": 36.5442,
+            "limite": 20,
+            "direcao": "max",
+            "ok": false
+          },
+          {
+            "id": "top5",
+            "rotulo": "Top 5 emissores",
+            "valor": 39.1497,
+            "limite": 60,
+            "direcao": "max",
+            "ok": true
+          },
+          {
+            "id": "reg_issuer",
+            "rotulo": "Limite por emissor",
+            "valor": 36.5442,
+            "limite": 20,
+            "direcao": "max",
+            "ok": false
+          }
+        ],
+        "config_aplicada": {
+          "open_ended": false,
+          "cotizacao_days": 30,
+          "liquidacao_days": 1,
+          "stress_redemption_pct": 20,
+          "liquidity_tiers": {},
+          "single_issuer_limit_pct": 20,
+          "top5_limit_pct": 60,
+          "min_credit_pct": 0,
+          "max_issuer_regulatory_pct": 20,
+          "fund_type_limits": []
+        },
+        "config_gravada": false
+      },
+      "pre_trade": {
+        "carrego_pct": 0,
+        "carrego_cobertura_pct": 0,
+        "prazo_medio_anos": 0,
+        "prazo_cobertura_pct": 0,
+        "caixa_pct": 0
+      },
+      "liquidez": {
+        "config_gravada": false,
+        "niveis": [
+          {
+            "nivel": "Imediata (D0)",
+            "horizonte": 0,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem"
+            ],
+            "valor": 0,
+            "pct_pl": 0,
+            "linhas": 0
+          },
+          {
+            "nivel": "Curta (D+30)",
+            "horizonte": 30,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "vencimentos"
+            ],
+            "valor": 0,
+            "pct_pl": 0,
+            "linhas": 0
+          },
+          {
+            "nivel": "Média (D+90)",
+            "horizonte": 90,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "fundos",
+              "vencimentos"
+            ],
+            "valor": 18493513.66,
+            "pct_pl": 48.6024,
+            "linhas": 4
+          }
+        ],
+        "cobertura": {
+          "applicable": false,
+          "open_ended": false,
+          "redemption_days": 31,
+          "liquidity_available": 18493513.66,
+          "liquidity_pct": 48.60239546545649,
+          "ok": true,
+          "note": "Fundo fechado — sem resgates. Níveis de liquidez apenas informativos."
+        },
+        "zeragem": {
+          "chaves": [],
+          "valor": 0,
+          "pct": 0
+        },
+        "curva": {
+          "dia_liquidez_total": 30,
+          "iliquido_valor": 0,
+          "iliquido_pct": 0,
+          "cotas_com_prazo_padrao": 16,
+          "marcos": [
+            {
+              "dia": 0,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 1,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 5,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 30,
+              "caixa_pct": 100
+            },
+            {
+              "dia": 60,
+              "caixa_pct": 100
+            },
+            {
+              "dia": 90,
+              "caixa_pct": 100
+            },
+            {
+              "dia": 180,
+              "caixa_pct": 100
+            },
+            {
+              "dia": 360,
+              "caixa_pct": 100
+            }
+          ]
+        }
+      },
+      "resgates": {
+        "fila": 0,
+        "politica_gravada": false,
+        "caixa_d0": 0,
+        "caixa_origem": "carteira",
+        "politica_pct": 5,
+        "politica_valor": 1902531.0875,
+        "minimo": 0,
+        "limite_caixa": -1902531.0875,
+        "data_ruptura": null
+      },
+      "caixas_de_hoje": {
+        "segmento_caixa_big_numbers": 0,
+        "liquidez_nivel_d0": 0,
+        "risco_degrau_d0": 0,
+        "passivo_caixa_d0": 0,
+        "compromissadas": 0
+      }
+    },
+    {
+      "fundo_cnpj": "57620020000182",
+      "fundo": "Real Estate Related FIDC",
+      "classe": "BR0P5JCTF002",
+      "data_da_carteira": "2026-09-25",
+      "origem": "memoria",
+      "tipo": "348",
+      "perfil": "FIDC",
+      "pl": 10609941.71,
+      "ativos": 9531652.21,
+      "a_receber": 1078289.5,
+      "a_pagar": 0,
+      "linhas": 9,
+      "linhas_sem_emissor": {
+        "quantidade": 9,
+        "valor": 9531652.21
+      },
+      "enquadramento": {
+        "compliant": true,
+        "regras": [
+          {
+            "regra": "Mínimo em direitos creditórios",
+            "tipo": "segment_min",
+            "alvo": "credito_privado",
+            "limite": 50,
+            "direcao": "min",
+            "severidade": "bloqueante",
+            "fonte": "cvm175",
+            "valor": 86.594,
+            "ok": true
+          },
+          {
+            "regra": "Concentração máxima por emissor",
+            "tipo": "issuer_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "anbima",
+            "valor": 0,
+            "ok": true
+          },
+          {
+            "regra": "Concentração máxima por ativo",
+            "tipo": "asset_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "interno",
+            "valor": 23.7927,
+            "ok": false
+          }
+        ]
+      },
+      "risco": {
+        "resumo": {
+          "nivel": "medio",
+          "score": 36,
+          "rompimentos": 0
+        },
+        "mercado": {
+          "observacoes": 467,
+          "vol_aa": 0.1443,
+          "var_hist_95": 0.0019,
+          "var_hist_99": 0.0069,
+          "var_param_95": 0.0149,
+          "cvar_95": 0.0103,
+          "var_hist_95_brl": 19923.1085,
+          "pior_dia": 0.1191
+        },
+        "concentracao": {
+          "maior_emissor_pct": 0,
+          "top5_pct": 0,
+          "top10_pct": 0,
+          "hhi_emissor": 0,
+          "emissores_efetivos": 0,
+          "hhi_segmento": 0.9304,
+          "hhi_indexador": 0,
+          "maiores": []
+        },
+        "liquidez_por_classe_de_ativo": {
+          "d1_pct": 0,
+          "d5_pct": 0,
+          "d30_pct": 3.243,
+          "iliquido_pct": 86.594,
+          "degraus": [
+            {
+              "degrau": "D0",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D1",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D5",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D30",
+              "valor": 344080.65,
+              "pct": 3.243,
+              "linhas": 1
+            },
+            {
+              "degrau": "iliquido",
+              "valor": 9187571.56,
+              "pct": 86.594,
+              "linhas": 8
+            }
+          ]
+        },
+        "resgate_stress": {
+          "applicable": false,
+          "settlement_days": 31,
+          "stress_redemption_pct": 20,
+          "redemption_amount": 0,
+          "liquidity_available": 0,
+          "coverage_ratio": 0,
+          "ok": true,
+          "note": "Fundo fechado — sem risco de resgate."
+        },
+        "limites": [
+          {
+            "id": "single_issuer",
+            "rotulo": "Maior emissor",
+            "valor": 0,
+            "limite": 20,
+            "direcao": "max",
+            "ok": true
+          },
+          {
+            "id": "top5",
+            "rotulo": "Top 5 emissores",
+            "valor": 0,
+            "limite": 60,
+            "direcao": "max",
+            "ok": true
+          },
+          {
+            "id": "reg_issuer",
+            "rotulo": "Limite por emissor",
+            "valor": 0,
+            "limite": 20,
+            "direcao": "max",
+            "ok": true
+          },
+          {
+            "id": "reg_min_credit",
+            "rotulo": "Mínimo em direitos creditórios",
+            "valor": 86.594,
+            "limite": 50,
+            "direcao": "min",
+            "ok": true
+          }
+        ],
+        "config_aplicada": {
+          "open_ended": false,
+          "cotizacao_days": 30,
+          "liquidacao_days": 1,
+          "stress_redemption_pct": 20,
+          "liquidity_tiers": {},
+          "single_issuer_limit_pct": 20,
+          "top5_limit_pct": 60,
+          "min_credit_pct": 50,
+          "max_issuer_regulatory_pct": 20,
+          "fund_type_limits": []
+        },
+        "config_gravada": false
+      },
+      "pre_trade": {
+        "carrego_pct": 0,
+        "carrego_cobertura_pct": 0,
+        "prazo_medio_anos": 0,
+        "prazo_cobertura_pct": 0,
+        "caixa_pct": 0
+      },
+      "liquidez": {
+        "config_gravada": false,
+        "niveis": [
+          {
+            "nivel": "Imediata (D0)",
+            "horizonte": 0,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem"
+            ],
+            "valor": 0,
+            "pct_pl": 0,
+            "linhas": 0
+          },
+          {
+            "nivel": "Curta (D+30)",
+            "horizonte": 30,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "vencimentos"
+            ],
+            "valor": 0,
+            "pct_pl": 0,
+            "linhas": 0
+          },
+          {
+            "nivel": "Média (D+90)",
+            "horizonte": 90,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "fundos",
+              "vencimentos"
+            ],
+            "valor": 344080.65,
+            "pct_pl": 3.243,
+            "linhas": 1
+          }
+        ],
+        "cobertura": {
+          "applicable": false,
+          "open_ended": false,
+          "redemption_days": 31,
+          "liquidity_available": 344080.65,
+          "liquidity_pct": 3.2430022652782324,
+          "ok": true,
+          "note": "Fundo fechado — sem resgates. Níveis de liquidez apenas informativos."
+        },
+        "zeragem": {
+          "chaves": [],
+          "valor": 0,
+          "pct": 0
+        },
+        "curva": {
+          "dia_liquidez_total": null,
+          "iliquido_valor": 9187571.56,
+          "iliquido_pct": 96.3901,
+          "cotas_com_prazo_padrao": 1,
+          "marcos": [
+            {
+              "dia": 0,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 1,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 5,
+              "caixa_pct": 0
+            },
+            {
+              "dia": 30,
+              "caixa_pct": 3.6099
+            },
+            {
+              "dia": 60,
+              "caixa_pct": 3.6099
+            },
+            {
+              "dia": 90,
+              "caixa_pct": 3.6099
+            },
+            {
+              "dia": 180,
+              "caixa_pct": 3.6099
+            },
+            {
+              "dia": 360,
+              "caixa_pct": 3.6099
+            }
+          ]
+        }
+      },
+      "resgates": {
+        "fila": 0,
+        "politica_gravada": false,
+        "caixa_d0": 0,
+        "caixa_origem": "carteira",
+        "politica_pct": 5,
+        "politica_valor": 530497.0855,
+        "minimo": 0,
+        "limite_caixa": -530497.0855,
+        "data_ruptura": null
+      },
+      "caixas_de_hoje": {
+        "segmento_caixa_big_numbers": 0,
+        "liquidez_nivel_d0": 0,
+        "risco_degrau_d0": 0,
+        "passivo_caixa_d0": 0,
+        "compromissadas": 0
+      }
+    },
+    {
+      "fundo_cnpj": "66940344000199",
+      "fundo": "FIDC HIGH BRAVE",
+      "classe": "BR0000000000",
+      "data_da_carteira": "2026-07-08",
+      "origem": "xml",
+      "tipo": "348",
+      "perfil": "FIDC",
+      "pl": 4569444.25,
+      "ativos": 7650279.22,
+      "a_receber": 52337.03,
+      "a_pagar": 3133172,
+      "linhas": 15,
+      "linhas_sem_emissor": {
+        "quantidade": 1,
+        "valor": 842589.55
+      },
+      "enquadramento": {
+        "compliant": true,
+        "regras": [
+          {
+            "regra": "Mínimo em direitos creditórios",
+            "tipo": "segment_min",
+            "alvo": "credito_privado",
+            "limite": 50,
+            "direcao": "min",
+            "severidade": "bloqueante",
+            "fonte": "cvm175",
+            "valor": 148.9427,
+            "ok": true
+          },
+          {
+            "regra": "Concentração máxima por emissor",
+            "tipo": "issuer_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "anbima",
+            "valor": 148.9427,
+            "ok": false
+          },
+          {
+            "regra": "Concentração máxima por ativo",
+            "tipo": "asset_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "interno",
+            "valor": 44.2065,
+            "ok": false
+          }
+        ]
+      },
+      "risco": {
+        "resumo": {
+          "nivel": "alto",
+          "score": 89,
+          "rompimentos": 3
+        },
+        "mercado": {
+          "observacoes": 25,
+          "vol_aa": 0.186,
+          "var_hist_95": 0.0158,
+          "var_hist_99": 0.028,
+          "var_param_95": 0.0193,
+          "cvar_95": 0.0242,
+          "var_hist_95_brl": 72315.6742,
+          "pior_dia": 0.0315
+        },
+        "concentracao": {
+          "maior_emissor_pct": 148.9427,
+          "top5_pct": 148.9427,
+          "top10_pct": 148.9427,
+          "hhi_emissor": 1,
+          "emissores_efetivos": 1,
+          "hhi_segmento": 0.8036,
+          "hhi_indexador": 0.8039,
+          "maiores": [
+            {
+              "emissor": "32402502000135",
+              "pct": 148.9427
+            }
+          ]
+        },
+        "liquidez_por_classe_de_ativo": {
+          "d1_pct": 18.4798,
+          "d5_pct": 18.4798,
+          "d30_pct": 18.4798,
+          "iliquido_pct": 148.9427,
+          "degraus": [
+            {
+              "degrau": "D0",
+              "valor": 1836.18,
+              "pct": 0.0402,
+              "linhas": 1
+            },
+            {
+              "degrau": "D1",
+              "valor": 842589.55,
+              "pct": 18.4397,
+              "linhas": 1
+            },
+            {
+              "degrau": "D5",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D30",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "iliquido",
+              "valor": 6805853.49,
+              "pct": 148.9427,
+              "linhas": 13
+            }
+          ]
+        },
+        "resgate_stress": {
+          "applicable": false,
+          "settlement_days": 31,
+          "stress_redemption_pct": 20,
+          "redemption_amount": 0,
+          "liquidity_available": 0,
+          "coverage_ratio": 0,
+          "ok": true,
+          "note": "Fundo fechado — sem risco de resgate."
+        },
+        "limites": [
+          {
+            "id": "single_issuer",
+            "rotulo": "Maior emissor",
+            "valor": 148.9427,
+            "limite": 20,
+            "direcao": "max",
+            "ok": false
+          },
+          {
+            "id": "top5",
+            "rotulo": "Top 5 emissores",
+            "valor": 148.9427,
+            "limite": 60,
+            "direcao": "max",
+            "ok": false
+          },
+          {
+            "id": "reg_issuer",
+            "rotulo": "Limite por emissor",
+            "valor": 148.9427,
+            "limite": 20,
+            "direcao": "max",
+            "ok": false
+          },
+          {
+            "id": "reg_min_credit",
+            "rotulo": "Mínimo em direitos creditórios",
+            "valor": 148.9427,
+            "limite": 50,
+            "direcao": "min",
+            "ok": true
+          }
+        ],
+        "config_aplicada": {
+          "open_ended": false,
+          "cotizacao_days": 30,
+          "liquidacao_days": 1,
+          "stress_redemption_pct": 20,
+          "liquidity_tiers": {},
+          "single_issuer_limit_pct": 20,
+          "top5_limit_pct": 60,
+          "min_credit_pct": 50,
+          "max_issuer_regulatory_pct": 20,
+          "fund_type_limits": []
+        },
+        "config_gravada": false
+      },
+      "pre_trade": {
+        "carrego_pct": 6.6982,
+        "carrego_cobertura_pct": 96.1878,
+        "prazo_medio_anos": 6.848,
+        "prazo_cobertura_pct": 99.976,
+        "caixa_pct": 0.0402
+      },
+      "liquidez": {
+        "config_gravada": false,
+        "niveis": [
+          {
+            "nivel": "Imediata (D0)",
+            "horizonte": 0,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem"
+            ],
+            "valor": 844425.73,
+            "pct_pl": 18.4798,
+            "linhas": 2
+          },
+          {
+            "nivel": "Curta (D+30)",
+            "horizonte": 30,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "vencimentos"
+            ],
+            "valor": 844425.73,
+            "pct_pl": 18.4798,
+            "linhas": 2
+          },
+          {
+            "nivel": "Média (D+90)",
+            "horizonte": 90,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "fundos",
+              "vencimentos"
+            ],
+            "valor": 844425.73,
+            "pct_pl": 18.4798,
+            "linhas": 2
+          }
+        ],
+        "cobertura": {
+          "applicable": false,
+          "open_ended": false,
+          "redemption_days": 31,
+          "liquidity_available": 844425.7300000001,
+          "liquidity_pct": 18.479834391239155,
+          "ok": true,
+          "note": "Fundo fechado — sem resgates. Níveis de liquidez apenas informativos."
+        },
+        "zeragem": {
+          "chaves": [],
+          "valor": 0,
+          "pct": 0
+        },
+        "curva": {
+          "dia_liquidez_total": null,
+          "iliquido_valor": 6805853.49,
+          "iliquido_pct": 88.9622,
+          "cotas_com_prazo_padrao": 0,
+          "marcos": [
+            {
+              "dia": 0,
+              "caixa_pct": 0.024
+            },
+            {
+              "dia": 1,
+              "caixa_pct": 11.0378
+            },
+            {
+              "dia": 5,
+              "caixa_pct": 11.0378
+            },
+            {
+              "dia": 30,
+              "caixa_pct": 11.0378
+            },
+            {
+              "dia": 60,
+              "caixa_pct": 11.0378
+            },
+            {
+              "dia": 90,
+              "caixa_pct": 11.0378
+            },
+            {
+              "dia": 180,
+              "caixa_pct": 11.0378
+            },
+            {
+              "dia": 360,
+              "caixa_pct": 11.0378
+            }
+          ]
+        }
+      },
+      "resgates": {
+        "fila": 0,
+        "politica_gravada": true,
+        "caixa_d0": 844425.7300000001,
+        "caixa_origem": "carteira",
+        "politica_pct": 5,
+        "politica_valor": 228472.2125,
+        "minimo": 844425.73,
+        "limite_caixa": 615953.5175,
+        "data_ruptura": null
+      },
+      "caixas_de_hoje": {
+        "segmento_caixa_big_numbers": 1836.18,
+        "liquidez_nivel_d0": 844425.73,
+        "risco_degrau_d0": 1836.18,
+        "passivo_caixa_d0": 844425.73,
+        "compromissadas": 842589.55
+      }
+    },
+    {
+      "fundo_cnpj": "66940344000199",
+      "fundo": "FIDC HIGH BRAVE",
+      "classe": "BR0SKGCTF003",
+      "data_da_carteira": "2026-09-25",
+      "origem": "xml",
+      "tipo": "348",
+      "perfil": "FIDC",
+      "pl": 6832945.65,
+      "ativos": 24383139.64,
+      "a_receber": 386764.33,
+      "a_pagar": 17936958.32,
+      "linhas": 27,
+      "linhas_sem_emissor": {
+        "quantidade": 1,
+        "valor": 3858844.82
+      },
+      "enquadramento": {
+        "compliant": true,
+        "regras": [
+          {
+            "regra": "Mínimo em direitos creditórios",
+            "tipo": "segment_min",
+            "alvo": "credito_privado",
+            "limite": 50,
+            "direcao": "min",
+            "severidade": "bloqueante",
+            "fonte": "cvm175",
+            "valor": 300.3593,
+            "ok": true
+          },
+          {
+            "regra": "Concentração máxima por emissor",
+            "tipo": "issuer_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "anbima",
+            "valor": 204.7402,
+            "ok": false
+          },
+          {
+            "regra": "Concentração máxima por ativo",
+            "tipo": "asset_max",
+            "alvo": null,
+            "limite": 20,
+            "direcao": "max",
+            "severidade": "alerta",
+            "fonte": "interno",
+            "valor": 63.6064,
+            "ok": false
+          }
+        ]
+      },
+      "risco": {
+        "resumo": {
+          "nivel": "alto",
+          "score": 95,
+          "rompimentos": 3
+        },
+        "mercado": {
+          "observacoes": 55,
+          "vol_aa": 0.5003,
+          "var_hist_95": 0.0139,
+          "var_hist_99": 0.0333,
+          "var_param_95": 0.0518,
+          "cvar_95": 0.0304,
+          "var_hist_95_brl": 94637.8865,
+          "pior_dia": 0.034
+        },
+        "concentracao": {
+          "maior_emissor_pct": 204.7402,
+          "top5_pct": 300.3593,
+          "top10_pct": 300.3593,
+          "hhi_emissor": 0.566,
+          "emissores_efetivos": 1.7668,
+          "hhi_segmento": 0.7335,
+          "hhi_indexador": 0.7025,
+          "maiores": [
+            {
+              "emissor": "22610500000188",
+              "pct": 204.7402
+            },
+            {
+              "emissor": "32402502000135",
+              "pct": 95.6191
+            }
+          ]
+        },
+        "liquidez_por_classe_de_ativo": {
+          "d1_pct": 56.4873,
+          "d5_pct": 56.4873,
+          "d30_pct": 56.4873,
+          "iliquido_pct": 300.3593,
+          "degraus": [
+            {
+              "degrau": "D0",
+              "valor": 904.8,
+              "pct": 0.0132,
+              "linhas": 1
+            },
+            {
+              "degrau": "D1",
+              "valor": 3858844.82,
+              "pct": 56.4741,
+              "linhas": 1
+            },
+            {
+              "degrau": "D5",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "D30",
+              "valor": 0,
+              "pct": 0,
+              "linhas": 0
+            },
+            {
+              "degrau": "iliquido",
+              "valor": 20523390.02,
+              "pct": 300.3593,
+              "linhas": 25
+            }
+          ]
+        },
+        "resgate_stress": {
+          "applicable": false,
+          "settlement_days": 31,
+          "stress_redemption_pct": 20,
+          "redemption_amount": 0,
+          "liquidity_available": 0,
+          "coverage_ratio": 0,
+          "ok": true,
+          "note": "Fundo fechado — sem risco de resgate."
+        },
+        "limites": [
+          {
+            "id": "single_issuer",
+            "rotulo": "Maior emissor",
+            "valor": 204.7402,
+            "limite": 20,
+            "direcao": "max",
+            "ok": false
+          },
+          {
+            "id": "top5",
+            "rotulo": "Top 5 emissores",
+            "valor": 300.3593,
+            "limite": 60,
+            "direcao": "max",
+            "ok": false
+          },
+          {
+            "id": "reg_issuer",
+            "rotulo": "Limite por emissor",
+            "valor": 204.7402,
+            "limite": 20,
+            "direcao": "max",
+            "ok": false
+          },
+          {
+            "id": "reg_min_credit",
+            "rotulo": "Mínimo em direitos creditórios",
+            "valor": 300.3593,
+            "limite": 50,
+            "direcao": "min",
+            "ok": true
+          }
+        ],
+        "config_aplicada": {
+          "open_ended": false,
+          "cotizacao_days": 30,
+          "liquidacao_days": 1,
+          "stress_redemption_pct": 20,
+          "liquidity_tiers": {},
+          "single_issuer_limit_pct": 20,
+          "top5_limit_pct": 60,
+          "min_credit_pct": 50,
+          "max_issuer_regulatory_pct": 20,
+          "fund_type_limits": []
+        },
+        "config_gravada": false
+      },
+      "pre_trade": {
+        "carrego_pct": 5.1193,
+        "carrego_cobertura_pct": 99.0274,
+        "prazo_medio_anos": 4.4909,
+        "prazo_cobertura_pct": 99.9963,
+        "caixa_pct": 0.0132
+      },
+      "liquidez": {
+        "config_gravada": false,
+        "niveis": [
+          {
+            "nivel": "Imediata (D0)",
+            "horizonte": 0,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem"
+            ],
+            "valor": 3859749.62,
+            "pct_pl": 56.4873,
+            "linhas": 2
+          },
+          {
+            "nivel": "Curta (D+30)",
+            "horizonte": 30,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "vencimentos"
+            ],
+            "valor": 3954861.45,
+            "pct_pl": 57.8793,
+            "linhas": 3
+          },
+          {
+            "nivel": "Média (D+90)",
+            "horizonte": 90,
+            "fontes": [
+              "caixa",
+              "compromissadas",
+              "zeragem",
+              "titulos_publicos",
+              "fundos",
+              "vencimentos"
+            ],
+            "valor": 4004896.58,
+            "pct_pl": 58.6116,
+            "linhas": 4
+          }
+        ],
+        "cobertura": {
+          "applicable": false,
+          "open_ended": false,
+          "redemption_days": 31,
+          "liquidity_available": 3954861.4499999997,
+          "liquidity_pct": 57.879304952469504,
+          "ok": true,
+          "note": "Fundo fechado — sem resgates. Níveis de liquidez apenas informativos."
+        },
+        "zeragem": {
+          "chaves": [],
+          "valor": 0,
+          "pct": 0
+        },
+        "curva": {
+          "dia_liquidez_total": null,
+          "iliquido_valor": 19672011.79,
+          "iliquido_pct": 80.6787,
+          "cotas_com_prazo_padrao": 0,
+          "marcos": [
+            {
+              "dia": 0,
+              "caixa_pct": 0.0037
+            },
+            {
+              "dia": 1,
+              "caixa_pct": 15.8296
+            },
+            {
+              "dia": 5,
+              "caixa_pct": 15.8296
+            },
+            {
+              "dia": 30,
+              "caixa_pct": 16.2197
+            },
+            {
+              "dia": 60,
+              "caixa_pct": 16.4249
+            },
+            {
+              "dia": 90,
+              "caixa_pct": 16.4249
+            },
+            {
+              "dia": 180,
+              "caixa_pct": 18.3523
+            },
+            {
+              "dia": 360,
+              "caixa_pct": 19.3213
+            }
+          ]
+        }
+      },
+      "resgates": {
+        "fila": 0,
+        "politica_gravada": true,
+        "caixa_d0": 3859749.6199999996,
+        "caixa_origem": "carteira",
+        "politica_pct": 5,
+        "politica_valor": 341647.2825,
+        "minimo": 3859749.62,
+        "limite_caixa": 3518102.3375,
+        "data_ruptura": null
+      },
+      "caixas_de_hoje": {
+        "segmento_caixa_big_numbers": 904.8,
+        "liquidez_nivel_d0": 3859749.62,
+        "risco_degrau_d0": 904.8,
+        "passivo_caixa_d0": 3859749.62,
+        "compromissadas": 3858844.82
+      }
+    }
+  ]
+}

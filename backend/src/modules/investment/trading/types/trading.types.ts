@@ -96,24 +96,8 @@ export const OPERATION_STATUS_LABELS: Record<OperationStatus, string> = {
   cancelada: 'Cancelada',
 };
 
-/** Os segmentos do pré-trade. */
-export const SEGMENTS = [
-  'credito_privado',
-  'titulos_publicos',
-  'fundos',
-  'renda_variavel',
-  'imoveis',
-  'caixa',
-] as const;
-export type Segment = (typeof SEGMENTS)[number];
-export const SEGMENT_LABELS: Record<Segment, string> = {
-  credito_privado: 'Crédito privado',
-  titulos_publicos: 'Títulos públicos',
-  fundos: 'Fundos',
-  renda_variavel: 'Renda variável',
-  imoveis: 'Imóveis',
-  caixa: 'Caixa',
-};
+/** Os segmentos do pré-trade: os mesmos do enquadramento, em `shared/`. */
+export { SEGMENT_LABELS, SEGMENTS, type Segment } from '@shared/domain/segments';
 
 /** Um registro de etapa, como o motor o lê (o cancelamento não é etapa). */
 export interface StageRecord {

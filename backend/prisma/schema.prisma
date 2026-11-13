@@ -336,6 +336,10 @@ model Fund {
   reconciliationRuns   ReconciliationRun[]
   reconciliationBreaks ReconciliationBreak[]
   quotaEvents          FundQuotaEvent[]
+  complianceSettings   ComplianceSetting[]
+  complianceRules      ComplianceRule[]
+  complianceRuns       ComplianceRun[]
+  complianceBreaches   ComplianceBreach[]
 
   @@map("funds")
 }
@@ -437,6 +441,9 @@ model FundClass {
   reconciliationBreaks ReconciliationBreak[]
   quotaEvents          FundQuotaEvent[]
   benchmarks           ClassBenchmark[]
+  complianceRules      ComplianceRule[]
+  complianceRuns       ComplianceRun[]
+  complianceBreaches   ComplianceBreach[]
 
   @@unique([fundId, legacyKey])
   @@map("fund_classes")
@@ -2187,4 +2194,162 @@ model ClassBenchmark {
 
   @@index([classId, validTo])
   @@map("class_benchmarks")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// investment · enquadramento (Controle › Enquadramento; pacote controle). Um motor de regras só
+// (`shared/domain/complianceRules`), o mesmo do pré-trade. A execução é gravada (ADR 0008), o
+// rompimento tem "desde quando", dono e histórico, e a exceção pede a aprovação de outra pessoa.
+// O sistema anterior não gravava nada disso e não tinha nenhuma regra de regulamento.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Como o fundo é avaliado, com vigência: a base (cada classe com a sua carteira, ou o fundo
+/// inteiro, quando o arquivo de uma classe traz a carteira de todas) e o perfil das
+/// regras-modelo. Encerra-se; não se apaga.
+model ComplianceSetting {
+  id        String    @id @default(uuid())
+  fundId    String    @map("fund_id")
+  fund      Fund      @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  /// `classe` ou `fundo`.
+  basis     String
+  /// `FII`, `FIDC`, `FIM`, `FIP`, `FIAGRO` ou `outro`.
+  profile   String
+  /// De onde vem a decisão.
+  note      String
+  validFrom DateTime  @map("valid_from") @db.Date
+  validTo   DateTime? @map("valid_to") @db.Date
+  createdBy String?   @map("created_by")
+  createdAt DateTime  @default(now()) @map("created_at")
+  endedBy   String?   @map("ended_by")
+  endedAt   DateTime? @map("ended_at")
+
+  @@index([fundId, validTo])
+  @@map("compliance_settings")
+}
+
+/// Uma regra do fundo (ou de uma classe dele), com vigência, fonte e cláusula. A regra
+/// cadastrada do mesmo tipo e alvo substitui a regra-modelo. Encerra-se; não se apaga.
+model ComplianceRule {
+  id        String     @id @default(uuid())
+  fundId    String     @map("fund_id")
+  fund      Fund       @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  /// Nula = vale para o fundo inteiro e para todas as classes.
+  classId   String?    @map("class_id")
+  fundClass FundClass? @relation(fields: [classId], references: [id], onDelete: Restrict)
+  name      String
+  /// `RULE_KINDS`.
+  kind      String
+  /// Segmento, CNPJ do emissor ou indexador; nos maiores emissores, quantos.
+  target    String?
+  limitPct  Decimal    @map("limit_pct") @db.Decimal(9, 4)
+  /// `max` ou `min`.
+  direction String
+  /// `bloqueante` ou `alerta`.
+  severity  String
+  /// `cvm175`, `anbima`, `regulamento` ou `interno`.
+  source    String
+  /// O artigo ou a cláusula de onde o limite vem.
+  clause    String
+  note      String?
+  validFrom DateTime   @map("valid_from") @db.Date
+  validTo   DateTime?  @map("valid_to") @db.Date
+  createdBy String?    @map("created_by")
+  createdAt DateTime   @default(now()) @map("created_at")
+  endedBy   String?    @map("ended_by")
+  endedAt   DateTime?  @map("ended_at")
+
+  @@index([fundId, validTo])
+  @@map("compliance_rules")
+}
+
+/// Uma execução do enquadramento de uma base (classe ou fundo) numa data: a carteira lida, as
+/// regras que valeram, a versão do motor e o resultado de cada regra.
+model ComplianceRun {
+  id            String     @id @default(uuid())
+  fundId        String     @map("fund_id")
+  fund          Fund       @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  /// Nula quando a base é o fundo.
+  classId       String?    @map("class_id")
+  fundClass     FundClass? @relation(fields: [classId], references: [id], onDelete: Restrict)
+  /// `classe:<id>` ou `fundo:<id>`.
+  scopeKey      String     @map("scope_key")
+  basis         String
+  profile       String
+  /// A data pedida e a data da carteira usada (a mais recente até a data pedida).
+  date          DateTime   @db.Date
+  baseDate      DateTime   @map("base_date") @db.Date
+  netAssets     Decimal    @map("net_assets") @db.Decimal(30, 10)
+  methodVersion String     @map("method_version")
+  /// As regras avaliadas, como valiam.
+  rules         Json
+  /// As carteiras lidas, o resultado de cada regra e os avisos.
+  result        Json
+  breachCount   Int        @map("breach_count")
+  blockingCount Int        @map("blocking_count")
+  runAt         DateTime   @default(now()) @map("run_at")
+  runBy         String?    @map("run_by")
+
+  @@index([scopeKey, runAt])
+  @@index([fundId, date])
+  @@map("compliance_runs")
+}
+
+/// Um rompimento: uma regra fora do limite numa base. Fica aberto do primeiro ao último dia em
+/// que apareceu; fecha quando a regra volta ao limite (resolvido). A exceção aprovada o tira da
+/// fila até a data de validade; vencida, ele reabre. Não se apaga.
+model ComplianceBreach {
+  id             String     @id @default(uuid())
+  fundId         String     @map("fund_id")
+  fund           Fund       @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  classId        String?    @map("class_id")
+  fundClass      FundClass? @relation(fields: [classId], references: [id], onDelete: Restrict)
+  scopeKey       String     @map("scope_key")
+  /// O id da regra cadastrada ou o id do modelo (`tpl:…`).
+  ruleKey        String     @map("rule_key")
+  ruleName       String     @map("rule_name")
+  kind           String
+  target         String?
+  severity       String
+  source         String
+  limitPct       Decimal    @map("limit_pct") @db.Decimal(9, 4)
+  direction      String
+  /// O número da regra na última execução, em % do PL.
+  actual         Decimal    @db.Decimal(18, 6)
+  firstDate      DateTime   @map("first_date") @db.Date
+  lastDate       DateTime   @map("last_date") @db.Date
+  /// `aberto`, `excecao` ou `resolvido`.
+  status         String     @default("aberto")
+  exceptionUntil DateTime?  @map("exception_until") @db.Date
+  exceptionNote  String?    @map("exception_note")
+  exceptionBy    String?    @map("exception_by")
+  /// Quem compõe a exposição rompida.
+  details        Json
+  lastRunId      String?    @map("last_run_id")
+  openedAt       DateTime   @default(now()) @map("opened_at")
+  closedAt       DateTime?  @map("closed_at")
+  closedBy       String?    @map("closed_by")
+  closeNote      String?    @map("close_note")
+
+  events ComplianceBreachEvent[]
+
+  @@index([scopeKey, ruleKey, status])
+  @@index([status, lastDate])
+  @@index([fundId, status])
+  @@map("compliance_breaches")
+}
+
+/// O que aconteceu com o rompimento: abriu, mudou de valor, teve pedido de exceção, a exceção
+/// foi aprovada ou venceu, foi resolvido.
+model ComplianceBreachEvent {
+  id       String           @id @default(uuid())
+  breachId String           @map("breach_id")
+  breach   ComplianceBreach @relation(fields: [breachId], references: [id], onDelete: Cascade)
+  kind     String
+  note     String?
+  data     Json?
+  actorId  String?          @map("actor_id")
+  at       DateTime         @default(now())
+
+  @@index([breachId, at])
+  @@map("compliance_breach_events")
 }

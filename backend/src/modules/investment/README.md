@@ -191,3 +191,22 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
   - a cota ajustada (`shared/domain/quotaEvents`), o retorno de índice
     (`shared/domain/marketIndex`) e a série de cota (`shared/database/classQuotaSeries`) foram
     promovidos a `shared/`, porque Eventos, Mercado e Performance usam os mesmos.
+
+- `compliance`: Operação › Controle › Enquadramento (`/investment/compliance`; pacote
+  `docs/migracao/pacotes/controle.md`). Um motor de regras só, o do pré-trade
+  (`shared/domain/complianceRules`, versão `1.1.0`), no lugar dos três do sistema anterior:
+  - `utils/positions.ts` leva a carteira do administrador às posições que as regras leem: o
+    segmento e o emissor vêm do cadastro; a cota de fundo é emissor por classe investida; o
+    emissor de CRI e CRA é a securitizadora, com a marca; os lotes do mesmo instrumento somam;
+  - `utils/assessment.ts` avalia a base e diz quem compõe cada número e o que ficou fora da
+    regra (ativo sem emissor, carteira maior que o PL da base). Com PL zero a regra não se
+    aplica;
+  - a base é a classe ou o fundo inteiro (`compliance_settings`), e as regras do fundo têm
+    vigência, fonte e cláusula (`compliance_rules`); a cadastrada substitui o modelo do mesmo
+    tipo e alvo;
+  - a execução é gravada (`compliance_runs`); a regra fora do limite vira rompimento com
+    "desde quando", histórico e pendência na fila de risco e compliance; a exceção pede
+    aprovação (`excecao_de_enquadramento`) e tem validade;
+  - os segmentos (`shared/domain/segments`) e o motor de regras foram promovidos a `shared/`,
+    porque a esteira e o enquadramento usam os mesmos;
+  - ainda não feito: look-through, devedor do CRI, covenants do FIDC, Liquidez e Risco.

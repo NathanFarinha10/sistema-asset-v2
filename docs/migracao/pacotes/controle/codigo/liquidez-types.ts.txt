@@ -1,0 +1,101 @@
+/** Fontes de liquidez que o analista pode incluir em cada nível. */
+export type LiquiditySource =
+  | "caixa"           // disponibilidades (segmento caixa)
+  | "compromissadas"  // operações compromissadas (títulos públicos com compromisso)
+  | "zeragem"         // cotas de fundo marcadas como zeragem pelo analista
+  | "titulos_publicos"// títulos públicos federais (sem compromisso)
+  | "fundos"          // cotas de fundos (não-zeragem)
+  | "vencimentos";    // renda fixa que vence dentro do horizonte do nível
+
+export const SOURCE_LABELS: Record<LiquiditySource, string> = {
+  caixa: "Caixa / disponibilidades",
+  compromissadas: "Compromissadas",
+  zeragem: "Fundos de zeragem",
+  titulos_publicos: "Títulos públicos",
+  fundos: "Cotas de fundos",
+  vencimentos: "Vencimentos no horizonte",
+};
+
+/** Um nível de liquidez configurável (ex.: "Imediata (D0)", horizonte 0, fontes ...). */
+export interface LiquidityLevelConfig {
+  key: string;
+  label: string;
+  horizon_days: number; // D+n
+  sources: LiquiditySource[];
+}
+
+export interface LiquidityConfig {
+  levels: LiquidityLevelConfig[];
+  /** % do giro diário médio que o analista assume conseguir capturar sem afetar o preço (padrão 100). */
+  participation_pct?: number;
+  /** Prazo assumido para cotas de fundo sem liquidez nem prazo de resgate na ficha (padrão 30 dias). */
+  default_fund_days?: number;
+}
+
+export interface LiquidityLevelResult {
+  key: string;
+  label: string;
+  horizon_days: number;
+  sources: LiquiditySource[];
+  value: number;
+  pct_pl: number;
+  count: number;
+}
+
+/** Posição da carteira exibida no marcador de zeragem. */
+export interface LiquidityPositionRow {
+  asset_key: string;
+  description: string;
+  asset_class: string;
+  segment: string;
+  market_value: number;
+  pct_pl: number;
+  is_zeragem: boolean;
+  taggable: boolean; // apenas cotas de fundos podem ser marcadas como zeragem
+  daily_liquidity: number | null; // R$/dia (ficha do fundo investido)
+  liquidity_days: number | null; // dias estimados para desmontar a posição no % de participação
+  redemption_days: number | null; // cotização + liquidação da ficha do fundo investido
+}
+
+/** Um dia da curva de desmonte: quanto já virou caixa e quanto ainda está em ativos. */
+export interface LiquidationPoint {
+  day: number; // D+n
+  cash: number;
+  assets: number;
+  cash_pct: number; // % da carteira
+}
+
+export interface LiquidationCurve {
+  points: LiquidationPoint[];
+  horizon_days: number; // teto da simulação
+  full_liquidity_day: number | null; // dia em que 100% vira caixa (null se não chega)
+  total_assets: number; // base dos percentuais da curva
+  illiquid_value: number; // não liquidável dentro do horizonte
+  illiquid_pct: number; // % da carteira
+  /** Cotas de fundo sem liquidez diária nem prazo de resgate na ficha (usaram o padrão). */
+  assumed_count: number;
+}
+
+/** Cobertura de resgate (só se o fundo é aberto). */
+export interface RedemptionCoverage {
+  applicable: boolean; // fundo aberto
+  open_ended: boolean;
+  redemption_days: number; // cotização + liquidação
+  liquidity_available: number; // líquido disponível até o horizonte de resgate
+  liquidity_pct: number; // % do PL
+  ok: boolean; // cobre o pior cotista? (informativo)
+  note: string;
+}
+
+export interface FundLiquidity {
+  position_date: string;
+  net_worth: number;
+  levels: LiquidityLevelResult[];
+  coverage: RedemptionCoverage;
+  positions: LiquidityPositionRow[];
+  zeragem_value: number;
+  zeragem_pct: number;
+  curve: LiquidationCurve;
+  participation_pct: number;
+  default_fund_days: number;
+}

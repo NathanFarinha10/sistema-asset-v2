@@ -1,0 +1,66 @@
+
+// lib/carteiras-actions.ts, linhas 1455-1462
+async function profileForFund(cnpj: string): Promise<ReturnType<typeof fundProfile>> {
+  const snap = await prisma.portfolioSnapshot.findFirst({
+    where: { fundCnpj: cnpj },
+    orderBy: { positionDate: "desc" },
+    select: { fundTypeCode: true },
+  });
+  return fundProfile(snap?.fundTypeCode ?? null);
+}
+
+// lib/carteiras-actions.ts, linhas 1464-1468
+export async function fetchFundRiskConfig(cnpj: string): Promise<RiskConfig> {
+  const row = await prisma.fundRiskConfig.findUnique({ where: { fundCnpj: cnpj } });
+  const profile = await profileForFund(cnpj);
+  return mergeRiskConfig(profile, (row?.config as Partial<RiskConfig> | undefined) ?? null);
+}
+
+// lib/carteiras-actions.ts, linhas 1470-1479
+export async function saveFundRiskConfig(cnpj: string, config: RiskConfig): Promise<void> {
+  await assertCapability("edit_risk_config");
+  const fundCnpj = parseOrThrow(zCnpj, cnpj, "Configuração de risco");
+  await prisma.fundRiskConfig.upsert({
+    where: { fundCnpj },
+    create: { fundCnpj, config: config as unknown as Prisma.InputJsonValue },
+    update: { config: config as unknown as Prisma.InputJsonValue },
+  });
+  await logAudit("risk_config", fundCnpj, "Alterou os limites de risco do fundo");
+}
+
+// lib/carteiras-actions.ts, linhas 1481-1515
+export async function fetchFundRisk(cnpj: string, snapshotId?: string, classKey?: string): Promise<FundRiskReport> {
+  const snap = await loadSnapshotWithPositions(cnpj, snapshotId, classKey);
+  const positions = await applyPositionOverrides(cnpj, snap.positions.map(toPositionRow));
+  const profile = fundProfile(snap.fundTypeCode);
+
+  const cfgRow = await prisma.fundRiskConfig.findUnique({ where: { fundCnpj: cnpj } });
+  const config = mergeRiskConfig(profile, (cfgRow?.config as Partial<RiskConfig> | undefined) ?? null);
+
+  const series = await prisma.portfolioSnapshot.findMany({
+    where: { fundCnpj: cnpj, classKey: snap.classKey },
+    orderBy: { positionDate: "asc" },
+    select: { positionDate: true, quotaValue: true, quotaQuantity: true },
+  });
+  const pagamentos = (await pagamentosPorClasse([cnpj])).get(`${cnpj}|${snap.classKey}`) ?? [];
+  const stats = computeReturnStats(
+    ajustarCotaPorEventos(
+      series.map((s) => ({ date: isoDate(s.positionDate) ?? "", quota_value: num(s.quotaValue), quota_quantity: num(s.quotaQuantity) })),
+      pagamentos,
+    ),
+  );
+  const dailyReturns = stats.points.map((p) => p.daily_return).filter((x): x is number => x != null);
+
+  // Tipo (ficha do fundo investido) de cada cota, para as regras por tipo de fundo.
+  const fundTypeByKey = await fundTypeMapFor(positions);
+
+  return computeRiskReport({
+    profile,
+    positions,
+    netWorth: numReq(snap.netWorth),
+    positionDate: isoDate(snap.positionDate) ?? "",
+    dailyReturns,
+    config,
+    fundTypeByKey,
+  });
+}

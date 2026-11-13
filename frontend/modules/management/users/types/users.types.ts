@@ -33,4 +33,5 @@ export const CAPABILITY_LABELS: Record<string, string> = {
   sincronizar_pendencias: 'Sincronizar pendências',
   editar_organizacao: 'Editar a organização',
   editar_classificacao: 'Editar a classificação',
+  gerir_enquadramento: 'Avaliar o enquadramento e gerir as regras',
 };

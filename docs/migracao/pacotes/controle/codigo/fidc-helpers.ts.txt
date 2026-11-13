@@ -1,0 +1,64 @@
+/** Indicadores e covenants do FIDC (puro). Percentuais em 0..100. */
+
+import { AGING_LABELS, AGING_ORDER } from "@/lib/fidc-types";
+import type {
+  FidcReportRow,
+  FidcMetrics,
+  FidcCovenantRow,
+  FidcCovenantCheck,
+  CovenantMetric,
+} from "@/lib/fidc-types";
+
+const n0 = (v: number | null | undefined): number => v ?? 0;
+
+export function computeFidcMetrics(r: FidcReportRow): FidcMetrics {
+  const pl = r.pl || 0;
+  const carteira = n0(r.carteira_total) || 0;
+  const sub = n0(r.mezzanine_value) + n0(r.subordinated_value);
+  const overdue =
+    n0(r.vencido_1_30) + n0(r.vencido_31_60) + n0(r.vencido_61_90) + n0(r.vencido_91_180) + n0(r.vencido_180_mais);
+
+  const agingValues: Record<string, number> = {
+    a_vencer: n0(r.a_vencer),
+    vencido_1_30: n0(r.vencido_1_30),
+    vencido_31_60: n0(r.vencido_31_60),
+    vencido_61_90: n0(r.vencido_61_90),
+    vencido_91_180: n0(r.vencido_91_180),
+    vencido_180_mais: n0(r.vencido_180_mais),
+  };
+  const agingTotal = AGING_ORDER.reduce((s, b) => s + agingValues[b], 0) || 1;
+
+  return {
+    subordination_ratio: pl ? (sub / pl) * 100 : 0,
+    senior_ratio: pl ? (n0(r.senior_value) / pl) * 100 : 0,
+    overdue_total: overdue,
+    inadimplencia: carteira ? (overdue / carteira) * 100 : 0,
+    pdd_ratio: carteira ? (n0(r.pdd) / carteira) * 100 : 0,
+    aging: AGING_ORDER.map((b) => ({
+      bucket: b,
+      label: AGING_LABELS[b],
+      value: agingValues[b],
+      pct: (agingValues[b] / agingTotal) * 100,
+    })),
+  };
+}
+
+function metricValue(metric: CovenantMetric, m: FidcMetrics): number {
+  switch (metric) {
+    case "subordinacao":
+      return m.subordination_ratio;
+    case "inadimplencia":
+      return m.inadimplencia;
+    case "pdd":
+      return m.pdd_ratio;
+  }
+}
+
+export function evaluateCovenants(covenants: FidcCovenantRow[], metrics: FidcMetrics | null): FidcCovenantCheck[] {
+  return covenants.map((c) => {
+    if (!metrics) return { ...c, actual: null, ok: true };
+    const actual = metricValue(c.metric, metrics);
+    const ok = c.direction === "min" ? actual >= c.limit_pct - 0.05 : actual <= c.limit_pct + 0.05;
+    return { ...c, actual, ok };
+  });
+}

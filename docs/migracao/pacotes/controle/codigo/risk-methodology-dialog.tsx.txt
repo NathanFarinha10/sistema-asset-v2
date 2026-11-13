@@ -1,0 +1,116 @@
+"use client";
+
+import { BookOpen } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+
+interface Method {
+  name: string;
+  formula: string;
+  desc: string;
+  note?: string;
+}
+interface Group {
+  title: string;
+  items: Method[];
+}
+
+/** Documentação das fórmulas efetivamente implementadas no motor de risco. */
+const GROUPS: Group[] = [
+  {
+    title: "Retorno e volatilidade",
+    items: [
+      { name: "Retorno diário", formula: "rₜ = cotaₜ ÷ cotaₜ₋₁ − 1", desc: "Variação da cota entre duas posições consecutivas. Como a cota é líquida de taxas, o retorno já vem líquido e não é afetado por aportes ou resgates." },
+      { name: "Volatilidade anualizada", formula: "σ_a = desvio-padrão(r) × √252", desc: "Desvio-padrão amostral dos retornos diários, anualizado por 252 dias úteis.", note: "Usa divisor (n−1) — desvio amostral, não populacional." },
+      { name: "Máximo drawdown", formula: "min( cotaₜ ÷ máx(cota até t) − 1 )", desc: "Maior queda percentual desde um pico histórico da cota até o vale seguinte." },
+    ],
+  },
+  {
+    title: "Value at Risk (VaR)",
+    items: [
+      { name: "VaR histórico 95% / 99%", formula: "VaR = −quantil(r; 5%) e −quantil(r; 1%)", desc: "Perda diária que só é superada em 5% (ou 1%) dos dias observados, usando a distribuição empírica dos retornos — sem supor normalidade." },
+      { name: "VaR paramétrico 95% / 99%", formula: "VaR = 1,645 × σ_d   |   2,326 × σ_d", desc: "Assume retornos normais e usa o desvio-padrão diário. Serve de contraprova ao histórico: divergência grande indica caudas gordas." },
+      { name: "CVaR 95% (Expected Shortfall)", formula: "CVaR = −média( r | r ≤ quantil 5% )", desc: "Perda média nos piores 5% dos dias. Responde “se der ruim, quão ruim fica”, complementando o VaR." },
+      { name: "VaR em R$", formula: "VaR₉₅ × PL", desc: "Converte o VaR percentual em reais sobre o patrimônio da posição atual." },
+    ],
+
+  },
+  {
+    title: "Convenção de sinal das posições",
+    items: [
+      { name: "Posição comprada (C)", formula: "valor = + valor financeiro", desc: "Entra positiva no valor de ativos e em todos os indicadores." },
+      { name: "Posição vendida (V)", formula: "valor = − valor financeiro", desc: "Entra negativa: reduz o valor de ativos e a exposição líquida. É assim que o administrador fecha a conta do PL." },
+      { name: "Ações tomadas em aluguel (T)", formula: "valor = 0 · face preservado", desc: "As ações são de terceiros e não compõem o valor de ativos do fundo — a contrapartida aparece nas provisões a pagar. A linha fica visível com o valor de face para acompanhamento do contrato." },
+      { name: "Exposição bruta", formula: "Σ | valor | das posições de mercado", desc: "Soma dos módulos, excluindo caixa e aluguel. Acima de 100% do PL indica alavancagem — é o número que a exposição líquida esconde." },
+      { name: "Exposição líquida", formula: "Σ valor com sinal", desc: "Comprado menos vendido: mostra a direção da carteira." },
+    ],
+  },
+  {
+    title: "Concentração",
+    items: [
+      { name: "HHI (Herfindahl-Hirschman)", formula: "HHI = Σ (wᵢ)²", desc: "Soma dos quadrados das participações de cada emissor no total. Vai de ~0 (pulverizado) a 1 (um único emissor).", note: "As posições são compensadas dentro de cada emissor e depois tomadas em módulo — concentração mede tamanho de exposição, não direção." },
+      { name: "Emissores efetivos", formula: "1 ÷ HHI", desc: "Quantos emissores “equivalentes” a carteira teria se todos tivessem o mesmo peso. Um HHI de 0,25 equivale a 4 emissores efetivos." },
+      { name: "Maior emissor / Top 5 / Top 10", formula: "valor do emissor ÷ PL × 100", desc: "Participação dos maiores emissores no patrimônio, comparada aos limites configurados na aba Risco." },
+    ],
+  },
+  {
+    title: "Liquidez e resgate",
+    items: [
+      { name: "Liquidez por horizonte (D+1 / D+5 / D+30)", formula: "Σ valor dos ativos liquidáveis até o prazo ÷ PL", desc: "Cada classe de ativo recebe um prazo de liquidação configurável. Cotas de fundos com liquidez diária média preenchida na ficha usam valor ÷ volume diário para estimar os dias de desmonte." },
+      { name: "Curva de desmonte", formula: "caixa acumulado por dia ÷ carteira", desc: "Caixa em D0; compromissadas, títulos públicos e opções listadas em D+1; cotas pelo giro diário (ou pelo prazo de resgate da ficha); renda fixa no vencimento; renda variável em D+2. O que não liquida no horizonte fica como residual ilíquido.", note: "Percentuais sobre o total da carteira, não sobre o PL — alguns administradores enviam a carteira inteira do fundo no arquivo de uma única classe." },
+      { name: "Resgate em stress", formula: "Resgate = % de stress × PL", desc: "Simula um resgate relevante no percentual configurado do patrimônio." },
+      { name: "Cobertura de resgate", formula: "Cobertura = liquidez disponível no prazo ÷ resgate simulado", desc: "Abaixo de 1,0 significa que o fundo não conseguiria honrar o resgate simulado dentro do prazo de cotização + liquidação.", note: "Só se aplica a fundos abertos." },
+    ],
+  },
+  {
+    title: "Crédito",
+    items: [
+      { name: "PDD estimada", formula: "Σ (valor do ativo × % de provisão)", desc: "Usa o percentual de provisão que vem no XML ANBIMA, ativo a ativo." },
+      { name: "Taxa média da carteira", formula: "Σ (valor × taxa) ÷ Σ valor, por indexador", desc: "Média ponderada pelo valor de mercado, separada por família de indexador (CDI+, IPCA+, pré…), já que somar taxas de indexadores diferentes não faz sentido." },
+      { name: "Prazo médio", formula: "Σ (valor × dias até vencer) ÷ Σ valor", desc: "Média ponderada dos prazos, considerando apenas ativos com vencimento futuro." },
+    ],
+  },
+  {
+    title: "Subordinação (fundos multi-classe)",
+    items: [
+      { name: "Índice de subordinação", formula: "(mezanino + subordinada) ÷ PL × 100", desc: "Percentual do patrimônio que absorve perdas antes da classe sênior." },
+      { name: "Sobrecolateralização", formula: "PL total ÷ classe sênior", desc: "Quantas vezes o patrimônio cobre a classe sênior. 1,50x significa 50% de colchão sobre o sênior." },
+    ],
+  },
+];
+
+export function RiskMethodologyDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-3xl max-h-[88vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2"><BookOpen className="size-4 text-cta" /> Metodologia dos indicadores de risco</DialogTitle>
+        </DialogHeader>
+        <p className="text-xs text-muted-foreground -mt-2">
+          Fórmulas efetivamente usadas pelo motor. Retornos vêm da série de cotas das carteiras diárias; posições, da última carteira importada.
+        </p>
+
+        <div className="space-y-5">
+          {GROUPS.map((g) => (
+            <section key={g.title}>
+              <h3 className="text-[11px] font-bold uppercase tracking-wider text-primary bg-muted/60 px-3 py-1.5 rounded-md">{g.title}</h3>
+              <div className="mt-2 space-y-3">
+                {g.items.map((m) => (
+                  <div key={m.name} className="border-l-2 border-border pl-3">
+                    <div className="text-sm font-semibold text-foreground">{m.name}</div>
+                    <code className="block text-xs font-mono text-cta bg-muted/40 rounded px-2 py-1 my-1 w-fit">{m.formula}</code>
+                    <p className="text-xs text-muted-foreground">{m.desc}</p>
+                    {m.note && <p className="text-[11px] text-muted-foreground italic mt-0.5">Nota: {m.note}</p>}
+                  </div>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+
+        <p className="text-[11px] text-muted-foreground border-t border-border pt-3">
+          Indicadores estatísticos (VaR, volatilidade, drawdown) exigem no mínimo 5 observações diárias e ficam mais confiáveis conforme o histórico de carteiras cresce.
+        </p>
+      </DialogContent>
+    </Dialog>
+  );
+}

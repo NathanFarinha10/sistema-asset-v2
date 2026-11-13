@@ -1,0 +1,195 @@
+"use server";
+
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { assertCapability } from "@/lib/usuarios-actions";
+import { logAudit } from "@/lib/audit";
+import { AppError, ERROR_CODES } from "@/lib/errors";
+import { parseOrThrow, zCnpj, zUuid } from "@/lib/validation";
+import { fetchFundLiquidity } from "@/lib/liquidez-actions";
+import { fetchFundInfo } from "@/lib/carteiras-actions";
+import {
+  zCashPolicy,
+  zRedemption,
+  zRedemptionStatus,
+  REDEMPTION_KIND_LABELS,
+  type CashPolicy,
+  type CashPolicyInput,
+  type RedemptionDashboard,
+  type RedemptionInput,
+  type RedemptionKind,
+  type RedemptionRow,
+  type RedemptionStatus,
+} from "@/lib/resgates-types";
+
+const num = (v: Prisma.Decimal | number | null): number | null => (v == null ? null : Number(v));
+const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 2 });
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function toRow(r: any): RedemptionRow {
+  return {
+    id: r.id,
+    fund_cnpj: r.fundCnpj,
+    class_key: r.classKey,
+    kind: r.kind as RedemptionKind,
+    client_name: r.clientName,
+    pco_code: r.pcoCode,
+    request_date: r.requestDate,
+    quotation_date: r.quotationDate,
+    settlement_date: r.settlementDate,
+    quota_count: num(r.quotaCount),
+    is_total: !!r.isTotal,
+    amount: Number(r.amount) || 0,
+    status: r.status as RedemptionStatus,
+    note: r.note,
+    created_at: r.createdAt.toISOString(),
+  };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+const DEFAULT_POLICY = (cnpj: string): CashPolicy => ({
+  fund_cnpj: cnpj,
+  min_cash_pct: 5,
+  cash_override: null,
+  consider_plan: true,
+});
+
+export async function fetchCashPolicy(cnpj: string): Promise<CashPolicy> {
+  const fundCnpj = parseOrThrow(zCnpj, cnpj, "Política de caixa");
+  const row = await prisma.fundCashPolicy.findUnique({ where: { fundCnpj } });
+  if (!row) return DEFAULT_POLICY(fundCnpj);
+  return {
+    fund_cnpj: row.fundCnpj,
+    min_cash_pct: row.minCashPct,
+    cash_override: num(row.cashOverride),
+    consider_plan: row.considerPlan,
+  };
+}
+
+export async function fetchFundRedemptions(cnpj: string, classKey?: string): Promise<RedemptionRow[]> {
+  const fundCnpj = parseOrThrow(zCnpj, cnpj, "Resgates programados");
+  const rows = await prisma.fundRedemption.findMany({
+    where: { fundCnpj, ...(classKey ? { classKey } : {}) },
+    orderBy: [{ settlementDate: "asc" }, { clientName: "asc" }],
+  });
+  return rows.map(toRow);
+}
+
+/**
+ * Tudo que a aba lê, numa chamada.
+ *
+ * O caixa de hoje e o PL vêm do módulo de liquidez — o mesmo nível D0 que a tela
+ * de liquidez mostra (caixa + compromissadas + zeragem). Ter duas definições de
+ * "caixa de hoje" no sistema seria pedir para elas divergirem.
+ */
+export async function fetchRedemptionDashboard(cnpj: string, classKey?: string): Promise<RedemptionDashboard> {
+  const fundCnpj = parseOrThrow(zCnpj, cnpj, "Resgates programados");
+  const [liquidez, info, policy, rows] = await Promise.all([
+    // Fundo recém-cadastrado ainda não tem carteira importada: a aba continua
+    // servindo para montar a fila, só sem o caixa automático.
+    fetchFundLiquidity(fundCnpj, classKey).catch(() => null),
+    fetchFundInfo(fundCnpj),
+    fetchCashPolicy(fundCnpj),
+    fetchFundRedemptions(fundCnpj, classKey),
+  ]);
+
+  const d0 = liquidez?.levels.find((l) => l.horizon_days === 0) ?? liquidez?.levels[0] ?? null;
+
+  // Prazo para sugerir as datas na fila. A ficha do fundo é a fonte boa; quando
+  // ela está vazia, cai no prazo que a configuração de risco usa para a
+  // cobertura de resgate — senão o cabeçalho diria "D+31" e o formulário
+  // sugeriria o mesmo dia.
+  const totalRegulamento = liquidez?.coverage.redemption_days ?? 0;
+  const cotizacao = info.cotizacao_resgate ?? null;
+  const liquidacao = info.liquidacao_resgate ?? null;
+  const semFicha = cotizacao == null && liquidacao == null;
+
+  return {
+    fund_cnpj: fundCnpj,
+    position_date: liquidez?.position_date ?? null,
+    net_worth: liquidez?.net_worth ?? 0,
+    caixa_carteira: d0?.value ?? 0,
+    open_ended: liquidez?.coverage.open_ended ?? false,
+    redemption_days: totalRegulamento,
+    cotizacao_dias: semFicha ? totalRegulamento : cotizacao ?? 0,
+    liquidacao_dias: semFicha ? 0 : liquidacao ?? 0,
+    policy,
+    rows,
+  };
+}
+
+export async function saveRedemption(input: RedemptionInput): Promise<string> {
+  const me = await assertCapability("manage_cotistas");
+  const v = parseOrThrow(zRedemption, input, "Resgate programado");
+  // O sinal é do tipo, não do número: um valor negativo aqui viraria entrada de
+  // caixa dentro de um resgate.
+  if (v.amount <= 0) throw new AppError(ERROR_CODES.VALIDATION, "O valor do resgate deve ser maior que zero.");
+  if (v.quotation_date && v.settlement_date < v.quotation_date) {
+    throw new AppError(ERROR_CODES.VALIDATION, "A liquidação não pode ser anterior à cotização.");
+  }
+  if (v.request_date && v.quotation_date && v.quotation_date < v.request_date) {
+    throw new AppError(ERROR_CODES.VALIDATION, "A cotização não pode ser anterior à solicitação.");
+  }
+
+  const data = {
+    fundCnpj: v.fund_cnpj,
+    classKey: v.class_key,
+    kind: v.kind,
+    clientName: v.client_name,
+    pcoCode: v.pco_code,
+    requestDate: v.request_date,
+    quotationDate: v.quotation_date,
+    settlementDate: v.settlement_date,
+    quotaCount: v.quota_count,
+    isTotal: v.is_total,
+    amount: v.amount,
+    status: v.status ?? "previsto",
+    note: v.note,
+  };
+
+  const id = v.id
+    ? (await prisma.fundRedemption.update({ where: { id: v.id }, data })).id
+    : (await prisma.fundRedemption.create({ data: { ...data, createdBy: me.id } })).id;
+
+  await logAudit(
+    "fund_redemption",
+    v.fund_cnpj,
+    `${v.id ? "Editou" : "Registrou"} ${REDEMPTION_KIND_LABELS[v.kind]} de ${brl(v.amount)} — ${v.client_name}, liquidação em ${v.settlement_date}`,
+  );
+  return id;
+}
+
+export async function updateRedemptionStatus(id: string, status: RedemptionStatus): Promise<void> {
+  await assertCapability("manage_cotistas");
+  const redemptionId = parseOrThrow(zUuid, id, "Resgate programado");
+  const novo = parseOrThrow(zRedemptionStatus, status, "Resgate programado");
+  const r = await prisma.fundRedemption.findUnique({ where: { id: redemptionId }, select: { fundCnpj: true, clientName: true, amount: true } });
+  if (!r) throw new AppError(ERROR_CODES.NOT_FOUND, "Resgate não encontrado.");
+  await prisma.fundRedemption.update({ where: { id: redemptionId }, data: { status: novo } });
+  await logAudit("fund_redemption", r.fundCnpj, `${r.clientName} (${brl(Number(r.amount) || 0)}) marcado como ${novo}`);
+}
+
+export async function deleteRedemption(id: string): Promise<void> {
+  await assertCapability("manage_cotistas");
+  const redemptionId = parseOrThrow(zUuid, id, "Resgate programado");
+  const r = await prisma.fundRedemption.findUnique({ where: { id: redemptionId }, select: { fundCnpj: true, clientName: true, amount: true } });
+  if (!r) throw new AppError(ERROR_CODES.NOT_FOUND, "Resgate não encontrado.");
+  await prisma.fundRedemption.delete({ where: { id: redemptionId } });
+  await logAudit("fund_redemption", r.fundCnpj, `Excluiu o resgate de ${r.clientName} (${brl(Number(r.amount) || 0)})`);
+}
+
+export async function saveCashPolicy(cnpj: string, input: CashPolicyInput): Promise<void> {
+  const me = await assertCapability("manage_cotistas");
+  const fundCnpj = parseOrThrow(zCnpj, cnpj, "Política de caixa");
+  const v = parseOrThrow(zCashPolicy, input, "Política de caixa");
+  if (v.min_cash_pct < 0 || v.min_cash_pct > 100) {
+    throw new AppError(ERROR_CODES.VALIDATION, "O caixa mínimo deve ficar entre 0% e 100% do PL.");
+  }
+  const data = { minCashPct: v.min_cash_pct, cashOverride: v.cash_override, considerPlan: v.consider_plan, updatedBy: me.id };
+  await prisma.fundCashPolicy.upsert({ where: { fundCnpj }, create: { fundCnpj, ...data }, update: data });
+  await logAudit(
+    "fund_cash_policy",
+    fundCnpj,
+    `Caixa mínimo ${v.min_cash_pct}% do PL · plano de ação ${v.consider_plan ? "considerado" : "ignorado"}${v.cash_override != null ? ` · caixa manual ${brl(v.cash_override)}` : ""}`,
+  );
+}

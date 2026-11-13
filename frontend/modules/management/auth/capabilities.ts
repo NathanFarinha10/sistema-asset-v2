@@ -65,6 +65,13 @@ export const CAPABILITIES = {
   editar_cadastro: ['Administrador', 'Operações', 'Controller'],
   reconciliar: ['Administrador', 'Operações', 'Controller'],
   lancar_evento: ['Administrador', 'Operações', 'Controller'],
+  /** Avaliar o enquadramento e gerir as regras. */
+  gerir_enquadramento: [
+    'Administrador',
+    'Diretor de risco e compliance',
+    'Analista de risco e compliance',
+    'Diretor de gestão',
+  ],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof CAPABILITIES;

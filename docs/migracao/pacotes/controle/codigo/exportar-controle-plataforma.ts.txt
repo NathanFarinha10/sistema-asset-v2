@@ -1,0 +1,212 @@
+/**
+ * Números de aceitação de Enquadramento, Liquidez e Risco (pacote de migração
+ * "Controle"). SÓ LEITURA.
+ *
+ *   npx tsx --env-file=.env scripts/exportar-controle-plataforma.ts <pasta>
+ *
+ * Para a carteira VIGENTE de cada fundo × classe (a mais recente da classe),
+ * roda as mesmas funções puras das telas:
+ *   - enquadramento: `ruleTemplates` + regras do banco, `evaluateRules`
+ *     (= `fetchEnquadramento`);
+ *   - risco: `computeRiskReport` sobre as posições com a correção sincronizada
+ *     aplicada e os retornos diários da cota ajustada (= `fetchFundRisk`);
+ *   - liquidez: `computeLiquidity` e `liquidationCurve` do módulo de liquidez,
+ *     com as fichas dos fundos investidos e as marcas de zeragem
+ *     (= `fetchFundLiquidity`);
+ *   - resgates: `projectCash` com a fila e a política (= aba Passivo);
+ *   - as "caixas de hoje" de cada módulo, lado a lado.
+ *
+ * Gera `controle.json` (números) e `dados-manuais.json` (tudo o que foi digitado:
+ * regras, configurações de risco e de liquidez, zeragem, política de caixa,
+ * resgates, fichas de fundos investidos, prazos de resgate, covenants).
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { prisma } from "@/lib/prisma";
+import {
+  ajustarCotaPorEventos, assetIdKey, computeReturnStats, computeRiskReport, fundProfile, investedFundKey, isFundLikeAsset, mergeRiskConfig, preTradeMetrics,
+} from "@/lib/carteiras-helpers";
+import { evaluateRules, ruleTemplates } from "@/lib/compliance-helpers";
+import { computeLiquidity, DEFAULT_CONFIG, liquidationCurve, type LiqPos } from "@/lib/liquidez-helpers";
+import { projectCash } from "@/lib/resgates-helpers";
+import type { AnbimaAssetClass } from "@/lib/anbima-types";
+import type { PagamentoDeCota, PortfolioPositionRow, PortfolioSegment, RiskConfig } from "@/lib/carteiras-types";
+import type { ComplianceRule } from "@/lib/compliance-types";
+import type { LiquidityConfig } from "@/lib/liquidez-types";
+import type { RedemptionRow } from "@/lib/resgates-types";
+
+const dia = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
+const n = (v: unknown) => (v == null ? null : Number(v));
+const r4 = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 1e4) / 1e4);
+const rawNum = (raw: unknown, k: string) => { const v = (raw as Record<string, unknown> | null)?.[k]; const x = v == null ? null : Number(v); return x != null && Number.isFinite(x) ? x : null; };
+
+async function main() {
+  const [pasta] = process.argv.slice(2);
+  if (!pasta) throw new Error("Informe a pasta de saída.");
+  mkdirSync(pasta, { recursive: true });
+  const hoje = new Date().toISOString().slice(0, 10);
+
+  const [todas, regras, riskCfgs, liqCfgs, zeragem, politicas, resgates, fichasFundo, infos, overrides, eventos, covenants, classInfos] = await Promise.all([
+    prisma.portfolioSnapshot.findMany({
+      orderBy: [{ fundCnpj: "asc" }, { classKey: "asc" }, { positionDate: "asc" }],
+      select: { id: true, fundCnpj: true, classKey: true, fundName: true, fundTypeCode: true, positionDate: true, netWorth: true, quotaValue: true, quotaQuantity: true, origin: true, assetsValue: true, receivableValue: true, payableValue: true, reconciled: true },
+    }),
+    prisma.complianceRule.findMany(),
+    prisma.fundRiskConfig.findMany(),
+    prisma.fundLiquidityConfig.findMany(),
+    prisma.positionLiquidityTag.findMany(),
+    prisma.fundCashPolicy.findMany(),
+    prisma.fundRedemption.findMany(),
+    prisma.investedFundTag.findMany(),
+    prisma.fundInfo.findMany(),
+    prisma.positionOverride.findMany(),
+    prisma.fundQuotaEvent.findMany({ orderBy: { date: "asc" } }),
+    prisma.fidcCovenant.findMany(),
+    prisma.fundClassInfo.findMany(),
+  ]);
+
+  // Carteira vigente de cada classe e a série de cota de cada classe.
+  const porClasse = new Map<string, typeof todas>();
+  for (const s of todas) {
+    const k = `${s.fundCnpj}|${s.classKey}`;
+    (porClasse.get(k) ?? porClasse.set(k, []).get(k)!).push(s);
+  }
+  const pagamentos = new Map<string, PagamentoDeCota[]>();
+  for (const e of eventos) {
+    const k = `${e.fundCnpj}|${e.classKey}`;
+    (pagamentos.get(k) ?? pagamentos.set(k, []).get(k)!).push({ date: dia(e.date)!, kind: e.kind as PagamentoDeCota["kind"], amount: Number(e.amount), per_quota: n(e.perQuota) });
+  }
+  const vigentes = [...porClasse.values()].map((ss) => ss[ss.length - 1]);
+  const posicoes = await prisma.portfolioPosition.findMany({ where: { snapshotId: { in: vigentes.map((s) => s.id) } } });
+  const posPorSnap = new Map<string, typeof posicoes>();
+  for (const p of posicoes) (posPorSnap.get(p.snapshotId) ?? posPorSnap.set(p.snapshotId, []).get(p.snapshotId)!).push(p);
+
+  const fichaPorChave = new Map(fichasFundo.map((f) => [f.assetKey, f]));
+  const info = new Map(infos.map((i) => [i.fundCnpj, i]));
+  const nomeCad = (cnpj: string, fallback: string) => info.get(cnpj)?.fundName ?? fallback;
+
+  const saida: unknown[] = [];
+  for (const snap of vigentes) {
+    const chave = `${snap.fundCnpj}|${snap.classKey}`;
+    const ps = posPorSnap.get(snap.id) ?? [];
+    const pl = Number(snap.netWorth ?? 0);
+    const profile = fundProfile(snap.fundTypeCode);
+
+    // Correção sincronizada (valor de mercado gravado) — é o que a tela de risco aplica.
+    const ovs = new Map(overrides.filter((o) => o.fundCnpj === snap.fundCnpj).map((o) => [o.assetKey, o]));
+    const linhas: PortfolioPositionRow[] = ps.map((p) => {
+      const asset_key = assetIdKey({ isin: p.isin, code: p.code, issuer: p.issuer, description: p.description });
+      const ov = ovs.get(asset_key);
+      return {
+        asset_class: p.assetClass as AnbimaAssetClass, segment: p.segment as PortfolioSegment, code: p.code, isin: p.isin,
+        description: p.description, issuer: p.issuer, indexador: p.indexador, due_date: dia(p.dueDate),
+        quantity: n(p.quantity), unit_price: ov?.unitPrice != null ? Number(ov.unitPrice) : n(p.unitPrice),
+        market_value: ov?.marketValue != null ? Number(ov.marketValue) : Number(p.marketValue), coupon: rawNum(p.raw, "coupom"),
+        common_name: null, asset_key,
+      } as unknown as PortfolioPositionRow;
+    });
+
+    // Enquadramento (= fetchEnquadramento).
+    const regrasFundo: ComplianceRule[] = regras.filter((r) => r.fundCnpj === snap.fundCnpj).map((r) => ({
+      id: r.id, fund_cnpj: r.fundCnpj, name: r.name, kind: r.kind as ComplianceRule["kind"], target: r.target, limit_pct: Number(r.limitPct),
+      direction: r.direction as ComplianceRule["direction"], severity: r.severity as ComplianceRule["severity"], source: r.source as ComplianceRule["source"], active: r.active, editable: true,
+    }));
+    const enqPos = ps.map((p) => ({ segment: p.segment, issuer: p.issuer, indexador: p.indexador, market_value: Number(p.marketValue), description: p.description }));
+    const checks = evaluateRules([...ruleTemplates(profile), ...regrasFundo], enqPos, pl);
+
+    // Risco (= fetchFundRisk).
+    const cfgRow = riskCfgs.find((c) => c.fundCnpj === snap.fundCnpj);
+    const config: RiskConfig = mergeRiskConfig(profile, (cfgRow?.config as Partial<RiskConfig> | undefined) ?? null);
+    const serie = (porClasse.get(chave) ?? []).map((s) => ({ date: dia(s.positionDate)!, quota_value: n(s.quotaValue), quota_quantity: n(s.quotaQuantity) }));
+    const stats = computeReturnStats(ajustarCotaPorEventos(serie, pagamentos.get(chave) ?? []));
+    const fundTypeByKey = new Map<string, string>();
+    for (const l of linhas) {
+      if (!isFundLikeAsset(l.asset_class, l.code, l.isin)) continue;
+      const f = fichaPorChave.get(investedFundKey(l));
+      if (f?.tipo) fundTypeByKey.set(l.asset_key, f.tipo);
+    }
+    const risco = computeRiskReport({
+      profile, positions: linhas, netWorth: pl, positionDate: dia(snap.positionDate)!,
+      dailyReturns: stats.points.map((p) => p.daily_return).filter((x): x is number => x != null), config, fundTypeByKey,
+    });
+    const pre = preTradeMetrics(linhas, pl, config, new Date(`${dia(snap.positionDate)}T00:00:00Z`));
+
+    // Liquidez (= fetchFundLiquidity).
+    const liqCfgRow = liqCfgs.find((c) => c.fundCnpj === snap.fundCnpj)?.config as LiquidityConfig | undefined;
+    const liqCfg = liqCfgRow && Array.isArray(liqCfgRow.levels) && liqCfgRow.levels.length ? liqCfgRow : DEFAULT_CONFIG;
+    const zKeys = zeragem.filter((z) => z.fundCnpj === snap.fundCnpj && z.kind === "zeragem").map((z) => z.assetKey);
+    const fichaDe = (p: (typeof ps)[number]) => (isFundLikeAsset(p.assetClass, p.code, p.isin) ? fichaPorChave.get(investedFundKey(p)) ?? null : null);
+    const liqPos: LiqPos[] = ps.map((p) => {
+      const f = fichaDe(p);
+      const raw = p.raw as Record<string, unknown> | null;
+      return {
+        asset_key: p.isin || p.code || p.description, asset_class: p.assetClass, segment: p.segment, market_value: Number(p.marketValue),
+        due_date: dia(p.dueDate), is_compromissada: p.assetClass === "titpublico" && (raw?.compromisso != null || /compromissada/i.test(p.description)),
+        daily_liquidity: f?.liquidezDiariaMedia ?? null,
+        redemption_days: f && (f.cotizacaoResgate != null || f.liquidacaoResgate != null) ? (f.cotizacaoResgate ?? 0) + (f.liquidacaoResgate ?? 0) : null,
+        is_fund_like: isFundLikeAsset(p.assetClass, p.code, p.isin),
+      };
+    });
+    const asOf = dia(snap.positionDate)!;
+    const liq = computeLiquidity({ positions: liqPos, net_worth: pl, as_of: asOf, config: liqCfg, zeragem_keys: zKeys, redemption: { open_ended: config.open_ended, cotizacao_days: config.cotizacao_days, liquidacao_days: config.liquidacao_days } });
+    const curva = liquidationCurve({ positions: liqPos, net_worth: pl, as_of: asOf, zeragem_keys: zKeys, participation_pct: liqCfg.participation_pct, default_fund_days: liqCfg.default_fund_days });
+
+    // Resgates (= aba Passivo): D0 da liquidez ou o valor manual.
+    const pol = politicas.find((p) => p.fundCnpj === snap.fundCnpj);
+    const fila: RedemptionRow[] = resgates.filter((r) => r.fundCnpj === snap.fundCnpj && (!r.classKey || r.classKey === snap.classKey)).map((r) => ({
+      id: r.id, fund_cnpj: r.fundCnpj, class_key: r.classKey, kind: r.kind as RedemptionRow["kind"], client_name: r.clientName, pco_code: r.pcoCode,
+      request_date: r.requestDate, quotation_date: r.quotationDate, settlement_date: r.settlementDate, quota_count: n(r.quotaCount), is_total: r.isTotal,
+      amount: Number(r.amount), status: r.status as RedemptionRow["status"], note: r.note, created_at: r.createdAt.toISOString(),
+    }));
+    const d0 = liq.levels.find((l) => l.horizon_days === 0) ?? liq.levels[0];
+    const caixaManual = pol?.cashOverride != null ? Number(pol.cashOverride) : null;
+    const proj = projectCash({ caixa_d0: caixaManual ?? d0?.value ?? 0, caixa_origem: caixaManual != null ? "manual" : "carteira", net_worth: pl, rows: fila, consider_plan: pol?.considerPlan ?? true, min_cash_pct: pol?.minCashPct ?? 5, today: hoje });
+
+    const somaSeg = (seg: string) => ps.filter((p) => p.segment === seg).reduce((t, p) => t + Number(p.marketValue), 0);
+    const semEmissor = ps.filter((p) => !p.issuer && p.segment !== "caixa");
+    saida.push({
+      fundo_cnpj: snap.fundCnpj, fundo: nomeCad(snap.fundCnpj, snap.fundName), classe: snap.classKey, data_da_carteira: asOf, origem: snap.origin,
+      tipo: info.get(snap.fundCnpj)?.fundTypeCode ?? snap.fundTypeCode, perfil: profile, pl, ativos: n(snap.assetsValue), a_receber: n(snap.receivableValue), a_pagar: n(snap.payableValue),
+      linhas: ps.length, linhas_sem_emissor: { quantidade: semEmissor.length, valor: semEmissor.reduce((t, p) => t + Number(p.marketValue), 0) },
+      enquadramento: {
+        compliant: !checks.some((c) => !c.ok && c.severity === "bloqueante"),
+        regras: checks.map((c) => ({ regra: c.name, tipo: c.kind, alvo: c.target, limite: c.limit_pct, direcao: c.direction, severidade: c.severity, fonte: c.source, valor: r4(c.actual), ok: c.ok })),
+      },
+      risco: {
+        resumo: { nivel: risco.summary.level, score: risco.summary.score, rompimentos: risco.summary.breaches },
+        mercado: { observacoes: risco.market.observations, vol_aa: r4(risco.market.annual_vol), var_hist_95: r4(risco.market.var_hist_95), var_hist_99: r4(risco.market.var_hist_99), var_param_95: r4(risco.market.var_param_95), cvar_95: r4(risco.market.cvar_95), var_hist_95_brl: r4(risco.market.var_hist_95_brl), pior_dia: r4(risco.market.worst_day) },
+        concentracao: { maior_emissor_pct: r4(risco.concentration.largest_issuer_pct), top5_pct: r4(risco.concentration.top5_pct), top10_pct: r4(risco.concentration.top10_pct), hhi_emissor: r4(risco.concentration.hhi_issuer), emissores_efetivos: r4(risco.concentration.effective_issuers), hhi_segmento: r4(risco.concentration.hhi_segment), hhi_indexador: r4(risco.concentration.hhi_indexador), maiores: risco.concentration.top_issuers.slice(0, 5).map((t) => ({ emissor: t.key, pct: r4(t.pct) })) },
+        liquidez_por_classe_de_ativo: { d1_pct: r4(risco.liquidity.liquid_d1_pct), d5_pct: r4(risco.liquidity.liquid_d5_pct), d30_pct: r4(risco.liquidity.liquid_d30_pct), iliquido_pct: r4(risco.liquidity.illiquid_pct), degraus: risco.liquidity.tiers.map((t) => ({ degrau: t.tier, valor: r4(t.value), pct: r4(t.pct), linhas: t.count })) },
+        resgate_stress: risco.redemption,
+        limites: [...risco.concentration.breaches, ...risco.regulatory.checks].map((b) => ({ id: b.id, rotulo: b.label, valor: r4(b.actual), limite: b.limit, direcao: b.direction, ok: b.ok })),
+        config_aplicada: config, config_gravada: !!cfgRow,
+      },
+      pre_trade: { carrego_pct: r4(pre.carrego_pct), carrego_cobertura_pct: r4(pre.carrego_coverage_pct), prazo_medio_anos: r4(pre.prazo_medio_anos), prazo_cobertura_pct: r4(pre.prazo_coverage_pct), caixa_pct: r4(pre.cash_pct) },
+      liquidez: {
+        config_gravada: !!liqCfgRow, niveis: liq.levels.map((l) => ({ nivel: l.label, horizonte: l.horizon_days, fontes: l.sources, valor: r4(l.value), pct_pl: r4(l.pct_pl), linhas: l.count })),
+        cobertura: liq.coverage, zeragem: { chaves: zKeys, valor: r4(liq.zeragem_value), pct: r4(liq.zeragem_pct) },
+        curva: { dia_liquidez_total: curva.full_liquidity_day, iliquido_valor: r4(curva.illiquid_value), iliquido_pct: r4(curva.illiquid_pct), cotas_com_prazo_padrao: curva.assumed_count, marcos: [0, 1, 5, 30, 60, 90, 180, 360].map((d) => { const p = [...curva.points].reverse().find((x) => x.day <= d); return { dia: d, caixa_pct: r4(p?.cash_pct ?? 0) }; }) },
+      },
+      resgates: { fila: fila.length, politica_gravada: !!pol, caixa_d0: proj.caixa_d0, caixa_origem: proj.caixa_origem, politica_pct: proj.politica_pct, politica_valor: r4(proj.politica_valor), minimo: r4(proj.minimo), limite_caixa: r4(proj.limite_caixa), data_ruptura: proj.data_ruptura },
+      caixas_de_hoje: {
+        segmento_caixa_big_numbers: r4(somaSeg("caixa")),
+        liquidez_nivel_d0: r4(d0?.value ?? 0),
+        risco_degrau_d0: r4(risco.liquidity.tiers.find((t) => t.tier === "D0")?.value ?? 0),
+        passivo_caixa_d0: r4(proj.caixa_d0),
+        compromissadas: r4(liqPos.filter((p) => p.is_compromissada).reduce((t, p) => t + p.market_value, 0)),
+      },
+    });
+  }
+
+  writeFileSync(join(pasta, "controle.json"), JSON.stringify({ formato: "sistema-asset.controle", versao: 1, gerado_em: new Date().toISOString(), classes: saida }, null, 2));
+  writeFileSync(join(pasta, "dados-manuais.json"), JSON.stringify({
+    formato: "sistema-asset.controle-manual", versao: 1, gerado_em: new Date().toISOString(),
+    compliance_rules: regras, fund_risk_configs: riskCfgs, fund_liquidity_configs: liqCfgs, position_liquidity_tags: zeragem,
+    fund_cash_policies: politicas, fund_redemptions: resgates, fidc_covenants: covenants,
+    invested_fund_tags: fichasFundo.map((f) => ({ asset_key: f.assetKey, tipo: f.tipo, liquidez_diaria_media: f.liquidezDiariaMedia, cotizacao_resgate: f.cotizacaoResgate, liquidacao_resgate: f.liquidacaoResgate, benchmark: f.benchmark })),
+    prazos_de_resgate_por_fundo: infos.map((i) => ({ fundo_cnpj: i.fundCnpj, cotizacao_resgate: i.cotizacaoResgate, liquidacao_resgate: i.liquidacaoResgate })),
+    prazos_por_classe: classInfos,
+  }, (_, v) => (typeof v === "bigint" ? Number(v) : v), 2));
+  console.log(JSON.stringify({ classes: saida.length, regras: regras.length, risk_cfg: riskCfgs.length, liq_cfg: liqCfgs.length, zeragem: zeragem.length, politicas: politicas.length, resgates: resgates.length, fichas: fichasFundo.length, covenants: covenants.length }));
+}
+main().finally(() => prisma.$disconnect());

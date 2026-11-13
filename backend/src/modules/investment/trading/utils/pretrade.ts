@@ -1,3 +1,10 @@
+import {
+  evaluateRules,
+  RULE_SOURCE_LABELS,
+  type ComplianceRule,
+  type RuleCheck,
+} from '@shared/domain/complianceRules';
+
 import type { Segment } from '../types/trading.types';
 
 /**
@@ -13,8 +20,6 @@ export const PRETRADE_ENGINE_VERSION = '1.0.0';
 
 /** Teto de taxa que ainda faz sentido num papel de carteira (% a.a.). */
 export const MAX_PLAUSIBLE_RATE = 60;
-/** Tolerância das regras de enquadramento, em pontos percentuais do PL. */
-export const RULE_TOLERANCE_PP = 0.1;
 
 export interface PretradePosition {
   segment: Segment;
@@ -47,31 +52,17 @@ export interface PretradeFlow {
   amount: number;
 }
 
-export type RuleKind = 'segment_min' | 'segment_max' | 'issuer_max' | 'indexador_max' | 'asset_max';
-export type RuleSource = 'cvm175' | 'anbima' | 'regulamento' | 'interno';
-export const RULE_SOURCE_LABELS: Record<RuleSource, string> = {
-  cvm175: 'CVM 175',
-  anbima: 'ANBIMA',
-  regulamento: 'Regulamento',
-  interno: 'Interno',
-};
-
-export interface ComplianceRule {
-  id: string;
-  name: string;
-  kind: RuleKind;
-  target: string | null;
-  limitPct: number;
-  direction: 'max' | 'min';
-  severity: 'bloqueante' | 'alerta';
-  source: RuleSource;
-  active: boolean;
-}
-
-export interface RuleCheck extends ComplianceRule {
-  actual: number;
-  ok: boolean;
-}
+// As regras de enquadramento moram em `shared/`: o enquadramento do dia usa a mesma função.
+export {
+  evaluateRules,
+  RULE_SOURCE_LABELS,
+  RULE_TOLERANCE_PP,
+  ruleTemplates,
+  type ComplianceRule,
+  type RuleCheck,
+  type RuleKind,
+  type RuleSource,
+} from '@shared/domain/complianceRules';
 
 export interface PretradeMetrics {
   netWorth: number;
@@ -246,96 +237,6 @@ export function portfolioMetrics(
       .map(([indexer, value]) => ({ indexer, value, pct: pct(value, netWorth) }))
       .sort((a, b) => Math.abs(b.value) - Math.abs(a.value)),
   };
-}
-
-/* ------------------------------------ enquadramento ------------------------------------ */
-
-const template = (
-  name: string,
-  kind: RuleKind,
-  target: string | null,
-  limitPct: number,
-  direction: 'max' | 'min',
-  severity: 'bloqueante' | 'alerta',
-  source: RuleSource,
-): ComplianceRule => ({
-  id: `tpl:${kind}:${target ?? 'all'}`,
-  name,
-  kind,
-  target,
-  limitPct,
-  direction,
-  severity,
-  source,
-  active: true,
-});
-
-/**
- * Regras-modelo (CVM/ANBIMA) por perfil. São ponto de partida, não o regulamento de nenhum
- * fundo: as regras do regulamento entram no pacote de enquadramento.
- */
-export function ruleTemplates(profile: 'FIDC' | 'outro'): ComplianceRule[] {
-  const base = [
-    template('Concentração máxima por emissor', 'issuer_max', null, 20, 'max', 'alerta', 'anbima'),
-    template('Concentração máxima por ativo', 'asset_max', null, 20, 'max', 'alerta', 'interno'),
-  ];
-  if (profile === 'FIDC') {
-    base.unshift(
-      template(
-        'Mínimo em direitos creditórios',
-        'segment_min',
-        'credito_privado',
-        50,
-        'min',
-        'bloqueante',
-        'cvm175',
-      ),
-    );
-  }
-  return base;
-}
-
-function actualFor(rule: ComplianceRule, positions: PretradePosition[], netWorth: number): number {
-  switch (rule.kind) {
-    case 'segment_min':
-    case 'segment_max':
-      return pct(
-        positions.filter((p) => p.segment === rule.target).reduce((s, p) => s + p.marketValue, 0),
-        netWorth,
-      );
-    case 'issuer_max':
-    case 'indexador_max': {
-      const key = rule.kind === 'issuer_max' ? 'issuer' : 'indexer';
-      if (rule.target) {
-        return pct(
-          positions.filter((p) => p[key] === rule.target).reduce((s, p) => s + p.marketValue, 0),
-          netWorth,
-        );
-      }
-      const totals = [...sumBy(positions, (p) => p[key]).values()];
-      return pct(totals.length ? Math.max(...totals) : 0, netWorth);
-    }
-    case 'asset_max':
-      return pct(positions.length ? Math.max(...positions.map((p) => p.marketValue)) : 0, netWorth);
-  }
-}
-
-/** Avalia as regras ativas contra a carteira, com tolerância de 0,1 pp. */
-export function evaluateRules(
-  rules: ComplianceRule[],
-  positions: PretradePosition[],
-  netWorth: number,
-): RuleCheck[] {
-  return rules
-    .filter((r) => r.active)
-    .map((r) => {
-      const actual = actualFor(r, positions, netWorth);
-      const ok =
-        r.direction === 'max'
-          ? actual <= r.limitPct + RULE_TOLERANCE_PP
-          : actual >= r.limitPct - RULE_TOLERANCE_PP;
-      return { ...r, actual, ok };
-    });
 }
 
 const ruleKey = (c: RuleCheck) => `${c.id}|${c.kind}|${c.target ?? ''}`;

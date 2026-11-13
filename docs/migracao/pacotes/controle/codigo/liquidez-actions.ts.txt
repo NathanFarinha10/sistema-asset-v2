@@ -1,0 +1,177 @@
+"use server";
+
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { assertCapability } from "@/lib/usuarios-actions";
+import { fetchFundRiskConfig } from "@/lib/carteiras-actions";
+import { logAudit } from "@/lib/audit";
+import {
+  DEFAULT_CONFIG, DEFAULT_FUND_DAYS, DEFAULT_PARTICIPATION_PCT,
+  computeLiquidity, liquidationCurve, liquidityDays, type LiqPos,
+} from "@/lib/liquidez-helpers";
+import { investedFundKey, isFundLikeAsset } from "@/lib/carteiras-helpers";
+import type { FundLiquidity, LiquidityConfig, LiquidityPositionRow } from "@/lib/liquidez-types";
+
+const isoDate = (d: Date | null): string | null => (d ? d.toISOString().slice(0, 10) : null);
+
+async function primaryClassKey(cnpj: string): Promise<string | undefined> {
+  const rows = await prisma.portfolioSnapshot.findMany({
+    where: { fundCnpj: cnpj },
+    distinct: ["classKey"],
+    orderBy: [{ classKey: "asc" }, { positionDate: "desc" }],
+    select: { classKey: true, netWorth: true },
+  });
+  if (rows.length === 0) return undefined;
+  return rows.sort((a, b) => Number(b.netWorth ?? 0) - Number(a.netWorth ?? 0))[0].classKey;
+}
+
+async function loadSnapshot(cnpj: string, classKey?: string) {
+  const ck = classKey ?? (await primaryClassKey(cnpj));
+  const snap = await prisma.portfolioSnapshot.findFirst({
+    where: { fundCnpj: cnpj, classKey: ck },
+    orderBy: { positionDate: "desc" },
+    include: { positions: true },
+  });
+  if (!snap) throw new Error("Fundo sem carteiras importadas.");
+  return snap;
+}
+
+function assetKeyOf(p: { isin: string | null; code: string | null; description: string }): string {
+  return p.isin || p.code || p.description;
+}
+
+function isCompromissada(p: { assetClass: string; raw: unknown; description: string }): boolean {
+  if (p.assetClass !== "titpublico") return false;
+  const raw = p.raw as Record<string, unknown> | null;
+  return raw?.compromisso != null || /compromissada/i.test(p.description);
+}
+
+export async function fetchLiquidityConfig(cnpj: string): Promise<LiquidityConfig> {
+  const row = await prisma.fundLiquidityConfig.findUnique({ where: { fundCnpj: cnpj } });
+  const cfg = row?.config as LiquidityConfig | undefined;
+  return cfg && Array.isArray(cfg.levels) && cfg.levels.length > 0 ? cfg : DEFAULT_CONFIG;
+}
+
+export async function saveLiquidityConfig(cnpj: string, config: LiquidityConfig): Promise<void> {
+  const me = await assertCapability("edit_fund_info");
+  await prisma.fundLiquidityConfig.upsert({
+    where: { fundCnpj: cnpj },
+    create: { fundCnpj: cnpj, config: config as unknown as Prisma.InputJsonValue, updatedBy: me.id },
+    update: { config: config as unknown as Prisma.InputJsonValue, updatedBy: me.id },
+  });
+  await logAudit("liquidity_config", cnpj, `Níveis de liquidez atualizados (${config.levels.length} níveis)`);
+}
+
+export async function toggleZeragem(cnpj: string, assetKey: string, on: boolean): Promise<void> {
+  const me = await assertCapability("edit_fund_info");
+  if (on) {
+    await prisma.positionLiquidityTag.upsert({
+      where: { fundCnpj_assetKey_kind: { fundCnpj: cnpj, assetKey, kind: "zeragem" } },
+      create: { fundCnpj: cnpj, assetKey, kind: "zeragem", createdBy: me.id },
+      update: {},
+    });
+  } else {
+    await prisma.positionLiquidityTag.deleteMany({ where: { fundCnpj: cnpj, assetKey, kind: "zeragem" } });
+  }
+  await logAudit("liquidity_zeragem", cnpj, `${on ? "Marcou" : "Removeu"} zeragem: ${assetKey}`);
+}
+
+export async function fetchFundLiquidity(cnpj: string, classKey?: string): Promise<FundLiquidity> {
+  const [snap, config, tags, risk] = await Promise.all([
+    loadSnapshot(cnpj, classKey),
+    fetchLiquidityConfig(cnpj),
+    prisma.positionLiquidityTag.findMany({ where: { fundCnpj: cnpj, kind: "zeragem" } }),
+    fetchFundRiskConfig(cnpj),
+  ]);
+
+  const zeragemKeys = tags.map((t) => t.assetKey);
+  const asOf = isoDate(snap.positionDate) ?? "";
+  const netWorth = Number(snap.netWorth ?? 0);
+
+  // Liquidez diária média das fichas dos fundos investidos (Portfolio Monitoring).
+  const fundKeyOf = (p: { assetClass: string; code: string | null; isin: string | null; issuer: string | null; description: string }) =>
+    isFundLikeAsset(p.assetClass, p.code, p.isin) ? investedFundKey(p) : null;
+  const fundKeys = [...new Set(snap.positions.map(fundKeyOf).filter(Boolean) as string[])];
+  const fichas = fundKeys.length
+    ? await prisma.investedFundTag.findMany({
+        where: { assetKey: { in: fundKeys } },
+        select: { assetKey: true, liquidezDiariaMedia: true, cotizacaoResgate: true, liquidacaoResgate: true },
+      })
+    : [];
+  const fichaByKey = new Map(fichas.map((f) => [f.assetKey, f]));
+  const fichaOf = (p: Parameters<typeof fundKeyOf>[0]) => {
+    const k = fundKeyOf(p);
+    return k ? fichaByKey.get(k) ?? null : null;
+  };
+  const dailyLiqOf = (p: Parameters<typeof fundKeyOf>[0]) => fichaOf(p)?.liquidezDiariaMedia ?? null;
+  /** Cotização + liquidação de resgate da ficha, quando ao menos uma delas está preenchida. */
+  const redemptionDaysOf = (p: Parameters<typeof fundKeyOf>[0]) => {
+    const f = fichaOf(p);
+    if (!f || (f.cotizacaoResgate == null && f.liquidacaoResgate == null)) return null;
+    return (f.cotizacaoResgate ?? 0) + (f.liquidacaoResgate ?? 0);
+  };
+
+  const participation_pct = Math.max(0, Math.min(100, config.participation_pct ?? DEFAULT_PARTICIPATION_PCT));
+  const default_fund_days = config.default_fund_days ?? DEFAULT_FUND_DAYS;
+
+  const liqPos: LiqPos[] = snap.positions.map((p) => ({
+    asset_key: assetKeyOf(p),
+    asset_class: p.assetClass,
+    segment: p.segment,
+    market_value: Number(p.marketValue),
+    due_date: isoDate(p.dueDate),
+    is_compromissada: isCompromissada(p),
+    daily_liquidity: dailyLiqOf(p),
+    redemption_days: redemptionDaysOf(p),
+    is_fund_like: isFundLikeAsset(p.assetClass, p.code, p.isin),
+  }));
+
+  const { levels, coverage, zeragem_value, zeragem_pct } = computeLiquidity({
+    positions: liqPos,
+    net_worth: netWorth,
+    as_of: asOf,
+    config,
+    zeragem_keys: zeragemKeys,
+    redemption: { open_ended: risk.open_ended, cotizacao_days: risk.cotizacao_days, liquidacao_days: risk.liquidacao_days },
+  });
+
+  const curve = liquidationCurve({
+    positions: liqPos, net_worth: netWorth, as_of: asOf, zeragem_keys: zeragemKeys,
+    participation_pct, default_fund_days,
+  });
+
+  // Lista agregada por ativo para o marcador de zeragem.
+  const zset = new Set(zeragemKeys);
+  const byKey = new Map<string, LiquidityPositionRow>();
+  for (const p of snap.positions) {
+    const key = assetKeyOf(p);
+    const mv = Number(p.marketValue);
+    const existing = byKey.get(key);
+    if (existing) {
+      existing.market_value += mv;
+    } else {
+      byKey.set(key, {
+        asset_key: key,
+        description: p.description,
+        asset_class: p.assetClass,
+        segment: p.segment,
+        market_value: mv,
+        pct_pl: 0,
+        is_zeragem: zset.has(key),
+        taggable: p.segment === "fundos" || isFundLikeAsset(p.assetClass, p.code, p.isin),
+        daily_liquidity: dailyLiqOf(p),
+        liquidity_days: null, // calculado após somar o valor total do ativo
+        redemption_days: redemptionDaysOf(p),
+      });
+    }
+  }
+  const pl = netWorth || 1;
+  const positions = [...byKey.values()]
+    .map((r) => ({ ...r, pct_pl: (r.market_value / pl) * 100, liquidity_days: liquidityDays(r, participation_pct) }))
+    .sort((a, b) => b.market_value - a.market_value);
+
+  return {
+    position_date: asOf, net_worth: netWorth, levels, coverage, positions,
+    zeragem_value, zeragem_pct, curve, participation_pct, default_fund_days,
+  };
+}
