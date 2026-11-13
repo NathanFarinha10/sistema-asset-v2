@@ -126,7 +126,23 @@ export function RedemptionsPane({
             emptyMessage="Nenhum lançamento neste filtro."
             columns={[
               { key: 'tipo', header: 'Tipo', render: (row) => kindLabel(row.tipo) },
-              { key: 'cliente', header: 'Cliente', render: (row) => row.cliente },
+              {
+                key: 'cliente',
+                header: 'Cliente',
+                render: (row) => (
+                  <span className="inline-flex flex-wrap items-center gap-2">
+                    {row.cliente}
+                    {row.papel_id ? (
+                      <span
+                        className="text-caption text-ink-mute"
+                        title="Este resgate aponta um cotista do cadastro de Pessoas."
+                      >
+                        cotista do cadastro
+                      </span>
+                    ) : null}
+                  </span>
+                ),
+              },
               { key: 'pco', header: 'PCO', numeric: true, render: (row) => row.codigo_pco },
               {
                 key: 'pedido',

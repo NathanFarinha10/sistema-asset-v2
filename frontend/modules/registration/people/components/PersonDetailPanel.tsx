@@ -30,12 +30,14 @@ import {
 } from '../services/person.service';
 import {
   DOCUMENT_TYPE_LABELS,
+  INVESTOR_PROFILE_LABELS,
   KIND_LABELS,
   KYC_LABELS,
   PENDENCY_LABELS,
   RISK_LABELS,
   ROLE_LABELS,
   SOURCE_LABELS,
+  SUITABILITY_LABELS,
   label,
 } from '../utils/personLabels';
 
@@ -162,6 +164,34 @@ function RolesSection({
                   {role.fundo ? (
                     <span className="text-caption text-ink-mute">
                       Fundo: {role.fundo.nome ?? 'sem nome'}
+                      {role.classe ? ` › ${role.classe.nome ?? 'classe sem nome'}` : ''}
+                    </span>
+                  ) : null}
+                  {role.papel === 'cotista' && (role.distribuidor || role.conta) ? (
+                    <span className="text-caption text-ink-mute">
+                      {role.distribuidor
+                        ? `via ${role.distribuidor.nome ?? 'distribuidor sem nome'}`
+                        : 'via distribuidor não informado'}
+                      {role.conta ? (
+                        <>
+                          {' · conta '}
+                          <span className="tnum">{role.conta}</span>
+                        </>
+                      ) : null}
+                    </span>
+                  ) : null}
+                  {role.papel === 'cotista' && (role.perfil_investidor || role.suitability) ? (
+                    <span className="text-caption text-ink-mute">
+                      {role.perfil_investidor
+                        ? `Perfil ${label(INVESTOR_PROFILE_LABELS, role.perfil_investidor).toLowerCase()}`
+                        : null}
+                      {role.perfil_investidor && role.suitability ? ' · ' : null}
+                      {role.suitability
+                        ? `suitability ${label(SUITABILITY_LABELS, role.suitability).toLowerCase()}`
+                        : null}
+                      {role.suitability && role.suitability_data ? (
+                        <span className="tnum"> em {formatDate(role.suitability_data)}</span>
+                      ) : null}
                     </span>
                   ) : null}
                   {role.de_quem ? (

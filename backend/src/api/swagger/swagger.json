@@ -14120,7 +14120,7 @@
     "/registration/people/{id}/roles": {
       "post": {
         "summary": "Atribui um papel",
-        "description": "O papel tem vigência e pode ser de um fundo só. O papel `contato` pede de quem a pessoa é contato; os outros não apontam para ninguém. Não se repete o mesmo papel vigente. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `papel`.\n\n**Campos opcionais:** `detalhe`, `fundo_id`, `de_quem_id`, `desde`.",
+        "description": "O papel tem vigência e pode ser de um fundo só. O papel `contato` pede de quem a pessoa é contato; os outros não apontam para ninguém. Não se repete o mesmo papel vigente. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `papel`.\n\n**Campos opcionais:** `detalhe`, `fundo_id`, `de_quem_id`, `desde`.\n\nNo papel `cotista` (pacote cotistas): `classe_id` (do fundo informado), `distribuidor_id` (uma PJ do cadastro), `conta` (gravada só com os 3 últimos caracteres à vista), `perfil_investidor` (geral, qualificado, profissional), `suitability` (conservador, moderado, arrojado) e `suitability_data`. Nos outros papéis esses campos são recusados.",
         "tags": ["Cadastro › Pessoas"],
         "security": [
           {
@@ -15882,7 +15882,7 @@
       },
       "post": {
         "summary": "Lança um resgate programado ou uma entrada",
-        "description": "A data que move o caixa é a de liquidação. O valor é sempre positivo; o sinal vem do tipo. Não se edita: cancela-se e lança-se de novo. Requer `gerir_liquidez`.\n\n**Campos obrigatórios:** `fundo_id`, `tipo`, `cliente`, `data_de_liquidacao`, `valor`.\n\n**Campos opcionais:** `classe_id`, `codigo_pco`, `data_do_pedido`, `data_de_cotizacao`, `cotas`, `resgate_total`, `observacao`.",
+        "description": "A data que move o caixa é a de liquidação. O valor é sempre positivo; o sinal vem do tipo. Não se edita: cancela-se e lança-se de novo. Requer `gerir_liquidez`.\n\n**Campos obrigatórios:** `fundo_id`, `tipo`, `cliente`, `data_de_liquidacao`, `valor`.\n\n**Campos opcionais:** `classe_id`, `codigo_pco`, `data_do_pedido`, `data_de_cotizacao`, `cotas`, `resgate_total`, `observacao`.\n\nOpcional: `papel_id`, o papel de cotista de quem resgata (do mesmo fundo e, se informada, da mesma classe).",
         "tags": ["Operação › Liquidez"],
         "security": [
           {
@@ -16487,6 +16487,201 @@
           }
         }
       }
+    },
+    "/investment/liabilities/overview": {
+      "get": {
+        "summary": "As classes e a concentração de cotistas",
+        "description": "Para cada classe com carteira ou com cotista: as cotas e a cota da carteira mais recente até a data, os cotistas com papel e com posição, as cotas lançadas, a cobertura do cadastro e a concentração (maior, 5 maiores, HHI) sobre as cotas do fundo. Sem nomes.",
+        "tags": ["Operação › Passivo"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "data",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Data de referência (AAAA-MM-DD); padrão: hoje"
+          }
+        ]
+      }
+    },
+    "/investment/liabilities/classes/{id}": {
+      "get": {
+        "summary": "Uma classe: os cotistas e as movimentações",
+        "description": "Com `ver_passivo`: cada cotista com nome, documento (mascarado para quem não edita o cadastro), distribuidor, conta mascarada, perfil, posição e participação, os papéis sem posição e as movimentações. Sem `ver_passivo`: as participações com \"Cotista n\" no lugar do nome, sem movimentações.",
+        "tags": ["Operação › Passivo"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Classe não encontrada"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Data de referência (AAAA-MM-DD); padrão: hoje"
+          }
+        ]
+      }
+    },
+    "/investment/liabilities/movements": {
+      "post": {
+        "summary": "Lança uma movimentação de cotista",
+        "description": "Aplicação, resgate ou come-cotas de um papel de cotista com classe, dentro da vigência do papel. A cota é a informada (que tem de bater com valor ÷ cotas, até 0,5%) ou valor ÷ cotas. As cotas do cotista nunca ficam negativas em nenhuma data. Requer `gerir_passivo`.\n\n**Campos obrigatórios:** `papel_id`, `tipo`, `data_de_cotizacao`, `cotas`, `valor`.\n\n**Campos opcionais:** `data_de_liquidacao`, `cota`, `observacao`.",
+        "tags": ["Operação › Passivo"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Lançada: `id`"
+          },
+          "400": {
+            "description": "Papel inválido, fora da vigência, datas ou cota incoerentes"
+          },
+          "409": {
+            "description": "Deixaria o cotista com cotas negativas"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["papel_id", "tipo", "data_de_cotizacao", "cotas", "valor"],
+                "properties": {
+                  "papel_id": {
+                    "type": "string",
+                    "description": "O papel de cotista (pessoa × classe)",
+                    "format": "uuid"
+                  },
+                  "tipo": {
+                    "type": "string",
+                    "description": "Tipo",
+                    "enum": ["aplicacao", "resgate", "come_cotas"]
+                  },
+                  "data_de_cotizacao": {
+                    "type": "string",
+                    "description": "AAAA-MM-DD, até hoje"
+                  },
+                  "data_de_liquidacao": {
+                    "type": "string",
+                    "description": "AAAA-MM-DD, a partir da cotização",
+                    "nullable": true
+                  },
+                  "cotas": {
+                    "type": "number",
+                    "description": "Positivas; o sinal vem do tipo"
+                  },
+                  "valor": {
+                    "type": "number",
+                    "description": "Em R$, positivo"
+                  },
+                  "cota": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "observacao": {
+                    "type": "string",
+                    "description": "Observação",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/liabilities/movements/{id}/annul": {
+      "post": {
+        "summary": "Anula uma movimentação",
+        "description": "Continua no histórico, fora da posição. Recusa a anulação que deixaria o cotista com cotas negativas. Requer `gerir_passivo`.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Passivo"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Anulada"
+          },
+          "404": {
+            "description": "Não encontrada"
+          },
+          "409": {
+            "description": "Já anulada, ou deixaria cotas negativas"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "description": "Por que é anulada"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "tags": [
@@ -16585,6 +16780,10 @@
     {
       "name": "Operação › Risco",
       "description": "Por fundo: as estatísticas da cota de cada classe (volatilidade, VaR histórico e paramétrico, CVaR, pior dia, drawdown) numa janela de 252 dias úteis, a concentração por emissor (HHI, maiores emissores), a exposição por segmento e por mesa, o resultado de cada cenário de stress cadastrado e o resumo da última Liquidez. A execução é gravada."
+    },
+    {
+      "name": "Operação › Passivo",
+      "description": "Os cotistas de cada classe (papel de cotista: pessoa × classe, no cadastro de Pessoas), as movimentações lançadas (aplicação, resgate, come-cotas) e a posição e a concentração derivadas delas, contra as cotas da carteira do administrador, com a cobertura do cadastro ao lado. Nomes, documentos e movimentações pedem `ver_passivo`."
     }
   ]
 }

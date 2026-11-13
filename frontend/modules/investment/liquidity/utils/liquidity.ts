@@ -311,6 +311,8 @@ function firstMessage(error: { issues: { message: string }[] }): Failure {
 
 export interface RedemptionForm {
   classId: string;
+  /** O papel de cotista do cadastro; vazio = não apontado. */
+  holderId: string;
   kind: string;
   client: string;
   pco: string;
@@ -326,6 +328,7 @@ export interface RedemptionForm {
 export function initialRedemptionForm(): RedemptionForm {
   return {
     classId: '',
+    holderId: '',
     kind: 'resgate',
     client: '',
     pco: '',
@@ -347,6 +350,7 @@ export function buildRedemptionBody(
   const parsed = redemptionBodySchema.safeParse({
     fundo_id: fundId,
     classe_id: form.classId || null,
+    ...(form.classId && form.holderId ? { papel_id: form.holderId } : {}),
     tipo: form.kind,
     cliente: form.client,
     codigo_pco: form.pco.trim() || null,

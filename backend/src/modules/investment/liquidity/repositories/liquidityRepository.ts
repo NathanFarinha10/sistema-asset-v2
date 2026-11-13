@@ -317,9 +317,18 @@ export async function classOfFund(classId: string, fundId: string) {
   return (await prisma.fundClass.count({ where: { id: classId, fundId } })) > 0;
 }
 
+/** O papel de cotista (pessoa × classe), para ligar o resgate a quem resgata. */
+export async function shareholderRole(id: string) {
+  return prisma.personRole.findUnique({
+    where: { id },
+    select: { role: true, fundId: true, classId: true, validTo: true },
+  });
+}
+
 export async function createRedemption(data: {
   fundId: string;
   classId: string | null;
+  personRoleId: string | null;
   kind: string;
   clientName: string;
   pcoCode: string | null;
@@ -336,6 +345,7 @@ export async function createRedemption(data: {
     data: {
       fundId: data.fundId,
       classId: data.classId,
+      personRoleId: data.personRoleId,
       kind: data.kind,
       clientName: data.clientName,
       pcoCode: data.pcoCode,

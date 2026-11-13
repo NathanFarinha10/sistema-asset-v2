@@ -1,0 +1,54 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { Users, AlertTriangle } from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatBRL } from "@/lib/currency";
+import { fetchFundPassivo } from "@/lib/cotistas";
+
+const q = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+
+export function FundCotistasTab({ cnpj, classKey = "" }: { cnpj: string; classKey?: string }) {
+  const { data } = useQuery({ queryKey: ["cotistas", "fund", cnpj, classKey], queryFn: () => fetchFundPassivo(cnpj, classKey) });
+  if (!data) return <div className="p-10 text-center text-sm text-muted-foreground">Carregando…</div>;
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <Kpi label="Cotistas cadastrados" value={String(data.n_cotistas)} />
+        <Kpi label="Maior cotista" value={`${data.maior_cotista_pct.toFixed(1)}%`} tone={data.maior_cotista_pct > 25 ? "warn" : undefined} />
+        <Kpi label="Top 5" value={`${data.top5_pct.toFixed(1)}%`} />
+        <Kpi label="Cobertura do passivo" value={data.cobertura_pct != null ? `${data.cobertura_pct.toFixed(1)}%` : "—"} />
+      </div>
+
+      {data.cobertura_pct != null && data.cobertura_pct < 95 && (
+        <div className="flex items-center gap-2 rounded-lg border border-cta/40 bg-cta/5 px-4 py-3 text-sm">
+          <AlertTriangle className="size-4 text-cta shrink-0" />
+          <span className="text-foreground">Apenas {data.cobertura_pct.toFixed(1)}% das cotas do fundo estão associadas a cotistas cadastrados — a concentração real pode diferir.</span>
+        </div>
+      )}
+
+      <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+        <div className="px-5 py-3 border-b border-border mono-label flex items-center gap-2"><Users className="size-4 text-muted-foreground" /> Concentração de cotistas</div>
+        <Table>
+          <TableHeader><TableRow><TableHead>Cotista</TableHead><TableHead className="text-right">Cotas</TableHead><TableHead className="text-right">Valor</TableHead><TableHead className="text-right">% do passivo</TableHead></TableRow></TableHeader>
+          <TableBody>
+            {data.holders.map((h) => (
+              <TableRow key={h.cotista_id}>
+                <TableCell className="text-sm font-medium text-primary">{h.name}</TableCell>
+                <TableCell className="text-right text-sm font-mono">{q(h.net_quotas)}</TableCell>
+                <TableCell className="text-right text-sm font-mono">{formatBRL(h.valor)}</TableCell>
+                <TableCell className="text-right text-sm font-mono">{h.pct.toFixed(1)}%</TableCell>
+              </TableRow>
+            ))}
+            {data.holders.length === 0 && <TableRow><TableCell colSpan={4} className="p-8 text-center text-sm text-muted-foreground">Nenhum cotista cadastrado para este fundo. Cadastre em Gestão → Cotistas &amp; Passivo.</TableCell></TableRow>}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  );
+}
+
+function Kpi({ label, value, tone }: { label: string; value: string; tone?: "warn" }) {
+  return (<div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-4"><div className="mono-label">{label}</div><div className={`text-lg font-semibold mt-1 tabular-nums ${tone === "warn" ? "text-cta" : "text-primary"}`}>{value}</div></div>);
+}

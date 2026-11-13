@@ -74,8 +74,19 @@ export const personListResponseSchema = z.object({
   }),
 });
 
+export const INVESTOR_PROFILES = ['geral', 'qualificado', 'profissional'] as const;
+export const SUITABILITY_LEVELS = ['conservador', 'moderado', 'arrojado'] as const;
+
 export const personOptionsResponseSchema = z.object({
-  fundos: z.array(z.object({ id: z.string(), nome: z.string() })),
+  fundos: z.array(
+    z.object({
+      id: z.string(),
+      nome: z.string(),
+      classes: z.array(z.object({ id: z.string(), nome: z.string() })).nullish(),
+    })
+  ),
+  perfis_de_investidor: z.array(z.string()).nullish(),
+  suitability: z.array(z.string()).nullish(),
 });
 
 const linkSchema = z.object({ id: z.string(), nome: text });
@@ -107,6 +118,12 @@ const detailSchema = z.object({
       detalhe: text,
       fundo: linkSchema.nullable(),
       de_quem: linkSchema.nullable(),
+      classe: linkSchema.nullish(),
+      distribuidor: linkSchema.nullish(),
+      conta: z.string().nullish(),
+      perfil_investidor: z.string().nullish(),
+      suitability: z.string().nullish(),
+      suitability_data: z.string().nullish(),
       desde: z.string(),
       ate: text,
       origem: z.string(),
@@ -199,6 +216,13 @@ export const roleFormSchema = z
     fundo_id: z.string(),
     de_quem_id: z.string(),
     desde: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Informe a data de início.'),
+    /** Só no papel de cotista; vazio é "não informado". */
+    classe_id: z.string(),
+    distribuidor_id: z.string(),
+    conta: z.string().trim(),
+    perfil_investidor: z.string(),
+    suitability: z.string(),
+    suitability_data: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/, 'Informe a data do suitability.'),
   })
   .refine((f) => f.papel !== 'contato' || f.de_quem_id !== '', {
     message: 'Escolha de quem esta pessoa é contato.',

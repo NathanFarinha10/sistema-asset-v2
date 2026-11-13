@@ -197,6 +197,8 @@ const redemption = z.object({
   id: z.string(),
   fundo_id: z.string(),
   classe_id: z.string().nullish(),
+  /** O cotista do cadastro a quem o resgate se refere, quando foi apontado. */
+  papel_id: z.string().nullish(),
   tipo: z.string(),
   cliente: z.string(),
   codigo_pco: z.string().nullish(),
@@ -285,6 +287,23 @@ export type ProfilesCatalog = z.infer<typeof profilesResponseSchema>;
 
 export const createdResponseSchema = z.object({ id: z.string() });
 
+/** Só o que o modal de resgate precisa dos cotistas de uma classe: o papel e o nome. */
+const classHolder = z.object({ papel_id: z.string().nullish(), nome: z.string() });
+
+export const classHoldersResponseSchema = z.object({
+  classe: z.object({
+    ve_nomes: z.boolean().default(false),
+    cotistas: z.array(classHolder).default([]),
+    papeis_sem_posicao: z.array(classHolder).default([]),
+  }),
+});
+
+export interface ClassHolders {
+  /** Sem permissão de ver nomes, não há cotista a apontar. */
+  seesNames: boolean;
+  holders: { id: string; name: string }[];
+}
+
 export const runResultSchema = z.object({
   data: z.string().nullish(),
   avaliados: z.number().default(0),
@@ -303,6 +322,7 @@ export const REDEMPTION_KINDS = ['resgate', 'entrada'] as const;
 export const redemptionBodySchema = z.object({
   fundo_id: z.string().min(1, 'Escolha o fundo.'),
   classe_id: z.string().nullable(),
+  papel_id: z.string().min(1).optional(),
   tipo: z.enum(REDEMPTION_KINDS, { error: 'Escolha o tipo.' }),
   cliente: z.string().trim().min(1, 'Informe o cliente.'),
   codigo_pco: z.string().trim().nullable(),

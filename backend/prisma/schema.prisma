@@ -345,6 +345,7 @@ model Fund {
   redemptions          FundRedemption[]
   cashPolicies         FundCashPolicy[]
   riskRuns             RiskRun[]
+  shareholderMovements ShareholderMovement[]
 
   @@map("funds")
 }
@@ -450,6 +451,8 @@ model FundClass {
   complianceRuns       ComplianceRun[]
   complianceBreaches   ComplianceBreach[]
   redemptions          FundRedemption[]
+  personRoles          PersonRole[]
+  shareholderMovements ShareholderMovement[]
 
   @@unique([fundId, legacyKey])
   @@map("fund_classes")
@@ -1935,10 +1938,11 @@ model Person {
   createdBy String?  @map("created_by")
   createdAt DateTime @default(now()) @map("created_at")
 
-  versions  PersonVersion[]
-  roles     PersonRole[]     @relation("roleOwner")
-  contactOf PersonRole[]     @relation("roleRelated")
-  documents PersonDocument[]
+  versions      PersonVersion[]
+  roles         PersonRole[]     @relation("roleOwner")
+  contactOf     PersonRole[]     @relation("roleRelated")
+  distributorOf PersonRole[]     @relation("roleDistributor")
+  documents     PersonDocument[]
 
   @@map("people")
 }
@@ -1976,31 +1980,48 @@ model PersonVersion {
 
 /// Um papel da pessoa para a gestora, com vigência. Encerra-se; não se apaga.
 model PersonRole {
-  id              String    @id @default(uuid())
-  personId        String    @map("person_id")
-  person          Person    @relation("roleOwner", fields: [personId], references: [id], onDelete: Restrict)
+  id              String     @id @default(uuid())
+  personId        String     @map("person_id")
+  person          Person     @relation("roleOwner", fields: [personId], references: [id], onDelete: Restrict)
   /// `cotista`, `devedor`, `contraparte`, `prestador` ou `contato`.
   role            String
   /// O que faz no papel ("administrador", "auditor", "diretor financeiro").
   detail          String?
   /// O fundo a que o papel se refere, quando é de um fundo só.
-  fundId          String?   @map("fund_id")
-  fund            Fund?     @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  fundId          String?    @map("fund_id")
+  fund            Fund?      @relation(fields: [fundId], references: [id], onDelete: Restrict)
   /// No papel `contato`: de quem a pessoa é contato.
-  relatedPersonId String?   @map("related_person_id")
-  relatedPerson   Person?   @relation("roleRelated", fields: [relatedPersonId], references: [id], onDelete: Restrict)
-  validFrom       DateTime  @map("valid_from") @db.Date
-  validTo         DateTime? @map("valid_to") @db.Date
+  relatedPersonId String?    @map("related_person_id")
+  relatedPerson   Person?    @relation("roleRelated", fields: [relatedPersonId], references: [id], onDelete: Restrict)
+  /// No papel cotista: a classe (o papel de cotista é pessoa × classe; pacote cotistas).
+  classId         String?    @map("class_id")
+  fundClass       FundClass? @relation(fields: [classId], references: [id], onDelete: Restrict)
+  /// No papel cotista: o distribuidor (uma PJ do cadastro), quando a aplicação é por conta e ordem.
+  distributorId   String?    @map("distributor_id")
+  distributor     Person?    @relation("roleDistributor", fields: [distributorId], references: [id], onDelete: Restrict)
+  /// A conta do cliente no distribuidor, guardada mascarada (só os 3 últimos dígitos à vista).
+  accountRef      String?    @map("account_ref")
+  /// geral, qualificado ou profissional.
+  investorProfile String?    @map("investor_profile")
+  /// conservador, moderado ou rrojado, com a data da avaliação.
+  suitability     String?
+  suitabilityDate DateTime?  @map("suitability_date") @db.Date
+  validFrom       DateTime   @map("valid_from") @db.Date
+  validTo         DateTime?  @map("valid_to") @db.Date
   /// `manual` ou a carga que o trouxe.
-  source          String    @default("manual")
-  createdBy       String?   @map("created_by")
-  createdAt       DateTime  @default(now()) @map("created_at")
-  endedBy         String?   @map("ended_by")
-  endedAt         DateTime? @map("ended_at")
+  source          String     @default("manual")
+  createdBy       String?    @map("created_by")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  endedBy         String?    @map("ended_by")
+  endedAt         DateTime?  @map("ended_at")
+
+  redemptions FundRedemption[]
+  movements   ShareholderMovement[]
 
   @@index([personId, validTo])
   @@index([role, validTo])
   @@index([fundId])
+  @@index([classId])
   @@map("person_roles")
 }
 
@@ -2416,31 +2437,34 @@ model LiquidityRun {
 /// Um resgate programado (saída) ou uma entrada prevista do plano de ação, com as três datas. A
 /// data que move o caixa é a de liquidação. Não se edita: cancela-se e lança-se de novo.
 model FundRedemption {
-  id             String     @id @default(uuid())
-  fundId         String     @map("fund_id")
-  fund           Fund       @relation(fields: [fundId], references: [id], onDelete: Restrict)
-  classId        String?    @map("class_id")
-  fundClass      FundClass? @relation(fields: [classId], references: [id], onDelete: Restrict)
+  id             String      @id @default(uuid())
+  fundId         String      @map("fund_id")
+  fund           Fund        @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  classId        String?     @map("class_id")
+  fundClass      FundClass?  @relation(fields: [classId], references: [id], onDelete: Restrict)
+  /// O papel de cotista de quem resgata, quando se sabe; o cliente em texto continua valendo.
+  personRoleId   String?     @map("person_role_id")
+  personRole     PersonRole? @relation(fields: [personRoleId], references: [id], onDelete: SetNull)
   /// `resgate` ou `entrada`.
   kind           String
   /// Distribuidor e conta, como a planilha do passivo escreve.
-  clientName     String     @map("client_name")
-  pcoCode        String?    @map("pco_code")
-  requestDate    DateTime?  @map("request_date") @db.Date
-  quotationDate  DateTime?  @map("quotation_date") @db.Date
-  settlementDate DateTime   @map("settlement_date") @db.Date
-  quotaCount     Decimal?   @map("quota_count") @db.Decimal(30, 10)
-  isTotal        Boolean    @default(false) @map("is_total")
+  clientName     String      @map("client_name")
+  pcoCode        String?     @map("pco_code")
+  requestDate    DateTime?   @map("request_date") @db.Date
+  quotationDate  DateTime?   @map("quotation_date") @db.Date
+  settlementDate DateTime    @map("settlement_date") @db.Date
+  quotaCount     Decimal?    @map("quota_count") @db.Decimal(30, 10)
+  isTotal        Boolean     @default(false) @map("is_total")
   /// Sempre positivo; o sinal vem do tipo.
-  amount         Decimal    @db.Decimal(30, 2)
+  amount         Decimal     @db.Decimal(30, 2)
   /// `previsto`, `liquidado` ou `cancelado`.
-  status         String     @default("previsto")
+  status         String      @default("previsto")
   note           String?
-  createdBy      String?    @map("created_by")
-  createdAt      DateTime   @default(now()) @map("created_at")
-  closedBy       String?    @map("closed_by")
-  closedAt       DateTime?  @map("closed_at")
-  closeNote      String?    @map("close_note")
+  createdBy      String?     @map("created_by")
+  createdAt      DateTime    @default(now()) @map("created_at")
+  closedBy       String?     @map("closed_by")
+  closedAt       DateTime?   @map("closed_at")
+  closeNote      String?     @map("close_note")
 
   @@index([fundId, status, settlementDate])
   @@map("fund_redemptions")
@@ -2514,4 +2538,49 @@ model RiskRun {
 
   @@index([fundId, runAt])
   @@map("risk_runs")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// investment · passivo (Backoffice › Passivo; pacote cotistas). O sistema anterior não tinha
+// nenhum cotista nem movimentação. A posição do cotista é derivada das movimentações, nunca
+// digitada (decisão do usuário de 13/11/2026: lançadas à mão por ora, escriturador depois).
+// Nada se apaga: anula-se, com motivo.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Uma movimentação de um cotista numa classe: aplicação e resgate mexem nas cotas; o
+/// come-cotas reduz cotas. A amortização e o rendimento não entram aqui: são eventos da cota.
+model ShareholderMovement {
+  id             String     @id @default(uuid())
+  fundId         String     @map("fund_id")
+  fund           Fund       @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  classId        String     @map("class_id")
+  fundClass      FundClass  @relation(fields: [classId], references: [id], onDelete: Restrict)
+  /// O papel de cotista (pessoa × classe).
+  personRoleId   String     @map("person_role_id")
+  personRole     PersonRole @relation(fields: [personRoleId], references: [id], onDelete: Restrict)
+  /// `aplicacao`, `resgate` ou `come_cotas`.
+  kind           String
+  /// A data de cotização (a que define as cotas e o valor).
+  quotationDate  DateTime   @map("quotation_date") @db.Date
+  /// A data de liquidação financeira, quando se sabe.
+  settlementDate DateTime?  @map("settlement_date") @db.Date
+  /// Sempre positivas; o sinal vem do tipo.
+  quotas         Decimal    @db.Decimal(30, 10)
+  /// Valor financeiro, sempre positivo.
+  amount         Decimal    @db.Decimal(30, 2)
+  /// A cota usada (valor ÷ cotas, ou a informada).
+  quotaValue     Decimal?   @map("quota_value") @db.Decimal(30, 10)
+  /// `manual` (lançada aqui) ou, depois, o arquivo do escriturador.
+  source         String
+  note           String?
+  createdBy      String?    @map("created_by")
+  createdAt      DateTime   @default(now()) @map("created_at")
+  annulledAt     DateTime?  @map("annulled_at")
+  annulledBy     String?    @map("annulled_by")
+  annulReason    String?    @map("annul_reason")
+
+  @@index([classId, quotationDate])
+  @@index([personRoleId])
+  @@index([fundId])
+  @@map("shareholder_movements")
 }

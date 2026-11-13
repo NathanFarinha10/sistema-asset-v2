@@ -65,6 +65,20 @@ export async function searchPeople(
   }));
 }
 
+/** Busca para o seletor de distribuidor: só pessoas jurídicas. */
+export async function searchLegalEntities(
+  term: string
+): Promise<{ id: string; label: string; detail: string | null }[]> {
+  const result = await listPeople(
+    new URLSearchParams({ busca: term, tipo: 'pj', por_pagina: '20' })
+  );
+  return result.pessoas.map((person) => ({
+    id: person.id,
+    label: person.nome,
+    detail: person.documento,
+  }));
+}
+
 export async function createPerson(payload: PersonPayload & { tipo: string }): Promise<string> {
   const body = await post<unknown>('', payload, 'Não foi possível criar a pessoa.');
   return createdSchema.parse(body).id;
@@ -88,6 +102,13 @@ export interface RolePayload {
   fundo_id?: string;
   de_quem_id?: string;
   desde?: string;
+  /** Só no papel de cotista. */
+  classe_id?: string;
+  distribuidor_id?: string;
+  conta?: string;
+  perfil_investidor?: string;
+  suitability?: string;
+  suitability_data?: string;
 }
 
 export async function addRole(personId: string, payload: RolePayload): Promise<void> {

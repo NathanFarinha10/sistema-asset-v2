@@ -1,0 +1,79 @@
+/** Cálculos do passivo/cotistas (puro). */
+
+import type { MovimentacaoRow, CotistaPosicao, CotistaHolder } from "@/lib/cotistas-types";
+
+// ---- IRR ----
+function npv(rate: number, cf: number[]): number {
+  let v = 0;
+  for (let i = 0; i < cf.length; i++) v += cf[i] / Math.pow(1 + rate, i + 1);
+  return v;
+}
+function irrMonthly(cf: number[]): number {
+  let lo = -0.9999, hi = 1.0, flo = npv(lo, cf), fhi = npv(hi, cf);
+  if (flo * fhi > 0) { hi = 10; fhi = npv(hi, cf); if (flo * fhi > 0) return NaN; }
+  for (let i = 0; i < 200; i++) { const mid = (lo + hi) / 2; const fm = npv(mid, cf); if (Math.abs(fm) < 1e-6) return mid; if (flo * fm < 0) hi = mid; else { lo = mid; flo = fm; } }
+  return (lo + hi) / 2;
+}
+const annualize = (r: number): number => (Number.isFinite(r) ? Math.pow(1 + r, 12) - 1 : 0);
+const monthIdx = (d: string, base: string): number => {
+  const [y, m] = d.split("-").map(Number);
+  const [y0, m0] = base.split("-").map(Number);
+  return (y - y0) * 12 + (m - m0);
+};
+
+function positionIrr(movs: MovimentacaoRow[], valorAtual: number): number {
+  if (movs.length === 0) return 0;
+  const flows = movs.map((mv) => {
+    // do ponto de vista do cotista: aplicação = saída (−), resgate/distribuição = entrada (+)
+    const sign = mv.kind === "aplicacao" ? -1 : mv.kind === "resgate" || mv.kind === "distribuicao" || mv.kind === "amortizacao" ? 1 : 0;
+    return { date: mv.date, cf: sign * mv.value };
+  });
+  const today = new Date().toISOString().slice(0, 10);
+  flows.push({ date: today, cf: valorAtual });
+  const base = flows.reduce((min, f) => (f.date < min ? f.date : min), flows[0].date);
+  const maxI = Math.max(...flows.map((f) => monthIdx(f.date, base)));
+  const cf = new Array(maxI + 1).fill(0);
+  for (const f of flows) cf[monthIdx(f.date, base)] += f.cf;
+  return annualize(irrMonthly(cf));
+}
+
+/** Posições de um cotista agrupadas por fundo/classe. */
+export function computePosicoes(movs: MovimentacaoRow[], cotaByFundClass: Map<string, number>): CotistaPosicao[] {
+  const groups = new Map<string, MovimentacaoRow[]>();
+  for (const mv of movs) {
+    const k = `${mv.fund_cnpj}|${mv.class_key}`;
+    const arr = groups.get(k) ?? [];
+    arr.push(mv);
+    groups.set(k, arr);
+  }
+  const out: CotistaPosicao[] = [];
+  for (const [k, list] of groups) {
+    const first = list[0];
+    const net_quotas = list.reduce((s, m) => s + (m.kind === "aplicacao" ? m.quotas : m.kind === "resgate" ? -m.quotas : 0), 0);
+    const total_aportado = list.filter((m) => m.kind === "aplicacao").reduce((s, m) => s + m.value, 0);
+    const total_resgatado = list.filter((m) => m.kind === "resgate").reduce((s, m) => s + m.value, 0);
+    const total_distribuido = list.filter((m) => m.kind === "distribuicao" || m.kind === "amortizacao").reduce((s, m) => s + m.value, 0);
+    const cota_atual = cotaByFundClass.get(k) ?? null;
+    const valor_atual = cota_atual != null ? net_quotas * cota_atual : 0;
+    const ganho = total_resgatado + total_distribuido + valor_atual - total_aportado;
+    out.push({
+      fund_cnpj: first.fund_cnpj, class_key: first.class_key, fund_name: first.fund_name,
+      net_quotas, cota_atual, valor_atual, total_aportado, total_resgatado, total_distribuido,
+      retorno_pct: total_aportado > 0 ? ganho / total_aportado : 0,
+      irr_aa: positionIrr(list, valor_atual),
+    });
+  }
+  return out.sort((a, b) => b.valor_atual - a.valor_atual);
+}
+
+/** Concentração de cotistas em um fundo/classe. */
+export function computeConcentration(holders: { cotista_id: string; name: string; net_quotas: number }[], cota: number | null): { list: CotistaHolder[]; maior: number; top5: number; hhi: number } {
+  const total = holders.reduce((s, h) => s + h.net_quotas, 0) || 1;
+  const list: CotistaHolder[] = holders
+    .map((h) => ({ cotista_id: h.cotista_id, name: h.name, net_quotas: h.net_quotas, valor: cota != null ? h.net_quotas * cota : 0, pct: (h.net_quotas / total) * 100 }))
+    .sort((a, b) => b.net_quotas - a.net_quotas);
+  const maior = list.length ? list[0].pct : 0;
+  const top5 = list.slice(0, 5).reduce((s, h) => s + h.pct, 0);
+  const hhi = list.reduce((s, h) => s + (h.pct / 100) ** 2, 0);
+  return { list, maior, top5, hhi };
+}

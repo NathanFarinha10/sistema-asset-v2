@@ -1,12 +1,14 @@
 import { z } from 'zod';
 
 import {
+  INVESTOR_PROFILES,
   KYC_STATUSES,
   PERSON_DOCUMENT_TYPES,
   PERSON_ISSUES,
   PERSON_KINDS,
   PERSON_ROLES,
   RISK_LEVELS,
+  SUITABILITY_LEVELS,
 } from '../utils/personRules';
 
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a data no formato AAAA-MM-DD');
@@ -105,6 +107,24 @@ export const roleBodySchema = z.object({
   fundo_id: optionalId,
   de_quem_id: optionalId,
   desde: optionalDay,
+  // Só no papel de cotista (pacote cotistas): pessoa × classe, com o distribuidor e o perfil.
+  classe_id: optionalId,
+  distribuidor_id: optionalId,
+  conta: z
+    .string()
+    .trim()
+    .max(40, 'A conta tem no máximo 40 caracteres')
+    .nullish()
+    .transform((v) => v || null),
+  perfil_investidor: z
+    .enum(INVESTOR_PROFILES, { message: 'Perfil de investidor inválido' })
+    .nullish()
+    .transform((v) => v ?? null),
+  suitability: z
+    .enum(SUITABILITY_LEVELS, { message: 'Suitability inválido' })
+    .nullish()
+    .transform((v) => v ?? null),
+  suitability_data: optionalDay,
 });
 export type RoleBody = z.output<typeof roleBodySchema>;
 

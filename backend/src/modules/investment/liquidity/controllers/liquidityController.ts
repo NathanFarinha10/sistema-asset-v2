@@ -160,6 +160,7 @@ export const postRedemption: RequestHandler = async (req, res, next) => {
       {
         fundId: b.fundo_id,
         classId: b.classe_id,
+        personRoleId: b.papel_id,
         kind: b.tipo,
         clientName: b.cliente,
         pcoCode: b.codigo_pco,

@@ -6,6 +6,7 @@ import {
   checkRole,
   EMPTY_PERSON,
   kycState,
+  maskAccount,
   matchesSearch,
   personIssues,
 } from '../../utils/personRules';
@@ -151,6 +152,63 @@ describe('checkRole', () => {
     expect(checkRole('p1', { ...draft, validFrom: '2026-12-01' }, [], '2026-11-11')).toMatchObject({
       code: 'VIGENCIA_FUTURA',
     });
+  });
+
+  it('o cotista é pessoa × classe: a mesma pessoa em duas classes do fundo são dois papéis', () => {
+    const inClass = { ...draft, classId: 'c1' };
+    expect(
+      checkRole(
+        'p1',
+        inClass,
+        [{ role: 'cotista', fundId: 'f1', relatedPersonId: null, classId: 'c2' }],
+        '2026-11-11',
+      ),
+    ).toEqual({ ok: true });
+    expect(
+      checkRole(
+        'p1',
+        inClass,
+        [{ role: 'cotista', fundId: 'f1', relatedPersonId: null, classId: 'c1' }],
+        '2026-11-11',
+      ),
+    ).toMatchObject({ code: 'PAPEL_JA_EXISTE' });
+  });
+
+  it('classe, distribuidor, conta, perfil e suitability são só do cotista', () => {
+    const debtor = { ...draft, role: 'devedor' as const, investorProfile: 'qualificado' as const };
+    expect(checkRole('p1', debtor, [], '2026-11-11')).toMatchObject({
+      code: 'CAMPOS_SO_DO_COTISTA',
+    });
+    expect(
+      checkRole('p1', { ...draft, fundId: null, classId: 'c1' }, [], '2026-11-11'),
+    ).toMatchObject({ code: 'CLASSE_SEM_FUNDO' });
+    expect(checkRole('p1', { ...draft, distributorId: 'p1' }, [], '2026-11-11')).toMatchObject({
+      code: 'DISTRIBUIDOR_DE_SI',
+    });
+    expect(checkRole('p1', { ...draft, accountRef: '***294' }, [], '2026-11-11')).toMatchObject({
+      code: 'CONTA_SEM_DISTRIBUIDOR',
+    });
+    expect(
+      checkRole('p1', { ...draft, suitabilityDate: '2026-11-01' }, [], '2026-11-11'),
+    ).toMatchObject({ code: 'DATA_SEM_SUITABILITY' });
+    expect(
+      checkRole(
+        'p1',
+        { ...draft, suitability: 'moderado', suitabilityDate: '2026-12-01' },
+        [],
+        '2026-11-11',
+      ),
+    ).toMatchObject({ code: 'SUITABILITY_FUTURO' });
+  });
+});
+
+describe('maskAccount', () => {
+  it('guarda a conta só com os 3 últimos caracteres à vista', () => {
+    expect(maskAccount('14917294')).toBe('*****294');
+    expect(maskAccount(' 12 345 ')).toBe('**345');
+    expect(maskAccount('94')).toBe('94');
+    expect(maskAccount('')).toBeNull();
+    expect(maskAccount(null)).toBeNull();
   });
 });
 

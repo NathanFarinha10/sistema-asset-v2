@@ -525,6 +525,39 @@ export const METRICS: Metric[] = [
       'O choque é em % do valor, sem duration nem sensibilidade a juros.',
     ],
   },
+  {
+    id: 'posicao_do_cotista',
+    name: 'Posição do cotista',
+    definition: 'Quantas cotas de uma classe o cotista tem, e quanto valem.',
+    formula:
+      'Cotas aplicadas − cotas resgatadas − cotas de come-cotas, nas movimentações não anuladas com cotização até a data. Valor = cotas × a cota da carteira mais recente da classe até a data.',
+    unit: 'BRL',
+    source: 'Movimentações lançadas do cotista; carteira do administrador (a cota)',
+    owner: 'Operações',
+    engine: 'investment/liabilities › positions 1.0.0',
+    seal: 'gerencial',
+    screens: ['Operação › Backoffice › Passivo'],
+    notes: [
+      'Derivada, nunca digitada (pacote cotistas). O come-cotas reduz as cotas (no sistema anterior, não reduzia).',
+      'A fonte é a digitação até o arquivo do escriturador existir; quando existir, a diferença entre os dois vira pendência.',
+    ],
+  },
+  {
+    id: 'concentracao_de_cotistas',
+    name: 'Concentração de cotistas',
+    definition: 'Quanto das cotas de uma classe está no maior cotista e nos cinco maiores.',
+    formula:
+      'Cotas do cotista ÷ cotas da carteira da classe × 100; HHI = Σ (participação)². A cobertura (cotas lançadas ÷ cotas da carteira) vai ao lado: abaixo de 99,5%, o maior é só o maior conhecido e o HHI é um piso.',
+    unit: 'pct',
+    source: 'Movimentações lançadas do cotista; carteira do administrador (a quantidade de cotas)',
+    owner: 'Diretor de risco e compliance',
+    engine: 'investment/liabilities › concentration 1.0.0',
+    seal: 'gerencial',
+    screens: ['Operação › Backoffice › Passivo'],
+    notes: [
+      'O sistema anterior media sobre o total cadastrado: um cotista de 600 cotas num fundo de 10.000, sozinho no cadastro, aparecia com 100%.',
+    ],
+  },
 ];
 
 const BY_ID = new Map(METRICS.map((m) => [m.id, m]));

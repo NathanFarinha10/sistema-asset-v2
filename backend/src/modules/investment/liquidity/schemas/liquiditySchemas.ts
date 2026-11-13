@@ -36,6 +36,11 @@ export const redemptionBodySchema = z.object({
     .nullish()
     .transform((v) => v ?? null),
   tipo: z.enum(REDEMPTION_KINDS, { message: 'Escolha resgate ou entrada' }),
+  // O papel de cotista de quem resgata, quando se sabe (pacote cotistas).
+  papel_id: z
+    .uuid()
+    .nullish()
+    .transform((v) => v ?? null),
   cliente: z.string().trim().min(2, 'Informe o cliente (distribuidor e conta)').max(300),
   codigo_pco: optionalText(80),
   data_do_pedido: optionalDay,

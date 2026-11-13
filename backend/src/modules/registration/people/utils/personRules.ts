@@ -20,6 +20,24 @@ export type KycState = KycStatus | 'vencido';
 export const RISK_LEVELS = ['baixo', 'medio', 'alto'] as const;
 export type RiskLevel = (typeof RISK_LEVELS)[number];
 
+/** O perfil de investidor do cotista (pacote cotistas: os dois campos que o sistema anterior tinha). */
+export const INVESTOR_PROFILES = ['geral', 'qualificado', 'profissional'] as const;
+export type InvestorProfile = (typeof INVESTOR_PROFILES)[number];
+
+export const SUITABILITY_LEVELS = ['conservador', 'moderado', 'arrojado'] as const;
+export type SuitabilityLevel = (typeof SUITABILITY_LEVELS)[number];
+
+/**
+ * A conta do cliente no distribuidor é dado pessoal: guarda-se só com os 3 últimos caracteres à
+ * vista (o pacote cotistas achou o número inteiro em texto livre na fila e na auditoria).
+ */
+export function maskAccount(raw: string | null): string | null {
+  const value = raw?.replace(/\s+/g, '') ?? '';
+  if (!value) return null;
+  if (value.length <= 3) return value;
+  return `${'*'.repeat(value.length - 3)}${value.slice(-3)}`;
+}
+
 export const PERSON_DOCUMENT_TYPES = [
   'identidade',
   'comprovante_endereco',
@@ -191,13 +209,31 @@ export interface RoleDraft {
   fundId: string | null;
   relatedPersonId: string | null;
   validFrom: string;
+  /** Só no papel de cotista: a classe, o distribuidor e o perfil. */
+  classId?: string | null;
+  distributorId?: string | null;
+  accountRef?: string | null;
+  investorProfile?: InvestorProfile | null;
+  suitability?: SuitabilityLevel | null;
+  suitabilityDate?: string | null;
 }
 
-/** O papel novo faz sentido? Contato é de alguém; os outros papéis, não; e não se repete. */
+/**
+ * O papel novo faz sentido? Contato é de alguém; os outros papéis, não. Classe, distribuidor,
+ * conta, perfil e suitability são do cotista; a classe pede o fundo; o distribuidor não é a
+ * própria pessoa. O mesmo papel vigente (com o mesmo fundo, classe, distribuidor e pessoa
+ * relacionada) não se repete.
+ */
 export function checkRole(
   personId: string,
   draft: RoleDraft,
-  open: { role: string; fundId: string | null; relatedPersonId: string | null }[],
+  open: {
+    role: string;
+    fundId: string | null;
+    relatedPersonId: string | null;
+    classId?: string | null;
+    distributorId?: string | null;
+  }[],
   today: string,
 ): { ok: true } | Refusal {
   if (draft.validFrom > today) {
@@ -213,11 +249,42 @@ export function checkRole(
   } else if (draft.relatedPersonId) {
     return refuse('RELACAO_SO_NO_CONTATO', 'Só o papel de contato aponta para outra pessoa.');
   }
+  const shareholderFields = [
+    draft.classId,
+    draft.distributorId,
+    draft.accountRef,
+    draft.investorProfile,
+    draft.suitability,
+    draft.suitabilityDate,
+  ].some((v) => v !== null && v !== undefined);
+  if (draft.role !== 'cotista' && shareholderFields) {
+    return refuse(
+      'CAMPOS_SO_DO_COTISTA',
+      'Classe, distribuidor, conta, perfil e suitability são só do papel de cotista.',
+    );
+  }
+  if (draft.classId && !draft.fundId) {
+    return refuse('CLASSE_SEM_FUNDO', 'Escolha o fundo da classe.');
+  }
+  if (draft.distributorId && draft.distributorId === personId) {
+    return refuse('DISTRIBUIDOR_DE_SI', 'A pessoa não é distribuidora dela mesma.');
+  }
+  if (draft.accountRef && !draft.distributorId) {
+    return refuse('CONTA_SEM_DISTRIBUIDOR', 'A conta é no distribuidor: escolha o distribuidor.');
+  }
+  if (draft.suitabilityDate && !draft.suitability) {
+    return refuse('DATA_SEM_SUITABILITY', 'Informe o suitability da data.');
+  }
+  if (draft.suitabilityDate && draft.suitabilityDate > today) {
+    return refuse('SUITABILITY_FUTURO', 'A data do suitability não pode ser futura.');
+  }
   const twin = open.some(
     (r) =>
       r.role === draft.role &&
       r.fundId === draft.fundId &&
-      r.relatedPersonId === draft.relatedPersonId,
+      r.relatedPersonId === draft.relatedPersonId &&
+      (r.classId ?? null) === (draft.classId ?? null) &&
+      (r.distributorId ?? null) === (draft.distributorId ?? null),
   );
   if (twin) return refuse('PAPEL_JA_EXISTE', 'A pessoa já tem este papel, vigente.');
   return { ok: true };

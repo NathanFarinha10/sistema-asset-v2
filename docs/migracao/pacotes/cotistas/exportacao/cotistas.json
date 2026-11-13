@@ -1,0 +1,102 @@
+{
+  "formato": "sistema-asset.cotistas",
+  "versao": 1,
+  "gerado_em": "2026-11-13T19:30:29.235Z",
+  "contagens": {
+    "cotistas": 0,
+    "movimentacoes": 0,
+    "sem_documento": 0,
+    "documento_invalido": 0,
+    "documento_repetido": 0,
+    "mesmo_nome_documentos_diferentes": 0,
+    "fila_de_resgates": 0
+  },
+  "cotistas": [],
+  "clientes_da_fila_de_resgates": [],
+  "auditoria": [
+    {
+      "em": "2026-09-22T13:28:29.471Z",
+      "acao": "fund_redemption",
+      "entidade": "66940344000199",
+      "por": null,
+      "detalhe": "Registrou Resgate de R$ 1.200.000,00 — XP INVESTIMENTOS *****294, liquidação em 2026-10-05"
+    },
+    {
+      "em": "2026-09-22T13:28:34.604Z",
+      "acao": "fund_redemption",
+      "entidade": "66940344000199",
+      "por": null,
+      "detalhe": "Registrou Resgate de R$ 2.500.000,00 — BANCO BTG PACTUAL SA ******538, liquidação em 2026-11-10"
+    },
+    {
+      "em": "2026-09-22T13:28:39.917Z",
+      "acao": "fund_redemption",
+      "entidade": "66940344000199",
+      "por": null,
+      "detalhe": "Registrou Entrada (plano de ação) de R$ 2.000.000,00 — RESGATE REAL INVESTOR 1, liquidação em 2026-10-20"
+    },
+    {
+      "em": "2026-09-22T13:31:12.201Z",
+      "acao": "fund_cash_policy",
+      "entidade": "66940344000199",
+      "por": null,
+      "detalhe": "Caixa mínimo 5% do PL · plano de ação ignorado"
+    },
+    {
+      "em": "2026-09-22T13:31:34.078Z",
+      "acao": "fund_cash_policy",
+      "entidade": "66940344000199",
+      "por": null,
+      "detalhe": "Caixa mínimo 5% do PL · plano de ação considerado"
+    },
+    {
+      "em": "2026-09-22T13:31:36.547Z",
+      "acao": "fund_redemption",
+      "entidade": "66940344000199",
+      "por": null,
+      "detalhe": "Excluiu o resgate de XP INVESTIMENTOS *****294 (R$ 1.200.000,00)"
+    },
+    {
+      "em": "2026-09-22T13:31:38.939Z",
+      "acao": "fund_redemption",
+      "entidade": "66940344000199",
+      "por": null,
+      "detalhe": "Excluiu o resgate de RESGATE REAL INVESTOR 1 (R$ 2.000.000,00)"
+    },
+    {
+      "em": "2026-09-22T13:31:41.451Z",
+      "acao": "fund_redemption",
+      "entidade": "66940344000199",
+      "por": null,
+      "detalhe": "Excluiu o resgate de BANCO BTG PACTUAL SA ******538 (R$ 2.500.000,00)"
+    },
+    {
+      "em": "2026-09-22T13:44:36.131Z",
+      "acao": "fund_cash_policy",
+      "entidade": "66940344000199",
+      "por": null,
+      "detalhe": "Caixa mínimo 5% do PL · plano de ação ignorado"
+    },
+    {
+      "em": "2026-09-22T13:44:36.702Z",
+      "acao": "fund_cash_policy",
+      "entidade": "66940344000199",
+      "por": null,
+      "detalhe": "Caixa mínimo 5% do PL · plano de ação considerado"
+    },
+    {
+      "em": "2026-09-22T13:44:37.984Z",
+      "acao": "fund_cash_policy",
+      "entidade": "66940344000199",
+      "por": null,
+      "detalhe": "Caixa mínimo 5% do PL · plano de ação ignorado"
+    },
+    {
+      "em": "2026-09-22T13:44:40.712Z",
+      "acao": "fund_cash_policy",
+      "entidade": "66940344000199",
+      "por": null,
+      "detalhe": "Caixa mínimo 5% do PL · plano de ação considerado"
+    }
+  ]
+}

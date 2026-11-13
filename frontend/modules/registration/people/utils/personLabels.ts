@@ -22,6 +22,18 @@ export const RISK_LABELS: Record<string, string> = {
   alto: 'Alto',
 };
 
+export const INVESTOR_PROFILE_LABELS: Record<string, string> = {
+  geral: 'Geral',
+  qualificado: 'Qualificado',
+  profissional: 'Profissional',
+};
+
+export const SUITABILITY_LABELS: Record<string, string> = {
+  conservador: 'Conservador',
+  moderado: 'Moderado',
+  arrojado: 'Arrojado',
+};
+
 export const PENDENCY_LABELS: Record<string, string> = {
   sem_documento: 'Sem documento',
   sem_papel: 'Sem papel',

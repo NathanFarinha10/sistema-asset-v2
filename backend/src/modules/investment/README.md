@@ -240,3 +240,11 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
   (`shared/events/controlTriggers`): os fundos que a execução publicou são reavaliados em segundo
   plano (`shared/events/background`, uma tarefa por vez). O `closing` mostra, por fundo, se cada
   controle está em dia com a carteira mais recente.
+
+- `liabilities`: Operação › Backoffice › Passivo (`/investment/liabilities`; pacote
+  `docs/migracao/pacotes/cotistas.md`). O motor é `utils/liabilities.ts`, versão `1.0.0`:
+  - as movimentações do cotista (aplicação, resgate, come-cotas) são lançadas por papel de
+    cotista (pessoa × classe, em Cadastro › Pessoas) e anuladas com motivo;
+  - a posição e a concentração são derivadas delas e medidas contra as cotas da carteira do
+    administrador, com a cobertura do cadastro ao lado;
+  - nomes e movimentações pedem `ver_passivo`; lançar e anular, `gerir_passivo`.

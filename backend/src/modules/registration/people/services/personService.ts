@@ -9,15 +9,18 @@ import {
   checkRole,
   EMPTY_PERSON,
   kycState,
+  maskAccount,
   matchesSearch,
   PERSON_ISSUES,
   PERSON_ROLES,
   personIssues,
+  type InvestorProfile,
   type PersonDocumentType,
   type PersonIssue,
   type PersonKind,
   type PersonPatch,
   type PersonRoleId,
+  type SuitabilityLevel,
 } from '../utils/personRules';
 
 /**
@@ -114,12 +117,14 @@ export const personService = {
         ? repository.registryLinks(person.document)
         : Promise.resolve(null),
     ]);
-    const [personNames, userNames] = await Promise.all([
+    const [personNames, userNames, classNames] = await Promise.all([
       repository.personNames([
         ...roles.map((r) => r.relatedPersonId),
+        ...roles.map((r) => r.distributorId),
         ...contacts.map((c) => c.personId),
       ]),
       repository.userNames(documents.flatMap((d) => [d.createdBy, d.withdrawnBy])),
+      repository.classNames(roles.map((r) => r.classId)),
     ]);
     const openRoles = roles.filter((r) => r.validTo === null).map((r) => r.role);
     return {
@@ -134,12 +139,14 @@ export const personService = {
       fundNames: new Map(fundList.map((f) => [f.id, f.name])),
       personNames,
       userNames,
+      classNames,
       links,
     };
   },
 
   async options() {
-    return { funds: await repository.funds() };
+    const [funds, classes] = await Promise.all([repository.funds(), repository.fundClasses()]);
+    return { funds, classes };
   },
 
   async create(
@@ -288,13 +295,24 @@ export const personService = {
       fundId: string | null;
       relatedPersonId: string | null;
       validFrom: string | null;
+      classId: string | null;
+      distributorId: string | null;
+      account: string | null;
+      investorProfile: InvestorProfile | null;
+      suitability: SuitabilityLevel | null;
+      suitabilityDate: string | null;
     },
     by: string | null,
     now = new Date(),
   ) {
     if (!versionAt(await repository.knownVersions(personId), now)) throw notFound();
     const today = dayInSaoPaulo(now);
-    const draft = { ...input, validFrom: input.validFrom ?? today };
+    const { account, ...rest } = input;
+    const draft = {
+      ...rest,
+      validFrom: input.validFrom ?? today,
+      accountRef: maskAccount(account),
+    };
     const open = (await repository.rolesOf(personId)).filter((r) => r.validTo === null);
     const check = checkRole(personId, draft, open, today);
     if (!check.ok) throw new AppError(check.message, 400, { code: check.code });
@@ -309,7 +327,32 @@ export const personService = {
         code: 'PESSOA_RELACIONADA_INVALIDA',
       });
     }
-    return repository.createRole({ personId, ...draft, createdBy: by });
+    if (draft.classId && !(await repository.classOfFund(draft.classId, draft.fundId as string))) {
+      throw new AppError('A classe não é deste fundo.', 400, { code: 'CLASSE_DE_OUTRO_FUNDO' });
+    }
+    if (draft.distributorId) {
+      const distributor = await repository.findPerson(draft.distributorId);
+      if (!distributor || !versionAt(await repository.knownVersions(draft.distributorId), now)) {
+        throw new AppError('O distribuidor não foi encontrado no cadastro.', 400, {
+          code: 'DISTRIBUIDOR_INVALIDO',
+        });
+      }
+      if (distributor.kind !== 'pj') {
+        throw new AppError('O distribuidor é uma pessoa jurídica.', 400, {
+          code: 'DISTRIBUIDOR_NAO_PJ',
+        });
+      }
+    }
+    return repository.createRole({
+      personId,
+      ...draft,
+      classId: draft.classId ?? null,
+      distributorId: draft.distributorId ?? null,
+      investorProfile: draft.investorProfile ?? null,
+      suitability: draft.suitability ?? null,
+      suitabilityDate: draft.suitabilityDate ?? null,
+      createdBy: by,
+    });
   },
 
   async endRole(roleId: string, until: string | null, by: string | null, now = new Date()) {

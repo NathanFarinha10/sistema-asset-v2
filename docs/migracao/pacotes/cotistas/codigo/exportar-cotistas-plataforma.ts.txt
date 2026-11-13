@@ -1,0 +1,95 @@
+/**
+ * Exporta o cadastro de cotistas e as movimentações do passivo com proveniência
+ * (pacote de migração "Cotistas"). SÓ LEITURA.
+ *
+ *   npx tsx --env-file=.env scripts/exportar-cotistas-plataforma.ts <pasta>
+ *
+ * Gera `cotistas.json` com:
+ *   - cada cotista, com quem cadastrou e quando (created_by/created_at; a última
+ *     edição só tem updated_at) e o diagnóstico do documento (vazio, tamanho,
+ *     dígito verificador, tipo PF/PJ coerente, repetido);
+ *   - as movimentações de cada um, por fundo × classe;
+ *   - a trilha de auditoria do módulo (cotista_*, fund_redemption*), que é a
+ *     única fonte de "quem editou";
+ *   - os nomes de cliente da fila de resgates (texto livre, sem ligação com o cadastro).
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { prisma } from "@/lib/prisma";
+
+const dv = (base: string, pesos: number[]) => {
+  const s = base.split("").reduce((t, c, i) => t + Number(c) * pesos[i], 0) % 11;
+  return s < 2 ? 0 : 11 - s;
+};
+function documentoValido(doc: string): boolean {
+  if (/^(\d)\1+$/.test(doc)) return false;
+  if (doc.length === 11) {
+    const d1 = dv(doc.slice(0, 9), [10, 9, 8, 7, 6, 5, 4, 3, 2]);
+    const d2 = dv(doc.slice(0, 10), [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]);
+    return doc.endsWith(`${d1}${d2}`);
+  }
+  if (doc.length === 14) {
+    const d1 = dv(doc.slice(0, 12), [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+    const d2 = dv(doc.slice(0, 13), [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+    return doc.endsWith(`${d1}${d2}`);
+  }
+  return false;
+}
+
+/**
+ * Conta de cliente (conta e ordem) e documento em texto livre saem mascarados:
+ * o pacote vai para outro repositório. Sequência de 6+ dígitos fica com os 3 últimos.
+ */
+const mascarar = (s: string | null) => (s == null ? null : s.replace(/\d{6,}/g, (m) => `${"*".repeat(m.length - 3)}${m.slice(-3)}`));
+
+async function main() {
+  const [pasta] = process.argv.slice(2);
+  if (!pasta) throw new Error("Informe a pasta de saída.");
+  mkdirSync(pasta, { recursive: true });
+
+  const [cotistas, usuarios, auditoria, resgates] = await Promise.all([
+    prisma.cotista.findMany({ include: { movimentacoes: { orderBy: { date: "asc" } } }, orderBy: { name: "asc" } }),
+    prisma.user.findMany({ select: { id: true, fullName: true, email: true } }),
+    prisma.auditLog.findMany({
+      where: { OR: [{ action: { startsWith: "cotista" } }, { action: { startsWith: "fund_redemption" } }, { action: "fund_cash_policy" }] },
+      orderBy: { createdAt: "asc" },
+      select: { action: true, entity: true, userName: true, detail: true, createdAt: true },
+    }),
+    prisma.fundRedemption.findMany({ select: { fundCnpj: true, classKey: true, clientName: true, pcoCode: true, status: true, settlementDate: true } }),
+  ]);
+  const quem = new Map(usuarios.map((u) => [u.id, u.fullName ?? u.email]));
+  const porDoc = new Map<string, number>();
+  for (const c of cotistas) if (c.doc) porDoc.set(c.doc, (porDoc.get(c.doc) ?? 0) + 1);
+  const porNome = new Map<string, Set<string>>();
+  for (const c of cotistas) {
+    const k = c.name.trim().toUpperCase();
+    (porNome.get(k) ?? porNome.set(k, new Set()).get(k)!).add(c.doc ?? "");
+  }
+
+  const saida = {
+    formato: "sistema-asset.cotistas", versao: 1, gerado_em: new Date().toISOString(),
+    contagens: {
+      cotistas: cotistas.length,
+      movimentacoes: cotistas.reduce((t, c) => t + c.movimentacoes.length, 0),
+      sem_documento: cotistas.filter((c) => !c.doc).length,
+      documento_invalido: cotistas.filter((c) => c.doc && !documentoValido(c.doc)).length,
+      documento_repetido: [...porDoc.values()].filter((n) => n > 1).length,
+      mesmo_nome_documentos_diferentes: [...porNome.values()].filter((s) => s.size > 1).length,
+      fila_de_resgates: resgates.length,
+    },
+    cotistas: cotistas.map((c) => ({
+      id: c.id, nome: c.name, documento: c.doc, tipo_pessoa: c.personType, perfil: c.profile, suitability: c.suitability, email: c.email, observacoes: c.notes,
+      documento_diagnostico: !c.doc ? "vazio" : !documentoValido(c.doc) ? "invalido" : (porDoc.get(c.doc) ?? 0) > 1 ? "repetido" : (c.doc.length === 11) !== (c.personType === "pf") ? "tipo_incoerente" : "ok",
+      proveniencia: { cadastrado_por: c.createdBy ? quem.get(c.createdBy) ?? c.createdBy : null, cadastrado_em: c.createdAt.toISOString(), alterado_em: c.updatedAt.toISOString() },
+      movimentacoes: c.movimentacoes.map((m) => ({
+        fundo_cnpj: m.fundCnpj, classe: m.classKey || null, fundo_nome_digitado: m.fundName, data: m.date.toISOString().slice(0, 10), especie: m.kind,
+        cotas: m.quotas.toString(), valor: m.value.toString(), cota: m.cotaValue?.toString() ?? null, observacoes: m.notes, lancado_em: m.createdAt.toISOString(),
+      })),
+    })),
+    clientes_da_fila_de_resgates: resgates.map((r) => ({ fundo_cnpj: r.fundCnpj, classe: r.classKey, cliente: mascarar(r.clientName), pco: r.pcoCode, situacao: r.status, liquidacao: r.settlementDate })),
+    auditoria: auditoria.map((a) => ({ em: a.createdAt.toISOString(), acao: a.action, entidade: a.entity, por: a.userName, detalhe: mascarar(a.detail) })),
+  };
+  writeFileSync(join(pasta, "cotistas.json"), JSON.stringify(saida, null, 2));
+  console.log(JSON.stringify(saida.contagens));
+}
+main().finally(() => prisma.$disconnect());

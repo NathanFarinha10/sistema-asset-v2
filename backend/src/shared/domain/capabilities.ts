@@ -130,6 +130,24 @@ export const CAPABILITIES = {
    * confirmar.
    */
   gerir_risco: ['Administrador', 'Diretor de risco e compliance', 'Analista de risco e compliance'],
+  /**
+   * Ver nomes, documentos e movimentações dos cotistas (decisão do usuário de 13/11/2026: dado
+   * pessoal com permissão própria). Sem ela, o Passivo mostra os totais e a concentração sem
+   * nomes. Matriz proposta, a confirmar.
+   */
+  ver_passivo: [
+    'Administrador',
+    'Operações',
+    'Controller',
+    'Diretor de gestão',
+    'Diretor de risco e compliance',
+    'Analista de risco e compliance',
+  ],
+  /**
+   * Lançar e anular movimentação de cotista. No sistema anterior era `manage_cotistas` (gestor,
+   * operacional). Matriz proposta em 13/11/2026, a confirmar.
+   */
+  gerir_passivo: ['Administrador', 'Operações'],
 } as const satisfies Record<string, readonly RoleName[]>;
 
 export type Capability = keyof typeof CAPABILITIES;
@@ -159,6 +177,8 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   gerir_enquadramento: 'avaliar o enquadramento e gerir as regras',
   gerir_liquidez: 'avaliar a liquidez e gerir os resgates programados',
   gerir_risco: 'avaliar o risco e gerir os cenários de stress',
+  ver_passivo: 'ver os cotistas e as movimentações do passivo',
+  gerir_passivo: 'lançar e anular movimentação de cotista',
 };
 
 /** Algum dos papéis da pessoa tem a capacidade. */

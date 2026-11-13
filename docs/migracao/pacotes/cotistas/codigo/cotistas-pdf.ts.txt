@@ -1,0 +1,73 @@
+import { formatBRL } from "@/lib/currency";
+import { criarPdf, nomePdf } from "@/lib/pdf-kit";
+import { MOV_KIND_LABELS, PROFILE_LABELS, type CotistaDetail } from "@/lib/cotistas-types";
+
+const d = (s: string) => (s ? new Date(`${s}T00:00:00`).toLocaleDateString("pt-BR") : "—");
+const pct = (v: number) => `${(v * 100).toFixed(2)}%`;
+const q = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 6 });
+
+/**
+ * Extrato / informe de posição do cotista.
+ *
+ * Sai com tarja em vez de capa: é um documento curto, que o cotista lê na
+ * primeira página — uma capa inteira só adiaria o número que ele procura.
+ */
+export function generateStatementPdf(c: CotistaDetail) {
+  const pdf = criarPdf({
+    titulo: "Extrato do Cotista",
+    subtitulo: c.name,
+    etiqueta: "Relações com investidores",
+    referencia: `Posição em ${new Date().toLocaleDateString("pt-BR")}`,
+    capa: "faixa",
+    confidencial: true,
+  });
+
+  pdf.secao("Dados do cotista");
+  pdf.campos([
+    { label: "Documento", valor: c.doc ?? "—" },
+    { label: "Tipo", valor: c.person_type === "pf" ? "Pessoa física" : "Pessoa jurídica" },
+    { label: "Perfil", valor: PROFILE_LABELS[c.profile] },
+    { label: "Suitability", valor: c.suitability ?? "—" },
+  ], 2);
+
+  pdf.espaco(2);
+  pdf.kpis([
+    { label: "Patrimônio total", valor: formatBRL(c.patrimonio_total) },
+    { label: "Fundos", valor: String(c.posicoes.length) },
+    { label: "Movimentações", valor: String(c.movimentacoes.length) },
+  ]);
+
+  pdf.secao("Posições por fundo");
+  pdf.tabela({
+    colunas: [
+      { titulo: "Fundo", valor: (p) => p.fund_name },
+      { titulo: "Cotas", valor: (p) => q(p.net_quotas), largura: 96, alinhar: "direita" },
+      { titulo: "Valor da cota", valor: (p) => (p.cota_atual != null ? q(p.cota_atual) : "—"), largura: 92, alinhar: "direita" },
+      { titulo: "Valor atual", valor: (p) => formatBRL(p.valor_atual), largura: 110, alinhar: "direita", negrito: true },
+      { titulo: "Retorno", valor: (p) => pct(p.retorno_pct), largura: 72, alinhar: "direita", tom: (p) => (p.retorno_pct >= 0 ? "pos" : "neg") },
+    ],
+    linhas: c.posicoes,
+    totais: ["Total", null, null, formatBRL(c.patrimonio_total), null],
+  });
+
+  pdf.secao("Movimentações");
+  if (c.movimentacoes.length === 0) {
+    pdf.nota("Nenhuma movimentação registrada.");
+  } else {
+    pdf.tabela({
+      colunas: [
+        { titulo: "Data", valor: (m) => d(m.date), largura: 72 },
+        { titulo: "Fundo", valor: (m) => m.fund_name },
+        { titulo: "Tipo", valor: (m) => MOV_KIND_LABELS[m.kind], largura: 96 },
+        { titulo: "Cotas", valor: (m) => q(m.quotas), largura: 96, alinhar: "direita" },
+        { titulo: "Valor", valor: (m) => formatBRL(m.value), largura: 110, alinhar: "direita", negrito: true },
+      ],
+      linhas: c.movimentacoes,
+    });
+  }
+
+  pdf.nota(
+    "Documento informativo gerado a partir das posições registradas no Sistema Asset. Em caso de divergência, prevalece a posição do administrador fiduciário.",
+  );
+  pdf.salvar(nomePdf("Extrato", c.name));
+}

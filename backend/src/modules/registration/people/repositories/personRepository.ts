@@ -233,13 +233,56 @@ export async function createRole(data: {
   fundId: string | null;
   relatedPersonId: string | null;
   validFrom: string;
+  classId: string | null;
+  distributorId: string | null;
+  accountRef: string | null;
+  investorProfile: string | null;
+  suitability: string | null;
+  suitabilityDate: string | null;
   createdBy: string | null;
 }) {
   const created = await prisma.personRole.create({
-    data: { ...data, validFrom: new Date(`${data.validFrom}T00:00:00.000Z`) },
+    data: {
+      ...data,
+      validFrom: new Date(`${data.validFrom}T00:00:00.000Z`),
+      suitabilityDate: data.suitabilityDate
+        ? new Date(`${data.suitabilityDate}T00:00:00.000Z`)
+        : null,
+    },
     select: { id: true },
   });
   return created.id;
+}
+
+export async function classOfFund(classId: string, fundId: string) {
+  return (await prisma.fundClass.count({ where: { id: classId, fundId } })) > 0;
+}
+
+/** O nome vigente de cada classe. */
+export async function classNames(ids: (string | null)[]) {
+  const wanted = [...new Set(ids.filter((v): v is string => Boolean(v)))];
+  if (wanted.length === 0) return new Map<string, string>();
+  const rows = await prisma.fundClassVersion.findMany({
+    where: { classId: { in: wanted }, knownTo: null },
+    orderBy: { validFrom: 'asc' },
+    select: { classId: true, name: true },
+  });
+  return new Map(rows.map((r) => [r.classId, r.name]));
+}
+
+/** As classes vigentes de cada fundo (para o formulário do papel de cotista). */
+export async function fundClasses() {
+  const rows = await prisma.fundClassVersion.findMany({
+    where: { knownTo: null, validTo: null },
+    orderBy: { validFrom: 'asc' },
+    select: { classId: true, name: true, fundClass: { select: { fundId: true } } },
+  });
+  const latest = new Map(rows.map((r) => [r.classId, r]));
+  return [...latest.values()].map((r) => ({
+    id: r.classId,
+    name: r.name,
+    fundId: r.fundClass.fundId,
+  }));
 }
 
 export async function endRole(id: string, until: string, by: string | null, now: Date) {

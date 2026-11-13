@@ -1,0 +1,89 @@
+/**
+ * Caracterização de `computePosicoes` e `computeConcentration` (lib/cotistas-helpers).
+ *
+ * Trava o comportamento de hoje, defeitos incluídos, para o pacote de migração
+ * "Cotistas" — o módulo não tinha teste. Os casos marcados "defeito" descrevem o
+ * que a plataforma nova NÃO deve copiar.
+ */
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { computeConcentration, computePosicoes } from "@/lib/cotistas-helpers";
+import type { MovimentacaoRow } from "@/lib/cotistas-types";
+
+const mov = (o: Partial<MovimentacaoRow>): MovimentacaoRow => ({
+  id: "m", cotista_id: "c1", fund_cnpj: "53866872000101", class_key: "BRDAMACTF007", fund_name: "DAMA",
+  date: "2026-01-02", kind: "aplicacao", quotas: 0, value: 0, cota_value: null, notes: null, ...o,
+});
+const K = "53866872000101|BRDAMACTF007";
+
+describe("posição do cotista", () => {
+  test("cotas líquidas = aplicações − resgates; valor = cotas × última cota da carteira", () => {
+    const [p] = computePosicoes(
+      [mov({ quotas: 1000, value: 100_000 }), mov({ date: "2026-03-02", kind: "resgate", quotas: 400, value: 42_000 })],
+      new Map([[K, 110]]),
+    );
+    assert.equal(p.net_quotas, 600);
+    assert.equal(p.valor_atual, 66_000);
+    assert.equal(p.total_aportado, 100_000);
+    assert.equal(p.total_resgatado, 42_000);
+  });
+
+  test("retorno simples = (resgatado + distribuído + valor atual − aportado) ÷ aportado", () => {
+    const [p] = computePosicoes(
+      [mov({ quotas: 1000, value: 100_000 }), mov({ date: "2026-02-02", kind: "distribuicao", value: 1_000 })],
+      new Map([[K, 101]]),
+    );
+    assert.ok(Math.abs(p.retorno_pct - (1_000 + 101_000 - 100_000) / 100_000) < 1e-12);
+    assert.equal(p.total_distribuido, 1_000);
+  });
+
+  test("sem cota da carteira, o valor atual é zero (não usa a cota da movimentação)", () => {
+    const [p] = computePosicoes([mov({ quotas: 1000, value: 100_000, cota_value: 100 })], new Map());
+    assert.equal(p.cota_atual, null);
+    assert.equal(p.valor_atual, 0);
+  });
+
+  test("uma posição por fundo × classe, ordenada pelo valor", () => {
+    const ps = computePosicoes(
+      [mov({ quotas: 10 }), mov({ class_key: "OUTRA", quotas: 10 })],
+      new Map([[K, 1], ["53866872000101|OUTRA", 5]]),
+    );
+    assert.deepEqual(ps.map((p) => p.class_key), ["OUTRA", "BRDAMACTF007"]);
+  });
+
+  test("defeito: come-cotas e amortização não reduzem as cotas", () => {
+    const [p] = computePosicoes(
+      [mov({ quotas: 1000, value: 100_000 }), mov({ date: "2026-05-29", kind: "come_cotas", quotas: 15, value: 1_500 })],
+      new Map([[K, 100]]),
+    );
+    assert.equal(p.net_quotas, 1000);
+  });
+});
+
+describe("concentração de cotistas", () => {
+  const holders = [
+    { cotista_id: "a", name: "A", net_quotas: 600 },
+    { cotista_id: "b", name: "B", net_quotas: 300 },
+    { cotista_id: "c", name: "C", net_quotas: 100 },
+  ];
+
+  test("maior, top 5 e HHI sobre o total CADASTRADO", () => {
+    const r = computeConcentration(holders, 10);
+    assert.equal(r.maior, 60);
+    assert.equal(r.top5, 100);
+    assert.ok(Math.abs(r.hhi - (0.36 + 0.09 + 0.01)) < 1e-12);
+    assert.equal(r.list[0].valor, 6000);
+  });
+
+  test("defeito: com só parte do passivo cadastrada, o percentual sai sobre a parte", () => {
+    // Um cotista de 600 cotas num fundo de 10.000 aparece com 100%.
+    const r = computeConcentration([holders[0]], 10);
+    assert.equal(r.maior, 100);
+  });
+
+  test("lista vazia não divide por zero", () => {
+    const r = computeConcentration([], null);
+    assert.equal(r.maior, 0);
+    assert.equal(r.hhi, 0);
+  });
+});

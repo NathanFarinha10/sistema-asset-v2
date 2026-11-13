@@ -5,9 +5,14 @@ import { useRef, useState } from 'react';
 import { Button } from '@/shared/components/ui/Button';
 import { DateInput, Field, Select, TextArea, TextInput } from '@/shared/components/ui/Field';
 import { Modal } from '@/shared/components/ui/Modal';
+import { useRemote } from '@/shared/lib/useRemote';
 
 import { REDEMPTION_KINDS, type FundDetailData } from '../schemas/liquidity.schemas';
-import { createRedemption, getSuggestedDates } from '../services/liquidity.service';
+import {
+  createRedemption,
+  getClassHolders,
+  getSuggestedDates,
+} from '../services/liquidity.service';
 import {
   buildRedemptionBody,
   initialRedemptionForm,
@@ -38,6 +43,8 @@ const DATES_HINT: Record<DatesHint['status'], string> = {
   error: 'Não foi possível sugerir as datas; digite-as.',
 };
 
+const loadHolders = (classId: string) => getClassHolders(classId);
+
 /** Lança um resgate previsto ou uma entrada do plano de ação, com as datas sugeridas. */
 export function RedemptionModal({ fund, onClose, onDone }: RedemptionModalProps) {
   const [form, setForm] = useState<RedemptionForm>(initialRedemptionForm);
@@ -51,6 +58,25 @@ export function RedemptionModal({ fund, onClose, onDone }: RedemptionModalProps)
 
   const set = <K extends keyof RedemptionForm>(key: K, value: RedemptionForm[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
+
+  const holdersRemote = useRemote(form.classId || null, loadHolders);
+  const classHolders = holdersRemote?.status === 'ready' ? holdersRemote.data : null;
+  /** Sem permissão de ver nomes, sem classe ou sem cotista com papel, o campo não aparece. */
+  const holderOptions = classHolders?.seesNames ? classHolders.holders : [];
+
+  /** Trocar de classe desfaz o cotista apontado, que era de outra classe. */
+  const changeClass = (classId: string) =>
+    setForm((current) => ({ ...current, classId, holderId: '' }));
+
+  /** O cotista escolhido preenche o cliente com o nome, se o campo estiver vazio. */
+  const changeHolder = (holderId: string) => {
+    const holder = holderOptions.find((item) => item.id === holderId);
+    setForm((current) => ({
+      ...current,
+      holderId,
+      client: current.client.trim() === '' && holder ? holder.name : current.client,
+    }));
+  };
 
   /** Pede ao backend as datas e o valor estimado; a resposta atrasada de um pedido antigo é ignorada. */
   const suggest = async (order: string, sharesText: string, applyDates: boolean) => {
@@ -135,7 +161,7 @@ export function RedemptionModal({ fund, onClose, onDone }: RedemptionModalProps)
             </Select>
           </Field>
           <Field label="Classe (opcional)">
-            <Select value={form.classId} onChange={(event) => set('classId', event.target.value)}>
+            <Select value={form.classId} onChange={(event) => changeClass(event.target.value)}>
               <option value="">O fundo inteiro</option>
               {fund.classes.map((item) => (
                 <option key={item.id} value={item.id}>
@@ -145,6 +171,22 @@ export function RedemptionModal({ fund, onClose, onDone }: RedemptionModalProps)
             </Select>
           </Field>
         </div>
+
+        {holderOptions.length > 0 ? (
+          <Field
+            label="Cotista (do cadastro)"
+            hint="Opcional: aponta o cotista do cadastro e preenche o cliente, se ele estiver vazio."
+          >
+            <Select value={form.holderId} onChange={(event) => changeHolder(event.target.value)}>
+              <option value="">Nenhum cotista apontado</option>
+              {holderOptions.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Cliente">

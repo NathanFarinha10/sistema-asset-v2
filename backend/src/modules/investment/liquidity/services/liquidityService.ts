@@ -62,6 +62,7 @@ const redemptionOut = (r: Redemption) => ({
   id: r.id,
   fundo_id: r.fundId,
   classe_id: r.classId,
+  papel_id: r.personRoleId,
   tipo: r.kind,
   cliente: r.clientName,
   codigo_pco: r.pcoCode,
@@ -491,6 +492,7 @@ export const liquidityService = {
     input: {
       fundId: string;
       classId: string | null;
+      personRoleId: string | null;
       kind: RedemptionKind;
       clientName: string;
       pcoCode: string | null;
@@ -509,6 +511,19 @@ export const liquidityService = {
     }
     if (input.classId && !(await repository.classOfFund(input.classId, input.fundId))) {
       throw new AppError('A classe não é deste fundo.', 400, { code: 'CLASSE_DE_OUTRO_FUNDO' });
+    }
+    if (input.personRoleId) {
+      const role = await repository.shareholderRole(input.personRoleId);
+      if (!role || role.role !== 'cotista' || role.fundId !== input.fundId) {
+        throw new AppError('O cotista escolhido não é cotista deste fundo.', 400, {
+          code: 'COTISTA_DE_OUTRO_FUNDO',
+        });
+      }
+      if (input.classId && role.classId && role.classId !== input.classId) {
+        throw new AppError('O cotista escolhido é de outra classe.', 400, {
+          code: 'COTISTA_DE_OUTRA_CLASSE',
+        });
+      }
     }
     if (input.quotationDate && input.quotationDate > input.settlementDate) {
       throw new AppError('A liquidação não pode ser antes da cotização.', 400, {

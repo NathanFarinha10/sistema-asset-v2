@@ -1,12 +1,14 @@
 import { apiFetch } from '@/shared/lib/api';
 
 import {
+  classHoldersResponseSchema,
   createdResponseSchema,
   fundDetailResponseSchema,
   overviewResponseSchema,
   profilesResponseSchema,
   runResultSchema,
   suggestedDatesSchema,
+  type ClassHolders,
   type FundDetailData,
   type LiquidityOverview,
   type PolicyBody,
@@ -62,6 +64,19 @@ export async function getSuggestedDates(
 export async function createRedemption(input: RedemptionBody): Promise<string> {
   const body = await post('/redemptions', input, 'O resgate não foi lançado.');
   return createdResponseSchema.parse(body).id;
+}
+
+/** Os cotistas do cadastro de uma classe (papel e nome), para apontar quem pede o resgate. */
+export async function getClassHolders(classId: string): Promise<ClassHolders> {
+  const path = `/investment/liabilities/classes/${encodeURIComponent(classId)}`;
+  const body = await apiFetch<unknown>(path, {
+    fallbackError: 'Não foi possível carregar os cotistas da classe.',
+  });
+  const parsed = classHoldersResponseSchema.parse(body).classe;
+  const holders = [...parsed.cotistas, ...parsed.papeis_sem_posicao].flatMap((item) =>
+    item.papel_id ? [{ id: item.papel_id, name: item.nome }] : []
+  );
+  return { seesNames: parsed.ve_nomes, holders };
 }
 
 export async function settleRedemption(id: string, note: string | null): Promise<void> {

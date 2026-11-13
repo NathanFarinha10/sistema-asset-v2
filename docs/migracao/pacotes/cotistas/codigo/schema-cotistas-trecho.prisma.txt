@@ -1,0 +1,39 @@
+model Cotista {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  doc         String?
+  personType  String   @default("pf") @map("person_type") // pf | pj
+  profile     String   @default("geral") // geral | qualificado | profissional
+  suitability String? // conservador | moderado | arrojado
+  email       String?
+  notes       String?
+  createdBy   String?  @map("created_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  movimentacoes CotistaMovimentacao[]
+
+  @@map("cotistas")
+}
+
+model CotistaMovimentacao {
+  id        String   @id @default(uuid()) @db.Uuid
+  cotistaId String   @map("cotista_id") @db.Uuid
+  fundCnpj  String   @map("fund_cnpj")
+  classKey  String   @default("") @map("class_key")
+  fundName  String   @map("fund_name")
+  date      DateTime @db.Date
+  kind      String   @default("aplicacao") // aplicacao | resgate | distribuicao | amortizacao | come_cotas
+  quotas    Decimal  @default(0) @db.Decimal(28, 8)
+  value     Decimal  @default(0) @db.Decimal(18, 2)
+  cotaValue Decimal? @map("cota_value") @db.Decimal(24, 8)
+  notes     String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  cotista Cotista @relation(fields: [cotistaId], references: [id], onDelete: Cascade)
+
+  @@index([cotistaId])
+  @@index([fundCnpj, classKey])
+  @@map("cotista_movimentacoes")
+}
+

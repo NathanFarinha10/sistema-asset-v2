@@ -14,7 +14,7 @@ import type {
   UpdatePersonBody,
 } from '../schemas/personSchemas';
 import { personService } from '../services/personService';
-import type { PersonPatch } from '../utils/personRules';
+import { INVESTOR_PROFILES, SUITABILITY_LEVELS, type PersonPatch } from '../utils/personRules';
 
 type Req = Parameters<RequestHandler>[0];
 const actor = (req: Req) => req.auth?.userId ?? null;
@@ -96,7 +96,17 @@ export const listPeople: RequestHandler = async (req, res, next) => {
 export const getOptions: RequestHandler = async (_req, res, next) => {
   try {
     const o = await personService.options();
-    res.json({ fundos: o.funds.map((f) => ({ id: f.id, nome: f.name })) });
+    res.json({
+      fundos: o.funds.map((f) => ({
+        id: f.id,
+        nome: f.name,
+        classes: o.classes
+          .filter((c) => c.fundId === f.id)
+          .map((c) => ({ id: c.id, nome: c.name })),
+      })),
+      perfis_de_investidor: INVESTOR_PROFILES,
+      suitability: SUITABILITY_LEVELS,
+    });
   } catch (error) {
     next(error);
   }
@@ -134,6 +144,14 @@ export const getPerson: RequestHandler<{ id: string }> = async (req, res, next) 
           de_quem: r.relatedPersonId
             ? { id: r.relatedPersonId, nome: d.personNames.get(r.relatedPersonId) ?? null }
             : null,
+          classe: r.classId ? { id: r.classId, nome: d.classNames.get(r.classId) ?? null } : null,
+          distribuidor: r.distributorId
+            ? { id: r.distributorId, nome: d.personNames.get(r.distributorId) ?? null }
+            : null,
+          conta: r.accountRef,
+          perfil_investidor: r.investorProfile,
+          suitability: r.suitability,
+          suitability_data: day(r.suitabilityDate),
           desde: day(r.validFrom),
           ate: day(r.validTo),
           origem: r.source,
@@ -244,6 +262,12 @@ export const postRole: RequestHandler<{ id: string }> = async (req, res, next) =
         fundId: b.fundo_id,
         relatedPersonId: b.de_quem_id,
         validFrom: b.desde,
+        classId: b.classe_id,
+        distributorId: b.distribuidor_id,
+        account: b.conta,
+        investorProfile: b.perfil_investidor,
+        suitability: b.suitability,
+        suitabilityDate: b.suitability_data,
       },
       actor(req),
     );

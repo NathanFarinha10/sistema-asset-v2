@@ -1,0 +1,110 @@
+export type PersonType = "pf" | "pj";
+export type CotistaProfile = "geral" | "qualificado" | "profissional";
+export type Suitability = "conservador" | "moderado" | "arrojado";
+export type MovKind = "aplicacao" | "resgate" | "distribuicao" | "amortizacao" | "come_cotas";
+
+export const PROFILE_LABELS: Record<CotistaProfile, string> = { geral: "Geral", qualificado: "Qualificado", profissional: "Profissional" };
+export const MOV_KIND_LABELS: Record<MovKind, string> = {
+  aplicacao: "Aplicação", resgate: "Resgate", distribuicao: "Distribuição", amortizacao: "Amortização", come_cotas: "Come-cotas",
+};
+
+export interface CotistaRow {
+  id: string;
+  name: string;
+  doc: string | null;
+  person_type: PersonType;
+  profile: CotistaProfile;
+  suitability: Suitability | null;
+  email: string | null;
+  notes: string | null;
+  created_at: string;
+}
+export interface CotistaInput {
+  name: string;
+  doc?: string | null;
+  person_type: PersonType;
+  profile: CotistaProfile;
+  suitability?: Suitability | null;
+  email?: string | null;
+  notes?: string | null;
+}
+
+export interface MovimentacaoRow {
+  id: string;
+  cotista_id: string;
+  fund_cnpj: string;
+  class_key: string;
+  fund_name: string;
+  date: string;
+  kind: MovKind;
+  quotas: number;
+  value: number;
+  cota_value: number | null;
+  notes: string | null;
+}
+export interface MovimentacaoInput {
+  cotista_id: string;
+  fund_cnpj: string;
+  class_key: string;
+  fund_name: string;
+  date: string;
+  kind: MovKind;
+  quotas: number;
+  value: number;
+  cota_value?: number | null;
+}
+
+/** Posição de um cotista em um fundo/classe. */
+export interface CotistaPosicao {
+  fund_cnpj: string;
+  class_key: string;
+  fund_name: string;
+  net_quotas: number;
+  cota_atual: number | null;
+  valor_atual: number;
+  total_aportado: number;
+  total_resgatado: number;
+  total_distribuido: number;
+  retorno_pct: number; // fração
+  irr_aa: number; // fração
+}
+
+export interface CotistaDetail extends CotistaRow {
+  posicoes: CotistaPosicao[];
+  movimentacoes: MovimentacaoRow[];
+  patrimonio_total: number;
+}
+
+/** Concentração de cotistas em um fundo/classe (base do risco de resgate). */
+export interface CotistaHolder {
+  cotista_id: string;
+  name: string;
+  net_quotas: number;
+  valor: number;
+  pct: number; // % do total cadastrado
+}
+export interface FundPassivo {
+  fund_cnpj: string;
+  class_key: string;
+  fund_name: string;
+  total_quotas_cadastradas: number;
+  total_quotas_fundo: number | null; // do XML (quantidade)
+  cobertura_pct: number | null; // cadastrado / total
+  cota_atual: number | null;
+  valor_cadastrado: number;
+  n_cotistas: number;
+  maior_cotista_pct: number;
+  top5_pct: number;
+  hhi: number;
+  holders: CotistaHolder[];
+}
+
+export interface PassivoDashboard {
+  n_cotistas: number;
+  patrimonio_passivo: number; // soma das posições
+  captacao_liquida: number; // aplicações − resgates
+  total_distribuido: number;
+  by_profile: { key: string; label: string; value: number; pct: number }[];
+  captacao_mensal: { month: string; aplicacoes: number; resgates: number; liquido: number }[];
+  top_cotistas: { id: string; name: string; valor: number }[];
+}

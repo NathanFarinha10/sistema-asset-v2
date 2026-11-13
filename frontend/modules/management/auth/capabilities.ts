@@ -79,6 +79,17 @@ export const CAPABILITIES = {
     'Diretor de risco e compliance',
     'Analista de risco e compliance',
   ],
+  /** Ver os cotistas e as movimentações do passivo. */
+  ver_passivo: [
+    'Administrador',
+    'Operações',
+    'Controller',
+    'Diretor de gestão',
+    'Diretor de risco e compliance',
+    'Analista de risco e compliance',
+  ],
+  /** Lançar e anular movimentação de cotista. */
+  gerir_passivo: ['Administrador', 'Operações'],
   /** Avaliar o risco e gerir os cenários de stress. */
   gerir_risco: ['Administrador', 'Diretor de risco e compliance', 'Analista de risco e compliance'],
 } as const satisfies Record<string, readonly Role[]>;

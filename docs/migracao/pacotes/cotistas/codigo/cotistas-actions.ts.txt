@@ -1,0 +1,184 @@
+"use server";
+
+import { prisma } from "@/lib/prisma";
+import { auth } from "@/auth";
+import { computePosicoes, computeConcentration } from "@/lib/cotistas-helpers";
+import { PROFILE_LABELS } from "@/lib/cotistas-types";
+import { assertCapability, fetchCurrentUser } from "@/lib/usuarios-actions";
+import { logAudit } from "@/lib/audit";
+import { parseOrThrow, zUuid, zCnpj, zDoc, zEmail, zText, zIsoDate, zMoney } from "@/lib/validation";
+import type {
+  CotistaRow, CotistaInput, CotistaDetail, MovimentacaoRow, MovimentacaoInput,
+  FundPassivo, PassivoDashboard, PersonType, CotistaProfile, Suitability, MovKind,
+} from "@/lib/cotistas-types";
+
+const numReq = (v: unknown): number => (v == null ? 0 : Number(v));
+const num = (v: unknown): number | null => (v == null ? null : Number(v));
+const isoDate = (d: Date): string => d.toISOString().slice(0, 10);
+const dateFromIso = (s: string): Date => new Date(`${s}T00:00:00.000Z`);
+async function currentUserId(): Promise<string | null> {
+  // Resolve os dois modos (com e sem login) — ver lib/auth-mode.ts.
+  return (await fetchCurrentUser())?.id ?? null;
+}
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function mapCotista(c: any): CotistaRow {
+  return { id: c.id, name: c.name, doc: c.doc, person_type: c.personType as PersonType, profile: c.profile as CotistaProfile, suitability: (c.suitability as Suitability) ?? null, email: c.email, notes: c.notes, created_at: c.createdAt.toISOString() };
+}
+function mapMov(m: any): MovimentacaoRow {
+  return { id: m.id, cotista_id: m.cotistaId, fund_cnpj: m.fundCnpj, class_key: m.classKey, fund_name: m.fundName, date: isoDate(m.date), kind: m.kind as MovKind, quotas: numReq(m.quotas), value: numReq(m.value), cota_value: num(m.cotaValue), notes: m.notes };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+/** Última cota de cada fundo/classe (das carteiras importadas). */
+async function loadCotaMap(): Promise<Map<string, number>> {
+  const snaps = await prisma.portfolioSnapshot.findMany({ orderBy: [{ fundCnpj: "asc" }, { positionDate: "desc" }], select: { fundCnpj: true, classKey: true, quotaValue: true } });
+  const map = new Map<string, number>();
+  const seen = new Set<string>();
+  for (const s of snaps) { const k = `${s.fundCnpj}|${s.classKey}`; if (!seen.has(k)) { seen.add(k); if (s.quotaValue != null) map.set(k, Number(s.quotaValue)); } }
+  return map;
+}
+async function loadQtyMap(): Promise<Map<string, number>> {
+  const snaps = await prisma.portfolioSnapshot.findMany({ orderBy: [{ fundCnpj: "asc" }, { positionDate: "desc" }], select: { fundCnpj: true, classKey: true, quotaQuantity: true } });
+  const map = new Map<string, number>();
+  const seen = new Set<string>();
+  for (const s of snaps) { const k = `${s.fundCnpj}|${s.classKey}`; if (!seen.has(k)) { seen.add(k); if (s.quotaQuantity != null) map.set(k, Number(s.quotaQuantity)); } }
+  return map;
+}
+
+function buildCotaMapWithFallback(base: Map<string, number>, movs: MovimentacaoRow[]): Map<string, number> {
+  const map = new Map(base);
+  for (const mv of movs) {
+    const k = `${mv.fund_cnpj}|${mv.class_key}`;
+    if (!map.has(k) && mv.cota_value != null) map.set(k, mv.cota_value);
+  }
+  return map;
+}
+
+async function loadAll(): Promise<CotistaDetail[]> {
+  const [cotistas, cotaMap] = await Promise.all([
+    prisma.cotista.findMany({ include: { movimentacoes: { orderBy: { date: "asc" } } }, orderBy: { name: "asc" } }),
+    loadCotaMap(),
+  ]);
+  return cotistas.map((c) => {
+    const movimentacoes = c.movimentacoes.map(mapMov);
+    const cm = buildCotaMapWithFallback(cotaMap, movimentacoes);
+    const posicoes = computePosicoes(movimentacoes, cm);
+    return { ...mapCotista(c), movimentacoes, posicoes, patrimonio_total: posicoes.reduce((s, p) => s + p.valor_atual, 0) };
+  });
+}
+
+export async function fetchCotistas(): Promise<CotistaDetail[]> { return loadAll(); }
+export async function fetchCotista(id: string): Promise<CotistaDetail> {
+  const all = await loadAll();
+  const f = all.find((c) => c.id === id);
+  if (!f) throw new Error("Cotista não encontrado.");
+  return f;
+}
+
+/** Documento chega da tela com máscara; guardamos só os dígitos. */
+const digits = (s: string | null | undefined): string | null => {
+  const d = (s ?? "").replace(/\D/g, "");
+  return d ? d : null;
+};
+
+export async function createCotista(input: CotistaInput): Promise<string> {
+  await assertCapability("manage_cotistas");
+  const name = parseOrThrow(zText(200), input.name, "Cotista");
+  const doc = digits(input.doc);
+  if (doc) parseOrThrow(zDoc, doc, "Cotista");
+  if (input.email) parseOrThrow(zEmail, input.email, "Cotista");
+  const uid = await currentUserId();
+  const c = await prisma.cotista.create({ data: { name, doc, personType: input.person_type, profile: input.profile, suitability: input.suitability ?? null, email: input.email ?? null, notes: input.notes ?? null, createdBy: uid } });
+  await logAudit("cotista_create", null, `Cadastrou o cotista ${name}`);
+  return c.id;
+}
+export async function updateCotista(id: string, input: CotistaInput): Promise<void> {
+  await assertCapability("manage_cotistas");
+  const cotistaId = parseOrThrow(zUuid, id, "Cotista");
+  const name = parseOrThrow(zText(200), input.name, "Cotista");
+  const doc = digits(input.doc);
+  if (doc) parseOrThrow(zDoc, doc, "Cotista");
+  if (input.email) parseOrThrow(zEmail, input.email, "Cotista");
+  await prisma.cotista.update({ where: { id: cotistaId }, data: { name, doc, personType: input.person_type, profile: input.profile, suitability: input.suitability ?? null, email: input.email ?? null, notes: input.notes ?? null } });
+  await logAudit("cotista_update", null, `Editou o cotista ${name}`);
+}
+export async function deleteCotista(id: string): Promise<void> {
+  await assertCapability("manage_cotistas");
+  const cotistaId = parseOrThrow(zUuid, id, "Cotista");
+  const c = await prisma.cotista.findUnique({ where: { id: cotistaId }, select: { name: true } });
+  await prisma.cotista.delete({ where: { id: cotistaId } });
+  await logAudit("cotista_delete", null, `Excluiu o cotista ${c?.name ?? cotistaId}`);
+}
+
+export async function addMovimentacao(input: MovimentacaoInput): Promise<void> {
+  await assertCapability("manage_cotistas");
+  parseOrThrow(zUuid, input.cotista_id, "Movimentação");
+  parseOrThrow(zCnpj, input.fund_cnpj, "Movimentação");
+  parseOrThrow(zIsoDate, input.date, "Movimentação");
+  parseOrThrow(zMoney, input.value, "Movimentação");
+  await prisma.cotistaMovimentacao.create({ data: { cotistaId: input.cotista_id, fundCnpj: input.fund_cnpj, classKey: input.class_key, fundName: input.fund_name, date: dateFromIso(input.date), kind: input.kind, quotas: input.quotas, value: input.value, cotaValue: input.cota_value ?? null } });
+  await logAudit("cotista_mov", input.fund_cnpj, `${input.kind} de ${input.value} em ${input.date}`);
+}
+export async function deleteMovimentacao(id: string): Promise<void> {
+  await assertCapability("manage_cotistas");
+  await prisma.cotistaMovimentacao.delete({ where: { id: parseOrThrow(zUuid, id, "Movimentação") } });
+  await logAudit("cotista_mov_delete", null, "Removeu uma movimentação do passivo");
+}
+
+/** Concentração de cotistas em um fundo/classe (base do risco de resgate). */
+export async function fetchFundPassivo(cnpj: string, classKey = ""): Promise<FundPassivo> {
+  const [movs, cotaMap, qtyMap] = await Promise.all([
+    prisma.cotistaMovimentacao.findMany({ where: { fundCnpj: cnpj, classKey }, include: { cotista: { select: { id: true, name: true } } } }),
+    loadCotaMap(), loadQtyMap(),
+  ]);
+  const k = `${cnpj}|${classKey}`;
+  const byCotista = new Map<string, { name: string; net: number }>();
+  let fundName = "";
+  for (const m of movs) {
+    fundName = m.fundName;
+    const cur = byCotista.get(m.cotistaId) ?? { name: m.cotista.name, net: 0 };
+    cur.net += m.kind === "aplicacao" ? Number(m.quotas) : m.kind === "resgate" ? -Number(m.quotas) : 0;
+    byCotista.set(m.cotistaId, cur);
+  }
+  const holders = [...byCotista.entries()].map(([cotista_id, v]) => ({ cotista_id, name: v.name, net_quotas: v.net })).filter((h) => h.net_quotas > 0);
+  const cota = cotaMap.get(k) ?? (movs.find((m) => m.cotaValue != null)?.cotaValue != null ? Number(movs.find((m) => m.cotaValue != null)!.cotaValue) : null);
+  const conc = computeConcentration(holders, cota);
+  const total_cadastradas = holders.reduce((s, h) => s + h.net_quotas, 0);
+  const total_fundo = qtyMap.get(k) ?? null;
+  return {
+    fund_cnpj: cnpj, class_key: classKey, fund_name: fundName, total_quotas_cadastradas: total_cadastradas, total_quotas_fundo: total_fundo,
+    cobertura_pct: total_fundo ? (total_cadastradas / total_fundo) * 100 : null, cota_atual: cota,
+    valor_cadastrado: cota != null ? total_cadastradas * cota : 0, n_cotistas: holders.length,
+    maior_cotista_pct: conc.maior, top5_pct: conc.top5, hhi: conc.hhi, holders: conc.list,
+  };
+}
+
+export async function fetchPassivoDashboard(): Promise<PassivoDashboard> {
+  const cotistas = await loadAll();
+  const patrimonio_passivo = cotistas.reduce((s, c) => s + c.patrimonio_total, 0);
+  let apl = 0, res = 0, dist = 0;
+  const byMonth = new Map<string, { aplicacoes: number; resgates: number }>();
+  for (const c of cotistas) for (const m of c.movimentacoes) {
+    if (m.kind === "aplicacao") apl += m.value;
+    else if (m.kind === "resgate") res += m.value;
+    else if (m.kind === "distribuicao" || m.kind === "amortizacao") dist += m.value;
+    const mk = m.date.slice(0, 7);
+    const cur = byMonth.get(mk) ?? { aplicacoes: 0, resgates: 0 };
+    if (m.kind === "aplicacao") cur.aplicacoes += m.value;
+    if (m.kind === "resgate") cur.resgates += m.value;
+    byMonth.set(mk, cur);
+  }
+  const profMap = new Map<string, number>();
+  for (const c of cotistas) profMap.set(c.profile, (profMap.get(c.profile) ?? 0) + c.patrimonio_total);
+  const totalProf = [...profMap.values()].reduce((s, v) => s + v, 0) || 1;
+  return {
+    n_cotistas: cotistas.length,
+    patrimonio_passivo,
+    captacao_liquida: apl - res,
+    total_distribuido: dist,
+    by_profile: [...profMap.entries()].map(([key, value]) => ({ key, label: PROFILE_LABELS[key as CotistaProfile] ?? key, value, pct: (value / totalProf) * 100 })).sort((a, b) => b.value - a.value),
+    captacao_mensal: [...byMonth.entries()].sort().map(([month, v]) => ({ month, aplicacoes: v.aplicacoes, resgates: -v.resgates, liquido: v.aplicacoes - v.resgates })),
+    top_cotistas: cotistas.map((c) => ({ id: c.id, name: c.name, valor: c.patrimonio_total })).sort((a, b) => b.valor - a.valor).slice(0, 10),
+  };
+}
