@@ -5,7 +5,7 @@ import { closeWorkItems, openWorkItem } from '@shared/database/workQueue';
 
 import type { AssessedCheck, BreachPlan } from '../utils/assessment';
 import { QUEUE_ORIGIN } from '../utils/policy';
-import type { InstrumentInfo, PortfolioLine } from '../utils/positions';
+import type { InstrumentInfo, PortfolioLine } from '@shared/domain/portfolioPositions';
 
 /**
  * O enquadramento lê o cadastro (fundos, classes, instrumentos, emissores) e a carteira do

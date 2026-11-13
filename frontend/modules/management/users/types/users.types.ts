@@ -35,4 +35,5 @@ export const CAPABILITY_LABELS: Record<string, string> = {
   editar_classificacao: 'Editar a classificação',
   gerir_enquadramento: 'Avaliar o enquadramento e gerir as regras',
   gerir_liquidez: 'Avaliar a liquidez e gerir os resgates programados',
+  gerir_risco: 'Avaliar o risco e gerir os cenários de stress',
 };

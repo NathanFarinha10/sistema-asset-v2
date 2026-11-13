@@ -459,6 +459,72 @@ export const METRICS: Metric[] = [
       'Prazo em dias úteis é convertido pelo calendário de feriados.',
     ],
   },
+  {
+    id: 'volatilidade_252',
+    name: 'Volatilidade em 252 dias úteis',
+    definition: 'Quanto a cota da classe oscila por dia, anualizado, no último ano.',
+    formula:
+      'Desvio-padrão amostral (n − 1) dos retornos diários da cota ajustada por eventos, nos últimos 252 dias úteis até a carteira, × √252. O retorno que atravessa uma lacuna de mais de 5 dias úteis fica de fora. Com menos de 60 retornos, não se calcula.',
+    unit: 'pct_aa',
+    source: 'Carteira do administrador (série da cota); eventos de cota aprovados',
+    owner: 'Diretor de risco e compliance',
+    engine: 'investment/risk › marketRisk 1.0.0',
+    seal: 'gerencial',
+    screens: ['Operação › Controle › Risco'],
+    notes: [
+      'Não é a volatilidade anualizada da Performance, que é da série inteira: são duas métricas, com nomes diferentes.',
+      'O sistema anterior usava a série inteira: a Subordinada do FII HIGH dava 3.548% pelos saltos antigos da planilha.',
+    ],
+  },
+  {
+    id: 'var_historico_95',
+    name: 'VaR histórico 95% de 1 dia',
+    definition: 'A perda diária da cota que só é superada em 5% dos dias da janela.',
+    formula:
+      '−quantil de 5% dos retornos diários da janela de 252 dias úteis (interpolação linear), com piso zero. Em R$, × PL da classe. Vêm junto o VaR de 99%, o paramétrico (1,645 e 2,326 × desvio diário) e o CVaR 95% (a média dos retornos até o quantil de 5%).',
+    unit: 'pct',
+    source: 'Carteira do administrador (série da cota); eventos de cota aprovados',
+    owner: 'Diretor de risco e compliance',
+    engine: 'investment/risk › marketRisk 1.0.0',
+    seal: 'gerencial',
+    screens: ['Operação › Controle › Risco'],
+    notes: [
+      'É o VaR da cota, não das posições: não há fatores nem correlações (o sistema anterior também não tinha).',
+    ],
+  },
+  {
+    id: 'concentracao_hhi',
+    name: 'Concentração por emissor (HHI)',
+    definition: 'Quão concentrada a carteira está em poucos emissores.',
+    formula:
+      'Σ (exposição do emissor ÷ exposição total)², com a exposição de cada emissor compensada dentro dele e tomada em módulo. Emissores efetivos = 1 ÷ HHI. Vêm junto o maior emissor e os 5 e 10 maiores em % do PL.',
+    unit: 'razao',
+    source: 'Carteira do administrador; emissor do cadastro (as mesmas posições do Enquadramento)',
+    owner: 'Diretor de risco e compliance',
+    engine: 'investment/risk › concentration 1.0.0',
+    seal: 'gerencial',
+    screens: ['Operação › Controle › Risco'],
+    notes: [
+      'A cota de fundo é emissor por classe investida; o ativo sem emissor fica de fora, contado.',
+    ],
+  },
+  {
+    id: 'resultado_no_cenario',
+    name: 'Resultado no cenário de stress',
+    definition: 'Quanto o fundo ganharia ou perderia se o cenário acontecesse hoje.',
+    formula:
+      'Σ (valor da posição × choque da categoria dela no cenário ÷ 100). Negativo é perda. Em % do PL. A categoria sem choque no cenário fica parada, e o resultado diz quanto ficou sem choque.',
+    unit: 'BRL',
+    source: 'Carteira do administrador; categoria e mesa do cadastro; cenários cadastrados',
+    owner: 'Diretor de risco e compliance',
+    engine: 'investment/risk › applyStress 1.0.0',
+    seal: 'gerencial',
+    screens: ['Operação › Controle › Risco'],
+    notes: [
+      'Construção nova (decisão de 13/11/2026): o sistema anterior não tinha stress de mercado. Os choques são do risco; nenhum cenário vem de fábrica.',
+      'O choque é em % do valor, sem duration nem sensibilidade a juros.',
+    ],
+  },
 ];
 
 const BY_ID = new Map(METRICS.map((m) => [m.id, m]));

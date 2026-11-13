@@ -1,12 +1,20 @@
-import type { RulePosition } from '@shared/domain/complianceRules';
-import { formatCnpj } from '@shared/domain/cnpj';
-import { BLOCK_SEGMENTS, CATEGORY_SEGMENTS, type Segment } from '@shared/domain/segments';
-
-import { ISSUER_REQUIRED_SEGMENTS, SECURITIZED_CATEGORIES } from './policy';
+import { formatCnpj } from './cnpj';
+import type { RulePosition } from './complianceRules';
+import { BLOCK_SEGMENTS, CATEGORY_SEGMENTS, type Segment } from './segments';
 
 /**
- * Da carteira do administrador às posições que as regras leem. Puro. O que é declarado aqui, e
- * não deduzido (decisões do usuário de 13/11/2026):
+ * Os segmentos em que um ativo tem de ter emissor para a regra de emissor enxergá-lo. Imóvel e
+ * caixa não têm emissor; título público é do Tesouro; a cota de fundo é o seu próprio emissor.
+ */
+export const ISSUER_REQUIRED_SEGMENTS = ['credito_privado', 'renda_variavel'];
+
+/** As categorias do cadastro em que o emissor gravado é a securitizadora, não o devedor. */
+export const SECURITIZED_CATEGORIES = ['cri', 'cra'];
+
+/**
+ * Da carteira do administrador às posições que as regras leem. Puro. Promovido a `shared/`
+ * porque o Enquadramento e o Risco medem a concentração sobre as mesmas posições. O que é
+ * declarado aqui, e não deduzido (decisões do usuário de 13/11/2026):
  * - o segmento é o da categoria do cadastro; sem cadastro, o do bloco do arquivo;
  * - o emissor é o do cadastro; sem cadastro, o do arquivo;
  * - a cota de fundo é emissor por classe investida (cada instrumento de cota é um emissor), e

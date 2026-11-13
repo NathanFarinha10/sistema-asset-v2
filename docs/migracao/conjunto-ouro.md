@@ -113,3 +113,15 @@ travadas em `investment/liquidity/tests/unit/`.
 | DAMA, cotas sem giro nem prazo      | 16 cotas em 30 dias, com aviso                                                | Entrar em qualquer horizonte em silêncio  | controle, armadilha 10  |
 | Fundo sem condomínio no cadastro    | Cobertura "não avaliada" e pendência no backoffice                            | Tratar como fechado em silêncio           | controle, pergunta 14   |
 | Projeção do caixa                   | Ordem pela liquidação; liquidado e cancelado fora; o mínimo inclui a abertura | Contar a mesma saída duas vezes           | controle, regras 7 a 11 |
+
+## Risco
+
+Pacote `controle`, carteiras vigentes em 13/11/2026. As fórmulas estão travadas em
+`investment/risk/tests/unit/risk.test.ts`.
+
+| Caso                                                 | Resultado esperado                      | Erro que trava                                                           | Seção                 |
+| ---------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------ | --------------------- |
+| FII HIGH Subordinada, volatilidade                   | 103% na janela de 252 dias úteis        | A série inteira dava 3.548% pelos saltos antigos da planilha             | controle, pergunta 19 |
+| Xeque-Mate, VaR histórico 95% de 1 dia               | 2,32%                                   | —                                                                        | controle, seção 6     |
+| Retorno que atravessa lacuna de mais de 5 dias úteis | Fica de fora, contado                   | Meses de variação viravam uma observação diária                          | controle, pergunta 19 |
+| Cenário que não choca uma categoria                  | O resultado diz quanto ficou sem choque | Um fundo de cotas de FII parecer seguro num cenário que só fala de ações | construção nova       |

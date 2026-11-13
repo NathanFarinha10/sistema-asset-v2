@@ -9,7 +9,11 @@ import {
   type RuleWithClause,
 } from '../../utils/assessment';
 import { profileOfType } from '../../utils/policy';
-import { buildPositions, type InstrumentInfo, type PortfolioLine } from '../../utils/positions';
+import {
+  buildPositions,
+  type InstrumentInfo,
+  type PortfolioLine,
+} from '@shared/domain/portfolioPositions';
 
 const line = (over: Partial<PortfolioLine>): PortfolioLine => ({
   block: 'titprivado',

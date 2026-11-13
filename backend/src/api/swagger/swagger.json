@@ -16268,6 +16268,225 @@
           }
         }
       }
+    },
+    "/investment/risk/overview": {
+      "get": {
+        "summary": "Os fundos e a última avaliação de cada um",
+        "description": "Para cada fundo, a última execução e o resumo da última Liquidez; o total da casa em cada cenário vigente, por mesa; os catálogos da tela (categorias de choque, mesas, métricas).",
+        "tags": ["Operação › Risco"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      }
+    },
+    "/investment/risk/runs": {
+      "post": {
+        "summary": "Avalia o risco de todos os fundos numa data",
+        "description": "Lê a carteira mais recente de cada classe até a data (sem as cotas de classes do próprio fundo), a série da cota ajustada por eventos e os cenários vigentes na data, e grava a execução. Requer `gerir_risco`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `data`.",
+        "tags": ["Operação › Risco"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Avaliado: `data`, `avaliados`, `sem_carteira`, `cenarios`"
+          },
+          "403": {
+            "description": "Sem a capacidade"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "data": {
+                    "type": "string",
+                    "description": "Data de referência (AAAA-MM-DD); padrão: hoje"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/risk/funds/{id}": {
+      "get": {
+        "summary": "Um fundo por inteiro",
+        "description": "A última execução gravada, com os parâmetros (janela, cenários e choques) e o resultado, e o resumo da última Liquidez.",
+        "tags": ["Operação › Risco"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Fundo não encontrado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/investment/risk/scenarios": {
+      "get": {
+        "summary": "Os cenários de stress",
+        "description": "Os cenários com os choques por categoria, o dono e a vigência.",
+        "tags": ["Operação › Risco"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      },
+      "post": {
+        "summary": "Cadastra um cenário de stress",
+        "description": "Um choque em % do valor por categoria de instrumento (−30 = cai 30%). A categoria sem choque fica parada, e o resultado diz quanto ficou sem choque. Requer `gerir_risco`.\n\n**Campos obrigatórios:** `nome`, `descricao`, `choques` (ao menos uma categoria), `dono`, `vigencia_desde`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Risco"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Cadastrado: `id`"
+          },
+          "400": {
+            "description": "Sem choque ou categoria desconhecida"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["nome", "descricao", "choques", "dono", "vigencia_desde"],
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "description": "Nome"
+                  },
+                  "descricao": {
+                    "type": "string",
+                    "description": "O que o cenário representa"
+                  },
+                  "choques": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "number"
+                    },
+                    "description": "{ categoria: choque em % } com as categorias do cadastro (`acao`, `cota_fii`, `cri`…), de −100 a 1.000"
+                  },
+                  "dono": {
+                    "type": "string",
+                    "description": "Quem responde pelos números"
+                  },
+                  "vigencia_desde": {
+                    "type": "string",
+                    "description": "AAAA-MM-DD"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/risk/scenarios/{id}/end": {
+      "post": {
+        "summary": "Encerra a vigência de um cenário",
+        "description": "Requer `gerir_risco`.\n\n**Campos obrigatórios:** `ate`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Risco"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Encerrado"
+          },
+          "404": {
+            "description": "Não encontrado"
+          },
+          "409": {
+            "description": "Já encerrado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["ate"],
+                "properties": {
+                  "ate": {
+                    "type": "string",
+                    "description": "Fim da vigência (AAAA-MM-DD)"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "tags": [
@@ -16362,6 +16581,10 @@
     {
       "name": "Operação › Liquidez",
       "description": "Uma escada só: a curva de desmonte por ativo, de onde saem os degraus (D0 a D+360), o caixa de hoje e a cobertura de resgate do fundo aberto contra o maior entre o stress de 20% do PL e a fila prevista. A projeção do caixa do passivo segue a data de liquidação. O fundo sem condomínio ou sem prazos no cadastro abre pendência no backoffice."
+    },
+    {
+      "name": "Operação › Risco",
+      "description": "Por fundo: as estatísticas da cota de cada classe (volatilidade, VaR histórico e paramétrico, CVaR, pior dia, drawdown) numa janela de 252 dias úteis, a concentração por emissor (HHI, maiores emissores), a exposição por segmento e por mesa, o resultado de cada cenário de stress cadastrado e o resumo da última Liquidez. A execução é gravada."
     }
   ]
 }

@@ -344,6 +344,7 @@ model Fund {
   liquidityRuns        LiquidityRun[]
   redemptions          FundRedemption[]
   cashPolicies         FundCashPolicy[]
+  riskRuns             RiskRun[]
 
   @@map("funds")
 }
@@ -2466,4 +2467,51 @@ model FundCashPolicy {
 
   @@index([fundId, validTo])
   @@map("fund_cash_policies")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// investment · risco (Controle › Risco; pacote controle). O que existia no sistema anterior,
+// medido sobre uma janela de 252 dias úteis da cota ajustada, mais a concentração e a exposição
+// por mesa, e o stress por cenário cadastrado (construção nova, decisão do usuário de
+// 13/11/2026). A execução é gravada (ADR 0008). O "score" do sistema anterior não veio.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Um cenário de stress: um choque em % do valor por categoria de instrumento, com dono e
+/// vigência. Nenhum vem de fábrica. Encerra-se; não se apaga.
+model StressScenario {
+  id          String    @id @default(uuid())
+  name        String
+  description String
+  /// `{ categoria: choque em % }`, com as categorias do cadastro (`cri`, `acao`, `cota_fii`…).
+  shocks      Json
+  /// Quem responde pelos números (área ou pessoa).
+  owner       String
+  validFrom   DateTime  @map("valid_from") @db.Date
+  validTo     DateTime? @map("valid_to") @db.Date
+  createdBy   String?   @map("created_by")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  endedBy     String?   @map("ended_by")
+  endedAt     DateTime? @map("ended_at")
+
+  @@index([validTo])
+  @@map("stress_scenarios")
+}
+
+/// Uma execução do risco de um fundo numa data: as carteiras e as séries lidas, a janela, os
+/// cenários que valeram e o resultado (mercado por classe, concentração, exposição, stress).
+model RiskRun {
+  id            String   @id @default(uuid())
+  fundId        String   @map("fund_id")
+  fund          Fund     @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  date          DateTime @db.Date
+  baseDate      DateTime @map("base_date") @db.Date
+  netAssets     Decimal  @map("net_assets") @db.Decimal(30, 10)
+  methodVersion String   @map("method_version")
+  inputs        Json
+  result        Json
+  runAt         DateTime @default(now()) @map("run_at")
+  runBy         String?  @map("run_by")
+
+  @@index([fundId, runAt])
+  @@map("risk_runs")
 }

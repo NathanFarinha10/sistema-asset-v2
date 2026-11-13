@@ -52,15 +52,6 @@ export const BREACH_STATUS_LABELS: Record<BreachStatus, string> = {
   resolvido: 'Resolvido',
 };
 
-/**
- * Os segmentos em que um ativo tem de ter emissor para a regra de emissor enxergá-lo. Imóvel e
- * caixa não têm emissor; título público é do Tesouro; a cota de fundo é o seu próprio emissor.
- */
-export const ISSUER_REQUIRED_SEGMENTS = ['credito_privado', 'renda_variavel'];
-
-/** As categorias do cadastro em que o emissor gravado é a securitizadora, não o devedor. */
-export const SECURITIZED_CATEGORIES = ['cri', 'cra'];
-
 /** Acima disto, a carteira lida é maior que o PL da base: aviso de base incompleta. */
 export const OVERSIZE_PCT = 105;
 

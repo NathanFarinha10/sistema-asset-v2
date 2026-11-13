@@ -28,7 +28,7 @@ import {
   type Basis,
   type Profile,
 } from '../utils/policy';
-import { buildPositions } from '../utils/positions';
+import { buildPositions } from '@shared/domain/portfolioPositions';
 
 /**
  * Operação › Controle › Enquadramento (pacote controle; decisões do usuário de 13/11/2026). Um

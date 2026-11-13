@@ -9,7 +9,7 @@ import {
 } from '@shared/domain/complianceRules';
 
 import { OVERSIZE_PCT } from './policy';
-import type { CompliancePosition } from './positions';
+import type { CompliancePosition } from '@shared/domain/portfolioPositions';
 
 /**
  * A avaliação de uma base (classe ou fundo) num dia: o motor de regras de `shared/`, mais o que

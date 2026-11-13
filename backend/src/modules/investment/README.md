@@ -223,3 +223,14 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
   - a execução é gravada por fundo; o fundo sem condomínio ou sem prazos abre pendência no
     backoffice;
   - a fila de resgates mora aqui até a página Backoffice › Passivo existir.
+
+- `risk`: Operação › Controle › Risco (`/investment/risk`; pacote
+  `docs/migracao/pacotes/controle.md`). O motor é `utils/risk.ts`, versão `1.0.0`:
+  - as estatísticas da cota ajustada de cada classe numa janela de 252 dias úteis, sem os
+    retornos que atravessam lacunas;
+  - a concentração sobre as posições do Enquadramento (`shared/domain/portfolioPositions`), a
+    exposição por segmento e por mesa;
+  - o stress por cenário cadastrado (`stress_scenarios`), por categoria e por mesa, com o que
+    ficou sem choque;
+  - o resumo da última Liquidez é lido da execução dela; a execução do risco é gravada por
+    fundo.

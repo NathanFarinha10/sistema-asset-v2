@@ -124,6 +124,12 @@ export const CAPABILITIES = {
     'Diretor de risco e compliance',
     'Analista de risco e compliance',
   ],
+  /**
+   * Avaliar o risco e cadastrar ou encerrar cenário de stress. No sistema anterior era
+   * `edit_risk_config` (gestor, compliance, analista). Matriz proposta em 13/11/2026, a
+   * confirmar.
+   */
+  gerir_risco: ['Administrador', 'Diretor de risco e compliance', 'Analista de risco e compliance'],
 } as const satisfies Record<string, readonly RoleName[]>;
 
 export type Capability = keyof typeof CAPABILITIES;
@@ -152,6 +158,7 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   lancar_evento: 'lançar ou anular evento de cota',
   gerir_enquadramento: 'avaliar o enquadramento e gerir as regras',
   gerir_liquidez: 'avaliar a liquidez e gerir os resgates programados',
+  gerir_risco: 'avaliar o risco e gerir os cenários de stress',
 };
 
 /** Algum dos papéis da pessoa tem a capacidade. */

@@ -816,3 +816,68 @@ Aceitação contra a tabela de liquidez da seção 6 (banco local, 13/11/2026, m
 - No banco local ficaram dois resgates de teste do FIDC HIGH, "TESTE (desenvolvimento) A e B",
   cancelados. Com eles, a projeção levou o caixa a −R$ 640 mil em 05/12/2026 e o fundo ficou
   sob pressão (ruptura e abaixo da política); cancelados, saíram da projeção.
+
+---
+
+## Construção — Risco (13/11/2026)
+
+Terceira e última entrega do pacote.
+
+Decisões do usuário (13/11/2026):
+
+1. **Janela:** as estatísticas da cota são dos últimos 252 dias úteis até a carteira de cada
+   classe, com no mínimo 60 retornos. O retorno que atravessa uma lacuna de mais de 5 dias
+   úteis fica de fora.
+2. **Stress:** entra, por cenários cadastrados (um choque em % do valor por categoria do
+   cadastro, com dono e vigência). Nenhum cenário vem de fábrica.
+
+O que foi construído (`investment/risk`, versão `1.0.0`; tela Operação › Controle › Risco):
+
+- **Mercado por classe** (`utils/risk.ts`): `computeMarket` portada com os testes de fórmula que
+  ela não tinha (volatilidade amostral × √252, VaR histórico com interpolação, paramétrico,
+  CVaR 95%, VaR em R$, pior dia), mais o drawdown na janela, sobre a cota ajustada por eventos.
+- **Concentração:** `computeConcentration` portada (HHI por emissor, segmento e indexador,
+  emissores efetivos, maior emissor, 5 e 10 maiores), sobre as mesmas posições do
+  Enquadramento, promovidas a `shared/domain/portfolioPositions`.
+- **Exposição** bruta, por segmento e por mesa (construção nova; a mesa vem do cadastro).
+- **Stress por cenário** (`stress_scenarios`; construção nova): o resultado por fundo, por
+  categoria, por mesa e as maiores perdas, com o que ficou sem choque declarado; o total da casa
+  por cenário e por mesa.
+- **O resumo da última Liquidez** é lido da execução gravada dela, não recalculado.
+- **Execução gravada por fundo** (`risk_runs`).
+
+Aceitação (banco local, carteiras vigentes em 13/11/2026):
+
+| Fundo                               | VaR 95% 1d (pacote, série inteira) | VaR 95% 1d (janela de 252) | Observação                                                            |
+| ----------------------------------- | ---------------------------------- | -------------------------- | --------------------------------------------------------------------- |
+| FII BTowers                         | 0,15%                              | 0,16%                      | Perto: a série recente pesa igual                                     |
+| Xeque-Mate                          | 2,32%                              | 2,32%                      | Igual                                                                 |
+| DAMA                                | 1,43%                              | 1,51%                      | Janela                                                                |
+| HGI ATIV                            | 0,38%                              | 0,63%                      | Janela                                                                |
+| FII HIGH Subordinada (volatilidade) | 3.548%                             | 103%                       | Os saltos antigos da planilha saíram da janela; os recentes continuam |
+
+A concentração bate com a do Enquadramento novo (DAMA 19,6%, Xeque-Mate 31,6%, Real Estate
+Related FIDC 73,8%, FIDC HIGH 204,7%; top 5 do HGI ATIV 68,9% e do FIDC HIGH 300,4%, como no
+pacote).
+
+### Divergências
+
+- **Janela de 252 dias úteis** no lugar da série inteira, e mínimo de 60 retornos no lugar de 5.
+- **O "score" não veio** (heurística sem metodologia nem dono, seção 7).
+- **Os limites do relatório de risco não vieram aqui:** maior emissor, top 5, emissor
+  "regulatório" e crédito mínimo são regras do Enquadramento (um motor só).
+- **Concentração por classe investida** (decisão do Enquadramento), não por CNPJ.
+- **Risco por fundo,** com a carteira de todas as classes sem as cotas de classes do próprio
+  fundo; as estatísticas de mercado continuam por classe.
+- **Não construídos:** VaR por posição ou por fator, correlações, duration, DV01, sensibilidade a
+  juros e inflação, perda esperada de crédito, contribuição marginal ao VaR, limite de VaR, o
+  relatório de risco em PDF e a sub-aba Indicadores da página do fundo. Os covenants do FIDC
+  ficam para a aba Risco do FIDC.
+
+### Pendências do usuário
+
+- Os cenários de stress, com os choques e o dono.
+- A capacidade `gerir_risco` (Administrador, Diretor e Analista de risco e compliance): proposta,
+  a confirmar.
+- No banco local ficou o cenário "TESTE (desenvolvimento)", vigente só de 01/09 a 30/09/2026,
+  usado numa avaliação com data de 30/09; a avaliação de hoje roda sem cenário.
