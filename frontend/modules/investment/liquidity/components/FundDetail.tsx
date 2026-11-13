@@ -26,7 +26,8 @@ export interface FundDetailProps {
   horizon: number;
   tickDays: number[];
   seal: DataStatus;
-  onClose: () => void;
+  /** Sem `onClose`, o botão de fechar não aparece (o detalhe é a própria página). */
+  onClose?: () => void;
   onChanged: () => void;
 }
 
@@ -69,9 +70,11 @@ export function FundDetail({
             </span>
           ) : null}
         </div>
-        <Button size="sm" variant="ghost" onClick={onClose}>
-          Fechar detalhe
-        </Button>
+        {onClose ? (
+          <Button size="sm" variant="ghost" onClick={onClose}>
+            Fechar detalhe
+          </Button>
+        ) : null}
       </header>
 
       {remote?.status === 'error' ? (

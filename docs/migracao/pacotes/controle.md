@@ -881,3 +881,13 @@ pacote).
   a confirmar.
 - No banco local ficou o cenário "TESTE (desenvolvimento)", vigente só de 01/09 a 30/09/2026,
   usado numa avaliação com data de 30/09; a avaliação de hoje roda sem cenário.
+
+---
+
+## Depois das três entregas (13/11/2026)
+
+A página do fundo ganhou a aba **Risco**, com as sub-abas Indicadores (o detalhe do Risco),
+Liquidez (a curva, a cobertura, o caixa do passivo e a política, com o link para a fila de
+resgates) e Enquadramento (as bases do fundo e os rompimentos, com o pedido de exceção). Cada
+módulo expõe o painel do fundo pelo próprio `index.ts`; a página só os compõe. A sub-aba
+"Subordinação e covenants (FIDC)" não aparece: os covenants ainda não foram construídos.

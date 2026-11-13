@@ -25,7 +25,8 @@ import { ToneBadge } from './ToneBadge';
 export interface BaseDetailProps {
   row: BaseRow;
   seal: DataStatus;
-  onClose: () => void;
+  /** Sem `onClose`, o botão de fechar não aparece (o detalhe é a própria página). */
+  onClose?: () => void;
 }
 
 function RuleComposition({ rule, seal }: { rule: RuleResult; seal: DataStatus }) {
@@ -103,9 +104,11 @@ export function BaseDetail({ row, seal, onClose }: BaseDetailProps) {
           {row.classe_id === null ? <Pill>fundo inteiro</Pill> : null}
           <StatusSeal status={seal} />
         </div>
-        <Button size="sm" variant="ghost" onClick={onClose}>
-          Fechar detalhe
-        </Button>
+        {onClose ? (
+          <Button size="sm" variant="ghost" onClick={onClose}>
+            Fechar detalhe
+          </Button>
+        ) : null}
       </header>
 
       {!run ? (

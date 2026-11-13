@@ -39,7 +39,39 @@ export const CLASS_KIND_LABELS: Record<string, string> = {
 export const isLate = (days: number | null) => days !== null && days > 7;
 
 /** As abas do fundo que já têm conteúdo (a aba sem conteúdo não aparece). */
-export const FUND_TABS = ['panorama', 'carteira', 'cadastro'] as const;
+export const FUND_TABS = ['panorama', 'carteira', 'resultados', 'risco', 'cadastro'] as const;
 export type FundTab = (typeof FUND_TABS)[number];
 export const isFundTab = (tab: string): tab is FundTab =>
   (FUND_TABS as readonly string[]).includes(tab);
+
+/**
+ * As sub-abas que já têm conteúdo, por aba (o slug é o do rótulo da definição da entidade).
+ * A aba que não está aqui não tem sub-abas.
+ */
+export const FUND_SUB_TABS = {
+  risco: ['indicadores', 'liquidez', 'enquadramento'],
+  resultados: ['performance'],
+} as const satisfies Partial<Record<FundTab, readonly string[]>>;
+
+/** O rótulo de cada sub-aba com conteúdo. */
+export const FUND_SUB_TAB_LABELS: Record<string, string> = {
+  indicadores: 'Indicadores',
+  liquidez: 'Liquidez',
+  enquadramento: 'Enquadramento',
+  performance: 'Performance',
+};
+
+/** As sub-abas com conteúdo da aba; vazio quando a aba não as tem. */
+export function fundSubTabs(tab: string): readonly string[] {
+  return (FUND_SUB_TABS as Record<string, readonly string[]>)[tab] ?? [];
+}
+
+/** A sub-aba padrão da aba (a primeira); nada quando a aba não tem sub-abas. */
+export function defaultFundSubTab(tab: string): string | undefined {
+  return fundSubTabs(tab)[0];
+}
+
+/** A sub-aba existe, com conteúdo, na aba. */
+export function isFundSubTab(tab: string, sub: string | undefined): boolean {
+  return sub !== undefined && fundSubTabs(tab).includes(sub);
+}

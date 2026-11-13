@@ -26,7 +26,8 @@ export interface FundDetailProps {
   windowDays: number;
   maxGapDays: number;
   minObservations: number;
-  onClose: () => void;
+  /** Sem `onClose`, o botão de fechar não aparece (o detalhe é a própria página). */
+  onClose?: () => void;
 }
 
 /** O fundo aberto: mercado por classe, concentração, exposição, stress, liquidez e avisos. */
@@ -67,9 +68,11 @@ export function FundDetail({
             </span>
           ) : null}
         </div>
-        <Button size="sm" variant="ghost" onClick={onClose}>
-          Fechar detalhe
-        </Button>
+        {onClose ? (
+          <Button size="sm" variant="ghost" onClick={onClose}>
+            Fechar detalhe
+          </Button>
+        ) : null}
       </header>
 
       {remote?.status === 'error' ? (

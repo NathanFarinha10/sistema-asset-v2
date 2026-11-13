@@ -51,8 +51,9 @@ export interface ClassDetailProps {
   version: number;
   canEdit: boolean;
   /** Endereço do ranking ("← Ranking"). */
-  backHref: string;
-  onRegister: (classId: string) => void;
+  backHref?: string;
+  /** Sem `onRegister`, o botão de cadastrar benchmark não aparece. */
+  onRegister?: (classId: string) => void;
 }
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
@@ -125,11 +126,12 @@ export function ClassDetail({
   const detail = useLastReady(remote);
   const [view, setView] = useState<'chart' | 'table'>('chart');
 
-  const back = (
+  // Sem `backHref`, o detalhe é a própria página e não há para onde voltar.
+  const back = backHref ? (
     <Link href={backHref} className="text-body-md text-primary underline-offset-2 hover:underline">
       ← Ranking
     </Link>
-  );
+  ) : null;
 
   if (!detail && remote?.status === 'error') {
     return (
@@ -182,7 +184,7 @@ export function ClassDetail({
             )}
           </p>
         </div>
-        {canEdit ? (
+        {canEdit && onRegister ? (
           <Button variant="secondary" onClick={() => onRegister(classId)}>
             Cadastrar benchmark
           </Button>

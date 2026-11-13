@@ -563,3 +563,9 @@ O grupamento 20:1 do FII BTowers, de 30/12/2020, foi lançado e aprovado em Back
 (pedido por um usuário de desenvolvimento, aprovado pelo outro). A série inteira passou a dar
 **39,54%**, volatilidade de **7,74%** e drawdown de **−9,66%**, como no gabarito (39,5%, 7,7%,
 −9,7%). Esse evento está só no banco local: em outro ambiente, é preciso lançá-lo de novo.
+
+### Página do fundo (13/11/2026)
+
+A página do fundo ganhou a aba **Resultados › Performance**, com o detalhe da classe (com várias
+classes, um seletor); o cadastro do benchmark continua em Controle › Performance. As sub-abas
+Contábil e Gerencial não aparecem: ainda não foram construídas.

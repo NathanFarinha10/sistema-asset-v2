@@ -2,11 +2,15 @@
 
 import { useSearchParams } from 'next/navigation';
 
+import { FundCompliancePanel } from '@/modules/investment/compliance';
+import { FundLiquidityPanel } from '@/modules/investment/liquidity';
+import { FundPerformancePanel } from '@/modules/investment/performance';
+import { FundRiskPanel } from '@/modules/investment/risk';
 import { EntityHeader } from '@/shared/components/ui/EntityHeader';
 import { FiguresBand, type Figure } from '@/shared/components/ui/FiguresBand';
 import { Pill } from '@/shared/components/ui/Pill';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
-import { Tabs } from '@/shared/components/ui/Tabs';
+import { SubTabs, Tabs } from '@/shared/components/ui/Tabs';
 import { entityHref, findEntity, tabsForEntity } from '@/shared/config/navigation';
 import { parseUrlContext, toSearchParams } from '@/shared/lib/urlContext';
 import { useRemote } from '@/shared/lib/useRemote';
@@ -19,7 +23,17 @@ import {
 } from '@/shared/utils/format';
 
 import { getFund } from '../services/funds.service';
-import { fundStatus, GAP_LABELS, isFundTab, isLate, type FundTab } from '../utils/fundView';
+import {
+  defaultFundSubTab,
+  FUND_SUB_TAB_LABELS,
+  fundStatus,
+  fundSubTabs,
+  GAP_LABELS,
+  isFundSubTab,
+  isFundTab,
+  isLate,
+  type FundTab,
+} from '../utils/fundView';
 
 import { FundPanorama, FundPortfolio, FundRegistryTab } from './FundTabs';
 
@@ -28,12 +42,29 @@ const loadFund = (key: string) => {
   return getFund(id, new URLSearchParams(query));
 };
 
+export interface FundPageProps {
+  id: string;
+  tab: FundTab;
+  /** A sub-aba (`risco/liquidez`); sem ela, a padrão da aba. */
+  subTab?: string;
+  /** Definir a política de caixa do fundo (`gerir_liquidez`). */
+  canWriteLiquidity?: boolean;
+  /** Pedir exceção a um rompimento (`gerir_enquadramento`). */
+  canWriteCompliance?: boolean;
+}
+
 /**
  * A página do fundo (arquitetura de páginas › Página de entidade): caminho, cabeçalho,
- * números-chave e as abas que já têm conteúdo (Panorama, Carteira, Cadastro). As outras
- * entram quando houver o que mostrar.
+ * números-chave e as abas que já têm conteúdo (Panorama, Carteira, Resultados, Risco,
+ * Cadastro). As outras entram quando houver o que mostrar.
  */
-export function FundPage({ id, tab }: { id: string; tab: FundTab }) {
+export function FundPage({
+  id,
+  tab,
+  subTab,
+  canWriteLiquidity = false,
+  canWriteCompliance = false,
+}: FundPageProps) {
   const params = useSearchParams();
   const context = parseUrlContext(params);
   const contextQuery = toSearchParams({
@@ -59,6 +90,8 @@ export function FundPage({ id, tab }: { id: string; tab: FundTab }) {
       href: `${entityHref({ entityType: 'fundo', id: fund.id, tab: item.id })}${suffix}`,
     }));
   const active = definition ? tabsForEntity(definition).find((item) => item.id === tab) : null;
+  const subTabIds = fundSubTabs(tab);
+  const activeSub = subTab && isFundSubTab(tab, subTab) ? subTab : defaultFundSubTab(tab);
 
   const live = fund.classes.filter((c) => !c.encerrada);
   const single = live.length === 1 ? live[0] : null;
@@ -129,13 +162,37 @@ export function FundPage({ id, tab }: { id: string; tab: FundTab }) {
       />
       <FiguresBand figures={figures} />
       <Tabs items={tabs} activeId={tab} label={`Abas de ${fund.nome}`} />
+      {subTabIds.length > 0 ? (
+        <SubTabs
+          label={`Sub-abas de ${active?.label ?? ''}`}
+          activeId={activeSub ?? ''}
+          items={subTabIds.map((subId) => ({
+            id: subId,
+            label: FUND_SUB_TAB_LABELS[subId] ?? subId,
+            href: `${entityHref({ entityType: 'fundo', id: fund.id, tab })}/${subId}${suffix}`,
+          }))}
+        />
+      ) : null}
       <div className="flex flex-col gap-2">
-        <h2 className="text-heading-lg text-ink-heading">{active?.label}</h2>
+        <h2 className="text-heading-lg text-ink-heading">
+          {active?.label}
+          {activeSub ? ` › ${FUND_SUB_TAB_LABELS[activeSub] ?? activeSub}` : ''}
+        </h2>
         {active?.question ? <p className="text-body-lg text-ink-mute">{active.question}</p> : null}
       </div>
       {tab === 'panorama' ? <FundPanorama fund={fund} /> : null}
       {tab === 'carteira' ? <FundPortfolio fund={fund} /> : null}
       {tab === 'cadastro' ? <FundRegistryTab fundId={fund.id} query={contextQuery} /> : null}
+      {tab === 'risco' && activeSub === 'indicadores' ? <FundRiskPanel fundId={fund.id} /> : null}
+      {tab === 'risco' && activeSub === 'liquidez' ? (
+        <FundLiquidityPanel fundId={fund.id} canWrite={canWriteLiquidity} />
+      ) : null}
+      {tab === 'risco' && activeSub === 'enquadramento' ? (
+        <FundCompliancePanel fundId={fund.id} canWrite={canWriteCompliance} />
+      ) : null}
+      {tab === 'resultados' && activeSub === 'performance' ? (
+        <FundPerformancePanel fundId={fund.id} asOf={context.referenceDate} />
+      ) : null}
     </div>
   );
 }

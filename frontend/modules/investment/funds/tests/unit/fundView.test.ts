@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import type { FundOverview } from '../../schemas/funds.schemas';
-import { fundStatus, isFundTab, isLate, positionStatus } from '../../utils/fundView';
+import {
+  defaultFundSubTab,
+  fundStatus,
+  fundSubTabs,
+  isFundSubTab,
+  isFundTab,
+  isLate,
+  positionStatus,
+} from '../../utils/fundView';
 
 const position = (fonte: string) => ({
   carteira_id: 'p',
@@ -54,6 +62,22 @@ describe('estado do dado dos fundos', () => {
     expect(isLate(7)).toBe(false);
     expect(isLate(null)).toBe(false);
     expect(isFundTab('carteira')).toBe(true);
-    expect(isFundTab('risco')).toBe(false);
+    expect(isFundTab('risco')).toBe(true);
+    expect(isFundTab('resultados')).toBe(true);
+    expect(isFundTab('governanca')).toBe(false);
+  });
+
+  it('só as sub-abas com conteúdo existem, e a padrão é a primeira', () => {
+    expect(fundSubTabs('risco')).toEqual(['indicadores', 'liquidez', 'enquadramento']);
+    expect(fundSubTabs('resultados')).toEqual(['performance']);
+    expect(fundSubTabs('panorama')).toEqual([]);
+    expect(defaultFundSubTab('risco')).toBe('indicadores');
+    expect(defaultFundSubTab('resultados')).toBe('performance');
+    expect(defaultFundSubTab('carteira')).toBeUndefined();
+    expect(isFundSubTab('risco', 'liquidez')).toBe(true);
+    expect(isFundSubTab('risco', 'subordinacao-e-covenants-fidc')).toBe(false);
+    expect(isFundSubTab('resultados', 'contabil')).toBe(false);
+    expect(isFundSubTab('risco', undefined)).toBe(false);
+    expect(isFundSubTab('carteira', 'indicadores')).toBe(false);
   });
 });
