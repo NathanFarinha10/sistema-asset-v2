@@ -1,5 +1,7 @@
 import { Router } from 'express';
 
+import { evaluateOnPublishedPortfolios } from '@shared/events/controlTriggers';
+
 import { authenticate, requireCapability, validateRequest } from '../../../api/middlewares';
 
 import {
@@ -28,6 +30,12 @@ import {
   settleBodySchema,
   suggestQuerySchema,
 } from './schemas/liquiditySchemas';
+import { liquidityService } from './services/liquidityService';
+
+// A carteira publicada pela ingestão reavalia a liquidez dos fundos dela.
+evaluateOnPublishedPortfolios('liquidez', (fundIds, trigger) =>
+  liquidityService.runAll(null, null, { fundIds, trigger }),
+);
 
 /**
  * Operação › Controle › Liquidez (pacote controle). Todos leem; avaliar, lançar, liquidar e

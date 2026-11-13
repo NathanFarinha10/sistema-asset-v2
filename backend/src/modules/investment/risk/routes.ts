@@ -1,5 +1,7 @@
 import { Router } from 'express';
 
+import { evaluateOnPublishedPortfolios } from '@shared/events/controlTriggers';
+
 import { authenticate, requireCapability, validateRequest } from '../../../api/middlewares';
 
 import {
@@ -16,6 +18,12 @@ import {
   runBodySchema,
   scenarioBodySchema,
 } from './schemas/riskSchemas';
+import { riskService } from './services/riskService';
+
+// A carteira publicada pela ingestão reavalia o risco dos fundos dela.
+evaluateOnPublishedPortfolios('risco', (fundIds, trigger) =>
+  riskService.runAll(null, null, { fundIds, trigger }),
+);
 
 /**
  * Operação › Controle › Risco (pacote controle). Todos leem; avaliar e cadastrar ou encerrar

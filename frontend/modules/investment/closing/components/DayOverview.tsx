@@ -14,6 +14,8 @@ import { formatCurrency, formatDate, formatNumber } from '@/shared/utils/format'
 
 import { getDay } from '../services/closing.service';
 
+import { ControlsCard } from './ControlsCard';
+
 const load = (key: string) => getDay(key || null);
 
 const SOURCE_LABELS: Record<string, string> = {
@@ -164,6 +166,8 @@ export function DayOverview() {
           </tbody>
         </table>
       </Card>
+
+      {d.controles ? <ControlsCard controls={d.controles} /> : null}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card

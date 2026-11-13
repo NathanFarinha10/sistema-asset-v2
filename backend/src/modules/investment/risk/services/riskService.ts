@@ -317,12 +317,19 @@ export const riskService = {
   },
 
   /** Avalia o risco de todos os fundos na data e grava. */
-  async runAll(date: string | null, by: string | null, now = new Date()) {
+  async runAll(
+    date: string | null,
+    by: string | null,
+    options: { fundIds?: string[]; trigger?: string } = {},
+    now = new Date(),
+  ) {
     const reference = date ?? dayInSaoPaulo(now);
-    const [funds, scenarios] = await Promise.all([
+    const [all, scenarios] = await Promise.all([
       repository.funds(now),
       repository.scenariosAt(reference),
     ]);
+    // Disparada por uma carteira publicada, a avaliação é só dos fundos dela.
+    const funds = options.fundIds ? all.filter((f) => options.fundIds?.includes(f.fundId)) : all;
     const runs: repository.RunToSave[] = [];
     let withoutPortfolio = 0;
     for (const fund of funds) {
@@ -337,7 +344,7 @@ export const riskService = {
         baseDate: evaluated.baseDate,
         netAssets: evaluated.netAssets,
         methodVersion: RISK_METHOD_VERSION,
-        inputs: evaluated.inputs,
+        inputs: { ...evaluated.inputs, disparo: options.trigger ?? 'manual' },
         result: evaluated.result,
       });
     }

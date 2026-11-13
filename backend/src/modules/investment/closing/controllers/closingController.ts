@@ -6,6 +6,7 @@ import { metric } from '@shared/domain/metrics';
 import type { DayQuery } from '../schemas/closingSchemas';
 import { closingService } from '../services/closingService';
 import { CLOSING_STATUS_LABELS, CLOSING_VERSION } from '../utils/closing';
+import { CONTROL_LABELS, CONTROL_STATUS_LABELS } from '../utils/controls';
 
 const METRICS = ['fechamento_do_dia', 'cota_oficial_vs_gerencial'];
 
@@ -55,6 +56,33 @@ export const getDay: RequestHandler = async (req, res, next) => {
           selo: b.valuation?.status ?? null,
           calculada_em: b.valuation?.runAt.toISOString() ?? null,
         })),
+        controles: {
+          resumo: {
+            fundos: d.controlsSummary.funds,
+            em_dia: d.controlsSummary.upToDate,
+            defasados: d.controlsSummary.behind,
+            nunca_avaliados: d.controlsSummary.never,
+            rompimentos_abertos: d.controlsSummary.openBreaches,
+            sob_pressao: d.controlsSummary.underPressure,
+          },
+          fundos: d.controls.map((f) => ({
+            fundo_id: f.fundId,
+            fundo_nome: f.fundName,
+            ultima_carteira: f.latestPortfolio,
+            controles: f.states.map((s) => ({
+              controle: s.control,
+              controle_nome: CONTROL_LABELS[s.control],
+              situacao: s.status,
+              situacao_nome: CONTROL_STATUS_LABELS[s.status],
+              carteira_lida: s.baseDate,
+              avaliado_em: s.runAt,
+              disparo: s.trigger,
+            })),
+            rompimentos_abertos: f.openBreaches,
+            rompimentos_bloqueantes: f.blockingBreaches,
+            sob_pressao: f.underPressure,
+          })),
+        },
         liquidacoes: d.settlements.map((s) => ({
           lancamento_id: s.id,
           fundo_nome: s.fundName,

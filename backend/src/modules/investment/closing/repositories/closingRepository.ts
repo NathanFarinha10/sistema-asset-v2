@@ -30,6 +30,79 @@ export async function knownClasses(upTo: string) {
   );
 }
 
+/**
+ * A última execução de cada controle por fundo, lida das tabelas deles (sem importar os
+ * módulos), e os rompimentos de enquadramento abertos. No Enquadramento, cada base (classe ou
+ * fundo inteiro) tem a sua execução: vale a mais atrasada das bases do fundo.
+ */
+export async function controlRuns(fundIds: string[]) {
+  const where = { fundId: { in: fundIds } };
+  const [compliance, liquidity, risk, breaches] = await Promise.all([
+    prisma.complianceRun.findMany({
+      where,
+      orderBy: { runAt: 'desc' },
+      distinct: ['scopeKey'],
+      select: { fundId: true, baseDate: true, runAt: true, result: true },
+    }),
+    prisma.liquidityRun.findMany({
+      where,
+      orderBy: { runAt: 'desc' },
+      distinct: ['fundId'],
+      select: { fundId: true, baseDate: true, runAt: true, inputs: true, underPressure: true },
+    }),
+    prisma.riskRun.findMany({
+      where,
+      orderBy: { runAt: 'desc' },
+      distinct: ['fundId'],
+      select: { fundId: true, baseDate: true, runAt: true, inputs: true },
+    }),
+    prisma.complianceBreach.groupBy({
+      by: ['fundId', 'severity'],
+      where: { ...where, status: 'aberto' },
+      _count: { _all: true },
+    }),
+  ]);
+  const triggerOf = (json: unknown) => {
+    const value = (json as { disparo?: unknown } | null)?.disparo;
+    return typeof value === 'string' ? value : 'manual';
+  };
+  const complianceByFund = new Map<string, { baseDate: string; runAt: string; trigger: string }>();
+  for (const r of compliance) {
+    const current = complianceByFund.get(r.fundId);
+    const entry = {
+      baseDate: iso(r.baseDate),
+      runAt: r.runAt.toISOString(),
+      trigger: triggerOf(r.result),
+    };
+    if (!current || entry.baseDate < current.baseDate) complianceByFund.set(r.fundId, entry);
+  }
+  return {
+    compliance: complianceByFund,
+    liquidity: new Map(
+      liquidity.map((r) => [
+        r.fundId,
+        {
+          baseDate: iso(r.baseDate),
+          runAt: r.runAt.toISOString(),
+          trigger: triggerOf(r.inputs),
+          underPressure: r.underPressure,
+        },
+      ]),
+    ),
+    risk: new Map(
+      risk.map((r) => [
+        r.fundId,
+        { baseDate: iso(r.baseDate), runAt: r.runAt.toISOString(), trigger: triggerOf(r.inputs) },
+      ]),
+    ),
+    breaches: breaches.map((b) => ({
+      fundId: b.fundId,
+      severity: b.severity,
+      count: b._count._all,
+    })),
+  };
+}
+
 /** As carteiras vigentes da data, com o arquivo que as trouxe. */
 export async function positionsOfDay(date: string) {
   const rows = await prisma.adminPosition.findMany({

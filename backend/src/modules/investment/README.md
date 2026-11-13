@@ -234,3 +234,9 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
     ficou sem choque;
   - o resumo da última Liquidez é lido da execução dela; a execução do risco é gravada por
     fundo.
+
+- **Avaliação automática dos controles:** `compliance`, `liquidity` e `risk` registram, no
+  próprio `routes.ts`, um ouvinte do fim da execução da ingestão
+  (`shared/events/controlTriggers`): os fundos que a execução publicou são reavaliados em segundo
+  plano (`shared/events/background`, uma tarefa por vez). O `closing` mostra, por fundo, se cada
+  controle está em dia com a carteira mais recente.

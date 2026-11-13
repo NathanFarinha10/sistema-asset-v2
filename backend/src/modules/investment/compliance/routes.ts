@@ -1,5 +1,7 @@
 import { Router } from 'express';
 
+import { evaluateOnPublishedPortfolios } from '@shared/events/controlTriggers';
+
 import { authenticate, requireCapability, validateRequest } from '../../../api/middlewares';
 
 import {
@@ -24,8 +26,14 @@ import {
   runBodySchema,
   settingBodySchema,
 } from './schemas/complianceSchemas';
+import { complianceService } from './services/complianceService';
 
 export { breachExceptionExecutor } from './services/complianceService';
+
+// A carteira publicada pela ingestão reavalia o enquadramento dos fundos dela.
+evaluateOnPublishedPortfolios('enquadramento', (fundIds, trigger) =>
+  complianceService.runAll(null, null, { fundIds, trigger }),
+);
 
 /**
  * Operação › Controle › Enquadramento (pacote controle). Todos leem; avaliar, cadastrar e

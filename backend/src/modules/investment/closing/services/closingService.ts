@@ -1,5 +1,6 @@
 import * as repository from '../repositories/closingRepository';
 import { buildClosing, type DayPosition } from '../utils/closing';
+import { controlsSummary, controlState, sortFundControls } from '../utils/controls';
 
 /**
  * O Dia da operação (Dashboard Geral; Backoffice › Fechamento do dia): o fechamento por classe,
@@ -57,8 +58,41 @@ export const closingService = {
       };
     };
 
+    // Os controles de cada fundo: rodaram sobre a carteira mais recente dele até a data?
+    const fundIds = [...new Set(known.map((k) => k.fundId))];
+    const runs = await repository.controlRuns(fundIds);
+    const controls = sortFundControls(
+      fundIds.map((fundId) => {
+        const latest =
+          known
+            .filter((k) => k.fundId === fundId)
+            .map((k) => k.lastDate)
+            .sort()
+            .pop() ?? null;
+        const liquidity = runs.liquidity.get(fundId) ?? null;
+        const breaches = runs.breaches.filter((b) => b.fundId === fundId);
+        return {
+          fundId,
+          fundName: funds.get(fundId) ?? fundId,
+          latestPortfolio: latest,
+          states: [
+            controlState('enquadramento', latest, runs.compliance.get(fundId) ?? null),
+            controlState('liquidez', latest, liquidity),
+            controlState('risco', latest, runs.risk.get(fundId) ?? null),
+          ],
+          openBreaches: breaches.reduce((s, b) => s + b.count, 0),
+          blockingBreaches: breaches
+            .filter((b) => b.severity === 'bloqueante')
+            .reduce((s, b) => s + b.count, 0),
+          underPressure: liquidity ? liquidity.underPressure : null,
+        };
+      }),
+    );
+
     return {
       closing,
+      controls,
+      controlsSummary: controlsSummary(controls),
       positionByClass,
       books: [...books.withBook.entries()].map(([classId, cutoffDate]) => ({
         classId,

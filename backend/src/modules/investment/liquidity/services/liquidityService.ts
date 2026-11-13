@@ -345,15 +345,22 @@ export const liquidityService = {
   },
 
   /** Avalia todos os fundos na data (a carteira mais recente de cada classe até ela) e grava. */
-  async runAll(date: string | null, by: string | null, now = new Date()) {
+  async runAll(
+    date: string | null,
+    by: string | null,
+    options: { fundIds?: string[]; trigger?: string } = {},
+    now = new Date(),
+  ) {
     const today = dayInSaoPaulo(now);
     const reference = date ?? today;
-    const [funds, profiles, policies, redemptions] = await Promise.all([
+    const [all, profiles, policies, redemptions] = await Promise.all([
       repository.funds(now),
       repository.profilesAt(reference),
       repository.currentPolicies(),
       repository.listRedemptions({}),
     ]);
+    // Disparada por uma carteira publicada, a avaliação é só dos fundos dela.
+    const funds = options.fundIds ? all.filter((f) => options.fundIds?.includes(f.fundId)) : all;
     const runs: repository.RunToSave[] = [];
     let withoutPortfolio = 0;
     for (const fund of funds) {
@@ -375,7 +382,7 @@ export const liquidityService = {
         baseDate: evaluated.baseDate,
         netAssets: evaluated.netAssets,
         methodVersion: LIQUIDITY_METHOD_VERSION,
-        inputs: evaluated.inputs,
+        inputs: { ...evaluated.inputs, disparo: options.trigger ?? 'manual' },
         result: evaluated.result,
         underPressure: evaluated.underPressure,
         pendency:

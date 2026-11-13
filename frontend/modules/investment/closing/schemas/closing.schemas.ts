@@ -46,6 +46,40 @@ export const dayResponseSchema = z.object({
         calculada_em: z.string().nullable(),
       })
     ),
+    controles: z
+      .object({
+        resumo: z.object({
+          fundos: z.number(),
+          em_dia: z.number(),
+          defasados: z.number(),
+          nunca_avaliados: z.number(),
+          rompimentos_abertos: z.number(),
+          sob_pressao: z.number(),
+        }),
+        fundos: z.array(
+          z.object({
+            fundo_id: z.string(),
+            fundo_nome: z.string(),
+            ultima_carteira: z.string().nullable(),
+            controles: z.array(
+              z.object({
+                controle: z.string(),
+                controle_nome: z.string(),
+                situacao: z.enum(['em_dia', 'defasado', 'nunca']),
+                situacao_nome: z.string(),
+                carteira_lida: z.string().nullable(),
+                avaliado_em: z.string().nullable(),
+                disparo: z.string().nullable(),
+              })
+            ),
+            rompimentos_abertos: z.number(),
+            rompimentos_bloqueantes: z.number(),
+            sob_pressao: z.boolean().nullable(),
+          })
+        ),
+      })
+      .nullable()
+      .default(null),
     liquidacoes: z.array(
       z.object({
         lancamento_id: z.string(),

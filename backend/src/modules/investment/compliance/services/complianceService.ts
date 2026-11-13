@@ -246,10 +246,18 @@ export const complianceService = {
   },
 
   /** Avalia todas as bases na data (a carteira mais recente de cada uma até ela) e grava. */
-  async runAll(date: string | null, by: string | null, now = new Date()) {
+  async runAll(
+    date: string | null,
+    by: string | null,
+    options: { fundIds?: string[]; trigger?: string } = {},
+    now = new Date(),
+  ) {
     const today = dayInSaoPaulo(now);
     const reference = date ?? today;
-    const [list, registered] = await Promise.all([scopes(now), repository.rulesAt(reference)]);
+    const [all, registered] = await Promise.all([scopes(now), repository.rulesAt(reference)]);
+    // Disparada por uma carteira publicada, a avaliação é só dos fundos dela.
+    const list = options.fundIds ? all.filter((s) => options.fundIds?.includes(s.fundId)) : all;
+    const trigger = options.trigger ?? 'manual';
     const totals = { evaluated: 0, withoutPortfolio: 0, opened: 0, kept: 0, resolved: 0 };
     for (const scope of list) {
       const evaluated = await evaluate(scope, reference, registered);
@@ -282,6 +290,7 @@ export const complianceService = {
         rules: evaluated.rules,
         result: {
           perfil_sugerido: scope.profileSuggested,
+          disparo: trigger,
           carteiras: evaluated.portfolios.map((p) => ({
             classe_id: p.classId,
             classe: evaluated.className(p.classId),
@@ -310,11 +319,14 @@ export const complianceService = {
       totals.kept += plan.keep.length;
       totals.resolved += plan.resolve.length;
     }
-    totals.resolved += await repository.closeOrphanBreaches(
-      list.map((s) => s.scopeKey),
-      by,
-      now,
-    );
+    // Só a avaliação de todos os fundos sabe quais bases deixaram de existir.
+    if (!options.fundIds) {
+      totals.resolved += await repository.closeOrphanBreaches(
+        list.map((s) => s.scopeKey),
+        by,
+        now,
+      );
+    }
     return { date: reference, ...totals };
   },
 

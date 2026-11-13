@@ -891,3 +891,21 @@ Liquidez (a curva, a cobertura, o caixa do passivo e a política, com o link par
 resgates) e Enquadramento (as bases do fundo e os rompimentos, com o pedido de exceção). Cada
 módulo expõe o painel do fundo pelo próprio `index.ts`; a página só os compõe. A sub-aba
 "Subordinação e covenants (FIDC)" não aparece: os covenants ainda não foram construídos.
+
+### Avaliação automática (13/11/2026)
+
+Enquadramento, Liquidez e Risco rodam sozinhos quando a carteira de um fundo chega: cada
+controle escuta o fim da execução da ingestão (`ingestao.execucao_concluida`) e, em segundo
+plano, reavalia só os fundos cujas carteiras ela publicou, com a data de hoje
+(`shared/events/controlTriggers`). Quem envia o arquivo não espera; as avaliações rodam uma de
+cada vez; a falha vai para o log e o botão "Avaliar agora" continua existindo. A execução gravada
+leva o disparo (`carteira_publicada` ou `manual`).
+
+O Dashboard › Dia da operação (o mesmo do Backoffice › Fechamento do dia) ganhou os **Controles
+do dia**: para cada fundo, se cada controle leu a carteira mais recente dele até a data (em dia,
+defasado ou nunca avaliado), quando e como rodou, os rompimentos abertos e a pressão de
+liquidez.
+
+Limites: a carga do sistema anterior e o script `investment:ingest-xml` rodam fora da API e não
+disparam a avaliação (avalie pelo botão depois); "em dia" compara a data da carteira lida, e uma
+carteira do mesmo dia reprocessada depois da avaliação continua contando como em dia.
