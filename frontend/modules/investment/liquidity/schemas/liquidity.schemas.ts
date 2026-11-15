@@ -80,6 +80,12 @@ const coverage = z.object({
   stress_pct: z.number().nullish(),
   stress_valor: z.number().nullish(),
   fila_no_prazo: z.number().nullish(),
+  /** O maior cotista lançado no Passivo; ausente em execuções antigas. */
+  maior_cotista: z
+    .object({ valor: z.number(), cadastro_completo: z.boolean().default(false) })
+    .nullish(),
+  /** Qual dos três define o exigido; ausente em execuções antigas. */
+  definido_por: z.string().nullish(),
   exigido: z.number().nullish(),
   liquidavel: z.number().nullish(),
   razao: z.number().nullish(),

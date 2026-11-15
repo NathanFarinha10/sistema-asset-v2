@@ -396,3 +396,15 @@ parcial.
 - No banco local ficaram as pessoas "TESTE Cotista (desenvolvimento)" (o mesmo CPF de teste da
   entrega de Pessoas, de 11/11) e "TESTE Distribuidora (desenvolvimento)", com um papel de
   cotista no DAMA e três movimentações.
+
+### Depois da construção (15/11/2026)
+
+- **O maior cotista entra na cobertura de resgate da Liquidez.** O exigido passa a ser o maior
+  entre o stress de 20% do PL, a fila prevista no prazo e o resgate total do maior cotista
+  conhecido (as cotas de cada pessoa nas classes do fundo, das movimentações do Passivo, vezes a
+  cota de cada classe). A execução diz qual dos três define o exigido; com o cadastro parcial, o
+  maior cotista é um piso e a tela diz "conhecido". No DAMA, com a pessoa de teste: R$ 4.020,14,
+  cadastro parcial.
+- **A fila de resgates foi para Operação › Backoffice › Passivo** (aba "Fila de resgates"). A API
+  continua a da Liquidez, que a lê na projeção do caixa; a Liquidez perdeu a aba de edição e
+  aponta para o Passivo.

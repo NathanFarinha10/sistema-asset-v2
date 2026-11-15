@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
@@ -12,8 +13,8 @@ import { useRemote } from '@/shared/lib/useRemote';
 import { useLastReady } from '../hooks/useLastReady';
 import { getOverview, runAssessment } from '../services/liquidity.service';
 import {
-  parseSituationFilter,
   parseTab,
+  REDEMPTION_QUEUE_ROUTE,
   runSummary,
   sealFor,
   summarize,
@@ -24,7 +25,6 @@ import {
 
 import { FundsPane } from './FundsPane';
 import { ProfilesPane } from './ProfilesPane';
-import { RedemptionsPane } from './RedemptionsPane';
 import { SummaryCards } from './SummaryCards';
 
 /** A chave (`overview#n`) leva a versão: escrever muda a versão e recarrega. */
@@ -49,7 +49,6 @@ export function LiquidityWorkspace({ title, question, canWrite, asOf }: Liquidit
   const params = useSearchParams();
   const tab = parseTab(params.get('aba'));
   const fundId = params.get('fundo') ?? '';
-  const filter = parseSituationFilter(params.get('situacao'));
   const [version, setVersion] = useState(0);
   const [run, setRun] = useState<{ busy: boolean; error: string | null; result: string | null }>({
     busy: false,
@@ -127,40 +126,30 @@ export function LiquidityWorkspace({ title, question, canWrite, asOf }: Liquidit
           <FilterChips<Tab>
             label="Mostrar"
             value={tab}
-            onChange={(next) =>
-              go({
-                aba: next === 'fundos' ? null : next,
-                ...(next === 'resgates' ? {} : { situacao: null }),
-              })
-            }
-            options={TABS.map((id) => ({
-              id,
-              label: TAB_LABELS[id],
-              count: id === 'resgates' ? summary.plannedRedemptions : null,
-            }))}
+            onChange={(next) => go({ aba: next === 'fundos' ? null : next })}
+            options={TABS.map((id) => ({ id, label: TAB_LABELS[id] }))}
           />
 
           {tab === 'fundos' ? (
-            <FundsPane
-              overview={overview}
-              seal={seal}
-              selectedId={fundId}
-              canWrite={canWrite}
-              version={version}
-              go={go}
-              onChanged={reload}
-            />
-          ) : null}
-          {tab === 'resgates' ? (
-            <RedemptionsPane
-              overview={overview}
-              fundId={fundId}
-              filter={filter}
-              canWrite={canWrite}
-              version={version}
-              go={go}
-              onChanged={reload}
-            />
+            <>
+              <p className="text-caption text-ink-mute">
+                <Link
+                  href={REDEMPTION_QUEUE_ROUTE}
+                  className="text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  Fila de resgates: Operação › Backoffice › Passivo
+                </Link>
+              </p>
+              <FundsPane
+                overview={overview}
+                seal={seal}
+                selectedId={fundId}
+                canWrite={canWrite}
+                version={version}
+                go={go}
+                onChanged={reload}
+              />
+            </>
           ) : null}
           {tab === 'perfis' ? (
             <ProfilesPane canWrite={canWrite} version={version} onChanged={reload} />

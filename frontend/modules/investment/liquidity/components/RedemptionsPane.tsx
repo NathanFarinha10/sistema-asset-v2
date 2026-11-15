@@ -92,8 +92,8 @@ export function RedemptionsPane({
       </div>
 
       <p className="text-caption text-ink-mute">
-        A fila entra na projeção só na próxima avaliação
-        {canWrite ? ': use Avaliar agora, no cabeçalho, depois de lançar ou fechar resgates.' : '.'}
+        A fila entra na projeção só na próxima avaliação de liquidez (Operação › Controle › Liquidez
+        › Avaliar agora).
       </p>
 
       {!known ? (

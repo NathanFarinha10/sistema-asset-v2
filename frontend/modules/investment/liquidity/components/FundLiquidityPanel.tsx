@@ -7,7 +7,7 @@ import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/
 import { useRemote } from '@/shared/lib/useRemote';
 
 import { getOverview } from '../services/liquidity.service';
-import { sealFor } from '../utils/liquidity';
+import { redemptionQueueHref, sealFor } from '../utils/liquidity';
 
 import { FundDetail } from './FundDetail';
 
@@ -23,7 +23,7 @@ export interface FundLiquidityPanelProps {
 
 /**
  * A liquidez de um fundo na página dele (Fundo › Risco › Liquidez): a última execução
- * gravada e a política de caixa. Avaliar e a fila de resgates continuam em Controle.
+ * gravada e a política de caixa. Avaliar continua em Controle; a fila de resgates está no Passivo.
  */
 export function FundLiquidityPanel({ fundId, canWrite }: FundLiquidityPanelProps) {
   const [version, setVersion] = useState(0);
@@ -78,7 +78,7 @@ export function FundLiquidityPanel({ fundId, canWrite }: FundLiquidityPanelProps
           Ver em Operação › Controle › Liquidez
         </Link>
         <Link
-          href={`${CONTROL_ROUTE}?aba=resgates&${query}`}
+          href={redemptionQueueHref(fundId)}
           className="text-primary underline-offset-2 hover:underline"
         >
           Ver a fila de resgates

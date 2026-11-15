@@ -22,18 +22,41 @@ export const ROUTE = '/operacao/controle/liquidez';
 /** A página do cadastro onde os prazos e o condomínio do fundo se preenchem. */
 export const REGISTRATION_FUNDS_ROUTE = '/cadastro/fundos';
 
-export type Tab = 'fundos' | 'resgates' | 'perfis';
-export const TABS: Tab[] = ['fundos', 'resgates', 'perfis'];
+/** A fila de resgates programados mora no Passivo (Operação › Backoffice). */
+export const REDEMPTION_QUEUE_ROUTE = '/operacao/backoffice/passivo?aba=fila';
+
+/** A página do Passivo, onde os cotistas se lançam. */
+export const LIABILITIES_ROUTE = '/operacao/backoffice/passivo';
+
+export type Tab = 'fundos' | 'perfis';
+export const TABS: Tab[] = ['fundos', 'perfis'];
 
 export const TAB_LABELS: Record<Tab, string> = {
   fundos: 'Fundos',
-  resgates: 'Resgates',
   perfis: 'Perfis',
 };
 
-/** Lê a aba da URL; valor desconhecido cai em "fundos". */
+/** Lê a aba da URL; valor desconhecido (inclusive o antigo "resgates") cai em "fundos". */
 export function parseTab(raw: string | null): Tab {
   return TABS.find((tab) => tab === raw) ?? 'fundos';
+}
+
+/** O link para a fila de resgates de um fundo, no Passivo. */
+export function redemptionQueueHref(fundId: string): string {
+  return `${REDEMPTION_QUEUE_ROUTE}&fundo=${encodeURIComponent(fundId)}`;
+}
+
+const DEFINED_BY_LABELS: Record<string, string> = {
+  stress: 'o stress',
+  fila: 'a fila',
+  maior_cotista: 'o maior cotista',
+};
+
+/** Quem define o exigido, como a pessoa lê; execução antiga (sem o campo) não tem texto. */
+export function definedByLabel(definedBy: string | null | undefined): string | null {
+  if (!definedBy) return null;
+  const label = DEFINED_BY_LABELS[definedBy];
+  return label ? `o exigido é ${label}` : null;
 }
 
 const SEAL_BY_NAME: Record<string, DataStatus> = {

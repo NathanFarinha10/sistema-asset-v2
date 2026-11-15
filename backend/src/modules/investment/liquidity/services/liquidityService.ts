@@ -4,6 +4,7 @@ import { AppError } from '@shared/errors';
 import * as repository from '../repositories/liquidityRepository';
 import { addDays, estimateFromQuotas, projectCash, upcoming } from '../utils/cashProjection';
 import {
+  largestHolder,
   liquidationCurve,
   pressureReasons,
   redemptionCoverage,
@@ -130,11 +131,21 @@ async function evaluate(input: {
               r.settlementDate <= addDays(today, horizonDays),
           )
           .reduce((s, r) => s + Math.abs(r.amount), 0);
+  // O maior cotista conhecido, do Passivo, na data da carteira.
+  const holder = largestHolder(
+    await repository.shareholderHoldings(fund.fundId, baseDate),
+    portfolios.map((p) => ({
+      classId: p.classId,
+      quotaValue: p.quotaValue,
+      quotaCount: p.quotaCount,
+    })),
+  );
   const coverage = redemptionCoverage({
     condominium: fund.condominium,
     horizonDays,
     stressPct: STRESS_REDEMPTION_PCT,
     queuedAmount,
+    largestHolder: holder,
     curve,
   });
 
@@ -274,6 +285,13 @@ async function evaluate(input: {
       stress_pct: coverage.stressPct,
       stress_valor: round(coverage.stressAmount),
       fila_no_prazo: round(coverage.queuedAmount),
+      maior_cotista: coverage.largestHolder
+        ? {
+            valor: round(coverage.largestHolder.amount),
+            cadastro_completo: coverage.largestHolder.complete,
+          }
+        : null,
+      definido_por: coverage.driver,
       exigido: round(coverage.required),
       liquidavel: round(coverage.available),
       razao: coverage.ratio === null ? null : round(coverage.ratio, 4),

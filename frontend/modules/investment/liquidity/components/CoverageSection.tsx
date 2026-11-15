@@ -7,7 +7,9 @@ import type { Coverage } from '../schemas/liquidity.schemas';
 import {
   coverageChip,
   formatPct,
+  definedByLabel,
   formatRatio,
+  LIABILITIES_ROUTE,
   REGISTRATION_FUNDS_ROUTE,
   stepLabel,
 } from '../utils/liquidity';
@@ -33,6 +35,7 @@ function Item({ term, children }: { term: string; children: ReactNode }) {
 export function CoverageSection({ coverage, missing }: CoverageSectionProps) {
   const chip = coverageChip(coverage);
   const assessed = coverage.situacao === 'avaliada';
+  const definedBy = definedByLabel(coverage.definido_por);
   return (
     <section aria-label="Cobertura de resgate" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -55,7 +58,33 @@ export function CoverageSection({ coverage, missing }: CoverageSectionProps) {
               : `${formatPct(coverage.stress_pct)} = ${formatCurrency(coverage.stress_valor)}`}
           </Item>
           <Item term="Fila no prazo">{formatCurrency(coverage.fila_no_prazo)}</Item>
-          <Item term="Exigido">{formatCurrency(coverage.exigido)}</Item>
+          <Item
+            term={
+              coverage.maior_cotista?.cadastro_completo === false
+                ? 'Maior cotista conhecido'
+                : 'Maior cotista'
+            }
+          >
+            {coverage.maior_cotista ? (
+              formatCurrency(coverage.maior_cotista.valor)
+            ) : (
+              <span className="text-body-md text-ink-mute">
+                sem cotista lançado no{' '}
+                <Link
+                  href={LIABILITIES_ROUTE}
+                  className="text-primary underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  Passivo
+                </Link>
+              </span>
+            )}
+          </Item>
+          <Item term="Exigido">
+            {formatCurrency(coverage.exigido)}
+            {definedBy ? (
+              <span className="block text-caption text-ink-mute">{definedBy}</span>
+            ) : null}
+          </Item>
           <Item term="Liquidável">{formatCurrency(coverage.liquidavel)}</Item>
           <Item term="Razão">{formatRatio(coverage.razao)}</Item>
         </dl>

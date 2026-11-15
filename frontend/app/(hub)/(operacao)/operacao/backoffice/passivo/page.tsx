@@ -19,6 +19,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   const { page } = located;
   const { role } = await getHubContext();
   const canWrite = canDo(role, 'gerir_passivo');
+  const canWriteQueue = canDo(role, 'gerir_liquidez');
 
   // A data da faixa da seção é o `?data=` da URL: o servidor a lê como a casca a lê.
   const raw = await searchParams;
@@ -31,6 +32,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
         title={page.label}
         question={page.question}
         canWrite={canWrite}
+        canWriteQueue={canWriteQueue}
         asOf={referenceDate}
       />
     </Suspense>

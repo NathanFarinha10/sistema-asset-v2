@@ -9,6 +9,19 @@ import {
 
 export const ROUTE = '/operacao/backoffice/passivo';
 
+export type Tab = 'classes' | 'fila';
+export const TABS: Tab[] = ['classes', 'fila'];
+
+export const TAB_LABELS: Record<Tab, string> = {
+  classes: 'Classes e cotistas',
+  fila: 'Fila de resgates',
+};
+
+/** Lê a aba da URL; valor desconhecido cai em "classes". */
+export function parseTab(raw: string | null): Tab {
+  return TABS.find((tab) => tab === raw) ?? 'classes';
+}
+
 /** A página do cadastro onde o papel de cotista se atribui. */
 export const PEOPLE_ROUTE = '/cadastro/pessoas';
 

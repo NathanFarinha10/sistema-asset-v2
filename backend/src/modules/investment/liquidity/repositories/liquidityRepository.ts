@@ -109,6 +109,7 @@ export interface ClassPortfolio {
   source: string;
   netAssets: number;
   quotaValue: number;
+  quotaCount: number;
   lines: (LiquidityLine & { exposure: string })[];
 }
 
@@ -130,6 +131,7 @@ export async function latestPortfolio(
       source: true,
       netAssets: true,
       quotaValue: true,
+      quotaCount: true,
       knownFrom: true,
       lines: {
         orderBy: { lineOrder: 'asc' },
@@ -156,6 +158,7 @@ export async function latestPortfolio(
     source: best.source,
     netAssets: Number(best.netAssets),
     quotaValue: Number(best.quotaValue),
+    quotaCount: Number(best.quotaCount),
     lines: best.lines.map((l) => ({
       block: l.block,
       description: l.description,
@@ -315,6 +318,31 @@ export async function findRedemption(id: string) {
 
 export async function classOfFund(classId: string, fundId: string) {
   return (await prisma.fundClass.count({ where: { id: classId, fundId } })) > 0;
+}
+
+/**
+ * As cotas de cada pessoa em cada classe do fundo até a data, das movimentações do Passivo (lidas
+ * da tabela, sem importar o módulo): aplicação soma; resgate e come-cotas subtraem; anulada não
+ * conta.
+ */
+export async function shareholderHoldings(fundId: string, upTo: string) {
+  const rows = await prisma.shareholderMovement.findMany({
+    where: { fundId, annulledAt: null, quotationDate: { lte: day(upTo) } },
+    select: { classId: true, kind: true, quotas: true, personRole: { select: { personId: true } } },
+  });
+  const map = new Map<string, { personId: string; classId: string; quotas: number }>();
+  for (const r of rows) {
+    const key = `${r.personRole.personId}|${r.classId}`;
+    const sign = r.kind === 'aplicacao' ? 1 : -1;
+    const current = map.get(key) ?? {
+      personId: r.personRole.personId,
+      classId: r.classId,
+      quotas: 0,
+    };
+    current.quotas += sign * Number(r.quotas);
+    map.set(key, current);
+  }
+  return [...map.values()];
 }
 
 /** O papel de cotista (pessoa × classe), para ligar o resgate a quem resgata. */

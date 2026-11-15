@@ -13,6 +13,7 @@ import {
   buildProfileBody,
   buildRedemptionBody,
   coverageChip,
+  definedByLabel,
   filterRedemptions,
   formatPct,
   formatRatio,
@@ -26,6 +27,7 @@ import {
   parseSituationFilter,
   parseTab,
   pressureChip,
+  redemptionQueueHref,
   runSummary,
   sealFor,
   selectAssets,
@@ -138,10 +140,33 @@ const asset = (over: Partial<AssetByTerm>): AssetByTerm => ({
 
 describe('parseTab', () => {
   it('lê a aba da URL e cai em fundos', () => {
-    expect(parseTab('resgates')).toBe('resgates');
     expect(parseTab('perfis')).toBe('perfis');
     expect(parseTab('outra')).toBe('fundos');
     expect(parseTab(null)).toBe('fundos');
+  });
+
+  it('o link antigo da aba resgates cai em fundos', () => {
+    expect(parseTab('resgates')).toBe('fundos');
+  });
+});
+
+describe('fila de resgates no Passivo', () => {
+  it('monta o link do fundo', () => {
+    expect(redemptionQueueHref('f 1')).toBe('/operacao/backoffice/passivo?aba=fila&fundo=f%201');
+  });
+});
+
+describe('definedByLabel', () => {
+  it('diz quem define o exigido', () => {
+    expect(definedByLabel('stress')).toBe('o exigido é o stress');
+    expect(definedByLabel('fila')).toBe('o exigido é a fila');
+    expect(definedByLabel('maior_cotista')).toBe('o exigido é o maior cotista');
+  });
+
+  it('execução antiga ou valor desconhecido não tem texto', () => {
+    expect(definedByLabel(undefined)).toBeNull();
+    expect(definedByLabel(null)).toBeNull();
+    expect(definedByLabel('outro')).toBeNull();
   });
 });
 

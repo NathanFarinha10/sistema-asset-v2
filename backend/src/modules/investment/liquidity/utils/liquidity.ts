@@ -267,6 +267,31 @@ export function liquidWithin(curve: LiquidityCurve, days: number): number {
   return value;
 }
 
+/**
+ * O maior cotista conhecido do fundo: as cotas de cada pessoa em cada classe (das movimentações
+ * do Passivo) vezes a cota da carteira da classe, somadas por pessoa. O cadastro é completo
+ * quando, em toda classe com carteira, as cotas lançadas cobrem ao menos 99,5% das da carteira.
+ */
+export function largestHolder(
+  holdings: { personId: string; classId: string; quotas: number }[],
+  classes: { classId: string; quotaValue: number; quotaCount: number }[],
+): { amount: number; complete: boolean } | null {
+  const byPerson = new Map<string, number>();
+  const registered = new Map<string, number>();
+  for (const h of holdings) {
+    if (h.quotas <= 1e-9) continue;
+    const cls = classes.find((c) => c.classId === h.classId);
+    if (!cls) continue;
+    byPerson.set(h.personId, (byPerson.get(h.personId) ?? 0) + h.quotas * cls.quotaValue);
+    registered.set(h.classId, (registered.get(h.classId) ?? 0) + h.quotas);
+  }
+  if (byPerson.size === 0) return null;
+  const complete = classes.every(
+    (c) => c.quotaCount <= 0 || ((registered.get(c.classId) ?? 0) / c.quotaCount) * 100 >= 99.5,
+  );
+  return { amount: Math.max(...byPerson.values()), complete };
+}
+
 export type CoverageStatus = 'avaliada' | 'nao_se_aplica' | 'nao_avaliada';
 
 export interface RedemptionCoverage {
@@ -279,7 +304,14 @@ export interface RedemptionCoverage {
   stressAmount: number;
   /** A fila prevista que liquida até o prazo de resgate. */
   queuedAmount: number;
-  /** O maior entre a fila e o stress (regra 4). */
+  /**
+   * O resgate total do maior cotista conhecido (Passivo), em R$; nulo sem cotista lançado. Com o
+   * cadastro parcial, é um piso: pode haver cotista maior fora do cadastro.
+   */
+  largestHolder: { amount: number; complete: boolean } | null;
+  /** O que define o exigido: o stress, a fila ou o maior cotista. */
+  driver: 'stress' | 'fila' | 'maior_cotista';
+  /** O maior entre a fila, o stress e o maior cotista (regra 4). */
   required: number;
   available: number;
   /** Liquidável ÷ exigido. */
@@ -289,8 +321,9 @@ export interface RedemptionCoverage {
 
 /**
  * A cobertura de resgate do fundo aberto: o que vira caixa até o prazo de resgate contra o
- * resgate exigido, que é o maior entre o stress (x% do PL) e a fila prevista no mesmo prazo
- * (regra 4: pedir menos que o stress não deixa o fundo mais seguro). O fundo fechado não tem
+ * resgate exigido, que é o maior entre o stress (x% do PL), a fila prevista no mesmo prazo e o
+ * resgate total do maior cotista conhecido (regra 4: pedir menos que o stress não deixa o fundo
+ * mais seguro; o maior cotista vem do Passivo, pacote cotistas). O fundo fechado não tem
  * resgate; o fundo sem condomínio ou sem prazos não é avaliado, em vez de virar fechado em
  * silêncio (decisão do usuário).
  */
@@ -299,14 +332,25 @@ export function redemptionCoverage(input: {
   horizonDays: number | null;
   stressPct: number;
   queuedAmount: number;
+  largestHolder?: { amount: number; complete: boolean } | null;
   curve: LiquidityCurve;
 }): RedemptionCoverage {
   const stressAmount = (input.stressPct / 100) * Math.max(0, input.curve.netAssets);
+  const largestHolder = input.largestHolder ?? null;
+  const holderAmount = largestHolder?.amount ?? 0;
+  const driver: RedemptionCoverage['driver'] =
+    holderAmount > stressAmount && holderAmount > input.queuedAmount
+      ? 'maior_cotista'
+      : input.queuedAmount > stressAmount
+        ? 'fila'
+        : 'stress';
   const empty = {
     horizonDays: input.horizonDays,
     stressPct: input.stressPct,
     stressAmount,
     queuedAmount: input.queuedAmount,
+    largestHolder,
+    driver,
     required: 0,
     available: 0,
     ratio: null,
@@ -333,16 +377,18 @@ export function redemptionCoverage(input: {
       note: 'Fundo aberto sem os prazos de cotização e de liquidação do resgate no cadastro.',
     };
   }
-  const required = Math.max(stressAmount, input.queuedAmount);
+  const required = Math.max(stressAmount, input.queuedAmount, holderAmount);
   const available = liquidWithin(input.curve, input.horizonDays);
   const ratio = required > 0 ? available / required : null;
+  const notes: Record<RedemptionCoverage['driver'], string> = {
+    stress: `Resgate de ${input.stressPct}% do PL, liquidável até D+${input.horizonDays}.`,
+    fila: `A fila prevista até D+${input.horizonDays} passa do stress de ${input.stressPct}% do PL.`,
+    maior_cotista: `O resgate total do maior cotista${largestHolder?.complete ? '' : ' conhecido'} passa do stress de ${input.stressPct}% do PL e da fila.`,
+  };
   return {
     ...empty,
     status: 'avaliada',
-    note:
-      input.queuedAmount > stressAmount
-        ? `A fila prevista até D+${input.horizonDays} passa do stress de ${input.stressPct}% do PL.`
-        : `Resgate de ${input.stressPct}% do PL, liquidável até D+${input.horizonDays}.`,
+    note: notes[driver],
     required,
     available,
     ratio,

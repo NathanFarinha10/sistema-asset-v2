@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  largestHolder,
   liquidationCurve,
   liquidityKind,
   liquidWithin,
@@ -209,7 +210,61 @@ describe('cobertura de resgate', () => {
       queuedAmount: 30,
       curve: liquid,
     });
-    expect(c).toMatchObject({ required: 30, ok: false });
+    expect(c).toMatchObject({ required: 30, ok: false, driver: 'fila' });
+  });
+
+  it('o resgate total do maior cotista conhecido também entra no exigido (Passivo)', () => {
+    const base = { condominium: 'aberto', horizonDays: 1, stressPct: 20, curve: liquid };
+    const c = redemptionCoverage({
+      ...base,
+      queuedAmount: 10,
+      largestHolder: { amount: 40, complete: false },
+    });
+    expect(c).toMatchObject({ required: 40, driver: 'maior_cotista', ok: false });
+    expect(c.note).toContain('maior cotista conhecido');
+    // Menor que o stress, o maior cotista não muda nada.
+    const small = redemptionCoverage({
+      ...base,
+      queuedAmount: 0,
+      largestHolder: { amount: 5, complete: true },
+    });
+    expect(small).toMatchObject({ required: 20, driver: 'stress', ok: true });
+  });
+});
+
+describe('maior cotista do fundo', () => {
+  const classes = [
+    { classId: 'sr', quotaValue: 10, quotaCount: 1000 },
+    { classId: 'sub', quotaValue: 100, quotaCount: 100 },
+  ];
+
+  it('soma as classes por pessoa, pela cota de cada classe', () => {
+    const r = largestHolder(
+      [
+        { personId: 'a', classId: 'sr', quotas: 500 },
+        { personId: 'a', classId: 'sub', quotas: 10 },
+        { personId: 'b', classId: 'sub', quotas: 50 },
+      ],
+      classes,
+    );
+    // a: 500 × 10 + 10 × 100 = 6.000; b: 50 × 100 = 5.000.
+    expect(r).toEqual({ amount: 6_000, complete: false });
+  });
+
+  it('completo só quando toda classe com carteira está coberta', () => {
+    const r = largestHolder(
+      [
+        { personId: 'a', classId: 'sr', quotas: 1000 },
+        { personId: 'b', classId: 'sub', quotas: 100 },
+      ],
+      classes,
+    );
+    expect(r?.complete).toBe(true);
+  });
+
+  it('sem cotista lançado, não há maior cotista', () => {
+    expect(largestHolder([], classes)).toBeNull();
+    expect(largestHolder([{ personId: 'a', classId: 'sr', quotas: 0 }], classes)).toBeNull();
   });
 });
 

@@ -909,3 +909,10 @@ liquidez.
 Limites: a carga do sistema anterior e o script `investment:ingest-xml` rodam fora da API e não
 disparam a avaliação (avalie pelo botão depois); "em dia" compara a data da carteira lida, e uma
 carteira do mesmo dia reprocessada depois da avaliação continua contando como em dia.
+
+### Liquidez e Passivo (15/11/2026)
+
+A cobertura de resgate passou a considerar também o resgate total do maior cotista conhecido, do
+Passivo (pacote cotistas): o exigido é o maior entre o stress, a fila e o maior cotista, e a
+execução diz qual define. A fila de resgates é editada em Operação › Backoffice › Passivo; a
+Liquidez a lê.
