@@ -16,13 +16,27 @@ import {
   previewBodySchema,
   requestBodySchema,
 } from './schemas/quotaEventSchemas';
+import {
+  getAssetEvent,
+  getAssetOverview,
+  postAssetAnnul,
+  postAssetPreview,
+  postAssetRequest,
+} from './controllers/assetEventController';
+import {
+  assetDraftSchema,
+  assetEventIdParamsSchema,
+  assetRequestBodySchema,
+} from './schemas/assetEventSchemas';
 
 export { quotaEventAnnulmentExecutor, quotaEventExecutor } from './services/quotaEventService';
+export { assetEventAnnulmentExecutor, assetEventExecutor } from './services/assetEventService';
 
 /**
- * Operação › Backoffice › Eventos, fase A: eventos de cota (pacote carteiras-reconstrucao,
- * regras 16 e 17). Todos leem; lançar e anular pedem `lancar_evento` e abrem um pedido de
- * aprovação (202): quem pede não aprova.
+ * Operação › Backoffice › Eventos. Fase A: eventos de cota (pacote carteiras-reconstrucao,
+ * regras 16 e 17). Fase B: eventos de ativos, lançados no livro na aprovação. Todos leem;
+ * lançar e anular pedem `lancar_evento` e abrem um pedido de aprovação (202): quem pede não
+ * aprova.
  */
 export const eventRouter = Router();
 
@@ -47,4 +61,30 @@ eventRouter.post(
   ...canWrite,
   validateRequest({ params: eventIdParamsSchema, body: annulBodySchema }),
   postAnnul,
+);
+
+eventRouter.get('/assets/overview', authenticate, getAssetOverview);
+eventRouter.get(
+  '/assets/:id',
+  authenticate,
+  validateRequest({ params: assetEventIdParamsSchema }),
+  getAssetEvent,
+);
+eventRouter.post(
+  '/assets/preview',
+  ...canWrite,
+  validateRequest({ body: assetDraftSchema }),
+  postAssetPreview,
+);
+eventRouter.post(
+  '/assets',
+  ...canWrite,
+  validateRequest({ body: assetRequestBodySchema }),
+  postAssetRequest,
+);
+eventRouter.post(
+  '/assets/:id/annul',
+  ...canWrite,
+  validateRequest({ params: assetEventIdParamsSchema, body: annulBodySchema }),
+  postAssetAnnul,
 );

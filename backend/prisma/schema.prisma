@@ -161,6 +161,7 @@ model Instrument {
   classifications   InstrumentClassification[]
   deskOverrides     DeskPositionOverride[]
   liquidityProfiles InstrumentLiquidityProfile[]
+  assetEvents       AssetEvent[]
 
   @@map("instruments")
 }
@@ -2188,6 +2189,33 @@ model FundQuotaEvent {
   @@index([classId, date])
   @@index([fundId, kind])
   @@map("fund_quota_events")
+}
+
+/// Um evento de um ativo (fase B): rendimento, juros, amortização ou vencimento. É um por ativo;
+/// na aprovação, cada livro aberto que tinha o ativo na data com recebe os lançamentos (fonte
+/// `evento`, `source_ref.evento_ativo` = id). Anular estorna esses lançamentos, com aprovação.
+model AssetEvent {
+  id           String     @id @default(uuid())
+  instrumentId String     @map("instrument_id")
+  instrument   Instrument @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+  /// `rendimento`, `juros`, `amortizacao` ou `vencimento`.
+  kind         String
+  /// Data com: quem tem o ativo no fim do dia recebe. No vencimento, o dia do vencimento.
+  recordDate   DateTime   @map("record_date") @db.Date
+  paymentDate  DateTime   @map("payment_date") @db.Date
+  /// Valor bruto por unidade do ativo.
+  perUnit      Decimal    @map("per_unit") @db.Decimal(30, 12)
+  note         String?
+  requestedBy  String?    @map("requested_by")
+  approvedBy   String?    @map("approved_by")
+  approvalId   String?    @map("approval_id")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  annulledAt   DateTime?  @map("annulled_at")
+  annulledBy   String?    @map("annulled_by")
+  annulReason  String?    @map("annul_reason")
+
+  @@index([instrumentId, recordDate])
+  @@map("asset_events")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

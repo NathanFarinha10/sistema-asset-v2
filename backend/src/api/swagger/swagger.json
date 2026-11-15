@@ -15,6 +15,24 @@
       }
     },
     "schemas": {
+      "AssetEventDraft": {
+        "type": "object",
+        "required": ["instrumento_id", "tipo", "data_com", "data_pagamento", "valor_por_unidade"],
+        "properties": {
+          "instrumento_id": { "type": "string", "format": "uuid" },
+          "tipo": {
+            "type": "string",
+            "enum": ["rendimento", "juros", "amortizacao", "vencimento"]
+          },
+          "data_com": {
+            "type": "string",
+            "format": "date",
+            "description": "No vencimento, o dia do vencimento"
+          },
+          "data_pagamento": { "type": "string", "format": "date" },
+          "valor_por_unidade": { "type": "number", "exclusiveMinimum": 0 }
+        }
+      },
       "Usuario": {
         "type": "object",
         "properties": {
@@ -15035,6 +15053,132 @@
               }
             }
           }
+        }
+      }
+    },
+    "/investment/events/assets/overview": {
+      "get": {
+        "summary": "Eventos de ativos lançados e ativos que podem receber evento",
+        "description": "Cada evento (rendimento, juros, amortização, vencimento) com quantos livros recebeu lançamento, o valor lançado, quem pediu e quem aprovou. Os ativos são os que algum livro aberto já teve.",
+        "tags": ["Operação › Eventos"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": { "200": { "description": "`eventos_de_ativos`" } }
+      }
+    },
+    "/investment/events/assets/{id}": {
+      "get": {
+        "summary": "Um evento de ativo e os lançamentos que ele fez no livro",
+        "tags": ["Operação › Eventos"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "`evento`, com os `lancamentos` de cada livro" },
+          "404": { "description": "Evento não encontrado" }
+        }
+      }
+    },
+    "/investment/events/assets/preview": {
+      "post": {
+        "summary": "Mostra o que o evento de ativo lançaria em cada livro",
+        "description": "Não grava nada. Confere o evento e calcula, para cada livro aberto que tinha o ativo no fim da data com, a quantidade, o valor e os lançamentos. Requer `lancar_evento`.\n\n**Campos obrigatórios:** `instrumento_id`, `tipo`, `data_com`, `data_pagamento`, `valor_por_unidade`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Eventos"],
+        "security": [{ "cookieAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AssetEventDraft" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "`livros`, `total` e `data_ex`" },
+          "400": {
+            "description": "Evento inválido (data com futura, pagamento antes da data com, evento repetido, ativo vencido)"
+          }
+        }
+      }
+    },
+    "/investment/events/assets": {
+      "post": {
+        "summary": "Pede o lançamento de um evento de ativo",
+        "description": "Abre um pedido de aprovação. Aprovado, cada livro aberto que tinha o ativo no fim da data com recebe os lançamentos (fonte `evento`), com a posição conferida de novo. Requer `lancar_evento`.\n\n**Campos obrigatórios:** `instrumento_id`, `tipo`, `data_com`, `data_pagamento`, `valor_por_unidade`, `motivo`.\n\n**Campos opcionais:** `nota`.",
+        "tags": ["Operação › Eventos"],
+        "security": [{ "cookieAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  { "$ref": "#/components/schemas/AssetEventDraft" },
+                  {
+                    "type": "object",
+                    "required": ["motivo"],
+                    "properties": {
+                      "nota": { "type": "string", "maxLength": 500 },
+                      "motivo": {
+                        "type": "string",
+                        "description": "De onde vem o evento (mínimo 10 caracteres)"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": { "description": "Pedido aberto: `pedido_id`, `livros`, `total`" },
+          "400": { "description": "Evento inválido" },
+          "409": {
+            "description": "Nenhum livro aberto tinha o ativo na data com, ou já há pedido aberto"
+          }
+        }
+      }
+    },
+    "/investment/events/assets/{id}/annul": {
+      "post": {
+        "summary": "Pede a anulação de um evento de ativo",
+        "description": "Abre um pedido de aprovação. Aprovado, cada lançamento do evento recebe um estorno e o evento fica no histórico como anulado. Requer `lancar_evento`.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Eventos"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "description": "Por que o evento é anulado (mínimo 10 caracteres)"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": { "description": "Pedido aberto: `pedido_id`" },
+          "404": { "description": "Evento não encontrado" },
+          "409": { "description": "Evento já anulado, ou já há pedido aberto" }
         }
       }
     },

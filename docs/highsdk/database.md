@@ -392,6 +392,14 @@ A pendência de cada quebra vai para `queue_items` (origem `reconciliacao`), abe
 
 O evento importado do sistema anterior guarda como nasceu lá (`legacy_origin`: `manual` ou `memoria`), o autor e a data originais, e entra com `second_eye = false`.
 
+### Eventos de ativos (`investment/events`, fase B)
+
+| Tabela         | O que guarda                                                                                                                                  | Observação                                                                                                                                        |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `asset_events` | O evento de um ativo: tipo (`rendimento`, `juros`, `amortizacao`, `vencimento`), data com, pagamento, valor por unidade, quem pediu e aprovou | Instrumento é referência obrigatória (`Restrict`). Não se apaga: anula-se, com aprovação e motivo, e os lançamentos dele no livro recebem estorno |
+
+Os lançamentos que o evento gera ficam em `ledger_entries` com `source = 'evento'` e `source_ref.evento_ativo` = id do evento, gravados na mesma transação que o evento.
+
 ### Benchmark da classe (`investment/performance`; pacote performance)
 
 | Tabela             | O que guarda                                                                                                                              | Observação                                                                                               |

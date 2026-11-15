@@ -10,7 +10,10 @@ import { findPageByPath } from '@/shared/config/navigation';
 
 const ROUTE = '/operacao/backoffice/eventos';
 
-/** Operação › Backoffice › Eventos (fase A: eventos de cota). */
+/**
+ * Operação › Backoffice › Eventos. Fase A: eventos de cota por classe. Fase B (`?aba=ativos`):
+ * eventos de ativos (rendimento, juros, amortização e vencimento).
+ */
 export default async function Page() {
   const located = findPageByPath(ROUTE);
   if (!located) notFound();

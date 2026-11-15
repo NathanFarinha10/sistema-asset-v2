@@ -571,3 +571,50 @@ Aceitação com o dado real (banco local, série inteira de cada classe):
   anteriores ao corte de 24/09/2026 e não afetam o livro.
 - **Capacidade `lancar_evento`** (Administrador, Operações, Controller): matriz proposta, a
   confirmar.
+
+---
+
+## Eventos de ativos: construção (15/11/2026)
+
+O sistema anterior não tinha evento de ativo (pacote atividades: juros, amortização do papel e
+eventos corporativos não existiam como evento). É construção nova, sem pedido de base.
+
+Decisões do usuário: os tipos são rendimento, juros, amortização e vencimento; o evento é um
+por ativo, e o livro de cada classe recebe os lançamentos na aprovação.
+
+O que foi construído (`investment/events`, motor `assetEvents` versão `1.0.0`; tabela
+`asset_events`, migration `20261115153845_investment_asset_events`):
+
+- **Quem recebe é quem tem o ativo no fim da data com**, em cada livro aberto com corte até a
+  data com (antes do corte, o evento já está no saldo inicial). A posição é lida das tabelas do
+  livro, sem importar o módulo dele, com os estornos fora.
+- **Rendimento e juros:** a receber na data ex (dia útil seguinte à data com) e caixa no
+  pagamento (`evento` + `liquidacao`); pagamento até a data ex vira um lançamento só, no caixa.
+- **Amortização:** o mesmo caixa, e o custo do ativo cai pelo principal devolvido, até o custo
+  que o livro tem (perna de ativo com quantidade 0).
+- **Vencimento:** a posição sai no dia do vencimento pela quantidade e pelo custo, e o valor de
+  resgate fica a receber até o pagamento.
+- **Lançar e anular por pedido de aprovação** (`evento_de_ativo`,
+  `anulacao_de_evento_de_ativo`, capacidade `lancar_evento`). O pedido mostra a conta de cada
+  livro (quantidade × valor por unidade) e o total; a aprovação confere de novo a posição e
+  grava o evento e os lançamentos numa transação. Anular estorna cada lançamento do evento.
+- **Recusas:** data com futura, pagamento antes da data com, o mesmo tipo na mesma data com,
+  evento depois do vencimento, segundo vencimento, nenhum livro com o ativo na data com.
+- Rotas `/investment/events/assets/{overview,preview,:id,:id/annul}`; tela na aba "Eventos de
+  ativos" de Operação › Backoffice › Eventos.
+
+Conferência com o dado real (banco local): TGAR11, rendimento de R$ 0,11 com data com em
+30/10/2026 e pagamento em 13/11/2026. O DAMA tinha 53.755 cotas: R$ 5.913,05 a receber em
+03/11 (02/11 é feriado) e no caixa em 13/11; o pedido repetido foi recusado; a anulação gerou os
+dois estornos. O evento ficou no banco local como anulado, com a nota "TESTE
+(desenvolvimento)".
+
+### Divergências e pendências
+
+- **Valor bruto.** Não há imposto retido nem taxa: o valor por unidade é o que entra no caixa.
+- **O preço do ativo não é tocado.** A queda do preço depois da data ex vem da carteira e da
+  hierarquia de preços; o evento só lança o dinheiro.
+- **A distribuição do próprio fundo aos cotistas** (o evento de cota lançado no livro, em
+  `a_pagar` e caixa) continua fora do livro.
+- **A data ex é o dia útil seguinte à data com** pelo calendário nacional; ativo com outra
+  convenção pede um ajuste no motor.

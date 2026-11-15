@@ -6,6 +6,8 @@ import { closingRouter } from '@modules/investment/closing/routes';
 import { breachExceptionExecutor, complianceRouter } from '@modules/investment/compliance/routes';
 import { fundOverviewRouter } from '@modules/investment/funds/routes';
 import {
+  assetEventAnnulmentExecutor,
+  assetEventExecutor,
   eventRouter,
   quotaEventAnnulmentExecutor,
   quotaEventExecutor,
@@ -59,6 +61,8 @@ registerApprovalExecutor(quoteCorrectionExecutor);
 registerApprovalExecutor(breakJustificationExecutor);
 registerApprovalExecutor(quotaEventExecutor);
 registerApprovalExecutor(quotaEventAnnulmentExecutor);
+registerApprovalExecutor(assetEventExecutor);
+registerApprovalExecutor(assetEventAnnulmentExecutor);
 registerApprovalExecutor(breachExceptionExecutor);
 
 export const app = express();
