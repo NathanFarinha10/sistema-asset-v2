@@ -2,11 +2,25 @@ import { z } from 'zod';
 
 import { FUND_ISSUE_LABELS, type FundIssueFilter } from '../types/fund.types';
 
-/** Estado da lista de fundos na URL: `?busca=`, `?pendencia=`, `?fundo=` (painel aberto). */
+/** As abas da ficha do fundo no painel (`?ficha=`), pedido do usuário de 16/11/2026. */
+export const FUND_RECORD_TABS = [
+  { id: 'resumo', label: 'Resumo' },
+  { id: 'classes', label: 'Classes' },
+  { id: 'taxas', label: 'Taxas e prazos' },
+  { id: 'fontes', label: 'Fontes' },
+  { id: 'historico', label: 'Histórico' },
+] as const;
+export type FundRecordTab = (typeof FUND_RECORD_TABS)[number]['id'];
+
+/**
+ * Estado da lista de fundos na URL: `?busca=`, `?pendencia=`, `?fundo=` (painel aberto) e
+ * `?ficha=` (a aba da ficha; trocar de fundo volta para o resumo).
+ */
 export interface FundListState {
   search: string;
   issue: FundIssueFilter;
   openId: string | null;
+  tab: FundRecordTab;
 }
 
 const issueSchema = z.enum([
@@ -15,15 +29,20 @@ const issueSchema = z.enum([
   ...(Object.keys(FUND_ISSUE_LABELS) as (keyof typeof FUND_ISSUE_LABELS)[]),
 ]);
 const uuidSchema = z.uuid();
+const tabSchema = z.enum(
+  FUND_RECORD_TABS.map((tab) => tab.id) as [FundRecordTab, ...FundRecordTab[]]
+);
 
 /** São dezenas de fundos: a lista abre inteira ("todos"); valor inválido é ignorado. */
 export function parseFundListState(params: Pick<URLSearchParams, 'get'>): FundListState {
   const issue = issueSchema.safeParse(params.get('pendencia'));
   const openId = uuidSchema.safeParse(params.get('fundo'));
+  const tab = tabSchema.safeParse(params.get('ficha'));
   return {
     search: (params.get('busca') ?? '').trim().slice(0, 120),
     issue: issue.success ? issue.data : 'todos',
     openId: openId.success ? openId.data : null,
+    tab: tab.success ? tab.data : 'resumo',
   };
 }
 
@@ -38,7 +57,11 @@ export function withFundListState(
   };
   if (change.search !== undefined) set('busca', change.search.trim());
   if (change.issue !== undefined) set('pendencia', change.issue === 'todos' ? null : change.issue);
-  if (change.openId !== undefined) set('fundo', change.openId);
+  if (change.openId !== undefined) {
+    set('fundo', change.openId);
+    next.delete('ficha');
+  }
+  if (change.tab !== undefined) set('ficha', change.tab === 'resumo' ? null : change.tab);
   return next;
 }
 

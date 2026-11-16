@@ -15,6 +15,7 @@ describe('estado da lista de fundos na URL', () => {
       search: '',
       issue: 'todos',
       openId: null,
+      tab: 'resumo',
     });
   });
 
@@ -23,6 +24,7 @@ describe('estado da lista de fundos na URL', () => {
       search: '',
       issue: 'sem_gestora',
       openId: ID,
+      tab: 'resumo',
     });
     expect(parseFundListState(new URLSearchParams('pendencia=x&fundo=abc'))).toMatchObject({
       issue: 'todos',
@@ -37,9 +39,16 @@ describe('estado da lista de fundos na URL', () => {
     expect(next.toString()).toBe('data=2026-09-30');
   });
 
+  it('a aba da ficha vai na URL; trocar de fundo volta para o resumo', () => {
+    const onTab = withFundListState(new URLSearchParams(`fundo=${ID}`), { tab: 'classes' });
+    expect(parseFundListState(onTab).tab).toBe('classes');
+    expect(parseFundListState(new URLSearchParams('ficha=x')).tab).toBe('resumo');
+    expect(withFundListState(onTab, { openId: null }).get('ficha')).toBeNull();
+  });
+
   it('a query da API leva busca, pendência e as datas', () => {
     const query = toFundApiQuery(
-      { search: 'high', issue: 'com_pendencia', openId: null },
+      { search: 'high', issue: 'com_pendencia', openId: null, tab: 'resumo' },
       { referenceDate: '2026-09-30', knownAt: null }
     );
     expect(Object.fromEntries(query)).toEqual({

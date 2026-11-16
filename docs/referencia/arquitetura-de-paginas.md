@@ -142,6 +142,14 @@ A ficha do instrumento abre num painel com um resumo fixo no topo (categoria, me
 - **Identificadores:** os identificadores, as propostas de união e as uniões.
 - **Histórico:** de onde vem cada campo e as versões.
 
+A ficha do fundo segue o mesmo desenho. O resumo fixo mostra o CNPJ, as classes ativas e encerradas, a gestora e o administrador. As abas, também em `?ficha=`, são:
+
+- **Resumo:** o cadastro e os prestadores.
+- **Classes:** um cartão por classe, com as vigentes primeiro e as encerradas recolhidas.
+- **Taxas e prazos.**
+- **Fontes:** como cada fonte chama o fundo e de onde vem cada campo.
+- **Histórico.**
+
 | Página                        | Rota                       | Pergunta                                                   | Conteúdo principal                                                                                                                                                                                                                                                              | Ações                                                      |
 | ----------------------------- | -------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | Instrumentos                  | `/cadastro/instrumentos`   | O que é cada papel?                                        | Instrumentos por molde e categoria, com identificadores, emissor, mesa e qualidade do cadastro                                                                                                                                                                                  | Novo instrumento; unir; separar                            |

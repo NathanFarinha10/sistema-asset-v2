@@ -156,6 +156,13 @@ export function FundCatalog({ canEdit }: FundCatalogProps) {
         contextQuery={contextQuery}
         fallbackTitle={data?.fundos.find((row) => row.id === state.openId)?.nome}
         canEdit={canEdit}
+        tab={state.tab}
+        tabHref={(tab) => {
+          const query = withFundListState(new URLSearchParams(params.toString()), {
+            tab,
+          }).toString();
+          return query ? `${pathname}?${query}` : pathname;
+        }}
         onClose={() => go({ openId: null })}
         onChanged={() => setVersion((v) => v + 1)}
       />
