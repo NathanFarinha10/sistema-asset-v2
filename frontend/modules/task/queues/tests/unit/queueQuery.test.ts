@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  countByKind,
-  parseQueueState,
-  toItemsApiQuery,
-  withQueueState,
-} from '../../utils/queueQuery';
+import { parseQueueState, toItemsApiQuery, withQueueState } from '../../utils/queueQuery';
 
 const ID = '2c0ad88a-4709-4b78-a57f-e43fdb317eba';
 
@@ -44,18 +39,5 @@ describe('estado das telas da fila na URL', () => {
         true
       ).toString()
     ).toBe('visao=na_fila&area=backoffice&pendencias=true');
-  });
-
-  it('conta os tipos da lista, do mais comum ao mais raro', () => {
-    expect(
-      countByKind([
-        { tipo: 'b', titulo: 'B' },
-        { tipo: 'a', titulo: 'A' },
-        { tipo: 'b', titulo: 'B' },
-      ])
-    ).toEqual([
-      { kind: 'b', label: 'B', count: 2 },
-      { kind: 'a', label: 'A', count: 1 },
-    ]);
   });
 });

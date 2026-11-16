@@ -55,18 +55,3 @@ export function toItemsApiQuery(state: QueueState, pendenciesOnly: boolean): URL
   if (pendenciesOnly) query.set('pendencias', 'true');
   return query;
 }
-
-/** Quantos itens de cada tipo há na lista (para os filtros), do mais comum ao mais raro. */
-export function countByKind(
-  items: { tipo: string; titulo: string }[]
-): { kind: string; label: string; count: number }[] {
-  const counts = new Map<string, { label: string; count: number }>();
-  for (const item of items) {
-    const entry = counts.get(item.tipo) ?? { label: item.titulo, count: 0 };
-    entry.count += 1;
-    counts.set(item.tipo, entry);
-  }
-  return [...counts]
-    .map(([kind, entry]) => ({ kind, ...entry }))
-    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'pt-BR'));
-}

@@ -10,7 +10,6 @@ import { formatNumber } from '@/shared/utils/format';
 
 import { listItems } from '../services/queue.service';
 import {
-  countByKind,
   parseQueueState,
   toItemsApiQuery,
   withQueueState,
@@ -24,13 +23,13 @@ const loadItems = (key: string) => listItems(new URLSearchParams(key.split('#')[
 
 const VIEWS: { id: QueueState['view']; label: string }[] = [
   { id: 'abertos', label: 'Abertas' },
-  { id: 'comigo', label: 'Comigo' },
+  { id: 'comigo', label: 'Atribuídas' },
   { id: 'fechados', label: 'Resolvidas e canceladas' },
 ];
 
 /**
  * Atividades › Pendências de dados: o que não fechou no dado (cadastro, ingestão), com dono e
- * prazo. Agrupa por tipo; o item abre o painel com o que não fechou e onde se resolve.
+ * prazo. O item abre o painel com o que não fechou e onde se resolve.
  */
 export function PendencyCatalog() {
   const router = useRouter();
@@ -38,7 +37,7 @@ export function PendencyCatalog() {
   const params = useSearchParams();
   const state = parseQueueState(params, 'abertos');
   const [version, setVersion] = useState(0);
-  // Os tipos se contam sobre a lista inteira da visão; o tipo escolhido filtra na tela.
+  // Sem filtro por tipo na tela (pedido do usuário de 16/11/2026): a lista mostra a visão inteira.
   const remote = useRemote(
     `${toItemsApiQuery({ ...state, kind: null }, true).toString()}#${version}`,
     loadItems
@@ -50,8 +49,7 @@ export function PendencyCatalog() {
   };
 
   const data = remote?.status === 'ready' ? remote.data : null;
-  const kinds = data ? countByKind(data.itens) : [];
-  const shown = data ? data.itens.filter((item) => !state.kind || item.tipo === state.kind) : [];
+  const shown = data ? data.itens : [];
 
   return (
     <section className="flex flex-col gap-4" aria-label="Pendências de dados">
@@ -61,17 +59,6 @@ export function PendencyCatalog() {
         onChange={(view) => go({ view, kind: null })}
         options={VIEWS.map((view) => ({ ...view, count: null }))}
       />
-      {kinds.length > 0 ? (
-        <FilterChips<string>
-          label="Tipo"
-          value={state.kind ?? 'todos'}
-          onChange={(kind) => go({ kind: kind === 'todos' ? null : kind })}
-          options={[
-            { id: 'todos', label: 'Todos', count: data?.itens.length ?? null },
-            ...kinds.map((k) => ({ id: k.kind, label: k.label, count: k.count })),
-          ]}
-        />
-      ) : null}
 
       {remote?.status === 'loading' ? <LoadingSkeleton variant="table" rows={6} /> : null}
       {remote?.status === 'error' ? (

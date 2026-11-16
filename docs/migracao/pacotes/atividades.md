@@ -491,3 +491,15 @@ fixo, "Desenvolvimento 2 (segundo olho)":
 Testado de ponta a ponta com os dois usuários: lançar evento de cota (o grupamento 20:1 do FII
 BTowers, de 30/12/2020, pedido por um e aprovado pelo outro), anular evento, corrigir ponto de
 série (devolver com motivo e aprovar) e a recusa da autoaprovação nos três.
+
+## Ajustes de tela (16/11/2026)
+
+Pedidos do usuário:
+
+- As seis páginas de Atividades deixam de mostrar a pergunta no cabeçalho. A pergunta continua
+  no `navegacao.json` e na arquitetura de páginas, como guia de conteúdo.
+- Nos filtros de visão: "Comigo" passa a "Atribuídas" e "Fechadas"/"Fechados" passa a
+  "Finalizadas" (Minhas tarefas, Filas por área, Pendências de dados).
+- Pendências de dados perde os filtros por tipo, com contagem (a lista mostra a visão inteira).
+- Corrigido o erro ao criar tarefa, ao listar pessoas para delegar e ao encerrar recorrência:
+  o serviço montava a URL com o caminho da pasta no lugar de `/task/queues`.

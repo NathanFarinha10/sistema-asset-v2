@@ -131,8 +131,8 @@ export function MyTasks() {
             value={scope}
             onChange={(view) => go({ view, itemId: null })}
             options={[
-              { id: 'comigo', label: 'Comigo', count: null },
-              { id: 'fechados', label: 'Fechadas', count: null },
+              { id: 'comigo', label: 'Atribuídas', count: null },
+              { id: 'fechados', label: 'Finalizadas', count: null },
             ]}
           />
           <FilterChips<Layout>
@@ -156,10 +156,12 @@ export function MyTasks() {
       ) : null}
       {data ? (
         data.itens.length === 0 ? (
-          <EmptyState title={scope === 'comigo' ? 'Nada com você agora' : 'Nada fechado ainda'}>
+          <EmptyState
+            title={scope === 'comigo' ? 'Nada atribuído a você agora' : 'Nada finalizado ainda'}
+          >
             {scope === 'comigo'
               ? 'O que você puxar de uma fila, o que delegarem a você e as tarefas que criar aparecem aqui.'
-              : 'As tarefas que você resolveu, ou que foram canceladas com você, aparecem aqui.'}
+              : 'As tarefas que você finalizou, ou que foram canceladas com você, aparecem aqui.'}
           </EmptyState>
         ) : layout === 'quadro' && scope === 'comigo' ? (
           <TaskBoard items={data.itens} onOpen={(itemId) => go({ itemId })} />

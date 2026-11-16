@@ -75,34 +75,25 @@ export interface NewTaskPayload {
 }
 
 export async function createTask(payload: NewTaskPayload): Promise<QueueItemDetail> {
-  const body = await apiFetch<unknown>(
-    `C:\Users\NathanCardosoFarinha\Desktop\Sistema Asset v2\frontend\modules\task\queues/items`,
-    {
-      method: 'POST',
-      body: JSON.stringify(payload),
-      fallbackError: 'Não foi possível criar a tarefa.',
-    }
-  );
+  const body = await apiFetch<unknown>(`${BASE}/items`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    fallbackError: 'Não foi possível criar a tarefa.',
+  });
   return itemDetailResponseSchema.parse(body).item;
 }
 
 /** As pessoas a quem se pode delegar, com as áreas de hoje. */
 export async function listPeople(): Promise<QueuePerson[]> {
-  const body = await apiFetch<unknown>(
-    `C:\Users\NathanCardosoFarinha\Desktop\Sistema Asset v2\frontend\modules\task\queues/people`,
-    {
-      fallbackError: 'Não foi possível carregar as pessoas.',
-    }
-  );
+  const body = await apiFetch<unknown>(`${BASE}/people`, {
+    fallbackError: 'Não foi possível carregar as pessoas.',
+  });
   return peopleResponseSchema.parse(body).pessoas;
 }
 
 export async function stopRecurrence(id: string): Promise<void> {
-  await apiFetch<unknown>(
-    `C:\Users\NathanCardosoFarinha\Desktop\Sistema Asset v2\frontend\modules\task\queues/recurrences/${id}/stop`,
-    {
-      method: 'POST',
-      fallbackError: 'Não foi possível encerrar a recorrência.',
-    }
-  );
+  await apiFetch<unknown>(`${BASE}/recurrences/${id}/stop`, {
+    method: 'POST',
+    fallbackError: 'Não foi possível encerrar a recorrência.',
+  });
 }

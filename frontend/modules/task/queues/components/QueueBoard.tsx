@@ -27,8 +27,8 @@ const loadItems = (key: string) => listItems(new URLSearchParams(key.split('#')[
 const VIEWS: { id: QueueState['view']; label: string }[] = [
   { id: 'na_fila', label: 'Na fila' },
   { id: 'abertos', label: 'Todos os abertos' },
-  { id: 'comigo', label: 'Comigo' },
-  { id: 'fechados', label: 'Fechados' },
+  { id: 'comigo', label: 'Atribuídas' },
+  { id: 'fechados', label: 'Finalizadas' },
 ];
 
 function AreaCard({
