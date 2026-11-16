@@ -38,18 +38,21 @@ const lastDate = (s: MarketSeries) =>
       : formatDate(s.ultimo.data)
     : '—';
 
+/**
+ * O cartão de cada série: só o rótulo e o valor (pedido do usuário de 16/11/2026: sem a linha
+ * de data e variações). A série atrasada continua avisada acima dos cartões; com uma data de
+ * comparação, o cartão mostra o valor dela.
+ */
 const tile = (s: MarketSeries | undefined, compare: string | null): Figure | null => {
   if (!s) return null;
-  const stale = s.atrasada ? ' · atrasada' : '';
   if (s.tipo === 'taxa_diaria') {
     return {
       label: `${s.nome} (ao ano)`,
       value: s.anualizada === null ? '—' : `${formatNumber(s.anualizada, 2)}%`,
-      context: `${formatDate(s.ultimo?.data)} · 12 meses ${formatPercent(s.doze_meses, 2)}${stale}${
+      context:
         compare && s.comparado?.anualizada != null
-          ? ` · em ${formatDate(compare)}: ${formatNumber(s.comparado.anualizada, 2)}%`
-          : ''
-      }`,
+          ? `em ${formatDate(compare)}: ${formatNumber(s.comparado.anualizada, 2)}%`
+          : undefined,
       status: 'official',
     };
   }
@@ -57,20 +60,10 @@ const tile = (s: MarketSeries | undefined, compare: string | null): Figure | nul
     return {
       label: `${s.nome} 12 meses`,
       value: formatPercent(s.doze_meses, 2),
-      context: `até ${lastDate(s)} · no mês ${formatNumber(s.ultimo?.valor, 2)}% · no ano ${formatPercent(s.no_ano, 2)}${stale}`,
       status: 'official',
     };
   }
-  return {
-    label: s.nome,
-    value: value(s),
-    context: `${formatDate(s.ultimo?.data)} · ${
-      s.em_pontos
-        ? `dia ${pp(s.variacao)} · 12 meses ${pp(s.doze_meses)}`
-        : `dia ${formatPercent(s.variacao, 2, true)} · 12 meses ${formatPercent(s.doze_meses, 1, true)}`
-    }${stale}`,
-    status: 'official',
-  };
+  return { label: s.nome, value: value(s), status: 'official' };
 };
 
 function LastCollection({ m }: { m: Market }) {
@@ -220,7 +213,7 @@ export function MarketOverview({ canCollect }: { canCollect: boolean }) {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card
-          title="Focus: o que o mercado espera"
+          title="Boletim Focus"
           description={
             m.focus[0]
               ? `Mediana da pesquisa de ${formatDate(m.focus[0].pesquisa)}; entre parênteses, a de uma semana antes.`

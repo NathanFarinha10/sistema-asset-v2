@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { formatDate, formatNumber } from '@/shared/utils/format';
 
@@ -9,7 +9,12 @@ import { CURVE_SERIES, curveGeometry, nearestVertex } from '../utils/curveChart'
 
 /** Duas séries comparadas: azul e dourado (DESIGN.md › Gráficos). */
 const COLORS = { prefixada: 'var(--color-primary)', real: 'var(--color-gold)' } as const;
-const FRAME = { width: 720, height: 300, left: 44, right: 104, top: 12, bottom: 32 };
+/**
+ * A moldura em pixels de tela: a largura acompanha o cartão, para o texto do eixo e o rótulo
+ * ficarem no tamanho da legenda (12 px) em qualquer largura, sem o SVG esticar a fonte.
+ */
+const BASE_FRAME = { width: 720, height: 280, left: 44, right: 96, top: 12, bottom: 28 };
+const TICK_FONT = 12;
 const SHORT: Record<string, string> = { prefixada: 'Pré', real: 'Real' };
 const HORIZONS = [10, 35] as const;
 
@@ -22,6 +27,19 @@ const rate = (v: number | null) => (v === null ? '—' : `${formatNumber(v, 2)}%
 export function YieldCurveChart({ curve, compared }: { curve: Curve; compared: Curve | null }) {
   const [horizon, setHorizon] = useState<(typeof HORIZONS)[number]>(10);
   const [hover, setHover] = useState<number | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(BASE_FRAME.width);
+  useEffect(() => {
+    const element = box.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const next = Math.round(entry.contentRect.width);
+      if (next > 0) setWidth(next);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const FRAME = { ...BASE_FRAME, width };
   const g = curveGeometry([curve, compared], horizon, FRAME);
   const at = hover === null ? null : nearestVertex(curve, hover, horizon);
   const atCompared = hover === null ? null : nearestVertex(compared, hover, horizon);
@@ -74,10 +92,13 @@ export function YieldCurveChart({ curve, compared }: { curve: Curve; compared: C
         </div>
       </div>
 
-      <div className="relative">
+      <div className="relative" ref={box}>
         <svg
           viewBox={`0 0 ${FRAME.width} ${FRAME.height}`}
-          className="h-auto w-full"
+          width={FRAME.width}
+          height={FRAME.height}
+          className="block max-w-full"
+          fontSize={TICK_FONT}
           role="img"
           aria-label={`Curva de juros de ${formatDate(curve.data)}${compared ? ` comparada com ${formatDate(compared.data)}` : ''}`}
         >
