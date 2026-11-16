@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { DATA_SOURCES, IDENTIFIER_KINDS } from '@shared/domain/identity';
 
-import { DESKS, INSTRUMENT_CATEGORIES } from '../types/instrument.types';
+import { DESKS, INSTRUMENT_CATEGORIES, INSTRUMENT_DOCUMENT_TYPES } from '../types/instrument.types';
 import { QUALITY_ISSUES } from '../utils/catalog';
 
 const isoDay = z
@@ -137,3 +137,37 @@ export type ProposalDecisionBody = z.output<typeof proposalDecisionBodySchema>;
 
 export const idParamsSchema = z.object({ id: z.uuid('Identificador inválido') });
 export const reasonBodySchema = z.object({ motivo: reason });
+
+/* --------------------------------- ficha por tipo e documentos --------------------------------- */
+
+/**
+ * Mudança na ficha por tipo: `campos` leva só o que muda (`null` limpa). Cada campo é conferido
+ * contra o catálogo da categoria no service (`utils/profileFields`).
+ */
+export const updateProfileBodySchema = z.object({
+  campos: z
+    .record(z.string().regex(/^[a-z_]{2,60}$/), z.unknown())
+    .refine((value) => Object.keys(value).length > 0, 'Informe ao menos um campo'),
+  vigente_desde: isoDay.nullable(),
+});
+export type UpdateProfileBody = z.output<typeof updateProfileBodySchema>;
+
+export const instrumentDocumentBodySchema = z.object({
+  tipo: z.enum(INSTRUMENT_DOCUMENT_TYPES, { message: 'Tipo de documento inválido' }),
+  titulo: z.string().trim().min(1, 'Dê um título').max(200),
+  data_ref: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a data no formato AAAA-MM-DD'),
+  validade: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a data no formato AAAA-MM-DD')
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+});
+export type InstrumentDocumentBody = z.output<typeof instrumentDocumentBodySchema>;
+
+export const documentIdParamsSchema = z.object({
+  id: z.uuid('Informe um id de documento válido'),
+});
+
+export const withdrawDocumentBodySchema = z.object({
+  motivo: z.string().trim().min(5, 'Diga por que o documento sai').max(1000),
+});

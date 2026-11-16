@@ -70,11 +70,11 @@ function IdentifierSummary({ row }: { row: InstrumentListItem }) {
 }
 
 const ISSUE_FILTERS: { id: IssueFilter; label: string }[] = [
+  { id: 'todos', label: 'Todos' },
   { id: 'com_pendencia', label: 'Com pendência' },
   { id: 'sem_identificador', label: ISSUE_LABELS.sem_identificador },
   { id: 'uniao_pendente', label: ISSUE_LABELS.uniao_pendente },
   { id: 'cota_sem_cnpj', label: ISSUE_LABELS.cota_sem_cnpj },
-  { id: 'todos', label: 'Todos' },
 ];
 
 const issueLabel = (issue: string) => ISSUE_LABELS[issue as keyof typeof ISSUE_LABELS] ?? issue;
@@ -278,6 +278,13 @@ export function InstrumentCatalog({ canEdit }: InstrumentCatalogProps) {
         contextQuery={contextQuery}
         fallbackTitle={openName}
         canEdit={canEdit}
+        tab={state.tab}
+        tabHref={(tab) => {
+          const query = withCatalogState(new URLSearchParams(params.toString()), {
+            tab,
+          }).toString();
+          return query ? `${pathname}?${query}` : pathname;
+        }}
         onClose={() => go({ openId: null })}
         onChanged={() => setVersion((v) => v + 1)}
       />

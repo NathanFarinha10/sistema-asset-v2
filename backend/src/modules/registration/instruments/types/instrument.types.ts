@@ -109,3 +109,31 @@ export {
   type DataSource,
   type IdentifierKind,
 } from '@shared/domain/identity/types';
+
+/** Os tipos de documento do instrumento (aba Documentos, pedido do usuário de 16/11/2026). */
+export const INSTRUMENT_DOCUMENT_TYPES = [
+  'termo_securitizacao',
+  'escritura_emissao',
+  'escritura_cci',
+  'contrato_cessao',
+  'contrato_garantia',
+  'laudo_avaliacao',
+  'relatorio_rating',
+  'relatorio_agente_fiduciario',
+  'ata_assembleia',
+  'outro',
+] as const;
+export type InstrumentDocumentType = (typeof INSTRUMENT_DOCUMENT_TYPES)[number];
+
+export const INSTRUMENT_DOCUMENT_TYPE_LABELS: Record<InstrumentDocumentType, string> = {
+  termo_securitizacao: 'Termo de securitização',
+  escritura_emissao: 'Escritura de emissão',
+  escritura_cci: 'Escritura de CCI',
+  contrato_cessao: 'Contrato de cessão',
+  contrato_garantia: 'Contrato de garantia',
+  laudo_avaliacao: 'Laudo de avaliação',
+  relatorio_rating: 'Relatório de rating',
+  relatorio_agente_fiduciario: 'Relatório do agente fiduciário',
+  ata_assembleia: 'Ata de assembleia',
+  outro: 'Outro',
+};

@@ -457,3 +457,18 @@ arquivo sem cadastro" no Backoffice. O que muda é o caminho até resolver:
   - Linha sem nenhum código (ISIN de preenchimento, sem código) não casa sozinha. A tela avisa,
     e é preciso o código no arquivo.
   - A exportação do sistema anterior não é relida assim.
+
+## Ficha por tipo, documentos e organização da ficha (16/11/2026)
+
+Pedidos do usuário:
+
+- **A lista abre em "Todos".** A seção deixa de abrir filtrada em "com pendência", e o chip
+  "Todos" vem primeiro.
+- **A ficha do instrumento em abas:** Resumo, Características, Documentos, Identificadores e
+  Histórico, com a aba na URL e um resumo fixo no topo. Antes eram oito blocos corridos.
+- **Ficha por tipo (divergência com o sistema anterior):** a ficha de crédito antiga tinha
+  12 campos de texto livre e só dois registros, ambos só com o apelido. A nova parte dela e
+  amplia, com a proposta aprovada pelo usuário: emissão, remuneração, partes, garantias e
+  rating, mais os campos de cada tipo. O apelido continua sendo o nome do instrumento (regra
+  18). Os campos e o modelo estão no adendo do ADR 0005.
+- **Documentos do instrumento:** aba nova, no padrão dos documentos de pessoa.

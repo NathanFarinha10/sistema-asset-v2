@@ -84,3 +84,32 @@ Fica para depois: dividir um cadastro que nunca foi dois (escolher identificador
 - **KYC** é situação, data, validade, risco e PEP, na versão da pessoa. "Vencido" não se grava: sai da validade. Quem só é contato não pede KYC.
 - **Dado pessoal:** o CPF vai mascarado para quem não tem `editar_cadastro`, e baixar documento pede essa capacidade.
 - **Sem documento, sem papel, KYC pendente e KYC vencido** são pendências calculadas na lista; ainda não abrem item na fila.
+
+## Adendo de 16/11/2026: ficha por tipo e documentos do instrumento
+
+**Contexto.** O usuário pediu campos próprios para cada tipo de ativo (o CRI tem
+securitizadora, regime fiduciário, lastro e garantias que a debênture não tem) e uma aba de
+documentos. A ficha de crédito do sistema anterior tinha poucos campos e quase nada
+preenchido (pacote cadastro-mestre, `credito-monitor-types` e `fichas.json`).
+
+**Decisão** (escolhas do usuário):
+
+- **Ficha por tipo numa tabela só:** `instrument_profiles`, bitemporal, guarda `{ campo: valor }`
+  e a fonte de cada campo. O catálogo de campos de cada categoria mora no código
+  (`registration/instruments/utils/profileFields.ts`), que confere cada valor (tipo, lista,
+  CNPJ). Campo novo não muda o banco; campo fora do catálogo é recusado.
+- **Começa pela família de crédito:** CRI, CRA, debênture, CCB, CCI e nota comercial. Todos têm
+  uma base comum, com emissão, remuneração, partes, garantias e rating. Cada tipo acrescenta os
+  seus campos, como a securitizadora, a classe, o regime fiduciário e o lastro no CRI e no CRA.
+- **Documentos do instrumento:** `instrument_documents`, no mesmo padrão dos documentos de
+  pessoa e de fundo. O arquivo fica pelo hash (ADR 0007) e se retira com motivo, nunca se apaga.
+
+**Consequências.**
+
+- A ficha do instrumento ganha as abas Características e Documentos.
+- Ainda não leem a ficha por tipo:
+  - o motor de fluxo;
+  - o cronograma de eventos;
+  - o enquadramento.
+
+  Quando passarem a ler, a ficha é a fonte declarada desses campos.

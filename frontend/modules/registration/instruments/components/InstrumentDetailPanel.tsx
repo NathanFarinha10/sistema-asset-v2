@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
 import { DataTable } from '@/shared/components/ui/DataTable';
@@ -8,6 +8,7 @@ import { FactList, PanelSection } from '@/shared/components/ui/FactList';
 import { PendencyTags } from '@/shared/components/ui/PendencyTags';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
+import { Tabs } from '@/shared/components/ui/Tabs';
 import { DESKS } from '@/shared/config/navigation';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatCnpj, formatDate } from '@/shared/utils/format';
@@ -22,8 +23,12 @@ import {
   MOLD_LABELS,
   SOURCE_LABELS,
 } from '../types/instrument.types';
+import { PROFILE_CATEGORIES } from '../schemas/profile.schemas';
+import { RECORD_TABS, type RecordTab } from '../utils/catalogQuery';
 
+import { InstrumentDocumentsSection } from './InstrumentDocumentsSection';
 import { InstrumentFormModal } from './InstrumentFormModal';
+import { InstrumentProfileSection } from './InstrumentProfileSection';
 import {
   HistorySection,
   IdentifierEditor,
@@ -43,106 +48,173 @@ const loadDetail = (key: string) => {
 };
 const loadRecord = (key: string) => getInstrumentRecord(key.split('#')[0]);
 
+/** Os identificadores mais fortes primeiro: é por eles que a pessoa reconhece o papel. */
+const KIND_ORDER = ['isin', 'cetip', 'ticker', 'selic_vencimento', 'matricula', 'rotulo_fonte'];
+
+/** O topo da ficha: o que identifica o papel num relance, em qualquer aba. */
+function DetailSummary({ instrument }: { instrument: InstrumentDetail }) {
+  const main = [...instrument.identificadores].sort(
+    (a, b) => KIND_ORDER.indexOf(a.tipo) - KIND_ORDER.indexOf(b.tipo)
+  )[0];
+  const facts: [string, ReactNode][] = [
+    ['Categoria', label(CATEGORY_LABELS, instrument.categoria)],
+    ['Mesa', deskLabel(instrument.mesa)],
+    [
+      'Emissor',
+      instrument.emissor_cnpj ? (
+        <span className="tnum">{formatCnpj(instrument.emissor_cnpj)}</span>
+      ) : (
+        <span className="text-ink-mute">Sem emissor</span>
+      ),
+    ],
+    [
+      main ? label(IDENTIFIER_KIND_LABELS, main.tipo) : 'Identificador',
+      main ? (
+        <span className="tnum">{main.valor}</span>
+      ) : (
+        <span className="text-overdue">Nenhum</span>
+      ),
+    ],
+  ];
+  return (
+    <div className="flex flex-col gap-3">
+      <dl className="grid grid-cols-2 gap-3">
+        {facts.map(([term, value]) => (
+          <div key={term} className="flex flex-col gap-0.5 rounded-md bg-canvas-soft px-3 py-2">
+            <dt className="text-caption text-ink-mute">{term}</dt>
+            <dd className="text-body-md text-ink">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <PendencyTags labels={instrument.pendencias.map((issue) => label(ISSUE_LABELS, issue))} />
+    </div>
+  );
+}
+
+function ReadOnlyIdentifiers({ instrument }: { instrument: InstrumentDetail }) {
+  return (
+    <PanelSection title="Identificadores">
+      <DataTable
+        caption="Identificadores do instrumento"
+        rows={instrument.identificadores}
+        getRowKey={(row) => `${row.tipo}|${row.fonte}|${row.valor}`}
+        maxHeight={280}
+        emptyMessage="Nenhum identificador: a próxima carteira deste papel não casa sozinha."
+        columns={[
+          { key: 'tipo', header: 'Tipo', render: (row) => label(IDENTIFIER_KIND_LABELS, row.tipo) },
+          {
+            key: 'valor',
+            header: 'Valor',
+            render: (row) => <span className="tnum">{row.valor}</span>,
+          },
+          { key: 'fonte', header: 'Fonte', render: (row) => label(SOURCE_LABELS, row.fonte) },
+        ]}
+      />
+    </PanelSection>
+  );
+}
+
+/**
+ * A ficha em abas (pedido do usuário de 16/11/2026: a ficha corrida misturava tudo). O resumo
+ * diz quem é o papel e onde é usado; identificadores e uniões ficam juntos, porque são a
+ * identidade; a origem de cada campo e o histórico ficam por último.
+ */
 function DetailBody({
   instrument,
   record,
   canEdit,
+  tab,
   onChanged,
 }: {
   instrument: InstrumentDetail;
   record: InstrumentRecord | null;
   canEdit: boolean;
+  tab: RecordTab;
   onChanged: () => void;
 }) {
   const sources = Object.entries(instrument.fontes_dos_campos);
+  if (tab === 'caracteristicas' && PROFILE_CATEGORIES.includes(instrument.categoria)) {
+    return (
+      <InstrumentProfileSection
+        instrumentId={instrument.id}
+        instrumentName={instrument.nome}
+        canEdit={canEdit}
+      />
+    );
+  }
+  if (tab === 'documentos') {
+    return (
+      <InstrumentDocumentsSection
+        instrumentId={instrument.id}
+        instrumentName={instrument.nome}
+        canEdit={canEdit}
+      />
+    );
+  }
+  if (tab === 'identificadores') {
+    return (
+      <div className="flex flex-col gap-8">
+        {record ? (
+          <IdentifierEditor
+            instrumentId={instrument.id}
+            identifiers={record.identificadores}
+            canEdit={canEdit}
+            onChanged={onChanged}
+          />
+        ) : (
+          <ReadOnlyIdentifiers instrument={instrument} />
+        )}
+        <ProposalsSection instrument={instrument} canEdit={canEdit} onChanged={onChanged} />
+        {record ? <MergesSection merges={record.unioes} canEdit={canEdit} /> : null}
+      </div>
+    );
+  }
+  if (tab === 'historico') {
+    return (
+      <div className="flex flex-col gap-8">
+        <PanelSection title="De onde vem cada campo">
+          <FactList
+            items={sources.map(([field, source]) => [
+              label(FIELD_LABELS, field),
+              <span key={field}>
+                {label(SOURCE_LABELS, source.fonte)}
+                <span className="tnum text-ink-mute"> · {formatDate(source.em.slice(0, 10))}</span>
+              </span>,
+            ])}
+          />
+          <p className="text-caption text-ink-mute">
+            Conhecido pelo sistema desde{' '}
+            <span className="tnum">{formatDate(instrument.conhecido_desde.slice(0, 10))}</span>
+            {instrument.id_sistema_anterior ? (
+              <>
+                ; veio do sistema anterior (id{' '}
+                <span className="tnum">{instrument.id_sistema_anterior}</span>)
+              </>
+            ) : null}
+            .
+          </p>
+        </PanelSection>
+        {record ? <HistorySection history={record.historico} /> : null}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-8">
-      <PendencyTags labels={instrument.pendencias.map((issue) => label(ISSUE_LABELS, issue))} />
-
-      <PanelSection title="Quem é">
+      <PanelSection title="Cadastro">
         <FactList
           items={[
-            ['Categoria', label(CATEGORY_LABELS, instrument.categoria)],
             ['Molde', label(MOLD_LABELS, instrument.molde)],
-            ['Mesa', deskLabel(instrument.mesa)],
-            [
-              'Emissor (CNPJ)',
-              instrument.emissor_cnpj ? (
-                <span className="tnum">{formatCnpj(instrument.emissor_cnpj)}</span>
-              ) : null,
-            ],
-            ['Observações', instrument.observacoes],
             [
               'Vigente desde',
               <span key="v" className="tnum">
                 {formatDate(instrument.vigente_desde)}
               </span>,
             ],
-            [
-              'Conhecido desde',
-              <span key="c" className="tnum">
-                {formatDate(instrument.conhecido_desde.slice(0, 10))}
-              </span>,
-            ],
+            ['Observações', instrument.observacoes],
           ]}
         />
       </PanelSection>
-
-      {record ? (
-        <IdentifierEditor
-          instrumentId={instrument.id}
-          identifiers={record.identificadores}
-          canEdit={canEdit}
-          onChanged={onChanged}
-        />
-      ) : (
-        <PanelSection title="Identificadores">
-          <DataTable
-            caption="Identificadores do instrumento"
-            rows={instrument.identificadores}
-            getRowKey={(row) => `${row.tipo}|${row.fonte}|${row.valor}`}
-            maxHeight={280}
-            emptyMessage="Nenhum identificador: a próxima carteira deste papel não casa sozinha."
-            columns={[
-              {
-                key: 'tipo',
-                header: 'Tipo',
-                render: (row) => label(IDENTIFIER_KIND_LABELS, row.tipo),
-              },
-              {
-                key: 'valor',
-                header: 'Valor',
-                render: (row) => <span className="tnum">{row.valor}</span>,
-              },
-              { key: 'fonte', header: 'Fonte', render: (row) => label(SOURCE_LABELS, row.fonte) },
-            ]}
-          />
-        </PanelSection>
-      )}
-
-      <ProposalsSection instrument={instrument} canEdit={canEdit} onChanged={onChanged} />
-      {record ? <MergesSection merges={record.unioes} canEdit={canEdit} /> : null}
-
-      <PanelSection title="De onde vem cada campo">
-        <FactList
-          items={sources.map(([field, source]) => [
-            label(FIELD_LABELS, field),
-            <span key={field}>
-              {label(SOURCE_LABELS, source.fonte)}
-              <span className="tnum text-ink-mute"> · {formatDate(source.em.slice(0, 10))}</span>
-            </span>,
-          ])}
-        />
-        {instrument.id_sistema_anterior ? (
-          <p className="text-caption text-ink-mute">
-            Veio do sistema anterior (id{' '}
-            <span className="tnum">{instrument.id_sistema_anterior}</span>).
-          </p>
-        ) : null}
-      </PanelSection>
-
       {record ? <UsageSection usage={record.uso} /> : null}
-      {record ? <HistorySection history={record.historico} /> : null}
     </div>
   );
 }
@@ -154,6 +226,9 @@ export interface InstrumentDetailPanelProps {
   fallbackTitle?: string;
   /** Editar o cadastro (`editar_cadastro`). */
   canEdit: boolean;
+  /** A aba da ficha (`?ficha=`) e o endereço de cada aba. */
+  tab: RecordTab;
+  tabHref: (tab: RecordTab) => string;
   onClose: () => void;
   /** O cadastro mudou: a lista recarrega. */
   onChanged: () => void;
@@ -169,6 +244,8 @@ export function InstrumentDetailPanel({
   contextQuery,
   fallbackTitle,
   canEdit,
+  tab,
+  tabHref,
   onClose,
   onChanged,
 }: InstrumentDetailPanelProps) {
@@ -242,12 +319,33 @@ export function InstrumentDetailPanel({
           <ErrorState code={remote.code}>{remote.message}</ErrorState>
         ) : null}
         {instrument ? (
-          <DetailBody
-            instrument={instrument}
-            record={record?.status === 'ready' ? record.data : null}
-            canEdit={canEdit}
-            onChanged={changed}
-          />
+          <div className="flex flex-col gap-5">
+            <DetailSummary instrument={instrument} />
+            <Tabs
+              label="Ficha do instrumento"
+              activeId={
+                tab === 'caracteristicas' && !PROFILE_CATEGORIES.includes(instrument.categoria)
+                  ? 'resumo'
+                  : tab
+              }
+              // A aba sem conteúdo não aparece: só a família de crédito tem ficha própria.
+              items={RECORD_TABS.filter(
+                (item) =>
+                  item.id !== 'caracteristicas' || PROFILE_CATEGORIES.includes(instrument.categoria)
+              ).map((item) => ({
+                id: item.id,
+                label: item.label,
+                href: tabHref(item.id),
+              }))}
+            />
+            <DetailBody
+              instrument={instrument}
+              record={record?.status === 'ready' ? record.data : null}
+              canEdit={canEdit}
+              tab={tab}
+              onChanged={changed}
+            />
+          </div>
         ) : null}
       </SidePanel>
       {dialog === 'editar' && instrument ? (

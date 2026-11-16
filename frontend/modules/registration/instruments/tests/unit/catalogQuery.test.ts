@@ -6,14 +6,25 @@ const NO_CONTEXT = { referenceDate: null, knownAt: null, desk: null };
 const ID = '8dc8f5fc-aefb-4dd9-8d95-7aa7e35f0fa4';
 
 describe('estado da lista na URL', () => {
-  it('abre filtrada em "com pendência", na página 1', () => {
+  it('abre em "todos", na página 1', () => {
     expect(parseCatalogState(new URLSearchParams())).toEqual({
       search: '',
       category: null,
-      issue: 'com_pendencia',
+      issue: 'todos',
       page: 1,
       openId: null,
+      tab: 'resumo',
     });
+  });
+
+  it('a aba da ficha vai na URL; trocar de instrumento volta para o resumo', () => {
+    const onTab = withCatalogState(new URLSearchParams(`instrumento=${ID}`), {
+      tab: 'historico',
+    });
+    expect(parseCatalogState(onTab).tab).toBe('historico');
+    expect(parseCatalogState(new URLSearchParams('ficha=x')).tab).toBe('resumo');
+    const other = withCatalogState(onTab, { openId: null });
+    expect(other.get('ficha')).toBeNull();
   });
 
   it('lê os valores válidos e ignora os inválidos', () => {
@@ -26,6 +37,7 @@ describe('estado da lista na URL', () => {
       issue: 'todos',
       page: 1,
       openId: ID,
+      tab: 'resumo',
     });
     expect(parseCatalogState(new URLSearchParams('instrumento=abc')).openId).toBeNull();
   });
@@ -39,8 +51,8 @@ describe('estado da lista na URL', () => {
   });
 
   it('o padrão não vai para a URL', () => {
-    const next = withCatalogState(new URLSearchParams('pendencia=todos'), {
-      issue: 'com_pendencia',
+    const next = withCatalogState(new URLSearchParams('pendencia=com_pendencia'), {
+      issue: 'todos',
     });
     expect(next.toString()).toBe('');
   });
@@ -67,8 +79,8 @@ describe('query da API', () => {
       pagina: '1',
       por_pagina: '100',
     });
-    expect(toApiQuery(parseCatalogState(new URLSearchParams()), NO_CONTEXT).get('pendencia')).toBe(
-      'com_pendencia'
-    );
+    expect(
+      toApiQuery(parseCatalogState(new URLSearchParams()), NO_CONTEXT).get('pendencia')
+    ).toBeNull();
   });
 });

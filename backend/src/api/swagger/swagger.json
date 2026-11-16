@@ -2161,6 +2161,307 @@
         }
       }
     },
+    "/registration/instruments/{id}/profile": {
+      "get": {
+        "summary": "Ficha por tipo do instrumento",
+        "description": "O catálogo de campos da categoria (grupos e campos, com tipo e opções) e os valores que valem agora, com a fonte de cada campo. Começa pela família de crédito (CRI, CRA, debênture, CCB, CCI e nota comercial); outra categoria responde `tem_ficha: false`.",
+        "tags": ["Cadastro › Instrumentos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do instrumento."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ficha"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "404": {
+            "description": "Instrumento não encontrado (code: INSTRUMENT_NOT_FOUND)"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Edita a ficha por tipo",
+        "description": "Merge parcial: só os campos enviados mudam; `null` ou texto vazio limpa. Cada campo é conferido contra o catálogo da categoria. A mudança vale a partir de `vigente_desde` (em branco, agora); a versão anterior fica no histórico.\n\n**Campos obrigatórios:** `campos` (objeto com ao menos um campo).\n\n**Campos opcionais:** `vigente_desde` (AAAA-MM-DD).",
+        "tags": ["Cadastro › Instrumentos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do instrumento."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["campos"],
+                "properties": {
+                  "campos": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "vigente_desde": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Campos alterados"
+          },
+          "400": {
+            "description": "Campo inválido (CAMPO_DA_FICHA_INVALIDO), nada mudou (SEM_MUDANCA) ou vigência futura (VIGENCIA_FUTURA)"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Papel sem a capacidade editar_cadastro (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "Instrumento não encontrado (code: INSTRUMENT_NOT_FOUND)"
+          },
+          "409": {
+            "description": "Categoria sem ficha própria (FICHA_SEM_CATALOGO)"
+          }
+        }
+      }
+    },
+    "/registration/instruments/{id}/documents": {
+      "get": {
+        "summary": "Documentos do instrumento",
+        "description": "Os documentos, inclusive os retirados (com quem retirou e por quê).",
+        "tags": ["Cadastro › Instrumentos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do instrumento."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Documentos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      },
+      "post": {
+        "summary": "Anexa um documento ao instrumento",
+        "description": "O arquivo (PDF, imagem, Word ou Excel, até 20 MB) fica no armazenamento de objetos pelo hash.\n\n**Campos obrigatórios:** `arquivo`, `tipo`, `titulo`, `data_ref`.\n\n**Campos opcionais:** `validade`.",
+        "tags": ["Cadastro › Instrumentos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do instrumento."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["arquivo", "tipo", "titulo", "data_ref"],
+                "properties": {
+                  "arquivo": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "tipo": {
+                    "type": "string",
+                    "enum": [
+                      "termo_securitizacao",
+                      "escritura_emissao",
+                      "escritura_cci",
+                      "contrato_cessao",
+                      "contrato_garantia",
+                      "laudo_avaliacao",
+                      "relatorio_rating",
+                      "relatorio_agente_fiduciario",
+                      "ata_assembleia",
+                      "outro"
+                    ]
+                  },
+                  "titulo": {
+                    "type": "string"
+                  },
+                  "data_ref": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "validade": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Documento anexado"
+          },
+          "400": {
+            "description": "Sem arquivo (DOCUMENTO_VAZIO), formato não aceito (FORMATO_NAO_ACEITO) ou validade anterior à data (VALIDADE_INVALIDA)"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Papel sem a capacidade editar_cadastro (SEM_PERMISSAO)"
+          }
+        }
+      }
+    },
+    "/registration/instruments/documents/{id}/file": {
+      "get": {
+        "summary": "Baixa o arquivo de um documento do instrumento",
+        "tags": ["Cadastro › Instrumentos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do documento."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "O arquivo"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "404": {
+            "description": "Documento não encontrado ou retirado (DOCUMENTO_NAO_ENCONTRADO)"
+          }
+        }
+      }
+    },
+    "/registration/instruments/documents/{id}/withdraw": {
+      "post": {
+        "summary": "Retira um documento do instrumento",
+        "description": "Retirar não apaga: o documento continua listado, com quem retirou e o motivo.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Instrumentos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do documento."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "motivo": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Retirado"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Papel sem a capacidade editar_cadastro (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "Documento não encontrado (DOCUMENTO_NAO_ENCONTRADO)"
+          },
+          "409": {
+            "description": "O documento já foi retirado (DOCUMENTO_RETIRADO)"
+          }
+        }
+      }
+    },
     "/registration/instruments/union-proposals": {
       "get": {
         "summary": "Lista as propostas de união de instrumentos",

@@ -132,7 +132,15 @@ A bancada do dado mestre. Quatro páginas de lista, cada registro com a mesma fi
 - **União e separação:** juntar dois cadastros do mesmo papel ou separar um cadastro que juntou dois.
 - **Onde é usado:** quantas posições e operações apontam para o registro.
 
-Abre em **Instrumentos**, filtrado em "com pendência" (sem identificador, conflito de fonte, sem categoria).
+Abre em **Instrumentos**, com **todos** os registros (pedido do usuário de 16/11/2026). Os filtros de pendência (sem identificador, conflito de fonte, sem categoria) ficam ao lado, para o analista usar depois.
+
+A ficha do instrumento abre num painel com um resumo fixo no topo (categoria, mesa, emissor e o identificador principal) e abas na URL (`?ficha=`):
+
+- **Resumo:** o cadastro e onde é usado.
+- **Características:** a ficha por tipo, com os campos próprios da categoria (CRI, CRA, debênture, CCB, CCI e nota comercial). Só aparece para quem tem ficha.
+- **Documentos:** termo de securitização, escrituras, contratos, laudos e rating. O documento se retira, nunca se apaga.
+- **Identificadores:** os identificadores, as propostas de união e as uniões.
+- **Histórico:** de onde vem cada campo e as versões.
 
 | Página                        | Rota                       | Pergunta                                                   | Conteúdo principal                                                                                                                                                                                                                                                              | Ações                                                      |
 | ----------------------------- | -------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |

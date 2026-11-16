@@ -1,4 +1,4 @@
-import { apiFetch } from '@/shared/lib/api';
+import { apiFetch, apiFetchBlob } from '@/shared/lib/api';
 
 import {
   instrumentDetailResponseSchema,
@@ -9,6 +9,12 @@ import {
   type InstrumentRecord,
 } from '../schemas/instrument.schemas';
 import { lineDraftResponseSchema, type LineDraft } from '../schemas/lineDraft.schemas';
+import {
+  documentsResponseSchema,
+  profileResponseSchema,
+  type InstrumentDocument,
+  type InstrumentProfile,
+} from '../schemas/profile.schemas';
 
 /** A lista do cadastro de instrumentos, com filtros, pendências e paginação. */
 export async function listInstruments(query: URLSearchParams): Promise<InstrumentListResponse> {
@@ -122,6 +128,67 @@ export async function searchInstruments(
     label: row.nome,
     detail: row.identificadores[0]?.valor ?? null,
   }));
+}
+
+/* --------------------------------- ficha por tipo e documentos --------------------------------- */
+
+export async function getInstrumentProfile(id: string): Promise<InstrumentProfile> {
+  const body = await apiFetch<unknown>(`${BASE}/${id}/profile`, {
+    fallbackError: 'Não foi possível carregar a ficha.',
+  });
+  return profileResponseSchema.parse(body).ficha;
+}
+
+/** Edita só o que mudou na ficha; `null` limpa o campo. */
+export async function updateInstrumentProfile(
+  id: string,
+  campos: Record<string, unknown>,
+  vigenteDesde: string | null
+): Promise<void> {
+  await apiFetch<unknown>(`${BASE}/${id}/profile`, {
+    method: 'PATCH',
+    body: JSON.stringify({ campos, vigente_desde: vigenteDesde }),
+    fallbackError: 'Não foi possível salvar a ficha.',
+  });
+}
+
+export async function listInstrumentDocuments(id: string): Promise<InstrumentDocument[]> {
+  const body = await apiFetch<unknown>(`${BASE}/${id}/documents`, {
+    fallbackError: 'Não foi possível carregar os documentos.',
+  });
+  return documentsResponseSchema.parse(body).documentos;
+}
+
+export async function addInstrumentDocument(
+  id: string,
+  input: { tipo: string; titulo: string; data_ref: string; validade: string },
+  file: File
+): Promise<void> {
+  const data = new FormData();
+  data.set('tipo', input.tipo);
+  data.set('titulo', input.titulo);
+  data.set('data_ref', input.data_ref);
+  if (input.validade) data.set('validade', input.validade);
+  data.set('arquivo', file);
+  await apiFetch<unknown>(`${BASE}/${id}/documents`, {
+    method: 'POST',
+    body: data,
+    fallbackError: 'Não foi possível guardar o documento.',
+  });
+}
+
+export function downloadInstrumentDocument(documentId: string): Promise<Blob> {
+  return apiFetchBlob(`${BASE}/documents/${documentId}/file`, {
+    fallbackError: 'Não foi possível baixar o arquivo.',
+  });
+}
+
+export async function withdrawInstrumentDocument(documentId: string, motivo: string) {
+  await post(
+    `/documents/${documentId}/withdraw`,
+    { motivo },
+    'Não foi possível retirar o documento.'
+  );
 }
 
 /** Encerra um cadastro criado à mão que ninguém usa; o histórico fica. */

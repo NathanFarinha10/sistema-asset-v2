@@ -1,6 +1,20 @@
 import { Router } from 'express';
 
-import { authenticate, requireCapability, validateRequest } from '../../../api/middlewares';
+import {
+  authenticate,
+  requireCapability,
+  uploadSingleFile,
+  validateRequest,
+} from '../../../api/middlewares';
+
+import {
+  getDocumentFile,
+  getProfile,
+  listDocuments,
+  postDocument,
+  updateProfile,
+  withdrawDocument,
+} from './controllers/instrumentProfileController';
 
 import {
   getInstrument,
@@ -21,7 +35,9 @@ import {
 } from './controllers/instrumentWriteController';
 import {
   createInstrumentBodySchema,
+  documentIdParamsSchema,
   identifierBodySchema,
+  instrumentDocumentBodySchema,
   identifierParamsSchema,
   idParamsSchema,
   instrumentDetailQuerySchema,
@@ -33,7 +49,10 @@ import {
   proposalDecisionBodySchema,
   reasonBodySchema,
   updateInstrumentBodySchema,
+  updateProfileBodySchema,
+  withdrawDocumentBodySchema,
 } from './schemas/instrumentSchemas';
+import { ALLOWED_FILE_EXTENSIONS, MAX_FILE_BYTES } from './services/instrumentProfileService';
 
 /**
  * Cadastro › Instrumentos. Todos os perfis leem o cadastro (arquitetura de páginas › quem vê o
@@ -43,6 +62,11 @@ import {
 export const instrumentRouter = Router();
 
 const canEdit = [authenticate, requireCapability('editar_cadastro')] as const;
+const upload = uploadSingleFile('arquivo', {
+  maxBytes: MAX_FILE_BYTES,
+  extensions: ALLOWED_FILE_EXTENSIONS,
+  optional: true,
+});
 
 instrumentRouter.get(
   '/',
@@ -57,7 +81,20 @@ instrumentRouter.post(
   createInstrument,
 );
 
-// Antes de `/:id`, para "draft", "union-proposals" e "merges" não serem lidos como id.
+// Antes de `/:id`, para "draft", "documents", "union-proposals" e "merges" não serem lidos
+// como id. Ler o cadastro (e baixar o documento) é de todos; escrever pede `editar_cadastro`.
+instrumentRouter.get(
+  '/documents/:id/file',
+  authenticate,
+  validateRequest({ params: documentIdParamsSchema }),
+  getDocumentFile,
+);
+instrumentRouter.post(
+  '/documents/:id/withdraw',
+  ...canEdit,
+  validateRequest({ params: documentIdParamsSchema, body: withdrawDocumentBodySchema }),
+  withdrawDocument,
+);
 instrumentRouter.get(
   '/draft',
   authenticate,
@@ -100,6 +137,31 @@ instrumentRouter.get(
   authenticate,
   validateRequest({ params: instrumentIdParamsSchema }),
   getRecord,
+);
+instrumentRouter.get(
+  '/:id/profile',
+  authenticate,
+  validateRequest({ params: instrumentIdParamsSchema }),
+  getProfile,
+);
+instrumentRouter.patch(
+  '/:id/profile',
+  ...canEdit,
+  validateRequest({ params: instrumentIdParamsSchema, body: updateProfileBodySchema }),
+  updateProfile,
+);
+instrumentRouter.get(
+  '/:id/documents',
+  authenticate,
+  validateRequest({ params: instrumentIdParamsSchema }),
+  listDocuments,
+);
+instrumentRouter.post(
+  '/:id/documents',
+  ...canEdit,
+  upload,
+  validateRequest({ params: instrumentIdParamsSchema, body: instrumentDocumentBodySchema }),
+  postDocument,
 );
 instrumentRouter.post(
   '/:id/identifiers',

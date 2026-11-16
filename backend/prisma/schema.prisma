@@ -163,8 +163,58 @@ model Instrument {
   liquidityProfiles InstrumentLiquidityProfile[]
   assetEvents       AssetEvent[]
   manualPrices      ManualPrice[]
+  profiles          InstrumentProfile[]
+  documents         InstrumentDocument[]
 
   @@map("instruments")
+}
+
+/// A ficha por tipo do instrumento (pedido do usuário de 16/11/2026): os campos próprios de
+/// cada categoria (CRI, CRA, debênture…), definidos e validados no código
+/// (`registration/instruments/utils/profileFields.ts`). Campo novo não muda o banco.
+/// Bitemporal (ADR 0004): corrigir fecha o conhecimento da linha antiga.
+model InstrumentProfile {
+  id           String     @id @default(uuid())
+  instrumentId String     @map("instrument_id")
+  instrument   Instrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+  /// A categoria cujo catálogo de campos valeu na gravação.
+  category     String
+  /// Os campos preenchidos: `{ campo: valor }`. Ausente = não informado.
+  fields       Json
+  /// Fonte de cada campo: `{ campo: { fonte, autor, em } }` (regra de dado 3).
+  fieldSources Json       @map("field_sources")
+  validFrom    DateTime   @map("valid_from")
+  validTo      DateTime?  @map("valid_to")
+  knownFrom    DateTime   @map("known_from")
+  knownTo      DateTime?  @map("known_to")
+  recordedBy   String?    @map("recorded_by")
+
+  @@index([instrumentId, knownTo, validFrom])
+  @@map("instrument_profiles")
+}
+
+/// Documentos do instrumento (termo de securitização, escritura, rating…). O arquivo fica no
+/// armazenamento de objetos pelo hash (ADR 0007); retirar não apaga (regra de dado 5).
+model InstrumentDocument {
+  id             String     @id @default(uuid())
+  instrumentId   String     @map("instrument_id")
+  instrument     Instrument @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+  type           String
+  title          String
+  refDate        DateTime   @map("ref_date") @db.Date
+  validTo        DateTime?  @map("valid_to") @db.Date
+  fileName       String     @map("file_name")
+  fileSha256     String     @map("file_sha256") @db.Char(64)
+  fileSize       Int        @map("file_size")
+  fileType       String     @map("file_type")
+  createdBy      String?    @map("created_by")
+  createdAt      DateTime   @default(now()) @map("created_at")
+  withdrawnAt    DateTime?  @map("withdrawn_at")
+  withdrawnBy    String?    @map("withdrawn_by")
+  withdrawReason String?    @map("withdraw_reason")
+
+  @@index([instrumentId])
+  @@map("instrument_documents")
 }
 
 /// O que o instrumento é, em cada vigência e como se sabia em cada momento.
