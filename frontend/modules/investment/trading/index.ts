@@ -6,3 +6,4 @@ export { CommitteeWorkspace, NewMinuteButton } from './components/CommitteeWorks
 export { MinutePage } from './components/MinutePage';
 export { SimulatorWorkspace } from './components/SimulatorWorkspace';
 export { OpenOperationsCard } from './components/OpenOperationsCard';
+export { PipelineSnapshot } from './components/PipelineSnapshot';

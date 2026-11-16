@@ -10932,6 +10932,29 @@
         }
       }
     },
+    "/investment/closing/upcoming": {
+      "get": {
+        "summary": "Eventos próximos de fundos e de ativos",
+        "description": "Entre `data` (padrão: hoje) e `dias` depois (padrão 30, até 180). Fundos: as ocorrências pendentes da agenda do fundo (Atividades › Agenda). Ativos: os vencimentos das carteiras mais recentes de cada classe (um por ativo e data, com os fundos que o têm) e os pagamentos por vir dos eventos de ativos aprovados. Só leitura.",
+        "tags": ["Dashboard Geral"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "dias",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 180 }
+          }
+        ],
+        "responses": { "200": { "description": "`eventos`: `fundos` e `ativos`, por data" } }
+      }
+    },
     "/investment/closing/day": {
       "get": {
         "summary": "Dia da operação",

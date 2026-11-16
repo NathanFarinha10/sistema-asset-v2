@@ -29,6 +29,22 @@ export async function getSummary(): Promise<QueueSummary[]> {
   return summaryResponseSchema.parse(body).filas;
 }
 
+export interface TeamBoardData {
+  areas: QueueSummary[];
+  items: ItemListResponse;
+  /** Quando a carga terminou (ms desde 1970), para o "Atualizado às". */
+  loadedAt: number;
+}
+
+/** O que o painel da equipe lê: o resumo por área e todos os itens abertos (o máximo da API). */
+export async function getTeamBoardData(): Promise<TeamBoardData> {
+  const [areas, items] = await Promise.all([
+    getSummary(),
+    listItems(new URLSearchParams({ visao: 'abertos' })),
+  ]);
+  return { areas, items, loadedAt: Date.now() };
+}
+
 export async function getItem(id: string): Promise<QueueItemDetail> {
   const body = await apiFetch<unknown>(`${BASE}/items/${id}`, {
     fallbackError: 'Não foi possível carregar o item.',

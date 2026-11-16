@@ -18,7 +18,8 @@ export default async function Page() {
   const { role } = await getHubContext();
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={page.label} question={page.question} />
+      {/* Sem a pergunta da página (pedido de 16/11/2026). */}
+      <PageHeader title={page.label} />
       <Suspense fallback={<LoadingSkeleton variant="figures" />}>
         <MarketOverview canCollect={canDo(role, 'coletar_mercado')} />
       </Suspense>

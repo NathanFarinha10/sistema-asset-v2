@@ -1,4 +1,7 @@
+import { addDays } from '@shared/domain/liquidity/cashProjection';
+
 import * as repository from '../repositories/closingRepository';
+import { groupMaturities } from '../utils/upcoming';
 import { buildClosing, type DayPosition } from '../utils/closing';
 import { controlsSummary, controlState, sortFundControls } from '../utils/controls';
 
@@ -7,6 +10,27 @@ import { controlsSummary, controlState, sortFundControls } from '../utils/contro
  * a cota oficial contra a gerencial e as liquidações do dia.
  */
 export const closingService = {
+  /** Os eventos agendados dos fundos e dos ativos entre a data e `days` dias depois. */
+  async upcoming(date: string, days: number) {
+    const to = addDays(date, days);
+    const [agenda, lines, payments] = await Promise.all([
+      repository.fundAgenda(to),
+      repository.maturities(date, date, to),
+      repository.assetEventPayments(date, to),
+    ]);
+    const maturities = groupMaturities(lines);
+    const fundIds = [...new Set([...agenda.map((a) => a.fundId), ...lines.map((l) => l.fundId)])];
+    const classIds = agenda.flatMap((a) => (a.classId ? [a.classId] : []));
+    const [labels, instruments] = await Promise.all([
+      repository.names(fundIds, classIds),
+      repository.instrumentNames([
+        ...maturities.flatMap((m) => (m.instrumentId ? [m.instrumentId] : [])),
+        ...payments.map((p) => p.instrumentId),
+      ]),
+    ]);
+    return { to, agenda, maturities, payments, labels, instruments };
+  },
+
   async day(date: string) {
     const [seen, ofDay, lastSystemDate, books, settlements] = await Promise.all([
       repository.knownClasses(date),

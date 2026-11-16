@@ -150,7 +150,6 @@ export function MarketOverview({ canCollect }: { canCollect: boolean }) {
     return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
   const m = remote.data;
   const byCode = new Map(m.series.map((s) => [s.codigo, s]));
-  const stale = m.series.filter((s) => s.atrasada);
 
   return (
     <section className="flex flex-col gap-6" aria-label="Mercado">
@@ -178,12 +177,6 @@ export function MarketOverview({ canCollect }: { canCollect: boolean }) {
       {collecting.error ? (
         <p role="alert" className="text-body-md text-destructive">
           {collecting.error}
-        </p>
-      ) : null}
-      {stale.length > 0 ? (
-        <p className="text-body-md text-overdue">
-          Atrasada(s) em {formatDate(m.data)}: {stale.map((s) => s.nome).join(', ')}. A coleta roda
-          pelo botão ou pelo script; colete de novo.
         </p>
       ) : null}
 

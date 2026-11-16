@@ -3,10 +3,11 @@ import type { RequestHandler } from 'express';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
 import { metric } from '@shared/domain/metrics';
 
-import type { DayQuery } from '../schemas/closingSchemas';
+import type { DayQuery, UpcomingQuery } from '../schemas/closingSchemas';
 import { closingService } from '../services/closingService';
 import { CLOSING_STATUS_LABELS, CLOSING_VERSION } from '../utils/closing';
 import { CONTROL_LABELS, CONTROL_STATUS_LABELS } from '../utils/controls';
+import { AGENDA_CATEGORY_LABELS, ASSET_EVENT_LABELS } from '../utils/upcoming';
 
 const METRICS = ['fechamento_do_dia', 'cota_oficial_vs_gerencial'];
 
@@ -96,6 +97,61 @@ export const getDay: RequestHandler = async (req, res, next) => {
           const m = metric(id);
           return { id: m.id, nome: m.name, definicao: m.definition, selo: m.seal };
         }),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** Dashboard Geral › Operações: os eventos agendados dos fundos e dos ativos. */
+export const getUpcoming: RequestHandler = async (req, res, next) => {
+  try {
+    const query = req.query as unknown as UpcomingQuery;
+    const date = query.data ?? dayInSaoPaulo(new Date());
+    const u = await closingService.upcoming(date, query.dias);
+    const fundName = (id: string) => u.labels.funds.get(id) ?? id;
+    res.json({
+      eventos: {
+        de: date,
+        ate: u.to,
+        fundos: u.agenda.map((a) => ({
+          id: a.id,
+          data: a.date,
+          atrasado: a.date < date,
+          titulo: a.title,
+          categoria: a.category,
+          categoria_nome: AGENDA_CATEGORY_LABELS[a.category] ?? a.category,
+          fundo_id: a.fundId,
+          fundo: fundName(a.fundId),
+          classe: a.classId ? (u.labels.classes.get(a.classId) ?? null) : null,
+        })),
+        ativos: [
+          ...u.maturities.map((m) => ({
+            chave: `vencimento:${m.key}`,
+            data: m.date,
+            tipo: 'vencimento',
+            tipo_nome: 'Vencimento',
+            instrumento_id: m.instrumentId,
+            ativo: m.instrumentId
+              ? (u.instruments.get(m.instrumentId) ?? m.description)
+              : m.description,
+            fundos: m.fundIds.map(fundName),
+            valor_na_carteira: Math.round(m.value * 100) / 100,
+            valor_por_unidade: null,
+          })),
+          ...u.payments.map((p) => ({
+            chave: `pagamento:${p.id}`,
+            data: p.date,
+            tipo: p.kind,
+            tipo_nome: ASSET_EVENT_LABELS[p.kind] ?? p.kind,
+            instrumento_id: p.instrumentId,
+            ativo: u.instruments.get(p.instrumentId) ?? p.instrumentId,
+            fundos: [],
+            valor_na_carteira: null,
+            valor_por_unidade: p.perUnit,
+          })),
+        ].sort((a, b) => a.data.localeCompare(b.data)),
       },
     });
   } catch (error) {

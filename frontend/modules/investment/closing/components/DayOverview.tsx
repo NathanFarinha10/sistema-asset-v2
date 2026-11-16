@@ -14,8 +14,7 @@ import { useRemote } from '@/shared/lib/useRemote';
 import { formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
 
 import { getDay } from '../services/closing.service';
-
-import { ControlsCard } from './ControlsCard';
+import { complianceLabel, complianceOf, type ComplianceState } from '../utils/compliance';
 
 const load = (key: string) => getDay(key || null);
 
@@ -24,13 +23,33 @@ const SOURCE_LABELS: Record<string, string> = {
   memoria_de_calculo: 'Memória de cálculo',
 };
 
-const SEAL_LABELS: Record<string, string> = {
-  oficial: 'Confere com o administrador',
-  quebra: 'Quebra',
-  estimado: 'Estimada',
-  gerencial: 'Gerencial (sem cota oficial)',
-  incompleta: 'Incompleta (falta preço)',
+const COMPLIANCE_TONES: Record<ComplianceState['kind'], string> = {
+  enquadrado: 'bg-success-subdued text-success',
+  rompido: 'bg-overdue-subdued text-overdue',
+  nao_avaliado: 'border border-hairline text-ink-mute',
 };
+
+/** O enquadramento do fundo pela última avaliação, com a data da carteira lida. */
+function ComplianceBadge({ state }: { state: ComplianceState }) {
+  const tone =
+    state.kind === 'rompido' && state.blocking === 0
+      ? 'border border-overdue/40 text-overdue'
+      : COMPLIANCE_TONES[state.kind];
+  return (
+    <span className="flex flex-col items-start gap-0.5">
+      <span
+        className={`inline-flex rounded-full px-2 py-0.5 text-caption whitespace-nowrap ${tone}`}
+      >
+        {complianceLabel(state)}
+      </span>
+      {state.kind !== 'nao_avaliado' && state.baseDate ? (
+        <span className="tnum text-caption text-ink-mute">
+          carteira de {formatDate(state.baseDate)}
+        </span>
+      ) : null}
+    </span>
+  );
+}
 
 const time = (iso: string | null) =>
   iso
@@ -56,6 +75,8 @@ export function DayOverview() {
   if (remote.status === 'error')
     return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
   const d = remote.data;
+
+  const compliance = (fundId: string) => complianceOf(d.controles, fundId);
 
   const goTo = (date: string) => {
     const next = new URLSearchParams(params.toString());
@@ -100,11 +121,6 @@ export function DayOverview() {
             value: formatNumber(d.por_situacao.a_validar),
             context: 'livro sem cota gerencial que confere',
           },
-          {
-            label: 'PL recebido',
-            value: formatCurrency(d.pl_recebido),
-            context: 'só o que chegou na data',
-          },
         ]}
       />
 
@@ -118,6 +134,7 @@ export function DayOverview() {
             <tr className="border-b border-hairline text-left text-caption text-ink-mute">
               <th className="py-1 font-normal">Fundo e classe</th>
               <th className="py-1 font-normal">Situação</th>
+              <th className="py-1 font-normal">Enquadramento</th>
               <th className="py-1 font-normal">Arquivo</th>
               <th className="py-1 text-right font-normal">PL</th>
             </tr>
@@ -145,6 +162,9 @@ export function DayOverview() {
                     </span>
                   ) : null}
                 </td>
+                <td className="py-1">
+                  <ComplianceBadge state={compliance(c.fundo_id)} />
+                </td>
                 <td className="py-1 text-caption text-ink-secondary">
                   {c.fonte ? (
                     <>
@@ -167,39 +187,7 @@ export function DayOverview() {
         </table>
       </Card>
 
-      {d.controles ? <ControlsCard controls={d.controles} /> : null}
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card
-          title="Cota oficial contra gerencial"
-          description="Só as classes com livro aberto. Tolerância de 1 pb."
-        >
-          {d.livros.length === 0 ? (
-            <p className="text-body-md text-ink-mute">Nenhum livro aberto.</p>
-          ) : (
-            <ul className="flex flex-col gap-3 text-body-md">
-              {d.livros.map((b) => (
-                <li key={b.classe_id} className="flex flex-col gap-1">
-                  <span>{b.fundo_nome}</span>
-                  {b.cota_gerencial === null ? (
-                    <span className="text-caption text-overdue">
-                      Cota gerencial não calculada para {formatDate(d.data)}.
-                    </span>
-                  ) : (
-                    <span className="tnum text-caption text-ink-secondary">
-                      oficial {b.cota_oficial === null ? '—' : formatNumber(b.cota_oficial, 8)} ·
-                      gerencial {formatNumber(b.cota_gerencial, 8)}
-                      {b.diferenca_pb !== null
-                        ? ` · ${formatNumber(b.diferenca_pb, 2)} pb`
-                        : ''} · {SEAL_LABELS[b.selo ?? ''] ?? b.selo}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-
+      <div>
         <Card
           title="Liquidações do dia"
           description="Boletas do livro com liquidação na data. Eventos e resgates entram quando houver passivo e eventos."

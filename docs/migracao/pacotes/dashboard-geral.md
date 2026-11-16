@@ -531,3 +531,31 @@ Pedidos do usuário de 16/11/2026:
   de hoje, mesmo com carteiras atrasadas. Cada classe entra com a carteira mais recente até o
   dia, e a página mostra a data da última carteira. Antes, a Asset parava na última carteira do
   sistema e Operações oferecia um link para o dia dela.
+
+### Operações, Mercado e barra lateral (16/11/2026)
+
+- **Barra lateral:** o topo traz o logotipo Highpar (`public/brand/highpar-logo.png`, branco).
+  Recolhida, a barra continua com o "H".
+- **Mercado:** saem o aviso de série atrasada e a pergunta da página.
+- **Operações, o que saiu:**
+  - o quadro "PL recebido";
+  - o cartão "Controles do dia" (componente removido);
+  - o cartão "Cota oficial contra gerencial".
+- **Operações, enquadramento:** "Carteiras do dia" ganha a coluna "Enquadramento". Ela mostra o
+  resultado da última avaliação do fundo, sobre a carteira mais recente, com a data lida:
+  - "Enquadrado";
+  - "Com alerta" (só rompimento de alerta);
+  - "Desenquadrado" (rompimento bloqueante);
+  - "Não avaliado".
+- **Operações, eventos próximos:** dois quadros novos, lidos de `/investment/closing/upcoming`,
+  com horizonte de 7, 30 ou 90 dias:
+  - "Eventos Próximos Fundos": as ocorrências pendentes da agenda do fundo, inclusive as
+    vencidas, como "Atrasado";
+  - "Eventos Próximos Ativos": os vencimentos das carteiras mais recentes e os pagamentos por
+    vir dos eventos de ativos aprovados.
+- **Operações, equipe:** filas e esteira viram um painel que se atualiza a cada minuto, no
+  lugar dos dois cartões de lista:
+  - totais da equipe;
+  - barra por área (na fila, com alguém e atrasados);
+  - carga por pessoa por faixa de prazo;
+  - esteira em colunas por etapa.

@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import { PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -46,14 +47,20 @@ export function Sidebar({
       )}
     >
       <div className={cn('flex items-center gap-2 px-2 pb-5', collapsed && 'justify-center px-0')}>
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-gold text-heading-md font-semibold text-brand-dark">
-          H
-        </span>
-        {collapsed ? null : (
-          <span className="flex flex-col leading-tight">
-            <span className="text-body-md font-semibold tracking-[0.2em]">HIGHPAR</span>
-            <span className="text-caption text-sidebar-ink-mute">Investimentos</span>
+        {collapsed ? (
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-gold text-heading-md font-semibold text-brand-dark">
+            H
           </span>
+        ) : (
+          // O logotipo da marca, em branco sobre a casca escura (pedido de 16/11/2026).
+          <Image
+            src="/brand/highpar-logo.png"
+            alt="Highpar"
+            width={917}
+            height={149}
+            priority
+            className="h-6 w-auto"
+          />
         )}
       </div>
 

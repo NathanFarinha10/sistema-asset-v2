@@ -240,3 +240,84 @@ export async function settlements(date: string) {
       .reduce((s, l) => s + Number(l.amount.toString()), 0),
   }));
 }
+
+/* ------------------------------------ eventos próximos ------------------------------------ */
+
+/**
+ * Os eventos agendados dos fundos até `to`: as ocorrências pendentes da agenda do fundo
+ * (assembleia, auditoria, obrigação regulatória…), lidas da tabela de Atividades › Agenda. A
+ * pendente que já venceu entra também: ela continua por fazer.
+ */
+export async function fundAgenda(to: string) {
+  const rows = await prisma.obligationOccurrence.findMany({
+    where: { status: 'pendente', dueDate: { lte: day(to) } },
+    orderBy: { dueDate: 'asc' },
+    select: {
+      id: true,
+      dueDate: true,
+      series: { select: { title: true, category: true, fundId: true, classId: true } },
+    },
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    date: iso(r.dueDate),
+    title: r.series.title,
+    category: r.series.category,
+    fundId: r.series.fundId,
+    classId: r.series.classId,
+  }));
+}
+
+/**
+ * Os vencimentos de ativos no intervalo: as linhas próprias da carteira mais recente de cada
+ * classe até `upTo` cujo vencimento cai no intervalo.
+ */
+export async function maturities(upTo: string, from: string, to: string) {
+  const latest = await prisma.adminPosition.findMany({
+    where: { classId: { not: null }, knownTo: null, positionDate: { lte: day(upTo) } },
+    orderBy: [{ classId: 'asc' }, { positionDate: 'desc' }, { knownFrom: 'desc' }],
+    distinct: ['classId'],
+    select: {
+      fundId: true,
+      classId: true,
+      lines: {
+        where: { exposure: 'propria', maturity: { gte: day(from), lte: day(to) } },
+        select: { instrumentId: true, description: true, maturity: true, marketValue: true },
+      },
+    },
+  });
+  return latest.flatMap((p) =>
+    p.lines.map((l) => ({
+      fundId: p.fundId as string,
+      instrumentId: l.instrumentId,
+      description: l.description,
+      date: iso(l.maturity as Date),
+      value: Number(l.marketValue),
+    })),
+  );
+}
+
+/** Os pagamentos ainda por vir dos eventos de ativos aprovados (rendimento, juros…). */
+export async function assetEventPayments(from: string, to: string) {
+  const rows = await prisma.assetEvent.findMany({
+    where: { annulledAt: null, paymentDate: { gte: day(from), lte: day(to) } },
+    orderBy: { paymentDate: 'asc' },
+    select: { id: true, instrumentId: true, kind: true, paymentDate: true, perUnit: true },
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    instrumentId: r.instrumentId,
+    kind: r.kind,
+    date: iso(r.paymentDate),
+    perUnit: Number(r.perUnit),
+  }));
+}
+
+export async function instrumentNames(ids: string[]) {
+  if (ids.length === 0) return new Map<string, string>();
+  const rows = await prisma.instrumentVersion.findMany({
+    where: { instrumentId: { in: ids }, knownTo: null, validTo: null },
+    select: { instrumentId: true, name: true },
+  });
+  return new Map(rows.map((r) => [r.instrumentId, r.name]));
+}
