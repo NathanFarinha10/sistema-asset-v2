@@ -19,6 +19,10 @@ export const ROLES = [
   { name: 'Operações', description: 'Backoffice: livro, ingestão, liquidação e conciliação.' },
   { name: 'Controller', description: 'Contabilidade, fechamento e conferência de taxas.' },
   { name: 'Comercial e RI', description: 'Relação com clientes, captação e materiais.' },
+  {
+    name: 'Desenvolvimento',
+    description: 'Mantém a plataforma; entra no Painel de Desenvolvimento.',
+  },
 ] as const;
 export type RoleName = (typeof ROLES)[number]['name'];
 

@@ -123,7 +123,9 @@ Decisões do usuário em 05/11/2026:
   - Analista de risco e compliance;
   - Operações (backoffice);
   - Controller;
-  - Comercial e RI.
+  - Comercial e RI;
+  - Desenvolvimento (acrescentado em 16/11/2026: dá a entrada no Painel de Desenvolvimento,
+    sem capacidade própria; ver o adendo do ADR 0009).
 - **Escopo** é sobre o que o papel vale: gestora, mesa e fundos.
 - **Mudança dos papéis atuais:**
   - "Gestão" vira Diretor de gestão;
@@ -159,7 +161,8 @@ Decisões do usuário em 05/11/2026:
   seletor de mesa e a faixa de Operação ficam dinâmicos.
 - **Um módulo novo em `registration`:** `classifications`, que complementa a lista do ADR 0006.
 - **Uma página nova em Cadastro:** Classificações (`/cadastro/classificacoes`), no
-  `navegacao.json`.
+  `navegacao.json`. Em 16/11/2026 ela foi para o Painel de Desenvolvimento
+  (`/desenvolvimento/classificacoes`; ADR 0009, adendo).
 - **Construção em três fases:**
   1. organograma, cargos, ligações de pessoas e de fundos às mesas, mesas dinâmicas e os
      papéis novos com a matriz de capacidades atual;

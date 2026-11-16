@@ -3,20 +3,29 @@ import { Suspense } from 'react';
 import { EXAMPLE_ENTITIES, exampleEntityHref } from '@/modules/investment/examples';
 import {
   AUTH_DISABLED,
+  canAccessDevPanel,
   canAccessSection,
   ROLE_LABELS,
   SessionGuard,
 } from '@/modules/management/auth';
 import { LoadingSkeleton } from '@/shared/components/ui/States';
-import { allPages, findEntity, FLOWS, SECTIONS, type SectionId } from '@/shared/config/navigation';
+import {
+  allPages,
+  DEV_PANEL,
+  findEntity,
+  FLOWS,
+  SECTIONS,
+  type SectionId,
+} from '@/shared/config/navigation';
 import type { SearchItem } from '@/shared/utils/search';
 
 import { HubShell } from './_components/HubShell';
 import { getHubContext } from './_lib/hubContext';
 
 // O que a busca Ctrl+K encontra: toda página, as ferramentas das mesas, as entidades de
-// exemplo e os fluxos guiados (estrutura-inicial.md › Pronto quando).
-function buildSearchItems(visibleSectionIds: string[]): SearchItem[] {
+// exemplo e os fluxos guiados (estrutura-inicial.md › Pronto quando). As páginas do Painel de
+// Desenvolvimento só entram para quem tem o papel.
+function buildSearchItems(visibleSectionIds: string[], withDevPanel: boolean): SearchItem[] {
   const pages = allPages()
     .filter(({ section }) => visibleSectionIds.includes(section.id))
     .flatMap(({ section, page }) => [
@@ -49,7 +58,16 @@ function buildSearchItems(visibleSectionIds: string[]): SearchItem[] {
     href: `?fluxo=${flow.id}`,
     keywords: 'fluxo guiado',
   }));
-  return [...pages, ...entities, ...flows];
+  const devPages = withDevPanel
+    ? DEV_PANEL.pages.map((page) => ({
+        id: `dev-${page.id}`,
+        label: page.label,
+        group: 'Telas',
+        href: page.route,
+        keywords: DEV_PANEL.label,
+      }))
+    : [];
+  return [...pages, ...devPages, ...entities, ...flows];
 }
 
 export default async function HubLayout({ children }: { children: React.ReactNode }) {
@@ -57,6 +75,7 @@ export default async function HubLayout({ children }: { children: React.ReactNod
   const visibleSectionIds = SECTIONS.map((section) => section.id).filter((id) =>
     canAccessSection(role, id as SectionId)
   );
+  const canSeeDevPanel = canAccessDevPanel(session.roles);
 
   return (
     <>
@@ -65,9 +84,10 @@ export default async function HubLayout({ children }: { children: React.ReactNod
       <Suspense fallback={<LoadingSkeleton />}>
         <HubShell
           visibleSectionIds={visibleSectionIds}
-          searchItems={buildSearchItems(visibleSectionIds)}
+          searchItems={buildSearchItems(visibleSectionIds, canSeeDevPanel)}
           user={{ name: session.name, roleLabel: ROLE_LABELS[role] }}
           showLogout={!AUTH_DISABLED}
+          canSeeDevPanel={canSeeDevPanel}
         >
           {children}
         </HubShell>

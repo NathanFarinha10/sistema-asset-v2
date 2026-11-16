@@ -73,12 +73,20 @@ export interface NavFlow {
   steps: string[];
 }
 
+/** O Painel de Desenvolvimento: fora das seis seções e da barra lateral (ADR 0009, adendo). */
+export interface NavDevPanel {
+  label: string;
+  entryRoute: string;
+  pages: NavPage[];
+}
+
 export interface NavigationData {
   version: string;
   tabs: NavTab[];
   desks: NavDesk[];
   sections: NavSection[];
   entities: NavEntity[];
+  devPanel: NavDevPanel;
   flows: NavFlow[];
   routesOutsideSidebar: { route: string; label: string }[];
 }

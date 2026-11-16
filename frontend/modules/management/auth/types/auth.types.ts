@@ -13,6 +13,7 @@ export const ROLE_NAMES = [
   'Operações',
   'Controller',
   'Comercial e RI',
+  'Desenvolvimento',
 ] as const;
 export type Role = (typeof ROLE_NAMES)[number];
 

@@ -47,6 +47,11 @@ const data = {
     tabs: entity.abas,
     subTabs: entity.subAbas ?? {},
   })),
+  devPanel: {
+    label: source.painelDesenvolvimento.label,
+    entryRoute: source.painelDesenvolvimento.abreEm,
+    pages: source.painelDesenvolvimento.paginas.map(page),
+  },
   flows: source.fluxos.map((flow) => ({ id: flow.id, label: flow.label, steps: flow.passos })),
   routesOutsideSidebar: source.rotasForaDaBarra.map((item) => ({
     route: item.rota,

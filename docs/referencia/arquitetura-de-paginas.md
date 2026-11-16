@@ -55,7 +55,7 @@ As seis seções na ordem da barra lateral. Nas seções pequenas, cada caixa é
 flowchart LR
   D[Dashboard Geral · 3] --- D1[Asset · Mercado · Operações]
   A[Atividades · 6] --- A1[Minhas Tarefas · Filas por Área · Pendências de Dados · Aprovações · Agenda · Solicitações]
-  C[Cadastro · 7] --- C1[Instrumentos · Emissores e Grupos · Pessoas · Fundos e Classes · Classificações · Índices e curvas · Fontes]
+  C[Cadastro · 4] --- C1[Instrumentos · Emissores e Grupos · Pessoas · Fundos e Classes]
   O[Oportunidades · 5] --- O1[Investment Solutions · Fundos Discricionários · Novos Produtos · Prospecção de Ativos · Relações com Investidores]
   P[Operação · 28] --- P1[Carteiras 7 · Mesas 5 · Trading 5 · Controle 4 · Backoffice 7]
   P1 --> E[Entidades, sete abas cada: Gestora · Fundo · Classe · Ativo · Lastro · Emissor · Portfólio · Cotista]
@@ -124,7 +124,7 @@ Seis páginas, todas sobre o mesmo objeto: a **atividade**, que tem dono ou fila
 
 ## Cadastro
 
-A bancada do dado mestre. Sete páginas de lista, cada registro com a mesma ficha:
+A bancada do dado mestre. Quatro páginas de lista, cada registro com a mesma ficha (Classificações, Índices e Fontes foram para o Painel de Desenvolvimento em 16/11/2026):
 
 - **Campos:** cada campo mostra a fonte, e a precedência entre fontes é editável por campo.
 - **Identificadores:** o código de cada fonte, com vigência.
@@ -140,9 +140,6 @@ Abre em **Instrumentos**, filtrado em "com pendência" (sem identificador, confl
 | Emissores e Grupos            | `/cadastro/emissores`      | Quem deve o quê, e a que grupo pertence?                   | Emissores, grupos econômicos, setor, rating público                                                                                                                                                                                                                             | Novo emissor; mover para grupo                             |
 | Pessoas                       | `/cadastro/pessoas`        | Quem é esta pessoa para a gestora?                         | PF e PJ com papéis (cotista, devedor, contraparte, prestador, contato), documentos, KYC                                                                                                                                                                                         | Nova pessoa; atribuir papel                                |
 | Fundos e Classes              | `/cadastro/fundos`         | Como cada fundo está estruturado?                          | Fundo, classes e subclasses da 175; prestadores; taxas; prazos de cotização e liquidação; gestora                                                                                                                                                                               | Novo fundo; nova classe                                    |
-| Classificações                | `/cadastro/classificacoes` | Em que classe de ativo cada coisa entra?                   | Classes de ativo e subclasses, versionadas; estratégia, listagem, indexador, setor e região; padrão por categoria e exceção por ativo; mandato do fundo ao lado da classificação ANBIMA e CVM (ADR 0012). "Classe de ativo" é sempre por extenso: "classe" sozinha é a do fundo | Nova versão; classificar ativo                             |
-| Índices, Curvas e Calendários | `/cadastro/mercado`        | Com que réguas o sistema calcula?                          | Índices (CDI, IPCA, IGP-M), curvas, feriados por praça, convenções de contagem                                                                                                                                                                                                  | Nova série; corrigir ponto (com aprovação); lançar feriado |
-| Fontes e Correspondências     | `/cadastro/fontes`         | De onde vem cada dado, e como cada fonte chama cada coisa? | Contrato de cada fonte (o que traz, quando, dono, leiaute, precedência), com a saúde ao vivo; tabela de correspondência de códigos; linhas de carteira sem par                                                                                                                  | Nova correspondência; ligar linha sem par                  |
 
 ## Oportunidades
 
@@ -237,6 +234,20 @@ Sete páginas que configuram a plataforma e a própria gestora. Abre em **Usuár
 
 A conta da própria pessoa (senha, preferências, tema, densidade das tabelas) fica em `/conta`, aberta pelo menu do usuário no rodapé da barra lateral, e não é uma página de seção.
 
+## Painel de Desenvolvimento
+
+Fica fora das seis seções e da barra lateral (ADR 0009, adendo de 16/11/2026). Abre por um ícone discreto ao lado do nome do usuário, no rodapé da barra. O ícone aparece para todos, mas só quem tem o papel **Desenvolvimento** entra. Os demais veem "Você não tem permissão de acesso". Quem entra vê uma faixa própria com as três páginas, que também aparecem na busca. A rota `/desenvolvimento` abre em Classificações.
+
+As três páginas saíram do Cadastro e guardam as réguas e a ligação com as fontes, que quem mantém a plataforma ajusta.
+
+| Página                        | Rota                              | Pergunta                                                   | Conteúdo principal                                                                                                                                                                                                                                                              | Ações                                                      |
+| ----------------------------- | --------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Classificações                | `/desenvolvimento/classificacoes` | Em que classe de ativo cada coisa entra?                   | Classes de ativo e subclasses, versionadas; estratégia, listagem, indexador, setor e região; padrão por categoria e exceção por ativo; mandato do fundo ao lado da classificação ANBIMA e CVM (ADR 0012). "Classe de ativo" é sempre por extenso: "classe" sozinha é a do fundo | Nova versão; classificar ativo                             |
+| Índices, Curvas e Calendários | `/desenvolvimento/mercado`        | Com que réguas o sistema calcula?                          | Índices (CDI, IPCA, IGP-M), curvas, feriados por praça, convenções de contagem                                                                                                                                                                                                  | Nova série; corrigir ponto (com aprovação); lançar feriado |
+| Fontes e Correspondências     | `/desenvolvimento/fontes`         | De onde vem cada dado, e como cada fonte chama cada coisa? | Contrato de cada fonte (o que traz, quando, dono, leiaute, precedência), com a saúde ao vivo; tabela de correspondência de códigos; linhas de carteira sem par                                                                                                                  | Nova correspondência; ligar linha sem par                  |
+
+Dentro do painel, as ações continuam pelas capacidades do papel ativo (`editar_classificacao`, `editar_cadastro`, `coletar_mercado`, `enviar_arquivo`). A API não muda: o Dashboard Geral › Mercado e a Operação continuam lendo índices, classificação e fontes.
+
 ## Fluxos guiados e elementos globais
 
 ### Fluxos guiados
@@ -298,6 +309,8 @@ A página aparece para quem pode **ver**. A ação aparece para quem pode **faze
 | Oportunidades   | Comercial, gestão, mesas (prospecção)               | Comercial; mesas na prospecção                       |
 | Operação        | Todos, dentro do escopo                             | Por capacidade: mesa, risco e compliance, backoffice |
 | Gestão          | Administradores e gestão                            | Administradores                                      |
+
+O Painel de Desenvolvimento, fora das seções, é só do papel Desenvolvimento.
 
 ### Celular
 

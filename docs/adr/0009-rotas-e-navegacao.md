@@ -25,3 +25,36 @@ O HighSDK usa route groups que não aparecem na URL, com URLs pelo recurso.
 - A barra lateral nunca passa de seis itens.
 - Link compartilhado mostra o que a pessoa via, inclusive a data.
 - Mudar a navegação exige atualizar o JSON e a arquitetura de páginas juntos.
+
+## Adendo de 16/11/2026: Painel de Desenvolvimento
+
+**Contexto.** Algumas telas são de quem mantém a plataforma, não do dia a dia da gestora: a
+classificação de investimento, os índices, curvas e calendários e as fontes com as
+correspondências de códigos. O usuário pediu que saíssem do Cadastro para um painel só do
+desenvolvimento, aberto por um ícone discreto.
+
+**Decisão.**
+
+- **Fora das seis seções e da barra lateral:** o painel não é seção nem item da barra. Ele
+  segue o precedente de `/conta`: rota fora da barra (`rotasForaDaBarra`), aberta por um ícone
+  discreto ao lado do nome do usuário, no rodapé da barra.
+- **Rota `/desenvolvimento`:** abre em `/desenvolvimento/classificacoes`. As outras páginas
+  são `/desenvolvimento/mercado` e `/desenvolvimento/fontes`.
+- **Mapa:** o bloco `painelDesenvolvimento` do `navegacao.json` lista as páginas e gera o
+  `DEV_PANEL` da configuração tipada. Quem entra vê uma faixa própria com as três páginas.
+- **Acesso:** o papel novo **Desenvolvimento** (ADR 0012) dá a entrada, seja qual for o papel
+  ativo. O ícone aparece para todos. Quem não tem o papel vê "Você não tem permissão de
+  acesso", e a página não carrega. As páginas do painel só entram na busca para quem tem o
+  papel.
+- **A API não muda:** as rotas de classificação, mercado e fontes continuam servindo as
+  outras telas, como o Dashboard Geral › Mercado e a Operação. As escritas seguem as
+  capacidades de sempre.
+
+**Consequências.**
+
+- O Cadastro passa a ter quatro páginas, e o mapa passa a ter 53 páginas de seção.
+- Os usuários fixos de desenvolvimento recebem o papel. Em ambiente com login, o
+  Administrador o atribui em Gestão › Usuários e Acessos, depois de rodar o seed, que cria o
+  papel.
+- Quem não tem o papel (por exemplo, o Diretor de gestão, que edita a classificação) deixa de
+  ver essas telas, até receber o papel.

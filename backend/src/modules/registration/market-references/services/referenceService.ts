@@ -245,7 +245,7 @@ export const quoteCorrectionExecutor: ApprovalExecutor = {
   kind: QUOTE_CORRECTION,
   label: 'Correção de ponto de série',
   capability: 'editar_cadastro',
-  whereToSee: (request) => `/cadastro/mercado?serie=${request.subjectId}`,
+  whereToSee: (request) => `/desenvolvimento/mercado?serie=${request.subjectId}`,
   async execute(request) {
     const payload = request.payload as { series_id: string; date: string; value: number };
     const series = await repository.findSeries(payload.series_id);

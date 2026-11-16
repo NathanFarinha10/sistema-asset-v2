@@ -8,9 +8,10 @@ import { verifyAuthToken } from '@shared/utils/jwt';
 /**
  * Usuário fixo injetado quando `AUTH_DISABLED=true`. Recebe `Administrador`
  * porque é a única permissão exigida pelas rotas — assim nenhuma delas barra e
- * o recorte por área (`resolveAreaScope`) devolve `null`, enxergando tudo.
+ * o recorte por área (`resolveAreaScope`) devolve `null`, enxergando tudo — e
+ * `Desenvolvimento`, o papel do Painel de Desenvolvimento.
  */
-const DEV_PERMISSIONS = ['Administrador'];
+const DEV_PERMISSIONS = ['Administrador', 'Desenvolvimento'];
 
 export const authenticate: RequestHandler = (req, _res, next) => {
   if (env.authDisabled) {

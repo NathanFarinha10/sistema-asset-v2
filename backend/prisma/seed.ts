@@ -37,6 +37,9 @@ async function ensureRoles(): Promise<void> {
 async function ensureDevUser(): Promise<void> {
   const active = await prisma.status.findUniqueOrThrow({ where: { name: 'ACTIVE' } });
   const admin = await prisma.permission.findUniqueOrThrow({ where: { name: 'Administrador' } });
+  const developer = await prisma.permission.findUniqueOrThrow({
+    where: { name: 'Desenvolvimento' },
+  });
   // Dois usuários fixos: o segundo existe para o segundo olho (quem pede não aprova).
   const identities = [
     { id: env.devUserId, name: 'Desenvolvimento', email: env.devUserEmail },
@@ -55,8 +58,14 @@ async function ensureDevUser(): Promise<void> {
         password: await hashPassword(randomBytes(32).toString('hex')),
         statusId: active.id,
         scopeAll: true,
-        permissions: { create: { permissionId: admin.id } },
+        permissions: { create: [{ permissionId: admin.id }, { permissionId: developer.id }] },
       },
+    });
+    // Quem já existia (antes do papel Desenvolvimento) recebe o papel; rodar de novo não muda nada.
+    await prisma.userPermission.upsert({
+      where: { userId_permissionId: { userId: identity.id, permissionId: developer.id } },
+      update: {},
+      create: { userId: identity.id, permissionId: developer.id },
     });
     console.log(`Usuário de desenvolvimento garantido (${identity.email}).`);
   }

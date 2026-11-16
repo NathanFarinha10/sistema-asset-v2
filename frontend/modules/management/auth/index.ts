@@ -5,7 +5,7 @@ export { RoleSwitcher } from './components/RoleSwitcher';
 export { SessionGuard } from './components/SessionGuard';
 export { LogoutButton } from './components/LogoutButton';
 export { ROLE_LABELS, ROLE_ORDER, permissionNamesToRoles } from './roles';
-export { canAccessSection } from './access';
+export { canAccessDevPanel, canAccessSection } from './access';
 export { CAPABILITIES, canDo } from './capabilities';
 export type { Capability } from './capabilities';
 export {

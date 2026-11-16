@@ -7,6 +7,7 @@ import {
   Contact,
   LayoutDashboard,
   Menu,
+  SquareTerminal,
   Target,
   UserRound,
   Users2,
@@ -28,9 +29,13 @@ import { Sidebar } from '@/shared/components/ui/Sidebar';
 import {
   bandGroups,
   DESKS,
+  DEV_PANEL,
+  DEV_PANEL_PREFIX,
+  findDevPageByPath,
   findFlow,
   findPageByPath,
   findSectionByPath,
+  isDevPanelPath,
   SECTIONS,
 } from '@/shared/config/navigation';
 import { parseUrlContext, todayIso, toSearchParams, withContext } from '@/shared/lib/urlContext';
@@ -56,6 +61,8 @@ export interface HubShellProps {
   user: { name: string; roleLabel: string };
   /** Sem autenticação (desenvolvimento) não há sessão para encerrar. */
   showLogout: boolean;
+  /** Tem o papel Desenvolvimento: o Painel de Desenvolvimento mostra a faixa com as páginas. */
+  canSeeDevPanel: boolean;
   children: ReactNode;
 }
 
@@ -68,6 +75,7 @@ export function HubShell({
   searchItems,
   user,
   showLogout,
+  canSeeDevPanel,
   children,
 }: HubShellProps) {
   const pathname = usePathname();
@@ -132,6 +140,26 @@ export function HubShell({
       }))
     : [];
 
+  // O Painel de Desenvolvimento fica fora das seis seções: a faixa dele só aparece para quem
+  // tem o papel; os demais veem só o aviso de sem permissão.
+  const devBand =
+    !section && canSeeDevPanel && isDevPanelPath(pathname)
+      ? {
+          activePageId: findDevPageByPath(pathname)?.id ?? null,
+          groups: [
+            {
+              label: null,
+              pages: DEV_PANEL.pages.map((page) => ({
+                id: page.id,
+                label: page.label,
+                href: page.route,
+                comingSoon: page.comingSoon,
+              })),
+            },
+          ],
+        }
+      : null;
+
   const controls = (
     <>
       {section?.hasDeskSelector ? (
@@ -165,20 +193,33 @@ export function HubShell({
 
   const userMenu = (
     <div className="flex flex-col gap-2">
-      <Link
-        href="/conta"
-        className="flex items-center gap-2 rounded-md px-2 py-1.5 text-body-md text-sidebar-ink hover:bg-sidebar-active/50"
-      >
-        <UserRound size={16} aria-hidden="true" />
-        {collapsed ? (
-          <span className="sr-only">Minha conta</span>
-        ) : (
-          <span className="flex min-w-0 flex-col leading-tight">
-            <span className="truncate">{user.name}</span>
-            <span className="truncate text-caption text-sidebar-ink-mute">{user.roleLabel}</span>
-          </span>
-        )}
-      </Link>
+      <div className={collapsed ? 'flex flex-col items-center gap-1' : 'flex items-center gap-1'}>
+        <Link
+          href="/conta"
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-body-md text-sidebar-ink hover:bg-sidebar-active/50"
+        >
+          <UserRound size={16} aria-hidden="true" />
+          {collapsed ? (
+            <span className="sr-only">Minha conta</span>
+          ) : (
+            <span className="flex min-w-0 flex-col leading-tight">
+              <span className="truncate">{user.name}</span>
+              <span className="truncate text-caption text-sidebar-ink-mute">{user.roleLabel}</span>
+            </span>
+          )}
+        </Link>
+        {/* Entrada discreta do Painel de Desenvolvimento (ADR 0009, adendo de 16/11/2026): o
+            ícone aparece para todos, mas só o papel Desenvolvimento passa do aviso. */}
+        <Link
+          href={DEV_PANEL_PREFIX}
+          aria-label={DEV_PANEL.label}
+          title={DEV_PANEL.label}
+          aria-current={isDevPanelPath(pathname) ? 'page' : undefined}
+          className="flex size-7 shrink-0 items-center justify-center rounded-md text-sidebar-ink-mute/50 hover:bg-sidebar-active/50 hover:text-sidebar-ink"
+        >
+          <SquareTerminal size={14} aria-hidden="true" />
+        </Link>
+      </div>
       {showLogout ? <LogoutButton compact /> : null}
     </div>
   );
@@ -230,6 +271,14 @@ export function HubShell({
             sectionLabel={section.label}
             groups={groups}
             activePageId={activePage?.id ?? null}
+            controls={controls}
+          />
+        ) : null}
+        {devBand ? (
+          <SectionBand
+            sectionLabel={DEV_PANEL.label}
+            groups={devBand.groups}
+            activePageId={devBand.activePageId}
             controls={controls}
           />
         ) : null}

@@ -24,7 +24,7 @@ export const DEV_SESSION: DevSession = {
   id: process.env.NEXT_PUBLIC_DEV_USER_ID ?? '00000000-0000-0000-0000-000000000001',
   email: process.env.NEXT_PUBLIC_DEV_USER_EMAIL ?? 'dev@highpar.local',
   name: 'Desenvolvimento',
-  roles: ['Administrador'],
+  roles: ['Administrador', 'Desenvolvimento'],
 };
 
 /**
@@ -35,7 +35,7 @@ export const DEV_SECOND_SESSION: DevSession = {
   id: 'a1b2c3d4-0000-4000-8000-000000000002',
   email: 'dev2@highpar.local',
   name: 'Desenvolvimento 2 (segundo olho)',
-  roles: ['Administrador'],
+  roles: ['Administrador', 'Desenvolvimento'],
 };
 
 /** O cookie que diz qual dos dois responde; o backend lê o mesmo (`DEV_USER_COOKIE`). */

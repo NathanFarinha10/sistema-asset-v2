@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { canAccessSection } from '../../access';
+import { canAccessDevPanel, canAccessSection } from '../../access';
 import { canDo } from '../../capabilities';
 import { permissionNamesToRoles, ROLE_ORDER } from '../../roles';
 
 describe('canAccessSection', () => {
   it('libera as seções de todos para qualquer papel', () => {
-    expect(ROLE_ORDER).toHaveLength(10);
+    expect(ROLE_ORDER).toHaveLength(11);
     for (const role of ROLE_ORDER) {
       expect(canAccessSection(role, 'dashboard')).toBe(true);
       expect(canAccessSection(role, 'operacao')).toBe(true);
@@ -24,6 +24,15 @@ describe('canAccessSection', () => {
     expect(canAccessSection('Operações', 'oportunidades')).toBe(false);
     expect(canAccessSection('Analista de investimentos', 'oportunidades')).toBe(true);
     expect(canAccessSection('Comercial e RI', 'oportunidades')).toBe(true);
+  });
+});
+
+describe('canAccessDevPanel', () => {
+  it('só entra quem tem o papel Desenvolvimento entre os seus, seja qual for o ativo', () => {
+    expect(canAccessDevPanel(['Administrador', 'Desenvolvimento'])).toBe(true);
+    expect(canAccessDevPanel(['Desenvolvimento'])).toBe(true);
+    expect(canAccessDevPanel(['Administrador'])).toBe(false);
+    expect(canAccessDevPanel([])).toBe(false);
   });
 });
 

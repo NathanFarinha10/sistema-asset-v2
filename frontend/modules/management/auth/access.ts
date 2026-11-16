@@ -28,3 +28,12 @@ const SECTION_ROLES: Record<SectionId, Role[]> = {
 export function canAccessSection(role: Role, section: SectionId): boolean {
   return SECTION_ROLES[section].includes(role);
 }
+
+/**
+ * O Painel de Desenvolvimento (ADR 0009, adendo de 16/11/2026): entra quem tem o papel
+ * Desenvolvimento entre os seus, seja qual for o papel ativo, para o desenvolvedor não precisar
+ * trocar de perfil. Os demais veem "Você não tem permissão de acesso".
+ */
+export function canAccessDevPanel(roles: readonly Role[]): boolean {
+  return roles.includes('Desenvolvimento');
+}

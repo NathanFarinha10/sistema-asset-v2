@@ -1,6 +1,7 @@
 import { NAVIGATION_DATA } from './navigation.data';
 import type {
   EntityTypeId,
+  NavDevPanel,
   NavEntity,
   NavFlow,
   NavGroup,
@@ -21,6 +22,24 @@ export const DESKS = NAVIGATION_DATA.desks;
 export const TABS: NavTab[] = NAVIGATION_DATA.tabs;
 export const ENTITIES: NavEntity[] = NAVIGATION_DATA.entities;
 export const FLOWS: NavFlow[] = NAVIGATION_DATA.flows;
+export const DEV_PANEL: NavDevPanel = NAVIGATION_DATA.devPanel;
+
+/** O prefixo do Painel de Desenvolvimento, que fica fora das seis seções. */
+export const DEV_PANEL_PREFIX = '/desenvolvimento';
+
+export function isDevPanelPath(pathname: string): boolean {
+  return isRouteMatch(pathname, DEV_PANEL_PREFIX);
+}
+
+/** A página do Painel de Desenvolvimento para o caminho, pelo prefixo mais longo. */
+export function findDevPageByPath(pathname: string): NavPage | null {
+  let best: NavPage | null = null;
+  for (const page of DEV_PANEL.pages) {
+    if (!isRouteMatch(pathname, page.route)) continue;
+    if (!best || page.route.length > best.route.length) best = page;
+  }
+  return best;
+}
 
 export interface LocatedPage {
   section: NavSection;

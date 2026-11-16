@@ -7,12 +7,15 @@ import {
   allPages,
   bandGroups,
   DESKS,
+  DEV_PANEL,
   ENTITIES,
   entityHref,
+  findDevPageByPath,
   findPageByPath,
   findSection,
   findSectionByPath,
   FLOWS,
+  isDevPanelPath,
   resolveRoute,
   SECTIONS,
   tabsForEntity,
@@ -28,6 +31,7 @@ interface RawJson {
   entidades: { id: string; rota: string; abas: string[] }[];
   fluxos: { id: string; passos: string[] }[];
   mesas: { id: string }[];
+  painelDesenvolvimento: { paginas: RawPage[] };
 }
 
 const jsonPath = fileURLToPath(new URL('../../../../docs/plano/navegacao.json', import.meta.url));
@@ -71,9 +75,9 @@ describe('o mapa', () => {
     ]);
   });
 
-  // 57: Cadastro › Classificações entrou com o ADR 0012.
-  it('tem 56 páginas e 8 tipos de entidade', () => {
-    expect(allPages()).toHaveLength(56);
+  // 53: Classificações, Índices e Fontes saíram do Cadastro para o Painel de Desenvolvimento.
+  it('tem 53 páginas e 8 tipos de entidade', () => {
+    expect(allPages()).toHaveLength(53);
     expect(ENTITIES).toHaveLength(8);
   });
 
@@ -104,6 +108,23 @@ describe('página ativa', () => {
   it('acha a seção mesmo fora das páginas da faixa', () => {
     expect(findSectionByPath('/operacao/trading/operacoes/123')?.id).toBe('operacao');
     expect(findSectionByPath('/conta')).toBeNull();
+  });
+});
+
+describe('Painel de Desenvolvimento', () => {
+  it('tem as mesmas páginas do JSON e fica fora das seções', () => {
+    expect(DEV_PANEL.pages.map((page) => page.route)).toEqual(
+      raw.painelDesenvolvimento.paginas.map((page) => page.rota)
+    );
+    expect(findSectionByPath('/desenvolvimento/fontes')).toBeNull();
+    expect(findPageByPath('/desenvolvimento/fontes')).toBeNull();
+  });
+
+  it('acha a página pelo caminho e reconhece o prefixo', () => {
+    expect(findDevPageByPath('/desenvolvimento/mercado')?.id).toBe('mercado-referencias');
+    expect(findDevPageByPath('/desenvolvimento')).toBeNull();
+    expect(isDevPanelPath('/desenvolvimento')).toBe(true);
+    expect(isDevPanelPath('/desenvolvimentox')).toBe(false);
   });
 });
 

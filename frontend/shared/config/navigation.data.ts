@@ -223,32 +223,6 @@ export const NAVIGATION_DATA: NavigationData = {
               content: 'Fundo, classes e subclasses da 175; prestadores; taxas; prazos; gestora',
               actions: ['Novo fundo', 'Nova classe'],
             },
-            {
-              id: 'classificacoes',
-              label: 'Classificações',
-              route: '/cadastro/classificacoes',
-              question: 'Em que classe de ativo cada coisa entra?',
-              content:
-                'Classes de ativo e subclasses (versionadas); estratégia, listagem, indexador, setor, região; padrão por categoria e exceções por ativo; mandato do fundo ao lado da classificação ANBIMA e CVM',
-              actions: ['Nova versão', 'Classificar ativo'],
-            },
-            {
-              id: 'mercado-referencias',
-              label: 'Índices, Curvas e Calendários',
-              route: '/cadastro/mercado',
-              question: 'Com que réguas o sistema calcula?',
-              content: 'Índices, curvas, feriados por praça, convenções de contagem',
-              actions: ['Nova série', 'Corrigir ponto', 'Lançar feriado'],
-            },
-            {
-              id: 'fontes',
-              label: 'Fontes e Correspondências',
-              route: '/cadastro/fontes',
-              question: 'De onde vem cada dado, e como cada fonte chama cada coisa?',
-              content:
-                'Contrato de cada fonte, com a saúde ao vivo; tabela de correspondência de códigos; linhas de carteira sem par',
-              actions: ['Nova correspondência', 'Ligar linha sem par'],
-            },
           ],
         },
       ],
@@ -809,6 +783,38 @@ export const NAVIGATION_DATA: NavigationData = {
       subTabs: {},
     },
   ],
+  devPanel: {
+    label: 'Painel de Desenvolvimento',
+    entryRoute: '/desenvolvimento/classificacoes',
+    pages: [
+      {
+        id: 'classificacoes',
+        label: 'Classificações',
+        route: '/desenvolvimento/classificacoes',
+        question: 'Em que classe de ativo cada coisa entra?',
+        content:
+          'Classes de ativo e subclasses (versionadas); estratégia, listagem, indexador, setor, região; padrão por categoria e exceções por ativo; mandato do fundo ao lado da classificação ANBIMA e CVM',
+        actions: ['Nova versão', 'Classificar ativo'],
+      },
+      {
+        id: 'mercado-referencias',
+        label: 'Índices, Curvas e Calendários',
+        route: '/desenvolvimento/mercado',
+        question: 'Com que réguas o sistema calcula?',
+        content: 'Índices, curvas, feriados por praça, convenções de contagem',
+        actions: ['Nova série', 'Corrigir ponto', 'Lançar feriado'],
+      },
+      {
+        id: 'fontes',
+        label: 'Fontes e Correspondências',
+        route: '/desenvolvimento/fontes',
+        question: 'De onde vem cada dado, e como cada fonte chama cada coisa?',
+        content:
+          'Contrato de cada fonte, com a saúde ao vivo; tabela de correspondência de códigos; linhas de carteira sem par',
+        actions: ['Nova correspondência', 'Ligar linha sem par'],
+      },
+    ],
+  },
   flows: [
     {
       id: 'nova-operacao',
@@ -875,6 +881,10 @@ export const NAVIGATION_DATA: NavigationData = {
     {
       route: '/conta',
       label: 'Minha Conta',
+    },
+    {
+      route: '/desenvolvimento',
+      label: 'Painel de Desenvolvimento',
     },
     {
       route: '/login',

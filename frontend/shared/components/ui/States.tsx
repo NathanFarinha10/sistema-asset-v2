@@ -83,11 +83,16 @@ export interface NoPermissionProps {
   missing: string;
   /** Quem concede. */
   grantedBy: string;
+  title?: string;
 }
 
-export function NoPermission({ missing, grantedBy }: NoPermissionProps) {
+export function NoPermission({
+  missing,
+  grantedBy,
+  title = 'Você ainda não tem acesso a isto',
+}: NoPermissionProps) {
   return (
-    <StateFrame role="status" icon={<Lock size={28} />} title="Você ainda não tem acesso a isto">
+    <StateFrame role="status" icon={<Lock size={28} />} title={title}>
       Falta: {missing}. Quem concede: {grantedBy}.
     </StateFrame>
   );

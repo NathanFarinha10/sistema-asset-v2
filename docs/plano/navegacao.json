@@ -71,10 +71,7 @@
             { "id": "instrumentos", "label": "Instrumentos", "rota": "/cadastro/instrumentos", "pergunta": "O que é cada papel?", "conteudo": "Instrumentos por molde e categoria, identificadores, emissor, mesa, qualidade do cadastro", "acoes": ["Novo instrumento", "Unir", "Separar"] },
             { "id": "emissores", "label": "Emissores e Grupos", "rota": "/cadastro/emissores", "pergunta": "Quem deve o quê, e a que grupo pertence?", "conteudo": "Emissores, grupos econômicos, setor, rating público", "acoes": ["Novo emissor", "Mover para grupo"] },
             { "id": "pessoas", "label": "Pessoas", "rota": "/cadastro/pessoas", "pergunta": "Quem é esta pessoa para a gestora?", "conteudo": "PF e PJ com papéis (cotista, devedor, contraparte, prestador, contato), documentos, KYC", "acoes": ["Nova pessoa", "Atribuir papel"] },
-            { "id": "fundos-classes", "label": "Fundos e Classes", "rota": "/cadastro/fundos", "pergunta": "Como cada fundo está estruturado?", "conteudo": "Fundo, classes e subclasses da 175; prestadores; taxas; prazos; gestora", "acoes": ["Novo fundo", "Nova classe"] },
-            { "id": "classificacoes", "label": "Classificações", "rota": "/cadastro/classificacoes", "pergunta": "Em que classe de ativo cada coisa entra?", "conteudo": "Classes de ativo e subclasses (versionadas); estratégia, listagem, indexador, setor, região; padrão por categoria e exceções por ativo; mandato do fundo ao lado da classificação ANBIMA e CVM", "acoes": ["Nova versão", "Classificar ativo"] },
-            { "id": "mercado-referencias", "label": "Índices, Curvas e Calendários", "rota": "/cadastro/mercado", "pergunta": "Com que réguas o sistema calcula?", "conteudo": "Índices, curvas, feriados por praça, convenções de contagem", "acoes": ["Nova série", "Corrigir ponto", "Lançar feriado"] },
-            { "id": "fontes", "label": "Fontes e Correspondências", "rota": "/cadastro/fontes", "pergunta": "De onde vem cada dado, e como cada fonte chama cada coisa?", "conteudo": "Contrato de cada fonte, com a saúde ao vivo; tabela de correspondência de códigos; linhas de carteira sem par", "acoes": ["Nova correspondência", "Ligar linha sem par"] }
+            { "id": "fundos-classes", "label": "Fundos e Classes", "rota": "/cadastro/fundos", "pergunta": "Como cada fundo está estruturado?", "conteudo": "Fundo, classes e subclasses da 175; prestadores; taxas; prazos; gestora", "acoes": ["Novo fundo", "Nova classe"] }
           ]
         }
       ]
@@ -232,8 +229,19 @@
     { "id": "unir-cadastros", "label": "Unir ou Separar Cadastros", "passos": ["Registros lado a lado", "Campo a campo", "Efeito nas posições"] },
     { "id": "fechar-dia", "label": "Fechar o Dia", "passos": ["Checklist do fundo", "Pendências que impedem", "Confirmação"] }
   ],
+  "painelDesenvolvimento": {
+    "$comentario": "Fora das seis seções e da barra lateral (ADR 0009, adendo de 16/11/2026): abre por um ícone discreto no rodapé da barra; só o papel Desenvolvimento entra.",
+    "label": "Painel de Desenvolvimento",
+    "abreEm": "/desenvolvimento/classificacoes",
+    "paginas": [
+      { "id": "classificacoes", "label": "Classificações", "rota": "/desenvolvimento/classificacoes", "pergunta": "Em que classe de ativo cada coisa entra?", "conteudo": "Classes de ativo e subclasses (versionadas); estratégia, listagem, indexador, setor, região; padrão por categoria e exceções por ativo; mandato do fundo ao lado da classificação ANBIMA e CVM", "acoes": ["Nova versão", "Classificar ativo"] },
+      { "id": "mercado-referencias", "label": "Índices, Curvas e Calendários", "rota": "/desenvolvimento/mercado", "pergunta": "Com que réguas o sistema calcula?", "conteudo": "Índices, curvas, feriados por praça, convenções de contagem", "acoes": ["Nova série", "Corrigir ponto", "Lançar feriado"] },
+      { "id": "fontes", "label": "Fontes e Correspondências", "rota": "/desenvolvimento/fontes", "pergunta": "De onde vem cada dado, e como cada fonte chama cada coisa?", "conteudo": "Contrato de cada fonte, com a saúde ao vivo; tabela de correspondência de códigos; linhas de carteira sem par", "acoes": ["Nova correspondência", "Ligar linha sem par"] }
+    ]
+  },
   "rotasForaDaBarra": [
     { "rota": "/conta", "label": "Minha Conta", "abertaPor": "menu do usuário no rodapé da barra lateral" },
+    { "rota": "/desenvolvimento", "label": "Painel de Desenvolvimento", "abertaPor": "ícone discreto no rodapé da barra lateral; só o papel Desenvolvimento entra" },
     { "rota": "/login", "label": "Entrar" }
   ]
 }
