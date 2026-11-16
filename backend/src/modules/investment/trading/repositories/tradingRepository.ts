@@ -147,6 +147,11 @@ export interface BaseLine {
   maturity: string | null;
   marketValue: number;
   fields: Record<string, unknown>;
+  isin: string | null;
+  code: string | null;
+  exposure: string;
+  instrumentId: string | null;
+  hasRepo: boolean;
 }
 
 export interface BasePosition {
@@ -155,6 +160,8 @@ export interface BasePosition {
   date: string;
   source: string;
   netAssets: number;
+  quotaValue: number;
+  quotaCount: number;
   lines: BaseLine[];
 }
 
@@ -164,6 +171,8 @@ const positionWithLines = {
   positionDate: true,
   source: true,
   netAssets: true,
+  quotaValue: true,
+  quotaCount: true,
   lines: {
     select: {
       block: true,
@@ -173,6 +182,11 @@ const positionWithLines = {
       maturity: true,
       marketValue: true,
       fields: true,
+      isin: true,
+      code: true,
+      exposure: true,
+      instrumentId: true,
+      repo: true,
     },
     orderBy: { lineOrder: 'asc' },
   },
@@ -186,6 +200,8 @@ const toBase = (row: PositionWithLines): BasePosition => ({
   date: iso(row.positionDate),
   source: row.source,
   netAssets: Number(row.netAssets.toString()),
+  quotaValue: Number(row.quotaValue.toString()),
+  quotaCount: Number(row.quotaCount.toString()),
   lines: row.lines.map((line) => ({
     block: line.block,
     description: line.description,
@@ -194,6 +210,11 @@ const toBase = (row: PositionWithLines): BasePosition => ({
     maturity: line.maturity ? iso(line.maturity) : null,
     marketValue: Number(line.marketValue.toString()),
     fields: (line.fields ?? {}) as Record<string, unknown>,
+    isin: line.isin,
+    code: line.code,
+    exposure: line.exposure,
+    instrumentId: line.instrumentId,
+    hasRepo: line.repo !== null && line.repo !== undefined,
   })),
 });
 

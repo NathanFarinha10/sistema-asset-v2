@@ -347,6 +347,7 @@ model Fund {
   cashPolicies         FundCashPolicy[]
   riskRuns             RiskRun[]
   shareholderMovements ShareholderMovement[]
+  pretradeScenarios    PretradeScenario[]
 
   @@map("funds")
 }
@@ -454,6 +455,7 @@ model FundClass {
   redemptions          FundRedemption[]
   personRoles          PersonRole[]
   shareholderMovements ShareholderMovement[]
+  pretradeScenarios    PretradeScenario[]
 
   @@unique([fundId, legacyKey])
   @@map("fund_classes")
@@ -1444,6 +1446,32 @@ model TradeApprovalLimit {
 
   @@index([fundId, validFrom])
   @@map("trade_approval_limits")
+}
+
+/// Um cenário do Simulador (Trading › Simulador): as operações e os fluxos hipotéticos de uma
+/// classe, com nome, para reabrir e levar ao comitê. Guarda a entrada, não o resultado: abrir
+/// recalcula sobre a carteira do dia. É rascunho de trabalho: edita-se; não se apaga, arquiva-se.
+model PretradeScenario {
+  id         String    @id @default(uuid())
+  fundId     String    @map("fund_id")
+  fund       Fund      @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  classId    String    @map("class_id")
+  fundClass  FundClass @relation(fields: [classId], references: [id], onDelete: Restrict)
+  name       String
+  note       String?
+  /// As operações, no formato do corpo da simulação (`operacoes`).
+  trades     Json
+  /// Os fluxos de passivo (`fluxos`).
+  flows      Json
+  createdBy  String?   @map("created_by")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedBy  String?   @map("updated_by")
+  updatedAt  DateTime? @map("updated_at")
+  archivedAt DateTime? @map("archived_at")
+  archivedBy String?   @map("archived_by")
+
+  @@index([classId, archivedAt])
+  @@map("pretrade_scenarios")
 }
 
 /// A ata do comitê de investimentos. Rascunho se edita; fechada não muda; corrigir é uma

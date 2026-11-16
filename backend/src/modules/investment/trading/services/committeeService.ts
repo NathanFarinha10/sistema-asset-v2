@@ -16,13 +16,9 @@ import {
   type EsgReview,
   type VotingRole,
 } from '../utils/committee';
-import {
-  freezeImpact,
-  PRETRADE_ENGINE_VERSION,
-  ruleTemplates,
-  simulatePretrade,
-  type PretradeTrade,
-} from '../utils/pretrade';
+import { freezeSimulation, SIMULATOR_ENGINE_VERSION, type SimTrade } from '../utils/simulator';
+
+import { runOn } from './simulatorService';
 
 /**
  * A ata do comitê: rascunho, fechamento com quórum e impacto congelado no servidor, e a
@@ -181,32 +177,45 @@ export const committeeService = {
 
     let impact: Prisma.InputJsonValue | null = null;
     const meetingDate = iso(row.meetingDate);
-    const bases = await trading.fundBasePositions(row.fundId, meetingDate);
+    const bases = (await trading.fundBasePositions(row.fundId, meetingDate)).filter(
+      (b) => b.classId !== null,
+    );
     if (bases.length > 0 && row.items.length > 0) {
       const lines = bases.flatMap((b) => b.lines);
-      const { positions, unknownBlocks } = toPretradePositions(lines);
+      const { unknownBlocks } = toPretradePositions(lines);
       if (unknownBlocks.length === 0) {
-        const trades: PretradeTrade[] = [];
+        // A ata é do fundo: as operações entram na classe de maior PL (motor 1.1.0).
+        const base = [...bases].sort((a, b) => b.netAssets - a.netAssets)[0];
+        const trades: SimTrade[] = [];
         for (const item of row.items) {
           const info = item.instrumentId ? await trading.instrumentInfo(item.instrumentId) : null;
           trades.push({
             side: item.side as Side,
-            segment: (info ? (CATEGORY_SEGMENTS[info.category] ?? 'fundos') : 'fundos') as Segment,
+            instrumentId: item.instrumentId,
+            segment: item.instrumentId
+              ? null
+              : ((info ? (CATEGORY_SEGMENTS[info.category] ?? 'fundos') : 'fundos') as Segment),
             description: item.assetLabel,
-            issuer: null,
+            issuerCnpj: null,
             indexer: null,
             amount: Number(item.maxAmount.toString()),
           });
         }
-        const simulation = simulatePretrade({
-          positions,
-          netWorth: bases.reduce((s, b) => s + b.netAssets, 0),
-          rules: ruleTemplates('outro'),
+        const run = await runOn({
+          fundId: row.fundId,
+          classId: base.classId as string,
+          base,
           trades,
+          flows: [],
           today: meetingDate,
+          now,
         });
         const baseDate = bases.map((b) => b.date).sort()[0];
-        impact = freezeImpact(simulation, baseDate, now) as unknown as Prisma.InputJsonValue;
+        impact = freezeSimulation(
+          run.simulation,
+          baseDate,
+          now,
+        ) as unknown as Prisma.InputJsonValue;
       }
     }
 
@@ -214,7 +223,7 @@ export const committeeService = {
       id,
       decision,
       impact,
-      engineVersion: impact ? PRETRADE_ENGINE_VERSION : null,
+      engineVersion: impact ? SIMULATOR_ENGINE_VERSION : null,
       closedBy: actorId,
       now,
     });

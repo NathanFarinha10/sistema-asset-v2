@@ -92,6 +92,16 @@ export const CAPABILITIES = {
   gerir_passivo: ['Administrador', 'Operações'],
   /** Avaliar o risco e gerir os cenários de stress. */
   gerir_risco: ['Administrador', 'Diretor de risco e compliance', 'Analista de risco e compliance'],
+  /** Salvar e arquivar cenários do simulador de operações. */
+  simular_operacao: [
+    'Administrador',
+    'Gestor de portfólio',
+    'Analista de investimentos',
+    'Diretor de gestão',
+    'Analista de risco e compliance',
+    'Diretor de risco e compliance',
+    'Trader',
+  ],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof CAPABILITIES;

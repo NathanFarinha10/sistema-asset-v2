@@ -373,6 +373,39 @@ export interface FrozenImpact {
   metrics: FrozenMetric[];
   compliance: FrozenCheck[];
   alerts: PretradeAlert[];
+  /** Desde o motor 1.1.0: a cobertura de resgate e a curva, antes e depois. */
+  liquidity?: FrozenLiquidity | null;
+  /** Desde o motor 1.1.0: o HHI por emissor e o stress de cada cenário, antes e depois. */
+  risk?: FrozenRisk | null;
+}
+
+export interface FrozenCoverage {
+  status: string;
+  required: number;
+  available: number;
+  ratio: number | null;
+  ok: boolean | null;
+}
+
+export interface FrozenLiquidity {
+  curve: { days: number; before: number; after: number }[];
+  coverageBefore: FrozenCoverage;
+  coverageAfter: FrozenCoverage;
+  note: string | null;
+}
+
+export interface FrozenRisk {
+  hhiIssuerBefore: number | null;
+  hhiIssuerAfter: number | null;
+  stress: {
+    id: string;
+    name: string;
+    before: number;
+    after: number;
+    beforePct: number;
+    afterPct: number;
+  }[];
+  note: string | null;
 }
 
 export function freezeImpact(
@@ -442,5 +475,15 @@ export function normalizeImpact(raw: unknown): FrozenImpact | null {
     metrics: metrics.filter((m) => named(m, 'label')) as FrozenMetric[],
     compliance: compliance.filter((c) => named(c, 'name')) as FrozenCheck[],
     alerts: alerts.filter((a) => named(a, 'message')) as PretradeAlert[],
+    liquidity:
+      impact.liquidity &&
+      typeof impact.liquidity === 'object' &&
+      Array.isArray(impact.liquidity.curve)
+        ? impact.liquidity
+        : null,
+    risk:
+      impact.risk && typeof impact.risk === 'object' && Array.isArray(impact.risk.stress)
+        ? impact.risk
+        : null,
   };
 }

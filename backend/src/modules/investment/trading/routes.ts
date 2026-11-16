@@ -43,13 +43,70 @@ import {
   pretradeBodySchema,
   previewQuerySchema,
 } from './schemas/tradingSchemas';
+import {
+  getContext,
+  getScenarios,
+  postArchiveScenario,
+  postRun,
+  postScenario,
+  putScenario,
+} from './controllers/simulatorController';
+import {
+  contextQuerySchema,
+  createScenarioBodySchema,
+  runBodySchema,
+  scenarioIdParamsSchema,
+  scenariosQuerySchema,
+  updateScenarioBodySchema,
+} from './schemas/simulatorSchemas';
 
 /**
  * Operação › Trading (pacote esteira-e-comite, ADR 0012 fase 3): a esteira de operações, a
- * alçada de cada fundo e a ata do comitê. Cada etapa pede a sua capacidade; a segregação de
- * funções é conferida no serviço.
+ * alçada de cada fundo, a ata do comitê e o Simulador. Cada etapa pede a sua capacidade; a
+ * segregação de funções é conferida no serviço. Simular é leitura; salvar e arquivar cenário
+ * pedem `simular_operacao`.
  */
 export const tradingRouter = Router();
+
+tradingRouter.get(
+  '/simulator/context',
+  authenticate,
+  validateRequest({ query: contextQuerySchema }),
+  getContext,
+);
+tradingRouter.post(
+  '/simulator/run',
+  authenticate,
+  validateRequest({ body: runBodySchema }),
+  postRun,
+);
+tradingRouter.get(
+  '/simulator/scenarios',
+  authenticate,
+  validateRequest({ query: scenariosQuerySchema }),
+  getScenarios,
+);
+tradingRouter.post(
+  '/simulator/scenarios',
+  authenticate,
+  requireCapability('simular_operacao'),
+  validateRequest({ body: createScenarioBodySchema }),
+  postScenario,
+);
+tradingRouter.put(
+  '/simulator/scenarios/:id',
+  authenticate,
+  requireCapability('simular_operacao'),
+  validateRequest({ params: scenarioIdParamsSchema, body: updateScenarioBodySchema }),
+  putScenario,
+);
+tradingRouter.post(
+  '/simulator/scenarios/:id/archive',
+  authenticate,
+  requireCapability('simular_operacao'),
+  validateRequest({ params: scenarioIdParamsSchema }),
+  postArchiveScenario,
+);
 
 tradingRouter.get('/classes', authenticate, listClasses);
 tradingRouter.get(

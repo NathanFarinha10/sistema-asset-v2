@@ -537,3 +537,73 @@ cancelada (teste de 27/10/2026). Não há nada a migrar em voo.
 - `comite-esg.test.ts`: os 15, mais 9 novos (quórum e item da ata).
 - `pretrade.test.ts`: 25 dos 40 (sem os 10 de `matchExecution` e os 5 de resgate × liquidez),
   mais 4 da carteira-base.
+
+---
+
+## Simulador e pré-trade 1.1.0: construção (16/11/2026)
+
+Decisões do usuário (15/11/2026): o Simulador avalia regras, liquidez e risco; os cenários ficam
+salvos com nome; a etapa de pré-trade da esteira e o impacto da ata usam o mesmo motor.
+
+O que foi construído:
+
+- **Motor 1.1.0** (`trading/utils/simulator.ts`, puro, com testes). A projeção é feita nas linhas
+  da carteira, o formato que os três motores de Controle leem:
+  - a compra acrescenta uma linha (do instrumento do cadastro ou de um ativo livre) e sai do
+    caixa;
+  - a venda reduz, na proporção, as linhas do instrumento na classe e entra no caixa;
+  - captação e resgate mudam caixa e PL;
+  - o caixa continua numa linha só (regra 26).
+
+  A avaliação, antes e depois:
+  - as regras cadastradas do fundo sobre os modelos do perfil (`effectiveRules`, com a base
+    classe ou fundo da configuração do Enquadramento);
+  - as métricas de antes (caixa, maior emissor, top 5, carrego, prazo médio);
+  - a curva e a cobertura de resgate: a fila, o maior cotista e os resgates simulados no prazo
+    entram no exigido;
+  - o HHI por emissor e o stress de cada cenário vigente.
+
+- **Promoção para `shared/domain`:** os motores de liquidez (`liquidity/`), de risco (`risk/`) e a
+  política do enquadramento (`compliance/policy.ts`). Os módulos de Controle re-exportam pelos
+  próprios `utils`, sem mudar resultado. A conferência no banco local: o "antes" do DAMA dá o
+  mesmo maior emissor do Enquadramento (19,5846%) e o mesmo HHI do Risco (0,124583).
+- **Esteira e ata:** a etapa de pré-trade e o fechamento da ata gravam o impacto 1.1.0, com a
+  liquidez e o risco. O impacto antigo (1.0.0) continua legível. A ata, que é do fundo, simula
+  as operações na classe de maior PL.
+- **Trading › Simulador** (`/operacao/trading/simulador`):
+  - a escolha da classe;
+  - a carteira-base, que é a mais recente até a data da faixa;
+  - o editor de operações e de fluxos;
+  - o resultado antes × depois;
+  - os cenários salvos (`pretrade_scenarios`, migration
+    `20261115182011_investment_pretrade_scenarios`), arquivados em vez de apagados.
+
+  Simular é leitura. Salvar e arquivar pedem `simular_operacao`, que é uma matriz proposta, a
+  confirmar.
+
+Simulação conferida com o DAMA na data-base de 24/09/2026: venda de R$ 1 mi de TGAR11 e resgate
+de R$ 5 mi.
+
+| Medida                     | Antes         | Depois                             |
+| -------------------------- | ------------- | ---------------------------------- |
+| PL (R$ mi)                 | 38,05         | 33,05                              |
+| Caixa                      | 0%            | −12,1% (bloqueante)                |
+| Maior emissor              | 19,58%        | 22,55% (novo rompimento do modelo) |
+| Stress do cenário de teste | −13,73% do PL | −15,51% do PL                      |
+
+A cobertura de resgate não foi avaliada porque falta o condomínio do DAMA no cadastro.
+
+### Divergências e pendências
+
+- **Fecha a divergência "pré-trade com liquidez, resgate e limites":** a liquidez, a cobertura e
+  as regras cadastradas entram. Os 5 testes de resgate × liquidez do sistema anterior continuam
+  sem porte, porque o motor de liquidez é outro (uma escada por ativo, pacote controle). Em vez
+  deles, há testes novos.
+- **Venda só do que a classe tem:** vender mais do que a carteira-base mostra é bloqueante, e a
+  simulação vende só o que há. Na esteira, a venda de ativo sem cadastro continua como linha
+  negativa, com alerta.
+- **Prazo de liquidez do ativo livre:** entra como prazo de resgate de uma cota. Para renda fixa
+  livre, vale o vencimento informado.
+- **A ata simula na classe de maior PL.** Num fundo com várias classes, a ata ainda não diz de
+  qual classe é a operação.
+- **Sem story no Storybook** para os componentes do Simulador: são locais ao módulo.

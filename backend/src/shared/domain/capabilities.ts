@@ -148,6 +148,19 @@ export const CAPABILITIES = {
    * operacional). Matriz proposta em 13/11/2026, a confirmar.
    */
   gerir_passivo: ['Administrador', 'Operações'],
+  /**
+   * Salvar, alterar e arquivar cenários do Simulador. Simular é leitura e não pede capacidade.
+   * Matriz proposta em 15/11/2026, a confirmar.
+   */
+  simular_operacao: [
+    'Administrador',
+    'Gestor de portfólio',
+    'Analista de investimentos',
+    'Diretor de gestão',
+    'Analista de risco e compliance',
+    'Diretor de risco e compliance',
+    'Trader',
+  ],
 } as const satisfies Record<string, readonly RoleName[]>;
 
 export type Capability = keyof typeof CAPABILITIES;
@@ -173,12 +186,13 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   gerir_solicitacoes: 'triar e encerrar solicitações',
   editar_cadastro: 'editar o cadastro mestre',
   reconciliar: 'reconciliar o livro com o administrador',
-  lancar_evento: 'lançar ou anular evento de cota',
+  lancar_evento: 'lançar ou anular evento de cota ou de ativo',
   gerir_enquadramento: 'avaliar o enquadramento e gerir as regras',
   gerir_liquidez: 'avaliar a liquidez e gerir os resgates programados',
   gerir_risco: 'avaliar o risco e gerir os cenários de stress',
   ver_passivo: 'ver os cotistas e as movimentações do passivo',
   gerir_passivo: 'lançar e anular movimentação de cotista',
+  simular_operacao: 'salvar e arquivar cenários do simulador',
 };
 
 /** Algum dos papéis da pessoa tem a capacidade. */

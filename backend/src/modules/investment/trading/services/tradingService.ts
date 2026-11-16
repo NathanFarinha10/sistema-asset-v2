@@ -31,13 +31,9 @@ import {
   statusAfter,
   taskOutcome,
 } from '../utils/pipeline';
-import {
-  freezeImpact,
-  pretradeCounts,
-  PRETRADE_ENGINE_VERSION,
-  ruleTemplates,
-  simulatePretrade,
-} from '../utils/pretrade';
+import { freezeSimulation, SIMULATOR_ENGINE_VERSION } from '../utils/simulator';
+
+import { runOn } from './simulatorService';
 
 /**
  * A esteira de operações (pacote esteira-e-comite): abrir, registrar cada etapa, cancelar.
@@ -330,7 +326,7 @@ export const tradingService = {
       const simulated = await this.simulate(row, today, now);
       result = simulated.result;
       event.impact = simulated.impact as unknown as Prisma.InputJsonValue;
-      event.engineVersion = PRETRADE_ENGINE_VERSION;
+      event.engineVersion = SIMULATOR_ENGINE_VERSION;
     }
 
     if (stage === 'aprovacao') {
@@ -476,7 +472,7 @@ export const tradingService = {
         { code: 'SEM_CARTEIRA_BASE' },
       );
     }
-    const { positions, unknownBlocks } = toPretradePositions(base.lines);
+    const { unknownBlocks } = toPretradePositions(base.lines);
     if (unknownBlocks.length > 0) {
       throw new AppError(
         `A carteira-base tem blocos que o pré-trade não conhece: ${unknownBlocks.join(', ')}.`,
@@ -484,16 +480,19 @@ export const tradingService = {
         { code: 'BLOCO_DESCONHECIDO' },
       );
     }
-    const simulation = simulatePretrade({
-      positions,
-      netWorth: base.netAssets,
-      rules: ruleTemplates('outro'),
+    // Motor 1.1.0: as regras cadastradas do fundo, a liquidez e o risco (decisão de 15/11/2026).
+    const issuer = row.issuerLabel?.replace(/\D/g, '') ?? '';
+    const run = await runOn({
+      fundId: row.fundId,
+      classId: row.classId,
+      base,
       trades: [
         {
           side: row.side as Side,
-          segment: row.segment as Segment,
+          instrumentId: row.instrumentId,
+          segment: row.instrumentId ? null : (row.segment as Segment),
           description: row.assetLabel,
-          issuer: row.issuerLabel,
+          issuerCnpj: issuer.length === 14 ? issuer : null,
           indexer: row.indexer,
           amount: Number(row.amount.toString()),
           quantity: num(row.quantity),
@@ -502,11 +501,13 @@ export const tradingService = {
           maturity: row.maturity ? iso(row.maturity) : null,
         },
       ],
+      flows: [],
       today,
+      now,
     });
     return {
-      result: pretradeResult(pretradeCounts(simulation)),
-      impact: freezeImpact(simulation, base.date, now),
+      result: pretradeResult(run.simulation.counts),
+      impact: freezeSimulation(run.simulation, base.date, now),
     };
   },
 

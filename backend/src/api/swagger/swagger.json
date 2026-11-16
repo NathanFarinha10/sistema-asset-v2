@@ -15,6 +15,44 @@
       }
     },
     "schemas": {
+      "SimulatedTrade": {
+        "type": "object",
+        "required": ["lado"],
+        "properties": {
+          "lado": { "type": "string", "enum": ["compra", "venda"] },
+          "instrumento_id": { "type": "string", "format": "uuid", "nullable": true },
+          "descricao": { "type": "string", "nullable": true },
+          "segmento": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "credito_privado",
+              "titulos_publicos",
+              "fundos",
+              "renda_variavel",
+              "imoveis",
+              "caixa"
+            ]
+          },
+          "emissor_cnpj": { "type": "string", "nullable": true },
+          "indexador": { "type": "string", "nullable": true },
+          "valor": { "type": "number", "nullable": true },
+          "quantidade": { "type": "number", "nullable": true },
+          "preco": { "type": "number", "nullable": true },
+          "taxa": { "type": "number", "nullable": true, "description": "% a.a." },
+          "vencimento": { "type": "string", "format": "date", "nullable": true },
+          "prazo_liquidez_dias": { "type": "integer", "nullable": true }
+        }
+      },
+      "SimulatedFlow": {
+        "type": "object",
+        "required": ["tipo", "valor"],
+        "properties": {
+          "tipo": { "type": "string", "enum": ["captacao", "resgate"] },
+          "valor": { "type": "number", "exclusiveMinimum": 0 },
+          "data": { "type": "string", "format": "date", "nullable": true }
+        }
+      },
       "AssetEventDraft": {
         "type": "object",
         "required": ["instrumento_id", "tipo", "data_com", "data_pagamento", "valor_por_unidade"],
@@ -8803,6 +8841,187 @@
               }
             }
           }
+        }
+      }
+    },
+    "/investment/trading/simulator/context": {
+      "get": {
+        "summary": "Contexto do Simulador: classe, carteira-base e o que se pode operar",
+        "description": "A carteira-base é a mais recente da classe até `data` (padrão: hoje). Traz a base das regras (classe ou fundo), o perfil, os ativos da carteira (para venda), os instrumentos vigentes do cadastro (para compra) e os segmentos (para o ativo livre). `base` nulo quando a classe não tem carteira até a data.",
+        "tags": ["Operação › Trading › Simulador"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "classe_id",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "`contexto`" },
+          "404": { "description": "Classe não encontrada" }
+        }
+      }
+    },
+    "/investment/trading/simulator/run": {
+      "post": {
+        "summary": "Simula operações e fluxos sobre a carteira da classe (pré-trade 1.1.0)",
+        "description": "Não grava nada. Avalia antes e depois: as regras de enquadramento cadastradas do fundo (sobre os modelos do perfil), as métricas do pré-trade, a curva e a cobertura de resgate (os resgates simulados no prazo somam ao exigido) e o risco (HHI por emissor e stress dos cenários vigentes). É o mesmo motor da etapa de pré-trade da esteira e do impacto da ata.\n\n**Campos obrigatórios:** `classe_id` e ao menos uma operação (`operacoes`) ou um fluxo (`fluxos`). Em cada operação, `lado` e `valor` (ou `quantidade` e `preco`); a venda exige `instrumento_id`; o ativo livre (sem `instrumento_id`, só na compra) exige `descricao` e `segmento`. Em cada fluxo, `tipo` e `valor`.\n\n**Campos opcionais:** `data` (data-base; padrão hoje); na operação, `emissor_cnpj`, `indexador`, `taxa`, `vencimento`, `prazo_liquidez_dias`; no fluxo, `data` (sem data, o resgate conta como dentro do prazo).",
+        "tags": ["Operação › Trading › Simulador"],
+        "security": [{ "cookieAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["classe_id"],
+                "properties": {
+                  "classe_id": { "type": "string", "format": "uuid" },
+                  "data": { "type": "string", "format": "date", "nullable": true },
+                  "operacoes": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": { "$ref": "#/components/schemas/SimulatedTrade" }
+                  },
+                  "fluxos": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": { "$ref": "#/components/schemas/SimulatedFlow" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`simulacao`: veredito, PL, enquadramento, métricas, liquidez, risco, alertas e avisos"
+          },
+          "400": { "description": "Corpo inválido ou VENDA_SEM_ATIVO" },
+          "404": { "description": "CLASSE_NAO_ENCONTRADA" },
+          "409": { "description": "SEM_CARTEIRA_BASE" }
+        }
+      }
+    },
+    "/investment/trading/simulator/scenarios": {
+      "get": {
+        "summary": "Cenários salvos do Simulador (não arquivados)",
+        "tags": ["Operação › Trading › Simulador"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "classe_id",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": { "200": { "description": "`cenarios`" } }
+      },
+      "post": {
+        "summary": "Salva um cenário do Simulador",
+        "description": "Guarda a entrada (operações e fluxos), não o resultado: abrir recalcula sobre a carteira do dia. Requer `simular_operacao`.\n\n**Campos obrigatórios:** `classe_id`, `nome` (3 a 120 caracteres).\n\n**Campos opcionais:** `nota` (até 500), `operacoes`, `fluxos`.",
+        "tags": ["Operação › Trading › Simulador"],
+        "security": [{ "cookieAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["classe_id", "nome"],
+                "properties": {
+                  "classe_id": { "type": "string", "format": "uuid" },
+                  "nome": { "type": "string" },
+                  "nota": { "type": "string", "nullable": true },
+                  "operacoes": {
+                    "type": "array",
+                    "items": { "$ref": "#/components/schemas/SimulatedTrade" }
+                  },
+                  "fluxos": {
+                    "type": "array",
+                    "items": { "$ref": "#/components/schemas/SimulatedFlow" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "`cenario_id`" },
+          "404": { "description": "Classe não encontrada" }
+        }
+      }
+    },
+    "/investment/trading/simulator/scenarios/{id}": {
+      "put": {
+        "summary": "Altera um cenário do Simulador (merge parcial)",
+        "description": "Ausente não muda, `null` limpa a nota, lista substitui. Requer `simular_operacao`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `nome`, `nota`, `operacoes`, `fluxos`.",
+        "tags": ["Operação › Trading › Simulador"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": { "type": "string" },
+                  "nota": { "type": "string", "nullable": true },
+                  "operacoes": {
+                    "type": "array",
+                    "items": { "$ref": "#/components/schemas/SimulatedTrade" }
+                  },
+                  "fluxos": {
+                    "type": "array",
+                    "items": { "$ref": "#/components/schemas/SimulatedFlow" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "`cenario_id`" },
+          "404": { "description": "CENARIO_NAO_ENCONTRADO" },
+          "409": { "description": "CENARIO_ARQUIVADO" }
+        }
+      }
+    },
+    "/investment/trading/simulator/scenarios/{id}/archive": {
+      "post": {
+        "summary": "Arquiva um cenário do Simulador",
+        "description": "O cenário sai da lista; nada se apaga. Requer `simular_operacao`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Trading › Simulador"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "`cenario_id`" },
+          "404": { "description": "CENARIO_NAO_ENCONTRADO" },
+          "409": { "description": "CENARIO_ARQUIVADO" }
         }
       }
     },

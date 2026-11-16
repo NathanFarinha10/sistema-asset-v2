@@ -714,7 +714,8 @@ HGAG11, 115%; Xeque-Mate, 148%).
   exceção de enquadramento; esta regra é proposta, a confirmar.
 - **O resultado por regra fica dentro da execução** (JSON), e não numa tabela própria.
 - **O pré-trade da esteira continua com os modelos do perfil "outro"** e ainda não lê as regras
-  cadastradas do fundo.
+  cadastradas do fundo. _Resolvido em 16/11/2026: o pré-trade 1.1.0 lê as regras cadastradas,
+  a liquidez e o risco (pacote esteira-e-comite, "Simulador e pré-trade 1.1.0")._
 - **Não construídos:** look-through, devedor do CRI, grupo econômico, covenants do FIDC,
   "em aproximação", prazo de reenquadramento, sub-aba Enquadramento da página do fundo e a
   avaliação automática depois da ingestão (hoje é pelo botão "Avaliar agora").
