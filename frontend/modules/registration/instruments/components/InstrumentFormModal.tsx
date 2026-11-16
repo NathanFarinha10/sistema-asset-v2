@@ -6,12 +6,14 @@ import { Button } from '@/shared/components/ui/Button';
 import { DateInput, Field, Select, TextArea, TextInput } from '@/shared/components/ui/Field';
 import { Modal } from '@/shared/components/ui/Modal';
 import { DESKS } from '@/shared/config/navigation';
+import { formatDate, formatCurrency } from '@/shared/utils/format';
 
 import {
   instrumentFormSchema,
   type InstrumentDetail,
   type InstrumentForm,
 } from '../schemas/instrument.schemas';
+import type { LineDraft } from '../schemas/lineDraft.schemas';
 import {
   createInstrument,
   updateInstrument,
@@ -27,24 +29,88 @@ import {
 export interface InstrumentFormModalProps {
   /** O instrumento em edição; ausente = novo instrumento. */
   instrument?: InstrumentDetail;
+  /**
+   * Novo instrumento a partir da linha sem par de uma carteira (pendência "Papel do arquivo
+   * sem cadastro"): o formulário vem preenchido com o que o arquivo trouxe.
+   */
+  draft?: LineDraft;
   onClose: () => void;
   onSaved: (id: string) => void;
+}
+
+const kindLabel = (kind: string) =>
+  IDENTIFIER_KIND_LABELS[kind as keyof typeof IDENTIFIER_KIND_LABELS] ?? kind;
+
+/** De onde veio o papel: a carteira, a linha e o que o arquivo disse dele. */
+function DraftOrigin({ draft }: { draft: LineDraft }) {
+  const o = draft.origem;
+  const facts: [string, string][] = [
+    ['Descrição no arquivo', o.descricao],
+    ['Bloco', o.bloco],
+    ...(o.codigo ? ([['Código', o.codigo]] as [string, string][]) : []),
+    ...(o.isin ? ([['ISIN', o.isin]] as [string, string][]) : []),
+    ...(o.vencimento ? ([['Vencimento', formatDate(o.vencimento)]] as [string, string][]) : []),
+    ...(o.indexador ? ([['Indexador', o.indexador]] as [string, string][]) : []),
+    ['Valor na carteira', formatCurrency(o.valor)],
+  ];
+  return (
+    <div className="flex flex-col gap-2 rounded-md bg-canvas-soft p-3">
+      <p className="text-body-md text-ink">
+        Papel que chegou na carteira de <strong>{o.fundo ?? 'fundo sem cadastro'}</strong> de{' '}
+        <span className="tnum">{formatDate(o.data_carteira)}</span> e não casou com o cadastro.
+        Confira o que veio do arquivo e complete.
+      </p>
+      <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-caption sm:grid-cols-2">
+        {facts.map(([term, value]) => (
+          <div key={term} className="flex gap-2">
+            <dt className="text-ink-mute">{term}</dt>
+            <dd className="tnum text-ink">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {draft.rascunho.identificadores.length === 0 ? (
+        <p className="text-caption text-ink-secondary">
+          O arquivo não trouxe nenhum código que identifique este papel (ISIN de preenchimento ou
+          sem código). Cadastrar registra o papel, mas as carteiras não casam sozinhas: informe o
+          código real abaixo, se o conhecer, e cobre do administrador o código no arquivo.
+        </p>
+      ) : null}
+      {o.ja_casada ? (
+        <p className="text-caption text-ink-secondary">
+          Esta linha já casou com um instrumento numa releitura: talvez não precise cadastrar.
+        </p>
+      ) : null}
+      {draft.rascunho.isin_descartado ? (
+        <p className="text-caption text-ink-secondary">
+          O ISIN {draft.rascunho.isin_descartado} foi descartado: parece de classe de fundo, não do
+          papel.
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 /**
  * Novo instrumento ou edição dos campos. Na edição só vai para a API o que mudou, e a mudança
  * vale a partir da data informada (em branco, agora): a versão anterior fica no histórico.
  */
-export function InstrumentFormModal({ instrument, onClose, onSaved }: InstrumentFormModalProps) {
+export function InstrumentFormModal({
+  instrument,
+  draft,
+  onClose,
+  onSaved,
+}: InstrumentFormModalProps) {
   const editing = Boolean(instrument);
   const [form, setForm] = useState<InstrumentForm>({
-    nome: instrument?.nome ?? '',
-    categoria: instrument?.categoria ?? '',
+    nome: instrument?.nome ?? draft?.rascunho.nome ?? '',
+    categoria: instrument?.categoria ?? draft?.rascunho.categoria ?? '',
     mesa: instrument?.mesa ?? '',
-    emissor_cnpj: instrument?.emissor_cnpj ?? '',
+    emissor_cnpj: instrument?.emissor_cnpj ?? draft?.rascunho.emissor_cnpj ?? '',
     observacoes: instrument?.observacoes ?? '',
     vigente_desde: '',
   });
+  // Os identificadores que a linha carrega, pelas regras da ingestão: com eles, a releitura casa.
+  const [fromFile, setFromFile] = useState(draft?.rascunho.identificadores ?? []);
   const [identifier, setIdentifier] = useState({ tipo: '', valor: '' });
   const [state, setState] = useState<{ busy: boolean; error: string | null }>({
     busy: false,
@@ -91,10 +157,16 @@ export function InstrumentFormModal({ instrument, onClose, onSaved }: Instrument
           emissor_cnpj: data.emissor_cnpj || null,
           observacoes: data.observacoes || null,
           vigente_desde: data.vigente_desde || null,
-          identificadores:
-            identifier.tipo && identifier.valor.trim()
+          identificadores: [
+            ...fromFile.map((item) => ({
+              tipo: item.tipo,
+              valor: item.valor,
+              ...(item.fonte ? { fonte: item.fonte } : {}),
+            })),
+            ...(identifier.tipo && identifier.valor.trim()
               ? [{ tipo: identifier.tipo, valor: identifier.valor.trim() }]
-              : [],
+              : []),
+          ],
         });
         onSaved(id);
       }
@@ -128,6 +200,7 @@ export function InstrumentFormModal({ instrument, onClose, onSaved }: Instrument
       }
     >
       <div className="flex flex-col gap-4">
+        {draft ? <DraftOrigin draft={draft} /> : null}
         <Field label="Nome">
           <TextInput value={form.nome} onChange={(event) => set({ nome: event.target.value })} />
         </Field>
@@ -172,9 +245,46 @@ export function InstrumentFormModal({ instrument, onClose, onSaved }: Instrument
             />
           </Field>
         </div>
+        {fromFile.length > 0 ? (
+          <div className="flex flex-col gap-2">
+            <span className="text-body-md text-ink">Identificadores que vieram do arquivo</span>
+            <ul className="flex flex-col gap-1">
+              {fromFile.map((item) => (
+                <li
+                  key={`${item.tipo}:${item.valor}`}
+                  className="flex items-center justify-between gap-2 rounded-md border border-hairline px-3 py-1.5"
+                >
+                  <span className="flex items-baseline gap-2">
+                    <span className="text-caption text-ink-mute">{kindLabel(item.tipo)}</span>
+                    <span className="tnum text-body-md text-ink">{item.valor}</span>
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Não usar ${kindLabel(item.tipo)} ${item.valor}`}
+                    onClick={() =>
+                      setFromFile((list) =>
+                        list.filter((x) => !(x.tipo === item.tipo && x.valor === item.valor))
+                      )
+                    }
+                  >
+                    Não usar
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            <p className="text-caption text-ink-mute">
+              Com eles, as carteiras em que o papel apareceu são relidas e passam a usar este
+              cadastro.
+            </p>
+          </div>
+        ) : null}
         {editing ? null : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Identificador" hint="Opcional; outros entram depois, na ficha.">
+            <Field
+              label={fromFile.length > 0 ? 'Outro identificador' : 'Identificador'}
+              hint="Opcional; outros entram depois, na ficha."
+            >
               <Select
                 value={identifier.tipo}
                 onChange={(event) => setIdentifier({ ...identifier, tipo: event.target.value })}

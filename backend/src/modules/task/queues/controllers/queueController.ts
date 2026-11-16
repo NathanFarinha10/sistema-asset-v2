@@ -12,9 +12,9 @@ import {
   type ListItemsQuery,
 } from '../schemas/queueSchemas';
 import { queueService } from '../services/queueService';
-import { PENDENCY_KINDS, type PendencyKind } from '../types/dataPendency.types';
 import { PRIORITY_LABELS, QUEUE_STATUS_LABELS } from '../types/queue.types';
 import { daysSince, dueBucket, type QueueAction, type QueueActor } from '../utils/queueRules';
+import { pendencyLink } from '../utils/resolveLink';
 
 const day = (date: Date | null): string | null => (date ? date.toISOString().slice(0, 10) : null);
 
@@ -23,9 +23,6 @@ const actorOf = (req: Request): QueueActor => ({
   permissions: req.auth?.permissions ?? [],
   areas: [],
 });
-
-const resolvedAt = (kind: string) =>
-  kind in PENDENCY_KINDS ? PENDENCY_KINDS[kind as PendencyKind].resolvedAt : null;
 
 const toItem = (row: QueueItemRow, now: Date) => ({
   id: row.id,
@@ -55,7 +52,7 @@ const toItem = (row: QueueItemRow, now: Date) => ({
         ? `/atividades/agenda?mes=${(day(row.dueDate) ?? '').slice(0, 7)}&ocorrencia=${row.subjectId}`
         : row.origin === 'solicitacao' && row.subjectId
           ? `/atividades/solicitacoes?solicitacao=${row.subjectId}`
-          : resolvedAt(row.kind),
+          : pendencyLink(row),
   recorrencia: row.recurrence
     ? {
         id: row.recurrence.id,

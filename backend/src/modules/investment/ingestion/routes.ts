@@ -15,6 +15,7 @@ import {
   receiveFile,
   reprocess,
 } from './controllers/ingestionController';
+import { registerIngestionListeners } from './listeners';
 import {
   fileIdParamsSchema,
   listFilesQuerySchema,
@@ -30,6 +31,8 @@ const upload = uploadSingleFile('arquivo', { maxBytes: 25 * 1024 * 1024, extensi
  * reprocessamento.
  */
 export const ingestionRouter = Router();
+
+registerIngestionListeners();
 
 ingestionRouter.get(
   '/files',

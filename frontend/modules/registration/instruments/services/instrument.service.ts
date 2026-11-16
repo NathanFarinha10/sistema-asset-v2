@@ -8,6 +8,7 @@ import {
   type InstrumentListResponse,
   type InstrumentRecord,
 } from '../schemas/instrument.schemas';
+import { lineDraftResponseSchema, type LineDraft } from '../schemas/lineDraft.schemas';
 
 /** A lista do cadastro de instrumentos, com filtros, pendências e paginação. */
 export async function listInstruments(query: URLSearchParams): Promise<InstrumentListResponse> {
@@ -30,6 +31,15 @@ export async function getInstrument(
 }
 
 const BASE = '/registration/instruments';
+
+/** O rascunho do "Novo instrumento" a partir da linha sem par de uma carteira. */
+export async function getLineDraft(positionId: string, line: number): Promise<LineDraft> {
+  const query = new URLSearchParams({ carteira: positionId, linha: String(line) });
+  const body = await apiFetch<unknown>(`${BASE}/draft?${query.toString()}`, {
+    fallbackError: 'Não foi possível ler a linha da carteira.',
+  });
+  return lineDraftResponseSchema.parse(body);
+}
 
 export interface InstrumentPayload {
   nome?: string;

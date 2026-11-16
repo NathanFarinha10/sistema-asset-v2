@@ -431,3 +431,29 @@ A correspondência de códigos do sistema anterior não tinha fonte nem vigênci
 - **A saúde conta pela fonte da carteira.** As carteiras da reconstrução chegaram em arquivos do sistema anterior, mas cada uma guarda se veio do XML (501) ou da memória de cálculo (11.422).
 - **A única linha sem par de hoje não se liga por correspondência:** é uma cota do FII HIGH (emissor 41.778.415/0001-78) na carteira do DAMA de 04/05/2026, de R$ 3.056.513,08, só com o ISIN de preenchimento. Falta decidir a classe (é uma das propostas de união "classe a confirmar").
 - **Não testado com dado real:** ligar uma linha com código e reprocessar o arquivo, porque não há linha assim aberta.
+## Papel novo nas carteiras (16/11/2026)
+
+O usuário pediu que um ativo novo, ainda sem cadastro, levasse o analista direto ao cadastro,
+sem que ele precisasse descobrir o passo a passo. A regra não muda: a ingestão **não cria**
+instrumento sozinha (regras 2 e 7), e o papel sem par continua virando a pendência "Papel do
+arquivo sem cadastro" no Backoffice. O que muda é o caminho até resolver:
+
+- **A pendência abre o cadastro.** O botão do item passa a ser "Cadastrar o instrumento" e abre
+  Cadastro › Instrumentos com o Novo instrumento já preenchido a partir da linha da carteira
+  (`/cadastro/instrumentos?novo_da_carteira=…&linha=…&pendencia=…`).
+- **O rascunho** sai de `GET /registration/instruments/draft`, sem gravar nada. Ele traz:
+  - o nome do arquivo, ou nada quando a descrição é de preenchimento;
+  - a categoria sugerida (`suggestCategory`);
+  - o CNPJ do emissor;
+  - os identificadores pelas mesmas regras da ingestão (`deriveIdentity`), com o ISIN suspeito
+    descartado.
+
+  O analista confere, pode deixar de usar um identificador e completa o resto.
+- **O ciclo se fecha sozinho.** Instrumento criado ou identificador incluído publica o evento
+  `cadastro.identificadores_incluidos`. A ingestão escuta e, em segundo plano, relê do mesmo
+  bruto os XML cuja última execução deixou aquele papel sem par (regra 6). Cada releitura
+  ressincroniza a fila, e a pendência some.
+- **Limites:**
+  - Linha sem nenhum código (ISIN de preenchimento, sem código) não casa sozinha. A tela avisa,
+    e é preciso o código no arquivo.
+  - A exportação do sistema anterior não é relida assim.

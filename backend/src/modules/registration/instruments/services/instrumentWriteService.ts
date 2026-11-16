@@ -3,6 +3,7 @@ import type { ApprovalExecutor } from '@shared/domain/approvals';
 import { isValidCnpj } from '@shared/domain/cnpj';
 import type { DataSource, IdentifierKind } from '@shared/domain/identity';
 import { AppError } from '@shared/errors';
+import { domainEvents } from '@shared/events/domainEvents';
 
 import * as repository from '../repositories/instrumentWriteRepository';
 import type { Desk, InstrumentCategory } from '../types/instrument.types';
@@ -82,6 +83,22 @@ async function checkedIdentifier(
   return { kind: input.kind, value: check.value, source: check.source };
 }
 
+/**
+ * Avisa que o cadastro ganhou identificadores: a ingestão relê as carteiras em que o papel
+ * estava sem par, e a pendência "Papel do arquivo sem cadastro" se fecha sozinha. O cadastro
+ * não sabe quem escuta (módulo não importa módulo).
+ */
+async function announceIdentifiers(
+  instrumentId: string,
+  identifiers: { kind: IdentifierKind; value: string }[],
+) {
+  if (identifiers.length === 0) return;
+  await domainEvents.emit('cadastro.identificadores_incluidos', {
+    instrumentId,
+    identifiers: identifiers.map((i) => `${i.kind}:${i.value}`),
+  });
+}
+
 async function sideOf(id: string, now: Date) {
   const version = versionAt(await repository.knownVersions(id), now);
   if (!version) {
@@ -124,7 +141,16 @@ export const instrumentWriteService = {
         code: 'VIGENCIA_FUTURA',
       });
     }
-    return repository.createInstrument({ fields, fieldSources, identifiers, validFrom, by, now });
+    const id = await repository.createInstrument({
+      fields,
+      fieldSources,
+      identifiers,
+      validFrom,
+      by,
+      now,
+    });
+    await announceIdentifiers(id, identifiers);
+    return id;
   },
 
   /**
@@ -184,13 +210,15 @@ export const instrumentWriteService = {
     if (!current) throw notFound();
     const identifier = await checkedIdentifier(input, current.data.category, now, id);
     const kinds = [...(await repository.openIdentifiers(id)).map((i) => i.kind), identifier.kind];
-    return repository.addIdentifier({
+    const created = await repository.addIdentifier({
       instrumentId: id,
       identifier,
       by,
       now,
       resolvedPendencies: resolvedBy(current.data, kinds),
     });
+    await announceIdentifiers(id, [identifier]);
+    return created;
   },
 
   async endIdentifier(id: string, identifierId: string, by: string | null, now = new Date()) {

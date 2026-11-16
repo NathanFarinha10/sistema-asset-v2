@@ -8,6 +8,12 @@ import { logger } from '@shared/logger';
 export interface DomainEventMap {
   /** Uma execução da ingestão terminou (lida, recusada ou com falha). */
   'ingestao.execucao_concluida': { runId: string; fileId: string };
+  /**
+   * O cadastro ganhou identificadores (instrumento novo ou identificador incluído): as carteiras
+   * com aquele papel sem par podem casar agora. `identifiers` no formato `tipo:valor`, o mesmo
+   * dos achados `linha_sem_par` da ingestão.
+   */
+  'cadastro.identificadores_incluidos': { instrumentId: string; identifiers: string[] };
 }
 
 type Handler<K extends keyof DomainEventMap> = (payload: DomainEventMap[K]) => Promise<void>;

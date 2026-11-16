@@ -348,3 +348,39 @@ export async function saveReconstruction(params: {
     { timeout: 600_000 },
   );
 }
+
+/**
+ * Os achados da última execução de cada arquivo (os do arquivo e os das carteiras vigentes):
+ * é deles que sai a lista de arquivos a reler quando o cadastro ganha identificadores.
+ */
+export async function latestRunFindings() {
+  const files = await prisma.ingestionFile.findMany({
+    select: {
+      id: true,
+      source: true,
+      runs: {
+        orderBy: { startedAt: 'desc' },
+        take: 1,
+        select: {
+          findings: true,
+          positions: { where: { knownTo: null }, select: { findings: true } },
+        },
+      },
+    },
+  });
+  const asList = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+  return files.flatMap((file) => {
+    const [run] = file.runs;
+    if (!run) return [];
+    return [
+      {
+        fileId: file.id,
+        source: file.source,
+        findings: [
+          ...asList(run.findings),
+          ...run.positions.flatMap((position) => asList(position.findings)),
+        ],
+      },
+    ];
+  });
+}

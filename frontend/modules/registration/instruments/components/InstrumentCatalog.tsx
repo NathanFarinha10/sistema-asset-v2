@@ -1,6 +1,7 @@
 'use client';
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
@@ -18,7 +19,8 @@ import { useRemote } from '@/shared/lib/useRemote';
 import { formatCnpj, formatNumber } from '@/shared/utils/format';
 
 import type { InstrumentListItem } from '../schemas/instrument.schemas';
-import { listInstruments } from '../services/instrument.service';
+import { LINE_DRAFT_PARAMS, parseLineDraftParams } from '../schemas/lineDraft.schemas';
+import { getLineDraft, listInstruments } from '../services/instrument.service';
 import {
   CATEGORY_LABELS,
   IDENTIFIER_KIND_LABELS,
@@ -38,6 +40,10 @@ import { InstrumentFormModal } from './InstrumentFormModal';
 
 /** A chave leva a versão (`query#n`): escrever muda a versão e recarrega. */
 const loadList = (key: string) => listInstruments(new URLSearchParams(key.split('#')[0]));
+const loadDraft = (key: string) => {
+  const [positionId, line] = key.split('#');
+  return getLineDraft(positionId, Number(line));
+};
 
 const deskLabel = (id: string) => DESKS.find((desk) => desk.id === id)?.label ?? id;
 
@@ -92,10 +98,18 @@ export function InstrumentCatalog({ canEdit }: InstrumentCatalogProps) {
   const apiQuery = toApiQuery(state, context).toString();
   const [version, setVersion] = useState(0);
   const [creating, setCreating] = useState(false);
+  // Aberto pela pendência "Papel do arquivo sem cadastro": o Novo instrumento vem preenchido.
+  const fromLine = parseLineDraftParams(params);
+  const [createdFrom, setCreatedFrom] = useState<{ pendencyId: string | null } | null>(null);
+  const draft = useRemote(
+    fromLine && canEdit ? `${fromLine.novo_da_carteira}#${fromLine.linha}` : null,
+    loadDraft
+  );
   const remote = useRemote(`${apiQuery}#${version}`, loadList);
 
-  const go = (change: Partial<CatalogState>) => {
+  const go = (change: Partial<CatalogState>, dropDraft = false) => {
     const next = withCatalogState(new URLSearchParams(params.toString()), change);
+    if (dropDraft) for (const key of LINE_DRAFT_PARAMS) next.delete(key);
     const query = next.toString();
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   };
@@ -136,6 +150,37 @@ export function InstrumentCatalog({ canEdit }: InstrumentCatalogProps) {
           </Button>
         ) : null}
       </div>
+
+      {fromLine && !canEdit ? (
+        <p role="status" className="rounded-md bg-canvas-soft px-4 py-3 text-body-md text-ink">
+          Esta pendência pede um instrumento novo, e o seu papel não cadastra instrumentos. Peça a
+          quem tem a capacidade de editar o cadastro.
+        </p>
+      ) : null}
+      {draft?.status === 'error' ? (
+        <ErrorState title="Não foi possível abrir o novo instrumento" code={draft.code}>
+          {draft.message}
+        </ErrorState>
+      ) : null}
+      {createdFrom ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-canvas-soft px-4 py-3 text-body-md text-ink"
+        >
+          <span>
+            Instrumento cadastrado. As carteiras em que o papel aparecia sem cadastro estão sendo
+            relidas, e a pendência se fecha sozinha em instantes.
+          </span>
+          {createdFrom.pendencyId ? (
+            <Link
+              className="text-primary underline-offset-2 hover:underline"
+              href={`/atividades/pendencias?visao=fechados&item=${createdFrom.pendencyId}`}
+            >
+              Ver a pendência
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
 
       <FilterChips<IssueFilter>
         label="Filtrar por pendência"
@@ -243,6 +288,17 @@ export function InstrumentCatalog({ canEdit }: InstrumentCatalogProps) {
             setCreating(false);
             setVersion((v) => v + 1);
             go({ openId: id, issue: 'todos' });
+          }}
+        />
+      ) : null}
+      {fromLine && draft?.status === 'ready' ? (
+        <InstrumentFormModal
+          draft={draft.data}
+          onClose={() => go({}, true)}
+          onSaved={(id) => {
+            setCreatedFrom({ pendencyId: fromLine.pendencia });
+            setVersion((v) => v + 1);
+            go({ openId: id, issue: 'todos' }, true);
           }}
         />
       ) : null}

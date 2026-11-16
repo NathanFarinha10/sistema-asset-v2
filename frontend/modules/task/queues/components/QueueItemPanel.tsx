@@ -136,7 +136,8 @@ function Body({ item }: { item: QueueItemDetail }) {
               className="text-primary underline-offset-2 hover:underline"
               href={item.onde_resolver}
             >
-              Abrir onde se resolve
+              {/* O papel sem cadastro abre direto o Novo instrumento, preenchido com a linha. */}
+              {item.tipo === 'linha_sem_par' ? 'Cadastrar o instrumento' : 'Abrir onde se resolve'}
             </Link>
           </p>
         ) : null}

@@ -3,10 +3,12 @@ import type { RequestHandler } from 'express';
 import type { InstrumentSnapshot } from '../repositories/instrumentRepository';
 import type {
   InstrumentDetailQuery,
+  LineDraftQuery,
   ListInstrumentsQuery,
   ListUnionProposalsQuery,
 } from '../schemas/instrumentSchemas';
 import { instrumentService, type UnionProposalView } from '../services/instrumentService';
+import { lineDraftService } from '../services/lineDraftService';
 import type { QualityIssue } from '../utils/catalog';
 
 const day = (date: Date | null): string | null => (date ? date.toISOString().slice(0, 10) : null);
@@ -90,6 +92,47 @@ export const listUnionProposals: RequestHandler = async (req, res, next) => {
     const query = req.query as unknown as ListUnionProposalsQuery;
     const proposals = await instrumentService.unionProposals(query, new Date());
     res.json({ propostas: proposals.map(toProposal) });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Cadastro › Instrumentos › Novo instrumento, aberto pela pendência "Papel do arquivo sem
+ * cadastro": o rascunho com o que a linha da carteira trouxe, para o analista conferir.
+ */
+export const getLineDraft: RequestHandler = async (req, res, next) => {
+  try {
+    const query = req.query as unknown as LineDraftQuery;
+    const { line, draft } = await lineDraftService.fromLine(query.carteira, query.linha);
+    res.json({
+      rascunho: {
+        nome: draft.name,
+        categoria: draft.category,
+        emissor_cnpj: draft.issuerCnpj,
+        identificadores: draft.identifiers.map((identifier) => ({
+          tipo: identifier.kind,
+          valor: identifier.value,
+          fonte: identifier.source,
+        })),
+        isin_descartado: draft.discardedIsin,
+      },
+      origem: {
+        carteira_id: query.carteira,
+        linha: query.linha,
+        fundo: line.fundName,
+        data_carteira: line.positionDate,
+        fonte: line.source,
+        bloco: line.block,
+        descricao: line.description,
+        codigo: line.code,
+        isin: line.isin,
+        vencimento: line.maturity,
+        indexador: line.indexer,
+        valor: line.marketValue,
+        ja_casada: line.instrumentId !== null,
+      },
+    });
   } catch (error) {
     next(error);
   }

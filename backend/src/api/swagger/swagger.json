@@ -2066,6 +2066,101 @@
         }
       }
     },
+    "/registration/instruments/draft": {
+      "get": {
+        "summary": "Rascunho do novo instrumento a partir de uma linha de carteira sem par",
+        "description": "A pendência \"Papel do arquivo sem cadastro\" abre o Novo instrumento com o que a linha da carteira trouxe: nome, categoria sugerida, emissor e os identificadores pelas mesmas regras da ingestão. Nada é gravado; quem cadastra é o analista. Cadastrado o papel, a ingestão relê sozinha os arquivos em que ele estava sem par, e a pendência se fecha.",
+        "tags": ["Cadastro › Instrumentos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "carteira",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da carteira do administrador."
+          },
+          {
+            "name": "linha",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Ordem da linha na carteira."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rascunho e a linha de origem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rascunho": {
+                      "type": "object",
+                      "properties": {
+                        "nome": { "type": "string" },
+                        "categoria": { "type": "string" },
+                        "emissor_cnpj": { "type": "string", "nullable": true },
+                        "identificadores": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "tipo": { "type": "string" },
+                              "valor": { "type": "string" },
+                              "fonte": { "type": "string", "nullable": true }
+                            }
+                          }
+                        },
+                        "isin_descartado": { "type": "string", "nullable": true }
+                      }
+                    },
+                    "origem": {
+                      "type": "object",
+                      "properties": {
+                        "carteira_id": { "type": "string", "format": "uuid" },
+                        "linha": { "type": "integer" },
+                        "fundo": { "type": "string", "nullable": true },
+                        "data_carteira": { "type": "string", "format": "date" },
+                        "fonte": { "type": "string" },
+                        "bloco": { "type": "string" },
+                        "descricao": { "type": "string" },
+                        "codigo": { "type": "string", "nullable": true },
+                        "isin": { "type": "string", "nullable": true },
+                        "vencimento": { "type": "string", "format": "date", "nullable": true },
+                        "indexador": { "type": "string", "nullable": true },
+                        "valor": { "type": "number" },
+                        "ja_casada": { "type": "boolean" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetros inválidos (code: VALIDATION_ERROR)"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "404": {
+            "description": "Linha de carteira não encontrada (code: LINHA_NAO_ENCONTRADA)"
+          }
+        }
+      }
+    },
     "/registration/instruments/union-proposals": {
       "get": {
         "summary": "Lista as propostas de união de instrumentos",

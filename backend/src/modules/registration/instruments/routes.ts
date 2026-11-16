@@ -4,6 +4,7 @@ import { authenticate, requireCapability, validateRequest } from '../../../api/m
 
 import {
   getInstrument,
+  getLineDraft,
   listInstruments,
   listUnionProposals,
 } from './controllers/instrumentController';
@@ -25,6 +26,7 @@ import {
   idParamsSchema,
   instrumentDetailQuerySchema,
   instrumentIdParamsSchema,
+  lineDraftQuerySchema,
   listInstrumentsQuerySchema,
   listUnionProposalsQuerySchema,
   mergeBodySchema,
@@ -55,7 +57,13 @@ instrumentRouter.post(
   createInstrument,
 );
 
-// Antes de `/:id`, para "union-proposals" e "merges" não serem lidos como id.
+// Antes de `/:id`, para "draft", "union-proposals" e "merges" não serem lidos como id.
+instrumentRouter.get(
+  '/draft',
+  authenticate,
+  validateRequest({ query: lineDraftQuerySchema }),
+  getLineDraft,
+);
 instrumentRouter.get(
   '/union-proposals',
   authenticate,

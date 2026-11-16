@@ -46,6 +46,16 @@ export const instrumentIdParamsSchema = z.object({
   id: z.uuid('Informe um id de instrumento válido'),
 });
 
+/** O rascunho do "Novo instrumento" a partir da linha sem par de uma carteira. */
+export const lineDraftQuerySchema = z.object({
+  carteira: z.uuid('Informe um id de carteira válido'),
+  linha: z.coerce
+    .number({ message: 'A linha deve ser um número inteiro' })
+    .int('A linha deve ser um número inteiro')
+    .min(1, 'A linha deve ser maior ou igual a 1'),
+});
+export type LineDraftQuery = z.output<typeof lineDraftQuerySchema>;
+
 export const instrumentDetailQuerySchema = z.object(asOfQuery);
 export type InstrumentDetailQuery = z.output<typeof instrumentDetailQuerySchema>;
 
