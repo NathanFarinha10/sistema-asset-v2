@@ -7,7 +7,8 @@ import { LoadingSkeleton } from '@/shared/components/ui/States';
 import { findPageByPath } from '@/shared/config/navigation';
 
 /**
- * Página do Cadastro com dado real: título e pergunta do mapa de navegação, as ações ainda
+ * Página do Cadastro com dado real: título do mapa de navegação (sem a pergunta, pedido do
+ * usuário de 16/11/2026), as ações ainda
  * desativadas enquanto a página não tem os fluxos de escrita, e o conteúdo, que lê a URL.
  */
 export function renderRegistrationPage(
@@ -23,7 +24,6 @@ export function renderRegistrationPage(
     <div className="flex flex-col gap-6">
       <PageHeader
         title={page.label}
-        question={page.question}
         actions={
           !options.written && page.actions.length > 0 ? (
             <DraftActions actions={page.actions} />
