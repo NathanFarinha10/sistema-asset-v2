@@ -46,7 +46,7 @@ export function Sidebar({
         className
       )}
     >
-      <div className={cn('flex items-center gap-2 px-2 pb-5', collapsed && 'justify-center px-0')}>
+      <div className={cn('flex items-center justify-center gap-2 px-2 pb-5', collapsed && 'px-0')}>
         {collapsed ? (
           <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-gold text-heading-md font-semibold text-brand-dark">
             H

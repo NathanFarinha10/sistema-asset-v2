@@ -234,7 +234,9 @@ export function HubShell({
           />
         ) : null}
 
-        <main className="flex-1 overflow-y-auto">
+        {/* `relative`: o que é absoluto dentro do conteúdo (as legendas `sr-only` das tabelas)
+            se posiciona aqui, e não na página, que senão rola além da casca. */}
+        <main className="relative flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-[1600px] px-4 py-6 md:px-8">{children}</div>
         </main>
       </div>

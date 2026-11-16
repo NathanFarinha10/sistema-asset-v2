@@ -111,7 +111,7 @@ describe('resolveRoute', () => {
   it('abre a página exata do mapa', () => {
     const resolved = resolveRoute('/gestao/metricas');
     expect(resolved?.kind).toBe('page');
-    expect(resolved?.page.label).toBe('Catálogo de métricas');
+    expect(resolved?.page.label).toBe('Catálogo de Métricas');
   });
 
   it('abre o detalhe declarado no JSON', () => {

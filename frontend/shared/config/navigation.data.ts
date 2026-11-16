@@ -44,19 +44,19 @@ export const NAVIGATION_DATA: NavigationData = {
   desks: [
     {
       id: 'credito',
-      label: 'Crédito privado',
+      label: 'Crédito Privado',
     },
     {
       id: 'real-estate',
-      label: 'Real estate',
+      label: 'Real Estate',
     },
     {
       id: 'renda-fixa',
-      label: 'Renda fixa e caixa',
+      label: 'Renda Fixa e Caixa',
     },
     {
       id: 'renda-variavel',
-      label: 'Renda variável e fundos',
+      label: 'Renda Variável e Fundos',
     },
     {
       id: 'derivativos',
@@ -122,7 +122,7 @@ export const NAVIGATION_DATA: NavigationData = {
           pages: [
             {
               id: 'minhas-tarefas',
-              label: 'Minhas tarefas',
+              label: 'Minhas Tarefas',
               route: '/atividades',
               question: 'O que é meu, e até quando?',
               content:
@@ -131,7 +131,7 @@ export const NAVIGATION_DATA: NavigationData = {
             },
             {
               id: 'filas',
-              label: 'Filas por área',
+              label: 'Filas por Área',
               route: '/atividades/filas',
               question: 'O que está esperando alguém pegar?',
               content: 'Uma coluna por área; espera máxima; SLA',
@@ -139,7 +139,7 @@ export const NAVIGATION_DATA: NavigationData = {
             },
             {
               id: 'pendencias',
-              label: 'Pendências de dados',
+              label: 'Pendências de Dados',
               route: '/atividades/pendencias',
               question: 'O que não fechou no dado?',
               content:
@@ -200,7 +200,7 @@ export const NAVIGATION_DATA: NavigationData = {
             },
             {
               id: 'emissores',
-              label: 'Emissores e grupos',
+              label: 'Emissores e Grupos',
               route: '/cadastro/emissores',
               question: 'Quem deve o quê, e a que grupo pertence?',
               content: 'Emissores, grupos econômicos, setor, rating público',
@@ -217,7 +217,7 @@ export const NAVIGATION_DATA: NavigationData = {
             },
             {
               id: 'fundos-classes',
-              label: 'Fundos e classes',
+              label: 'Fundos e Classes',
               route: '/cadastro/fundos',
               question: 'Como cada fundo está estruturado?',
               content: 'Fundo, classes e subclasses da 175; prestadores; taxas; prazos; gestora',
@@ -234,7 +234,7 @@ export const NAVIGATION_DATA: NavigationData = {
             },
             {
               id: 'mercado-referencias',
-              label: 'Índices, curvas e calendários',
+              label: 'Índices, Curvas e Calendários',
               route: '/cadastro/mercado',
               question: 'Com que réguas o sistema calcula?',
               content: 'Índices, curvas, feriados por praça, convenções de contagem',
@@ -242,7 +242,7 @@ export const NAVIGATION_DATA: NavigationData = {
             },
             {
               id: 'fontes',
-              label: 'Fontes e correspondências',
+              label: 'Fontes e Correspondências',
               route: '/cadastro/fontes',
               question: 'De onde vem cada dado, e como cada fonte chama cada coisa?',
               content:
@@ -285,7 +285,7 @@ export const NAVIGATION_DATA: NavigationData = {
             },
             {
               id: 'produtos',
-              label: 'Novos produtos',
+              label: 'Novos Produtos',
               route: '/oportunidades/produtos',
               question: 'Este fundo fica de pé?',
               content:
@@ -294,7 +294,7 @@ export const NAVIGATION_DATA: NavigationData = {
             },
             {
               id: 'prospeccao',
-              label: 'Prospecção de ativos',
+              label: 'Prospecção de Ativos',
               route: '/oportunidades/prospeccao',
               question: 'O que estamos olhando para comprar?',
               content: 'Pipeline de ativos antes da esteira',
@@ -302,7 +302,7 @@ export const NAVIGATION_DATA: NavigationData = {
             },
             {
               id: 'investidores',
-              label: 'Relações com investidores',
+              label: 'Relações com Investidores',
               route: '/oportunidades/investidores',
               question: 'O que mandamos aos cotistas, e quando?',
               content: 'Relatórios mensais, cartas, informes de rendimento, portal do cotista',
@@ -388,7 +388,7 @@ export const NAVIGATION_DATA: NavigationData = {
           pages: [
             {
               id: 'mesa-credito',
-              label: 'Crédito privado',
+              label: 'Crédito Privado',
               route: '/operacao/mesas/credito',
               question: 'Como está a carteira de crédito?',
               actions: [],
@@ -399,11 +399,11 @@ export const NAVIGATION_DATA: NavigationData = {
                   route: '/operacao/mesas/credito/rating',
                 },
                 {
-                  label: 'Cobrança e execução',
+                  label: 'Cobrança e Execução',
                   route: '/operacao/mesas/credito/cobranca',
                 },
                 {
-                  label: 'Base da servicer',
+                  label: 'Base da Servicer',
                   route: '/operacao/mesas/credito/servicer',
                 },
                 {
@@ -414,7 +414,7 @@ export const NAVIGATION_DATA: NavigationData = {
             },
             {
               id: 'mesa-real-estate',
-              label: 'Real estate',
+              label: 'Real Estate',
               route: '/operacao/mesas/real-estate',
               question: 'Como estão os imóveis e as incorporações?',
               actions: [],
@@ -429,7 +429,7 @@ export const NAVIGATION_DATA: NavigationData = {
                   route: '/operacao/mesas/real-estate/books',
                 },
                 {
-                  label: 'Estoque e comercial',
+                  label: 'Estoque e Comercial',
                   route: '/operacao/mesas/real-estate/estoque',
                 },
                 {
@@ -440,40 +440,40 @@ export const NAVIGATION_DATA: NavigationData = {
             },
             {
               id: 'mesa-renda-fixa',
-              label: 'Renda fixa e caixa',
+              label: 'Renda Fixa e Caixa',
               route: '/operacao/mesas/renda-fixa',
               question: 'Como estão os títulos e o caixa?',
               actions: [],
               desk: 'renda-fixa',
               tools: [
                 {
-                  label: 'Curvas e marcação',
+                  label: 'Curvas e Marcação',
                   route: '/operacao/mesas/renda-fixa/curvas',
                 },
                 {
-                  label: 'Caixa e compromissadas',
+                  label: 'Caixa e Compromissadas',
                   route: '/operacao/mesas/renda-fixa/caixa',
                 },
                 {
-                  label: 'Vencimentos e fluxos',
+                  label: 'Vencimentos e Fluxos',
                   route: '/operacao/mesas/renda-fixa/vencimentos',
                 },
               ],
             },
             {
               id: 'mesa-renda-variavel',
-              label: 'Renda variável e fundos',
+              label: 'Renda Variável e Fundos',
               route: '/operacao/mesas/renda-variavel',
               question: 'Como estão ações, FIIs e fundos investidos?',
               actions: [],
               desk: 'renda-variavel',
               tools: [
                 {
-                  label: 'Fundos investidos',
+                  label: 'Fundos Investidos',
                   route: '/operacao/mesas/renda-variavel/fundos-investidos',
                 },
                 {
-                  label: 'Liquidez de bolsa',
+                  label: 'Liquidez de Bolsa',
                   route: '/operacao/mesas/renda-variavel/liquidez',
                 },
                 {
@@ -491,15 +491,15 @@ export const NAVIGATION_DATA: NavigationData = {
               desk: 'derivativos',
               tools: [
                 {
-                  label: 'Gregas e sensibilidades',
+                  label: 'Gregas e Sensibilidades',
                   route: '/operacao/mesas/derivativos/gregas',
                 },
                 {
-                  label: 'Margem e ajustes',
+                  label: 'Margem e Ajustes',
                   route: '/operacao/mesas/derivativos/margem',
                 },
                 {
-                  label: 'Vencimentos e rolagem',
+                  label: 'Vencimentos e Rolagem',
                   route: '/operacao/mesas/derivativos/rolagem',
                 },
               ],
@@ -529,7 +529,7 @@ export const NAVIGATION_DATA: NavigationData = {
             },
             {
               id: 'boletas',
-              label: 'Boletas e rateio',
+              label: 'Boletas e Rateio',
               route: '/operacao/trading/boletas',
               question: 'O que foi executado hoje, e para qual fundo?',
               content: 'Ordens-mãe, execuções, rateio entre fundos, confirmação de liquidação',
@@ -597,7 +597,7 @@ export const NAVIGATION_DATA: NavigationData = {
           pages: [
             {
               id: 'fechamento',
-              label: 'Fechamento do dia',
+              label: 'Fechamento do Dia',
               route: '/operacao/backoffice/fechamento',
               question: 'O dia de cada fundo fechou?',
               content:
@@ -623,7 +623,7 @@ export const NAVIGATION_DATA: NavigationData = {
             },
             {
               id: 'lancamentos',
-              label: 'Livro de transações',
+              label: 'Livro de Transações',
               route: '/operacao/backoffice/lancamentos',
               question: 'O que movimentou cada fundo?',
               content:
@@ -675,7 +675,7 @@ export const NAVIGATION_DATA: NavigationData = {
           pages: [
             {
               id: 'usuarios',
-              label: 'Usuários e acessos',
+              label: 'Usuários e Acessos',
               route: '/gestao/usuarios',
               question: 'Quem pode fazer o quê, e sobre o quê?',
               content:
@@ -693,7 +693,7 @@ export const NAVIGATION_DATA: NavigationData = {
             },
             {
               id: 'metricas',
-              label: 'Catálogo de métricas',
+              label: 'Catálogo de Métricas',
               route: '/gestao/metricas',
               question: 'O que significa este número?',
               content: 'Cada métrica com nome, fórmula, unidade, fonte, dono e as telas que a usam',
@@ -812,37 +812,37 @@ export const NAVIGATION_DATA: NavigationData = {
   flows: [
     {
       id: 'nova-operacao',
-      label: 'Nova operação',
+      label: 'Nova Operação',
       steps: ['Instrumento', 'Fundo e classe', 'Lado e tamanho', 'Tese', 'Pré-operação'],
     },
     {
       id: 'nova-boleta',
-      label: 'Boleta e rateio',
+      label: 'Boleta e Rateio',
       steps: ['Ordem-mãe', 'Execuções', 'Regra de rateio', 'Conferência por fundo'],
     },
     {
       id: 'lancar-evento',
-      label: 'Lançar evento',
+      label: 'Lançar Evento',
       steps: ['Tipo', 'Data e valor', 'Fonte e evidência', 'Impacto na cota'],
     },
     {
       id: 'movimentacao-passivo',
-      label: 'Aplicação ou resgate',
+      label: 'Aplicação ou Resgate',
       steps: ['Cotista', 'Classe', 'Valor ou cotas', 'Datas de cotização e liquidação'],
     },
     {
       id: 'novo-instrumento',
-      label: 'Novo instrumento',
+      label: 'Novo Instrumento',
       steps: ['Molde', 'Identificadores', 'Emissor', 'Características do molde', 'Mesa'],
     },
     {
       id: 'enviar-arquivo',
-      label: 'Enviar arquivo',
+      label: 'Enviar Arquivo',
       steps: ['Fonte', 'Arquivo', 'Prévia do parser', 'Confirmar'],
     },
     {
       id: 'resolver-quebra',
-      label: 'Resolver quebra',
+      label: 'Resolver Quebra',
       steps: ['IBOR × administrador', 'Causa', 'Ação'],
     },
     {
@@ -852,29 +852,29 @@ export const NAVIGATION_DATA: NavigationData = {
     },
     {
       id: 'nova-metodologia',
-      label: 'Nova versão de metodologia',
+      label: 'Nova Versão de Metodologia',
       steps: ['Parâmetros', 'Simulação do impacto', 'Justificativa'],
     },
     {
       id: 'decisao-comite',
-      label: 'Decisão de comitê',
+      label: 'Decisão de Comitê',
       steps: ['Pauta', 'Impacto congelado', 'Votos', 'Decisão'],
     },
     {
       id: 'unir-cadastros',
-      label: 'Unir ou separar cadastros',
+      label: 'Unir ou Separar Cadastros',
       steps: ['Registros lado a lado', 'Campo a campo', 'Efeito nas posições'],
     },
     {
       id: 'fechar-dia',
-      label: 'Fechar o dia',
+      label: 'Fechar o Dia',
       steps: ['Checklist do fundo', 'Pendências que impedem', 'Confirmação'],
     },
   ],
   routesOutsideSidebar: [
     {
       route: '/conta',
-      label: 'Minha conta',
+      label: 'Minha Conta',
     },
     {
       route: '/login',
