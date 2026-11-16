@@ -4,7 +4,6 @@ import {
   aumChange,
   bucketize,
   fundManagers,
-  fundTypeLabel,
   grossAumAt,
   latestByClass,
   MANAGER_NOT_INFORMED,
@@ -61,12 +60,6 @@ describe('quebras', () => {
       ['b', 30, 1, 60],
       ['a', 20, 2, 40],
     ]);
-  });
-
-  it('o tipo 431 não tem rótulo conhecido e aparece como código (armadilha 7)', () => {
-    expect(fundTypeLabel('1353')).toBe('FII (1353)');
-    expect(fundTypeLabel('431')).toBe('Tipo 431');
-    expect(fundTypeLabel(null)).toBe('Sem tipo informado');
   });
 });
 

@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 
 import { DeskExposureCard } from '@/modules/investment/assets';
 import { OpenOperationsCard } from '@/modules/investment/trading';
-import { HouseOverview } from '@/modules/investment/funds';
+import { HouseOverview, HouseSummary } from '@/modules/investment/funds';
 import { QueueCounters } from '@/modules/task/queues';
 import { AtmosphericBand } from '@/shared/components/ui/AtmosphericBand';
 import { LoadingSkeleton } from '@/shared/components/ui/States';
@@ -22,7 +22,10 @@ export default function Page() {
       {/* O topo do Dashboard Geral é o outro lugar da faixa atmosférica (DESIGN.md). */}
       <AtmosphericBand>
         <p className="micro-cap opacity-80">Dashboard Geral</p>
-        <p className="mt-2 text-display-xl">{located.page.question}</p>
+        {/* No lugar da pergunta da página, o resumo do dia numa frase (pedido de 16/11/2026). */}
+        <Suspense fallback={<p className="mt-2 text-heading-lg opacity-80">Carregando…</p>}>
+          <HouseSummary />
+        </Suspense>
       </AtmosphericBand>
       <Suspense fallback={<LoadingSkeleton variant="figures" />}>
         <HouseOverview />

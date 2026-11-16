@@ -7,7 +7,7 @@ import { Card } from '@/shared/components/ui/Card';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { parseUrlContext } from '@/shared/lib/urlContext';
 import { useRemote } from '@/shared/lib/useRemote';
-import { formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
+import { formatCurrency, formatNumber } from '@/shared/utils/format';
 
 import { getDeskExposure } from '../services/assets.service';
 
@@ -32,10 +32,7 @@ export function DeskExposureCard({ date }: { date?: string | null }) {
   const e = remote.data;
 
   return (
-    <Card
-      title="Exposição por mesa"
-      description={`Posições próprias da carteira mais recente de cada classe (${formatDate(e.janela.de)} a ${formatDate(e.janela.ate)}), pela mesa de cada posição. Soma de posições, não de PL.`}
-    >
+    <Card title="Exposição por mesa (Ativos)">
       <BarList
         label="Exposição por mesa"
         items={e.mesas.map((m) => ({

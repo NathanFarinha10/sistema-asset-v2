@@ -21,7 +21,7 @@ import {
 
 import type { Bucket, Comparison, HouseOverview as House } from '../schemas/house.schemas';
 import { getHouse } from '../services/funds.service';
-import { businessDays, houseCsv, signedPct, SOURCE_LABELS } from '../utils/houseView';
+import { houseCsv, signedPct } from '../utils/houseView';
 
 const load = (key: string) => getHouse(new URLSearchParams(key));
 
@@ -110,7 +110,6 @@ export function HouseOverview() {
     );
   }
 
-  const stale = h.carteiras.filter((c) => c.parada);
   const seal = (id: string) => SEALS[h.metricas.find((m) => m.id === id)?.selo ?? 'oficial'];
 
   return (
@@ -148,25 +147,10 @@ export function HouseOverview() {
             status: seal('aum_bruto'),
           },
           comparisonFigure('Em 30 dias', h.comparacao.dias_30),
-          comparisonFigure('Desde o fim do ano', h.comparacao.fim_do_ano),
+          comparisonFigure('Year to Date', h.comparacao.fim_do_ano),
           comparisonFigure('Em 12 meses', h.comparacao.meses_12),
         ]}
       />
-
-      <p className="text-body-md text-ink-secondary">
-        O AUM bruto soma o PL da carteira mais recente de cada classe até{' '}
-        <span className="tnum">{formatDate(h.data)}</span>, de{' '}
-        <span className="tnum">{formatDate(h.janela.de)}</span> a{' '}
-        <span className="tnum">{formatDate(h.janela.ate)}</span>. Conta duas vezes a cota de um
-        fundo da casa dentro de outro.
-        {stale.length > 0 ? (
-          <span className="text-overdue">
-            {' '}
-            {formatNumber(stale.length)} classe(s) entram com carteira de mais de{' '}
-            {formatNumber(h.parada_acima_de_dias_uteis)} dias úteis.
-          </span>
-        ) : null}
-      </p>
 
       <FiguresBand
         figures={[
@@ -196,11 +180,7 @@ export function HouseOverview() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Bars title="Por gestora" items={h.por_gestora} />
-        <Bars
-          title="Por tipo de fundo"
-          items={h.por_tipo}
-          caption="Tipo ANBIMA do cadastro ou da carteira."
-        />
+        <Bars title="Por tipo de fundo (Anbima)" items={h.por_tipo} />
         <Bars title="Por administrador" items={h.por_administrador} />
       </div>
 
@@ -257,14 +237,14 @@ export function HouseOverview() {
         </Card>
       </div>
 
-      <Card title="Carteiras que entraram no AUM">
+      <Card title="Fundos e Carteiras">
         <table className="w-full text-body-md">
-          <caption className="sr-only">Carteiras somadas</caption>
+          <caption className="sr-only">Fundos e carteiras somados no AUM</caption>
           <thead>
             <tr className="border-b border-hairline text-left text-caption text-ink-mute">
               <th className="py-1 font-normal">Fundo e classe</th>
               <th className="py-1 font-normal">Gestora</th>
-              <th className="py-1 text-right font-normal">Carteira</th>
+              <th className="py-1 text-right font-normal">Última Carteira</th>
               <th className="py-1 text-right font-normal">PL</th>
             </tr>
           </thead>
@@ -278,10 +258,6 @@ export function HouseOverview() {
                 <td className="py-1 text-ink-secondary">{c.gestora ?? '—'}</td>
                 <td className={`tnum py-1 text-right ${c.parada ? 'text-overdue' : ''}`}>
                   {formatDate(c.data)}
-                  <span className="block text-caption text-ink-mute">
-                    {SOURCE_LABELS[c.fonte] ?? c.fonte}
-                    {c.dias_uteis > 0 ? ` · ${businessDays(c.dias_uteis)}` : ''}
-                  </span>
                 </td>
                 <td className="tnum py-1 text-right">{formatCurrency(c.pl)}</td>
               </tr>

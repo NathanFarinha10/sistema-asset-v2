@@ -79,22 +79,38 @@ export interface FundRegistry {
   managerCnpj: string | null;
   managerName: string | null;
   typeCode: string | null;
+  administratorCnpj: string | null;
+  administratorName: string | null;
   managementFeePct: number | null;
+  /** O perfil configurado no Enquadramento (FII, FIAGRO, FIDC…); nulo se ninguém configurou. */
+  profile: string | null;
 }
 
-/** O cadastro de hoje de cada fundo: nome, gestora, tipo e taxa de gestão. */
+/**
+ * O cadastro de hoje de cada fundo: nome, gestora, tipo, administrador e taxa de gestão, e o
+ * perfil configurado no Enquadramento (lido da tabela, sem importar o módulo).
+ */
 export async function registry(): Promise<Map<string, FundRegistry>> {
-  const rows = await prisma.fundVersion.findMany({
-    where: { knownTo: null, validTo: null },
-    select: {
-      fundId: true,
-      name: true,
-      managerCnpj: true,
-      managerName: true,
-      anbimaTypeCode: true,
-      managementFee: true,
-    },
-  });
+  const [rows, settings] = await Promise.all([
+    prisma.fundVersion.findMany({
+      where: { knownTo: null, validTo: null },
+      select: {
+        fundId: true,
+        name: true,
+        managerCnpj: true,
+        managerName: true,
+        anbimaTypeCode: true,
+        administratorCnpj: true,
+        administratorName: true,
+        managementFee: true,
+      },
+    }),
+    prisma.complianceSetting.findMany({
+      where: { validTo: null },
+      select: { fundId: true, profile: true },
+    }),
+  ]);
+  const profiles = new Map(settings.map((s) => [s.fundId, s.profile]));
   return new Map(
     rows.map((r) => [
       r.fundId,
@@ -103,7 +119,10 @@ export async function registry(): Promise<Map<string, FundRegistry>> {
         managerCnpj: r.managerCnpj,
         managerName: r.managerName,
         typeCode: r.anbimaTypeCode,
+        administratorCnpj: r.administratorCnpj?.replace(/\D/g, '') || null,
+        administratorName: r.administratorName,
         managementFeePct: num(r.managementFee),
+        profile: profiles.get(r.fundId) ?? null,
       },
     ]),
   );

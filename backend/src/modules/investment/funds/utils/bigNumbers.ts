@@ -10,18 +10,8 @@ export const BIG_NUMBERS_VERSION = '1.0.0';
 export const MANAGER_NOT_INFORMED = 'nao_informada';
 export const MANAGER_NOT_INFORMED_LABEL = 'Gestora não informada';
 
-/** O `tipofundo` do header ANBIMA com rótulo conhecido (pacote ingestao-xml-anbima). */
-export const FUND_TYPE_LABELS: Record<string, string> = {
-  '331': 'Multimercado',
-  '348': 'FIDC',
-  '374': 'FII / FIAGRO',
-  '1353': 'FII',
-};
-
-export function fundTypeLabel(code: string | null): string {
-  if (!code) return 'Sem tipo informado';
-  return FUND_TYPE_LABELS[code] ? `${FUND_TYPE_LABELS[code]} (${code})` : `Tipo ${code}`;
-}
+// O tipo de fundo do gráfico é o perfil do Enquadramento (`shared/domain/compliance/policy`):
+// FII (1353 e 374) somam juntos, e FIAGRO, que divide o 374 com o FII, entra pela configuração.
 
 /* ------------------------------------ AUM ------------------------------------ */
 

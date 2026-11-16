@@ -25,7 +25,7 @@ export function QueueCounters() {
   return (
     <Card
       title="Filas por área"
-      description="Atividades e pendências abertas. A esteira, a ingestão e o cadastro abrem itens aqui."
+      description="Atividades e pendências abertas."
       actions={
         <Link className="text-body-md text-primary underline" href="/atividades/filas">
           Abrir as filas

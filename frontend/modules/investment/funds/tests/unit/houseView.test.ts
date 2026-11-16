@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { HouseOverview } from '../../schemas/house.schemas';
-import { businessDays, houseCsv, signedPct } from '../../utils/houseView';
+import { businessDays, houseCsv, houseSummary, signedPct } from '../../utils/houseView';
 
 describe('Visão da gestora', () => {
   it('o CSV traz a data, o motor e cada carteira, com decimal em vírgula', () => {
@@ -37,5 +37,29 @@ describe('Visão da gestora', () => {
     expect(signedPct(null)).toBe('—');
     expect(businessDays(1)).toBe('1 dia útil');
     expect(businessDays(3)).toBe('3 dias úteis');
+  });
+
+  it('o resumo do topo junta o AUM e o dia da operação numa frase', () => {
+    const house = {
+      data: '2026-09-28',
+      aum_bruto: 1_234_000_000,
+      fundos: 10,
+      comparacao: { fim_do_ano: { variacao_pct: 5.24 } },
+    } as HouseOverview;
+    expect(houseSummary(house, null)).toBe(
+      'AUM bruto de R$ 1,23 bi em 10 fundos (+5,2% no ano), com carteira até 28/09/2026.'
+    );
+    const text = houseSummary(house, {
+      data: '2026-11-16',
+      total: 16,
+      por_situacao: { ausente: 10, divergente: 1, a_validar: 0, validada: 5 },
+      controles: { resumo: { rompimentos_abertos: 1, sob_pressao: 2 } },
+    });
+    expect(text).toContain(
+      'Em 16/11/2026, 5 carteiras validadas de 16; 11 pendentes (10 ausentes, 1 divergente).'
+    );
+    expect(text).toContain(
+      '1 rompimento de enquadramento aberto e 2 fundos sob pressão de liquidez.'
+    );
   });
 });

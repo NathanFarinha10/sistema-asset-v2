@@ -1,11 +1,16 @@
 import { businessDaysBetween } from '@shared/domain/calendar';
+import {
+  PROFILE_LABELS,
+  PROFILES,
+  profileOfType,
+  type Profile,
+} from '@shared/domain/compliance/policy';
 
 import * as repository from '../repositories/houseRepository';
 import {
   aumChange,
   bucketize,
   fundManagers,
-  fundTypeLabel,
   grossAumAt,
   latestByClass,
   managementRevenue,
@@ -107,14 +112,35 @@ export const houseService = {
       .sort((a, b) => Math.abs(b.change ?? 0) - Math.abs(a.change ?? 0))
       .slice(0, 5);
 
-    // O administrador pelo CNPJ (o BTG e a Vórtx chegam com dois nomes); o rótulo é o mais longo.
+    // O tipo do gráfico é o perfil do fundo, o mesmo do Enquadramento: o configurado, ou o
+    // sugerido pelo tipo ANBIMA. Assim os FIIs (1353 e 374) somam juntos e o FIAGRO, que divide
+    // o 374 com o FII, fica separado pela configuração (pedido do usuário de 16/11/2026).
+    const profileOf = (p: repository.HousePoint): Profile => {
+      const configured = registry.get(p.fundId)?.profile;
+      return configured && (PROFILES as readonly string[]).includes(configured)
+        ? (configured as Profile)
+        : profileOfType(typeOf(p));
+    };
+
+    // O administrador: o do cadastro, depois o da carteira (a memória de cálculo vem sem ele).
+    const adminOf = (p: repository.HousePoint) => {
+      const r = registry.get(p.fundId);
+      return r?.administratorCnpj || r?.administratorName
+        ? { cnpj: r.administratorCnpj, name: r.administratorName }
+        : { cnpj: p.administratorCnpj, name: p.administratorName };
+    };
+    // Pelo CNPJ (o BTG e a Vórtx chegam com dois nomes); o rótulo é o mais longo.
     const adminNames = new Map<string, string>();
-    for (const p of kept) {
-      if (!p.administratorCnpj || !p.administratorName) continue;
-      const current = adminNames.get(p.administratorCnpj);
-      if (!current || p.administratorName.length > current.length) {
-        adminNames.set(p.administratorCnpj, p.administratorName);
-      }
+    for (const admin of [
+      ...kept.map((p) => ({ cnpj: p.administratorCnpj, name: p.administratorName })),
+      ...[...registry.values()].map((r) => ({
+        cnpj: r.administratorCnpj,
+        name: r.administratorName,
+      })),
+    ]) {
+      if (!admin.cnpj || !admin.name) continue;
+      const current = adminNames.get(admin.cnpj);
+      if (!current || admin.name.length > current.length) adminNames.set(admin.cnpj, admin.name);
     }
 
     const aum = vigentes.reduce((s, p) => s + p.netAssets, 0);
@@ -149,18 +175,21 @@ export const houseService = {
       ),
       byType: bucketize(
         vigentes.map((v) => {
-          const type = typeOf(v);
-          return { key: type ?? '—', label: fundTypeLabel(type), value: v.netAssets };
+          const profile = profileOf(v);
+          return { key: profile, label: PROFILE_LABELS[profile], value: v.netAssets };
         }),
       ),
       byAdministrator: bucketize(
-        vigentes.map((v) => ({
-          key: v.administratorCnpj ?? v.administratorName ?? '—',
-          label: v.administratorCnpj
-            ? (adminNames.get(v.administratorCnpj) ?? v.administratorCnpj)
-            : (v.administratorName ?? 'Sem administrador na carteira'),
-          value: v.netAssets,
-        })),
+        vigentes.map((v) => {
+          const admin = adminOf(v);
+          return {
+            key: admin.cnpj ?? admin.name ?? '—',
+            label: admin.cnpj
+              ? (adminNames.get(admin.cnpj) ?? admin.cnpj)
+              : (admin.name ?? 'Sem administrador no cadastro'),
+            value: v.netAssets,
+          };
+        }),
       ),
       revenue: managementRevenue(
         vigentes.map((v) => ({

@@ -484,3 +484,40 @@ leitura.
     foi criado, salvo, compartilhado e arquivado;
   - não foi possível testar a visão de outra pessoa (só há um usuário no ambiente local); as
     regras estão nos testes.
+
+---
+
+## Ajustes da Visão da gestora (16/11/2026)
+
+Pedidos do usuário de 16/11/2026:
+
+- **Tipo de fundo:** passa a ser o perfil do fundo, o mesmo do Enquadramento, e não mais o código
+  ANBIMA cru. Vale o perfil configurado ou, sem configuração, o sugerido pelo código. Com isso:
+  - FII (1353 e 374) somam juntos;
+  - o FIAGRO, que divide o 374 com o FII, fica separado pela configuração;
+  - o gráfico se chama "Por tipo de fundo (Anbima)".
+
+  Configurações gravadas:
+  - DAMA como FII: o tipo 431 da carteira não está na tabela;
+  - HIGH FIAGRO como FIAGRO.
+
+- **Administrador:** vale o do cadastro do fundo e, sem ele, o da carteira. A memória de cálculo
+  vem sem administrador. Correções no Cadastro › Fundos (fonte `manual`):
+  - FII BTOWERS: administrador Vórtx (22.610.500/0001-88). Não havia administrador no cadastro
+    nem nas carteiras;
+  - HIGH MULTIESTRATÉGIA FIF: administrador e custodiante só com o nome "Vórtx", agora com o
+    CNPJ;
+  - HIGH MULTIESTRATÉGIA FIF: tipo ANBIMA 331 (Multimercado), que faltava no cadastro e na
+    carteira.
+- **Topo:** a pergunta da página deu lugar a um resumo em frase com:
+  - o AUM, o Year to Date e a data da carteira mais recente;
+  - as carteiras do dia (Dia da operação);
+  - os rompimentos de enquadramento e os fundos sob pressão de liquidez.
+- **Textos:**
+  - "Desde o fim do ano" virou "Year to Date";
+  - saiu o aviso de composição do AUM;
+  - "Carteiras que entraram no AUM" virou "Fundos e Carteiras", com a coluna "Última Carteira" e
+    sem a fonte e os dias úteis;
+  - "Exposição por mesa" virou "Exposição por mesa (Ativos)", sem a descrição;
+  - a descrição de "Filas por área" foi encurtada.
+- **Removido:** o rótulo pelo código ANBIMA (`fundTypeLabel`), que ficou sem uso.
