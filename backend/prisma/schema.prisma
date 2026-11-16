@@ -162,6 +162,7 @@ model Instrument {
   deskOverrides     DeskPositionOverride[]
   liquidityProfiles InstrumentLiquidityProfile[]
   assetEvents       AssetEvent[]
+  manualPrices      ManualPrice[]
 
   @@map("instruments")
 }
@@ -2244,6 +2245,35 @@ model AssetEvent {
 
   @@index([instrumentId, recordDate])
   @@map("asset_events")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// investment · preços (Backoffice › Preços; pacote livro-e-cota-gerencial, seção "Preços").
+// O preço manual é uma fonte a mais na hierarquia (`manual`), que vence as fontes no dia em que
+// existe (decisão do usuário de 16/11/2026). A carteira do administrador não é reescrita.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// O preço de um ativo num dia, informado à mão e aprovado por outra pessoa. Vale para o ativo
+/// em todo fundo. Não se apaga: anula-se, com aprovação e motivo. Um ativo tem no máximo um
+/// preço manual vigente por dia (conferido no serviço).
+model ManualPrice {
+  id           String     @id @default(uuid())
+  instrumentId String     @map("instrument_id")
+  instrument   Instrument @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+  priceDate    DateTime   @map("price_date") @db.Date
+  price        Decimal    @db.Decimal(30, 10)
+  /// Por que o preço da fonte não serve, e de onde vem este (laudo, cotação, comunicado).
+  reason       String
+  requestedBy  String     @map("requested_by")
+  approvedBy   String     @map("approved_by")
+  /// Quando passou a valer na hierarquia (o conhecimento): a aprovação.
+  createdAt    DateTime   @default(now()) @map("created_at")
+  annulledAt   DateTime?  @map("annulled_at")
+  annulledBy   String?    @map("annulled_by")
+  annulReason  String?    @map("annul_reason")
+
+  @@index([instrumentId, priceDate])
+  @@map("manual_prices")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

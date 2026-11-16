@@ -14,6 +14,11 @@ import {
 } from '@modules/investment/events/routes';
 import { ingestionRouter } from '@modules/investment/ingestion/routes';
 import { liabilitiesRouter } from '@modules/investment/liabilities/routes';
+import {
+  manualPriceAnnulmentExecutor,
+  manualPriceExecutor,
+  priceRouter,
+} from '@modules/investment/prices/routes';
 import { liquidityRouter } from '@modules/investment/liquidity/routes';
 import { riskRouter } from '@modules/investment/risk/routes';
 import { ledgerRouter, reversalExecutor } from '@modules/investment/ledger/routes';
@@ -63,6 +68,8 @@ registerApprovalExecutor(quotaEventExecutor);
 registerApprovalExecutor(quotaEventAnnulmentExecutor);
 registerApprovalExecutor(assetEventExecutor);
 registerApprovalExecutor(assetEventAnnulmentExecutor);
+registerApprovalExecutor(manualPriceExecutor);
+registerApprovalExecutor(manualPriceAnnulmentExecutor);
 registerApprovalExecutor(breachExceptionExecutor);
 
 export const app = express();
@@ -114,6 +121,7 @@ app.use('/investment/compliance', complianceRouter);
 app.use('/investment/liquidity', liquidityRouter);
 app.use('/investment/risk', riskRouter);
 app.use('/investment/liabilities', liabilitiesRouter);
+app.use('/investment/prices', priceRouter);
 app.use('/task/queues', queueRouter);
 app.use('/task/agenda', agendaRouter);
 app.use('/task/approvals', approvalRouter);

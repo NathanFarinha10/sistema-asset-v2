@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 
 import { prisma } from '@shared/database/prisma';
 
-import type { OfficialQuota, PriceObservation } from '../utils/pricing';
+import { MANUAL_PRICE_SOURCE, type OfficialQuota, type PriceObservation } from '../utils/pricing';
 
 /**
  * Entradas e saídas da cota gerencial. Preços e cota oficial são lidos das carteiras de
@@ -58,6 +58,26 @@ export async function priceObservations(
       source: row.position.source,
       price,
       ref: row.position.id,
+    });
+  }
+  // O preço manual aprovado (Backoffice › Preços) vale para o ativo em todo fundo, a partir da
+  // aprovação e até a anulação (lido da tabela, sem importar o módulo de preços). Inclui o
+  // ativo que nenhuma carteira de fonte precificou: é para ele, muitas vezes, que se informa.
+  const manual = await prisma.manualPrice.findMany({
+    where: {
+      priceDate: { lte: day(upTo) },
+      createdAt: { lte: knownAt },
+      OR: [{ annulledAt: null }, { annulledAt: { gt: knownAt } }],
+    },
+    select: { id: true, instrumentId: true, priceDate: true, price: true },
+  });
+  for (const m of manual) {
+    observations.push({
+      instrumentId: m.instrumentId,
+      date: iso(m.priceDate),
+      source: MANUAL_PRICE_SOURCE,
+      price: Number(m.price),
+      ref: m.id,
     });
   }
   return observations;

@@ -161,6 +161,12 @@ export const CAPABILITIES = {
     'Diretor de risco e compliance',
     'Trader',
   ],
+  /**
+   * Pedir e anular preço manual em Backoffice › Preços (o aprovador precisa da mesma). No
+   * sistema anterior, a correção de PU não tinha permissão própria. Matriz proposta em
+   * 16/11/2026, a confirmar.
+   */
+  informar_preco: ['Administrador', 'Operações', 'Controller'],
 } as const satisfies Record<string, readonly RoleName[]>;
 
 export type Capability = keyof typeof CAPABILITIES;
@@ -193,6 +199,7 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   ver_passivo: 'ver os cotistas e as movimentações do passivo',
   gerir_passivo: 'lançar e anular movimentação de cotista',
   simular_operacao: 'salvar e arquivar cenários do simulador',
+  informar_preco: 'informar ou anular preço manual',
 };
 
 /** Algum dos papéis da pessoa tem a capacidade. */

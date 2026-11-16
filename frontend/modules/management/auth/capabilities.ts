@@ -90,6 +90,8 @@ export const CAPABILITIES = {
   ],
   /** Lançar e anular movimentação de cotista. */
   gerir_passivo: ['Administrador', 'Operações'],
+  /** Informar e anular preço manual de ativo (abre pedido de aprovação). */
+  informar_preco: ['Administrador', 'Operações', 'Controller'],
   /** Avaliar o risco e gerir os cenários de stress. */
   gerir_risco: ['Administrador', 'Diretor de risco e compliance', 'Analista de risco e compliance'],
   /** Salvar e arquivar cenários do simulador de operações. */

@@ -475,3 +475,68 @@ lançar e conciliar desde o corte faltam os XMLs do BTG e as notas desse períod
 - provisão automática de taxa;
 - eventos;
 - conferência com o informe da CVM.
+
+---
+
+## Backoffice › Preços: construção (16/11/2026)
+
+A seção "Preços" deste pacote já dizia o que o sistema anterior fazia: usava o PU da fonte, sem
+marcar nada, e a única correção digitada (Tesouro Selic, 5,20) não vem. É construção nova sobre
+a hierarquia que a cota gerencial já usava, sem pedido de base.
+
+Decisões do usuário (16/11/2026):
+
+- **A página confere todos os ativos das carteiras,** não só os dos livros abertos.
+- **O preço manual vence as fontes no dia,** com aprovação.
+- **"Fora do padrão" é variação acima de 5% contra o preço anterior.** É uma proposta, a
+  confirmar.
+
+O que foi construído:
+
+- **O motor de preços foi para `shared/domain/pricing.ts`:** o livro e a página leem a mesma
+  hierarquia (motor e política `1.1.0`). A fonte `manual` vem à frente da precedência, também
+  para fundo da casa. A política ganhou `jumpPct` (5%). A função nova `checkPrice` dá, para cada
+  ativo:
+  - o preço escolhido e o anterior;
+  - a variação;
+  - as marcas `sem_preco`, `antigo`, `fora_do_padrao` e `manual`.
+- **O preço manual** (tabela `manual_prices`, migration `20261116133518_investment_manual_prices`):
+  - vale para o ativo em todo fundo, a partir da aprovação;
+  - pedir e anular passam por segundo olho (`preco_manual`, `anulacao_de_preco_manual`,
+    capacidade `informar_preco`, proposta a confirmar);
+  - a carteira do administrador não é reescrita;
+  - a cota gerencial passa a ler o preço manual "como sabíamos em".
+- **A página** (`investment/prices`, rotas `/investment/prices`, `/instruments/:id`, `/manual`,
+  `/manual/:id/annul`) mostra:
+  - cada ativo da carteira mais recente de cada classe até a data da faixa;
+  - os fundos que o têm;
+  - as observações dos últimos 120 dias.
+
+Conferência no banco local, em 24/09/2026, com 16 carteiras:
+
+| Medida              | Resultado                                               |
+| ------------------- | ------------------------------------------------------- |
+| Ativos              | 139, todos com preço                                    |
+| Preço antigo        | 32 (as carteiras paradas em 03/07)                      |
+| Fora do padrão      | 2                                                       |
+| Linhas sem cadastro | 10 linhas, R$ 1,9 mi, fora da conferência               |
+| TGAR11              | 43,70 da memória, contra 44,05 do dia anterior (−0,79%) |
+
+O fluxo do preço manual também foi conferido no banco local, com o TGAR11:
+
+- o manual de 44,00, aprovado, venceu a memória no dia;
+- o pedido repetido foi recusado;
+- a anulação devolveu o preço a 43,70.
+
+O preço de teste ficou no banco local como anulado, com a nota "TESTE (desenvolvimento)".
+
+### Divergências e pendências
+
+- **Janela de 120 dias:** um ativo sem nenhuma observação nessa janela aparece como "sem preço",
+  mesmo que tenha um preço mais antigo.
+- **O preço da página é o da casa:** junta as carteiras de todos os fundos. A cota gerencial de
+  uma classe continua lendo só as carteiras da própria classe (mais o manual).
+- **"Trocar fonte"** (da arquitetura de páginas) não foi feito. Mudar a precedência é mudar a
+  política, que é metodologia (Gestão › Metodologias).
+- **B3, cota CVM e cota da casa** continuam como fontes a acrescentar.
+- **O preço faltante ainda não abre pendência** em Atividades › Pendências de dados.

@@ -98,7 +98,7 @@ describe('hierarquia de preços', () => {
   it('fonte fora da precedência fica por último no mesmo dia', () => {
     const prices = choosePrices(
       [
-        { instrumentId: RECD11, date: '2026-08-03', source: 'manual', price: 9, ref: null },
+        { instrumentId: RECD11, date: '2026-08-03', source: 'planilha', price: 9, ref: null },
         {
           instrumentId: RECD11,
           date: '2026-08-03',

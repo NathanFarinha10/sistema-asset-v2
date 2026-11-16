@@ -393,6 +393,14 @@ A pendência de cada quebra vai para `queue_items` (origem `reconciliacao`), abe
 
 O evento importado do sistema anterior guarda como nasceu lá (`legacy_origin`: `manual` ou `memoria`), o autor e a data originais, e entra com `second_eye = false`.
 
+### Preço manual (`investment/prices`; pacote livro-e-cota-gerencial, seção "Preços")
+
+| Tabela          | O que guarda                                                                                         | Observação                                                                                                                                                                                        |
+| --------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `manual_prices` | O preço de um ativo num dia, informado à mão: o valor, o motivo e a fonte, quem pediu e quem aprovou | Instrumento é referência obrigatória (`Restrict`). Vence as fontes no dia (fonte `manual` da hierarquia). Não se apaga: anula-se, com aprovação. Um vigente por ativo e dia, conferido no serviço |
+
+A cota gerencial lê o preço manual "como sabíamos em": vale a partir de `created_at` (a aprovação) e até `annulled_at`.
+
 ### Eventos de ativos (`investment/events`, fase B)
 
 | Tabela         | O que guarda                                                                                                                                  | Observação                                                                                                                                        |

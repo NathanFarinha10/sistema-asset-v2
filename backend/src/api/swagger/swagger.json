@@ -8844,6 +8844,111 @@
         }
       }
     },
+    "/investment/prices": {
+      "get": {
+        "summary": "Preços do dia: todo ativo das carteiras, pela hierarquia",
+        "description": "Cada ativo da carteira mais recente de qualquer classe até `data` (padrão: hoje), com o preço escolhido (manual aprovado > XML do administrador > memória de cálculo; fundo da casa: manual > memória > XML), a fonte, a data, a idade, o preço anterior, a variação e as marcas `sem_preco`, `antigo`, `fora_do_padrao` e `manual`. Traz a política usada (versões, precedência, prazo de preço antigo, limite de variação, janela).",
+        "tags": ["Operação › Backoffice › Preços"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date" }
+          }
+        ],
+        "responses": { "200": { "description": "`precos`" } }
+      }
+    },
+    "/investment/prices/instruments/{id}": {
+      "get": {
+        "summary": "Preço de um ativo: as observações da janela e os preços manuais",
+        "tags": ["Operação › Backoffice › Preços"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "`ativo`" },
+          "404": { "description": "ATIVO_NAO_ENCONTRADO" }
+        }
+      }
+    },
+    "/investment/prices/manual": {
+      "post": {
+        "summary": "Pede um preço manual",
+        "description": "Abre um pedido de aprovação. Aprovado, o preço vence as fontes no dia, para o ativo em todo fundo; a carteira do administrador não muda. Requer `informar_preco`.\n\n**Campos obrigatórios:** `instrumento_id`, `data` (não futura), `preco` (positivo), `motivo` (mínimo 10 caracteres).\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Backoffice › Preços"],
+        "security": [{ "cookieAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["instrumento_id", "data", "preco", "motivo"],
+                "properties": {
+                  "instrumento_id": { "type": "string", "format": "uuid" },
+                  "data": { "type": "string", "format": "date" },
+                  "preco": { "type": "number", "exclusiveMinimum": 0 },
+                  "motivo": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": { "description": "Pedido aberto: `pedido_id`" },
+          "400": { "description": "Corpo inválido ou DATA_FUTURA" },
+          "409": { "description": "PRECO_MANUAL_EXISTE ou PEDIDO_JA_ABERTO" }
+        }
+      }
+    },
+    "/investment/prices/manual/{id}/annul": {
+      "post": {
+        "summary": "Pede a anulação de um preço manual",
+        "description": "Abre um pedido de aprovação. Aprovado, volta a valer a fonte da hierarquia, e o preço manual fica no histórico como anulado. Requer `informar_preco`.\n\n**Campos obrigatórios:** `motivo` (mínimo 10 caracteres).\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Backoffice › Preços"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": { "motivo": { "type": "string" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": { "description": "Pedido aberto: `pedido_id`" },
+          "404": { "description": "PRECO_NAO_ENCONTRADO" },
+          "409": { "description": "PRECO_ANULADO ou PEDIDO_JA_ABERTO" }
+        }
+      }
+    },
     "/investment/trading/simulator/context": {
       "get": {
         "summary": "Contexto do Simulador: classe, carteira-base e o que se pode operar",
