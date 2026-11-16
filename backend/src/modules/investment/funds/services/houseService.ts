@@ -1,4 +1,4 @@
-import { businessDaysBetween } from '@shared/domain/calendar';
+import { businessDaysBetween, dayInSaoPaulo } from '@shared/domain/calendar';
 import {
   PROFILE_LABELS,
   PROFILES,
@@ -50,12 +50,11 @@ export const houseService = {
     const dates = points.map((p) => p.date).sort();
     const minDate = dates[0];
     const maxDate = dates[dates.length - 1];
-    const asOf =
-      params.date && params.date >= minDate
-        ? params.date > maxDate
-          ? maxDate
-          : params.date
-        : maxDate;
+    // A data é a pedida ou, sem ela, a de hoje, mesmo com as carteiras atrasadas: cada classe
+    // entra com a carteira mais recente até o dia (pedido do usuário de 16/11/2026). Antes da
+    // primeira carteira, vale a primeira.
+    const requested = params.date ?? dayInSaoPaulo(new Date());
+    const asOf = requested < minDate ? minDate : requested;
 
     const managers = fundManagers(
       points,

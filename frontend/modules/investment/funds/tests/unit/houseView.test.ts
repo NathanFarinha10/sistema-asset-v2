@@ -41,13 +41,14 @@ describe('Visão da gestora', () => {
 
   it('o resumo do topo junta o AUM e o dia da operação numa frase', () => {
     const house = {
-      data: '2026-09-28',
+      data: '2026-11-16',
+      janela: { de: '2026-07-03', ate: '2026-09-28' },
       aum_bruto: 1_234_000_000,
       fundos: 10,
       comparacao: { fim_do_ano: { variacao_pct: 5.24 } },
     } as HouseOverview;
     expect(houseSummary(house, null)).toBe(
-      'AUM bruto de R$ 1,23 bi em 10 fundos (+5,2% no ano), com carteira até 28/09/2026.'
+      'AUM bruto de R$ 1,23 bi em 10 fundos (+5,2% no ano), com a última carteira de 28/09/2026.'
     );
     const text = houseSummary(house, {
       data: '2026-11-16',

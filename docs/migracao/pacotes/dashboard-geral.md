@@ -521,3 +521,13 @@ Pedidos do usuário de 16/11/2026:
   - "Exposição por mesa" virou "Exposição por mesa (Ativos)", sem a descrição;
   - a descrição de "Filas por área" foi encurtada.
 - **Removido:** o rótulo pelo código ANBIMA (`fundTypeLabel`), que ficou sem uso.
+
+### Abas e datas do Dashboard Geral (16/11/2026)
+
+- "Visão da gestora" passa a "Asset" e "Dia da operação" passa a "Operações".
+- A aba "Painéis salvos" saiu da navegação, e as rotas `/inicio/paineis` saíram junto. O módulo
+  `management/panels` (API e componentes) e os painéis gravados ficam, sem tela.
+- A data das abas Asset e Operações se escolhe por um calendário na própria página e abre no dia
+  de hoje, mesmo com carteiras atrasadas. Cada classe entra com a carteira mais recente até o
+  dia, e a página mostra a data da última carteira. Antes, a Asset parava na última carteira do
+  sistema e Operações oferecia um link para o dia dela.

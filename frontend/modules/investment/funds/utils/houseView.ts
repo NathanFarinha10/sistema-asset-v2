@@ -80,7 +80,7 @@ const millions = (value: number) =>
 export function houseSummary(h: HouseOverview, day: DaySnapshot | null): string {
   const ytd = h.comparacao.fim_do_ano.variacao_pct;
   const parts = [
-    `AUM bruto de ${millions(h.aum_bruto)} em ${plural(h.fundos, 'fundo', 'fundos')}${ytd === null ? '' : ` (${signedPct(ytd)} no ano)`}, com carteira até ${brDate(h.data)}.`,
+    `AUM bruto de ${millions(h.aum_bruto)} em ${plural(h.fundos, 'fundo', 'fundos')}${ytd === null ? '' : ` (${signedPct(ytd)} no ano)`}${h.janela.ate ? `, com a última carteira de ${brDate(h.janela.ate)}` : ''}.`,
   ];
   if (day) {
     const s = day.por_situacao;

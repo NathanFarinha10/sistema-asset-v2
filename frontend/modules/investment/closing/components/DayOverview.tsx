@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
 import { Card } from '@/shared/components/ui/Card';
+import { DateInput, Field } from '@/shared/components/ui/Field';
 import { FiguresBand } from '@/shared/components/ui/FiguresBand';
 import { Pill } from '@/shared/components/ui/Pill';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
@@ -41,7 +42,7 @@ const time = (iso: string | null) =>
     : '—';
 
 /**
- * Dashboard Geral › Dia da operação (pacote dashboard-geral): cada classe já vista chegou,
+ * Dashboard Geral › Operações (pacote dashboard-geral): cada classe já vista chegou,
  * conciliou e fechou na data? Cota oficial contra gerencial e as liquidações do dia.
  */
 export function DayOverview() {
@@ -63,20 +64,19 @@ export function DayOverview() {
   };
 
   return (
-    <section className="flex flex-col gap-6" aria-label="Dia da operação">
-      {d.ultima_data_sistema && d.ultima_data_sistema < d.data ? (
-        <p className="text-body-md text-overdue">
-          A última carteira do sistema é de{' '}
-          <span className="tnum">{formatDate(d.ultima_data_sistema)}</span>.{' '}
-          <button
-            type="button"
-            className="cursor-pointer text-primary underline"
-            onClick={() => goTo(d.ultima_data_sistema as string)}
-          >
-            Ver o fechamento desse dia
-          </button>
-        </p>
-      ) : null}
+    <section className="flex flex-col gap-6" aria-label="Operações">
+      {/* A data se escolhe pelo calendário; abre no dia de hoje (pedido de 16/11/2026). */}
+      <div className="flex flex-wrap items-end gap-3">
+        <Field label="Data">
+          <DateInput value={d.data} onChange={(e) => e.target.value && goTo(e.target.value)} />
+        </Field>
+        {d.ultima_data_sistema && d.ultima_data_sistema < d.data ? (
+          <p className="pb-2 text-caption text-ink-mute">
+            Última carteira no sistema:{' '}
+            <span className="tnum">{formatDate(d.ultima_data_sistema)}</span>
+          </p>
+        ) : null}
+      </div>
 
       <FiguresBand
         figures={[

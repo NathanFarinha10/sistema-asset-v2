@@ -68,7 +68,7 @@ export const NAVIGATION_DATA: NavigationData = {
       id: 'dashboard',
       label: 'Dashboard Geral',
       icon: 'LayoutDashboard',
-      description: 'Os números da gestora, o mercado e o dia da operação.',
+      description: 'Os números da gestora, o mercado e as operações do dia.',
       domain: null,
       entryRoute: '/inicio',
       hasDeskSelector: false,
@@ -79,7 +79,7 @@ export const NAVIGATION_DATA: NavigationData = {
           pages: [
             {
               id: 'visao-gestora',
-              label: 'Visão da gestora',
+              label: 'Asset',
               route: '/inicio',
               question: 'Como está a casa hoje, e o que mudou desde ontem?',
               content:
@@ -96,21 +96,12 @@ export const NAVIGATION_DATA: NavigationData = {
             },
             {
               id: 'dia-operacao',
-              label: 'Dia da operação',
+              label: 'Operações',
               route: '/inicio/dia',
               question: 'O dia fechou?',
               content:
                 'Arquivos recebidos contra esperados; cota oficial contra gerencial; quebras abertas; eventos, liquidações e resgates do dia',
               actions: ['Abrir a pendência', 'Cobrar arquivo atrasado'],
-            },
-            {
-              id: 'paineis',
-              label: 'Painéis salvos',
-              route: '/inicio/paineis',
-              question: 'O que eu acompanho?',
-              content: 'Painéis montados a partir do catálogo de métricas',
-              detailRoute: '/inicio/paineis/:id',
-              actions: ['Novo painel', 'Compartilhar'],
             },
           ],
         },

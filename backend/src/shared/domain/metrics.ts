@@ -42,7 +42,7 @@ export const METRICS: Metric[] = [
     owner: 'Controller',
     engine: 'investment/funds › bigNumbers.grossAumAt 1.0.0',
     seal: 'oficial',
-    screens: ['Dashboard Geral › Visão da gestora'],
+    screens: ['Dashboard Geral › Asset'],
     notes: [
       'Conta duas vezes a cota de um fundo da casa dentro de outro (decisão de 09/11/2026: a capa mostra só o bruto).',
       'Soma carteiras de dias diferentes; a tela declara a janela e a idade de cada classe. Não há corte por idade.',
@@ -59,7 +59,7 @@ export const METRICS: Metric[] = [
     owner: 'Controller',
     engine: 'investment/funds › bigNumbers.aumChange 1.0.0',
     seal: 'oficial',
-    screens: ['Dashboard Geral › Visão da gestora'],
+    screens: ['Dashboard Geral › Asset'],
     notes: ['Antes da primeira carteira da base não há variação: seria só a entrada de dados.'],
   },
   {
@@ -72,7 +72,7 @@ export const METRICS: Metric[] = [
     owner: 'Controller',
     engine: 'investment/funds › bigNumbers.managementRevenue 1.0.0',
     seal: 'estimado',
-    screens: ['Dashboard Geral › Visão da gestora'],
+    screens: ['Dashboard Geral › Asset'],
     notes: [
       'Não é a receita apropriada: não tem período, não inclui performance e não divide entre gestoras.',
       'A receita apropriada dia a dia sai do motor de taxas do livro.',
@@ -89,7 +89,7 @@ export const METRICS: Metric[] = [
     owner: 'Controller',
     engine: 'investment/funds › bigNumbers.monthlyNetFlows 1.0.0',
     seal: 'estimado',
-    screens: ['Dashboard Geral › Visão da gestora'],
+    screens: ['Dashboard Geral › Asset'],
     notes: [
       'É deduzida das carteiras porque ainda não há passivo; com o passivo, a variação de cotas vira conferência.',
       'Fora: grupamento, troca de fonte, primeira carteira e migração entre classes do mesmo fundo.',
@@ -107,7 +107,7 @@ export const METRICS: Metric[] = [
     owner: 'Diretor de gestão',
     engine: 'investment/assets › holdings + deskResolution',
     seal: 'oficial',
-    screens: ['Dashboard Geral › Visão da gestora', 'Operação › Ativos'],
+    screens: ['Dashboard Geral › Asset', 'Operação › Ativos'],
     notes: [
       'É soma de posições, não de PL: não bate com o AUM (não inclui caixa a receber e a pagar).',
       'Linhas sem ativo casado no cadastro ficam fora e são declaradas.',
@@ -123,7 +123,7 @@ export const METRICS: Metric[] = [
     owner: 'Controller',
     engine: 'investment/funds › fundOverviewService.house 1.0.0',
     seal: 'oficial',
-    screens: ['Dashboard Geral › Visão da gestora'],
+    screens: ['Dashboard Geral › Asset'],
     notes: [
       'É a cota patrimonial divulgada, sem ajuste por grupamento ou evento; não é o retorno do período.',
     ],
@@ -139,7 +139,7 @@ export const METRICS: Metric[] = [
     owner: 'Operações',
     engine: 'investment/closing › closing.buildClosing 1.0.0',
     seal: 'oficial',
-    screens: ['Dashboard Geral › Dia da operação'],
+    screens: ['Dashboard Geral › Operações'],
     notes: ['Fundo que nunca teve carteira não aparece: não há como saber que falta.'],
   },
   {
@@ -152,7 +152,7 @@ export const METRICS: Metric[] = [
     owner: 'Operações',
     engine: 'investment/ledger › pricing 1.0.0',
     seal: 'gerencial',
-    screens: ['Dashboard Geral › Dia da operação', 'Operação › Backoffice › Livro de transações'],
+    screens: ['Dashboard Geral › Operações', 'Operação › Backoffice › Livro de transações'],
     notes: ['Só existe para as classes com livro aberto.'],
   },
   {

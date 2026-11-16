@@ -53,7 +53,7 @@ As seis seções na ordem da barra lateral. Nas seções pequenas, cada caixa é
 
 ```mermaid
 flowchart LR
-  D[Dashboard Geral · 4] --- D1[Visão da gestora · Mercado · Dia da operação · Painéis salvos]
+  D[Dashboard Geral · 3] --- D1[Asset · Mercado · Operações]
   A[Atividades · 6] --- A1[Minhas tarefas · Filas por área · Pendências de dados · Aprovações · Agenda · Solicitações]
   C[Cadastro · 7] --- C1[Instrumentos · Emissores e grupos · Pessoas · Fundos e classes · Classificações · Índices e curvas · Fontes]
   O[Oportunidades · 5] --- O1[Investment Solutions · Fundos Discricionários · Novos produtos · Prospecção de ativos · Relações com investidores]
@@ -78,50 +78,49 @@ Rota: `/<seção>/<entidade>/:id/<aba>`. Aba sem conteúdo para aquela entidade 
 
 ### Os quatro níveis da cadeia
 
-| Aba e pergunta | Gestora | Fundo e classe | Ativo | Lastro |
-| --- | --- | --- | --- | --- |
-| **Panorama** · como está agora? | AUM, receita, captação, AUM por mesa e por tipo; o que mudou desde ontem | PL, cota oficial e gerencial, retorno no mês, no ano e em 12 meses, liquidez, alertas | Posição total, fundos que detêm, taxa, vencimento, PDD, exposição no tempo | Saldo, atraso, LTV, etapa de cobrança; no imóvel, obra e vendas |
-| **Carteira** · o que tem dentro? | Fundos e classes com PL; matriz de exposição fundo × mesa | Posição do dia (IBOR e oficial); sub-abas: Extrato (livro de transações), Passivo | Detido por (para cima), Lastros (para baixo), Negociações | Unidades dentro do imóvel; extrato do colateral; quem carrega este lastro |
-| **Análise** · o que pensamos? | Alocação por mesa, categoria e portfólio contra a política | Composição, vencimentos, concentração por emissor; sub-aba Look-through | Tese, ficha da emissão ou do fundo, critérios, parecer | Rating e critérios; DSCR; laudo e fotos |
-| **Resultados** · quanto rendeu? | Receita da gestora; retorno ponderado; atribuição por mesa | Performance contra o benchmark na janela comum; atribuição; sub-abas Contábil e Gerencial | PU e carrego; retorno com fluxos pagos | Fluxo pago contra o previsto; no imóvel, TIR, DCF e curva de obra |
-| **Risco** · o que pode dar errado? | Concentração por emissor e mesa entre fundos; limites da casa | VaR, stress, sensibilidades, liquidez contra o passivo; sub-aba Enquadramento | Peso no PL de cada fundo, emissor, garantia, prazo | Inadimplência, comportamento de pagamento, PDD, simulador de PDD; sub-aba Execução 9.514 |
-| **Governança** · o que foi decidido? | Políticas, comitês, contratos da gestora | Regulamento, comunicados, documentos, agenda, atas | Operações da esteira, atas do comitê, correções manuais, documentos do papel | Matrícula, certidão, IPTU, contrato, laudo, marcos da cobrança |
-| **Cadastro** · quem é? | CNPJ, prestadores, pessoas | Ficha, classes e subclasses, taxas, prazos, contas, prestadores | Identificadores, emissor, molde, categoria, mesa; ligações | Devedor, ficha do imóvel, dados da servicer e campos protegidos |
+| Aba e pergunta                       | Gestora                                                                  | Fundo e classe                                                                            | Ativo                                                                        | Lastro                                                                                   |
+| ------------------------------------ | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| **Panorama** · como está agora?      | AUM, receita, captação, AUM por mesa e por tipo; o que mudou desde ontem | PL, cota oficial e gerencial, retorno no mês, no ano e em 12 meses, liquidez, alertas     | Posição total, fundos que detêm, taxa, vencimento, PDD, exposição no tempo   | Saldo, atraso, LTV, etapa de cobrança; no imóvel, obra e vendas                          |
+| **Carteira** · o que tem dentro?     | Fundos e classes com PL; matriz de exposição fundo × mesa                | Posição do dia (IBOR e oficial); sub-abas: Extrato (livro de transações), Passivo         | Detido por (para cima), Lastros (para baixo), Negociações                    | Unidades dentro do imóvel; extrato do colateral; quem carrega este lastro                |
+| **Análise** · o que pensamos?        | Alocação por mesa, categoria e portfólio contra a política               | Composição, vencimentos, concentração por emissor; sub-aba Look-through                   | Tese, ficha da emissão ou do fundo, critérios, parecer                       | Rating e critérios; DSCR; laudo e fotos                                                  |
+| **Resultados** · quanto rendeu?      | Receita da gestora; retorno ponderado; atribuição por mesa               | Performance contra o benchmark na janela comum; atribuição; sub-abas Contábil e Gerencial | PU e carrego; retorno com fluxos pagos                                       | Fluxo pago contra o previsto; no imóvel, TIR, DCF e curva de obra                        |
+| **Risco** · o que pode dar errado?   | Concentração por emissor e mesa entre fundos; limites da casa            | VaR, stress, sensibilidades, liquidez contra o passivo; sub-aba Enquadramento             | Peso no PL de cada fundo, emissor, garantia, prazo                           | Inadimplência, comportamento de pagamento, PDD, simulador de PDD; sub-aba Execução 9.514 |
+| **Governança** · o que foi decidido? | Políticas, comitês, contratos da gestora                                 | Regulamento, comunicados, documentos, agenda, atas                                        | Operações da esteira, atas do comitê, correções manuais, documentos do papel | Matrícula, certidão, IPTU, contrato, laudo, marcos da cobrança                           |
+| **Cadastro** · quem é?               | CNPJ, prestadores, pessoas                                               | Ficha, classes e subclasses, taxas, prazos, contas, prestadores                           | Identificadores, emissor, molde, categoria, mesa; ligações                   | Devedor, ficha do imóvel, dados da servicer e campos protegidos                          |
 
 A aba Cadastro da entidade é um **resumo de leitura** com o botão "Editar no Cadastro". Quem altera dado mestre faz isso na seção Cadastro, onde ficam a procedência por campo, o histórico e a união de cadastros.
 
 ### As outras quatro entidades
 
-| Entidade | Rota | Abas que existem | Particularidade |
-| --- | --- | --- | --- |
-| **Emissor** e grupo econômico | `/operacao/emissores/:id` | Panorama, Carteira (todos os papéis do emissor, por fundo), Análise, Risco, Governança, Cadastro | A exposição do grupo soma a de todos os emissores do grupo |
-| **Portfólio** (tese, book) | `/operacao/portfolios/:id` | Panorama, Carteira, Resultados, Risco, Governança | Lista escolhida à mão; o consolidado soma fluxos mês a mês, não métricas |
-| **Cotista** | `/operacao/cotistas/:id` | Panorama, Carteira (posição por fundo e classe), Resultados, Governança, Cadastro | Dado pessoal mascarado fora do escopo de quem vê |
-| **Mesa** | `/operacao/mesas/:mesa` | Panorama, Carteira, Risco, mais as ferramentas da mesa | É um espaço de trabalho, não um nível; detalhado em Operação › Mesas |
+| Entidade                      | Rota                       | Abas que existem                                                                                 | Particularidade                                                          |
+| ----------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| **Emissor** e grupo econômico | `/operacao/emissores/:id`  | Panorama, Carteira (todos os papéis do emissor, por fundo), Análise, Risco, Governança, Cadastro | A exposição do grupo soma a de todos os emissores do grupo               |
+| **Portfólio** (tese, book)    | `/operacao/portfolios/:id` | Panorama, Carteira, Resultados, Risco, Governança                                                | Lista escolhida à mão; o consolidado soma fluxos mês a mês, não métricas |
+| **Cotista**                   | `/operacao/cotistas/:id`   | Panorama, Carteira (posição por fundo e classe), Resultados, Governança, Cadastro                | Dado pessoal mascarado fora do escopo de quem vê                         |
+| **Mesa**                      | `/operacao/mesas/:mesa`    | Panorama, Carteira, Risco, mais as ferramentas da mesa                                           | É um espaço de trabalho, não um nível; detalhado em Operação › Mesas     |
 
 ## Dashboard Geral
 
-Quatro páginas para acompanhar, sem operar. Abre na **Visão da gestora**, com a faixa atmosférica no topo, único lugar da plataforma em que ela aparece além do login.
+Três páginas para acompanhar, sem operar. Abre em **Asset**, com a faixa atmosférica no topo, único lugar da plataforma em que ela aparece além do login.
 
-| Página | Rota | Pergunta | Conteúdo principal | Ações |
-| --- | --- | --- | --- | --- |
-| Visão da gestora | `/inicio` | Como está a casa hoje, e o que mudou desde ontem? | AUM total e por gestora, mesa e tipo de fundo; receita de gestão; captação líquida; maiores variações do dia; contadores de pendência que abrem a fila | Trocar gestora e data; exportar |
-| Mercado | `/inicio/mercado` | O que o mercado fez e espera? | Curvas DI, pré e IPCA; CDI, Selic, IPCA, câmbio; Focus; calendário macro da semana | Comparar duas datas |
-| Dia da operação | `/inicio/dia` | O dia fechou? | Arquivos recebidos contra esperados, por fundo e hora; cota oficial contra gerencial; quebras abertas; eventos, liquidações e resgates do dia | Abrir a pendência; cobrar o arquivo atrasado |
-| Painéis salvos | `/inicio/paineis` | O que eu acompanho? | Painéis montados pela pessoa a partir do catálogo de métricas, compartilháveis por link | Novo painel; compartilhar |
+| Página    | Rota              | Pergunta                                                                               | Conteúdo principal                                                                                                                                     | Ações                                        |
+| --------- | ----------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| Asset     | `/inicio`         | Como está a casa hoje, e o que mudou desde ontem? (no topo, um resumo do dia em frase) | AUM total e por gestora, mesa e tipo de fundo; receita de gestão; captação líquida; maiores variações do dia; contadores de pendência que abrem a fila | Trocar gestora e data; exportar              |
+| Mercado   | `/inicio/mercado` | O que o mercado fez e espera?                                                          | Curvas DI, pré e IPCA; CDI, Selic, IPCA, câmbio; Focus; calendário macro da semana                                                                     | Comparar duas datas                          |
+| Operações | `/inicio/dia`     | O dia fechou?                                                                          | Arquivos recebidos contra esperados, por fundo e hora; cota oficial contra gerencial; quebras abertas; eventos, liquidações e resgates do dia          | Abrir a pendência; cobrar o arquivo atrasado |
 
 ## Atividades
 
 Seis páginas, todas sobre o mesmo objeto: a **atividade**, que tem dono ou fila, prazo e origem. A pendência de dados, a aprovação e a etapa da esteira são atividades de origens diferentes, e por isso cabem nas mesmas listas. Abre em **Minhas tarefas**, ordenada por prazo.
 
-| Página | Rota | Pergunta | Conteúdo principal | Ações |
-| --- | --- | --- | --- | --- |
-| Minhas tarefas | `/atividades` | O que é meu, e até quando? | Tudo atribuído à pessoa: tarefas, etapas da esteira, aprovações, pendências; lista ou quadro | Concluir, delegar, devolver à fila |
-| Filas por área | `/atividades/filas` | O que está esperando alguém pegar? | Uma coluna por área (backoffice, cada mesa, risco e compliance, gestão); espera máxima; SLA | Puxar; redistribuir (gestor) |
-| Pendências de dados | `/atividades/pendencias` | O que não fechou no dado? | Exceções de ingestão, quebras de reconciliação, cadastros sem par, conflitos de fonte, preços faltando; agrupadas por tipo, fundo e dono | Resolver (abre o fluxo do tipo); reprocessar |
-| Aprovações | `/atividades/aprovacoes` | O que espera o meu segundo olho? | Evento manual, preço manual, estorno, metodologia, operação dentro da alçada; com o antes, o depois e quem pediu | Aprovar, devolver com motivo |
-| Agenda | `/atividades/agenda` | O que vence ou acontece nos próximos dias? | Obrigações regulatórias, assembleias, contratos a vencer, eventos de ativos, liquidações; calendário e lista | Nova obrigação; anexar evidência |
-| Solicitações | `/atividades/solicitacoes` | O que outras áreas e pessoas de fora pediram? | Pedidos internos e externos com triagem, responsável e prazo | Nova solicitação; converter em tarefa |
+| Página              | Rota                       | Pergunta                                      | Conteúdo principal                                                                                                                       | Ações                                        |
+| ------------------- | -------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Minhas tarefas      | `/atividades`              | O que é meu, e até quando?                    | Tudo atribuído à pessoa: tarefas, etapas da esteira, aprovações, pendências; lista ou quadro                                             | Concluir, delegar, devolver à fila           |
+| Filas por área      | `/atividades/filas`        | O que está esperando alguém pegar?            | Uma coluna por área (backoffice, cada mesa, risco e compliance, gestão); espera máxima; SLA                                              | Puxar; redistribuir (gestor)                 |
+| Pendências de dados | `/atividades/pendencias`   | O que não fechou no dado?                     | Exceções de ingestão, quebras de reconciliação, cadastros sem par, conflitos de fonte, preços faltando; agrupadas por tipo, fundo e dono | Resolver (abre o fluxo do tipo); reprocessar |
+| Aprovações          | `/atividades/aprovacoes`   | O que espera o meu segundo olho?              | Evento manual, preço manual, estorno, metodologia, operação dentro da alçada; com o antes, o depois e quem pediu                         | Aprovar, devolver com motivo                 |
+| Agenda              | `/atividades/agenda`       | O que vence ou acontece nos próximos dias?    | Obrigações regulatórias, assembleias, contratos a vencer, eventos de ativos, liquidações; calendário e lista                             | Nova obrigação; anexar evidência             |
+| Solicitações        | `/atividades/solicitacoes` | O que outras áreas e pessoas de fora pediram? | Pedidos internos e externos com triagem, responsável e prazo                                                                             | Nova solicitação; converter em tarefa        |
 
 ## Cadastro
 
@@ -135,27 +134,27 @@ A bancada do dado mestre. Sete páginas de lista, cada registro com a mesma fich
 
 Abre em **Instrumentos**, filtrado em "com pendência" (sem identificador, conflito de fonte, sem categoria).
 
-| Página | Rota | Pergunta | Conteúdo principal | Ações |
-| --- | --- | --- | --- | --- |
-| Instrumentos | `/cadastro/instrumentos` | O que é cada papel? | Instrumentos por molde e categoria, com identificadores, emissor, mesa e qualidade do cadastro | Novo instrumento; unir; separar |
-| Emissores e grupos | `/cadastro/emissores` | Quem deve o quê, e a que grupo pertence? | Emissores, grupos econômicos, setor, rating público | Novo emissor; mover para grupo |
-| Pessoas | `/cadastro/pessoas` | Quem é esta pessoa para a gestora? | PF e PJ com papéis (cotista, devedor, contraparte, prestador, contato), documentos, KYC | Nova pessoa; atribuir papel |
-| Fundos e classes | `/cadastro/fundos` | Como cada fundo está estruturado? | Fundo, classes e subclasses da 175; prestadores; taxas; prazos de cotização e liquidação; gestora | Novo fundo; nova classe |
-| Classificações | `/cadastro/classificacoes` | Em que classe de ativo cada coisa entra? | Classes de ativo e subclasses, versionadas; estratégia, listagem, indexador, setor e região; padrão por categoria e exceção por ativo; mandato do fundo ao lado da classificação ANBIMA e CVM (ADR 0012). "Classe de ativo" é sempre por extenso: "classe" sozinha é a do fundo | Nova versão; classificar ativo |
-| Índices, curvas e calendários | `/cadastro/mercado` | Com que réguas o sistema calcula? | Índices (CDI, IPCA, IGP-M), curvas, feriados por praça, convenções de contagem | Nova série; corrigir ponto (com aprovação); lançar feriado |
-| Fontes e correspondências | `/cadastro/fontes` | De onde vem cada dado, e como cada fonte chama cada coisa? | Contrato de cada fonte (o que traz, quando, dono, leiaute, precedência), com a saúde ao vivo; tabela de correspondência de códigos; linhas de carteira sem par | Nova correspondência; ligar linha sem par |
+| Página                        | Rota                       | Pergunta                                                   | Conteúdo principal                                                                                                                                                                                                                                                              | Ações                                                      |
+| ----------------------------- | -------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Instrumentos                  | `/cadastro/instrumentos`   | O que é cada papel?                                        | Instrumentos por molde e categoria, com identificadores, emissor, mesa e qualidade do cadastro                                                                                                                                                                                  | Novo instrumento; unir; separar                            |
+| Emissores e grupos            | `/cadastro/emissores`      | Quem deve o quê, e a que grupo pertence?                   | Emissores, grupos econômicos, setor, rating público                                                                                                                                                                                                                             | Novo emissor; mover para grupo                             |
+| Pessoas                       | `/cadastro/pessoas`        | Quem é esta pessoa para a gestora?                         | PF e PJ com papéis (cotista, devedor, contraparte, prestador, contato), documentos, KYC                                                                                                                                                                                         | Nova pessoa; atribuir papel                                |
+| Fundos e classes              | `/cadastro/fundos`         | Como cada fundo está estruturado?                          | Fundo, classes e subclasses da 175; prestadores; taxas; prazos de cotização e liquidação; gestora                                                                                                                                                                               | Novo fundo; nova classe                                    |
+| Classificações                | `/cadastro/classificacoes` | Em que classe de ativo cada coisa entra?                   | Classes de ativo e subclasses, versionadas; estratégia, listagem, indexador, setor e região; padrão por categoria e exceção por ativo; mandato do fundo ao lado da classificação ANBIMA e CVM (ADR 0012). "Classe de ativo" é sempre por extenso: "classe" sozinha é a do fundo | Nova versão; classificar ativo                             |
+| Índices, curvas e calendários | `/cadastro/mercado`        | Com que réguas o sistema calcula?                          | Índices (CDI, IPCA, IGP-M), curvas, feriados por praça, convenções de contagem                                                                                                                                                                                                  | Nova série; corrigir ponto (com aprovação); lançar feriado |
+| Fontes e correspondências     | `/cadastro/fontes`         | De onde vem cada dado, e como cada fonte chama cada coisa? | Contrato de cada fonte (o que traz, quando, dono, leiaute, precedência), com a saúde ao vivo; tabela de correspondência de códigos; linhas de carteira sem par                                                                                                                  | Nova correspondência; ligar linha sem par                  |
 
 ## Oportunidades
 
 Cinco páginas de tudo que ainda não é carteira: cliente que ainda não investiu, fundo que ainda não existe, ativo que ainda não foi comprado. Também fica aqui o que a gestora mostra para fora. Abre no **funil de Investment Solutions**.
 
-| Página | Rota | Pergunta | Conteúdo principal | Ações |
-| --- | --- | --- | --- | --- |
-| Investment Solutions | `/oportunidades/investment-solutions` | Em que etapa está cada cliente e cada mandato? | Funil por etapa, empresas, contatos, tarefas comerciais, fundos operacionalizados | Nova oportunidade; mover etapa |
-| Fundos Discricionários | `/oportunidades/discricionarios` | Como avança a captação dos fundos abertos? | Funil por fundo, distribuidores, lâminas, PL captado contra a meta | Nova oportunidade; gerar lâmina |
-| Novos produtos | `/oportunidades/produtos` | Este fundo fica de pé? | Simulações de viabilidade: captação por classe, carteira-alvo, waterfall, DRE, TIR | Nova simulação; comparar cenários; exportar PDF |
-| Prospecção de ativos | `/oportunidades/prospeccao` | O que estamos olhando para comprar? | Pipeline de ativos antes da esteira: originação, análise preliminar, documentos, mesa responsável | Novo ativo em prospecção; levar à esteira |
-| Relações com investidores | `/oportunidades/investidores` | O que mandamos aos cotistas, e quando? | Relatórios mensais, cartas, informes de rendimento, publicações do portal do cotista, calendário de envio | Gerar relatório; publicar |
+| Página                    | Rota                                  | Pergunta                                       | Conteúdo principal                                                                                        | Ações                                           |
+| ------------------------- | ------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Investment Solutions      | `/oportunidades/investment-solutions` | Em que etapa está cada cliente e cada mandato? | Funil por etapa, empresas, contatos, tarefas comerciais, fundos operacionalizados                         | Nova oportunidade; mover etapa                  |
+| Fundos Discricionários    | `/oportunidades/discricionarios`      | Como avança a captação dos fundos abertos?     | Funil por fundo, distribuidores, lâminas, PL captado contra a meta                                        | Nova oportunidade; gerar lâmina                 |
+| Novos produtos            | `/oportunidades/produtos`             | Este fundo fica de pé?                         | Simulações de viabilidade: captação por classe, carteira-alvo, waterfall, DRE, TIR                        | Nova simulação; comparar cenários; exportar PDF |
+| Prospecção de ativos      | `/oportunidades/prospeccao`           | O que estamos olhando para comprar?            | Pipeline de ativos antes da esteira: originação, análise preliminar, documentos, mesa responsável         | Novo ativo em prospecção; levar à esteira       |
+| Relações com investidores | `/oportunidades/investidores`         | O que mandamos aos cotistas, e quando?         | Relatórios mensais, cartas, informes de rendimento, publicações do portal do cotista, calendário de envio | Gerar relatório; publicar                       |
 
 ## Operação
 
@@ -165,15 +164,15 @@ A maior seção: 28 páginas em cinco grupos, mais as páginas de entidade. A fa
 
 As listas que levam às páginas de entidade. Todas são listas-grade com agrupamento, totais e colunas escolhidas, e todas obedecem à mesa e à data.
 
-| Página | Rota da lista | Rota da entidade | Pergunta da lista |
-| --- | --- | --- | --- |
-| Gestoras | `/operacao/gestoras` | `/operacao/gestoras/:id/<aba>` | Quanto cada gestora da casa administra? |
-| Fundos | `/operacao/fundos` | `/operacao/fundos/:id/<aba>`; classe em `/operacao/fundos/:id/classes/:classe/<aba>` | Como está cada fundo hoje (PL, cota, retorno, estado do dia)? |
-| Ativos | `/operacao/ativos` | `/operacao/ativos/:id/<aba>` | O que os fundos têm, por mesa, categoria e emissor? |
-| Lastros | `/operacao/lastros` | `/operacao/lastros/:id/<aba>` | O que está por trás dos ativos (CCI, CCB, imóvel, unidade)? |
-| Emissores | `/operacao/emissores` | `/operacao/emissores/:id/<aba>` | Quanto devemos a cada emissor e grupo, somando todos os fundos? |
-| Portfólios | `/operacao/portfolios` | `/operacao/portfolios/:id/<aba>` | Como vão as teses e os books? |
-| Cotistas | `/operacao/cotistas` | `/operacao/cotistas/:id/<aba>` | Quem investe em quê, e quanto? |
+| Página     | Rota da lista          | Rota da entidade                                                                     | Pergunta da lista                                               |
+| ---------- | ---------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| Gestoras   | `/operacao/gestoras`   | `/operacao/gestoras/:id/<aba>`                                                       | Quanto cada gestora da casa administra?                         |
+| Fundos     | `/operacao/fundos`     | `/operacao/fundos/:id/<aba>`; classe em `/operacao/fundos/:id/classes/:classe/<aba>` | Como está cada fundo hoje (PL, cota, retorno, estado do dia)?   |
+| Ativos     | `/operacao/ativos`     | `/operacao/ativos/:id/<aba>`                                                         | O que os fundos têm, por mesa, categoria e emissor?             |
+| Lastros    | `/operacao/lastros`    | `/operacao/lastros/:id/<aba>`                                                        | O que está por trás dos ativos (CCI, CCB, imóvel, unidade)?     |
+| Emissores  | `/operacao/emissores`  | `/operacao/emissores/:id/<aba>`                                                      | Quanto devemos a cada emissor e grupo, somando todos os fundos? |
+| Portfólios | `/operacao/portfolios` | `/operacao/portfolios/:id/<aba>`                                                     | Como vão as teses e os books?                                   |
+| Cotistas   | `/operacao/cotistas`   | `/operacao/cotistas/:id/<aba>`                                                       | Quem investe em quê, e quanto?                                  |
 
 ### Mesas
 
@@ -181,60 +180,60 @@ Cada mesa é um espaço de trabalho em `/operacao/mesas/:mesa`. Todas têm as me
 
 Pelo ADR 0012, a mesa passa a ser **dado**, cadastrado em Gestão › Organização. Ela tem nome livre e uma **especialidade**, e é a especialidade que traz as ferramentas da tabela abaixo. As cinco mesas da tabela são os primeiros registros. Entram mais duas especialidades: private equity e participações, e multiestratégia e alocação.
 
-| Mesa | Ferramentas próprias | Rotas |
-| --- | --- | --- |
-| Crédito privado | Rating e PDD (metodologia em uso, simulador); Cobrança e execução (etapas 9.514, SLA por fase); Base da servicer (importação, campos protegidos); Colaterais (reavaliação, LTV) | `/operacao/mesas/credito/rating`, `/cobranca`, `/servicer`, `/colaterais` |
-| Real estate | Empreendimentos (obra, vendas, fluxo, DCF); Books; Estoque e comercial (unidades, propostas, pipeline de vendas); Organograma (prancha livre) | `/operacao/mesas/real-estate/empreendimentos`, `/books`, `/estoque`, `/organograma` |
-| Renda fixa e caixa | Curvas e marcação; Caixa e compromissadas; Vencimentos e fluxos | `/operacao/mesas/renda-fixa/curvas`, `/caixa`, `/vencimentos` |
-| Renda variável e fundos | Fundos investidos e look-through; Liquidez de bolsa; Proventos | `/operacao/mesas/renda-variavel/fundos-investidos`, `/liquidez`, `/proventos` |
-| Derivativos | Gregas e sensibilidades; Margem e ajustes; Vencimentos e rolagem | `/operacao/mesas/derivativos/gregas`, `/margem`, `/rolagem` |
+| Mesa                    | Ferramentas próprias                                                                                                                                                            | Rotas                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Crédito privado         | Rating e PDD (metodologia em uso, simulador); Cobrança e execução (etapas 9.514, SLA por fase); Base da servicer (importação, campos protegidos); Colaterais (reavaliação, LTV) | `/operacao/mesas/credito/rating`, `/cobranca`, `/servicer`, `/colaterais`           |
+| Real estate             | Empreendimentos (obra, vendas, fluxo, DCF); Books; Estoque e comercial (unidades, propostas, pipeline de vendas); Organograma (prancha livre)                                   | `/operacao/mesas/real-estate/empreendimentos`, `/books`, `/estoque`, `/organograma` |
+| Renda fixa e caixa      | Curvas e marcação; Caixa e compromissadas; Vencimentos e fluxos                                                                                                                 | `/operacao/mesas/renda-fixa/curvas`, `/caixa`, `/vencimentos`                       |
+| Renda variável e fundos | Fundos investidos e look-through; Liquidez de bolsa; Proventos                                                                                                                  | `/operacao/mesas/renda-variavel/fundos-investidos`, `/liquidez`, `/proventos`       |
+| Derivativos             | Gregas e sensibilidades; Margem e ajustes; Vencimentos e rolagem                                                                                                                | `/operacao/mesas/derivativos/gregas`, `/margem`, `/rolagem`                         |
 
 ### Trading
 
-| Página | Rota | Pergunta | Conteúdo principal | Ações |
-| --- | --- | --- | --- | --- |
-| Ideias | `/operacao/trading/ideias` | O que a mesa quer fazer? | Teses ainda sem operação, com instrumento, fundo-alvo e dono | Nova ideia; abrir operação |
-| Esteira | `/operacao/trading/esteira` | Onde está cada operação? | Operações por etapa (análise, pré-operação, aprovação, ordem, execução, liquidação, reconciliação), com quem está e há quanto tempo. A operação abre em `/operacao/trading/operacoes/:id` | Nova operação; registrar etapa |
-| Boletas e rateio | `/operacao/trading/boletas` | O que foi executado hoje, e para qual fundo? | Ordens-mãe, execuções, rateio entre fundos, confirmação de liquidação | Nova boleta; ratear; importar nota de corretagem |
-| Simulador | `/operacao/trading/simulador` | Se eu fizer isto, o fundo continua dentro das regras? | Carteira projetada; enquadramento, risco e liquidez antes e depois | Simular; salvar cenário; levar à esteira |
-| Comitê | `/operacao/trading/comite` | O que o comitê decidiu? | Reuniões, pautas e atas com o impacto congelado. A ata abre em `/operacao/trading/comite/:id` | Nova reunião; registrar decisão; gerar PDF |
+| Página           | Rota                          | Pergunta                                              | Conteúdo principal                                                                                                                                                                        | Ações                                            |
+| ---------------- | ----------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Ideias           | `/operacao/trading/ideias`    | O que a mesa quer fazer?                              | Teses ainda sem operação, com instrumento, fundo-alvo e dono                                                                                                                              | Nova ideia; abrir operação                       |
+| Esteira          | `/operacao/trading/esteira`   | Onde está cada operação?                              | Operações por etapa (análise, pré-operação, aprovação, ordem, execução, liquidação, reconciliação), com quem está e há quanto tempo. A operação abre em `/operacao/trading/operacoes/:id` | Nova operação; registrar etapa                   |
+| Boletas e rateio | `/operacao/trading/boletas`   | O que foi executado hoje, e para qual fundo?          | Ordens-mãe, execuções, rateio entre fundos, confirmação de liquidação                                                                                                                     | Nova boleta; ratear; importar nota de corretagem |
+| Simulador        | `/operacao/trading/simulador` | Se eu fizer isto, o fundo continua dentro das regras? | Carteira projetada; enquadramento, risco e liquidez antes e depois                                                                                                                        | Simular; salvar cenário; levar à esteira         |
+| Comitê           | `/operacao/trading/comite`    | O que o comitê decidiu?                               | Reuniões, pautas e atas com o impacto congelado. A ata abre em `/operacao/trading/comite/:id`                                                                                             | Nova reunião; registrar decisão; gerar PDF       |
 
 ### Controle
 
 Visões transversais, de todos os fundos ao mesmo tempo. A visão de um fundo só fica na aba Risco ou Resultados da página dele.
 
-| Página | Rota | Pergunta | Conteúdo principal |
-| --- | --- | --- | --- |
-| Risco | `/operacao/controle/risco` | Quanto podemos perder, e onde? | VaR e stress por fundo e mesa; maiores contribuições; cenários |
-| Enquadramento | `/operacao/controle/enquadramento` | Alguém está fora das regras? | Violações ativas e alertas por fundo, regra e severidade; regras CVM, ANBIMA, regulamento e internas |
-| Liquidez | `/operacao/controle/liquidez` | Pagamos os resgates? | Escada de liquidez contra passivo programado por fundo; fundos sob pressão |
-| Performance | `/operacao/controle/performance` | Quem rendeu quanto contra o benchmark? | Ranking de fundos por janela; atribuição por mesa e por classe de ativo |
+| Página        | Rota                               | Pergunta                               | Conteúdo principal                                                                                   |
+| ------------- | ---------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Risco         | `/operacao/controle/risco`         | Quanto podemos perder, e onde?         | VaR e stress por fundo e mesa; maiores contribuições; cenários                                       |
+| Enquadramento | `/operacao/controle/enquadramento` | Alguém está fora das regras?           | Violações ativas e alertas por fundo, regra e severidade; regras CVM, ANBIMA, regulamento e internas |
+| Liquidez      | `/operacao/controle/liquidez`      | Pagamos os resgates?                   | Escada de liquidez contra passivo programado por fundo; fundos sob pressão                           |
+| Performance   | `/operacao/controle/performance`   | Quem rendeu quanto contra o benchmark? | Ranking de fundos por janela; atribuição por mesa e por classe de ativo                              |
 
 ### Backoffice
 
-| Página | Rota | Pergunta | Conteúdo principal | Ações |
-| --- | --- | --- | --- | --- |
-| Fechamento do dia | `/operacao/backoffice/fechamento` | O dia de cada fundo fechou? | Checklist por fundo: arquivos, preços, eventos, reconciliação, cota; quem fechou e quando | Fechar o dia; reabrir com motivo |
-| Ingestão | `/operacao/backoffice/ingestao` | O que entrou, e o que falhou? | Arquivos recebidos por fonte, execuções do parser, linhas aceitas e rejeitadas | Enviar arquivo; reprocessar |
-| Reconciliação | `/operacao/backoffice/reconciliacao` | O nosso livro bate com o do administrador? | Quebras IBOR × ABOR por fundo, linha e valor; idade da quebra; causa | Resolver; justificar; abrir chamado ao administrador |
-| Livro de transações | `/operacao/backoffice/lancamentos` | O que movimentou cada fundo? | Lançamentos de todos os fundos com filtro por tipo, fundo, ativo e data; estornos ligados ao original | Lançar; estornar |
-| Eventos | `/operacao/backoffice/eventos` | Que eventos vêm aí, e quais faltam confirmar? | Calendário de juros, amortizações, proventos, grupamentos e chamadas de capital, por fonte e estado | Lançar evento; aprovar |
-| Preços | `/operacao/backoffice/precos` | Todo ativo tem preço hoje, e de qual fonte? | Preços por hierarquia, faltantes, variações fora do padrão, preço manual | Informar preço; trocar fonte |
-| Passivo | `/operacao/backoffice/passivo` | Quem aplicou e resgatou, e o que está para sair? | Aplicações, resgates, cotização e liquidação por fundo; fila de resgates programados | Lançar movimentação; importar do escriturador |
+| Página              | Rota                                 | Pergunta                                         | Conteúdo principal                                                                                    | Ações                                                |
+| ------------------- | ------------------------------------ | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Fechamento do dia   | `/operacao/backoffice/fechamento`    | O dia de cada fundo fechou?                      | Checklist por fundo: arquivos, preços, eventos, reconciliação, cota; quem fechou e quando             | Fechar o dia; reabrir com motivo                     |
+| Ingestão            | `/operacao/backoffice/ingestao`      | O que entrou, e o que falhou?                    | Arquivos recebidos por fonte, execuções do parser, linhas aceitas e rejeitadas                        | Enviar arquivo; reprocessar                          |
+| Reconciliação       | `/operacao/backoffice/reconciliacao` | O nosso livro bate com o do administrador?       | Quebras IBOR × ABOR por fundo, linha e valor; idade da quebra; causa                                  | Resolver; justificar; abrir chamado ao administrador |
+| Livro de transações | `/operacao/backoffice/lancamentos`   | O que movimentou cada fundo?                     | Lançamentos de todos os fundos com filtro por tipo, fundo, ativo e data; estornos ligados ao original | Lançar; estornar                                     |
+| Eventos             | `/operacao/backoffice/eventos`       | Que eventos vêm aí, e quais faltam confirmar?    | Calendário de juros, amortizações, proventos, grupamentos e chamadas de capital, por fonte e estado   | Lançar evento; aprovar                               |
+| Preços              | `/operacao/backoffice/precos`        | Todo ativo tem preço hoje, e de qual fonte?      | Preços por hierarquia, faltantes, variações fora do padrão, preço manual                              | Informar preço; trocar fonte                         |
+| Passivo             | `/operacao/backoffice/passivo`       | Quem aplicou e resgatou, e o que está para sair? | Aplicações, resgates, cotização e liquidação por fundo; fila de resgates programados                  | Lançar movimentação; importar do escriturador        |
 
 ## Gestão
 
 Sete páginas que configuram a plataforma e a própria gestora. Abre em **Usuários e acessos**.
 
-| Página | Rota | Pergunta | Conteúdo principal | Ações |
-| --- | --- | --- | --- | --- |
-| Usuários e acessos | `/gestao/usuarios` | Quem pode fazer o quê, e sobre o quê? | Usuários; papéis; matriz papel × capacidade; exceções por pessoa; escopo (fundos e mesas); áreas das filas | Convidar; mudar papel; definir escopo |
-| Metodologias | `/gestao/metodologias` | Com que regra cada número é calculado? | Versões de rating, PDD, stress, hierarquia de preços, alçadas e tolerâncias; quem aprovou; o que mudou | Nova versão; comparar versões |
-| Catálogo de métricas | `/gestao/metricas` | O que significa este número? | Cada métrica com nome, fórmula, unidade, fonte, dono e as telas que a usam | Propor métrica |
-| Relatórios | `/gestao/relatorios` | Que relatórios existem, e quando saem? | Modelos de PDF e planilha (relatório mensal, risco, cotistas, ata, lâmina); agendamentos; histórico de envios | Gerar; agendar |
-| Auditoria | `/gestao/auditoria` | Quem fez o quê, e quando? | Trilha de ações e acessos, filtrável por pessoa, entidade e período | Exportar |
-| Configurações | `/gestao/configuracoes` | Como a plataforma está regulada? | Calendários, SLAs das filas e das fontes, notificações, integrações | Editar (com aprovação quando muda número oficial) |
-| Organização | `/gestao/organizacao` | Como a casa está organizada? | Organograma do grupo: gestoras, áreas, mesas, cargos e pessoas (uma pessoa pode estar em várias); o que é de cada mesa: fundos (vários por mesa e várias mesas por fundo), classes de ativo e exceções por posição (ADR 0012) | Editar estrutura; atribuir à mesa |
+| Página               | Rota                    | Pergunta                               | Conteúdo principal                                                                                                                                                                                                            | Ações                                             |
+| -------------------- | ----------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Usuários e acessos   | `/gestao/usuarios`      | Quem pode fazer o quê, e sobre o quê?  | Usuários; papéis; matriz papel × capacidade; exceções por pessoa; escopo (fundos e mesas); áreas das filas                                                                                                                    | Convidar; mudar papel; definir escopo             |
+| Metodologias         | `/gestao/metodologias`  | Com que regra cada número é calculado? | Versões de rating, PDD, stress, hierarquia de preços, alçadas e tolerâncias; quem aprovou; o que mudou                                                                                                                        | Nova versão; comparar versões                     |
+| Catálogo de métricas | `/gestao/metricas`      | O que significa este número?           | Cada métrica com nome, fórmula, unidade, fonte, dono e as telas que a usam                                                                                                                                                    | Propor métrica                                    |
+| Relatórios           | `/gestao/relatorios`    | Que relatórios existem, e quando saem? | Modelos de PDF e planilha (relatório mensal, risco, cotistas, ata, lâmina); agendamentos; histórico de envios                                                                                                                 | Gerar; agendar                                    |
+| Auditoria            | `/gestao/auditoria`     | Quem fez o quê, e quando?              | Trilha de ações e acessos, filtrável por pessoa, entidade e período                                                                                                                                                           | Exportar                                          |
+| Configurações        | `/gestao/configuracoes` | Como a plataforma está regulada?       | Calendários, SLAs das filas e das fontes, notificações, integrações                                                                                                                                                           | Editar (com aprovação quando muda número oficial) |
+| Organização          | `/gestao/organizacao`   | Como a casa está organizada?           | Organograma do grupo: gestoras, áreas, mesas, cargos e pessoas (uma pessoa pode estar em várias); o que é de cada mesa: fundos (vários por mesa e várias mesas por fundo), classes de ativo e exceções por posição (ADR 0012) | Editar estrutura; atribuir à mesa                 |
 
 A conta da própria pessoa (senha, preferências, tema, densidade das tabelas) fica em `/conta`, aberta pelo menu do usuário no rodapé da barra lateral, e não é uma página de seção.
 
@@ -244,67 +243,67 @@ A conta da própria pessoa (senha, preferências, tema, densidade das tabelas) f
 
 Fluxo guiado é o que muda número oficial ou tem mais de uma etapa. Ele abre como **painel lateral** sobre a página em que a pessoa está, ou seja, sem trocar de tela. Os passos ficam no topo, e a validação é feita a cada campo (o enquadramento recalcula enquanto se digita a quantidade). Cada fluxo tem rota própria (`?fluxo=nova-boleta`), para poder ser aberto por link de uma pendência.
 
-| Fluxo | Abre a partir de | Passos | Termina em |
-| --- | --- | --- | --- |
-| Nova operação | Ideias, Prospecção, página do ativo, Ctrl+K | Instrumento · fundo e classe · lado e tamanho · tese · pré-operação | Operação na esteira e atividade na fila da análise |
-| Boleta e rateio | Esteira (etapa ordem), Boletas | Ordem-mãe · execuções · regra de rateio · conferência por fundo | Lançamentos no livro; posição do IBOR atualizada |
-| Lançar evento | Eventos, página do ativo ou do fundo, pendência | Tipo · data e valor · fonte e evidência · impacto na cota | Evento aguardando aprovação |
-| Aplicação ou resgate | Passivo, página do fundo, página do cotista | Cotista · classe · valor ou cotas · datas de cotização e liquidação | Lançamento e efeito na escada de liquidez |
-| Novo instrumento | Cadastro, Nova operação, pendência "sem par" | Molde · identificadores · emissor · características do molde (cronograma, indexador) · mesa | Instrumento no cadastro; a pendência que o pediu é reprocessada |
-| Enviar arquivo | Ingestão, Dia da operação | Fonte · arquivo · prévia do que o parser leu · confirmar | Arquivo bruto guardado e execução do pipeline |
-| Resolver quebra | Reconciliação, Pendências, selo de quebra em qualquer número | Lado a lado IBOR × administrador · causa · ação (lançar, corrigir, aceitar diferença, chamar o administrador) | Quebra fechada com causa, ou aberta com dono |
-| Aprovar | Aprovações, notificação | Antes e depois · evidência · decisão | Registro aprovado ou devolvido com motivo |
-| Nova versão de metodologia | Metodologias, ferramenta da mesa | Parâmetros · simulação do impacto na carteira inteira · justificativa | Versão aguardando aprovação; vigora a partir da data escolhida |
-| Decisão de comitê | Comitê, etapa de aprovação da esteira | Pauta · impacto congelado · votos · decisão | Ata e PDF; etapa da esteira concluída |
-| Unir ou separar cadastros | Cadastro, pendência de conflito | Os dois registros lado a lado · campo a campo · o que muda nas posições | Cadastro único (ou dois), com histórico |
-| Fechar o dia | Fechamento do dia, Dia da operação | Checklist do fundo · pendências que impedem · confirmação | Dia fechado; a cota gerencial vira referência daquela data |
+| Fluxo                      | Abre a partir de                                             | Passos                                                                                                        | Termina em                                                      |
+| -------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Nova operação              | Ideias, Prospecção, página do ativo, Ctrl+K                  | Instrumento · fundo e classe · lado e tamanho · tese · pré-operação                                           | Operação na esteira e atividade na fila da análise              |
+| Boleta e rateio            | Esteira (etapa ordem), Boletas                               | Ordem-mãe · execuções · regra de rateio · conferência por fundo                                               | Lançamentos no livro; posição do IBOR atualizada                |
+| Lançar evento              | Eventos, página do ativo ou do fundo, pendência              | Tipo · data e valor · fonte e evidência · impacto na cota                                                     | Evento aguardando aprovação                                     |
+| Aplicação ou resgate       | Passivo, página do fundo, página do cotista                  | Cotista · classe · valor ou cotas · datas de cotização e liquidação                                           | Lançamento e efeito na escada de liquidez                       |
+| Novo instrumento           | Cadastro, Nova operação, pendência "sem par"                 | Molde · identificadores · emissor · características do molde (cronograma, indexador) · mesa                   | Instrumento no cadastro; a pendência que o pediu é reprocessada |
+| Enviar arquivo             | Ingestão, Operações                                          | Fonte · arquivo · prévia do que o parser leu · confirmar                                                      | Arquivo bruto guardado e execução do pipeline                   |
+| Resolver quebra            | Reconciliação, Pendências, selo de quebra em qualquer número | Lado a lado IBOR × administrador · causa · ação (lançar, corrigir, aceitar diferença, chamar o administrador) | Quebra fechada com causa, ou aberta com dono                    |
+| Aprovar                    | Aprovações, notificação                                      | Antes e depois · evidência · decisão                                                                          | Registro aprovado ou devolvido com motivo                       |
+| Nova versão de metodologia | Metodologias, ferramenta da mesa                             | Parâmetros · simulação do impacto na carteira inteira · justificativa                                         | Versão aguardando aprovação; vigora a partir da data escolhida  |
+| Decisão de comitê          | Comitê, etapa de aprovação da esteira                        | Pauta · impacto congelado · votos · decisão                                                                   | Ata e PDF; etapa da esteira concluída                           |
+| Unir ou separar cadastros  | Cadastro, pendência de conflito                              | Os dois registros lado a lado · campo a campo · o que muda nas posições                                       | Cadastro único (ou dois), com histórico                         |
+| Fechar o dia               | Fechamento do dia, Operações                                 | Checklist do fundo · pendências que impedem · confirmação                                                     | Dia fechado; a cota gerencial vira referência daquela data      |
 
 ### Elementos globais
 
 Presentes em toda tela, sempre no mesmo lugar.
 
-| Elemento | Onde fica | O que faz |
-| --- | --- | --- |
-| Busca (Ctrl+K) | Barra lateral, no topo | Encontra fundo, ativo, lastro, emissor, pessoa e tela por nome, ISIN, CNPJ ou ticker; executa ações ("nova boleta", "quebras do HGAG11") |
-| Data de referência | Faixa da seção, à direita | Define o dia em que tudo é lido. Fora de hoje, uma marca dourada avisa. Tem a opção "como sabíamos em" para a visão bitemporal |
-| Seletor de mesa | Faixa da seção de Operação | Filtra listas e painéis pela mesa; abre na mesa da pessoa |
-| Proveniência | Gaveta aberta ao clicar em qualquer número com o selo de estado | Mostra de onde veio o número: fonte, arquivo, hora, regra, cálculo, quem corrigiu. Inclui atalho para a pendência, se houver |
-| Painel de contexto | Lateral direita da página de entidade, em tela larga | Quem detém, eventos próximos, pendências abertas, últimas operações |
-| Notificações | Cabeçalho, à direita | Prazo vencendo, aprovação pedida, quebra nova num fundo meu, arquivo atrasado; cada uma leva à tela certa |
-| Comparar datas | Ao lado da data de referência | Escolhe uma segunda data; listas e números-chave mostram as duas e a variação |
-| Exportar | Menu da lista-grade | Planilha com as colunas visíveis e a data de referência no cabeçalho |
+| Elemento           | Onde fica                                                       | O que faz                                                                                                                                |
+| ------------------ | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Busca (Ctrl+K)     | Barra lateral, no topo                                          | Encontra fundo, ativo, lastro, emissor, pessoa e tela por nome, ISIN, CNPJ ou ticker; executa ações ("nova boleta", "quebras do HGAG11") |
+| Data de referência | Faixa da seção, à direita                                       | Define o dia em que tudo é lido. Fora de hoje, uma marca dourada avisa. Tem a opção "como sabíamos em" para a visão bitemporal           |
+| Seletor de mesa    | Faixa da seção de Operação                                      | Filtra listas e painéis pela mesa; abre na mesa da pessoa                                                                                |
+| Proveniência       | Gaveta aberta ao clicar em qualquer número com o selo de estado | Mostra de onde veio o número: fonte, arquivo, hora, regra, cálculo, quem corrigiu. Inclui atalho para a pendência, se houver             |
+| Painel de contexto | Lateral direita da página de entidade, em tela larga            | Quem detém, eventos próximos, pendências abertas, últimas operações                                                                      |
+| Notificações       | Cabeçalho, à direita                                            | Prazo vencendo, aprovação pedida, quebra nova num fundo meu, arquivo atrasado; cada uma leva à tela certa                                |
+| Comparar datas     | Ao lado da data de referência                                   | Escolhe uma segunda data; listas e números-chave mostram as duas e a variação                                                            |
+| Exportar           | Menu da lista-grade                                             | Planilha com as colunas visíveis e a data de referência no cabeçalho                                                                     |
 
 ## Estados, acesso e celular
 
 ### Estados de toda página
 
-| Estado | O que a tela mostra |
-| --- | --- |
-| Carregando | Esqueleto com o desenho da página, nunca uma tela branca com "Carregando…" |
-| Vazio | O que vai aparecer ali e como fazer aparecer ("nenhum fundo nesta mesa; troque a mesa no topo") |
-| Dado parcial | A tela abre com o que há, e uma faixa creme diz o que falta ("3 fundos sem carteira em 30/09") |
-| Data fora de hoje | Marca dourada na data e no título; ações que mudam dado ficam desativadas, com o motivo |
-| Sem permissão | A página diz o que falta e quem concede; nunca um erro genérico |
-| Erro | O que deu errado e o que fazer, com o código do erro para o suporte |
+| Estado            | O que a tela mostra                                                                             |
+| ----------------- | ----------------------------------------------------------------------------------------------- |
+| Carregando        | Esqueleto com o desenho da página, nunca uma tela branca com "Carregando…"                      |
+| Vazio             | O que vai aparecer ali e como fazer aparecer ("nenhum fundo nesta mesa; troque a mesa no topo") |
+| Dado parcial      | A tela abre com o que há, e uma faixa creme diz o que falta ("3 fundos sem carteira em 30/09")  |
+| Data fora de hoje | Marca dourada na data e no título; ações que mudam dado ficam desativadas, com o motivo         |
+| Sem permissão     | A página diz o que falta e quem concede; nunca um erro genérico                                 |
+| Erro              | O que deu errado e o que fazer, com o código do erro para o suporte                             |
 
 ### Acesso
 
 A página aparece para quem pode **ver**. A ação aparece para quem pode **fazer**. O escopo (fundos e mesas) filtra o conteúdo das duas.
 
-| Seção | Quem vê | Quem altera |
-| --- | --- | --- |
-| Dashboard Geral | Todos | — |
-| Atividades | Todos (o que é seu e da sua área; o gestor vê tudo) | O dono da atividade; o aprovador |
-| Cadastro | Todos | Backoffice e dados; as mesas, no próprio molde |
-| Oportunidades | Comercial, gestão, mesas (prospecção) | Comercial; mesas na prospecção |
-| Operação | Todos, dentro do escopo | Por capacidade: mesa, risco e compliance, backoffice |
-| Gestão | Administradores e gestão | Administradores |
+| Seção           | Quem vê                                             | Quem altera                                          |
+| --------------- | --------------------------------------------------- | ---------------------------------------------------- |
+| Dashboard Geral | Todos                                               | —                                                    |
+| Atividades      | Todos (o que é seu e da sua área; o gestor vê tudo) | O dono da atividade; o aprovador                     |
+| Cadastro        | Todos                                               | Backoffice e dados; as mesas, no próprio molde       |
+| Oportunidades   | Comercial, gestão, mesas (prospecção)               | Comercial; mesas na prospecção                       |
+| Operação        | Todos, dentro do escopo                             | Por capacidade: mesa, risco e compliance, backoffice |
+| Gestão          | Administradores e gestão                            | Administradores                                      |
 
 ### Celular
 
 No celular a plataforma serve para **consultar e aprovar**, não para operar.
 
-- **O que existe:** Visão da gestora; Dia da operação; Minhas tarefas; Aprovações; Panorama de qualquer entidade; busca.
+- **O que existe:** Asset; Operações; Minhas tarefas; Aprovações; Panorama de qualquer entidade; busca.
 - **Como fica:** as listas viram cartões por linha, e a barra lateral vira gaveta.
 - **O que não existe:** fluxos que lançam número (boleta, evento, resgate). Eles mostram "abra no computador", com o link.
 
@@ -312,41 +311,41 @@ No celular a plataforma serve para **consultar e aprovar**, não para operar.
 
 Nenhuma função de hoje fica sem lugar. A coluna da direita diz a página nova, e a aba ou ferramenta quando for o caso.
 
-| Hoje | Na plataforma nova |
-| --- | --- |
-| Big Numbers | Dashboard Geral › Visão da gestora; e a página da gestora, aba Panorama |
-| Painel Macro | Dashboard Geral › Mercado |
-| Operacional (fechamento, contratos a vencer, filas, esteira) | Dashboard Geral › Dia da operação; contratos em Atividades › Agenda |
-| Atividades › Quadro e Filas | Atividades › Minhas tarefas e Filas por área |
-| Solicitações internas e externas | Atividades › Solicitações |
-| Cadastro › Pessoa Física e Jurídica | Cadastro › Pessoas |
-| Oportunidades › Investment Solutions e Fundos Discricionários | Oportunidades, mesmas páginas |
-| Analysis › Produtos | Oportunidades › Novos produtos |
-| Investor Relations | Oportunidades › Relações com investidores |
-| Fundos (lista) | Operação › Fundos |
+| Hoje                                                                                                                                                                                                                                                           | Na plataforma nova                                                                                                                                                                 |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Big Numbers                                                                                                                                                                                                                                                    | Dashboard Geral › Asset; e a página da gestora, aba Panorama                                                                                                                       |
+| Painel Macro                                                                                                                                                                                                                                                   | Dashboard Geral › Mercado                                                                                                                                                          |
+| Operacional (fechamento, contratos a vencer, filas, esteira)                                                                                                                                                                                                   | Dashboard Geral › Operações; contratos em Atividades › Agenda                                                                                                                      |
+| Atividades › Quadro e Filas                                                                                                                                                                                                                                    | Atividades › Minhas tarefas e Filas por área                                                                                                                                       |
+| Solicitações internas e externas                                                                                                                                                                                                                               | Atividades › Solicitações                                                                                                                                                          |
+| Cadastro › Pessoa Física e Jurídica                                                                                                                                                                                                                            | Cadastro › Pessoas                                                                                                                                                                 |
+| Oportunidades › Investment Solutions e Fundos Discricionários                                                                                                                                                                                                  | Oportunidades, mesmas páginas                                                                                                                                                      |
+| Analysis › Produtos                                                                                                                                                                                                                                            | Oportunidades › Novos produtos                                                                                                                                                     |
+| Investor Relations                                                                                                                                                                                                                                             | Oportunidades › Relações com investidores                                                                                                                                          |
+| Fundos (lista)                                                                                                                                                                                                                                                 | Operação › Fundos                                                                                                                                                                  |
 | Fundo › Panorama, Carteira (posição, histórico de movimentações), Análise (composição, liquidez, vencimentos, resgates programados), Resultados (performance, contábil, gerencial), Risco (indicadores, enquadramento), Governança, Cadastro (ficha, cotistas) | Página do fundo, mesmas sete abas. O histórico vira o Extrato do livro; resgates programados vão para a aba Risco (liquidez contra o passivo); cotistas vão para a sub-aba Passivo |
-| Upload de carteira, memória de cálculo, carteira manual | Operação › Backoffice › Ingestão (fluxo Enviar arquivo). A carteira manual vira lançamento no livro |
-| Eventos de cota (amortização, rendimento) | Operação › Backoffice › Eventos (fluxo Lançar evento, com aprovação) |
-| Correções de PU, taxa e quantidade | Fluxo Resolver quebra, ou preço manual em Backoffice › Preços; histórico na aba Governança do ativo |
-| Ativos (posições e cadastro) e página do ativo | Operação › Ativos e página do ativo; o cadastro vai para Cadastro › Instrumentos |
-| Trading › Esteira, Pré-Trading, Comitê | Operação › Trading › Esteira, Simulador e Comitê |
-| Trading › Conferência da carteira (operações fora da esteira) | Operação › Backoffice › Reconciliação: operação que o administrador trouxe e o livro não conhece é um tipo de quebra |
-| Private Credit | Operação › Ativos com a mesa de crédito; ficha na página do ativo (aba Análise) |
-| CCIs › Visão geral, Carteira, Arquivadas | Operação › Lastros, filtrado em CCI; Panorama da mesa de crédito |
-| CCIs › ficha (critérios, análise, rating, PDD, simulador, colateral, fotos) | Página do lastro: Análise, Risco (com sub-aba Execução 9.514), Carteira (extrato do colateral) |
-| CCIs › Prospecção | Oportunidades › Prospecção de ativos |
-| CCIs › Veículos | Ligações do lastro (aba Carteira, "quem carrega") |
-| CCIs › Metodologia | Mesa de crédito › Rating e PDD; versões em Gestão › Metodologias |
-| CCIs › importação do painel | Mesa de crédito › Base da servicer (via Ingestão) |
-| Real Estate Equity › Dashboard e Empreendimentos (oito abas) | Mesa de real estate › Empreendimentos; cada empreendimento é um lastro, com as abas distribuídas nas sete |
-| Real Estate Equity › Books | Operação › Portfólios (o book é um portfólio); atalho na mesa de real estate |
-| Real Estate Equity › Organograma | Mesa de real estate › Organograma |
-| Real Estate Assets › Dashboard, Estoque, Pipeline comercial, documentos, linha do tempo | Mesa de real estate › Estoque e comercial; cada unidade é um lastro, com documentos e linha do tempo na aba Governança |
-| Fundos investidos | Mesa de renda variável e fundos › Fundos investidos; a cota é um ativo com look-through |
-| Relatório FIDC (código sem tela hoje) | Página do fundo FIDC, aba Risco, sub-aba Subordinação e covenants |
-| Research (fora do ar) | Ficha do emissor (aba Análise) e Mercado; o acervo de notas volta como sub-aba quando o módulo voltar |
-| Compliance & Legal | Operação › Controle › Enquadramento; Agenda regulatória em Atividades; políticas na Governança da gestora |
-| Gestão de Usuários | Gestão › Usuários e acessos |
-| Relatórios e BI | Gestão › Relatórios e Catálogo de métricas |
-| Gestão de Pessoas | Gestão › Organização |
-| Configurações (minha conta) | `/conta`, pelo menu do usuário |
+| Upload de carteira, memória de cálculo, carteira manual                                                                                                                                                                                                        | Operação › Backoffice › Ingestão (fluxo Enviar arquivo). A carteira manual vira lançamento no livro                                                                                |
+| Eventos de cota (amortização, rendimento)                                                                                                                                                                                                                      | Operação › Backoffice › Eventos (fluxo Lançar evento, com aprovação)                                                                                                               |
+| Correções de PU, taxa e quantidade                                                                                                                                                                                                                             | Fluxo Resolver quebra, ou preço manual em Backoffice › Preços; histórico na aba Governança do ativo                                                                                |
+| Ativos (posições e cadastro) e página do ativo                                                                                                                                                                                                                 | Operação › Ativos e página do ativo; o cadastro vai para Cadastro › Instrumentos                                                                                                   |
+| Trading › Esteira, Pré-Trading, Comitê                                                                                                                                                                                                                         | Operação › Trading › Esteira, Simulador e Comitê                                                                                                                                   |
+| Trading › Conferência da carteira (operações fora da esteira)                                                                                                                                                                                                  | Operação › Backoffice › Reconciliação: operação que o administrador trouxe e o livro não conhece é um tipo de quebra                                                               |
+| Private Credit                                                                                                                                                                                                                                                 | Operação › Ativos com a mesa de crédito; ficha na página do ativo (aba Análise)                                                                                                    |
+| CCIs › Visão geral, Carteira, Arquivadas                                                                                                                                                                                                                       | Operação › Lastros, filtrado em CCI; Panorama da mesa de crédito                                                                                                                   |
+| CCIs › ficha (critérios, análise, rating, PDD, simulador, colateral, fotos)                                                                                                                                                                                    | Página do lastro: Análise, Risco (com sub-aba Execução 9.514), Carteira (extrato do colateral)                                                                                     |
+| CCIs › Prospecção                                                                                                                                                                                                                                              | Oportunidades › Prospecção de ativos                                                                                                                                               |
+| CCIs › Veículos                                                                                                                                                                                                                                                | Ligações do lastro (aba Carteira, "quem carrega")                                                                                                                                  |
+| CCIs › Metodologia                                                                                                                                                                                                                                             | Mesa de crédito › Rating e PDD; versões em Gestão › Metodologias                                                                                                                   |
+| CCIs › importação do painel                                                                                                                                                                                                                                    | Mesa de crédito › Base da servicer (via Ingestão)                                                                                                                                  |
+| Real Estate Equity › Dashboard e Empreendimentos (oito abas)                                                                                                                                                                                                   | Mesa de real estate › Empreendimentos; cada empreendimento é um lastro, com as abas distribuídas nas sete                                                                          |
+| Real Estate Equity › Books                                                                                                                                                                                                                                     | Operação › Portfólios (o book é um portfólio); atalho na mesa de real estate                                                                                                       |
+| Real Estate Equity › Organograma                                                                                                                                                                                                                               | Mesa de real estate › Organograma                                                                                                                                                  |
+| Real Estate Assets › Dashboard, Estoque, Pipeline comercial, documentos, linha do tempo                                                                                                                                                                        | Mesa de real estate › Estoque e comercial; cada unidade é um lastro, com documentos e linha do tempo na aba Governança                                                             |
+| Fundos investidos                                                                                                                                                                                                                                              | Mesa de renda variável e fundos › Fundos investidos; a cota é um ativo com look-through                                                                                            |
+| Relatório FIDC (código sem tela hoje)                                                                                                                                                                                                                          | Página do fundo FIDC, aba Risco, sub-aba Subordinação e covenants                                                                                                                  |
+| Research (fora do ar)                                                                                                                                                                                                                                          | Ficha do emissor (aba Análise) e Mercado; o acervo de notas volta como sub-aba quando o módulo voltar                                                                              |
+| Compliance & Legal                                                                                                                                                                                                                                             | Operação › Controle › Enquadramento; Agenda regulatória em Atividades; políticas na Governança da gestora                                                                          |
+| Gestão de Usuários                                                                                                                                                                                                                                             | Gestão › Usuários e acessos                                                                                                                                                        |
+| Relatórios e BI                                                                                                                                                                                                                                                | Gestão › Relatórios e Catálogo de métricas                                                                                                                                         |
+| Gestão de Pessoas                                                                                                                                                                                                                                              | Gestão › Organização                                                                                                                                                               |
+| Configurações (minha conta)                                                                                                                                                                                                                                    | `/conta`, pelo menu do usuário                                                                                                                                                     |

@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { BarList } from '@/shared/components/ui/BarList';
 import { Button } from '@/shared/components/ui/Button';
 import { Card } from '@/shared/components/ui/Card';
-import { Field, Select } from '@/shared/components/ui/Field';
+import { DateInput, Field, Select } from '@/shared/components/ui/Field';
 import { FiguresBand } from '@/shared/components/ui/FiguresBand';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import type { DataStatus } from '@/shared/components/ui/StatusSeal';
@@ -97,6 +97,13 @@ export function HouseOverview() {
     });
   };
 
+  const setDate = (value: string) => {
+    if (!value) return;
+    const next = new URLSearchParams(params.toString());
+    next.set('data', value);
+    router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+  };
+
   if (!remote || remote.status === 'loading') return <LoadingSkeleton variant="figures" />;
   if (remote.status === 'error') {
     return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
@@ -125,13 +132,16 @@ export function HouseOverview() {
             ))}
           </Select>
         </Field>
-        <div className="flex items-center gap-3">
-          <p className="text-caption text-ink-mute">
-            Data <span className="tnum">{formatDate(h.data)}</span>
-            {context.referenceDate && context.referenceDate !== h.data
-              ? ` (a última com carteira até ${formatDate(context.referenceDate)})`
-              : ''}
-          </p>
+        <div className="flex flex-wrap items-end gap-3">
+          {/* Abre no dia de hoje; o quadro de outro dia se escolhe pelo calendário. */}
+          <Field label="Data">
+            <DateInput value={h.data} onChange={(e) => setDate(e.target.value)} />
+          </Field>
+          {h.janela.ate && h.janela.ate < h.data ? (
+            <p className="pb-2 text-caption text-ink-mute">
+              Última carteira: <span className="tnum">{formatDate(h.janela.ate)}</span>
+            </p>
+          ) : null}
           <Button variant="secondary" onClick={() => download(h)}>
             Exportar
           </Button>
