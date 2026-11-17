@@ -2,7 +2,7 @@ import { Router } from 'express';
 
 import { authenticate, requireCapability, validateRequest } from '../../../api/middlewares';
 
-import { getFund, listFunds } from './controllers/fundController';
+import { getFund, getFundDraft, listFunds } from './controllers/fundController';
 import {
   addClassLabel,
   addFundLabel,
@@ -24,6 +24,7 @@ import {
   createFundBodySchema,
   endClassBodySchema,
   fundDetailQuerySchema,
+  fundDraftQuerySchema,
   fundIdParamsSchema,
   identifierIdParamsSchema,
   labelBodySchema,
@@ -43,6 +44,13 @@ const canEdit = [authenticate, requireCapability('editar_cadastro')] as const;
 
 fundRouter.get('/', authenticate, validateRequest({ query: listFundsQuerySchema }), listFunds);
 fundRouter.post('/', ...canEdit, validateRequest({ body: createFundBodySchema }), createFund);
+// Antes de `/:id`: o rascunho do Novo fundo a partir de um fundo em estruturação.
+fundRouter.get(
+  '/draft',
+  ...canEdit,
+  validateRequest({ query: fundDraftQuerySchema }),
+  getFundDraft,
+);
 
 // Antes de `/:id`, para "classes" não ser lido como id de fundo.
 fundRouter.patch(

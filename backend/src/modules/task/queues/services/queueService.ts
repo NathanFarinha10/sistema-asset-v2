@@ -104,7 +104,9 @@ export const queueService = {
       ...(params.view === 'comigo' || params.view === 'fechados_comigo'
         ? { assigneeId: params.userId }
         : {}),
-      ...(params.pendencies === true ? { excludeOrigins: ['pessoa', 'esteira'] } : {}),
+      ...(params.pendencies === true
+        ? { excludeOrigins: ['pessoa', 'esteira', 'estruturacao'] }
+        : {}),
       kind: params.kind,
       fundId: params.fundId,
     });

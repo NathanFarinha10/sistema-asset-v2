@@ -493,3 +493,45 @@ O que veio do pacote e o que mudou:
   perda), e o checklist da estruturação mostra uma fase por vez, escolhida numa linha de fases.
 - As oportunidades antigas de teste com etapas do funil de negócio numa área de fundos ficam
   fora das colunas; não havia dado real.
+- **A aba Fundos operados saiu** (mesmo dia, pedido do usuário: não tinha mais utilidade). As
+  duas áreas ficam com Funil de fundos e Estruturação. A API e as tabelas de fundos operados e
+  de metas de captação continuam, sem tela, com o histórico que já têm; nada foi apagado.
+
+### Viabilidade como etapa e o que o funil de fundos ganhou (17/11/2026, decisões do usuário)
+
+- **Novos Produtos saiu da barra.** Cada fundo tem estrutura e tese próprias, e ficou difícil
+  encaixá-los num modelo único de viabilidade. A viabilidade virou a etapa **Viabilidade** do
+  funil de fundos, entre Desenho do produto e Proposta. O motor (1.0.0 e 1.1.0), as simulações e
+  o FIDC High Brave importado continuam no backend, sem tela; nada foi apagado.
+- **O que a viabilidade guarda** (`opportunity_viabilities`, só acréscimo): o estudo anexado (o
+  modelo de cada fundo, em planilha ou PDF) e poucos números-chave digitados, com o selo
+  "manual": PL-alvo, retorno esperado em % a.a. com a base (CDI+, IPCA+…), taxa de gestão,
+  prazo em meses, o parecer (viável, viável com ressalvas, inviável) e a justificativa.
+- **Critérios de etapa que bloqueiam.** Entrar em Proposta pede o estudo de viabilidade anexado
+  e o parecer favorável. Entrar em Aprovada pede também a proposta ou o term sheet anexado, a
+  data do comitê e quem aprovou (gravados no evento da etapa). Falta → `CRITERIO_PENDENTE`, com
+  a mensagem dizendo o que falta. O funil de investidores não tem critério além do motivo.
+- **Documentos** (`pipeline_documents`) da oportunidade ou do fundo em estruturação, com o
+  arquivo pelo hash (ADR 0007); retirar não apaga. A estruturação mostra também os da
+  oportunidade de onde veio.
+- **Participantes** (`pipeline_participants`) do fundo em desenho, do Cadastro › Pessoas:
+  administrador, custodiante, auditor, escriturador, distribuidor, assessor jurídico, agência de
+  rating, outro. Retirar não apaga.
+- **Atividade da estruturação vira tarefa.** Com responsável e prazo, a atividade pendente abre
+  um item em Atividades (origem `estruturacao`, com a pessoa, fora da fila). Concluir no
+  checklist resolve; trocar o responsável ou o prazo cancela e abre outro; encerrar a
+  estruturação cancela; reabrir abre de novo. Como a esteira e a agenda, o item só anda pela
+  origem: na fila, "Abrir onde se resolve" leva ao fundo em estruturação. O cartão mostra as
+  atividades atrasadas.
+- **Da estruturação ao Cadastro.** "Cadastre o fundo" abre o Novo fundo do Cadastro preenchido
+  (`GET /registration/funds/draft`): nome, taxa de gestão da viabilidade vigente e os
+  prestadores entre os participantes (só CNPJ vai como documento). Criado o fundo, o Cadastro
+  publica `cadastro.fundo_criado_da_estruturacao`, e a estruturação passa a apontar para ele.
+- **Leitura do funil** (métricas, com a fonte no histórico de etapas, dono: a área do funil):
+
+  | Métrica | Fórmula | Unidade |
+  | --- | --- | --- |
+  | Tempo médio na etapa | média dos dias entre entrar na etapa e o evento seguinte, só das passagens encerradas | dias |
+  | Estão na etapa agora | oportunidades cuja última etapa é esta | quantidade |
+  | Taxa de sucesso | encerradas com sucesso ÷ (sucesso + perda) | % |
+  | Motivos de perda | motivos digitados na perda, agrupados sem diferenciar maiúsculas | quantidade |

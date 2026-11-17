@@ -36,6 +36,7 @@ const FUND_PIPELINE: Pipeline = {
     { id: 'originacao', label: 'Originação' },
     { id: 'analise', label: 'Análise preliminar' },
     { id: 'desenho', label: 'Desenho do produto' },
+    { id: 'viabilidade', label: 'Viabilidade' },
     { id: 'proposta', label: 'Proposta' },
     { id: 'aprovada', label: 'Aprovada' },
     { id: 'descartada', label: 'Descartada' },
@@ -102,6 +103,198 @@ export function planStageChange(
     ok: true,
     closedAt: isClosed(pipeline, to) ? now : null,
     lostReason: to === pipeline.lost ? motive : null,
+  };
+}
+
+/* --------------------------------- critérios de etapa --------------------------------- */
+
+export const DOCUMENT_TYPES = [
+  'estudo_viabilidade',
+  'term_sheet',
+  'proposta',
+  'apresentacao',
+  'parecer_juridico',
+  'rating',
+  'regulamento',
+  'ata_comite',
+  'outro',
+] as const;
+export type DocumentType = (typeof DOCUMENT_TYPES)[number];
+
+export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
+  estudo_viabilidade: 'Estudo de viabilidade',
+  term_sheet: 'Term sheet',
+  proposta: 'Proposta',
+  apresentacao: 'Apresentação',
+  parecer_juridico: 'Parecer jurídico',
+  rating: 'Rating',
+  regulamento: 'Regulamento',
+  ata_comite: 'Ata do comitê',
+  outro: 'Outro',
+};
+
+/** Os papéis no fundo em desenho; os cinco primeiros são prestadores da ficha do Cadastro. */
+export const PARTICIPANT_ROLES = [
+  'administrador',
+  'custodiante',
+  'auditor',
+  'escriturador',
+  'distribuidor',
+  'assessor_juridico',
+  'agencia_rating',
+  'outro',
+] as const;
+export type ParticipantRole = (typeof PARTICIPANT_ROLES)[number];
+
+export const PARTICIPANT_ROLE_LABELS: Record<ParticipantRole, string> = {
+  administrador: 'Administrador',
+  custodiante: 'Custodiante',
+  auditor: 'Auditor',
+  escriturador: 'Escriturador',
+  distribuidor: 'Distribuidor',
+  assessor_juridico: 'Assessor jurídico',
+  agencia_rating: 'Agência de rating',
+  outro: 'Outro',
+};
+
+export const VERDICTS = ['viavel', 'viavel_com_ressalvas', 'inviavel'] as const;
+export type Verdict = (typeof VERDICTS)[number];
+
+export const VERDICT_LABELS: Record<Verdict, string> = {
+  viavel: 'Viável',
+  viavel_com_ressalvas: 'Viável com ressalvas',
+  inviavel: 'Inviável',
+};
+
+/** O que se sabe da oportunidade para conferir os critérios de etapa. */
+export interface GateFacts {
+  documentTypes: string[];
+  verdict: string | null;
+  committeeDate: string | null;
+  approvedBy: string | null;
+}
+
+export interface Criterion {
+  id: string;
+  label: string;
+  met: boolean;
+}
+
+/**
+ * Os critérios para entrar numa etapa do funil de fundos (decisão do usuário de 17/11/2026:
+ * bloqueiam). A proposta pede a viabilidade feita e favorável, com o estudo anexado; a aprovação
+ * pede também a proposta ou o term sheet, a data do comitê e quem aprovou. O funil de
+ * investidores não tem critério além do motivo da perda.
+ */
+export function stageCriteria(pipeline: Pipeline, stage: string, facts: GateFacts): Criterion[] {
+  if (pipeline !== FUND_PIPELINE) return [];
+  const has = (...types: string[]) => types.some((t) => facts.documentTypes.includes(t));
+  const viability: Criterion[] = [
+    {
+      id: 'estudo',
+      label: 'Estudo de viabilidade anexado',
+      met: has('estudo_viabilidade'),
+    },
+    {
+      id: 'parecer',
+      label: 'Viabilidade registrada com parecer favorável',
+      met: facts.verdict === 'viavel' || facts.verdict === 'viavel_com_ressalvas',
+    },
+  ];
+  if (stage === 'proposta') return viability;
+  if (stage === 'aprovada') {
+    return [
+      ...viability,
+      {
+        id: 'proposta',
+        label: 'Proposta ou term sheet anexado',
+        met: has('proposta', 'term_sheet'),
+      },
+      { id: 'comite', label: 'Data do comitê', met: Boolean(facts.committeeDate) },
+      { id: 'aprovador', label: 'Quem aprovou', met: Boolean(facts.approvedBy?.trim()) },
+    ];
+  }
+  return [];
+}
+
+/** A mensagem de bloqueio: o que falta, em uma frase; `null` se tudo foi cumprido. */
+export function missingCriteria(criteria: Criterion[]): string | null {
+  const missing = criteria.filter((c) => !c.met).map((c) => c.label.toLowerCase());
+  if (missing.length === 0) return null;
+  return `Para mover, falta: ${missing.join('; ')}.`;
+}
+
+/* ----------------------------------- leitura do funil ----------------------------------- */
+
+export interface StageEventFact {
+  opportunityId: string;
+  toStage: string;
+  at: Date;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Como o funil anda (métricas do pacote oportunidades, 17/11/2026), a partir do histórico de
+ * etapas:
+ * - **tempo médio na etapa**: média dos dias entre entrar numa etapa e sair dela, só das
+ *   passagens já encerradas (quem ainda está na etapa é contado à parte);
+ * - **taxa de sucesso**: encerradas com sucesso ÷ encerradas (sucesso + perda);
+ * - **motivos de perda**: os motivos digitados, agrupados sem diferenciar maiúsculas.
+ */
+export function funnelReading(
+  pipeline: Pipeline,
+  events: StageEventFact[],
+  closed: { stage: string; lostReason: string | null }[],
+) {
+  const byOpportunity = new Map<string, StageEventFact[]>();
+  for (const e of events) {
+    const list = byOpportunity.get(e.opportunityId) ?? [];
+    list.push(e);
+    byOpportunity.set(e.opportunityId, list);
+  }
+  const durations = new Map<string, number[]>();
+  const ongoing = new Map<string, number>();
+  for (const list of byOpportunity.values()) {
+    const ordered = [...list].sort((a, b) => a.at.getTime() - b.at.getTime());
+    ordered.forEach((e, index) => {
+      const next = ordered[index + 1];
+      if (next) {
+        const days = (next.at.getTime() - e.at.getTime()) / DAY_MS;
+        durations.set(e.toStage, [...(durations.get(e.toStage) ?? []), days]);
+      } else {
+        ongoing.set(e.toStage, (ongoing.get(e.toStage) ?? 0) + 1);
+      }
+    });
+  }
+  const stages = pipeline.stages
+    .filter((s) => !isClosed(pipeline, s.id))
+    .map((s) => {
+      const list = durations.get(s.id) ?? [];
+      return {
+        stage: s.id,
+        passages: list.length,
+        averageDays: list.length ? list.reduce((a, b) => a + b, 0) / list.length : null,
+        current: ongoing.get(s.id) ?? 0,
+      };
+    });
+  const won = closed.filter((c) => c.stage === pipeline.won).length;
+  const lost = closed.filter((c) => c.stage === pipeline.lost);
+  const reasons = new Map<string, { reason: string; count: number }>();
+  for (const c of lost) {
+    const text = c.lostReason?.trim() || 'Sem motivo';
+    const key = text.toLocaleLowerCase('pt-BR');
+    const current = reasons.get(key);
+    reasons.set(key, { reason: current?.reason ?? text, count: (current?.count ?? 0) + 1 });
+  }
+  return {
+    stages,
+    won,
+    lost: lost.length,
+    successRate: won + lost.length > 0 ? won / (won + lost.length) : null,
+    lossReasons: [...reasons.values()].sort(
+      (a, b) => b.count - a.count || a.reason.localeCompare(b.reason),
+    ),
   };
 }
 
@@ -341,6 +534,61 @@ export function structuringProgress(activities: ActivityState[]) {
     currentPhase: open?.phase ?? ordered[ordered.length - 1]?.phase ?? null,
   };
 }
+
+/** Atividades pendentes com prazo vencido (o prazo é o dia; vence no dia seguinte). */
+export function overdueActivities(
+  activities: { status: string; dueDate: string | null }[],
+  today: string,
+) {
+  return activities.filter(
+    (a) => a.status !== 'concluida' && a.dueDate !== null && a.dueDate < today,
+  ).length;
+}
+
+interface ActivityTaskState {
+  status: string;
+  ownerId: string | null;
+  dueDate: string | null;
+}
+
+/** A atividade vira tarefa em Atividades quando tem responsável e prazo e está pendente. */
+export const activityNeedsTask = (a: ActivityTaskState) =>
+  a.status === 'pendente' && a.ownerId !== null && a.dueDate !== null;
+
+/**
+ * O que a mudança da atividade faz com a tarefa dela em Atividades (decisão do usuário de
+ * 17/11/2026): concluir resolve a tarefa; trocar o responsável ou o prazo cancela a tarefa
+ * antiga e abre outra; tirar o responsável ou o prazo, ou reabrir sem eles, cancela.
+ */
+export function planActivityTask(
+  before: ActivityTaskState,
+  after: ActivityTaskState,
+): {
+  close: { status: 'RESOLVED' | 'CANCELED'; comment: string } | null;
+  open: boolean;
+} {
+  const had = activityNeedsTask(before);
+  const needs = activityNeedsTask(after);
+  const changed = before.ownerId !== after.ownerId || before.dueDate !== after.dueDate;
+  const close =
+    had && (!needs || changed)
+      ? after.status === 'concluida'
+        ? { status: 'RESOLVED' as const, comment: 'Concluída no checklist do fundo.' }
+        : {
+            status: 'CANCELED' as const,
+            comment: needs
+              ? 'O responsável ou o prazo mudou; abriu-se outra tarefa.'
+              : 'A atividade ficou sem responsável ou sem prazo.',
+          }
+      : null;
+  return { close, open: needs && (!had || changed) };
+}
+
+/** A página de cada área de fundos, para a tarefa levar ao fundo em estruturação. */
+export const FUND_AREA_ROUTES: Record<FundArea, string> = {
+  investment_solutions: '/oportunidades/investment-solutions',
+  discricionarios: '/oportunidades/discricionarios',
+};
 
 /* ---------------------------------- operacionalizados ---------------------------------- */
 

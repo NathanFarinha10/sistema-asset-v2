@@ -244,28 +244,19 @@ export const NAVIGATION_DATA: NavigationData = {
               id: 'investment-solutions',
               label: 'Investment Solutions',
               route: '/oportunidades/investment-solutions',
-              question: 'Que fundos novos estamos desenhando, e como estão os que operamos?',
+              question: 'Que fundos novos estamos desenhando?',
               content:
-                'Funil de fundos (originação até a proposta aprovada), estruturação, fundos operados com a meta de captação',
-              actions: ['Nova oportunidade de fundo', 'Levar à estruturação', 'Definir meta'],
+                'Funil de fundos (originação, viabilidade, até a proposta aprovada), estruturação e leitura do funil',
+              actions: ['Nova oportunidade de fundo', 'Levar à estruturação'],
             },
             {
               id: 'discricionarios',
               label: 'Fundos Discricionários',
               route: '/oportunidades/discricionarios',
-              question: 'Que fundos novos estamos desenhando, e como estão os que operamos?',
+              question: 'Que fundos novos estamos desenhando?',
               content:
-                'O mesmo processo de Investment Solutions, tocado por outra área: funil de fundos, estruturação, fundos operados com a meta de captação',
-              actions: ['Nova oportunidade de fundo', 'Levar à estruturação', 'Definir meta'],
-            },
-            {
-              id: 'produtos',
-              label: 'Novos Produtos',
-              route: '/oportunidades/produtos',
-              question: 'Este fundo fica de pé?',
-              content:
-                'Simulações de viabilidade: captação por classe, carteira-alvo, waterfall, DRE, TIR',
-              actions: ['Nova simulação', 'Comparar cenários', 'Exportar PDF'],
+                'O mesmo processo de Investment Solutions, tocado por outra área: funil de fundos e estruturação',
+              actions: ['Nova oportunidade de fundo', 'Levar à estruturação'],
             },
             {
               id: 'prospeccao',

@@ -2,9 +2,11 @@ import { apiFetch } from '@/shared/lib/api';
 
 import {
   fundDetailResponseSchema,
+  fundDraftSchema,
   fundHistoryResponseSchema,
   fundListResponseSchema,
   type FundDetail,
+  type FundDraft,
   type FundHistory,
   type FundListResponse,
 } from '../schemas/fund.schemas';
@@ -71,15 +73,30 @@ export interface FundPayload {
 export async function createFund(
   cnpj: string,
   payload: FundPayload & { nome: string },
-  singleClass: boolean
+  singleClass: boolean,
+  structuringId?: string
 ): Promise<string> {
   const body = await send<{ id: string }>(
     'POST',
     '',
-    { cnpj, ...payload, classe_unica: singleClass },
+    {
+      cnpj,
+      ...payload,
+      classe_unica: singleClass,
+      ...(structuringId ? { estruturacao_id: structuringId } : {}),
+    },
     'Não foi possível criar o fundo.'
   );
   return body.id;
+}
+
+/** O Novo fundo preenchido com o que um fundo em estruturação de Oportunidades já sabe. */
+export async function getFundDraft(structuringId: string): Promise<FundDraft> {
+  const body = await apiFetch<unknown>(
+    `${BASE}/draft?estruturacao=${encodeURIComponent(structuringId)}`,
+    { fallbackError: 'Não foi possível ler o fundo em estruturação.' }
+  );
+  return fundDraftSchema.parse(body);
 }
 
 export async function updateFund(id: string, payload: FundPayload): Promise<void> {

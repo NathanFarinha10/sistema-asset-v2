@@ -1,15 +1,15 @@
-import { apiFetch } from '@/shared/lib/api';
+import { apiFetch, apiFetchBlob } from '@/shared/lib/api';
 
 import {
-  operationalSchema,
   opportunityDetailSchema,
   opportunityListSchema,
   optionsSchema,
   peopleSchema,
+  readingSchema,
+  type FunnelReading,
   structuringDetailSchema,
   structuringListSchema,
   type Area,
-  type OperationalList,
   type OpportunityDetail,
   type OpportunityList,
   type PipelineOptions,
@@ -78,13 +78,104 @@ export async function updateOpportunity(id: string, input: Partial<OpportunityIn
   await send('PATCH', `/opportunities/${id}`, input, 'Não foi possível salvar a oportunidade.');
 }
 
-export async function moveOpportunity(id: string, etapa: string, motivo: string, nota: string) {
+export async function moveOpportunity(
+  id: string,
+  input: { etapa: string; motivo: string; nota: string; dataComite: string; aprovadoPor: string }
+) {
+  const text = (value: string) => (value.trim() ? value.trim() : undefined);
   await send(
     'POST',
     `/opportunities/${id}/stage`,
-    { etapa, ...(motivo.trim() ? { motivo } : {}), ...(nota.trim() ? { nota } : {}) },
+    {
+      etapa: input.etapa,
+      motivo: text(input.motivo),
+      nota: text(input.nota),
+      data_comite: text(input.dataComite),
+      aprovado_por: text(input.aprovadoPor),
+    },
     'Não foi possível mudar a etapa.'
   );
+}
+
+export async function getReading(area: Area): Promise<FunnelReading> {
+  return readingSchema.parse(
+    await get(`/opportunities/reading?area=${area}`, 'Não foi possível ler o funil.')
+  );
+}
+
+export interface ViabilityInput {
+  valor_alvo: number | null;
+  retorno_esperado: number | null;
+  base_retorno: string | null;
+  taxa_gestao: number | null;
+  prazo_meses: number | null;
+  parecer: string;
+  justificativa: string;
+  estudo_id: string | null;
+}
+
+export async function addViability(id: string, input: ViabilityInput) {
+  await send(
+    'POST',
+    `/opportunities/${id}/viability`,
+    input,
+    'Não foi possível registrar a viabilidade.'
+  );
+}
+
+/** De quem é o documento ou o participante: da oportunidade ou do fundo em estruturação. */
+export interface Owner {
+  kind: 'oportunidade' | 'estruturacao';
+  id: string;
+}
+
+const ownerPath = (owner: Owner) =>
+  owner.kind === 'oportunidade' ? `/opportunities/${owner.id}` : `/structuring/${owner.id}`;
+
+export async function addDocument(
+  owner: Owner,
+  input: { tipo: string; titulo: string; arquivo: File }
+) {
+  const form = new FormData();
+  form.set('tipo', input.tipo);
+  form.set('titulo', input.titulo);
+  form.set('arquivo', input.arquivo);
+  await apiFetch(`${BASE}${ownerPath(owner)}/documents`, {
+    method: 'POST',
+    body: form,
+    fallbackError: 'Não foi possível enviar o documento.',
+  });
+}
+
+export function downloadDocument(id: string): Promise<Blob> {
+  return apiFetchBlob(`${BASE}/documents/${id}/file`, {
+    fallbackError: 'Não foi possível baixar o arquivo.',
+  });
+}
+
+export async function withdrawDocument(id: string, motivo: string) {
+  await send(
+    'POST',
+    `/documents/${id}/withdraw`,
+    { motivo },
+    'Não foi possível retirar o documento.'
+  );
+}
+
+export async function addParticipant(
+  owner: Owner,
+  input: { papel: string; pessoa_id: string; observacoes?: string }
+) {
+  await send(
+    'POST',
+    `${ownerPath(owner)}/participants`,
+    input,
+    'Não foi possível incluir o participante.'
+  );
+}
+
+export async function removeParticipant(id: string) {
+  await send('POST', `/participants/${id}/remove`, {}, 'Não foi possível retirar o participante.');
 }
 
 export async function listStructuring(area: Area): Promise<StructuringItem[]> {
@@ -139,36 +230,4 @@ export async function updateActivity(
     input,
     'Não foi possível salvar a atividade.'
   );
-}
-
-export async function listOperational(area: Area): Promise<OperationalList> {
-  return operationalSchema.parse(
-    await get(`/operational?area=${area}`, 'Não foi possível carregar os fundos operacionalizados.')
-  );
-}
-
-export async function markOperational(area: Area, fundoId: string, observacoes: string) {
-  await send(
-    'POST',
-    '/operational',
-    { area, fundo_id: fundoId, ...(observacoes.trim() ? { observacoes } : {}) },
-    'Não foi possível marcar o fundo.'
-  );
-}
-
-export async function unmarkOperational(id: string) {
-  await send('POST', `/operational/${id}/unmark`, {}, 'Não foi possível desmarcar o fundo.');
-}
-
-export async function createTarget(input: {
-  fundo_id: string;
-  classe_id: string | null;
-  meta: number;
-  prazo: string | null;
-}) {
-  await send('POST', '/targets', input, 'Não foi possível criar a meta.');
-}
-
-export async function endTarget(id: string) {
-  await send('POST', `/targets/${id}/end`, {}, 'Não foi possível encerrar a meta.');
 }

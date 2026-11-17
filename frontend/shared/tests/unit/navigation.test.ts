@@ -76,8 +76,9 @@ describe('o mapa', () => {
   });
 
   // 53: Classificações, Índices e Fontes saíram do Cadastro para o Painel de Desenvolvimento.
-  it('tem 53 páginas e 8 tipos de entidade', () => {
-    expect(allPages()).toHaveLength(53);
+  // 52: Novos Produtos saiu de Oportunidades; a viabilidade virou etapa do funil (17/11/2026).
+  it('tem 52 páginas e 8 tipos de entidade', () => {
+    expect(allPages()).toHaveLength(52);
     expect(ENTITIES).toHaveLength(8);
   });
 

@@ -96,8 +96,14 @@ export const createFundBodySchema = z.object({
   /** Cria junto a classe única (padrão). Fundo com senioridade: mande `false` e crie as classes. */
   classe_unica: z.boolean().default(true),
   vigente_desde: requiredDay.nullable().optional(),
+  /** O fundo em estruturação (Oportunidades) de onde o fundo veio; ele passa a apontar para cá. */
+  estruturacao_id: z.uuid('Informe um id de estruturação válido').optional(),
 });
 export type CreateFundBody = z.output<typeof createFundBodySchema>;
+
+export const fundDraftQuerySchema = z.object({
+  estruturacao: z.uuid('Informe um id de estruturação válido'),
+});
 
 /** Merge parcial: ausente não muda; `null` limpa. `confirmar` marca o grupo como conferido. */
 export const updateFundBodySchema = z.object({

@@ -1,6 +1,12 @@
 import { z } from 'zod';
 
-import { AREAS, FUND_AREAS } from '../utils/pipelineRules';
+import {
+  AREAS,
+  DOCUMENT_TYPES,
+  FUND_AREAS,
+  PARTICIPANT_ROLES,
+  VERDICTS,
+} from '../utils/pipelineRules';
 
 /** Os contratos dos funis de Oportunidades (português, `snake_case`). */
 
@@ -46,8 +52,43 @@ export const moveStageBodySchema = z.object({
   etapa: z.string().trim().min(1, 'Informe a etapa').max(40),
   motivo: z.string().trim().max(1000).optional(),
   nota: z.string().trim().max(1000).optional(),
+  /** Na aprovação do fundo: a data do comitê e quem aprovou (critérios da etapa). */
+  data_comite: day.optional(),
+  aprovado_por: z.string().trim().max(200).optional(),
 });
 export type MoveStageBody = z.output<typeof moveStageBodySchema>;
+
+const percent = z.number().min(-100, 'Percentual inválido').max(1000, 'Percentual inválido');
+
+export const viabilityBodySchema = z.object({
+  valor_alvo: money.nullable().optional(),
+  retorno_esperado: percent.nullable().optional(),
+  base_retorno: z.string().trim().max(60).nullable().optional(),
+  taxa_gestao: z.number().min(0).max(100).nullable().optional(),
+  prazo_meses: z.number().int().min(1).max(600).nullable().optional(),
+  parecer: z.enum(VERDICTS, { message: 'Escolha o parecer' }),
+  justificativa: z.string().trim().min(3, 'Explique o parecer').max(4000),
+  estudo_id: uuid('o estudo').nullable().optional(),
+});
+export type ViabilityBody = z.output<typeof viabilityBodySchema>;
+
+/** O corpo do envio de documento vem como `multipart/form-data` (texto), com o arquivo. */
+export const documentBodySchema = z.object({
+  tipo: z.enum(DOCUMENT_TYPES, { message: 'Escolha o tipo do documento' }),
+  titulo: z.string().trim().min(2, 'Dê um título ao documento').max(200),
+});
+export type DocumentBody = z.output<typeof documentBodySchema>;
+
+export const withdrawBodySchema = z.object({
+  motivo: z.string().trim().min(3, 'Diga por que o documento sai').max(500),
+});
+
+export const participantBodySchema = z.object({
+  papel: z.enum(PARTICIPANT_ROLES, { message: 'Escolha o papel' }),
+  pessoa_id: uuid('a pessoa'),
+  observacoes: z.string().trim().max(500).optional(),
+});
+export type ParticipantBody = z.output<typeof participantBodySchema>;
 
 export const createStructuringBodySchema = z.object({
   area: z.enum(FUND_AREAS, { message: 'Área inválida' }),

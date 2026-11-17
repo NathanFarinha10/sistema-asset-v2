@@ -28,8 +28,11 @@ import {
 const loadItem = (key: string) => getItem(key.split('#')[0]);
 const loadPeople = () => listPeople();
 
-/** Itens que só andam pelo objeto de origem (a etapa da esteira, a ocorrência da agenda). */
-const DRIVEN_BY_SOURCE = ['esteira', 'agenda'];
+/**
+ * Itens que só andam pelo objeto de origem (a etapa da esteira, a ocorrência da agenda, a
+ * atividade do fundo em estruturação).
+ */
+const DRIVEN_BY_SOURCE = ['esteira', 'agenda', 'estruturacao'];
 const OPEN_STATUSES = ['aberto', 'em_andamento', 'aguardando_terceiro'];
 
 const repeatText = (recurrence: NonNullable<QueueItemDetail['recorrencia']>) =>

@@ -221,6 +221,16 @@ export function applyAction(
     );
   }
 
+  if (
+    item.origin === 'estruturacao' &&
+    (action.type === 'resolve' || action.type === 'cancel' || action.type === 'move')
+  ) {
+    return refuse(
+      'ITEM_DA_ESTRUTURACAO',
+      'A atividade da estruturação só anda pelo checklist do fundo: conclua-a lá, em Oportunidades.',
+    );
+  }
+
   switch (action.type) {
     case 'claim': {
       if (item.status !== 'OPEN') return refuse('ITEM_FECHADO', 'O item não está aberto.');

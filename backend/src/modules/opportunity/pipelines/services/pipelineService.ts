@@ -1,25 +1,39 @@
+import { dayInSaoPaulo } from '@shared/domain/calendar';
+import type { WorkItemDraft } from '@shared/database/workQueue';
 import { AppError } from '@shared/errors';
+import { rawFileKey, rawFileStore, sha256Hex } from '@shared/storage/rawFileStore';
 
 import * as repository from '../repositories/pipelineRepository';
 import type {
   CreateOpportunityBody,
   CreateStructuringBody,
   CreateTargetBody,
+  DocumentBody,
   MarkOperationalBody,
   MoveStageBody,
+  ParticipantBody,
   UpdateActivityBody,
   UpdateOpportunityBody,
   UpdateStructuringBody,
+  ViabilityBody,
 } from '../schemas/pipelineSchemas';
 import {
+  FUND_AREA_ROUTES,
+  funnelReading,
   funnelSummary,
+  missingCriteria,
+  overdueActivities,
   PIPELINES,
+  planActivityTask,
   planStageChange,
+  stageCriteria,
   structuringActivities,
   structuringProgress,
   sumOperationalPl,
   targetCoverage,
   type Area,
+  type FundArea,
+  type GateFacts,
 } from '../utils/pipelineRules';
 
 /**
@@ -29,10 +43,43 @@ import {
  */
 
 const pipelineOf = (area: string) => PIPELINES[area as Area];
+const isFundArea = (area: string): area is FundArea => area in FUND_AREA_ROUTES;
 
 const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 const fail = (status: number, code: string, message: string) =>
   new AppError(message, status, { code });
+
+export const ALLOWED_FILE_TYPES = [
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+];
+export const ALLOWED_FILE_EXTENSIONS = [
+  '.pdf',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.webp',
+  '.doc',
+  '.docx',
+  '.xls',
+  '.xlsx',
+  '.ppt',
+  '.pptx',
+];
+export const MAX_FILE_BYTES = 20 * 1024 * 1024;
+
+const notFoundOpportunity = () =>
+  fail(404, 'OPORTUNIDADE_NAO_ENCONTRADA', 'Oportunidade não encontrada.');
+const notFoundStructuring = () =>
+  fail(404, 'ESTRUTURACAO_NAO_ENCONTRADA', 'Fundo em estruturação não encontrado.');
 
 async function checkRefs(body: { pessoa_id?: string | null; fundo_id?: string | null }) {
   if (body.pessoa_id && !(await repository.personExists(body.pessoa_id))) {
@@ -41,6 +88,62 @@ async function checkRefs(body: { pessoa_id?: string | null; fundo_id?: string | 
   if (body.fundo_id && !(await repository.fundExists(body.fundo_id))) {
     throw fail(400, 'FUNDO_NAO_ENCONTRADO', 'O fundo não existe no Cadastro.');
   }
+}
+
+/** O que a oportunidade já tem para os critérios de etapa. */
+function gateFacts(
+  row: NonNullable<Awaited<ReturnType<typeof repository.findOpportunity>>>,
+  move?: { committeeDate: string | null; approvedBy: string | null },
+): GateFacts {
+  return {
+    documentTypes: row.documents.filter((d) => !d.withdrawnAt).map((d) => d.type),
+    verdict: row.viabilities[0]?.verdict ?? null,
+    committeeDate: move?.committeeDate ?? null,
+    approvedBy: move?.approvedBy ?? null,
+  };
+}
+
+/** A tarefa de Atividades de uma atividade do checklist, com responsável e prazo. */
+function activityTask(
+  activity: { id: string; title: string; phase: string; stage: string },
+  structuring: { id: string; name: string; area: string; fundId: string | null },
+  ownerId: string,
+  dueDate: string,
+): WorkItemDraft {
+  return {
+    origin: repository.STRUCTURING_ORIGIN,
+    kind: 'atividade_estruturacao',
+    title: activity.title,
+    description: `${structuring.name} · ${activity.phase} › ${activity.stage}`,
+    areaSlug: null,
+    assigneeId: ownerId,
+    priority: 'MEDIUM',
+    dueDate,
+    subjectType: 'fundo_em_estruturacao',
+    subjectId: structuring.id,
+    subjectLabel: structuring.name,
+    fundId: structuring.fundId,
+    details: {
+      atividade_id: activity.id,
+      fase: activity.phase,
+      etapa: activity.stage,
+      rota: isFundArea(structuring.area) ? FUND_AREA_ROUTES[structuring.area] : null,
+    },
+    sourceRef: { estruturacao_id: structuring.id, atividade_id: activity.id },
+    dedupeKey: repository.activityTaskKey(activity.id),
+  };
+}
+
+function checkFile(file: { bytes: Buffer; name: string; type: string } | null) {
+  if (!file) throw fail(400, 'DOCUMENTO_VAZIO', 'Anexe o arquivo do documento.');
+  if (!ALLOWED_FILE_TYPES.includes(file.type)) {
+    throw fail(
+      400,
+      'FORMATO_NAO_ACEITO',
+      'Formato não aceito: anexe PDF, imagem, Word, Excel ou PowerPoint.',
+    );
+  }
+  return file;
 }
 
 export const pipelineService = {
@@ -67,18 +170,35 @@ export const pipelineService = {
     return { rows, summary, names };
   },
 
+  /** Como o funil anda: tempo por etapa, taxa de sucesso e motivos de perda. */
+  async reading(area: Area) {
+    const { events, closed } = await repository.funnelHistory(area);
+    return funnelReading(pipelineOf(area), events, closed);
+  },
+
   async opportunity(id: string) {
     const row = await repository.findOpportunity(id);
-    if (!row) throw fail(404, 'OPORTUNIDADE_NAO_ENCONTRADA', 'Oportunidade não encontrada.');
+    if (!row) throw notFoundOpportunity();
+    const people = await repository.peopleWithDocument([
+      ...(row.personId ? [row.personId] : []),
+      ...row.participants.map((p) => p.personId),
+    ]);
     const names = await repository.names({
-      people: row.personId ? [row.personId] : [],
       funds: row.fundId ? [row.fundId] : [],
       users: [
         ...(row.ownerId ? [row.ownerId] : []),
         ...row.stageEvents.flatMap((e) => (e.by ? [e.by] : [])),
+        ...row.viabilities.flatMap((v) => (v.createdBy ? [v.createdBy] : [])),
+        ...row.documents.flatMap((d) => [d.createdBy, d.withdrawnBy].filter((x) => x !== null)),
       ],
     });
-    return { row, names };
+    const pipeline = pipelineOf(row.area);
+    const facts = gateFacts(row);
+    const criteria = pipeline.stages.map((s) => ({
+      stage: s.id,
+      items: stageCriteria(pipeline, s.id, facts),
+    }));
+    return { row, names, people, criteria };
   },
 
   async createOpportunity(body: CreateOpportunityBody, by: string | null) {
@@ -102,9 +222,7 @@ export const pipelineService = {
   },
 
   async updateOpportunity(id: string, body: UpdateOpportunityBody) {
-    if (!(await repository.findOpportunity(id))) {
-      throw fail(404, 'OPORTUNIDADE_NAO_ENCONTRADA', 'Oportunidade não encontrada.');
-    }
+    if (!(await repository.findOpportunity(id))) throw notFoundOpportunity();
     await checkRefs(body);
     await repository.updateOpportunity(id, {
       ...(body.titulo !== undefined ? { title: body.titulo } : {}),
@@ -123,9 +241,17 @@ export const pipelineService = {
 
   async moveOpportunity(id: string, body: MoveStageBody, by: string | null, now = new Date()) {
     const row = await repository.findOpportunity(id);
-    if (!row) throw fail(404, 'OPORTUNIDADE_NAO_ENCONTRADA', 'Oportunidade não encontrada.');
-    const plan = planStageChange(pipelineOf(row.area), row.stage, body.etapa, body.motivo, now);
+    if (!row) throw notFoundOpportunity();
+    const pipeline = pipelineOf(row.area);
+    const plan = planStageChange(pipeline, row.stage, body.etapa, body.motivo, now);
     if (!plan.ok) throw fail(plan.code === 'MESMA_ETAPA' ? 409 : 400, plan.code, plan.message);
+    const move = {
+      committeeDate: body.data_comite ?? null,
+      approvedBy: body.aprovado_por?.trim() || null,
+    };
+    const missing = missingCriteria(stageCriteria(pipeline, body.etapa, gateFacts(row, move)));
+    if (missing) throw fail(400, 'CRITERIO_PENDENTE', missing);
+    const approving = body.etapa === pipeline.won;
     await repository.moveOpportunity({
       id,
       from: row.stage,
@@ -133,39 +259,179 @@ export const pipelineService = {
       closedAt: plan.closedAt,
       lostReason: plan.lostReason,
       note: body.nota ?? null,
+      committeeDate: approving && move.committeeDate ? day(move.committeeDate) : null,
+      approvedBy: approving ? move.approvedBy : null,
       by,
       now,
     });
   },
 
+  /** Registra a viabilidade (um acréscimo; a vigente é a mais recente). */
+  async addViability(id: string, body: ViabilityBody, by: string | null) {
+    const row = await repository.findOpportunity(id);
+    if (!row) throw notFoundOpportunity();
+    if (!isFundArea(row.area)) {
+      throw fail(400, 'SEM_VIABILIDADE', 'A viabilidade é do funil de fundos.');
+    }
+    if (body.estudo_id) {
+      const study = row.documents.find((d) => d.id === body.estudo_id && !d.withdrawnAt);
+      if (!study) {
+        throw fail(400, 'ESTUDO_INVALIDO', 'O estudo precisa ser um documento desta oportunidade.');
+      }
+    }
+    return repository.createViability({
+      opportunityId: id,
+      targetAmount: body.valor_alvo ?? null,
+      expectedReturn: body.retorno_esperado ?? null,
+      returnBasis: body.base_retorno ?? null,
+      managementFee: body.taxa_gestao ?? null,
+      termMonths: body.prazo_meses ?? null,
+      verdict: body.parecer,
+      rationale: body.justificativa,
+      studyDocumentId: body.estudo_id ?? null,
+      createdBy: by,
+    });
+  },
+
+  /* --------------------------------- documentos e participantes --------------------------------- */
+
+  /** Documento da oportunidade (`dono.tipo = oportunidade`) ou do fundo em estruturação. */
+  async addDocument(
+    owner: { kind: 'oportunidade' | 'estruturacao'; id: string },
+    body: DocumentBody,
+    rawFile: { bytes: Buffer; name: string; type: string } | null,
+    by: string | null,
+  ) {
+    if (owner.kind === 'oportunidade' && !(await repository.findOpportunity(owner.id))) {
+      throw notFoundOpportunity();
+    }
+    if (owner.kind === 'estruturacao' && !(await repository.findStructuring(owner.id))) {
+      throw notFoundStructuring();
+    }
+    const file = checkFile(rawFile);
+    const sha = sha256Hex(file.bytes);
+    await rawFileStore.put({
+      key: rawFileKey('documentos', sha),
+      bytes: file.bytes,
+      contentType: file.type,
+    });
+    return repository.createDocument({
+      opportunityId: owner.kind === 'oportunidade' ? owner.id : null,
+      structuringFundId: owner.kind === 'estruturacao' ? owner.id : null,
+      type: body.tipo,
+      title: body.titulo,
+      fileName: file.name,
+      fileSha256: sha,
+      fileSize: file.bytes.length,
+      fileType: file.type,
+      createdBy: by,
+    });
+  },
+
+  async documentFile(id: string) {
+    const d = await repository.findDocument(id);
+    if (!d || d.withdrawnAt) {
+      throw fail(404, 'DOCUMENTO_NAO_ENCONTRADO', 'Documento não encontrado.');
+    }
+    const bytes = await rawFileStore.get(rawFileKey('documentos', d.fileSha256));
+    return { bytes, name: d.fileName, type: d.fileType };
+  },
+
+  async withdrawDocument(id: string, reason: string, by: string | null, now = new Date()) {
+    const d = await repository.findDocument(id);
+    if (!d) throw fail(404, 'DOCUMENTO_NAO_ENCONTRADO', 'Documento não encontrado.');
+    if (d.withdrawnAt) throw fail(409, 'DOCUMENTO_RETIRADO', 'O documento já foi retirado.');
+    await repository.withdrawDocument(id, by, reason, now);
+  },
+
+  async addParticipant(
+    owner: { kind: 'oportunidade' | 'estruturacao'; id: string },
+    body: ParticipantBody,
+    by: string | null,
+  ) {
+    if (owner.kind === 'oportunidade') {
+      const row = await repository.findOpportunity(owner.id);
+      if (!row) throw notFoundOpportunity();
+      if (!isFundArea(row.area)) {
+        throw fail(400, 'SEM_PARTICIPANTES', 'Participantes são do fundo em desenho.');
+      }
+    } else if (!(await repository.findStructuring(owner.id))) {
+      throw notFoundStructuring();
+    }
+    await checkRefs({ pessoa_id: body.pessoa_id });
+    return repository.createParticipant({
+      opportunityId: owner.kind === 'oportunidade' ? owner.id : null,
+      structuringFundId: owner.kind === 'estruturacao' ? owner.id : null,
+      role: body.papel,
+      personId: body.pessoa_id,
+      notes: body.observacoes ?? null,
+      addedBy: by,
+    });
+  },
+
+  async removeParticipant(id: string, by: string | null, now = new Date()) {
+    const p = await repository.findParticipant(id);
+    if (!p || p.removedAt) {
+      throw fail(404, 'PARTICIPANTE_NAO_ENCONTRADO', 'Participante não encontrado.');
+    }
+    await repository.removeParticipant(id, by, now);
+  },
+
   /* ----------------------------------- estruturação ----------------------------------- */
 
-  async structuringList(area: Area) {
+  async structuringList(area: Area, now = new Date()) {
     const rows = await repository.listStructuring(area);
     const names = await repository.names({
       users: rows.flatMap((r) => (r.ownerId ? [r.ownerId] : [])),
       funds: rows.flatMap((r) => (r.fundId ? [r.fundId] : [])),
     });
+    const today = dayInSaoPaulo(now);
     return {
-      rows: rows.map((r) => ({ ...r, progress: structuringProgress(r.activities) })),
+      rows: rows.map((r) => ({
+        ...r,
+        progress: structuringProgress(r.activities),
+        overdue:
+          r.status === 'em_andamento'
+            ? overdueActivities(
+                r.activities.map((a) => ({
+                  status: a.status,
+                  dueDate: repository.toDay(a.dueDate),
+                })),
+                today,
+              )
+            : 0,
+      })),
       names,
     };
   },
 
-  async structuring(id: string) {
+  async structuring(id: string, now = new Date()) {
     const row = await repository.findStructuring(id);
-    if (!row)
-      throw fail(404, 'ESTRUTURACAO_NAO_ENCONTRADA', 'Fundo em estruturação não encontrado.');
-    const names = await repository.names({
-      users: [
-        ...(row.ownerId ? [row.ownerId] : []),
-        ...row.activities.flatMap((a) =>
-          [a.ownerId, a.completedBy].filter((x): x is string => !!x),
-        ),
-      ],
-      funds: row.fundId ? [row.fundId] : [],
-    });
-    return { row, progress: structuringProgress(row.activities), names };
+    if (!row) throw notFoundStructuring();
+    const participants = [...(row.opportunity?.participants ?? []), ...row.participants];
+    const documents = [...(row.opportunity?.documents ?? []), ...row.documents];
+    const [names, people] = await Promise.all([
+      repository.names({
+        users: [
+          ...(row.ownerId ? [row.ownerId] : []),
+          ...row.activities.flatMap((a) =>
+            [a.ownerId, a.completedBy].filter((x): x is string => !!x),
+          ),
+          ...documents.flatMap((d) => [d.createdBy, d.withdrawnBy].filter((x) => x !== null)),
+        ],
+        funds: row.fundId ? [row.fundId] : [],
+      }),
+      repository.peopleWithDocument(participants.map((p) => p.personId)),
+    ]);
+    return {
+      row,
+      participants,
+      documents,
+      progress: structuringProgress(row.activities),
+      today: dayInSaoPaulo(now),
+      names,
+      people,
+    };
   },
 
   async createStructuring(body: CreateStructuringBody, by: string | null) {
@@ -187,39 +453,106 @@ export const pipelineService = {
     );
   },
 
-  async updateStructuring(id: string, body: UpdateStructuringBody, now = new Date()) {
+  async updateStructuring(
+    id: string,
+    body: UpdateStructuringBody,
+    by: string | null,
+    now = new Date(),
+  ) {
     const row = await repository.findStructuring(id);
-    if (!row)
-      throw fail(404, 'ESTRUTURACAO_NAO_ENCONTRADA', 'Fundo em estruturação não encontrado.');
+    if (!row) throw notFoundStructuring();
     await checkRefs({ fundo_id: body.fundo_id });
-    await repository.updateStructuring(id, {
-      ...(body.situacao !== undefined
-        ? { status: body.situacao, closedAt: body.situacao === 'em_andamento' ? null : now }
-        : {}),
-      ...(body.fundo_id !== undefined ? { fundId: body.fundo_id } : {}),
-      ...(body.montante_alvo !== undefined ? { targetAmount: body.montante_alvo } : {}),
-      ...(body.responsavel_id !== undefined ? { ownerId: body.responsavel_id } : {}),
+    const statusChanged = body.situacao !== undefined && body.situacao !== row.status;
+    const closing = statusChanged && body.situacao !== 'em_andamento';
+    const reopening = statusChanged && body.situacao === 'em_andamento';
+    const fundId = body.fundo_id !== undefined ? body.fundo_id : row.fundId;
+    await repository.saveStructuring({
+      id,
+      data: {
+        ...(body.situacao !== undefined
+          ? { status: body.situacao, closedAt: body.situacao === 'em_andamento' ? null : now }
+          : {}),
+        ...(body.fundo_id !== undefined ? { fundId: body.fundo_id } : {}),
+        ...(body.montante_alvo !== undefined ? { targetAmount: body.montante_alvo } : {}),
+        ...(body.responsavel_id !== undefined ? { ownerId: body.responsavel_id } : {}),
+      },
+      closeTasks: closing
+        ? body.situacao === 'concluido'
+          ? 'A estruturação foi concluída.'
+          : 'A estruturação foi cancelada.'
+        : undefined,
+      openTasks: reopening
+        ? row.activities.flatMap((a) =>
+            a.status === 'pendente' && a.ownerId && a.dueDate
+              ? [
+                  activityTask(
+                    a,
+                    { id, name: row.name, area: row.area, fundId },
+                    a.ownerId,
+                    repository.toDay(a.dueDate) as string,
+                  ),
+                ]
+              : [],
+          )
+        : undefined,
+      by,
+      now,
     });
   },
 
+  /**
+   * Concluir, reabrir, dar responsável e prazo. Com responsável e prazo, a atividade vira tarefa
+   * de quem a recebeu em Atividades › Minhas Tarefas; a tarefa anda junto com a atividade.
+   */
   async updateActivity(id: string, body: UpdateActivityBody, by: string | null, now = new Date()) {
     const activity = await repository.findActivity(id);
     if (!activity) throw fail(404, 'ATIVIDADE_NAO_ENCONTRADA', 'Atividade não encontrada.');
     if (activity.structuringFund.status !== 'em_andamento') {
       throw fail(409, 'ESTRUTURACAO_ENCERRADA', 'A estruturação está encerrada.');
     }
-    await repository.updateActivity(id, {
-      ...(body.situacao !== undefined
-        ? {
-            status: body.situacao,
-            completedAt: body.situacao === 'concluida' ? now : null,
-            completedBy: body.situacao === 'concluida' ? by : null,
-          }
-        : {}),
-      ...(body.responsavel_id !== undefined ? { ownerId: body.responsavel_id } : {}),
-      ...(body.prazo !== undefined ? { dueDate: body.prazo ? day(body.prazo) : null } : {}),
+    if (body.responsavel_id && !(await repository.userExists(body.responsavel_id))) {
+      throw fail(400, 'RESPONSAVEL_INVALIDO', 'O responsável não está no cadastro de usuários.');
+    }
+    const before = {
+      status: activity.status,
+      ownerId: activity.ownerId,
+      dueDate: repository.toDay(activity.dueDate),
+    };
+    const after = {
+      status: body.situacao ?? before.status,
+      ownerId: body.responsavel_id !== undefined ? body.responsavel_id : before.ownerId,
+      dueDate: body.prazo !== undefined ? body.prazo : before.dueDate,
+    };
+    const plan = planActivityTask(before, after);
+    await repository.saveActivity({
+      id,
+      data: {
+        ...(body.situacao !== undefined
+          ? {
+              status: body.situacao,
+              completedAt: body.situacao === 'concluida' ? now : null,
+              completedBy: body.situacao === 'concluida' ? by : null,
+            }
+          : {}),
+        ...(body.responsavel_id !== undefined ? { ownerId: body.responsavel_id } : {}),
+        ...(body.prazo !== undefined ? { dueDate: body.prazo ? day(body.prazo) : null } : {}),
+      },
+      task: {
+        ...(plan.close ? { close: plan.close } : {}),
+        ...(plan.open && after.ownerId && after.dueDate
+          ? {
+              open: activityTask(activity, activity.structuringFund, after.ownerId, after.dueDate),
+            }
+          : {}),
+      },
+      by,
+      now,
     });
   },
+
+  /** O fundo criado no Cadastro a partir da estruturação liga-se a ela (evento do Cadastro). */
+  linkFund: (structuringId: string, fundId: string) =>
+    repository.linkStructuringFund(structuringId, fundId),
 
   /* --------------------------------- operacionalizados --------------------------------- */
 

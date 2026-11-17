@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { pendencyLink } from '../../utils/resolveLink';
+import { pendencyLink, structuringLink } from '../../utils/resolveLink';
 
 describe('onde se resolve a pendência', () => {
   it('o papel sem cadastro abre o Novo instrumento com a carteira, a linha e a pendência', () => {
@@ -25,5 +25,18 @@ describe('onde se resolve a pendência', () => {
 
   it('tipo desconhecido não tem onde resolver', () => {
     expect(pendencyLink({ id: 'i', kind: 'outro', subjectId: null, details: null })).toBeNull();
+  });
+});
+
+describe('onde se conclui a atividade da estruturação', () => {
+  it('abre o fundo em estruturação na página da área', () => {
+    expect(structuringLink({ rota: '/oportunidades/discricionarios' }, 'e-1')).toBe(
+      '/oportunidades/discricionarios?aba=estruturacao&estruturacao=e-1',
+    );
+  });
+
+  it('sem rota de Oportunidades, não leva a lugar nenhum', () => {
+    expect(structuringLink({ rota: 'https://fora' }, 'e-1')).toBeNull();
+    expect(structuringLink(null, 'e-1')).toBeNull();
   });
 });

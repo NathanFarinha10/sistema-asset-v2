@@ -20,7 +20,10 @@ export interface WorkItemDraft {
   kind: string;
   title: string;
   description: string;
-  areaSlug: string;
+  /** A fila da área; nula quando o item nasce com uma pessoa (`assigneeId`). */
+  areaSlug: string | null;
+  /** Quem já é dono do item: nasce em andamento com ela, fora da fila. */
+  assigneeId?: string | null;
   priority: QueuePriority;
   /** AAAA-MM-DD. */
   dueDate: string;
@@ -46,6 +49,8 @@ export async function openWorkItem(
 ): Promise<string> {
   const existing = await tx.queueItem.findUnique({ where: { openDedupeKey: draft.dedupeKey } });
   if (existing) return existing.id;
+  const assigneeId = draft.assigneeId ?? null;
+  const status: QueueItemStatus = assigneeId ? 'IN_PROGRESS' : 'OPEN';
   const created = await tx.queueItem.create({
     data: {
       origin: draft.origin,
@@ -53,10 +58,12 @@ export async function openWorkItem(
       title: draft.title,
       description: draft.description,
       areaSlug: draft.areaSlug,
-      status: 'OPEN',
+      assigneeId,
+      status,
       priority: draft.priority,
       dueDate: new Date(`${draft.dueDate}T00:00:00.000Z`),
-      queuedAt: now,
+      queuedAt: assigneeId ? null : now,
+      claimedAt: assigneeId ? now : null,
       subjectType: draft.subjectType,
       subjectId: draft.subjectId,
       subjectLabel: draft.subjectLabel,
@@ -66,7 +73,7 @@ export async function openWorkItem(
       dedupeKey: draft.dedupeKey,
       openDedupeKey: draft.dedupeKey,
       createdBy: actorId,
-      events: { create: { kind: 'criado', toValue: 'OPEN', actorId, at: now } },
+      events: { create: { kind: 'criado', toValue: status, actorId, at: now } },
     },
   });
   return created.id;
@@ -122,6 +129,46 @@ export async function closeWorkItems(
     });
   }
   return items.length;
+}
+
+/**
+ * Fecha o item aberto de uma chave (um trabalho só, não o assunto inteiro): `RESOLVED` quando foi
+ * feito, `CANCELED` quando deixou de ser preciso. Devolve se havia item aberto.
+ */
+export async function closeWorkItemByKey(
+  tx: Tx,
+  params: {
+    dedupeKey: string;
+    status: 'RESOLVED' | 'CANCELED';
+    comment: string;
+    actorId: string | null;
+    now: Date;
+  },
+): Promise<boolean> {
+  const item = await tx.queueItem.findUnique({
+    where: { openDedupeKey: params.dedupeKey },
+    select: { id: true, status: true },
+  });
+  if (!item) return false;
+  await tx.queueItem.update({
+    where: { id: item.id },
+    data: {
+      status: params.status,
+      closedAt: params.now,
+      openDedupeKey: null,
+      events: {
+        create: {
+          kind: params.status === 'RESOLVED' ? 'resolvido' : 'cancelado',
+          fromValue: item.status,
+          toValue: params.status,
+          comment: params.comment,
+          actorId: params.actorId,
+          at: params.now,
+        },
+      },
+    },
+  });
+  return true;
 }
 
 /** O item aberto de um assunto (onde a operação está parada e com quem). */

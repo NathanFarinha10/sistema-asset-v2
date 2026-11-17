@@ -11,7 +11,6 @@ import { getOptions } from '../services/pipeline.service';
 import { parsePipelineState, TABS_OF_AREA, withPipelineState } from '../utils/pipelineView';
 
 import { FunnelTab } from './FunnelTab';
-import { OperationalTab } from './OperationalTab';
 import { StructuringTab } from './StructuringTab';
 
 const loadOptions = () => getOptions();
@@ -19,7 +18,7 @@ const loadOptions = () => getOptions();
 /**
  * Oportunidades › Investment Solutions, Fundos Discricionários e Relações com Investidores
  * (pacote oportunidades). As duas áreas de fundos têm o mesmo processo: o funil de fundos novos
- * até a proposta, a estruturação e os fundos operados com a meta de captação. Relações com
+ * até a proposta e a estruturação. Relações com
  * Investidores tem o funil de investidores. A aba e o item aberto ficam na URL.
  */
 export function PipelineWorkspace({ area, canEdit }: { area: Area; canEdit: boolean }) {
@@ -71,9 +70,6 @@ export function PipelineWorkspace({ area, canEdit }: { area: Area; canEdit: bool
           openId={state.structuringId}
           onOpen={(structuringId) => go({ structuringId })}
         />
-      ) : null}
-      {state.tab === 'fundos' ? (
-        <OperationalTab area={area} options={options.data} canEdit={canEdit} />
       ) : null}
     </section>
   );

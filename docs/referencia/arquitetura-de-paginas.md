@@ -56,7 +56,7 @@ flowchart LR
   D[Dashboard Geral · 3] --- D1[Asset · Mercado · Operações]
   A[Atividades · 6] --- A1[Minhas Tarefas · Filas por Área · Pendências de Dados · Aprovações · Agenda · Solicitações]
   C[Cadastro · 4] --- C1[Instrumentos · Emissores e Grupos · Pessoas · Fundos e Classes]
-  O[Oportunidades · 5] --- O1[Investment Solutions · Fundos Discricionários · Novos Produtos · Prospecção de Ativos · Relações com Investidores]
+  O[Oportunidades · 4] --- O1[Investment Solutions · Fundos Discricionários · Prospecção de Ativos · Relações com Investidores]
   P[Operação · 28] --- P1[Carteiras 7 · Mesas 5 · Trading 5 · Controle 4 · Backoffice 7]
   P1 --> E[Entidades, sete abas cada: Gestora · Fundo · Classe · Ativo · Lastro · Emissor · Portfólio · Cotista]
   G[Gestão · 7] --- G1[Usuários e Acessos · Metodologias · Catálogo de Métricas · Relatórios · Auditoria · Configurações · Organização]
@@ -159,30 +159,35 @@ A ficha do fundo segue o mesmo desenho. O resumo fixo mostra o CNPJ, as classes 
 
 ## Oportunidades
 
-Cinco páginas de tudo que ainda não é carteira: cliente que ainda não investiu, fundo que ainda não existe, ativo que ainda não foi comprado. Também fica aqui o que a gestora mostra para fora. Abre no **funil de Investment Solutions**.
+Quatro páginas de tudo que ainda não é carteira: cliente que ainda não investiu, fundo que ainda não existe, ativo que ainda não foi comprado. Também fica aqui o que a gestora mostra para fora. Abre no **funil de Investment Solutions**.
 
 | Página                    | Rota                                  | Pergunta                                       | Conteúdo principal                                                                                        | Ações                                           |
 | ------------------------- | ------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Investment Solutions      | `/oportunidades/investment-solutions` | Que fundos novos estamos desenhando?           | Funil de fundos até a proposta, estruturação, fundos operados com a meta de captação                      | Nova oportunidade de fundo; definir meta        |
-| Fundos Discricionários    | `/oportunidades/discricionarios`      | Que fundos novos estamos desenhando?           | O mesmo de Investment Solutions, tocado por outra área                                                    | Nova oportunidade de fundo; definir meta        |
-| Novos Produtos            | `/oportunidades/produtos`             | Este fundo fica de pé?                         | Simulações de viabilidade: captação por classe, carteira-alvo, waterfall, DRE, TIR                        | Nova simulação; comparar cenários; exportar PDF |
+| Investment Solutions      | `/oportunidades/investment-solutions` | Que fundos novos estamos desenhando?           | Funil de fundos com a viabilidade como etapa, estruturação, leitura do funil                              | Nova oportunidade de fundo; levar à estruturação |
+| Fundos Discricionários    | `/oportunidades/discricionarios`      | Que fundos novos estamos desenhando?           | O mesmo de Investment Solutions, tocado por outra área                                                    | Nova oportunidade de fundo; levar à estruturação |
 | Prospecção de Ativos      | `/oportunidades/prospeccao`           | O que estamos olhando para comprar?            | Pipeline de ativos antes da esteira: originação, análise preliminar, documentos, mesa responsável         | Novo ativo em prospecção; levar à esteira       |
 | Relações com Investidores | `/oportunidades/investidores`         | Em que etapa está cada investidor?             | Funil de investidores; depois, relatórios mensais, cartas, informes de rendimento, portal do cotista      | Nova oportunidade; mover etapa                  |
 
 Em uso desde 16/11/2026 (pacote oportunidades):
 
 - **Investment Solutions e Fundos Discricionários** são idênticas (17/11/2026): abas `?aba=`
-  Funil de fundos, Estruturação e Fundos operados.
+  Funil de fundos e Estruturação (a aba Fundos operados saiu em 17/11/2026).
   - O funil de fundos vai da originação à proposta aprovada, com uma coluna por etapa aberta;
     as encerradas (Aprovada, Descartada) aparecem por filtro, sem nada recolhido.
   - A oportunidade abre num painel com os dados, a mudança de etapa e o histórico; aprovada,
     leva à estruturação.
-  - O fundo em estruturação abre o checklist das 6 fases, uma fase por vez.
-  - Fundos operados mostra o PL da carteira e a meta de captação na mesma linha.
+  - O funil tem a etapa **Viabilidade** antes da proposta (17/11/2026): o estudo anexado e os
+    números-chave digitados. Os critérios de etapa bloqueiam: a proposta pede o estudo e o parecer
+    favorável; a aprovação pede também a proposta ou o term sheet, a data do comitê e quem aprovou.
+  - O painel da oportunidade tem Viabilidade, Documentos e Participantes; embaixo do funil fica
+    "Como o funil anda" (tempo por etapa, taxa de sucesso, motivos de perda).
+  - O fundo em estruturação abre o checklist das 6 fases, uma fase por vez. A atividade com
+    responsável e prazo vira tarefa em Atividades; o painel tem Participantes e Documentos e leva
+    ao Novo fundo do Cadastro, preenchido e ligado de volta.
 - **Relações com Investidores** tem o funil de investidores (escritórios e pessoas físicas:
   Qualificação até Ganha ou Perdida). Os relatórios aos cotistas ainda não foram feitos.
-- **Novos Produtos** mostra as simulações em cartões. A simulação aberta tem as abas
-  Resultado, Premissas e Versões.
+- **Novos Produtos** saiu da barra em 17/11/2026: cada fundo tem estrutura e tese próprias, e a
+  viabilidade virou etapa do funil de fundos. O motor e as simulações ficam no backend, sem tela.
 
 ## Operação
 

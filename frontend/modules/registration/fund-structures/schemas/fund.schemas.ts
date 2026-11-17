@@ -162,6 +162,23 @@ export const fundFormSchema = z.object({
 export type FundForm = z.input<typeof fundFormSchema>;
 export type FundFormData = z.output<typeof fundFormSchema>;
 
+const draftProvider = z.object({ cnpj: z.string().nullable(), nome: z.string().nullable() });
+
+/** O rascunho do Novo fundo vindo de um fundo em estruturação de Oportunidades. */
+export const fundDraftSchema = z.object({
+  estruturacao_id: z.string(),
+  nome: z.string(),
+  taxa_gestao: z.number().nullable(),
+  prestadores: z.object({
+    administrador: draftProvider.optional(),
+    custodiante: draftProvider.optional(),
+    auditor: draftProvider.optional(),
+    escriturador: draftProvider.optional(),
+    distribuidor: draftProvider.optional(),
+  }),
+});
+export type FundDraft = z.infer<typeof fundDraftSchema>;
+
 export const classFormSchema = z.object({
   nome: z.string().trim().min(2, 'Dê um nome à classe'),
   tipo: z.string().min(1, 'Escolha o tipo'),

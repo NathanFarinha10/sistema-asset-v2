@@ -2343,6 +2343,15 @@
                   },
                   "nota": {
                     "type": "string"
+                  },
+                  "data_comite": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "Na aprovação do fundo: a data do comitê (critério da etapa)."
+                  },
+                  "aprovado_por": {
+                    "type": "string",
+                    "description": "Na aprovação do fundo: quem aprovou (critério da etapa)."
                   }
                 }
               }
@@ -2354,7 +2363,7 @@
             "description": "Movida"
           },
           "400": {
-            "description": "MOTIVO_OBRIGATORIO"
+            "description": "MOTIVO_OBRIGATORIO, ETAPA_INVALIDA ou CRITERIO_PENDENTE (a mensagem diz o que falta: estudo anexado, parecer favorável, proposta ou term sheet, data do comitê, quem aprovou)"
           },
           "401": {
             "description": "Não autenticado"
@@ -2367,6 +2376,406 @@
           },
           "409": {
             "description": "MESMA_ETAPA"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/opportunities/reading": {
+      "get": {
+        "summary": "Como o funil anda",
+        "description": "Do histórico de etapas da área: o tempo médio (dias) em cada etapa aberta, só das passagens encerradas; quantas estão em cada etapa agora; a taxa de sucesso das encerradas (sucesso ÷ sucesso + perda) e os motivos de perda agrupados.",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "area",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": ["investment_solutions", "discricionarios", "investidores"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`etapas` (id, nome, passagens, dias_medios, agora), `sucesso`, `perda`, `taxa_sucesso`, `motivos_perda`"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/opportunities/{id}/viability": {
+      "post": {
+        "summary": "Registra a viabilidade da oportunidade de fundo",
+        "description": "Um acréscimo: o registro vigente é o mais recente, e os anteriores ficam no histórico. Os números-chave são digitados (selo manual); o estudo completo é um documento anexado à oportunidade.\n\n**Campos obrigatórios:** `parecer` (`viavel`, `viavel_com_ressalvas` ou `inviavel`), `justificativa`.\n\n**Campos opcionais:** `valor_alvo`, `retorno_esperado` (% a.a.), `base_retorno`, `taxa_gestao` (% a.a.), `prazo_meses`, `estudo_id` (documento desta oportunidade).",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["parecer", "justificativa"],
+                "properties": {
+                  "valor_alvo": { "type": "number", "nullable": true },
+                  "retorno_esperado": { "type": "number", "nullable": true },
+                  "base_retorno": { "type": "string", "nullable": true },
+                  "taxa_gestao": { "type": "number", "nullable": true },
+                  "prazo_meses": { "type": "integer", "nullable": true },
+                  "parecer": {
+                    "type": "string",
+                    "enum": ["viavel", "viavel_com_ressalvas", "inviavel"]
+                  },
+                  "justificativa": { "type": "string" },
+                  "estudo_id": { "type": "string", "format": "uuid", "nullable": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Registrada"
+          },
+          "400": {
+            "description": "SEM_VIABILIDADE (funil de investidores) ou ESTUDO_INVALIDO"
+          },
+          "403": {
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "OPORTUNIDADE_NAO_ENCONTRADA"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/opportunities/{id}/documents": {
+      "post": {
+        "summary": "Anexa um documento à oportunidade",
+        "description": "Envio em `multipart/form-data`. O arquivo fica no armazenamento pelo hash; retirar não apaga.\n\n**Campos obrigatórios:** `tipo` (`estudo_viabilidade`, `term_sheet`, `proposta`, `apresentacao`, `parecer_juridico`, `rating`, `regulamento`, `ata_comite`, `outro`), `titulo`, `arquivo` (PDF, imagem, Word, Excel ou PowerPoint, até 20 MB).\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["tipo", "titulo", "arquivo"],
+                "properties": {
+                  "tipo": { "type": "string" },
+                  "titulo": { "type": "string" },
+                  "arquivo": { "type": "string", "format": "binary" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Anexado"
+          },
+          "400": {
+            "description": "DOCUMENTO_VAZIO ou FORMATO_NAO_ACEITO"
+          },
+          "403": {
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "OPORTUNIDADE_NAO_ENCONTRADA"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/opportunities/{id}/participants": {
+      "post": {
+        "summary": "Inclui um participante no fundo em desenho",
+        "description": "Uma Pessoa do Cadastro num papel. Os prestadores (administrador, custodiante, auditor, escriturador, distribuidor) vão pré-preenchidos para o Novo fundo do Cadastro.\n\n**Campos obrigatórios:** `papel` (`administrador`, `custodiante`, `auditor`, `escriturador`, `distribuidor`, `assessor_juridico`, `agencia_rating`, `outro`), `pessoa_id`.\n\n**Campos opcionais:** `observacoes`.",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["papel", "pessoa_id"],
+                "properties": {
+                  "papel": { "type": "string" },
+                  "pessoa_id": { "type": "string", "format": "uuid" },
+                  "observacoes": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Incluído"
+          },
+          "400": {
+            "description": "SEM_PARTICIPANTES (funil de investidores) ou PESSOA_NAO_ENCONTRADA"
+          },
+          "403": {
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "OPORTUNIDADE_NAO_ENCONTRADA"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/documents/{id}/file": {
+      "get": {
+        "summary": "Baixa o arquivo de um documento da oportunidade ou da estruturação",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "O arquivo"
+          },
+          "404": {
+            "description": "DOCUMENTO_NAO_ENCONTRADO (inclusive o retirado)"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/documents/{id}/withdraw": {
+      "post": {
+        "summary": "Retira um documento (não apaga)",
+        "description": "**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "motivo": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Retirado"
+          },
+          "404": {
+            "description": "DOCUMENTO_NAO_ENCONTRADO"
+          },
+          "409": {
+            "description": "DOCUMENTO_RETIRADO"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/participants/{id}/remove": {
+      "post": {
+        "summary": "Retira um participante (não apaga)",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Retirado"
+          },
+          "404": {
+            "description": "PARTICIPANTE_NAO_ENCONTRADO"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/structuring/{id}/documents": {
+      "post": {
+        "summary": "Anexa um documento ao fundo em estruturação",
+        "description": "Envio em `multipart/form-data`, como o da oportunidade. O fundo em estruturação também mostra os documentos da oportunidade de onde veio.\n\n**Campos obrigatórios:** `tipo`, `titulo`, `arquivo`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["tipo", "titulo", "arquivo"],
+                "properties": {
+                  "tipo": { "type": "string" },
+                  "titulo": { "type": "string" },
+                  "arquivo": { "type": "string", "format": "binary" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Anexado"
+          },
+          "404": {
+            "description": "ESTRUTURACAO_NAO_ENCONTRADA"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/structuring/{id}/participants": {
+      "post": {
+        "summary": "Inclui um participante no fundo em estruturação",
+        "description": "**Campos obrigatórios:** `papel`, `pessoa_id`.\n\n**Campos opcionais:** `observacoes`.",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["papel", "pessoa_id"],
+                "properties": {
+                  "papel": { "type": "string" },
+                  "pessoa_id": { "type": "string", "format": "uuid" },
+                  "observacoes": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Incluído"
+          },
+          "404": {
+            "description": "ESTRUTURACAO_NAO_ENCONTRADA"
           }
         }
       }
@@ -2559,7 +2968,7 @@
     "/opportunity/pipelines/structuring/activities/{id}": {
       "post": {
         "summary": "Atualiza uma atividade do checklist",
-        "description": "Concluir grava quem e quando; a estruturação encerrada não muda.\n\n**Campos obrigatórios:** ao menos um campo.\n\n**Campos opcionais:** `situacao`, `responsavel_id`, `prazo`.",
+        "description": "Concluir grava quem e quando; a estruturação encerrada não muda. Com responsável e prazo, a atividade pendente vira tarefa do responsável em Atividades (origem `estruturacao`): concluir resolve a tarefa; trocar o responsável ou o prazo cancela a antiga e abre outra; tirar os dois cancela. Concluir, cancelar ou reabrir a estruturação cancela ou reabre as tarefas.\n\n**Campos obrigatórios:** ao menos um campo.\n\n**Campos opcionais:** `situacao`, `responsavel_id`, `prazo`.",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {
@@ -4307,7 +4716,7 @@
       },
       "post": {
         "summary": "Cria um fundo",
-        "description": "O fundo é o CNPJ (com os dígitos verificadores conferidos). Por padrão cria junto a classe única; para fundo com senioridade, mande `classe_unica: false` e crie as classes. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `cnpj`, `nome`.\n\n**Campos opcionais:** `tipo_anbima`, `gestora`, `administrador`, `custodiante`, `auditor`, `escriturador`, `distribuidor`, `listado`, `ticker`, `condominio`, `taxas`, `prazos`, `classe_unica` (padrão verdadeiro), `vigente_desde` (padrão: agora).",
+        "description": "O fundo é o CNPJ (com os dígitos verificadores conferidos). Por padrão cria junto a classe única; para fundo com senioridade, mande `classe_unica: false` e crie as classes. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `cnpj`, `nome`.\n\n**Campos opcionais:** `tipo_anbima`, `gestora`, `administrador`, `custodiante`, `auditor`, `escriturador`, `distribuidor`, `listado`, `ticker`, `condominio`, `taxas`, `prazos`, `classe_unica` (padrão verdadeiro), `vigente_desde` (padrão: agora), `estruturacao_id` (o fundo em estruturação de Oportunidades de onde o fundo veio; ele passa a apontar para o fundo).",
         "tags": ["Cadastro › Fundos e classes"],
         "security": [
           {
@@ -4519,10 +4928,54 @@
                     "type": "string",
                     "format": "date",
                     "nullable": true
+                  },
+                  "estruturacao_id": {
+                    "type": "string",
+                    "format": "uuid"
                   }
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/registration/funds/draft": {
+      "get": {
+        "summary": "Rascunho do Novo fundo a partir de um fundo em estruturação",
+        "description": "Lê o fundo em estruturação de Oportunidades e devolve o que ele já sabe: o nome, a taxa de gestão da viabilidade vigente e os prestadores escolhidos entre os participantes (o primeiro de cada papel; só CNPJ vai como documento). O CNPJ do fundo não vem.",
+        "tags": ["Cadastro › Fundos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "estruturacao",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rascunho: `estruturacao_id`, `nome`, `taxa_gestao`, `prestadores`"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Papel sem a capacidade editar_cadastro (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "ESTRUTURACAO_NAO_ENCONTRADA"
+          },
+          "409": {
+            "description": "ESTRUTURACAO_COM_FUNDO"
           }
         }
       }

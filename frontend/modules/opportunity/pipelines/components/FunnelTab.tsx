@@ -23,7 +23,10 @@ import {
   moveOpportunity,
   searchPeople,
 } from '../services/pipeline.service';
-import { FUNNEL_COPY, funnelKind, parseAmount } from '../utils/pipelineView';
+import { FUNNEL_COPY, funnelKind, parseAmount, pendingCriteria } from '../utils/pipelineView';
+
+import { FunnelReadingSection } from './FunnelReadingSection';
+import { DocumentsSection, ParticipantsSection, ViabilitySection } from './PipelineRecords';
 
 const loadFunnel = (key: string) => listOpportunities(key.split('#')[0] as Area);
 const loadDetail = (key: string) => getOpportunity(key.split('#')[0]);
@@ -233,6 +236,7 @@ function OpportunityPanel({
   id,
   area,
   funnel,
+  options,
   canEdit,
   onClose,
   onChanged,
@@ -241,6 +245,7 @@ function OpportunityPanel({
   id: string;
   area: Area;
   funnel: Funnel;
+  options: PipelineOptions;
   canEdit: boolean;
   onClose: () => void;
   onChanged: () => void;
@@ -251,6 +256,8 @@ function OpportunityPanel({
   const [stage, setStage] = useState('');
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
+  const [committeeDate, setCommitteeDate] = useState('');
+  const [approvedBy, setApprovedBy] = useState('');
   const [state, setState] = useState<{ busy: boolean; error: string | null }>({
     busy: false,
     error: null,
@@ -260,14 +267,24 @@ function OpportunityPanel({
     setVersion((v) => v + 1);
     onChanged();
   };
+  const criteria = o ? pendingCriteria(o.criterios, stage, { committeeDate, approvedBy }) : [];
+  const blocked = criteria.some((c) => !c.cumprido);
   const move = async () => {
     if (!stage) return;
     setState({ busy: true, error: null });
     try {
-      await moveOpportunity(id, stage, reason, note);
+      await moveOpportunity(id, {
+        etapa: stage,
+        motivo: reason,
+        nota: note,
+        dataComite: stage === funnel.sucesso ? committeeDate : '',
+        aprovadoPor: stage === funnel.sucesso ? approvedBy : '',
+      });
       setStage('');
       setReason('');
       setNote('');
+      setCommitteeDate('');
+      setApprovedBy('');
       setState({ busy: false, error: null });
       changed();
     } catch (error) {
@@ -322,10 +339,59 @@ function OpportunityPanel({
                 ['Previsão', o.previsao_fechamento ? formatDate(o.previsao_fechamento) : null],
                 ['Responsável', o.responsavel?.nome ?? null],
                 ['Motivo', o.motivo_perda],
+                [
+                  'Aprovação',
+                  o.aprovacao
+                    ? [
+                        o.aprovacao.aprovado_por,
+                        o.aprovacao.data_comite
+                          ? `comitê de ${formatDate(o.aprovacao.data_comite)}`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(', ')
+                    : null,
+                ],
                 ['Observações', o.observacoes],
               ]}
             />
           </PanelSection>
+
+          {isFund ? (
+            <PanelSection title="Viabilidade">
+              <ViabilitySection
+                opportunityId={o.id}
+                viabilities={o.viabilidades}
+                documents={o.documentos}
+                verdicts={options.pareceres}
+                canEdit={canEdit}
+                onChanged={changed}
+              />
+            </PanelSection>
+          ) : null}
+
+          <PanelSection title="Documentos">
+            <DocumentsSection
+              owner={{ kind: 'oportunidade', id: o.id }}
+              documents={o.documentos}
+              types={options.tipos_documento}
+              canEdit={canEdit}
+              onChanged={changed}
+              defaultType={isFund ? 'estudo_viabilidade' : 'proposta'}
+            />
+          </PanelSection>
+
+          {isFund ? (
+            <PanelSection title="Participantes">
+              <ParticipantsSection
+                owner={{ kind: 'oportunidade', id: o.id }}
+                participants={o.participantes}
+                roles={options.papeis}
+                canEdit={canEdit}
+                onChanged={changed}
+              />
+            </PanelSection>
+          ) : null}
 
           {isFund && o.etapa === funnel.sucesso ? (
             <PanelSection title="Estruturação">
@@ -385,6 +451,35 @@ function OpportunityPanel({
                     <TextInput value={reason} onChange={(event) => setReason(event.target.value)} />
                   </Field>
                 ) : null}
+                {isFund && stage === funnel.sucesso ? (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Field label="Data do comitê">
+                      <DateInput
+                        value={committeeDate}
+                        onChange={(event) => setCommitteeDate(event.target.value)}
+                      />
+                    </Field>
+                    <Field label="Quem aprovou" hint="O comitê ou a pessoa.">
+                      <TextInput
+                        value={approvedBy}
+                        onChange={(event) => setApprovedBy(event.target.value)}
+                      />
+                    </Field>
+                  </div>
+                ) : null}
+                {criteria.length > 0 ? (
+                  <ul className="flex flex-col gap-1" aria-label="Critérios da etapa">
+                    {criteria.map((c) => (
+                      <li
+                        key={c.id}
+                        className={`text-body-md ${c.cumprido ? 'text-ink' : 'text-overdue'}`}
+                      >
+                        <span aria-hidden="true">{c.cumprido ? '✓' : '○'}</span> {c.nome}
+                        <span className="sr-only">{c.cumprido ? ' (cumprido)' : ' (falta)'}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
                 <Field label="Nota" hint="Opcional; fica no histórico.">
                   <TextInput value={note} onChange={(event) => setNote(event.target.value)} />
                 </Field>
@@ -392,7 +487,7 @@ function OpportunityPanel({
                   <Button
                     variant="primary"
                     size="sm"
-                    disabled={!stage || state.busy}
+                    disabled={!stage || blocked || state.busy}
                     onClick={() => void move()}
                   >
                     Mover
@@ -517,7 +612,9 @@ export function FunnelTab({
       />
 
       {view === 'andamento' ? (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <div
+          className={`grid grid-cols-1 gap-3 md:grid-cols-2 ${open.length >= 5 ? 'xl:grid-cols-5' : 'xl:grid-cols-4'}`}
+        >
           {open.map((stage) => (
             <section
               key={stage.id}
@@ -552,12 +649,15 @@ export function FunnelTab({
         </ul>
       )}
 
+      <FunnelReadingSection area={area} version={version} />
+
       {openId ? (
         <OpportunityPanel
           key={openId}
           id={openId}
           area={area}
           funnel={funnel}
+          options={options}
           canEdit={canEdit}
           onClose={() => onOpen(null)}
           onChanged={() => setVersion((v) => v + 1)}

@@ -16,6 +16,8 @@ export const QUEUE_ORIGINS = [
   'reconciliacao',
   'agenda',
   'solicitacao',
+  /** Atividade do checklist de um fundo em estruturação, com responsável e prazo. */
+  'estruturacao',
 ] as const;
 export type QueueOrigin = (typeof QUEUE_ORIGINS)[number];
 

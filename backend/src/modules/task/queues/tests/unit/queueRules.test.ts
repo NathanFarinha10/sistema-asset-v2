@@ -319,6 +319,23 @@ describe('item da agenda (pacote atividades)', () => {
   });
 });
 
+describe('atividade de fundo em estruturação (17/11/2026)', () => {
+  const structuring = item({ origin: 'estruturacao', assigneeId: 'u-ana', status: 'IN_PROGRESS' });
+
+  it('só anda pelo checklist do fundo: não se resolve, cancela nem muda de área na fila', () => {
+    for (const action of [
+      { type: 'resolve' },
+      { type: 'cancel', comment: 'não precisa' },
+      { type: 'move', areaSlug: 'gestao' },
+    ] as const) {
+      expect(applyAction(structuring, action, gestor, NOW)).toMatchObject({
+        ok: false,
+        code: 'ITEM_DA_ESTRUTURACAO',
+      });
+    }
+  });
+});
+
 describe('delegar (pacote atividades)', () => {
   const comAna = item({ assigneeId: 'u-ana', status: 'IN_PROGRESS', claimedAt: BEFORE });
   const paraBia = { type: 'assign', assigneeId: 'u-bia', targetAreas: ['backoffice'] } as const;

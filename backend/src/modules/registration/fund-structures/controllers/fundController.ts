@@ -1,9 +1,42 @@
 import type { RequestHandler } from 'express';
 
+import { AppError } from '@shared/errors';
+
 import type { FundSnapshot } from '../repositories/fundReadRepository';
+import { structuringDraftSource } from '../repositories/structuringDraftRepository';
 import type { FundDetailQuery, ListFundsQuery } from '../schemas/fundSchemas';
 import { fundService } from '../services/fundService';
 import { isClassClosed, type FundIssue } from '../utils/fundCatalog';
+import { draftFromStructuring } from '../utils/structuringDraft';
+
+/** O rascunho do Novo fundo a partir de um fundo em estruturação de Oportunidades. */
+export const getFundDraft: RequestHandler = async (req, res, next) => {
+  try {
+    const { estruturacao } = req.query as unknown as { estruturacao: string };
+    const source = await structuringDraftSource(estruturacao);
+    if (!source) {
+      throw new AppError('Fundo em estruturação não encontrado.', 404, {
+        code: 'ESTRUTURACAO_NAO_ENCONTRADA',
+      });
+    }
+    if (source.fundId) {
+      throw new AppError('Este fundo em estruturação já tem fundo no Cadastro.', 409, {
+        code: 'ESTRUTURACAO_COM_FUNDO',
+      });
+    }
+    const draft = draftFromStructuring(source);
+    res.json({
+      estruturacao_id: draft.structuringId,
+      nome: draft.name,
+      taxa_gestao: draft.managementFee,
+      prestadores: Object.fromEntries(
+        Object.entries(draft.providers).map(([role, p]) => [role, { cnpj: p.cnpj, nome: p.name }]),
+      ),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
 
 const day = (date: Date | null): string | null => (date ? date.toISOString().slice(0, 10) : null);
 

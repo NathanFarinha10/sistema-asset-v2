@@ -15,6 +15,10 @@ import { toFundForm, toFundPayload } from '../utils/fundForm';
 export interface FundFormModalProps {
   /** O fundo em edição; ausente = novo fundo. */
   fund?: FundDetail;
+  /** O Novo fundo já preenchido (vindo de um fundo em estruturação de Oportunidades). */
+  initial?: FundForm;
+  /** O fundo em estruturação de onde o novo fundo vem: ele passa a apontar para o fundo. */
+  structuringId?: string;
   onClose: () => void;
   onSaved: (id: string) => void;
 }
@@ -24,8 +28,14 @@ export interface FundFormModalProps {
  * para a API o que mudou. A gestora que veio de um arquivo pode ser confirmada sem mudar: ela
  * deixa de ser palpite.
  */
-export function FundFormModal({ fund, onClose, onSaved }: FundFormModalProps) {
-  const [form, setForm] = useState<FundForm>(() => toFundForm(fund));
+export function FundFormModal({
+  fund,
+  initial,
+  structuringId,
+  onClose,
+  onSaved,
+}: FundFormModalProps) {
+  const [form, setForm] = useState<FundForm>(() => initial ?? toFundForm(fund));
   const [singleClass, setSingleClass] = useState(true);
   const [confirmManager, setConfirmManager] = useState(false);
   const [state, setState] = useState<{ busy: boolean; error: string | null }>({
@@ -55,7 +65,12 @@ export function FundFormModal({ fund, onClose, onSaved }: FundFormModalProps) {
         onSaved(fund.id);
       } else {
         onSaved(
-          await createFund(parsed.data.cnpj, { ...payload, nome: parsed.data.nome }, singleClass)
+          await createFund(
+            parsed.data.cnpj,
+            { ...payload, nome: parsed.data.nome },
+            singleClass,
+            structuringId
+          )
         );
       }
     } catch (error) {
@@ -72,7 +87,9 @@ export function FundFormModal({ fund, onClose, onSaved }: FundFormModalProps) {
       subtitle={
         fund
           ? `CNPJ ${formatCnpj(fund.cnpj) ?? fund.cnpj}. A versão anterior fica no histórico.`
-          : 'O fundo é o CNPJ; as classes são a unidade da carteira.'
+          : structuringId
+            ? 'Preenchido com o fundo em estruturação de Oportunidades. Digite o CNPJ e confira.'
+            : 'O fundo é o CNPJ; as classes são a unidade da carteira.'
       }
       open
       onClose={onClose}

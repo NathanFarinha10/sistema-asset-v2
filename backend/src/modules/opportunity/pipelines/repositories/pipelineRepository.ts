@@ -1,6 +1,12 @@
 import { Prisma } from '@prisma/client';
 
 import { prisma } from '@shared/database/prisma';
+import {
+  closeWorkItemByKey,
+  closeWorkItems,
+  openWorkItem,
+  type WorkItemDraft,
+} from '@shared/database/workQueue';
 
 /**
  * Os funis de Oportunidades. Lê o cadastro (pessoas, fundos e classes), os usuários e o PL da
@@ -128,14 +134,118 @@ export async function listOpportunities(area: string) {
   return prisma.opportunity.findMany({ where: { area }, orderBy: { updatedAt: 'desc' } });
 }
 
+const documentSelect = {
+  id: true,
+  opportunityId: true,
+  structuringFundId: true,
+  type: true,
+  title: true,
+  fileName: true,
+  fileSize: true,
+  createdBy: true,
+  createdAt: true,
+  withdrawnAt: true,
+  withdrawnBy: true,
+  withdrawReason: true,
+} satisfies Prisma.PipelineDocumentSelect;
+
+const participantSelect = {
+  id: true,
+  opportunityId: true,
+  structuringFundId: true,
+  role: true,
+  personId: true,
+  notes: true,
+  addedBy: true,
+  addedAt: true,
+} satisfies Prisma.PipelineParticipantSelect;
+
+export type DocumentRow = Prisma.PipelineDocumentGetPayload<{ select: typeof documentSelect }>;
+export type ParticipantRow = Prisma.PipelineParticipantGetPayload<{
+  select: typeof participantSelect;
+}>;
+
 export async function findOpportunity(id: string) {
   return prisma.opportunity.findUnique({
     where: { id },
     include: {
       stageEvents: { orderBy: { at: 'desc' } },
       structuringFunds: { select: { id: true, name: true, status: true } },
+      viabilities: { orderBy: { createdAt: 'desc' } },
+      documents: { select: documentSelect, orderBy: { createdAt: 'desc' } },
+      participants: {
+        where: { removedAt: null },
+        select: participantSelect,
+        orderBy: { addedAt: 'asc' },
+      },
     },
   });
+}
+
+/** O histórico de etapas e as encerradas da área, para a leitura do funil. */
+export async function funnelHistory(area: string) {
+  const [events, closed] = await Promise.all([
+    prisma.opportunityStageEvent.findMany({
+      where: { opportunity: { area } },
+      select: { opportunityId: true, toStage: true, at: true },
+    }),
+    prisma.opportunity.findMany({
+      where: { area, closedAt: { not: null } },
+      select: { stage: true, lostReason: true },
+    }),
+  ]);
+  return { events, closed };
+}
+
+export async function createViability(data: Prisma.OpportunityViabilityUncheckedCreateInput) {
+  const row = await prisma.opportunityViability.create({ data, select: { id: true } });
+  return row.id;
+}
+
+export async function createDocument(data: Prisma.PipelineDocumentUncheckedCreateInput) {
+  const row = await prisma.pipelineDocument.create({ data, select: { id: true } });
+  return row.id;
+}
+
+export async function findDocument(id: string) {
+  return prisma.pipelineDocument.findUnique({ where: { id } });
+}
+
+export async function withdrawDocument(id: string, by: string | null, reason: string, now: Date) {
+  await prisma.pipelineDocument.update({
+    where: { id },
+    data: { withdrawnAt: now, withdrawnBy: by, withdrawReason: reason },
+  });
+}
+
+export async function createParticipant(data: Prisma.PipelineParticipantUncheckedCreateInput) {
+  const row = await prisma.pipelineParticipant.create({ data, select: { id: true } });
+  return row.id;
+}
+
+export async function findParticipant(id: string) {
+  return prisma.pipelineParticipant.findUnique({ where: { id } });
+}
+
+export async function removeParticipant(id: string, by: string | null, now: Date) {
+  await prisma.pipelineParticipant.update({
+    where: { id },
+    data: { removedAt: now, removedBy: by },
+  });
+}
+
+/** O nome vigente e o documento (CPF/CNPJ) das pessoas. */
+export async function peopleWithDocument(ids: string[]) {
+  if (ids.length === 0) return new Map<string, { name: string; document: string | null }>();
+  const rows = await prisma.personVersion.findMany({
+    where: { personId: { in: ids }, knownTo: null, validTo: null },
+    select: { personId: true, name: true, person: { select: { document: true } } },
+  });
+  return new Map(rows.map((r) => [r.personId, { name: r.name, document: r.person.document }]));
+}
+
+export async function userExists(id: string) {
+  return (await prisma.user.count({ where: { id } })) > 0;
 }
 
 export async function createOpportunity(
@@ -163,6 +273,8 @@ export async function moveOpportunity(params: {
   closedAt: Date | null;
   lostReason: string | null;
   note: string | null;
+  committeeDate: Date | null;
+  approvedBy: string | null;
   by: string | null;
   now: Date;
 }) {
@@ -177,6 +289,8 @@ export async function moveOpportunity(params: {
         fromStage: params.from,
         toStage: params.to,
         note: params.note,
+        committeeDate: params.committeeDate,
+        approvedBy: params.approvedBy,
         by: params.by,
         at: params.now,
       },
@@ -190,7 +304,9 @@ export async function listStructuring(area: string) {
   return prisma.structuringFund.findMany({
     where: { area },
     orderBy: { createdAt: 'desc' },
-    include: { activities: { select: { phaseOrder: true, phase: true, status: true } } },
+    include: {
+      activities: { select: { phaseOrder: true, phase: true, status: true, dueDate: true } },
+    },
   });
 }
 
@@ -199,7 +315,96 @@ export async function findStructuring(id: string) {
     where: { id },
     include: {
       activities: { orderBy: [{ phaseOrder: 'asc' }, { stageOrder: 'asc' }, { order: 'asc' }] },
+      documents: { select: documentSelect, orderBy: { createdAt: 'desc' } },
+      participants: {
+        where: { removedAt: null },
+        select: participantSelect,
+        orderBy: { addedAt: 'asc' },
+      },
+      opportunity: {
+        select: {
+          id: true,
+          title: true,
+          viabilities: { orderBy: { createdAt: 'desc' }, take: 1 },
+          documents: { select: documentSelect, orderBy: { createdAt: 'desc' } },
+          participants: {
+            where: { removedAt: null },
+            select: participantSelect,
+            orderBy: { addedAt: 'asc' },
+          },
+        },
+      },
     },
+  });
+}
+
+/** O fundo em estruturação ganhou o fundo do Cadastro (só se ainda não tinha). */
+export async function linkStructuringFund(id: string, fundId: string) {
+  const updated = await prisma.structuringFund.updateMany({
+    where: { id, fundId: null },
+    data: { fundId },
+  });
+  return updated.count > 0;
+}
+
+/** O que muda na fila de Atividades junto com a atividade (na mesma transação). */
+export interface ActivityTaskPlan {
+  close?: { status: 'RESOLVED' | 'CANCELED'; comment: string };
+  open?: WorkItemDraft;
+}
+
+export const activityTaskKey = (activityId: string) => `estruturacao:atividade:${activityId}`;
+export const STRUCTURING_ORIGIN = 'estruturacao';
+
+/** Grava a atividade e mantém a tarefa dela em Atividades, numa transação. */
+export async function saveActivity(params: {
+  id: string;
+  data: Prisma.StructuringActivityUncheckedUpdateInput;
+  task: ActivityTaskPlan;
+  by: string | null;
+  now: Date;
+}) {
+  await prisma.$transaction(async (tx) => {
+    await tx.structuringActivity.update({ where: { id: params.id }, data: params.data });
+    if (params.task.close) {
+      await closeWorkItemByKey(tx, {
+        dedupeKey: activityTaskKey(params.id),
+        ...params.task.close,
+        actorId: params.by,
+        now: params.now,
+      });
+    }
+    if (params.task.open) await openWorkItem(tx, params.task.open, params.by, params.now);
+  });
+}
+
+/**
+ * Grava a mudança do fundo em estruturação. Encerrar (concluir ou cancelar) cancela as tarefas
+ * abertas das atividades; reabrir abre de novo as que têm responsável e prazo.
+ */
+export async function saveStructuring(params: {
+  id: string;
+  data: Prisma.StructuringFundUncheckedUpdateInput;
+  closeTasks?: string;
+  openTasks?: WorkItemDraft[];
+  by: string | null;
+  now: Date;
+}) {
+  await prisma.$transaction(async (tx) => {
+    await tx.structuringFund.update({ where: { id: params.id }, data: params.data });
+    if (params.closeTasks) {
+      await closeWorkItems(tx, {
+        origin: STRUCTURING_ORIGIN,
+        subjectId: params.id,
+        status: 'CANCELED',
+        comment: params.closeTasks,
+        actorId: params.by,
+        now: params.now,
+      });
+    }
+    for (const draft of params.openTasks ?? []) {
+      await openWorkItem(tx, draft, params.by, params.now);
+    }
   });
 }
 
@@ -219,22 +424,10 @@ export async function createStructuring(
 export async function findActivity(id: string) {
   return prisma.structuringActivity.findUnique({
     where: { id },
-    include: { structuringFund: { select: { status: true } } },
+    include: {
+      structuringFund: { select: { id: true, status: true, name: true, area: true, fundId: true } },
+    },
   });
-}
-
-export async function updateActivity(
-  id: string,
-  data: Prisma.StructuringActivityUncheckedUpdateInput,
-) {
-  await prisma.structuringActivity.update({ where: { id }, data });
-}
-
-export async function updateStructuring(
-  id: string,
-  data: Prisma.StructuringFundUncheckedUpdateInput,
-) {
-  await prisma.structuringFund.update({ where: { id }, data });
 }
 
 /* ------------------------------------ operacionalizados ------------------------------------ */

@@ -1,18 +1,41 @@
 import type { RequestHandler } from 'express';
 
-import { toDay, toNumber } from '../repositories/pipelineRepository';
+import {
+  toDay,
+  toNumber,
+  type DocumentRow,
+  type ParticipantRow,
+} from '../repositories/pipelineRepository';
 import type {
   CreateOpportunityBody,
   CreateStructuringBody,
   CreateTargetBody,
+  DocumentBody,
   MarkOperationalBody,
   MoveStageBody,
+  ParticipantBody,
   UpdateActivityBody,
   UpdateOpportunityBody,
   UpdateStructuringBody,
+  ViabilityBody,
 } from '../schemas/pipelineSchemas';
 import { pipelineService } from '../services/pipelineService';
-import { AREA_LABELS, AREAS, PIPELINES, stageLabel, type Area } from '../utils/pipelineRules';
+import {
+  AREA_LABELS,
+  AREAS,
+  DOCUMENT_TYPE_LABELS,
+  DOCUMENT_TYPES,
+  PARTICIPANT_ROLE_LABELS,
+  PARTICIPANT_ROLES,
+  PIPELINES,
+  stageLabel,
+  VERDICT_LABELS,
+  VERDICTS,
+  type Area,
+  type DocumentType,
+  type ParticipantRole,
+  type Verdict,
+} from '../utils/pipelineRules';
 
 type Req = Parameters<RequestHandler>[0];
 const actor = (req: Req) => req.auth?.userId ?? null;
@@ -29,9 +52,49 @@ const handle =
     }
   };
 
+const fileOf = (req: Req) =>
+  req.file
+    ? { bytes: req.file.buffer, name: req.file.originalname, type: req.file.mimetype }
+    : null;
+
+type Names = { users: Map<string, string> };
+type People = Map<string, { name: string; document: string | null }>;
+
+const documentOut = (d: DocumentRow, names: Names) => ({
+  id: d.id,
+  origem: d.opportunityId ? 'oportunidade' : 'estruturacao',
+  tipo: d.type,
+  tipo_nome: DOCUMENT_TYPE_LABELS[d.type as DocumentType] ?? d.type,
+  titulo: d.title,
+  arquivo: d.fileName,
+  tamanho: d.fileSize,
+  enviado_por: d.createdBy ? (names.users.get(d.createdBy) ?? null) : null,
+  enviado_em: d.createdAt.toISOString(),
+  retirado_em: d.withdrawnAt?.toISOString() ?? null,
+  retirado_por: d.withdrawnBy ? (names.users.get(d.withdrawnBy) ?? null) : null,
+  motivo_retirada: d.withdrawReason,
+});
+
+const participantOut = (p: ParticipantRow, people: People) => ({
+  id: p.id,
+  origem: p.opportunityId ? 'oportunidade' : 'estruturacao',
+  papel: p.role,
+  papel_nome: PARTICIPANT_ROLE_LABELS[p.role as ParticipantRole] ?? p.role,
+  pessoa: {
+    id: p.personId,
+    nome: people.get(p.personId)?.name ?? null,
+    documento: people.get(p.personId)?.document ?? null,
+  },
+  observacoes: p.notes,
+  incluido_em: p.addedAt.toISOString(),
+});
+
 export const getOptions = handle(async (_req, res) => {
   const o = await pipelineService.options();
   res.json({
+    tipos_documento: DOCUMENT_TYPES.map((id) => ({ id, nome: DOCUMENT_TYPE_LABELS[id] })),
+    papeis: PARTICIPANT_ROLES.map((id) => ({ id, nome: PARTICIPANT_ROLE_LABELS[id] })),
+    pareceres: VERDICTS.map((id) => ({ id, nome: VERDICT_LABELS[id] })),
     funis: AREAS.map((area) => ({
       area,
       nome: AREA_LABELS[area],
@@ -99,9 +162,33 @@ export const listOpportunities = handle(async (req, res) => {
   });
 });
 
+export const getReading = handle(async (req, res) => {
+  const area = areaOf(req);
+  const r = await pipelineService.reading(area);
+  res.json({
+    etapas: r.stages.map((s) => ({
+      id: s.stage,
+      nome: stageLabel(area, s.stage),
+      passagens: s.passages,
+      dias_medios: s.averageDays,
+      agora: s.current,
+    })),
+    sucesso: r.won,
+    perda: r.lost,
+    taxa_sucesso: r.successRate,
+    motivos_perda: r.lossReasons.map((m) => ({ motivo: m.reason, quantidade: m.count })),
+  });
+});
+
 export const getOpportunity = handle(async (req, res) => {
-  const { row, names } = await pipelineService.opportunity(req.params.id as string);
+  const { row, names, people, criteria } = await pipelineService.opportunity(
+    req.params.id as string,
+  );
   const area = row.area as Area;
+  const approval = row.stageEvents.find(
+    (e) => e.toStage === PIPELINES[area].won && (e.committeeDate || e.approvedBy),
+  );
+  const who = (id: string | null) => (id ? (names.users.get(id) ?? null) : null);
   res.json({
     oportunidade: {
       id: row.id,
@@ -110,7 +197,30 @@ export const getOpportunity = handle(async (req, res) => {
       etapa: row.stage,
       etapa_nome: stageLabel(area, row.stage),
       pessoa: row.personId
-        ? { id: row.personId, nome: names.people.get(row.personId) ?? null }
+        ? { id: row.personId, nome: people.get(row.personId)?.name ?? null }
+        : null,
+      viabilidades: row.viabilities.map((v) => ({
+        id: v.id,
+        valor_alvo: toNumber(v.targetAmount),
+        retorno_esperado: toNumber(v.expectedReturn),
+        base_retorno: v.returnBasis,
+        taxa_gestao: toNumber(v.managementFee),
+        prazo_meses: v.termMonths,
+        parecer: v.verdict,
+        parecer_nome: VERDICT_LABELS[v.verdict as Verdict] ?? v.verdict,
+        justificativa: v.rationale,
+        estudo_id: v.studyDocumentId,
+        registrada_por: who(v.createdBy),
+        registrada_em: v.createdAt.toISOString(),
+      })),
+      documentos: row.documents.map((d) => documentOut(d, names)),
+      participantes: row.participants.map((p) => participantOut(p, people)),
+      criterios: criteria.map((c) => ({
+        etapa: c.stage,
+        itens: c.items.map((i) => ({ id: i.id, nome: i.label, cumprido: i.met })),
+      })),
+      aprovacao: approval
+        ? { data_comite: toDay(approval.committeeDate), aprovado_por: approval.approvedBy }
         : null,
       fundo: row.fundId ? { id: row.fundId, nome: names.funds.get(row.fundId) ?? null } : null,
       produto: row.product,
@@ -164,6 +274,79 @@ export const moveOpportunity = handle(async (req, res) => {
   res.status(204).end();
 });
 
+export const addViability = handle(async (req, res) => {
+  const id = await pipelineService.addViability(
+    req.params.id as string,
+    req.body as ViabilityBody,
+    actor(req),
+  );
+  res.status(201).json({ id });
+});
+
+/* -------------------------------- documentos e participantes -------------------------------- */
+
+export const addOpportunityDocument = handle(async (req, res) => {
+  const id = await pipelineService.addDocument(
+    { kind: 'oportunidade', id: req.params.id as string },
+    req.body as DocumentBody,
+    fileOf(req),
+    actor(req),
+  );
+  res.status(201).json({ id });
+});
+
+export const addStructuringDocument = handle(async (req, res) => {
+  const id = await pipelineService.addDocument(
+    { kind: 'estruturacao', id: req.params.id as string },
+    req.body as DocumentBody,
+    fileOf(req),
+    actor(req),
+  );
+  res.status(201).json({ id });
+});
+
+export const getDocumentFile = handle(async (req, res) => {
+  const f = await pipelineService.documentFile(req.params.id as string);
+  res.setHeader('Content-Type', f.type);
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`,
+  );
+  res.send(f.bytes);
+});
+
+export const withdrawDocument = handle(async (req, res) => {
+  await pipelineService.withdrawDocument(
+    req.params.id as string,
+    (req.body as { motivo: string }).motivo,
+    actor(req),
+  );
+  res.status(204).end();
+});
+
+export const addOpportunityParticipant = handle(async (req, res) => {
+  const id = await pipelineService.addParticipant(
+    { kind: 'oportunidade', id: req.params.id as string },
+    req.body as ParticipantBody,
+    actor(req),
+  );
+  res.status(201).json({ id });
+});
+
+export const addStructuringParticipant = handle(async (req, res) => {
+  const id = await pipelineService.addParticipant(
+    { kind: 'estruturacao', id: req.params.id as string },
+    req.body as ParticipantBody,
+    actor(req),
+  );
+  res.status(201).json({ id });
+});
+
+export const removeParticipant = handle(async (req, res) => {
+  await pipelineService.removeParticipant(req.params.id as string, actor(req));
+  res.status(204).end();
+});
+
 /* ------------------------------------- estruturação ------------------------------------- */
 
 export const listStructuring = handle(async (req, res) => {
@@ -183,13 +366,15 @@ export const listStructuring = handle(async (req, res) => {
         pct: r.progress.pct,
         fase_atual: r.progress.currentPhase,
       },
+      atrasadas: r.overdue,
       criado_em: r.createdAt.toISOString(),
     })),
   });
 });
 
 export const getStructuring = handle(async (req, res) => {
-  const { row, progress, names } = await pipelineService.structuring(req.params.id as string);
+  const { row, progress, names, people, participants, documents, today } =
+    await pipelineService.structuring(req.params.id as string);
   const who = (id: string | null) => (id ? (names.users.get(id) ?? null) : null);
   res.json({
     estruturacao: {
@@ -201,6 +386,12 @@ export const getStructuring = handle(async (req, res) => {
       montante_alvo: toNumber(row.targetAmount),
       responsavel: row.ownerId ? { id: row.ownerId, nome: who(row.ownerId) } : null,
       oportunidade_id: row.opportunityId,
+      oportunidade: row.opportunity
+        ? { id: row.opportunity.id, titulo: row.opportunity.title }
+        : null,
+      documentos: documents.map((d) => documentOut(d, names)),
+      participantes: participants.map((p) => participantOut(p, people)),
+      hoje: today,
       fundo_cadastro: row.fundId
         ? { id: row.fundId, nome: names.funds.get(row.fundId) ?? null }
         : null,
@@ -221,6 +412,8 @@ export const getStructuring = handle(async (req, res) => {
         situacao: a.status,
         responsavel: a.ownerId ? { id: a.ownerId, nome: who(a.ownerId) } : null,
         prazo: toDay(a.dueDate),
+        atrasada:
+          a.status !== 'concluida' && a.dueDate !== null && (toDay(a.dueDate) ?? '') < today,
         concluida_em: a.completedAt?.toISOString() ?? null,
         concluida_por: who(a.completedBy),
       })),
@@ -237,6 +430,7 @@ export const updateStructuring = handle(async (req, res) => {
   await pipelineService.updateStructuring(
     req.params.id as string,
     req.body as UpdateStructuringBody,
+    actor(req),
   );
   res.status(204).end();
 });

@@ -2024,11 +2024,12 @@ model Person {
   createdAt DateTime @default(now()) @map("created_at")
 
   versions      PersonVersion[]
-  roles         PersonRole[]     @relation("roleOwner")
-  contactOf     PersonRole[]     @relation("roleRelated")
-  distributorOf PersonRole[]     @relation("roleDistributor")
+  roles         PersonRole[]          @relation("roleOwner")
+  contactOf     PersonRole[]          @relation("roleRelated")
+  distributorOf PersonRole[]          @relation("roleDistributor")
   documents     PersonDocument[]
   opportunities Opportunity[]
+  pipelineRoles PipelineParticipant[]
 
   @@map("people")
 }
@@ -2805,6 +2806,9 @@ model Opportunity {
 
   stageEvents      OpportunityStageEvent[]
   structuringFunds StructuringFund[]
+  viabilities      OpportunityViability[]
+  documents        PipelineDocument[]
+  participants     PipelineParticipant[]
 
   @@index([area, stage])
   @@map("opportunities")
@@ -2820,9 +2824,87 @@ model OpportunityStageEvent {
   note          String?
   by            String?
   at            DateTime    @default(now())
+  /// Na aprovação do fundo: a data do comitê e quem aprovou (critério da etapa, 17/11/2026).
+  committeeDate DateTime?   @map("committee_date") @db.Date
+  approvedBy    String?     @map("approved_by")
 
   @@index([opportunityId, at])
   @@map("opportunity_stage_events")
+}
+
+/// A viabilidade da oportunidade de fundo (etapa Viabilidade, 17/11/2026): o estudo anexado e
+/// poucos números-chave digitados, comparáveis entre fundos sem forçar um modelo único. Cada
+/// registro é um acréscimo; o vigente é o mais recente.
+model OpportunityViability {
+  id              String            @id @default(uuid())
+  opportunityId   String            @map("opportunity_id")
+  opportunity     Opportunity       @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  targetAmount    Decimal?          @map("target_amount") @db.Decimal(20, 2)
+  /// Retorno esperado em % ao ano, sobre a base de `returnBasis` (CDI+, IPCA+, prefixado…).
+  expectedReturn  Decimal?          @map("expected_return") @db.Decimal(9, 4)
+  returnBasis     String?           @map("return_basis")
+  /// Taxa de gestão em % ao ano.
+  managementFee   Decimal?          @map("management_fee") @db.Decimal(9, 4)
+  termMonths      Int?              @map("term_months")
+  /// `viavel`, `viavel_com_ressalvas` ou `inviavel`.
+  verdict         String
+  rationale       String
+  studyDocumentId String?           @map("study_document_id")
+  studyDocument   PipelineDocument? @relation(fields: [studyDocumentId], references: [id], onDelete: SetNull)
+  createdBy       String?           @map("created_by")
+  createdAt       DateTime          @default(now()) @map("created_at")
+
+  @@index([opportunityId, createdAt])
+  @@map("opportunity_viabilities")
+}
+
+/// Documentos da oportunidade ou do fundo em estruturação (estudo, term sheet, proposta…). O
+/// arquivo fica no armazenamento pelo hash (ADR 0007); retirar não apaga (regra de dado 5).
+model PipelineDocument {
+  id                String           @id @default(uuid())
+  opportunityId     String?          @map("opportunity_id")
+  opportunity       Opportunity?     @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  structuringFundId String?          @map("structuring_fund_id")
+  structuringFund   StructuringFund? @relation(fields: [structuringFundId], references: [id], onDelete: Restrict)
+  type              String
+  title             String
+  fileName          String           @map("file_name")
+  fileSha256        String           @map("file_sha256") @db.Char(64)
+  fileSize          Int              @map("file_size")
+  fileType          String           @map("file_type")
+  createdBy         String?          @map("created_by")
+  createdAt         DateTime         @default(now()) @map("created_at")
+  withdrawnAt       DateTime?        @map("withdrawn_at")
+  withdrawnBy       String?          @map("withdrawn_by")
+  withdrawReason    String?          @map("withdraw_reason")
+
+  viabilities OpportunityViability[]
+
+  @@index([opportunityId])
+  @@index([structuringFundId])
+  @@map("pipeline_documents")
+}
+
+/// Os participantes do fundo em desenho (administrador, custodiante, assessor jurídico…), do
+/// Cadastro › Pessoas. Vão pré-preenchidos para o Novo fundo do Cadastro. Retirar não apaga.
+model PipelineParticipant {
+  id                String           @id @default(uuid())
+  opportunityId     String?          @map("opportunity_id")
+  opportunity       Opportunity?     @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  structuringFundId String?          @map("structuring_fund_id")
+  structuringFund   StructuringFund? @relation(fields: [structuringFundId], references: [id], onDelete: Restrict)
+  role              String
+  personId          String           @map("person_id")
+  person            Person           @relation(fields: [personId], references: [id], onDelete: Restrict)
+  notes             String?
+  addedBy           String?          @map("added_by")
+  addedAt           DateTime         @default(now()) @map("added_at")
+  removedAt         DateTime?        @map("removed_at")
+  removedBy         String?          @map("removed_by")
+
+  @@index([opportunityId])
+  @@index([structuringFundId])
+  @@map("pipeline_participants")
 }
 
 model StructuringFund {
@@ -2843,7 +2925,9 @@ model StructuringFund {
   createdAt     DateTime     @default(now()) @map("created_at")
   closedAt      DateTime?    @map("closed_at")
 
-  activities StructuringActivity[]
+  activities   StructuringActivity[]
+  documents    PipelineDocument[]
+  participants PipelineParticipant[]
 
   @@index([area, status])
   @@map("structuring_funds")

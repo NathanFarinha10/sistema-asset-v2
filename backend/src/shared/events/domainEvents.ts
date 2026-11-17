@@ -14,6 +14,11 @@ export interface DomainEventMap {
    * dos achados `linha_sem_par` da ingestão.
    */
   'cadastro.identificadores_incluidos': { instrumentId: string; identifiers: string[] };
+  /**
+   * Um fundo foi criado no Cadastro a partir de um fundo em estruturação (Oportunidades): a
+   * estruturação passa a apontar para ele.
+   */
+  'cadastro.fundo_criado_da_estruturacao': { fundId: string; structuringId: string };
 }
 
 type Handler<K extends keyof DomainEventMap> = (payload: DomainEventMap[K]) => Promise<void>;

@@ -16,6 +16,7 @@ describe('estado da lista de fundos na URL', () => {
       issue: 'todos',
       openId: null,
       tab: 'resumo',
+      fromStructuring: null,
     });
   });
 
@@ -25,6 +26,7 @@ describe('estado da lista de fundos na URL', () => {
       issue: 'sem_gestora',
       openId: ID,
       tab: 'resumo',
+      fromStructuring: null,
     });
     expect(parseFundListState(new URLSearchParams('pendencia=x&fundo=abc'))).toMatchObject({
       issue: 'todos',
@@ -46,9 +48,24 @@ describe('estado da lista de fundos na URL', () => {
     expect(withFundListState(onTab, { openId: null }).get('ficha')).toBeNull();
   });
 
+  it('o Novo fundo vindo da estruturação: o id vai e volta pela URL', () => {
+    const next = withFundListState(new URLSearchParams(), { fromStructuring: ID });
+    expect(parseFundListState(next).fromStructuring).toBe(ID);
+    expect(
+      parseFundListState(new URLSearchParams('novo_da_estruturacao=x')).fromStructuring
+    ).toBeNull();
+    expect(withFundListState(next, { fromStructuring: null }).toString()).toBe('');
+  });
+
   it('a query da API leva busca, pendência e as datas', () => {
     const query = toFundApiQuery(
-      { search: 'high', issue: 'com_pendencia', openId: null, tab: 'resumo' },
+      {
+        search: 'high',
+        issue: 'com_pendencia',
+        openId: null,
+        tab: 'resumo',
+        fromStructuring: null,
+      },
       { referenceDate: '2026-09-30', knownAt: null }
     );
     expect(Object.fromEntries(query)).toEqual({

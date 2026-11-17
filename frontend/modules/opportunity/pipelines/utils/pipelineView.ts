@@ -8,12 +8,11 @@ import type { Area } from '../schemas/pipeline.schemas';
  * usuário de 17/11/2026); Relações com Investidores tem só o funil de investidores.
  */
 
-export type PipelineTab = 'funil' | 'estruturacao' | 'fundos';
+export type PipelineTab = 'funil' | 'estruturacao';
 
 const FUND_TABS: { id: PipelineTab; label: string }[] = [
   { id: 'funil', label: 'Funil de fundos' },
   { id: 'estruturacao', label: 'Estruturação' },
-  { id: 'fundos', label: 'Fundos operados' },
 ];
 
 export const TABS_OF_AREA: Record<Area, { id: PipelineTab; label: string }[]> = {
@@ -87,6 +86,33 @@ export function withPipelineState(
   if (change.opportunityId !== undefined) set('oportunidade', change.opportunityId);
   if (change.structuringId !== undefined) set('estruturacao', change.structuringId);
   return next;
+}
+
+/** Tamanho de arquivo legível: KB até 1 MB, MB acima. */
+export const formatFileSize = (bytes: number) =>
+  bytes >= 1_048_576
+    ? `${(bytes / 1_048_576).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`
+    : `${Math.max(1, Math.round(bytes / 1024)).toLocaleString('pt-BR')} KB`;
+
+/**
+ * Os critérios que faltam para a etapa escolhida, descontados os que se preenchem na hora de
+ * mover (a data do comitê e quem aprovou, digitados no formulário).
+ */
+export function pendingCriteria(
+  criteria: { etapa: string; itens: { id: string; nome: string; cumprido: boolean }[] }[],
+  stage: string,
+  typed: { committeeDate: string; approvedBy: string }
+) {
+  const items = criteria.find((c) => c.etapa === stage)?.itens ?? [];
+  return items.map((i) => ({
+    ...i,
+    cumprido:
+      i.id === 'comite'
+        ? Boolean(typed.committeeDate)
+        : i.id === 'aprovador'
+          ? Boolean(typed.approvedBy.trim())
+          : i.cumprido,
+  }));
 }
 
 /** Número digitado em pt-BR ("1.500.000,50"); vazio é `null`; texto inválido também. */

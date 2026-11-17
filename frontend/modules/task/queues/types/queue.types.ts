@@ -23,6 +23,7 @@ export const ORIGIN_LABELS: Record<string, string> = {
   reconciliacao: 'Reconciliação',
   agenda: 'Agenda',
   solicitacao: 'Solicitação',
+  estruturacao: 'Estruturação de fundo',
 };
 
 export const EVENT_LABELS: Record<string, string> = {

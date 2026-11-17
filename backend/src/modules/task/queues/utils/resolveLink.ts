@@ -24,3 +24,14 @@ export function pendencyLink(item: {
   });
   return `${base}?${query.toString()}`;
 }
+
+/**
+ * A atividade da estruturação abre o fundo em estruturação na página da área que o toca
+ * (`details.rota`, gravada por quem abriu o item). Sem a rota, não há para onde levar.
+ */
+export function structuringLink(details: unknown, structuringId: string): string | null {
+  const route = (details as { rota?: unknown } | null)?.rota;
+  if (typeof route !== 'string' || !route.startsWith('/oportunidades/')) return null;
+  const query = new URLSearchParams({ aba: 'estruturacao', estruturacao: structuringId });
+  return `${route}?${query.toString()}`;
+}

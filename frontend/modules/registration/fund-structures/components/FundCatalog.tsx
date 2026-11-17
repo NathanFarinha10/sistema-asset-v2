@@ -14,8 +14,9 @@ import { parseUrlContext, toSearchParams } from '@/shared/lib/urlContext';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatCnpj, formatNumber } from '@/shared/utils/format';
 
-import { listFunds } from '../services/fund.service';
+import { getFundDraft, listFunds } from '../services/fund.service';
 import { FUND_ISSUE_LABELS, type FundIssueFilter } from '../types/fund.types';
+import { draftToFundForm } from '../utils/fundForm';
 import {
   parseFundListState,
   toFundApiQuery,
@@ -28,6 +29,7 @@ import { FundFormModal } from './FundFormModal';
 
 /** A chave leva a versão (`query#n`): escrever muda a versão e recarrega. */
 const loadList = (key: string) => listFunds(new URLSearchParams(key.split('#')[0]));
+const loadDraft = (structuringId: string) => getFundDraft(structuringId);
 
 const FILTERS: { id: FundIssueFilter; label: string }[] = [
   { id: 'todos', label: 'Todos' },
@@ -60,6 +62,7 @@ export function FundCatalog({ canEdit }: FundCatalogProps) {
   const [creating, setCreating] = useState(false);
   const apiQuery = toFundApiQuery(state, context).toString();
   const remote = useRemote([apiQuery, version].join('#'), loadList);
+  const draft = useRemote(canEdit ? state.fromStructuring : null, loadDraft);
 
   const go = (change: Partial<FundListState>) => {
     const query = withFundListState(new URLSearchParams(params.toString()), change).toString();
@@ -166,6 +169,9 @@ export function FundCatalog({ canEdit }: FundCatalogProps) {
         onClose={() => go({ openId: null })}
         onChanged={() => setVersion((v) => v + 1)}
       />
+      {draft?.status === 'error' ? (
+        <ErrorState code={draft.code}>{draft.message}</ErrorState>
+      ) : null}
       {creating ? (
         <FundFormModal
           onClose={() => setCreating(false)}
@@ -173,6 +179,18 @@ export function FundCatalog({ canEdit }: FundCatalogProps) {
             setCreating(false);
             setVersion((v) => v + 1);
             go({ openId: id, issue: 'todos' });
+          }}
+        />
+      ) : null}
+      {draft?.status === 'ready' ? (
+        <FundFormModal
+          key={draft.data.estruturacao_id}
+          initial={draftToFundForm(draft.data)}
+          structuringId={draft.data.estruturacao_id}
+          onClose={() => go({ fromStructuring: null })}
+          onSaved={(id) => {
+            setVersion((v) => v + 1);
+            go({ fromStructuring: null, openId: id, issue: 'todos' });
           }}
         />
       ) : null}

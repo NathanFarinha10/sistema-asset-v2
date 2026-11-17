@@ -1,9 +1,11 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
-import { Field, Select, TextInput } from '@/shared/components/ui/Field';
+import { PanelSection } from '@/shared/components/ui/FactList';
+import { DateInput, Field, Select, TextInput } from '@/shared/components/ui/Field';
 import { Modal } from '@/shared/components/ui/Modal';
 import { Pill } from '@/shared/components/ui/Pill';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
@@ -20,6 +22,8 @@ import {
   updateStructuring,
 } from '../services/pipeline.service';
 import { parseAmount } from '../utils/pipelineView';
+
+import { DocumentsSection, ParticipantsSection } from './PipelineRecords';
 
 const loadList = (key: string) => listStructuring(key.split('#')[0] as Area);
 const loadDetail = (key: string) => getStructuring(key.split('#')[0]);
@@ -47,16 +51,95 @@ function ProgressBar({ pct }: { pct: number }) {
  * O checklist: uma linha com as fases (feitas/total) e, embaixo, só a fase escolhida, agrupada por
  * etapa. Abre na fase atual; nada fica recolhido (pedido do usuário de 17/11/2026).
  */
+type Activity = StructuringDetail['atividades'][number];
+
+/** Responsável e prazo da atividade: com os dois, ela vira tarefa em Atividades. */
+function AssignModal({
+  activity,
+  users,
+  onClose,
+  onSaved,
+}: {
+  activity: Activity;
+  users: PipelineOptions['usuarios'];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [ownerId, setOwnerId] = useState(activity.responsavel?.id ?? '');
+  const [due, setDue] = useState(activity.prazo ?? '');
+  const [state, setState] = useState<{ busy: boolean; error: string | null }>({
+    busy: false,
+    error: null,
+  });
+  const save = async () => {
+    setState({ busy: true, error: null });
+    try {
+      await updateActivity(activity.id, { responsavel_id: ownerId || null, prazo: due || null });
+      onSaved();
+    } catch (e) {
+      setState({ busy: false, error: e instanceof Error ? e.message : 'Não foi salvo.' });
+    }
+  };
+  return (
+    <Modal
+      title="Responsável e prazo"
+      subtitle={activity.titulo}
+      open
+      onClose={onClose}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose} disabled={state.busy}>
+            Cancelar
+          </Button>
+          <Button variant="primary" onClick={() => void save()} disabled={state.busy}>
+            {state.busy ? 'Salvando…' : 'Salvar'}
+          </Button>
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <p className="text-body-md text-ink-secondary">
+          Com responsável e prazo, a atividade aparece em Atividades › Minhas Tarefas de quem a
+          recebe. Concluir aqui conclui lá.
+        </p>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field label="Responsável">
+            <Select value={ownerId} onChange={(event) => setOwnerId(event.target.value)}>
+              <option value="">Ninguém</option>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.nome}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Prazo">
+            <DateInput value={due} onChange={(event) => setDue(event.target.value)} />
+          </Field>
+        </div>
+        {state.error ? (
+          <p role="alert" className="text-body-md text-destructive">
+            {state.error}
+          </p>
+        ) : null}
+      </div>
+    </Modal>
+  );
+}
+
 function Checklist({
   detail,
+  users,
   canEdit,
   onChanged,
 }: {
   detail: StructuringDetail;
+  users: PipelineOptions['usuarios'];
   canEdit: boolean;
   onChanged: () => void;
 }) {
   const [error, setError] = useState<string | null>(null);
+  const [assigning, setAssigning] = useState<Activity | null>(null);
   const phases = [...new Map(detail.atividades.map((a) => [a.fase_ordem, a.fase])).entries()];
   const current =
     phases.find(([, phase]) => phase === detail.progresso.fase_atual)?.[0] ?? phases[0]?.[0];
@@ -122,32 +205,57 @@ function Checklist({
                     {acts
                       .filter((a) => a.etapa_ordem === stageOrder)
                       .map((a) => (
-                        <label key={a.id} className="flex items-start gap-2 text-body-md text-ink">
-                          <input
-                            type="checkbox"
-                            className="mt-1"
-                            checked={a.situacao === 'concluida'}
-                            disabled={!editable}
-                            onChange={(event) => void toggle(a.id, event.target.checked)}
-                          />
-                          <span className="flex flex-col">
-                            <span
-                              className={
-                                a.situacao === 'concluida' ? 'text-ink-mute line-through' : ''
-                              }
-                            >
-                              {a.titulo}
-                            </span>
-                            {a.concluida_em ? (
-                              <span className="text-caption text-ink-mute">
-                                {a.concluida_por ?? 'sistema'} ·{' '}
-                                <span className="tnum">
-                                  {formatDate(a.concluida_em.slice(0, 10))}
-                                </span>
+                        <div key={a.id} className="flex items-start justify-between gap-2">
+                          <label className="flex items-start gap-2 text-body-md text-ink">
+                            <input
+                              type="checkbox"
+                              className="mt-1"
+                              checked={a.situacao === 'concluida'}
+                              disabled={!editable}
+                              onChange={(event) => void toggle(a.id, event.target.checked)}
+                            />
+                            <span className="flex flex-col">
+                              <span
+                                className={
+                                  a.situacao === 'concluida' ? 'text-ink-mute line-through' : ''
+                                }
+                              >
+                                {a.titulo}
                               </span>
-                            ) : null}
-                          </span>
-                        </label>
+                              {a.concluida_em ? (
+                                <span className="text-caption text-ink-mute">
+                                  {a.concluida_por ?? 'sistema'} ·{' '}
+                                  <span className="tnum">
+                                    {formatDate(a.concluida_em.slice(0, 10))}
+                                  </span>
+                                </span>
+                              ) : a.responsavel || a.prazo ? (
+                                <span
+                                  className={`text-caption ${a.atrasada ? 'text-overdue' : 'text-ink-mute'}`}
+                                >
+                                  {a.responsavel?.nome ?? 'Sem responsável'}
+                                  {a.prazo ? (
+                                    <>
+                                      {' · até '}
+                                      <span className="tnum">{formatDate(a.prazo)}</span>
+                                    </>
+                                  ) : null}
+                                  {a.atrasada ? ' · atrasada' : ''}
+                                </span>
+                              ) : null}
+                            </span>
+                          </label>
+                          {editable && a.situacao !== 'concluida' ? (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              aria-label={`Responsável e prazo de ${a.titulo}`}
+                              onClick={() => setAssigning(a)}
+                            >
+                              {a.responsavel || a.prazo ? 'Trocar' : 'Atribuir'}
+                            </Button>
+                          ) : null}
+                        </div>
                       ))}
                   </fieldset>
                 ))}
@@ -155,6 +263,18 @@ function Checklist({
             </section>
           );
         })}
+      {assigning ? (
+        <AssignModal
+          key={assigning.id}
+          activity={assigning}
+          users={users}
+          onClose={() => setAssigning(null)}
+          onSaved={() => {
+            setAssigning(null);
+            onChanged();
+          }}
+        />
+      ) : null}
     </div>
   );
 }
@@ -235,27 +355,69 @@ function StructuringPanel({
               {d.progresso.fase_atual ?? '—'}
             </span>
           </div>
+          {d.oportunidade ? (
+            <p className="text-caption text-ink-mute">
+              Veio da oportunidade “{d.oportunidade.titulo}”: os documentos e participantes dela
+              aparecem aqui.
+            </p>
+          ) : null}
           {canEdit ? (
-            <Field label="Fundo no Cadastro" hint="Ligue quando o fundo existir (CNPJ obtido).">
-              <Select
-                value={d.fundo_cadastro?.id ?? ''}
-                onChange={(event) => void patch({ fundo_id: event.target.value || null })}
-              >
-                <option value="">Ainda não existe</option>
-                {options.fundos.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.nome}
-                  </option>
-                ))}
-              </Select>
-            </Field>
+            <div className="flex flex-col gap-2">
+              <Field label="Fundo no Cadastro" hint="Ligue quando o fundo existir (CNPJ obtido).">
+                <Select
+                  value={d.fundo_cadastro?.id ?? ''}
+                  onChange={(event) => void patch({ fundo_id: event.target.value || null })}
+                >
+                  <option value="">Ainda não existe</option>
+                  {options.fundos.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.nome}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              {d.fundo_cadastro ? null : (
+                <p className="text-body-md text-ink-secondary">
+                  Com o CNPJ em mãos,{' '}
+                  <Link
+                    href={`/cadastro/fundos?novo_da_estruturacao=${d.id}`}
+                    className="text-primary underline-offset-2 hover:underline"
+                  >
+                    cadastre o fundo
+                  </Link>
+                  : o Novo fundo abre preenchido com o nome, a taxa de gestão e os prestadores, e
+                  volta ligado a esta estruturação.
+                </p>
+              )}
+            </div>
           ) : null}
           {error ? (
             <p role="alert" className="text-body-md text-destructive">
               {error}
             </p>
           ) : null}
-          <Checklist detail={d} canEdit={canEdit} onChanged={changed} />
+          <PanelSection title="Checklist">
+            <Checklist detail={d} users={options.usuarios} canEdit={canEdit} onChanged={changed} />
+          </PanelSection>
+          <PanelSection title="Participantes">
+            <ParticipantsSection
+              owner={{ kind: 'estruturacao', id: d.id }}
+              participants={d.participantes}
+              roles={options.papeis}
+              canEdit={canEdit && d.situacao === 'em_andamento'}
+              onChanged={changed}
+            />
+          </PanelSection>
+          <PanelSection title="Documentos">
+            <DocumentsSection
+              owner={{ kind: 'estruturacao', id: d.id }}
+              documents={d.documentos}
+              types={options.tipos_documento}
+              canEdit={canEdit}
+              onChanged={changed}
+              defaultType="regulamento"
+            />
+          </PanelSection>
         </div>
       ) : null}
     </SidePanel>
@@ -421,6 +583,13 @@ export function StructuringTab({
                 <span className="tnum text-caption text-ink-mute">
                   {f.progresso.pct}% · {f.progresso.fase_atual ?? '—'}
                 </span>
+                {f.atrasadas > 0 ? (
+                  <span className="tnum text-caption text-overdue">
+                    {f.atrasadas === 1
+                      ? '1 atividade atrasada'
+                      : `${f.atrasadas} atividades atrasadas`}
+                  </span>
+                ) : null}
                 <span className="tnum text-caption text-ink-mute">
                   {f.montante_alvo !== null ? `Alvo ${formatMillions(f.montante_alvo)} · ` : ''}
                   {f.responsavel ?? 'sem responsável'}

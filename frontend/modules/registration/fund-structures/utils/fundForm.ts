@@ -1,4 +1,4 @@
-import type { FundDetail, FundForm, FundFormData } from '../schemas/fund.schemas';
+import type { FundDetail, FundDraft, FundForm, FundFormData } from '../schemas/fund.schemas';
 import type { FundPayload, ProviderPayload } from '../services/fund.service';
 import { PROVIDERS } from '../types/fund.types';
 
@@ -36,6 +36,26 @@ export function toFundForm(fund?: FundDetail): FundForm {
     resgate_cotizacao: text(fund?.prazos.resgate_cotizacao ?? null),
     resgate_liquidacao: text(fund?.prazos.resgate_liquidacao ?? null),
     contagem: fund?.prazos.contagem ?? '',
+  };
+}
+
+/**
+ * O formulário do Novo fundo a partir do rascunho de um fundo em estruturação: nome, taxa de
+ * gestão e prestadores; o resto (e o CNPJ) fica em branco para quem cadastra.
+ */
+export function draftToFundForm(draft: FundDraft): FundForm {
+  const empty = toFundForm();
+  const provider = (p: FundDraft['prestadores']['administrador']) =>
+    p ? { cnpj: p.cnpj ?? '', nome: p.nome ?? '' } : { cnpj: '', nome: '' };
+  return {
+    ...empty,
+    nome: draft.nome,
+    taxa_gestao: text(draft.taxa_gestao),
+    administrador: provider(draft.prestadores.administrador),
+    custodiante: provider(draft.prestadores.custodiante),
+    auditor: provider(draft.prestadores.auditor),
+    escriturador: provider(draft.prestadores.escriturador),
+    distribuidor: provider(draft.prestadores.distribuidor),
   };
 }
 

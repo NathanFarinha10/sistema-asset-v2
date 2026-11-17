@@ -1,5 +1,7 @@
 import type { RequestHandler } from 'express';
 
+import { domainEvents } from '@shared/events/domainEvents';
+
 import type {
   ClassKindBody,
   CreateClassBody,
@@ -68,6 +70,12 @@ export const createFund: RequestHandler = async (req, res, next) => {
       },
       actor(req),
     );
+    if (body.estruturacao_id) {
+      await domainEvents.emit('cadastro.fundo_criado_da_estruturacao', {
+        fundId: id,
+        structuringId: body.estruturacao_id,
+      });
+    }
     res.status(201).json({ id });
   } catch (error) {
     next(error);

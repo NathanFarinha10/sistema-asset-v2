@@ -21,6 +21,8 @@ export interface FundListState {
   issue: FundIssueFilter;
   openId: string | null;
   tab: FundRecordTab;
+  /** ?novo_da_estruturacao=: abre o Novo fundo preenchido com um fundo em estruturação. */
+  fromStructuring: string | null;
 }
 
 const issueSchema = z.enum([
@@ -38,11 +40,13 @@ export function parseFundListState(params: Pick<URLSearchParams, 'get'>): FundLi
   const issue = issueSchema.safeParse(params.get('pendencia'));
   const openId = uuidSchema.safeParse(params.get('fundo'));
   const tab = tabSchema.safeParse(params.get('ficha'));
+  const fromStructuring = uuidSchema.safeParse(params.get('novo_da_estruturacao'));
   return {
     search: (params.get('busca') ?? '').trim().slice(0, 120),
     issue: issue.success ? issue.data : 'todos',
     openId: openId.success ? openId.data : null,
     tab: tab.success ? tab.data : 'resumo',
+    fromStructuring: fromStructuring.success ? fromStructuring.data : null,
   };
 }
 
@@ -62,6 +66,7 @@ export function withFundListState(
     next.delete('ficha');
   }
   if (change.tab !== undefined) set('ficha', change.tab === 'resumo' ? null : change.tab);
+  if (change.fromStructuring !== undefined) set('novo_da_estruturacao', change.fromStructuring);
   return next;
 }
 

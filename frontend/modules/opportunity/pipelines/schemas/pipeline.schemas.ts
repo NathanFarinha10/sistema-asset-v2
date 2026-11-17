@@ -10,7 +10,12 @@ export type Stage = string;
 
 const ref = z.object({ id: z.string(), nome: z.string().nullable() });
 
+const named = z.object({ id: z.string(), nome: z.string() });
+
 export const optionsSchema = z.object({
+  tipos_documento: z.array(named),
+  papeis: z.array(named),
+  pareceres: z.array(named),
   funis: z.array(
     z.object({
       area: z.enum(AREAS),
@@ -73,6 +78,53 @@ export const opportunityListSchema = z.object({
 });
 export type OpportunityList = z.infer<typeof opportunityListSchema>;
 
+const documentSchema = z.object({
+  id: z.string(),
+  origem: z.enum(['oportunidade', 'estruturacao']),
+  tipo: z.string(),
+  tipo_nome: z.string(),
+  titulo: z.string(),
+  arquivo: z.string(),
+  tamanho: z.number(),
+  enviado_por: z.string().nullable(),
+  enviado_em: z.string(),
+  retirado_em: z.string().nullable(),
+  retirado_por: z.string().nullable(),
+  motivo_retirada: z.string().nullable(),
+});
+export type PipelineDocument = z.infer<typeof documentSchema>;
+
+const participantSchema = z.object({
+  id: z.string(),
+  origem: z.enum(['oportunidade', 'estruturacao']),
+  papel: z.string(),
+  papel_nome: z.string(),
+  pessoa: z.object({
+    id: z.string(),
+    nome: z.string().nullable(),
+    documento: z.string().nullable(),
+  }),
+  observacoes: z.string().nullable(),
+  incluido_em: z.string(),
+});
+export type Participant = z.infer<typeof participantSchema>;
+
+const viabilitySchema = z.object({
+  id: z.string(),
+  valor_alvo: z.number().nullable(),
+  retorno_esperado: z.number().nullable(),
+  base_retorno: z.string().nullable(),
+  taxa_gestao: z.number().nullable(),
+  prazo_meses: z.number().nullable(),
+  parecer: z.string(),
+  parecer_nome: z.string(),
+  justificativa: z.string(),
+  estudo_id: z.string().nullable(),
+  registrada_por: z.string().nullable(),
+  registrada_em: z.string(),
+});
+export type Viability = z.infer<typeof viabilitySchema>;
+
 export const opportunityDetailSchema = z.object({
   oportunidade: z.object({
     id: z.string(),
@@ -92,6 +144,18 @@ export const opportunityDetailSchema = z.object({
     criada_em: z.string(),
     fechada_em: z.string().nullable(),
     estruturacoes: z.array(z.object({ id: z.string(), nome: z.string(), situacao: z.string() })),
+    viabilidades: z.array(viabilitySchema),
+    documentos: z.array(documentSchema),
+    participantes: z.array(participantSchema),
+    criterios: z.array(
+      z.object({
+        etapa: z.string(),
+        itens: z.array(z.object({ id: z.string(), nome: z.string(), cumprido: z.boolean() })),
+      })
+    ),
+    aprovacao: z
+      .object({ data_comite: z.string().nullable(), aprovado_por: z.string().nullable() })
+      .nullable(),
     historico: z.array(
       z.object({
         de: z.string().nullable(),
@@ -125,6 +189,7 @@ export const structuringListSchema = z.object({
       responsavel: z.string().nullable(),
       fundo_cadastro: ref.nullable(),
       progresso: progress,
+      atrasadas: z.number(),
       criado_em: z.string(),
     })
   ),
@@ -141,6 +206,10 @@ export const structuringDetailSchema = z.object({
     montante_alvo: z.number().nullable(),
     responsavel: ref.nullable(),
     oportunidade_id: z.string().nullable(),
+    oportunidade: z.object({ id: z.string(), titulo: z.string() }).nullable(),
+    documentos: z.array(documentSchema),
+    participantes: z.array(participantSchema),
+    hoje: z.string(),
     fundo_cadastro: ref.nullable(),
     progresso: progress,
     atividades: z.array(
@@ -155,6 +224,7 @@ export const structuringDetailSchema = z.object({
         situacao: z.enum(['pendente', 'concluida']),
         responsavel: ref.nullable(),
         prazo: z.string().nullable(),
+        atrasada: z.boolean(),
         concluida_em: z.string().nullable(),
         concluida_por: z.string().nullable(),
       })
@@ -163,29 +233,19 @@ export const structuringDetailSchema = z.object({
 });
 export type StructuringDetail = z.infer<typeof structuringDetailSchema>['estruturacao'];
 
-export const operationalSchema = z.object({
-  pl_total: z.number(),
-  sem_carteira: z.number(),
-  fundos: z.array(
+export const readingSchema = z.object({
+  etapas: z.array(
     z.object({
       id: z.string(),
-      fundo_id: z.string(),
-      fundo: z.string().nullable(),
-      pl: z.number().nullable(),
-      data_carteira: z.string().nullable(),
-      observacoes: z.string().nullable(),
-      marcado_por: z.string().nullable(),
-      marcado_em: z.string(),
-      meta: z
-        .object({
-          id: z.string(),
-          valor: z.number(),
-          prazo: z.string().nullable(),
-          cobertura: z.number().nullable(),
-          falta: z.number().nullable(),
-        })
-        .nullable(),
+      nome: z.string(),
+      passagens: z.number(),
+      dias_medios: z.number().nullable(),
+      agora: z.number(),
     })
   ),
+  sucesso: z.number(),
+  perda: z.number(),
+  taxa_sucesso: z.number().nullable(),
+  motivos_perda: z.array(z.object({ motivo: z.string(), quantidade: z.number() })),
 });
-export type OperationalList = z.infer<typeof operationalSchema>;
+export type FunnelReading = z.infer<typeof readingSchema>;
