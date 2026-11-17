@@ -26,6 +26,13 @@ export interface NavPage {
   entity?: string;
   /** Página de mesa: só aparece na faixa com essa mesa escolhida (ou com todas). */
   desk?: string;
+  /**
+   * Visão de outra página (o id da mãe): não aparece na faixa; a mãe acende por ela e o topo
+   * do conteúdo mostra a troca de visão.
+   */
+  parent?: string;
+  /** O nome da página na faixa, quando ela reúne visões ("Eventos e Preços"). */
+  bandLabel?: string;
   detailRoute?: string;
   tools?: NavTool[];
 }

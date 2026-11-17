@@ -3,7 +3,7 @@
 import type { NavigationData } from './navigation.types';
 
 export const NAVIGATION_DATA: NavigationData = {
-  version: '2026-11-03',
+  version: '2026-11-17',
   tabs: [
     {
       id: 'panorama',
@@ -286,7 +286,7 @@ export const NAVIGATION_DATA: NavigationData = {
       icon: 'Cog',
       description: 'Fundos, ativos e o trabalho das mesas.',
       domain: 'investment',
-      entryRoute: '/operacao/ativos',
+      entryRoute: '/operacao/fundos',
       hasDeskSelector: true,
       hasReferenceDate: true,
       groups: [
@@ -294,20 +294,21 @@ export const NAVIGATION_DATA: NavigationData = {
           label: 'Carteiras',
           pages: [
             {
-              id: 'gestoras',
-              label: 'Gestoras',
-              route: '/operacao/gestoras',
-              question: 'Quanto cada gestora da casa administra?',
-              actions: [],
-              entity: 'gestora',
-            },
-            {
               id: 'fundos',
               label: 'Fundos',
               route: '/operacao/fundos',
               question: 'Como está cada fundo hoje (PL, cota, retorno, estado do dia)?',
               actions: [],
               entity: 'fundo',
+            },
+            {
+              id: 'gestoras',
+              label: 'Gestoras',
+              route: '/operacao/gestoras',
+              question: 'Quanto cada gestora da casa administra?',
+              actions: [],
+              entity: 'gestora',
+              parent: 'fundos',
             },
             {
               id: 'ativos',
@@ -318,20 +319,22 @@ export const NAVIGATION_DATA: NavigationData = {
               entity: 'ativo',
             },
             {
-              id: 'lastros',
-              label: 'Lastros',
-              route: '/operacao/lastros',
-              question: 'O que está por trás dos ativos (CCI, CCB, imóvel, unidade)?',
-              actions: [],
-              entity: 'lastro',
-            },
-            {
               id: 'emissores-carteira',
               label: 'Emissores',
               route: '/operacao/emissores',
               question: 'Quanto devemos a cada emissor e grupo, somando todos os fundos?',
               actions: [],
               entity: 'emissor',
+              parent: 'ativos',
+            },
+            {
+              id: 'lastros',
+              label: 'Lastros',
+              route: '/operacao/lastros',
+              question: 'O que está por trás dos ativos (CCI, CCB, imóvel, unidade)?',
+              actions: [],
+              entity: 'lastro',
+              parent: 'ativos',
             },
             {
               id: 'portfolios',
@@ -355,12 +358,22 @@ export const NAVIGATION_DATA: NavigationData = {
           label: 'Mesas',
           pages: [
             {
+              id: 'mesas',
+              label: 'Visão das Mesas',
+              route: '/operacao/mesas',
+              question: 'Como está cada mesa?',
+              content:
+                'As cinco mesas lado a lado; com uma mesa escolhida no seletor, abre direto a página dela',
+              actions: [],
+            },
+            {
               id: 'mesa-credito',
               label: 'Crédito Privado',
               route: '/operacao/mesas/credito',
               question: 'Como está a carteira de crédito?',
               actions: [],
               desk: 'credito',
+              parent: 'mesas',
               tools: [
                 {
                   label: 'Rating e PDD',
@@ -387,6 +400,7 @@ export const NAVIGATION_DATA: NavigationData = {
               question: 'Como estão os imóveis e as incorporações?',
               actions: [],
               desk: 'real-estate',
+              parent: 'mesas',
               tools: [
                 {
                   label: 'Empreendimentos',
@@ -413,6 +427,7 @@ export const NAVIGATION_DATA: NavigationData = {
               question: 'Como estão os títulos e o caixa?',
               actions: [],
               desk: 'renda-fixa',
+              parent: 'mesas',
               tools: [
                 {
                   label: 'Curvas e Marcação',
@@ -435,6 +450,7 @@ export const NAVIGATION_DATA: NavigationData = {
               question: 'Como estão ações, FIIs e fundos investidos?',
               actions: [],
               desk: 'renda-variavel',
+              parent: 'mesas',
               tools: [
                 {
                   label: 'Fundos Investidos',
@@ -457,6 +473,7 @@ export const NAVIGATION_DATA: NavigationData = {
               question: 'Qual a exposição em derivativos?',
               actions: [],
               desk: 'derivativos',
+              parent: 'mesas',
               tools: [
                 {
                   label: 'Gregas e Sensibilidades',
@@ -478,14 +495,6 @@ export const NAVIGATION_DATA: NavigationData = {
           label: 'Trading',
           pages: [
             {
-              id: 'ideias',
-              label: 'Ideias',
-              route: '/operacao/trading/ideias',
-              question: 'O que a mesa quer fazer?',
-              content: 'Teses ainda sem operação, com instrumento, fundo-alvo e dono',
-              actions: ['Nova ideia', 'Abrir operação'],
-            },
-            {
               id: 'esteira',
               label: 'Esteira',
               route: '/operacao/trading/esteira',
@@ -496,12 +505,13 @@ export const NAVIGATION_DATA: NavigationData = {
               detailRoute: '/operacao/trading/operacoes/:id',
             },
             {
-              id: 'boletas',
-              label: 'Boletas e Rateio',
-              route: '/operacao/trading/boletas',
-              question: 'O que foi executado hoje, e para qual fundo?',
-              content: 'Ordens-mãe, execuções, rateio entre fundos, confirmação de liquidação',
-              actions: ['Nova boleta', 'Ratear', 'Importar nota de corretagem'],
+              id: 'ideias',
+              label: 'Ideias',
+              route: '/operacao/trading/ideias',
+              question: 'O que a mesa quer fazer?',
+              content: 'Teses ainda sem operação, com instrumento, fundo-alvo e dono',
+              actions: ['Nova ideia', 'Abrir operação'],
+              parent: 'esteira',
             },
             {
               id: 'simulador',
@@ -510,6 +520,15 @@ export const NAVIGATION_DATA: NavigationData = {
               question: 'Se eu fizer isto, o fundo continua dentro das regras?',
               content: 'Carteira projetada; enquadramento, risco e liquidez antes e depois',
               actions: ['Simular', 'Salvar cenário', 'Levar à esteira'],
+              parent: 'esteira',
+            },
+            {
+              id: 'boletas',
+              label: 'Boletas e Rateio',
+              route: '/operacao/trading/boletas',
+              question: 'O que foi executado hoje, e para qual fundo?',
+              content: 'Ordens-mãe, execuções, rateio entre fundos, confirmação de liquidação',
+              actions: ['Nova boleta', 'Ratear', 'Importar nota de corretagem'],
             },
             {
               id: 'comite',
@@ -580,6 +599,7 @@ export const NAVIGATION_DATA: NavigationData = {
               content:
                 'Arquivos recebidos por fonte, execuções do parser, linhas aceitas e rejeitadas',
               actions: ['Enviar arquivo', 'Reprocessar'],
+              bandLabel: 'Ingestão e Reconciliação',
             },
             {
               id: 'reconciliacao',
@@ -588,6 +608,7 @@ export const NAVIGATION_DATA: NavigationData = {
               question: 'O nosso livro bate com o do administrador?',
               content: 'Quebras IBOR × ABOR por fundo, linha e valor; idade da quebra; causa',
               actions: ['Resolver', 'Justificar', 'Abrir chamado'],
+              parent: 'ingestao',
             },
             {
               id: 'lancamentos',
@@ -606,6 +627,7 @@ export const NAVIGATION_DATA: NavigationData = {
               content:
                 'Calendário de juros, amortizações, proventos, grupamentos e chamadas de capital, por fonte e estado',
               actions: ['Lançar evento', 'Aprovar'],
+              bandLabel: 'Eventos e Preços',
             },
             {
               id: 'precos',
@@ -614,6 +636,7 @@ export const NAVIGATION_DATA: NavigationData = {
               question: 'Todo ativo tem preço hoje, e de qual fonte?',
               content: 'Preços por hierarquia, faltantes, variações fora do padrão, preço manual',
               actions: ['Informar preço', 'Trocar fonte'],
+              parent: 'eventos',
             },
             {
               id: 'passivo',

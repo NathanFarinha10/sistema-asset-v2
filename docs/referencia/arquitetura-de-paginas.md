@@ -4,7 +4,7 @@ Nov 3, 2026 · @Nathan
 
 ## Resumo
 
-A plataforma tem **6 seções, 57 páginas de lista ou painel, 8 tipos de página de entidade e 12 fluxos guiados**. A barra lateral mostra só as seções. Cada seção abre as suas páginas numa faixa no topo da tela.
+A plataforma tem **6 seções, 58 páginas de lista ou painel, 8 tipos de página de entidade e 12 fluxos guiados**. A barra lateral mostra só as seções. Cada seção abre as suas páginas numa faixa no topo da tela.
 
 A profundidade não vem do menu, e sim da **página de entidade**: gestora, fundo, ativo e lastro usam o mesmo esqueleto de sete abas, e navegar é descer pelos números. Este documento complementa a [arquitetura-alvo](https://claude.ai/artifact/6prKGJTAwA6kYopNHGggWk) e segue o `docs/design/DESIGN.md`.
 
@@ -45,7 +45,7 @@ Toda tela tem as mesmas cinco faixas, sempre no mesmo lugar:
 └──────────────────┴────────────────────────────────────────────────────────────────────┘
 ```
 
-A faixa da seção é o que mantém a barra lateral curta. Clicar em "Operação" leva à página de entrada da seção, e é a faixa que mostra os cinco grupos e as páginas de cada um. A mesa e a data ficam na faixa, e não no cabeçalho, porque valem para a seção inteira.
+A faixa da seção é o que mantém a barra lateral curta. Clicar em "Operação" leva à página de entrada da seção, e é a faixa que mostra os cinco grupos e as páginas de cada um. Seção com grupos nomeados tem a faixa em **dois níveis**: os grupos em cima e, embaixo, só as páginas do grupo ativo; seção sem grupos tem uma linha só. A mesa e a data ficam na faixa, e não no cabeçalho, porque valem para a seção inteira.
 
 ## Mapa do site
 
@@ -57,12 +57,12 @@ flowchart LR
   A[Atividades · 6] --- A1[Minhas Tarefas · Filas por Área · Pendências de Dados · Aprovações · Agenda · Solicitações]
   C[Cadastro · 4] --- C1[Instrumentos · Emissores e Grupos · Pessoas · Fundos e Classes]
   O[Oportunidades · 4] --- O1[Investment Solutions · Fundos Discricionários · Novos Ativos · Relações com Investidores]
-  P[Operação · 28] --- P1[Carteiras 7 · Mesas 5 · Trading 5 · Controle 4 · Backoffice 7]
+  P[Operação · 17 na faixa] --- P1[Carteiras 4 · Mesas 1 · Trading 3 · Controle 4 · Backoffice 5]
   P1 --> E[Entidades, sete abas cada: Gestora · Fundo · Classe · Ativo · Lastro · Emissor · Portfólio · Cotista]
   G[Gestão · 7] --- G1[Usuários e Acessos · Metodologias · Catálogo de Métricas · Relatórios · Auditoria · Configurações · Organização]
 ```
 
-Operação concentra metade das páginas porque é onde a gestora trabalha. Ainda assim, o que a pessoa vê na faixa é menos que isso: com uma mesa escolhida, o grupo Mesas mostra só ela, e a faixa de Operação fica com 24 páginas.
+Operação concentra metade das páginas porque é onde a gestora trabalha. Desde 17/11/2026, a faixa mostra só 17 delas, nunca mais de cinco por grupo. As outras 12 são **visões** de uma página da faixa (`dentroDe` no `navegacao.json`): não aparecem na faixa, acendem a página-mãe e são trocadas por pílulas no topo do conteúdo (Fundos · Gestoras; Ativos · Emissores · Lastros; Esteira · Ideias · Simulador; Ingestão · Reconciliação; Eventos · Preços). As cinco mesas são visões de Visão das Mesas, trocadas pelo seletor de mesa.
 
 ## Página de entidade
 
@@ -200,11 +200,13 @@ Em uso desde 16/11/2026 (pacote oportunidades):
 
 ## Operação
 
-A maior seção: 28 páginas em cinco grupos, mais as páginas de entidade. A faixa da seção tem o **seletor de mesa** e a **data de referência**, e as duas escolhas valem em todas as páginas do grupo. Abre na **mesa da pessoa** (lista de ativos da mesa); quem não tem mesa abre em Fundos.
+A maior seção: 29 páginas em cinco grupos, 17 delas na faixa e as demais como visões, mais as páginas de entidade. A faixa da seção tem o **seletor de mesa** e a **data de referência**, e as duas escolhas valem em todas as páginas do grupo. Abre em **Fundos**.
+
+A faixa é de dois níveis (reorganização de 17/11/2026): Carteiras · Mesas · Trading · Controle · Backoffice em cima e as páginas do grupo ativo embaixo. Página que é visão de outra não ocupa lugar na faixa; a troca de visão fica no topo do conteúdo.
 
 ### Carteiras
 
-As listas que levam às páginas de entidade. Todas são listas-grade com agrupamento, totais e colunas escolhidas, e todas obedecem à mesa e à data.
+As listas que levam às páginas de entidade. Todas são listas-grade com agrupamento, totais e colunas escolhidas, e todas obedecem à mesa e à data. Na faixa ficam Fundos, Ativos, Portfólios e Cotistas; Gestoras é visão de Fundos, e Emissores e Lastros são visões de Ativos. As páginas de entidade das sete continuam iguais.
 
 | Página     | Rota da lista          | Rota da entidade                                                                     | Pergunta da lista                                               |
 | ---------- | ---------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
@@ -218,7 +220,7 @@ As listas que levam às páginas de entidade. Todas são listas-grade com agrupa
 
 ### Mesas
 
-Cada mesa é um espaço de trabalho em `/operacao/mesas/:mesa`. Todas têm as mesmas três abas: Panorama, Carteira (ativos e lastros da mesa) e Risco (limites da mesa). Além delas, cada mesa tem as suas **ferramentas**, como sub-páginas. A faixa só mostra a mesa escolhida no seletor; com "Todas as mesas", mostra todas.
+Cada mesa é um espaço de trabalho em `/operacao/mesas/:mesa`. Todas têm as mesmas três abas: Panorama, Carteira (ativos e lastros da mesa) e Risco (limites da mesa). Além delas, cada mesa tem as suas **ferramentas**, como sub-páginas. Na faixa, o grupo Mesas tem uma página só, **Visão das Mesas** (`/operacao/mesas`): com "Todas as mesas" no seletor, mostra as cinco lado a lado; com uma mesa escolhida, abre direto a página dela. Na página de uma mesa, trocar a mesa no seletor troca de página.
 
 Pelo ADR 0012, a mesa passa a ser **dado**, cadastrado em Gestão › Organização. Ela tem nome livre e uma **especialidade**, e é a especialidade que traz as ferramentas da tabela abaixo. As cinco mesas da tabela são os primeiros registros. Entram mais duas especialidades: private equity e participações, e multiestratégia e alocação.
 
@@ -231,6 +233,8 @@ Pelo ADR 0012, a mesa passa a ser **dado**, cadastrado em Gestão › Organizaç
 | Derivativos             | Gregas e sensibilidades; Margem e ajustes; Vencimentos e rolagem                                                                                                                | `/operacao/mesas/derivativos/gregas`, `/margem`, `/rolagem`                         |
 
 ### Trading
+
+Na faixa ficam Esteira, Boletas e Rateio e Comitê. Ideias e Simulador são visões da Esteira: a ideia é o que vem antes da operação, e o simulador testa a operação antes de ela entrar.
 
 | Página           | Rota                          | Pergunta                                              | Conteúdo principal                                                                                                                                                                        | Ações                                            |
 | ---------------- | ----------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
@@ -252,6 +256,8 @@ Visões transversais, de todos os fundos ao mesmo tempo. A visão de um fundo s�
 | Performance   | `/operacao/controle/performance`   | Quem rendeu quanto contra o benchmark? | Ranking de fundos por janela; atribuição por mesa e por classe de ativo                              |
 
 ### Backoffice
+
+Na faixa ficam Fechamento do Dia, Ingestão e Reconciliação, Livro de Transações, Eventos e Preços e Passivo. Reconciliação é visão de Ingestão, e Preços é visão de Eventos: são os insumos que o Fechamento do Dia confere.
 
 | Página              | Rota                                 | Pergunta                                         | Conteúdo principal                                                                                    | Ações                                                |
 | ------------------- | ------------------------------------ | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |

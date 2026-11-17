@@ -18,6 +18,8 @@ const page = (raw) => ({
   ...(raw.emBreve ? { comingSoon: true } : {}),
   ...(raw.entidade ? { entity: raw.entidade } : {}),
   ...(raw.mesa ? { desk: raw.mesa } : {}),
+  ...(raw.dentroDe ? { parent: raw.dentroDe } : {}),
+  ...(raw.rotuloNaFaixa ? { bandLabel: raw.rotuloNaFaixa } : {}),
   ...(raw.detalhe ? { detailRoute: raw.detalhe } : {}),
   ...(raw.ferramentas
     ? { tools: raw.ferramentas.map((tool) => ({ label: tool.label, route: tool.rota })) }

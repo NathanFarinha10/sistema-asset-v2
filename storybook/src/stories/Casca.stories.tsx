@@ -68,7 +68,7 @@ export const BarraLateral: StoryObj = {
 };
 
 export const FaixaDaSecao: StoryObj = {
-  name: 'SectionBand com mesa e data',
+  name: 'SectionBand em dois níveis, com mesa e data',
   render: () => {
     const [mesa, setMesa] = useState<string | null>('credito');
     const [date, setDate] = useState('2026-09-30');
@@ -91,16 +91,18 @@ export const FaixaDaSecao: StoryObj = {
           {
             label: 'Carteiras',
             pages: [
-              { id: 'gestoras', label: 'Gestoras', href: '#' },
               { id: 'fundos', label: 'Fundos', href: '#' },
               { id: 'ativos', label: 'Ativos', href: '#' },
+              { id: 'portfolios', label: 'Portfólios', href: '#' },
+              { id: 'cotistas', label: 'Cotistas', href: '#' },
             ],
           },
-          { label: 'Mesas', pages: [{ id: 'mesa-credito', label: 'Crédito privado', href: '#' }] },
+          { label: 'Mesas', pages: [{ id: 'mesas', label: 'Visão das Mesas', href: '#' }] },
           {
             label: 'Backoffice',
             pages: [
-              { id: 'ingestao', label: 'Ingestão', href: '#' },
+              { id: 'fechamento', label: 'Fechamento do Dia', href: '#' },
+              { id: 'ingestao', label: 'Ingestão e Reconciliação', href: '#' },
               { id: 'passivo', label: 'Passivo', href: '#', comingSoon: true },
             ],
           },
@@ -108,6 +110,26 @@ export const FaixaDaSecao: StoryObj = {
       />
     );
   },
+};
+
+export const FaixaDeUmNivel: StoryObj = {
+  name: 'SectionBand de um nível (sem grupos nomeados)',
+  render: () => (
+    <SectionBand
+      sectionLabel="Cadastro"
+      activePageId="instrumentos"
+      groups={[
+        {
+          label: null,
+          pages: [
+            { id: 'instrumentos', label: 'Instrumentos', href: '#' },
+            { id: 'emissores', label: 'Emissores', href: '#' },
+            { id: 'pessoas', label: 'Pessoas', href: '#', comingSoon: true },
+          ],
+        },
+      ]}
+    />
+  ),
 };
 
 export const Cabecalhos: StoryObj = {

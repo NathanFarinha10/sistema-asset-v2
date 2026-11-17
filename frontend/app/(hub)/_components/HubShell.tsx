@@ -25,9 +25,12 @@ import { MesaSelector } from '@/shared/components/ui/MesaSelector';
 import { ReferenceDatePicker } from '@/shared/components/ui/ReferenceDatePicker';
 import { SectionBand } from '@/shared/components/ui/SectionBand';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
+import { SubTabs } from '@/shared/components/ui/Tabs';
 import { Sidebar } from '@/shared/components/ui/Sidebar';
 import {
   bandGroups,
+  bandPageId,
+  deskPage,
   DESKS,
   DEV_PANEL,
   DEV_PANEL_PREFIX,
@@ -36,6 +39,7 @@ import {
   findPageByPath,
   findSectionByPath,
   isDevPanelPath,
+  pageViews,
   SECTIONS,
 } from '@/shared/config/navigation';
 import { parseUrlContext, todayIso, toSearchParams, withContext } from '@/shared/lib/urlContext';
@@ -128,17 +132,36 @@ export function HubShell({
     router.push(withContext(item.href, context));
   };
 
+  // Com uma mesa escolhida, "Visão das Mesas" abre direto a página dela.
+  const chosenDeskPage = deskPage(deskSpecialty);
   const groups = section
-    ? bandGroups(section, deskSpecialty).map((group) => ({
+    ? bandGroups(section).map((group) => ({
         label: group.label,
         pages: group.pages.map((page) => ({
           id: page.id,
-          label: page.label,
-          href: withContext(page.route, context),
+          label: page.bandLabel ?? page.label,
+          href: withContext(
+            page.id === 'mesas' && chosenDeskPage ? chosenDeskPage.route : page.route,
+            context
+          ),
           comingSoon: page.comingSoon,
         })),
       }))
     : [];
+
+  // As visões da página (Fundos · Gestoras; Ativos · Emissores · Lastros…), no topo do conteúdo.
+  const views = activePage ? pageViews(activePage) : [];
+
+  // Na página de uma mesa, trocar a mesa no seletor troca de página: a mesa é o endereço.
+  const changeDesk = (desk: string | null) => {
+    if (!activePage?.desk && activePage?.id !== 'mesas') {
+      replaceContext({ desk });
+      return;
+    }
+    const specialty = deskList?.find((item) => item.slug === desk)?.specialty ?? desk;
+    const target = deskPage(specialty)?.route ?? '/operacao/mesas';
+    router.push(withContext(target, { ...context, desk }));
+  };
 
   // O Painel de Desenvolvimento fica fora das seis seções: a faixa dele só aparece para quem
   // tem o papel; os demais veem só o aviso de sem permissão.
@@ -163,11 +186,7 @@ export function HubShell({
   const controls = (
     <>
       {section?.hasDeskSelector ? (
-        <MesaSelector
-          mesas={deskOptions}
-          value={context.desk}
-          onChange={(desk) => replaceContext({ desk })}
-        />
+        <MesaSelector mesas={deskOptions} value={context.desk} onChange={changeDesk} />
       ) : null}
       {section?.hasReferenceDate ? (
         <ReferenceDatePicker
@@ -270,7 +289,7 @@ export function HubShell({
           <SectionBand
             sectionLabel={section.label}
             groups={groups}
-            activePageId={activePage?.id ?? null}
+            activePageId={activePage ? bandPageId(activePage) : null}
             controls={controls}
           />
         ) : null}
@@ -286,7 +305,21 @@ export function HubShell({
         {/* `relative`: o que é absoluto dentro do conteúdo (as legendas `sr-only` das tabelas)
             se posiciona aqui, e não na página, que senão rola além da casca. */}
         <main className="relative flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-[1600px] px-4 py-6 md:px-8">{children}</div>
+          <div className="mx-auto w-full max-w-[1600px] px-4 py-6 md:px-8">
+            {views.length > 0 && activePage ? (
+              <SubTabs
+                label={`Visões de ${views[0].label}`}
+                activeId={activePage.id}
+                className="mb-4"
+                items={views.map((view) => ({
+                  id: view.id,
+                  label: view.label,
+                  href: withContext(view.route, context),
+                }))}
+              />
+            ) : null}
+            {children}
+          </div>
         </main>
       </div>
 

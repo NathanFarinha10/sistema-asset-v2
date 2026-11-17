@@ -1,6 +1,6 @@
 {
   "$comentario": "Mapa de navegação da plataforma (ADR 0009). Fonte única: a configuração tipada do frontend é gerada daqui. Rotas em português, sem acento. 'emBreve' = página prevista mas ainda sem conteúdo. 'mesa' = ferramenta que só aparece com aquela mesa escolhida.",
-  "versao": "2026-11-03",
+  "versao": "2026-11-17",
   "abas": [
     { "id": "panorama", "label": "Panorama", "pergunta": "Como está agora?" },
     { "id": "carteira", "label": "Carteira", "pergunta": "O que tem dentro?" },
@@ -101,17 +101,18 @@
       "icone": "Cog",
       "descricao": "Fundos, ativos e o trabalho das mesas.",
       "dominio": "investment",
-      "abreEm": "/operacao/ativos",
+      "abreEm": "/operacao/fundos",
       "faixa": { "seletorDeMesa": true, "dataDeReferencia": true },
+      "$comentario": "Faixa em dois níveis (17/11/2026): os grupos em cima, as páginas do grupo ativo embaixo. Página com 'dentroDe' não aparece na faixa: é uma visão da página-mãe, que acende por ela e mostra a troca de visão no topo do conteúdo. 'rotuloNaFaixa' é o nome da mãe na faixa quando ela reúne visões.",
       "grupos": [
         {
           "label": "Carteiras",
           "paginas": [
-            { "id": "gestoras", "label": "Gestoras", "rota": "/operacao/gestoras", "entidade": "gestora", "pergunta": "Quanto cada gestora da casa administra?" },
             { "id": "fundos", "label": "Fundos", "rota": "/operacao/fundos", "entidade": "fundo", "pergunta": "Como está cada fundo hoje (PL, cota, retorno, estado do dia)?" },
+            { "id": "gestoras", "label": "Gestoras", "rota": "/operacao/gestoras", "entidade": "gestora", "dentroDe": "fundos", "pergunta": "Quanto cada gestora da casa administra?" },
             { "id": "ativos", "label": "Ativos", "rota": "/operacao/ativos", "entidade": "ativo", "pergunta": "O que os fundos têm, por mesa, categoria e emissor?" },
-            { "id": "lastros", "label": "Lastros", "rota": "/operacao/lastros", "entidade": "lastro", "pergunta": "O que está por trás dos ativos (CCI, CCB, imóvel, unidade)?" },
-            { "id": "emissores-carteira", "label": "Emissores", "rota": "/operacao/emissores", "entidade": "emissor", "pergunta": "Quanto devemos a cada emissor e grupo, somando todos os fundos?" },
+            { "id": "emissores-carteira", "label": "Emissores", "rota": "/operacao/emissores", "entidade": "emissor", "dentroDe": "ativos", "pergunta": "Quanto devemos a cada emissor e grupo, somando todos os fundos?" },
+            { "id": "lastros", "label": "Lastros", "rota": "/operacao/lastros", "entidade": "lastro", "dentroDe": "ativos", "pergunta": "O que está por trás dos ativos (CCI, CCB, imóvel, unidade)?" },
             { "id": "portfolios", "label": "Portfólios", "rota": "/operacao/portfolios", "entidade": "portfolio", "pergunta": "Como vão as teses e os books?" },
             { "id": "cotistas", "label": "Cotistas", "rota": "/operacao/cotistas", "entidade": "cotista", "pergunta": "Quem investe em quê, e quanto?" }
           ]
@@ -119,29 +120,30 @@
         {
           "label": "Mesas",
           "paginas": [
-            { "id": "mesa-credito", "label": "Crédito Privado", "rota": "/operacao/mesas/credito", "mesa": "credito", "pergunta": "Como está a carteira de crédito?", "ferramentas": [
+            { "id": "mesas", "label": "Visão das Mesas", "rota": "/operacao/mesas", "pergunta": "Como está cada mesa?", "conteudo": "As cinco mesas lado a lado; com uma mesa escolhida no seletor, abre direto a página dela" },
+            { "id": "mesa-credito", "label": "Crédito Privado", "rota": "/operacao/mesas/credito", "mesa": "credito", "dentroDe": "mesas", "pergunta": "Como está a carteira de crédito?", "ferramentas": [
               { "label": "Rating e PDD", "rota": "/operacao/mesas/credito/rating" },
               { "label": "Cobrança e Execução", "rota": "/operacao/mesas/credito/cobranca" },
               { "label": "Base da Servicer", "rota": "/operacao/mesas/credito/servicer" },
               { "label": "Colaterais", "rota": "/operacao/mesas/credito/colaterais" }
             ] },
-            { "id": "mesa-real-estate", "label": "Real Estate", "rota": "/operacao/mesas/real-estate", "mesa": "real-estate", "pergunta": "Como estão os imóveis e as incorporações?", "ferramentas": [
+            { "id": "mesa-real-estate", "label": "Real Estate", "rota": "/operacao/mesas/real-estate", "mesa": "real-estate", "dentroDe": "mesas", "pergunta": "Como estão os imóveis e as incorporações?", "ferramentas": [
               { "label": "Empreendimentos", "rota": "/operacao/mesas/real-estate/empreendimentos" },
               { "label": "Books", "rota": "/operacao/mesas/real-estate/books" },
               { "label": "Estoque e Comercial", "rota": "/operacao/mesas/real-estate/estoque" },
               { "label": "Organograma", "rota": "/operacao/mesas/real-estate/organograma" }
             ] },
-            { "id": "mesa-renda-fixa", "label": "Renda Fixa e Caixa", "rota": "/operacao/mesas/renda-fixa", "mesa": "renda-fixa", "pergunta": "Como estão os títulos e o caixa?", "ferramentas": [
+            { "id": "mesa-renda-fixa", "label": "Renda Fixa e Caixa", "rota": "/operacao/mesas/renda-fixa", "mesa": "renda-fixa", "dentroDe": "mesas", "pergunta": "Como estão os títulos e o caixa?", "ferramentas": [
               { "label": "Curvas e Marcação", "rota": "/operacao/mesas/renda-fixa/curvas" },
               { "label": "Caixa e Compromissadas", "rota": "/operacao/mesas/renda-fixa/caixa" },
               { "label": "Vencimentos e Fluxos", "rota": "/operacao/mesas/renda-fixa/vencimentos" }
             ] },
-            { "id": "mesa-renda-variavel", "label": "Renda Variável e Fundos", "rota": "/operacao/mesas/renda-variavel", "mesa": "renda-variavel", "pergunta": "Como estão ações, FIIs e fundos investidos?", "ferramentas": [
+            { "id": "mesa-renda-variavel", "label": "Renda Variável e Fundos", "rota": "/operacao/mesas/renda-variavel", "mesa": "renda-variavel", "dentroDe": "mesas", "pergunta": "Como estão ações, FIIs e fundos investidos?", "ferramentas": [
               { "label": "Fundos Investidos", "rota": "/operacao/mesas/renda-variavel/fundos-investidos" },
               { "label": "Liquidez de Bolsa", "rota": "/operacao/mesas/renda-variavel/liquidez" },
               { "label": "Proventos", "rota": "/operacao/mesas/renda-variavel/proventos" }
             ] },
-            { "id": "mesa-derivativos", "label": "Derivativos", "rota": "/operacao/mesas/derivativos", "mesa": "derivativos", "pergunta": "Qual a exposição em derivativos?", "ferramentas": [
+            { "id": "mesa-derivativos", "label": "Derivativos", "rota": "/operacao/mesas/derivativos", "mesa": "derivativos", "dentroDe": "mesas", "pergunta": "Qual a exposição em derivativos?", "ferramentas": [
               { "label": "Gregas e Sensibilidades", "rota": "/operacao/mesas/derivativos/gregas" },
               { "label": "Margem e Ajustes", "rota": "/operacao/mesas/derivativos/margem" },
               { "label": "Vencimentos e Rolagem", "rota": "/operacao/mesas/derivativos/rolagem" }
@@ -151,10 +153,10 @@
         {
           "label": "Trading",
           "paginas": [
-            { "id": "ideias", "label": "Ideias", "rota": "/operacao/trading/ideias", "pergunta": "O que a mesa quer fazer?", "conteudo": "Teses ainda sem operação, com instrumento, fundo-alvo e dono", "acoes": ["Nova ideia", "Abrir operação"] },
             { "id": "esteira", "label": "Esteira", "rota": "/operacao/trading/esteira", "pergunta": "Onde está cada operação?", "conteudo": "Operações por etapa (análise, pré-operação, aprovação, ordem, execução, liquidação, reconciliação), com quem está e há quanto tempo", "detalhe": "/operacao/trading/operacoes/:id", "acoes": ["Nova operação", "Registrar etapa"] },
+            { "id": "ideias", "label": "Ideias", "rota": "/operacao/trading/ideias", "dentroDe": "esteira", "pergunta": "O que a mesa quer fazer?", "conteudo": "Teses ainda sem operação, com instrumento, fundo-alvo e dono", "acoes": ["Nova ideia", "Abrir operação"] },
+            { "id": "simulador", "label": "Simulador", "rota": "/operacao/trading/simulador", "dentroDe": "esteira", "pergunta": "Se eu fizer isto, o fundo continua dentro das regras?", "conteudo": "Carteira projetada; enquadramento, risco e liquidez antes e depois", "acoes": ["Simular", "Salvar cenário", "Levar à esteira"] },
             { "id": "boletas", "label": "Boletas e Rateio", "rota": "/operacao/trading/boletas", "pergunta": "O que foi executado hoje, e para qual fundo?", "conteudo": "Ordens-mãe, execuções, rateio entre fundos, confirmação de liquidação", "acoes": ["Nova boleta", "Ratear", "Importar nota de corretagem"] },
-            { "id": "simulador", "label": "Simulador", "rota": "/operacao/trading/simulador", "pergunta": "Se eu fizer isto, o fundo continua dentro das regras?", "conteudo": "Carteira projetada; enquadramento, risco e liquidez antes e depois", "acoes": ["Simular", "Salvar cenário", "Levar à esteira"] },
             { "id": "comite", "label": "Comitê", "rota": "/operacao/trading/comite", "pergunta": "O que o comitê decidiu?", "conteudo": "Reuniões, pautas e atas com o impacto congelado", "detalhe": "/operacao/trading/comite/:id", "acoes": ["Nova reunião", "Registrar decisão", "Gerar PDF"] }
           ]
         },
@@ -171,11 +173,11 @@
           "label": "Backoffice",
           "paginas": [
             { "id": "fechamento", "label": "Fechamento do Dia", "rota": "/operacao/backoffice/fechamento", "pergunta": "O dia de cada fundo fechou?", "conteudo": "Checklist por fundo: arquivos, preços, eventos, reconciliação, cota; quem fechou e quando", "acoes": ["Fechar o dia", "Reabrir com motivo"] },
-            { "id": "ingestao", "label": "Ingestão", "rota": "/operacao/backoffice/ingestao", "pergunta": "O que entrou, e o que falhou?", "conteudo": "Arquivos recebidos por fonte, execuções do parser, linhas aceitas e rejeitadas", "acoes": ["Enviar arquivo", "Reprocessar"] },
-            { "id": "reconciliacao", "label": "Reconciliação", "rota": "/operacao/backoffice/reconciliacao", "pergunta": "O nosso livro bate com o do administrador?", "conteudo": "Quebras IBOR × ABOR por fundo, linha e valor; idade da quebra; causa", "acoes": ["Resolver", "Justificar", "Abrir chamado"] },
+            { "id": "ingestao", "label": "Ingestão", "rotuloNaFaixa": "Ingestão e Reconciliação", "rota": "/operacao/backoffice/ingestao", "pergunta": "O que entrou, e o que falhou?", "conteudo": "Arquivos recebidos por fonte, execuções do parser, linhas aceitas e rejeitadas", "acoes": ["Enviar arquivo", "Reprocessar"] },
+            { "id": "reconciliacao", "label": "Reconciliação", "rota": "/operacao/backoffice/reconciliacao", "dentroDe": "ingestao", "pergunta": "O nosso livro bate com o do administrador?", "conteudo": "Quebras IBOR × ABOR por fundo, linha e valor; idade da quebra; causa", "acoes": ["Resolver", "Justificar", "Abrir chamado"] },
             { "id": "lancamentos", "label": "Livro de Transações", "rota": "/operacao/backoffice/lancamentos", "pergunta": "O que movimentou cada fundo?", "conteudo": "Lançamentos de todos os fundos com filtro por tipo, fundo, ativo e data; estornos ligados ao original", "acoes": ["Lançar", "Estornar"] },
-            { "id": "eventos", "label": "Eventos", "rota": "/operacao/backoffice/eventos", "pergunta": "Que eventos vêm aí, e quais faltam confirmar?", "conteudo": "Calendário de juros, amortizações, proventos, grupamentos e chamadas de capital, por fonte e estado", "acoes": ["Lançar evento", "Aprovar"] },
-            { "id": "precos", "label": "Preços", "rota": "/operacao/backoffice/precos", "pergunta": "Todo ativo tem preço hoje, e de qual fonte?", "conteudo": "Preços por hierarquia, faltantes, variações fora do padrão, preço manual", "acoes": ["Informar preço", "Trocar fonte"] },
+            { "id": "eventos", "label": "Eventos", "rotuloNaFaixa": "Eventos e Preços", "rota": "/operacao/backoffice/eventos", "pergunta": "Que eventos vêm aí, e quais faltam confirmar?", "conteudo": "Calendário de juros, amortizações, proventos, grupamentos e chamadas de capital, por fonte e estado", "acoes": ["Lançar evento", "Aprovar"] },
+            { "id": "precos", "label": "Preços", "rota": "/operacao/backoffice/precos", "dentroDe": "eventos", "pergunta": "Todo ativo tem preço hoje, e de qual fonte?", "conteudo": "Preços por hierarquia, faltantes, variações fora do padrão, preço manual", "acoes": ["Informar preço", "Trocar fonte"] },
             { "id": "passivo", "label": "Passivo", "rota": "/operacao/backoffice/passivo", "pergunta": "Quem aplicou e resgatou, e o que está para sair?", "conteudo": "Aplicações, resgates, cotização e liquidação por fundo; fila de resgates programados", "acoes": ["Lançar movimentação", "Importar do escriturador"] }
           ]
         }

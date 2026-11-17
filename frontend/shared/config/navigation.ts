@@ -117,14 +117,39 @@ export function findSection(id: string): NavSection | null {
 }
 
 /**
- * Os grupos da faixa da seção. Com uma mesa escolhida, o grupo Mesas mostra só ela; com
- * "todas as mesas" (`null`), mostra as cinco.
+ * Os grupos da faixa da seção: só as páginas-mãe. A página com `parent` é visão de outra e
+ * aparece na troca de visão do conteúdo, não na faixa.
  */
-export function bandGroups(section: NavSection, deskId: string | null): NavGroup[] {
+export function bandGroups(section: NavSection): NavGroup[] {
   return section.groups.map((group) => ({
     ...group,
-    pages: group.pages.filter((page) => !page.desk || !deskId || page.desk === deskId),
+    pages: group.pages.filter((page) => !page.parent),
   }));
+}
+
+/** O id que acende na faixa: o da própria página ou, se ela é visão, o da mãe. */
+export function bandPageId(page: NavPage): string {
+  return page.parent ?? page.id;
+}
+
+/**
+ * As visões da família da página (a mãe primeiro, depois as filhas na ordem do mapa), para a
+ * troca de visão no topo do conteúdo. Vazio quando a página não tem visões, ou quando as
+ * visões são mesas: quem troca de mesa é o seletor de mesa da faixa.
+ */
+export function pageViews(page: NavPage): NavPage[] {
+  const rootId = bandPageId(page);
+  const family = allPages()
+    .map((located) => located.page)
+    .filter((item) => item.id === rootId || item.parent === rootId);
+  if (family.length < 2 || family.some((item) => item.desk)) return [];
+  return family;
+}
+
+/** A página da mesa (`/operacao/mesas/credito`) pela especialidade, se houver. */
+export function deskPage(deskId: string | null): NavPage | null {
+  if (!deskId) return null;
+  return allPages().find((located) => located.page.desk === deskId)?.page ?? null;
 }
 
 export function findEntity(id: string): NavEntity | null {

@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 import {
   allPages,
   bandGroups,
+  bandPageId,
+  deskPage,
   DESKS,
   DEV_PANEL,
   ENTITIES,
@@ -16,6 +18,7 @@ import {
   findSectionByPath,
   FLOWS,
   isDevPanelPath,
+  pageViews,
   resolveRoute,
   SECTIONS,
   tabsForEntity,
@@ -77,8 +80,9 @@ describe('o mapa', () => {
 
   // 53: Classificações, Índices e Fontes saíram do Cadastro para o Painel de Desenvolvimento.
   // 52: Novos Produtos saiu de Oportunidades; a viabilidade virou etapa do funil (17/11/2026).
-  it('tem 52 páginas e 8 tipos de entidade', () => {
-    expect(allPages()).toHaveLength(52);
+  // 53: entrou Visão das Mesas; as cinco mesas viraram visões dela (17/11/2026).
+  it('tem 53 páginas e 8 tipos de entidade', () => {
+    expect(allPages()).toHaveLength(53);
     expect(ENTITIES).toHaveLength(8);
   });
 
@@ -151,17 +155,59 @@ describe('resolveRoute', () => {
 
 describe('faixa da seção', () => {
   const operacao = findSection('operacao')!;
-  const mesas = (deskId: string | null) =>
-    bandGroups(operacao, deskId)
-      .find((group) => group.label === 'Mesas')!
-      .pages.map((page) => page.desk);
+  const band = () =>
+    Object.fromEntries(
+      bandGroups(operacao).map((group) => [
+        group.label,
+        group.pages.map((page) => page.bandLabel ?? page.label),
+      ])
+    );
 
-  it('mostra só a mesa escolhida', () => {
-    expect(mesas('credito')).toEqual(['credito']);
+  it('mostra só as páginas-mãe, no máximo cinco por grupo', () => {
+    expect(band()).toEqual({
+      Carteiras: ['Fundos', 'Ativos', 'Portfólios', 'Cotistas'],
+      Mesas: ['Visão das Mesas'],
+      Trading: ['Esteira', 'Boletas e Rateio', 'Comitê'],
+      Controle: ['Risco', 'Enquadramento', 'Liquidez', 'Performance'],
+      Backoffice: [
+        'Fechamento do Dia',
+        'Ingestão e Reconciliação',
+        'Livro de Transações',
+        'Eventos e Preços',
+        'Passivo',
+      ],
+    });
   });
 
-  it('mostra as cinco mesas com "todas as mesas"', () => {
-    expect(mesas(null)).toHaveLength(5);
+  it('toda visão aponta para uma mãe que existe na faixa', () => {
+    const ids = new Set(allPages().map(({ page }) => page.id));
+    for (const { page } of allPages()) {
+      if (page.parent) expect(ids.has(page.parent)).toBe(true);
+    }
+  });
+
+  it('a visão acende a mãe na faixa e mostra a troca de visão', () => {
+    const lastros = findPageByPath('/operacao/lastros')!.page;
+    expect(bandPageId(lastros)).toBe('ativos');
+    expect(pageViews(lastros).map((page) => page.label)).toEqual([
+      'Ativos',
+      'Emissores',
+      'Lastros',
+    ]);
+    expect(pageViews(findPageByPath('/operacao/trading/esteira')!.page).map((p) => p.id)).toEqual([
+      'esteira',
+      'ideias',
+      'simulador',
+    ]);
+  });
+
+  it('página sem visões não mostra a troca; mesas trocam pelo seletor', () => {
+    expect(pageViews(findPageByPath('/operacao/controle/risco')!.page)).toEqual([]);
+    const credito = findPageByPath('/operacao/mesas/credito')!.page;
+    expect(bandPageId(credito)).toBe('mesas');
+    expect(pageViews(credito)).toEqual([]);
+    expect(deskPage('credito')?.route).toBe('/operacao/mesas/credito');
+    expect(deskPage(null)).toBeNull();
   });
 });
 
