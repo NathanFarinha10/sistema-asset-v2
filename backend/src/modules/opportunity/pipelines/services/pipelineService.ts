@@ -13,19 +13,22 @@ import type {
 } from '../schemas/pipelineSchemas';
 import {
   funnelSummary,
+  PIPELINES,
   planStageChange,
   structuringActivities,
   structuringProgress,
   sumOperationalPl,
   targetCoverage,
   type Area,
-  type Stage,
 } from '../utils/pipelineRules';
 
 /**
- * Os funis de Investment Solutions e Fundos Discricionários (pacote oportunidades). Escrever pede
+ * Os funis de Oportunidades (pacote oportunidades): o de fundos, em Investment Solutions e Fundos
+ * Discricionários, e o de investidores, em Relações com Investidores. Escrever pede
  * `gerir_oportunidades` (na rota); aqui se conferem as referências e as regras de etapa.
  */
+
+const pipelineOf = (area: string) => PIPELINES[area as Area];
 
 const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 const fail = (status: number, code: string, message: string) =>
@@ -49,8 +52,9 @@ export const pipelineService = {
   async opportunities(area: Area) {
     const rows = await repository.listOpportunities(area);
     const summary = funnelSummary(
+      pipelineOf(area),
       rows.map((r) => ({
-        stage: r.stage as Stage,
+        stage: r.stage,
         expectedAmount: repository.toNumber(r.expectedAmount),
         probabilityPct: r.probabilityPct,
       })),
@@ -93,7 +97,7 @@ export const pipelineService = {
         notes: body.observacoes ?? null,
         createdBy: by,
       },
-      'qualificacao',
+      pipelineOf(body.area).stages[0].id,
     );
   },
 
@@ -120,7 +124,7 @@ export const pipelineService = {
   async moveOpportunity(id: string, body: MoveStageBody, by: string | null, now = new Date()) {
     const row = await repository.findOpportunity(id);
     if (!row) throw fail(404, 'OPORTUNIDADE_NAO_ENCONTRADA', 'Oportunidade não encontrada.');
-    const plan = planStageChange(row.stage as Stage, body.etapa, body.motivo, now);
+    const plan = planStageChange(pipelineOf(row.area), row.stage, body.etapa, body.motivo, now);
     if (!plan.ok) throw fail(plan.code === 'MESMA_ETAPA' ? 409 : 400, plan.code, plan.message);
     await repository.moveOpportunity({
       id,
@@ -222,14 +226,32 @@ export const pipelineService = {
   async operational(area: Area) {
     const rows = await repository.listOperational(area);
     const fundIds = rows.map((r) => r.fundId);
-    const [names, pl] = await Promise.all([
+    const [names, pl, targets] = await Promise.all([
       repository.names({
         funds: fundIds,
         users: rows.flatMap((r) => (r.markedBy ? [r.markedBy] : [])),
       }),
       repository.latestNetAssets(fundIds),
+      repository.listTargets(),
     ]);
-    const items = rows.map((r) => ({ ...r, pl: pl.byFund.get(r.fundId) ?? null }));
+    // A meta de captação do fundo inteiro (a de classe fica na API), contra o PL de hoje.
+    const items = rows.map((r) => {
+      const fundPl = pl.byFund.get(r.fundId) ?? null;
+      const target = targets.find((t) => t.fundId === r.fundId && t.classId === null);
+      const amount = target ? Number(target.targetAmount.toString()) : null;
+      return {
+        ...r,
+        pl: fundPl,
+        target: target
+          ? {
+              id: target.id,
+              amount: amount as number,
+              dueDate: target.dueDate,
+              ...targetCoverage(amount as number, fundPl?.netAssets ?? null),
+            }
+          : null,
+      };
+    });
     return {
       items,
       names,

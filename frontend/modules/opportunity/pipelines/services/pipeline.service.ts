@@ -8,7 +8,6 @@ import {
   peopleSchema,
   structuringDetailSchema,
   structuringListSchema,
-  targetsSchema,
   type Area,
   type OperationalList,
   type OpportunityDetail,
@@ -16,7 +15,6 @@ import {
   type PipelineOptions,
   type StructuringDetail,
   type StructuringItem,
-  type TargetList,
 } from '../schemas/pipeline.schemas';
 
 const BASE = '/opportunity/pipelines';
@@ -103,7 +101,13 @@ export async function getStructuring(id: string): Promise<StructuringDetail> {
 
 export async function createStructuring(
   area: Area,
-  input: { nome: string; tipo: string; montante_alvo: number | null; responsavel_id: string | null }
+  input: {
+    nome: string;
+    tipo: string;
+    montante_alvo: number | null;
+    responsavel_id: string | null;
+    oportunidade_id?: string | null;
+  }
 ): Promise<string> {
   const body = await send<{ id: string }>(
     'POST',
@@ -154,10 +158,6 @@ export async function markOperational(area: Area, fundoId: string, observacoes: 
 
 export async function unmarkOperational(id: string) {
   await send('POST', `/operational/${id}/unmark`, {}, 'Não foi possível desmarcar o fundo.');
-}
-
-export async function listTargets(): Promise<TargetList> {
-  return targetsSchema.parse(await get('/targets', 'Não foi possível carregar as metas.'));
 }
 
 export async function createTarget(input: {

@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
 import { FactList, PanelSection } from '@/shared/components/ui/FactList';
+import { FilterChips } from '@/shared/components/ui/FilterChips';
 import { PendencyTags } from '@/shared/components/ui/PendencyTags';
 import { Pill } from '@/shared/components/ui/Pill';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
@@ -114,36 +115,42 @@ function ClassCard({ row, onOpen }: { row: FundClass; onOpen?: (row: FundClass) 
   );
 }
 
-/** As classes vigentes primeiro; as encerradas ficam juntas, recolhidas, embaixo. */
+/**
+ * As classes vigentes; as encerradas aparecem por filtro, em vez de ficar recolhidas embaixo
+ * (pedido do usuário de 17/11/2026).
+ */
 function ClassList({ fund, onOpen }: { fund: FundDetail; onOpen?: (row: FundClass) => void }) {
+  const [view, setView] = useState<'vigentes' | 'encerradas'>('vigentes');
   const open = fund.classes.filter((c) => !c.encerrada);
   const closed = fund.classes.filter((c) => c.encerrada);
   if (fund.classes.length === 0) {
     return <p className="text-body-md text-ink-mute">O fundo ainda não tem classe cadastrada.</p>;
   }
+  const rows = view === 'encerradas' && closed.length > 0 ? closed : open;
   return (
     <div className="flex flex-col gap-4">
-      <ul className="flex flex-col gap-2">
-        {open.map((row) => (
-          <li key={row.id}>
-            <ClassCard row={row} onOpen={onOpen} />
-          </li>
-        ))}
-      </ul>
       {closed.length > 0 ? (
-        <details className="flex flex-col gap-2">
-          <summary className="cursor-pointer text-body-md text-ink-secondary">
-            Encerradas ({closed.length})
-          </summary>
-          <ul className="mt-2 flex flex-col gap-2">
-            {closed.map((row) => (
-              <li key={row.id}>
-                <ClassCard row={row} onOpen={onOpen} />
-              </li>
-            ))}
-          </ul>
-        </details>
+        <FilterChips<'vigentes' | 'encerradas'>
+          label="Mostrar"
+          value={view}
+          onChange={setView}
+          options={[
+            { id: 'vigentes', label: 'Vigentes', count: open.length },
+            { id: 'encerradas', label: 'Encerradas', count: closed.length },
+          ]}
+        />
       ) : null}
+      {rows.length === 0 ? (
+        <p className="text-body-md text-ink-mute">Nenhuma classe vigente.</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {rows.map((row) => (
+            <li key={row.id}>
+              <ClassCard row={row} onOpen={onOpen} />
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

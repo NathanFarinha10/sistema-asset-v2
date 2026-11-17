@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { AREAS, STAGES } from '../utils/pipelineRules';
+import { AREAS, FUND_AREAS } from '../utils/pipelineRules';
 
 /** Os contratos dos funis de Oportunidades (português, `snake_case`). */
 
@@ -10,6 +10,10 @@ const money = z.number().min(0, 'O valor não pode ser negativo').max(1e13);
 
 export const areaQuerySchema = z.object({
   area: z.enum(AREAS, { message: 'Área inválida' }),
+});
+/** Estruturação e operacionalizados são só das áreas que tocam fundos. */
+export const fundAreaQuerySchema = z.object({
+  area: z.enum(FUND_AREAS, { message: 'Área inválida' }),
 });
 export const idParamsSchema = z.object({ id: uuid('um id') });
 export const peopleQuerySchema = z.object({
@@ -38,14 +42,15 @@ export const updateOpportunityBodySchema = createOpportunityBodySchema
 export type UpdateOpportunityBody = z.output<typeof updateOpportunityBodySchema>;
 
 export const moveStageBodySchema = z.object({
-  etapa: z.enum(STAGES, { message: 'Etapa inválida' }),
+  /** A etapa é conferida contra o funil da área no service. */
+  etapa: z.string().trim().min(1, 'Informe a etapa').max(40),
   motivo: z.string().trim().max(1000).optional(),
   nota: z.string().trim().max(1000).optional(),
 });
 export type MoveStageBody = z.output<typeof moveStageBodySchema>;
 
 export const createStructuringBodySchema = z.object({
-  area: z.enum(AREAS, { message: 'Área inválida' }),
+  area: z.enum(FUND_AREAS, { message: 'Área inválida' }),
   nome: z.string().trim().min(2, 'Dê um nome ao fundo').max(160),
   tipo: z.string().trim().min(2).max(60),
   montante_alvo: money.nullable().optional(),
@@ -74,7 +79,7 @@ export const updateActivityBodySchema = z
 export type UpdateActivityBody = z.output<typeof updateActivityBodySchema>;
 
 export const markOperationalBodySchema = z.object({
-  area: z.enum(AREAS, { message: 'Área inválida' }),
+  area: z.enum(FUND_AREAS, { message: 'Área inválida' }),
   fundo_id: uuid('o fundo'),
   observacoes: z.string().trim().max(1000).optional(),
 });

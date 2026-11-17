@@ -2068,7 +2068,8 @@
     },
     "/opportunity/pipelines/options": {
       "get": {
-        "summary": "Opções dos formulários (etapas, fundos com classes, usuários)",
+        "summary": "Opções dos formulários (funis com etapas, fundos com classes, usuários)",
+        "description": "`funis`: um por área (`investment_solutions` e `discricionarios` com o funil de fundos; `investidores` com o funil de investidores), com as etapas na ordem e as etapas finais de sucesso e de perda.",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {
@@ -2131,7 +2132,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "enum": ["investment_solutions", "discricionarios"]
+              "enum": ["investment_solutions", "discricionarios", "investidores"]
             }
           }
         ],
@@ -2145,7 +2146,7 @@
         }
       },
       "post": {
-        "summary": "Cria uma oportunidade (etapa Qualificação)",
+        "summary": "Cria uma oportunidade (na primeira etapa do funil da área)",
         "description": "A oportunidade é um negócio de uma Pessoa do Cadastro; a criação vai para o histórico.\n\n**Campos obrigatórios:** `area`, `titulo`.\n\n**Campos opcionais:** `pessoa_id`, `fundo_id`, `produto`, `valor_esperado`, `probabilidade_pct`, `previsao_fechamento`, `responsavel_id` (ausente: quem cria), `observacoes`.",
         "tags": ["Oportunidades › Funis"],
         "security": [
@@ -2162,7 +2163,8 @@
                 "required": ["area", "titulo"],
                 "properties": {
                   "area": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": ["investment_solutions", "discricionarios", "investidores"]
                   },
                   "titulo": {
                     "type": "string"
@@ -2305,7 +2307,7 @@
     "/opportunity/pipelines/opportunities/{id}/stage": {
       "post": {
         "summary": "Muda a etapa da oportunidade",
-        "description": "Grava o histórico. \"Perdida\" exige o motivo; \"ganha\" e \"perdida\" fecham; sair delas reabre.\n\n**Campos obrigatórios:** `etapa`.\n\n**Campos opcionais:** `motivo` (obrigatório para perdida), `nota`.",
+        "description": "Grava o histórico. A etapa tem de ser do funil da área (`ETAPA_INVALIDA`). A etapa de perda (\"perdida\" ou \"descartada\") exige o motivo; as finais fecham; sair delas reabre.\n\nFunil de fundos: `originacao`, `analise`, `desenho`, `proposta`, `aprovada`, `descartada`. Funil de investidores: `qualificacao`, `reuniao`, `proposta`, `negociacao`, `ganha`, `perdida`.\n\n**Campos obrigatórios:** `etapa`.\n\n**Campos opcionais:** `motivo` (obrigatório na etapa de perda), `nota`.",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {
@@ -2334,14 +2336,7 @@
                 "properties": {
                   "etapa": {
                     "type": "string",
-                    "enum": [
-                      "qualificacao",
-                      "reuniao",
-                      "proposta",
-                      "negociacao",
-                      "ganha",
-                      "perdida"
-                    ]
+                    "description": "Id de uma etapa do funil da área."
                   },
                   "motivo": {
                     "type": "string"

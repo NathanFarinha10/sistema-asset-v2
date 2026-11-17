@@ -6,29 +6,34 @@ import { Button } from '@/shared/components/ui/Button';
 import { FactList, PanelSection } from '@/shared/components/ui/FactList';
 import { DateInput, Field, Select, TextArea, TextInput } from '@/shared/components/ui/Field';
 import { FiguresBand } from '@/shared/components/ui/FiguresBand';
+import { FilterChips } from '@/shared/components/ui/FilterChips';
 import { Modal } from '@/shared/components/ui/Modal';
 import { SearchPicker, type PickerOption } from '@/shared/components/ui/SearchPicker';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
-import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
+import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
-import { cn } from '@/shared/utils/cn';
 import { formatCurrency, formatDate, formatMillions } from '@/shared/utils/format';
 
-import type { Area, OpportunityItem, PipelineOptions, Stage } from '../schemas/pipeline.schemas';
+import type { Area, OpportunityItem, PipelineOptions } from '../schemas/pipeline.schemas';
 import {
   createOpportunity,
+  createStructuring,
   getOpportunity,
   listOpportunities,
   moveOpportunity,
   searchPeople,
 } from '../services/pipeline.service';
-import { parseAmount } from '../utils/pipelineView';
+import { FUNNEL_COPY, funnelKind, parseAmount } from '../utils/pipelineView';
 
 const loadFunnel = (key: string) => listOpportunities(key.split('#')[0] as Area);
 const loadDetail = (key: string) => getOpportunity(key.split('#')[0]);
 
 const errorText = (error: unknown, fallback: string) =>
   error instanceof Error ? error.message : fallback;
+
+const FUND_TYPES = ['FIDC', 'FII', 'FIAGRO', 'FIM', 'FIRF', 'FIA', 'FIP', 'Outro'];
+
+type Funnel = PipelineOptions['funis'][number];
 
 function OpportunityCard({ item, onOpen }: { item: OpportunityItem; onOpen: () => void }) {
   return (
@@ -39,8 +44,8 @@ function OpportunityCard({ item, onOpen }: { item: OpportunityItem; onOpen: () =
     >
       <span className="text-body-md text-ink">{item.titulo}</span>
       <span className="text-caption text-ink-mute">
-        {item.pessoa?.nome ?? 'Sem cliente'}
-        {item.fundo?.nome ? ` · ${item.fundo.nome}` : ''}
+        {[item.produto, item.pessoa?.nome, item.fundo?.nome].filter(Boolean).join(' · ') ||
+          'Sem cliente'}
       </span>
       <span className="tnum flex flex-wrap gap-x-3 text-caption">
         <span className="text-ink-secondary">
@@ -71,10 +76,12 @@ function NewOpportunityModal({
   onClose: () => void;
   onCreated: (id: string) => void;
 }) {
+  const kind = funnelKind(area);
+  const copy = FUNNEL_COPY[kind];
   const [title, setTitle] = useState('');
   const [person, setPerson] = useState<PickerOption | null>(null);
   const [fundId, setFundId] = useState('');
-  const [product, setProduct] = useState('');
+  const [product, setProduct] = useState(kind === 'fundos' ? 'FIDC' : '');
   const [amount, setAmount] = useState('');
   const [probability, setProbability] = useState('');
   const [closeDate, setCloseDate] = useState('');
@@ -88,11 +95,11 @@ function NewOpportunityModal({
     const value = parseAmount(amount);
     const prob = probability.trim() ? Number(probability) : null;
     if (title.trim().length < 2) {
-      setState({ busy: false, error: 'Dê um título à oportunidade.' });
+      setState({ busy: false, error: `${copy.title}: dê um nome.` });
       return;
     }
     if (amount.trim() && value === null) {
-      setState({ busy: false, error: 'Valor esperado: digite um número.' });
+      setState({ busy: false, error: `${copy.amount}: digite um número.` });
       return;
     }
     if (prob !== null && (!Number.isInteger(prob) || prob < 0 || prob > 100)) {
@@ -119,8 +126,12 @@ function NewOpportunityModal({
   };
   return (
     <Modal
-      title="Nova oportunidade"
-      subtitle="Começa em Qualificação; o cliente vem do Cadastro › Pessoas."
+      title={copy.newItem}
+      subtitle={
+        kind === 'fundos'
+          ? 'Um fundo novo, da originação até a proposta; aprovada, vai para a estruturação.'
+          : 'O relacionamento com um escritório de investimentos ou uma pessoa física.'
+      }
       open
       onClose={onClose}
       footer={
@@ -129,16 +140,16 @@ function NewOpportunityModal({
             Cancelar
           </Button>
           <Button variant="primary" onClick={() => void submit()} disabled={state.busy}>
-            {state.busy ? 'Criando…' : 'Criar oportunidade'}
+            {state.busy ? 'Criando…' : 'Criar'}
           </Button>
         </div>
       }
     >
       <div className="flex flex-col gap-4">
-        <Field label="Título">
+        <Field label={copy.title}>
           <TextInput value={title} onChange={(event) => setTitle(event.target.value)} />
         </Field>
-        <Field label="Cliente" hint="Quem não está no Cadastro entra em Cadastro › Pessoas.">
+        <Field label={copy.person} hint="Vem do Cadastro › Pessoas.">
           <SearchPicker
             label="Buscar pessoa do Cadastro"
             value={person}
@@ -148,20 +159,34 @@ function NewOpportunityModal({
           />
         </Field>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label={area === 'discricionarios' ? 'Fundo oferecido' : 'Fundo (se houver)'}>
-            <Select value={fundId} onChange={(event) => setFundId(event.target.value)}>
-              <option value="">Nenhum</option>
-              {options.fundos.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.nome}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Produto ou mandato">
-            <TextInput value={product} onChange={(event) => setProduct(event.target.value)} />
-          </Field>
-          <Field label="Valor esperado (R$)">
+          {kind === 'fundos' ? (
+            <Field label={copy.product}>
+              <Select value={product} onChange={(event) => setProduct(event.target.value)}>
+                {FUND_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : (
+            <>
+              <Field label="Fundo oferecido (se houver)">
+                <Select value={fundId} onChange={(event) => setFundId(event.target.value)}>
+                  <option value="">Nenhum</option>
+                  {options.fundos.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.nome}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label={copy.product}>
+                <TextInput value={product} onChange={(event) => setProduct(event.target.value)} />
+              </Field>
+            </>
+          )}
+          <Field label={copy.amount}>
             <TextInput
               className="tnum"
               inputMode="decimal"
@@ -177,7 +202,7 @@ function NewOpportunityModal({
               onChange={(event) => setProbability(event.target.value)}
             />
           </Field>
-          <Field label="Previsão de fechamento">
+          <Field label="Previsão">
             <DateInput value={closeDate} onChange={(event) => setCloseDate(event.target.value)} />
           </Field>
           <Field label="Responsável" hint="Em branco, você.">
@@ -206,20 +231,24 @@ function NewOpportunityModal({
 
 function OpportunityPanel({
   id,
-  options,
+  area,
+  funnel,
   canEdit,
   onClose,
   onChanged,
+  onOpenStructuring,
 }: {
   id: string;
-  options: PipelineOptions;
+  area: Area;
+  funnel: Funnel;
   canEdit: boolean;
   onClose: () => void;
   onChanged: () => void;
+  onOpenStructuring?: (structuringId: string) => void;
 }) {
   const [version, setVersion] = useState(0);
   const remote = useRemote(`${id}#${version}`, loadDetail);
-  const [stage, setStage] = useState<Stage | ''>('');
+  const [stage, setStage] = useState('');
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
   const [state, setState] = useState<{ busy: boolean; error: string | null }>({
@@ -227,6 +256,10 @@ function OpportunityPanel({
     error: null,
   });
   const o = remote?.status === 'ready' ? remote.data : null;
+  const changed = () => {
+    setVersion((v) => v + 1);
+    onChanged();
+  };
   const move = async () => {
     if (!stage) return;
     setState({ busy: true, error: null });
@@ -236,12 +269,30 @@ function OpportunityPanel({
       setReason('');
       setNote('');
       setState({ busy: false, error: null });
-      setVersion((v) => v + 1);
-      onChanged();
+      changed();
     } catch (error) {
       setState({ busy: false, error: errorText(error, 'A etapa não mudou.') });
     }
   };
+  const toStructuring = async () => {
+    if (!o) return;
+    setState({ busy: true, error: null });
+    try {
+      const structuringId = await createStructuring(area, {
+        nome: o.titulo,
+        tipo: o.produto ?? 'Outro',
+        montante_alvo: o.valor_esperado,
+        responsavel_id: o.responsavel?.id ?? null,
+        oportunidade_id: o.id,
+      });
+      setState({ busy: false, error: null });
+      changed();
+      onOpenStructuring?.(structuringId);
+    } catch (error) {
+      setState({ busy: false, error: errorText(error, 'A estruturação não foi criada.') });
+    }
+  };
+  const isFund = funnelKind(area) === 'fundos';
   return (
     <SidePanel title={o?.titulo ?? 'Oportunidade'} open onClose={onClose}>
       {remote?.status === 'loading' ? <LoadingSkeleton variant="page" rows={4} /> : null}
@@ -250,15 +301,17 @@ function OpportunityPanel({
       ) : null}
       {o ? (
         <div className="flex flex-col gap-8">
-          <PanelSection title="Negócio">
+          <PanelSection title={isFund ? 'Oportunidade de fundo' : 'Negócio'}>
             <FactList
               items={[
                 ['Etapa', o.etapa_nome],
-                ['Cliente', o.pessoa?.nome ?? null],
-                ['Fundo', o.fundo?.nome ?? null],
-                ['Produto ou mandato', o.produto],
+                [isFund ? 'Tipo de fundo' : 'Produto ou mandato', o.produto],
+                [isFund ? 'Cliente ou parceiro' : 'Investidor', o.pessoa?.nome ?? null],
+                ...(isFund
+                  ? []
+                  : ([['Fundo', o.fundo?.nome ?? null]] as [string, string | null][])),
                 [
-                  'Valor esperado',
+                  isFund ? 'PL-alvo' : 'Valor esperado',
                   o.valor_esperado === null ? null : (
                     <span key="v" className="tnum">
                       {formatCurrency(o.valor_esperado)}
@@ -268,24 +321,57 @@ function OpportunityPanel({
                 ['Probabilidade', o.probabilidade_pct === null ? null : `${o.probabilidade_pct}%`],
                 ['Previsão', o.previsao_fechamento ? formatDate(o.previsao_fechamento) : null],
                 ['Responsável', o.responsavel?.nome ?? null],
-                ['Motivo da perda', o.motivo_perda],
+                ['Motivo', o.motivo_perda],
                 ['Observações', o.observacoes],
               ]}
             />
           </PanelSection>
+
+          {isFund && o.etapa === funnel.sucesso ? (
+            <PanelSection title="Estruturação">
+              {o.estruturacoes.length > 0 ? (
+                <ul className="flex flex-col gap-1 text-body-md">
+                  {o.estruturacoes.map((s) => (
+                    <li key={s.id}>
+                      <button
+                        type="button"
+                        className="text-primary underline-offset-2 hover:underline"
+                        onClick={() => onOpenStructuring?.(s.id)}
+                      >
+                        {s.nome}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : canEdit ? (
+                <div className="flex flex-col gap-2">
+                  <p className="text-body-md text-ink-secondary">
+                    A proposta foi aprovada: o fundo pode seguir para a estruturação.
+                  </p>
+                  <div>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      disabled={state.busy}
+                      onClick={() => void toStructuring()}
+                    >
+                      Levar à estruturação
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-body-md text-ink-mute">Ainda não foi para a estruturação.</p>
+              )}
+            </PanelSection>
+          ) : null}
+
           {canEdit ? (
             <PanelSection title="Mudar de etapa">
               <div className="flex flex-col gap-3">
                 <Field label="Nova etapa">
-                  <Select
-                    value={stage}
-                    onChange={(event) => {
-                      const next = options.etapas.find((e) => e.id === event.target.value);
-                      setStage(next ? next.id : '');
-                    }}
-                  >
+                  <Select value={stage} onChange={(event) => setStage(event.target.value)}>
                     <option value="">Escolha</option>
-                    {options.etapas
+                    {funnel.etapas
                       .filter((e) => e.id !== o.etapa)
                       .map((e) => (
                         <option key={e.id} value={e.id}>
@@ -294,8 +380,8 @@ function OpportunityPanel({
                       ))}
                   </Select>
                 </Field>
-                {stage === 'perdida' ? (
-                  <Field label="Motivo da perda">
+                {stage === funnel.perda ? (
+                  <Field label="Motivo">
                     <TextInput value={reason} onChange={(event) => setReason(event.target.value)} />
                   </Field>
                 ) : null}
@@ -312,14 +398,15 @@ function OpportunityPanel({
                     Mover
                   </Button>
                 </div>
-                {state.error ? (
-                  <p role="alert" className="text-body-md text-destructive">
-                    {state.error}
-                  </p>
-                ) : null}
               </div>
             </PanelSection>
           ) : null}
+          {state.error ? (
+            <p role="alert" className="text-body-md text-destructive">
+              {state.error}
+            </p>
+          ) : null}
+
           <PanelSection title="Histórico">
             <ol className="flex flex-col gap-3">
               {o.historico.map((e, index) => (
@@ -345,9 +432,12 @@ function OpportunityPanel({
   );
 }
 
+type View = 'andamento' | 'sucesso' | 'perda';
+
 /**
- * O funil da área: números-chave, uma coluna por etapa e as encerradas embaixo. A oportunidade
- * abre num painel com o negócio, a mudança de etapa e o histórico.
+ * O funil da área: números-chave e uma coluna por etapa em andamento. As encerradas (sucesso e
+ * perda) aparecem por filtro, em vez de ficar recolhidas embaixo (pedido do usuário de
+ * 17/11/2026). A oportunidade abre num painel com os dados, a mudança de etapa e o histórico.
  */
 export function FunnelTab({
   area,
@@ -355,32 +445,41 @@ export function FunnelTab({
   canEdit,
   openId,
   onOpen,
+  onOpenStructuring,
 }: {
   area: Area;
   options: PipelineOptions;
   canEdit: boolean;
   openId: string | null;
   onOpen: (id: string | null) => void;
+  onOpenStructuring?: (structuringId: string) => void;
 }) {
   const [version, setVersion] = useState(0);
   const [creating, setCreating] = useState(false);
+  const [view, setView] = useState<View>('andamento');
   const remote = useRemote(`${area}#${version}`, loadFunnel);
+  const funnel = options.funis.find((f) => f.area === area);
+  if (!funnel) return null;
   if (!remote || remote.status === 'loading') return <LoadingSkeleton variant="page" rows={4} />;
   if (remote.status === 'error')
     return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
   const { funil, oportunidades } = remote.data;
-  const open = funil.etapas.filter((e) => e.id !== 'ganha' && e.id !== 'perdida');
-  const closed = funil.etapas.filter((e) => e.id === 'ganha' || e.id === 'perdida');
-  const column = (stage: Stage) => oportunidades.filter((o) => o.etapa === stage);
+  const copy = FUNNEL_COPY[funnelKind(area)];
+  const final = new Set([funnel.sucesso, funnel.perda]);
+  const open = funil.etapas.filter((e) => !final.has(e.id));
+  const won = funil.etapas.find((e) => e.id === funnel.sucesso);
+  const lost = funil.etapas.find((e) => e.id === funnel.perda);
+  const column = (stage: string) => oportunidades.filter((o) => o.etapa === stage);
+  const closedList = view === 'sucesso' ? column(funnel.sucesso) : column(funnel.perda);
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <FiguresBand
           className="min-w-0 flex-1"
           figures={[
-            { label: 'Abertas', value: String(funil.abertas) },
+            { label: 'Em andamento', value: String(funil.abertas) },
             {
-              label: 'Valor em aberto',
+              label: funnelKind(area) === 'fundos' ? 'PL-alvo em aberto' : 'Valor em aberto',
               value: formatMillions(funil.valor_aberto),
               context:
                 funil.abertas_sem_valor > 0
@@ -393,72 +492,76 @@ export function FunnelTab({
               context: 'valor × probabilidade',
             },
             {
-              label: 'Ganhas',
-              value: String(closed.find((c) => c.id === 'ganha')?.quantidade ?? 0),
-              context: formatMillions(closed.find((c) => c.id === 'ganha')?.valor ?? 0),
+              label: won?.nome ?? 'Sucesso',
+              value: String(won?.quantidade ?? 0),
+              context: formatMillions(won?.valor ?? 0),
             },
           ]}
         />
         {canEdit ? (
           <Button variant="primary" onClick={() => setCreating(true)}>
-            Nova oportunidade
+            {copy.newItem}
           </Button>
         ) : null}
       </div>
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-        {open.map((stage) => (
-          <section
-            key={stage.id}
-            aria-label={stage.nome}
-            className="flex min-w-0 flex-col gap-2 rounded-lg bg-canvas-soft p-3"
-          >
-            <h3 className="flex items-baseline justify-between text-heading-sm text-ink-heading">
-              {stage.nome}
-              <span className="tnum text-caption text-ink-mute">
-                {stage.quantidade} · {formatMillions(stage.valor)}
-              </span>
-            </h3>
-            {column(stage.id).length === 0 ? (
-              <p className="text-caption text-ink-mute">Nada aqui.</p>
-            ) : (
-              column(stage.id).map((item) => (
-                <OpportunityCard key={item.id} item={item} onOpen={() => onOpen(item.id)} />
-              ))
-            )}
-          </section>
-        ))}
-      </div>
+      <FilterChips<View>
+        label="Mostrar"
+        value={view}
+        onChange={setView}
+        options={[
+          { id: 'andamento', label: 'Em andamento', count: funil.abertas },
+          { id: 'sucesso', label: won?.nome ?? 'Sucesso', count: won?.quantidade ?? 0 },
+          { id: 'perda', label: lost?.nome ?? 'Perda', count: lost?.quantidade ?? 0 },
+        ]}
+      />
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        {closed.map((stage) => (
-          <details key={stage.id} className="rounded-lg bg-canvas-soft p-3">
-            <summary
-              className={cn(
-                'cursor-pointer text-heading-sm',
-                stage.id === 'ganha' ? 'text-ink-heading' : 'text-ink-secondary'
-              )}
+      {view === 'andamento' ? (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+          {open.map((stage) => (
+            <section
+              key={stage.id}
+              aria-label={stage.nome}
+              className="flex min-w-0 flex-col gap-2 rounded-lg bg-canvas-soft p-3"
             >
-              {stage.nome}{' '}
-              <span className="tnum text-caption text-ink-mute">({stage.quantidade})</span>
-            </summary>
-            <div className="mt-2 flex flex-col gap-2">
-              {column(stage.id).map((item) => (
-                <OpportunityCard key={item.id} item={item} onOpen={() => onOpen(item.id)} />
-              ))}
-            </div>
-          </details>
-        ))}
-      </div>
+              <h3 className="flex items-baseline justify-between gap-2 text-heading-sm text-ink-heading">
+                {stage.nome}
+                <span className="tnum text-caption text-ink-mute">
+                  {stage.quantidade} · {formatMillions(stage.valor)}
+                </span>
+              </h3>
+              {column(stage.id).length === 0 ? (
+                <p className="text-caption text-ink-mute">Nada aqui.</p>
+              ) : (
+                column(stage.id).map((item) => (
+                  <OpportunityCard key={item.id} item={item} onOpen={() => onOpen(item.id)} />
+                ))
+              )}
+            </section>
+          ))}
+        </div>
+      ) : closedList.length === 0 ? (
+        <EmptyState title="Nada nesta etapa">Nenhuma {copy.item} encerrada assim.</EmptyState>
+      ) : (
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {closedList.map((item) => (
+            <li key={item.id}>
+              <OpportunityCard item={item} onOpen={() => onOpen(item.id)} />
+            </li>
+          ))}
+        </ul>
+      )}
 
       {openId ? (
         <OpportunityPanel
           key={openId}
           id={openId}
-          options={options}
+          area={area}
+          funnel={funnel}
           canEdit={canEdit}
           onClose={() => onOpen(null)}
           onChanged={() => setVersion((v) => v + 1)}
+          onOpenStructuring={onOpenStructuring}
         />
       ) : null}
       {creating ? (

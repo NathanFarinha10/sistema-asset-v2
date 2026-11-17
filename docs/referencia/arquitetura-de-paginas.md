@@ -163,20 +163,24 @@ Cinco páginas de tudo que ainda não é carteira: cliente que ainda não invest
 
 | Página                    | Rota                                  | Pergunta                                       | Conteúdo principal                                                                                        | Ações                                           |
 | ------------------------- | ------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Investment Solutions      | `/oportunidades/investment-solutions` | Em que etapa está cada cliente e cada mandato? | Funil por etapa, empresas, contatos, tarefas comerciais, fundos operacionalizados                         | Nova oportunidade; mover etapa                  |
-| Fundos Discricionários    | `/oportunidades/discricionarios`      | Como avança a captação dos fundos abertos?     | Funil por fundo, distribuidores, lâminas, PL captado contra a meta                                        | Nova oportunidade; gerar lâmina                 |
+| Investment Solutions      | `/oportunidades/investment-solutions` | Que fundos novos estamos desenhando?           | Funil de fundos até a proposta, estruturação, fundos operados com a meta de captação                      | Nova oportunidade de fundo; definir meta        |
+| Fundos Discricionários    | `/oportunidades/discricionarios`      | Que fundos novos estamos desenhando?           | O mesmo de Investment Solutions, tocado por outra área                                                    | Nova oportunidade de fundo; definir meta        |
 | Novos Produtos            | `/oportunidades/produtos`             | Este fundo fica de pé?                         | Simulações de viabilidade: captação por classe, carteira-alvo, waterfall, DRE, TIR                        | Nova simulação; comparar cenários; exportar PDF |
 | Prospecção de Ativos      | `/oportunidades/prospeccao`           | O que estamos olhando para comprar?            | Pipeline de ativos antes da esteira: originação, análise preliminar, documentos, mesa responsável         | Novo ativo em prospecção; levar à esteira       |
-| Relações com Investidores | `/oportunidades/investidores`         | O que mandamos aos cotistas, e quando?         | Relatórios mensais, cartas, informes de rendimento, publicações do portal do cotista, calendário de envio | Gerar relatório; publicar                       |
+| Relações com Investidores | `/oportunidades/investidores`         | Em que etapa está cada investidor?             | Funil de investidores; depois, relatórios mensais, cartas, informes de rendimento, portal do cotista      | Nova oportunidade; mover etapa                  |
 
 Em uso desde 16/11/2026 (pacote oportunidades):
 
-- **Investment Solutions e Fundos Discricionários** têm as abas `?aba=` Funil, Estruturação e
-  uma terceira própria de cada área: Operacionalizados em Investment Solutions e Metas de
-  captação nos Discricionários.
-  - O funil tem uma coluna por etapa aberta; Ganha e Perdida ficam embaixo.
-  - A oportunidade abre num painel com o negócio, a mudança de etapa e o histórico.
-  - O fundo em estruturação abre o checklist das 6 fases.
+- **Investment Solutions e Fundos Discricionários** são idênticas (17/11/2026): abas `?aba=`
+  Funil de fundos, Estruturação e Fundos operados.
+  - O funil de fundos vai da originação à proposta aprovada, com uma coluna por etapa aberta;
+    as encerradas (Aprovada, Descartada) aparecem por filtro, sem nada recolhido.
+  - A oportunidade abre num painel com os dados, a mudança de etapa e o histórico; aprovada,
+    leva à estruturação.
+  - O fundo em estruturação abre o checklist das 6 fases, uma fase por vez.
+  - Fundos operados mostra o PL da carteira e a meta de captação na mesma linha.
+- **Relações com Investidores** tem o funil de investidores (escritórios e pessoas físicas:
+  Qualificação até Ganha ou Perdida). Os relatórios aos cotistas ainda não foram feitos.
 - **Novos Produtos** mostra as simulações em cartões. A simulação aberta tem as abas
   Resultado, Premissas e Versões.
 

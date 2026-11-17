@@ -12,7 +12,7 @@ import type {
   UpdateStructuringBody,
 } from '../schemas/pipelineSchemas';
 import { pipelineService } from '../services/pipelineService';
-import { AREA_LABELS, STAGE_LABELS, STAGES, type Area, type Stage } from '../utils/pipelineRules';
+import { AREA_LABELS, AREAS, PIPELINES, stageLabel, type Area } from '../utils/pipelineRules';
 
 type Req = Parameters<RequestHandler>[0];
 const actor = (req: Req) => req.auth?.userId ?? null;
@@ -32,8 +32,13 @@ const handle =
 export const getOptions = handle(async (_req, res) => {
   const o = await pipelineService.options();
   res.json({
-    etapas: STAGES.map((id) => ({ id, nome: STAGE_LABELS[id] })),
-    areas: Object.entries(AREA_LABELS).map(([id, nome]) => ({ id, nome })),
+    funis: AREAS.map((area) => ({
+      area,
+      nome: AREA_LABELS[area],
+      etapas: PIPELINES[area].stages.map((s) => ({ id: s.id, nome: s.label })),
+      sucesso: PIPELINES[area].won,
+      perda: PIPELINES[area].lost,
+    })),
     fundos: o.funds.map((f) => ({
       id: f.fundId,
       nome: f.name,
@@ -61,12 +66,13 @@ export const searchPeople = handle(async (req, res) => {
 /* ------------------------------------- oportunidades ------------------------------------- */
 
 export const listOpportunities = handle(async (req, res) => {
-  const { rows, summary, names } = await pipelineService.opportunities(areaOf(req));
+  const area = areaOf(req);
+  const { rows, summary, names } = await pipelineService.opportunities(area);
   res.json({
     funil: {
       etapas: summary.byStage.map((s) => ({
         id: s.stage,
-        nome: STAGE_LABELS[s.stage],
+        nome: stageLabel(area, s.stage),
         quantidade: s.count,
         valor: s.amount,
       })),
@@ -79,7 +85,7 @@ export const listOpportunities = handle(async (req, res) => {
       id: r.id,
       titulo: r.title,
       etapa: r.stage,
-      etapa_nome: STAGE_LABELS[r.stage as Stage] ?? r.stage,
+      etapa_nome: stageLabel(area, r.stage),
       pessoa: r.personId ? { id: r.personId, nome: names.people.get(r.personId) ?? null } : null,
       fundo: r.fundId ? { id: r.fundId, nome: names.funds.get(r.fundId) ?? null } : null,
       produto: r.product,
@@ -95,13 +101,14 @@ export const listOpportunities = handle(async (req, res) => {
 
 export const getOpportunity = handle(async (req, res) => {
   const { row, names } = await pipelineService.opportunity(req.params.id as string);
+  const area = row.area as Area;
   res.json({
     oportunidade: {
       id: row.id,
       area: row.area,
       titulo: row.title,
       etapa: row.stage,
-      etapa_nome: STAGE_LABELS[row.stage as Stage] ?? row.stage,
+      etapa_nome: stageLabel(area, row.stage),
       pessoa: row.personId
         ? { id: row.personId, nome: names.people.get(row.personId) ?? null }
         : null,
@@ -117,11 +124,16 @@ export const getOpportunity = handle(async (req, res) => {
       observacoes: row.notes,
       criada_em: row.createdAt.toISOString(),
       fechada_em: row.closedAt?.toISOString() ?? null,
+      estruturacoes: row.structuringFunds.map((s) => ({
+        id: s.id,
+        nome: s.name,
+        situacao: s.status,
+      })),
       historico: row.stageEvents.map((e) => ({
         de: e.fromStage,
-        de_nome: e.fromStage ? (STAGE_LABELS[e.fromStage as Stage] ?? e.fromStage) : null,
+        de_nome: e.fromStage ? stageLabel(area, e.fromStage) : null,
         para: e.toStage,
-        para_nome: STAGE_LABELS[e.toStage as Stage] ?? e.toStage,
+        para_nome: stageLabel(area, e.toStage),
         nota: e.note,
         por: e.by ? (names.users.get(e.by) ?? null) : null,
         em: e.at.toISOString(),
@@ -254,6 +266,15 @@ export const listOperational = handle(async (req, res) => {
       observacoes: i.notes,
       marcado_por: i.markedBy ? (names.users.get(i.markedBy) ?? null) : null,
       marcado_em: i.markedAt.toISOString(),
+      meta: i.target
+        ? {
+            id: i.target.id,
+            valor: i.target.amount,
+            prazo: toDay(i.target.dueDate),
+            cobertura: i.target.pct,
+            falta: i.target.gap,
+          }
+        : null,
     })),
   });
 });

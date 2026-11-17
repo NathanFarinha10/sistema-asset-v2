@@ -1,81 +1,119 @@
 /**
  * As regras dos funis de Oportunidades (pacote oportunidades, decisões do usuário de
- * 16/11/2026). Puras. O sistema anterior não tinha regra de mudança de etapa nem motivo de
- * perda, e tinha dois quadros que se contradiziam (armadilha 2); aqui a etapa é uma só, com
- * histórico, e "ganha" e "perdida" são as etapas finais.
+ * 16/11/2026 e 17/11/2026). Puras. O sistema anterior não tinha regra de mudança de etapa nem
+ * motivo de perda, e tinha dois quadros que se contradiziam (armadilha 2); aqui a etapa é uma
+ * só, com histórico, e cada funil tem uma etapa final de sucesso e uma de perda.
+ *
+ * - **Funil de fundos** (Investment Solutions e Fundos Discricionários, o mesmo processo em duas
+ *   áreas): a oportunidade de um fundo novo, da originação até a proposta aprovada, que então
+ *   vai para a estruturação.
+ * - **Funil de investidores** (Relações com Investidores): o relacionamento com escritórios de
+ *   investimento e pessoas físicas, que era o primeiro funil destas páginas.
  */
 
-export const AREAS = ['investment_solutions', 'discricionarios'] as const;
+export const AREAS = ['investment_solutions', 'discricionarios', 'investidores'] as const;
 export type Area = (typeof AREAS)[number];
+
+/** As áreas que tocam fundos: estruturação e operacionalizados são só delas. */
+export const FUND_AREAS = ['investment_solutions', 'discricionarios'] as const;
+export type FundArea = (typeof FUND_AREAS)[number];
 
 export const AREA_LABELS: Record<Area, string> = {
   investment_solutions: 'Investment Solutions',
   discricionarios: 'Fundos Discricionários',
+  investidores: 'Relações com Investidores',
 };
 
-export const STAGES = [
-  'qualificacao',
-  'reuniao',
-  'proposta',
-  'negociacao',
-  'ganha',
-  'perdida',
-] as const;
-export type Stage = (typeof STAGES)[number];
+export interface Pipeline {
+  stages: { id: string; label: string }[];
+  /** A etapa final de sucesso e a de perda (esta exige o motivo). */
+  won: string;
+  lost: string;
+}
 
-export const STAGE_LABELS: Record<Stage, string> = {
-  qualificacao: 'Qualificação',
-  reuniao: 'Reunião',
-  proposta: 'Proposta',
-  negociacao: 'Negociação',
-  ganha: 'Ganha',
-  perdida: 'Perdida',
+const FUND_PIPELINE: Pipeline = {
+  stages: [
+    { id: 'originacao', label: 'Originação' },
+    { id: 'analise', label: 'Análise preliminar' },
+    { id: 'desenho', label: 'Desenho do produto' },
+    { id: 'proposta', label: 'Proposta' },
+    { id: 'aprovada', label: 'Aprovada' },
+    { id: 'descartada', label: 'Descartada' },
+  ],
+  won: 'aprovada',
+  lost: 'descartada',
 };
 
-export const OPEN_STAGES: Stage[] = ['qualificacao', 'reuniao', 'proposta', 'negociacao'];
-export const isClosed = (stage: Stage) => stage === 'ganha' || stage === 'perdida';
+const INVESTOR_PIPELINE: Pipeline = {
+  stages: [
+    { id: 'qualificacao', label: 'Qualificação' },
+    { id: 'reuniao', label: 'Reunião' },
+    { id: 'proposta', label: 'Proposta' },
+    { id: 'negociacao', label: 'Negociação' },
+    { id: 'ganha', label: 'Ganha' },
+    { id: 'perdida', label: 'Perdida' },
+  ],
+  won: 'ganha',
+  lost: 'perdida',
+};
+
+export const PIPELINES: Record<Area, Pipeline> = {
+  investment_solutions: FUND_PIPELINE,
+  discricionarios: FUND_PIPELINE,
+  investidores: INVESTOR_PIPELINE,
+};
+
+export const isClosed = (pipeline: Pipeline, stage: string) =>
+  stage === pipeline.won || stage === pipeline.lost;
+
+export const stageLabel = (area: Area, stage: string) =>
+  PIPELINES[area].stages.find((s) => s.id === stage)?.label ?? stage;
 
 export type StageChange =
   | { ok: true; closedAt: Date | null; lostReason: string | null }
   | { ok: false; code: string; message: string };
 
 /**
- * Mover de etapa: "perdida" exige o motivo; a etapa final marca o fechamento; reabrir (sair de
- * uma etapa final) limpa o fechamento e o motivo. Mover para a mesma etapa não é mudança.
+ * Mover de etapa: só para uma etapa do funil; a de perda exige o motivo; as finais marcam o
+ * fechamento; reabrir (sair de uma final) limpa o fechamento e o motivo.
  */
 export function planStageChange(
-  from: Stage,
-  to: Stage,
+  pipeline: Pipeline,
+  from: string,
+  to: string,
   reason: string | null | undefined,
   now: Date,
 ): StageChange {
+  if (!pipeline.stages.some((s) => s.id === to)) {
+    return { ok: false, code: 'ETAPA_INVALIDA', message: 'Esta etapa não é deste funil.' };
+  }
   if (from === to) {
     return { ok: false, code: 'MESMA_ETAPA', message: 'A oportunidade já está nesta etapa.' };
   }
   const motive = reason?.trim() ?? '';
-  if (to === 'perdida' && motive.length < 3) {
+  if (to === pipeline.lost && motive.length < 3) {
     return {
       ok: false,
       code: 'MOTIVO_OBRIGATORIO',
-      message: 'Diga por que a oportunidade foi perdida.',
+      message: 'Diga por que a oportunidade foi perdida ou descartada.',
     };
   }
   return {
     ok: true,
-    closedAt: isClosed(to) ? now : null,
-    lostReason: to === 'perdida' ? motive : null,
+    closedAt: isClosed(pipeline, to) ? now : null,
+    lostReason: to === pipeline.lost ? motive : null,
   };
 }
 
 export interface FunnelItem {
-  stage: Stage;
+  stage: string;
   expectedAmount: number | null;
   probabilityPct: number | null;
 }
 
 /** O funil: quantas e quanto em cada etapa, e o valor ponderado pela probabilidade das abertas. */
-export function funnelSummary(items: FunnelItem[]) {
-  const byStage = STAGES.map((stage) => {
+export function funnelSummary(pipeline: Pipeline, items: FunnelItem[]) {
+  const byStage = pipeline.stages.map(({ id: stage }) => {
     const inStage = items.filter((i) => i.stage === stage);
     return {
       stage,
@@ -83,7 +121,9 @@ export function funnelSummary(items: FunnelItem[]) {
       amount: inStage.reduce((s, i) => s + (i.expectedAmount ?? 0), 0),
     };
   });
-  const open = items.filter((i) => !isClosed(i.stage));
+  const open = items.filter(
+    (i) => !isClosed(pipeline, i.stage) && pipeline.stages.some((s) => s.id === i.stage),
+  );
   return {
     byStage,
     openCount: open.length,

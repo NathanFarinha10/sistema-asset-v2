@@ -87,11 +87,11 @@
         {
           "label": null,
           "paginas": [
-            { "id": "investment-solutions", "label": "Investment Solutions", "rota": "/oportunidades/investment-solutions", "pergunta": "Em que etapa está cada cliente e cada mandato?", "conteudo": "Funil por etapa, empresas, contatos, tarefas comerciais, fundos operacionalizados", "acoes": ["Nova oportunidade", "Mover etapa"] },
-            { "id": "discricionarios", "label": "Fundos Discricionários", "rota": "/oportunidades/discricionarios", "pergunta": "Como avança a captação dos fundos abertos?", "conteudo": "Funil por fundo, distribuidores, lâminas, PL captado contra a meta", "acoes": ["Nova oportunidade", "Gerar lâmina"] },
+            { "id": "investment-solutions", "label": "Investment Solutions", "rota": "/oportunidades/investment-solutions", "pergunta": "Que fundos novos estamos desenhando, e como estão os que operamos?", "conteudo": "Funil de fundos (originação até a proposta aprovada), estruturação, fundos operados com a meta de captação", "acoes": ["Nova oportunidade de fundo", "Levar à estruturação", "Definir meta"] },
+            { "id": "discricionarios", "label": "Fundos Discricionários", "rota": "/oportunidades/discricionarios", "pergunta": "Que fundos novos estamos desenhando, e como estão os que operamos?", "conteudo": "O mesmo processo de Investment Solutions, tocado por outra área: funil de fundos, estruturação, fundos operados com a meta de captação", "acoes": ["Nova oportunidade de fundo", "Levar à estruturação", "Definir meta"] },
             { "id": "produtos", "label": "Novos Produtos", "rota": "/oportunidades/produtos", "pergunta": "Este fundo fica de pé?", "conteudo": "Simulações de viabilidade: captação por classe, carteira-alvo, waterfall, DRE, TIR", "acoes": ["Nova simulação", "Comparar cenários", "Exportar PDF"] },
             { "id": "prospeccao", "label": "Prospecção de Ativos", "rota": "/oportunidades/prospeccao", "pergunta": "O que estamos olhando para comprar?", "conteudo": "Pipeline de ativos antes da esteira", "acoes": ["Novo ativo em prospecção", "Levar à esteira"] },
-            { "id": "investidores", "label": "Relações com Investidores", "rota": "/oportunidades/investidores", "pergunta": "O que mandamos aos cotistas, e quando?", "conteudo": "Relatórios mensais, cartas, informes de rendimento, portal do cotista", "acoes": ["Gerar relatório", "Publicar"] }
+            { "id": "investidores", "label": "Relações com Investidores", "rota": "/oportunidades/investidores", "pergunta": "Em que etapa está cada investidor?", "conteudo": "Funil de investidores (escritórios de investimento e pessoas físicas); depois, relatórios mensais, cartas, informes de rendimento, portal do cotista", "acoes": ["Nova oportunidade", "Mover etapa"] }
           ]
         }
       ]

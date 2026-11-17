@@ -475,4 +475,21 @@ O que veio do pacote e o que mudou:
   - a tarefa comercial ligada à oportunidade, que hoje se cria em Atividades sem o vínculo;
   - a lâmina, que deve sair do motor de performance;
   - Prospecção de Ativos;
-  - Relações com Investidores.
+  - os relatórios e envios de Relações com Investidores.
+
+### Ajuste dos funis (17/11/2026, pedido do usuário)
+
+- **O funil de negócio (Qualificação → Ganha/Perdida) foi para Relações com Investidores.**
+  Ele descreve a relação com um escritório de investimentos ou uma pessoa física, não um fundo
+  novo. A página de RI passa a ter esse funil; os relatórios aos cotistas continuam pendentes.
+- **Investment Solutions e Fundos Discricionários têm um funil de fundos novos**, até a proposta:
+  Originação, Análise preliminar, Desenho do produto, Proposta, Aprovada ou Descartada.
+  "Descartada" exige o motivo. A oportunidade aprovada leva à estruturação com um clique, já
+  ligada a ela.
+- **As duas áreas são idênticas** (mesmo funil e mesmas abas); só muda a área que toca. A aba de
+  metas deixou de ser só dos Discricionários: a meta de captação aparece na linha de cada fundo
+  operado, nas duas áreas. A meta por classe continua na API, mas a tela define a meta do fundo.
+- **Nada recolhido:** as oportunidades encerradas aparecem por filtro (Em andamento, sucesso,
+  perda), e o checklist da estruturação mostra uma fase por vez, escolhida numa linha de fases.
+- As oportunidades antigas de teste com etapas do funil de negócio numa área de fundos ficam
+  fora das colunas; não havia dado real.

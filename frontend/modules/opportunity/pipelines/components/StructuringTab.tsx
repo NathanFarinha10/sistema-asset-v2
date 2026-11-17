@@ -43,7 +43,10 @@ function ProgressBar({ pct }: { pct: number }) {
   );
 }
 
-/** O checklist agrupado por fase e etapa. */
+/**
+ * O checklist: uma linha com as fases (feitas/total) e, embaixo, só a fase escolhida, agrupada por
+ * etapa. Abre na fase atual; nada fica recolhido (pedido do usuário de 17/11/2026).
+ */
 function Checklist({
   detail,
   canEdit,
@@ -55,6 +58,9 @@ function Checklist({
 }) {
   const [error, setError] = useState<string | null>(null);
   const phases = [...new Map(detail.atividades.map((a) => [a.fase_ordem, a.fase])).entries()];
+  const current =
+    phases.find(([, phase]) => phase === detail.progresso.fase_atual)?.[0] ?? phases[0]?.[0];
+  const [selected, setSelected] = useState<number | undefined>(current);
   const editable = canEdit && detail.situacao === 'em_andamento';
   const toggle = async (id: string, done: boolean) => {
     setError(null);
@@ -72,64 +78,83 @@ function Checklist({
           {error}
         </p>
       ) : null}
-      {phases.map(([order, phase]) => {
-        const acts = detail.atividades.filter((a) => a.fase_ordem === order);
-        const done = acts.filter((a) => a.situacao === 'concluida').length;
-        const stages = [...new Map(acts.map((a) => [a.etapa_ordem, a.etapa])).entries()];
-        return (
-          <details
-            key={order}
-            open={phase === detail.progresso.fase_atual}
-            className="rounded-md border border-hairline p-3"
-          >
-            <summary className="flex cursor-pointer items-baseline justify-between gap-2 text-body-md text-ink-heading">
-              <span>
-                {order}. {phase}
-              </span>
-              <span className="tnum text-caption text-ink-mute">
-                {done} de {acts.length}
-              </span>
-            </summary>
-            <div className="mt-3 flex flex-col gap-3">
-              {stages.map(([stageOrder, stage]) => (
-                <fieldset key={stageOrder} className="flex flex-col gap-1">
-                  <legend className="mb-1 text-caption text-ink-mute">{stage}</legend>
-                  {acts
-                    .filter((a) => a.etapa_ordem === stageOrder)
-                    .map((a) => (
-                      <label key={a.id} className="flex items-start gap-2 text-body-md text-ink">
-                        <input
-                          type="checkbox"
-                          className="mt-1"
-                          checked={a.situacao === 'concluida'}
-                          disabled={!editable}
-                          onChange={(event) => void toggle(a.id, event.target.checked)}
-                        />
-                        <span className="flex flex-col">
-                          <span
-                            className={
-                              a.situacao === 'concluida' ? 'text-ink-mute line-through' : ''
-                            }
-                          >
-                            {a.titulo}
-                          </span>
-                          {a.concluida_em ? (
-                            <span className="text-caption text-ink-mute">
-                              {a.concluida_por ?? 'sistema'} ·{' '}
-                              <span className="tnum">
-                                {formatDate(a.concluida_em.slice(0, 10))}
-                              </span>
+      <ol className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Fases">
+        {phases.map(([order, phase]) => {
+          const acts = detail.atividades.filter((a) => a.fase_ordem === order);
+          const done = acts.filter((a) => a.situacao === 'concluida').length;
+          const active = order === selected;
+          return (
+            <li key={order}>
+              <button
+                type="button"
+                aria-pressed={active}
+                onClick={() => setSelected(order)}
+                className={`flex h-full w-full flex-col gap-1 rounded-md border p-2 text-left transition-colors ${
+                  active ? 'border-primary bg-canvas-soft' : 'border-hairline hover:bg-canvas-soft'
+                }`}
+              >
+                <span className="text-caption text-ink">
+                  {order}. {phase}
+                </span>
+                <span className="tnum text-caption text-ink-mute">
+                  {done === acts.length ? 'Concluída' : `${done} de ${acts.length}`}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      {phases
+        .filter(([order]) => order === selected)
+        .map(([order, phase]) => {
+          const acts = detail.atividades.filter((a) => a.fase_ordem === order);
+          const stages = [...new Map(acts.map((a) => [a.etapa_ordem, a.etapa])).entries()];
+          return (
+            <section
+              key={order}
+              aria-label={phase}
+              className="rounded-md border border-hairline p-3"
+            >
+              <div className="flex flex-col gap-3">
+                {stages.map(([stageOrder, stage]) => (
+                  <fieldset key={stageOrder} className="flex flex-col gap-1">
+                    <legend className="mb-1 text-caption text-ink-mute">{stage}</legend>
+                    {acts
+                      .filter((a) => a.etapa_ordem === stageOrder)
+                      .map((a) => (
+                        <label key={a.id} className="flex items-start gap-2 text-body-md text-ink">
+                          <input
+                            type="checkbox"
+                            className="mt-1"
+                            checked={a.situacao === 'concluida'}
+                            disabled={!editable}
+                            onChange={(event) => void toggle(a.id, event.target.checked)}
+                          />
+                          <span className="flex flex-col">
+                            <span
+                              className={
+                                a.situacao === 'concluida' ? 'text-ink-mute line-through' : ''
+                              }
+                            >
+                              {a.titulo}
                             </span>
-                          ) : null}
-                        </span>
-                      </label>
-                    ))}
-                </fieldset>
-              ))}
-            </div>
-          </details>
-        );
-      })}
+                            {a.concluida_em ? (
+                              <span className="text-caption text-ink-mute">
+                                {a.concluida_por ?? 'sistema'} ·{' '}
+                                <span className="tnum">
+                                  {formatDate(a.concluida_em.slice(0, 10))}
+                                </span>
+                              </span>
+                            ) : null}
+                          </span>
+                        </label>
+                      ))}
+                  </fieldset>
+                ))}
+              </div>
+            </section>
+          );
+        })}
     </div>
   );
 }

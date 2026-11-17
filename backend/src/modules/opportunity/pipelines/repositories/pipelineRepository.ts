@@ -131,7 +131,10 @@ export async function listOpportunities(area: string) {
 export async function findOpportunity(id: string) {
   return prisma.opportunity.findUnique({
     where: { id },
-    include: { stageEvents: { orderBy: { at: 'desc' } } },
+    include: {
+      stageEvents: { orderBy: { at: 'desc' } },
+      structuringFunds: { select: { id: true, name: true, status: true } },
+    },
   });
 }
 

@@ -2,23 +2,24 @@ import { z } from 'zod';
 
 /** Os funis de Oportunidades (`/opportunity/pipelines`). A tela só mostra o que a API calcula. */
 
-export const AREAS = ['investment_solutions', 'discricionarios'] as const;
+export const AREAS = ['investment_solutions', 'discricionarios', 'investidores'] as const;
 export type Area = (typeof AREAS)[number];
 
-export const STAGES = [
-  'qualificacao',
-  'reuniao',
-  'proposta',
-  'negociacao',
-  'ganha',
-  'perdida',
-] as const;
-export type Stage = (typeof STAGES)[number];
+/** A etapa depende do funil da área (fundos ou investidores); a lista vem da API. */
+export type Stage = string;
 
 const ref = z.object({ id: z.string(), nome: z.string().nullable() });
 
 export const optionsSchema = z.object({
-  etapas: z.array(z.object({ id: z.enum(STAGES), nome: z.string() })),
+  funis: z.array(
+    z.object({
+      area: z.enum(AREAS),
+      nome: z.string(),
+      etapas: z.array(z.object({ id: z.string(), nome: z.string() })),
+      sucesso: z.string(),
+      perda: z.string(),
+    })
+  ),
   fundos: z.array(
     z.object({
       id: z.string(),
@@ -44,7 +45,7 @@ export const peopleSchema = z.object({
 const opportunityItem = z.object({
   id: z.string(),
   titulo: z.string(),
-  etapa: z.enum(STAGES),
+  etapa: z.string(),
   etapa_nome: z.string(),
   pessoa: ref.nullable(),
   fundo: ref.nullable(),
@@ -61,7 +62,7 @@ export type OpportunityItem = z.infer<typeof opportunityItem>;
 export const opportunityListSchema = z.object({
   funil: z.object({
     etapas: z.array(
-      z.object({ id: z.enum(STAGES), nome: z.string(), quantidade: z.number(), valor: z.number() })
+      z.object({ id: z.string(), nome: z.string(), quantidade: z.number(), valor: z.number() })
     ),
     abertas: z.number(),
     valor_aberto: z.number(),
@@ -77,7 +78,7 @@ export const opportunityDetailSchema = z.object({
     id: z.string(),
     area: z.enum(AREAS),
     titulo: z.string(),
-    etapa: z.enum(STAGES),
+    etapa: z.string(),
     etapa_nome: z.string(),
     pessoa: ref.nullable(),
     fundo: ref.nullable(),
@@ -90,6 +91,7 @@ export const opportunityDetailSchema = z.object({
     observacoes: z.string().nullable(),
     criada_em: z.string(),
     fechada_em: z.string().nullable(),
+    estruturacoes: z.array(z.object({ id: z.string(), nome: z.string(), situacao: z.string() })),
     historico: z.array(
       z.object({
         de: z.string().nullable(),
@@ -174,26 +176,16 @@ export const operationalSchema = z.object({
       observacoes: z.string().nullable(),
       marcado_por: z.string().nullable(),
       marcado_em: z.string(),
+      meta: z
+        .object({
+          id: z.string(),
+          valor: z.number(),
+          prazo: z.string().nullable(),
+          cobertura: z.number().nullable(),
+          falta: z.number().nullable(),
+        })
+        .nullable(),
     })
   ),
 });
 export type OperationalList = z.infer<typeof operationalSchema>;
-
-export const targetsSchema = z.object({
-  metas: z.array(
-    z.object({
-      id: z.string(),
-      fundo_id: z.string(),
-      fundo: z.string().nullable(),
-      classe: ref.nullable(),
-      meta: z.number(),
-      pl_atual: z.number().nullable(),
-      data_carteira: z.string().nullable(),
-      cobertura: z.number().nullable(),
-      falta: z.number().nullable(),
-      prazo: z.string().nullable(),
-      observacoes: z.string().nullable(),
-    })
-  ),
-});
-export type TargetList = z.infer<typeof targetsSchema>;

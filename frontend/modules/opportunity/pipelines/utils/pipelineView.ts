@@ -4,24 +4,48 @@ import type { Area } from '../schemas/pipeline.schemas';
 
 /**
  * Os funis na tela (funções puras): as abas de cada área, o estado da URL e a leitura de número
- * digitado. Investment Solutions acompanha os fundos que opera; Fundos Discricionários, a
- * captação contra a meta.
+ * digitado. Investment Solutions e Fundos Discricionários têm o mesmo processo (pedido do
+ * usuário de 17/11/2026); Relações com Investidores tem só o funil de investidores.
  */
 
-export type PipelineTab = 'funil' | 'estruturacao' | 'operacionalizados' | 'metas';
+export type PipelineTab = 'funil' | 'estruturacao' | 'fundos';
+
+const FUND_TABS: { id: PipelineTab; label: string }[] = [
+  { id: 'funil', label: 'Funil de fundos' },
+  { id: 'estruturacao', label: 'Estruturação' },
+  { id: 'fundos', label: 'Fundos operados' },
+];
 
 export const TABS_OF_AREA: Record<Area, { id: PipelineTab; label: string }[]> = {
-  investment_solutions: [
-    { id: 'funil', label: 'Funil' },
-    { id: 'estruturacao', label: 'Estruturação' },
-    { id: 'operacionalizados', label: 'Operacionalizados' },
-  ],
-  discricionarios: [
-    { id: 'funil', label: 'Funil' },
-    { id: 'estruturacao', label: 'Estruturação' },
-    { id: 'metas', label: 'Metas de captação' },
-  ],
+  investment_solutions: FUND_TABS,
+  discricionarios: FUND_TABS,
+  investidores: [{ id: 'funil', label: 'Funil de investidores' }],
 };
+
+/** Os textos do funil, que mudam entre o de fundos e o de investidores. */
+export const FUNNEL_COPY: Record<
+  'fundos' | 'investidores',
+  { item: string; newItem: string; title: string; person: string; product: string; amount: string }
+> = {
+  fundos: {
+    item: 'oportunidade de fundo',
+    newItem: 'Nova oportunidade de fundo',
+    title: 'Fundo proposto',
+    person: 'Cliente ou parceiro (opcional)',
+    product: 'Tipo de fundo',
+    amount: 'PL-alvo (R$)',
+  },
+  investidores: {
+    item: 'oportunidade',
+    newItem: 'Nova oportunidade',
+    title: 'Título',
+    person: 'Investidor (escritório ou pessoa física)',
+    product: 'Produto ou mandato',
+    amount: 'Valor esperado (R$)',
+  },
+};
+
+export const funnelKind = (area: Area) => (area === 'investidores' ? 'investidores' : 'fundos');
 
 export interface PipelineState {
   tab: PipelineTab;

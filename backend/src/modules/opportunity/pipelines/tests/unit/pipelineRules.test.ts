@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   funnelSummary,
+  PIPELINES,
   planStageChange,
   structuringActivities,
   structuringProgress,
@@ -11,34 +12,63 @@ import {
 
 const NOW = new Date('2026-11-16T12:00:00Z');
 
+const investors = PIPELINES.investidores;
+const funds = PIPELINES.investment_solutions;
+
+describe('os funis', () => {
+  it('Investment Solutions e Discricionários têm o mesmo funil de fundos, até a proposta aprovada', () => {
+    expect(PIPELINES.discricionarios).toBe(funds);
+    expect(funds.stages.map((s) => s.id)).toEqual([
+      'originacao',
+      'analise',
+      'desenho',
+      'proposta',
+      'aprovada',
+      'descartada',
+    ]);
+    expect(investors.won).toBe('ganha');
+  });
+});
+
 describe('mudança de etapa', () => {
-  it('perdida exige o motivo; ganha e perdida fecham; reabrir limpa', () => {
-    expect(planStageChange('proposta', 'perdida', '', NOW)).toMatchObject({
+  it('a etapa de perda exige o motivo; as finais fecham; reabrir limpa', () => {
+    expect(planStageChange(investors, 'proposta', 'perdida', '', NOW)).toMatchObject({
       ok: false,
       code: 'MOTIVO_OBRIGATORIO',
     });
-    expect(planStageChange('proposta', 'perdida', 'Taxa alta', NOW)).toEqual({
+    expect(planStageChange(investors, 'proposta', 'perdida', 'Taxa alta', NOW)).toEqual({
       ok: true,
       closedAt: NOW,
       lostReason: 'Taxa alta',
     });
-    expect(planStageChange('negociacao', 'ganha', null, NOW)).toEqual({
+    expect(planStageChange(funds, 'proposta', 'descartada', '', NOW)).toMatchObject({
+      code: 'MOTIVO_OBRIGATORIO',
+    });
+    expect(planStageChange(funds, 'proposta', 'aprovada', null, NOW)).toEqual({
       ok: true,
       closedAt: NOW,
       lostReason: null,
     });
-    expect(planStageChange('perdida', 'reuniao', null, NOW)).toEqual({
+    expect(planStageChange(investors, 'perdida', 'reuniao', null, NOW)).toEqual({
       ok: true,
       closedAt: null,
       lostReason: null,
     });
-    expect(planStageChange('reuniao', 'reuniao', null, NOW)).toMatchObject({ ok: false });
+    expect(planStageChange(investors, 'reuniao', 'reuniao', null, NOW)).toMatchObject({
+      ok: false,
+    });
+  });
+
+  it('etapa de outro funil é recusada', () => {
+    expect(planStageChange(funds, 'originacao', 'negociacao', null, NOW)).toMatchObject({
+      code: 'ETAPA_INVALIDA',
+    });
   });
 });
 
 describe('funil', () => {
   it('conta e soma por etapa; o ponderado só das abertas; diz quantas estão sem valor', () => {
-    const s = funnelSummary([
+    const s = funnelSummary(investors, [
       { stage: 'proposta', expectedAmount: 10_000_000, probabilityPct: 50 },
       { stage: 'proposta', expectedAmount: null, probabilityPct: null },
       { stage: 'ganha', expectedAmount: 5_000_000, probabilityPct: 100 },

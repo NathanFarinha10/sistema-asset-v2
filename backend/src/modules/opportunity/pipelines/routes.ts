@@ -5,6 +5,7 @@ import { authenticate, requireCapability, validateRequest } from '../../../api/m
 import * as c from './controllers/pipelineController';
 import {
   areaQuerySchema,
+  fundAreaQuerySchema,
   createOpportunityBodySchema,
   createStructuringBodySchema,
   createTargetBodySchema,
@@ -26,6 +27,7 @@ export const pipelineRouter = Router();
 
 const canEdit = [authenticate, requireCapability('gerir_oportunidades')] as const;
 const area = validateRequest({ query: areaQuerySchema });
+const fundArea = validateRequest({ query: fundAreaQuerySchema });
 const id = validateRequest({ params: idParamsSchema });
 
 pipelineRouter.get('/options', authenticate, c.getOptions);
@@ -57,7 +59,7 @@ pipelineRouter.post(
   c.moveOpportunity,
 );
 
-pipelineRouter.get('/structuring', authenticate, area, c.listStructuring);
+pipelineRouter.get('/structuring', authenticate, fundArea, c.listStructuring);
 pipelineRouter.post(
   '/structuring',
   ...canEdit,
@@ -78,7 +80,7 @@ pipelineRouter.patch(
   c.updateStructuring,
 );
 
-pipelineRouter.get('/operational', authenticate, area, c.listOperational);
+pipelineRouter.get('/operational', authenticate, fundArea, c.listOperational);
 pipelineRouter.post(
   '/operational',
   ...canEdit,

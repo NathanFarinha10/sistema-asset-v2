@@ -13,14 +13,14 @@ import { parsePipelineState, TABS_OF_AREA, withPipelineState } from '../utils/pi
 import { FunnelTab } from './FunnelTab';
 import { OperationalTab } from './OperationalTab';
 import { StructuringTab } from './StructuringTab';
-import { TargetsTab } from './TargetsTab';
 
 const loadOptions = () => getOptions();
 
 /**
- * Oportunidades › Investment Solutions e Fundos Discricionários (pacote oportunidades). As duas
- * áreas têm o funil e a estruturação; Investment Solutions acompanha os fundos que opera, e
- * Fundos Discricionários, a captação contra a meta. A aba e o item aberto ficam na URL.
+ * Oportunidades › Investment Solutions, Fundos Discricionários e Relações com Investidores
+ * (pacote oportunidades). As duas áreas de fundos têm o mesmo processo: o funil de fundos novos
+ * até a proposta, a estruturação e os fundos operados com a meta de captação. Relações com
+ * Investidores tem o funil de investidores. A aba e o item aberto ficam na URL.
  */
 export function PipelineWorkspace({ area, canEdit }: { area: Area; canEdit: boolean }) {
   const router = useRouter();
@@ -42,15 +42,17 @@ export function PipelineWorkspace({ area, canEdit }: { area: Area; canEdit: bool
   }
   return (
     <section className="flex flex-col gap-6">
-      <Tabs
-        label="Área comercial"
-        activeId={state.tab}
-        items={TABS_OF_AREA[area].map((t) => ({
-          id: t.id,
-          label: t.label,
-          href: href({ tab: t.id }),
-        }))}
-      />
+      {TABS_OF_AREA[area].length > 1 ? (
+        <Tabs
+          label="Área comercial"
+          activeId={state.tab}
+          items={TABS_OF_AREA[area].map((t) => ({
+            id: t.id,
+            label: t.label,
+            href: href({ tab: t.id }),
+          }))}
+        />
+      ) : null}
       {state.tab === 'funil' ? (
         <FunnelTab
           area={area}
@@ -58,6 +60,7 @@ export function PipelineWorkspace({ area, canEdit }: { area: Area; canEdit: bool
           canEdit={canEdit}
           openId={state.opportunityId}
           onOpen={(opportunityId) => go({ opportunityId })}
+          onOpenStructuring={(structuringId) => go({ tab: 'estruturacao', structuringId })}
         />
       ) : null}
       {state.tab === 'estruturacao' ? (
@@ -69,10 +72,9 @@ export function PipelineWorkspace({ area, canEdit }: { area: Area; canEdit: bool
           onOpen={(structuringId) => go({ structuringId })}
         />
       ) : null}
-      {state.tab === 'operacionalizados' ? (
+      {state.tab === 'fundos' ? (
         <OperationalTab area={area} options={options.data} canEdit={canEdit} />
       ) : null}
-      {state.tab === 'metas' ? <TargetsTab options={options.data} canEdit={canEdit} /> : null}
     </section>
   );
 }

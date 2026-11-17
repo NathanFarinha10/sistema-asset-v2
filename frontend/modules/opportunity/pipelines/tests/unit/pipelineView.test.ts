@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  funnelKind,
   parseAmount,
   parsePipelineState,
   TABS_OF_AREA,
@@ -10,28 +11,39 @@ import {
 const ID = '1b978f1d-8c83-4542-8121-4d06f82492e6';
 
 describe('abas de cada área', () => {
-  it('Investment Solutions acompanha os operacionalizados; Discricionários, as metas', () => {
+  it('Investment Solutions e Discricionários têm as mesmas abas; RI, só o funil', () => {
     expect(TABS_OF_AREA.investment_solutions.map((t) => t.id)).toEqual([
       'funil',
       'estruturacao',
-      'operacionalizados',
+      'fundos',
     ]);
-    expect(TABS_OF_AREA.discricionarios.map((t) => t.id)).toEqual([
-      'funil',
-      'estruturacao',
-      'metas',
-    ]);
+    expect(TABS_OF_AREA.discricionarios).toEqual(TABS_OF_AREA.investment_solutions);
+    expect(TABS_OF_AREA.investidores.map((t) => t.id)).toEqual(['funil']);
+  });
+
+  it('o funil de cada área', () => {
+    expect(funnelKind('investidores')).toBe('investidores');
+    expect(funnelKind('discricionarios')).toBe('fundos');
   });
 });
 
 describe('estado do funil na URL', () => {
   it('aba de outra área ou inválida volta para o funil', () => {
-    expect(
-      parsePipelineState('discricionarios', new URLSearchParams('aba=operacionalizados')).tab
-    ).toBe('funil');
+    expect(parsePipelineState('investidores', new URLSearchParams('aba=fundos')).tab).toBe('funil');
     expect(parsePipelineState('discricionarios', new URLSearchParams('aba=metas')).tab).toBe(
-      'metas'
+      'funil'
     );
+    expect(parsePipelineState('discricionarios', new URLSearchParams('aba=fundos')).tab).toBe(
+      'fundos'
+    );
+  });
+
+  it('ir à estruturação aberta troca a aba e mantém a estruturação', () => {
+    const next = withPipelineState(new URLSearchParams(`oportunidade=${ID}`), {
+      tab: 'estruturacao',
+      structuringId: ID,
+    });
+    expect(next.toString()).toBe(`aba=estruturacao&estruturacao=${ID}`);
   });
 
   it('trocar de aba fecha o item aberto; o padrão não vai para a URL', () => {
