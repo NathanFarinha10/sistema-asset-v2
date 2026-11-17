@@ -1,0 +1,85 @@
+{
+  "formato": "sistema-asset.oportunidades",
+  "versao": 1,
+  "gerado_em": "2026-11-16T19:40:36.231Z",
+  "contagens": {
+    "crm_companies": 0,
+    "crm_contacts": 0,
+    "crm_buckets": 1,
+    "crm_bucket_options": 4,
+    "crm_company_bucket_values": 0,
+    "crm_tasks": 0,
+    "crm_task_columns": 0,
+    "crm_company_task_columns": 0,
+    "crm_task_stage_history": 0,
+    "crm_funds": 0,
+    "crm_fund_participants": 0,
+    "crm_fund_phases": 0,
+    "crm_fund_stages": 0,
+    "crm_fund_activities": 0,
+    "crm_fund_activity_history": 0,
+    "crm_fund_subtasks": 0,
+    "crm_fund_subtask_history": 0,
+    "crm_fund_related_parties": 0,
+    "crm_fund_costs": 0,
+    "crm_operational_funds": 0,
+    "product_simulations": 3
+  },
+  "buckets": [
+    {
+      "chave": "modulo",
+      "rotulo": "Módulo",
+      "selecao": "multi",
+      "aplica_a": "all",
+      "opcoes": [
+        {
+          "valor": "Market Funds",
+          "criada_em": "2026-09-01T17:41:26.362Z"
+        },
+        {
+          "valor": "Prospecção",
+          "criada_em": "2026-09-01T17:44:09.011Z"
+        },
+        {
+          "valor": "Investment Solutions",
+          "criada_em": "2026-09-01T17:44:28.104Z"
+        },
+        {
+          "valor": "Operacional",
+          "criada_em": "2026-09-16T17:28:21.950Z"
+        }
+      ]
+    }
+  ],
+  "fundos_operacionalizados": [],
+  "auditoria": [
+    {
+      "em": "2026-09-01T13:54:52.759Z",
+      "acao": "crm_operational_fund",
+      "entidade": "20132453000189",
+      "por": null,
+      "detalhe": "Marcou o fundo como operacionalizado por Investment Solutions"
+    },
+    {
+      "em": "2026-09-01T13:55:13.798Z",
+      "acao": "crm_operational_fund",
+      "entidade": "20132453000189",
+      "por": null,
+      "detalhe": "Removeu o fundo de Investment Solutions"
+    },
+    {
+      "em": "2026-09-01T13:57:05.505Z",
+      "acao": "crm_operational_fund",
+      "entidade": "38456508000171",
+      "por": null,
+      "detalhe": "Marcou o fundo como operacionalizado por Investment Solutions"
+    },
+    {
+      "em": "2026-09-01T13:57:17.027Z",
+      "acao": "crm_operational_fund",
+      "entidade": "38456508000171",
+      "por": null,
+      "detalhe": "Removeu o fundo de Investment Solutions"
+    }
+  ]
+}

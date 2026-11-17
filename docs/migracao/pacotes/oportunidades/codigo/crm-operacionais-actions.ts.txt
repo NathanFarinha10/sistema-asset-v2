@@ -1,0 +1,69 @@
+"use server";
+
+import { prisma } from "@/lib/prisma";
+import { assertCapability, fetchCurrentUser } from "@/lib/usuarios-actions";
+import { logAudit } from "@/lib/audit";
+import { parseOrThrow, zCnpj, zTextOpt } from "@/lib/validation";
+import { fetchFundList } from "@/lib/carteiras-actions";
+import type { FundoOperacionalRow } from "@/lib/crm-operacionais-types";
+
+/**
+ * Fundos do sistema marcados como operacionalizados por Investment Solutions.
+ *
+ * Nome e PL vêm da carteira importada, não da tabela de vínculo: o vínculo diz
+ * QUAIS fundos entram, e a carteira diz quanto eles valem hoje. Um fundo cuja
+ * carteira ainda não foi importada aparece com PL nulo em vez de sumir — some-lo
+ * esconderia um vínculo que existe e daria um total silenciosamente menor.
+ */
+export async function fetchOperationalFunds(): Promise<FundoOperacionalRow[]> {
+  const [vinculos, fundos] = await Promise.all([
+    prisma.crmOperationalFund.findMany({ orderBy: { createdAt: "asc" } }),
+    fetchFundList(),
+  ]);
+  const porCnpj = new Map(fundos.map((f) => [f.fund_cnpj, f]));
+
+  return vinculos.map((v) => {
+    const f = porCnpj.get(v.fundCnpj);
+    return {
+      id: v.id,
+      fund_cnpj: v.fundCnpj,
+      fund_name: f?.fund_name ?? null,
+      pl: f?.latest_net_worth ?? null,
+      latest_date: f?.latest_date ?? null,
+      notes: v.notes,
+    };
+  });
+}
+
+/** Fundos com carteira importada que ainda não foram vinculados. */
+export async function fetchOperationalFundOptions(): Promise<{ cnpj: string; name: string; pl: number | null }[]> {
+  const [vinculados, fundos] = await Promise.all([
+    prisma.crmOperationalFund.findMany({ select: { fundCnpj: true } }),
+    fetchFundList(),
+  ]);
+  const jaTem = new Set(vinculados.map((v) => v.fundCnpj));
+  return fundos
+    .filter((f) => !jaTem.has(f.fund_cnpj))
+    .map((f) => ({ cnpj: f.fund_cnpj, name: f.fund_name, pl: f.latest_net_worth }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function addOperationalFund(cnpj: string, notes?: string | null): Promise<void> {
+  await assertCapability("manage_crm");
+  const fundCnpj = parseOrThrow(zCnpj, cnpj, "Fundo operacionalizado");
+  const obs = parseOrThrow(zTextOpt(300), notes ?? null, "Fundo operacionalizado");
+
+  await prisma.crmOperationalFund.upsert({
+    where: { fundCnpj },
+    create: { fundCnpj, notes: obs ?? null, addedBy: (await fetchCurrentUser())?.id ?? null },
+    update: { notes: obs ?? null },
+  });
+  await logAudit("crm_operational_fund", fundCnpj, "Marcou o fundo como operacionalizado por Investment Solutions");
+}
+
+export async function removeOperationalFund(cnpj: string): Promise<void> {
+  await assertCapability("manage_crm");
+  const fundCnpj = parseOrThrow(zCnpj, cnpj, "Fundo operacionalizado");
+  await prisma.crmOperationalFund.deleteMany({ where: { fundCnpj } });
+  await logAudit("crm_operational_fund", fundCnpj, "Removeu o fundo de Investment Solutions");
+}

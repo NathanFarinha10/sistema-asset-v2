@@ -1,0 +1,22 @@
+/**
+ * Tipos de domínio compartilhados. Os enums espelham os do Prisma/Postgres
+ * (valores em minúsculo), reexpostos como uniões de string para uso na UI.
+ */
+
+export type CompanyKind = "lead" | "cliente" | "parceiro";
+export type CompanyStatus = "aberto" | "ganho" | "perdido";
+export type PartnerType = "pf" | "pj";
+export type BucketSelection = "single" | "multi";
+export type TaskStatus = "pendente" | "em_andamento" | "concluida" | "cancelada";
+export type TaskPriority = "baixa" | "media" | "alta" | "urgente";
+export type TaskArea = "prospeccao" | "fundos" | "market_funds" | "operacional" | "parceiros" | "geral";
+export type FundParticipantRole =
+  | "gestor_recursos"
+  | "administrador_fiduciario"
+  | "compliance"
+  | "risco"
+  | "comercial"
+  | "custodiante";
+export type FundActivityStatus = "pendente" | "em_andamento" | "concluida";
+export type CostRecurrence = "mensal" | "trimestral" | "semestral" | "anual";
+export type CostType = "fixo" | "percentual";

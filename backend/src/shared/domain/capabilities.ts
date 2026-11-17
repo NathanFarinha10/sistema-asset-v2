@@ -167,6 +167,27 @@ export const CAPABILITIES = {
    * 16/11/2026, a confirmar.
    */
   informar_preco: ['Administrador', 'Operações', 'Controller'],
+  /**
+   * Oportunidades (pacote oportunidades, 16/11/2026). No sistema anterior, `manage_products`
+   * era de gestor e analista, e `manage_crm` de gestor, analista e operacional; aqui o Comercial
+   * e RI entra nos dois, por ser a área dona da seção. Matriz proposta, a confirmar.
+   */
+  /** Criar, versionar e arquivar simulações de viabilidade de novos produtos. */
+  simular_produto: [
+    'Administrador',
+    'Diretor de gestão',
+    'Gestor de portfólio',
+    'Analista de investimentos',
+    'Comercial e RI',
+  ],
+  /** Criar e mover oportunidades, fundos em estruturação, operacionalizados e metas. */
+  gerir_oportunidades: [
+    'Administrador',
+    'Diretor de gestão',
+    'Gestor de portfólio',
+    'Analista de investimentos',
+    'Comercial e RI',
+  ],
 } as const satisfies Record<string, readonly RoleName[]>;
 
 export type Capability = keyof typeof CAPABILITIES;
@@ -200,6 +221,8 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   gerir_passivo: 'lançar e anular movimentação de cotista',
   simular_operacao: 'salvar e arquivar cenários do simulador',
   informar_preco: 'informar ou anular preço manual',
+  simular_produto: 'salvar e arquivar simulações de novos produtos',
+  gerir_oportunidades: 'gerir oportunidades e fundos em estruturação',
 };
 
 /** Algum dos papéis da pessoa tem a capacidade. */

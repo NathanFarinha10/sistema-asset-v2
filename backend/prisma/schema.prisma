@@ -399,6 +399,10 @@ model Fund {
   riskRuns             RiskRun[]
   shareholderMovements ShareholderMovement[]
   pretradeScenarios    PretradeScenario[]
+  opportunities        Opportunity[]
+  structuringFunds     StructuringFund[]
+  operationalMarks     OperationalFund[]
+  captureTargets       CaptureTarget[]
 
   @@map("funds")
 }
@@ -506,6 +510,7 @@ model FundClass {
   redemptions          FundRedemption[]
   personRoles          PersonRole[]
   shareholderMovements ShareholderMovement[]
+  captureTargets       CaptureTarget[]
   pretradeScenarios    PretradeScenario[]
 
   @@unique([fundId, legacyKey])
@@ -2023,6 +2028,7 @@ model Person {
   contactOf     PersonRole[]     @relation("roleRelated")
   distributorOf PersonRole[]     @relation("roleDistributor")
   documents     PersonDocument[]
+  opportunities Opportunity[]
 
   @@map("people")
 }
@@ -2719,4 +2725,183 @@ model ShareholderMovement {
   @@index([personRoleId])
   @@index([fundId])
   @@map("shareholder_movements")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// opportunity · Novos Produtos (pacote oportunidades). A simulação de viabilidade de um fundo
+// novo, com versões: salvar nunca sobrescreve (armadilha 8 do pacote). Cada versão grava as
+// premissas, a metodologia do motor e o resumo do resultado (ADR 0008).
+// ─────────────────────────────────────────────────────────────────────────────
+
+model ProductSimulation {
+  id           String    @id @default(uuid())
+  name         String
+  /// `FIDC` ou `FII`.
+  fundType     String    @map("fund_type")
+  createdBy    String?   @map("created_by")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  archivedAt   DateTime? @map("archived_at")
+  archivedBy   String?   @map("archived_by")
+  /// Id no sistema anterior e o autor de lá (proveniência da importação).
+  legacyId     String?   @unique @map("legacy_id")
+  legacyAuthor String?   @map("legacy_author")
+
+  versions ProductSimulationVersion[]
+
+  @@index([archivedAt, createdAt])
+  @@map("product_simulations")
+}
+
+model ProductSimulationVersion {
+  id           String            @id @default(uuid())
+  simulationId String            @map("simulation_id")
+  simulation   ProductSimulation @relation(fields: [simulationId], references: [id], onDelete: Cascade)
+  number       Int
+  /// Metodologia do motor de viabilidade (`1.0.0`, `1.1.0`).
+  methodology  String
+  /// As premissas, no contrato da API (`premissas`).
+  assumptions  Json
+  /// O resumo do resultado (PL final, retornos, TIR, classes).
+  summary      Json
+  note         String?
+  recordedBy   String?           @map("recorded_by")
+  recordedAt   DateTime          @default(now()) @map("recorded_at")
+
+  @@unique([simulationId, number])
+  @@map("product_simulation_versions")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// opportunity · funis de Investment Solutions e Fundos Discricionários (pacote oportunidades,
+// decisões do usuário de 16/11/2026). A oportunidade é um negócio de uma Pessoa do Cadastro, com
+// etapa única e histórico; o fundo em estruturação segue o modelo de 6 fases do sistema
+// anterior; o fundo operacionalizado guarda só o fundo (o PL vem da carteira); a meta de
+// captação é por fundo ou classe. Nada se apaga: encerra-se ou desmarca-se, com autor.
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Opportunity {
+  id                String    @id @default(uuid())
+  /// `investment_solutions` ou `discricionarios`.
+  area              String
+  title             String
+  personId          String?   @map("person_id")
+  person            Person?   @relation(fields: [personId], references: [id], onDelete: SetNull)
+  /// O fundo oferecido (Discricionários) ou o fundo em que virou (Investment Solutions).
+  fundId            String?   @map("fund_id")
+  fund              Fund?     @relation(fields: [fundId], references: [id], onDelete: SetNull)
+  product           String?
+  expectedAmount    Decimal?  @map("expected_amount") @db.Decimal(20, 2)
+  probabilityPct    Int?      @map("probability_pct")
+  expectedCloseDate DateTime? @map("expected_close_date") @db.Date
+  ownerId           String?   @map("owner_id")
+  /// `qualificacao`, `reuniao`, `proposta`, `negociacao`, `ganha` ou `perdida`.
+  stage             String
+  lostReason        String?   @map("lost_reason")
+  notes             String?
+  createdBy         String?   @map("created_by")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  closedAt          DateTime? @map("closed_at")
+
+  stageEvents      OpportunityStageEvent[]
+  structuringFunds StructuringFund[]
+
+  @@index([area, stage])
+  @@map("opportunities")
+}
+
+/// Cada mudança de etapa: de onde, para onde, quem e quando (regra 6 do pacote).
+model OpportunityStageEvent {
+  id            String      @id @default(uuid())
+  opportunityId String      @map("opportunity_id")
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  fromStage     String?     @map("from_stage")
+  toStage       String      @map("to_stage")
+  note          String?
+  by            String?
+  at            DateTime    @default(now())
+
+  @@index([opportunityId, at])
+  @@map("opportunity_stage_events")
+}
+
+model StructuringFund {
+  id            String       @id @default(uuid())
+  area          String
+  name          String
+  fundType      String       @map("fund_type")
+  targetAmount  Decimal?     @map("target_amount") @db.Decimal(20, 2)
+  ownerId       String?      @map("owner_id")
+  opportunityId String?      @map("opportunity_id")
+  opportunity   Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  /// O fundo do Cadastro, quando já existe.
+  fundId        String?      @map("fund_id")
+  fund          Fund?        @relation(fields: [fundId], references: [id], onDelete: SetNull)
+  /// `em_andamento`, `concluido` ou `cancelado`.
+  status        String
+  createdBy     String?      @map("created_by")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  closedAt      DateTime?    @map("closed_at")
+
+  activities StructuringActivity[]
+
+  @@index([area, status])
+  @@map("structuring_funds")
+}
+
+/// As atividades do modelo de estruturação (6 fases, 15 etapas, 57 atividades).
+model StructuringActivity {
+  id                String          @id @default(uuid())
+  structuringFundId String          @map("structuring_fund_id")
+  structuringFund   StructuringFund @relation(fields: [structuringFundId], references: [id], onDelete: Cascade)
+  phaseOrder        Int             @map("phase_order")
+  phase             String
+  stageOrder        Int             @map("stage_order")
+  stage             String
+  order             Int
+  title             String
+  /// `pendente` ou `concluida`.
+  status            String
+  ownerId           String?         @map("owner_id")
+  dueDate           DateTime?       @map("due_date") @db.Date
+  completedAt       DateTime?       @map("completed_at")
+  completedBy       String?         @map("completed_by")
+
+  @@index([structuringFundId, phaseOrder, stageOrder, order])
+  @@map("structuring_activities")
+}
+
+/// Fundo do Cadastro operado pela área (regra 1 do pacote: só o fundo; o PL vem da carteira).
+model OperationalFund {
+  id         String    @id @default(uuid())
+  fundId     String    @map("fund_id")
+  fund       Fund      @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  area       String
+  notes      String?
+  markedBy   String?   @map("marked_by")
+  markedAt   DateTime  @default(now()) @map("marked_at")
+  unmarkedAt DateTime? @map("unmarked_at")
+  unmarkedBy String?   @map("unmarked_by")
+
+  @@index([area, unmarkedAt])
+  @@map("operational_funds")
+}
+
+/// Meta de captação de um fundo (ou de uma classe), comparada com o PL da carteira.
+model CaptureTarget {
+  id           String     @id @default(uuid())
+  fundId       String     @map("fund_id")
+  fund         Fund       @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  classId      String?    @map("class_id")
+  fundClass    FundClass? @relation(fields: [classId], references: [id], onDelete: SetNull)
+  targetAmount Decimal    @map("target_amount") @db.Decimal(20, 2)
+  dueDate      DateTime?  @map("due_date") @db.Date
+  notes        String?
+  createdBy    String?    @map("created_by")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  endedAt      DateTime?  @map("ended_at")
+  endedBy      String?    @map("ended_by")
+
+  @@index([endedAt])
+  @@map("capture_targets")
 }

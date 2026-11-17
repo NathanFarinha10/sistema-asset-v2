@@ -1,0 +1,23 @@
+import type { TaskArea } from "@/lib/crm-shared-types";
+
+/**
+ * Módulos ativos do sistema. Cada módulo corresponde a uma página no menu lateral
+ * e expõe um `area` usado para o Kanban de tarefas. As opções do campo "Área"
+ * no formulário de tarefa são derivadas desta lista.
+ */
+export interface AppModule {
+  area: TaskArea;
+  label: string;
+  to: string;
+}
+
+export const APP_MODULES: AppModule[] = [
+  { area: "prospeccao", label: "Prospecção", to: "/prospeccao" },
+  { area: "fundos", label: "Investment Solutions", to: "/criacao-fundos" },
+  { area: "market_funds", label: "Fundos Discricionários", to: "/oportunidades/market-funds" },
+  { area: "operacional", label: "Operacional", to: "/operacional" },
+];
+
+export function getModuleByArea(area: TaskArea): AppModule | undefined {
+  return APP_MODULES.find((m) => m.area === area);
+}

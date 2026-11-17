@@ -1,0 +1,66 @@
+"use server";
+
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { auth } from "@/auth";
+import { assertCapability, fetchCurrentUser } from "@/lib/usuarios-actions";
+import { logAudit } from "@/lib/audit";
+import { parseOrThrow, zUuid, zText } from "@/lib/validation";
+import type { ProductSimulationRow, ProductAssumptions, ProductFundType } from "@/lib/product-types";
+
+async function currentUserId(): Promise<string | null> {
+  // Resolve os dois modos (com e sem login) — ver lib/auth-mode.ts.
+  return (await fetchCurrentUser())?.id ?? null;
+}
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function toRow(s: any): ProductSimulationRow {
+  return {
+    id: s.id,
+    name: s.name,
+    fund_type: s.fundType as ProductFundType,
+    assumptions: s.assumptions as ProductAssumptions,
+    created_at: s.createdAt.toISOString(),
+    updated_at: s.updatedAt.toISOString(),
+  };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+export async function fetchProductSimulations(): Promise<ProductSimulationRow[]> {
+  const rows = await prisma.productSimulation.findMany({ orderBy: { updatedAt: "desc" } });
+  return rows.map(toRow);
+}
+
+export async function fetchProductSimulation(id: string): Promise<ProductSimulationRow> {
+  const s = await prisma.productSimulation.findUniqueOrThrow({ where: { id } });
+  return toRow(s);
+}
+
+export async function createProductSimulation(name: string, fundType: ProductFundType, assumptions: ProductAssumptions): Promise<string> {
+  await assertCapability("manage_products");
+  const nome = parseOrThrow(zText(200), name, "Simulação de produto");
+  const uid = await currentUserId();
+  const s = await prisma.productSimulation.create({
+    data: { name: nome, fundType, assumptions: assumptions as unknown as Prisma.InputJsonValue, createdBy: uid },
+  });
+  await logAudit("product_create", null, `Criou a simulação ${nome}`);
+  return s.id;
+}
+
+export async function updateProductSimulation(id: string, name: string, assumptions: ProductAssumptions): Promise<void> {
+  await assertCapability("manage_products");
+  const simId = parseOrThrow(zUuid, id, "Simulação de produto");
+  const nome = parseOrThrow(zText(200), name, "Simulação de produto");
+  await prisma.productSimulation.update({
+    where: { id: simId },
+    data: { name: nome, fundType: assumptions.fund_type, assumptions: assumptions as unknown as Prisma.InputJsonValue },
+  });
+}
+
+export async function deleteProductSimulation(id: string): Promise<void> {
+  await assertCapability("manage_products");
+  const simId = parseOrThrow(zUuid, id, "Simulação de produto");
+  const s = await prisma.productSimulation.findUnique({ where: { id: simId }, select: { name: true } });
+  await prisma.productSimulation.delete({ where: { id: simId } });
+  await logAudit("product_delete", null, `Excluiu a simulação ${s?.name ?? simId}`);
+}

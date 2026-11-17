@@ -1,0 +1,173 @@
+export type ProductFundType = "FIDC" | "FII";
+export type ClassKind = "senior" | "mezanino" | "subordinada" | "unica";
+export type Benchmark = "CDI" | "IPCA" | "PRE";
+export type AssetYieldType = "cdi_plus" | "ipca_plus" | "fixed";
+
+export const CLASS_KIND_LABELS: Record<ClassKind, string> = {
+  senior: "Sênior",
+  mezanino: "Mezanino",
+  subordinada: "Subordinada",
+  unica: "Classe única",
+};
+
+/** Classe de cotas do produto simulado. */
+export interface ProductClass {
+  id: string;
+  name: string;
+  kind: ClassKind;
+  benchmark: Benchmark;
+  spread: number; // % a.a. (meta acima do benchmark; para PRE é a taxa absoluta)
+  initial_capital: number;
+  monthly_inflow: number;
+  inflow_months: number;
+}
+
+/** Ativo da carteira do fundo (com rentabilidade própria). */
+export interface ProductAsset {
+  id: string;
+  name: string;
+  weight: number; // peso relativo na carteira
+  yield_type: AssetYieldType;
+  spread: number; // % a.a. (spread sobre o índice, ou taxa fixa)
+  loss_rate: number; // % a.a. (PDD / perda do ativo)
+}
+
+/** Premissas de modelagem — compõem o motor do fundo. */
+export interface ProductAssumptions {
+  fund_type: ProductFundType;
+  horizon_months: number;
+  start_date: string;
+  classes: ProductClass[];
+
+  // Curvas de mercado (%, a.a.)
+  cdi_annual: number;
+  ipca_annual: number;
+
+  // Carteira
+  assets: ProductAsset[];
+  asset_allocation_pct: number; // % do PL investido em carteira (resto em caixa)
+  cash_yield_pct_cdi: number; // % do CDI que o caixa rende
+  appreciation_annual: number; // valorização a.a. (%) — FII
+
+  // Legado (fallback quando assets vazio)
+  asset_yield_type: AssetYieldType;
+  asset_spread: number;
+  loss_rate_annual: number;
+
+  // Taxas (%, a.a. sobre PL, exceto performance)
+  admin_fee_annual: number;
+  gestao_fee_annual: number;
+  custodia_fee_annual: number;
+  performance_fee_pct: number;
+  performance_benchmark: Benchmark | "none";
+
+  // Custos (R$)
+  cost_auditoria_monthly: number;
+  cost_outras_monthly: number;
+  cost_estruturacao: number; // one-time no mês 1
+  fixed_costs_monthly: number; // legado
+
+  // Distribuição
+  distribute_monthly: boolean;
+  payout_ratio_pct: number;
+}
+
+export interface ClassMonth {
+  id: string;
+  name: string;
+  kind: ClassKind;
+  pl: number;
+  cota: number;
+  quotas: number;
+  result: number;
+  captacao: number;
+  distributed: number;
+}
+
+export interface AssetDetail {
+  id: string;
+  name: string;
+  income: number;
+  invested: number;
+  loss: number;
+}
+
+export interface ProjectionMonth {
+  month: number;
+  date: string;
+  captacao: number;
+  // DRE
+  receita_ativos: number;
+  receita_caixa: number;
+  receita_total: number;
+  valorizacao: number;
+  perdas: number;
+  margem_financeira: number;
+  desp_adm: number;
+  desp_gestao: number;
+  desp_custodia: number;
+  desp_auditoria: number;
+  desp_outras: number;
+  desp_estruturacao: number;
+  desp_performance: number;
+  desp_total: number;
+  resultado_liquido: number;
+  distribuicoes: number;
+  assets_detail: AssetDetail[];
+  // Balanço
+  carteira: number;
+  caixa: number;
+  ativo_total: number;
+  passivo: number;
+  pl_total: number;
+  classes: ClassMonth[];
+  // Indicadores
+  subordination_ratio: number;
+  fund_index: number;
+  benchmark_index: number;
+  // Fluxo de caixa
+  cf_saldo_inicial: number;
+  cf_aplicacao_liquida: number;
+  cf_saldo_final: number;
+}
+
+export interface ClassMetrics {
+  id: string;
+  name: string;
+  kind: ClassKind;
+  benchmark: Benchmark;
+  spread_meta: number; // % a.a.
+  cota_final: number;
+  retorno_abs: number; // fração acumulada
+  retorno_aa: number; // fração
+  benchmark_aa: number; // fração (benchmark da classe anualizado)
+  spread_realizado: number; // fração (retorno_aa − benchmark_aa)
+  tir_aa: number; // fração (TIR anualizada dos fluxos da classe)
+}
+
+export interface ProjectionSummary {
+  final_pl: number;
+  total_captado: number;
+  total_distribuido: number;
+  retorno_acumulado: number;
+  retorno_anualizado: number;
+  benchmark_acumulado: number;
+  retorno_vs_benchmark: number;
+  final_subordination: number;
+  tir_fundo_aa: number;
+  class_metrics: ClassMetrics[];
+}
+
+export interface ProjectionResult {
+  months: ProjectionMonth[];
+  summary: ProjectionSummary;
+}
+
+export interface ProductSimulationRow {
+  id: string;
+  name: string;
+  fund_type: ProductFundType;
+  assumptions: ProductAssumptions;
+  created_at: string;
+  updated_at: string;
+}

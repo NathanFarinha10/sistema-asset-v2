@@ -1,0 +1,956 @@
+{
+  "formato": "sistema-asset.simulacoes-produto",
+  "versao": 1,
+  "gerado_em": "2026-11-16T19:40:36.243Z",
+  "simulacoes": [
+    {
+      "id": "3c7ad1a2-09b9-4f56-a933-d209ee5fa342",
+      "nome": "FIDC Teste",
+      "tipo": "FIDC",
+      "autor": "Nathan Farinha",
+      "criada_em": "2026-07-07T18:57:59.362Z",
+      "alterada_em": "2026-07-07T18:57:59.362Z",
+      "premissas_gravadas": {
+        "classes": [
+          {
+            "id": "senior",
+            "kind": "senior",
+            "name": "Sênior",
+            "spread": 3,
+            "benchmark": "CDI",
+            "inflow_months": 0,
+            "monthly_inflow": 0,
+            "initial_capital": 80000000
+          },
+          {
+            "id": "sub",
+            "kind": "subordinada",
+            "name": "Subordinada",
+            "spread": 0,
+            "benchmark": "CDI",
+            "inflow_months": 0,
+            "monthly_inflow": 0,
+            "initial_capital": 20000000
+          }
+        ],
+        "fund_type": "FIDC",
+        "cdi_annual": 10.5,
+        "start_date": "2026-07-07",
+        "ipca_annual": 4,
+        "asset_spread": 6,
+        "horizon_months": 60,
+        "admin_fee_annual": 0.8,
+        "asset_yield_type": "cdi_plus",
+        "loss_rate_annual": 2,
+        "payout_ratio_pct": 95,
+        "gestao_fee_annual": 1,
+        "cash_yield_pct_cdi": 100,
+        "distribute_monthly": false,
+        "appreciation_annual": 0,
+        "custodia_fee_annual": 0.1,
+        "fixed_costs_monthly": 15000,
+        "performance_fee_pct": 0,
+        "asset_allocation_pct": 95,
+        "performance_benchmark": "none"
+      },
+      "premissas_normalizadas": {
+        "fund_type": "FIDC",
+        "horizon_months": 60,
+        "start_date": "2026-07-07",
+        "classes": [
+          {
+            "id": "senior",
+            "kind": "senior",
+            "name": "Sênior",
+            "spread": 3,
+            "benchmark": "CDI",
+            "inflow_months": 0,
+            "monthly_inflow": 0,
+            "initial_capital": 80000000
+          },
+          {
+            "id": "sub",
+            "kind": "subordinada",
+            "name": "Subordinada",
+            "spread": 0,
+            "benchmark": "CDI",
+            "inflow_months": 0,
+            "monthly_inflow": 0,
+            "initial_capital": 20000000
+          }
+        ],
+        "cdi_annual": 10.5,
+        "ipca_annual": 4,
+        "assets": [
+          {
+            "id": "a1",
+            "name": "Duplicatas pré",
+            "weight": 55,
+            "yield_type": "fixed",
+            "spread": 20,
+            "loss_rate": 2.5
+          },
+          {
+            "id": "a2",
+            "name": "Recebíveis CDI+",
+            "weight": 45,
+            "yield_type": "cdi_plus",
+            "spread": 6,
+            "loss_rate": 1.5
+          }
+        ],
+        "asset_allocation_pct": 95,
+        "cash_yield_pct_cdi": 100,
+        "appreciation_annual": 0,
+        "asset_yield_type": "cdi_plus",
+        "asset_spread": 6,
+        "loss_rate_annual": 2,
+        "admin_fee_annual": 0.8,
+        "gestao_fee_annual": 1,
+        "custodia_fee_annual": 0.1,
+        "performance_fee_pct": 0,
+        "performance_benchmark": "none",
+        "cost_auditoria_monthly": 8000,
+        "cost_outras_monthly": 5000,
+        "cost_estruturacao": 150000,
+        "fixed_costs_monthly": 15000,
+        "distribute_monthly": false,
+        "payout_ratio_pct": 95
+      },
+      "resultado": {
+        "resumo": {
+          "pl_final": 186853871.06,
+          "total_captado": 100000000,
+          "total_distribuido": 0,
+          "retorno_acumulado": 0.868539,
+          "retorno_anualizado": 0.133184,
+          "cdi_acumulado": 0.647447,
+          "subordinacao_final_pct": 19.356904,
+          "tir_fundo_aa": 0.135588
+        },
+        "classes": [
+          {
+            "id": "senior",
+            "name": "Sênior",
+            "kind": "senior",
+            "benchmark": "CDI",
+            "spread_meta": 3,
+            "cota_final": 188.355934,
+            "retorno_abs": 0.883559,
+            "retorno_aa": 0.135,
+            "benchmark_aa": 0.105,
+            "spread_realizado": 0.03,
+            "tir_aa": 0.137439
+          },
+          {
+            "id": "sub",
+            "name": "Subordinada",
+            "kind": "subordinada",
+            "benchmark": "CDI",
+            "spread_meta": 0,
+            "cota_final": 180.845618,
+            "retorno_abs": 0.808456,
+            "retorno_aa": 0.125801,
+            "benchmark_aa": 0.105,
+            "spread_realizado": 0.020801,
+            "tir_aa": 0.128064
+          }
+        ],
+        "dre_do_horizonte": {
+          "receita_ativos": 111593772.81,
+          "receita_caixa": 3459766.9,
+          "valorizacao": 0,
+          "perdas": -13308781.23,
+          "margem_financeira": 101744758.47,
+          "desp_adm": 5501027.43,
+          "desp_gestao": 6870029.99,
+          "desp_custodia": 689829.99,
+          "desp_auditoria": 480000,
+          "desp_outras": 1200000,
+          "desp_estruturacao": 150000,
+          "desp_performance": 0,
+          "desp_total": 14890887.42,
+          "resultado_liquido": 86853871.06,
+          "distribuicoes": 0
+        },
+        "marcos": [
+          {
+            "mes": 1,
+            "data": "2026-07-07",
+            "pl_total": 100892834.5,
+            "resultado_liquido": 892834.5,
+            "subordinacao_pct": 19.866769,
+            "indice_fundo": 100.892834,
+            "indice_cdi": 100.835516,
+            "classes": [
+              {
+                "classe": "Sênior",
+                "pl": 80848687.78,
+                "cota": 101.06086,
+                "resultado": 848687.78
+              },
+              {
+                "classe": "Subordinada",
+                "pl": 20044146.72,
+                "cota": 100.220734,
+                "resultado": 44146.72
+              }
+            ]
+          },
+          {
+            "mes": 12,
+            "data": "2027-06-07",
+            "pl_total": 113109344.76,
+            "resultado_liquido": 1170677.86,
+            "subordinacao_pct": 19.723697,
+            "indice_fundo": 113.109345,
+            "indice_cdi": 110.5,
+            "classes": [
+              {
+                "classe": "Sênior",
+                "pl": 90800000,
+                "cota": 113.5,
+                "resultado": 953149.06
+              },
+              {
+                "classe": "Subordinada",
+                "pl": 22309344.76,
+                "cota": 111.546724,
+                "resultado": 217528.81
+              }
+            ]
+          },
+          {
+            "mes": 24,
+            "data": "2028-06-07",
+            "pl_total": 128174729.4,
+            "resultado_liquido": 1330293.97,
+            "subordinacao_pct": 19.595695,
+            "indice_fundo": 128.174729,
+            "indice_cdi": 122.1025,
+            "classes": [
+              {
+                "classe": "Sênior",
+                "pl": 103058000,
+                "cota": 128.8225,
+                "resultado": 1081824.18
+              },
+              {
+                "classe": "Subordinada",
+                "pl": 25116729.4,
+                "cota": 125.583647,
+                "resultado": 248469.79
+              }
+            ]
+          },
+          {
+            "mes": 36,
+            "data": "2029-06-07",
+            "pl_total": 145294204.4,
+            "resultado_liquido": 1511672.95,
+            "subordinacao_pct": 19.493809,
+            "indice_fundo": 145.294204,
+            "indice_cdi": 134.923263,
+            "classes": [
+              {
+                "classe": "Sênior",
+                "pl": 116970830,
+                "cota": 146.213537,
+                "resultado": 1227870.44
+              },
+              {
+                "classe": "Subordinada",
+                "pl": 28323374.4,
+                "cota": 141.616872,
+                "resultado": 283802.51
+              }
+            ]
+          },
+          {
+            "mes": 48,
+            "data": "2030-06-07",
+            "pl_total": 164747834.79,
+            "resultado_liquido": 1717782.05,
+            "subordinacao_pct": 19.415091,
+            "indice_fundo": 164.747835,
+            "indice_cdi": 149.090205,
+            "classes": [
+              {
+                "classe": "Sênior",
+                "pl": 132761892.05,
+                "cota": 165.952365,
+                "resultado": 1393632.95
+              },
+              {
+                "classe": "Subordinada",
+                "pl": 31985942.74,
+                "cota": 159.929714,
+                "resultado": 324149.09
+              }
+            ]
+          },
+          {
+            "mes": 60,
+            "data": "2031-06-07",
+            "pl_total": 186853871.06,
+            "resultado_liquido": 1951993.1,
+            "subordinacao_pct": 19.356904,
+            "indice_fundo": 186.853871,
+            "indice_cdi": 164.744677,
+            "classes": [
+              {
+                "classe": "Sênior",
+                "pl": 150684747.48,
+                "cota": 188.355934,
+                "resultado": 1581773.4
+              },
+              {
+                "classe": "Subordinada",
+                "pl": 36169123.58,
+                "cota": 180.845618,
+                "resultado": 370219.7
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "f0919914-fbfb-43af-83d8-af98189af149",
+      "nome": "FII Top",
+      "tipo": "FII",
+      "autor": "Nathan Farinha",
+      "criada_em": "2026-07-07T19:18:06.460Z",
+      "alterada_em": "2026-07-07T19:18:06.460Z",
+      "premissas_gravadas": {
+        "assets": [
+          {
+            "id": "a1",
+            "name": "CRI IPCA+",
+            "spread": 8,
+            "weight": 70,
+            "loss_rate": 0,
+            "yield_type": "ipca_plus"
+          },
+          {
+            "id": "a2",
+            "name": "Cotas de FII",
+            "spread": 5,
+            "weight": 30,
+            "loss_rate": 0,
+            "yield_type": "ipca_plus"
+          }
+        ],
+        "classes": [
+          {
+            "id": "unica",
+            "kind": "unica",
+            "name": "Classe única",
+            "spread": 6,
+            "benchmark": "IPCA",
+            "inflow_months": 0,
+            "monthly_inflow": 0,
+            "initial_capital": 100000000
+          }
+        ],
+        "fund_type": "FII",
+        "cdi_annual": 10.5,
+        "start_date": "2026-07-07",
+        "ipca_annual": 4,
+        "asset_spread": 8,
+        "horizon_months": 60,
+        "admin_fee_annual": 0.5,
+        "asset_yield_type": "ipca_plus",
+        "loss_rate_annual": 0,
+        "payout_ratio_pct": 95,
+        "cost_estruturacao": 150000,
+        "gestao_fee_annual": 0.8,
+        "cash_yield_pct_cdi": 100,
+        "distribute_monthly": true,
+        "appreciation_annual": 2,
+        "cost_outras_monthly": 5000,
+        "custodia_fee_annual": 0.15,
+        "fixed_costs_monthly": 0,
+        "performance_fee_pct": 20,
+        "asset_allocation_pct": 95,
+        "performance_benchmark": "IPCA",
+        "cost_auditoria_monthly": 8000
+      },
+      "premissas_normalizadas": {
+        "fund_type": "FII",
+        "horizon_months": 60,
+        "start_date": "2026-07-07",
+        "classes": [
+          {
+            "id": "unica",
+            "kind": "unica",
+            "name": "Classe única",
+            "spread": 6,
+            "benchmark": "IPCA",
+            "inflow_months": 0,
+            "monthly_inflow": 0,
+            "initial_capital": 100000000
+          }
+        ],
+        "cdi_annual": 10.5,
+        "ipca_annual": 4,
+        "assets": [
+          {
+            "id": "a1",
+            "name": "CRI IPCA+",
+            "spread": 8,
+            "weight": 70,
+            "loss_rate": 0,
+            "yield_type": "ipca_plus"
+          },
+          {
+            "id": "a2",
+            "name": "Cotas de FII",
+            "spread": 5,
+            "weight": 30,
+            "loss_rate": 0,
+            "yield_type": "ipca_plus"
+          }
+        ],
+        "asset_allocation_pct": 95,
+        "cash_yield_pct_cdi": 100,
+        "appreciation_annual": 2,
+        "asset_yield_type": "ipca_plus",
+        "asset_spread": 8,
+        "loss_rate_annual": 0,
+        "admin_fee_annual": 0.5,
+        "gestao_fee_annual": 0.8,
+        "custodia_fee_annual": 0.15,
+        "performance_fee_pct": 20,
+        "performance_benchmark": "IPCA",
+        "cost_auditoria_monthly": 8000,
+        "cost_outras_monthly": 5000,
+        "cost_estruturacao": 150000,
+        "fixed_costs_monthly": 0,
+        "distribute_monthly": true,
+        "payout_ratio_pct": 95
+      },
+      "resultado": {
+        "resumo": {
+          "pl_final": 102298702.43,
+          "total_captado": 100000000,
+          "total_distribuido": 43675346.15,
+          "retorno_acumulado": 0.572879,
+          "retorno_anualizado": 0.094811,
+          "cdi_acumulado": 0.647447,
+          "subordinacao_final_pct": 0,
+          "tir_fundo_aa": 0.096804
+        },
+        "classes": [
+          {
+            "id": "unica",
+            "name": "Classe única",
+            "kind": "unica",
+            "benchmark": "IPCA",
+            "spread_meta": 6,
+            "cota_final": 102.298702,
+            "retorno_abs": 0.572879,
+            "retorno_aa": 0.094811,
+            "benchmark_aa": 0.04,
+            "spread_realizado": 0.054811,
+            "tir_aa": 0.096804
+          }
+        ],
+        "dre_do_horizonte": {
+          "receita_ativos": 50747907.49,
+          "receita_caixa": 2534671.52,
+          "valorizacao": 9519643.77,
+          "perdas": 0,
+          "margem_financeira": 62802222.77,
+          "desp_adm": 2522276.35,
+          "desp_gestao": 4030126.3,
+          "desp_custodia": 757894.5,
+          "desp_auditoria": 480000,
+          "desp_outras": 300000,
+          "desp_estruturacao": 150000,
+          "desp_performance": 8587877.05,
+          "desp_total": 16828174.2,
+          "resultado_liquido": 45974048.58,
+          "distribuicoes": 43675346.15
+        },
+        "marcos": [
+          {
+            "mes": 1,
+            "data": "2026-07-07",
+            "pl_total": 100030503,
+            "resultado_liquido": 610059.99,
+            "subordinacao_pct": 0,
+            "indice_fundo": 100.61006,
+            "indice_cdi": 100.835516,
+            "classes": [
+              {
+                "classe": "Classe única",
+                "pl": 100030503,
+                "cota": 100.030503,
+                "resultado": 610059.99
+              }
+            ]
+          },
+          {
+            "mes": 12,
+            "data": "2027-06-07",
+            "pl_total": 100449474.79,
+            "resultado_liquido": 763239.68,
+            "subordinacao_pct": 0,
+            "indice_fundo": 109.349136,
+            "indice_cdi": 110.5,
+            "classes": [
+              {
+                "classe": "Classe única",
+                "pl": 100449474.79,
+                "cota": 100.449475,
+                "resultado": 763239.68
+              }
+            ]
+          },
+          {
+            "mes": 24,
+            "data": "2028-06-07",
+            "pl_total": 100908570.79,
+            "resultado_liquido": 766787.4,
+            "subordinacao_pct": 0,
+            "indice_fundo": 119.751447,
+            "indice_cdi": 122.1025,
+            "classes": [
+              {
+                "classe": "Classe única",
+                "pl": 100908570.79,
+                "cota": 100.908571,
+                "resultado": 766787.4
+              }
+            ]
+          },
+          {
+            "mes": 36,
+            "data": "2029-06-07",
+            "pl_total": 101369800.78,
+            "resultado_liquido": 770351.61,
+            "subordinacao_pct": 0,
+            "indice_fundo": 131.144241,
+            "indice_cdi": 134.923263,
+            "classes": [
+              {
+                "classe": "Classe única",
+                "pl": 101369800.78,
+                "cota": 101.369801,
+                "resultado": 770351.61
+              }
+            ]
+          },
+          {
+            "mes": 48,
+            "data": "2030-06-07",
+            "pl_total": 101833174.67,
+            "resultado_liquido": 773932.38,
+            "subordinacao_pct": 0,
+            "indice_fundo": 143.621912,
+            "indice_cdi": 149.090205,
+            "classes": [
+              {
+                "classe": "Classe única",
+                "pl": 101833174.67,
+                "cota": 101.833175,
+                "resultado": 773932.38
+              }
+            ]
+          },
+          {
+            "mes": 60,
+            "data": "2031-06-07",
+            "pl_total": 102298702.43,
+            "resultado_liquido": 777529.8,
+            "subordinacao_pct": 0,
+            "indice_fundo": 157.287857,
+            "indice_cdi": 164.744677,
+            "classes": [
+              {
+                "classe": "Classe única",
+                "pl": 102298702.43,
+                "cota": 102.298702,
+                "resultado": 777529.8
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ea876229-ce05-4ce8-ae30-f870f9dc380b",
+      "nome": "FIDC High Brave",
+      "tipo": "FIDC",
+      "autor": "Nathan Farinha",
+      "criada_em": "2026-07-20T19:02:23.222Z",
+      "alterada_em": "2026-07-20T21:08:21.225Z",
+      "premissas_gravadas": {
+        "assets": [
+          {
+            "id": "a1",
+            "name": "Carteira Atual",
+            "spread": 16.34,
+            "weight": 24.1,
+            "loss_rate": 2,
+            "yield_type": "ipca_plus"
+          },
+          {
+            "id": "a2",
+            "name": "Pipeline",
+            "spread": 16,
+            "weight": 75.9,
+            "loss_rate": 2,
+            "yield_type": "ipca_plus"
+          }
+        ],
+        "classes": [
+          {
+            "id": "senior",
+            "kind": "senior",
+            "name": "Sênior",
+            "spread": 2.25,
+            "benchmark": "CDI",
+            "inflow_months": 0,
+            "monthly_inflow": 0,
+            "initial_capital": 18000000
+          },
+          {
+            "id": "mez",
+            "kind": "mezanino",
+            "name": "Mezanino",
+            "spread": 3.25,
+            "benchmark": "CDI",
+            "inflow_months": 0,
+            "monthly_inflow": 0,
+            "initial_capital": 6000000
+          },
+          {
+            "id": "sub",
+            "kind": "subordinada",
+            "name": "Subordinada",
+            "spread": 0,
+            "benchmark": "CDI",
+            "inflow_months": 0,
+            "monthly_inflow": 0,
+            "initial_capital": 6000000
+          }
+        ],
+        "fund_type": "FIDC",
+        "cdi_annual": 14.25,
+        "start_date": "2026-08-01",
+        "ipca_annual": 4.64,
+        "asset_spread": 6,
+        "horizon_months": 48,
+        "admin_fee_annual": 0.18,
+        "asset_yield_type": "cdi_plus",
+        "loss_rate_annual": 2,
+        "payout_ratio_pct": 95,
+        "cost_estruturacao": 0,
+        "gestao_fee_annual": 0.5,
+        "cash_yield_pct_cdi": 95,
+        "distribute_monthly": false,
+        "appreciation_annual": 0,
+        "cost_outras_monthly": 2900,
+        "custodia_fee_annual": 0.1,
+        "fixed_costs_monthly": 0,
+        "performance_fee_pct": 0,
+        "asset_allocation_pct": 95,
+        "performance_benchmark": "none",
+        "cost_auditoria_monthly": 3000
+      },
+      "premissas_normalizadas": {
+        "fund_type": "FIDC",
+        "horizon_months": 48,
+        "start_date": "2026-08-01",
+        "classes": [
+          {
+            "id": "senior",
+            "kind": "senior",
+            "name": "Sênior",
+            "spread": 2.25,
+            "benchmark": "CDI",
+            "inflow_months": 0,
+            "monthly_inflow": 0,
+            "initial_capital": 18000000
+          },
+          {
+            "id": "mez",
+            "kind": "mezanino",
+            "name": "Mezanino",
+            "spread": 3.25,
+            "benchmark": "CDI",
+            "inflow_months": 0,
+            "monthly_inflow": 0,
+            "initial_capital": 6000000
+          },
+          {
+            "id": "sub",
+            "kind": "subordinada",
+            "name": "Subordinada",
+            "spread": 0,
+            "benchmark": "CDI",
+            "inflow_months": 0,
+            "monthly_inflow": 0,
+            "initial_capital": 6000000
+          }
+        ],
+        "cdi_annual": 14.25,
+        "ipca_annual": 4.64,
+        "assets": [
+          {
+            "id": "a1",
+            "name": "Carteira Atual",
+            "spread": 16.34,
+            "weight": 24.1,
+            "loss_rate": 2,
+            "yield_type": "ipca_plus"
+          },
+          {
+            "id": "a2",
+            "name": "Pipeline",
+            "spread": 16,
+            "weight": 75.9,
+            "loss_rate": 2,
+            "yield_type": "ipca_plus"
+          }
+        ],
+        "asset_allocation_pct": 95,
+        "cash_yield_pct_cdi": 95,
+        "appreciation_annual": 0,
+        "asset_yield_type": "cdi_plus",
+        "asset_spread": 6,
+        "loss_rate_annual": 2,
+        "admin_fee_annual": 0.18,
+        "gestao_fee_annual": 0.5,
+        "custodia_fee_annual": 0.1,
+        "performance_fee_pct": 0,
+        "performance_benchmark": "none",
+        "cost_auditoria_monthly": 3000,
+        "cost_outras_monthly": 2900,
+        "cost_estruturacao": 0,
+        "fixed_costs_monthly": 0,
+        "distribute_monthly": false,
+        "payout_ratio_pct": 95
+      },
+      "resultado": {
+        "resumo": {
+          "pl_final": 56279314.53,
+          "total_captado": 30000000,
+          "total_distribuido": 0,
+          "retorno_acumulado": 0.875977,
+          "retorno_anualizado": 0.170326,
+          "cdi_acumulado": 0.703824,
+          "subordinacao_final_pct": 41.084793,
+          "tir_fundo_aa": 0.174249
+        },
+        "classes": [
+          {
+            "id": "senior",
+            "name": "Sênior",
+            "kind": "senior",
+            "benchmark": "CDI",
+            "spread_meta": 2.25,
+            "cota_final": 184.20597,
+            "retorno_abs": 0.84206,
+            "retorno_aa": 0.165,
+            "benchmark_aa": 0.1425,
+            "spread_realizado": 0.0225,
+            "tir_aa": 0.168792
+          },
+          {
+            "id": "mez",
+            "name": "Mezanino",
+            "kind": "mezanino",
+            "benchmark": "CDI",
+            "spread_meta": 3.25,
+            "cota_final": 190.612539,
+            "retorno_abs": 0.906125,
+            "retorno_aa": 0.175,
+            "benchmark_aa": 0.1425,
+            "spread_realizado": 0.0325,
+            "tir_aa": 0.179039
+          },
+          {
+            "id": "sub",
+            "name": "Subordinada",
+            "kind": "subordinada",
+            "benchmark": "CDI",
+            "spread_meta": 0,
+            "cota_final": 194.758126,
+            "retorno_abs": 0.947581,
+            "retorno_aa": 0.181337,
+            "benchmark_aa": 0.1425,
+            "spread_realizado": 0.038837,
+            "tir_aa": 0.185533
+          }
+        ],
+        "dre_do_horizonte": {
+          "receita_ativos": 29919770.84,
+          "receita_caixa": 1058948.62,
+          "valorizacao": 0,
+          "perdas": -3124158.4,
+          "margem_financeira": 27854561.06,
+          "desp_adm": 298430.16,
+          "desp_gestao": 827761.1,
+          "desp_custodia": 165855.27,
+          "desp_auditoria": 144000,
+          "desp_outras": 139200,
+          "desp_estruturacao": 0,
+          "desp_performance": 0,
+          "desp_total": 1575246.53,
+          "resultado_liquido": 26279314.53,
+          "distribuicoes": 0
+        },
+        "marcos": [
+          {
+            "mes": 1,
+            "data": "2026-08-01",
+            "pl_total": 30394303.57,
+            "resultado_liquido": 394303.57,
+            "subordinacao_pct": 40.019861,
+            "indice_fundo": 101.314345,
+            "indice_cdi": 101.116342,
+            "classes": [
+              {
+                "classe": "Sênior",
+                "pl": 18230545.57,
+                "cota": 101.280809,
+                "resultado": 230545.57
+              },
+              {
+                "classe": "Mezanino",
+                "pl": 6081178.33,
+                "cota": 101.352972,
+                "resultado": 81178.33
+              },
+              {
+                "classe": "Subordinada",
+                "pl": 6082579.67,
+                "cota": 101.376328,
+                "resultado": 82579.67
+              }
+            ]
+          },
+          {
+            "mes": 12,
+            "data": "2027-07-01",
+            "pl_total": 35094717.31,
+            "resultado_liquido": 456182.18,
+            "subordinacao_pct": 40.247417,
+            "indice_fundo": 116.982391,
+            "indice_cdi": 114.25,
+            "classes": [
+              {
+                "classe": "Sênior",
+                "pl": 20970000,
+                "cota": 116.5,
+                "resultado": 265189.02
+              },
+              {
+                "classe": "Mezanino",
+                "pl": 7050000,
+                "cota": 117.5,
+                "resultado": 94111.24
+              },
+              {
+                "classe": "Subordinada",
+                "pl": 7074717.31,
+                "cota": 117.911955,
+                "resultado": 96881.92
+              }
+            ]
+          },
+          {
+            "mes": 24,
+            "data": "2028-07-01",
+            "pl_total": 41067585.58,
+            "resultado_liquido": 534812.02,
+            "subordinacao_pct": 40.512573,
+            "indice_fundo": 136.891952,
+            "indice_cdi": 130.530625,
+            "classes": [
+              {
+                "classe": "Sênior",
+                "pl": 24430050,
+                "cota": 135.7225,
+                "resultado": 308945.21
+              },
+              {
+                "classe": "Mezanino",
+                "pl": 8283750,
+                "cota": 138.0625,
+                "resultado": 110580.71
+              },
+              {
+                "classe": "Subordinada",
+                "pl": 8353785.58,
+                "cota": 139.22976,
+                "resultado": 115286.1
+              }
+            ]
+          },
+          {
+            "mes": 36,
+            "data": "2029-07-01",
+            "pl_total": 48069967.29,
+            "resultado_liquido": 626994.9,
+            "subordinacao_pct": 40.792537,
+            "indice_fundo": 160.233224,
+            "indice_cdi": 149.131239,
+            "classes": [
+              {
+                "classe": "Sênior",
+                "pl": 28461008.25,
+                "cota": 158.116712,
+                "resultado": 359921.17
+              },
+              {
+                "classe": "Mezanino",
+                "pl": 9733406.25,
+                "cota": 162.223437,
+                "resultado": 129932.33
+              },
+              {
+                "classe": "Subordinada",
+                "pl": 9875552.79,
+                "cota": 164.592547,
+                "resultado": 137141.4
+              }
+            ]
+          },
+          {
+            "mes": 48,
+            "data": "2030-07-01",
+            "pl_total": 56279314.53,
+            "resultado_liquido": 735066.87,
+            "subordinacao_pct": 41.084793,
+            "indice_fundo": 187.597715,
+            "indice_cdi": 170.382441,
+            "classes": [
+              {
+                "classe": "Sênior",
+                "pl": 33157074.61,
+                "cota": 184.20597,
+                "resultado": 419308.16
+              },
+              {
+                "classe": "Mezanino",
+                "pl": 11436752.34,
+                "cota": 190.612539,
+                "resultado": 152670.49
+              },
+              {
+                "classe": "Subordinada",
+                "pl": 11685487.58,
+                "cota": 194.758126,
+                "resultado": 163088.22
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

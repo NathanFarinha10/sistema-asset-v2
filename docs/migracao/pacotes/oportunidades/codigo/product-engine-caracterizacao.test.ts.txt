@@ -1,0 +1,140 @@
+/**
+ * Caracterização do motor de viabilidade (lib/product-engine.ts), que não tinha
+ * teste. Trava o comportamento de hoje para o pacote de migração "Oportunidades";
+ * os casos marcados "defeito" são o que a plataforma nova NÃO deve copiar.
+ *
+ * O gabarito é a simulação real "FIDC High Brave" (product_simulations,
+ * 20/07/2026), com as premissas exatamente como estão gravadas.
+ */
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { defaultAssumptions, runProjection } from "@/lib/product-engine";
+import type { ProductAssumptions } from "@/lib/product-types";
+
+const perto = (a: number, b: number, tol: number, msg?: string) =>
+  assert.ok(Math.abs(a - b) <= tol, `${msg ?? ""} esperado ~${b}, veio ${a}`);
+
+const brave = (): ProductAssumptions => ({
+  ...defaultAssumptions("FIDC"),
+  horizon_months: 48,
+  start_date: "2026-08-01",
+  classes: [
+    { id: "senior", kind: "senior", name: "Sênior", spread: 2.25, benchmark: "CDI", inflow_months: 0, monthly_inflow: 0, initial_capital: 18_000_000 },
+    { id: "mez", kind: "mezanino", name: "Mezanino", spread: 3.25, benchmark: "CDI", inflow_months: 0, monthly_inflow: 0, initial_capital: 6_000_000 },
+    { id: "sub", kind: "subordinada", name: "Subordinada", spread: 0, benchmark: "CDI", inflow_months: 0, monthly_inflow: 0, initial_capital: 6_000_000 },
+  ],
+  cdi_annual: 14.25,
+  ipca_annual: 4.64,
+  assets: [
+    { id: "a1", name: "Carteira Atual", spread: 16.34, weight: 24.1, loss_rate: 2, yield_type: "ipca_plus" },
+    { id: "a2", name: "Pipeline", spread: 16, weight: 75.9, loss_rate: 2, yield_type: "ipca_plus" },
+  ],
+  asset_allocation_pct: 95,
+  cash_yield_pct_cdi: 95,
+  appreciation_annual: 0,
+  admin_fee_annual: 0.18,
+  gestao_fee_annual: 0.5,
+  custodia_fee_annual: 0.1,
+  performance_fee_pct: 0,
+  performance_benchmark: "none",
+  cost_auditoria_monthly: 3_000,
+  cost_outras_monthly: 2_900,
+  cost_estruturacao: 0,
+  fixed_costs_monthly: 0,
+  distribute_monthly: false,
+  payout_ratio_pct: 95,
+});
+
+describe("simulação real: FIDC High Brave (48 meses)", () => {
+  const r = runProjection(brave());
+
+  test("PL final, captado e TIR do fundo", () => {
+    perto(r.summary.final_pl, 56_279_314.53, 0.05, "PL final");
+    assert.equal(r.summary.total_captado, 30_000_000);
+    assert.equal(r.summary.total_distribuido, 0);
+    perto(r.summary.tir_fundo_aa, 0.174249, 1e-6, "TIR do fundo");
+    perto(r.summary.retorno_anualizado, 0.170326, 1e-6, "retorno a.a.");
+  });
+
+  test("a sênior e a mezanino recebem exatamente a meta; a subordinada fica com o resto", () => {
+    const [sen, mez, sub] = r.summary.class_metrics;
+    perto(sen.retorno_aa, 0.165, 1e-9, "sênior = CDI 14,25 + 2,25");
+    perto(mez.retorno_aa, 0.175, 1e-9, "mezanino = CDI 14,25 + 3,25");
+    perto(sub.retorno_aa, 0.181337, 1e-6, "subordinada");
+    assert.ok(sub.retorno_aa > mez.retorno_aa);
+  });
+
+  test("DRE do horizonte", () => {
+    const soma = (k: "receita_ativos" | "perdas" | "desp_total" | "resultado_liquido") => r.months.reduce((t, m) => t + m[k], 0);
+    perto(soma("receita_ativos"), 29_919_770.84, 0.05);
+    perto(soma("perdas"), -3_124_158.4, 0.05);
+    perto(soma("desp_total"), 1_575_246.53, 0.05);
+    perto(soma("resultado_liquido"), 26_279_314.53, 0.05);
+  });
+
+  test("subordinação conta mezanino + subordinada sobre o PL", () => {
+    perto(r.summary.final_subordination, 41.084793, 1e-5);
+  });
+});
+
+describe("regras do motor", () => {
+  test("taxa mensal é a equivalente composta da anual", () => {
+    // Sênior a CDI + 2,25 = 16,5% a.a.: no fim de 12 meses a cota vale 116,5 exatos.
+    const r = runProjection(brave());
+    perto(r.months[11].classes[0].cota, 116.5, 1e-6);
+  });
+
+  test("resultado negativo: sênior e mezanino ficam com zero e a subordinada absorve", () => {
+    const a = brave();
+    a.horizon_months = 12;
+    a.assets = [{ id: "x", name: "Ruim", spread: 0, weight: 1, loss_rate: 5, yield_type: "fixed" }];
+    const r = runProjection(a);
+    const [sen, mez, sub] = r.summary.class_metrics;
+    assert.ok(sub.retorno_aa < 0, "subordinada perde");
+    perto(sen.retorno_abs, 0, 1e-12, "sênior não ganha nem perde");
+    perto(mez.retorno_abs, 0, 1e-12, "mezanino não ganha nem perde");
+  });
+
+  test("defeito: perda maior que a subordinada deixa o PL dela negativo, e a sênior nunca perde", () => {
+    const a = brave();
+    a.assets = [{ id: "x", name: "Ruim", spread: 0, weight: 1, loss_rate: 30, yield_type: "fixed" }];
+    const r = runProjection(a);
+    const ultimo = r.months[r.months.length - 1];
+    const sub = ultimo.classes.find((c) => c.kind === "subordinada")!;
+    const sen = ultimo.classes.find((c) => c.kind === "senior")!;
+    assert.ok(sub.pl < 0, `PL da subordinada: ${sub.pl}`);
+    perto(sen.cota, 100, 1e-9, "a cota da sênior fica parada em 100");
+  });
+
+  test("FII não tem perda de crédito, mesmo com loss_rate", () => {
+    const a = defaultAssumptions("FII");
+    a.assets = [{ id: "x", name: "CRI", spread: 8, weight: 1, loss_rate: 50, yield_type: "ipca_plus" }];
+    const r = runProjection(a);
+    assert.equal(r.months.reduce((t, m) => t + m.perdas, 0), 0);
+  });
+
+  test("distribuição mensal tira da cota o percentual do resultado de cada classe", () => {
+    const a = defaultAssumptions("FII");
+    a.horizon_months = 12;
+    const r = runProjection(a);
+    const m1 = r.months[0];
+    perto(m1.distribuicoes, m1.classes[0].result * 0.95, 1e-6);
+  });
+
+  test("defeito: o 'benchmark' do fundo é sempre o CDI, mesmo para FII de meta IPCA", () => {
+    const a = defaultAssumptions("FII");
+    a.horizon_months = 12;
+    const r = runProjection(a);
+    perto(r.summary.benchmark_acumulado, a.cdi_annual / 100, 1e-9);
+  });
+
+  test("defeito: a taxa de performance é mensal sobre a margem antes das despesas, sem marca d'água", () => {
+    const a = defaultAssumptions("FII");
+    a.horizon_months = 2;
+    const r = runProjection(a);
+    const m = r.months[0];
+    const plPre = a.classes[0].initial_capital;
+    const hurdle = plPre * (Math.pow(1 + a.ipca_annual / 100, 1 / 12) - 1);
+    perto(m.desp_performance, (m.margem_financeira - hurdle) * 0.2, 1e-6);
+  });
+});

@@ -1,0 +1,640 @@
+"use server";
+
+import { prisma } from "@/lib/prisma";
+import { fetchCurrentUser, assertCapability } from "@/lib/usuarios-actions";
+import { PARTICIPANT_ROLES, FUND_PIPELINE_TEMPLATE } from "@/lib/crm-funds-helpers";
+import type {
+  Fund,
+  FundParticipant,
+  FundPhase,
+  FundStage,
+  FundActivity,
+  FundSubtask,
+  FundWithSummary,
+  FundFormFields,
+  FundParticipantRole,
+  ProductFields,
+  ProductRow,
+  StructuringFundRow,
+  RelatedPartyKind,
+  RelatedPartyRow,
+  FundCost,
+  CostRecurrence,
+  CostType,
+  ActivityHistoryEntry,
+  SubtaskHistoryEntry,
+} from "@/lib/crm-funds-types";
+import type { TaskArea } from "@/lib/crm-shared-types";
+
+const PRODUTOS_BUCKET_KEY = "classificacao_parceiro";
+
+const iso = (d: Date | null | undefined): string | null => (d ? d.toISOString() : null);
+const isoReq = (d: Date): string => d.toISOString();
+
+async function currentUserId(): Promise<string | null> {
+  return (await fetchCurrentUser())?.id ?? null;
+}
+
+// ============ mappers ============
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function toFund(f: any): Fund {
+  return {
+    id: f.id, name: f.name, fund_type: f.fundType, start_date: f.startDate ? isoReq(f.startDate).slice(0, 10) : null,
+    status: f.status, primary_owner_id: f.primaryOwnerId, created_by: f.createdBy,
+    created_at: isoReq(f.createdAt), updated_at: isoReq(f.updatedAt),
+    estrutura: f.estrutura, coordenador_lider: f.coordenadorLider, oferta: f.oferta,
+    publico_alvo: f.publicoAlvo, previsao_montante_inicial: f.previsaoMontanteInicial,
+    tipo_prazo_fundo: f.tipoPrazoFundo, taxa_administracao: f.taxaAdministracao,
+    taxa_gestao: f.taxaGestao, taxa_estruturacao: f.taxaEstruturacao,
+    outros_custos_estimados: f.outrosCustosEstimados, cnpj: f.cnpj,
+    gestor_company_id: f.gestorCompanyId, administrador_company_id: f.administradorCompanyId,
+    custodiante_company_id: f.custodianteCompanyId, pl: f.pl, custos: f.custos,
+  };
+}
+
+function toParticipant(p: any): FundParticipant {
+  return {
+    id: p.id, fund_id: p.fundId, role: p.role, company_id: p.companyId, created_at: isoReq(p.createdAt),
+  };
+}
+
+function toActivity(a: any): FundActivity {
+  return {
+    id: a.id, stage_id: a.stageId, title: a.title, assignee_id: a.assigneeId,
+    assignee_participant_id: a.assigneeParticipantId, status: a.status,
+    start_date: iso(a.startDate), completion_date: iso(a.completionDate), notes: a.notes,
+    position: a.position, created_at: isoReq(a.createdAt), updated_at: isoReq(a.updatedAt),
+  };
+}
+
+function toSubtask(s: any): FundSubtask {
+  return {
+    id: s.id, activity_id: s.activityId, title: s.title,
+    assignee_participant_id: s.assigneeParticipantId, status: s.status,
+    start_date: iso(s.startDate), completion_date: iso(s.completionDate),
+    position: s.position, created_at: isoReq(s.createdAt), updated_at: isoReq(s.updatedAt),
+  };
+}
+
+function toCost(c: any): FundCost {
+  return {
+    id: c.id, fund_id: c.fundId, name: c.name, amount: Number(c.amount),
+    recurrence: c.recurrence, cost_type: c.costType, position: c.position,
+  };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+// ============ Sync funds -> bucket_options (classificacao_parceiro) ============
+
+async function syncFundToProdutosBucket(op: "upsert" | "delete", fundId: string, name?: string) {
+  const bucket = await prisma.crmBucket.findUnique({ where: { key: PRODUTOS_BUCKET_KEY }, select: { id: true } });
+  if (!bucket) return;
+  if (op === "delete") {
+    await prisma.crmBucketOption.deleteMany({ where: { id: fundId, bucketId: bucket.id } });
+    return;
+  }
+  await prisma.crmBucketOption.upsert({
+    where: { id: fundId },
+    create: { id: fundId, bucketId: bucket.id, value: name ?? "", sortOrder: 0 },
+    update: { value: name ?? "", bucketId: bucket.id },
+  });
+}
+
+// ============ Funds ============
+
+/**
+ * Fundos de uma area da gestao.
+ *
+ * A area separa Estruturacao de Market Funds. Sem o filtro, as duas telas
+ * mostrariam a mesma lista: nao seriam areas distintas, seriam a mesma tela
+ * repetida. O padrao e `fundos` porque foi de la que todos os fundos vieram.
+ */
+export async function fetchFunds(area: TaskArea = "fundos"): Promise<FundWithSummary[]> {
+  const funds = await prisma.crmFund.findMany({
+    where: { fundType: { not: "Produto" }, area },
+    select: { id: true },
+    orderBy: { createdAt: "desc" },
+  });
+  return Promise.all(funds.map((f) => fetchFundDetail(f.id)));
+}
+
+export async function fetchFundDetail(fundId: string): Promise<FundWithSummary> {
+  const fund = await prisma.crmFund.findUniqueOrThrow({
+    where: { id: fundId },
+    include: { primaryOwner: { select: { id: true, fullName: true, email: true } } },
+  });
+  const phases = await prisma.crmFundPhase.findMany({
+    where: { fundId },
+    orderBy: { position: "asc" },
+    include: {
+      stages: {
+        orderBy: { position: "asc" },
+        include: {
+          activities: {
+            orderBy: { position: "asc" },
+            include: { subtasks: { orderBy: { position: "asc" } } },
+          },
+        },
+      },
+    },
+  });
+  return {
+    ...toFund(fund),
+    owner: fund.primaryOwner
+      ? { id: fund.primaryOwner.id, full_name: fund.primaryOwner.fullName, email: fund.primaryOwner.email }
+      : null,
+    phases: phases.map((p) => ({
+      id: p.id, fund_id: p.fundId, name: p.name, position: p.position, created_at: isoReq(p.createdAt),
+      stages: p.stages.map((s) => ({
+        id: s.id, phase_id: s.phaseId, name: s.name, position: s.position, created_at: isoReq(s.createdAt),
+        activities: s.activities.map((a) => ({ ...toActivity(a), subtasks: a.subtasks.map(toSubtask) })),
+      })),
+    })),
+  };
+}
+
+export async function fetchFundParticipants(fundId: string) {
+  const rows = await prisma.crmFundParticipant.findMany({
+    where: { fundId },
+    include: { company: { select: { id: true, name: true } } },
+  });
+  return rows.map((p) => ({ ...toParticipant(p), company: p.company }));
+}
+
+async function seedDefaultFundPipeline(fundId: string) {
+  for (let phIdx = 0; phIdx < FUND_PIPELINE_TEMPLATE.length; phIdx++) {
+    const ph = FUND_PIPELINE_TEMPLATE[phIdx];
+    const phase = await prisma.crmFundPhase.create({ data: { fundId, name: ph.name, position: phIdx } });
+    for (let stIdx = 0; stIdx < ph.stages.length; stIdx++) {
+      const st = ph.stages[stIdx];
+      const stage = await prisma.crmFundStage.create({ data: { phaseId: phase.id, name: st.name, position: stIdx } });
+      await prisma.crmFundActivity.createMany({
+        data: st.activities.map((title, acIdx) => ({ stageId: stage.id, title, position: acIdx })),
+      });
+    }
+  }
+}
+
+export async function createFund(
+  input: FundFormFields & {
+    participants: Array<{ role: FundParticipantRole; company_id: string }>;
+    seedPipeline?: boolean;
+    /** Área a que o fundo pertence. Sem isto ele cairia sempre em Estruturação. */
+    area?: TaskArea;
+  },
+): Promise<string> {
+  await assertCapability("manage_crm");
+  const userId = await currentUserId();
+  const { participants, seedPipeline = true, area = "fundos", ...rest } = input;
+  const fund = await prisma.crmFund.create({
+    data: {
+      name: rest.name,
+      fundType: rest.fund_type,
+      area,
+      startDate: rest.start_date ? new Date(rest.start_date) : null,
+      primaryOwnerId: rest.primary_owner_id ?? null,
+      estrutura: rest.estrutura ?? null,
+      coordenadorLider: rest.coordenador_lider ?? null,
+      oferta: rest.oferta ?? null,
+      publicoAlvo: rest.publico_alvo ?? null,
+      previsaoMontanteInicial: rest.previsao_montante_inicial ?? null,
+      tipoPrazoFundo: rest.tipo_prazo_fundo ?? null,
+      taxaAdministracao: rest.taxa_administracao ?? null,
+      taxaGestao: rest.taxa_gestao ?? null,
+      taxaEstruturacao: rest.taxa_estruturacao ?? null,
+      outrosCustosEstimados: rest.outros_custos_estimados ?? null,
+      createdBy: userId,
+    },
+  });
+  if (participants.length) {
+    await prisma.crmFundParticipant.createMany({
+      data: participants.map((p) => ({ fundId: fund.id, role: p.role, companyId: p.company_id })),
+    });
+  }
+  if (seedPipeline) await seedDefaultFundPipeline(fund.id);
+  await syncFundToProdutosBucket("upsert", fund.id, fund.name);
+  return fund.id;
+}
+
+export async function updateFund(id: string, patch: Partial<Fund>) {
+  await assertCapability("manage_crm");
+  const data: Record<string, unknown> = {};
+  const map: Record<string, string> = {
+    name: "name", fund_type: "fundType", status: "status", primary_owner_id: "primaryOwnerId",
+    estrutura: "estrutura", coordenador_lider: "coordenadorLider", oferta: "oferta",
+    publico_alvo: "publicoAlvo", previsao_montante_inicial: "previsaoMontanteInicial",
+    tipo_prazo_fundo: "tipoPrazoFundo", taxa_administracao: "taxaAdministracao",
+    taxa_gestao: "taxaGestao", taxa_estruturacao: "taxaEstruturacao",
+    outros_custos_estimados: "outrosCustosEstimados", cnpj: "cnpj",
+    gestor_company_id: "gestorCompanyId", administrador_company_id: "administradorCompanyId",
+    custodiante_company_id: "custodianteCompanyId", pl: "pl", custos: "custos",
+  };
+  for (const [k, v] of Object.entries(patch)) {
+    if (k === "start_date") {
+      data.startDate = v ? new Date(v as string) : null;
+    } else if (map[k]) {
+      data[map[k]] = v;
+    }
+  }
+  const updated = await prisma.crmFund.update({ where: { id }, data });
+  await syncFundToProdutosBucket("upsert", id, updated.name);
+}
+
+export async function deleteFund(id: string) {
+  await assertCapability("manage_crm");
+  await syncFundToProdutosBucket("delete", id);
+  await prisma.crmFund.delete({ where: { id } });
+}
+
+export async function setFundParticipants(
+  fundId: string,
+  participants: Array<{ role: FundParticipantRole; company_id: string }>,
+) {
+  await assertCapability("manage_crm");
+  await prisma.$transaction(async (tx) => {
+    await tx.crmFundParticipant.deleteMany({ where: { fundId } });
+    if (participants.length) {
+      await tx.crmFundParticipant.createMany({
+        data: participants.map((p) => ({ fundId, role: p.role, companyId: p.company_id })),
+      });
+    }
+  });
+}
+
+// ============ Products ============
+
+export async function fetchProducts(): Promise<ProductRow[]> {
+  const rows = await prisma.crmFund.findMany({
+    where: { fundType: "Produto" },
+    orderBy: { createdAt: "desc" },
+    include: {
+      gestor: { select: { id: true, name: true } },
+      administrador: { select: { id: true, name: true } },
+      custodiante: { select: { id: true, name: true } },
+    },
+  });
+  return rows.map((f) => ({
+    id: f.id, name: f.name, cnpj: f.cnpj, pl: f.pl, custos: f.custos,
+    gestor_company_id: f.gestorCompanyId, administrador_company_id: f.administradorCompanyId,
+    custodiante_company_id: f.custodianteCompanyId,
+    gestor: f.gestor, administrador: f.administrador, custodiante: f.custodiante,
+  }));
+}
+
+export async function fetchStructuringFunds(): Promise<StructuringFundRow[]> {
+  const rows = await prisma.crmFund.findMany({
+    where: { fundType: { not: "Produto" } },
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true, name: true, cnpj: true, fundType: true, startDate: true,
+      createdAt: true, previsaoMontanteInicial: true, pl: true,
+    },
+  });
+  return rows.map((f) => ({
+    id: f.id, name: f.name, cnpj: f.cnpj, fund_type: f.fundType,
+    start_date: f.startDate ? isoReq(f.startDate).slice(0, 10) : null,
+    created_at: isoReq(f.createdAt), previsao_montante_inicial: f.previsaoMontanteInicial, pl: f.pl,
+  }));
+}
+
+export async function createProduct(input: ProductFields): Promise<string> {
+  await assertCapability("manage_crm");
+  const userId = await currentUserId();
+  const fund = await prisma.crmFund.create({
+    data: {
+      name: input.name,
+      fundType: "Produto",
+      cnpj: input.cnpj ?? null,
+      gestorCompanyId: input.gestor_company_id ?? null,
+      administradorCompanyId: input.administrador_company_id ?? null,
+      custodianteCompanyId: input.custodiante_company_id ?? null,
+      pl: input.pl ?? null,
+      custos: input.custos ?? null,
+      createdBy: userId,
+    },
+  });
+  await syncFundToProdutosBucket("upsert", fund.id, fund.name);
+  return fund.id;
+}
+
+// ============ Related parties ============
+
+export async function fetchFundRelatedParties(fundId: string): Promise<RelatedPartyRow[]> {
+  const [manual, parts] = await Promise.all([
+    prisma.crmFundRelatedParty.findMany({
+      where: { fundId },
+      include: { company: { select: { id: true, name: true } } },
+    }),
+    prisma.crmFundParticipant.findMany({
+      where: { fundId },
+      include: { company: { select: { id: true, name: true } } },
+    }),
+  ]);
+  const participantRows: RelatedPartyRow[] = parts.map((p) => ({
+    id: `participant:${p.id}`,
+    fund_id: p.fundId,
+    company_id: p.companyId ?? "",
+    kind: "prestador",
+    role: PARTICIPANT_ROLES.find((r) => r.value === p.role)?.label ?? p.role,
+    source: "participant",
+    company: p.company,
+  }));
+  const manualRows: RelatedPartyRow[] = manual.map((m) => ({
+    id: m.id,
+    fund_id: m.fundId,
+    company_id: m.companyId,
+    kind: m.kind as RelatedPartyKind,
+    role: m.role,
+    source: "manual",
+    company: m.company,
+  }));
+  return [...participantRows, ...manualRows];
+}
+
+export async function addFundRelatedParty(input: {
+  fund_id: string;
+  company_id: string;
+  kind: RelatedPartyKind;
+  role?: string | null;
+}) {
+  await assertCapability("manage_crm");
+  await prisma.crmFundRelatedParty.create({
+    data: { fundId: input.fund_id, companyId: input.company_id, kind: input.kind, role: input.role ?? null },
+  });
+}
+
+export async function removeFundRelatedParty(id: string) {
+  await assertCapability("manage_crm");
+  await prisma.crmFundRelatedParty.delete({ where: { id } });
+}
+
+// ============ Costs ============
+
+export async function fetchFundCosts(fundId: string): Promise<FundCost[]> {
+  const rows = await prisma.crmFundCost.findMany({ where: { fundId }, orderBy: { position: "asc" } });
+  return rows.map(toCost);
+}
+
+export async function fetchAllFundCosts(): Promise<FundCost[]> {
+  const rows = await prisma.crmFundCost.findMany({ orderBy: { position: "asc" } });
+  return rows.map(toCost);
+}
+
+export async function createFundCost(input: {
+  fund_id: string;
+  name: string;
+  amount: number;
+  recurrence: CostRecurrence;
+  cost_type?: CostType;
+  position: number;
+}): Promise<string> {
+  await assertCapability("manage_crm");
+  const c = await prisma.crmFundCost.create({
+    data: {
+      fundId: input.fund_id,
+      name: input.name,
+      amount: input.amount,
+      recurrence: input.recurrence,
+      costType: input.cost_type ?? "fixo",
+      position: input.position,
+    },
+  });
+  return c.id;
+}
+
+export async function updateFundCost(
+  id: string,
+  patch: Partial<Pick<FundCost, "name" | "amount" | "recurrence" | "cost_type" | "position">>,
+) {
+  await assertCapability("manage_crm");
+  const data: Record<string, unknown> = {};
+  if (patch.name !== undefined) data.name = patch.name;
+  if (patch.amount !== undefined) data.amount = patch.amount;
+  if (patch.recurrence !== undefined) data.recurrence = patch.recurrence;
+  if (patch.cost_type !== undefined) data.costType = patch.cost_type;
+  if (patch.position !== undefined) data.position = patch.position;
+  await prisma.crmFundCost.update({ where: { id }, data });
+}
+
+export async function deleteFundCost(id: string) {
+  await assertCapability("manage_crm");
+  await prisma.crmFundCost.delete({ where: { id } });
+}
+
+// ============ Phases / Stages / Activities / Subtasks ============
+
+export async function createPhase(fundId: string, name: string, position: number): Promise<string> {
+  await assertCapability("manage_crm");
+  const p = await prisma.crmFundPhase.create({ data: { fundId, name, position } });
+  return p.id;
+}
+export async function updatePhase(id: string, name: string) {
+  await assertCapability("manage_crm");
+  await prisma.crmFundPhase.update({ where: { id }, data: { name } });
+}
+export async function deletePhase(id: string) {
+  await assertCapability("manage_crm");
+  await prisma.crmFundPhase.delete({ where: { id } });
+}
+export async function createStage(phaseId: string, name: string, position: number): Promise<string> {
+  await assertCapability("manage_crm");
+  const s = await prisma.crmFundStage.create({ data: { phaseId, name, position } });
+  return s.id;
+}
+export async function updateStage(id: string, name: string) {
+  await assertCapability("manage_crm");
+  await prisma.crmFundStage.update({ where: { id }, data: { name } });
+}
+export async function deleteStage(id: string) {
+  await assertCapability("manage_crm");
+  await prisma.crmFundStage.delete({ where: { id } });
+}
+export async function createActivity(stageId: string, title: string, position: number): Promise<string> {
+  await assertCapability("manage_crm");
+  const a = await prisma.crmFundActivity.create({ data: { stageId, title, position } });
+  return a.id;
+}
+
+export async function updateActivity(
+  id: string,
+  patch: Partial<
+    Pick<FundActivity, "title" | "assignee_participant_id" | "status" | "start_date" | "completion_date" | "notes">
+  >,
+) {
+  await assertCapability("manage_crm");
+  const prev = await prisma.crmFundActivity.findUniqueOrThrow({
+    where: { id },
+    select: { status: true, assigneeParticipantId: true, createdAt: true },
+  });
+
+  const p = { ...patch };
+  if ("status" in p) {
+    if (p.status === "concluida" && !("completion_date" in p)) p.completion_date = new Date().toISOString();
+    if (p.status === "em_andamento" && !("start_date" in p)) p.start_date = new Date().toISOString();
+  }
+
+  const data: Record<string, unknown> = {};
+  if (p.title !== undefined) data.title = p.title;
+  if (p.assignee_participant_id !== undefined) data.assigneeParticipantId = p.assignee_participant_id;
+  if (p.status !== undefined) data.status = p.status;
+  if (p.start_date !== undefined) data.startDate = p.start_date ? new Date(p.start_date) : null;
+  if (p.completion_date !== undefined) data.completionDate = p.completion_date ? new Date(p.completion_date) : null;
+  if (p.notes !== undefined) data.notes = p.notes;
+
+  await prisma.crmFundActivity.update({ where: { id }, data });
+
+  // Replica trigger de histórico de atribuição.
+  if (p.assignee_participant_id !== undefined && p.assignee_participant_id !== prev.assigneeParticipantId) {
+    await recordActivityAssigneeChange(id, prev.assigneeParticipantId, p.assignee_participant_id ?? null, prev.createdAt);
+  }
+  // Replica trigger cascade_activity_completion_to_subtasks.
+  if (p.status === "concluida" && prev.status !== "concluida") {
+    await prisma.crmFundSubtask.updateMany({
+      where: { activityId: id, status: { not: "concluida" } },
+      data: { status: "concluida", completionDate: new Date() },
+    });
+  }
+}
+
+async function recordActivityAssigneeChange(
+  activityId: string,
+  prevParticipant: string | null,
+  newParticipant: string | null,
+  createdAt: Date,
+) {
+  const last = await prisma.crmFundActivityHistory.aggregate({
+    where: { activityId },
+    _max: { changedAt: true },
+  });
+  const lastChange = last._max.changedAt ?? createdAt;
+  const days = Math.max(1, Math.floor((Date.now() - lastChange.getTime()) / 86400000));
+  await prisma.crmFundActivityHistory.create({
+    data: {
+      activityId,
+      previousAssigneeParticipantId: prevParticipant,
+      newAssigneeParticipantId: newParticipant,
+      daysHeld: days,
+    },
+  });
+}
+
+export async function deleteActivity(id: string) {
+  await assertCapability("manage_crm");
+  await prisma.crmFundActivity.delete({ where: { id } });
+}
+
+export async function createSubtask(activityId: string, title: string, position: number): Promise<string> {
+  await assertCapability("manage_crm");
+  const s = await prisma.crmFundSubtask.create({ data: { activityId, title, position } });
+  return s.id;
+}
+
+export async function updateSubtask(
+  id: string,
+  patch: Partial<
+    Pick<FundSubtask, "title" | "assignee_participant_id" | "status" | "start_date" | "completion_date">
+  >,
+) {
+  await assertCapability("manage_crm");
+  const prev = await prisma.crmFundSubtask.findUniqueOrThrow({
+    where: { id },
+    select: { assigneeParticipantId: true, createdAt: true },
+  });
+
+  const p = { ...patch };
+  if ("status" in p) {
+    if (p.status === "concluida" && !("completion_date" in p)) p.completion_date = new Date().toISOString();
+    if (p.status === "em_andamento" && !("start_date" in p)) p.start_date = new Date().toISOString();
+  }
+
+  const data: Record<string, unknown> = {};
+  if (p.title !== undefined) data.title = p.title;
+  if (p.assignee_participant_id !== undefined) data.assigneeParticipantId = p.assignee_participant_id;
+  if (p.status !== undefined) data.status = p.status;
+  if (p.start_date !== undefined) data.startDate = p.start_date ? new Date(p.start_date) : null;
+  if (p.completion_date !== undefined) data.completionDate = p.completion_date ? new Date(p.completion_date) : null;
+
+  await prisma.crmFundSubtask.update({ where: { id }, data });
+
+  if (p.assignee_participant_id !== undefined && p.assignee_participant_id !== prev.assigneeParticipantId) {
+    const last = await prisma.crmFundSubtaskHistory.aggregate({
+      where: { subtaskId: id },
+      _max: { changedAt: true },
+    });
+    const lastChange = last._max.changedAt ?? prev.createdAt;
+    const days = Math.max(1, Math.floor((Date.now() - lastChange.getTime()) / 86400000));
+    await prisma.crmFundSubtaskHistory.create({
+      data: {
+        subtaskId: id,
+        previousAssigneeParticipantId: prev.assigneeParticipantId,
+        newAssigneeParticipantId: p.assignee_participant_id ?? null,
+        daysHeld: days,
+      },
+    });
+  }
+}
+
+export async function deleteSubtask(id: string) {
+  await assertCapability("manage_crm");
+  await prisma.crmFundSubtask.delete({ where: { id } });
+}
+
+// ============ Histories ============
+
+/**
+ * Reduz o participante ao que o histórico precisa mostrar.
+ *
+ * O `role` é o enum do Prisma, e não `string`: declarar como texto perdia a
+ * informação e obrigava quem consome a alargar o tipo de novo — foi assim que
+ * `participantLabel` acabou recebendo um valor que ele não aceita.
+ */
+type RefParticipante = { id: string; role: FundParticipantRole; company: { name: string } | null };
+
+function participantRef(
+  p: { id: string; role: FundParticipantRole; company: { name: string } | null } | null | undefined,
+): RefParticipante | null {
+  if (!p) return null;
+  return { id: p.id, role: p.role, company: p.company ? { name: p.company.name } : null };
+}
+
+const historyParticipantInclude = {
+  previousParticipant: { select: { id: true, role: true, company: { select: { name: true } } } },
+  newParticipant: { select: { id: true, role: true, company: { select: { name: true } } } },
+} as const;
+
+export async function fetchActivityHistory(activityId: string): Promise<ActivityHistoryEntry[]> {
+  const rows = await prisma.crmFundActivityHistory.findMany({
+    where: { activityId },
+    orderBy: { changedAt: "desc" },
+    include: historyParticipantInclude,
+  });
+  return rows.map((h) => ({
+    id: h.id,
+    activity_id: h.activityId,
+    previous_assignee_participant_id: h.previousAssigneeParticipantId,
+    new_assignee_participant_id: h.newAssigneeParticipantId,
+    changed_at: isoReq(h.changedAt),
+    days_held: h.daysHeld,
+    previous: participantRef(h.previousParticipant),
+    next: participantRef(h.newParticipant),
+  }));
+}
+
+export async function fetchSubtaskHistory(subtaskId: string): Promise<SubtaskHistoryEntry[]> {
+  const rows = await prisma.crmFundSubtaskHistory.findMany({
+    where: { subtaskId },
+    orderBy: { changedAt: "desc" },
+    include: historyParticipantInclude,
+  });
+  return rows.map((h) => ({
+    id: h.id,
+    subtask_id: h.subtaskId,
+    previous_assignee_participant_id: h.previousAssigneeParticipantId,
+    new_assignee_participant_id: h.newAssigneeParticipantId,
+    changed_at: isoReq(h.changedAt),
+    days_held: h.daysHeld,
+    previous: participantRef(h.previousParticipant),
+    next: participantRef(h.newParticipant),
+  }));
+}

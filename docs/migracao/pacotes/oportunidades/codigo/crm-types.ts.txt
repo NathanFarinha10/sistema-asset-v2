@@ -1,0 +1,154 @@
+/**
+ * Tipos de linha (row) no formato legado (snake_case), espelhando o que o
+ * Supabase retornava. A camada de dados (crm-actions) traduz os objetos do
+ * Prisma (camelCase/Date) para estas formas, mantendo os componentes portados
+ * sem alteração.
+ */
+import type {
+  CompanyKind,
+  CompanyStatus,
+  PartnerType,
+  BucketSelection,
+  TaskStatus,
+  TaskPriority,
+  TaskArea,
+} from "@/lib/crm-shared-types";
+
+export type { CompanyKind, CompanyStatus, PartnerType, BucketSelection, TaskStatus, TaskPriority, TaskArea };
+
+export interface Company {
+  id: string;
+  name: string;
+  kind: CompanyKind;
+  status: CompanyStatus;
+  partner_type: PartnerType | null;
+  notes: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Contact {
+  id: string;
+  company_id: string;
+  name: string;
+  role: string | null;
+  phone: string | null;
+  email: string | null;
+  notes: string | null;
+  created_at: string;
+}
+
+export interface Bucket {
+  id: string;
+  key: string;
+  label: string;
+  selection: BucketSelection;
+  applies_to: string;
+  sort_order: number;
+  created_at: string;
+}
+
+export interface BucketOption {
+  id: string;
+  bucket_id: string;
+  value: string;
+  sort_order: number;
+  created_at: string;
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  description: string | null;
+  due_date: string | null;
+  status: TaskStatus;
+  priority: TaskPriority;
+  area: TaskArea;
+  assigned_to: string | null;
+  created_by: string | null;
+  company_id: string | null;
+  contact_id: string | null;
+  completed_at: string | null;
+  column_id: string | null;
+  recurrence_type: string | null;
+  recurrence_config: unknown | null;
+  recurrence_parent_id: string | null;
+  recurrence_end_date: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type TaskInsert = {
+  title: string;
+  description?: string | null;
+  due_date?: string | null;
+  status?: TaskStatus;
+  priority?: TaskPriority;
+  area?: TaskArea;
+  assigned_to?: string | null;
+  created_by?: string | null;
+  company_id?: string | null;
+  contact_id?: string | null;
+  completed_at?: string | null;
+  column_id?: string | null;
+  recurrence_type?: string | null;
+  recurrence_config?: unknown | null;
+  recurrence_parent_id?: string | null;
+  recurrence_end_date?: string | null;
+};
+
+export type TaskUpdate = Partial<TaskInsert>;
+
+export type TaskWithRefs = Task & {
+  company: Pick<Company, "id" | "name"> | null;
+  contact: Pick<Contact, "id" | "name"> | null;
+  assignee: { id: string; full_name: string | null; email: string | null } | null;
+};
+
+export type CompanyWithRelations = Company & {
+  contacts: Contact[];
+  bucket_values: Array<{
+    bucket_id: string;
+    option_id: string;
+    bucket_options: { value: string; bucket_id: string } | null;
+  }>;
+};
+
+export type CompanyDetail = Company & {
+  contacts: Contact[];
+  bucket_values: Array<{
+    id: string;
+    bucket_id: string;
+    option_id: string;
+    bucket_options: { id: string; value: string; bucket_id: string } | null;
+  }>;
+};
+
+export type TaskStageHistoryEntry = {
+  id: string;
+  task_id: string;
+  from_column_id: string | null;
+  to_column_id: string | null;
+  from_column_name: string | null;
+  to_column_name: string | null;
+  description: string | null;
+  moved_by: string | null;
+  moved_at: string;
+};
+
+export type TaskColumn = {
+  id: string;
+  area: TaskArea;
+  name: string;
+  position: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CompanyTaskColumn = {
+  id: string;
+  company_id: string;
+  area: TaskArea;
+  column_id: string;
+};

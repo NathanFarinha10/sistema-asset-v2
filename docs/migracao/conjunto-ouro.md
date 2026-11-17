@@ -125,3 +125,17 @@ Pacote `controle`, carteiras vigentes em 13/11/2026. As fórmulas estão travada
 | Xeque-Mate, VaR histórico 95% de 1 dia               | 2,32%                                   | —                                                                        | controle, seção 6     |
 | Retorno que atravessa lacuna de mais de 5 dias úteis | Fica de fora, contado                   | Meses de variação viravam uma observação diária                          | controle, pergunta 19 |
 | Cenário que não choca uma categoria                  | O resultado diz quanto ficou sem choque | Um fundo de cotas de FII parecer seguro num cenário que só fala de ações | construção nova       |
+
+## Novos Produtos (viabilidade)
+
+Pacote `oportunidades`: simulação real "FIDC High Brave" (20/07/2026). Está travada em
+`opportunity/products/tests/unit/viabilityEngine.test.ts` nas metodologias 1.0.0 e 1.1.0, que
+dão o mesmo resultado neste caso.
+
+| Caso                                              | Resultado esperado                                       | Erro que trava                                                    | Seção                      |
+| ------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------- | -------------------------- |
+| FIDC High Brave, PL final e TIR do fundo          | R$ 56.279.314,53; 17,42% a.a.                            | —                                                                 | oportunidades, seção 5     |
+| FIDC High Brave, cotas finais                     | Sênior 184,21; mezanino 190,61; subordinada 194,76       | Pagar a subordinada antes da meta da sênior                       | oportunidades, regra 11    |
+| FIDC High Brave, DRE do horizonte                 | Resultado líquido R$ 26.279.314,53; perdas −3.124.158,40 | —                                                                 | oportunidades, seção 5     |
+| Sênior a CDI + 2,25 (16,5% a.a.), 12 meses        | Cota 116,5                                               | Taxa mensal linear (anual ÷ 12)                                   | oportunidades, regra 10    |
+| Perda maior que a subordinada (1.1.0)             | Mezanino e sênior absorvem; nenhum PL negativo           | A 1.0.0 deixava a subordinada negativa e a sênior intacta         | oportunidades, armadilha 7 |

@@ -169,6 +169,17 @@ Cinco páginas de tudo que ainda não é carteira: cliente que ainda não invest
 | Prospecção de Ativos      | `/oportunidades/prospeccao`           | O que estamos olhando para comprar?            | Pipeline de ativos antes da esteira: originação, análise preliminar, documentos, mesa responsável         | Novo ativo em prospecção; levar à esteira       |
 | Relações com Investidores | `/oportunidades/investidores`         | O que mandamos aos cotistas, e quando?         | Relatórios mensais, cartas, informes de rendimento, publicações do portal do cotista, calendário de envio | Gerar relatório; publicar                       |
 
+Em uso desde 16/11/2026 (pacote oportunidades):
+
+- **Investment Solutions e Fundos Discricionários** têm as abas `?aba=` Funil, Estruturação e
+  uma terceira própria de cada área: Operacionalizados em Investment Solutions e Metas de
+  captação nos Discricionários.
+  - O funil tem uma coluna por etapa aberta; Ganha e Perdida ficam embaixo.
+  - A oportunidade abre num painel com o negócio, a mudança de etapa e o histórico.
+  - O fundo em estruturação abre o checklist das 6 fases.
+- **Novos Produtos** mostra as simulações em cartões. A simulação aberta tem as abas
+  Resultado, Premissas e Versões.
+
 ## Operação
 
 A maior seção: 28 páginas em cinco grupos, mais as páginas de entidade. A faixa da seção tem o **seletor de mesa** e a **data de referência**, e as duas escolhas valem em todas as páginas do grupo. Abre na **mesa da pessoa** (lista de ativos da mesa); quem não tem mesa abre em Fundos.

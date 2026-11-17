@@ -1,0 +1,306 @@
+/**
+ * Motor de viabilidade de fundos (puro). Projeta mês a mês: captação por classe,
+ * carteira com múltiplos ativos (rentabilidades próprias), caixa, perdas/valorização,
+ * taxas e custos, waterfall (sênior→mezanino→subordinada) e distribuição. Produz
+ * DRE detalhada, balanço, fluxo de caixa e indicadores (retorno por classe + TIR).
+ */
+
+import type {
+  ProductAssumptions,
+  ProductAsset,
+  ProductClass,
+  ProductFundType,
+  Benchmark,
+  ClassKind,
+  ProjectionResult,
+  ProjectionMonth,
+  ClassMonth,
+  ClassMetrics,
+  AssetDetail,
+} from "@/lib/product-types";
+
+const monthlyRate = (annualPct: number): number => Math.pow(1 + annualPct / 100, 1 / 12) - 1;
+
+function benchmarkAnnual(b: Benchmark | "none", a: ProductAssumptions): number {
+  if (b === "CDI") return a.cdi_annual;
+  if (b === "IPCA") return a.ipca_annual;
+  return 0;
+}
+function assetAnnual(as: ProductAsset, a: ProductAssumptions): number {
+  const base = as.yield_type === "cdi_plus" ? a.cdi_annual : as.yield_type === "ipca_plus" ? a.ipca_annual : 0;
+  return base + as.spread;
+}
+
+const TIER: Record<ClassKind, number> = { senior: 0, mezanino: 1, unica: 1, subordinada: 2 };
+
+function addMonths(iso: string, n: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+// ------------------------------ TIR ------------------------------
+function npv(rate: number, cf: number[]): number {
+  let v = 0;
+  for (let i = 0; i < cf.length; i++) v += cf[i] / Math.pow(1 + rate, i + 1);
+  return v;
+}
+/** TIR mensal por bisseção; retorna NaN se não houver raiz. */
+function irrMonthly(cf: number[]): number {
+  let lo = -0.9999, hi = 1.0;
+  let flo = npv(lo, cf);
+  let fhi = npv(hi, cf);
+  if (flo * fhi > 0) { hi = 10; fhi = npv(hi, cf); if (flo * fhi > 0) return NaN; }
+  for (let i = 0; i < 200; i++) {
+    const mid = (lo + hi) / 2;
+    const fm = npv(mid, cf);
+    if (Math.abs(fm) < 1e-7) return mid;
+    if (flo * fm < 0) { hi = mid; } else { lo = mid; flo = fm; }
+  }
+  return (lo + hi) / 2;
+}
+const annualize = (rMonthly: number): number => (Number.isFinite(rMonthly) ? Math.pow(1 + rMonthly, 12) - 1 : 0);
+
+export function defaultAssumptions(fundType: ProductFundType): ProductAssumptions {
+  const isFidc = fundType === "FIDC";
+  return {
+    fund_type: fundType,
+    horizon_months: 60,
+    start_date: new Date().toISOString().slice(0, 10),
+    classes: isFidc
+      ? [
+          { id: "senior", name: "Sênior", kind: "senior", benchmark: "CDI", spread: 3, initial_capital: 80_000_000, monthly_inflow: 0, inflow_months: 0 },
+          { id: "mez", name: "Mezanino", kind: "mezanino", benchmark: "CDI", spread: 6, initial_capital: 0, monthly_inflow: 0, inflow_months: 0 },
+          { id: "sub", name: "Subordinada", kind: "subordinada", benchmark: "CDI", spread: 0, initial_capital: 20_000_000, monthly_inflow: 0, inflow_months: 0 },
+        ]
+      : [{ id: "unica", name: "Classe única", kind: "unica", benchmark: "IPCA", spread: 6, initial_capital: 100_000_000, monthly_inflow: 0, inflow_months: 0 }],
+    cdi_annual: 10.5,
+    ipca_annual: 4.0,
+    assets: isFidc
+      ? [
+          { id: "a1", name: "Duplicatas pré", weight: 55, yield_type: "fixed", spread: 20, loss_rate: 2.5 },
+          { id: "a2", name: "Recebíveis CDI+", weight: 45, yield_type: "cdi_plus", spread: 6, loss_rate: 1.5 },
+        ]
+      : [
+          { id: "a1", name: "CRI IPCA+", weight: 70, yield_type: "ipca_plus", spread: 8, loss_rate: 0 },
+          { id: "a2", name: "Cotas de FII", weight: 30, yield_type: "ipca_plus", spread: 5, loss_rate: 0 },
+        ],
+    asset_allocation_pct: 95,
+    cash_yield_pct_cdi: 100,
+    appreciation_annual: isFidc ? 0 : 2,
+    asset_yield_type: isFidc ? "cdi_plus" : "ipca_plus",
+    asset_spread: isFidc ? 6 : 8,
+    loss_rate_annual: isFidc ? 2 : 0,
+    admin_fee_annual: 0.5,
+    gestao_fee_annual: 0.8,
+    custodia_fee_annual: 0.15,
+    performance_fee_pct: isFidc ? 0 : 20,
+    performance_benchmark: isFidc ? "none" : "IPCA",
+    cost_auditoria_monthly: 8_000,
+    cost_outras_monthly: 5_000,
+    cost_estruturacao: 150_000,
+    fixed_costs_monthly: 0,
+    distribute_monthly: !isFidc,
+    payout_ratio_pct: 95,
+  };
+}
+
+/** Preenche defaults ausentes (retrocompatibilidade com simulações antigas). */
+export function normalizeAssumptions(raw: ProductAssumptions): ProductAssumptions {
+  const base = defaultAssumptions(raw?.fund_type ?? "FIDC");
+  const m = { ...base, ...raw };
+  m.classes = raw?.classes?.length ? raw.classes : base.classes;
+  m.assets = raw?.assets?.length ? raw.assets : base.assets;
+  return m;
+}
+
+interface ClassState {
+  def: ProductClass;
+  quotas: number;
+  cota: number;
+  pl: number;
+  trIndex: number; // índice de retorno total (inclui distribuições)
+  cf: number[]; // fluxo do cotista (por mês): distribuições − captação
+}
+
+function classTargetAnnual(c: ProductClass, a: ProductAssumptions): number {
+  return benchmarkAnnual(c.benchmark, a) + c.spread;
+}
+
+function waterfall(resultado: number, states: ClassState[], a: ProductAssumptions): Map<string, number> {
+  const alloc = new Map<string, number>();
+  states.forEach((s) => alloc.set(s.def.id, 0));
+  const tiers = [...new Set(states.map((s) => TIER[s.def.kind]))].sort((x, y) => x - y);
+  const residual = tiers[tiers.length - 1];
+  let remaining = resultado;
+  for (const tier of tiers) {
+    const group = states.filter((s) => TIER[s.def.kind] === tier);
+    if (tier === residual) {
+      const totalPl = group.reduce((sum, s) => sum + s.pl, 0) || 1;
+      for (const s of group) alloc.set(s.def.id, remaining * (s.pl / totalPl));
+      remaining = 0;
+    } else {
+      const targets = group.map((s) => ({ s, t: s.pl * monthlyRate(classTargetAnnual(s.def, a)) }));
+      const totalTarget = targets.reduce((sum, x) => sum + x.t, 0);
+      const pay = remaining > 0 ? Math.min(remaining, totalTarget) : 0;
+      for (const { s, t } of targets) alloc.set(s.def.id, totalTarget > 0 ? (t / totalTarget) * pay : 0);
+      remaining -= pay;
+    }
+  }
+  return alloc;
+}
+
+export function runProjection(raw: ProductAssumptions): ProjectionResult {
+  const a = normalizeAssumptions(raw);
+  const n = a.horizon_months;
+  const isFii = a.fund_type === "FII";
+  const states: ClassState[] = a.classes.map((def) => ({ def, quotas: 0, cota: 100, pl: 0, trIndex: 100, cf: new Array(n).fill(0) }));
+  const assets = a.assets;
+  const sumW = assets.reduce((s, x) => s + x.weight, 0) || 1;
+  const months: ProjectionMonth[] = [];
+  const fundCf = new Array(n).fill(0);
+
+  let fundIndex = 100;
+  let benchmarkIndex = 100;
+  let prevCaixa = 0;
+  let totalCaptado = 0;
+  let totalDistribuido = 0;
+  const cdiM = monthlyRate(a.cdi_annual);
+
+  for (let m = 1; m <= n; m++) {
+    // 1) Captação.
+    let captacaoMes = 0;
+    for (const s of states) {
+      let amt = 0;
+      if (m === 1) amt += s.def.initial_capital;
+      if (m <= s.def.inflow_months) amt += s.def.monthly_inflow;
+      if (amt > 0) {
+        s.quotas += amt / s.cota;
+        s.pl = s.quotas * s.cota;
+        captacaoMes += amt;
+        s.cf[m - 1] -= amt;
+      }
+    }
+    totalCaptado += captacaoMes;
+    fundCf[m - 1] -= captacaoMes;
+
+    const plPre = states.reduce((sum, s) => sum + s.pl, 0);
+    const invested = plPre * (a.asset_allocation_pct / 100);
+    const caixaPre = plPre - invested;
+
+    // 2) Receita por ativo.
+    const assets_detail: AssetDetail[] = assets.map((as) => {
+      const inv = invested * (as.weight / sumW);
+      const income = inv * monthlyRate(assetAnnual(as, a));
+      const loss = isFii ? 0 : inv * monthlyRate(as.loss_rate);
+      return { id: as.id, name: as.name, income, invested: inv, loss };
+    });
+    const receita_ativos = assets_detail.reduce((s, x) => s + x.income, 0);
+    const perdas = -assets_detail.reduce((s, x) => s + x.loss, 0);
+    const receita_caixa = caixaPre * monthlyRate((a.cdi_annual * a.cash_yield_pct_cdi) / 100);
+    const valorizacao = isFii ? invested * monthlyRate(a.appreciation_annual) : 0;
+    const receita_total = receita_ativos + receita_caixa + valorizacao;
+    const margem_financeira = receita_total + perdas;
+
+    // 3) Despesas.
+    const desp_adm = plPre * monthlyRate(a.admin_fee_annual);
+    const desp_gestao = plPre * monthlyRate(a.gestao_fee_annual);
+    const desp_custodia = plPre * monthlyRate(a.custodia_fee_annual);
+    const desp_auditoria = a.cost_auditoria_monthly;
+    const desp_outras = a.cost_outras_monthly + (a.fixed_costs_monthly || 0);
+    const desp_estruturacao = m === 1 ? a.cost_estruturacao : 0;
+    let desp_performance = 0;
+    if (a.performance_benchmark !== "none" && a.performance_fee_pct > 0) {
+      const hurdle = plPre * monthlyRate(benchmarkAnnual(a.performance_benchmark, a));
+      const excess = margem_financeira - hurdle;
+      if (excess > 0) desp_performance = excess * (a.performance_fee_pct / 100);
+    }
+    const desp_total = desp_adm + desp_gestao + desp_custodia + desp_auditoria + desp_outras + desp_estruturacao + desp_performance;
+    const resultado_liquido = margem_financeira - desp_total;
+
+    // 4) Waterfall + cotas + distribuição.
+    const alloc = waterfall(resultado_liquido, states, a);
+    const classMonths: ClassMonth[] = [];
+    let distribuicoesMes = 0;
+    for (const s of states) {
+      const result = alloc.get(s.def.id) ?? 0;
+      const captacaoClasse = (m === 1 ? s.def.initial_capital : 0) + (m <= s.def.inflow_months ? s.def.monthly_inflow : 0);
+      const ret = s.pl > 0 ? result / s.pl : 0;
+      s.cota *= 1 + ret;
+      s.trIndex *= 1 + ret;
+      s.pl = s.quotas * s.cota;
+      let distributed = 0;
+      if (a.distribute_monthly && result > 0) {
+        distributed = result * (a.payout_ratio_pct / 100);
+        if (s.quotas > 0) s.cota -= distributed / s.quotas;
+        s.pl = s.quotas * s.cota;
+        distribuicoesMes += distributed;
+        s.cf[m - 1] += distributed;
+        fundCf[m - 1] += distributed;
+      }
+      classMonths.push({ id: s.def.id, name: s.def.name, kind: s.def.kind, pl: s.pl, cota: s.cota, quotas: s.quotas, result, captacao: captacaoClasse, distributed });
+    }
+    totalDistribuido += distribuicoesMes;
+
+    const pl_total = states.reduce((sum, s) => sum + s.pl, 0);
+    const carteira = pl_total * (a.asset_allocation_pct / 100);
+    const caixa = pl_total - carteira;
+
+    if (plPre > 0) fundIndex *= 1 + resultado_liquido / plPre;
+    benchmarkIndex *= 1 + cdiM;
+
+    const subPl = states.filter((s) => s.def.kind === "subordinada" || s.def.kind === "mezanino").reduce((sum, s) => sum + s.pl, 0);
+    const subordination_ratio = pl_total > 0 ? (subPl / pl_total) * 100 : 0;
+
+    const cf_saldo_inicial = prevCaixa;
+    const cf_saldo_final = caixa;
+    const cf_aplicacao_liquida = cf_saldo_inicial + captacaoMes + resultado_liquido - distribuicoesMes - cf_saldo_final;
+    prevCaixa = caixa;
+
+    // No último mês, o cotista "resgata" o PL final (para a TIR).
+    if (m === n) {
+      for (const s of states) s.cf[m - 1] += s.pl;
+      fundCf[m - 1] += pl_total;
+    }
+
+    months.push({
+      month: m, date: addMonths(a.start_date, m - 1), captacao: captacaoMes,
+      receita_ativos, receita_caixa, receita_total, valorizacao, perdas, margem_financeira,
+      desp_adm, desp_gestao, desp_custodia, desp_auditoria, desp_outras, desp_estruturacao, desp_performance, desp_total,
+      resultado_liquido, distribuicoes: distribuicoesMes, assets_detail,
+      carteira, caixa, ativo_total: pl_total, passivo: 0, pl_total, classes: classMonths,
+      subordination_ratio, fund_index: fundIndex, benchmark_index: benchmarkIndex,
+      cf_saldo_inicial, cf_aplicacao_liquida, cf_saldo_final,
+    });
+  }
+
+  const last = months[months.length - 1];
+  const retorno_acumulado = fundIndex / 100 - 1;
+  const benchmark_acumulado = benchmarkIndex / 100 - 1;
+  const retorno_anualizado = n > 0 ? Math.pow(fundIndex / 100, 12 / n) - 1 : 0;
+
+  const class_metrics: ClassMetrics[] = states.map((s) => {
+    const retorno_abs = s.trIndex / 100 - 1;
+    const retorno_aa = n > 0 ? Math.pow(s.trIndex / 100, 12 / n) - 1 : 0;
+    const benchmark_aa = benchmarkAnnual(s.def.benchmark, a) / 100;
+    return {
+      id: s.def.id, name: s.def.name, kind: s.def.kind, benchmark: s.def.benchmark, spread_meta: s.def.spread,
+      cota_final: s.cota, retorno_abs, retorno_aa, benchmark_aa, spread_realizado: retorno_aa - benchmark_aa,
+      tir_aa: annualize(irrMonthly(s.cf)),
+    };
+  });
+
+  return {
+    months,
+    summary: {
+      final_pl: last?.pl_total ?? 0,
+      total_captado: totalCaptado,
+      total_distribuido: totalDistribuido,
+      retorno_acumulado, retorno_anualizado, benchmark_acumulado,
+      retorno_vs_benchmark: retorno_acumulado - benchmark_acumulado,
+      final_subordination: last?.subordination_ratio ?? 0,
+      tir_fundo_aa: annualize(irrMonthly(fundCf)),
+      class_metrics,
+    },
+  };
+}

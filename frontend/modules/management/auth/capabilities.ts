@@ -104,6 +104,22 @@ export const CAPABILITIES = {
     'Diretor de risco e compliance',
     'Trader',
   ],
+  /** Criar, versionar e arquivar simulações de novos produtos. */
+  simular_produto: [
+    'Administrador',
+    'Diretor de gestão',
+    'Gestor de portfólio',
+    'Analista de investimentos',
+    'Comercial e RI',
+  ],
+  /** Gerir oportunidades, fundos em estruturação, operacionalizados e metas. */
+  gerir_oportunidades: [
+    'Administrador',
+    'Diretor de gestão',
+    'Gestor de portfólio',
+    'Analista de investimentos',
+    'Comercial e RI',
+  ],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof CAPABILITIES;

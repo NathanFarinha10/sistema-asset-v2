@@ -1,0 +1,31 @@
+/** Um fundo do sistema marcado como operacionalizado por Investment Solutions. */
+export interface FundoOperacionalRow {
+  id: string;
+  fund_cnpj: string;
+  /** Nulo quando o fundo ainda não tem carteira importada. */
+  fund_name: string | null;
+  pl: number | null;
+  latest_date: string | null;
+  notes: string | null;
+}
+
+/** CNPJ com máscara, para a lista ficar legível. */
+export function formatCnpj(cnpj: string): string {
+  const d = cnpj.replace(/\D/g, "");
+  if (d.length !== 14) return cnpj;
+  return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`;
+}
+
+/**
+ * PL somado dos fundos vinculados.
+ *
+ * Fundo sem carteira importada entra como zero, mas continua contado em
+ * `sem_carteira` — a tela precisa dizer que o total está incompleto, senão o
+ * número parece fechado quando não está.
+ */
+export function somarPL(fundos: FundoOperacionalRow[]): { total: number; sem_carteira: number } {
+  return {
+    total: fundos.reduce((s, f) => s + (f.pl ?? 0), 0),
+    sem_carteira: fundos.filter((f) => f.pl == null).length,
+  };
+}

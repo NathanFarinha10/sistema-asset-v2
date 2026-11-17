@@ -1,0 +1,286 @@
+import type {
+  Fund,
+  FundParticipantRole,
+  FundWithSummary,
+  FundPhase,
+  FundStage,
+  FundActivity,
+  FundCost,
+  CostRecurrence,
+  CostType,
+} from "@/lib/crm-funds-types";
+
+export const PARTICIPANT_ROLES: { value: FundParticipantRole; label: string }[] = [
+  { value: "gestor_recursos", label: "Gestor de Recursos" },
+  { value: "administrador_fiduciario", label: "Administrador Fiduciário" },
+  { value: "compliance", label: "Compliance" },
+  { value: "risco", label: "Risco" },
+  { value: "comercial", label: "Comercial/Distribuição" },
+  { value: "custodiante", label: "Custodiante" },
+];
+
+export const FUND_TYPES = [
+  "FIA — Ações",
+  "FIM — Multimercado",
+  "FIRF — Renda Fixa",
+  "FIDC",
+  "FII — Imobiliário",
+  "FIP — Participações",
+  "ETF",
+  "Outro",
+];
+
+export const FUND_EXTRA_FIELDS: { key: keyof Fund; label: string; multiline?: boolean }[] = [
+  { key: "estrutura", label: "Estrutura" },
+  { key: "coordenador_lider", label: "Coordenador Líder" },
+  { key: "oferta", label: "Oferta" },
+  { key: "publico_alvo", label: "Público-Alvo" },
+  { key: "previsao_montante_inicial", label: "Previsão do Montante Inicial" },
+  { key: "tipo_prazo_fundo", label: "Tipo e Prazo do Fundo" },
+  { key: "taxa_administracao", label: "Taxa de Administração" },
+  { key: "taxa_gestao", label: "Taxa de Gestão" },
+  { key: "taxa_estruturacao", label: "Taxa de Estruturação" },
+  { key: "outros_custos_estimados", label: "Outros Custos Estimados", multiline: true },
+];
+
+export const COST_RECURRENCES: { value: CostRecurrence; label: string }[] = [
+  { value: "mensal", label: "Mensal" },
+  { value: "trimestral", label: "Trimestral" },
+  { value: "semestral", label: "Semestral" },
+  { value: "anual", label: "Anual" },
+];
+
+export const COST_TYPES: { value: CostType; label: string }[] = [
+  { value: "fixo", label: "Valor Fixo (R$)" },
+  { value: "percentual", label: "Percentual (%)" },
+];
+
+/** Template do pipeline padrão de fundos (portado da função seed_default_fund_pipeline). */
+export const FUND_PIPELINE_TEMPLATE: Array<{ name: string; stages: Array<{ name: string; activities: string[] }> }> = [
+  {
+    name: "Fase 1 — Planejamento e Concepção Estratégica",
+    stages: [
+      {
+        name: "Etapa 1.1 Definição da Estratégia",
+        activities: [
+          "Identificar oportunidade de mercado",
+          "Definir parâmetros estratégicos",
+          "Elaborar memorando interno de produto",
+          "Submeter ao Comitê de Produtos",
+        ],
+      },
+      {
+        name: "Etapa 1.2 Público-Alvo e Distribuição",
+        activities: [
+          "Classificar público-alvo conforme Res. CVM 175/2022",
+          "Definir canais de distribuição",
+          "Estabelecer aplicação mínima e movimentações",
+          "Definir política de taxas",
+        ],
+      },
+    ],
+  },
+  {
+    name: "Fase 2 — Estruturação Jurídica e Documental",
+    stages: [
+      {
+        name: "Etapa 2.1 Elaboração do Regulamento",
+        activities: [
+          "Elaborar Regulamento com Administrador e Gestor",
+          "Revisar com Compliance e jurídico",
+          "Obter aprovação do Diretor Responsável",
+        ],
+      },
+      {
+        name: "Etapa 2.2 Demais Documentos",
+        activities: [
+          "Elaborar FIC, Lâmina e Políticas (Investimento, Riscos, Direito de Voto)",
+          "Elaborar Contrato de Gestão, Distribuição, Termo de Adesão, KYC e Suitability",
+          "Revisão jurídica",
+          "Controle de versões",
+        ],
+      },
+    ],
+  },
+  {
+    name: "Fase 3 — Registro na CVM e CNPJ",
+    stages: [
+      {
+        name: "Etapa 3.1 Registro na CVM",
+        activities: [
+          "Acessar sistema CVM Web",
+          "Preencher formulário de constituição",
+          "Enviar Regulamento e FIC",
+          "Protocolar pedido",
+          "Acompanhar análise (10–30 dias úteis)",
+          "Responder exigências se houver",
+        ],
+      },
+      {
+        name: "Etapa 3.2 Obtenção do CNPJ",
+        activities: [
+          "Solicitar CNPJ à Receita Federal",
+          "Registrar no sistema interno",
+          "Comunicar Custodiante e Distribuidor",
+        ],
+      },
+      {
+        name: "Etapa 3.3 Certificação ANBIMA (quando aplicável)",
+        activities: ["Enviar documentação à ANBIMA", "Aguardar aprovação", "Incorporar Selo nos materiais"],
+      },
+    ],
+  },
+  {
+    name: "Fase 4 — Estrutura Operacional",
+    stages: [
+      {
+        name: "Etapa 4.1 Configuração nos Sistemas",
+        activities: [
+          "Cadastrar fundo no sistema de carteiras",
+          "Configurar benchmark e limites",
+          "Parametrizar sistema de risco",
+          "Configurar alertas automáticos",
+        ],
+      },
+      {
+        name: "Etapa 4.2 Abertura de Contas",
+        activities: [
+          "Abrir contas de custódia e liquidação",
+          "Cadastrar nas plataformas de negociação",
+          "Verificar integração sistêmica",
+          "Testar operações simuladas",
+        ],
+      },
+      {
+        name: "Etapa 4.3 Onboarding Distribuidores",
+        activities: [
+          "Enviar documentos ao distribuidor",
+          "Realizar treinamento comercial",
+          "Validar fluxo de aplicação e resgate",
+          "Assinar contrato de distribuição",
+        ],
+      },
+    ],
+  },
+  {
+    name: "Fase 5 — Compliance e Risco",
+    stages: [
+      {
+        name: "Etapa 5.1 Revisão Pré-Operacional",
+        activities: [
+          "Executar checklist de conformidade regulatória",
+          "Verificar conformidade dos materiais com Código ANBIMA",
+          "Verificar PLD/FT e Suitability",
+          "Emitir parecer formal de Compliance",
+        ],
+      },
+      {
+        name: "Etapa 5.2 Aprovação do Comitê de Risco",
+        activities: [
+          "Submeter Política de Gestão de Riscos",
+          "Submeter limites de VaR, drawdown e concentração",
+          "Submeter plano de liquidez",
+          "Registrar aprovação em ata",
+        ],
+      },
+    ],
+  },
+  {
+    name: "Fase 6 — Captação e Início das Operações",
+    stages: [
+      {
+        name: "Etapa 6.1 Captação Semente",
+        activities: [
+          "Verificar patrimônio mínimo CVM",
+          "Coordenar captação com investidores âncora",
+          "Monitorar patrimônio líquido diariamente",
+        ],
+      },
+      {
+        name: "Etapa 6.2 Início das Operações",
+        activities: [
+          "Iniciar alocação conforme Política de Investimento",
+          "Elaborar racional de alocação inicial",
+          "Realizar primeira reconciliação com Custodiante",
+          "Verificar enquadramento regulatório",
+        ],
+      },
+      {
+        name: "Etapa 6.3 Comunicações Obrigatórias",
+        activities: [
+          "Comunicar CVM sobre início da captação",
+          "Publicar na ANBIMA se aplicável",
+          "Atualizar website da gestora",
+        ],
+      },
+    ],
+  },
+];
+
+// ============ Helpers de custo ============
+
+const PERIODS_PER_YEAR: Record<CostRecurrence, number> = {
+  mensal: 12,
+  trimestral: 4,
+  semestral: 2,
+  anual: 1,
+};
+
+export function costAnnualValue(cost: FundCost, fundPL: number): number {
+  if (cost.cost_type === "percentual") {
+    const perPeriod = fundPL * (cost.amount / 100);
+    return perPeriod * PERIODS_PER_YEAR[cost.recurrence];
+  }
+  return cost.amount * PERIODS_PER_YEAR[cost.recurrence];
+}
+
+export function annualToPeriod(annual: number, target: CostRecurrence): number {
+  return annual / PERIODS_PER_YEAR[target];
+}
+
+// ============ Helpers computados de fundo ============
+
+export function fundProgress(fund: FundWithSummary) {
+  const all = fund.phases.flatMap((p) => p.stages.flatMap((s) => s.activities));
+  const done = all.filter((a) => a.status === "concluida");
+  return { total: all.length, done: done.length, pct: all.length ? Math.round((done.length / all.length) * 100) : 0 };
+}
+
+export function currentPhase(fund: FundWithSummary): FundPhase | null {
+  for (const p of fund.phases) {
+    const acts = p.stages.flatMap((s) => s.activities);
+    if (acts.some((a) => a.status !== "concluida")) return p;
+  }
+  return fund.phases[fund.phases.length - 1] ?? null;
+}
+
+export function generalSlaDays(fund: FundWithSummary): number | null {
+  const all = fund.phases.flatMap((p) => p.stages.flatMap((s) => s.activities));
+  if (!all.length) return null;
+  const allDone = all.every((a) => a.status === "concluida");
+  const created = new Date(fund.created_at).getTime();
+  const last = all.reduce((max, a) => {
+    const t = a.completion_date ? new Date(a.completion_date).getTime() : 0;
+    return Math.max(max, t);
+  }, 0);
+  if (!allDone || !last) return Math.max(1, Math.round((Date.now() - created) / 86400000));
+  return Math.max(1, Math.round((last - created) / 86400000));
+}
+
+export function stageAverageSla(stage: FundStage & { activities: FundActivity[] }): number | null {
+  const done = stage.activities.filter((a) => a.status === "concluida" && a.start_date && a.completion_date);
+  if (!done.length) return null;
+  const sum = done.reduce(
+    (acc, a) => acc + (new Date(a.completion_date!).getTime() - new Date(a.start_date!).getTime()),
+    0,
+  );
+  return Math.max(1, Math.round(sum / done.length / 86400000));
+}
+
+export function participantLabel(
+  p: { role: FundParticipantRole; company: { name: string } | null } | null | undefined,
+): string {
+  if (!p) return "—";
+  const role = PARTICIPANT_ROLES.find((r) => r.value === p.role)?.label || p.role;
+  return `${p.company?.name || "—"} (${role})`;
+}

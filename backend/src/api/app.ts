@@ -34,6 +34,8 @@ import { panelRouter } from '@modules/management/panels/routes';
 import { orgRouter } from '@modules/management/people-org/routes';
 import { permissionRouter } from '@modules/management/permissions/routes';
 import { userRouter } from '@modules/management/users/routes';
+import { pipelineRouter } from '@modules/opportunity/pipelines/routes';
+import { productRouter } from '@modules/opportunity/products/routes';
 import { classificationRouter } from '@modules/registration/classifications/routes';
 import { classKindExecutor, fundRouter } from '@modules/registration/fund-structures/routes';
 import {
@@ -101,6 +103,8 @@ app.use('/users', userRouter);
 app.use('/management/organization', orgRouter);
 app.use('/management/metrics', metricsCatalogRouter);
 app.use('/management/panels', panelRouter);
+app.use('/opportunity/products', productRouter);
+app.use('/opportunity/pipelines', pipelineRouter);
 app.use('/registration/instruments', instrumentRouter);
 app.use('/registration/funds', fundRouter);
 app.use('/registration/issuers', issuerRouter);

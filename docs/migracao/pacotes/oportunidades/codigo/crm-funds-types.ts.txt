@@ -1,0 +1,192 @@
+import type { FundParticipantRole, FundActivityStatus, CostRecurrence, CostType } from "@/lib/crm-shared-types";
+
+export type { FundParticipantRole, FundActivityStatus, CostRecurrence, CostType };
+
+export interface Fund {
+  id: string;
+  name: string;
+  fund_type: string;
+  start_date: string | null;
+  status: string;
+  primary_owner_id: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+  estrutura: string | null;
+  coordenador_lider: string | null;
+  oferta: string | null;
+  publico_alvo: string | null;
+  previsao_montante_inicial: string | null;
+  tipo_prazo_fundo: string | null;
+  taxa_administracao: string | null;
+  taxa_gestao: string | null;
+  taxa_estruturacao: string | null;
+  outros_custos_estimados: string | null;
+  cnpj: string | null;
+  gestor_company_id: string | null;
+  administrador_company_id: string | null;
+  custodiante_company_id: string | null;
+  pl: string | null;
+  custos: string | null;
+}
+
+export interface FundParticipant {
+  id: string;
+  fund_id: string;
+  role: FundParticipantRole;
+  company_id: string | null;
+  created_at: string;
+}
+
+export interface FundPhase {
+  id: string;
+  fund_id: string;
+  name: string;
+  position: number;
+  created_at: string;
+}
+
+export interface FundStage {
+  id: string;
+  phase_id: string;
+  name: string;
+  position: number;
+  created_at: string;
+}
+
+export interface FundActivity {
+  id: string;
+  stage_id: string;
+  title: string;
+  assignee_id: string | null;
+  assignee_participant_id: string | null;
+  status: FundActivityStatus;
+  start_date: string | null;
+  completion_date: string | null;
+  notes: string | null;
+  position: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FundSubtask {
+  id: string;
+  activity_id: string;
+  title: string;
+  assignee_participant_id: string | null;
+  status: FundActivityStatus;
+  start_date: string | null;
+  completion_date: string | null;
+  position: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export type FundWithSummary = Fund & {
+  owner: { id: string; full_name: string | null; email: string | null } | null;
+  phases: Array<
+    FundPhase & {
+      stages: Array<FundStage & { activities: Array<FundActivity & { subtasks: FundSubtask[] }> }>;
+    }
+  >;
+};
+
+export type ProductRow = {
+  id: string;
+  name: string;
+  cnpj: string | null;
+  pl: string | null;
+  custos: string | null;
+  gestor_company_id: string | null;
+  administrador_company_id: string | null;
+  custodiante_company_id: string | null;
+  gestor: { id: string; name: string } | null;
+  administrador: { id: string; name: string } | null;
+  custodiante: { id: string; name: string } | null;
+};
+
+export type StructuringFundRow = {
+  id: string;
+  name: string;
+  cnpj: string | null;
+  fund_type: string;
+  start_date: string | null;
+  created_at: string;
+  previsao_montante_inicial: string | null;
+  pl: string | null;
+};
+
+export type RelatedPartyKind = "prestador" | "investidor_pf" | "escritorio";
+
+export type RelatedPartyRow = {
+  id: string;
+  fund_id: string;
+  company_id: string;
+  kind: RelatedPartyKind;
+  role: string | null;
+  source: "manual" | "participant";
+  company: { id: string; name: string } | null;
+};
+
+export type FundCost = {
+  id: string;
+  fund_id: string;
+  name: string;
+  amount: number;
+  recurrence: CostRecurrence;
+  cost_type: CostType;
+  position: number;
+};
+
+export type FundFormFields = {
+  name: string;
+  fund_type: string;
+  start_date: string | null;
+  primary_owner_id: string | null;
+} & Partial<
+  Pick<
+    Fund,
+    | "estrutura"
+    | "coordenador_lider"
+    | "oferta"
+    | "publico_alvo"
+    | "previsao_montante_inicial"
+    | "tipo_prazo_fundo"
+    | "taxa_administracao"
+    | "taxa_gestao"
+    | "taxa_estruturacao"
+    | "outros_custos_estimados"
+  >
+>;
+
+export type ProductFields = {
+  name: string;
+  cnpj?: string | null;
+  gestor_company_id?: string | null;
+  administrador_company_id?: string | null;
+  custodiante_company_id?: string | null;
+  pl?: string | null;
+  custos?: string | null;
+};
+
+export type ActivityHistoryEntry = {
+  id: string;
+  activity_id: string;
+  previous_assignee_participant_id: string | null;
+  new_assignee_participant_id: string | null;
+  changed_at: string;
+  days_held: number;
+  previous: { id: string; role: FundParticipantRole; company: { name: string } | null } | null;
+  next: { id: string; role: FundParticipantRole; company: { name: string } | null } | null;
+};
+
+export type SubtaskHistoryEntry = {
+  id: string;
+  subtask_id: string;
+  previous_assignee_participant_id: string | null;
+  new_assignee_participant_id: string | null;
+  changed_at: string;
+  days_held: number;
+  previous: { id: string; role: FundParticipantRole; company: { name: string } | null } | null;
+  next: { id: string; role: FundParticipantRole; company: { name: string } | null } | null;
+};

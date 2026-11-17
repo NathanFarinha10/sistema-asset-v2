@@ -1,0 +1,769 @@
+"use server";
+
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { fetchCurrentUser, assertCapability } from "@/lib/usuarios-actions";
+import { parseOrThrow, zText, zUuid } from "@/lib/validation";
+import { generateRecurrenceDates, type RecurrenceConfig } from "@/lib/crm-recurrence";
+import type {
+  Company,
+  Contact,
+  Bucket,
+  BucketOption,
+  Task,
+  TaskInsert,
+  TaskUpdate,
+  TaskArea,
+  TaskStatus,
+  TaskWithRefs,
+  CompanyWithRelations,
+  CompanyDetail,
+  TaskStageHistoryEntry,
+  TaskColumn,
+  CompanyTaskColumn,
+} from "@/lib/crm-types";
+
+// ============ helpers ============
+
+const iso = (d: Date | null | undefined): string | null => (d ? d.toISOString() : null);
+const isoReq = (d: Date): string => d.toISOString();
+
+async function currentUserId(): Promise<string | null> {
+  return (await fetchCurrentUser())?.id ?? null;
+}
+
+function toCompany(c: {
+  id: string; name: string; kind: string; status: string; partnerType: string | null;
+  notes: string | null; createdBy: string | null; createdAt: Date; updatedAt: Date;
+}): Company {
+  return {
+    id: c.id, name: c.name, kind: c.kind as Company["kind"], status: c.status as Company["status"],
+    partner_type: (c.partnerType as Company["partner_type"]) ?? null, notes: c.notes,
+    created_by: c.createdBy, created_at: isoReq(c.createdAt), updated_at: isoReq(c.updatedAt),
+  };
+}
+
+function toContact(c: {
+  id: string; companyId: string; name: string; role: string | null; phone: string | null;
+  email: string | null; notes: string | null; createdAt: Date;
+}): Contact {
+  return {
+    id: c.id, company_id: c.companyId, name: c.name, role: c.role, phone: c.phone,
+    email: c.email, notes: c.notes, created_at: isoReq(c.createdAt),
+  };
+}
+
+function toBucket(b: {
+  id: string; key: string; label: string; selection: string; appliesTo: string;
+  sortOrder: number; createdAt: Date;
+}): Bucket {
+  return {
+    id: b.id, key: b.key, label: b.label, selection: b.selection as Bucket["selection"],
+    applies_to: b.appliesTo, sort_order: b.sortOrder, created_at: isoReq(b.createdAt),
+  };
+}
+
+function toBucketOption(o: {
+  id: string; bucketId: string; value: string; sortOrder: number; createdAt: Date;
+}): BucketOption {
+  return {
+    id: o.id, bucket_id: o.bucketId, value: o.value, sort_order: o.sortOrder,
+    created_at: isoReq(o.createdAt),
+  };
+}
+
+type PrismaTask = {
+  id: string; title: string; description: string | null; dueDate: Date | null; status: string;
+  priority: string; area: string; assignedTo: string | null; createdBy: string | null;
+  companyId: string | null; contactId: string | null; completedAt: Date | null; columnId: string | null;
+  recurrenceType: string | null; recurrenceConfig: Prisma.JsonValue | null; recurrenceParentId: string | null;
+  recurrenceEndDate: Date | null; createdAt: Date; updatedAt: Date;
+};
+
+function toTask(t: PrismaTask): Task {
+  return {
+    id: t.id, title: t.title, description: t.description, due_date: iso(t.dueDate),
+    status: t.status as Task["status"], priority: t.priority as Task["priority"],
+    area: t.area as Task["area"], assigned_to: t.assignedTo, created_by: t.createdBy,
+    company_id: t.companyId, contact_id: t.contactId, completed_at: iso(t.completedAt),
+    column_id: t.columnId, recurrence_type: t.recurrenceType,
+    recurrence_config: t.recurrenceConfig ?? null, recurrence_parent_id: t.recurrenceParentId,
+    recurrence_end_date: iso(t.recurrenceEndDate), created_at: isoReq(t.createdAt),
+    updated_at: isoReq(t.updatedAt),
+  };
+}
+
+function toTaskColumn(c: {
+  id: string; area: string; name: string; position: number; createdAt: Date; updatedAt: Date;
+}): TaskColumn {
+  return {
+    id: c.id, area: c.area as TaskArea, name: c.name, position: c.position,
+    created_at: isoReq(c.createdAt), updated_at: isoReq(c.updatedAt),
+  };
+}
+
+// ============ BUCKETS / COMPANIES ============
+
+export async function fetchBuckets(): Promise<Array<Bucket & { bucket_options: BucketOption[] }>> {
+  const rows = await prisma.crmBucket.findMany({
+    include: { options: { orderBy: { sortOrder: "asc" } } },
+    orderBy: { sortOrder: "asc" },
+  });
+  return rows.map((b) => ({ ...toBucket(b), bucket_options: b.options.map(toBucketOption) }));
+}
+
+export async function fetchCompanies(
+  kind?: "lead" | "cliente" | "parceiro",
+): Promise<CompanyWithRelations[]> {
+  const rows = await prisma.crmCompany.findMany({
+    where: kind ? { kind } : undefined,
+    include: { contacts: true, bucketValues: { include: { option: true } } },
+    orderBy: { createdAt: "desc" },
+  });
+  return rows.map((c) => ({
+    ...toCompany(c),
+    contacts: c.contacts.map(toContact),
+    bucket_values: c.bucketValues.map((bv) => ({
+      bucket_id: bv.bucketId,
+      option_id: bv.optionId,
+      bucket_options: bv.option ? { value: bv.option.value, bucket_id: bv.option.bucketId } : null,
+    })),
+  }));
+}
+
+export async function fetchCompanyById(id: string): Promise<CompanyDetail> {
+  const c = await prisma.crmCompany.findUniqueOrThrow({
+    where: { id },
+    include: { contacts: true, bucketValues: { include: { option: true } } },
+  });
+  return {
+    ...toCompany(c),
+    contacts: c.contacts.map(toContact),
+    bucket_values: c.bucketValues.map((bv) => ({
+      id: bv.id,
+      bucket_id: bv.bucketId,
+      option_id: bv.optionId,
+      bucket_options: bv.option
+        ? { id: bv.option.id, value: bv.option.value, bucket_id: bv.option.bucketId }
+        : null,
+    })),
+  };
+}
+
+export async function fetchKpis() {
+  const leads = await prisma.crmCompany.findMany({ where: { kind: "lead" }, select: { status: true } });
+  return {
+    total: leads.length,
+    ganhos: leads.filter((r) => r.status === "ganho").length,
+    perdidos: leads.filter((r) => r.status === "perdido").length,
+    abertos: leads.filter((r) => r.status === "aberto").length,
+  };
+}
+
+export async function createCompany(input: {
+  name: string;
+  kind: "lead" | "cliente" | "parceiro";
+  notes?: string | null;
+  partner_type?: "pf" | "pj" | null;
+  contacts: Array<{ name: string; role?: string; phone?: string; email?: string; notes?: string }>;
+  bucket_values: Array<{ bucket_id: string; option_id: string }>;
+}): Promise<Company> {
+  await assertCapability("manage_crm");
+  const userId = await currentUserId();
+  const company = await prisma.$transaction(async (tx) => {
+    const c = await tx.crmCompany.create({
+      data: {
+        name: input.name,
+        kind: input.kind,
+        notes: input.notes ?? null,
+        partnerType: input.partner_type ?? null,
+        createdBy: userId,
+      },
+    });
+    if (input.contacts.length > 0) {
+      await tx.crmContact.createMany({
+        data: input.contacts.map((ct) => ({
+          companyId: c.id,
+          name: ct.name,
+          role: ct.role ?? null,
+          phone: ct.phone ?? null,
+          email: ct.email ?? null,
+          notes: ct.notes ?? null,
+        })),
+      });
+    }
+    if (input.bucket_values.length > 0) {
+      await tx.crmCompanyBucketValue.createMany({
+        data: input.bucket_values.map((bv) => ({
+          companyId: c.id,
+          bucketId: bv.bucket_id,
+          optionId: bv.option_id,
+        })),
+        skipDuplicates: true,
+      });
+    }
+    return c;
+  });
+  return toCompany(company);
+}
+
+export async function updateCompanyStatus(id: string, status: "aberto" | "ganho" | "perdido") {
+  await assertCapability("manage_crm");
+  await prisma.crmCompany.update({ where: { id }, data: { status } });
+}
+
+export async function deleteCompany(id: string) {
+  await assertCapability("manage_crm");
+  await prisma.crmCompany.delete({ where: { id } });
+}
+
+// ============ CONTACTS ============
+
+export async function createContact(input: {
+  company_id: string;
+  name: string;
+  role?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  notes?: string | null;
+}): Promise<Contact> {
+  await assertCapability("manage_crm");
+  const c = await prisma.crmContact.create({
+    data: {
+      companyId: input.company_id,
+      name: input.name,
+      role: input.role ?? null,
+      email: input.email ?? null,
+      phone: input.phone ?? null,
+      notes: input.notes ?? null,
+    },
+  });
+  return toContact(c);
+}
+
+export async function updateContact(
+  id: string,
+  patch: { name?: string; role?: string | null; email?: string | null; phone?: string | null; notes?: string | null },
+) {
+  await assertCapability("manage_crm");
+  await prisma.crmContact.update({ where: { id }, data: patch });
+}
+
+export async function deleteContact(id: string) {
+  await assertCapability("manage_crm");
+  await prisma.crmContact.delete({ where: { id } });
+}
+
+// ============ BUCKET OPTIONS / BUCKETS ============
+
+export async function addBucketOption(bucket_id: string, value: string): Promise<BucketOption> {
+  await assertCapability("manage_crm");
+  const o = await prisma.crmBucketOption.create({ data: { bucketId: bucket_id, value } });
+  return toBucketOption(o);
+}
+
+export async function updateBucketOption(id: string, value: string) {
+  await assertCapability("manage_crm");
+  await prisma.crmBucketOption.update({ where: { id }, data: { value } });
+}
+
+export async function deleteBucketOption(id: string) {
+  await assertCapability("manage_crm");
+  await prisma.$transaction([
+    prisma.crmCompanyBucketValue.deleteMany({ where: { optionId: id } }),
+    prisma.crmBucketOption.delete({ where: { id } }),
+  ]);
+}
+
+export async function createBucket(input: {
+  key: string;
+  label: string;
+  selection: "single" | "multi";
+}): Promise<Bucket> {
+  await assertCapability("manage_crm");
+  const b = await prisma.crmBucket.create({
+    data: { key: input.key, label: input.label, selection: input.selection },
+  });
+  return toBucket(b);
+}
+
+export async function updateBucket(id: string, patch: { label?: string; selection?: "single" | "multi" }) {
+  await assertCapability("manage_crm");
+  await prisma.crmBucket.update({ where: { id }, data: patch });
+}
+
+export async function deleteBucket(id: string) {
+  await assertCapability("manage_crm");
+  await prisma.$transaction([
+    prisma.crmCompanyBucketValue.deleteMany({ where: { bucketId: id } }),
+    prisma.crmBucketOption.deleteMany({ where: { bucketId: id } }),
+    prisma.crmBucket.delete({ where: { id } }),
+  ]);
+}
+
+/** Garante que um bucket single-select exista com as opções padrão (idempotente). */
+/**
+ * Garante que o bucket "modulo" tenha a opção de uma área.
+ *
+ * É esse valor que liga um cadastro a Prospecção, Estruturação, Market Funds ou
+ * Operacional. Sem ele, a aba Cadastros da área filtra por uma opção que não
+ * existe e mostra lista vazia — sem dizer por quê. Idempotente: cria só o que
+ * falta, e a tela chama ao abrir.
+ *
+ * Só exige `manage_crm` quando há algo a criar: abrir a tela com tudo já
+ * criado não grava nada, e quem só lê não pode ser barrado por isso.
+ */
+export async function ensureModuleOption(valor: string): Promise<void> {
+  const rotulo = parseOrThrow(zText(100), valor, "Módulo do CRM");
+
+  const existente = await prisma.crmBucket.findUnique({ where: { key: "modulo" }, include: { options: true } });
+  if (existente?.options.some((o) => o.value === rotulo)) return;
+
+  await assertCapability("manage_crm");
+  const bucket =
+    existente ??
+    (await prisma.crmBucket.upsert({
+      where: { key: "modulo" },
+      create: { key: "modulo", label: "Módulo", selection: "multi" },
+      update: {},
+      include: { options: true },
+    }));
+
+  await prisma.crmBucketOption.create({
+    data: { bucketId: bucket.id, value: rotulo, sortOrder: bucket.options.length },
+  });
+}
+
+/**
+ * Garante a etiqueta de etapa do funil de um módulo, com as opções padrão.
+ * Como `ensureModuleOption`, só exige `manage_crm` quando falta criar algo.
+ */
+export async function ensureKanbanBucket(input: {
+  key: string;
+  label: string;
+  defaultOptions: string[];
+}): Promise<Bucket & { bucket_options: BucketOption[] }> {
+  const key = parseOrThrow(zText(100), input.key, "Funil do CRM");
+  const label = parseOrThrow(zText(200), input.label, "Funil do CRM");
+  const opcoes = input.defaultOptions.map((v) => parseOrThrow(zText(100), v, "Funil do CRM"));
+
+  let bucket = await prisma.crmBucket.findUnique({
+    where: { key },
+    include: { options: true },
+  });
+  const jaTemTudo = !!bucket && opcoes.every((v) => bucket!.options.some((o) => o.value === v));
+  if (jaTemTudo) return { ...toBucket(bucket!), bucket_options: bucket!.options.map(toBucketOption) };
+
+  await assertCapability("manage_crm");
+  if (!bucket) {
+    bucket = await prisma.crmBucket.create({
+      data: { key, label, selection: "single" },
+      include: { options: true },
+    });
+  }
+  const existingValues = new Set(bucket.options.map((o) => o.value));
+  const missing = opcoes.filter((v) => !existingValues.has(v));
+  if (missing.length > 0) {
+    await prisma.crmBucketOption.createMany({
+      data: missing.map((value) => ({ bucketId: bucket!.id, value })),
+      skipDuplicates: true,
+    });
+    const opts = await prisma.crmBucketOption.findMany({ where: { bucketId: bucket.id } });
+    return { ...toBucket(bucket), bucket_options: opts.map(toBucketOption) };
+  }
+  return { ...toBucket(bucket), bucket_options: bucket.options.map(toBucketOption) };
+}
+
+export async function updateCompanyBucketValue(
+  companyId: string,
+  bucketId: string,
+  optionId: string,
+  selection: "single" | "multi" = "single",
+) {
+  await assertCapability("manage_crm");
+  await prisma.$transaction(async (tx) => {
+    if (selection === "single") {
+      await tx.crmCompanyBucketValue.deleteMany({ where: { companyId, bucketId } });
+    }
+    await tx.crmCompanyBucketValue.upsert({
+      where: { companyId_bucketId_optionId: { companyId, bucketId, optionId } },
+      create: { companyId, bucketId, optionId },
+      update: {},
+    });
+  });
+}
+
+export async function removeCompanyBucketValue(companyId: string, bucketId: string, optionId: string) {
+  await assertCapability("manage_crm");
+  await prisma.crmCompanyBucketValue.deleteMany({ where: { companyId, bucketId, optionId } });
+}
+
+// ============ TASKS ============
+
+const taskRefsInclude = {
+  company: { select: { id: true, name: true } },
+  contact: { select: { id: true, name: true } },
+  assignee: { select: { id: true, fullName: true, email: true } },
+} as const;
+
+function toTaskWithRefs(
+  t: PrismaTask & {
+    company: { id: string; name: string } | null;
+    contact: { id: string; name: string } | null;
+    assignee: { id: string; fullName: string | null; email: string | null } | null;
+  },
+): TaskWithRefs {
+  return {
+    ...toTask(t),
+    company: t.company,
+    contact: t.contact,
+    assignee: t.assignee
+      ? { id: t.assignee.id, full_name: t.assignee.fullName, email: t.assignee.email }
+      : null,
+  };
+}
+
+export async function fetchTasks(opts: { area?: TaskArea; companyId?: string } = {}): Promise<TaskWithRefs[]> {
+  const rows = await prisma.crmTask.findMany({
+    where: { ...(opts.area ? { area: opts.area } : {}), ...(opts.companyId ? { companyId: opts.companyId } : {}) },
+    include: taskRefsInclude,
+    orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }],
+  });
+  return rows.map(toTaskWithRefs);
+}
+
+function mapTaskInsertToPrisma(input: TaskInsert): Prisma.CrmTaskUncheckedCreateInput {
+  return {
+    title: input.title!,
+    description: input.description ?? null,
+    dueDate: input.due_date ? new Date(input.due_date) : null,
+    status: input.status,
+    priority: input.priority,
+    area: input.area,
+    assignedTo: input.assigned_to ?? null,
+    createdBy: input.created_by ?? null,
+    companyId: input.company_id ?? null,
+    contactId: input.contact_id ?? null,
+    completedAt: input.completed_at ? new Date(input.completed_at) : null,
+    columnId: input.column_id ?? null,
+    recurrenceType: input.recurrence_type ?? null,
+    recurrenceConfig: (input.recurrence_config as Prisma.InputJsonValue) ?? Prisma.DbNull,
+    recurrenceParentId: input.recurrence_parent_id ?? null,
+    recurrenceEndDate: input.recurrence_end_date ? new Date(input.recurrence_end_date) : null,
+  };
+}
+
+export async function createTask(input: Omit<TaskInsert, "created_by">): Promise<Task> {
+  await assertCapability("manage_crm");
+  const userId = await currentUserId();
+  const data = mapTaskInsertToPrisma({ ...input, created_by: userId });
+  const created = await prisma.crmTask.create({ data });
+  // Replica trigger record_task_creation_history: registra entrada inicial na coluna.
+  if (created.columnId) {
+    const col = await prisma.crmTaskColumn.findUnique({ where: { id: created.columnId } });
+    await prisma.crmTaskStageHistory.create({
+      data: {
+        taskId: created.id,
+        toColumnId: created.columnId,
+        toColumnName: col?.name ?? null,
+        movedBy: created.createdBy,
+        movedAt: created.createdAt,
+      },
+    });
+  }
+  return toTask(created);
+}
+
+export async function updateTask(id: string, patch: TaskUpdate) {
+  await assertCapability("manage_crm");
+  const data: Prisma.CrmTaskUncheckedUpdateInput = {};
+  if (patch.title !== undefined) data.title = patch.title;
+  if (patch.description !== undefined) data.description = patch.description;
+  if (patch.due_date !== undefined) data.dueDate = patch.due_date ? new Date(patch.due_date) : null;
+  if (patch.status !== undefined) data.status = patch.status;
+  if (patch.priority !== undefined) data.priority = patch.priority;
+  if (patch.area !== undefined) data.area = patch.area;
+  if (patch.assigned_to !== undefined) data.assignedTo = patch.assigned_to;
+  if (patch.company_id !== undefined) data.companyId = patch.company_id;
+  if (patch.contact_id !== undefined) data.contactId = patch.contact_id;
+  if (patch.recurrence_type !== undefined) data.recurrenceType = patch.recurrence_type;
+  if (patch.recurrence_config !== undefined)
+    data.recurrenceConfig = (patch.recurrence_config as Prisma.InputJsonValue) ?? Prisma.DbNull;
+  if (patch.recurrence_end_date !== undefined)
+    data.recurrenceEndDate = patch.recurrence_end_date ? new Date(patch.recurrence_end_date) : null;
+
+  // Completion por status explícito.
+  if (patch.status === "concluida" && !patch.completed_at) {
+    data.completedAt = new Date();
+  }
+  if (patch.status && patch.status !== "concluida") {
+    data.completedAt = null;
+  }
+  if (patch.completed_at !== undefined) {
+    data.completedAt = patch.completed_at ? new Date(patch.completed_at) : null;
+  }
+
+  const prev =
+    patch.column_id !== undefined
+      ? await prisma.crmTask.findUnique({ where: { id }, select: { columnId: true, description: true } })
+      : null;
+
+  // Replica trigger sync_task_completion_on_column_change ao mover de coluna.
+  if (patch.column_id !== undefined) {
+    data.columnId = patch.column_id;
+    if (patch.column_id) {
+      const col = await prisma.crmTaskColumn.findUnique({ where: { id: patch.column_id } });
+      if (col && col.name.toLowerCase().startsWith("concl")) {
+        if (data.completedAt === undefined) data.completedAt = new Date();
+        data.status = "concluida";
+      } else {
+        data.completedAt = null;
+        if (data.status === undefined) data.status = "pendente";
+      }
+    }
+  }
+
+  await prisma.crmTask.update({ where: { id }, data });
+
+  if (prev && patch.column_id !== undefined && prev.columnId !== patch.column_id) {
+    await recordStageHistory({
+      task_id: id,
+      from_column_id: prev.columnId ?? null,
+      to_column_id: (patch.column_id as string | null) ?? null,
+      description: (patch.description ?? prev.description ?? null) as string | null,
+    });
+  }
+}
+
+async function recordStageHistory(args: {
+  task_id: string;
+  from_column_id: string | null;
+  to_column_id: string | null;
+  description: string | null;
+}) {
+  const ids = [args.from_column_id, args.to_column_id].filter(Boolean) as string[];
+  const nameMap = new Map<string, string>();
+  if (ids.length) {
+    const cols = await prisma.crmTaskColumn.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
+    cols.forEach((c) => nameMap.set(c.id, c.name));
+  }
+  const userId = await currentUserId();
+  await prisma.crmTaskStageHistory.create({
+    data: {
+      taskId: args.task_id,
+      fromColumnId: args.from_column_id,
+      toColumnId: args.to_column_id,
+      fromColumnName: args.from_column_id ? nameMap.get(args.from_column_id) ?? null : null,
+      toColumnName: args.to_column_id ? nameMap.get(args.to_column_id) ?? null : null,
+      description: args.description,
+      movedBy: userId,
+    },
+  });
+}
+
+function toStageHistory(h: {
+  id: string; taskId: string; fromColumnId: string | null; toColumnId: string | null;
+  fromColumnName: string | null; toColumnName: string | null; description: string | null;
+  movedBy: string | null; movedAt: Date;
+}): TaskStageHistoryEntry {
+  return {
+    id: h.id, task_id: h.taskId, from_column_id: h.fromColumnId, to_column_id: h.toColumnId,
+    from_column_name: h.fromColumnName, to_column_name: h.toColumnName, description: h.description,
+    moved_by: h.movedBy, moved_at: isoReq(h.movedAt),
+  };
+}
+
+export async function fetchTaskStageHistory(taskId: string): Promise<TaskStageHistoryEntry[]> {
+  const rows = await prisma.crmTaskStageHistory.findMany({
+    where: { taskId },
+    orderBy: { movedAt: "desc" },
+  });
+  return rows.map(toStageHistory);
+}
+
+export async function fetchTaskStageHistoryForTasks(taskIds: string[]): Promise<TaskStageHistoryEntry[]> {
+  if (taskIds.length === 0) return [];
+  const rows = await prisma.crmTaskStageHistory.findMany({
+    where: { taskId: { in: taskIds } },
+    orderBy: { movedAt: "asc" },
+  });
+  return rows.map(toStageHistory);
+}
+
+export async function deleteTask(id: string) {
+  await assertCapability("manage_crm");
+  await prisma.crmTask.delete({ where: { id } });
+}
+
+// ============ RECORRÊNCIA ============
+
+/** Regenera ocorrências futuras pendentes de uma tarefa mãe recorrente. */
+export async function syncRecurrenceOccurrences(parentId: string) {
+  await assertCapability("manage_crm");
+  const parent = await prisma.crmTask.findUniqueOrThrow({ where: { id: parentId } });
+  if (!parent.recurrenceType || !parent.recurrenceConfig || !parent.dueDate) return;
+
+  const now = new Date();
+  await prisma.crmTask.deleteMany({
+    where: { recurrenceParentId: parentId, status: { not: "concluida" }, dueDate: { gte: now } },
+  });
+
+  const dates = generateRecurrenceDates(parent.dueDate.toISOString(), {
+    ...(parent.recurrenceConfig as unknown as RecurrenceConfig),
+    endDate: parent.recurrenceEndDate ? parent.recurrenceEndDate.toISOString() : null,
+  });
+  if (dates.length === 0) return;
+
+  const existing = await prisma.crmTask.findMany({
+    where: { recurrenceParentId: parentId },
+    select: { dueDate: true },
+  });
+  const existingSet = new Set(existing.map((r) => (r.dueDate ? r.dueDate.toISOString() : "")));
+
+  const userId = await currentUserId();
+  const rows = dates
+    .filter((d) => !existingSet.has(d))
+    .map((d) => ({
+      title: parent.title,
+      description: parent.description,
+      dueDate: new Date(d),
+      status: "pendente" as TaskStatus,
+      priority: parent.priority,
+      area: parent.area,
+      assignedTo: parent.assignedTo,
+      companyId: parent.companyId,
+      contactId: parent.contactId,
+      columnId: parent.columnId,
+      recurrenceParentId: parentId,
+      createdBy: userId,
+    }));
+  if (rows.length === 0) return;
+  await prisma.crmTask.createMany({ data: rows });
+}
+
+export async function cancelRecurrence(parentId: string) {
+  await assertCapability("manage_crm");
+  const id = parseOrThrow(zUuid, parentId, "Recorrência da tarefa");
+  const now = new Date();
+  // Apagar as ocorrências futuras e desligar a recorrência da mãe é uma coisa
+  // só: sem a transação, uma falha no meio deixaria a mãe gerando de novo.
+  await prisma.$transaction([
+    prisma.crmTask.deleteMany({
+      where: { recurrenceParentId: id, status: { not: "concluida" }, dueDate: { gte: now } },
+    }),
+    prisma.crmTask.update({
+      where: { id },
+      data: { recurrenceType: null, recurrenceConfig: Prisma.DbNull, recurrenceEndDate: null },
+    }),
+  ]);
+}
+
+export async function fetchTeamMembers() {
+  const rows = await prisma.user.findMany({
+    select: { id: true, fullName: true, email: true },
+    orderBy: { fullName: "asc" },
+  });
+  return rows.map((u) => ({ id: u.id, full_name: u.fullName, email: u.email }));
+}
+
+// ============ TASK COLUMNS ============
+
+export async function fetchTaskColumns(area: TaskArea): Promise<TaskColumn[]> {
+  const rows = await prisma.crmTaskColumn.findMany({
+    where: { area },
+    orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+  });
+  return rows.map(toTaskColumn);
+}
+
+export async function createTaskColumn(area: TaskArea, name: string): Promise<TaskColumn> {
+  await assertCapability("manage_crm");
+  const last = await prisma.crmTaskColumn.findFirst({
+    where: { area },
+    orderBy: { position: "desc" },
+    select: { position: true },
+  });
+  const nextPos = (last?.position ?? -1) + 1;
+  const c = await prisma.crmTaskColumn.create({ data: { area, name, position: nextPos } });
+  return toTaskColumn(c);
+}
+
+export async function renameTaskColumn(id: string, name: string) {
+  await assertCapability("manage_crm");
+  const columnId = parseOrThrow(zUuid, id, "Coluna do quadro");
+  const nome = parseOrThrow(zText(100), name, "Coluna do quadro");
+  await prisma.crmTaskColumn.update({ where: { id: columnId }, data: { name: nome } });
+}
+
+export async function moveTaskColumn(area: TaskArea, id: string, direction: "left" | "right") {
+  await assertCapability("manage_crm");
+  const cols = await fetchTaskColumns(area);
+  const idx = cols.findIndex((c) => c.id === id);
+  if (idx === -1) return;
+  const swap = direction === "left" ? idx - 1 : idx + 1;
+  if (swap < 0 || swap >= cols.length) return;
+  const a = cols[idx];
+  const b = cols[swap];
+  await prisma.$transaction([
+    prisma.crmTaskColumn.update({ where: { id: a.id }, data: { position: b.position } }),
+    prisma.crmTaskColumn.update({ where: { id: b.id }, data: { position: a.position } }),
+  ]);
+}
+
+export async function deleteTaskColumn(
+  id: string,
+  opts: { reassignTo: string } | { deleteTasks: true },
+) {
+  await assertCapability("manage_crm");
+  if ("reassignTo" in opts) {
+    await prisma.crmTask.updateMany({ where: { columnId: id }, data: { columnId: opts.reassignTo } });
+  } else {
+    await prisma.crmTask.deleteMany({ where: { columnId: id } });
+  }
+  await prisma.crmTaskColumn.delete({ where: { id } });
+}
+
+export async function moveTaskToColumn(taskId: string, columnId: string) {
+  await assertCapability("manage_crm");
+  await updateTask(taskId, { column_id: columnId });
+}
+
+export async function fetchCompaniesMini(): Promise<{ id: string; name: string }[]> {
+  return prisma.crmCompany.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } });
+}
+
+export async function fetchTaskRecurrenceParent(id: string) {
+  const t = await prisma.crmTask.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      title: true,
+      recurrenceType: true,
+      recurrenceConfig: true,
+      recurrenceEndDate: true,
+    },
+  });
+  if (!t) return null;
+  return {
+    id: t.id,
+    title: t.title,
+    recurrence_type: t.recurrenceType,
+    recurrence_config: t.recurrenceConfig ?? null,
+    recurrence_end_date: t.recurrenceEndDate ? t.recurrenceEndDate.toISOString() : null,
+  };
+}
+
+// ============ COMPANY ↔ TASK COLUMN ============
+
+export async function fetchCompanyTaskColumns(area: TaskArea): Promise<CompanyTaskColumn[]> {
+  const rows = await prisma.crmCompanyTaskColumn.findMany({ where: { area } });
+  return rows.map((r) => ({ id: r.id, company_id: r.companyId, area: r.area as TaskArea, column_id: r.columnId }));
+}
+
+export async function setCompanyTaskColumn(companyId: string, area: TaskArea, columnId: string) {
+  await assertCapability("manage_crm");
+  await prisma.$transaction(async (tx) => {
+    await tx.crmCompanyTaskColumn.deleteMany({ where: { companyId, area } });
+    await tx.crmCompanyTaskColumn.create({ data: { companyId, area, columnId } });
+  });
+}

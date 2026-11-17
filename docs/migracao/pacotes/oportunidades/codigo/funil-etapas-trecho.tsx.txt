@@ -1,0 +1,30 @@
+// components/crm/module-page.tsx, linhas 20-48 — etapas padrão do funil de cada módulo
+  moduleFilterValue: string;
+  /** Task area for this module's Kanban. */
+  taskArea: TaskArea;
+  initialTab?: Tab;
+  openFundId?: string;
+}
+
+const KANBAN_CONFIG_BY_AREA: Partial<Record<TaskArea, KanbanConfig>> = {
+  prospeccao: {
+    key: "etapa_prospeccao",
+    label: "Prospecção",
+    defaultOptions: ["Início", "Entrar em Contato", "Agendar Reunião", "Follow-up", "Fechado", "Perdida"],
+  },
+  fundos: {
+    key: "etapa_fundos",
+    label: "Investment Solutions",
+    defaultOptions: ["Concepção", "Estruturação", "Aprovação", "Em Operação", "Encerrado"],
+  },
+  market_funds: {
+    key: "etapa_market_funds",
+    label: "Fundos Discricionários",
+    defaultOptions: ["Concepção", "Estruturação", "Aprovação", "Em Operação", "Encerrado"],
+  },
+  operacional: {
+    key: "etapa_operacional",
+    label: "Operacional",
+    defaultOptions: ["Recebido", "Em Análise", "Em Execução", "Concluído", "Cancelado"],
+  },
+};

@@ -1,0 +1,68 @@
+import type { PortfolioSegment } from "@/lib/carteiras-types";
+
+export interface ReportPerfWindow {
+  label: string;
+  fundo: number | null; // fração
+  cdi: number | null; // fração
+}
+export interface ReportSegment {
+  segment: PortfolioSegment;
+  value: number;
+  pct: number; // % do PL
+}
+export interface ReportPosition {
+  description: string;
+  segment: PortfolioSegment;
+  value: number;
+  pct: number; // % PL
+  rate: string | null;
+  due_date: string | null;
+}
+export interface FundMonthlyReport {
+  // identificação
+  fund_name: string;
+  cnpj: string;
+  class_key: string;
+  isin: string | null;
+  admin: string | null;
+  manager: string | null;
+  fund_type: string | null;
+  ref_month_label: string; // ex.: "Maio / 2026"
+  position_date: string;
+  first_date: string | null;
+  generated_at: string;
+  // resumo
+  pl: number;
+  cota: number | null;
+  quotas: number;
+  n_cotistas: number;
+  // performance
+  performance: ReportPerfWindow[]; // mês, ano, 12m, início
+  vol: number; // anualizada
+  max_drawdown: number;
+  // carteira
+  alloc: ReportSegment[];
+  top_positions: ReportPosition[];
+  rate_headline: string | null;
+  prazo_medio_dias: number | null;
+  // crédito (se aplicável)
+  credit: {
+    exposure: number; pct_pl: number; pdd_pct: number; provisioned_pct: number;
+  } | null;
+  // demonstrações do mês
+  statements: {
+    receita_bruta: number; desp_total: number; desp_adm: number; desp_perf: number; desp_outras: number;
+    resultado: number; rentabilidade: number | null;
+    ativo_total: number; passivo: number; pl: number; caixa: number; a_receber: number;
+    partial: boolean;
+  } | null;
+  // liquidez
+  liquidez: { levels: { label: string; pct: number }[]; open_ended: boolean; coverage_note: string } | null;
+  // passivo / cotistas
+  passivo: { n_cotistas: number; maior_pct: number; top5_pct: number; cobertura_pct: number | null } | null;
+  // taxas e resgate
+  fees: {
+    adm: number | null; gestao: number | null; performance: number | null; custodia: number | null;
+    benchmark: string | null; cotizacao_resgate: number | null; liquidacao_resgate: number | null;
+  };
+}

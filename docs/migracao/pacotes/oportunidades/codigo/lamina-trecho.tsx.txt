@@ -1,0 +1,163 @@
+// components/crm/laminas-panel.tsx — tipos, persistência em localStorage e leitura da planilha da lâmina
+/* ---------- types ---------- */
+
+type MonthlyRow = {
+  date: Date;
+  rentMes: number;
+  rentAcum: number;
+  pl: number;
+  assets: Record<string, number>;
+  // Extra "A"/"C" legend columns beyond the ones mapped above, kept for future
+  // use (named by their row-2 label). Absent when the sheet has no extras.
+  extras?: Record<string, number>;
+};
+type CompositionRow = { label: string; value: number };
+type ParsedSheet = {
+  fileName: string;
+  monthly: MonthlyRow[];
+  uploadedAt: Date;
+};
+
+const sessionCache = new Map<string, ParsedSheet>();
+const fieldsCache = new Map<string, FundFields>();
+
+/* ---------- localStorage persistence (per fund) ---------- */
+
+const STORAGE_PREFIX = "lamina_";
+const storageKey = (fundId: string) => `${STORAGE_PREFIX}${fundId}`;
+const STORAGE_EVENT = "lamina-storage-changed";
+
+function emitStorageChange(fundId: string) {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(STORAGE_EVENT, { detail: { fundId } }));
+}
+
+function saveStored(fundId: string, sheet: ParsedSheet) {
+  if (typeof window === "undefined") return;
+  try {
+    const serialized = {
+      fileName: sheet.fileName,
+      uploadedAt: sheet.uploadedAt.toISOString(),
+      monthly: sheet.monthly.map((r) => ({ ...r, date: r.date.toISOString() })),
+    };
+    window.localStorage.setItem(storageKey(fundId), JSON.stringify(serialized));
+    emitStorageChange(fundId);
+  } catch {
+    /* quota / serialization errors ignored */
+  }
+}
+
+function loadStored(fundId: string): ParsedSheet | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(storageKey(fundId));
+    if (!raw) return null;
+    const obj = JSON.parse(raw) as {
+      fileName: string;
+      uploadedAt: string;
+      monthly: Array<Omit<MonthlyRow, "date"> & { date: string }>;
+    };
+    return {
+      fileName: obj.fileName,
+      uploadedAt: new Date(obj.uploadedAt),
+      monthly: obj.monthly.map((r) => ({ ...r, date: new Date(r.date) })),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function loadStoredMeta(fundId: string): { uploadedAt: Date } | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(storageKey(fundId));
+    if (!raw) return null;
+    const obj = JSON.parse(raw) as { uploadedAt: string };
+    return { uploadedAt: new Date(obj.uploadedAt) };
+  } catch {
+    return null;
+  }
+}
+
+type FundFields = {
+  cnpj: string;
+  classCvm: string;
+  publicoAlvo: string;
+  gestor: string;
+  administrador: string;
+  custodiante: string;
+
+/**
+ * Lê a aba "BD - Rent. PB" usando a legenda da linha 1 (códigos por coluna)
+ * em vez de detectar colunas pelo nome:
+ *   D  → coluna de data de referência
+ *   A  → dados de rentabilidade (gráfico de linha + tabela)
+ *   C  → dados de cards
+ *   P  → dados do gráfico de pizza/donut
+ *   NA → ignorar (idem códigos desconhecidos ou células vazias)
+ * Linha 2 = rótulos das colunas; linhas 3+ = dados.
+ */
+type LegendCode = "D" | "A" | "C" | "P";
+
+function parseWorkbook(wb: XLSX.WorkBook): MonthlyRow[] {
+  const sheetName = wb.SheetNames.find((n) => n.trim().toLowerCase() === "bd - rent. pb");
+  if (!sheetName) throw new Error("Aba 'BD - Rent. PB' não encontrada na planilha.");
+  const ws = wb.Sheets[sheetName];
+  const rows = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, raw: true, defval: null });
+  if (rows.length < 3) {
+    throw new Error(
+      "Planilha sem dados suficientes (esperado: legenda na linha 1, rótulos na linha 2, dados a partir da linha 3).",
+    );
+  }
+
+  // Linha 1: códigos de função por coluna. Linha 2: rótulos para nomear séries.
+  const legend = (rows[0] ?? []).map((c) => (c == null ? "" : String(c).trim().toUpperCase()));
+  const labels = (rows[1] ?? []).map((c) => (c == null ? "" : String(c).trim()));
+
+  const colsByCode: Record<LegendCode, number[]> = { D: [], A: [], C: [], P: [] };
+  for (let c = 0; c < legend.length; c++) {
+    const code = legend[c];
+    if (code === "D" || code === "A" || code === "C" || code === "P") colsByCode[code].push(c);
+    // "NA", vazio ou códigos desconhecidos são ignorados.
+  }
+
+  const colD = colsByCode.D[0] ?? -1;
+  const colsA = colsByCode.A;
+  const colsC = colsByCode.C;
+  const colsP = colsByCode.P;
+
+  if (colD < 0) throw new Error("Coluna de data (D) não encontrada na legenda da linha 1.");
+  if (!colsA.length) throw new Error("Nenhuma coluna de rentabilidade (A) encontrada na legenda.");
+  if (!colsC.length) throw new Error("Nenhuma coluna de card (C) encontrada na legenda.");
+
+  const colMes = colsA[0];
+  const colAcum = colsA[1] ?? -1;
+  const colPL = colsC[0];
+
+  // A extras (3ª A em diante) e C extras (2ª C em diante) são preservados em
+  // `extras` para uso futuro, sem afetar a UI atual.
+  const extraCols = [...colsA.slice(2), ...colsC.slice(1)];
+  const labelFor = (c: number) => labels[c] || `Coluna ${c + 1}`;
+
+  const monthly: MonthlyRow[] = [];
+  for (let i = 2; i < rows.length; i++) {
+    const r = rows[i] ?? [];
+    const date = toDate(r[colD]);
+    const pl = cleanNum(r[colPL]);
+    if (!date || pl <= 0) continue;
+    const rentMes = cleanNum(r[colMes]);
+    const rentAcum = colAcum >= 0 ? cleanNum(r[colAcum]) : 0;
+    const assets: Record<string, number> = {};
+    for (const c of colsP) assets[labelFor(c)] = cleanNum(r[c]);
+    const row: MonthlyRow = { date, rentMes, rentAcum, pl, assets };
+    if (extraCols.length) {
+      const extras: Record<string, number> = {};
+      for (const c of extraCols) extras[labelFor(c)] = cleanNum(r[c]);
+      row.extras = extras;
+    }
+    monthly.push(row);
+  }
+  if (!monthly.length) throw new Error("Nenhuma linha válida (Data + PL > 0) encontrada.");
+  monthly.sort((a, b) => a.date.getTime() - b.date.getTime());
+  return monthly;
+}

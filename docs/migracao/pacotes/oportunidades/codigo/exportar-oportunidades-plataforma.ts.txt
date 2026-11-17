@@ -1,0 +1,97 @@
+/**
+ * Exporta o que existe de Oportunidades (pacote de migração "Oportunidades"):
+ * CRM (empresas, contatos, buckets, tarefas, fundos em estruturação, fundos
+ * operacionalizados) e as simulações de viabilidade de produto, com o resultado
+ * do motor (`runProjection`) para cada uma. SÓ LEITURA.
+ *
+ *   npx tsx --env-file=.env scripts/exportar-oportunidades-plataforma.ts <pasta>
+ *
+ * Gera:
+ *   oportunidades.json   contagens de todas as tabelas, buckets e opções, fundos
+ *                        operacionalizados, trilha de auditoria do módulo
+ *   simulacoes.json      cada simulação: premissas completas (normalizadas), autor,
+ *                        datas e o resultado do motor (resumo, métricas por classe,
+ *                        marcos anuais e DRE somada do horizonte)
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { prisma } from "@/lib/prisma";
+import { normalizeAssumptions, runProjection } from "@/lib/product-engine";
+import type { ProductAssumptions, ProjectionMonth } from "@/lib/product-types";
+
+const TABELAS = [
+  "crm_companies", "crm_contacts", "crm_buckets", "crm_bucket_options", "crm_company_bucket_values",
+  "crm_tasks", "crm_task_columns", "crm_company_task_columns", "crm_task_stage_history",
+  "crm_funds", "crm_fund_participants", "crm_fund_phases", "crm_fund_stages", "crm_fund_activities",
+  "crm_fund_activity_history", "crm_fund_subtasks", "crm_fund_subtask_history", "crm_fund_related_parties",
+  "crm_fund_costs", "crm_operational_funds", "product_simulations",
+] as const;
+
+const r2 = (v: number) => Math.round(v * 100) / 100;
+const r6 = (v: number) => (Number.isFinite(v) ? Math.round(v * 1e6) / 1e6 : null);
+
+async function main() {
+  const [pasta] = process.argv.slice(2);
+  if (!pasta) throw new Error("Informe a pasta de saída.");
+  mkdirSync(pasta, { recursive: true });
+
+  const contagens: Record<string, number> = {};
+  for (const t of TABELAS) {
+    const r = await prisma.$queryRawUnsafe<{ n: number }[]>(`select count(*)::int n from ${t}`);
+    contagens[t] = r[0].n;
+  }
+
+  const [buckets, operacionais, auditoria, simulacoes, usuarios] = await Promise.all([
+    prisma.crmBucket.findMany({ include: { options: { orderBy: { sortOrder: "asc" } } } }),
+    prisma.crmOperationalFund.findMany(),
+    prisma.auditLog.findMany({
+      where: { OR: [{ action: { startsWith: "crm" } }, { action: { startsWith: "product" } }] },
+      orderBy: { createdAt: "asc" },
+      select: { action: true, entity: true, userName: true, detail: true, createdAt: true },
+    }),
+    prisma.productSimulation.findMany({ orderBy: { createdAt: "asc" } }),
+    prisma.user.findMany({ select: { id: true, fullName: true, email: true } }),
+  ]);
+  const quem = new Map(usuarios.map((u) => [u.id, u.fullName ?? u.email]));
+
+  writeFileSync(join(pasta, "oportunidades.json"), JSON.stringify({
+    formato: "sistema-asset.oportunidades", versao: 1, gerado_em: new Date().toISOString(),
+    contagens,
+    buckets: buckets.map((b) => ({ chave: b.key, rotulo: b.label, selecao: b.selection, aplica_a: b.appliesTo, opcoes: b.options.map((o) => ({ valor: o.value, criada_em: o.createdAt.toISOString() })) })),
+    fundos_operacionalizados: operacionais.map((o) => ({ fundo_cnpj: o.fundCnpj, notas: o.notes, em: o.createdAt.toISOString() })),
+    auditoria: auditoria.map((a) => ({ em: a.createdAt.toISOString(), acao: a.action, entidade: a.entity, por: a.userName, detalhe: a.detail })),
+  }, null, 2));
+
+  const soma = (ms: ProjectionMonth[], k: keyof ProjectionMonth) => r2(ms.reduce((t, m) => t + (m[k] as number), 0));
+  const saida = simulacoes.map((s) => {
+    const premissas = normalizeAssumptions(s.assumptions as unknown as ProductAssumptions);
+    const res = runProjection(premissas);
+    const ms = res.months;
+    return {
+      id: s.id, nome: s.name, tipo: s.fundType, autor: s.createdBy ? quem.get(s.createdBy) ?? s.createdBy : null,
+      criada_em: s.createdAt.toISOString(), alterada_em: s.updatedAt.toISOString(),
+      premissas_gravadas: s.assumptions, premissas_normalizadas: premissas,
+      resultado: {
+        resumo: {
+          pl_final: r2(res.summary.final_pl), total_captado: r2(res.summary.total_captado), total_distribuido: r2(res.summary.total_distribuido),
+          retorno_acumulado: r6(res.summary.retorno_acumulado), retorno_anualizado: r6(res.summary.retorno_anualizado),
+          cdi_acumulado: r6(res.summary.benchmark_acumulado), subordinacao_final_pct: r6(res.summary.final_subordination), tir_fundo_aa: r6(res.summary.tir_fundo_aa),
+        },
+        classes: res.summary.class_metrics.map((c) => ({ ...c, cota_final: r6(c.cota_final), retorno_abs: r6(c.retorno_abs), retorno_aa: r6(c.retorno_aa), spread_realizado: r6(c.spread_realizado), tir_aa: r6(c.tir_aa) })),
+        dre_do_horizonte: {
+          receita_ativos: soma(ms, "receita_ativos"), receita_caixa: soma(ms, "receita_caixa"), valorizacao: soma(ms, "valorizacao"), perdas: soma(ms, "perdas"),
+          margem_financeira: soma(ms, "margem_financeira"), desp_adm: soma(ms, "desp_adm"), desp_gestao: soma(ms, "desp_gestao"), desp_custodia: soma(ms, "desp_custodia"),
+          desp_auditoria: soma(ms, "desp_auditoria"), desp_outras: soma(ms, "desp_outras"), desp_estruturacao: soma(ms, "desp_estruturacao"), desp_performance: soma(ms, "desp_performance"),
+          desp_total: soma(ms, "desp_total"), resultado_liquido: soma(ms, "resultado_liquido"), distribuicoes: soma(ms, "distribuicoes"),
+        },
+        marcos: ms.filter((m) => m.month === 1 || m.month % 12 === 0 || m.month === ms.length).map((m) => ({
+          mes: m.month, data: m.date, pl_total: r2(m.pl_total), resultado_liquido: r2(m.resultado_liquido), subordinacao_pct: r6(m.subordination_ratio), indice_fundo: r6(m.fund_index), indice_cdi: r6(m.benchmark_index),
+          classes: m.classes.map((c) => ({ classe: c.name, pl: r2(c.pl), cota: r6(c.cota), resultado: r2(c.result) })),
+        })),
+      },
+    };
+  });
+  writeFileSync(join(pasta, "simulacoes.json"), JSON.stringify({ formato: "sistema-asset.simulacoes-produto", versao: 1, gerado_em: new Date().toISOString(), simulacoes: saida }, null, 2));
+  console.log(JSON.stringify({ contagens, simulacoes: saida.map((s) => ({ nome: s.nome, ...s.resultado.resumo })) }));
+}
+main().finally(() => prisma.$disconnect());

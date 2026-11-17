@@ -39,7 +39,8 @@
     "format:check": "prettier --check .",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "prepare": "cd .. && husky || true"
+    "prepare": "cd .. && husky || true",
+    "opportunity:load-legacy-products": "tsx prisma/scripts/loadLegacyProducts.ts"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.4",

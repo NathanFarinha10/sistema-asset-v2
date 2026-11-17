@@ -1,0 +1,55 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { somarPL, formatCnpj, type FundoOperacionalRow } from "@/lib/crm-operacionais-types";
+
+const perto = (a: number, b: number, tol = 1e-6) =>
+  assert.ok(Math.abs(a - b) <= tol, `esperado ~${b}, veio ${a}`);
+
+const fundo = (over: Partial<FundoOperacionalRow> & { fund_cnpj: string }): FundoOperacionalRow => ({
+  id: over.fund_cnpj, fund_name: "Fundo", pl: 0, latest_date: null, notes: null,
+  ...over,
+});
+
+describe("PL dos fundos operacionalizados", () => {
+  test("soma o PL dos fundos vinculados", () => {
+    const r = somarPL([
+      fundo({ fund_cnpj: "1", pl: 1_000_000 }),
+      fundo({ fund_cnpj: "2", pl: 2_500_000 }),
+    ]);
+    perto(r.total, 3_500_000);
+    assert.equal(r.sem_carteira, 0);
+  });
+
+  test("fundo sem carteira importada é contado, não escondido", () => {
+    // Somar como zero e ficar calado faria o total parecer fechado quando não
+    // está: o fundo está vinculado, o PL é que ainda não chegou.
+    const r = somarPL([
+      fundo({ fund_cnpj: "1", pl: 1_000_000 }),
+      fundo({ fund_cnpj: "2", pl: null, fund_name: null }),
+    ]);
+    perto(r.total, 1_000_000);
+    assert.equal(r.sem_carteira, 1);
+  });
+
+  test("lista vazia devolve zero", () => {
+    const r = somarPL([]);
+    perto(r.total, 0);
+    assert.equal(r.sem_carteira, 0);
+  });
+
+  test("PL negativo entra como está", () => {
+    // Um fundo pode ter PL negativo (passivo maior que ativo). Ignorar
+    // esconderia exatamente o caso que merece atenção.
+    perto(somarPL([fundo({ fund_cnpj: "1", pl: -50_000 })]).total, -50_000);
+  });
+});
+
+describe("máscara de CNPJ", () => {
+  test("formata os 14 dígitos", () => {
+    assert.equal(formatCnpj("41778415000178"), "41.778.415/0001-78");
+  });
+  test("já mascarado ou incompleto passa sem estrago", () => {
+    assert.equal(formatCnpj("41.778.415/0001-78"), "41.778.415/0001-78");
+    assert.equal(formatCnpj("123"), "123");
+  });
+});

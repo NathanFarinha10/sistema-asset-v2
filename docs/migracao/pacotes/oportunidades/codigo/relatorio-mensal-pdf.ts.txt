@@ -1,0 +1,175 @@
+import { formatBRL } from "@/lib/currency";
+import { SEGMENT_LABELS } from "@/lib/carteiras-helpers";
+import { criarPdf, nomePdf } from "@/lib/pdf-kit";
+import type { FundMonthlyReport } from "@/lib/relatorio-mensal-types";
+import type { PortfolioSegment } from "@/lib/carteiras-types";
+
+const pct = (v: number | null) => (v == null ? "—" : `${(v * 100).toFixed(2).replace(".", ",")}%`);
+const ppDiff = (a: number | null, b: number | null) =>
+  a == null || b == null ? "—" : `${(a - b) * 100 >= 0 ? "+" : ""}${((a - b) * 100).toFixed(2).replace(".", ",")} p.p.`;
+const dt = (s: string | null) => (s ? s.split("-").reverse().join("/") : "—");
+const num = (v: number, casas = 6) => v.toLocaleString("pt-BR", { maximumFractionDigits: casas });
+
+/**
+ * Relatório gerencial mensal do fundo.
+ *
+ * Sai com capa própria: é o documento que circula fora da mesa, e a primeira
+ * página é o que o cotista vê antes de qualquer número.
+ */
+export function generateMonthlyReportPdf(r: FundMonthlyReport) {
+  const pdf = criarPdf({
+    titulo: "Relatório Gerencial Mensal",
+    subtitulo: r.fund_name,
+    etiqueta: "Gestão de fundos",
+    referencia: r.ref_month_label,
+    capa: "cheia",
+    dados: [
+      { label: "CNPJ", valor: r.cnpj },
+      { label: "Classe", valor: r.isin ?? r.class_key ?? "—" },
+      { label: "Administrador", valor: r.admin ?? "—" },
+      { label: "Gestor", valor: r.manager ?? "—" },
+      { label: "Data-base", valor: dt(r.position_date) },
+      { label: "Início da série", valor: dt(r.first_date) },
+    ],
+  });
+
+  pdf.secao("Resumo do fundo");
+  pdf.kpis([
+    { label: "Patrimônio líquido", valor: formatBRL(r.pl) },
+    { label: "Valor da cota", valor: r.cota != null ? num(r.cota) : "—" },
+    { label: "Cotas emitidas", valor: num(r.quotas, 2) },
+    { label: "Cotistas", valor: String(r.n_cotistas) },
+  ]);
+
+  pdf.secao("Rentabilidade");
+  pdf.tabela({
+    colunas: [
+      { titulo: "Janela", valor: (p) => p.label },
+      {
+        titulo: "Fundo", valor: (p) => pct(p.fundo), largura: 90, alinhar: "direita", negrito: true,
+        tom: (p) => (p.fundo == null ? "neutro" : p.fundo >= 0 ? "pos" : "neg"),
+      },
+      { titulo: "CDI", valor: (p) => pct(p.cdi), largura: 90, alinhar: "direita" },
+      {
+        titulo: "vs CDI", valor: (p) => ppDiff(p.fundo, p.cdi), largura: 96, alinhar: "direita",
+        tom: (p) => (p.fundo == null || p.cdi == null ? "neutro" : p.fundo >= p.cdi ? "pos" : "neg"),
+      },
+    ],
+    linhas: r.performance,
+  });
+  pdf.campos([
+    { label: "Volatilidade anualizada", valor: pct(r.vol) },
+    { label: "Máximo drawdown", valor: pct(r.max_drawdown) },
+  ], 2);
+
+  pdf.secao(
+    "Composição da carteira",
+    r.rate_headline || r.prazo_medio_dias != null
+      ? [
+          r.rate_headline ? `Taxa média da carteira: ${r.rate_headline}.` : null,
+          r.prazo_medio_dias != null
+            ? `Prazo médio dos ativos: ${r.prazo_medio_dias} dias (${(r.prazo_medio_dias / 365).toFixed(1)} anos).`
+            : null,
+        ].filter(Boolean).join(" ")
+      : undefined,
+  );
+  pdf.tabela({
+    colunas: [
+      { titulo: "Segmento", valor: (a) => SEGMENT_LABELS[a.segment as PortfolioSegment] ?? a.segment },
+      { titulo: "Valor", valor: (a) => formatBRL(a.value), largura: 130, alinhar: "direita" },
+      { titulo: "% PL", valor: (a) => `${a.pct.toFixed(1)}%`, largura: 70, alinhar: "direita", negrito: true },
+    ],
+    linhas: r.alloc,
+    totais: [
+      "Total",
+      formatBRL(r.alloc.reduce((s, a) => s + a.value, 0)),
+      `${r.alloc.reduce((s, a) => s + a.pct, 0).toFixed(1)}%`,
+    ],
+  });
+
+  if (r.top_positions.length) {
+    pdf.secao("Principais posições");
+    pdf.tabela({
+      colunas: [
+        { titulo: "Ativo", valor: (p) => p.description },
+        { titulo: "Taxa", valor: (p) => p.rate ?? "—", largura: 108 },
+        { titulo: "Vencimento", valor: (p) => dt(p.due_date), largura: 76, alinhar: "direita" },
+        { titulo: "Valor", valor: (p) => formatBRL(p.value), largura: 108, alinhar: "direita" },
+        { titulo: "% PL", valor: (p) => `${p.pct.toFixed(1)}%`, largura: 52, alinhar: "direita", negrito: true },
+      ],
+      linhas: r.top_positions,
+    });
+  }
+
+  if (r.credit) {
+    pdf.secao("Crédito privado");
+    pdf.kpis([
+      { label: "Exposição a crédito", valor: formatBRL(r.credit.exposure), hint: `${r.credit.pct_pl.toFixed(1)}% do PL` },
+      { label: "PDD média", valor: `${r.credit.pdd_pct.toFixed(2)}%` },
+      { label: "Provisionado / crédito", valor: `${r.credit.provisioned_pct.toFixed(2)}%` },
+    ]);
+  }
+
+  if (r.statements) {
+    const s = r.statements;
+    pdf.secao(`Demonstrações do mês${s.partial ? " (parcial)" : ""}`);
+    pdf.tabela({
+      colunas: [
+        { titulo: "Linha", valor: (l) => l.label },
+        { titulo: "Valor", valor: (l) => l.valor, largura: 150, alinhar: "direita", tom: (l) => l.tom, negrito: true },
+      ],
+      linhas: [
+        { label: "Receita bruta (rendimento)", valor: formatBRL(s.receita_bruta), tom: "neutro" as const },
+        { label: "(−) Despesas (adm/perf/outras)", valor: `(${formatBRL(s.desp_total)})`, tom: "neutro" as const },
+        { label: "(=) Resultado do período", valor: formatBRL(s.resultado), tom: s.resultado >= 0 ? ("pos" as const) : ("neg" as const) },
+        { label: "Rentabilidade da cota", valor: pct(s.rentabilidade), tom: "neutro" as const },
+      ],
+    });
+    pdf.campos([
+      { label: "Total do ativo", valor: formatBRL(s.ativo_total) },
+      { label: "Passivo (a pagar)", valor: formatBRL(s.passivo) },
+      { label: "Patrimônio líquido", valor: formatBRL(s.pl) },
+      { label: "Caixa e equivalentes", valor: formatBRL(s.caixa) },
+    ], 2);
+  }
+
+  if (r.liquidez && r.liquidez.levels.length) {
+    pdf.secao("Liquidez");
+    pdf.tabela({
+      colunas: [
+        { titulo: "Nível", valor: (l) => l.label },
+        { titulo: "% do PL", valor: (l) => `${l.pct.toFixed(1)}%`, largura: 90, alinhar: "direita", negrito: true },
+      ],
+      linhas: r.liquidez.levels,
+    });
+    pdf.nota(r.liquidez.coverage_note);
+  }
+
+  if (r.passivo) {
+    pdf.secao("Passivo e cotistas");
+    pdf.kpis([
+      { label: "Cotistas cadastrados", valor: String(r.passivo.n_cotistas) },
+      { label: "Cobertura do passivo", valor: r.passivo.cobertura_pct != null ? `${r.passivo.cobertura_pct.toFixed(1)}%` : "—" },
+      { label: "Maior cotista", valor: `${r.passivo.maior_pct.toFixed(1)}%` },
+      { label: "Top 5 cotistas", valor: `${r.passivo.top5_pct.toFixed(1)}%` },
+    ]);
+  }
+
+  pdf.secao("Taxas e condições de resgate");
+  const fee = (v: number | null) => (v != null ? `${v}% a.a.` : "—");
+  pdf.campos([
+    { label: "Administração", valor: fee(r.fees.adm) },
+    { label: "Gestão", valor: fee(r.fees.gestao) },
+    { label: "Performance", valor: r.fees.performance != null ? `${r.fees.performance}% sobre ${r.fees.benchmark ?? "benchmark"}` : "—" },
+    { label: "Custódia", valor: fee(r.fees.custodia) },
+    { label: "Cotização de resgate", valor: r.fees.cotizacao_resgate != null ? `D+${r.fees.cotizacao_resgate}` : "—" },
+    { label: "Liquidação de resgate", valor: r.fees.liquidacao_resgate != null ? `D+${r.fees.liquidacao_resgate}` : "—" },
+  ], 2);
+
+  pdf.espaco(6);
+  pdf.nota(
+    `Documento gerado automaticamente a partir das carteiras diárias (ANBIMA) em ${r.generated_at}. Não constitui recomendação de investimento.`,
+  );
+
+  pdf.salvar(nomePdf("Relatorio_Mensal", r.fund_name, r.ref_month_label));
+}

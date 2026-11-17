@@ -2066,6 +2066,1176 @@
         }
       }
     },
+    "/opportunity/pipelines/options": {
+      "get": {
+        "summary": "Opções dos formulários (etapas, fundos com classes, usuários)",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Opções"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/people": {
+      "get": {
+        "summary": "Busca pessoas do Cadastro para o cliente da oportunidade",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "busca",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pessoas"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/opportunities": {
+      "get": {
+        "summary": "Funil da área: resumo por etapa e oportunidades",
+        "description": "Contagem e valor por etapa, valor aberto, valor ponderado pela probabilidade e quantas abertas estão sem valor.",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "area",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": ["investment_solutions", "discricionarios"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Funil"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      },
+      "post": {
+        "summary": "Cria uma oportunidade (etapa Qualificação)",
+        "description": "A oportunidade é um negócio de uma Pessoa do Cadastro; a criação vai para o histórico.\n\n**Campos obrigatórios:** `area`, `titulo`.\n\n**Campos opcionais:** `pessoa_id`, `fundo_id`, `produto`, `valor_esperado`, `probabilidade_pct`, `previsao_fechamento`, `responsavel_id` (ausente: quem cria), `observacoes`.",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["area", "titulo"],
+                "properties": {
+                  "area": {
+                    "type": "string"
+                  },
+                  "titulo": {
+                    "type": "string"
+                  },
+                  "pessoa_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "fundo_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "produto": {
+                    "type": "string"
+                  },
+                  "valor_esperado": {
+                    "type": "number"
+                  },
+                  "probabilidade_pct": {
+                    "type": "integer"
+                  },
+                  "previsao_fechamento": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "responsavel_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "observacoes": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Criada"
+          },
+          "400": {
+            "description": "Inválida, pessoa ou fundo inexistente"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/opportunities/{id}": {
+      "get": {
+        "summary": "Uma oportunidade, com o histórico de etapas",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da oportunidade."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Oportunidade"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "404": {
+            "description": "OPORTUNIDADE_NAO_ENCONTRADA"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Edita a oportunidade (merge parcial)",
+        "description": "Ausente não muda; `null` limpa. A etapa muda pela rota própria.\n\n**Campos obrigatórios:** ao menos um campo.\n\n**Campos opcionais:** `titulo`, `pessoa_id`, `fundo_id`, `produto`, `valor_esperado`, `probabilidade_pct`, `previsao_fechamento`, `responsavel_id`, `observacoes`.",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da oportunidade."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Salva"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "OPORTUNIDADE_NAO_ENCONTRADA"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/opportunities/{id}/stage": {
+      "post": {
+        "summary": "Muda a etapa da oportunidade",
+        "description": "Grava o histórico. \"Perdida\" exige o motivo; \"ganha\" e \"perdida\" fecham; sair delas reabre.\n\n**Campos obrigatórios:** `etapa`.\n\n**Campos opcionais:** `motivo` (obrigatório para perdida), `nota`.",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da oportunidade."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["etapa"],
+                "properties": {
+                  "etapa": {
+                    "type": "string",
+                    "enum": [
+                      "qualificacao",
+                      "reuniao",
+                      "proposta",
+                      "negociacao",
+                      "ganha",
+                      "perdida"
+                    ]
+                  },
+                  "motivo": {
+                    "type": "string"
+                  },
+                  "nota": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Movida"
+          },
+          "400": {
+            "description": "MOTIVO_OBRIGATORIO"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "OPORTUNIDADE_NAO_ENCONTRADA"
+          },
+          "409": {
+            "description": "MESMA_ETAPA"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/structuring": {
+      "get": {
+        "summary": "Fundos em estruturação da área, com o progresso",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "area",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": ["investment_solutions", "discricionarios"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Fundos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      },
+      "post": {
+        "summary": "Cria um fundo em estruturação",
+        "description": "Nasce com o modelo de 6 fases, 15 etapas e 57 atividades do sistema anterior.\n\n**Campos obrigatórios:** `area`, `nome`, `tipo`.\n\n**Campos opcionais:** `montante_alvo`, `responsavel_id`, `oportunidade_id`.",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["area", "nome", "tipo"],
+                "properties": {
+                  "area": {
+                    "type": "string"
+                  },
+                  "nome": {
+                    "type": "string"
+                  },
+                  "tipo": {
+                    "type": "string"
+                  },
+                  "montante_alvo": {
+                    "type": "number"
+                  },
+                  "responsavel_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "oportunidade_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Criado"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/structuring/{id}": {
+      "get": {
+        "summary": "Um fundo em estruturação, com o checklist",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do fundo em estruturação."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Fundo"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "404": {
+            "description": "ESTRUTURACAO_NAO_ENCONTRADA"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Edita o fundo em estruturação",
+        "description": "Situação (em andamento, concluído, cancelado), o fundo do Cadastro ligado, o montante-alvo e o responsável.\n\n**Campos obrigatórios:** ao menos um campo.\n\n**Campos opcionais:** `situacao`, `fundo_id`, `montante_alvo`, `responsavel_id`.",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do fundo em estruturação."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "situacao": {
+                    "type": "string"
+                  },
+                  "fundo_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "montante_alvo": {
+                    "type": "number"
+                  },
+                  "responsavel_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Salvo"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "ESTRUTURACAO_NAO_ENCONTRADA"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/structuring/activities/{id}": {
+      "post": {
+        "summary": "Atualiza uma atividade do checklist",
+        "description": "Concluir grava quem e quando; a estruturação encerrada não muda.\n\n**Campos obrigatórios:** ao menos um campo.\n\n**Campos opcionais:** `situacao`, `responsavel_id`, `prazo`.",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da atividade."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "situacao": {
+                    "type": "string",
+                    "enum": ["pendente", "concluida"]
+                  },
+                  "responsavel_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "prazo": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Salva"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "ATIVIDADE_NAO_ENCONTRADA"
+          },
+          "409": {
+            "description": "ESTRUTURACAO_ENCERRADA"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/operational": {
+      "get": {
+        "summary": "Fundos operacionalizados da área, com o PL da carteira",
+        "description": "Só o fundo é guardado; o PL vem da carteira mais recente de cada classe. O fundo sem carteira entra como zero e é contado em `sem_carteira`.",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "area",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": ["investment_solutions", "discricionarios"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Fundos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      },
+      "post": {
+        "summary": "Marca um fundo do Cadastro como operacionalizado",
+        "description": "Um fundo só uma vez por área.\n\n**Campos obrigatórios:** `area`, `fundo_id`.\n\n**Campos opcionais:** `observacoes`.",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["area", "fundo_id"],
+                "properties": {
+                  "area": {
+                    "type": "string"
+                  },
+                  "fundo_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "observacoes": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Marcado"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+          },
+          "409": {
+            "description": "JA_OPERACIONALIZADO"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/operational/{id}/unmark": {
+      "post": {
+        "summary": "Desmarca o fundo (não apaga)",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da marcação."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Desmarcado"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "OPERACIONALIZADO_NAO_ENCONTRADO"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/targets": {
+      "get": {
+        "summary": "Metas de captação vigentes, contra o PL de hoje",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Metas"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      },
+      "post": {
+        "summary": "Cria uma meta de captação",
+        "description": "Por fundo ou por classe do fundo.\n\n**Campos obrigatórios:** `fundo_id`, `meta`.\n\n**Campos opcionais:** `classe_id`, `prazo`, `observacoes`.",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["fundo_id", "meta"],
+                "properties": {
+                  "fundo_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "classe_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "meta": {
+                    "type": "number"
+                  },
+                  "prazo": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "observacoes": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Criada"
+          },
+          "400": {
+            "description": "CLASSE_DE_OUTRO_FUNDO"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/targets/{id}/end": {
+      "post": {
+        "summary": "Encerra a meta (não apaga)",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da meta."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Encerrada"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "META_NAO_ENCONTRADA"
+          }
+        }
+      }
+    },
+    "/opportunity/products": {
+      "get": {
+        "summary": "Lista as simulações de viabilidade",
+        "description": "As simulações (ativas, ou arquivadas com `arquivadas=true`), com o resumo da última versão e as metodologias do motor.",
+        "tags": ["Oportunidades › Novos Produtos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "arquivadas",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Simulações"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      },
+      "post": {
+        "summary": "Cria uma simulação (versão 1)",
+        "description": "Roda o motor e grava a versão 1 com as premissas, a metodologia e o resumo.\n\n**Campos obrigatórios:** `nome`, `premissas`.\n\n**Campos opcionais:** `metodologia`, `nota`.",
+        "tags": ["Oportunidades › Novos Produtos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["nome", "premissas"],
+                "properties": {
+                  "nome": {
+                    "type": "string"
+                  },
+                  "premissas": {
+                    "type": "object",
+                    "description": "As premissas da simulação (ver o schema `premissasSchema` do módulo opportunity/products)."
+                  },
+                  "metodologia": {
+                    "type": "string",
+                    "enum": ["1.0.0", "1.1.0"],
+                    "description": "Metodologia do motor; ausente = a atual (1.1.0)."
+                  },
+                  "nota": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Criada"
+          },
+          "400": {
+            "description": "Premissas inválidas (VALIDATION_ERROR)"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Papel sem a capacidade simular_produto (SEM_PERMISSAO)"
+          }
+        }
+      }
+    },
+    "/opportunity/products/defaults": {
+      "get": {
+        "summary": "Premissas padrão de um tipo de fundo",
+        "tags": ["Oportunidades › Novos Produtos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tipo",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": ["FIDC", "FII"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Premissas"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      }
+    },
+    "/opportunity/products/run": {
+      "post": {
+        "summary": "Roda o motor sem gravar (prévia)",
+        "description": "Devolve o resumo, a DRE somada do horizonte e os meses. Nada é gravado.\n\n**Campos obrigatórios:** `premissas`.\n\n**Campos opcionais:** `metodologia`.",
+        "tags": ["Oportunidades › Novos Produtos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["premissas"],
+                "properties": {
+                  "premissas": {
+                    "type": "object",
+                    "description": "As premissas da simulação (ver o schema `premissasSchema` do módulo opportunity/products)."
+                  },
+                  "metodologia": {
+                    "type": "string",
+                    "enum": ["1.0.0", "1.1.0"],
+                    "description": "Metodologia do motor; ausente = a atual (1.1.0)."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Projeção"
+          },
+          "400": {
+            "description": "Premissas inválidas (VALIDATION_ERROR)"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      }
+    },
+    "/opportunity/products/{id}": {
+      "get": {
+        "summary": "Uma simulação, na última versão",
+        "description": "A simulação com as versões e, para a última, as premissas e o resultado recalculado com a metodologia gravada.",
+        "tags": ["Oportunidades › Novos Produtos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da simulação."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Simulação"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "404": {
+            "description": "Não encontrada (SIMULACAO_NAO_ENCONTRADA)"
+          }
+        }
+      }
+    },
+    "/opportunity/products/{id}/versions/{numero}": {
+      "get": {
+        "summary": "Uma simulação, numa versão",
+        "tags": ["Oportunidades › Novos Produtos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da simulação."
+          },
+          {
+            "name": "numero",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Simulação"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "404": {
+            "description": "Versão não encontrada (VERSAO_NAO_ENCONTRADA)"
+          }
+        }
+      }
+    },
+    "/opportunity/products/{id}/versions": {
+      "post": {
+        "summary": "Salva uma versão nova",
+        "description": "A versão anterior fica. O tipo do fundo não muda numa versão.\n\n**Campos obrigatórios:** `premissas`.\n\n**Campos opcionais:** `metodologia`, `nota`.",
+        "tags": ["Oportunidades › Novos Produtos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da simulação."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["premissas"],
+                "properties": {
+                  "premissas": {
+                    "type": "object",
+                    "description": "As premissas da simulação (ver o schema `premissasSchema` do módulo opportunity/products)."
+                  },
+                  "metodologia": {
+                    "type": "string",
+                    "enum": ["1.0.0", "1.1.0"],
+                    "description": "Metodologia do motor; ausente = a atual (1.1.0)."
+                  },
+                  "nota": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Versão gravada"
+          },
+          "400": {
+            "description": "Premissas inválidas ou tipo mudou (TIPO_NAO_MUDA)"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Papel sem a capacidade simular_produto (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "Não encontrada"
+          },
+          "409": {
+            "description": "Arquivada (SIMULACAO_ARQUIVADA)"
+          }
+        }
+      }
+    },
+    "/opportunity/products/{id}/archive": {
+      "post": {
+        "summary": "Arquiva a simulação",
+        "tags": ["Oportunidades › Novos Produtos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da simulação."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Arquivada"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Papel sem a capacidade simular_produto (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "Não encontrada"
+          }
+        }
+      }
+    },
+    "/opportunity/products/{id}/unarchive": {
+      "post": {
+        "summary": "Desarquiva a simulação",
+        "tags": ["Oportunidades › Novos Produtos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da simulação."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Desarquivada"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Papel sem a capacidade simular_produto (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "Não encontrada"
+          }
+        }
+      }
+    },
     "/registration/instruments/draft": {
       "get": {
         "summary": "Rascunho do novo instrumento a partir de uma linha de carteira sem par",
