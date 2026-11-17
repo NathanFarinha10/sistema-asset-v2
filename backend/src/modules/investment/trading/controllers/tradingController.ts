@@ -2,8 +2,42 @@ import type { RequestHandler } from 'express';
 
 import { areaLabel } from '@shared/domain/areas';
 import { dayInSaoPaulo, isOverdue } from '@shared/domain/calendar';
+import { AppError } from '@shared/errors';
+import { domainEvents } from '@shared/events/domainEvents';
 
+import { prospectOperationSource } from '../repositories/prospectDraftRepository';
 import type { OperationRow } from '../repositories/tradingRepository';
+import { operationDraftFromProspect } from '../utils/prospectDraft';
+
+/** A operação pré-preenchida a partir de um ativo recomendado em Novos Ativos. */
+export const getProspectDraft: RequestHandler = async (req, res, next) => {
+  try {
+    const { ativo } = req.query as unknown as { ativo: string };
+    const source = await prospectOperationSource(ativo);
+    if (!source) {
+      throw new AppError('Ativo em análise não encontrado.', 404, { code: 'ATIVO_NAO_ENCONTRADO' });
+    }
+    const draft = operationDraftFromProspect(source);
+    if (!draft.ok) throw new AppError(draft.message, 409, { code: draft.code });
+    const d = draft.draft;
+    res.json({
+      ativo_em_analise_id: source.id,
+      instrumento: d.instrumentId ? { id: d.instrumentId, nome: d.assetLabel } : null,
+      ativo: d.assetLabel,
+      categoria: source.category,
+      segmento: d.segment,
+      credito_privado: d.privateCredit,
+      emissor: d.issuer,
+      indexador: d.indexer,
+      valor: d.amount,
+      taxa: d.rate,
+      vencimento: d.maturity,
+      tese: d.thesis,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
 import type {
   AnalysisBody,
   ApprovalBody,
@@ -281,6 +315,12 @@ export const createOperation: RequestHandler = async (req, res, next) => {
       req.auth?.userId ?? null,
       new Date(),
     );
+    if (body.ativo_em_analise_id) {
+      await domainEvents.emit('esteira.operacao_aberta_do_ativo', {
+        operationId: id,
+        prospectId: body.ativo_em_analise_id,
+      });
+    }
     res.status(201).json({ operacao: { id } });
   } catch (error) {
     next(error);

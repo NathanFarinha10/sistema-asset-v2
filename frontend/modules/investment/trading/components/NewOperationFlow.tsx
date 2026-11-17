@@ -1,7 +1,8 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
+import { z } from 'zod';
 
 import { Button } from '@/shared/components/ui/Button';
 import { FactList, PanelSection } from '@/shared/components/ui/FactList';
@@ -12,10 +13,11 @@ import { ErrorState } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
 
-import { newOperationFormSchema } from '../schemas/trading.schemas';
+import { newOperationFormSchema, type ProspectOperationDraft } from '../schemas/trading.schemas';
 import {
   createOperation,
   getPreview,
+  getProspectOperationDraft,
   listClasses,
   searchAssets,
 } from '../services/trading.service';
@@ -69,14 +71,43 @@ const EMPTY: Draft = {
   thesis: '',
 };
 
+/** O rascunho da Nova operação a partir de um ativo recomendado em Novos Ativos. */
+function fromProspect(d: ProspectOperationDraft): Draft {
+  const text = (value: number | null) => (value === null ? '' : String(value).replace('.', ','));
+  return {
+    ...EMPTY,
+    asset: d.instrumento
+      ? { id: d.instrumento.id, label: d.instrumento.nome, category: d.categoria }
+      : null,
+    assetLabel: d.ativo,
+    segment: d.segmento,
+    privateCredit: d.credito_privado,
+    issuer: d.emissor ?? '',
+    indexer: d.indexador ?? '',
+    amount: text(d.valor),
+    rate: text(d.taxa),
+    maturity: d.vencimento ?? '',
+    thesis: d.tese,
+  };
+}
+
 /**
  * Abrir operação (Operação › Trading › Esteira): o fundo e a classe, o ativo, o sentido, o
  * valor e a tese. Antes de abrir, mostra o que vai ficar congelado: a data-base, o PL, a
- * alçada e se a aprovação vai ao comitê.
+ * alçada e se a aprovação vai ao comitê. Vinda de um ativo recomendado em Novos Ativos, abre
+ * preenchida e a operação volta ligada a ele.
  */
-export function NewOperationFlow({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function NewOperationFlow({
+  open,
+  onClose,
+  prospect,
+}: {
+  open: boolean;
+  onClose: () => void;
+  prospect?: ProspectOperationDraft;
+}) {
   const router = useRouter();
-  const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [draft, setDraft] = useState<Draft>(() => (prospect ? fromProspect(prospect) : EMPTY));
   const [state, setState] = useState<{ sending: boolean; error: string | null }>({
     sending: false,
     error: null,
@@ -111,6 +142,7 @@ export function NewOperationFlow({ open, onClose }: { open: boolean; onClose: ()
     taxa: parseAmount(draft.rate),
     vencimento: draft.maturity || null,
     tese: draft.thesis,
+    ...(prospect ? { ativo_em_analise_id: prospect.ativo_em_analise_id } : {}),
   };
   const parsed = newOperationFormSchema.safeParse(form);
   const firstError = parsed.success ? null : parsed.error.issues[0]?.message;
@@ -153,6 +185,12 @@ export function NewOperationFlow({ open, onClose }: { open: boolean; onClose: ()
       }
     >
       <div className="flex flex-col gap-4">
+        {prospect ? (
+          <p className="rounded-md bg-canvas-soft p-3 text-body-md text-ink">
+            Ativo recomendado em Oportunidades › Novos Ativos: o ativo, o valor e a recomendação
+            (como tese) vieram da análise. Escolha o fundo e a classe e confira.
+          </p>
+        ) : null}
         {classes?.status === 'error' ? <ErrorState>{classes.message}</ErrorState> : null}
         <Field label="Fundo e classe">
           <Select value={draft.classId} onChange={(event) => set({ classId: event.target.value })}>
@@ -369,4 +407,34 @@ export function NewOperationButton() {
       <NewOperationFlow open={open} onClose={() => setOpen(false)} />
     </>
   );
+}
+
+const loadProspectDraft = (prospectId: string) => getProspectOperationDraft(prospectId);
+
+/**
+ * `?nova_operacao_do_ativo=`: o ativo recomendado em Oportunidades › Novos Ativos abre a Nova
+ * operação preenchida (pedido do usuário de 17/11/2026). Fechar tira o parâmetro da URL.
+ */
+export function ProspectOperationLauncher({ canRequest }: { canRequest: boolean }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const parsed = z.uuid().safeParse(params.get('nova_operacao_do_ativo'));
+  const prospectId = parsed.success && canRequest ? parsed.data : null;
+  const draft = useRemote(prospectId, loadProspectDraft);
+  const close = () => {
+    const next = new URLSearchParams(params.toString());
+    next.delete('nova_operacao_do_ativo');
+    const query = next.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  };
+  if (!prospectId || !draft || draft.status === 'loading') return null;
+  if (draft.status === 'error') {
+    return (
+      <ErrorState title="Não foi possível abrir a operação do ativo" code={draft.code}>
+        {draft.message}
+      </ErrorState>
+    );
+  }
+  return <NewOperationFlow key={prospectId} open onClose={close} prospect={draft.data} />;
 }

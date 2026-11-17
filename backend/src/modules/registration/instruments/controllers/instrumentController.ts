@@ -1,6 +1,37 @@
 import type { RequestHandler } from 'express';
 
+import { AppError } from '@shared/errors';
+
 import type { InstrumentSnapshot } from '../repositories/instrumentRepository';
+import { prospectDraftSource } from '../repositories/prospectDraftRepository';
+import { draftFromProspect } from '../utils/prospectDraft';
+
+/** O rascunho do Novo instrumento a partir de um ativo em análise de Novos Ativos. */
+export const getProspectDraft: RequestHandler = async (req, res, next) => {
+  try {
+    const { ativo } = req.query as unknown as { ativo: string };
+    const source = await prospectDraftSource(ativo);
+    if (!source) {
+      throw new AppError('Ativo em análise não encontrado.', 404, { code: 'ATIVO_NAO_ENCONTRADO' });
+    }
+    if (source.instrumentId) {
+      throw new AppError('Este ativo já tem instrumento no Cadastro.', 409, {
+        code: 'ATIVO_COM_INSTRUMENTO',
+      });
+    }
+    const d = draftFromProspect(source);
+    res.json({
+      ativo_id: d.prospectId,
+      nome: d.name,
+      categoria: d.category,
+      mesa: d.desk,
+      emissor_cnpj: d.issuerCnpj,
+      identificadores: d.identifiers.map((i) => ({ tipo: i.kind, valor: i.value })),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
 import type {
   InstrumentDetailQuery,
   LineDraftQuery,

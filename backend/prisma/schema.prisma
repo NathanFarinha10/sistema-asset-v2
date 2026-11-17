@@ -165,6 +165,7 @@ model Instrument {
   manualPrices      ManualPrice[]
   profiles          InstrumentProfile[]
   documents         InstrumentDocument[]
+  prospects         AssetProspect[]
 
   @@map("instruments")
 }
@@ -1427,8 +1428,9 @@ model TradeOperation {
   requestedAt       DateTime            @default(now()) @map("requested_at")
   closedAt          DateTime?           @map("closed_at")
 
-  events   TradeOperationEvent[]
-  bookings TradeOperationBooking[]
+  events    TradeOperationEvent[]
+  bookings  TradeOperationBooking[]
+  prospects AssetProspect[]
 
   @@index([fundId, status])
   @@index([status, requestedAt])
@@ -2866,6 +2868,9 @@ model PipelineDocument {
   opportunity       Opportunity?     @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
   structuringFundId String?          @map("structuring_fund_id")
   structuringFund   StructuringFund? @relation(fields: [structuringFundId], references: [id], onDelete: Restrict)
+  /// O ativo em análise em Novos Ativos (17/11/2026).
+  assetProspectId   String?          @map("asset_prospect_id")
+  assetProspect     AssetProspect?   @relation(fields: [assetProspectId], references: [id], onDelete: Restrict)
   type              String
   title             String
   fileName          String           @map("file_name")
@@ -2882,7 +2887,86 @@ model PipelineDocument {
 
   @@index([opportunityId])
   @@index([structuringFundId])
+  @@index([assetProspectId])
   @@map("pipeline_documents")
+}
+
+/// Novos Ativos (17/11/2026): o ativo em análise antes da esteira de Trading, numa esteira por
+/// tipo (crédito estruturado ou cotas de fundos). Termina na recomendação da mesa; recomendado,
+/// vai ao Cadastro (se ainda não tem instrumento) e à esteira, já preenchido. Nada se apaga.
+model AssetProspect {
+  id               String          @id @default(uuid())
+  /// `credito` (crédito estruturado) ou `fundos` (cotas de fundos).
+  track            String
+  title            String
+  /// A categoria do Cadastro (cri, cra, debenture, ccb, cci, nota_comercial, cota_fidc…).
+  category         String
+  /// O emissor ou devedor (crédito) ou o gestor (fundos), digitado.
+  counterpartyName String?         @map("counterparty_name")
+  counterpartyCnpj String?         @map("counterparty_cnpj") @db.VarChar(14)
+  /// O código do papel (CETIP ou ISIN) ou o CNPJ do fundo.
+  code             String?
+  indexer          String?
+  /// Taxa ou spread, em % a.a.
+  rate             Decimal?        @db.Decimal(9, 4)
+  maturityDate     DateTime?       @map("maturity_date") @db.Date
+  /// O valor proposto para a carteira.
+  amount           Decimal?        @db.Decimal(20, 2)
+  desk             String?
+  ownerId          String?         @map("owner_id")
+  stage            String
+  lostReason       String?         @map("lost_reason")
+  /// A recomendação da mesa, gravada ao recomendar; vira a tese da operação.
+  recommendation   String?
+  notes            String?
+  instrumentId     String?         @map("instrument_id")
+  instrument       Instrument?     @relation(fields: [instrumentId], references: [id], onDelete: SetNull)
+  tradeOperationId String?         @map("trade_operation_id")
+  tradeOperation   TradeOperation? @relation(fields: [tradeOperationId], references: [id], onDelete: SetNull)
+  createdBy        String?         @map("created_by")
+  createdAt        DateTime        @default(now()) @map("created_at")
+  updatedAt        DateTime        @updatedAt @map("updated_at")
+  closedAt         DateTime?       @map("closed_at")
+
+  stageEvents AssetProspectStageEvent[]
+  checks      AssetProspectCheck[]
+  documents   PipelineDocument[]
+
+  @@index([track, stage])
+  @@map("asset_prospects")
+}
+
+/// Cada mudança de etapa do ativo em análise.
+model AssetProspectStageEvent {
+  id         String        @id @default(uuid())
+  prospectId String        @map("prospect_id")
+  prospect   AssetProspect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  fromStage  String?       @map("from_stage")
+  toStage    String        @map("to_stage")
+  note       String?
+  by         String?
+  at         DateTime      @default(now())
+
+  @@index([prospectId, at])
+  @@map("asset_prospect_stage_events")
+}
+
+/// O checklist da esteira do tipo de ativo, por etapa. "Não se aplica" pede o porquê.
+model AssetProspectCheck {
+  id         String        @id @default(uuid())
+  prospectId String        @map("prospect_id")
+  prospect   AssetProspect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  stage      String
+  order      Int
+  title      String
+  /// `pendente`, `feito` ou `nao_se_aplica`.
+  status     String
+  note       String?
+  doneBy     String?       @map("done_by")
+  doneAt     DateTime?     @map("done_at")
+
+  @@index([prospectId, stage, order])
+  @@map("asset_prospect_checks")
 }
 
 /// Os participantes do fundo em desenho (administrador, custodiante, assessor jurídico…), do

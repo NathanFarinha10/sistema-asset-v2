@@ -4,6 +4,7 @@ import { AppError } from '@shared/errors';
 import { rawFileKey, rawFileStore, sha256Hex } from '@shared/storage/rawFileStore';
 
 import * as repository from '../repositories/pipelineRepository';
+import * as prospects from '../repositories/prospectRepository';
 import type {
   CreateOpportunityBody,
   CreateStructuringBody,
@@ -295,9 +296,9 @@ export const pipelineService = {
 
   /* --------------------------------- documentos e participantes --------------------------------- */
 
-  /** Documento da oportunidade (`dono.tipo = oportunidade`) ou do fundo em estruturação. */
+  /** Documento da oportunidade, do fundo em estruturação ou do ativo em análise (Novos Ativos). */
   async addDocument(
-    owner: { kind: 'oportunidade' | 'estruturacao'; id: string },
+    owner: { kind: 'oportunidade' | 'estruturacao' | 'ativo'; id: string },
     body: DocumentBody,
     rawFile: { bytes: Buffer; name: string; type: string } | null,
     by: string | null,
@@ -307,6 +308,9 @@ export const pipelineService = {
     }
     if (owner.kind === 'estruturacao' && !(await repository.findStructuring(owner.id))) {
       throw notFoundStructuring();
+    }
+    if (owner.kind === 'ativo' && !(await prospects.findProspect(owner.id))) {
+      throw fail(404, 'ATIVO_NAO_ENCONTRADO', 'Ativo em análise não encontrado.');
     }
     const file = checkFile(rawFile);
     const sha = sha256Hex(file.bytes);
@@ -318,6 +322,7 @@ export const pipelineService = {
     return repository.createDocument({
       opportunityId: owner.kind === 'oportunidade' ? owner.id : null,
       structuringFundId: owner.kind === 'estruturacao' ? owner.id : null,
+      assetProspectId: owner.kind === 'ativo' ? owner.id : null,
       type: body.tipo,
       title: body.titulo,
       fileName: file.name,

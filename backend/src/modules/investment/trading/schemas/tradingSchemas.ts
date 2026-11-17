@@ -60,8 +60,14 @@ export const newOperationBodySchema = z.object({
     .transform((v) => v ?? null),
   vencimento: isoDay.nullish().transform((v) => v ?? null),
   tese: text('A tese', 4000),
+  /** O ativo recomendado em Oportunidades › Novos Ativos de onde a operação veio. */
+  ativo_em_analise_id: z.uuid('Informe um id de ativo válido').optional(),
 });
 export type NewOperationBody = z.output<typeof newOperationBodySchema>;
+
+export const prospectDraftQuerySchema = z.object({
+  ativo: z.uuid('Informe um id de ativo válido'),
+});
 
 const result = z.enum(RESULTS, { message: 'Resultado inválido' });
 

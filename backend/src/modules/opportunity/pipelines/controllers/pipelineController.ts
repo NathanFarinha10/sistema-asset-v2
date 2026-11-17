@@ -52,7 +52,7 @@ const handle =
     }
   };
 
-const fileOf = (req: Req) =>
+export const fileOf = (req: Req) =>
   req.file
     ? { bytes: req.file.buffer, name: req.file.originalname, type: req.file.mimetype }
     : null;
@@ -60,9 +60,9 @@ const fileOf = (req: Req) =>
 type Names = { users: Map<string, string> };
 type People = Map<string, { name: string; document: string | null }>;
 
-const documentOut = (d: DocumentRow, names: Names) => ({
+export const documentOut = (d: DocumentRow, names: Names) => ({
   id: d.id,
-  origem: d.opportunityId ? 'oportunidade' : 'estruturacao',
+  origem: d.opportunityId ? 'oportunidade' : d.assetProspectId ? 'ativo' : 'estruturacao',
   tipo: d.type,
   tipo_nome: DOCUMENT_TYPE_LABELS[d.type as DocumentType] ?? d.type,
   titulo: d.title,

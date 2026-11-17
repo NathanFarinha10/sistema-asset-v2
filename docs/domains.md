@@ -52,6 +52,10 @@ de migração, se e quando forem necessários.
 
 Módulos previstos: `pipelines`, `products`, `prospecting`, `investor-relations`.
 
+Em 17/11/2026, as esteiras de Novos Ativos (o que era `prospecting`) nasceram dentro de
+`pipelines`: usam a mesma mecânica de etapa, critério e documento dos funis. `products` ficou
+sem tela (a viabilidade virou etapa do funil de fundos).
+
 ## `investment` — Operação (o quinto domínio)
 
 O livro da gestora e tudo que lê dele: posições, fundos, ativos, lastros, portfólios, mesas,

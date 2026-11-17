@@ -56,7 +56,7 @@ flowchart LR
   D[Dashboard Geral · 3] --- D1[Asset · Mercado · Operações]
   A[Atividades · 6] --- A1[Minhas Tarefas · Filas por Área · Pendências de Dados · Aprovações · Agenda · Solicitações]
   C[Cadastro · 4] --- C1[Instrumentos · Emissores e Grupos · Pessoas · Fundos e Classes]
-  O[Oportunidades · 4] --- O1[Investment Solutions · Fundos Discricionários · Prospecção de Ativos · Relações com Investidores]
+  O[Oportunidades · 4] --- O1[Investment Solutions · Fundos Discricionários · Novos Ativos · Relações com Investidores]
   P[Operação · 28] --- P1[Carteiras 7 · Mesas 5 · Trading 5 · Controle 4 · Backoffice 7]
   P1 --> E[Entidades, sete abas cada: Gestora · Fundo · Classe · Ativo · Lastro · Emissor · Portfólio · Cotista]
   G[Gestão · 7] --- G1[Usuários e Acessos · Metodologias · Catálogo de Métricas · Relatórios · Auditoria · Configurações · Organização]
@@ -165,7 +165,7 @@ Quatro páginas de tudo que ainda não é carteira: cliente que ainda não inves
 | ------------------------- | ------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
 | Investment Solutions      | `/oportunidades/investment-solutions` | Que fundos novos estamos desenhando?           | Funil de fundos com a viabilidade como etapa, estruturação, leitura do funil                              | Nova oportunidade de fundo; levar à estruturação |
 | Fundos Discricionários    | `/oportunidades/discricionarios`      | Que fundos novos estamos desenhando?           | O mesmo de Investment Solutions, tocado por outra área                                                    | Nova oportunidade de fundo; levar à estruturação |
-| Prospecção de Ativos      | `/oportunidades/prospeccao`           | O que estamos olhando para comprar?            | Pipeline de ativos antes da esteira: originação, análise preliminar, documentos, mesa responsável         | Novo ativo em prospecção; levar à esteira       |
+| Novos Ativos              | `/oportunidades/novos-ativos`         | O que estamos analisando para comprar?         | Esteiras de análise por tipo de ativo, com checklist e critérios, até a recomendação                      | Novo ativo em análise; levar à esteira          |
 | Relações com Investidores | `/oportunidades/investidores`         | Em que etapa está cada investidor?             | Funil de investidores; depois, relatórios mensais, cartas, informes de rendimento, portal do cotista      | Nova oportunidade; mover etapa                  |
 
 Em uso desde 16/11/2026 (pacote oportunidades):
@@ -184,6 +184,15 @@ Em uso desde 16/11/2026 (pacote oportunidades):
   - O fundo em estruturação abre o checklist das 6 fases, uma fase por vez. A atividade com
     responsável e prazo vira tarefa em Atividades; o painel tem Participantes e Documentos e leva
     ao Novo fundo do Cadastro, preenchido e ligado de volta.
+- **Novos Ativos** (antes Prospecção de Ativos, 17/11/2026) tem uma esteira de análise por tipo de
+  ativo, em abas `?esteira=`: Crédito estruturado (Originação, Análise preliminar, Due diligence,
+  Análise de crédito, Termos) e Cotas de fundos (Originação, Regulamento, Due diligence do
+  gestor, Carteira e performance). Cada etapa tem checklist (feito ou "não se aplica", com o
+  porquê); entrar numa etapa pede o checklist das anteriores. A esteira termina na recomendação
+  da mesa, que pede os dados da esteira de Trading, o parecer de análise anexado e a recomendação
+  escrita. Recomendado, o ativo vai ao Cadastro (Novo instrumento preenchido, ou ligar um que
+  existe) e à esteira de Trading (Nova operação preenchida); os dois voltam ligados ao ativo. O
+  comitê formal é o da esteira de Trading.
 - **Relações com Investidores** tem o funil de investidores (escritórios e pessoas físicas:
   Qualificação até Ganha ou Perdida). Os relatórios aos cotistas ainda não foram feitos.
 - **Novos Produtos** saiu da barra em 17/11/2026: cada fundo tem estrutura e tese próprias, e a

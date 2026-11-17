@@ -117,6 +117,10 @@ export const DOCUMENT_TYPES = [
   'rating',
   'regulamento',
   'ata_comite',
+  'parecer_analise',
+  'due_diligence',
+  'demonstracoes_financeiras',
+  'lamina',
   'outro',
 ] as const;
 export type DocumentType = (typeof DOCUMENT_TYPES)[number];
@@ -130,6 +134,10 @@ export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
   rating: 'Rating',
   regulamento: 'Regulamento',
   ata_comite: 'Ata do comitê',
+  parecer_analise: 'Parecer de análise',
+  due_diligence: 'Relatório de due diligence',
+  demonstracoes_financeiras: 'Demonstrações financeiras',
+  lamina: 'Lâmina',
   outro: 'Outro',
 };
 

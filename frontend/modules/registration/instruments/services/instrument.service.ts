@@ -8,7 +8,12 @@ import {
   type InstrumentListResponse,
   type InstrumentRecord,
 } from '../schemas/instrument.schemas';
-import { lineDraftResponseSchema, type LineDraft } from '../schemas/lineDraft.schemas';
+import {
+  lineDraftResponseSchema,
+  prospectDraftSchema,
+  type LineDraft,
+  type ProspectDraft,
+} from '../schemas/lineDraft.schemas';
 import {
   documentsResponseSchema,
   profileResponseSchema,
@@ -55,6 +60,17 @@ export interface InstrumentPayload {
   observacoes?: string | null;
   vigente_desde?: string | null;
   identificadores?: { tipo: string; valor: string; fonte?: string }[];
+  /** O ativo em análise de Oportunidades › Novos Ativos de onde o instrumento veio. */
+  ativo_id?: string;
+}
+
+/** O Novo instrumento preenchido com um ativo em análise de Novos Ativos. */
+export async function getProspectDraft(prospectId: string): Promise<ProspectDraft> {
+  const body = await apiFetch<unknown>(
+    `${BASE}/draft-from-prospect?ativo=${encodeURIComponent(prospectId)}`,
+    { fallbackError: 'Não foi possível ler o ativo em análise.' }
+  );
+  return prospectDraftSchema.parse(body);
 }
 
 const post = <T>(path: string, body: unknown, fallbackError: string) =>

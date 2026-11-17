@@ -138,6 +138,7 @@ const documentSelect = {
   id: true,
   opportunityId: true,
   structuringFundId: true,
+  assetProspectId: true,
   type: true,
   title: true,
   fileName: true,

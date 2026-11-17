@@ -188,6 +188,13 @@ export const CAPABILITIES = {
     'Analista de investimentos',
     'Comercial e RI',
   ],
+  /** Analisar ativos novos em Oportunidades › Novos Ativos (os mesmos que solicitam operação). */
+  analisar_novos_ativos: [
+    'Administrador',
+    'Gestor de portfólio',
+    'Analista de investimentos',
+    'Diretor de gestão',
+  ],
 } as const satisfies Record<string, readonly RoleName[]>;
 
 export type Capability = keyof typeof CAPABILITIES;
@@ -223,6 +230,7 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   informar_preco: 'informar ou anular preço manual',
   simular_produto: 'salvar e arquivar simulações de novos produtos',
   gerir_oportunidades: 'gerir oportunidades e fundos em estruturação',
+  analisar_novos_ativos: 'analisar ativos novos antes da esteira',
 };
 
 /** Algum dos papéis da pessoa tem a capacidade. */

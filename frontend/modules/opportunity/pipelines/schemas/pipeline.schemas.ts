@@ -78,9 +78,9 @@ export const opportunityListSchema = z.object({
 });
 export type OpportunityList = z.infer<typeof opportunityListSchema>;
 
-const documentSchema = z.object({
+export const documentSchema = z.object({
   id: z.string(),
-  origem: z.enum(['oportunidade', 'estruturacao']),
+  origem: z.enum(['oportunidade', 'estruturacao', 'ativo']),
   tipo: z.string(),
   tipo_nome: z.string(),
   titulo: z.string(),

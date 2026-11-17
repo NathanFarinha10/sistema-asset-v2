@@ -8,7 +8,16 @@ import {
 } from '../../../api/middlewares';
 
 import * as c from './controllers/pipelineController';
+import * as p from './controllers/prospectController';
 import { registerPipelineListeners } from './listeners';
+import {
+  createProspectBodySchema,
+  instrumentSearchQuerySchema,
+  moveProspectBodySchema,
+  trackQuerySchema,
+  updateCheckBodySchema,
+  updateProspectBodySchema,
+} from './schemas/prospectSchemas';
 import {
   areaQuerySchema,
   documentBodySchema,
@@ -49,6 +58,54 @@ const upload = uploadSingleFile('arquivo', {
 });
 
 pipelineRouter.get('/options', authenticate, c.getOptions);
+
+/* Novos Ativos: escrever pede `analisar_novos_ativos` (as mesas e a gestão, 17/11/2026). */
+const canAnalyze = [authenticate, requireCapability('analisar_novos_ativos')] as const;
+pipelineRouter.get('/prospects/tracks', authenticate, p.getTracks);
+pipelineRouter.get(
+  '/prospects/instruments',
+  authenticate,
+  validateRequest({ query: instrumentSearchQuerySchema }),
+  p.searchInstruments,
+);
+pipelineRouter.get(
+  '/prospects',
+  authenticate,
+  validateRequest({ query: trackQuerySchema }),
+  p.listProspects,
+);
+pipelineRouter.post(
+  '/prospects',
+  ...canAnalyze,
+  validateRequest({ body: createProspectBodySchema }),
+  p.createProspect,
+);
+pipelineRouter.post(
+  '/prospects/checks/:id',
+  ...canAnalyze,
+  validateRequest({ params: idParamsSchema, body: updateCheckBodySchema }),
+  p.updateCheck,
+);
+pipelineRouter.get('/prospects/:id', authenticate, id, p.getProspect);
+pipelineRouter.patch(
+  '/prospects/:id',
+  ...canAnalyze,
+  validateRequest({ params: idParamsSchema, body: updateProspectBodySchema }),
+  p.updateProspect,
+);
+pipelineRouter.post(
+  '/prospects/:id/stage',
+  ...canAnalyze,
+  validateRequest({ params: idParamsSchema, body: moveProspectBodySchema }),
+  p.moveProspect,
+);
+pipelineRouter.post(
+  '/prospects/:id/documents',
+  ...canAnalyze,
+  upload,
+  validateRequest({ params: idParamsSchema, body: documentBodySchema }),
+  p.addProspectDocument,
+);
 pipelineRouter.get(
   '/people',
   authenticate,

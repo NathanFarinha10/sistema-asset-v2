@@ -12,6 +12,7 @@ import {
   operationDetailSchema,
   operationListSchema,
   previewSchema,
+  prospectOperationDraftSchema,
   votersSchema,
   type MinutePatch,
   type NewOperationForm,
@@ -68,6 +69,15 @@ export async function recordStage(id: string, action: StageAction, payload: unkn
 }
 
 /** Busca no cadastro de instrumentos, já no formato do seletor. */
+/** A Nova operação preenchida com um ativo recomendado em Oportunidades › Novos Ativos. */
+export async function getProspectOperationDraft(prospectId: string) {
+  const body = await apiFetch<unknown>(
+    `/investment/trading/draft-from-prospect?ativo=${encodeURIComponent(prospectId)}`,
+    { fallbackError: 'Não foi possível ler o ativo recomendado.' }
+  );
+  return prospectOperationDraftSchema.parse(body);
+}
+
 export async function searchAssets(term: string): Promise<(PickerOption & { category: string })[]> {
   const query = new URLSearchParams({ busca: term, por_pagina: '20' });
   const body = await apiFetch<unknown>(`/registration/instruments?${query.toString()}`, {

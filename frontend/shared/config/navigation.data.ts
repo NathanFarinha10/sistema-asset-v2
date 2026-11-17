@@ -259,12 +259,13 @@ export const NAVIGATION_DATA: NavigationData = {
               actions: ['Nova oportunidade de fundo', 'Levar à estruturação'],
             },
             {
-              id: 'prospeccao',
-              label: 'Prospecção de Ativos',
-              route: '/oportunidades/prospeccao',
-              question: 'O que estamos olhando para comprar?',
-              content: 'Pipeline de ativos antes da esteira',
-              actions: ['Novo ativo em prospecção', 'Levar à esteira'],
+              id: 'novos-ativos',
+              label: 'Novos Ativos',
+              route: '/oportunidades/novos-ativos',
+              question: 'O que estamos analisando para comprar?',
+              content:
+                'Esteiras de análise por tipo de ativo (crédito estruturado, cotas de fundos), com checklist e critérios, até a recomendação; depois, Cadastro e esteira de Trading',
+              actions: ['Novo ativo em análise', 'Levar à esteira'],
             },
             {
               id: 'investidores',

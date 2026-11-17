@@ -94,8 +94,14 @@ export const createInstrumentBodySchema = z.object({
     .transform((v) => (v ? v : null)),
   vigente_desde: requiredDay.nullish().transform((v) => v ?? null),
   identificadores: z.array(identifierSchema).max(20).default([]),
+  /** O ativo em análise de Oportunidades › Novos Ativos de onde o instrumento veio. */
+  ativo_id: z.uuid('Informe um id de ativo válido').optional(),
 });
 export type CreateInstrumentBody = z.output<typeof createInstrumentBodySchema>;
+
+export const prospectDraftQuerySchema = z.object({
+  ativo: z.uuid('Informe um id de ativo válido'),
+});
 
 /** Merge parcial: ausente não muda; `null` limpa (emissor e observações). */
 export const updateInstrumentBodySchema = z.object({

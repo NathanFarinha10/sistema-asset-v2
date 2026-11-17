@@ -232,8 +232,34 @@ export const newOperationFormSchema = z.object({
   taxa: z.number().min(0, 'A taxa não pode ser negativa').nullable(),
   vencimento: z.string().nullable(),
   tese: z.string().trim().min(1, 'Escreva a tese').max(4000),
+  /** O ativo recomendado em Oportunidades › Novos Ativos de onde a operação veio. */
+  ativo_em_analise_id: z.string().optional(),
 });
 export type NewOperationForm = z.infer<typeof newOperationFormSchema>;
+
+/** A Nova operação preenchida com um ativo recomendado em Novos Ativos. */
+export const prospectOperationDraftSchema = z.object({
+  ativo_em_analise_id: z.string(),
+  instrumento: z.object({ id: z.string(), nome: z.string() }).nullable(),
+  ativo: z.string(),
+  categoria: z.string(),
+  segmento: z.enum([
+    'credito_privado',
+    'titulos_publicos',
+    'fundos',
+    'renda_variavel',
+    'imoveis',
+    'caixa',
+  ]),
+  credito_privado: z.boolean(),
+  emissor: z.string().nullable(),
+  indexador: z.string().nullable(),
+  valor: z.number().nullable(),
+  taxa: z.number().nullable(),
+  vencimento: z.string().nullable(),
+  tese: z.string(),
+});
+export type ProspectOperationDraft = z.infer<typeof prospectOperationDraftSchema>;
 
 /* ------------------------------------ comitê ------------------------------------ */
 

@@ -125,12 +125,16 @@ export async function addViability(id: string, input: ViabilityInput) {
 
 /** De quem é o documento ou o participante: da oportunidade ou do fundo em estruturação. */
 export interface Owner {
-  kind: 'oportunidade' | 'estruturacao';
+  kind: 'oportunidade' | 'estruturacao' | 'ativo';
   id: string;
 }
 
 const ownerPath = (owner: Owner) =>
-  owner.kind === 'oportunidade' ? `/opportunities/${owner.id}` : `/structuring/${owner.id}`;
+  owner.kind === 'oportunidade'
+    ? `/opportunities/${owner.id}`
+    : owner.kind === 'ativo'
+      ? `/prospects/${owner.id}`
+      : `/structuring/${owner.id}`;
 
 export async function addDocument(
   owner: Owner,

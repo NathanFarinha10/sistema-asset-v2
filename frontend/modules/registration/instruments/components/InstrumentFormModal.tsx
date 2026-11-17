@@ -13,7 +13,7 @@ import {
   type InstrumentDetail,
   type InstrumentForm,
 } from '../schemas/instrument.schemas';
-import type { LineDraft } from '../schemas/lineDraft.schemas';
+import type { LineDraft, ProspectDraft } from '../schemas/lineDraft.schemas';
 import {
   createInstrument,
   updateInstrument,
@@ -34,6 +34,8 @@ export interface InstrumentFormModalProps {
    * sem cadastro"): o formulário vem preenchido com o que o arquivo trouxe.
    */
   draft?: LineDraft;
+  /** Novo instrumento a partir de um ativo em análise de Novos Ativos: volta ligado a ele. */
+  prospectDraft?: ProspectDraft;
   onClose: () => void;
   onSaved: (id: string) => void;
 }
@@ -97,20 +99,25 @@ function DraftOrigin({ draft }: { draft: LineDraft }) {
 export function InstrumentFormModal({
   instrument,
   draft,
+  prospectDraft,
   onClose,
   onSaved,
 }: InstrumentFormModalProps) {
   const editing = Boolean(instrument);
   const [form, setForm] = useState<InstrumentForm>({
-    nome: instrument?.nome ?? draft?.rascunho.nome ?? '',
-    categoria: instrument?.categoria ?? draft?.rascunho.categoria ?? '',
-    mesa: instrument?.mesa ?? '',
-    emissor_cnpj: instrument?.emissor_cnpj ?? draft?.rascunho.emissor_cnpj ?? '',
+    nome: instrument?.nome ?? draft?.rascunho.nome ?? prospectDraft?.nome ?? '',
+    categoria: instrument?.categoria ?? draft?.rascunho.categoria ?? prospectDraft?.categoria ?? '',
+    mesa: instrument?.mesa ?? prospectDraft?.mesa ?? '',
+    emissor_cnpj:
+      instrument?.emissor_cnpj ?? draft?.rascunho.emissor_cnpj ?? prospectDraft?.emissor_cnpj ?? '',
     observacoes: instrument?.observacoes ?? '',
     vigente_desde: '',
   });
   // Os identificadores que a linha carrega, pelas regras da ingestão: com eles, a releitura casa.
-  const [fromFile, setFromFile] = useState(draft?.rascunho.identificadores ?? []);
+  // Do ativo em análise vem o código CETIP ou ISIN digitado na análise.
+  const [fromFile, setFromFile] = useState<
+    { tipo: string; valor: string; fonte?: string | null }[]
+  >(draft?.rascunho.identificadores ?? prospectDraft?.identificadores ?? []);
   const [identifier, setIdentifier] = useState({ tipo: '', valor: '' });
   const [state, setState] = useState<{ busy: boolean; error: string | null }>({
     busy: false,
@@ -167,6 +174,7 @@ export function InstrumentFormModal({
               ? [{ tipo: identifier.tipo, valor: identifier.valor.trim() }]
               : []),
           ],
+          ...(prospectDraft ? { ativo_id: prospectDraft.ativo_id } : {}),
         });
         onSaved(id);
       }
@@ -201,6 +209,12 @@ export function InstrumentFormModal({
     >
       <div className="flex flex-col gap-4">
         {draft ? <DraftOrigin draft={draft} /> : null}
+        {prospectDraft ? (
+          <p className="rounded-md bg-canvas-soft p-3 text-body-md text-ink">
+            Ativo recomendado em Oportunidades › Novos Ativos. Confira o que veio da análise e
+            complete; criado, o instrumento volta ligado ao ativo, que segue para a esteira.
+          </p>
+        ) : null}
         <Field label="Nome">
           <TextInput value={form.nome} onChange={(event) => set({ nome: event.target.value })} />
         </Field>

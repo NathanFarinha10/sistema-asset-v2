@@ -120,6 +120,13 @@ export const CAPABILITIES = {
     'Analista de investimentos',
     'Comercial e RI',
   ],
+  /** Analisar ativos novos em Oportunidades › Novos Ativos (os mesmos que solicitam operação). */
+  analisar_novos_ativos: [
+    'Administrador',
+    'Gestor de portfólio',
+    'Analista de investimentos',
+    'Diretor de gestão',
+  ],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof CAPABILITIES;

@@ -497,6 +497,37 @@ O que veio do pacote e o que mudou:
   duas áreas ficam com Funil de fundos e Estruturação. A API e as tabelas de fundos operados e
   de metas de captação continuam, sem tela, com o histórico que já têm; nada foi apagado.
 
+### Novos Ativos: esteiras de análise por tipo de ativo (17/11/2026, decisões do usuário)
+
+O sistema anterior não tinha nada antes da esteira (seção "Prospecção de Ativos" acima): o
+ativo nascia na solicitação. O desenho é novo, sem pacote a migrar.
+
+- **A página Prospecção de Ativos virou Novos Ativos** (`/oportunidades/novos-ativos`).
+- **Uma esteira por tipo de ativo**, escolhidas pelo usuário: **Crédito estruturado** (CRI, CRA,
+  debênture, CCB, CCI, nota comercial) e **Cotas de fundos** (FIDC, FII, outros). Imóveis e
+  participações ficam para depois. As etapas e o checklist de cada uma estão em
+  `opportunity/pipelines/utils/prospectRules.ts` e criam-se com o ativo
+  (`asset_prospect_checks`).
+- **Critérios que bloqueiam:** entrar numa etapa pede o checklist das anteriores resolvido
+  (feito ou "não se aplica", com o porquê). Recomendar pede os dados que a esteira de Trading usa
+  (crédito: emissor, valor, indexador, taxa, vencimento; fundos: gestor, valor, CNPJ do fundo), o
+  parecer de análise anexado (`parecer_analise`) e a recomendação escrita. Descartar pede o
+  motivo.
+- **Termina na recomendação da mesa.** O comitê formal é o da esteira de Trading, para não haver
+  dois. A recomendação vira a tese da operação.
+- **Do recomendado ao Cadastro e à esteira:** o Novo instrumento abre preenchido
+  (`/registration/instruments/draft-from-prospect`: nome, categoria, mesa, CNPJ do emissor e o
+  código CETIP ou ISIN, sem o de preenchimento) ou o ativo se liga a um instrumento que já
+  existe; depois a Nova operação abre preenchida (`/investment/trading/draft-from-prospect`).
+  Os dois voltam ligados ao ativo pelos eventos `cadastro.instrumento_criado_do_ativo` e
+  `esteira.operacao_aberta_do_ativo`.
+- **Quem escreve:** a capacidade nova `analisar_novos_ativos`, com os mesmos papéis que solicitam
+  operação na esteira (Administrador, Diretor de gestão, Gestor de portfólio, Analista de
+  investimentos).
+- **Documentos** usam a mesma tabela dos funis (`pipeline_documents`, com `asset_prospect_id`);
+  vieram tipos novos: parecer de análise, relatório de due diligence, demonstrações financeiras e
+  lâmina.
+
 ### Viabilidade como etapa e o que o funil de fundos ganhou (17/11/2026, decisões do usuário)
 
 - **Novos Produtos saiu da barra.** Cada fundo tem estrutura e tese próprias, e ficou difícil

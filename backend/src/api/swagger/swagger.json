@@ -1976,7 +1976,7 @@
       },
       "post": {
         "summary": "Cria um instrumento",
-        "description": "O molde sai da categoria e a mesa parte dela. Os identificadores passam pelas regras da identidade (preenchimento não identifica; o código SELIC do tipo não é código do título; o caixa não casa por ISIN nem por código) e não podem ter dono. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `nome`, `categoria`.\n\n**Campos opcionais:** `mesa`, `emissor_cnpj`, `observacoes`, `vigente_desde` (padrão: agora), `identificadores`.",
+        "description": "O molde sai da categoria e a mesa parte dela. Os identificadores passam pelas regras da identidade (preenchimento não identifica; o código SELIC do tipo não é código do título; o caixa não casa por ISIN nem por código) e não podem ter dono. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `nome`, `categoria`.\n\n**Campos opcionais:** `mesa`, `emissor_cnpj`, `observacoes`, `vigente_desde` (padrão: agora), `identificadores`, `ativo_id` (o ativo em análise de Novos Ativos de onde o instrumento veio; ele passa a apontar para o instrumento).",
         "tags": ["Cadastro › Instrumentos"],
         "security": [
           {
@@ -2776,6 +2776,488 @@
           },
           "404": {
             "description": "ESTRUTURACAO_NAO_ENCONTRADA"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/prospects/tracks": {
+      "get": {
+        "summary": "As esteiras de Novos Ativos",
+        "description": "Uma por tipo de ativo (crédito estruturado e cotas de fundos), com as categorias, as etapas em ordem (e quantos itens de checklist cada uma tem) e as etapas finais (recomendado, descartado).",
+        "tags": ["Oportunidades › Novos Ativos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`esteiras`"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/prospects/instruments": {
+      "get": {
+        "summary": "Busca instrumentos do Cadastro para ligar ao ativo",
+        "tags": ["Oportunidades › Novos Ativos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "busca",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Nome, CETIP, ISIN ou ticker."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`instrumentos` (id, nome, categoria)"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/prospects": {
+      "get": {
+        "summary": "A esteira: resumo por etapa e os ativos em análise",
+        "tags": ["Oportunidades › Novos Ativos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "esteira",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": ["credito", "fundos"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`resumo` (por etapa, em análise, valor em análise) e `ativos` (com o progresso do checklist)"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      },
+      "post": {
+        "summary": "Cria um ativo em análise (na originação, com o checklist da esteira)",
+        "description": "**Campos obrigatórios:** `esteira` (`credito` ou `fundos`), `titulo`, `categoria`.\n\n**Campos opcionais:** `contraparte`, `contraparte_cnpj`, `codigo`, `indexador`, `taxa`, `vencimento`, `valor`, `responsavel_id` (ausente: quem cria), `observacoes`.",
+        "tags": ["Oportunidades › Novos Ativos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["esteira", "titulo", "categoria"],
+                "properties": {
+                  "esteira": {
+                    "type": "string",
+                    "enum": ["credito", "fundos"]
+                  },
+                  "titulo": {
+                    "type": "string"
+                  },
+                  "categoria": {
+                    "type": "string",
+                    "description": "Uma categoria da esteira (crédito: cri, cra, debenture, ccb, cci, nota_comercial, credito_outro; fundos: cota_fidc, cota_fii, cota_fundo)."
+                  },
+                  "contraparte": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Emissor ou devedor (crédito) ou gestor (fundos)."
+                  },
+                  "contraparte_cnpj": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "codigo": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Código do papel (CETIP ou ISIN) ou CNPJ do fundo."
+                  },
+                  "indexador": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "taxa": {
+                    "type": "number",
+                    "nullable": true,
+                    "description": "% a.a."
+                  },
+                  "vencimento": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "valor": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "responsavel_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "observacoes": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Criado"
+          },
+          "400": {
+            "description": "CATEGORIA_INVALIDA"
+          },
+          "403": {
+            "description": "Papel sem a capacidade analisar_novos_ativos (SEM_PERMISSAO)"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/prospects/checks/{id}": {
+      "post": {
+        "summary": "Marca um item do checklist",
+        "description": "\"Não se aplica\" pede o porquê. O ativo encerrado (recomendado ou descartado) não muda o checklist.\n\n**Campos obrigatórios:** `situacao` (`pendente`, `feito` ou `nao_se_aplica`).\n\n**Campos opcionais:** `nota` (obrigatória em `nao_se_aplica`).",
+        "tags": ["Oportunidades › Novos Ativos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["situacao"],
+                "properties": {
+                  "situacao": {
+                    "type": "string",
+                    "enum": ["pendente", "feito", "nao_se_aplica"]
+                  },
+                  "nota": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Salvo"
+          },
+          "400": {
+            "description": "MOTIVO_OBRIGATORIO"
+          },
+          "403": {
+            "description": "Papel sem a capacidade analisar_novos_ativos (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "ITEM_NAO_ENCONTRADO"
+          },
+          "409": {
+            "description": "ATIVO_ENCERRADO"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/prospects/{id}": {
+      "get": {
+        "summary": "O ativo em análise",
+        "description": "Os dados, o checklist por etapa, os critérios de cada etapa, os documentos, o instrumento do Cadastro e a operação da esteira ligados, e o histórico.",
+        "tags": ["Oportunidades › Novos Ativos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`ativo`"
+          },
+          "404": {
+            "description": "ATIVO_NAO_ENCONTRADO"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Edita os dados do ativo (merge parcial)",
+        "description": "Ausente não muda; `null` limpa.\n\n**Campos obrigatórios:** ao menos um campo.\n\n**Campos opcionais:** `titulo`, `categoria`, `contraparte`, `contraparte_cnpj`, `codigo`, `indexador`, `taxa`, `vencimento`, `valor`, `responsavel_id` (ausente: quem cria), `observacoes`, `instrumento_id` (ligar a um instrumento do Cadastro).",
+        "tags": ["Oportunidades › Novos Ativos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "titulo": {
+                    "type": "string"
+                  },
+                  "categoria": {
+                    "type": "string",
+                    "description": "Uma categoria da esteira (crédito: cri, cra, debenture, ccb, cci, nota_comercial, credito_outro; fundos: cota_fidc, cota_fii, cota_fundo)."
+                  },
+                  "contraparte": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Emissor ou devedor (crédito) ou gestor (fundos)."
+                  },
+                  "contraparte_cnpj": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "codigo": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Código do papel (CETIP ou ISIN) ou CNPJ do fundo."
+                  },
+                  "indexador": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "taxa": {
+                    "type": "number",
+                    "nullable": true,
+                    "description": "% a.a."
+                  },
+                  "vencimento": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "valor": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "responsavel_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "observacoes": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "instrumento_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Salvo"
+          },
+          "400": {
+            "description": "CATEGORIA_INVALIDA ou INSTRUMENTO_NAO_ENCONTRADO"
+          },
+          "403": {
+            "description": "Papel sem a capacidade analisar_novos_ativos (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "ATIVO_NAO_ENCONTRADO"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/prospects/{id}/stage": {
+      "post": {
+        "summary": "Muda a etapa do ativo",
+        "description": "Os critérios bloqueiam (`CRITERIO_PENDENTE`, com a mensagem do que falta): entrar numa etapa pede o checklist das anteriores resolvido; recomendar pede também os dados da esteira de Trading (crédito: emissor, valor, indexador, taxa, vencimento; fundos: gestor, valor, CNPJ do fundo), o parecer de análise anexado e a recomendação. Descartar pede o motivo. Voltar a uma etapa aberta reabre.\n\n**Campos obrigatórios:** `etapa`.\n\n**Campos opcionais:** `motivo` (no descarte), `recomendacao` (ao recomendar; vira a tese da operação), `nota`.",
+        "tags": ["Oportunidades › Novos Ativos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["etapa"],
+                "properties": {
+                  "etapa": {
+                    "type": "string"
+                  },
+                  "motivo": {
+                    "type": "string"
+                  },
+                  "recomendacao": {
+                    "type": "string"
+                  },
+                  "nota": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Movido"
+          },
+          "400": {
+            "description": "ETAPA_INVALIDA, MOTIVO_OBRIGATORIO ou CRITERIO_PENDENTE"
+          },
+          "403": {
+            "description": "Papel sem a capacidade analisar_novos_ativos (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "ATIVO_NAO_ENCONTRADO"
+          },
+          "409": {
+            "description": "MESMA_ETAPA"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/prospects/{id}/documents": {
+      "post": {
+        "summary": "Anexa um documento ao ativo em análise",
+        "description": "Envio em `multipart/form-data`, como nos funis (o parecer de análise é `parecer_analise`).\n\n**Campos obrigatórios:** `tipo`, `titulo`, `arquivo`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Oportunidades › Novos Ativos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["tipo", "titulo", "arquivo"],
+                "properties": {
+                  "tipo": {
+                    "type": "string"
+                  },
+                  "titulo": {
+                    "type": "string"
+                  },
+                  "arquivo": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Anexado"
+          },
+          "400": {
+            "description": "DOCUMENTO_VAZIO ou FORMATO_NAO_ACEITO"
+          },
+          "403": {
+            "description": "Papel sem a capacidade analisar_novos_ativos (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "ATIVO_NAO_ENCONTRADO"
           }
         }
       }
@@ -4936,6 +5418,80 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/registration/instruments/draft-from-prospect": {
+      "get": {
+        "summary": "Rascunho do Novo instrumento a partir de um ativo de Novos Ativos",
+        "description": "Lê o ativo em análise e devolve o nome, a categoria, a mesa, o CNPJ do emissor (só no crédito) e o código CETIP ou ISIN como identificador (o ISIN de preenchimento não vai). Criado com `ativo_id`, o instrumento volta ligado ao ativo.",
+        "tags": ["Cadastro › Instrumentos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ativo",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rascunho"
+          },
+          "403": {
+            "description": "Papel sem a capacidade editar_cadastro (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "ATIVO_NAO_ENCONTRADO"
+          },
+          "409": {
+            "description": "ATIVO_COM_INSTRUMENTO"
+          }
+        }
+      }
+    },
+    "/investment/trading/draft-from-prospect": {
+      "get": {
+        "summary": "Nova operação a partir de um ativo recomendado em Novos Ativos",
+        "description": "O ativo, o instrumento, o segmento, o crédito privado (crédito e cota de FIDC), o emissor, o indexador, o valor, a taxa, o vencimento e a recomendação como tese. Aberta com `ativo_em_analise_id`, a operação volta ligada ao ativo.",
+        "tags": ["Operação › Trading"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ativo",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rascunho"
+          },
+          "403": {
+            "description": "Papel sem a capacidade esteira_solicitar (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "ATIVO_NAO_ENCONTRADO"
+          },
+          "409": {
+            "description": "ATIVO_NAO_RECOMENDADO ou ATIVO_JA_NA_ESTEIRA"
           }
         }
       }
@@ -11296,7 +11852,7 @@
       },
       "post": {
         "summary": "Abre uma operação",
-        "description": "Grava a solicitação, congela a data-base, o PL e a alçada aplicada, e abre a atividade da próxima etapa (análise ou pré-trade).\n\n**Campos obrigatórios:** `classe_id`, `lado`, `segmento`, `credito_privado`, `ativo`, `valor`, `tese`.\n\n**Campos opcionais:** `instrumento_id`, `emissor`, `indexador`, `quantidade`, `preco`, `taxa`, `vencimento`.",
+        "description": "Grava a solicitação, congela a data-base, o PL e a alçada aplicada, e abre a atividade da próxima etapa (análise ou pré-trade).\n\n**Campos obrigatórios:** `classe_id`, `lado`, `segmento`, `credito_privado`, `ativo`, `valor`, `tese`.\n\n**Campos opcionais:** `instrumento_id`, `emissor`, `indexador`, `quantidade`, `preco`, `taxa`, `vencimento`, `ativo_em_analise_id` (o ativo recomendado em Novos Ativos de onde a operação veio; ele passa a apontar para a operação).",
         "tags": ["Operação › Trading › Esteira"],
         "security": [
           {
