@@ -17,6 +17,11 @@ export interface SourceLine {
   description: string;
   isin: string | null;
   code: string | null;
+  /**
+   * Cota de fundo: o CNPJ do fundo investido, que o XML traz mesmo quando o ISIN é de
+   * preenchimento.
+   */
+  issuerCnpj?: string | null;
 }
 
 export interface DerivedIdentifier {

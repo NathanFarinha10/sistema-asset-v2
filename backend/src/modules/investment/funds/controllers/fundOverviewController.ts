@@ -450,6 +450,8 @@ export const getComparison: RequestHandler<{ id: string; carteiraId: string }> =
                   }
                 : null,
               variacao_valor: row.valueDelta,
+              variacao_quantidade: row.quantityDelta,
+              valor_da_variacao_quantidade: row.quantityDeltaValue,
             })),
           }
         : null,

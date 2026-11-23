@@ -6,6 +6,8 @@ export interface CorrespondenceIndex {
   owners: ReadonlyMap<string, string>;
   /** Instrumento → seus ISINs reais. */
   isinsOf: ReadonlyMap<string, ReadonlySet<string>>;
+  /** CNPJ do fundo investido → as cotas dele no cadastro (um instrumento por classe). */
+  quotasByCnpj?: ReadonlyMap<string, readonly string[]>;
 }
 
 export type MatchResult =
@@ -61,6 +63,17 @@ export function matchLine(
       if (otherLot) continue;
     }
     claims.add(owner);
+  }
+
+  // Cota com ISIN de preenchimento (BR0000000000) e sem ticker: o XML ainda traz o CNPJ do
+  // fundo investido. Com uma cota só no cadastro, ela é a do papel; com várias (classes), a
+  // linha continua sem par, porque escolher entre elas seria adivinhar.
+  if (claims.size === 0 && identifiers.length === 0 && line.assetClass === 'cotas') {
+    const cnpj = (line.issuerCnpj ?? '').replace(/\D/g, '');
+    const quotas = cnpj.length === 14 ? (index.quotasByCnpj?.get(cnpj) ?? []) : [];
+    if (quotas.length === 1) {
+      return { status: 'matched', instrumentId: quotas[0], additions: [], discardedIsin };
+    }
   }
 
   if (claims.size === 0) return { status: 'unmatched', identifiers, discardedIsin };

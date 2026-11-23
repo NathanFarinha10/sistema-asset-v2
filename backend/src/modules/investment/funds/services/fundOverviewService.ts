@@ -1,5 +1,6 @@
 import type { AsOf } from '@shared/database/bitemporal';
 import { monthFees, type DayCountBase } from '@shared/domain/feeEngine';
+import { matchLine } from '@shared/domain/identity';
 import { adjustQuota, periodReturn } from '@shared/domain/quotaEvents';
 import { AppError } from '@shared/errors';
 
@@ -17,6 +18,43 @@ import { evolutionPoints, payoutSummary } from '../utils/fundEvolution';
 import { daysBehind, fundTotal, type ClassPosition } from '../utils/fundSummary';
 import { comparePortfolios } from '../utils/portfolioComparison';
 
+/**
+ * Reconhece, pelo cadastro de hoje, a cota de fundo que o XML mandou com ISIN de preenchimento
+ * (`BR0000000000`): o CNPJ do fundo investido identifica o papel quando o cadastro tem uma cota só
+ * dele. Nada é gravado; só a leitura passa a saber de quem é a linha (a mesma regra da ingestão,
+ * em `shared/domain/identity`). Com várias classes no mesmo CNPJ, a linha segue sem instrumento.
+ */
+async function withQuotaInstruments<
+  L extends {
+    instrumentId: string | null;
+    block: string;
+    isin: string | null;
+    code: string | null;
+    description: string;
+    issuerCnpj: string | null;
+  },
+>(lines: L[]): Promise<L[]> {
+  const open = lines.filter((l) => l.instrumentId === null && l.block === 'cotas' && l.issuerCnpj);
+  if (open.length === 0) return lines;
+  const quotasByCnpj = await repository.quotasByCnpj(open.map((l) => l.issuerCnpj as string));
+  const index = { owners: new Map(), isinsOf: new Map(), quotasByCnpj };
+  return lines.map((line) => {
+    if (!open.includes(line)) return line;
+    const match = matchLine(
+      {
+        source: 'xml_anbima',
+        assetClass: 'cotas',
+        description: line.description,
+        isin: line.isin,
+        code: line.code,
+        issuerCnpj: line.issuerCnpj,
+      },
+      index,
+      new Set(),
+    );
+    return match.status === 'matched' ? { ...line, instrumentId: match.instrumentId } : line;
+  });
+}
 /** A fonte cuja carteira é a do administrador (oficial). */
 const OFFICIAL_SOURCES = ['xml_anbima'];
 
@@ -202,7 +240,7 @@ export const fundOverviewService = {
     return {
       header,
       previous,
-      lines: current.lines,
+      lines: await withQuotaInstruments(current.lines),
       identity: plIdentity(header),
       provisions,
       provisionGroups: groupProvisions(provisions),
@@ -228,7 +266,12 @@ export const fundOverviewService = {
       repository.positionContent(header.id),
       repository.positionContent(previous.id),
     ]);
+    const [currentLines, previousLines] = await Promise.all([
+      withQuotaInstruments(current.lines),
+      withQuotaInstruments(before.lines),
+    ]);
     const toLine = (l: (typeof current.lines)[number]) => ({
+      order: l.order,
       instrumentId: l.instrumentId,
       description: l.description,
       block: l.block,
@@ -239,7 +282,7 @@ export const fundOverviewService = {
     return {
       header,
       previous,
-      comparison: comparePortfolios(current.lines.map(toLine), before.lines.map(toLine)),
+      comparison: comparePortfolios(currentLines.map(toLine), previousLines.map(toLine)),
     };
   },
 

@@ -21,7 +21,7 @@ const isDataSource = (source: string): source is DataSource =>
  * regras de identidade são as mesmas, em `shared/domain/identity`.
  */
 export async function loadRegistrySnapshot(asOf: AsOf): Promise<RegistrySnapshot> {
-  const [funds, identifiers] = await Promise.all([
+  const [funds, identifiers, quotaInstruments] = await Promise.all([
     prisma.fund.findMany({
       select: {
         id: true,
@@ -43,7 +43,28 @@ export async function loadRegistrySnapshot(asOf: AsOf): Promise<RegistrySnapshot
       where: asOfWhere(asOf),
       select: { instrumentId: true, kind: true, value: true, source: true },
     }),
+    // As cotas de fundo do cadastro, pelo CNPJ do fundo investido (o que vale hoje).
+    prisma.instrumentVersion.findMany({
+      where: {
+        knownTo: null,
+        validTo: null,
+        category: { in: ['cota_fidc', 'cota_fii', 'cota_fundo'] },
+        issuerCnpj: { not: null },
+        // Instrumento sem nenhum identificador (resto da carga do sistema anterior, ex.: "Cota sem
+        // classe identificada") não é alcançável por fonte nenhuma e não é candidato.
+        instrument: { identifiers: { some: { knownTo: null } } },
+      },
+      select: { instrumentId: true, issuerCnpj: true },
+    }),
   ]);
+
+  const quotasByCnpj = new Map<string, string[]>();
+  for (const quota of quotaInstruments) {
+    if (!quota.issuerCnpj) continue;
+    const list = quotasByCnpj.get(quota.issuerCnpj) ?? [];
+    if (!list.includes(quota.instrumentId)) list.push(quota.instrumentId);
+    quotasByCnpj.set(quota.issuerCnpj, list);
+  }
 
   const fundsByCnpj = new Map(
     funds.map((fund) => [
@@ -84,5 +105,5 @@ export async function loadRegistrySnapshot(asOf: AsOf): Promise<RegistrySnapshot
     [...fundsByCnpj.values()].flatMap((fund) => fund.classes.flatMap((c) => c.isins)),
   );
 
-  return { fundsByCnpj, correspondence: { owners, isinsOf }, houseClassIsins };
+  return { fundsByCnpj, correspondence: { owners, isinsOf, quotasByCnpj }, houseClassIsins };
 }

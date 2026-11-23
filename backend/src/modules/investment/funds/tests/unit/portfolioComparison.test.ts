@@ -125,3 +125,96 @@ describe('comparação com a carteira anterior', () => {
     expect(c.rows[0]).toMatchObject({ description: 'Caixa', category: 'entrou' });
   });
 });
+
+describe('linhas sem nome (ISIN de preenchimento)', () => {
+  it('três cotas sem identificação não se juntam numa linha só', () => {
+    const c = comparePortfolios(
+      [
+        line({
+          description: 'BR0000000000',
+          block: 'cotas',
+          order: 11,
+          quantity: 180910,
+          marketValue: 1_170_262,
+        }),
+        line({
+          description: 'BR0000000000',
+          block: 'cotas',
+          order: 13,
+          quantity: 60370,
+          marketValue: 7_581_724,
+        }),
+        line({
+          description: 'BR0000000000',
+          block: 'cotas',
+          order: 15,
+          quantity: 69802,
+          marketValue: 7_326_660,
+        }),
+      ],
+      [],
+    );
+    expect(c.rows).toHaveLength(3);
+    expect(c.counts.entrou).toBe(3);
+  });
+
+  it('a cota reconhecida pelo CNPJ se pareia com a do dia anterior e mostra a venda de 1.002 (RECD11)', () => {
+    const c = comparePortfolios(
+      [
+        line({
+          description: 'BR0000000000',
+          block: 'cotas',
+          instrumentId: 'recd',
+          quantity: 180910,
+          unitPrice: 6.46875686,
+          marketValue: 1_170_262.8,
+        }),
+      ],
+      [
+        line({
+          description: 'RECD11',
+          block: 'cotas',
+          instrumentId: 'recd',
+          quantity: 181912.0000097,
+          unitPrice: 5.45,
+          marketValue: 991_420.4,
+        }),
+      ],
+    );
+    expect(c.rows).toHaveLength(1);
+    expect(c.rows[0].description).toBe('RECD11');
+    expect(c.rows[0].category).toBe('alterado');
+    expect(c.rows[0].changes).toContain('quantidade');
+    expect(c.rows[0].current!.quantity! - c.rows[0].previous!.quantity!).toBeCloseTo(
+      -1002.0000097,
+      6,
+    );
+  });
+});
+
+describe('variação de quantidade', () => {
+  it('mostra quanto a quantidade mudou e o que isso vale ao PU, sem chamar de venda', () => {
+    const c = comparePortfolios(
+      [line({ description: 'VVRI11', quantity: 578313, unitPrice: 7.9, marketValue: 4_568_672.7 })],
+      [
+        line({
+          description: 'VVRI11',
+          quantity: 578328,
+          unitPrice: 7.35,
+          marketValue: 4_250_710.8,
+        }),
+      ],
+    );
+    expect(c.rows[0].quantityDelta).toBe(-15);
+    expect(c.rows[0].quantityDeltaValue).toBeCloseTo(-118.5, 6);
+  });
+
+  it('sem quantidade dos dois lados, não há variação', () => {
+    const c = comparePortfolios(
+      [line({ description: 'Caixa', block: 'caixa', marketValue: 10 })],
+      [line({ description: 'Caixa', block: 'caixa', marketValue: 20 })],
+    );
+    expect(c.rows[0].quantityDelta).toBeNull();
+    expect(c.rows[0].quantityDeltaValue).toBeNull();
+  });
+});

@@ -398,6 +398,8 @@ export const comparisonResponseSchema = z.object({
           hoje: comparisonSideSchema.nullable(),
           anterior: comparisonSideSchema.nullable(),
           variacao_valor: z.number(),
+          variacao_quantidade: z.number().nullable(),
+          valor_da_variacao_quantidade: z.number().nullable(),
         })
       ),
     })

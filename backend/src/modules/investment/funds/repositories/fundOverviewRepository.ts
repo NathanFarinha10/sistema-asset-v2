@@ -476,3 +476,34 @@ export async function lastXmlPositionOfMonth(
   const content = await positionContent(row.id);
   return { id: row.id, date: iso(row.positionDate), provisions: content.provisions };
 }
+
+/**
+ * As cotas de fundo do cadastro (o que vale hoje) por CNPJ do fundo investido: um CNPJ pode ter
+ * várias (uma por classe). Serve para reconhecer a linha de cota que o XML manda com ISIN de
+ * preenchimento (`BR0000000000`) mas com o CNPJ do fundo investido.
+ */
+export async function quotasByCnpj(cnpjs: string[]): Promise<Map<string, string[]>> {
+  const wanted = [
+    ...new Set(cnpjs.map((c) => c.replace(/\D/g, '')).filter((c) => c.length === 14)),
+  ];
+  const map = new Map<string, string[]>();
+  if (wanted.length === 0) return map;
+  const rows = await prisma.instrumentVersion.findMany({
+    where: {
+      knownTo: null,
+      validTo: null,
+      category: { in: ['cota_fidc', 'cota_fii', 'cota_fundo'] },
+      issuerCnpj: { in: wanted },
+      // Só o instrumento que alguma fonte alcança: o resto da carga antiga, sem identificador, fica de fora.
+      instrument: { identifiers: { some: { knownTo: null } } },
+    },
+    select: { instrumentId: true, issuerCnpj: true },
+  });
+  for (const row of rows) {
+    if (!row.issuerCnpj) continue;
+    const list = map.get(row.issuerCnpj) ?? [];
+    if (!list.includes(row.instrumentId)) list.push(row.instrumentId);
+    map.set(row.issuerCnpj, list);
+  }
+  return map;
+}

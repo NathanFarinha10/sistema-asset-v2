@@ -170,6 +170,24 @@ export function ComparisonPanel({
               numeric: true,
               render: (row) => qty(row.anterior?.quantidade ?? null),
             },
+            {
+              key: 'dqtd',
+              header: 'Δ quantidade',
+              numeric: true,
+              render: (row) =>
+                row.variacao_quantidade === null || row.variacao_quantidade === 0 ? (
+                  '—'
+                ) : (
+                  <span className="flex flex-col items-end">
+                    <span>{qty(row.variacao_quantidade)}</span>
+                    {row.valor_da_variacao_quantidade === null ? null : (
+                      <span className="text-caption text-ink-mute">
+                        ≈ {formatCurrency(row.valor_da_variacao_quantidade)}
+                      </span>
+                    )}
+                  </span>
+                ),
+            },
             { key: 'pu', header: 'PU', numeric: true, render: (row) => pu(row.hoje?.pu ?? null) },
             {
               key: 'pu0',

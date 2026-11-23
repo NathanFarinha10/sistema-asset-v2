@@ -12,6 +12,8 @@ const row = (categoria: ComparisonRow['categoria'], chave: string): ComparisonRo
   hoje: null,
   anterior: null,
   variacao_valor: 0,
+  variacao_quantidade: null,
+  valor_da_variacao_quantidade: null,
 });
 
 describe('ferramentas da carteira do fundo', () => {

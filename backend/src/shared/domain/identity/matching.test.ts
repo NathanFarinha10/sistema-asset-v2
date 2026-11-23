@@ -168,3 +168,71 @@ describe('casamento com o cadastro (regras 4 a 8)', () => {
     );
   });
 });
+
+describe('cota com ISIN de preenchimento (DAMA, 03/11/2026)', () => {
+  const RECD = 'inst-recd11';
+  const MEZ = 'inst-mez';
+  const SRV = 'inst-srv';
+  const index = (quotasByCnpj: Record<string, string[]>): CorrespondenceIndex => ({
+    owners: new Map(),
+    isinsOf: new Map(),
+    quotasByCnpj: new Map(Object.entries(quotasByCnpj)),
+  });
+  const placeholder = (cnpj: string | null) =>
+    line({
+      assetClass: 'cotas',
+      description: 'BR0000000000',
+      isin: 'BR0000000000',
+      issuerCnpj: cnpj,
+    });
+
+  it('o CNPJ do fundo investido identifica a cota quando o cadastro tem uma só (RECD11)', () => {
+    const result = matchLine(
+      placeholder('53260548000137'),
+      index({ '53260548000137': [RECD] }),
+      HOUSE,
+    );
+    expect(result).toMatchObject({ status: 'matched', instrumentId: RECD, additions: [] });
+  });
+
+  it('com várias classes no mesmo CNPJ, a linha continua sem par (escolher seria adivinhar)', () => {
+    const result = matchLine(
+      placeholder('41778415000178'),
+      index({ '41778415000178': [MEZ, SRV] }),
+      HOUSE,
+    );
+    expect(result.status).toBe('unmatched');
+  });
+
+  it('o ISIN de preenchimento continua sem identificar: só o CNPJ resolve', () => {
+    expect(matchLine(placeholder(null), index({ '53260548000137': [RECD] }), HOUSE).status).toBe(
+      'unmatched',
+    );
+    expect(
+      matchLine(placeholder('11111111000111'), index({ '53260548000137': [RECD] }), HOUSE).status,
+    ).toBe('unmatched');
+  });
+
+  it('o CNPJ só vale para cota: um título privado sem identificador não casa por ele', () => {
+    const result = matchLine(
+      line({ assetClass: 'titprivado', description: 'CRI X', issuerCnpj: '53260548000137' }),
+      index({ '53260548000137': [RECD] }),
+      HOUSE,
+    );
+    expect(result.status).toBe('unmatched');
+  });
+
+  it('cota com ISIN real casa pelo ISIN, não pelo CNPJ', () => {
+    const idx: CorrespondenceIndex = {
+      owners: new Map([['isin|BRRECDCTF004', RECD]]),
+      isinsOf: new Map([[RECD, new Set(['BRRECDCTF004'])]]),
+      quotasByCnpj: new Map([['53260548000137', [SRV]]]),
+    };
+    const result = matchLine(
+      line({ assetClass: 'cotas', isin: 'BRRECDCTF004', issuerCnpj: '53260548000137' }),
+      idx,
+      HOUSE,
+    );
+    expect(result).toMatchObject({ status: 'matched', instrumentId: RECD });
+  });
+});

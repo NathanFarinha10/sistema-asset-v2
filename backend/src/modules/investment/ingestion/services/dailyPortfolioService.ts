@@ -214,6 +214,7 @@ function rematch(line: PreviousLine, registry: RegistrySnapshot): string | null 
       description: line.description,
       isin: line.isin,
       code: line.code,
+      issuerCnpj: line.issuerCnpj,
     },
     registry.correspondence,
     registry.houseClassIsins,

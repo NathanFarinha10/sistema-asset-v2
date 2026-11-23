@@ -163,6 +163,7 @@ export function buildPositionDraft(
         description: line.description,
         isin: line.isin,
         code: line.code,
+        issuerCnpj: line.issuerCnpj,
       };
       const match = matchLine(sourceLine, registry.correspondence, registry.houseClassIsins);
       if (match.status === 'matched') {

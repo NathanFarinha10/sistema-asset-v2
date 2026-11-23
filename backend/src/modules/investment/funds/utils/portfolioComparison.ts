@@ -17,6 +17,8 @@
 export const COMPARISON_VERSION = '1.0.0';
 
 export interface ComparableLine {
+  /** O lugar da linha na carteira (identifica a linha sem nome). */
+  order?: number;
   instrumentId: string | null;
   description: string;
   block: string;
@@ -46,6 +48,10 @@ export interface ComparisonRow {
   previous: Side | null;
   /** Valor de hoje − valor da anterior (o que falta conta zero). */
   valueDelta: number;
+  /** Quantidade de hoje − quantidade da anterior; nulo quando nenhuma das duas traz quantidade. */
+  quantityDelta: number | null;
+  /** A variação de quantidade × o PU (o de hoje; na falta, o da anterior): só uma ordem de grandeza. */
+  quantityDeltaValue: number | null;
 }
 
 export interface PortfolioComparison {
@@ -63,13 +69,20 @@ const ORDER: Record<ComparisonCategory, number> = { entrou: 0, saiu: 1, alterado
 const normalize = (text: string) =>
   text.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
 
-/** A chave da linha: o instrumento do cadastro; sem ele, o bloco e a descrição. */
-export function lineKey(line: Pick<ComparableLine, 'instrumentId' | 'description' | 'block'>) {
-  return line.instrumentId
-    ? `i:${line.instrumentId}`
-    : `d:${normalize(line.block)}|${normalize(line.description)}`;
+/**
+ * A chave da linha: o instrumento do cadastro; sem ele, o bloco e a descrição sem acento. A linha
+ * sem instrumento e com descrição de preenchimento (`BR0000000000`) não tem nome que a distinga
+ * das outras: ela vale por si (pelo lugar que ocupa na carteira) e nunca se junta a outra nem
+ * se pareia com a do outro dia, porque juntar três fundos num papel só seria inventar.
+ */
+export function lineKey(
+  line: Pick<ComparableLine, 'instrumentId' | 'description' | 'block'> & { order?: number },
+) {
+  if (line.instrumentId) return `i:${line.instrumentId}`;
+  const label = normalize(line.description);
+  if (!label || /^BR0+$/.test(label)) return `u:${normalize(line.block)}|${line.order ?? 0}`;
+  return `d:${normalize(line.block)}|${label}`;
 }
-
 /** Os lotes do mesmo papel viram uma linha: soma quantidade e valor, e o PU sai da razão. */
 function groupLines(
   lines: ComparableLine[],
@@ -105,6 +118,18 @@ function groupLines(
   return grouped;
 }
 
+/** A variação de quantidade e o que ela vale ao PU (sem quantidade dos dois lados, nada). */
+function quantityVariation(
+  a: Side | null,
+  b: Side | null,
+): Pick<ComparisonRow, 'quantityDelta' | 'quantityDeltaValue'> {
+  if ((a?.quantity ?? null) === null && (b?.quantity ?? null) === null) {
+    return { quantityDelta: null, quantityDeltaValue: null };
+  }
+  const delta = (a?.quantity ?? 0) - (b?.quantity ?? 0);
+  const price = a?.unitPrice ?? b?.unitPrice ?? null;
+  return { quantityDelta: delta, quantityDeltaValue: price === null ? null : delta * price };
+}
 /** Difere além da tolerância relativa (a tolerância é uma fração: 0,000001 = 0,0001%). */
 function differs(a: number | null, b: number | null, tolerance: number): boolean {
   if (a === null || b === null) return a !== b;
@@ -144,13 +169,18 @@ export function comparePortfolios(
       s ? { lots: s.lots, quantity: s.quantity, unitPrice: s.unitPrice, value: s.value } : null;
     return {
       key,
-      description: (a ?? b)?.description ?? '',
+      // A descrição de preenchimento (`BR0000000000`) não diz o que é o papel: vale a do outro dia.
+      description:
+        [a?.description, b?.description].find((d) => d && !/^BR0+$/i.test(d)) ??
+        (a ?? b)?.description ??
+        '',
       instrumentId: (a ?? b)?.id ?? null,
       category,
       changes,
       current: side(a),
       previous: side(b),
       valueDelta: (a?.value ?? 0) - (b?.value ?? 0),
+      ...quantityVariation(a, b),
     };
   });
 
