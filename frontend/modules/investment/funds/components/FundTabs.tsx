@@ -7,25 +7,19 @@ import { DataTable } from '@/shared/components/ui/DataTable';
 import { FactList, PanelSection } from '@/shared/components/ui/FactList';
 import { Pill } from '@/shared/components/ui/Pill';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
-import { StatusSeal } from '@/shared/components/ui/StatusSeal';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatCnpj, formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
 
 import type { FundDetail, PositionSummary } from '../schemas/funds.schemas';
 import { getFundRegistry } from '../services/funds.service';
-import { CLASS_KIND_LABELS, isLate, positionStatus, SOURCE_LABELS } from '../utils/fundView';
+import { CLASS_KIND_LABELS, SOURCE_LABELS } from '../utils/fundView';
 
 import { DayPortfolioPanel } from './DayPortfolioPanel';
-import { FundEvolutionCharts, FundSheet, FundStructureCard } from './FundPanoramaPanels';
+import { FundClassesCard, FundEvolutionCharts, FundSheet } from './FundPanoramaPanels';
 
 function PositionCell({ position }: { position: PositionSummary | null }) {
   if (!position) return <span className="text-ink-mute">—</span>;
-  return (
-    <span className="inline-flex items-center gap-2">
-      <span className="tnum">{formatDate(position.data)}</span>
-      <StatusSeal status={positionStatus(position)} compact />
-    </span>
-  );
+  return <span className="tnum">{formatDate(position.data)}</span>;
 }
 
 /**
@@ -41,64 +35,10 @@ export function FundPanorama({
   classId: string | null;
   query: string;
 }) {
-  // As classes vivas primeiro; a encerrada fica no fim, sem atraso (não recebe mais carteira).
-  const classes = [...fund.classes].sort((a, b) => Number(a.encerrada) - Number(b.encerrada));
   return (
     <div className="flex flex-col gap-6">
       <FundEvolutionCharts fundId={fund.id} classId={classId} query={query} />
-      {fund.estrutura ? <FundStructureCard structure={fund.estrutura} /> : null}
-      <div className="flex flex-col gap-3">
-        <DataTable
-          caption="Classes do fundo"
-          rows={classes}
-          getRowKey={(row) => row.id}
-          columns={[
-            {
-              key: 'classe',
-              header: 'Classe',
-              render: (row) => (
-                <span className="inline-flex items-center gap-2">
-                  {row.nome}
-                  {row.encerrada ? <Pill>encerrada</Pill> : null}
-                </span>
-              ),
-            },
-            {
-              key: 'carteira',
-              header: 'Última carteira',
-              numeric: true,
-              render: (row) => <PositionCell position={row.ultima_carteira} />,
-            },
-            {
-              key: 'pl',
-              header: 'PL',
-              numeric: true,
-              render: (row) => formatCurrency(row.ultima_carteira?.pl ?? null),
-            },
-            {
-              key: 'cota',
-              header: 'Cota',
-              numeric: true,
-              render: (row) =>
-                row.ultima_carteira ? formatNumber(row.ultima_carteira.cota, 8) : '—',
-            },
-            {
-              key: 'dias',
-              header: 'Atraso',
-              numeric: true,
-              render: (row) =>
-                row.dias_desde === null || row.encerrada ? (
-                  '—'
-                ) : (
-                  <span className={isLate(row.dias_desde) ? 'text-overdue' : undefined}>
-                    {formatNumber(row.dias_desde)} dias
-                  </span>
-                ),
-            },
-          ]}
-        />
-        <p className="text-caption text-ink-mute">A fonte de cada carteira está na aba Carteira.</p>
-      </div>
+      <FundClassesCard fund={fund} />
       <FundSheet fundId={fund.id} classId={classId} query={query} />
     </div>
   );

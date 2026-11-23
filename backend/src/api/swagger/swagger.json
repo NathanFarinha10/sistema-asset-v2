@@ -9140,7 +9140,7 @@
     "/investment/funds/{id}": {
       "get": {
         "summary": "Um fundo no dia",
-        "description": "O mesmo resumo da lista para um fundo, com o histórico curto de cada classe: as últimas carteiras até `data`, de todas as fontes. Traz também `classe_da_carteira` (a classe que a página abre: a viva que carrega a carteira, com linhas de ativo e a carteira mais recente), `linhas_da_ultima` em cada classe e `estrutura` (com mais de uma classe viva com carteira: cada classe na última carteira, pela senioridade, com `subordinacao` = (mezanino + subordinada) ÷ PL total, `razao_senior`, `sobrecolateralizacao` = PL total ÷ sênior, `colchao` e `mesma_data`; nula com uma classe só).",
+        "description": "O mesmo resumo da lista para um fundo, com o histórico curto de cada classe: as últimas carteiras até `data`, de todas as fontes. Traz também `classe_da_carteira` (a classe que a página abre: a viva que carrega a carteira, com linhas de ativo e a carteira mais recente), `linhas_da_ultima` em cada classe e `estrutura` (com mais de uma classe viva com carteira: cada classe na última carteira, pela senioridade, com `subordinacao` = (mezanino + subordinada) ÷ PL total, `subordinacao_subordinada` = só a subordinada ÷ PL total e `mesma_data`; nula com uma classe só).",
         "tags": ["Operação › Fundos"],
         "security": [
           {

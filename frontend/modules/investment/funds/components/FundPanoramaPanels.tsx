@@ -6,8 +6,8 @@ import type { ReactNode } from 'react';
 import { Card } from '@/shared/components/ui/Card';
 import { DataTable } from '@/shared/components/ui/DataTable';
 import { FactList } from '@/shared/components/ui/FactList';
+import { Pill } from '@/shared/components/ui/Pill';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
-import { StatusSeal } from '@/shared/components/ui/StatusSeal';
 import { TimeSeriesChart } from '@/shared/components/ui/TimeSeriesChart';
 import {
   accountLabel,
@@ -25,18 +25,15 @@ import {
   formatPercent,
 } from '@/shared/utils/format';
 
-import type { FundStructure } from '../schemas/funds.schemas';
+import type { FundDetail } from '../schemas/funds.schemas';
 import { getFundEvolution, getFundRegistry } from '../services/funds.service';
-import { CLASS_KIND_LABELS } from '../utils/fundView';
+import { CLASS_KIND_LABELS, isLate } from '../utils/fundView';
 import {
   feeLabel,
   classIsin,
   millionsTick,
   percentLabel,
   pickEvolutionClass,
-  quotaNote,
-  returnLabel,
-  sourceCounts,
   termPair,
 } from '../utils/panoramaView';
 
@@ -85,7 +82,6 @@ export function FundEvolutionCharts({
   const first = chosen.pontos[0];
   const last = chosen.pontos[chosen.pontos.length - 1];
   const period = `de ${formatDate(first.data)} a ${formatDate(last.data)}`;
-  const counts = sourceCounts(chosen.pontos);
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -99,20 +95,6 @@ export function FundEvolutionCharts({
           formatValue={formatCurrency}
           valueLabel="PL"
         />
-        <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-ink-mute">
-          {counts.official > 0 ? (
-            <span className="inline-flex items-center gap-2">
-              <StatusSeal status="official" compact />
-              <span className="tnum">{formatNumber(counts.official)}</span> dias do administrador
-            </span>
-          ) : null}
-          {counts.manual > 0 ? (
-            <span className="inline-flex items-center gap-2">
-              <StatusSeal status="manual" compact />
-              <span className="tnum">{formatNumber(counts.manual)}</span> dias da memória de cálculo
-            </span>
-          ) : null}
-        </p>
       </Card>
       <Card title="Evolução da cota patrimonial" description={period}>
         <TimeSeriesChart
@@ -123,92 +105,120 @@ export function FundEvolutionCharts({
           formatValue={(value) => formatNumber(value, 8)}
           valueLabel="Cota patrimonial"
         />
-        {chosen.retorno_acumulado !== null ? (
-          <p className="mt-3 flex items-center gap-2 text-body-md text-ink">
-            {returnLabel(chosen.pagamentos)}:{' '}
-            <span className="tnum font-medium">
-              {formatPercent(chosen.retorno_acumulado, 1, true)}
-            </span>
-            <StatusSeal status="managerial" compact />
-          </p>
-        ) : null}
-        <p className="mt-2 text-caption text-ink-mute">{quotaNote(chosen.pagamentos)}</p>
       </Card>
     </div>
   );
 }
 
 /**
- * A estrutura de classes do fundo (pacote pagina-fundo, regra 3): cada classe viva na sua
- * última carteira, pela senioridade, e a subordinação. Os números vêm prontos do backend.
+ * As classes do fundo e a subordinação, num quadro só (pacote pagina-fundo, regras 1 a 3): cada
+ * classe na sua última carteira, da mais sênior para a subordinada, com o tipo e a participação
+ * no PL. Os índices vêm prontos do backend; a encerrada fica no fim, sem atraso.
  */
-export function FundStructureCard({ structure }: { structure: FundStructure }) {
+export function FundClassesCard({ fund }: { fund: FundDetail }) {
+  const structure = fund.estrutura;
+  const order = new Map((structure?.classes ?? []).map((c, index) => [c.id, index]));
+  const share = new Map((structure?.classes ?? []).map((c) => [c.id, c.participacao]));
+  // As vivas pela senioridade da estrutura (quando há); a encerrada fica no fim.
+  const classes = [...fund.classes].sort(
+    (a, b) =>
+      Number(a.encerrada) - Number(b.encerrada) ||
+      (order.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (order.get(b.id) ?? Number.MAX_SAFE_INTEGER)
+  );
+
   return (
-    <Card
-      title="Estrutura de classes e subordinação"
-      description="Cada classe viva na sua última carteira, da mais sênior para a subordinada"
-    >
+    <Card title="Classes e subordinação">
       <div className="flex flex-col gap-4">
-        <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {[
-            ['Índice de subordinação', formatPercent(structure.subordinacao, 2)],
-            ['Razão sênior', formatPercent(structure.razao_senior, 2)],
-            [
-              'Sobrecolateralização',
-              structure.sobrecolateralizacao === null
-                ? '—'
-                : `${formatNumber(structure.sobrecolateralizacao, 4)}×`,
-            ],
-            ['Colchão (mezanino + subordinada)', formatCurrency(structure.colchao)],
-          ].map(([term, value]) => (
-            <div key={term} className="flex flex-col gap-1">
-              <dt className="text-caption text-ink-mute">{term}</dt>
-              <dd className="tnum text-heading-md text-ink-heading">{value}</dd>
-            </div>
-          ))}
-        </dl>
+        {structure ? (
+          <dl className="grid gap-4 sm:grid-cols-2">
+            {[
+              [
+                'Índice de subordinação (mezanino + subordinada)',
+                formatPercent(structure.subordinacao, 2),
+              ],
+              [
+                'Índice de subordinação (só subordinada)',
+                formatPercent(structure.subordinacao_subordinada, 2),
+              ],
+            ].map(([term, value]) => (
+              <div key={term} className="flex flex-col gap-1">
+                <dt className="text-caption text-ink-mute">{term}</dt>
+                <dd className="tnum text-heading-md text-ink-heading">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
         <DataTable
-          caption="Classes do fundo pela senioridade"
-          rows={structure.classes}
+          caption="Classes do fundo"
+          rows={classes}
           getRowKey={(row) => row.id}
           density="dense"
           columns={[
-            { key: 'classe', header: 'Classe', render: (row) => row.nome },
+            {
+              key: 'classe',
+              header: 'Classe',
+              render: (row) => (
+                <span className="inline-flex items-center gap-2">
+                  {row.nome}
+                  {row.encerrada ? <Pill>encerrada</Pill> : null}
+                </span>
+              ),
+            },
             {
               key: 'tipo',
               header: 'Tipo',
               render: (row) => CLASS_KIND_LABELS[row.tipo] ?? row.tipo,
             },
-            { key: 'pl', header: 'PL', numeric: true, render: (row) => formatCurrency(row.pl) },
             {
-              key: 'participacao',
-              header: '% do PL',
+              key: 'pl',
+              header: 'PL',
               numeric: true,
-              render: (row) => formatPercent(row.participacao, 2),
+              render: (row) => formatCurrency(row.ultima_carteira?.pl ?? null),
             },
+            ...(structure
+              ? [
+                  {
+                    key: 'participacao',
+                    header: '% do PL',
+                    numeric: true,
+                    render: (row: (typeof classes)[number]) =>
+                      share.has(row.id) ? formatPercent(share.get(row.id) ?? 0, 2) : '—',
+                  },
+                ]
+              : []),
             {
               key: 'cota',
               header: 'Cota',
               numeric: true,
-              render: (row) => formatNumber(row.cota, 8),
+              render: (row) =>
+                row.ultima_carteira ? formatNumber(row.ultima_carteira.cota, 8) : '—',
             },
             {
-              key: 'data',
-              header: 'Carteira',
+              key: 'carteira',
+              header: 'Última carteira',
               numeric: true,
-              render: (row) => formatDate(row.data),
+              render: (row) => (row.ultima_carteira ? formatDate(row.ultima_carteira.data) : '—'),
+            },
+            {
+              key: 'dias',
+              header: 'Atraso',
+              numeric: true,
+              render: (row) =>
+                row.dias_desde === null || row.encerrada ? (
+                  '—'
+                ) : (
+                  <span className={isLate(row.dias_desde) ? 'text-overdue' : undefined}>
+                    {formatNumber(row.dias_desde)} dias
+                  </span>
+                ),
             },
           ]}
         />
-        {structure.mesma_data ? null : (
+        {structure && !structure.mesma_data ? (
           <p className="text-caption text-overdue">
             As classes estão em carteiras de datas diferentes: cada uma entra na sua última.
           </p>
-        )}
-        <p className="text-caption text-ink-mute">
-          O tipo de cada classe vem do cadastro e muda em Cadastro › Fundos e classes. Total das
-          classes vivas: {formatCurrency(structure.pl_total)}.
-        </p>
+        ) : null}
       </div>
     </Card>
   );

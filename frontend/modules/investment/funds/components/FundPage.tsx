@@ -29,14 +29,11 @@ import {
   chosenClassId,
   defaultFundSubTab,
   FUND_SUB_TAB_LABELS,
-  fundStatus,
   fundSubTabs,
-  GAP_LABELS,
   isFundSubTab,
   isFundTab,
   isLate,
   pageClasses,
-  positionStatus,
   type FundTab,
 } from '../utils/fundView';
 
@@ -118,29 +115,18 @@ export function FundPage({
 
   const position = chosen?.ultima_carteira ?? null;
   const multi = bar.length > 1;
-  const fundTotalContext =
-    fund.pl === null
-      ? fund.pl_ausente
-        ? `Fundo: ${GAP_LABELS[fund.pl_ausente].toLowerCase()}`
-        : undefined
-      : `Fundo: ${formatMillions(fund.pl)} em ${formatDate(fund.data_pl)}`;
-
   const figures: Figure[] = [
     {
       label: multi ? 'PL da classe' : 'PL',
-      value: position ? formatMillions(position.pl) : '—',
-      status: position ? positionStatus(position) : fundStatus(fund),
-      context: multi
-        ? fundTotalContext
-        : position
-          ? `${formatCurrency(position.pl)} em ${formatDate(position.data)}`
-          : 'Sem carteira até a data',
+      value: position ? formatCurrency(position.pl) : '—',
     },
     {
       label: 'Cota patrimonial',
-      value: position ? formatNumber(position.cota, 8) : '—',
-      status: position ? positionStatus(position) : undefined,
-      context: position ? `${formatNumber(position.cotas, 6)} cotas` : undefined,
+      value: position ? `R$ ${formatNumber(position.cota, 8)}` : '—',
+    },
+    {
+      label: 'Número de cotas',
+      value: position ? formatNumber(position.cotas, 6) : '—',
     },
     {
       label: 'Última carteira',
@@ -148,17 +134,11 @@ export function FundPage({
       context:
         position && chosen ? (
           <span className={isLate(chosen.dias_desde) ? 'text-overdue' : undefined}>
-            {chosen.dias_desde === 0 ? 'do dia' : `${formatNumber(chosen.dias_desde)} dias atrás`}
+            {chosen.dias_desde === 0 ? 'do dia' : ` dias atrás`}
           </span>
         ) : undefined,
     },
-    {
-      label: 'Última do administrador',
-      value: chosen?.ultima_oficial ? formatDate(chosen.ultima_oficial.data) : '—',
-      context: chosen?.ultima_oficial ? 'XML ANBIMA' : 'Nenhum XML até a data',
-    },
   ];
-
   return (
     <div className="flex flex-col gap-6">
       <EntityHeader
@@ -168,6 +148,7 @@ export function FundPage({
           { label: fund.nome },
         ]}
         name={fund.nome}
+        secondaryActions={<ContextDateControl />}
         seals={
           <>
             <Pill>Fundo</Pill>
@@ -176,7 +157,6 @@ export function FundPage({
           </>
         }
       />
-      <ContextDateControl />
       {multi ? (
         <FilterChips<string>
           label="Classe"
@@ -209,7 +189,9 @@ export function FundPage({
           {active?.label}
           {activeSub ? ` › ${FUND_SUB_TAB_LABELS[activeSub] ?? activeSub}` : ''}
         </h2>
-        {active?.question ? <p className="text-body-lg text-ink-mute">{active.question}</p> : null}
+        {active?.question && tab !== 'panorama' ? (
+          <p className="text-body-lg text-ink-mute">{active.question}</p>
+        ) : null}
       </div>
       {tab === 'panorama' ? (
         <FundPanorama fund={fund} classId={classId} query={contextQuery} />

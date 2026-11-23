@@ -71,9 +71,7 @@ const structureSchema = z.object({
   ),
   pl_total: z.number(),
   subordinacao: z.number(),
-  razao_senior: z.number(),
-  sobrecolateralizacao: z.number().nullable(),
-  colchao: z.number(),
+  subordinacao_subordinada: z.number(),
   mesma_data: z.boolean(),
 });
 export type FundStructure = z.infer<typeof structureSchema>;

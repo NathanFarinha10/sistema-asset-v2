@@ -65,6 +65,8 @@ describe('estrutura de classes e subordinação', () => {
     expect(s.seniorRatio).toBeCloseTo(0.4986, 4);
     expect(s.overcollateralization).toBeCloseTo(2.0056, 4);
     expect(s.cushion).toBeCloseTo(77_617_959.92, 2);
+    // Só a subordinada: R$ 36.947.116,37 ÷ R$ 154.803.971,46.
+    expect(s.subordinatedOnly).toBeCloseTo(0.2387, 4);
     expect(s.sameDate).toBe(true);
   });
 
@@ -84,6 +86,7 @@ describe('estrutura de classes e subordinação', () => {
       cls('sub', 'subordinada', position('2026-09-23', 70)),
     ])!;
     expect(s.subordination).toBe(1);
+    expect(s.subordinatedOnly).toBeCloseTo(0.7, 4);
     expect(s.overcollateralization).toBeNull();
     expect(s.sameDate).toBe(false);
   });

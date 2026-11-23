@@ -65,6 +65,8 @@ export interface ClassStructure {
   total: number;
   /** (mezanino + subordinada) ÷ PL total. */
   subordination: number;
+  /** Só a subordinada ÷ PL total. */
+  subordinatedOnly: number;
   /** Sênior ÷ PL total. */
   seniorRatio: number;
   /** PL total ÷ sênior; nulo sem sênior. */
@@ -100,10 +102,14 @@ export function classStructure(classes: StructureClass[]): ClassStructure | null
     .sort((a, b) => a.seniority - b.seniority || b.netAssets - a.netAssets);
   const senior = rows.filter((r) => r.seniority === 1).reduce((s, r) => s + r.netAssets, 0);
   const cushion = total - senior;
+  const subordinated = rows
+    .filter((r) => r.kind === 'subordinada')
+    .reduce((s, r) => s + r.netAssets, 0);
   return {
     rows,
     total,
     subordination: cushion / total,
+    subordinatedOnly: subordinated / total,
     seniorRatio: senior / total,
     overcollateralization: senior > 0 ? total / senior : null,
     cushion,
