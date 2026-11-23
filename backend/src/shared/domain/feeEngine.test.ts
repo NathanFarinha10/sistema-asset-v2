@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { dailyFee, monthFees, type DayNetAssets } from '../../utils/feeEngine';
+import { dailyFee, monthFees, type DayNetAssets } from './feeEngine';
 
 /** Os 8 testes de `taxas-fundo` do sistema anterior (pacote livro-e-cota-gerencial). */
 describe('taxas de administração e gestão', () => {

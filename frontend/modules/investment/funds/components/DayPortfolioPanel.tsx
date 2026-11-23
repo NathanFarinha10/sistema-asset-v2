@@ -1,10 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
 import { DataTable } from '@/shared/components/ui/DataTable';
-import { PanelSection } from '@/shared/components/ui/FactList';
 import { FiguresBand } from '@/shared/components/ui/FiguresBand';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { downloadXlsx } from '@/shared/lib/exportXlsx';
@@ -34,6 +33,7 @@ export function DayPortfolioPanel({
   positionId,
   query,
   multiClassMemory,
+  dateControl,
 }: {
   fundId: string;
   fundName: string;
@@ -42,6 +42,8 @@ export function DayPortfolioPanel({
   query: string;
   /** Memória de cálculo de fundo com várias classes: as linhas são do fundo inteiro. */
   multiClassMemory: boolean;
+  /** O seletor de data da carteira, que fica no cabeçalho ao lado do botão de exportar. */
+  dateControl: ReactNode;
 }) {
   const remote = useRemote(`${fundId}|${positionId}?${query}`, load);
   const [exporting, setExporting] = useState<{ busy: boolean; error: string | null }>({
@@ -49,18 +51,13 @@ export function DayPortfolioPanel({
     error: null,
   });
 
-  if (remote?.status === 'loading') return <LoadingSkeleton variant="table" rows={6} />;
-  if (remote?.status === 'error') {
-    return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
-  }
-  if (remote?.status !== 'ready') return null;
-  const d: DayPortfolio = remote.data;
-  const c = d.carteira;
+  const loaded = remote?.status === 'ready' ? remote.data : null;
 
   const exportExcel = async () => {
+    if (!loaded) return;
     setExporting({ busy: true, error: null });
     try {
-      const { name, sheets } = dayPortfolioSheets(d, { fundName, className });
+      const { name, sheets } = dayPortfolioSheets(loaded, { fundName, className });
       await downloadXlsx(name, sheets);
       setExporting({ busy: false, error: null });
     } catch (error) {
@@ -71,20 +68,48 @@ export function DayPortfolioPanel({
     }
   };
 
-  return (
-    <PanelSection title={`Carteira de ${formatDate(c.data)}`}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="flex items-center gap-2 text-caption text-ink-mute">
-          {c.concilia ? (
-            'Valores conferidos'
-          ) : (
-            <span className="text-overdue">Valores da carteira divergentes</span>
-          )}
-        </span>
-        <Button variant="secondary" onClick={() => void exportExcel()} disabled={exporting.busy}>
+  const header = (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h2 className="text-heading-lg text-ink-heading">Posição do dia</h2>
+      <div className="flex flex-wrap items-center gap-3">
+        {dateControl}
+        <Button
+          variant="secondary"
+          onClick={() => void exportExcel()}
+          disabled={!loaded || exporting.busy}
+        >
           {exporting.busy ? 'Gerando…' : 'Exportar Excel'}
         </Button>
       </div>
+    </div>
+  );
+
+  if (remote?.status === 'loading') {
+    return (
+      <section className="flex flex-col gap-3">
+        {header}
+        <LoadingSkeleton variant="table" rows={6} />
+      </section>
+    );
+  }
+  if (remote?.status === 'error') {
+    return (
+      <section className="flex flex-col gap-3">
+        {header}
+        <ErrorState code={remote.code}>{remote.message}</ErrorState>
+      </section>
+    );
+  }
+  if (!loaded) return null;
+  const d: DayPortfolio = loaded;
+  const c = d.carteira;
+
+  return (
+    <section className="flex flex-col gap-3">
+      {header}
+      {c.concilia ? null : (
+        <p className="text-caption text-overdue">Valores da carteira divergentes</p>
+      )}
       {exporting.error ? (
         <p role="alert" className="text-body-md text-destructive">
           {exporting.error}
@@ -228,6 +253,6 @@ export function DayPortfolioPanel({
           />
         )}
       </div>
-    </PanelSection>
+    </section>
   );
 }

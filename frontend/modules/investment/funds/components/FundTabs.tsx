@@ -13,9 +13,13 @@ import { formatCnpj, formatDate, formatNumber } from '@/shared/utils/format';
 import type { FundDetail } from '../schemas/funds.schemas';
 import { getFundRegistry } from '../services/funds.service';
 import { CLASS_KIND_LABELS } from '../utils/fundView';
+import { monthOf } from '../utils/portfolioTools';
+
+import { ClassStatement } from '@/modules/investment/ledger';
 
 import { DayPortfolioPanel } from './DayPortfolioPanel';
 import { FundClassesCard, FundEvolutionCharts, FundSheet } from './FundPanoramaPanels';
+import { ComparisonPanel, FeesPanel, ProvisionsPanel, ToolHeader } from './FundPortfolioTools';
 
 /**
  * Panorama: a evolução do PL e da cota patrimonial, a última carteira de cada classe e a
@@ -39,15 +43,21 @@ export function FundPanorama({
   );
 }
 
-/** Carteira: o histórico curto da classe e as linhas da carteira escolhida. */
+/**
+ * Carteira: a posição do dia e as ferramentas da classe (comparação, provisões, taxas e
+ * movimentações). A data escolhida no calendário leva à carteira mais recente até ela, e todas as
+ * sub-abas leem essa mesma carteira.
+ */
 export function FundPortfolio({
   fund,
   classId,
   query,
+  sub,
 }: {
   fund: FundDetail;
   classId: string | null;
   query: string;
+  sub: string;
 }) {
   // A classe é a da página (barra de classes); a encerrada não entra na barra.
   const chosen = fund.classes.find((c) => c.id === classId) ?? null;
@@ -57,42 +67,69 @@ export function FundPortfolio({
     return <EmptyState title="Sem classes">O fundo não tem classe no cadastro.</EmptyState>;
   }
 
-  // O histórico vem da mais nova para a mais antiga. A data escolhida no calendário leva à
-  // carteira mais recente até ela; sem escolha, a mais recente.
+  // O histórico vem da mais nova para a mais antiga.
   const history = chosen.historico;
   const selected =
     (pickedDate ? history.find((p) => p.data <= pickedDate) : null) ?? history[0] ?? null;
   const newest = history[0]?.data;
   const oldest = history[history.length - 1]?.data;
 
+  if (!selected) {
+    return (
+      <EmptyState title="Sem carteira até a data">
+        Consulte o{' '}
+        <Link
+          href="/operacao/backoffice/ingestao"
+          className="text-primary underline-offset-2 hover:underline"
+        >
+          histórico de arquivos
+        </Link>{' '}
+        para acompanhar os XMLs recebidos.
+      </EmptyState>
+    );
+  }
+
+  const dateControl = (
+    <input
+      type="date"
+      aria-label="Data da carteira"
+      value={selected.data}
+      min={oldest}
+      max={newest}
+      onChange={(event) => setPickedDate(event.target.value || null)}
+      className="tnum h-8 rounded-full border border-hairline-input bg-canvas px-3 text-button-sm text-ink focus:border-primary focus:outline-none"
+    />
+  );
+
   return (
     <div className="flex flex-col gap-6">
-      {history.length === 0 ? (
-        <EmptyState title="Sem carteira até a data">
-          Consulte o{' '}
-          <Link
-            href="/operacao/backoffice/ingestao"
-            className="text-primary underline-offset-2 hover:underline"
-          >
-            histórico de arquivos
-          </Link>{' '}
-          para acompanhar os XMLs recebidos.
-        </EmptyState>
+      {sub === 'comparacao' ? (
+        <ComparisonPanel
+          fundId={fund.id}
+          positionId={selected.carteira_id}
+          dateControl={dateControl}
+        />
+      ) : sub === 'provisoes' ? (
+        <ProvisionsPanel
+          fundId={fund.id}
+          positionId={selected.carteira_id}
+          dateControl={dateControl}
+        />
+      ) : sub === 'taxas' ? (
+        <FeesPanel
+          fundId={fund.id}
+          classId={chosen.id}
+          month={monthOf(selected.data)}
+          dateControl={dateControl}
+        />
+      ) : sub === 'movimentacoes' ? (
+        <div className="flex flex-col gap-4">
+          <ToolHeader title="Movimentações" dateControl={dateControl} />
+          <ClassStatement classId={chosen.id} month={monthOf(selected.data)} />
+        </div>
       ) : (
-        <label className="flex items-center gap-2 self-start">
-          <span className="micro-cap text-ink-mute">Carteira de</span>
-          <input
-            type="date"
-            value={selected?.data ?? ''}
-            min={oldest}
-            max={newest}
-            onChange={(event) => setPickedDate(event.target.value || null)}
-            className="tnum h-8 rounded-full border border-hairline-input bg-canvas px-3 text-button-sm text-ink focus:border-primary focus:outline-none"
-          />
-        </label>
-      )}
-      {selected ? (
         <DayPortfolioPanel
+          dateControl={dateControl}
           fundId={fund.id}
           fundName={fund.nome}
           className={chosen.nome}
@@ -102,7 +139,7 @@ export function FundPortfolio({
             fund.classes.filter((c) => !c.encerrada).length > 1 && selected.fonte !== 'xml_anbima'
           }
         />
-      ) : null}
+      )}
     </div>
   );
 }

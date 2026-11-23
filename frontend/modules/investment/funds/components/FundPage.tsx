@@ -177,17 +177,24 @@ export function FundPage({
           }))}
         />
       ) : null}
-      <div className="flex flex-col gap-2">
-        <h2 className="text-heading-lg text-ink-heading">
-          {active?.label}
-          {activeSub ? ` › ${FUND_SUB_TAB_LABELS[activeSub] ?? activeSub}` : ''}
-        </h2>
-      </div>
+      {tab !== 'carteira' ? (
+        <div className="flex flex-col gap-2">
+          <h2 className="text-heading-lg text-ink-heading">
+            {active?.label}
+            {activeSub ? ` › ${FUND_SUB_TAB_LABELS[activeSub] ?? activeSub}` : ''}
+          </h2>
+        </div>
+      ) : null}
       {tab === 'panorama' ? (
         <FundPanorama fund={fund} classId={classId} query={contextQuery} />
       ) : null}
       {tab === 'carteira' ? (
-        <FundPortfolio fund={fund} classId={classId} query={contextQuery} />
+        <FundPortfolio
+          fund={fund}
+          classId={classId}
+          query={contextQuery}
+          sub={activeSub ?? 'posicao'}
+        />
       ) : null}
       {tab === 'cadastro' ? <FundRegistryTab fundId={fund.id} query={contextQuery} /> : null}
       {tab === 'risco' && activeSub === 'indicadores' ? <FundRiskPanel fundId={fund.id} /> : null}

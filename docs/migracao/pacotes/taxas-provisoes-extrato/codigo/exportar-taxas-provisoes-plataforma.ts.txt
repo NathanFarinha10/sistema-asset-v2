@@ -1,0 +1,197 @@
+/**
+ * Números de aceitação de Comparação D-1, Taxas, Provisões e Histórico de
+ * movimentações (pacote de migração "Taxas, provisões e extrato"). SÓ LEITURA.
+ *
+ *   npx tsx --env-file=.env scripts/exportar-taxas-provisoes-plataforma.ts <pasta> [AAAA-MM]
+ *   (padrão do mês do extrato e da comparação: 2026-08)
+ *
+ * Gera:
+ *   taxas.json        taxa apropriada (`calcularTaxasDoMes`, base 252) por fundo × classe
+ *                     × mês com XML e, ao lado, a taxa IMPLÍCITA nas provisões D com
+ *                     vencimento no mês seguinte (por código) no último dia de XML do
+ *                     mês: provisão ÷ Σ(PL do dia anterior ÷ 252). É a única conferência
+ *                     taxa × provisão que o sistema permite.
+ *   provisoes.json    por administrador × fundo × código × sentido: linhas, dias,
+ *                     quantas têm vencimento, faixa de valores. Mais o bloco `despesas`
+ *                     do XML: quantas carteiras o trazem preenchido.
+ *   comparacao.json   `compararCarteiras` entre a última e a penúltima carteira do mês,
+ *                     por fundo × classe principal, com a categoria de cada linha
+ *   extrato.json      `montarExtrato` do mês, por fundo × classe principal
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { prisma } from "@/lib/prisma";
+import { assetIdKey } from "@/lib/carteiras-helpers";
+import { calcularTaxasDoMes } from "@/lib/taxas-fundo";
+import { compararCarteiras } from "@/lib/carteira-comparacao";
+import { montarExtrato } from "@/lib/extrato-helpers";
+import { provisaoLabel } from "@/lib/carteiras-helpers";
+
+const dia = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
+const n = (v: unknown) => (v == null ? null : Number(v));
+const r2 = (v: number) => Math.round(v * 100) / 100;
+const r3 = (v: number) => Math.round(v * 1000) / 1000;
+const json = (v: unknown) => JSON.stringify(v, (_, x) => (typeof x === "bigint" ? Number(x) : x), 2);
+
+/** Fundo × classe. O FII HIGH entra duas vezes: a Subordinada carrega a carteira (§22) e a Senior V, os cotistas. */
+const DOS_QUATRO = [
+  { cnpj: "41778415000178", nome: "FII HIGH", classe: "BR0E33CTF018" },
+  { cnpj: "41778415000178", nome: "FII HIGH", classe: "MEMORIA-SENIOR-V" },
+  { cnpj: "53866872000101", nome: "DAMA FII", classe: "BRDAMACTF007" },
+  { cnpj: "43961015000129", nome: "B2C WAREHOUSE FIM", classe: "BR0AGFCTF001" },
+  { cnpj: "66940344000199", nome: "FIDC HIGH BRAVE", classe: "BR0SKGCTF003" },
+];
+
+async function main() {
+  const [pasta, mesPedido] = process.argv.slice(2);
+  if (!pasta) throw new Error("Informe a pasta de saída.");
+  mkdirSync(pasta, { recursive: true });
+  const mesAlvo = mesPedido ?? "2026-08";
+
+  const [infos, classInfos, aliases] = await Promise.all([
+    prisma.fundInfo.findMany({ select: { fundCnpj: true, fundName: true, taxaAdm: true, taxaGestao: true, taxaCustodia: true, taxaPerformance: true } }),
+    prisma.fundClassInfo.findMany({ select: { fundCnpj: true, classKey: true, taxaAdm: true, taxaGestao: true } }),
+    prisma.provisionAlias.findMany(),
+  ]);
+  const info = new Map(infos.map((i) => [i.fundCnpj, i]));
+  const nome = (cnpj: string, f: string) => info.get(cnpj)?.fundName ?? f;
+
+  // Carteiras com provisões (só o XML as tem) e as séries de PL de cada classe.
+  const todas = await prisma.portfolioSnapshot.findMany({
+    orderBy: [{ fundCnpj: "asc" }, { classKey: "asc" }, { positionDate: "asc" }],
+    select: { id: true, fundCnpj: true, classKey: true, fundName: true, adminName: true, positionDate: true, netWorth: true, origin: true, quotaValue: true, quotaQuantity: true, despesas: true },
+  });
+  const porClasse = new Map<string, typeof todas>();
+  for (const s of todas) (porClasse.get(`${s.fundCnpj}|${s.classKey}`) ?? porClasse.set(`${s.fundCnpj}|${s.classKey}`, []).get(`${s.fundCnpj}|${s.classKey}`)!).push(s);
+
+  const idsXml = todas.filter((s) => s.origin === "xml").map((s) => s.id);
+  const provs = await prisma.portfolioProvision.findMany({ where: { snapshotId: { in: idsXml } }, select: { snapshotId: true, code: true, creditDebit: true, date: true, value: true } });
+  const provPorSnap = new Map<string, typeof provs>();
+  for (const p of provs) (provPorSnap.get(p.snapshotId) ?? provPorSnap.set(p.snapshotId, []).get(p.snapshotId)!).push(p);
+
+  // ------------------------------------------------------------- taxas
+  const taxas: unknown[] = [];
+  for (const [chave, ss] of porClasse) {
+    const [cnpj, classe] = chave.split("|");
+    const f = info.get(cnpj);
+    const ci = classInfos.find((c) => c.fundCnpj === cnpj && c.classKey === classe);
+    const cfg = {
+      taxa_adm_aa: n(ci?.taxaAdm) ?? n(f?.taxaAdm), taxa_gestao_aa: n(ci?.taxaGestao) ?? n(f?.taxaGestao),
+      taxa_custodia_aa: n(f?.taxaCustodia),
+    };
+    const meses = [...new Set(ss.filter((s) => s.origin === "xml").map((s) => dia(s.positionDate)!.slice(0, 7)))];
+    for (const mes of meses) {
+      const doMes = ss.filter((s) => dia(s.positionDate)!.startsWith(mes));
+      const xml = doMes.filter((s) => s.origin === "xml");
+      const ultimo = xml[xml.length - 1];
+      const d = dia(ultimo.positionDate)!;
+      const pls = ss.map((s) => ({ date: dia(s.positionDate)!, net_worth: Number(s.netWorth ?? 0) }));
+      const t = calcularTaxasDoMes(pls, mes, { taxa_adm_aa: cfg.taxa_adm_aa, taxa_gestao_aa: cfg.taxa_gestao_aa, base_dias: 252 });
+      const ate = t.dias.filter((x) => x.date <= d);
+      const soma252 = ate.reduce((tt, x) => tt + x.pl_base / 252, 0);
+      const D = (provPorSnap.get(ultimo.id) ?? []).filter((p) => p.creditDebit === "D" && p.date && dia(p.date)!.slice(0, 7) > mes);
+      const porCodigo = new Map<string, number>();
+      for (const p of D) porCodigo.set(p.code ?? "?", (porCodigo.get(p.code ?? "?") ?? 0) + Number(p.value));
+      const implicita = (v: number) => (soma252 > 0 && v > 0 ? r3((v / soma252) * 100) : null);
+      taxas.push({
+        fundo_cnpj: cnpj, fundo: nome(cnpj, ultimo.fundName), classe, administrador: ultimo.adminName, mes, ultimo_dia_xml: d, dias_de_apropriacao: ate.length,
+        taxas_cadastradas_aa: cfg, mes_completo_na_serie: t.dias_sem_base.length === 0,
+        apropriado_ate_o_dia: { adm: r2(ate.at(-1)?.adm_acum ?? 0), gestao: r2(ate.at(-1)?.gestao_acum ?? 0), total_adm_gestao: r2(ate.at(-1)?.total_acum ?? 0) },
+        apropriado_do_mes: { adm: r2(t.adm_total), gestao: r2(t.gestao_total), total: r2(t.total), custo_efetivo_aa_pct: r3(t.custo_efetivo_aa), pl_medio: r2(t.pl_medio) },
+        provisoes_D_com_vencimento_no_mes_seguinte: [...porCodigo.entries()].map(([codigo, valor]) => ({ codigo, valor: r2(valor), taxa_implicita_aa_pct_base_252: implicita(valor) })),
+        bloco_despesas_do_xml: ultimo.despesas ?? null,
+      });
+    }
+  }
+
+  // ------------------------------------------------------------- provisões
+  const grupos = new Map<string, { adm: string; cnpj: string; code: string; cd: string; valores: number[]; dias: Set<string>; comVenc: number; de: string; ate: string }>();
+  const adminDe = new Map(todas.map((s) => [s.id, s.adminName ?? ""]));
+  const dataDe = new Map(todas.map((s) => [s.id, dia(s.positionDate)!]));
+  const cnpjDe = new Map(todas.map((s) => [s.id, s.fundCnpj]));
+  for (const p of provs) {
+    const adm = (adminDe.get(p.snapshotId) ?? "").replace(/S\.?\/?A\.?.*$/i, "").trim();
+    const k = `${adm}|${cnpjDe.get(p.snapshotId)}|${p.code}|${p.creditDebit}`;
+    const g = grupos.get(k) ?? { adm, cnpj: cnpjDe.get(p.snapshotId)!, code: p.code ?? "?", cd: p.creditDebit ?? "?", valores: [], dias: new Set(), comVenc: 0, de: "9999", ate: "" };
+    g.valores.push(Number(p.value)); g.dias.add(dataDe.get(p.snapshotId)!); if (p.date) g.comVenc++;
+    g.de = dataDe.get(p.snapshotId)! < g.de ? dataDe.get(p.snapshotId)! : g.de; g.ate = dataDe.get(p.snapshotId)! > g.ate ? dataDe.get(p.snapshotId)! : g.ate;
+    grupos.set(k, g);
+  }
+  const mediana = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
+  const xmlComDespesas = todas.filter((s) => s.origin === "xml");
+  const provisoes = {
+    por_codigo: [...grupos.values()].sort((a, b) => a.cnpj.localeCompare(b.cnpj) || a.code.localeCompare(b.code, "pt", { numeric: true })).map((g) => ({
+      administrador: g.adm, fundo_cnpj: g.cnpj, codigo: g.code, sentido: g.cd, rotulo_no_sistema: provisaoLabel(g.code, g.cd === "C" || g.cd === "D" ? g.cd : null),
+      linhas: g.valores.length, dias_com_o_codigo: g.dias.size, com_vencimento: g.comVenc, de: g.de, ate: g.ate, mediana: r2(mediana(g.valores)), minimo: r2(Math.min(...g.valores)), maximo: r2(Math.max(...g.valores)),
+    })),
+    apelidos_cadastrados: aliases.length,
+    bloco_despesas_do_xml: {
+      carteiras_xml: xmlComDespesas.length,
+      com_bloco: xmlComDespesas.filter((s) => s.despesas != null).length,
+      com_txadm_diferente_de_zero: xmlComDespesas.filter((s) => Number((s.despesas as Record<string, unknown> | null)?.txadm ?? 0) !== 0).length,
+      com_taxa_de_performance: xmlComDespesas.filter((s) => Number((s.despesas as Record<string, unknown> | null)?.vltxperf ?? 0) !== 0).length,
+    },
+  };
+
+  // ------------------------------------------------------------- comparação e extrato dos quatro
+  const comparacao: unknown[] = [];
+  const extrato: unknown[] = [];
+  const inicioMes = new Date(`${mesAlvo}-01T00:00:00Z`);
+  const fimMes = new Date(Date.UTC(inicioMes.getUTCFullYear(), inicioMes.getUTCMonth() + 1, 0));
+  const [de, ate] = [dia(inicioMes)!, dia(fimMes)!];
+
+  for (const f of DOS_QUATRO) {
+    const ssClasse = porClasse.get(`${f.cnpj}|${f.classe}`);
+    if (!ssClasse) continue;
+    const principal = { classe: f.classe, ss: ssClasse };
+    const ss = principal.ss;
+    const noMes = ss.filter((s) => dia(s.positionDate)! >= de && dia(s.positionDate)! <= ate);
+    if (noMes.length >= 1) {
+      const d0 = noMes.at(-1)!;
+      const d1 = [...ss].reverse().find((s) => dia(s.positionDate)! < dia(d0.positionDate)!);
+      if (d1) {
+        const carregar = async (id: string) => (await prisma.portfolioPosition.findMany({ where: { snapshotId: id }, select: { isin: true, code: true, issuer: true, description: true, quantity: true, unitPrice: true, marketValue: true } }))
+          .map((p) => ({ asset_key: assetIdKey({ isin: p.isin, code: p.code, issuer: p.issuer, description: p.description }), description: p.description, code: p.code, isin: p.isin, quantity: n(p.quantity), unit_price: n(p.unitPrice), market_value: Number(p.marketValue) }));
+        const c = compararCarteiras(await carregar(d0.id), await carregar(d1.id));
+        comparacao.push({
+          fundo: nome(f.cnpj, f.nome), classe: principal.classe, d0: dia(d0.positionDate), d1: dia(d1.positionDate), origem_d0: d0.origin, origem_d1: d1.origin,
+          entraram: c.entraram, sairam: c.sairam, alterados: c.alterados, iguais: c.linhas.filter((l) => l.mudanca === "igual").length, linhas: c.linhas.length,
+          fin_d0: r2(c.fin_total_d0), fin_d1: r2(c.fin_total_d1), fin_delta: r2(c.fin_delta), pl_d0: n(d0.netWorth), pl_d1: n(d1.netWorth),
+          maiores: c.linhas.filter((l) => l.mudanca !== "igual").slice(0, 8).map((l) => ({ ativo: l.description, mudanca: l.mudanca, qtd_delta: l.qtd_delta, pu_delta_pct: l.pu_delta_pct === null ? null : r3(l.pu_delta_pct), fin_delta: r2(l.fin_delta) })),
+        });
+      }
+    }
+    // Extrato do mês (= fetchExtrato).
+    const anterior = [...ss].reverse().find((s) => dia(s.positionDate)! < de);
+    const faixa = ss.filter((s) => dia(s.positionDate)! >= (anterior ? dia(anterior.positionDate)! : de) && dia(s.positionDate)! <= ate);
+    const [trades, eventos] = await Promise.all([
+      prisma.assetTrade.findMany({ where: { fundCnpj: f.cnpj, classKey: principal.classe, tradeDate: { gte: new Date(`${de}T00:00:00Z`), lte: new Date(`${ate}T00:00:00Z`) } }, orderBy: { tradeDate: "asc" } }),
+      prisma.fundQuotaEvent.findMany({ where: { fundCnpj: f.cnpj, classKey: principal.classe, date: { gte: new Date(`${de}T00:00:00Z`), lte: new Date(`${ate}T00:00:00Z`) } } }),
+    ]);
+    const ex = montarExtrato({
+      fund_cnpj: f.cnpj, class_key: principal.classe, de, ate,
+      dias: faixa.map((s) => ({
+        date: dia(s.positionDate)!, origin: s.origin, quota_value: n(s.quotaValue), quota_quantity: n(s.quotaQuantity),
+        provisoes: (provPorSnap.get(s.id) ?? []).map((p) => ({ code: p.code, credeb: (p.creditDebit === "C" || p.creditDebit === "D" ? p.creditDebit : null) as "C" | "D" | null, date: dia(p.date), value: Number(p.value) })),
+      })),
+      negociacoes: trades.map((t) => ({ id: t.id, date: dia(t.tradeDate)!, asset_label: t.assetLabel || t.assetKey, quantity_delta: Number(t.quantityDelta), unit_price: n(t.unitPrice), unit_price_ref: n(t.unitPriceRef) })),
+      eventos: eventos.map((e) => ({ id: e.id, date: dia(e.date)!, kind: (e.kind === "rendimento" ? "rendimento" : "amortizacao") as "rendimento" | "amortizacao", amount: Number(e.amount) })),
+      rotuloProvisao: (code, cd) => provisaoLabel(code, cd),
+    });
+    const porTipo: Record<string, number> = {};
+    for (const d of ex.dias) for (const l of d.lancamentos) porTipo[l.tipo] = (porTipo[l.tipo] ?? 0) + 1;
+    extrato.push({
+      fundo: nome(f.cnpj, f.nome), classe: principal.classe, mes: mesAlvo, dias_com_lancamento: ex.dias.filter((d) => d.lancamentos.length).length,
+      dias_sem_provisao_memoria: ex.dias_sem_provisao, lancamentos_por_tipo: porTipo, totais_por_tipo: Object.fromEntries(Object.entries(ex.totais).map(([k, v]) => [k, r2(v)])),
+      negociacoes_detectadas_no_mes: trades.length, eventos_de_cota_no_mes: eventos.length,
+      lancamentos: ex.dias.flatMap((d) => d.lancamentos.map((l) => ({ data: l.date, tipo: l.tipo, descricao: l.descricao, valor: l.valor == null ? null : r2(l.valor), estimado: l.estimado, fonte: l.fonte }))).slice(0, 60),
+    });
+  }
+
+  writeFileSync(join(pasta, "taxas.json"), json({ formato: "sistema-asset.taxas", versao: 1, gerado_em: new Date().toISOString(), base_dias: 252, linhas: taxas }));
+  writeFileSync(join(pasta, "provisoes.json"), json({ formato: "sistema-asset.provisoes", versao: 1, gerado_em: new Date().toISOString(), ...provisoes }));
+  writeFileSync(join(pasta, "comparacao.json"), json({ formato: "sistema-asset.comparacao", versao: 1, gerado_em: new Date().toISOString(), mes: mesAlvo, pares: comparacao }));
+  writeFileSync(join(pasta, "extrato.json"), json({ formato: "sistema-asset.extrato", versao: 1, gerado_em: new Date().toISOString(), mes: mesAlvo, fundos: extrato }));
+  console.log(json({ taxas: taxas.length, codigos: provisoes.por_codigo.length, comparacoes: comparacao.length, extratos: extrato.length, despesas: provisoes.bloco_despesas_do_xml }));
+}
+main().finally(() => prisma.$disconnect());

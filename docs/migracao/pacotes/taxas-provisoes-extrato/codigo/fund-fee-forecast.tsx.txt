@@ -1,0 +1,114 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { CalendarClock, Percent } from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatBRL } from "@/lib/currency";
+import { fetchFundFeeForecast } from "@/lib/carteiras";
+
+const pct = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}% a.a.`;
+
+/** Previsão das taxas do mês, provisionadas dia a dia sobre o PL do dia anterior. */
+export function FundFeeForecast({ cnpj, classKey }: { cnpj: string; classKey?: string }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ["portfolio", "fund", cnpj, "fee-forecast", classKey],
+    queryFn: () => fetchFundFeeForecast(cnpj, classKey),
+  });
+
+  if (isLoading || !data) {
+    return <div className="p-8 text-center text-sm text-muted-foreground">Calculando previsão de taxas…</div>;
+  }
+
+  if (!data.has_rates) {
+    return (
+      <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5">
+        <Header month={data.month_label} />
+        <p className="text-sm text-muted-foreground mt-3">
+          Nenhuma taxa cadastrada. Preencha as taxas de administração, gestão e custódia na aba <strong>Cadastro</strong> para ver a previsão.
+        </p>
+      </div>
+    );
+  }
+
+  const progress = data.business_days_total ? (data.business_days_elapsed / data.business_days_total) * 100 : 0;
+
+  return (
+    <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5 space-y-4">
+      <Header month={data.month_label} />
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <Stat label="Provisionado até a data" value={formatBRL(data.total.accrued)} />
+        <Stat label="Projeção do restante" value={formatBRL(data.total.projected)} muted />
+        <Stat label="Previsão do mês" value={formatBRL(data.total.total)} strong />
+        <Stat label="% do PL no mês" value={`${data.latest_pl ? ((data.total.total / data.latest_pl) * 100).toFixed(3) : "0"}%`} />
+      </div>
+
+      <div>
+        <div className="flex justify-between text-[11px] text-muted-foreground mb-1">
+          <span>{data.business_days_elapsed} de {data.business_days_total} dias úteis provisionados</span>
+          <span>{progress.toFixed(0)}%</span>
+        </div>
+        <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+          <div className="h-full bg-cta rounded-full" style={{ width: `${Math.min(100, progress)}%` }} />
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-border overflow-hidden">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Taxa</TableHead>
+              <TableHead className="text-right">Alíquota</TableHead>
+              <TableHead className="text-right">Provisionado</TableHead>
+              <TableHead className="text-right">Projeção</TableHead>
+              <TableHead className="text-right">Previsão do mês</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {data.lines.map((l) => (
+              <TableRow key={l.key}>
+                <TableCell className="text-sm font-medium text-foreground">{l.label}</TableCell>
+                <TableCell className="text-right text-sm font-mono text-muted-foreground">{pct(l.annual_rate)}</TableCell>
+                <TableCell className="text-right text-sm font-mono">{formatBRL(l.accrued)}</TableCell>
+                <TableCell className="text-right text-sm font-mono text-muted-foreground">{formatBRL(l.projected)}</TableCell>
+                <TableCell className="text-right text-sm font-mono font-semibold">{formatBRL(l.total)}</TableCell>
+              </TableRow>
+            ))}
+            <TableRow className="bg-muted/40">
+              <TableCell className="text-sm font-semibold text-primary">{data.total.label}</TableCell>
+              <TableCell className="text-right text-sm font-mono text-primary">{pct(data.total.annual_rate)}</TableCell>
+              <TableCell className="text-right text-sm font-mono font-semibold text-primary">{formatBRL(data.total.accrued)}</TableCell>
+              <TableCell className="text-right text-sm font-mono text-primary">{formatBRL(data.total.projected)}</TableCell>
+              <TableCell className="text-right text-sm font-mono font-semibold text-primary">{formatBRL(data.total.total)}</TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
+      </div>
+
+      <p className="text-[11px] text-muted-foreground">
+        Cada taxa provisiona diariamente sobre o PL do dia anterior (alíquota a.a. ÷ {data.day_count_basis} dias úteis).
+        O provisionado usa o PL efetivo de cada dia já ocorrido; a projeção mantém o último PL de {data.as_of.split("-").reverse().join("/")}.
+        Feriados não são considerados no calendário.
+      </p>
+    </div>
+  );
+}
+
+function Header({ month }: { month: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      <Percent className="size-4 text-cta" />
+      <h3 className="text-sm font-semibold text-primary">Previsão de taxas</h3>
+      <span className="text-xs text-muted-foreground inline-flex items-center gap-1"><CalendarClock className="size-3" /> {month}</span>
+    </div>
+  );
+}
+
+function Stat({ label, value, strong, muted }: { label: string; value: string; strong?: boolean; muted?: boolean }) {
+  return (
+    <div className="rounded-lg border border-border p-3">
+      <div className="mono-label">{label}</div>
+      <div className={`text-base font-semibold mt-0.5 tabular-nums ${strong ? "text-primary" : muted ? "text-muted-foreground" : "text-foreground"}`}>{value}</div>
+    </div>
+  );
+}

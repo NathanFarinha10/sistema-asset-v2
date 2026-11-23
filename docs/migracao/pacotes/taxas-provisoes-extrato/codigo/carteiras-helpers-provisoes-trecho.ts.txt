@@ -1,0 +1,85 @@
+// Trechos de lib/carteiras-helpers.ts: conferência do XML (validatePosition), rótulo de provisão, receita de gestão por gestora
+
+// lib/carteiras-helpers.ts, linhas 179-220
+/**
+ * Valida a consistência interna de uma posição (o XML fechar consigo mesmo).
+ * Regras verificadas nos arquivos reais (diferença zero):
+ *  1. PL = valor da cota × quantidade de cotas
+ *  2. PL = ativos + a receber − a pagar
+ *  3. Ativos = soma das linhas de ativo (líquido de tributos)
+ *  4. A receber = soma das provisões de crédito (C)
+ *  5. A pagar = soma das provisões de débito (D)
+ */
+export function validatePosition(
+  header: AnbimaHeader,
+  assets: NormalizedAsset[],
+  provisoes: AnbimaProvisao[],
+): ValidationResult {
+  const patliq = n0(header.patliq);
+  const ativos = n0(header.valorativos);
+  const receber = n0(header.valorreceber);
+  const pagar = n0(header.valorpagar);
+  // Cotas em trânsito: a emitir soma ao PL, a resgatar subtrai. Sem esses termos
+  // a conta não fecha em fundos com movimentação pendente na data-base.
+  const emitir = n0(header.vlcotasemitir);
+  const resgatar = n0(header.vlcotasresgatar);
+
+  const assetSum = assets.reduce((s, a) => s + a.marketValue, 0);
+  const provC = provisoes.filter((p) => p.credeb === "C").reduce((s, p) => s + n0(p.valor), 0);
+  const provD = provisoes.filter((p) => p.credeb === "D").reduce((s, p) => s + n0(p.valor), 0);
+
+  const checks: ValidationCheck[] = [
+    makeCheck("pl_cota", "PL × (cota × quantidade)", patliq, n0(header.valorcota) * n0(header.quantidade)),
+    makeCheck(
+      "pl_ativos",
+      "PL × (ativos + a receber − a pagar ± cotas em trânsito)",
+      patliq,
+      ativos + receber - pagar + emitir - resgatar,
+    ),
+    makeCheck("ativos_linhas", "Ativos × soma das linhas", ativos, assetSum),
+    makeCheck("receber_prov", "A receber × provisões (C)", receber, provC, "warning"),
+    makeCheck("pagar_prov", "A pagar × provisões (D)", pagar, provD, "warning"),
+  ];
+
+  return { ok: checks.every((c) => c.ok || c.severity === "warning"), checks };
+}
+
+// lib/carteiras-helpers.ts, linhas 148-157
+/**
+ * Rótulo best-effort para códigos de provisão ANBIMA. O que importa para a
+ * conciliação é a direção (`C` = a receber, `D` = a pagar); os códigos variam
+ * por administrador, então mantemos um mapa mínimo + fallback genérico.
+ */
+export function provisaoLabel(code: string | null, credeb: "C" | "D" | null): string {
+  const direction = credeb === "C" ? "a receber" : credeb === "D" ? "a pagar" : "";
+  const base = code === "999" ? "Provisão a liquidar" : code ? `Provisão ${code}` : "Provisão";
+  return direction ? `${base} (${direction})` : base;
+}
+
+// lib/carteiras-helpers.ts, linhas 427-452
+/**
+ * Receita de gestão estimada da gestora: Σ PL × taxa de gestão, anualizada.
+ * Entra por classe, porque a taxa pode diferir entre sênior e subordinada. PL
+ * sem taxa cadastrada não vira receita zero: fica em `aum_sem_taxa`, para a
+ * tela dizer quanto do AUM a estimativa não cobre.
+ */
+export function receitaDeGestao(classes: PlComTaxa[]): ReceitaDeGestao {
+  let anual = 0;
+  let aum_com_taxa = 0;
+  let aum_sem_taxa = 0;
+  for (const c of classes) {
+    if (c.net_worth <= 0) continue;
+    if (c.taxa_gestao_aa == null) {
+      aum_sem_taxa += c.net_worth;
+      continue;
+    }
+    anual += c.net_worth * (c.taxa_gestao_aa / 100);
+    aum_com_taxa += c.net_worth;
+  }
+  return {
+    anual,
+    aum_com_taxa,
+    aum_sem_taxa,
+    taxa_media_aa: aum_com_taxa > 0 ? (anual / aum_com_taxa) * 100 : null,
+  };
+}

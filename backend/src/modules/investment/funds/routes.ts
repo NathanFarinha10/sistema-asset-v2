@@ -3,6 +3,8 @@ import { Router } from 'express';
 import { authenticate, validateRequest } from '../../../api/middlewares';
 
 import {
+  getClassFees,
+  getComparison,
   getDayPortfolio,
   getFundAnalysis,
   getFundEvolution,
@@ -11,6 +13,9 @@ import {
 } from './controllers/fundOverviewController';
 import { getHouse } from './controllers/houseController';
 import {
+  classFeesParamsSchema,
+  classFeesQuerySchema,
+  comparisonParamsSchema,
   fundAnalysisQuerySchema,
   fundDetailQuerySchema,
   fundIdParamsSchema,
@@ -43,6 +48,18 @@ fundOverviewRouter.get(
   authenticate,
   validateRequest({ params: fundPositionParamsSchema, query: fundOverviewQuerySchema }),
   getDayPortfolio,
+);
+fundOverviewRouter.get(
+  '/:id/positions/:carteiraId/comparison',
+  authenticate,
+  validateRequest({ params: comparisonParamsSchema }),
+  getComparison,
+);
+fundOverviewRouter.get(
+  '/:id/classes/:classId/fees',
+  authenticate,
+  validateRequest({ params: classFeesParamsSchema, query: classFeesQuerySchema }),
+  getClassFees,
 );
 fundOverviewRouter.get(
   '/:id/analysis',

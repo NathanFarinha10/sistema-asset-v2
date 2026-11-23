@@ -1,0 +1,1316 @@
+{
+  "formato": "sistema-asset.taxas",
+  "versao": 1,
+  "gerado_em": "2026-11-23T18:49:04.430Z",
+  "base_dias": 252,
+  "linhas": [
+    {
+      "fundo_cnpj": "38456508000171",
+      "fundo": "FII HGI ATIV",
+      "classe": "BRHGICCTF009",
+      "administrador": "VORTX DTVM LTDA",
+      "mes": "2026-06",
+      "ultimo_dia_xml": "2026-06-26",
+      "dias_de_apropriacao": 19,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": null,
+        "taxa_gestao_aa": 1,
+        "taxa_custodia_aa": null
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 0,
+        "gestao": 38407,
+        "total_adm_gestao": 38407
+      },
+      "apropriado_do_mes": {
+        "adm": 0,
+        "gestao": 42464.5,
+        "total": 42464.5,
+        "custo_efetivo_aa_pct": 1,
+        "pl_medio": 50957405.73
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "2",
+          "valor": 12325.2,
+          "taxa_implicita_aa_pct_base_252": 0.321
+        },
+        {
+          "codigo": "8",
+          "valor": 38407,
+          "taxa_implicita_aa_pct_base_252": 1
+        },
+        {
+          "codigo": "34",
+          "valor": 16022.32,
+          "taxa_implicita_aa_pct_base_252": 0.417
+        }
+      ],
+      "bloco_despesas_do_xml": {
+        "txadm": 0,
+        "outtax": 0,
+        "txperf": "N",
+        "tributos": 0,
+        "vltxperf": null,
+        "indexador": null,
+        "percindex": null,
+        "perctxperf": null,
+        "perctaxaadm": 0
+      }
+    },
+    {
+      "fundo_cnpj": "40343867000164",
+      "fundo": "FII HIGH AGRO",
+      "classe": "BRHGAGCTF007",
+      "administrador": "VORTX DTVM LTDA",
+      "mes": "2026-06",
+      "ultimo_dia_xml": "2026-06-29",
+      "dias_de_apropriacao": 20,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": null,
+        "taxa_gestao_aa": null,
+        "taxa_custodia_aa": null
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 0,
+        "gestao": 0,
+        "total_adm_gestao": 0
+      },
+      "apropriado_do_mes": {
+        "adm": 0,
+        "gestao": 0,
+        "total": 0,
+        "custo_efetivo_aa_pct": 0,
+        "pl_medio": 5849975.39
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "8",
+          "valor": 7064,
+          "taxa_implicita_aa_pct_base_252": 1.522
+        },
+        {
+          "codigo": "34",
+          "valor": 17264.8,
+          "taxa_implicita_aa_pct_base_252": 3.719
+        },
+        {
+          "codigo": "999",
+          "valor": 1316.6,
+          "taxa_implicita_aa_pct_base_252": 0.284
+        }
+      ],
+      "bloco_despesas_do_xml": {
+        "txadm": 0,
+        "outtax": 0,
+        "txperf": "S",
+        "tributos": 0,
+        "vltxperf": 0,
+        "indexador": "PRE",
+        "percindex": 0,
+        "perctxperf": 40,
+        "perctaxaadm": 0
+      }
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "fundo": "FII HIGH",
+      "classe": "BR0E33CTF018",
+      "administrador": "VORTX DTVM LTDA",
+      "mes": "2026-05",
+      "ultimo_dia_xml": "2026-05-04",
+      "dias_de_apropriacao": 1,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": null,
+        "taxa_gestao_aa": null,
+        "taxa_custodia_aa": null
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 0,
+        "gestao": 0,
+        "total_adm_gestao": 0
+      },
+      "apropriado_do_mes": {
+        "adm": 0,
+        "gestao": 0,
+        "total": 0,
+        "custo_efetivo_aa_pct": 0,
+        "pl_medio": 44143963.49
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "2",
+          "valor": 9985.14,
+          "taxa_implicita_aa_pct_base_252": 5.616
+        },
+        {
+          "codigo": "8",
+          "valor": 124727.17,
+          "taxa_implicita_aa_pct_base_252": 70.147
+        },
+        {
+          "codigo": "34",
+          "valor": 1076.52,
+          "taxa_implicita_aa_pct_base_252": 0.605
+        }
+      ],
+      "bloco_despesas_do_xml": {
+        "txadm": 0,
+        "outtax": 0,
+        "txperf": "S",
+        "tributos": 0,
+        "vltxperf": 0,
+        "indexador": "DI1",
+        "percindex": 0,
+        "perctxperf": 20,
+        "perctaxaadm": 0
+      }
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "fundo": "FII HIGH",
+      "classe": "BR0E33CTF018",
+      "administrador": "VORTX DTVM LTDA",
+      "mes": "2026-08",
+      "ultimo_dia_xml": "2026-08-27",
+      "dias_de_apropriacao": 19,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": null,
+        "taxa_gestao_aa": null,
+        "taxa_custodia_aa": null
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 0,
+        "gestao": 0,
+        "total_adm_gestao": 0
+      },
+      "apropriado_do_mes": {
+        "adm": 0,
+        "gestao": 0,
+        "total": 0,
+        "custo_efetivo_aa_pct": 0,
+        "pl_medio": 39215375.08
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "2",
+          "valor": 19969.97,
+          "taxa_implicita_aa_pct_base_252": 0.674
+        },
+        {
+          "codigo": "8",
+          "valor": 149677.49,
+          "taxa_implicita_aa_pct_base_252": 5.051
+        },
+        {
+          "codigo": "34",
+          "valor": 22706.65,
+          "taxa_implicita_aa_pct_base_252": 0.766
+        }
+      ],
+      "bloco_despesas_do_xml": {
+        "txadm": 0,
+        "outtax": 0,
+        "txperf": "S",
+        "tributos": 0,
+        "vltxperf": 0,
+        "indexador": "DI1",
+        "percindex": 0,
+        "perctxperf": 20,
+        "perctaxaadm": 0
+      }
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "fundo": "FII HIGH",
+      "classe": "BR0E33CTF067",
+      "administrador": "VORTX DTVM LTDA",
+      "mes": "2026-05",
+      "ultimo_dia_xml": "2026-05-04",
+      "dias_de_apropriacao": 1,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": null,
+        "taxa_gestao_aa": null,
+        "taxa_custodia_aa": null
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 0,
+        "gestao": 0,
+        "total_adm_gestao": 0
+      },
+      "apropriado_do_mes": {
+        "adm": 0,
+        "gestao": 0,
+        "total": 0,
+        "custo_efetivo_aa_pct": 0,
+        "pl_medio": 92581578.85
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [],
+      "bloco_despesas_do_xml": {
+        "txadm": 0,
+        "outtax": 0,
+        "txperf": "N",
+        "tributos": 0,
+        "vltxperf": null,
+        "indexador": null,
+        "percindex": null,
+        "perctxperf": null,
+        "perctaxaadm": 0
+      }
+    },
+    {
+      "fundo_cnpj": "43049803000143",
+      "fundo": "XEQUE-MATE FIMM",
+      "classe": "BR0AB2CTF003",
+      "administrador": "BTG PACTUAL SERVICOS FINANCEIROS S/A DTVM",
+      "mes": "2025-06",
+      "ultimo_dia_xml": "2025-06-30",
+      "dias_de_apropriacao": 5,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": 0.2,
+        "taxa_gestao_aa": 1.8,
+        "taxa_custodia_aa": 0.05
+      },
+      "mes_completo_na_serie": false,
+      "apropriado_ate_o_dia": {
+        "adm": 485.32,
+        "gestao": 4367.84,
+        "total_adm_gestao": 4853.15
+      },
+      "apropriado_do_mes": {
+        "adm": 485.32,
+        "gestao": 4367.84,
+        "total": 4853.15,
+        "custo_efetivo_aa_pct": 2,
+        "pl_medio": 12229942.78
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "34",
+          "valor": 10356.23,
+          "taxa_implicita_aa_pct_base_252": 4.268
+        }
+      ],
+      "bloco_despesas_do_xml": null
+    },
+    {
+      "fundo_cnpj": "43049803000143",
+      "fundo": "XEQUE-MATE FIMM",
+      "classe": "BR0AB2CTF003",
+      "administrador": "BTG PACTUAL SERVICOS FINANCEIROS S.A. DISTRIBUIDOR",
+      "mes": "2025-07",
+      "ultimo_dia_xml": "2025-07-31",
+      "dias_de_apropriacao": 23,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": 0.2,
+        "taxa_gestao_aa": 1.8,
+        "taxa_custodia_aa": 0.05
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 2256.44,
+        "gestao": 20307.97,
+        "total_adm_gestao": 22564.41
+      },
+      "apropriado_do_mes": {
+        "adm": 2256.44,
+        "gestao": 20307.97,
+        "total": 22564.41,
+        "custo_efetivo_aa_pct": 2,
+        "pl_medio": 12361372.89
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "34",
+          "valor": 11226.27,
+          "taxa_implicita_aa_pct_base_252": 0.995
+        }
+      ],
+      "bloco_despesas_do_xml": null
+    },
+    {
+      "fundo_cnpj": "43049803000143",
+      "fundo": "XEQUE-MATE FIMM",
+      "classe": "BR0AB2CTF003",
+      "administrador": "BTG PACTUAL SERVICOS FINANCEIROS S/A DTVM",
+      "mes": "2025-08",
+      "ultimo_dia_xml": "2025-08-29",
+      "dias_de_apropriacao": 21,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": 0.2,
+        "taxa_gestao_aa": 1.8,
+        "taxa_custodia_aa": 0.05
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 2039.68,
+        "gestao": 18357.1,
+        "total_adm_gestao": 20396.77
+      },
+      "apropriado_do_mes": {
+        "adm": 2039.68,
+        "gestao": 18357.1,
+        "total": 20396.77,
+        "custo_efetivo_aa_pct": 2,
+        "pl_medio": 12238063.54
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "34",
+          "valor": 10147.83,
+          "taxa_implicita_aa_pct_base_252": 0.995
+        }
+      ],
+      "bloco_despesas_do_xml": null
+    },
+    {
+      "fundo_cnpj": "43049803000143",
+      "fundo": "XEQUE-MATE FIMM",
+      "classe": "BR0AB2CTF003",
+      "administrador": "BTG PACTUAL SERVICOS FINANCEIROS S/A DTVM",
+      "mes": "2025-09",
+      "ultimo_dia_xml": "2025-09-30",
+      "dias_de_apropriacao": 22,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": 0.2,
+        "taxa_gestao_aa": 1.8,
+        "taxa_custodia_aa": 0.05
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 2366.85,
+        "gestao": 21301.67,
+        "total_adm_gestao": 23668.52
+      },
+      "apropriado_do_mes": {
+        "adm": 2366.85,
+        "gestao": 21301.67,
+        "total": 23668.52,
+        "custo_efetivo_aa_pct": 2,
+        "pl_medio": 13555605.78
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "34",
+          "valor": 11775.61,
+          "taxa_implicita_aa_pct_base_252": 0.995
+        }
+      ],
+      "bloco_despesas_do_xml": null
+    },
+    {
+      "fundo_cnpj": "43049803000143",
+      "fundo": "XEQUE-MATE FIMM",
+      "classe": "BR0AB2CTF003",
+      "administrador": "BTG PACTUAL SERVICOS FINANCEIROS S/A DTVM",
+      "mes": "2025-10",
+      "ultimo_dia_xml": "2025-10-31",
+      "dias_de_apropriacao": 23,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": 0.2,
+        "taxa_gestao_aa": 1.8,
+        "taxa_custodia_aa": 0.05
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 2588.14,
+        "gestao": 23293.22,
+        "total_adm_gestao": 25881.35
+      },
+      "apropriado_do_mes": {
+        "adm": 2588.14,
+        "gestao": 23293.22,
+        "total": 25881.35,
+        "custo_efetivo_aa_pct": 2,
+        "pl_medio": 14178480.83
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "34",
+          "valor": 12876.56,
+          "taxa_implicita_aa_pct_base_252": 0.995
+        }
+      ],
+      "bloco_despesas_do_xml": null
+    },
+    {
+      "fundo_cnpj": "43049803000143",
+      "fundo": "XEQUE-MATE FIMM",
+      "classe": "BR0AB2CTF003",
+      "administrador": "BTG PACTUAL SERVICOS FINANCEIROS S/A DTVM",
+      "mes": "2025-11",
+      "ultimo_dia_xml": "2025-11-28",
+      "dias_de_apropriacao": 19,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": 0.2,
+        "taxa_gestao_aa": 1.8,
+        "taxa_custodia_aa": 0.05
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 2168.52,
+        "gestao": 19516.7,
+        "total_adm_gestao": 21685.22
+      },
+      "apropriado_do_mes": {
+        "adm": 2168.52,
+        "gestao": 19516.7,
+        "total": 21685.22,
+        "custo_efetivo_aa_pct": 2,
+        "pl_medio": 14380724.54
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "34",
+          "valor": 10788.91,
+          "taxa_implicita_aa_pct_base_252": 0.995
+        }
+      ],
+      "bloco_despesas_do_xml": null
+    },
+    {
+      "fundo_cnpj": "43049803000143",
+      "fundo": "XEQUE-MATE FIMM",
+      "classe": "BR0AB2CTF003",
+      "administrador": "BTG PACTUAL SERVICOS FINANCEIROS S.A. DISTRIBUIDOR",
+      "mes": "2025-12",
+      "ultimo_dia_xml": "2025-12-31",
+      "dias_de_apropriacao": 22,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": 0.2,
+        "taxa_gestao_aa": 1.8,
+        "taxa_custodia_aa": 0.05
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 2477.96,
+        "gestao": 22301.63,
+        "total_adm_gestao": 24779.59
+      },
+      "apropriado_do_mes": {
+        "adm": 2477.96,
+        "gestao": 22301.63,
+        "total": 24779.59,
+        "custo_efetivo_aa_pct": 2,
+        "pl_medio": 14191948.93
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "34",
+          "valor": 12328.41,
+          "taxa_implicita_aa_pct_base_252": 0.995
+        }
+      ],
+      "bloco_despesas_do_xml": null
+    },
+    {
+      "fundo_cnpj": "43049803000143",
+      "fundo": "XEQUE-MATE FIMM",
+      "classe": "BR0AB2CTF003",
+      "administrador": "BTG PACTUAL SERVICOS FINANCEIROS S/A DTVM",
+      "mes": "2026-01",
+      "ultimo_dia_xml": "2026-01-30",
+      "dias_de_apropriacao": 21,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": 0.2,
+        "taxa_gestao_aa": 1.8,
+        "taxa_custodia_aa": 0.05
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 2358.07,
+        "gestao": 21222.62,
+        "total_adm_gestao": 23580.69
+      },
+      "apropriado_do_mes": {
+        "adm": 2358.07,
+        "gestao": 21222.62,
+        "total": 23580.69,
+        "custo_efetivo_aa_pct": 2,
+        "pl_medio": 14148415.32
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "34",
+          "valor": 11731.91,
+          "taxa_implicita_aa_pct_base_252": 0.995
+        }
+      ],
+      "bloco_despesas_do_xml": null
+    },
+    {
+      "fundo_cnpj": "43049803000143",
+      "fundo": "XEQUE-MATE FIMM",
+      "classe": "BR0AB2CTF003",
+      "administrador": "BTG PACTUAL SERVICOS FINANCEIROS S/A DTVM",
+      "mes": "2026-02",
+      "ultimo_dia_xml": "2026-02-27",
+      "dias_de_apropriacao": 18,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": 0.2,
+        "taxa_gestao_aa": 1.8,
+        "taxa_custodia_aa": 0.05
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 1781.28,
+        "gestao": 16031.49,
+        "total_adm_gestao": 17812.77
+      },
+      "apropriado_do_mes": {
+        "adm": 1781.28,
+        "gestao": 16031.49,
+        "total": 17812.77,
+        "custo_efetivo_aa_pct": 2,
+        "pl_medio": 12468938.5
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "34",
+          "valor": 8862.23,
+          "taxa_implicita_aa_pct_base_252": 0.995
+        }
+      ],
+      "bloco_despesas_do_xml": null
+    },
+    {
+      "fundo_cnpj": "43049803000143",
+      "fundo": "XEQUE-MATE FIMM",
+      "classe": "BR0AB2CTF003",
+      "administrador": "BTG PACTUAL SERVICOS FINANCEIROS S/A DTVM",
+      "mes": "2026-03",
+      "ultimo_dia_xml": "2026-03-31",
+      "dias_de_apropriacao": 22,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": 0.2,
+        "taxa_gestao_aa": 1.8,
+        "taxa_custodia_aa": 0.05
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 1901.51,
+        "gestao": 17113.56,
+        "total_adm_gestao": 19015.07
+      },
+      "apropriado_do_mes": {
+        "adm": 1901.51,
+        "gestao": 17113.56,
+        "total": 19015.07,
+        "custo_efetivo_aa_pct": 2,
+        "pl_medio": 10890446.96
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "34",
+          "valor": 9460.4,
+          "taxa_implicita_aa_pct_base_252": 0.995
+        }
+      ],
+      "bloco_despesas_do_xml": null
+    },
+    {
+      "fundo_cnpj": "43049803000143",
+      "fundo": "XEQUE-MATE FIMM",
+      "classe": "BR0AB2CTF003",
+      "administrador": "BTG PACTUAL SERVICOS FINANCEIROS S/A DTVM",
+      "mes": "2026-04",
+      "ultimo_dia_xml": "2026-04-30",
+      "dias_de_apropriacao": 20,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": 0.2,
+        "taxa_gestao_aa": 1.8,
+        "taxa_custodia_aa": 0.05
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 1776.73,
+        "gestao": 15990.55,
+        "total_adm_gestao": 17767.28
+      },
+      "apropriado_do_mes": {
+        "adm": 1776.73,
+        "gestao": 15990.55,
+        "total": 17767.28,
+        "custo_efetivo_aa_pct": 2,
+        "pl_medio": 11193386.39
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "34",
+          "valor": 8839.62,
+          "taxa_implicita_aa_pct_base_252": 0.995
+        }
+      ],
+      "bloco_despesas_do_xml": null
+    },
+    {
+      "fundo_cnpj": "43049803000143",
+      "fundo": "XEQUE-MATE FIMM",
+      "classe": "BR0AB2CTF003",
+      "administrador": "BTG PACTUAL SERVICOS FINANCEIROS S/A DTVM",
+      "mes": "2026-05",
+      "ultimo_dia_xml": "2026-05-29",
+      "dias_de_apropriacao": 20,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": 0.2,
+        "taxa_gestao_aa": 1.8,
+        "taxa_custodia_aa": 0.05
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 1813.87,
+        "gestao": 16324.8,
+        "total_adm_gestao": 18138.67
+      },
+      "apropriado_do_mes": {
+        "adm": 1813.87,
+        "gestao": 16324.8,
+        "total": 18138.67,
+        "custo_efetivo_aa_pct": 2,
+        "pl_medio": 11427359.42
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "34",
+          "valor": 9024.35,
+          "taxa_implicita_aa_pct_base_252": 0.995
+        }
+      ],
+      "bloco_despesas_do_xml": null
+    },
+    {
+      "fundo_cnpj": "43049803000143",
+      "fundo": "XEQUE-MATE FIMM",
+      "classe": "BR0AB2CTF003",
+      "administrador": "BTG PACTUAL SERVICOS FINANCEIROS S/A DTVM",
+      "mes": "2026-06",
+      "ultimo_dia_xml": "2026-06-30",
+      "dias_de_apropriacao": 21,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": 0.2,
+        "taxa_gestao_aa": 1.8,
+        "taxa_custodia_aa": 0.05
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 1681.73,
+        "gestao": 15135.54,
+        "total_adm_gestao": 16817.27
+      },
+      "apropriado_do_mes": {
+        "adm": 1681.73,
+        "gestao": 15135.54,
+        "total": 16817.27,
+        "custo_efetivo_aa_pct": 2,
+        "pl_medio": 10090360.97
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "34",
+          "valor": 8366.93,
+          "taxa_implicita_aa_pct_base_252": 0.995
+        }
+      ],
+      "bloco_despesas_do_xml": null
+    },
+    {
+      "fundo_cnpj": "43049803000143",
+      "fundo": "XEQUE-MATE FIMM",
+      "classe": "BR0AB2CTF003",
+      "administrador": "BTG PACTUAL SERVICOS FINANCEIROS S.A. DISTRIBUIDOR",
+      "mes": "2026-07",
+      "ultimo_dia_xml": "2026-07-31",
+      "dias_de_apropriacao": 23,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": 0.2,
+        "taxa_gestao_aa": 1.8,
+        "taxa_custodia_aa": 0.05
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 1862.66,
+        "gestao": 16763.93,
+        "total_adm_gestao": 18626.58
+      },
+      "apropriado_do_mes": {
+        "adm": 1862.66,
+        "gestao": 16763.93,
+        "total": 18626.58,
+        "custo_efetivo_aa_pct": 2,
+        "pl_medio": 10204129.05
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "34",
+          "valor": 9267.13,
+          "taxa_implicita_aa_pct_base_252": 0.995
+        }
+      ],
+      "bloco_despesas_do_xml": null
+    },
+    {
+      "fundo_cnpj": "43049803000143",
+      "fundo": "XEQUE-MATE FIMM",
+      "classe": "BR0AB2CTF003",
+      "administrador": "BTG PACTUAL SERVICOS FINANCEIROS S.A. DISTRIBUIDOR",
+      "mes": "2026-08",
+      "ultimo_dia_xml": "2026-08-31",
+      "dias_de_apropriacao": 21,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": 0.2,
+        "taxa_gestao_aa": 1.8,
+        "taxa_custodia_aa": 0.05
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 1783.46,
+        "gestao": 16051.18,
+        "total_adm_gestao": 17834.64
+      },
+      "apropriado_do_mes": {
+        "adm": 1783.46,
+        "gestao": 16051.18,
+        "total": 17834.64,
+        "custo_efetivo_aa_pct": 2,
+        "pl_medio": 10700784.7
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "34",
+          "valor": 8873.09,
+          "taxa_implicita_aa_pct_base_252": 0.995
+        }
+      ],
+      "bloco_despesas_do_xml": null
+    },
+    {
+      "fundo_cnpj": "43049803000143",
+      "fundo": "XEQUE-MATE FIMM",
+      "classe": "BR0AB2CTF003",
+      "administrador": "BTG PACTUAL SERVICOS FINANCEIROS S.A. DISTRIBUIDOR",
+      "mes": "2026-09",
+      "ultimo_dia_xml": "2026-09-28",
+      "dias_de_apropriacao": 19,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": 0.2,
+        "taxa_gestao_aa": 1.8,
+        "taxa_custodia_aa": 0.05
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 1718.93,
+        "gestao": 15470.4,
+        "total_adm_gestao": 17189.33
+      },
+      "apropriado_do_mes": {
+        "adm": 1718.93,
+        "gestao": 15470.4,
+        "total": 17189.33,
+        "custo_efetivo_aa_pct": 2,
+        "pl_medio": 11399240.95
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "34",
+          "valor": 8552.04,
+          "taxa_implicita_aa_pct_base_252": 0.995
+        }
+      ],
+      "bloco_despesas_do_xml": null
+    },
+    {
+      "fundo_cnpj": "53866872000101",
+      "fundo": "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+      "classe": "BRDAMACTF007",
+      "administrador": "BTG PACTUAL SERVICOS FINANCEIROS S/A DTVM",
+      "mes": "2026-05",
+      "ultimo_dia_xml": "2026-05-29",
+      "dias_de_apropriacao": 20,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": 0.2,
+        "taxa_gestao_aa": 1,
+        "taxa_custodia_aa": null
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 6595.32,
+        "gestao": 32976.59,
+        "total_adm_gestao": 39571.9
+      },
+      "apropriado_do_mes": {
+        "adm": 6595.32,
+        "gestao": 32976.59,
+        "total": 39571.9,
+        "custo_efetivo_aa_pct": 1.2,
+        "pl_medio": 41550499.01
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "34",
+          "valor": 42986.67,
+          "taxa_implicita_aa_pct_base_252": 1.304
+        }
+      ],
+      "bloco_despesas_do_xml": null
+    },
+    {
+      "fundo_cnpj": "53866872000101",
+      "fundo": "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+      "classe": "BRDAMACTF007",
+      "administrador": "BTG PACTUAL SERVICOS FINANCEIROS S.A. DISTRIBUIDOR",
+      "mes": "2026-08",
+      "ultimo_dia_xml": "2026-08-25",
+      "dias_de_apropriacao": 17,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": 0.2,
+        "taxa_gestao_aa": 1,
+        "taxa_custodia_aa": null
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 5330.3,
+        "gestao": 26651.49,
+        "total_adm_gestao": 31981.79
+      },
+      "apropriado_do_mes": {
+        "adm": 6537.57,
+        "gestao": 32687.83,
+        "total": 39225.39,
+        "custo_efetivo_aa_pct": 1.2,
+        "pl_medio": 39225394.54
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "34",
+          "valor": 33609.2,
+          "taxa_implicita_aa_pct_base_252": 1.261
+        }
+      ],
+      "bloco_despesas_do_xml": null
+    },
+    {
+      "fundo_cnpj": "53866872000101",
+      "fundo": "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+      "classe": "BRDAMACTF007",
+      "administrador": "BTG PACTUAL SERVICOS FINANCEIROS S.A. DISTRIBUIDOR",
+      "mes": "2026-11",
+      "ultimo_dia_xml": "2026-11-03",
+      "dias_de_apropriacao": 1,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": 0.2,
+        "taxa_gestao_aa": 1,
+        "taxa_custodia_aa": null
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 301.99,
+        "gestao": 1509.95,
+        "total_adm_gestao": 1811.93
+      },
+      "apropriado_do_mes": {
+        "adm": 301.99,
+        "gestao": 1509.95,
+        "total": 1811.93,
+        "custo_efetivo_aa_pct": 1.2,
+        "pl_medio": 38050621.75
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "34",
+          "valor": 1122.06,
+          "taxa_implicita_aa_pct_base_252": 0.743
+        }
+      ],
+      "bloco_despesas_do_xml": null
+    },
+    {
+      "fundo_cnpj": "57620020000182",
+      "fundo": "Real Estate Related FIDC",
+      "classe": "BR0P5JCTF002",
+      "administrador": "VORTX DTVM LTDA",
+      "mes": "2026-09",
+      "ultimo_dia_xml": "2026-09-17",
+      "dias_de_apropriacao": 12,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": null,
+        "taxa_gestao_aa": null,
+        "taxa_custodia_aa": null
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 0,
+        "gestao": 0,
+        "total_adm_gestao": 0
+      },
+      "apropriado_do_mes": {
+        "adm": 0,
+        "gestao": 0,
+        "total": 0,
+        "custo_efetivo_aa_pct": 0,
+        "pl_medio": 10614405.23
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "2",
+          "valor": 6826.79,
+          "taxa_implicita_aa_pct_base_252": 1.352
+        },
+        {
+          "codigo": "34",
+          "valor": 11973.12,
+          "taxa_implicita_aa_pct_base_252": 2.371
+        }
+      ],
+      "bloco_despesas_do_xml": {
+        "txadm": 0,
+        "outtax": 0,
+        "txperf": "N",
+        "tributos": 0,
+        "vltxperf": null,
+        "indexador": null,
+        "percindex": null,
+        "perctxperf": null,
+        "perctaxaadm": 0
+      }
+    },
+    {
+      "fundo_cnpj": "66940344000199",
+      "fundo": "FIDC HIGH BRAVE",
+      "classe": "BR0000000000",
+      "administrador": "VORTX DTVM LTDA",
+      "mes": "2026-05",
+      "ultimo_dia_xml": "2026-05-29",
+      "dias_de_apropriacao": 0,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": null,
+        "taxa_gestao_aa": null,
+        "taxa_custodia_aa": null
+      },
+      "mes_completo_na_serie": false,
+      "apropriado_ate_o_dia": {
+        "adm": 0,
+        "gestao": 0,
+        "total_adm_gestao": 0
+      },
+      "apropriado_do_mes": {
+        "adm": 0,
+        "gestao": 0,
+        "total": 0,
+        "custo_efetivo_aa_pct": 0,
+        "pl_medio": 0
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [],
+      "bloco_despesas_do_xml": {
+        "txadm": 0,
+        "outtax": 0,
+        "txperf": "N",
+        "tributos": 0,
+        "vltxperf": null,
+        "indexador": null,
+        "percindex": null,
+        "perctxperf": null,
+        "perctaxaadm": 0
+      }
+    },
+    {
+      "fundo_cnpj": "66940344000199",
+      "fundo": "FIDC HIGH BRAVE",
+      "classe": "BR0000000000",
+      "administrador": "VORTX DTVM LTDA",
+      "mes": "2026-06",
+      "ultimo_dia_xml": "2026-06-30",
+      "dias_de_apropriacao": 19,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": null,
+        "taxa_gestao_aa": null,
+        "taxa_custodia_aa": null
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 0,
+        "gestao": 0,
+        "total_adm_gestao": 0
+      },
+      "apropriado_do_mes": {
+        "adm": 0,
+        "gestao": 0,
+        "total": 0,
+        "custo_efetivo_aa_pct": 0,
+        "pl_medio": 4483550.3
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "8",
+          "valor": 7267.65,
+          "taxa_implicita_aa_pct_base_252": 2.15
+        },
+        {
+          "codigo": "15",
+          "valor": 1201.56,
+          "taxa_implicita_aa_pct_base_252": 0.355
+        },
+        {
+          "codigo": "34",
+          "valor": 10132.39,
+          "taxa_implicita_aa_pct_base_252": 2.997
+        }
+      ],
+      "bloco_despesas_do_xml": {
+        "txadm": 0,
+        "outtax": 0,
+        "txperf": "N",
+        "tributos": 0,
+        "vltxperf": null,
+        "indexador": null,
+        "percindex": null,
+        "perctxperf": null,
+        "perctaxaadm": 0
+      }
+    },
+    {
+      "fundo_cnpj": "66940344000199",
+      "fundo": "FIDC HIGH BRAVE",
+      "classe": "BR0000000000",
+      "administrador": "VORTX DTVM LTDA",
+      "mes": "2026-07",
+      "ultimo_dia_xml": "2026-07-08",
+      "dias_de_apropriacao": 6,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": null,
+        "taxa_gestao_aa": null,
+        "taxa_custodia_aa": null
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 0,
+        "gestao": 0,
+        "total_adm_gestao": 0
+      },
+      "apropriado_do_mes": {
+        "adm": 0,
+        "gestao": 0,
+        "total": 0,
+        "custo_efetivo_aa_pct": 0,
+        "pl_medio": 4556535.72
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "2",
+          "valor": 192,
+          "taxa_implicita_aa_pct_base_252": 0.177
+        },
+        {
+          "codigo": "8",
+          "valor": 2382.62,
+          "taxa_implicita_aa_pct_base_252": 2.196
+        },
+        {
+          "codigo": "15",
+          "valor": 346.44,
+          "taxa_implicita_aa_pct_base_252": 0.319
+        },
+        {
+          "codigo": "34",
+          "valor": 2887.32,
+          "taxa_implicita_aa_pct_base_252": 2.661
+        }
+      ],
+      "bloco_despesas_do_xml": {
+        "txadm": 0,
+        "outtax": 0,
+        "txperf": "N",
+        "tributos": 0,
+        "vltxperf": null,
+        "indexador": null,
+        "percindex": null,
+        "perctxperf": null,
+        "perctaxaadm": 0
+      }
+    },
+    {
+      "fundo_cnpj": "66940344000199",
+      "fundo": "FIDC HIGH BRAVE",
+      "classe": "BR0SKGCTF003",
+      "administrador": "VORTX DTVM LTDA",
+      "mes": "2026-07",
+      "ultimo_dia_xml": "2026-07-31",
+      "dias_de_apropriacao": 16,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": null,
+        "taxa_gestao_aa": null,
+        "taxa_custodia_aa": null
+      },
+      "mes_completo_na_serie": false,
+      "apropriado_ate_o_dia": {
+        "adm": 0,
+        "gestao": 0,
+        "total_adm_gestao": 0
+      },
+      "apropriado_do_mes": {
+        "adm": 0,
+        "gestao": 0,
+        "total": 0,
+        "custo_efetivo_aa_pct": 0,
+        "pl_medio": 4623759.2
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "2",
+          "valor": 736,
+          "taxa_implicita_aa_pct_base_252": 0.251
+        },
+        {
+          "codigo": "8",
+          "valor": 9190.96,
+          "taxa_implicita_aa_pct_base_252": 3.131
+        },
+        {
+          "codigo": "15",
+          "valor": 1328.12,
+          "taxa_implicita_aa_pct_base_252": 0.452
+        },
+        {
+          "codigo": "34",
+          "valor": 11068.12,
+          "taxa_implicita_aa_pct_base_252": 3.77
+        }
+      ],
+      "bloco_despesas_do_xml": {
+        "txadm": 0,
+        "outtax": 0,
+        "txperf": "N",
+        "tributos": 0,
+        "vltxperf": null,
+        "indexador": null,
+        "percindex": null,
+        "perctxperf": null,
+        "perctaxaadm": 0
+      }
+    },
+    {
+      "fundo_cnpj": "66940344000199",
+      "fundo": "FIDC HIGH BRAVE",
+      "classe": "BR0SKGCTF003",
+      "administrador": "VORTX DTVM LTDA",
+      "mes": "2026-08",
+      "ultimo_dia_xml": "2026-08-31",
+      "dias_de_apropriacao": 21,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": null,
+        "taxa_gestao_aa": null,
+        "taxa_custodia_aa": null
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 0,
+        "gestao": 0,
+        "total_adm_gestao": 0
+      },
+      "apropriado_do_mes": {
+        "adm": 0,
+        "gestao": 0,
+        "total": 0,
+        "custo_efetivo_aa_pct": 0,
+        "pl_medio": 5581461.71
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "2",
+          "valor": 1408,
+          "taxa_implicita_aa_pct_base_252": 0.303
+        },
+        {
+          "codigo": "8",
+          "valor": 18647.15,
+          "taxa_implicita_aa_pct_base_252": 4.009
+        },
+        {
+          "codigo": "15",
+          "valor": 1328.11,
+          "taxa_implicita_aa_pct_base_252": 0.286
+        },
+        {
+          "codigo": "34",
+          "valor": 11068.06,
+          "taxa_implicita_aa_pct_base_252": 2.38
+        }
+      ],
+      "bloco_despesas_do_xml": {
+        "txadm": 0,
+        "outtax": 0,
+        "txperf": "N",
+        "tributos": 0,
+        "vltxperf": null,
+        "indexador": null,
+        "percindex": null,
+        "perctxperf": null,
+        "perctaxaadm": 0
+      }
+    },
+    {
+      "fundo_cnpj": "66940344000199",
+      "fundo": "FIDC HIGH BRAVE",
+      "classe": "BR0SKGCTF003",
+      "administrador": "VORTX DTVM LTDA",
+      "mes": "2026-09",
+      "ultimo_dia_xml": "2026-09-25",
+      "dias_de_apropriacao": 18,
+      "taxas_cadastradas_aa": {
+        "taxa_adm_aa": null,
+        "taxa_gestao_aa": null,
+        "taxa_custodia_aa": null
+      },
+      "mes_completo_na_serie": true,
+      "apropriado_ate_o_dia": {
+        "adm": 0,
+        "gestao": 0,
+        "total_adm_gestao": 0
+      },
+      "apropriado_do_mes": {
+        "adm": 0,
+        "gestao": 0,
+        "total": 0,
+        "custo_efetivo_aa_pct": 0,
+        "pl_medio": 6994781.57
+      },
+      "provisoes_D_com_vencimento_no_mes_seguinte": [
+        {
+          "codigo": "2",
+          "valor": 1984,
+          "taxa_implicita_aa_pct_base_252": 0.397
+        },
+        {
+          "codigo": "8",
+          "valor": 19596.2,
+          "taxa_implicita_aa_pct_base_252": 3.922
+        },
+        {
+          "codigo": "15",
+          "valor": 1138.32,
+          "taxa_implicita_aa_pct_base_252": 0.228
+        },
+        {
+          "codigo": "34",
+          "valor": 9486.9,
+          "taxa_implicita_aa_pct_base_252": 1.899
+        }
+      ],
+      "bloco_despesas_do_xml": {
+        "txadm": 0,
+        "outtax": 0,
+        "txperf": "N",
+        "tributos": 0,
+        "vltxperf": null,
+        "indexador": null,
+        "percindex": null,
+        "perctxperf": null,
+        "perctaxaadm": 0
+      }
+    }
+  ]
+}

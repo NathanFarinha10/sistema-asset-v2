@@ -1,0 +1,252 @@
+/**
+ * Tipos que espelham fielmente o layout ANBIMA "Arquivo de Posição de Fundos"
+ * (elemento raiz `arquivoposicao_4_01`), gerado pelos administradores/custodiantes
+ * (Sinqia). Cada bloco do XML vira uma interface; valores numéricos já chegam
+ * parseados como `number` e datas `YYYYMMDD` como string ISO `YYYY-MM-DD`
+ * (ou `null` quando `00000000`/vazio).
+ *
+ * O parser (lib/anbima-parser) é puro e sem dependências — pode rodar tanto no
+ * servidor (server action de importação) quanto no cliente (preview do upload).
+ */
+
+/** Classe de ativo derivada do nome do elemento XML. */
+export type AnbimaAssetClass =
+  | "titpublico"
+  | "titprivado"
+  | "acoes"
+  | "cotas"
+  | "caixa"
+  | "imoveis"
+  | "swap"
+  | "termo"
+  | "opcoes"
+  | "futuro";
+
+export interface AnbimaHeader {
+  isin: string | null;
+  cnpj: string;
+  nome: string;
+  dtposicao: string | null; // YYYY-MM-DD
+  nomeadm: string | null;
+  cnpjadm: string | null;
+  nomegestor: string | null;
+  cnpjgestor: string | null;
+  nomecustodiante: string | null;
+  cnpjcustodiante: string | null;
+  valorcota: number | null;
+  quantidade: number | null;
+  patliq: number | null;
+  valorativos: number | null;
+  valorreceber: number | null;
+  valorpagar: number | null;
+  vlcotasemitir: number | null;
+  vlcotasresgatar: number | null;
+  codanbid: string | null;
+  tipofundo: string | null;
+}
+
+export interface AnbimaCompromisso {
+  dtretorno: string | null;
+  puretorno: number | null;
+  indexadorcomp: string | null;
+  perindexcomp: number | null;
+  txoperacao: number | null;
+  classecomp: string | null;
+}
+
+/** Título público (LFT/LTN/NTN) — pode carregar operação compromissada. */
+export interface AnbimaTitPublico {
+  isin: string | null;
+  codativo: string | null;
+  dtemissao: string | null;
+  dtoperacao: string | null;
+  dtvencimento: string | null;
+  qtdisponivel: number | null;
+  qtgarantia: number | null;
+  pucompra: number | null;
+  puvencimento: number | null;
+  puposicao: number | null;
+  puemissao: number | null;
+  principal: number | null;
+  tributos: number | null;
+  valorfindisp: number | null;
+  valorfinemgar: number | null;
+  coupom: number | null;
+  indexador: string | null;
+  percindex: number | null;
+  caracteristica: string | null;
+  percprovcred: number | null;
+  classeoperacao: string | null;
+  idinternoativo: string | null;
+  nivelrsc: string | null;
+  compromisso: AnbimaCompromisso | null;
+}
+
+/** Título privado (CRI, CRA, debênture, nota comercial etc.). */
+export interface AnbimaTitPrivado extends Omit<AnbimaTitPublico, "compromisso"> {
+  cnpjemissor: string | null;
+  compromisso: AnbimaCompromisso | null;
+}
+
+/** Ações e cotas de fundos listados (FII/FIAGRO negociados em bolsa). */
+export interface AnbimaAcao {
+  isin: string | null;
+  codativo: string | null;
+  qtdisponivel: number | null;
+  lote: number | null;
+  qtgarantia: number | null;
+  valorfindisp: number | null;
+  valorfinemgar: number | null;
+  tributos: number | null;
+  puposicao: number | null;
+  percprovcred: number | null;
+  tpconta: string | null;
+  classeoperacao: string | null;
+  /** Aluguel de ações (preenchidos quando `classeoperacao` = "T"). */
+  dtvencalug: string | null;
+  txalug: number | null;
+  cnpjinter: string | null;
+}
+
+/** Cotas de fundos de investimento (não listadas / look-through). */
+export interface AnbimaCota {
+  isin: string | null;
+  cnpjfundo: string | null;
+  qtdisponivel: number | null;
+  qtgarantia: number | null;
+  puposicao: number | null;
+  tributos: number | null;
+}
+
+/** Opção sobre ação/índice. `classeoperacao` "V" = lançada (vendida). */
+export interface AnbimaOpcaoAcao {
+  isin: string | null;
+  codativo: string | null;
+  ativobase: string | null;
+  qtdisponivel: number | null;
+  valorfinanceiro: number | null;
+  precoexercicio: number | null;
+  dtvencimento: string | null;
+  classeoperacao: string | null;
+  tributos: number | null;
+  puposicao: number | null;
+  premio: number | null;
+  percprovcred: number | null;
+  tpconta: string | null;
+  /** "S" quando a posição é declarada como hedge. */
+  hedge: string | null;
+  tphedge: string | null;
+}
+
+/** Nota de corretagem consolidada por corretora (informativo, não entra no PL). */
+export interface AnbimaCorretagem {
+  cnpjcorretora: string | null;
+  tpcorretora: string | null;
+  numope: number | null;
+  vlbov: number | null;
+  vlrepassebov: number | null;
+  vlbmf: number | null;
+  vlrepassebmf: number | null;
+  vloutbolsas: number | null;
+  vlrepasseoutbol: number | null;
+}
+
+export interface AnbimaCaixa {
+  isininstituicao: string | null;
+  tpconta: string | null;
+  saldo: number | null;
+  nivelrsc: string | null;
+}
+
+export interface AnbimaImovel {
+  logradouro: string | null;
+  numero: string | null;
+  complemento: string | null;
+  cidade: string | null;
+  estado: string | null;
+  cep: string | null;
+  nomecomercial: string | null;
+  percpart: number | null;
+  valorcontabil: number | null;
+  valoravaliacao: number | null;
+  aluguelcontratado: number | null;
+  aluguelatrasado: number | null;
+  tipoimovel: string | null;
+  tipouso: string | null;
+  matricula: string | null;
+}
+
+export interface AnbimaDespesas {
+  txadm: number | null;
+  tributos: number | null;
+  perctaxaadm: number | null;
+  txperf: string | null;
+  vltxperf: number | null;
+  perctxperf: number | null;
+  percindex: number | null;
+  outtax: number | null;
+  indexador: string | null;
+}
+
+/** Provisão (a pagar `D` / a receber `C`) — base da conciliação de receber/pagar. */
+export interface AnbimaProvisao {
+  codprov: string | null;
+  credeb: "C" | "D" | null;
+  dt: string | null;
+  valor: number | null;
+}
+
+export interface AnbimaOutraDespesa {
+  coddesp: string | null;
+  valor: number | null;
+}
+
+/** Documento completo parseado de um `<fundo>`. */
+export interface ParsedPosition {
+  header: AnbimaHeader;
+  titpublico: AnbimaTitPublico[];
+  titprivado: AnbimaTitPrivado[];
+  acoes: AnbimaAcao[];
+  opcoesacoes: AnbimaOpcaoAcao[];
+  cotas: AnbimaCota[];
+  caixa: AnbimaCaixa[];
+  imoveis: AnbimaImovel[];
+  despesas: AnbimaDespesas | null;
+  provisoes: AnbimaProvisao[];
+  outrasdespesas: AnbimaOutraDespesa[];
+  corretagem: AnbimaCorretagem[];
+  /** Comentário gerador do arquivo (ex.: "Gerado pelo Sinqia - Versao 10.6.3"). */
+  generator: string | null;
+}
+
+/**
+ * Linha de ativo normalizada — projeção uniforme de todas as classes para
+ * armazenamento, listagem e consolidação. `raw` guarda o bloco original.
+ */
+export interface NormalizedAsset {
+  assetClass: AnbimaAssetClass;
+  code: string | null;
+  isin: string | null;
+  description: string;
+  issuer: string | null; // CNPJ do emissor/fundo quando houver
+  indexador: string | null;
+  dueDate: string | null;
+  quantity: number | null;
+  unitPrice: number | null;
+  /**
+   * Valor financeiro na carteira (R$), já com o sinal da operação: posições
+   * vendidas entram negativas e ações tomadas em aluguel entram zeradas
+   * (não compõem `valorativos`; a contrapartida está nas provisões a pagar).
+   */
+  marketValue: number;
+  /** `classeoperacao` do bloco: C = comprada, V = vendida, T = aluguel. */
+  operation: AnbimaOperation;
+  /** Valor de face da posição, sem o sinal — usado para aluguel e vendidos. */
+  notional: number;
+  provisionPct: number | null; // % provisão para crédito
+  riskLevel: string | null; // nivelrsc
+  raw: Record<string, unknown>;
+}
+
+/** Natureza da operação declarada no XML. */
+export type AnbimaOperation = "C" | "V" | "T" | null;

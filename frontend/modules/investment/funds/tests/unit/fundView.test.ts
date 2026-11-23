@@ -76,7 +76,15 @@ describe('estado do dado dos fundos', () => {
     expect(fundSubTabs('analise')).toEqual(['composicao', 'vencimentos']);
     expect(defaultFundSubTab('risco')).toBe('indicadores');
     expect(defaultFundSubTab('resultados')).toBe('performance');
-    expect(defaultFundSubTab('carteira')).toBeUndefined();
+    expect(defaultFundSubTab('carteira')).toBe('posicao');
+    expect(fundSubTabs('carteira')).toEqual([
+      'posicao',
+      'comparacao',
+      'provisoes',
+      'taxas',
+      'movimentacoes',
+    ]);
+    expect(defaultFundSubTab('panorama')).toBeUndefined();
     expect(isFundSubTab('risco', 'liquidez')).toBe(true);
     expect(isFundSubTab('risco', 'subordinacao-e-covenants-fidc')).toBe(false);
     expect(isFundSubTab('resultados', 'contabil')).toBe(false);

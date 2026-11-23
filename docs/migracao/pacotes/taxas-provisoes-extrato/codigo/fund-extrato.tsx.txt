@@ -1,0 +1,237 @@
+"use client";
+
+/**
+ * Histórico de movimentações do fundo, no formato de extrato.
+ *
+ * Um mês por vez, do dia mais recente para o mais antigo. Cada linha diz o que
+ * foi (compra, venda, pagamento, aplicação…), quanto entrou ou saiu do caixa do
+ * fundo e de onde a informação veio — o extrato é deduzido das carteiras, não
+ * lançado, e valor estimado aparece como estimado.
+ */
+
+import { useMemo, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight, Download, Info, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { formatBRL } from "@/lib/currency";
+import {
+  fetchExtrato,
+  LANCAMENTO_LABELS,
+  LANCAMENTO_TIPOS,
+  type Lancamento,
+  type LancamentoFonte,
+  type LancamentoTipo,
+} from "@/lib/extrato";
+
+const FONTE_LABELS: Record<LancamentoFonte, string> = {
+  negociacao: "negociação detectada",
+  provisao: "provisão do XML",
+  cotas: "variação de cotas",
+  evento_cota: "evento de cota",
+};
+
+const diaSemana = (iso: string) =>
+  new Date(`${iso}T12:00:00`).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
+const nomeMes = (m: string) =>
+  new Date(`${m}-15T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+
+function limitesDoMes(m: string): { de: string; ate: string } {
+  const [a, mm] = m.split("-").map(Number);
+  const ultimo = new Date(Date.UTC(a, mm, 0)).getUTCDate();
+  return { de: `${m}-01`, ate: `${m}-${String(ultimo).padStart(2, "0")}` };
+}
+function somarMes(m: string, n: number): string {
+  const [a, mm] = m.split("-").map(Number);
+  const d = new Date(Date.UTC(a, mm - 1 + n, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+function Valor({ l }: { l: Lancamento }) {
+  if (l.valor == null) return <span className="text-muted-foreground">—</span>;
+  return (
+    <span className={`tnum font-medium ${l.valor >= 0 ? "text-success" : "text-foreground"}`} title={l.estimado ? "Valor estimado" : undefined}>
+      {l.estimado ? "≈ " : ""}
+      {l.valor >= 0 ? "+" : "−"}
+      {formatBRL(Math.abs(l.valor))}
+    </span>
+  );
+}
+
+export function FundExtrato({ cnpj, classKey, ultimaData }: { cnpj: string; classKey: string; ultimaData: string | null }) {
+  const [mes, setMes] = useState((ultimaData ?? new Date().toISOString()).slice(0, 7));
+  const [tipos, setTipos] = useState<Set<LancamentoTipo>>(new Set());
+  const [busca, setBusca] = useState("");
+  const { de, ate } = limitesDoMes(mes);
+
+  const { data: e, isFetching } = useQuery({
+    queryKey: ["portfolio", "fund", cnpj, "extrato", classKey, de, ate],
+    queryFn: () => fetchExtrato({ fund_cnpj: cnpj, class_key: classKey, de, ate }),
+    placeholderData: keepPreviousData,
+  });
+
+  const dias = useMemo(() => {
+    const q = busca.trim().toLowerCase();
+    return (e?.dias ?? [])
+      .map((d) => {
+        const lancamentos = d.lancamentos.filter(
+          (l) => (tipos.size === 0 || tipos.has(l.tipo)) && (!q || `${l.descricao} ${l.detalhe ?? ""}`.toLowerCase().includes(q)),
+        );
+        return {
+          ...d,
+          lancamentos,
+          entradas: lancamentos.reduce((s, l) => s + Math.max(0, l.valor ?? 0), 0),
+          saidas: lancamentos.reduce((s, l) => s + Math.min(0, l.valor ?? 0), 0),
+        };
+      })
+      .filter((d) => d.lancamentos.length > 0);
+  }, [e, tipos, busca]);
+
+  const entradas = dias.reduce((s, d) => s + d.entradas, 0);
+  const saidas = dias.reduce((s, d) => s + d.saidas, 0);
+  const quantos = dias.reduce((s, d) => s + d.lancamentos.length, 0);
+  const presentes = LANCAMENTO_TIPOS.filter((t) => e?.dias.some((d) => d.lancamentos.some((l) => l.tipo === t)));
+
+  const podeVoltar = !e?.primeira_data || de > e.primeira_data;
+  const podeAvancar = !e?.ultima_data || ate < e.ultima_data;
+
+  const alternar = (t: LancamentoTipo) =>
+    setTipos((s) => {
+      const n = new Set(s);
+      if (n.has(t)) n.delete(t);
+      else n.add(t);
+      return n;
+    });
+
+  const exportar = () => {
+    const linhas = [["Data", "Tipo", "Descrição", "Detalhe", "Valor (R$)", "Estimado", "Origem"]];
+    for (const d of [...dias].reverse()) {
+      for (const l of d.lancamentos) {
+        linhas.push([
+          d.date, LANCAMENTO_LABELS[l.tipo], l.descricao, l.detalhe ?? "",
+          l.valor == null ? "" : l.valor.toFixed(2).replace(".", ","), l.estimado ? "sim" : "não", FONTE_LABELS[l.fonte],
+        ]);
+      }
+    }
+    const csv = linhas.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(";")).join("\r\n");
+    const url = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `extrato-${cnpj}-${mes}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-4 space-y-3">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-1">
+            <Button size="icon" variant="ghost" disabled={!podeVoltar} onClick={() => setMes((m) => somarMes(m, -1))} title="Mês anterior">
+              <ChevronLeft className="size-4" />
+            </Button>
+            <Input type="month" value={mes} onChange={(ev) => ev.target.value && setMes(ev.target.value)} className="h-9 w-44" />
+            <Button size="icon" variant="ghost" disabled={!podeAvancar} onClick={() => setMes((m) => somarMes(m, 1))} title="Próximo mês">
+              <ChevronRight className="size-4" />
+            </Button>
+            <span className={`text-sm text-muted-foreground ml-2 capitalize ${isFetching ? "opacity-60" : ""}`}>{nomeMes(mes)}</span>
+          </div>
+          <div className="flex items-center gap-6">
+            <Resumo rotulo="Entradas" valor={entradas} />
+            <Resumo rotulo="Saídas" valor={saidas} />
+            <Resumo rotulo="Líquido" valor={entradas + saidas} destaque />
+            <Button size="sm" variant="outline" onClick={exportar} disabled={quantos === 0}>
+              <Download className="size-3.5" /> CSV
+            </Button>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="relative w-64 max-w-full">
+            <Search className="size-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Input className="pl-8 h-8" value={busca} onChange={(ev) => setBusca(ev.target.value)} placeholder="Buscar ativo ou despesa…" />
+          </div>
+          {presentes.map((t) => (
+            <button
+              key={t}
+              onClick={() => alternar(t)}
+              aria-pressed={tipos.has(t)}
+              className={`text-[11px] rounded-full border px-2.5 py-0.5 transition-colors ${
+                tipos.has(t) ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:border-primary/40 hover:text-primary"
+              }`}
+            >
+              {LANCAMENTO_LABELS[t]}
+            </button>
+          ))}
+          {tipos.size > 0 && (
+            <button onClick={() => setTipos(new Set())} className="text-[11px] text-cta hover:underline">limpar</button>
+          )}
+        </div>
+      </div>
+
+      {(e?.dias_sem_provisao ?? 0) > 0 && (
+        <p className="flex items-start gap-2 rounded-lg border border-border bg-surface px-4 py-2.5 text-xs text-muted-foreground">
+          <Info className="size-3.5 mt-0.5 shrink-0" />
+          {e!.dias_sem_provisao} dia(s) deste mês vêm da memória de cálculo, que não traz provisões: pagamentos e recebimentos só
+          aparecem entre carteiras do administrador. Compras, vendas e cotistas aparecem nos dois.
+        </p>
+      )}
+
+      {quantos === 0 ? (
+        <div className="bg-surface border border-border rounded-xl p-10 text-center text-sm text-muted-foreground">
+          {e?.dias.length ? "Nada com esse filtro." : "Nenhuma movimentação neste mês."}
+        </div>
+      ) : (
+        <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+          {dias.map((d) => (
+            <div key={d.date} className="border-b border-border last:border-b-0">
+              <div className="flex items-center justify-between gap-3 bg-muted/40 px-4 py-2">
+                <span className="text-xs font-semibold text-primary capitalize tnum">{diaSemana(d.date)}</span>
+                <span className="text-[11px] text-muted-foreground tnum">
+                  {d.entradas > 0 && <span className="text-success">+{formatBRL(d.entradas)}</span>}
+                  {d.entradas > 0 && d.saidas < 0 && " · "}
+                  {d.saidas < 0 && <span>−{formatBRL(Math.abs(d.saidas))}</span>}
+                </span>
+              </div>
+              <ul className="divide-y divide-border">
+                {d.lancamentos.map((l) => (
+                  <li key={l.id} className="flex items-center gap-3 px-4 py-2">
+                    <Badge variant="secondary" className="text-[10px] px-1.5 py-0 w-36 justify-center shrink-0">{LANCAMENTO_LABELS[l.tipo]}</Badge>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm text-foreground truncate">{l.descricao}</div>
+                      <div className="text-[11px] text-muted-foreground truncate tnum">
+                        {l.detalhe}
+                        <span className="opacity-70"> · {FONTE_LABELS[l.fonte]}</span>
+                      </div>
+                    </div>
+                    <div className="text-sm text-right shrink-0"><Valor l={l} /></div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <p className="text-[11px] text-muted-foreground leading-relaxed">
+        O extrato é deduzido das carteiras, não lançado. <strong>Compra e venda</strong>: variação de quantidade do ativo × PU de
+        aquisição informado, ou × PU do dia (≈ estimado). <strong>Pagamento e recebimento</strong>: provisão do XML que existia na
+        véspera e foi baixada — o arquivo não distingue pagamento de estorno; dê nome aos códigos em Posição do dia › Provisões.
+        <strong> Cotistas</strong>: variação da quantidade de cotas × cota do dia. Ficam de fora juros e amortizações recebidos de
+        ativos (a quantidade não muda) e o que liquida no mesmo dia em que foi provisionado.
+      </p>
+    </div>
+  );
+}
+
+function Resumo({ rotulo, valor, destaque }: { rotulo: string; valor: number; destaque?: boolean }) {
+  return (
+    <div className="text-right">
+      <div className="mono-label">{rotulo}</div>
+      <div className={`tnum text-sm font-semibold ${destaque ? (valor >= 0 ? "text-success" : "text-primary") : valor > 0 ? "text-success" : "text-foreground"}`}>
+        {valor > 0 ? "+" : valor < 0 ? "−" : ""}
+        {formatBRL(Math.abs(valor))}
+      </div>
+    </div>
+  );
+}

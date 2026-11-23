@@ -1,0 +1,509 @@
+'use client';
+
+import { useState, type ReactNode } from 'react';
+
+import { DataTable } from '@/shared/components/ui/DataTable';
+import { FilterChips } from '@/shared/components/ui/FilterChips';
+import { Pill } from '@/shared/components/ui/Pill';
+import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
+import { useRemote } from '@/shared/lib/useRemote';
+import { formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
+
+import type { ComparisonRow } from '../schemas/funds.schemas';
+import { getClassFees, getComparison, getDayPortfolio } from '../services/funds.service';
+import {
+  CHANGE_LABELS,
+  COMPARISON_LABELS,
+  filterComparison,
+  fundsRateLabel,
+  type ComparisonFilter,
+} from '../utils/portfolioTools';
+
+const loadComparison = (key: string) => {
+  const [fundId, positionId] = key.split('|');
+  return getComparison(fundId, positionId);
+};
+const loadProvisions = (key: string) => {
+  const [fundId, positionId] = key.split('|');
+  return getDayPortfolio(fundId, positionId, new URLSearchParams());
+};
+const loadFees = (key: string) => {
+  const [fundId, classId, month, base] = key.split('|');
+  return getClassFees(fundId, classId, new URLSearchParams({ mes: month, base }));
+};
+
+const DIRECTION_LABELS: Record<string, string> = { C: 'A receber', D: 'A pagar' };
+
+/** O cabeçalho comum das ferramentas: o título à esquerda, a data da carteira à direita. */
+export function ToolHeader({
+  title,
+  dateControl,
+  extra,
+}: {
+  title: string;
+  dateControl: ReactNode;
+  extra?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h2 className="text-heading-lg text-ink-heading">{title}</h2>
+      <div className="flex flex-wrap items-center gap-3">
+        {extra}
+        {dateControl}
+      </div>
+    </div>
+  );
+}
+
+const pu = (value: number | null) => (value === null ? '—' : formatNumber(value, 8));
+const qty = (value: number | null) => (value === null ? '—' : formatNumber(value, 6));
+
+/**
+ * A carteira contra a anterior da mesma classe, linha a linha. O que entrou ou saiu não é
+ * compra nem venda: é só a diferença entre duas carteiras.
+ */
+export function ComparisonPanel({
+  fundId,
+  positionId,
+  dateControl,
+}: {
+  fundId: string;
+  positionId: string;
+  dateControl: ReactNode;
+}) {
+  const remote = useRemote(`${fundId}|${positionId}`, loadComparison);
+  const [filter, setFilter] = useState<ComparisonFilter>('mudou');
+  const header = <ToolHeader title="Comparação" dateControl={dateControl} />;
+
+  if (remote?.status === 'loading') {
+    return (
+      <section className="flex flex-col gap-4">
+        {header}
+        <LoadingSkeleton variant="table" rows={6} />
+      </section>
+    );
+  }
+  if (remote?.status === 'error') {
+    return (
+      <section className="flex flex-col gap-4">
+        {header}
+        <ErrorState code={remote.code}>{remote.message}</ErrorState>
+      </section>
+    );
+  }
+  if (remote?.status !== 'ready') return null;
+  const { anterior, comparacao } = remote.data;
+
+  if (!anterior || !comparacao) {
+    return (
+      <section className="flex flex-col gap-4">
+        {header}
+        <EmptyState title="Sem carteira anterior">
+          Esta classe não tem carteira anterior para comparar.
+        </EmptyState>
+      </section>
+    );
+  }
+
+  const rows = filterComparison(comparacao.linhas, filter);
+  const q = comparacao.quantidades;
+
+  return (
+    <section className="flex flex-col gap-4">
+      {header}
+      <p className="text-body-md text-ink-secondary">
+        Contra a carteira de <span className="tnum">{formatDate(anterior.data)}</span>. Variação das
+        linhas:{' '}
+        <span className="tnum font-medium text-ink">
+          {formatCurrency(comparacao.totais.variacao)}
+        </span>
+        .
+      </p>
+      <FilterChips<ComparisonFilter>
+        label="Filtrar a comparação"
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { id: 'mudou', label: 'O que mudou', count: q.entrou + q.saiu + q.alterado },
+          { id: 'entrou', label: 'Entrou', count: q.entrou },
+          { id: 'saiu', label: 'Saiu', count: q.saiu },
+          { id: 'alterado', label: 'Alterado', count: q.alterado },
+          { id: 'todos', label: 'Todos', count: comparacao.linhas.length },
+        ]}
+      />
+      {rows.length === 0 ? (
+        <EmptyState title="Nada nesta visão">Troque o filtro para ver as outras linhas.</EmptyState>
+      ) : (
+        <DataTable
+          caption="Carteira contra a anterior"
+          rows={rows}
+          getRowKey={(row: ComparisonRow) => row.chave}
+          density="dense"
+          maxHeight={560}
+          columns={[
+            { key: 'ativo', header: 'Ativo', render: (row) => row.descricao },
+            {
+              key: 'situacao',
+              header: 'Situação',
+              render: (row) => (
+                <span className="inline-flex flex-wrap items-center gap-1.5">
+                  <Pill tone={row.categoria === 'igual' ? 'neutral' : 'gold'}>
+                    {COMPARISON_LABELS[row.categoria]}
+                  </Pill>
+                  {row.mudancas.length > 0 ? (
+                    <span className="text-caption text-ink-mute">
+                      {row.mudancas.map((m) => CHANGE_LABELS[m]).join(', ')}
+                    </span>
+                  ) : null}
+                </span>
+              ),
+            },
+            {
+              key: 'qtd',
+              header: 'Quantidade',
+              numeric: true,
+              render: (row) => qty(row.hoje?.quantidade ?? null),
+            },
+            {
+              key: 'qtd0',
+              header: 'Qtd. anterior',
+              numeric: true,
+              render: (row) => qty(row.anterior?.quantidade ?? null),
+            },
+            { key: 'pu', header: 'PU', numeric: true, render: (row) => pu(row.hoje?.pu ?? null) },
+            {
+              key: 'pu0',
+              header: 'PU anterior',
+              numeric: true,
+              render: (row) => pu(row.anterior?.pu ?? null),
+            },
+            {
+              key: 'valor',
+              header: 'Valor',
+              numeric: true,
+              render: (row) => formatCurrency(row.hoje?.valor ?? 0),
+            },
+            {
+              key: 'valor0',
+              header: 'Valor anterior',
+              numeric: true,
+              render: (row) => formatCurrency(row.anterior?.valor ?? 0),
+            },
+            {
+              key: 'variacao',
+              header: 'Variação',
+              numeric: true,
+              render: (row) => formatCurrency(row.variacao_valor),
+            },
+          ]}
+        />
+      )}
+    </section>
+  );
+}
+
+/** As provisões da carteira por código e sentido, e a lista que as compõe. */
+export function ProvisionsPanel({
+  fundId,
+  positionId,
+  dateControl,
+}: {
+  fundId: string;
+  positionId: string;
+  dateControl: ReactNode;
+}) {
+  const remote = useRemote(`${fundId}|${positionId}`, loadProvisions);
+  const header = <ToolHeader title="Provisões" dateControl={dateControl} />;
+
+  if (remote?.status === 'loading') {
+    return (
+      <section className="flex flex-col gap-4">
+        {header}
+        <LoadingSkeleton variant="table" rows={5} />
+      </section>
+    );
+  }
+  if (remote?.status === 'error') {
+    return (
+      <section className="flex flex-col gap-4">
+        {header}
+        <ErrorState code={remote.code}>{remote.message}</ErrorState>
+      </section>
+    );
+  }
+  if (remote?.status !== 'ready') return null;
+  const { provisoes, provisoes_por_codigo: groups } = remote.data;
+
+  if (provisoes.length === 0) {
+    return (
+      <section className="flex flex-col gap-4">
+        {header}
+        <EmptyState title="A carteira não traz provisões">
+          A memória de cálculo não tem provisões; só o XML do administrador.
+        </EmptyState>
+      </section>
+    );
+  }
+
+  return (
+    <section className="flex flex-col gap-4">
+      {header}
+      <DataTable
+        caption="Provisões por código"
+        rows={groups}
+        getRowKey={(row) => `${row.codigo}|${row.sentido}`}
+        density="dense"
+        columns={[
+          {
+            key: 'codigo',
+            header: 'Código',
+            render: (row) => <span className="tnum">{row.codigo ?? '—'}</span>,
+          },
+          {
+            key: 'sentido',
+            header: 'Sentido',
+            render: (row) => (row.sentido ? (DIRECTION_LABELS[row.sentido] ?? row.sentido) : '—'),
+          },
+          {
+            key: 'quantidade',
+            header: 'Linhas',
+            numeric: true,
+            render: (row) => formatNumber(row.quantidade),
+          },
+          {
+            key: 'novas',
+            header: 'Novas',
+            numeric: true,
+            render: (row) => (row.novas > 0 ? formatNumber(row.novas) : '—'),
+          },
+          {
+            key: 'total',
+            header: 'Total',
+            numeric: true,
+            render: (row) => formatCurrency(row.total),
+          },
+        ]}
+      />
+      <DataTable
+        caption="Provisões da carteira"
+        rows={provisoes}
+        getRowKey={(row) => `${row.codigo}|${row.sentido}|${row.data}|${row.valor}`}
+        density="dense"
+        maxHeight={320}
+        columns={[
+          {
+            key: 'codigo',
+            header: 'Código',
+            render: (row) => (
+              <span className="inline-flex items-center gap-2">
+                <span className="tnum">{row.codigo ?? '—'}</span>
+                {row.nova ? <Pill tone="gold">nova</Pill> : null}
+              </span>
+            ),
+          },
+          {
+            key: 'sentido',
+            header: 'Sentido',
+            render: (row) => (row.sentido ? (DIRECTION_LABELS[row.sentido] ?? row.sentido) : '—'),
+          },
+          { key: 'data', header: 'Data', numeric: true, render: (row) => formatDate(row.data) },
+          {
+            key: 'valor',
+            header: 'Valor',
+            numeric: true,
+            render: (row) => formatCurrency(row.valor),
+          },
+        ]}
+      />
+    </section>
+  );
+}
+
+const BASES = [252, 360, 365] as const;
+
+/**
+ * As taxas de administração e gestão apropriadas na competência, dia a dia, e a taxa implícita em
+ * cada código de provisão de débito do último XML do mês, ao lado da cadastrada.
+ */
+export function FeesPanel({
+  fundId,
+  classId,
+  month,
+  dateControl,
+}: {
+  fundId: string;
+  classId: string;
+  month: string;
+  dateControl: ReactNode;
+}) {
+  const [base, setBase] = useState<(typeof BASES)[number]>(252);
+  const remote = useRemote(`${fundId}|${classId}|${month}|${base}`, loadFees);
+  const baseControl = (
+    <label className="flex items-center gap-2">
+      <span className="micro-cap text-ink-mute">Base</span>
+      <select
+        value={base}
+        onChange={(event) => setBase(Number(event.target.value) as (typeof BASES)[number])}
+        className="h-8 rounded-full border border-hairline-input bg-canvas px-3 text-button-sm text-ink focus:border-primary focus:outline-none"
+      >
+        {BASES.map((value) => (
+          <option key={value} value={value}>
+            {value}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const header = <ToolHeader title="Taxas" dateControl={dateControl} extra={baseControl} />;
+
+  if (remote?.status === 'loading') {
+    return (
+      <section className="flex flex-col gap-4">
+        {header}
+        <LoadingSkeleton variant="table" rows={6} />
+      </section>
+    );
+  }
+  if (remote?.status === 'error') {
+    return (
+      <section className="flex flex-col gap-4">
+        {header}
+        <ErrorState code={remote.code}>{remote.message}</ErrorState>
+      </section>
+    );
+  }
+  if (remote?.status !== 'ready') return null;
+  const { apropriacao: a, taxas_cadastradas: fees, conferencia } = remote.data;
+
+  if (a.dias.length === 0) {
+    const noBase = a.dias_sem_base.length > 0;
+    return (
+      <section className="flex flex-col gap-4">
+        {header}
+        <EmptyState
+          title={noBase ? 'Sem PL anterior para apropriar' : 'Sem carteira na competência'}
+        >
+          {noBase
+            ? `Não há carteira antes de ${a.dias_sem_base.map((d) => formatDate(d)).join(', ')} para servir de base. Escolha uma data de um mês com carteira nos dias anteriores.`
+            : `Não há dia com carteira em ${month.slice(5)}/${month.slice(0, 4)} para apropriar.`}
+        </EmptyState>
+      </section>
+    );
+  }
+
+  return (
+    <section className="flex flex-col gap-4">
+      {header}
+      <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          ['Administração apropriada', formatCurrency(a.administracao)],
+          ['Gestão apropriada', formatCurrency(a.gestao)],
+          ['Total no mês', formatCurrency(a.total)],
+          ['Custo efetivo anual', fundsRateLabel(a.custo_efetivo_aa)],
+        ].map(([term, value]) => (
+          <div key={term} className="flex flex-col gap-1">
+            <dt className="text-caption text-ink-mute">{term}</dt>
+            <dd className="tnum text-heading-md text-ink-heading">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="tnum text-body-md text-ink-secondary">
+        Taxas cadastradas: administração {fundsRateLabel(fees.administracao)}, gestão{' '}
+        {fundsRateLabel(fees.gestao)}, custódia {fundsRateLabel(fees.custodia)}.{' '}
+        {formatNumber(a.dias_apropriados)} dias apropriados na base {remote.data.base}.
+      </p>
+      {a.dias_sem_base.length > 0 ? (
+        <p role="alert" className="text-body-md text-overdue">
+          Sem PL anterior para apropriar: {a.dias_sem_base.map((d) => formatDate(d)).join(', ')}.
+        </p>
+      ) : null}
+
+      {conferencia.codigos.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          <h3 className="text-heading-md text-ink-heading">
+            Provisões de débito do XML de {formatDate(conferencia.data_xml)}
+          </h3>
+          <DataTable
+            caption="Taxa implícita por código de provisão"
+            rows={conferencia.codigos}
+            getRowKey={(row) => row.codigo ?? '—'}
+            density="dense"
+            columns={[
+              {
+                key: 'codigo',
+                header: 'Código',
+                render: (row) => <span className="tnum">{row.codigo ?? '—'}</span>,
+              },
+              {
+                key: 'valor',
+                header: 'Provisionado',
+                numeric: true,
+                render: (row) => formatCurrency(row.valor),
+              },
+              {
+                key: 'implicita',
+                header: 'Taxa implícita a.a.',
+                numeric: true,
+                render: (row) => fundsRateLabel(row.taxa_implicita_aa, 3),
+              },
+              {
+                key: 'cadastrada',
+                header: 'Cadastrada (adm. + gestão)',
+                numeric: true,
+                render: () => fundsRateLabel(fees.administracao_mais_gestao, 3),
+              },
+              {
+                key: 'diferenca',
+                header: 'Diferença',
+                numeric: true,
+                render: (row) =>
+                  row.diferenca === null ? (
+                    '—'
+                  ) : (
+                    <span className={Math.abs(row.diferenca) > 0.05 ? 'text-overdue' : undefined}>
+                      {fundsRateLabel(row.diferenca, 3, true)}
+                    </span>
+                  ),
+              },
+            ]}
+          />
+        </div>
+      ) : null}
+
+      <DataTable
+        caption="Apropriação diária"
+        rows={a.dias}
+        getRowKey={(row) => row.data}
+        density="dense"
+        maxHeight={420}
+        columns={[
+          { key: 'data', header: 'Data', numeric: true, render: (row) => formatDate(row.data) },
+          {
+            key: 'base',
+            header: 'PL de base',
+            numeric: true,
+            render: (row) => formatCurrency(row.pl_base),
+          },
+          {
+            key: 'adm',
+            header: 'Administração',
+            numeric: true,
+            render: (row) => formatCurrency(row.administracao),
+          },
+          {
+            key: 'gestao',
+            header: 'Gestão',
+            numeric: true,
+            render: (row) => formatCurrency(row.gestao),
+          },
+          {
+            key: 'acumulado',
+            header: 'Acumulado',
+            numeric: true,
+            render: (row) => formatCurrency(row.total_acumulado),
+          },
+        ]}
+      />
+    </section>
+  );
+}

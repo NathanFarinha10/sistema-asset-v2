@@ -355,5 +355,100 @@ export const dayPortfolioResponseSchema = z.object({
       nova: z.boolean(),
     })
   ),
+  provisoes_por_codigo: z.array(
+    z.object({
+      codigo: z.string().nullable(),
+      sentido: z.string().nullable(),
+      quantidade: z.number(),
+      total: z.number(),
+      novas: z.number(),
+    })
+  ),
 });
 export type DayPortfolio = z.infer<typeof dayPortfolioResponseSchema>;
+
+const comparisonSideSchema = z.object({
+  lotes: z.number(),
+  quantidade: z.number().nullable(),
+  pu: z.number().nullable(),
+  valor: z.number(),
+});
+
+/** `/investment/funds/:id/positions/:carteiraId/comparison`: a carteira contra a anterior. */
+export const comparisonResponseSchema = z.object({
+  carteira: z.object({ id: z.string(), data: z.string(), fonte: z.string() }),
+  anterior: z.object({ id: z.string(), data: z.string() }).nullable(),
+  comparacao: z
+    .object({
+      versao: z.string(),
+      totais: z.object({ hoje: z.number(), anterior: z.number(), variacao: z.number() }),
+      quantidades: z.object({
+        entrou: z.number(),
+        saiu: z.number(),
+        alterado: z.number(),
+        igual: z.number(),
+      }),
+      linhas: z.array(
+        z.object({
+          chave: z.string(),
+          descricao: z.string(),
+          instrumento_id: z.string().nullable(),
+          categoria: z.enum(['entrou', 'saiu', 'alterado', 'igual']),
+          mudancas: z.array(z.enum(['quantidade', 'preco', 'valor'])),
+          hoje: comparisonSideSchema.nullable(),
+          anterior: comparisonSideSchema.nullable(),
+          variacao_valor: z.number(),
+        })
+      ),
+    })
+    .nullable(),
+});
+export type PortfolioComparison = z.infer<typeof comparisonResponseSchema>;
+export type ComparisonRow = NonNullable<PortfolioComparison['comparacao']>['linhas'][number];
+
+/** `/investment/funds/:id/classes/:classId/fees`: taxas apropriadas e conferência. */
+export const classFeesResponseSchema = z.object({
+  competencia: z.string(),
+  base: z.number(),
+  taxas_cadastradas: z.object({
+    administracao: z.number().nullable(),
+    gestao: z.number().nullable(),
+    custodia: z.number().nullable(),
+    administracao_mais_gestao: z.number().nullable(),
+  }),
+  apropriacao: z.object({
+    versao: z.string(),
+    administracao: z.number(),
+    gestao: z.number(),
+    total: z.number(),
+    pl_medio: z.number(),
+    dias_apropriados: z.number(),
+    custo_efetivo_aa: z.number(),
+    dias_sem_base: z.array(z.string()),
+    dias: z.array(
+      z.object({
+        data: z.string(),
+        pl_base: z.number(),
+        data_pl_base: z.string(),
+        dias: z.number(),
+        administracao: z.number(),
+        gestao: z.number(),
+        total: z.number(),
+        total_acumulado: z.number(),
+      })
+    ),
+  }),
+  conferencia: z.object({
+    versao: z.string(),
+    data_xml: z.string().nullable(),
+    codigos: z.array(
+      z.object({
+        codigo: z.string().nullable(),
+        valor: z.number(),
+        taxa_implicita_aa: z.number().nullable(),
+        diferenca: z.number().nullable(),
+      })
+    ),
+  }),
+});
+export type ClassFees = z.infer<typeof classFeesResponseSchema>;

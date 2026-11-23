@@ -4,12 +4,16 @@ import { houseResponseSchema, type HouseOverview } from '../schemas/house.schema
 
 import {
   analysisResponseSchema,
+  classFeesResponseSchema,
+  comparisonResponseSchema,
   dayPortfolioResponseSchema,
   evolutionResponseSchema,
   fundDetailResponseSchema,
   fundListResponseSchema,
   registryResponseSchema,
+  type ClassFees,
   type DayPortfolio,
+  type PortfolioComparison,
   type FundAnalysis,
   type FundDetail,
   type FundEvolution,
@@ -75,4 +79,29 @@ export async function getHouse(query: URLSearchParams): Promise<HouseOverview | 
     fallbackError: 'Não foi possível carregar a visão da gestora.',
   });
   return houseResponseSchema.parse(body).visao;
+}
+
+/** A carteira contra a anterior da mesma classe, linha a linha. */
+export async function getComparison(
+  fundId: string,
+  positionId: string
+): Promise<PortfolioComparison> {
+  const body = await apiFetch<unknown>(
+    `/investment/funds/${fundId}/positions/${positionId}/comparison`,
+    { fallbackError: 'Não foi possível comparar a carteira com a anterior.' }
+  );
+  return comparisonResponseSchema.parse(body);
+}
+
+/** As taxas apropriadas da classe na competência e a conferência com as provisões do XML. */
+export async function getClassFees(
+  fundId: string,
+  classId: string,
+  query: URLSearchParams
+): Promise<ClassFees> {
+  const body = await apiFetch<unknown>(
+    `/investment/funds/${fundId}/classes/${classId}/fees${suffix(query)}`,
+    { fallbackError: 'Não foi possível calcular as taxas da classe.' }
+  );
+  return classFeesResponseSchema.parse(body);
 }

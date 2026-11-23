@@ -1,0 +1,1175 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CheckCircle2, AlertTriangle, Sparkles, Tag, Check, X, Pencil, PencilLine, ChevronDown, ChevronRight, ShieldCheck, ShieldQuestion, FileSpreadsheet, RefreshCw, Percent } from "lucide-react";
+import { toast } from "sonner";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { fetchCurrentUser, can } from "@/lib/usuarios";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatBRL } from "@/lib/currency";
+import { errorMessage } from "@/lib/errors";
+import { baixarXlsx, nomeDeArquivo, type Aba } from "@/lib/export-xlsx";
+import {
+  fetchSnapshotDetail,
+  savePositionOverride,
+  fetchOverrideHistorico,
+  descreverAlteracao,
+  setSnapshotValidated,
+  SEGMENT_LABELS,
+  SEGMENT_ORDER,
+  ASSET_CLASS_LABELS,
+  indexadorLabel,
+  formatRate,
+  provisaoLabel,
+  saveProvisionAlias,
+  syncPositionOverrides,
+  resetPositionSync,
+  fetchComparacaoCarteira,
+  fetchTaxasDoMes,
+  valorComSinal,
+  BASE_DIAS_LABELS,
+  OPERATION_LABELS,
+  type PortfolioSegment,
+  type PortfolioPositionRow,
+  type PortfolioProvisionRow,
+  type SnapshotDetail,
+  type BaseDias,
+  type MudancaAtivo,
+} from "@/lib/carteiras";
+
+const numFmt = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
+const dateFmt = (s: string | null) => (s ? new Date(`${s}T00:00:00`).toLocaleDateString("pt-BR") : "—");
+
+/**
+ * Baixa a carteira do dia em Excel: uma aba de ativos e outra de provisões.
+ *
+ * Os valores vão como número e data — não como texto formatado —, para o
+ * analista poder somar, filtrar e cruzar no Excel sem retrabalho.
+ */
+function exportarCarteira(data: SnapshotDetail): void {
+  const contexto: [string, string | number][] = [
+    ["Fundo", data.fund_name],
+    ["CNPJ", data.fund_cnpj],
+    ["Data da posição", dateFmt(data.position_date)],
+    ["Patrimônio líquido", data.net_worth ?? 0],
+    ["Conciliação", data.reconciled ? "Conciliada" : "Divergente"],
+    ["Validação", data.validated ? "Validada" : "Não validada"],
+  ];
+
+  // Cada aba é declarada com o seu tipo: sem isso, o `Aba<any>` do helper
+  // apagaria a tipagem dos callbacks e os Records deixariam de ser checados.
+  const abaAtivos: Aba<PortfolioPositionRow> = {
+    nome: "Ativos",
+    cabecalho: contexto,
+    linhas: data.positions,
+    colunas: [
+        { titulo: "Segmento", valor: (p) => SEGMENT_LABELS[p.segment], largura: 20 },
+        { titulo: "Classe", valor: (p) => ASSET_CLASS_LABELS[p.asset_class] ?? p.asset_class, largura: 18 },
+        { titulo: "Descrição", valor: (p) => p.common_name ?? p.description, largura: 40 },
+        { titulo: "Código", valor: (p) => p.code },
+        { titulo: "ISIN", valor: (p) => p.isin, largura: 16 },
+        { titulo: "Emissor (CNPJ)", valor: (p) => p.issuer, largura: 18 },
+        { titulo: "Indexador", valor: (p) => indexadorLabel(p.indexador) },
+        { titulo: "Cupom (% a.a.)", valor: (p) => p.coupon, tipo: "percentual" },
+        { titulo: "% do índice", valor: (p) => p.pct_index, tipo: "percentual" },
+        { titulo: "Vencimento", valor: (p) => p.due_date, tipo: "data" },
+        { titulo: "Operação", valor: (p) => (p.operation ? OPERATION_LABELS[p.operation] : "Comprada") },
+        { titulo: "Quantidade", valor: (p) => p.quantity, tipo: "quantidade", largura: 18 },
+        { titulo: "PU", valor: (p) => p.unit_price, tipo: "quantidade", largura: 18 },
+        { titulo: "Valor de mercado", valor: (p) => p.market_value, tipo: "moeda", largura: 18 },
+        { titulo: "Valor de face", valor: (p) => p.notional, tipo: "moeda", largura: 18 },
+        { titulo: "Custo de aquisição", valor: (p) => p.acquisition_cost, tipo: "moeda", largura: 18 },
+      { titulo: "PDD (%)", valor: (p) => p.provision_pct, tipo: "percentual" },
+      { titulo: "Taxa/PU editados", valor: (p) => (p.edited ? "Sim" : "Não") },
+    ],
+  };
+
+  const abaProvisoes: Aba<PortfolioProvisionRow> = {
+    nome: "Provisões",
+    cabecalho: contexto,
+    linhas: data.provisions,
+    colunas: [
+      { titulo: "Código", valor: (p) => p.code },
+      { titulo: "Descrição", valor: (p) => provisaoLabel(p.code, p.credit_debit), largura: 40 },
+      { titulo: "C/D", valor: (p) => p.credit_debit },
+      { titulo: "Data", valor: (p) => p.date, tipo: "data" },
+      { titulo: "Valor", valor: (p) => p.value, tipo: "moeda", largura: 18 },
+      { titulo: "Nova no dia", valor: (p) => (p.is_new ? "Sim" : "Não") },
+    ],
+  };
+
+  baixarXlsx(nomeDeArquivo("carteira", data.fund_name, data.position_date), [abaAtivos, abaProvisoes]);
+}
+
+/** Renderiza os detalhes de uma posição diária (KPIs, conciliação, ativos, provisões). */
+export function SnapshotView({ snapshotId }: { snapshotId: string | null }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ["portfolio", "snapshot", snapshotId],
+    queryFn: () => fetchSnapshotDetail(snapshotId as string),
+    enabled: !!snapshotId,
+  });
+
+  const grouped = useMemo(() => {
+    const map = new Map<PortfolioSegment, PortfolioPositionRow[]>();
+    for (const p of data?.positions ?? []) {
+      const arr = map.get(p.segment) ?? [];
+      arr.push(p);
+      map.set(p.segment, arr);
+    }
+    return SEGMENT_ORDER.filter((s) => map.has(s)).map((s) => ({
+      segment: s,
+      rows: map.get(s)!,
+      subtotal: map.get(s)!.reduce((acc, r) => acc + r.market_value, 0),
+    }));
+  }, [data]);
+
+  const qc = useQueryClient();
+  const { data: me } = useQuery({ queryKey: ["me"], queryFn: fetchCurrentUser });
+  const canEdit = can(me?.role, "import_portfolio");
+
+  const validate = useMutation({
+    mutationFn: (v: boolean) => setSnapshotValidated(snapshotId as string, v),
+    onSuccess: (_r, v) => { toast.success(v ? "Carteira validada." : "Validação removida."); qc.invalidateQueries({ queryKey: ["portfolio"] }); },
+    onError: (e) => toast.error(errorMessage(e) || "Erro."),
+  });
+
+  if (!snapshotId) return null;
+  if (isLoading || !data) {
+    return <div className="p-12 text-center text-sm text-muted-foreground">Carregando carteira…</div>;
+  }
+
+  const pl = data.net_worth ?? 0;
+  const newProvisions = data.provisions.filter((p) => p.is_new).length;
+  const editadas = data.positions.filter((p) => p.edited).length;
+  const sincronizadas = data.positions.filter((p) => p.synced).length;
+
+  return (
+    <div className="space-y-5">
+      {/* Carteira digitada pelo analista: quem lê esta tela precisa saber que o
+          número não veio do administrador antes de usá-lo em qualquer decisão. */}
+      {data.origin === "manual" && (
+        <div className="flex items-start gap-3 rounded-lg border border-cta/40 bg-cta/5 px-4 py-3">
+          <PencilLine className="size-5 text-cta shrink-0 mt-0.5" />
+          <div className="text-sm text-foreground">
+            <span className="font-semibold text-cta">Carteira manual.</span>{" "}
+            Digitada pelo analista, não importada do arquivo do administrador.
+            {data.manual_note ? <> Motivo: {data.manual_note}.</> : null}{" "}
+            Quando o XML chegar, remova esta posição e importe o arquivo.
+          </div>
+        </div>
+      )}
+
+      {data.origin === "memoria" && (
+        <div className="flex items-start gap-3 rounded-lg border border-primary/30 bg-primary/5 px-4 py-3">
+          <FileSpreadsheet className="size-5 text-primary shrink-0 mt-0.5" />
+          <div className="text-sm text-foreground">
+            <span className="font-semibold text-primary">Memória de cálculo.</span>{" "}
+            Reconstruída da planilha de controle do backoffice{data.source_file ? <> ({data.source_file})</> : null}, não do arquivo do administrador.{" "}
+            {data.positions.length === 0 ? (
+              // Aba de classe (FII HIGH): a memória guarda cota e PL da classe, e os
+              // ativos do fundo inteiro estão na carteira da classe da aba "Cota".
+              <>Classe sem carteira própria na memória: os ativos do fundo estão na carteira da classe que os carrega, e o a receber é o PL desta classe sobre eles.</>
+            ) : (
+              <>O a pagar é o passivo do dia na planilha (despesas provisionadas, resgate a liquidar e, em fundo com várias classes, o PL das outras), sem abertura em provisões.</>
+            )}
+          </div>
+        </div>
+      )}
+
+      {!data.reconciled && (
+        <div className="flex items-start gap-3 rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3">
+          <AlertTriangle className="size-5 text-destructive shrink-0 mt-0.5" />
+          <div className="text-sm text-foreground">
+            <span className="font-semibold text-destructive">Posição não conciliada.</span> Veja abaixo quais checagens divergiram.
+          </div>
+        </div>
+      )}
+      {newProvisions > 0 && (
+        <div className="flex items-start gap-3 rounded-lg border border-cta/40 bg-cta/5 px-4 py-3">
+          <Sparkles className="size-5 text-cta shrink-0 mt-0.5" />
+          <div className="text-sm text-foreground">
+            <span className="font-semibold text-cta">{newProvisions} nova(s) provisão(ões)</span> em relação ao dia anterior — destacadas na aba Provisões.
+          </div>
+        </div>
+      )}
+
+      {/* A conciliação foi calculada na IMPORTAÇÃO. Se a carteira foi
+          sincronizada depois, ela não vale mais para os valores em tela —
+          dizer "Conciliada" ali seria afirmar algo que não foi verificado. */}
+      {sincronizadas > 0 && (
+        <div className="flex items-start gap-3 rounded-lg border border-cta/40 bg-cta/5 px-4 py-3">
+          <RefreshCw className="size-5 text-cta shrink-0 mt-0.5" />
+          <div className="text-sm text-foreground">
+            <span className="font-semibold text-cta">{sincronizadas} posição(ões) sincronizada(s).</span>{" "}
+            O valor de mercado dessas linhas é quantidade × PU corrigidos, e não o do arquivo do
+            administrador — a conciliação abaixo é a da importação e não reflete esse ajuste.
+          </div>
+        </div>
+      )}
+
+      {/* Conciliação automática × validação manual do analista */}
+      <div className="flex items-center gap-3 rounded-lg border border-border bg-surface px-4 py-2.5 flex-wrap">
+        <span className={`inline-flex items-center gap-1.5 text-sm font-medium ${sincronizadas > 0 ? "text-muted-foreground" : data.reconciled ? "text-success" : "text-destructive"}`}>
+          {sincronizadas > 0 ? <RefreshCw className="size-4" /> : data.reconciled ? <CheckCircle2 className="size-4" /> : <AlertTriangle className="size-4" />}
+          {sincronizadas > 0 ? "Conciliação desatualizada" : data.reconciled ? "Conciliada" : "Divergente"}
+          <span className="text-xs font-normal text-muted-foreground">
+            {sincronizadas > 0 ? "(carteira sincronizada após a importação)" : "(automático)"}
+          </span>
+        </span>
+        <span className="text-border">·</span>
+        {data.validated ? (
+          <span className="inline-flex items-center gap-1.5 text-sm font-medium text-success">
+            <ShieldCheck className="size-4" /> Validada
+            {data.validated_at && <span className="text-xs font-normal text-muted-foreground">em {new Date(data.validated_at).toLocaleDateString("pt-BR")}</span>}
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
+            <ShieldQuestion className="size-4" /> Não validada
+          </span>
+        )}
+        {canEdit && (
+          <Button
+            size="sm"
+            variant={data.validated ? "outline" : "default"}
+            className="ml-auto h-7"
+            onClick={() => validate.mutate(!data.validated)}
+            disabled={validate.isPending}
+          >
+            {data.validated ? "Remover validação" : "Validar carteira"}
+          </Button>
+        )}
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+        <Kpi label="Patrimônio líquido" value={formatBRL(data.net_worth)} />
+        <Kpi label="Cota patrimonial" value={data.quota_value != null ? numFmt.format(data.quota_value) : "—"} />
+        <Kpi label="Qtd. de cotas" value={data.quota_quantity != null ? numFmt.format(data.quota_quantity) : "—"} />
+        <Kpi label="Total de ativos" value={formatBRL(data.assets_value)} />
+        <Kpi label="A receber" value={formatBRL(data.receivable_value)} />
+        <Kpi label="A pagar" value={formatBRL(data.payable_value)} />
+      </div>
+
+      <ConciliationCard data={data} />
+
+      <Tabs defaultValue="ativos">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <TabsList>
+            <TabsTrigger value="ativos">Ativos ({data.positions.length})</TabsTrigger>
+            <TabsTrigger value="comparacao">Comparação D-1</TabsTrigger>
+            <TabsTrigger value="taxas">Taxas</TabsTrigger>
+            <TabsTrigger value="provisoes">
+              Provisões ({data.provisions.length}){newProvisions > 0 ? ` · ${newProvisions} nova(s)` : ""}
+            </TabsTrigger>
+          </TabsList>
+          <div className="flex items-center gap-2">
+            {canEdit && editadas > 0 && <SyncButton cnpj={data.fund_cnpj} editadas={editadas} sincronizadas={sincronizadas} />}
+            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => exportarCarteira(data)}>
+              <FileSpreadsheet className="size-3.5" strokeWidth={1.75} />
+              Exportar Excel
+            </Button>
+          </div>
+        </div>
+
+        <TabsContent value="ativos">
+          <div className="rounded-xl border border-border bg-surface overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Ativo</TableHead>
+                  <TableHead>Indexador</TableHead>
+                  <TableHead>Taxa</TableHead>
+                  <TableHead>Vencimento</TableHead>
+                  <TableHead className="text-right">Quantidade</TableHead>
+                  <TableHead className="text-right">PU</TableHead>
+                  <TableHead className="text-right">Valor (R$)</TableHead>
+                  <TableHead className="text-right">% PL</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {grouped.map((g) => (
+                  <ClassGroup key={g.segment} segment={g.segment} rows={g.rows} subtotal={g.subtotal} pl={pl} cnpj={data.fund_cnpj} canEdit={canEdit} />
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="comparacao">
+          <ComparacaoTab cnpj={data.fund_cnpj} snapshotId={snapshotId} />
+        </TabsContent>
+
+        <TabsContent value="taxas">
+          <TaxasTab cnpj={data.fund_cnpj} dataPosicao={data.position_date} />
+        </TabsContent>
+
+        <TabsContent value="provisoes">
+          <div className="rounded-xl border border-border bg-surface overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Provisão</TableHead>
+                  <TableHead>Tipo</TableHead>
+                  <TableHead>Data</TableHead>
+                  <TableHead className="text-right">Valor (R$)</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.provisions.map((p) => (
+                  <TableRow key={p.id} className={`group ${p.is_new ? "bg-cta/5" : ""}`}>
+                    <TableCell className="text-sm">
+                      <div className="flex items-center gap-2">
+                        <span>{provisaoLabel(p.code, p.credit_debit)}</span>
+                        {p.is_new && (
+                          <Badge variant="accent" className="gap-1 text-[10px] px-1.5 py-0">
+                            <Sparkles className="size-2.5" /> Nova
+                          </Badge>
+                        )}
+                        {p.code && <AliasEditor cnpj={data.fund_cnpj} code={p.code} alias={p.label} canEdit={canEdit} />}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={p.credit_debit === "C" ? "secondary" : "outline"}>
+                        {p.credit_debit === "C" ? "A receber" : p.credit_debit === "D" ? "A pagar" : "—"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-sm">{dateFmt(p.date)}</TableCell>
+                    <TableCell className="text-right text-sm font-mono">{formatBRL(p.value)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+/**
+ * Nome secundário que o analista dá a uma provisão (ex.: "Taxa de gestão — HIGHPAR").
+ * O apelido vale para o código da provisão dentro do fundo, então vale para todas as datas.
+ */
+function AliasEditor({ cnpj, code, alias, canEdit }: { cnpj: string; code: string; alias: string; canEdit: boolean }) {
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(alias);
+
+  const save = useMutation({
+    mutationFn: () => saveProvisionAlias(cnpj, code, draft.trim()),
+    onSuccess: () => {
+      setEditing(false);
+      toast.success(draft.trim() ? "Apelido salvo." : "Apelido removido.");
+      qc.invalidateQueries({ queryKey: ["portfolio", "snapshot"] });
+    },
+    onError: (e) => toast.error(errorMessage(e) || "Erro ao salvar."),
+  });
+
+  if (editing) {
+    return (
+      <span className="inline-flex items-center gap-1">
+        <Input
+          autoFocus
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") save.mutate();
+            if (e.key === "Escape") { setDraft(alias); setEditing(false); }
+          }}
+          placeholder="Nome secundário"
+          className="h-7 w-52 text-xs"
+        />
+        <button onClick={() => save.mutate()} disabled={save.isPending} className="text-success hover:opacity-70" title="Salvar">
+          <Check className="size-3.5" />
+        </button>
+        <button onClick={() => { setDraft(alias); setEditing(false); }} className="text-muted-foreground hover:text-foreground" title="Cancelar">
+          <X className="size-3.5" />
+        </button>
+      </span>
+    );
+  }
+
+  if (alias) {
+    return (
+      <button
+        onClick={() => canEdit && setEditing(true)}
+        className={`inline-flex items-center gap-1 rounded-md bg-cta/10 text-cta px-1.5 py-0.5 text-[11px] font-medium ${canEdit ? "hover:bg-cta/20" : "cursor-default"}`}
+        title={canEdit ? "Editar nome secundário" : undefined}
+      >
+        <Tag className="size-2.5" /> {alias}
+      </button>
+    );
+  }
+
+  if (!canEdit) return null;
+  return (
+    <button
+      onClick={() => setEditing(true)}
+      className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-cta opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+      title="Adicionar nome secundário"
+    >
+      <Tag className="size-2.5" /> apelidar
+    </button>
+  );
+}
+
+/** Ativo base e strike de uma opção, lidos do bloco original do XML. */
+function optionInfo(r: PortfolioPositionRow) {
+  if (r.asset_class !== "opcoes") return null;
+  const base = typeof r.raw?.ativobase === "string" ? r.raw.ativobase : null;
+  const strike = r.raw?.precoexercicio != null ? Number(r.raw.precoexercicio) : null;
+  const parts = [
+    base ? `base ${base}` : null,
+    strike != null && Number.isFinite(strike) ? `strike ${numFmt.format(strike)}` : null,
+    String(r.raw?.hedge ?? "").toUpperCase() === "S" ? "hedge" : null,
+  ].filter(Boolean);
+  return parts.length ? <span className="text-[10px]">· {parts.join(" · ")}</span> : null;
+}
+
+function ClassGroup({ segment, rows, subtotal, pl, cnpj, canEdit }: { segment: PortfolioSegment; rows: PortfolioPositionRow[]; subtotal: number; pl: number; cnpj: string; canEdit: boolean }) {
+  return (
+    <>
+      <TableRow className="bg-muted/50 hover:bg-muted/50">
+        <TableCell colSpan={6} className="text-xs font-semibold uppercase tracking-wide text-primary">
+          {SEGMENT_LABELS[segment]}
+        </TableCell>
+        <TableCell className="text-right text-xs font-semibold text-primary font-mono">{formatBRL(subtotal)}</TableCell>
+        <TableCell className="text-right text-xs font-semibold text-primary font-mono">
+          {pl ? ((subtotal / pl) * 100).toFixed(1) : "0.0"}%
+        </TableCell>
+      </TableRow>
+      {rows.map((r) => (
+        <PositionRow key={r.id} r={r} pl={pl} cnpj={cnpj} canEdit={canEdit} />
+      ))}
+    </>
+  );
+}
+
+function PositionRow({ r, pl, cnpj, canEdit }: { r: PortfolioPositionRow; pl: number; cnpj: string; canEdit: boolean }) {
+  const [editing, setEditing] = useState(false);
+  const showRate = r.asset_class === "titprivado" || r.asset_class === "titpublico";
+  return (
+    <TableRow className="group">
+      <TableCell className="text-sm">
+        <div className="font-medium text-foreground">
+          {r.description}
+          {r.common_name && <span className="ml-1.5 text-xs font-normal text-muted-foreground">· {r.common_name}</span>}
+        </div>
+        <div className="text-xs text-muted-foreground flex items-center gap-1.5 flex-wrap">
+          <span>
+            {ASSET_CLASS_LABELS[r.asset_class]}
+            {r.isin ? ` · ${r.isin}` : ""}
+          </span>
+          {r.operation && r.operation !== "C" && (
+            <span
+              className={`rounded px-1 py-0 text-[10px] font-medium ${
+                r.operation === "V" ? "bg-destructive/10 text-destructive" : "bg-cta/10 text-cta"
+              }`}
+              title={
+                r.operation === "V"
+                  ? "Posição vendida — entra negativa no valor de ativos"
+                  : "Ações tomadas em aluguel — não compõem o valor de ativos"
+              }
+            >
+              {OPERATION_LABELS[r.operation]}
+              {r.operation === "T" ? ` · ${formatBRL(r.notional)}` : ""}
+            </span>
+          )}
+          {optionInfo(r)}
+          {r.edited && <EditedBadge r={r} />}
+          {r.acquisition_cost != null && (
+            <span
+              className="inline-flex items-center gap-1 rounded bg-muted px-1 py-0 text-[10px] text-muted-foreground"
+              title={`Custo de aquisição ${formatBRL(r.acquisition_cost)} · resultado ${formatBRL(r.market_value - r.acquisition_cost)}`}
+            >
+              custo {formatBRL(r.acquisition_cost)}
+              <span className={r.market_value - r.acquisition_cost >= 0 ? "text-success" : "text-destructive"}>
+                ({r.market_value - r.acquisition_cost >= 0 ? "+" : ""}{formatBRL(r.market_value - r.acquisition_cost)})
+              </span>
+            </span>
+          )}
+        </div>
+      </TableCell>
+      <TableCell className="text-sm">{r.indexador ? indexadorLabel(r.indexador) : "—"}</TableCell>
+      <TableCell className={`text-sm font-medium ${r.edited && rateChanged(r) ? "text-cta" : "text-foreground"}`}>
+        {showRate ? formatRate(r.indexador, r.coupon, r.pct_index) : "—"}
+      </TableCell>
+      <TableCell className="text-sm">{dateFmt(r.due_date)}</TableCell>
+      <TableCell className="text-right text-sm font-mono">{r.quantity != null ? numFmt.format(r.quantity) : "—"}</TableCell>
+      <TableCell className="text-right text-sm font-mono">
+        <span className="inline-flex items-center gap-1 justify-end">
+          <span className={r.edited && r.original_values && r.original_values.unit_price !== r.unit_price ? "text-cta" : ""}>
+            {r.unit_price != null ? numFmt.format(r.unit_price) : "—"}
+          </span>
+          {canEdit && (
+            <button
+              onClick={() => setEditing(true)}
+              className="text-muted-foreground hover:text-cta opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+              title="Corrigir taxa / PU"
+            >
+              <Pencil className="size-3" />
+            </button>
+          )}
+        </span>
+      </TableCell>
+      <TableCell className={`text-right text-sm font-mono ${r.market_value < 0 ? "text-destructive" : ""}`}>{formatBRL(r.market_value)}</TableCell>
+      <TableCell className="text-right text-sm font-mono text-muted-foreground">
+        {pl ? ((r.market_value / pl) * 100).toFixed(1) : "0.0"}%
+      </TableCell>
+      {editing && <PositionEditDialog r={r} cnpj={cnpj} onClose={() => setEditing(false)} />}
+    </TableRow>
+  );
+}
+
+const rateChanged = (r: PortfolioPositionRow) =>
+  !!r.original_values && (r.original_values.coupon !== r.coupon || r.original_values.pct_index !== r.pct_index);
+
+/**
+ * Aplica as correções de PU e quantidade ao valor de mercado da carteira.
+ *
+ * Fica separado do "salvar" do diálogo de propósito: editar é barato e
+ * reversível, sincronizar mexe no que a carteira soma e pode quebrar a
+ * conciliação com o arquivo do administrador. O resumo mostra o tamanho do
+ * estrago antes de confirmar.
+ */
+function SyncButton({ cnpj, editadas, sincronizadas }: { cnpj: string; editadas: number; sincronizadas: number }) {
+  const qc = useQueryClient();
+  const [aberto, setAberto] = useState(false);
+
+  const sync = useMutation({
+    mutationFn: () => syncPositionOverrides(cnpj),
+    onSuccess: (r) => {
+      if (r.linhas.length === 0) {
+        toast.info("Nada a sincronizar — nenhuma posição tem PU ou quantidade corrigidos.");
+      } else {
+        toast.success(`${r.linhas.length} posição(ões) sincronizada(s). PL de ${formatBRL(r.pl_arquivo)} para ${formatBRL(r.pl_recalculado)}.`);
+      }
+      if (r.incompletas.length > 0) {
+        toast.warning(`${r.incompletas.length} posição(ões) sem quantidade ou PU não puderam ser recalculadas.`);
+      }
+      qc.invalidateQueries({ queryKey: ["portfolio"] });
+      setAberto(false);
+    },
+    onError: (e) => toast.error(errorMessage(e) || "Erro ao sincronizar."),
+  });
+
+  const desfazer = useMutation({
+    mutationFn: () => resetPositionSync(cnpj),
+    onSuccess: (n) => {
+      toast.success(n > 0 ? `Sincronização desfeita em ${n} posição(ões).` : "Nada estava sincronizado.");
+      qc.invalidateQueries({ queryKey: ["portfolio"] });
+      setAberto(false);
+    },
+    onError: (e) => toast.error(errorMessage(e) || "Erro."),
+  });
+
+  return (
+    <>
+      <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setAberto(true)}>
+        <RefreshCw className="size-3.5" strokeWidth={1.75} />
+        Sincronizar alterações
+        <Badge variant="secondary" className="ml-0.5 h-4 px-1 text-[10px]">{editadas}</Badge>
+      </Button>
+
+      <Dialog open={aberto} onOpenChange={setAberto}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <RefreshCw className="size-4 text-cta" /> Sincronizar a carteira
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Recalcula o valor de mercado das posições corrigidas como
+            <span className="font-medium text-foreground"> quantidade × PU</span>, e a carteira passa a somar por esses
+            valores. Há {editadas} posição(ões) corrigida(s)
+            {sincronizadas > 0 ? `, ${sincronizadas} já sincronizada(s)` : ""}.
+          </p>
+          <div className="flex items-start gap-2 rounded-lg border border-[--color-overdue] bg-[--color-overdue]/5 px-3 py-2">
+            <AlertTriangle className="size-4 text-[--color-overdue] shrink-0 mt-0.5" />
+            <p className="text-xs text-foreground">
+              A conciliação com o arquivo do administrador pode passar a divergir — é esperado, já que a
+              correção existe justamente para quando o arquivo está errado. Dá para desfazer a qualquer momento.
+            </p>
+          </div>
+          <DialogFooter className="gap-2 sm:justify-between">
+            <Button
+              variant="ghost" size="sm" className="text-muted-foreground"
+              onClick={() => desfazer.mutate()} disabled={desfazer.isPending || sincronizadas === 0}
+            >
+              Desfazer sincronização
+            </Button>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={() => setAberto(false)}>Cancelar</Button>
+              <Button size="sm" onClick={() => sync.mutate()} disabled={sync.isPending}>
+                {sync.isPending ? "Sincronizando…" : "Sincronizar"}
+              </Button>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+const MUDANCA_ESTILO: Record<MudancaAtivo, { label: string; cor: string }> = {
+  entrou: { label: "entrou", cor: "bg-success/10 text-success" },
+  saiu: { label: "saiu", cor: "bg-destructive/10 text-destructive" },
+  alterado: { label: "alterado", cor: "bg-cta/10 text-cta" },
+  igual: { label: "igual", cor: "bg-muted text-muted-foreground" },
+};
+
+/** Carteira em exibição contra a do dia útil anterior, para caçar gap de alocação. */
+function ComparacaoTab({ cnpj, snapshotId }: { cnpj: string; snapshotId: string }) {
+  const [soMudancas, setSoMudancas] = useState(true);
+  const { data, isLoading } = useQuery({
+    queryKey: ["portfolio", "comparacao", cnpj, snapshotId],
+    queryFn: () => fetchComparacaoCarteira(cnpj, snapshotId),
+  });
+
+  if (isLoading) return <div className="p-10 text-center text-sm text-muted-foreground">Comparando…</div>;
+  if (!data) return null;
+  if (!data.data_d1) {
+    return (
+      <div className="rounded-xl border border-border bg-surface p-10 text-center text-sm text-muted-foreground">
+        Esta é a primeira carteira do fundo — não há dia anterior para comparar.
+      </div>
+    );
+  }
+
+  const c = data.comparacao;
+  const linhas = soMudancas ? c.linhas.filter((l) => l.mudanca !== "igual") : c.linhas;
+  const n = (v: number | null, casas = 2) => (v == null ? "—" : v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas }));
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-3 flex-wrap rounded-lg border border-border bg-surface px-4 py-2.5">
+        <div className="text-sm">
+          <span className="font-medium text-foreground">{dateFmt(data.data_d0)}</span>
+          <span className="text-muted-foreground"> × </span>
+          <span className="font-medium text-foreground">{dateFmt(data.data_d1)}</span>
+          <span className="text-xs text-muted-foreground ml-2">
+            {c.entraram} entrada(s) · {c.sairam} saída(s) · {c.alterados} alterado(s)
+          </span>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-muted-foreground">
+            Financeiro: {formatBRL(c.fin_total_d0)} vs {formatBRL(c.fin_total_d1)}
+            <span className={c.fin_delta >= 0 ? "text-success ml-1" : "text-destructive ml-1"}>
+              ({c.fin_delta >= 0 ? "+" : ""}{formatBRL(c.fin_delta)})
+            </span>
+          </span>
+          <Button size="sm" variant={soMudancas ? "default" : "outline"} className="h-7 text-xs" onClick={() => setSoMudancas((v) => !v)}>
+            {soMudancas ? "Só o que mudou" : "Todos os ativos"}
+          </Button>
+        </div>
+      </div>
+
+      {linhas.length === 0 ? (
+        <div className="rounded-xl border border-border bg-surface p-10 text-center text-sm text-muted-foreground">
+          Nenhuma diferença entre as duas carteiras.
+        </div>
+      ) : (
+        <div className="rounded-xl border border-border bg-surface overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Ativo</TableHead>
+                <TableHead className="text-right">Qtd. D0</TableHead>
+                <TableHead className="text-right">Qtd. D-1</TableHead>
+                <TableHead className="text-right">PU D0</TableHead>
+                <TableHead className="text-right">PU D-1</TableHead>
+                <TableHead className="text-right">Δ PU</TableHead>
+                <TableHead className="text-right">Financ. D0</TableHead>
+                <TableHead className="text-right">Financ. D-1</TableHead>
+                <TableHead className="text-right">Δ Financeiro</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {linhas.map((l) => (
+                <TableRow key={l.asset_key}>
+                  <TableCell className="max-w-[280px]">
+                    <div className="flex items-center gap-1.5">
+                      <span className={`rounded px-1 py-0 text-[10px] font-medium shrink-0 ${MUDANCA_ESTILO[l.mudanca].cor}`}>
+                        {MUDANCA_ESTILO[l.mudanca].label}
+                      </span>
+                      <span className="truncate text-sm text-foreground">{l.description}</span>
+                    </div>
+                    {(l.code || l.isin) && <div className="text-[11px] text-muted-foreground">{l.isin ?? l.code}</div>}
+                  </TableCell>
+                  <TableCell className="text-right text-sm tnum">{n(l.qtd_d0, 4)}</TableCell>
+                  <TableCell className="text-right text-sm tnum text-muted-foreground">{n(l.qtd_d1, 4)}</TableCell>
+                  <TableCell className="text-right text-sm tnum">{n(l.pu_d0, 6)}</TableCell>
+                  <TableCell className="text-right text-sm tnum text-muted-foreground">{n(l.pu_d1, 6)}</TableCell>
+                  <TableCell className={`text-right text-sm tnum ${l.pu_delta_pct == null ? "text-muted-foreground" : l.pu_delta_pct >= 0 ? "text-success" : "text-destructive"}`}>
+                    {l.pu_delta_pct == null ? "—" : `${l.pu_delta_pct >= 0 ? "+" : ""}${l.pu_delta_pct.toFixed(2)}%`}
+                  </TableCell>
+                  <TableCell className="text-right text-sm tnum">{formatBRL(l.fin_d0)}</TableCell>
+                  <TableCell className="text-right text-sm tnum text-muted-foreground">{formatBRL(l.fin_d1)}</TableCell>
+                  <TableCell className={`text-right text-sm tnum ${Math.abs(l.fin_delta) < 0.005 ? "text-muted-foreground" : l.fin_delta >= 0 ? "text-success" : "text-destructive"}`}>
+                    {formatBRL(l.fin_delta)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Taxas de adm e gestão apropriadas na competência, para conferir com o administrador. */
+function TaxasTab({ cnpj, dataPosicao }: { cnpj: string; dataPosicao: string }) {
+  const [competencia, setCompetencia] = useState(dataPosicao.slice(0, 7));
+  const [base, setBase] = useState<BaseDias>(252);
+  const { data, isLoading } = useQuery({
+    queryKey: ["portfolio", "taxas", cnpj, competencia, base],
+    queryFn: () => fetchTaxasDoMes(cnpj, competencia, base),
+  });
+
+  if (isLoading) return <div className="p-10 text-center text-sm text-muted-foreground">Calculando…</div>;
+  if (!data) return null;
+
+  const semCadastro = data.taxa_adm_aa == null && data.taxa_gestao_aa == null;
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-end justify-between gap-3 flex-wrap rounded-lg border border-border bg-surface px-4 py-3">
+        <div className="flex items-end gap-3 flex-wrap">
+          <div>
+            <label className="mono-label">Competência</label>
+            <Input type="month" value={competencia} onChange={(e) => setCompetencia(e.target.value)} className="mt-1 h-8 w-40" />
+          </div>
+          <div>
+            <label className="mono-label">Base de dias</label>
+            <div className="flex items-center gap-1 mt-1">
+              {([252, 360, 365] as BaseDias[]).map((b) => (
+                <Button key={b} size="sm" variant={base === b ? "default" : "outline"} className="h-8 px-2.5 text-xs" onClick={() => setBase(b)}>
+                  {b}
+                </Button>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="text-xs text-muted-foreground">
+          Cadastro do fundo: adm {data.taxa_adm_aa != null ? `${data.taxa_adm_aa}% a.a.` : "—"} ·
+          gestão {data.taxa_gestao_aa != null ? ` ${data.taxa_gestao_aa}% a.a.` : " —"} · base {BASE_DIAS_LABELS[base]}
+        </div>
+      </div>
+
+      {semCadastro ? (
+        <div className="rounded-xl border border-border bg-surface p-10 text-center">
+          <Percent className="size-6 text-muted-foreground mx-auto mb-2" />
+          <p className="text-sm text-muted-foreground">
+            Nenhuma taxa cadastrada para este fundo. Preencha em Cadastro › Ficha operacional para o cálculo rodar.
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <Kpi label="Administração no mês" value={formatBRL(data.adm_total)} />
+            <Kpi label="Gestão no mês" value={formatBRL(data.gestao_total)} />
+            <Kpi label="Total apropriado" value={formatBRL(data.total)} />
+            {/* Em pt-BR o ponto é separador de milhar: `toFixed` mostrava
+                "2.000% a.a." para dois por cento. */}
+            <Kpi label="Custo efetivo" value={`${data.custo_efetivo_aa.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}% a.a.`} />
+          </div>
+
+          <p className="text-[11px] text-muted-foreground">
+            {data.dias.length} dia(s) apropriado(s) sobre um PL médio de {formatBRL(data.pl_medio)}.
+            Só entram dias com carteira importada — se faltar algum dia útil, o total do mês fica abaixo do
+            que o administrador lançou, embora o custo efetivo continue comparável.
+          </p>
+
+          {data.dias_sem_base.length > 0 && (
+            <div className="rounded-lg border border-[--color-overdue] bg-[--color-overdue]/5 px-3 py-2 text-xs text-foreground">
+              {data.dias_sem_base.length} dia(s) da competência sem carteira anterior para servir de base
+              ({data.dias_sem_base.map(dateFmt).join(", ")}) — importe a carteira do dia anterior para fechar o mês.
+            </div>
+          )}
+
+          {data.dias.length === 0 ? (
+            <div className="rounded-xl border border-border bg-surface p-10 text-center text-sm text-muted-foreground">
+              Sem carteiras importadas nesta competência.
+            </div>
+          ) : (
+            <div className="rounded-xl border border-border bg-surface overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Dia</TableHead>
+                    <TableHead>PL base (de)</TableHead>
+                    <TableHead className="text-right">PL base</TableHead>
+                    <TableHead className="text-right">Administração</TableHead>
+                    <TableHead className="text-right">Gestão</TableHead>
+                    <TableHead className="text-right">Total do dia</TableHead>
+                    <TableHead className="text-right">Acumulado</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.dias.map((d) => (
+                    <TableRow key={d.date}>
+                      <TableCell className="text-sm tnum">{dateFmt(d.date)}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground tnum">{dateFmt(d.data_pl_base)}</TableCell>
+                      <TableCell className="text-right text-sm tnum text-muted-foreground">{formatBRL(d.pl_base)}</TableCell>
+                      <TableCell className="text-right text-sm tnum">{formatBRL(d.adm)}</TableCell>
+                      <TableCell className="text-right text-sm tnum">{formatBRL(d.gestao)}</TableCell>
+                      <TableCell className="text-right text-sm tnum">{formatBRL(d.total)}</TableCell>
+                      <TableCell className="text-right text-sm tnum font-medium text-primary">{formatBRL(d.total_acum)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Selo minimalista indicando que taxa/PU foram corrigidos manualmente. */
+function EditedBadge({ r }: { r: PortfolioPositionRow }) {
+  const ov = r.original_values;
+  const parts: string[] = [];
+  if (ov && (ov.coupon !== r.coupon || ov.pct_index !== r.pct_index)) {
+    parts.push(`taxa: ${formatRate(r.indexador, ov.coupon, ov.pct_index)} → ${formatRate(r.indexador, r.coupon, r.pct_index)}`);
+  }
+  if (ov && ov.unit_price !== r.unit_price) {
+    parts.push(`PU: ${ov.unit_price != null ? numFmt.format(ov.unit_price) : "—"} → ${r.unit_price != null ? numFmt.format(r.unit_price) : "—"}`);
+  }
+  if (ov && ov.quantity !== r.quantity) {
+    parts.push(`Qtd: ${ov.quantity != null ? numFmt.format(ov.quantity) : "—"} → ${r.quantity != null ? numFmt.format(r.quantity) : "—"}`);
+  }
+  return (
+    <span
+      className={`inline-flex items-center gap-0.5 rounded px-1 py-0 text-[10px] font-medium ${r.synced ? "bg-success/10 text-success" : "bg-cta/10 text-cta"}`}
+      title={
+        (r.synced ? "Corrigido e sincronizado — o valor de mercado é o recalculado" : "Corrigido manualmente — o valor de mercado ainda é o do arquivo") +
+        (parts.length ? ` · ${parts.join(" · ")}` : "")
+      }
+    >
+      <Pencil className="size-2.5" /> {r.synced ? "sincronizado" : "editado"}
+    </span>
+  );
+}
+
+/** Correção manual de taxa (cupom / % do indexador) e PU de uma posição. */
+function PositionEditDialog({ r, cnpj, onClose }: { r: PortfolioPositionRow; cnpj: string; onClose: () => void }) {
+  const qc = useQueryClient();
+  const base = r.original_values ?? { coupon: r.coupon, pct_index: r.pct_index, unit_price: r.unit_price, quantity: r.quantity };
+  const [coupon, setCoupon] = useState(r.coupon?.toString() ?? "");
+  const [pctIndex, setPctIndex] = useState(r.pct_index?.toString() ?? "");
+  const [unitPrice, setUnitPrice] = useState(r.unit_price?.toString() ?? "");
+  const [quantity, setQuantity] = useState(r.quantity?.toString() ?? "");
+  const [acqCost, setAcqCost] = useState(r.acquisition_cost?.toString() ?? "");
+
+  const parse = (s: string): number | null => (s.trim() === "" ? null : Number(s.replace(",", ".")));
+
+  // Prévia do que a sincronização faria com esta linha.
+  const qtd = parse(quantity);
+  const pu = parse(unitPrice);
+  const previsto = qtd != null && pu != null ? valorComSinal(r.operation, qtd * pu) : null;
+
+  const save = useMutation({
+    mutationFn: () =>
+      savePositionOverride(
+        cnpj,
+        r.asset_key,
+        { coupon: parse(coupon), pct_index: parse(pctIndex), unit_price: parse(unitPrice), quantity: qtd, acquisition_cost: parse(acqCost) },
+        r.common_name ?? r.description, // rótulo guardado no histórico, para ele ler sozinho depois
+      ),
+    onSuccess: () => {
+      toast.success("Correção salva — vale também para as carteiras seguintes.");
+      qc.invalidateQueries({ queryKey: ["portfolio"] });
+      onClose();
+    },
+    onError: (e) => toast.error(errorMessage(e) || "Erro ao salvar."),
+  });
+
+  const reset = useMutation({
+    mutationFn: () => savePositionOverride(cnpj, r.asset_key, {}, r.common_name ?? r.description),
+    onSuccess: () => {
+      toast.success("Correção removida — voltou ao valor do XML.");
+      qc.invalidateQueries({ queryKey: ["portfolio"] });
+      onClose();
+    },
+    onError: (e) => toast.error(errorMessage(e) || "Erro."),
+  });
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-base"><Pencil className="size-4 text-cta" /> Dados do ativo</DialogTitle>
+        </DialogHeader>
+        <div className="text-sm">
+          <div className="font-medium text-foreground">{r.description}</div>
+          <div className="text-xs text-muted-foreground">{r.isin ?? r.code ?? r.asset_key}</div>
+        </div>
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-primary">Correção de taxa, PU e quantidade</div>
+        <p className="text-xs text-muted-foreground -mt-2">
+          Use quando o XML vier com informação incorreta. Vale por ativo e persiste para as próximas carteiras.
+          Salvar aqui <span className="font-medium text-foreground">não muda o valor de mercado</span> — a carteira
+          continua somando pelo arquivo até você sincronizar.
+        </p>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Cupom / spread (% a.a.)" original={base.coupon} value={coupon} onChange={setCoupon} />
+          <Field label="% do indexador" original={base.pct_index} value={pctIndex} onChange={setPctIndex} />
+          <Field label="PU (preço unitário)" original={base.unit_price} value={unitPrice} onChange={setUnitPrice} />
+          <Field label="Quantidade" original={base.quantity ?? null} value={quantity} onChange={setQuantity} />
+        </div>
+        {previsto != null && (
+          <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs">
+            <span className="text-muted-foreground">Ao sincronizar, esta posição passa a valer </span>
+            <span className="font-mono font-medium text-foreground">{formatBRL(previsto)}</span>
+            <span className="text-muted-foreground"> (hoje {formatBRL(r.market_value)}</span>
+            {Math.abs(previsto - r.market_value) > 0.005 && (
+              <span className={previsto - r.market_value >= 0 ? "text-success" : "text-destructive"}>
+                {" · "}{previsto - r.market_value >= 0 ? "+" : ""}{formatBRL(previsto - r.market_value)}
+              </span>
+            )}
+            <span className="text-muted-foreground">)</span>
+          </div>
+        )}
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-primary mt-1">Custo de aquisição</div>
+        <div className="grid grid-cols-2 gap-3 items-end">
+          <div>
+            <label className="mono-label">Custo total (R$)</label>
+            <Input value={acqCost} onChange={(e) => setAcqCost(e.target.value)} inputMode="decimal" className="mt-1 h-8" placeholder="Ex.: 1000000,00" />
+          </div>
+          <div className="text-xs text-muted-foreground pb-2">
+            Valor atual: <span className="font-mono text-foreground">{formatBRL(r.market_value)}</span>
+            {parse(acqCost) != null && parse(acqCost)! !== 0 && (
+              <span className="ml-1">· resultado <span className={r.market_value - parse(acqCost)! >= 0 ? "text-success" : "text-destructive"}>{formatBRL(r.market_value - parse(acqCost)!)}</span></span>
+            )}
+          </div>
+        </div>
+        <HistoricoDoAtivo cnpj={cnpj} assetKey={r.asset_key} />
+
+        <DialogFooter className="gap-2 sm:justify-between">
+          <Button variant="ghost" size="sm" onClick={() => reset.mutate()} disabled={reset.isPending || (!r.edited && r.acquisition_cost == null)} className="text-muted-foreground">
+            Limpar
+          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
+            <Button size="sm" onClick={() => save.mutate()} disabled={save.isPending}>Salvar</Button>
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * Histórico das correções deste ativo.
+ *
+ * A trilha de auditoria diz que alguém editou; aqui aparece o que mudou — que é
+ * a pergunta real quando um número não bate com o relatório do mês passado.
+ */
+function HistoricoDoAtivo({ cnpj, assetKey }: { cnpj: string; assetKey: string }) {
+  const { data = [], isLoading } = useQuery({
+    queryKey: ["portfolio", "override-historico", cnpj, assetKey],
+    queryFn: () => fetchOverrideHistorico(cnpj, assetKey, 20),
+  });
+
+  if (isLoading || data.length === 0) return null;
+
+  return (
+    <div className="border-t border-border pt-3">
+      <div className="text-[11px] font-semibold uppercase tracking-wide text-primary mb-2">
+        Histórico de correções ({data.length})
+      </div>
+      <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
+        {data.map((h) => (
+          <div key={h.id} className="text-xs flex items-baseline justify-between gap-3">
+            <span className="text-foreground tnum">{descreverAlteracao(h)}</span>
+            <span className="text-muted-foreground whitespace-nowrap tnum">
+              {new Date(h.changed_at).toLocaleDateString("pt-BR")}
+              {h.changed_name ? ` · ${h.changed_name}` : ""}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Field({ label, original, value, onChange }: { label: string; original: number | null; value: string; onChange: (v: string) => void }) {
+  return (
+    <div>
+      <label className="mono-label">{label}</label>
+      <Input value={value} onChange={(e) => onChange(e.target.value)} inputMode="decimal" className="mt-1 h-8" />
+      <div className="text-[10px] text-muted-foreground mt-0.5">XML: {original != null ? numFmt.format(original) : "—"}</div>
+    </div>
+  );
+}
+
+/** Conciliação da posição, com detalhamento ativo por ativo ao expandir. */
+function ConciliationCard({ data }: { data: SnapshotDetail }) {
+  const [open, setOpen] = useState(false);
+  const assetsValue = data.assets_value ?? 0;
+  const receivableValue = data.receivable_value ?? 0;
+  const payableValue = data.payable_value ?? 0;
+
+  const assetSum = useMemo(() => data.positions.reduce((s, p) => s + p.market_value, 0), [data.positions]);
+  const provC = useMemo(() => data.provisions.filter((p) => p.credit_debit === "C").reduce((s, p) => s + p.value, 0), [data.provisions]);
+  const provD = useMemo(() => data.provisions.filter((p) => p.credit_debit === "D").reduce((s, p) => s + p.value, 0), [data.provisions]);
+
+  // Soma das linhas agrupada por segmento (o detalhamento de "Ativos × soma das linhas").
+  const bySegment = useMemo(() => {
+    const map = new Map<PortfolioSegment, { value: number; count: number }>();
+    for (const p of data.positions) {
+      const cur = map.get(p.segment) ?? { value: 0, count: 0 };
+      cur.value += p.market_value;
+      cur.count += 1;
+      map.set(p.segment, cur);
+    }
+    return SEGMENT_ORDER.filter((s) => map.has(s)).map((s) => ({ segment: s, ...map.get(s)! }));
+  }, [data.positions]);
+
+  return (
+    <div className="rounded-xl border border-border bg-surface p-4">
+      <button onClick={() => setOpen((v) => !v)} className="flex items-center gap-1.5 mono-label mb-2 hover:text-primary transition-colors">
+        {open ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
+        Conciliação da posição
+        <span className="text-[10px] font-normal normal-case text-muted-foreground ml-1">{open ? "ocultar detalhe" : "ver detalhe"}</span>
+      </button>
+
+      <div className="space-y-1.5">
+        {data.validation.checks.map((c) => (
+          <div key={c.id} className="flex items-center justify-between gap-3 text-sm">
+            <div className="flex items-center gap-2 min-w-0">
+              {c.ok ? (
+                <CheckCircle2 className="size-4 text-success shrink-0" />
+              ) : (
+                <AlertTriangle className={`size-4 shrink-0 ${c.severity === "error" ? "text-destructive" : "text-cta"}`} />
+              )}
+              <span className="truncate text-foreground">{c.label}</span>
+            </div>
+            <div className="flex items-center gap-4 shrink-0 font-mono text-xs">
+              <span className="text-muted-foreground">{formatBRL(c.expected)}</span>
+              <span className={c.ok ? "text-success" : c.severity === "error" ? "text-destructive" : "text-cta"}>
+                Δ {formatBRL(c.diff)}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {open && (
+        <div className="mt-4 space-y-4 border-t border-border pt-4">
+          {/* Como o PL é montado */}
+          <DetailBlock title="Composição do patrimônio líquido">
+            <DetailRow label="Total de ativos" value={assetsValue} />
+            <DetailRow label="(+) A receber" value={receivableValue} />
+            <DetailRow label="(−) A pagar" value={-payableValue} />
+            <DetailRow label="= Patrimônio líquido" value={data.net_worth ?? 0} strong />
+            <DetailRow label="Cota × quantidade" value={(data.quota_value ?? 0) * (data.quota_quantity ?? 0)} muted />
+          </DetailBlock>
+
+          {/* Soma das linhas por segmento, depois ativo a ativo */}
+          <DetailBlock title="Soma das linhas por segmento">
+            {bySegment.map((s) => (
+              <DetailRow key={s.segment} label={`${SEGMENT_LABELS[s.segment]} (${s.count})`} value={s.value} />
+            ))}
+            <DetailRow label="= Soma dos ativos" value={assetSum} strong />
+            <DetailRow label="Ativos (header do XML)" value={assetsValue} muted />
+            <DetailRow label="Diferença" value={assetSum - assetsValue} diff />
+          </DetailBlock>
+
+          {/* Provisões que compõem receber/pagar */}
+          <DetailBlock title="Provisões × a receber / a pagar">
+            <DetailRow label="Provisões a receber (C)" value={provC} />
+            <DetailRow label="A receber (header)" value={receivableValue} muted />
+            <DetailRow label="Diferença" value={provC - receivableValue} diff />
+            <div className="h-1.5" />
+            <DetailRow label="Provisões a pagar (D)" value={provD} />
+            <DetailRow label="A pagar (header)" value={payableValue} muted />
+            <DetailRow label="Diferença" value={provD - payableValue} diff />
+          </DetailBlock>
+
+          {/* Detalhe ativo por ativo */}
+          <div>
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-primary mb-2">Ativo por ativo</div>
+            <div className="rounded-lg border border-border overflow-hidden max-h-80 overflow-y-auto">
+              <Table>
+                <TableHeader className="sticky top-0 bg-muted/80 backdrop-blur">
+                  <TableRow>
+                    <TableHead className="h-8">Ativo</TableHead>
+                    <TableHead className="h-8">Segmento</TableHead>
+                    <TableHead className="h-8 text-right">Qtd</TableHead>
+                    <TableHead className="h-8 text-right">PU</TableHead>
+                    <TableHead className="h-8 text-right">Qtd × PU</TableHead>
+                    <TableHead className="h-8 text-right">Valor (XML)</TableHead>
+                    <TableHead className="h-8 text-right">Δ</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.positions.map((p) => {
+                    const calc = p.quantity != null && p.unit_price != null ? p.quantity * p.unit_price : null;
+                    const diff = calc != null ? calc - p.market_value : null;
+                    const mismatch = diff != null && Math.abs(diff) > Math.max(1, Math.abs(p.market_value) * 0.005);
+                    return (
+                      <TableRow key={p.id}>
+                        <TableCell className="text-xs py-1.5">
+                          <span className="font-medium text-foreground">{p.description}</span>
+                          {p.edited && <span className="ml-1 text-[9px] text-cta">✎</span>}
+                        </TableCell>
+                        <TableCell className="text-xs py-1.5 text-muted-foreground">{SEGMENT_LABELS[p.segment]}</TableCell>
+                        <TableCell className="text-xs py-1.5 text-right font-mono">{p.quantity != null ? numFmt.format(p.quantity) : "—"}</TableCell>
+                        <TableCell className="text-xs py-1.5 text-right font-mono">{p.unit_price != null ? numFmt.format(p.unit_price) : "—"}</TableCell>
+                        <TableCell className="text-xs py-1.5 text-right font-mono text-muted-foreground">{calc != null ? formatBRL(calc) : "—"}</TableCell>
+                        <TableCell className="text-xs py-1.5 text-right font-mono">{formatBRL(p.market_value)}</TableCell>
+                        <TableCell className={`text-xs py-1.5 text-right font-mono ${mismatch ? "text-cta" : "text-muted-foreground"}`}>
+                          {diff != null ? formatBRL(diff) : "—"}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+            <p className="text-[10px] text-muted-foreground mt-1.5">
+              Qtd × PU é uma reconstrução; a diferença aparece quando o PU não reflete exatamente o valor financeiro do XML (ágio/deságio, tributos, arredondamento).
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DetailBlock({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <div className="text-[11px] font-semibold uppercase tracking-wide text-primary mb-1.5">{title}</div>
+      <div className="rounded-lg border border-border bg-muted/20 px-3 py-2 space-y-1">{children}</div>
+    </div>
+  );
+}
+
+function DetailRow({ label, value, strong, muted, diff }: { label: string; value: number; strong?: boolean; muted?: boolean; diff?: boolean }) {
+  const ok = diff && Math.abs(value) <= Math.max(1, 0.0005 * Math.abs(value));
+  return (
+    <div className="flex items-center justify-between gap-3 text-sm">
+      <span className={`${strong ? "font-semibold text-foreground" : muted ? "text-muted-foreground" : "text-foreground"}`}>{label}</span>
+      <span className={`font-mono text-xs ${strong ? "font-semibold text-primary" : diff ? (ok ? "text-success" : "text-cta") : muted ? "text-muted-foreground" : "text-foreground"}`}>
+        {formatBRL(value)}
+      </span>
+    </div>
+  );
+}
+
+function Kpi({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-border bg-surface px-4 py-3">
+      <div className="mono-label">{label}</div>
+      <div className="text-base font-semibold text-primary mt-1 tabular-nums">{value}</div>
+    </div>
+  );
+}

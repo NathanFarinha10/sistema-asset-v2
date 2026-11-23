@@ -377,3 +377,102 @@ export async function previousPosition(classId: string, before: string, knownAt:
   });
   return row ? { id: row.id, date: iso(row.positionDate) } : null;
 }
+
+/* ------------------------------ comparação, taxas e provisões ------------------------------ */
+
+/** A carteira (classe e data) de um id, para saber de quem é. */
+export async function positionOwner(positionId: string) {
+  const row = await prisma.adminPosition.findUnique({
+    where: { id: positionId },
+    select: { fundId: true, classId: true },
+  });
+  return row;
+}
+
+/** A classe pertence ao fundo? */
+export async function classBelongsToFund(classId: string, fundId: string): Promise<boolean> {
+  const row = await prisma.fundClass.findUnique({
+    where: { id: classId },
+    select: { fundId: true },
+  });
+  return row?.fundId === fundId;
+}
+
+const percent = (value: { toString(): string } | null): number | null =>
+  value === null ? null : Number(value.toString());
+
+/**
+ * As taxas vigentes da classe em `asOf` (% ao ano): as da classe valem sobre as do fundo, campo a
+ * campo (ficha efetiva, pacote pagina-fundo, regra 4).
+ */
+export async function classFees(classId: string, fundId: string, asOf: AsOf) {
+  const [fundVersion, classVersion] = await Promise.all([
+    prisma.fundVersion.findFirst({
+      where: { ...asOfWhere(asOf), fundId },
+      select: { administrationFee: true, managementFee: true, custodyFee: true },
+    }),
+    prisma.fundClassVersion.findFirst({
+      where: { classId, validFrom: { lte: asOf.validAt }, ...knownAtFilter(asOf.knownAt) },
+      orderBy: { validFrom: 'desc' },
+      select: { administrationFee: true, managementFee: true, custodyFee: true },
+    }),
+  ]);
+  const pick = (own: { toString(): string } | null | undefined, fund: typeof own) =>
+    percent(own ?? null) ?? percent(fund ?? null);
+  return {
+    administrationPct: pick(classVersion?.administrationFee, fundVersion?.administrationFee),
+    managementPct: pick(classVersion?.managementFee, fundVersion?.managementFee),
+    custodyPct: pick(classVersion?.custodyFee, fundVersion?.custodyFee),
+  };
+}
+
+/**
+ * O PL da classe em cada dia com carteira entre `from` e `to` (inclusive), de qualquer fonte, com
+ * a versão mais recente conhecida de cada dia.
+ */
+export async function classNetAssetsByDay(
+  classId: string,
+  from: string,
+  to: string,
+  knownAt: Date,
+): Promise<{ date: string; netAssets: number }[]> {
+  const rows = await prisma.adminPosition.findMany({
+    where: {
+      classId,
+      positionDate: { gte: day(from), lte: day(to) },
+      ...knownAtFilter(knownAt),
+    },
+    orderBy: [{ positionDate: 'asc' }, { knownFrom: 'desc' }],
+    distinct: ['positionDate'],
+    select: { positionDate: true, netAssets: true },
+  });
+  return rows.map((r) => ({
+    date: iso(r.positionDate),
+    netAssets: Number(r.netAssets.toString()),
+  }));
+}
+
+/**
+ * A última carteira do administrador (XML) da classe na competência, com as provisões dela. O
+ * XML é o único que traz provisão: a memória de cálculo não tem (pacote, regra 12).
+ */
+export async function lastXmlPositionOfMonth(
+  classId: string,
+  from: string,
+  to: string,
+  knownAt: Date,
+) {
+  const row = await prisma.adminPosition.findFirst({
+    where: {
+      classId,
+      source: 'xml_anbima',
+      positionDate: { gte: day(from), lte: day(to) },
+      ...knownAtFilter(knownAt),
+    },
+    orderBy: [{ positionDate: 'desc' }, { knownFrom: 'desc' }],
+    select: { id: true, positionDate: true },
+  });
+  if (!row) return null;
+  const content = await positionContent(row.id);
+  return { id: row.id, date: iso(row.positionDate), provisions: content.provisions };
+}

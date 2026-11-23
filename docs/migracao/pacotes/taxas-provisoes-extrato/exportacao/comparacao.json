@@ -1,0 +1,289 @@
+{
+  "formato": "sistema-asset.comparacao",
+  "versao": 1,
+  "gerado_em": "2026-11-23T18:49:04.433Z",
+  "mes": "2026-08",
+  "pares": [
+    {
+      "fundo": "FII HIGH",
+      "classe": "BR0E33CTF018",
+      "d0": "2026-08-31",
+      "d1": "2026-08-28",
+      "origem_d0": "memoria",
+      "origem_d1": "memoria",
+      "entraram": 0,
+      "sairam": 0,
+      "alterados": 2,
+      "iguais": 1,
+      "linhas": 3,
+      "fin_d0": 153089089.22,
+      "fin_d1": 153102406.03,
+      "fin_delta": -13316.81,
+      "pl_d0": 38293443.26,
+      "pl_d1": 38375095.52,
+      "maiores": [
+        {
+          "ativo": "OPERAÇÃO COMPROMISSADA",
+          "mudanca": "alterado",
+          "qtd_delta": 0,
+          "pu_delta_pct": null,
+          "fin_delta": -13016.86
+        },
+        {
+          "ativo": "Caixa",
+          "mudanca": "alterado",
+          "qtd_delta": null,
+          "pu_delta_pct": null,
+          "fin_delta": -299.95
+        }
+      ]
+    },
+    {
+      "fundo": "FII HIGH",
+      "classe": "MEMORIA-SENIOR-V",
+      "d0": "2026-08-31",
+      "d1": "2026-08-28",
+      "origem_d0": "memoria",
+      "origem_d1": "memoria",
+      "entraram": 0,
+      "sairam": 0,
+      "alterados": 0,
+      "iguais": 0,
+      "linhas": 0,
+      "fin_d0": 0,
+      "fin_d1": 0,
+      "fin_delta": 0,
+      "pl_d0": 74236688.21,
+      "pl_d1": 74191519.54,
+      "maiores": []
+    },
+    {
+      "fundo": "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+      "classe": "BRDAMACTF007",
+      "d0": "2026-08-31",
+      "d1": "2026-08-28",
+      "origem_d0": "memoria",
+      "origem_d1": "memoria",
+      "entraram": 0,
+      "sairam": 0,
+      "alterados": 15,
+      "iguais": 1,
+      "linhas": 16,
+      "fin_d0": 38138707.25,
+      "fin_d1": 37880505.95,
+      "fin_delta": 258201.3,
+      "pl_d0": 38348291.48,
+      "pl_d1": 38119097.87,
+      "maiores": [
+        {
+          "ativo": "TESOURO SELIC FI RF",
+          "mudanca": "alterado",
+          "qtd_delta": 43356.512257759925,
+          "pu_delta_pct": 0.052,
+          "fin_delta": 246929.88
+        },
+        {
+          "ativo": "TRXY11",
+          "mudanca": "alterado",
+          "qtd_delta": -30849,
+          "pu_delta_pct": 0,
+          "fin_delta": -232601.46
+        },
+        {
+          "ativo": "RECM11",
+          "mudanca": "alterado",
+          "qtd_delta": 0,
+          "pu_delta_pct": 1.915,
+          "fin_delta": 66124.8
+        },
+        {
+          "ativo": "TGAR11",
+          "mudanca": "alterado",
+          "qtd_delta": 0,
+          "pu_delta_pct": 2.204,
+          "fin_delta": 53755
+        },
+        {
+          "ativo": "VVRI11",
+          "mudanca": "alterado",
+          "qtd_delta": -2,
+          "pu_delta_pct": 1.127,
+          "fin_delta": 46319
+        },
+        {
+          "ativo": "RECD11",
+          "mudanca": "alterado",
+          "qtd_delta": -131,
+          "pu_delta_pct": 2.804,
+          "fin_delta": 26672.35
+        },
+        {
+          "ativo": "ZAGH11",
+          "mudanca": "alterado",
+          "qtd_delta": 0,
+          "pu_delta_pct": 0.608,
+          "fin_delta": 19263.97
+        },
+        {
+          "ativo": "HABT11",
+          "mudanca": "alterado",
+          "qtd_delta": 0,
+          "pu_delta_pct": 2.873,
+          "fin_delta": 13498.4
+        }
+      ]
+    },
+    {
+      "fundo": "B2C WAREHOUSE FIM",
+      "classe": "BR0AGFCTF001",
+      "d0": "2026-08-31",
+      "d1": "2026-08-28",
+      "origem_d0": "memoria",
+      "origem_d1": "memoria",
+      "entraram": 1,
+      "sairam": 0,
+      "alterados": 10,
+      "iguais": 6,
+      "linhas": 17,
+      "fin_d0": 17152305.76,
+      "fin_d1": 17138697.71,
+      "fin_delta": 13608.05,
+      "pl_d0": 17253525.7,
+      "pl_d1": 17243495.58,
+      "maiores": [
+        {
+          "ativo": "Caixa",
+          "mudanca": "entrou",
+          "qtd_delta": null,
+          "pu_delta_pct": null,
+          "fin_delta": 972.11
+        },
+        {
+          "ativo": "CRI 21I0183215- Golden Laghetto - 168970",
+          "mudanca": "alterado",
+          "qtd_delta": 0,
+          "pu_delta_pct": 0.073,
+          "fin_delta": 5088.2
+        },
+        {
+          "ativo": "CRI 21I0183216- Golden Laghetto - 196385",
+          "mudanca": "alterado",
+          "qtd_delta": 0,
+          "pu_delta_pct": 0.1,
+          "fin_delta": 4558.53
+        },
+        {
+          "ativo": "HCTR11",
+          "mudanca": "alterado",
+          "qtd_delta": 0,
+          "pu_delta_pct": 0.78,
+          "fin_delta": 1795.09
+        },
+        {
+          "ativo": "CCI 20G00798977 - 92155 - Nelli Participações e Empreendimentos LTDA",
+          "mudanca": "alterado",
+          "qtd_delta": 0,
+          "pu_delta_pct": 0.147,
+          "fin_delta": 554.85
+        },
+        {
+          "ativo": "CCB 23H01194146 - IBRAHIM- 194618",
+          "mudanca": "alterado",
+          "qtd_delta": 0,
+          "pu_delta_pct": 0.1,
+          "fin_delta": 160.29
+        },
+        {
+          "ativo": "TGAR11",
+          "mudanca": "alterado",
+          "qtd_delta": 0,
+          "pu_delta_pct": 2.204,
+          "fin_delta": 123
+        },
+        {
+          "ativo": "CCB 24G01454668 - IBRAHIM- 194618",
+          "mudanca": "alterado",
+          "qtd_delta": 0,
+          "pu_delta_pct": 0.105,
+          "fin_delta": 122.63
+        }
+      ]
+    },
+    {
+      "fundo": "FIDC HIGH BRAVE",
+      "classe": "BR0SKGCTF003",
+      "d0": "2026-08-31",
+      "d1": "2026-08-28",
+      "origem_d0": "xml",
+      "origem_d1": "xml",
+      "entraram": 0,
+      "sairam": 0,
+      "alterados": 27,
+      "iguais": 0,
+      "linhas": 27,
+      "fin_d0": 24419284.1,
+      "fin_d1": 24401397.98,
+      "fin_delta": 17886.12,
+      "pl_d0": 7038604.96,
+      "pl_d1": 7033301.16,
+      "maiores": [
+        {
+          "ativo": "26G05152836",
+          "mudanca": "alterado",
+          "qtd_delta": 0,
+          "pu_delta_pct": 0.08,
+          "fin_delta": 3609.52
+        },
+        {
+          "ativo": "26G05152835",
+          "mudanca": "alterado",
+          "qtd_delta": 0,
+          "pu_delta_pct": 0.07,
+          "fin_delta": 2600.08
+        },
+        {
+          "ativo": "26G05152837",
+          "mudanca": "alterado",
+          "qtd_delta": 0,
+          "pu_delta_pct": 0.07,
+          "fin_delta": 2087.17
+        },
+        {
+          "ativo": "24H01469771",
+          "mudanca": "alterado",
+          "qtd_delta": 0,
+          "pu_delta_pct": 0.097,
+          "fin_delta": 1954.35
+        },
+        {
+          "ativo": "950199 (compromissada)",
+          "mudanca": "alterado",
+          "qtd_delta": 0,
+          "pu_delta_pct": 0.059,
+          "fin_delta": 1843.47
+        },
+        {
+          "ativo": "23L01814017",
+          "mudanca": "alterado",
+          "qtd_delta": 0,
+          "pu_delta_pct": 0.087,
+          "fin_delta": 1621.88
+        },
+        {
+          "ativo": "26G05152842",
+          "mudanca": "alterado",
+          "qtd_delta": 0,
+          "pu_delta_pct": 0.078,
+          "fin_delta": 517.76
+        },
+        {
+          "ativo": "26G05152843",
+          "mudanca": "alterado",
+          "qtd_delta": 0,
+          "pu_delta_pct": 0.07,
+          "fin_delta": 503.41
+        }
+      ]
+    }
+  ]
+}

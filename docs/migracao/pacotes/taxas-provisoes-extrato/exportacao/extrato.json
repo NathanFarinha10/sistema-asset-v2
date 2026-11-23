@@ -1,0 +1,1485 @@
+{
+  "formato": "sistema-asset.extrato",
+  "versao": 1,
+  "gerado_em": "2026-11-23T18:49:04.433Z",
+  "mes": "2026-08",
+  "fundos": [
+    {
+      "fundo": "FII HIGH",
+      "classe": "BR0E33CTF018",
+      "mes": "2026-08",
+      "dias_com_lancamento": 18,
+      "dias_sem_provisao_memoria": 2,
+      "lancamentos_por_tipo": {
+        "venda": 15,
+        "compra": 18,
+        "recebimento": 1,
+        "pagamento": 2
+      },
+      "totais_por_tipo": {
+        "compra": -8365013.35,
+        "venda": 19823502.35,
+        "pagamento": -201915.13,
+        "recebimento": 1423.11,
+        "aplicacao_cotista": 0,
+        "resgate_cotista": 0,
+        "amortizacao_cotista": 0,
+        "rendimento_cotista": 0
+      },
+      "negociacoes_detectadas_no_mes": 33,
+      "eventos_de_cota_no_mes": 0,
+      "lancamentos": [
+        {
+          "data": "2026-08-27",
+          "tipo": "venda",
+          "descricao": "100000 (compromissada)",
+          "valor": 45772.49,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-27",
+          "tipo": "compra",
+          "descricao": "100000 (compromissada)",
+          "valor": -45351.66,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-26",
+          "tipo": "venda",
+          "descricao": "210100 (compromissada)",
+          "valor": 39448.87,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-26",
+          "tipo": "compra",
+          "descricao": "100000 (compromissada)",
+          "valor": -45772.49,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-25",
+          "tipo": "venda",
+          "descricao": "100000 (compromissada)",
+          "valor": 49978.94,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-25",
+          "tipo": "compra",
+          "descricao": "210100 (compromissada)",
+          "valor": -39448.87,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-25",
+          "tipo": "compra",
+          "descricao": "HIGH DES IMO",
+          "valor": -1559669.9,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-24",
+          "tipo": "venda",
+          "descricao": "210100 (compromissada)",
+          "valor": 39390.91,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-24",
+          "tipo": "compra",
+          "descricao": "100000 (compromissada)",
+          "valor": -49978.94,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-21",
+          "tipo": "venda",
+          "descricao": "100000 (compromissada)",
+          "valor": 49916.27,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-21",
+          "tipo": "compra",
+          "descricao": "210100 (compromissada)",
+          "valor": -39390.91,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-21",
+          "tipo": "compra",
+          "descricao": "HIGH DES IMO",
+          "valor": -1290450.88,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-20",
+          "tipo": "venda",
+          "descricao": "100000 (compromissada)",
+          "valor": 49872.31,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-20",
+          "tipo": "compra",
+          "descricao": "100000 (compromissada)",
+          "valor": -49916.27,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-19",
+          "tipo": "venda",
+          "descricao": "210100 (compromissada)",
+          "valor": 59019.77,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-19",
+          "tipo": "compra",
+          "descricao": "100000 (compromissada)",
+          "valor": -49872.31,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-19",
+          "tipo": "compra",
+          "descricao": "HIGH DES IMO",
+          "valor": -1110428.36,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-18",
+          "tipo": "venda",
+          "descricao": "100000 (compromissada)",
+          "valor": 71834.9,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-18",
+          "tipo": "compra",
+          "descricao": "210100 (compromissada)",
+          "valor": -59019.77,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-17",
+          "tipo": "venda",
+          "descricao": "100000 (compromissada)",
+          "valor": 27628.81,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-14",
+          "tipo": "venda",
+          "descricao": "100000 (compromissada)",
+          "valor": 99177.67,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-14",
+          "tipo": "compra",
+          "descricao": "100000 (compromissada)",
+          "valor": -99426.54,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-12",
+          "tipo": "compra",
+          "descricao": "100000 (compromissada)",
+          "valor": -981.43,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-11",
+          "tipo": "compra",
+          "descricao": "HIGH DES IMO",
+          "valor": -928497.56,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-10",
+          "tipo": "venda",
+          "descricao": "100000 (compromissada)",
+          "valor": 980.37,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-07",
+          "tipo": "venda",
+          "descricao": "100000 (compromissada)",
+          "valor": 3919.38,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-07",
+          "tipo": "compra",
+          "descricao": "HIGH DES IMO",
+          "valor": -372460.15,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-07",
+          "tipo": "recebimento",
+          "descricao": "Provisão 13 (a receber)",
+          "valor": 1423.11,
+          "estimado": false,
+          "fonte": "provisao"
+        },
+        {
+          "data": "2026-08-07",
+          "tipo": "pagamento",
+          "descricao": "Provisão 34 (a pagar)",
+          "valor": -26614.67,
+          "estimado": false,
+          "fonte": "provisao"
+        },
+        {
+          "data": "2026-08-07",
+          "tipo": "pagamento",
+          "descricao": "Provisão 8 (a pagar)",
+          "valor": -175300.46,
+          "estimado": false,
+          "fonte": "provisao"
+        },
+        {
+          "data": "2026-08-06",
+          "tipo": "compra",
+          "descricao": "HIGH DES IMO",
+          "valor": -2423773.86,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-05",
+          "tipo": "venda",
+          "descricao": "210100 (compromissada)",
+          "valor": 97804.19,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-05",
+          "tipo": "compra",
+          "descricao": "100000 (compromissada)",
+          "valor": -102769.26,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-04",
+          "tipo": "venda",
+          "descricao": "100000 (compromissada)",
+          "valor": 109500.96,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-04",
+          "tipo": "compra",
+          "descricao": "210100 (compromissada)",
+          "valor": -97804.19,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-03",
+          "tipo": "venda",
+          "descricao": "HIGH DESENVOLVIMENTO IMOBILIÁRIO LTDA",
+          "valor": 19079256.52,
+          "estimado": true,
+          "fonte": "negociacao"
+        }
+      ]
+    },
+    {
+      "fundo": "FII HIGH",
+      "classe": "MEMORIA-SENIOR-V",
+      "mes": "2026-08",
+      "dias_com_lancamento": 8,
+      "dias_sem_provisao_memoria": 21,
+      "lancamentos_por_tipo": {
+        "resgate_cotista": 1,
+        "aplicacao_cotista": 7
+      },
+      "totais_por_tipo": {
+        "compra": 0,
+        "venda": 0,
+        "pagamento": 0,
+        "recebimento": 0,
+        "aplicacao_cotista": 4550000.26,
+        "resgate_cotista": -432.85,
+        "amortizacao_cotista": 0,
+        "rendimento_cotista": 0
+      },
+      "negociacoes_detectadas_no_mes": 0,
+      "eventos_de_cota_no_mes": 0,
+      "lancamentos": [
+        {
+          "data": "2026-08-31",
+          "tipo": "resgate_cotista",
+          "descricao": "Resgate de cotas",
+          "valor": -432.85,
+          "estimado": true,
+          "fonte": "cotas"
+        },
+        {
+          "data": "2026-08-25",
+          "tipo": "aplicacao_cotista",
+          "descricao": "Emissão de cotas",
+          "valor": 849999.76,
+          "estimado": true,
+          "fonte": "cotas"
+        },
+        {
+          "data": "2026-08-21",
+          "tipo": "aplicacao_cotista",
+          "descricao": "Emissão de cotas",
+          "valor": 700000,
+          "estimado": true,
+          "fonte": "cotas"
+        },
+        {
+          "data": "2026-08-19",
+          "tipo": "aplicacao_cotista",
+          "descricao": "Emissão de cotas",
+          "valor": 600000.08,
+          "estimado": true,
+          "fonte": "cotas"
+        },
+        {
+          "data": "2026-08-11",
+          "tipo": "aplicacao_cotista",
+          "descricao": "Emissão de cotas",
+          "valor": 500000.09,
+          "estimado": true,
+          "fonte": "cotas"
+        },
+        {
+          "data": "2026-08-07",
+          "tipo": "aplicacao_cotista",
+          "descricao": "Emissão de cotas",
+          "valor": 399999.89,
+          "estimado": true,
+          "fonte": "cotas"
+        },
+        {
+          "data": "2026-08-06",
+          "tipo": "aplicacao_cotista",
+          "descricao": "Emissão de cotas",
+          "valor": 1300000.24,
+          "estimado": true,
+          "fonte": "cotas"
+        },
+        {
+          "data": "2026-08-03",
+          "tipo": "aplicacao_cotista",
+          "descricao": "Emissão de cotas",
+          "valor": 200000.2,
+          "estimado": true,
+          "fonte": "cotas"
+        }
+      ]
+    },
+    {
+      "fundo": "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+      "classe": "BRDAMACTF007",
+      "mes": "2026-08",
+      "dias_com_lancamento": 18,
+      "dias_sem_provisao_memoria": 4,
+      "lancamentos_por_tipo": {
+        "venda": 48,
+        "compra": 15,
+        "recebimento": 2,
+        "pagamento": 5
+      },
+      "totais_por_tipo": {
+        "compra": -5311054.46,
+        "venda": 6974686.03,
+        "pagamento": -50188.49,
+        "recebimento": 51738.87,
+        "aplicacao_cotista": 0,
+        "resgate_cotista": 0,
+        "amortizacao_cotista": 0,
+        "rendimento_cotista": 0
+      },
+      "negociacoes_detectadas_no_mes": 63,
+      "eventos_de_cota_no_mes": 0,
+      "lancamentos": [
+        {
+          "data": "2026-08-31",
+          "tipo": "venda",
+          "descricao": "RECD11",
+          "valor": 720.5,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-31",
+          "tipo": "venda",
+          "descricao": "TRXY11",
+          "valor": 232601.46,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-31",
+          "tipo": "venda",
+          "descricao": "VVRI11",
+          "valor": 14.36,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-31",
+          "tipo": "compra",
+          "descricao": "TESOURO SELIC FI RF",
+          "valor": -245335.86,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-28",
+          "tipo": "venda",
+          "descricao": "TRXY11",
+          "valor": 42163.68,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-28",
+          "tipo": "compra",
+          "descricao": "TESOURO SELIC FI RF",
+          "valor": -57010.47,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-27",
+          "tipo": "venda",
+          "descricao": "RECD11",
+          "valor": 160644.45,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-27",
+          "tipo": "venda",
+          "descricao": "TRXY11",
+          "valor": 89371.62,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-27",
+          "tipo": "venda",
+          "descricao": "VVRI11",
+          "valor": 14,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-27",
+          "tipo": "compra",
+          "descricao": "TESOURO SELIC FI RF",
+          "valor": -21458.47,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-26",
+          "tipo": "venda",
+          "descricao": "RECD11",
+          "valor": 53732.22,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-26",
+          "tipo": "venda",
+          "descricao": "TRXY11",
+          "valor": 3016,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-26",
+          "tipo": "compra",
+          "descricao": "TESOURO SELIC FI RF",
+          "valor": -166117.42,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-25",
+          "tipo": "venda",
+          "descricao": "RECD11",
+          "valor": 205.2,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-25",
+          "tipo": "venda",
+          "descricao": "TRXY11",
+          "valor": 19088.85,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-25",
+          "tipo": "venda",
+          "descricao": "VVRI11",
+          "valor": 2152.5,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-25",
+          "tipo": "compra",
+          "descricao": "Emissor 41778415000178",
+          "valor": -850000,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-25",
+          "tipo": "compra",
+          "descricao": "TESOURO SELIC FI RF",
+          "valor": -132308.88,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-25",
+          "tipo": "recebimento",
+          "descricao": "Provisão 28 (a receber)",
+          "valor": 51686.59,
+          "estimado": false,
+          "fonte": "provisao"
+        },
+        {
+          "data": "2026-08-25",
+          "tipo": "pagamento",
+          "descricao": "Provisão 21 (a pagar)",
+          "valor": -14.92,
+          "estimado": false,
+          "fonte": "provisao"
+        },
+        {
+          "data": "2026-08-24",
+          "tipo": "venda",
+          "descricao": "RECD11",
+          "valor": 110258.5,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-24",
+          "tipo": "venda",
+          "descricao": "RECM11",
+          "valor": 9116.61,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-24",
+          "tipo": "venda",
+          "descricao": "TRXY11",
+          "valor": 43502.4,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-24",
+          "tipo": "venda",
+          "descricao": "VVRI11",
+          "valor": 3562.5,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-24",
+          "tipo": "compra",
+          "descricao": "TESOURO SELIC FI RF",
+          "valor": -728838.92,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-21",
+          "tipo": "venda",
+          "descricao": "RECD11",
+          "valor": 354.25,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-21",
+          "tipo": "venda",
+          "descricao": "TESOURO SELIC FI RF",
+          "valor": 621158.65,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-21",
+          "tipo": "venda",
+          "descricao": "VVCR11",
+          "valor": 929752.02,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-21",
+          "tipo": "compra",
+          "descricao": "Emissor 41778415000178",
+          "valor": -700000,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-20",
+          "tipo": "venda",
+          "descricao": "RECD11",
+          "valor": 27.5,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-20",
+          "tipo": "venda",
+          "descricao": "RECM11",
+          "valor": 7500,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-20",
+          "tipo": "venda",
+          "descricao": "TRXY11",
+          "valor": 1576.17,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-20",
+          "tipo": "venda",
+          "descricao": "VVCR11",
+          "valor": 714471.03,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-20",
+          "tipo": "compra",
+          "descricao": "Emissor 41778415000178",
+          "valor": -600368.79,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-20",
+          "tipo": "compra",
+          "descricao": "TESOURO SELIC FI RF",
+          "valor": -1617972.99,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-19",
+          "tipo": "venda",
+          "descricao": "RECD11",
+          "valor": 33093.5,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-19",
+          "tipo": "venda",
+          "descricao": "RECM11",
+          "valor": 43933.2,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-19",
+          "tipo": "venda",
+          "descricao": "VVCR11",
+          "valor": 2438.48,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-19",
+          "tipo": "venda",
+          "descricao": "VVRI11",
+          "valor": 1218.89,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-18",
+          "tipo": "venda",
+          "descricao": "RECD11",
+          "valor": 141744.6,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-18",
+          "tipo": "venda",
+          "descricao": "RECM11",
+          "valor": 168720,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-18",
+          "tipo": "venda",
+          "descricao": "SNFF11",
+          "valor": 898240,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-18",
+          "tipo": "venda",
+          "descricao": "TRXY11",
+          "valor": 25620,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-18",
+          "tipo": "venda",
+          "descricao": "VVCR11",
+          "valor": 3630,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-18",
+          "tipo": "venda",
+          "descricao": "VVRI11",
+          "valor": 975.11,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-18",
+          "tipo": "venda",
+          "descricao": "ZAGH11",
+          "valor": 184734.66,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-18",
+          "tipo": "compra",
+          "descricao": "TESOURO SELIC FI RF",
+          "valor": -2653.42,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-17",
+          "tipo": "venda",
+          "descricao": "ALZC11",
+          "valor": 43683.2,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-17",
+          "tipo": "venda",
+          "descricao": "HABT11",
+          "valor": 20079,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-17",
+          "tipo": "venda",
+          "descricao": "RECD11",
+          "valor": 28334.25,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-17",
+          "tipo": "venda",
+          "descricao": "RECM11",
+          "valor": 9828,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-17",
+          "tipo": "venda",
+          "descricao": "SNFF11",
+          "valor": 591430,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-17",
+          "tipo": "venda",
+          "descricao": "TESOURO SELIC FI RF",
+          "valor": 160.6,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-17",
+          "tipo": "venda",
+          "descricao": "TRXY11",
+          "valor": 22163.31,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-17",
+          "tipo": "venda",
+          "descricao": "VVCR11",
+          "valor": 94914.6,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-17",
+          "tipo": "venda",
+          "descricao": "VVRI11",
+          "valor": 9218.42,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-17",
+          "tipo": "venda",
+          "descricao": "ZAGH11",
+          "valor": 1699.21,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-14",
+          "tipo": "compra",
+          "descricao": "TESOURO SELIC FI RF",
+          "valor": -123228.58,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-13",
+          "tipo": "compra",
+          "descricao": "TESOURO SELIC FI RF",
+          "valor": -108.68,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-13",
+          "tipo": "recebimento",
+          "descricao": "Provisão 21 (a receber)",
+          "valor": 52.28,
+          "estimado": false,
+          "fonte": "provisao"
+        }
+      ]
+    },
+    {
+      "fundo": "B2C WAREHOUSE FIM",
+      "classe": "BR0AGFCTF001",
+      "mes": "2026-08",
+      "dias_com_lancamento": 11,
+      "dias_sem_provisao_memoria": 21,
+      "lancamentos_por_tipo": {
+        "venda": 8,
+        "resgate_cotista": 2,
+        "compra": 3
+      },
+      "totais_por_tipo": {
+        "compra": -280306.62,
+        "venda": 310279.84,
+        "pagamento": 0,
+        "recebimento": 0,
+        "aplicacao_cotista": 0,
+        "resgate_cotista": -300000,
+        "amortizacao_cotista": 0,
+        "rendimento_cotista": 0
+      },
+      "negociacoes_detectadas_no_mes": 11,
+      "eventos_de_cota_no_mes": 0,
+      "lancamentos": [
+        {
+          "data": "2026-08-26",
+          "tipo": "venda",
+          "descricao": "BEYOND",
+          "valor": 177,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-24",
+          "tipo": "venda",
+          "descricao": "BEYOND",
+          "valor": 269023.9,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-21",
+          "tipo": "resgate_cotista",
+          "descricao": "Resgate de cotas",
+          "valor": -270000,
+          "estimado": true,
+          "fonte": "cotas"
+        },
+        {
+          "data": "2026-08-21",
+          "tipo": "compra",
+          "descricao": "BEYOND",
+          "valor": -16297.79,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-20",
+          "tipo": "compra",
+          "descricao": "BEYOND",
+          "valor": -254156.53,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-19",
+          "tipo": "venda",
+          "descricao": "BEYOND",
+          "valor": 15.5,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-18",
+          "tipo": "venda",
+          "descricao": "BEYOND",
+          "valor": 503.03,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-14",
+          "tipo": "compra",
+          "descricao": "BEYOND",
+          "valor": -9852.3,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-12",
+          "tipo": "venda",
+          "descricao": "BEYOND",
+          "valor": 14.87,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-11",
+          "tipo": "venda",
+          "descricao": "BEYOND",
+          "valor": 1500.5,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-07",
+          "tipo": "venda",
+          "descricao": "BEYOND",
+          "valor": 10045.04,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-06",
+          "tipo": "resgate_cotista",
+          "descricao": "Resgate de cotas",
+          "valor": -30000,
+          "estimado": true,
+          "fonte": "cotas"
+        },
+        {
+          "data": "2026-08-06",
+          "tipo": "venda",
+          "descricao": "BEYOND",
+          "valor": 29000,
+          "estimado": true,
+          "fonte": "negociacao"
+        }
+      ]
+    },
+    {
+      "fundo": "FIDC HIGH BRAVE",
+      "classe": "BR0SKGCTF003",
+      "mes": "2026-08",
+      "dias_com_lancamento": 20,
+      "dias_sem_provisao_memoria": 0,
+      "lancamentos_por_tipo": {
+        "recebimento": 2,
+        "venda": 16,
+        "compra": 28,
+        "aplicacao_cotista": 1,
+        "pagamento": 4
+      },
+      "totais_por_tipo": {
+        "compra": -36213884.8,
+        "venda": 18589117.29,
+        "pagamento": -76478.62,
+        "recebimento": 58.5,
+        "aplicacao_cotista": 1646443.7,
+        "resgate_cotista": 0,
+        "amortizacao_cotista": 0,
+        "rendimento_cotista": 0
+      },
+      "negociacoes_detectadas_no_mes": 44,
+      "eventos_de_cota_no_mes": 0,
+      "lancamentos": [
+        {
+          "data": "2026-08-31",
+          "tipo": "recebimento",
+          "descricao": "Provisão 13 (a receber)",
+          "valor": 3.45,
+          "estimado": false,
+          "fonte": "provisao"
+        },
+        {
+          "data": "2026-08-28",
+          "tipo": "venda",
+          "descricao": "100000 (compromissada)",
+          "valor": 3140371.11,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-28",
+          "tipo": "compra",
+          "descricao": "950199 (compromissada)",
+          "valor": -3139598.92,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-27",
+          "tipo": "venda",
+          "descricao": "100000 (compromissada)",
+          "valor": 3139302.55,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-27",
+          "tipo": "compra",
+          "descricao": "100000 (compromissada)",
+          "valor": -3140371.11,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-26",
+          "tipo": "venda",
+          "descricao": "210100 (compromissada)",
+          "valor": 3136185.18,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-26",
+          "tipo": "compra",
+          "descricao": "100000 (compromissada)",
+          "valor": -3139302.55,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-25",
+          "tipo": "aplicacao_cotista",
+          "descricao": "Emissão de cotas",
+          "valor": 1646443.7,
+          "estimado": true,
+          "fonte": "cotas"
+        },
+        {
+          "data": "2026-08-25",
+          "tipo": "venda",
+          "descricao": "100000 (compromissada)",
+          "valor": 987917.12,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-25",
+          "tipo": "compra",
+          "descricao": "210100 (compromissada)",
+          "valor": -3136185.18,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-24",
+          "tipo": "venda",
+          "descricao": "210100 (compromissada)",
+          "valor": 965077.45,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-24",
+          "tipo": "compra",
+          "descricao": "100000 (compromissada)",
+          "valor": -987917.12,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-21",
+          "tipo": "venda",
+          "descricao": "100000 (compromissada)",
+          "valor": 968375.64,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-21",
+          "tipo": "compra",
+          "descricao": "210100 (compromissada)",
+          "valor": -965077.45,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-20",
+          "tipo": "venda",
+          "descricao": "100000 (compromissada)",
+          "valor": 968210.79,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-20",
+          "tipo": "compra",
+          "descricao": "100000 (compromissada)",
+          "valor": -968375.64,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-19",
+          "tipo": "venda",
+          "descricao": "210100 (compromissada)",
+          "valor": 963989.67,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-19",
+          "tipo": "compra",
+          "descricao": "100000 (compromissada)",
+          "valor": -968210.79,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-18",
+          "tipo": "venda",
+          "descricao": "100000 (compromissada)",
+          "valor": 969771.24,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-18",
+          "tipo": "compra",
+          "descricao": "210100 (compromissada)",
+          "valor": -963989.67,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-14",
+          "tipo": "venda",
+          "descricao": "100000 (compromissada)",
+          "valor": 968209.81,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-14",
+          "tipo": "compra",
+          "descricao": "100000 (compromissada)",
+          "valor": -969408.76,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-13",
+          "tipo": "venda",
+          "descricao": "100000 (compromissada)",
+          "valor": 981.96,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-12",
+          "tipo": "venda",
+          "descricao": "100000 (compromissada)",
+          "valor": 77532.8,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-12",
+          "tipo": "pagamento",
+          "descricao": "Provisão a liquidar (a pagar)",
+          "valor": -54891.42,
+          "estimado": false,
+          "fonte": "provisao"
+        },
+        {
+          "data": "2026-08-11",
+          "tipo": "venda",
+          "descricao": "100000 (compromissada)",
+          "valor": 3923.6,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-10",
+          "tipo": "compra",
+          "descricao": "100000 (compromissada)",
+          "valor": -980.37,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-07",
+          "tipo": "compra",
+          "descricao": "100000 (compromissada)",
+          "valor": -271416.78,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-07",
+          "tipo": "compra",
+          "descricao": "26G05152835",
+          "valor": -3779025.59,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-07",
+          "tipo": "compra",
+          "descricao": "26G05152836",
+          "valor": -4538967.65,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-07",
+          "tipo": "compra",
+          "descricao": "26G05152837",
+          "valor": -2993617.61,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-07",
+          "tipo": "compra",
+          "descricao": "26G05152838",
+          "valor": -284062.5,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-07",
+          "tipo": "compra",
+          "descricao": "26G05152839",
+          "valor": -99793.97,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-07",
+          "tipo": "compra",
+          "descricao": "26G05152840",
+          "valor": -583473.35,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-07",
+          "tipo": "compra",
+          "descricao": "26G05152841",
+          "valor": -248438.66,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-07",
+          "tipo": "compra",
+          "descricao": "26G05152842",
+          "valor": -670198.87,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-07",
+          "tipo": "compra",
+          "descricao": "26G05152843",
+          "valor": -726886.25,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-07",
+          "tipo": "compra",
+          "descricao": "26G05152844",
+          "valor": -202608.12,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-07",
+          "tipo": "compra",
+          "descricao": "26G05152845",
+          "valor": -652551.91,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-07",
+          "tipo": "compra",
+          "descricao": "26G05152846",
+          "valor": -471050.58,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-07",
+          "tipo": "recebimento",
+          "descricao": "Provisão 13 (a receber)",
+          "valor": 55.05,
+          "estimado": false,
+          "fonte": "provisao"
+        },
+        {
+          "data": "2026-08-07",
+          "tipo": "pagamento",
+          "descricao": "Provisão 15 (a pagar)",
+          "valor": -1328.12,
+          "estimado": false,
+          "fonte": "provisao"
+        },
+        {
+          "data": "2026-08-07",
+          "tipo": "pagamento",
+          "descricao": "Provisão 34 (a pagar)",
+          "valor": -11068.12,
+          "estimado": false,
+          "fonte": "provisao"
+        },
+        {
+          "data": "2026-08-07",
+          "tipo": "pagamento",
+          "descricao": "Provisão 8 (a pagar)",
+          "valor": -9190.96,
+          "estimado": false,
+          "fonte": "provisao"
+        },
+        {
+          "data": "2026-08-06",
+          "tipo": "compra",
+          "descricao": "100000 (compromissada)",
+          "valor": -979.3,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-05",
+          "tipo": "venda",
+          "descricao": "210100 (compromissada)",
+          "valor": 762872.73,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-05",
+          "tipo": "compra",
+          "descricao": "100000 (compromissada)",
+          "valor": -774195.1,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-04",
+          "tipo": "venda",
+          "descricao": "100000 (compromissada)",
+          "valor": 774328.27,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-04",
+          "tipo": "compra",
+          "descricao": "210100 (compromissada)",
+          "valor": -762872.73,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-03",
+          "tipo": "venda",
+          "descricao": "210100 (compromissada)",
+          "valor": 762067.37,
+          "estimado": true,
+          "fonte": "negociacao"
+        },
+        {
+          "data": "2026-08-03",
+          "tipo": "compra",
+          "descricao": "100000 (compromissada)",
+          "valor": -774328.27,
+          "estimado": true,
+          "fonte": "negociacao"
+        }
+      ]
+    }
+  ]
+}

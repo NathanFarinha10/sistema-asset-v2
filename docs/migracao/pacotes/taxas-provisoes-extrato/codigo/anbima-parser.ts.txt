@@ -1,0 +1,534 @@
+/**
+ * Parser puro (sem dependências) do XML de posição ANBIMA `arquivoposicao_4_01`.
+ *
+ * O arquivo é declarado como ISO-8859-1; a decodificação de bytes → string é
+ * responsabilidade de quem lê o arquivo (no cliente: `TextDecoder("iso-8859-1")`
+ * sobre o ArrayBuffer). Aqui recebemos sempre uma string já decodificada.
+ *
+ * O layout é raso e bem-comportado (sem CDATA, sem namespaces relevantes, sem
+ * atributos além do elemento raiz), então um tokenizador de tags baseado em
+ * pilha é suficiente e robusto para todos os blocos, incluindo o aninhamento
+ * de `<compromisso>` dentro de `<titpublico>/<titprivado>`.
+ */
+
+import type {
+  ParsedPosition,
+  AnbimaHeader,
+  AnbimaTitPublico,
+  AnbimaTitPrivado,
+  AnbimaAcao,
+  AnbimaCota,
+  AnbimaCaixa,
+  AnbimaImovel,
+  AnbimaDespesas,
+  AnbimaProvisao,
+  AnbimaOutraDespesa,
+  AnbimaCompromisso,
+  AnbimaOpcaoAcao,
+  AnbimaCorretagem,
+  AnbimaOperation,
+  NormalizedAsset,
+} from "@/lib/anbima-types";
+
+// ----------------------------- XML → árvore -----------------------------
+
+interface XmlNode {
+  name: string;
+  children: XmlNode[];
+  text: string;
+}
+
+function decodeEntities(s: string): string {
+  return s
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, d) => String.fromCharCode(parseInt(d, 10)))
+    .replace(/&amp;/g, "&");
+}
+
+function parseXml(xml: string): XmlNode {
+  const clean = xml
+    .replace(/<\?[\s\S]*?\?>/g, "") // declaração
+    .replace(/<!--[\s\S]*?-->/g, "") // comentários
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_, c) => decodeEntities(c));
+
+  const root: XmlNode = { name: "#root", children: [], text: "" };
+  const stack: XmlNode[] = [root];
+  const re = /<(\/?)([A-Za-z_][\w.:-]*)[^>]*?(\/?)>|([^<]+)/g;
+
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(clean)) !== null) {
+    const [, closing, name, selfClose, textChunk] = m;
+    if (textChunk !== undefined) {
+      const t = textChunk.trim();
+      if (t) stack[stack.length - 1].text += decodeEntities(t);
+      continue;
+    }
+    if (closing) {
+      if (stack.length > 1) stack.pop();
+    } else {
+      const node: XmlNode = { name, children: [], text: "" };
+      stack[stack.length - 1].children.push(node);
+      if (!selfClose) stack.push(node);
+    }
+  }
+  return root;
+}
+
+// ----------------------------- acessores -----------------------------
+
+function find(node: XmlNode, name: string): XmlNode | undefined {
+  return node.children.find((c) => c.name === name);
+}
+function findAll(node: XmlNode, name: string): XmlNode[] {
+  return node.children.filter((c) => c.name === name);
+}
+function text(node: XmlNode | undefined, name: string): string | null {
+  const c = node && find(node, name);
+  const v = c?.text.trim();
+  return v ? v : null;
+}
+function num(node: XmlNode | undefined, name: string): number | null {
+  const v = text(node, name);
+  if (v == null) return null;
+  const n = Number(v.replace(",", "."));
+  return Number.isFinite(n) ? n : null;
+}
+/** `YYYYMMDD` → `YYYY-MM-DD`; `00000000`/vazio → null. */
+function date(node: XmlNode | undefined, name: string): string | null {
+  const v = text(node, name);
+  if (!v || v === "00000000" || /^0+$/.test(v)) return null;
+  const m = /^(\d{4})(\d{2})(\d{2})$/.exec(v);
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : v;
+}
+
+// ----------------------------- mappers -----------------------------
+
+function mapHeader(h: XmlNode): AnbimaHeader {
+  return {
+    isin: text(h, "isin"),
+    cnpj: text(h, "cnpj") ?? "",
+    nome: text(h, "nome") ?? "",
+    dtposicao: date(h, "dtposicao"),
+    nomeadm: text(h, "nomeadm"),
+    cnpjadm: text(h, "cnpjadm"),
+    nomegestor: text(h, "nomegestor"),
+    cnpjgestor: text(h, "cnpjgestor"),
+    nomecustodiante: text(h, "nomecustodiante"),
+    cnpjcustodiante: text(h, "cnpjcustodiante"),
+    valorcota: num(h, "valorcota"),
+    quantidade: num(h, "quantidade"),
+    patliq: num(h, "patliq"),
+    valorativos: num(h, "valorativos"),
+    valorreceber: num(h, "valorreceber"),
+    valorpagar: num(h, "valorpagar"),
+    vlcotasemitir: num(h, "vlcotasemitir"),
+    vlcotasresgatar: num(h, "vlcotasresgatar"),
+    codanbid: text(h, "codanbid"),
+    tipofundo: text(h, "tipofundo"),
+  };
+}
+
+function mapCompromisso(n: XmlNode): AnbimaCompromisso {
+  return {
+    dtretorno: date(n, "dtretorno"),
+    puretorno: num(n, "puretorno"),
+    indexadorcomp: text(n, "indexadorcomp"),
+    perindexcomp: num(n, "perindexcomp"),
+    txoperacao: num(n, "txoperacao"),
+    classecomp: text(n, "classecomp"),
+  };
+}
+
+function mapTitPublico(n: XmlNode): AnbimaTitPublico {
+  const comp = find(n, "compromisso");
+  return {
+    isin: text(n, "isin"),
+    codativo: text(n, "codativo"),
+    dtemissao: date(n, "dtemissao"),
+    dtoperacao: date(n, "dtoperacao"),
+    dtvencimento: date(n, "dtvencimento"),
+    qtdisponivel: num(n, "qtdisponivel"),
+    qtgarantia: num(n, "qtgarantia"),
+    pucompra: num(n, "pucompra"),
+    puvencimento: num(n, "puvencimento"),
+    puposicao: num(n, "puposicao"),
+    puemissao: num(n, "puemissao"),
+    principal: num(n, "principal"),
+    tributos: num(n, "tributos"),
+    valorfindisp: num(n, "valorfindisp"),
+    valorfinemgar: num(n, "valorfinemgar"),
+    coupom: num(n, "coupom"),
+    indexador: text(n, "indexador"),
+    percindex: num(n, "percindex"),
+    caracteristica: text(n, "caracteristica"),
+    percprovcred: num(n, "percprovcred"),
+    classeoperacao: text(n, "classeoperacao"),
+    idinternoativo: text(n, "idinternoativo"),
+    nivelrsc: text(n, "nivelrsc"),
+    compromisso: comp ? mapCompromisso(comp) : null,
+  };
+}
+
+function mapTitPrivado(n: XmlNode): AnbimaTitPrivado {
+  return { ...mapTitPublico(n), cnpjemissor: text(n, "cnpjemissor") };
+}
+
+function mapAcao(n: XmlNode): AnbimaAcao {
+  return {
+    isin: text(n, "isin"),
+    codativo: text(n, "codativo"),
+    qtdisponivel: num(n, "qtdisponivel"),
+    lote: num(n, "lote"),
+    qtgarantia: num(n, "qtgarantia"),
+    valorfindisp: num(n, "valorfindisp"),
+    valorfinemgar: num(n, "valorfinemgar"),
+    tributos: num(n, "tributos"),
+    puposicao: num(n, "puposicao"),
+    percprovcred: num(n, "percprovcred"),
+    tpconta: text(n, "tpconta"),
+    classeoperacao: text(n, "classeoperacao"),
+    dtvencalug: date(n, "dtvencalug"),
+    txalug: num(n, "txalug"),
+    cnpjinter: text(n, "cnpjinter"),
+  };
+}
+
+function mapOpcaoAcao(n: XmlNode): AnbimaOpcaoAcao {
+  return {
+    isin: text(n, "isin"),
+    codativo: text(n, "codativo"),
+    ativobase: text(n, "ativobase"),
+    qtdisponivel: num(n, "qtdisponivel"),
+    valorfinanceiro: num(n, "valorfinanceiro"),
+    precoexercicio: num(n, "precoexercicio"),
+    dtvencimento: date(n, "dtvencimento"),
+    classeoperacao: text(n, "classeoperacao"),
+    tributos: num(n, "tributos"),
+    puposicao: num(n, "puposicao"),
+    premio: num(n, "premio"),
+    percprovcred: num(n, "percprovcred"),
+    tpconta: text(n, "tpconta"),
+    hedge: text(n, "hedge"),
+    tphedge: text(n, "tphedge"),
+  };
+}
+
+function mapCorretagem(n: XmlNode): AnbimaCorretagem {
+  return {
+    cnpjcorretora: text(n, "cnpjcorretora"),
+    tpcorretora: text(n, "tpcorretora"),
+    numope: num(n, "numope"),
+    vlbov: num(n, "vlbov"),
+    vlrepassebov: num(n, "vlrepassebov"),
+    vlbmf: num(n, "vlbmf"),
+    vlrepassebmf: num(n, "vlrepassebmf"),
+    vloutbolsas: num(n, "vloutbolsas"),
+    vlrepasseoutbol: num(n, "vlrepasseoutbol"),
+  };
+}
+
+function mapCota(n: XmlNode): AnbimaCota {
+  return {
+    isin: text(n, "isin"),
+    cnpjfundo: text(n, "cnpjfundo"),
+    qtdisponivel: num(n, "qtdisponivel"),
+    qtgarantia: num(n, "qtgarantia"),
+    puposicao: num(n, "puposicao"),
+    tributos: num(n, "tributos"),
+  };
+}
+
+function mapCaixa(n: XmlNode): AnbimaCaixa {
+  return {
+    isininstituicao: text(n, "isininstituicao"),
+    tpconta: text(n, "tpconta"),
+    saldo: num(n, "saldo"),
+    nivelrsc: text(n, "nivelrsc"),
+  };
+}
+
+function mapImovel(n: XmlNode): AnbimaImovel {
+  return {
+    logradouro: text(n, "logradouro"),
+    numero: text(n, "numero"),
+    complemento: text(n, "complemento"),
+    cidade: text(n, "cidade"),
+    estado: text(n, "estado"),
+    cep: text(n, "cep"),
+    nomecomercial: text(n, "nomecomercial"),
+    percpart: num(n, "percpart"),
+    valorcontabil: num(n, "valorcontabil"),
+    valoravaliacao: num(n, "valoravaliacao"),
+    aluguelcontratado: num(n, "aluguelcontratado"),
+    aluguelatrasado: num(n, "aluguelatrasado"),
+    tipoimovel: text(n, "tipoimovel"),
+    tipouso: text(n, "tipouso"),
+    matricula: text(n, "matricula"),
+  };
+}
+
+function mapDespesas(n: XmlNode): AnbimaDespesas {
+  return {
+    txadm: num(n, "txadm"),
+    tributos: num(n, "tributos"),
+    perctaxaadm: num(n, "perctaxaadm"),
+    txperf: text(n, "txperf"),
+    vltxperf: num(n, "vltxperf"),
+    perctxperf: num(n, "perctxperf"),
+    percindex: num(n, "percindex"),
+    outtax: num(n, "outtax"),
+    indexador: text(n, "indexador"),
+  };
+}
+
+function mapProvisao(n: XmlNode): AnbimaProvisao {
+  const cd = text(n, "credeb");
+  return {
+    codprov: text(n, "codprov"),
+    credeb: cd === "C" || cd === "D" ? cd : null,
+    dt: date(n, "dt"),
+    valor: num(n, "valor"),
+  };
+}
+
+function mapOutraDespesa(n: XmlNode): AnbimaOutraDespesa {
+  return { coddesp: text(n, "coddesp"), valor: num(n, "valor") };
+}
+
+// ----------------------------- API pública -----------------------------
+
+export class AnbimaParseError extends Error {}
+
+function mapFundo(fundo: XmlNode, generator: string | null): ParsedPosition {
+  const header = find(fundo, "header");
+  if (!header) throw new AnbimaParseError("XML inválido: <header> ausente no fundo.");
+  const despesas = find(fundo, "despesas");
+
+  return {
+    header: mapHeader(header),
+    titpublico: findAll(fundo, "titpublico").map(mapTitPublico),
+    titprivado: findAll(fundo, "titprivado").map(mapTitPrivado),
+    acoes: findAll(fundo, "acoes").map(mapAcao),
+    opcoesacoes: findAll(fundo, "opcoesacoes").map(mapOpcaoAcao),
+    cotas: findAll(fundo, "cotas").map(mapCota),
+    caixa: findAll(fundo, "caixa").map(mapCaixa),
+    imoveis: findAll(fundo, "imoveis").map(mapImovel),
+    despesas: despesas ? mapDespesas(despesas) : null,
+    provisoes: findAll(fundo, "provisao").map(mapProvisao),
+    outrasdespesas: findAll(fundo, "outrasdespesas").map(mapOutraDespesa),
+    corretagem: findAll(fundo, "corretagem").map(mapCorretagem),
+    generator,
+  };
+}
+
+/**
+ * Parseia um XML de posição e retorna TODOS os blocos `<fundo>`. Fundos com
+ * múltiplas classes de cotas aparecem como vários `<fundo>` (mesmo CNPJ, ISIN
+ * distinto por classe) — no mesmo arquivo ou em arquivos separados.
+ */
+export function parseAnbimaPositions(xml: string): ParsedPosition[] {
+  const generator = /<!--\s*(Gerado[^>]*?)-->/.exec(xml)?.[1]?.trim() ?? null;
+
+  const root = parseXml(xml);
+  const arquivo =
+    find(root, "arquivoposicao_4_01") ?? root.children.find((c) => c.name.startsWith("arquivoposicao"));
+  if (!arquivo) {
+    throw new AnbimaParseError("XML inválido: elemento <arquivoposicao_4_01> não encontrado.");
+  }
+  const fundos = findAll(arquivo, "fundo");
+  if (fundos.length === 0) throw new AnbimaParseError("XML inválido: nenhum elemento <fundo> encontrado.");
+  return fundos.map((f) => mapFundo(f, generator));
+}
+
+/** Parseia um XML de posição e retorna o primeiro `<fundo>` (retrocompat.). */
+export function parseAnbimaPosition(xml: string): ParsedPosition {
+  return parseAnbimaPositions(xml)[0];
+}
+
+// ----------------------------- normalização -----------------------------
+
+const n0 = (v: number | null): number => v ?? 0;
+
+/** Normaliza `classeoperacao` para C (comprada), V (vendida) ou T (aluguel). */
+function operationOf(cls: string | null): AnbimaOperation {
+  const c = cls?.trim().toUpperCase();
+  return c === "V" || c === "T" || c === "C" ? c : null;
+}
+
+/**
+ * Aplica o sinal da operação ao valor de face.
+ *
+ * Conferido contra `<valorativos>` de uma carteira de multimercado com posições
+ * vendidas e aluguel de ações: só a convenção "V negativo, T fora" fecha exato.
+ *   - `C` (comprada) entra positiva;
+ *   - `V` (vendida) entra negativa — reduz o valor de ativos;
+ *   - `T` (tomada em aluguel) não compõe os ativos do fundo: as ações são de
+ *     terceiros e o administrador registra a contrapartida como provisão a pagar.
+ *     A linha é mantida com valor zero e o face vai em `notional`.
+ */
+function signed(op: AnbimaOperation, face: number): number {
+  if (op === "V") return -face;
+  if (op === "T") return 0;
+  return face;
+}
+
+/** Achata todas as classes de ativo em linhas uniformes para armazenar/consolidar. */
+export function normalizeAssets(p: ParsedPosition): NormalizedAsset[] {
+  const out: NormalizedAsset[] = [];
+
+  for (const t of p.titpublico) {
+    const op = operationOf(t.classeoperacao);
+    const face = n0(t.valorfindisp) + n0(t.valorfinemgar) - n0(t.tributos);
+    out.push({
+      assetClass: "titpublico",
+      code: t.codativo,
+      isin: t.isin,
+      description: t.compromisso ? `${t.codativo ?? "Título público"} (compromissada)` : t.codativo ?? "Título público",
+      issuer: null,
+      indexador: t.indexador,
+      dueDate: t.dtvencimento,
+      quantity: t.qtdisponivel,
+      unitPrice: t.puposicao,
+      marketValue: signed(op, face),
+      operation: op,
+      notional: face,
+      provisionPct: t.percprovcred,
+      riskLevel: t.nivelrsc,
+      raw: { ...t },
+    });
+  }
+
+  for (const t of p.titprivado) {
+    const op = operationOf(t.classeoperacao);
+    const face = n0(t.valorfindisp) + n0(t.valorfinemgar) - n0(t.tributos);
+    out.push({
+      assetClass: "titprivado",
+      code: t.codativo,
+      isin: t.isin,
+      description: t.codativo ?? t.isin ?? "Título privado",
+      issuer: t.cnpjemissor,
+      indexador: t.indexador,
+      dueDate: t.dtvencimento,
+      quantity: t.qtdisponivel,
+      unitPrice: t.puposicao,
+      marketValue: signed(op, face),
+      operation: op,
+      notional: face,
+      provisionPct: t.percprovcred,
+      riskLevel: t.nivelrsc,
+      raw: { ...t },
+    });
+  }
+
+  for (const a of p.acoes) {
+    const op = operationOf(a.classeoperacao);
+    const face = n0(a.valorfindisp) + n0(a.valorfinemgar) - n0(a.tributos);
+    out.push({
+      assetClass: "acoes",
+      code: a.codativo,
+      isin: a.isin,
+      description: a.codativo ?? a.isin ?? "Ação/Cota listada",
+      issuer: null,
+      indexador: "RV",
+      dueDate: null,
+      quantity: a.qtdisponivel,
+      unitPrice: a.puposicao,
+      marketValue: signed(op, face),
+      operation: op,
+      notional: face,
+      provisionPct: a.percprovcred,
+      riskLevel: null,
+      raw: { ...a },
+    });
+  }
+
+  for (const o of p.opcoesacoes) {
+    const op = operationOf(o.classeoperacao);
+    const face = n0(o.valorfinanceiro) - n0(o.tributos);
+    out.push({
+      assetClass: "opcoes",
+      code: o.codativo,
+      isin: o.isin,
+      description: [o.codativo ?? o.isin ?? "Opção", o.ativobase ? `sobre ${o.ativobase}` : null]
+        .filter(Boolean)
+        .join(" "),
+      issuer: null,
+      indexador: "RV",
+      dueDate: o.dtvencimento,
+      quantity: o.qtdisponivel,
+      unitPrice: o.puposicao,
+      marketValue: signed(op, face),
+      operation: op,
+      notional: face,
+      provisionPct: o.percprovcred,
+      riskLevel: null,
+      raw: { ...o },
+    });
+  }
+
+  for (const c of p.cotas) {
+    out.push({
+      assetClass: "cotas",
+      code: null,
+      isin: c.isin,
+      description: c.isin ?? c.cnpjfundo ?? "Cota de fundo",
+      issuer: c.cnpjfundo,
+      indexador: null,
+      dueDate: null,
+      quantity: c.qtdisponivel,
+      unitPrice: c.puposicao,
+      marketValue: n0(c.qtdisponivel) * n0(c.puposicao) - n0(c.tributos),
+      operation: "C",
+      notional: n0(c.qtdisponivel) * n0(c.puposicao) - n0(c.tributos),
+      provisionPct: null,
+      riskLevel: null,
+      raw: { ...c },
+    });
+  }
+
+  for (const c of p.caixa) {
+    out.push({
+      assetClass: "caixa",
+      code: null,
+      isin: c.isininstituicao,
+      description: `Caixa (${c.isininstituicao ?? "conta"})`,
+      issuer: null,
+      indexador: null,
+      dueDate: null,
+      quantity: null,
+      unitPrice: null,
+      marketValue: n0(c.saldo),
+      operation: "C",
+      notional: n0(c.saldo),
+      provisionPct: null,
+      riskLevel: c.nivelrsc,
+      raw: { ...c },
+    });
+  }
+
+  for (const im of p.imoveis) {
+    const local = [im.cidade, im.estado].filter(Boolean).join("/");
+    out.push({
+      assetClass: "imoveis",
+      code: im.matricula,
+      isin: null,
+      description: [im.nomecomercial, local].filter(Boolean).join(" — ") || "Imóvel",
+      issuer: null,
+      indexador: null,
+      dueDate: null,
+      quantity: null,
+      unitPrice: null,
+      marketValue: n0(im.valorcontabil),
+      operation: "C",
+      notional: n0(im.valorcontabil),
+      provisionPct: null,
+      riskLevel: null,
+      raw: { ...im },
+    });
+  }
+
+  return out;
+}

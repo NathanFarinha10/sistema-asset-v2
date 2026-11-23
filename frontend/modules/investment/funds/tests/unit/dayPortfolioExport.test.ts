@@ -48,6 +48,9 @@ const data: DayPortfolio = {
     },
   ],
   provisoes: [{ codigo: '999', sentido: 'D', data: '2026-10-01', valor: 167_054.35, nova: true }],
+  provisoes_por_codigo: [
+    { codigo: '999', sentido: 'D', quantidade: 1, total: 167_054.35, novas: 1 },
+  ],
 };
 
 describe('carteira do dia em Excel', () => {

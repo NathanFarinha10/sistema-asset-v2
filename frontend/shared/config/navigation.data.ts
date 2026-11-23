@@ -664,6 +664,7 @@ export const NAVIGATION_DATA: NavigationData = {
       shortRoute: '/f/:id',
       tabs: ['panorama', 'carteira', 'analise', 'resultados', 'risco', 'governanca', 'cadastro'],
       subTabs: {
+        carteira: ['Posição do dia', 'Comparação', 'Provisões', 'Taxas', 'Movimentações'],
         analise: ['Composição', 'Vencimentos', 'Look-through'],
         resultados: ['Performance', 'Contábil', 'Gerencial'],
         risco: ['Indicadores', 'Liquidez', 'Enquadramento', 'Subordinação e covenants (FIDC)'],

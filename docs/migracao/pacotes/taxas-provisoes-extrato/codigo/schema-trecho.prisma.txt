@@ -1,0 +1,115 @@
+// prisma/schema.prisma — modelos do tema
+model PortfolioProvision {
+  id          String    @id @default(uuid()) @db.Uuid
+  snapshotId  String    @map("snapshot_id") @db.Uuid
+  code        String?
+  creditDebit String?   @map("credit_debit")
+  date        DateTime? @db.Date
+  value       Decimal   @db.Decimal(18, 2)
+  position    Int       @default(0)
+
+  snapshot PortfolioSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+
+  @@index([snapshotId])
+  @@map("portfolio_provisions")
+}
+
+model ProvisionAlias {
+  id        String   @id @default(uuid()) @db.Uuid
+  fundCnpj  String   @map("fund_cnpj")
+  code      String // código da provisão no XML
+  alias     String // nome secundário dado pelo analista
+  updatedBy String?  @map("updated_by")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([fundCnpj, code])
+  @@map("provision_aliases")
+}
+
+model AssetTrade {
+  id         String @id @default(uuid()) @db.Uuid
+  fundCnpj   String @map("fund_cnpj")
+  fundName   String @map("fund_name")
+  classKey   String @map("class_key")
+  assetKey   String @map("asset_key")
+  assetLabel String? @map("asset_label")
+  tradeDate  DateTime @map("trade_date") @db.Date
+  /** Quantidade negociada: positiva = entrada, negativa = saída. */
+  quantityDelta Decimal  @map("quantity_delta") @db.Decimal(28, 8)
+  /** Posição depois do movimento — o que a carteira do dia mostra. */
+  quantityAfter Decimal  @map("quantity_after") @db.Decimal(28, 8)
+  /** PU de aquisição informado pelo operador. */
+  unitPrice     Decimal? @map("unit_price") @db.Decimal(28, 8)
+  /** PU que a carteira do dia trazia — referência, não substitui o de aquisição. */
+  unitPriceRef  Decimal? @map("unit_price_ref") @db.Decimal(28, 8)
+  notes         String?
+  /** detectado = veio da comparação de carteiras | manual = lançado na tela. */
+  source        String   @default("detectado")
+  createdBy String?  @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([fundCnpj, classKey, assetKey, tradeDate])
+  @@index([assetKey])
+  @@index([fundCnpj, assetKey])
+  @@map("asset_trades")
+}
+
+model FundQuotaEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  fundCnpj  String   @map("fund_cnpj")
+  classKey  String   @default("") @map("class_key")
+  date      DateTime @db.Date
+  kind      String   @default("amortizacao") // amortizacao | rendimento
+  amount    Decimal  @db.Decimal(18, 2)
+  perQuota  Decimal? @map("per_quota") @db.Decimal(24, 10)
+  source    String   @default("manual") // memoria | manual
+  note      String?
+  createdBy String?  @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([fundCnpj, classKey, date, kind])
+  @@index([fundCnpj, classKey])
+  @@map("fund_quota_events")
+}
+
+model PositionOverride {
+  id        String   @id @default(uuid()) @db.Uuid
+  fundCnpj  String   @map("fund_cnpj")
+  assetKey  String   @map("asset_key") // assetIdKey estável entre carteiras
+  coupon          Decimal? @db.Decimal(18, 8)
+  pctIndex        Decimal? @map("pct_index") @db.Decimal(18, 8)
+  unitPrice       Decimal? @map("unit_price") @db.Decimal(28, 8)
+  quantity        Decimal? @db.Decimal(28, 8)
+  /** Valor de mercado recalculado na sincronização (quantidade × PU, com o sinal da operação). */
+  marketValue     Decimal? @map("market_value") @db.Decimal(18, 2)
+  syncedAt        DateTime? @map("synced_at") @db.Timestamptz(6)
+  acquisitionCost Decimal? @map("acquisition_cost") @db.Decimal(18, 2) // custo de aquisição total (R$)
+  updatedBy String?  @map("updated_by")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([fundCnpj, assetKey])
+  @@map("position_overrides")
+}
+
+model PositionOverrideHistory {
+  id       String @id @default(uuid()) @db.Uuid
+  fundCnpj String @map("fund_cnpj")
+  assetKey String @map("asset_key")
+  /** Campo alterado: coupon | pct_index | unit_price | acquisition_cost */
+  field    String
+  /** null = o campo não tinha valor antes (ou passou a não ter). */
+  oldValue Decimal? @map("old_value") @db.Decimal(28, 8)
+  newValue Decimal? @map("new_value") @db.Decimal(28, 8)
+  /** Descrição do ativo no momento da edição, para o histórico ler sozinho. */
+  assetLabel String? @map("asset_label")
+  changedBy   String?  @map("changed_by") @db.Uuid
+  changedName String?  @map("changed_name")
+  changedAt   DateTime @default(now()) @map("changed_at") @db.Timestamptz(6)
+
+  @@index([fundCnpj, assetKey])
+  @@index([changedAt])
+  @@map("position_override_history")
+}
+

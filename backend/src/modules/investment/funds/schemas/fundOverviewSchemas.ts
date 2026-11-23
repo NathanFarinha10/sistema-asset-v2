@@ -42,3 +42,24 @@ export const fundPositionParamsSchema = z.object({
   id: z.uuid('Informe um id de fundo válido'),
   carteiraId: z.uuid('Informe um id de carteira válido'),
 });
+
+export const comparisonParamsSchema = fundPositionParamsSchema;
+
+export const classFeesParamsSchema = z.object({
+  id: z.uuid('Informe um id de fundo válido'),
+  classId: z.uuid('Informe uma classe válida'),
+});
+
+export const classFeesQuerySchema = z.object({
+  /** A competência (AAAA-MM); sem ela, o mês de hoje. */
+  mes: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use a competência no formato AAAA-MM')
+    .optional(),
+  /** A base de dias: 252 (padrão, só dia útil tem carteira), 360 ou 365. */
+  base: z.coerce
+    .number()
+    .refine((value) => value === 252 || value === 360 || value === 365, 'Base: 252, 360 ou 365')
+    .default(252),
+});
+export type ClassFeesQuery = z.output<typeof classFeesQuerySchema>;

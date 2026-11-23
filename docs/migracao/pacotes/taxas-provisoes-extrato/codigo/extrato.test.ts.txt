@@ -1,0 +1,118 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { fluxoDeCotistas, montarExtrato, provisoesBaixadas } from "@/lib/extrato-helpers";
+import type { DiaDeCarteira, ProvisaoDoDia } from "@/lib/extrato-types";
+
+const prov = (code: string, credeb: "C" | "D", date: string | null, value: number): ProvisaoDoDia => ({ code, credeb, date, value });
+const dia = (date: string, provisoes: ProvisaoDoDia[] = [], over: Partial<DiaDeCarteira> = {}): DiaDeCarteira => ({
+  date, origin: "xml", quota_value: 100, quota_quantity: 1000, provisoes, ...over,
+});
+
+describe("provisões baixadas", () => {
+  test("taxa que cresce de um dia para o outro não é pagamento", () => {
+    const b = provisoesBaixadas([prov("34", "D", "2026-09-08", 11541.78)], [prov("34", "D", "2026-09-08", 12503.59)]);
+    assert.deepEqual(b, []);
+  });
+
+  test("provisão que some é baixada pelo último valor", () => {
+    const b = provisoesBaixadas([prov("34", "D", "2026-09-08", 17258.35), prov("14", "C", "2026-08-31", 200.78)], [prov("14", "C", "2026-08-31", 150.6)]);
+    assert.deepEqual(b, [prov("34", "D", "2026-09-08", 17258.35)]);
+  });
+
+  test("com linhas de mesma chave, sai a que ficou sem par pelo valor", () => {
+    // duas taxas de mesmo código e vencimento; uma foi paga, a outra continuou acumulando
+    const b = provisoesBaixadas(
+      [prov("34", "D", "2026-09-08", 16350.85), prov("34", "D", "2026-09-08", 17258.35)],
+      [prov("34", "D", "2026-09-08", 17300.0)],
+    );
+    assert.deepEqual(b, [prov("34", "D", "2026-09-08", 16350.85)]);
+  });
+
+  test("linhas idênticas repetidas: só some o que diminuiu na contagem", () => {
+    const quatro = Array.from({ length: 4 }, () => prov("14", "C", "2026-06-30", 1054.1));
+    assert.equal(provisoesBaixadas(quatro, quatro.slice(0, 3)).length, 1);
+    assert.equal(provisoesBaixadas(quatro, quatro).length, 0);
+  });
+
+  test("mudar o vencimento é outra provisão: a antiga baixa", () => {
+    const b = provisoesBaixadas([prov("34", "D", "2026-09-08", 100)], [prov("34", "D", "2026-10-07", 5)]);
+    assert.equal(b.length, 1);
+  });
+});
+
+describe("fluxo de cotistas", () => {
+  test("emissão e resgate valorizados pela cota do dia", () => {
+    const f = fluxoDeCotistas([
+      dia("2026-09-01"),
+      dia("2026-09-02", [], { quota_quantity: 1100, quota_value: 101 }),
+      dia("2026-09-03", [], { quota_quantity: 1050, quota_value: 102 }),
+    ]);
+    assert.deepEqual(f, [
+      { date: "2026-09-02", quantidade: 100, cota: 101, valor: 10100 },
+      { date: "2026-09-03", quantidade: -50, cota: 102, valor: -5100 },
+    ]);
+  });
+
+  test("troca de origem e grupamento não viram fluxo", () => {
+    const f = fluxoDeCotistas([
+      dia("2026-09-01", [], { origin: "memoria", quota_quantity: 58633 }),
+      dia("2026-09-02", [], { quota_quantity: 58851 }),
+      dia("2026-09-03", [], { quota_quantity: 2942.55, quota_value: 2000 }), // 20:1
+    ]);
+    assert.deepEqual(f, []);
+  });
+});
+
+describe("extrato", () => {
+  const rotulo = (code: string | null) => `Provisão ${code}`;
+
+  test("monta compra, venda, pagamento e emissão no dia, com o sinal do caixa do fundo", () => {
+    const e = montarExtrato({
+      fund_cnpj: "F", class_key: "", de: "2026-09-02", ate: "2026-09-02",
+      dias: [
+        dia("2026-09-01", [prov("34", "D", "2026-09-02", 5000)]),
+        dia("2026-09-02", [], { quota_quantity: 1010, quota_value: 100 }),
+      ],
+      negociacoes: [
+        { id: "a", date: "2026-09-02", asset_label: "CRI X", quantity_delta: 10, unit_price: null, unit_price_ref: 1000 },
+        { id: "b", date: "2026-09-02", asset_label: "BOVA11", quantity_delta: -100, unit_price: 180, unit_price_ref: 181 },
+      ],
+      eventos: [],
+      rotuloProvisao: rotulo,
+    });
+    assert.equal(e.dias.length, 1);
+    const ls = e.dias[0].lancamentos;
+    const por = (t: string) => ls.find((l) => l.tipo === t)!;
+    assert.equal(por("compra").valor, -10000);
+    assert.equal(por("compra").estimado, true);
+    assert.equal(por("venda").valor, 18000); // PU informado vale sobre o do dia
+    assert.equal(por("venda").estimado, false);
+    assert.equal(por("pagamento").valor, -5000);
+    assert.equal(por("aplicacao_cotista").valor, 1000);
+    assert.equal(e.dias[0].entradas, 19000);
+    assert.equal(e.dias[0].saidas, -15000);
+  });
+
+  test("dia da memória de cálculo não deduz pagamento e é contado à parte", () => {
+    const e = montarExtrato({
+      fund_cnpj: "F", class_key: "", de: "2026-09-02", ate: "2026-09-02",
+      dias: [dia("2026-09-01", [prov("34", "D", null, 5000)]), dia("2026-09-02", [], { origin: "memoria" })],
+      negociacoes: [], eventos: [], rotuloProvisao: rotulo,
+    });
+    assert.equal(e.dias.length, 0);
+    assert.equal(e.dias_sem_provisao, 1);
+  });
+
+  test("a carteira anterior ao período só serve de comparação; dias vêm do mais recente", () => {
+    const e = montarExtrato({
+      fund_cnpj: "F", class_key: "", de: "2026-09-02", ate: "2026-09-03",
+      dias: [dia("2026-09-01", [prov("1", "D", null, 10)]), dia("2026-09-02"), dia("2026-09-03")],
+      negociacoes: [{ id: "x", date: "2026-08-31", asset_label: "Fora", quantity_delta: 1, unit_price: 1, unit_price_ref: 1 }],
+      eventos: [{ id: "ev", date: "2026-09-03", kind: "rendimento", amount: 300 }],
+      rotuloProvisao: rotulo,
+    });
+    assert.deepEqual(e.dias.map((d) => d.date), ["2026-09-03", "2026-09-02"]);
+    assert.equal(e.totais.rendimento_cotista, -300);
+    assert.equal(e.totais.compra, 0);
+  });
+});

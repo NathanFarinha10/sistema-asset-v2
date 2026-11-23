@@ -1,0 +1,85 @@
+/**
+ * Diff das correções manuais de taxa, PU e custo de aquisição.
+ *
+ * A trilha de auditoria registra que alguém editou; isto registra **o que**
+ * mudou. Como esses campos alteram a marcação que vai para os relatórios, o
+ * antes/depois é o que permite reconstruir por que um número mudou entre duas
+ * datas.
+ */
+
+export const OVERRIDE_FIELDS = ["coupon", "pct_index", "unit_price", "quantity", "market_value", "acquisition_cost"] as const;
+export type OverrideField = (typeof OVERRIDE_FIELDS)[number];
+
+export const OVERRIDE_FIELD_LABELS: Record<OverrideField, string> = {
+  coupon: "Cupom (% a.a.)",
+  pct_index: "% do indexador",
+  unit_price: "PU",
+  quantity: "Quantidade",
+  market_value: "Valor de mercado (sincronizado)",
+  acquisition_cost: "Custo de aquisição",
+};
+
+/** Casas decimais na exibição — PU e custo pedem precisões diferentes. */
+export const OVERRIDE_FIELD_DECIMALS: Record<OverrideField, number> = {
+  coupon: 4,
+  pct_index: 4,
+  unit_price: 8,
+  quantity: 8,
+  market_value: 2,
+  acquisition_cost: 2,
+};
+
+export type ValoresOverride = Partial<Record<OverrideField, number | null>>;
+
+export interface AlteracaoOverride {
+  field: OverrideField;
+  old_value: number | null;
+  new_value: number | null;
+}
+
+export interface OverrideHistoricoRow extends AlteracaoOverride {
+  id: string;
+  fund_cnpj: string;
+  asset_key: string;
+  asset_label: string | null;
+  changed_name: string | null;
+  changed_at: string;
+}
+
+/**
+ * Compara valores em ponto flutuante com tolerância.
+ *
+ * Sem isso, reescrever o mesmo PU pela interface geraria uma linha de histórico
+ * "0.00000001 → 0.00000001" por ruído de arredondamento vindo do Decimal.
+ */
+const TOL = 1e-9;
+function igual(a: number | null | undefined, b: number | null | undefined): boolean {
+  const na = a ?? null;
+  const nb = b ?? null;
+  if (na === null || nb === null) return na === nb;
+  return Math.abs(na - nb) < TOL;
+}
+
+/**
+ * O que mudou entre o override anterior e o novo.
+ *
+ * Só entram campos que efetivamente mudaram — salvar o formulário sem alterar
+ * nada não polui o histórico.
+ */
+export function diffOverride(antes: ValoresOverride | null, depois: ValoresOverride): AlteracaoOverride[] {
+  const out: AlteracaoOverride[] = [];
+  for (const field of OVERRIDE_FIELDS) {
+    const a = antes?.[field] ?? null;
+    const d = depois[field] ?? null;
+    if (!igual(a, d)) out.push({ field, old_value: a, new_value: d });
+  }
+  return out;
+}
+
+/** Frase pronta para a tela e para a trilha de auditoria. */
+export function descreverAlteracao(a: AlteracaoOverride): string {
+  const casas = OVERRIDE_FIELD_DECIMALS[a.field];
+  const fmt = (v: number | null) =>
+    v == null ? "—" : v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+  return `${OVERRIDE_FIELD_LABELS[a.field]}: ${fmt(a.old_value)} → ${fmt(a.new_value)}`;
+}

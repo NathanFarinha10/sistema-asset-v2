@@ -1,10 +1,12 @@
 import type { AsOf } from '@shared/database/bitemporal';
+import { monthFees, type DayCountBase } from '@shared/domain/feeEngine';
 import { adjustQuota, periodReturn } from '@shared/domain/quotaEvents';
 import { AppError } from '@shared/errors';
 
 import * as repository from '../repositories/fundOverviewRepository';
 import { carrierClassId, classStructure } from '../utils/classStructure';
-import { markNewProvisions, plIdentity } from '../utils/dayPortfolio';
+import { groupProvisions, markNewProvisions, plIdentity } from '../utils/dayPortfolio';
+import { conferFees, FEE_CONFERENCE_VERSION } from '../utils/feeConference';
 import {
   computeComposition,
   computeMaturities,
@@ -13,6 +15,7 @@ import {
 } from '../utils/fundAnalysis';
 import { evolutionPoints, payoutSummary } from '../utils/fundEvolution';
 import { daysBehind, fundTotal, type ClassPosition } from '../utils/fundSummary';
+import { comparePortfolios } from '../utils/portfolioComparison';
 
 /** A fonte cuja carteira é a do administrador (oficial). */
 const OFFICIAL_SOURCES = ['xml_anbima'];
@@ -195,12 +198,119 @@ export const fundOverviewService = {
       repository.positionContent(header.id),
       previous ? repository.positionContent(previous.id) : Promise.resolve(null),
     ]);
+    const provisions = markNewProvisions(current.provisions, before ? before.provisions : null);
     return {
       header,
       previous,
       lines: current.lines,
       identity: plIdentity(header),
-      provisions: markNewProvisions(current.provisions, before ? before.provisions : null),
+      provisions,
+      provisionGroups: groupProvisions(provisions),
+    };
+  },
+
+  /**
+   * A comparação da carteira com a anterior da mesma classe (pacote taxas-provisoes-extrato,
+   * "Comparação D-1"). Pura: só compara linhas, nunca deduz operação.
+   */
+  async comparison(params: { fundId: string; positionId: string; knownAt: Date }) {
+    const header = await repository.positionHeader(params.positionId);
+    if (!header || header.fundId !== params.fundId) {
+      throw new AppError('Carteira não encontrada neste fundo.', 404, {
+        code: 'CARTEIRA_NAO_ENCONTRADA',
+      });
+    }
+    const previous = header.classId
+      ? await repository.previousPosition(header.classId, header.date, params.knownAt)
+      : null;
+    if (!previous) return { header, previous: null, comparison: null };
+    const [current, before] = await Promise.all([
+      repository.positionContent(header.id),
+      repository.positionContent(previous.id),
+    ]);
+    const toLine = (l: (typeof current.lines)[number]) => ({
+      instrumentId: l.instrumentId,
+      description: l.description,
+      block: l.block,
+      quantity: l.quantity,
+      unitPrice: l.unitPrice,
+      marketValue: l.marketValue,
+    });
+    return {
+      header,
+      previous,
+      comparison: comparePortfolios(current.lines.map(toLine), before.lines.map(toLine)),
+    };
+  },
+
+  /**
+   * As taxas de administração e gestão apropriadas na competência da classe, e a taxa implícita
+   * em cada código de provisão de débito do último XML do mês, ao lado da cadastrada. O motor é
+   * `@shared/domain/feeEngine`; aqui só se juntam as entradas.
+   */
+  async classFees(params: {
+    fundId: string;
+    classId: string;
+    month: string;
+    base: DayCountBase;
+    knownAt: Date;
+    today: string;
+  }) {
+    if (!(await repository.classBelongsToFund(params.classId, params.fundId))) {
+      throw new AppError('Classe não encontrada neste fundo.', 404, {
+        code: 'CLASSE_NAO_ENCONTRADA',
+      });
+    }
+    const [year, monthNumber] = params.month.split('-').map(Number);
+    const monthStart = `${params.month}-01`;
+    const monthEnd = new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10);
+    // O PL do fechamento do mês anterior é a base do primeiro dia (regra 8): busca desde o 1º do
+    // mês passado.
+    const from = new Date(Date.UTC(year, monthNumber - 2, 1)).toISOString().slice(0, 10);
+    const validAt = params.today < monthEnd ? params.today : monthEnd;
+    const asOf: AsOf = { validAt: new Date(`${validAt}T00:00:00.000Z`), knownAt: params.knownAt };
+
+    const [fees, series, xml] = await Promise.all([
+      repository.classFees(params.classId, params.fundId, asOf),
+      repository.classNetAssetsByDay(params.classId, from, monthEnd, params.knownAt),
+      repository.lastXmlPositionOfMonth(params.classId, monthStart, monthEnd, params.knownAt),
+    ]);
+    const result = monthFees(series, params.month, {
+      administrationPct: fees.administrationPct,
+      managementPct: fees.managementPct,
+      base: params.base,
+    });
+    const registeredPct =
+      fees.administrationPct === null && fees.managementPct === null
+        ? null
+        : (fees.administrationPct ?? 0) + (fees.managementPct ?? 0);
+
+    // As provisões de débito do último XML do mês, somadas por código (a taxa é a pagar).
+    const debits = new Map<string, number>();
+    for (const p of xml?.provisions ?? []) {
+      if (p.direction !== 'D') continue;
+      const key = p.code ?? '';
+      debits.set(key, (debits.get(key) ?? 0) + p.value);
+    }
+    const conference = xml
+      ? conferFees(
+          [...debits].map(([code, value]) => ({ code: code || null, value })),
+          result.days,
+          xml.date,
+          params.base,
+          registeredPct,
+        ).sort((a, b) => b.value - a.value)
+      : [];
+
+    return {
+      month: params.month,
+      base: params.base,
+      fees,
+      registeredPct,
+      result,
+      xmlDate: xml?.date ?? null,
+      conference,
+      conferenceVersion: FEE_CONFERENCE_VERSION,
     };
   },
 };

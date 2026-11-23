@@ -4,6 +4,7 @@ import { asOfFromDates } from '@shared/database/bitemporal';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
 
 import type {
+  ClassFeesQuery,
   FundAnalysisQuery,
   FundDetailQuery,
   FundOverviewQuery,
@@ -376,6 +377,13 @@ export const getDayPortfolio: RequestHandler<{ id: string; carteiraId: string }>
         valor: p.value,
         nova: p.isNew,
       })),
+      provisoes_por_codigo: r.provisionGroups.map((g) => ({
+        codigo: g.code,
+        sentido: g.direction,
+        quantidade: g.count,
+        total: g.total,
+        novas: g.newCount,
+      })),
     });
   } catch (error) {
     next(error);
@@ -388,4 +396,127 @@ const rateOf = (fields: Record<string, unknown>): number | null => {
   if (v === null || v === undefined || v === '') return null;
   const n = Number(String(v).replace(',', '.'));
   return Number.isFinite(n) ? n : null;
+};
+
+/** Comparação da carteira com a anterior da mesma classe (linha a linha, sem deduzir operação). */
+export const getComparison: RequestHandler<{ id: string; carteiraId: string }> = async (
+  req,
+  res,
+  next,
+) => {
+  try {
+    const r = await fundOverviewService.comparison({
+      fundId: req.params.id,
+      positionId: req.params.carteiraId,
+      knownAt: new Date(),
+    });
+    res.json({
+      carteira: { id: r.header.id, data: r.header.date, fonte: r.header.source },
+      anterior: r.previous ? { id: r.previous.id, data: r.previous.date } : null,
+      comparacao: r.comparison
+        ? {
+            versao: r.comparison.methodVersion,
+            totais: {
+              hoje: r.comparison.currentTotal,
+              anterior: r.comparison.previousTotal,
+              variacao: r.comparison.totalDelta,
+            },
+            quantidades: {
+              entrou: r.comparison.counts.entrou,
+              saiu: r.comparison.counts.saiu,
+              alterado: r.comparison.counts.alterado,
+              igual: r.comparison.counts.igual,
+            },
+            linhas: r.comparison.rows.map((row) => ({
+              chave: row.key,
+              descricao: row.description,
+              instrumento_id: row.instrumentId,
+              categoria: row.category,
+              mudancas: row.changes,
+              hoje: row.current
+                ? {
+                    lotes: row.current.lots,
+                    quantidade: row.current.quantity,
+                    pu: row.current.unitPrice,
+                    valor: row.current.value,
+                  }
+                : null,
+              anterior: row.previous
+                ? {
+                    lotes: row.previous.lots,
+                    quantidade: row.previous.quantity,
+                    pu: row.previous.unitPrice,
+                    valor: row.previous.value,
+                  }
+                : null,
+              variacao_valor: row.valueDelta,
+            })),
+          }
+        : null,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** Taxas apropriadas na competência da classe e a taxa implícita nas provisões do XML. */
+export const getClassFees: RequestHandler<{ id: string; classId: string }> = async (
+  req,
+  res,
+  next,
+) => {
+  try {
+    const query = req.query as unknown as ClassFeesQuery;
+    const today = dayInSaoPaulo(new Date());
+    const r = await fundOverviewService.classFees({
+      fundId: req.params.id,
+      classId: req.params.classId,
+      month: query.mes ?? today.slice(0, 7),
+      base: query.base as 252 | 360 | 365,
+      knownAt: new Date(),
+      today,
+    });
+    res.json({
+      competencia: r.month,
+      base: r.base,
+      taxas_cadastradas: {
+        administracao: r.fees.administrationPct,
+        gestao: r.fees.managementPct,
+        custodia: r.fees.custodyPct,
+        administracao_mais_gestao: r.registeredPct,
+      },
+      apropriacao: {
+        versao: r.result.methodVersion,
+        administracao: r.result.administrationTotal,
+        gestao: r.result.managementTotal,
+        total: r.result.total,
+        pl_medio: r.result.averageNetAssets,
+        dias_apropriados: r.result.accrualDays,
+        custo_efetivo_aa: r.result.effectiveAnnualPct,
+        dias_sem_base: r.result.daysWithoutBase,
+        dias: r.result.days.map((d) => ({
+          data: d.date,
+          pl_base: d.baseNetAssets,
+          data_pl_base: d.baseDate,
+          dias: d.accrualDays,
+          administracao: d.administration,
+          gestao: d.management,
+          total: d.total,
+          total_acumulado: d.totalAccrued,
+        })),
+      },
+      conferencia: {
+        versao: r.conferenceVersion,
+        data_xml: r.xmlDate,
+        codigos: r.conference.map((c) => ({
+          codigo: c.code,
+          valor: c.value,
+          taxa_implicita_aa: c.impliedPct,
+          diferenca: c.differencePct,
+        })),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
 };

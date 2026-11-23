@@ -81,6 +81,7 @@ export const isFundTab = (tab: string): tab is FundTab =>
  * A aba que não está aqui não tem sub-abas.
  */
 export const FUND_SUB_TABS = {
+  carteira: ['posicao', 'comparacao', 'provisoes', 'taxas', 'movimentacoes'],
   analise: ['composicao', 'vencimentos'],
   risco: ['indicadores', 'liquidez', 'enquadramento'],
   resultados: ['performance'],
@@ -88,6 +89,11 @@ export const FUND_SUB_TABS = {
 
 /** O rótulo de cada sub-aba com conteúdo. */
 export const FUND_SUB_TAB_LABELS: Record<string, string> = {
+  posicao: 'Posição do dia',
+  comparacao: 'Comparação',
+  provisoes: 'Provisões',
+  taxas: 'Taxas',
+  movimentacoes: 'Movimentações',
   composicao: 'Composição',
   vencimentos: 'Vencimentos',
   indicadores: 'Indicadores',

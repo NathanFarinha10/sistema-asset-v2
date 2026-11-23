@@ -1,0 +1,98 @@
+"use server";
+
+import { prisma } from "@/lib/prisma";
+import { parseOrThrow } from "@/lib/validation";
+import { provisaoLabel } from "@/lib/carteiras-helpers";
+import { fetchProvisionAliases, nomesDeCadastro } from "@/lib/carteiras-actions";
+import { montarExtrato } from "@/lib/extrato-helpers";
+import { extratoQuerySchema, type Extrato, type ExtratoQuery } from "@/lib/extrato-types";
+
+const isoDate = (d: Date | null | undefined): string | null => (d ? d.toISOString().slice(0, 10) : null);
+const dateFromIso = (s: string): Date => new Date(`${s}T00:00:00.000Z`);
+const num = (v: unknown): number | null => (v == null ? null : Number(v));
+
+/** Histórico de movimentações de uma classe num período (no máximo um ano). */
+export async function fetchExtrato(query: ExtratoQuery): Promise<Extrato> {
+  const q = parseOrThrow(extratoQuerySchema, query, "Histórico de movimentações");
+  const onde = { fundCnpj: q.fund_cnpj, classKey: q.class_key };
+
+  // A carteira anterior ao período entra para o primeiro dia ter com o que comparar.
+  const [anterior, faixa, aliases] = await Promise.all([
+    prisma.portfolioSnapshot.findFirst({
+      where: { ...onde, positionDate: { lt: dateFromIso(q.de) } },
+      orderBy: { positionDate: "desc" },
+      select: { positionDate: true },
+    }),
+    prisma.portfolioSnapshot.aggregate({ where: onde, _min: { positionDate: true }, _max: { positionDate: true } }),
+    fetchProvisionAliases(q.fund_cnpj),
+  ]);
+  const inicio = anterior?.positionDate ?? dateFromIso(q.de);
+  const periodo = { gte: dateFromIso(q.de), lte: dateFromIso(q.ate) };
+
+  const [snaps, trades, eventos, nomes] = await Promise.all([
+    prisma.portfolioSnapshot.findMany({
+      where: { ...onde, positionDate: { gte: inicio, lte: dateFromIso(q.ate) } },
+      orderBy: { positionDate: "asc" },
+      select: {
+        positionDate: true, origin: true, quotaValue: true, quotaQuantity: true,
+        provisions: { select: { code: true, creditDebit: true, date: true, value: true } },
+      },
+    }),
+    prisma.assetTrade.findMany({ where: { ...onde, tradeDate: periodo }, orderBy: { tradeDate: "asc" } }),
+    prisma.fundQuotaEvent.findMany({ where: { ...onde, date: periodo }, select: { id: true, date: true, kind: true, amount: true } }),
+    nomesDeCadastro(),
+  ]);
+
+  // Cota de fundo identificada só pelo CNPJ do emissor (ISIN de preenchimento no
+  // XML): o nome do fundo diz o que é; a classe, o arquivo não diz.
+  const rotuloDoAtivo = (label: string | null, key: string) => {
+    const emissor = (label ?? "").match(/^Emissor (\d{14})$/)?.[1];
+    if (emissor) return `Cotas de ${nomes.get(emissor) ?? emissor} (classe não identificada no arquivo)`;
+    return label || key;
+  };
+
+  const extrato = montarExtrato({
+    fund_cnpj: q.fund_cnpj,
+    class_key: q.class_key,
+    de: q.de,
+    ate: q.ate,
+    dias: snaps.map((s) => ({
+      date: isoDate(s.positionDate) ?? "",
+      origin: s.origin,
+      quota_value: num(s.quotaValue),
+      quota_quantity: num(s.quotaQuantity),
+      provisoes: s.provisions.map((p) => ({
+        code: p.code,
+        credeb: p.creditDebit === "C" || p.creditDebit === "D" ? p.creditDebit : null,
+        date: isoDate(p.date),
+        value: Number(p.value),
+      })),
+    })),
+    negociacoes: trades.map((t) => ({
+      id: t.id,
+      date: isoDate(t.tradeDate) ?? "",
+      asset_label: rotuloDoAtivo(t.assetLabel, t.assetKey),
+      quantity_delta: Number(t.quantityDelta),
+      unit_price: num(t.unitPrice),
+      unit_price_ref: num(t.unitPriceRef),
+    })),
+    eventos: eventos.map((e) => ({
+      id: e.id,
+      date: isoDate(e.date) ?? "",
+      kind: e.kind === "rendimento" ? "rendimento" : "amortizacao",
+      amount: Number(e.amount),
+    })),
+    // O apelido que o analista deu ao código vale sobre o rótulo genérico.
+    rotuloProvisao: (code, credeb) => {
+      const apelido = code ? aliases[code] : undefined;
+      if (!apelido) return provisaoLabel(code, credeb);
+      return `${apelido}${credeb === "C" ? " (a receber)" : credeb === "D" ? " (a pagar)" : ""}`;
+    },
+  });
+
+  return {
+    ...extrato,
+    primeira_data: isoDate(faixa._min.positionDate),
+    ultima_data: isoDate(faixa._max.positionDate),
+  };
+}

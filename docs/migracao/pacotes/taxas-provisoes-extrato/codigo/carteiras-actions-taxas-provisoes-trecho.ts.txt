@@ -1,0 +1,252 @@
+// Trechos de lib/carteiras-actions.ts: comparação D-1, taxas do mês, previsão de taxas, apelido de provisão, gravação das provisões do XML, correção de preço aplicada nas duas datas
+
+// lib/carteiras-actions.ts, linhas 2097-2134
+/**
+ * Compara a carteira em exibição com a do dia útil imediatamente anterior.
+ *
+ * "Anterior" é a carteira anterior QUE EXISTE, não D-1 do calendário: entre
+ * uma sexta e a segunda seguinte não há nada no meio, e o analista não quer
+ * ver um dia vazio. A data comparada volta no retorno, para a tela dizer
+ * contra o que está comparando.
+ */
+export async function fetchComparacaoCarteira(
+  cnpj: string,
+  snapshotId?: string,
+  classKey?: string,
+): Promise<{ data_d0: string; data_d1: string | null; comparacao: ComparacaoCarteira }> {
+  parseOrThrow(zCnpj, cnpj, "Comparação de carteira");
+  const atual = await loadSnapshotWithPositions(cnpj, snapshotId, classKey);
+  const anterior = await prisma.portfolioSnapshot.findFirst({
+    where: { fundCnpj: cnpj, classKey: atual.classKey, positionDate: { lt: atual.positionDate } },
+    orderBy: { positionDate: "desc" },
+    include: { positions: true },
+  });
+
+  const paraComparar = (rows: PortfolioPositionRow[]) =>
+    rows.map((p) => ({
+      asset_key: p.asset_key,
+      description: p.common_name ?? p.description,
+      code: p.code, isin: p.isin,
+      quantity: p.quantity, unit_price: p.unit_price, market_value: p.market_value,
+    }));
+
+  const d0 = await applyPositionOverrides(cnpj, atual.positions.map(toPositionRow));
+  const d1 = anterior ? await applyPositionOverrides(cnpj, anterior.positions.map(toPositionRow)) : [];
+
+  return {
+    data_d0: isoDate(atual.positionDate) ?? "",
+    data_d1: anterior ? isoDate(anterior.positionDate) : null,
+    comparacao: compararCarteiras(paraComparar(d0), paraComparar(d1)),
+  };
+}
+
+// lib/carteiras-actions.ts, linhas 2136-2171
+/**
+ * Taxas de administração e gestão apropriadas na competência, dia a dia.
+ *
+ * As alíquotas vêm do cadastro do fundo; os PLs, das carteiras importadas.
+ * Busca também o mês anterior, porque o primeiro dia útil da competência se
+ * apropria sobre o fechamento do mês passado.
+ */
+export async function fetchTaxasDoMes(
+  cnpj: string,
+  competencia: string,
+  baseDias: BaseDias = 252,
+  classKey?: string,
+): Promise<TaxasDoMes & { taxa_adm_aa: number | null; taxa_gestao_aa: number | null; base_dias: BaseDias }> {
+  parseOrThrow(zCnpj, cnpj, "Taxas do fundo");
+  parseOrThrow(zRefMonth, competencia, "Taxas do fundo");
+  const ck = classKey ?? (await primaryClassKey(cnpj));
+
+  const [info, snaps] = await Promise.all([
+    prisma.fundInfo.findUnique({ where: { fundCnpj: cnpj }, select: { taxaAdm: true, taxaGestao: true } }),
+    prisma.portfolioSnapshot.findMany({
+      // Um mês para trás basta para achar o fechamento anterior, e evita
+      // carregar a série inteira do fundo só para calcular um mês.
+      where: { fundCnpj: cnpj, classKey: ck, positionDate: { gte: new Date(`${mesAnterior(competencia)}-01T00:00:00.000Z`) } },
+      orderBy: { positionDate: "asc" },
+      select: { positionDate: true, netWorth: true },
+    }),
+  ]);
+
+  const cfg = {
+    taxa_adm_aa: num(info?.taxaAdm),
+    taxa_gestao_aa: num(info?.taxaGestao),
+    base_dias: baseDias,
+  };
+  const dias = snaps.map((s) => ({ date: isoDate(s.positionDate) ?? "", net_worth: numReq(s.netWorth) }));
+  return { ...calcularTaxasDoMes(dias, competencia, cfg), ...cfg };
+}
+
+// lib/carteiras-actions.ts, linhas 2173-2177
+/** "2026-02" → "2026-01". */
+function mesAnterior(competencia: string): string {
+  const [y, m] = competencia.split("-").map(Number);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+}
+
+// lib/carteiras-actions.ts, linhas 1772-1840
+/**
+ * Previsão das taxas do mês. Cada taxa provisiona diariamente sobre o PL do dia
+ * anterior (taxa a.a. ÷ 252 dias úteis). O acumulado usa o PL efetivo de cada
+ * dia já ocorrido; o restante do mês é projetado mantendo o último PL conhecido.
+ */
+export async function fetchFundFeeForecast(cnpj: string, classKey?: string): Promise<FundFeeForecast> {
+  const ck = classKey ?? (await primaryClassKey(cnpj));
+  const info = await prisma.fundInfo.findUnique({ where: { fundCnpj: cnpj } });
+
+  const latest = await prisma.portfolioSnapshot.findFirst({
+    where: { fundCnpj: cnpj, classKey: ck },
+    orderBy: { positionDate: "desc" },
+    select: { positionDate: true, netWorth: true },
+  });
+  if (!latest) throw new Error("Fundo sem carteiras importadas.");
+
+  const asOf = isoDate(latest.positionDate)!;
+  const year = Number(asOf.slice(0, 4));
+  const month = Number(asOf.slice(5, 7));
+  const monthStart = `${asOf.slice(0, 7)}-01`;
+  const monthEnd = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+
+  // PLs do mês + o último do mês anterior (para o "dia anterior" do 1º dia útil).
+  const snaps = await prisma.portfolioSnapshot.findMany({
+    where: { fundCnpj: cnpj, classKey: ck, positionDate: { lte: new Date(`${monthEnd}T00:00:00Z`) } },
+    orderBy: { positionDate: "asc" },
+    select: { positionDate: true, netWorth: true },
+  });
+  const plByDate = snaps.map((s) => ({ date: isoDate(s.positionDate)!, pl: numReq(s.netWorth) }));
+  const plBefore = (date: string): number => {
+    let v = 0;
+    for (const p of plByDate) { if (p.date < date) v = p.pl; else break; }
+    return v;
+  };
+
+  const latestPl = numReq(latest.netWorth);
+  const allDays = businessDaysBetween(monthStart, monthEnd);
+  const elapsed = allDays.filter((d) => d <= asOf);
+  const remaining = allDays.filter((d) => d > asOf);
+
+  const specs: { key: string; label: string; rate: number | null }[] = [
+    { key: "adm", label: "Administração", rate: num(info?.taxaAdm) },
+    { key: "gestao", label: "Gestão", rate: num(info?.taxaGestao) },
+    { key: "custodia", label: "Custódia", rate: num(info?.taxaCustodia) },
+  ];
+
+  const buildLine = (key: string, label: string, annual: number): FeeForecastLine => {
+    const daily = annual / 100 / FEE_BASIS;
+    const accrued = elapsed.reduce((s, d) => s + plBefore(d) * daily, 0);
+    const projected = remaining.length * latestPl * daily;
+    return { key, label, annual_rate: annual, accrued, projected, total: accrued + projected };
+  };
+
+  const lines = specs.filter((s) => s.rate != null && s.rate > 0).map((s) => buildLine(s.key, s.label, s.rate!));
+  const total: FeeForecastLine = {
+    key: "total", label: "Total de taxas", annual_rate: lines.reduce((s, l) => s + l.annual_rate, 0),
+    accrued: lines.reduce((s, l) => s + l.accrued, 0),
+    projected: lines.reduce((s, l) => s + l.projected, 0),
+    total: lines.reduce((s, l) => s + l.total, 0),
+  };
+
+  const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+  return {
+    month_label: `${MESES[month - 1]} / ${year}`,
+    as_of: asOf, latest_pl: latestPl,
+    business_days_total: allDays.length, business_days_elapsed: elapsed.length,
+    day_count_basis: FEE_BASIS, lines, total, has_rates: lines.length > 0,
+  };
+}
+
+// lib/carteiras-actions.ts, linhas 1760-1770
+function businessDaysBetween(startIso: string, endIso: string): string[] {
+  const out: string[] = [];
+  const d = new Date(`${startIso}T00:00:00Z`);
+  const end = new Date(`${endIso}T00:00:00Z`);
+  while (d <= end) {
+    const wd = d.getUTCDay();
+    if (wd !== 0 && wd !== 6) out.push(d.toISOString().slice(0, 10));
+    d.setUTCDate(d.getUTCDate() + 1);
+  }
+  return out;
+}
+
+// lib/carteiras-actions.ts, linhas 1042-1045
+export async function fetchProvisionAliases(cnpj: string): Promise<Record<string, string>> {
+  const rows = await prisma.provisionAlias.findMany({ where: { fundCnpj: cnpj } });
+  return Object.fromEntries(rows.map((r) => [r.code, r.alias]));
+}
+
+// lib/carteiras-actions.ts, linhas 1047-1059
+export async function saveProvisionAlias(cnpj: string, code: string, alias: string): Promise<void> {
+  const me = await assertCapability("edit_fund_info");
+  const clean = alias.trim();
+  if (!clean) {
+    await prisma.provisionAlias.deleteMany({ where: { fundCnpj: cnpj, code } });
+    return;
+  }
+  await prisma.provisionAlias.upsert({
+    where: { fundCnpj_code: { fundCnpj: cnpj, code } },
+    create: { fundCnpj: cnpj, code, alias: clean, updatedBy: me.id },
+    update: { alias: clean, updatedBy: me.id },
+  });
+}
+
+// lib/carteiras-actions.ts, linhas 2012-2045
+/**
+ * Aplica dados manuais por ativo às linhas de uma carteira: correção de taxa,
+ * PU e quantidade (guardando os originais e marcando `edited`) e o custo de
+ * aquisição cadastrado.
+ *
+ * O valor de mercado só muda quando a correção foi SINCRONIZADA — é o que
+ * `market_value` do override guarda. Enquanto não for, a carteira continua
+ * somando pelo arquivo do administrador e a conciliação segue de pé.
+ */
+async function applyPositionOverrides(cnpj: string, rows: PortfolioPositionRow[]): Promise<PortfolioPositionRow[]> {
+  const overrides = await fetchPositionOverrides(cnpj);
+  if (overrides.size === 0) return rows;
+  return rows.map((r) => {
+    const ov = overrides.get(r.asset_key);
+    if (!ov) return r;
+    const coupon = ov.coupon ?? r.coupon;
+    const pct_index = ov.pct_index ?? r.pct_index;
+    const unit_price = ov.unit_price ?? r.unit_price;
+    const quantity = ov.quantity ?? r.quantity;
+    const edited =
+      coupon !== r.coupon || pct_index !== r.pct_index || unit_price !== r.unit_price || quantity !== r.quantity;
+    return {
+      ...r,
+      coupon, pct_index, unit_price, quantity,
+      market_value: ov.market_value ?? r.market_value,
+      synced: ov.market_value != null,
+      edited,
+      original_values: edited
+        ? { coupon: r.coupon, pct_index: r.pct_index, unit_price: r.unit_price, quantity: r.quantity, market_value: r.market_value }
+        : null,
+      acquisition_cost: ov.acquisition_cost,
+    };
+  });
+}
+
+// lib/carteiras-actions.ts, linhas 367-389 — gravação das provisões do XML na importação
+          operation: a.operation,
+          notional: a.notional,
+          provisionPct: a.provisionPct,
+          riskLevel: a.riskLevel,
+          position: i,
+          raw: a.raw as unknown as Prisma.InputJsonValue,
+        })),
+      });
+    }
+
+    if (parsed.provisoes.length) {
+      await tx.portfolioProvision.createMany({
+        data: parsed.provisoes.map((p, i) => ({
+          snapshotId: snap.id,
+          code: p.codprov,
+          creditDebit: p.credeb,
+          date: p.dt ? dateFromIso(p.dt) : null,
+          value: p.valor ?? 0,
+          position: i,
+        })),
+      });
+    }
+
