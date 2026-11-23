@@ -9,7 +9,8 @@ import { ExampleBadge, Pill } from '@/shared/components/ui/Pill';
 import { ProvenanceDrawer } from '@/shared/components/ui/ProvenanceDrawer';
 import { StatusSeal } from '@/shared/components/ui/StatusSeal';
 import { SubTabs, Tabs } from '@/shared/components/ui/Tabs';
-import { formatCurrency, formatPercent } from '@/shared/utils/format';
+import { TimeSeriesChart } from '@/shared/components/ui/TimeSeriesChart';
+import { formatCurrency, formatNumber, formatPercent } from '@/shared/utils/format';
 
 const meta: Meta = { title: 'Componentes/Dados' };
 export default meta;
@@ -189,6 +190,42 @@ export const ListaDeParticipacoes: StoryObj = {
             { key: 'rv', label: 'Renda variável e fundos', value: formatCurrency(43_159_251.95), pct: 8.8 },
             { key: 'rf', label: 'Renda fixa e caixa', value: formatCurrency(3_858_844.82), pct: 0.8 },
           ]}
+        />
+      </Card>
+    </div>
+  ),
+};
+
+// Uma série diária de um ano, com um degrau no meio (captação) e uma queda (pagamento ao cotista).
+const SERIE = Array.from({ length: 260 }, (_, i) => {
+  const day = new Date(Date.UTC(2025, 8, 1) + i * 86_400_000).toISOString().slice(0, 10);
+  const pl = (i < 120 ? 5_500_000 : 19_500_000) + i * 9_000 - (i > 200 ? 2_000_000 : 0);
+  const cota = 1 + i * 0.0006 - (i > 200 ? 0.15 : 0);
+  return { data: day, pl, cota };
+});
+
+export const SerieNoTempo: StoryObj = {
+  name: 'TimeSeriesChart: PL com área e cota em linha',
+  render: () => (
+    <div className="grid gap-4 bg-canvas-soft p-8 lg:grid-cols-2">
+      <Card title="Evolução do patrimônio líquido" description="de 01/09/2025 a 18/05/2026">
+        <TimeSeriesChart
+          points={SERIE.map((p) => ({ data: p.data, value: p.pl }))}
+          label="PL de exemplo"
+          area
+          formatTick={(value) => (value === 0 ? '0' : `${formatNumber(value / 1_000_000, 1)} mi`)}
+          formatValue={formatCurrency}
+          valueLabel="PL"
+        />
+      </Card>
+      <Card title="Evolução da cota patrimonial" description="de 01/09/2025 a 18/05/2026">
+        <TimeSeriesChart
+          points={SERIE.map((p) => ({ data: p.data, value: p.cota }))}
+          label="Cota de exemplo"
+          tone="gold"
+          formatTick={(value, decimals) => formatNumber(value, decimals)}
+          formatValue={(value) => formatNumber(value, 8)}
+          valueLabel="Cota patrimonial"
         />
       </Card>
     </div>

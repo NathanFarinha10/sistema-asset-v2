@@ -10,6 +10,7 @@
  */
 
 export const ANBIMA_SOURCE = 'xml_anbima';
+export const DAILY_XML_SOURCE = 'xml_gestao_diaria';
 export const ANBIMA_LAYOUT = 'arquivoposicao_4_01';
 export const PARSER_VERSION = '1.0.0';
 

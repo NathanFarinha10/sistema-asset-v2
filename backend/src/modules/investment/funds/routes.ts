@@ -2,12 +2,20 @@ import { Router } from 'express';
 
 import { authenticate, validateRequest } from '../../../api/middlewares';
 
-import { getFundOverview, listFundOverview } from './controllers/fundOverviewController';
+import {
+  getDayPortfolio,
+  getFundAnalysis,
+  getFundEvolution,
+  getFundOverview,
+  listFundOverview,
+} from './controllers/fundOverviewController';
 import { getHouse } from './controllers/houseController';
 import {
+  fundAnalysisQuerySchema,
   fundDetailQuerySchema,
   fundIdParamsSchema,
   fundOverviewQuerySchema,
+  fundPositionParamsSchema,
   houseQuerySchema,
 } from './schemas/fundOverviewSchemas';
 
@@ -29,6 +37,24 @@ fundOverviewRouter.get(
   authenticate,
   validateRequest({ query: houseQuerySchema }),
   getHouse,
+);
+fundOverviewRouter.get(
+  '/:id/positions/:carteiraId',
+  authenticate,
+  validateRequest({ params: fundPositionParamsSchema, query: fundOverviewQuerySchema }),
+  getDayPortfolio,
+);
+fundOverviewRouter.get(
+  '/:id/analysis',
+  authenticate,
+  validateRequest({ params: fundIdParamsSchema, query: fundAnalysisQuerySchema }),
+  getFundAnalysis,
+);
+fundOverviewRouter.get(
+  '/:id/evolution',
+  authenticate,
+  validateRequest({ params: fundIdParamsSchema, query: fundOverviewQuerySchema }),
+  getFundEvolution,
 );
 fundOverviewRouter.get(
   '/:id',

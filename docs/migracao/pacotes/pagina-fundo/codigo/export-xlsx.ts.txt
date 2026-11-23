@@ -1,0 +1,146 @@
+import * as XLSX from "xlsx";
+
+/**
+ * Exportação para Excel.
+ *
+ * A regra que orienta tudo aqui: **exportar dado, não texto**. Número vai como
+ * número, data vai como data — com a formatação aplicada pela célula, não
+ * embutida na string. Uma planilha com "R$ 1.234,56" em texto não soma, não
+ * ordena e não entra em tabela dinâmica; e é justamente para isso que o analista
+ * leva os dados para o Excel.
+ *
+ * Roda no browser: os dados já estão na tela, não faz sentido ir ao servidor
+ * buscar de novo só para montar o arquivo.
+ */
+
+/** Formatos numéricos do Excel, em padrão pt-BR. */
+export const FMT = {
+  moeda: 'R$ #,##0.00;[Red]-R$ #,##0.00',
+  numero: "#,##0.00",
+  inteiro: "#,##0",
+  quantidade: "#,##0.00000000",
+  percentual: '0.00"%"',
+  data: "dd/mm/yyyy",
+} as const;
+
+export type TipoColuna = "texto" | "moeda" | "numero" | "inteiro" | "quantidade" | "percentual" | "data";
+
+export interface Coluna<T> {
+  /** Cabeçalho como aparece na planilha. */
+  titulo: string;
+  /** Extrai o valor cru da linha — sem formatar. */
+  valor: (linha: T) => string | number | null | undefined;
+  tipo?: TipoColuna;
+  /** Largura em caracteres; se ausente, é estimada pelo conteúdo. */
+  largura?: number;
+}
+
+export interface Aba<T> {
+  nome: string;
+  colunas: Coluna<T>[];
+  linhas: T[];
+  /** Linhas de contexto acima da tabela (ex.: fundo, data de referência). */
+  cabecalho?: [string, string | number][];
+}
+
+const FORMATO: Record<TipoColuna, string | undefined> = {
+  texto: undefined,
+  moeda: FMT.moeda,
+  numero: FMT.numero,
+  inteiro: FMT.inteiro,
+  quantidade: FMT.quantidade,
+  percentual: FMT.percentual,
+  data: FMT.data,
+};
+
+/** "2026-08-11" → Date em UTC, para o Excel não deslocar o dia por fuso. */
+function dataDoIso(v: unknown): Date | null {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(v)) return null;
+  const d = new Date(`${v.slice(0, 10)}T12:00:00Z`); // meio-dia evita virada de fuso
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** Nome de aba válido no Excel: até 31 chars, sem : \ / ? * [ ] */
+function nomeDeAba(nome: string): string {
+  return nome.replace(/[:\\/?*[\]]/g, "-").slice(0, 31) || "Planilha";
+}
+
+function montarAba<T>(aba: Aba<T>): XLSX.WorkSheet {
+  const linhas: unknown[][] = [];
+
+  for (const [rotulo, valor] of aba.cabecalho ?? []) linhas.push([rotulo, valor]);
+  if (aba.cabecalho?.length) linhas.push([]);
+
+  const linhaDoCabecalho = linhas.length;
+  linhas.push(aba.colunas.map((c) => c.titulo));
+
+  for (const item of aba.linhas) {
+    linhas.push(
+      aba.colunas.map((c) => {
+        const v = c.valor(item);
+        if (v == null || v === "") return null;
+        if (c.tipo === "data") return dataDoIso(v) ?? v;
+        return v;
+      }),
+    );
+  }
+
+  const ws = XLSX.utils.aoa_to_sheet(linhas, { cellDates: true });
+
+  // Formato por coluna, aplicado só nas linhas de dados.
+  aba.colunas.forEach((c, i) => {
+    const fmt = FORMATO[c.tipo ?? "texto"];
+    if (!fmt) return;
+    for (let r = linhaDoCabecalho + 1; r < linhas.length; r++) {
+      const ref = XLSX.utils.encode_cell({ r, c: i });
+      const cell = ws[ref] as XLSX.CellObject | undefined;
+      if (cell && cell.v != null) cell.z = fmt;
+    }
+  });
+
+  ws["!cols"] = aba.colunas.map((c) => ({
+    wch: c.largura ?? Math.min(42, Math.max(c.titulo.length + 2, 12)),
+  }));
+  // Congela o cabeçalho da tabela para a rolagem não perder a referência.
+  ws["!freeze"] = { xSplit: 0, ySplit: linhaDoCabecalho + 1 };
+  if (aba.linhas.length > 0) {
+    ws["!autofilter"] = {
+      ref: XLSX.utils.encode_range(
+        { r: linhaDoCabecalho, c: 0 },
+        { r: linhas.length - 1, c: aba.colunas.length - 1 },
+      ),
+    };
+  }
+
+  return ws;
+}
+
+/** Nome de arquivo sem acento nem caractere problemático. */
+export function nomeDeArquivo(...partes: (string | null | undefined)[]): string {
+  const base = partes
+    .filter(Boolean)
+    .join("-")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "") // marcas de acentuação separadas pelo NFD
+    .replace(/[^a-zA-Z0-9-_]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+  return `${base || "export"}.xlsx`;
+}
+
+/**
+ * Monta a pasta de trabalho, sem baixar. Separado do download para poder ser
+ * testado — é onde mora a lógica que pode errar.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function montarWorkbook(abas: Aba<any>[]): XLSX.WorkBook {
+  const wb = XLSX.utils.book_new();
+  for (const aba of abas) XLSX.utils.book_append_sheet(wb, montarAba(aba), nomeDeAba(aba.nome));
+  return wb;
+}
+
+/** Gera e baixa o arquivo. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function baixarXlsx(nomeArquivo: string, abas: Aba<any>[]): void {
+  XLSX.writeFile(montarWorkbook(abas), nomeArquivo, { compression: true });
+}

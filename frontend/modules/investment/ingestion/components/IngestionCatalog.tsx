@@ -1,6 +1,7 @@
 'use client';
 
-import { Upload } from 'lucide-react';
+import { FilePlus2 } from 'lucide-react';
+import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
@@ -12,12 +13,13 @@ import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatDate, formatNumber } from '@/shared/utils/format';
 
+import type { FileItem } from '../schemas/ingestion.schemas';
 import { listFiles } from '../services/ingestion.service';
 import {
   FILE_FILTER_LABELS,
   FILE_FILTERS,
   label,
-  RUN_STATUS_LABELS,
+  SOURCE_LABELS,
   type FileFilter,
 } from '../types/ingestion.types';
 import {
@@ -31,6 +33,7 @@ import {
 import { FileDetailPanel } from './FileDetailPanel';
 import { PositionLinesModal } from './PositionLinesModal';
 import { SendFileFlow } from './SendFileFlow';
+import { ValidationStatus, type ValidationState } from './ValidationStatus';
 
 /** A chave leva a versão (`query#n`): enviar ou reprocessar muda a versão e recarrega. */
 const loadList = (key: string) => listFiles(new URLSearchParams(key.split('#')[0]));
@@ -39,6 +42,16 @@ const FILTERS: { id: FileFilter | 'todos'; label: string }[] = [
   { id: 'todos', label: 'Todos' },
   ...FILE_FILTERS.map((id) => ({ id, label: FILE_FILTER_LABELS[id] })),
 ];
+
+function fileStatus(file: FileItem): ValidationState {
+  const status = file.ultima_execucao?.situacao;
+  if (status === 'recusada') return 'refused';
+  if (status === 'falhou') return 'failed';
+  if (status !== 'concluida') return 'waiting';
+  if (file.tem_erro_de_leitura || file.pendentes > 0 || file.nao_conciliadas > 0 || !file.carteiras)
+    return 'attention';
+  return file.achados > 0 || file.tem_aviso_de_valores ? 'warning' : 'valid';
+}
 
 function useIngestionUrl() {
   const router = useRouter();
@@ -52,24 +65,22 @@ function useIngestionUrl() {
   return { state, go };
 }
 
-/** A ação primária da página: abre o fluxo "Enviar arquivo" (`?envio=1`). */
+/** A ação primária abre a validação de uma nova carteira. */
 export function SendFileButton() {
   const { go } = useIngestionUrl();
   return (
     <Button
       variant="primary"
-      icon={<Upload size={16} aria-hidden="true" />}
-      onClick={() => go({ sending: true })}
+      icon={<FilePlus2 size={16} aria-hidden="true" />}
+      onClick={() => go({ sending: true, fileId: null, positionId: null })}
     >
-      Enviar arquivo
+      Nova carteira
     </Button>
   );
 }
 
 /**
- * Operação › Backoffice › Ingestão: os arquivos recebidos, cada um com a última leitura
- * (carteiras, pendentes, não conciliadas, achados). A linha abre o arquivo; dali se vê cada
- * carteira com as conferências, as linhas e as execuções, e se reprocessa.
+ * Mostra o histórico de arquivos e abre a validação de uma nova carteira.
  */
 export function IngestionCatalog({ canSend }: { canSend: boolean }) {
   const { state, go } = useIngestionUrl();
@@ -78,15 +89,27 @@ export function IngestionCatalog({ canSend }: { canSend: boolean }) {
   const refresh = () => setVersion((current) => current + 1);
 
   const data = remote?.status === 'ready' ? remote.data : null;
+  const showUpload = canSend && state.sending;
 
   return (
-    <section className="flex flex-col gap-4" aria-label="Arquivos recebidos">
+    <section className="flex flex-col gap-4" aria-labelledby="portfolio-history">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="portfolio-history" className="text-heading-lg text-ink-heading">
+          Histórico de arquivos
+        </h2>
+        <Link
+          href="/operacao/fundos"
+          className="text-body-md text-primary underline-offset-2 hover:underline"
+        >
+          Consultar carteiras por fundo
+        </Link>
+      </div>
       <SearchBox
         key={state.search}
         initial={state.search}
         onSubmit={(search) => go({ search })}
-        hint="Nome do arquivo, CNPJ ou nome do fundo no arquivo"
-        placeholder="Ex.: FIDC HIGH, 66.940.344/0001-99"
+        hint="Busque pelo nome do fundo, CNPJ ou nome do arquivo"
+        placeholder="Buscar no histórico"
       />
       <FilterChips<FileFilter | 'todos'>
         label="Filtrar arquivos"
@@ -111,13 +134,13 @@ export function IngestionCatalog({ canSend }: { canSend: boolean }) {
             }
           >
             {data.total_recebidos === 0
-              ? 'Envie o XML do administrador; o bruto fica guardado e cada fundo do arquivo vira uma carteira para conferência.'
+              ? 'Use Nova carteira para validar o XML do administrador e salvá-lo aqui.'
               : 'Mude a busca ou o filtro.'}
           </EmptyState>
         ) : (
           <>
             <DataTable
-              caption="Arquivos recebidos"
+              caption="Histórico de arquivos de carteira"
               rows={data.arquivos}
               getRowKey={(row) => row.id}
               selectedKey={state.fileId ?? undefined}
@@ -125,19 +148,20 @@ export function IngestionCatalog({ canSend }: { canSend: boolean }) {
               columns={[
                 {
                   key: 'arquivo',
-                  header: 'Arquivo',
+                  header: 'Fundo e arquivo',
                   render: (row) => (
                     <span className="flex flex-col">
-                      <span className="break-all">{row.nome}</span>
-                      <span className="text-caption text-ink-mute">
-                        {row.fundos.map((f) => f.nome_no_arquivo ?? f.cnpj).join(' · ') || '—'}
+                      <span className="tnum">
+                        {row.fundos.map((f) => f.nome_no_arquivo ?? f.cnpj).join(' · ') ||
+                          'Fundo não identificado'}
                       </span>
+                      <span className="break-all text-caption text-ink-secondary">{row.nome}</span>
                     </span>
                   ),
                 },
                 {
                   key: 'data',
-                  header: 'Posição',
+                  header: 'Data da carteira',
                   numeric: true,
                   render: (row) =>
                     row.primeira_data === row.ultima_data
@@ -152,44 +176,13 @@ export function IngestionCatalog({ canSend }: { canSend: boolean }) {
                 },
                 {
                   key: 'leitura',
-                  header: 'Leitura',
-                  render: (row) => {
-                    const status = row.ultima_execucao?.situacao ?? null;
-                    return status === 'recusada' || status === 'falhou' ? (
-                      <span className="text-overdue">{label(RUN_STATUS_LABELS, status)}</span>
-                    ) : (
-                      label(RUN_STATUS_LABELS, status)
-                    );
-                  },
+                  header: 'Validação',
+                  render: (row) => <ValidationStatus state={fileStatus(row)} />,
                 },
                 {
-                  key: 'carteiras',
-                  header: 'Carteiras',
-                  numeric: true,
-                  render: (row) =>
-                    row.pendentes > 0 ? (
-                      <span>
-                        {formatNumber(row.carteiras)}{' '}
-                        <span className="text-overdue">
-                          ({formatNumber(row.pendentes)} pendente)
-                        </span>
-                      </span>
-                    ) : (
-                      formatNumber(row.carteiras)
-                    ),
-                },
-                {
-                  key: 'conciliacao',
-                  header: 'Não conciliam',
-                  numeric: true,
-                  render: (row) =>
-                    row.nao_conciliadas > 0 ? formatNumber(row.nao_conciliadas) : null,
-                },
-                {
-                  key: 'achados',
-                  header: 'Achados',
-                  numeric: true,
-                  render: (row) => (row.achados > 0 ? formatNumber(row.achados) : null),
+                  key: 'fonte',
+                  header: 'Origem',
+                  render: (row) => label(SOURCE_LABELS, row.fonte),
                 },
               ]}
             />
@@ -204,22 +197,24 @@ export function IngestionCatalog({ canSend }: { canSend: boolean }) {
       ) : null}
 
       <FileDetailPanel
-        id={state.fileId}
+        id={showUpload ? null : state.fileId}
         version={version}
         fallbackTitle={data?.arquivos.find((row) => row.id === state.fileId)?.nome}
         // Esc fecha só o que está por cima: com as linhas abertas, fecha as linhas.
         onClose={() => go(state.positionId ? { positionId: null } : { fileId: null })}
         onOpenLines={(positionId) => go({ positionId })}
-        onReprocessed={refresh}
-        canReprocess={canSend}
       />
-      <PositionLinesModal id={state.positionId} onClose={() => go({ positionId: null })} />
-      <SendFileFlow
-        open={canSend && state.sending}
-        onClose={() => go({ sending: false })}
-        onOpenFile={(fileId) => go({ sending: false, fileId })}
-        onSent={refresh}
+      <PositionLinesModal
+        id={showUpload ? null : state.positionId}
+        onClose={() => go({ positionId: null })}
       />
+      {showUpload ? (
+        <SendFileFlow
+          onClose={() => go({ sending: false })}
+          onOpenFile={(fileId) => go({ sending: false, fileId, positionId: null })}
+          onSent={refresh}
+        />
+      ) : null}
     </section>
   );
 }

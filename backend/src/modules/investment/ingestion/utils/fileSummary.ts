@@ -16,6 +16,7 @@ export interface FileForSummary {
       positionDate: Date;
       status: string;
       reconciled: boolean;
+      checks?: unknown;
       findings: unknown;
     }[];
   }[];
@@ -27,6 +28,8 @@ export interface FileSummary {
   unreconciled: number;
   /** Achados do arquivo e de todas as carteiras da última execução. */
   findings: number;
+  hasReadErrors: boolean;
+  hasCheckWarnings: boolean;
   funds: { cnpj: string; name: string | null }[];
   firstDate: string | null;
   lastDate: string | null;
@@ -35,6 +38,10 @@ export interface FileSummary {
 }
 
 const count = (value: unknown): number => (Array.isArray(value) ? value.length : 0);
+const hasReadError = (value: unknown) =>
+  Array.isArray(value) && value.some((finding) => finding?.severity === 'erro');
+const hasCheckWarning = (value: unknown) =>
+  Array.isArray(value) && value.some((check) => check?.severity === 'aviso' && check.ok === false);
 
 export function summarizeFile(file: FileForSummary): FileSummary {
   const [run] = file.runs;
@@ -48,11 +55,14 @@ export function summarizeFile(file: FileForSummary): FileSummary {
   const pending = positions.filter((p) => p.status === 'pendente').length;
   const unreconciled = positions.filter((p) => !p.reconciled).length;
   const findings = count(run?.findings) + positions.reduce((n, p) => n + count(p.findings), 0);
+  const hasReadErrors =
+    hasReadError(run?.findings) || positions.some((p) => hasReadError(p.findings));
+  const hasCheckWarnings = positions.some((p) => hasCheckWarning(p.checks));
   const refused = run?.status === 'REFUSED' || run?.status === 'FAILED';
 
   const filters: FileFilter[] = [];
   if (pending > 0) filters.push('com_pendente');
-  if (findings > 0) filters.push('com_achado');
+  if (findings > 0 || hasCheckWarnings) filters.push('com_achado');
   if (unreconciled > 0) filters.push('nao_concilia');
   if (refused) filters.push('recusado');
 
@@ -61,6 +71,8 @@ export function summarizeFile(file: FileForSummary): FileSummary {
     pending,
     unreconciled,
     findings,
+    hasReadErrors,
+    hasCheckWarnings,
     funds: [...funds].map(([cnpj, name]) => ({ cnpj, name })),
     firstDate: dates[0] ?? null,
     lastDate: dates[dates.length - 1] ?? null,

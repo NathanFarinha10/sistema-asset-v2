@@ -1,9 +1,24 @@
-import { renderListPage } from '@/app/(hub)/(operacao)/_lib/operacaoRoutes';
+import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
 
-export default function Page({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  return renderListPage('/operacao/gestoras', searchParams);
+import { ManagerList } from '@/modules/investment/funds';
+import { PageHeader } from '@/shared/components/ui/PageHeader';
+import { LoadingSkeleton } from '@/shared/components/ui/States';
+import { findPageByPath } from '@/shared/config/navigation';
+
+const ROUTE = '/operacao/gestoras';
+
+/** Operação › Gestão de Fundos › Gestoras: quanto cada gestora da casa administra. */
+export default function Page() {
+  const located = findPageByPath(ROUTE);
+  if (!located) notFound();
+  const { page } = located;
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader title={page.label} question={page.question} />
+      <Suspense fallback={<LoadingSkeleton variant="table" rows={4} />}>
+        <ManagerList />
+      </Suspense>
+    </div>
+  );
 }

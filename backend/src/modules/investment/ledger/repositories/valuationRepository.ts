@@ -134,6 +134,31 @@ export async function houseFundInstruments(ids: string[]): Promise<Set<string>> 
   );
 }
 
+/**
+ * Os ativos negociados em bolsa (ações, FIIs): o PU do XML do dia deles é o fechamento da B3,
+ * a mesma cotação que a paralela buscaria.
+ */
+export async function listedInstruments(ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const [versions, tickers] = await Promise.all([
+    prisma.instrumentVersion.findMany({
+      where: {
+        instrumentId: { in: ids },
+        knownTo: null,
+        validTo: null,
+        OR: [{ mold: 'participacao_listada' }, { category: { in: ['cota_fii', 'acao'] } }],
+      },
+      select: { instrumentId: true },
+    }),
+    // FII cadastrado como cota de fundo também tem ticker: quem tem ticker negocia em bolsa.
+    prisma.instrumentIdentifier.findMany({
+      where: { instrumentId: { in: ids }, kind: 'ticker', knownTo: null },
+      select: { instrumentId: true },
+    }),
+  ]);
+  return new Set([...versions, ...tickers].map((row) => row.instrumentId));
+}
+
 export type ValuationToWrite = Omit<
   Prisma.LedgerValuationUncheckedCreateInput,
   'id' | 'runAt' | 'pricingPolicy' | 'lines'

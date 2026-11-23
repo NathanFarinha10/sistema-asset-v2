@@ -1,0 +1,524 @@
+// Trechos de lib/carteiras-actions.ts usados pela página do fundo e que não vieram em pacote anterior
+
+// lib/carteiras-actions.ts, linhas 221-246
+export async function fetchFundClasses(cnpj: string): Promise<FundClassRow[]> {
+  const snaps = await prisma.portfolioSnapshot.findMany({
+    where: { fundCnpj: cnpj },
+    orderBy: { positionDate: "desc" },
+    select: { classKey: true, isin: true, fundName: true, positionDate: true, netWorth: true, quotaValue: true, reconciled: true },
+  });
+  const byClass = new Map<string, FundClassRow>();
+  for (const s of snaps) {
+    const existing = byClass.get(s.classKey);
+    if (!existing) {
+      byClass.set(s.classKey, {
+        class_key: s.classKey,
+        isin: s.isin,
+        name: s.fundName,
+        latest_date: isoDate(s.positionDate) ?? "",
+        snapshot_count: 1,
+        latest_net_worth: num(s.netWorth),
+        latest_quota_value: num(s.quotaValue),
+        reconciled: s.reconciled,
+      });
+    } else {
+      existing.snapshot_count += 1;
+    }
+  }
+  return [...byClass.values()].sort((a, b) => (b.latest_net_worth ?? 0) - (a.latest_net_worth ?? 0));
+}
+
+// lib/carteiras-actions.ts, linhas 577-635
+export async function fetchSnapshotDetail(id: string): Promise<SnapshotDetail> {
+  const s = await prisma.portfolioSnapshot.findUniqueOrThrow({
+    where: { id },
+    include: {
+      importer: { select: { id: true, fullName: true, email: true } },
+      _count: { select: { positions: true } },
+      positions: { orderBy: { position: "asc" } },
+      provisions: { orderBy: { position: "asc" } },
+    },
+  });
+
+  const positions = await applyPositionOverrides(s.fundCnpj, s.positions.map(toPositionRow));
+  await attachCommonNames(positions);
+
+  // Marcador de novas provisões: compara com a posição anterior da mesma classe.
+  const prevSnap = await prisma.portfolioSnapshot.findFirst({
+    where: { fundCnpj: s.fundCnpj, classKey: s.classKey, positionDate: { lt: s.positionDate } },
+    orderBy: { positionDate: "desc" },
+    select: { provisions: { select: { code: true, creditDebit: true } } },
+  });
+  const hasPrev = prevSnap != null;
+  const prevKeys = new Set((prevSnap?.provisions ?? []).map((p) => `${p.code}|${p.creditDebit}`));
+
+  // Apelidos dados pelo analista às provisões deste fundo (label = nome secundário).
+  const aliasRows = await prisma.provisionAlias.findMany({ where: { fundCnpj: s.fundCnpj }, select: { code: true, alias: true } });
+  const aliases = new Map(aliasRows.map((a) => [a.code, a.alias]));
+
+  const provisions: PortfolioProvisionRow[] = s.provisions.map((p) => ({
+    id: p.id,
+    snapshot_id: p.snapshotId,
+    code: p.code,
+    label: (p.code ? aliases.get(p.code) : null) ?? "",
+    credit_debit: (p.creditDebit as "C" | "D" | null) ?? null,
+    date: isoDate(p.date),
+    value: numReq(p.value),
+    is_new: hasPrev ? !prevKeys.has(`${p.code}|${p.creditDebit}`) : false,
+  }));
+
+  // Recalcula a conciliação a partir dos dados persistidos, para exibição.
+  const header = {
+    patliq: num(s.netWorth),
+    valorativos: num(s.assetsValue),
+    valorreceber: num(s.receivableValue),
+    valorpagar: num(s.payableValue),
+    valorcota: num(s.quotaValue),
+    quantidade: num(s.quotaQuantity),
+  } as unknown as AnbimaHeader;
+  const assets = positions.map((p) => ({ marketValue: p.market_value })) as unknown as NormalizedAsset[];
+  const provisoes = provisions.map((p) => ({ credeb: p.credit_debit, valor: p.value })) as unknown as AnbimaProvisao[];
+  const validation = validatePosition(header, assets, provisoes);
+
+  return {
+    ...toSnapshotRow(s),
+    positions,
+    provisions,
+    despesas: (s.despesas as unknown as SnapshotDetail["despesas"]) ?? null,
+    validation,
+  };
+}
+
+// lib/carteiras-actions.ts, linhas 947-993
+export async function fetchFundStructure(cnpj: string): Promise<FundStructure> {
+  const [snaps, infos] = await Promise.all([
+    prisma.portfolioSnapshot.findMany({
+      where: { fundCnpj: cnpj },
+      orderBy: [{ classKey: "asc" }, { positionDate: "desc" }],
+      select: { classKey: true, isin: true, fundName: true, netWorth: true, quotaValue: true, positionDate: true },
+    }),
+    prisma.fundClassInfo.findMany({ where: { fundCnpj: cnpj } }),
+  ]);
+
+  // última posição de cada classe
+  const latest = new Map<string, (typeof snaps)[number]>();
+  for (const s of snaps) if (!latest.has(s.classKey)) latest.set(s.classKey, s);
+  const infoByKey = new Map(infos.map((i) => [i.classKey, i]));
+  const rows = [...latest.values()];
+  const total_pl = rows.reduce((s, r) => s + numReq(r.netWorth), 0);
+  const single = rows.length <= 1;
+
+  const classes: FundStructureClass[] = rows.map((r) => {
+    const info = infoByKey.get(r.classKey);
+    const inferredKind = inferClassKind(r.fundName, r.isin);
+    const kind: FundClassKind = (info?.kind as FundClassKind) ?? (single ? "unica" : inferredKind ?? "unica");
+    const pl = numReq(r.netWorth);
+    return {
+      class_key: r.classKey, isin: r.isin, name: r.fundName, apelido: info?.apelido ?? null,
+      kind, inferred: !info?.kind,
+      seniority: info?.seniority ?? CLASS_SENIORITY_ORDER[kind],
+      net_worth: pl, pct: total_pl ? (pl / total_pl) * 100 : 0,
+      quota_value: num(r.quotaValue), position_date: isoDate(r.positionDate) ?? "",
+    };
+  }).sort((a, b) => a.seniority - b.seniority || b.net_worth - a.net_worth);
+
+  const sumOf = (k: FundClassKind) => classes.filter((c) => c.kind === k).reduce((s, c) => s + c.net_worth, 0);
+  const senior_value = sumOf("senior");
+  const mezanino_value = sumOf("mezanino");
+  const subordinada_value = sumOf("subordinada");
+  const cushion = mezanino_value + subordinada_value;
+
+  return {
+    fund_cnpj: cnpj, multi_class: rows.length > 1, total_pl, classes,
+    senior_value, mezanino_value, subordinada_value,
+    subordination_ratio: total_pl ? (cushion / total_pl) * 100 : 0,
+    senior_ratio: total_pl ? (senior_value / total_pl) * 100 : 0,
+    overcollateralization: senior_value > 0 ? total_pl / senior_value : null,
+    cushion,
+  };
+}
+
+// lib/carteiras-actions.ts, linhas 995-1004
+export async function saveFundClassInfo(cnpj: string, classKey: string, input: { kind: FundClassKind; seniority?: number | null; apelido?: string | null }): Promise<void> {
+  const me = await assertCapability("edit_fund_info");
+  const data = { kind: input.kind, seniority: input.seniority ?? null, apelido: input.apelido?.trim() || null, updatedBy: me.id };
+  await prisma.fundClassInfo.upsert({
+    where: { fundCnpj_classKey: { fundCnpj: cnpj, classKey } },
+    create: { fundCnpj: cnpj, classKey, ...data },
+    update: data,
+  });
+  await logAudit("fund_class_info", cnpj, `Classe ${classKey} �  ${input.kind}`);
+}
+
+// lib/carteiras-actions.ts, linhas 1019-1022
+export async function fetchFundClassFicha(cnpj: string, classKey: string): Promise<FundClassFicha> {
+  const r = await prisma.fundClassInfo.findUnique({ where: { fundCnpj_classKey: { fundCnpj: cnpj, classKey } } });
+  return mapClassFicha(cnpj, classKey, r);
+}
+
+// lib/carteiras-actions.ts, linhas 1024-1038
+export async function saveFundClassFicha(cnpj: string, classKey: string, input: FundClassFichaInput): Promise<void> {
+  const me = await assertCapability("edit_fund_info");
+  const data = {
+    taxaAdm: input.taxa_adm ?? null, taxaGestao: input.taxa_gestao ?? null, taxaPerformance: input.taxa_performance ?? null,
+    benchmark: input.benchmark?.trim() || null, cotizacaoResgate: input.cotizacao_resgate ?? null, liquidacaoResgate: input.liquidacao_resgate ?? null,
+    publicoAlvo: input.publico_alvo?.trim() || null, tributacao: input.tributacao?.trim() || null, observacoes: input.observacoes?.trim() || null,
+    updatedBy: me.id,
+  };
+  await prisma.fundClassInfo.upsert({
+    where: { fundCnpj_classKey: { fundCnpj: cnpj, classKey } },
+    create: { fundCnpj: cnpj, classKey, ...data },
+    update: data,
+  });
+  await logAudit("fund_class_ficha", cnpj, `Ficha da classe ${classKey} atualizada`);
+}
+
+// lib/carteiras-actions.ts, linhas 1042-1045
+export async function fetchProvisionAliases(cnpj: string): Promise<Record<string, string>> {
+  const rows = await prisma.provisionAlias.findMany({ where: { fundCnpj: cnpj } });
+  return Object.fromEntries(rows.map((r) => [r.code, r.alias]));
+}
+
+// lib/carteiras-actions.ts, linhas 1047-1059
+export async function saveProvisionAlias(cnpj: string, code: string, alias: string): Promise<void> {
+  const me = await assertCapability("edit_fund_info");
+  const clean = alias.trim();
+  if (!clean) {
+    await prisma.provisionAlias.deleteMany({ where: { fundCnpj: cnpj, code } });
+    return;
+  }
+  await prisma.provisionAlias.upsert({
+    where: { fundCnpj_code: { fundCnpj: cnpj, code } },
+    create: { fundCnpj: cnpj, code, alias: clean, updatedBy: me.id },
+    update: { alias: clean, updatedBy: me.id },
+  });
+}
+
+// lib/carteiras-actions.ts, linhas 1327-1331
+export async function fetchFundAnalysis(cnpj: string, snapshotId?: string, classKey?: string): Promise<FundAnalysis> {
+  const snap = await loadSnapshotWithPositions(cnpj, snapshotId, classKey);
+  const positions = await applyPositionOverrides(cnpj, snap.positions.map(toPositionRow));
+  return computeFundAnalysis(snap.fundTypeCode, positions, numReq(snap.netWorth), isoDate(snap.positionDate) ?? "");
+}
+
+// lib/carteiras-actions.ts, linhas 1333-1343
+export async function fetchFundMaturities(cnpj: string, snapshotId?: string, classKey?: string): Promise<FundMaturities> {
+  const snap = await loadSnapshotWithPositions(cnpj, snapshotId, classKey);
+  const positions = await applyPositionOverrides(cnpj, snap.positions.map(toPositionRow));
+  const provisions = snap.provisions.map((p) => ({
+    code: p.code,
+    credit_debit: (p.creditDebit as "C" | "D" | null) ?? null,
+    date: isoDate(p.date),
+    value: numReq(p.value),
+  }));
+  return computeMaturities(positions, provisions, isoDate(snap.positionDate) ?? "");
+}
+
+// lib/carteiras-actions.ts, linhas 1695-1698
+export async function fetchFundInfo(cnpj: string): Promise<FundInfo> {
+  const r = await prisma.fundInfo.findUnique({ where: { fundCnpj: cnpj } });
+  return r ? mapFundInfo(r) : emptyFundInfo(cnpj);
+}
+
+// lib/carteiras-actions.ts, linhas 1700-1754
+export async function saveFundInfo(cnpj: string, input: FundInfoInput): Promise<void> {
+  await assertCapability("edit_fund_info");
+  parseOrThrow(zCnpj, cnpj, "Ficha do fundo");
+  const nomeInformado = parseOrThrow(zTextOpt(200), input.fund_name ?? null, "Ficha do fundo");
+  const identidade = parseOrThrow(
+    fundIdentityOverrideSchema,
+    { manager_name: input.manager_name, manager_cnpj: input.manager_cnpj, fund_type_code: input.fund_type_code },
+    "Ficha do fundo",
+  );
+  const [snap, atual] = await Promise.all([
+    prisma.portfolioSnapshot.findFirst({ where: { fundCnpj: cnpj }, orderBy: { positionDate: "desc" }, select: { fundName: true } }),
+    prisma.fundInfo.findUnique({ where: { fundCnpj: cnpj }, select: { fundName: true } }),
+  ]);
+  const data = {
+    // O nome da ficha é o que o sistema mostra (`nomesDeCadastro`); sem um
+    // informado, fica o que já estava ou o da última carteira.
+    fundName: nomeInformado ?? atual?.fundName ?? snap?.fundName ?? cnpj,
+    taxaAdm: input.taxa_adm ?? null,
+    taxaGestao: input.taxa_gestao ?? null,
+    taxaPerformance: input.taxa_performance ?? null,
+    benchmark: input.benchmark ?? null,
+    taxaMax: input.taxa_max ?? null,
+    taxaCustodia: input.taxa_custodia ?? null,
+    taxaSaida: input.taxa_saida ?? null,
+    highWaterMark: input.high_water_mark ?? false,
+    listed: input.listed ?? false,
+    ticker: input.ticker?.trim() || null,
+    publicoAlvo: input.publico_alvo ?? null,
+    classeAnbima: input.classe_anbima ?? null,
+    tributacao: input.tributacao ?? null,
+    condominio: input.condominio ?? null,
+    cotizacaoAplicacao: input.cotizacao_aplicacao ?? null,
+    cotizacaoResgate: input.cotizacao_resgate ?? null,
+    liquidacaoResgate: input.liquidacao_resgate ?? null,
+    aplicacaoMinima: input.aplicacao_minima ?? null,
+    movimentacaoMinima: input.movimentacao_minima ?? null,
+    saldoMinimo: input.saldo_minimo ?? null,
+    dataInicio: input.data_inicio ? dateFromIso(input.data_inicio) : null,
+    auditor: input.auditor ?? null,
+    ratingAgency: input.rating_agency ?? null,
+    escriturador: input.escriturador ?? null,
+    distribuidor: input.distribuidor ?? null,
+    politicaInvestimento: input.politica_investimento ?? null,
+    observacoes: input.observacoes ?? null,
+    managerName: identidade.manager_name,
+    managerCnpj: identidade.manager_cnpj,
+    fundTypeCode: identidade.fund_type_code,
+  };
+  await prisma.fundInfo.upsert({
+    where: { fundCnpj: cnpj },
+    create: { fundCnpj: cnpj, ...data },
+    update: data,
+  });
+  await logAudit("fund_info", cnpj, `Editou a ficha de ${data.fundName}`);
+}
+
+// lib/carteiras-actions.ts, linhas 1777-1840
+export async function fetchFundFeeForecast(cnpj: string, classKey?: string): Promise<FundFeeForecast> {
+  const ck = classKey ?? (await primaryClassKey(cnpj));
+  const info = await prisma.fundInfo.findUnique({ where: { fundCnpj: cnpj } });
+
+  const latest = await prisma.portfolioSnapshot.findFirst({
+    where: { fundCnpj: cnpj, classKey: ck },
+    orderBy: { positionDate: "desc" },
+    select: { positionDate: true, netWorth: true },
+  });
+  if (!latest) throw new Error("Fundo sem carteiras importadas.");
+
+  const asOf = isoDate(latest.positionDate)!;
+  const year = Number(asOf.slice(0, 4));
+  const month = Number(asOf.slice(5, 7));
+  const monthStart = `${asOf.slice(0, 7)}-01`;
+  const monthEnd = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+
+  // PLs do mês + o último do mês anterior (para o "dia anterior" do 1º dia útil).
+  const snaps = await prisma.portfolioSnapshot.findMany({
+    where: { fundCnpj: cnpj, classKey: ck, positionDate: { lte: new Date(`${monthEnd}T00:00:00Z`) } },
+    orderBy: { positionDate: "asc" },
+    select: { positionDate: true, netWorth: true },
+  });
+  const plByDate = snaps.map((s) => ({ date: isoDate(s.positionDate)!, pl: numReq(s.netWorth) }));
+  const plBefore = (date: string): number => {
+    let v = 0;
+    for (const p of plByDate) { if (p.date < date) v = p.pl; else break; }
+    return v;
+  };
+
+  const latestPl = numReq(latest.netWorth);
+  const allDays = businessDaysBetween(monthStart, monthEnd);
+  const elapsed = allDays.filter((d) => d <= asOf);
+  const remaining = allDays.filter((d) => d > asOf);
+
+  const specs: { key: string; label: string; rate: number | null }[] = [
+    { key: "adm", label: "Administração", rate: num(info?.taxaAdm) },
+    { key: "gestao", label: "Gestão", rate: num(info?.taxaGestao) },
+    { key: "custodia", label: "Custódia", rate: num(info?.taxaCustodia) },
+  ];
+
+  const buildLine = (key: string, label: string, annual: number): FeeForecastLine => {
+    const daily = annual / 100 / FEE_BASIS;
+    const accrued = elapsed.reduce((s, d) => s + plBefore(d) * daily, 0);
+    const projected = remaining.length * latestPl * daily;
+    return { key, label, annual_rate: annual, accrued, projected, total: accrued + projected };
+  };
+
+  const lines = specs.filter((s) => s.rate != null && s.rate > 0).map((s) => buildLine(s.key, s.label, s.rate!));
+  const total: FeeForecastLine = {
+    key: "total", label: "Total de taxas", annual_rate: lines.reduce((s, l) => s + l.annual_rate, 0),
+    accrued: lines.reduce((s, l) => s + l.accrued, 0),
+    projected: lines.reduce((s, l) => s + l.projected, 0),
+    total: lines.reduce((s, l) => s + l.total, 0),
+  };
+
+  const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+  return {
+    month_label: `${MESES[month - 1]} / ${year}`,
+    as_of: asOf, latest_pl: latestPl,
+    business_days_total: allDays.length, business_days_elapsed: elapsed.length,
+    day_count_basis: FEE_BASIS, lines, total, has_rates: lines.length > 0,
+  };
+}
+
+// lib/carteiras-actions.ts, linhas 1855-1861
+export async function fetchFundBankAccounts(cnpj: string): Promise<FundBankAccount[]> {
+  const rows = await prisma.fundBankAccount.findMany({
+    where: { fundCnpj: cnpj },
+    orderBy: [{ main: "desc" }, { position: "asc" }],
+  });
+  return rows.map(mapBankAccount);
+}
+
+// lib/carteiras-actions.ts, linhas 1863-1894
+export async function saveFundBankAccount(cnpj: string, id: string | null, input: FundBankAccountInput): Promise<void> {
+  const me = await assertCapability("edit_fund_info");
+  const data = {
+    label: input.label.trim() || "Conta",
+    kind: input.kind,
+    bankName: input.bank_name?.trim() || null,
+    bankCode: input.bank_code?.trim() || null,
+    agency: input.agency?.trim() || null,
+    accountNumber: input.account_number?.trim() || null,
+    accountDigit: input.account_digit?.trim() || null,
+    accountType: input.account_type?.trim() || null,
+    currency: input.currency?.trim() || "BRL",
+    identifier: input.identifier?.trim() || null,
+    main: input.main,
+    notes: input.notes?.trim() || null,
+    updatedBy: me.id,
+  };
+  // Só pode haver uma conta principal por fundo.
+  if (data.main) {
+    await prisma.fundBankAccount.updateMany({
+      where: { fundCnpj: cnpj, main: true, ...(id ? { id: { not: id } } : {}) },
+      data: { main: false },
+    });
+  }
+  if (id) {
+    await prisma.fundBankAccount.update({ where: { id }, data });
+  } else {
+    const count = await prisma.fundBankAccount.count({ where: { fundCnpj: cnpj } });
+    await prisma.fundBankAccount.create({ data: { fundCnpj: cnpj, position: count, ...data } });
+  }
+  await logAudit("fund_bank_account", cnpj, `${id ? "Atualizou" : "Adicionou"} conta: ${data.label}`);
+}
+
+// lib/carteiras-actions.ts, linhas 1896-1900
+export async function deleteFundBankAccount(cnpj: string, id: string): Promise<void> {
+  await assertCapability("edit_fund_info");
+  await prisma.fundBankAccount.delete({ where: { id } });
+  await logAudit("fund_bank_account", cnpj, `Removeu conta ${id}`);
+}
+
+// lib/carteiras-actions.ts, linhas 1917-1989
+export async function savePositionOverride(
+  cnpj: string,
+  assetKey: string,
+  input: PositionOverrideInput,
+  assetLabel?: string,
+): Promise<void> {
+  const me = await assertCapability("edit_fund_info");
+  parseOrThrow(zCnpj, cnpj, "Correção de posição");
+  input = parseOrThrow(positionOverrideSchema, input, "Correção de posição") as PositionOverrideInput;
+  const coupon = input.coupon ?? null;
+  const pctIndex = input.pct_index ?? null;
+  const unitPrice = input.unit_price ?? null;
+  const quantity = input.quantity ?? null;
+  const acquisitionCost = input.acquisition_cost ?? null;
+
+  // O estado anterior é lido antes de gravar — é o "antes" do histórico.
+  const anterior = await prisma.positionOverride.findUnique({
+    where: { fundCnpj_assetKey: { fundCnpj: cnpj, assetKey } },
+    select: { coupon: true, pctIndex: true, unitPrice: true, quantity: true, marketValue: true, acquisitionCost: true },
+  });
+  const antes: ValoresOverride | null = anterior
+    ? {
+        coupon: num(anterior.coupon),
+        pct_index: num(anterior.pctIndex),
+        unit_price: num(anterior.unitPrice),
+        quantity: num(anterior.quantity),
+        acquisition_cost: num(anterior.acquisitionCost),
+      }
+    : null;
+  const depois: ValoresOverride = {
+    coupon, pct_index: pctIndex, unit_price: unitPrice, quantity, acquisition_cost: acquisitionCost,
+  };
+  const alteracoes = diffOverride(antes, depois);
+
+  // Mexer em PU ou quantidade invalida a sincronização anterior: o valor
+  // gravado foi calculado com os números antigos. Zerar é mais honesto que
+  // deixar na tela um valor que não corresponde mais ao que está ali.
+  const mexeuNaConta = alteracoes.some((a) => a.field === "unit_price" || a.field === "quantity");
+  const dessincronizar = mexeuNaConta && anterior?.marketValue != null;
+
+  const historico = alteracoes.map((a) => ({
+    fundCnpj: cnpj,
+    assetKey,
+    field: a.field,
+    oldValue: a.old_value,
+    newValue: a.new_value,
+    assetLabel: assetLabel ?? null,
+    changedBy: me.id,
+    changedName: me.name ?? me.email,
+  }));
+
+  const vazio = coupon == null && pctIndex == null && unitPrice == null && quantity == null && acquisitionCost == null;
+  const zeraSync = dessincronizar ? { marketValue: null, syncedAt: null } : {};
+
+  // Gravar a correção e o seu histórico é uma coisa só: se uma falhar, nenhuma vale.
+  await prisma.$transaction([
+    vazio
+      ? prisma.positionOverride.deleteMany({ where: { fundCnpj: cnpj, assetKey } })
+      : prisma.positionOverride.upsert({
+          where: { fundCnpj_assetKey: { fundCnpj: cnpj, assetKey } },
+          create: { fundCnpj: cnpj, assetKey, coupon, pctIndex, unitPrice, quantity, acquisitionCost, updatedBy: me.id },
+          update: { coupon, pctIndex, unitPrice, quantity, acquisitionCost, updatedBy: me.id, ...zeraSync },
+        }),
+    ...(historico.length ? [prisma.positionOverrideHistory.createMany({ data: historico })] : []),
+  ]);
+
+  if (alteracoes.length === 0) return; // nada mudou: não polui a trilha
+  await logAudit(
+    "position_override",
+    cnpj,
+    `${assetLabel ?? assetKey} — ${alteracoes.map(descreverAlteracao).join(" · ")}`,
+  );
+}
+
+// lib/carteiras-actions.ts, linhas 1992-2010
+export async function fetchOverrideHistorico(cnpj: string, assetKey?: string, limite = 200): Promise<OverrideHistoricoRow[]> {
+  parseOrThrow(zCnpj, cnpj, "Histórico de correções");
+  const rows = await prisma.positionOverrideHistory.findMany({
+    where: { fundCnpj: cnpj, ...(assetKey ? { assetKey } : {}) },
+    orderBy: { changedAt: "desc" },
+    take: limite,
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    fund_cnpj: r.fundCnpj,
+    asset_key: r.assetKey,
+    field: r.field as OverrideField,
+    old_value: num(r.oldValue),
+    new_value: num(r.newValue),
+    asset_label: r.assetLabel,
+    changed_name: r.changedName,
+    changed_at: r.changedAt.toISOString(),
+  }));
+}
+
+// lib/carteiras-actions.ts, linhas 2198-2229
+export async function fetchFundAccountingResult(cnpj: string, classKey?: string): Promise<FundAccountingResult> {
+  const snap = await loadSnapshotWithPositions(cnpj, undefined, classKey);
+  const positions = await applyPositionOverrides(cnpj, snap.positions.map(toPositionRow));
+  const net_worth = numReq(snap.netWorth);
+
+  const covered = positions.filter((p) => p.acquisition_cost != null);
+  const items: AccountingPosition[] = covered.map((p) => {
+    const cost = p.acquisition_cost as number;
+    const result = p.market_value - cost;
+    return {
+      description: p.description, asset_key: p.asset_key, isin: p.isin, segment: p.segment,
+      market_value: p.market_value, acquisition_cost: cost, result,
+      result_pct: cost !== 0 ? (result / Math.abs(cost)) * 100 : 0,
+    };
+  });
+
+  const total_cost = items.reduce((s, i) => s + i.acquisition_cost, 0);
+  const total_market = items.reduce((s, i) => s + i.market_value, 0);
+  const total_result = total_market - total_cost;
+
+  return {
+    position_date: isoDate(snap.positionDate) ?? "",
+    net_worth,
+    covered_count: covered.length,
+    total_positions: positions.length,
+    coverage_value: total_market,
+    total_cost, total_market, total_result,
+    result_pct_pl: net_worth ? (total_result / net_worth) * 100 : 0,
+    gains: items.filter((i) => i.result > 0).sort((a, b) => b.result - a.result),
+    losses: items.filter((i) => i.result < 0).sort((a, b) => a.result - b.result),
+  };
+}

@@ -17,6 +17,7 @@ import {
   type FundPatch,
   type FundSourceGroup,
 } from '../utils/fundEdit';
+import { emptyClassSheet } from '../utils/fundSheet';
 
 /**
  * A escrita de Cadastro › Fundos e classes (ADR 0005, adendo de 10/11/2026, fase C): novo fundo,
@@ -50,6 +51,13 @@ function versionAt<T extends { validFrom: Date; validTo: Date | null }>(known: T
 
 /** Os CNPJs dos prestadores conferem? */
 function checkProviders(patch: FundPatch) {
+  const rating = patch.sheet?.ratingAgency?.cnpj;
+  if (rating && !isValidCnpj(rating)) {
+    throw new AppError('CNPJ da agência de rating inválido: confira os dígitos.', 400, {
+      code: 'CNPJ_INVALIDO',
+      details: { campo: 'ratingAgency' },
+    });
+  }
   for (const key of PROVIDER_FIELDS) {
     const cnpj = patch[key]?.cnpj;
     if (cnpj && !isValidCnpj(cnpj)) {
@@ -266,11 +274,13 @@ export const fundWriteService = {
         managementFee: null,
         administrationFee: null,
         custodyFee: null,
+        sheet: emptyClassSheet(),
       },
       {},
       input.fees,
       { author: by, at: now },
     );
+    if ('error' in edit) throw new AppError(edit.error.message, 400, { code: edit.error.code });
     return repository.createClass({
       fundId,
       fields: edit.fields,
@@ -297,6 +307,7 @@ export const fundWriteService = {
       author: by,
       at: now,
     });
+    if ('error' in edit) throw new AppError(edit.error.message, 400, { code: edit.error.code });
     const newIsin = isin ? await checkedIsin(isin, classId) : null;
     if (edit.changed.length === 0 && !newIsin) {
       throw new AppError('Nada mudou: os campos já têm esses valores.', 400, {

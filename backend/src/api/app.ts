@@ -12,7 +12,11 @@ import {
   quotaEventAnnulmentExecutor,
   quotaEventExecutor,
 } from '@modules/investment/events/routes';
-import { ingestionRouter } from '@modules/investment/ingestion/routes';
+import {
+  dailyPublicationExecutor,
+  dailyVoidExecutor,
+  ingestionRouter,
+} from '@modules/investment/ingestion/routes';
 import { liabilitiesRouter } from '@modules/investment/liabilities/routes';
 import {
   manualPriceAnnulmentExecutor,
@@ -66,6 +70,8 @@ registerApprovalExecutor(splitExecutor);
 registerApprovalExecutor(classKindExecutor);
 registerApprovalExecutor(quoteCorrectionExecutor);
 registerApprovalExecutor(breakJustificationExecutor);
+registerApprovalExecutor(dailyPublicationExecutor);
+registerApprovalExecutor(dailyVoidExecutor);
 registerApprovalExecutor(quotaEventExecutor);
 registerApprovalExecutor(quotaEventAnnulmentExecutor);
 registerApprovalExecutor(assetEventExecutor);

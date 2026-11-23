@@ -12,6 +12,7 @@ const positionSummarySelect = {
   positionDate: true,
   status: true,
   reconciled: true,
+  checks: true,
   findings: true,
   knownTo: true,
 } as const;

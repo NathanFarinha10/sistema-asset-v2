@@ -1,3 +1,4 @@
+import { isPlausibleRate, MAX_PLAUSIBLE_RATE } from '@shared/domain/plausibleRate';
 import {
   evaluateRules,
   RULE_SOURCE_LABELS,
@@ -18,8 +19,8 @@ import type { Segment } from '../types/trading.types';
  */
 export const PRETRADE_ENGINE_VERSION = '1.0.0';
 
-/** Teto de taxa que ainda faz sentido num papel de carteira (% a.a.). */
-export const MAX_PLAUSIBLE_RATE = 60;
+// A régua da taxa plausível mora em shared/: a Análise do fundo usa a mesma.
+export { isPlausibleRate, MAX_PLAUSIBLE_RATE };
 
 export interface PretradePosition {
   segment: Segment;
@@ -98,11 +99,6 @@ export interface PretradeSimulation {
   newBreaches: RuleCheck[];
   curedBreaches: RuleCheck[];
   alerts: PretradeAlert[];
-}
-
-/** A taxa informada dá para usar numa média, ou é outra coisa disfarçada de taxa? */
-export function isPlausibleRate(rate: number | null | undefined): boolean {
-  return rate != null && Number.isFinite(rate) && rate >= 0 && rate <= MAX_PLAUSIBLE_RATE;
 }
 
 /** Financeiro da operação: quantidade × preço quando os dois vieram, senão o valor digitado. */

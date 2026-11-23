@@ -363,6 +363,7 @@ model InstrumentUnionMember {
 
 /// A identidade do fundo. Imutável.
 model Fund {
+  dailyPortfolioReviews DailyPortfolioReview[]
   id        String   @id @default(uuid())
   cnpj      String   @unique @db.VarChar(14)
   createdBy String?  @map("created_by")
@@ -404,6 +405,7 @@ model Fund {
   structuringFunds     StructuringFund[]
   operationalMarks     OperationalFund[]
   captureTargets       CaptureTarget[]
+  accounts             FundAccount[]
 
   @@map("funds")
 }
@@ -445,6 +447,35 @@ model FundVersion {
   redemptionSettlementDays  Int?      @map("redemption_settlement_days")
   /// Os prazos contam em dias `uteis` ou `corridos`.
   termsDayCount             String?   @map("terms_day_count")
+  /// Taxa de performance (pacote pagina-fundo, decisão 4): % sobre o que exceder a régua.
+  performanceFee            Decimal?  @map("performance_fee") @db.Decimal(9, 6)
+  /// A régua: `indice`, `percentual` (% do índice) ou `spread` (índice + spread), como o benchmark.
+  performanceHurdleKind     String?   @map("performance_hurdle_kind")
+  /// O código da série de mercado da régua (`CDI`, `IPCA`).
+  performanceHurdleIndex    String?   @map("performance_hurdle_index")
+  /// `percentual`: quanto do índice (100 = 100%); `spread`: % ao ano.
+  performanceHurdleValue    Decimal?  @map("performance_hurdle_value") @db.Decimal(12, 6)
+  /// `mensal`, `trimestral`, `semestral` ou `anual`.
+  performancePeriod         String?   @map("performance_period")
+  /// `ativo`, `passivo` ou `ajuste` (CVM 175).
+  performanceMethod         String?   @map("performance_method")
+  /// Linha d'água: só cobra acima do maior valor já cobrado.
+  performanceHighWaterMark  Boolean?  @map("performance_high_water_mark")
+  /// Taxa máxima de administração e taxa de saída, em %.
+  maxAdministrationFee      Decimal?  @map("max_administration_fee") @db.Decimal(9, 6)
+  exitFee                   Decimal?  @map("exit_fee") @db.Decimal(9, 6)
+  /// Listas fechadas: `ANBIMA_CLASSES`, `TARGET_AUDIENCES`, `TAXATION_REGIMES`.
+  anbimaClass               String?   @map("anbima_class")
+  targetAudience            String?   @map("target_audience")
+  taxation                  String?
+  ratingAgencyCnpj          String?   @map("rating_agency_cnpj") @db.VarChar(14)
+  ratingAgencyName          String?   @map("rating_agency_name")
+  /// Valores mínimos, em reais.
+  minInitialInvestment      Decimal?  @map("min_initial_investment") @db.Decimal(20, 2)
+  minMovement               Decimal?  @map("min_movement") @db.Decimal(20, 2)
+  minBalance                Decimal?  @map("min_balance") @db.Decimal(20, 2)
+  inceptionDate             DateTime? @map("inception_date") @db.Date
+  notes                     String?
   /// Fonte de cada campo: `{ campo: { fonte, autor, em } }`.
   fieldSources              Json      @map("field_sources")
   validFrom                 DateTime  @map("valid_from")
@@ -456,6 +487,54 @@ model FundVersion {
   @@index([fundId, knownTo, validFrom])
   @@index([managerCnpj, knownTo])
   @@map("fund_versions")
+}
+
+/// A conta do fundo (pacote pagina-fundo, decisão 4): a identidade; o conteúdo tem vigência.
+model FundAccount {
+  id        String   @id @default(uuid())
+  fundId    String   @map("fund_id")
+  fund      Fund     @relation(fields: [fundId], references: [id], onDelete: Cascade)
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  versions FundAccountVersion[]
+
+  @@index([fundId])
+  @@map("fund_accounts")
+}
+
+/// Uma versão da conta (ADR 0004). Encerrar a conta é fechar a vigência, nunca apagar.
+model FundAccountVersion {
+  id            String      @id @default(uuid())
+  accountId     String      @map("account_id")
+  account       FundAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  /// A classe titular, quando a conta é de uma classe; nula = do fundo.
+  classId       String?     @map("class_id")
+  /// O rótulo (a finalidade): "Liquidação B3", "Conta movimento".
+  label         String
+  /// `bancaria`, `liquidacao`, `margem`, `custodia`, `exterior` ou `outra`.
+  kind          String
+  bankCode      String?     @map("bank_code") @db.VarChar(3)
+  bankName      String?     @map("bank_name")
+  branch        String?
+  accountNumber String?     @map("account_number")
+  accountDigit  String?     @map("account_digit")
+  /// `corrente`, `investimento` ou `pagamento`.
+  accountType   String?     @map("account_type")
+  currency      String      @default("BRL") @db.VarChar(3)
+  /// IBAN, SWIFT, ISPB ou a conta na B3.
+  identifier    String?
+  primary       Boolean     @default(false)
+  notes         String?
+  fieldSources  Json        @map("field_sources")
+  validFrom     DateTime    @map("valid_from")
+  validTo       DateTime?   @map("valid_to")
+  knownFrom     DateTime    @map("known_from")
+  knownTo       DateTime?   @map("known_to")
+  recordedBy    String?     @map("recorded_by")
+
+  @@index([accountId, knownTo, validFrom])
+  @@map("fund_account_versions")
 }
 
 /// Como cada fonte chama o fundo, com o período (o histórico de nome).
@@ -482,6 +561,7 @@ model FundIdentifier {
 
 /// A identidade da classe, dentro do fundo. Imutável.
 model FundClass {
+  dailyPortfolioReviews DailyPortfolioReview[]
   id        String   @id @default(uuid())
   fundId    String   @map("fund_id")
   fund      Fund     @relation(fields: [fundId], references: [id], onDelete: Cascade)
@@ -520,24 +600,42 @@ model FundClass {
 
 /// O que a classe é em cada vigência. A classe encerrada tem `valid_to`.
 model FundClassVersion {
-  id                String    @id @default(uuid())
-  classId           String    @map("class_id")
-  fundClass         FundClass @relation(fields: [classId], references: [id], onDelete: Cascade)
-  name              String
+  id                        String    @id @default(uuid())
+  classId                   String    @map("class_id")
+  fundClass                 FundClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+  name                      String
   /// `CLASS_KINDS`: unica, senior, mezanino, subordinada.
-  kind              String
+  kind                      String
   /// De onde veio o tipo: `decisao`, `classe_unica` ou `nome` (sugestão a confirmar).
-  kindSource        String    @map("kind_source")
+  kindSource                String    @map("kind_source")
   /// Taxas da classe, em % ao ano; nulas = valem as do fundo.
-  managementFee     Decimal?  @map("management_fee") @db.Decimal(9, 6)
-  administrationFee Decimal?  @map("administration_fee") @db.Decimal(9, 6)
-  custodyFee        Decimal?  @map("custody_fee") @db.Decimal(9, 6)
-  fieldSources      Json      @map("field_sources")
-  validFrom         DateTime  @map("valid_from")
-  validTo           DateTime? @map("valid_to")
-  knownFrom         DateTime  @map("known_from")
-  knownTo           DateTime? @map("known_to")
-  recordedBy        String?   @map("recorded_by")
+  managementFee             Decimal?  @map("management_fee") @db.Decimal(9, 6)
+  administrationFee         Decimal?  @map("administration_fee") @db.Decimal(9, 6)
+  custodyFee                Decimal?  @map("custody_fee") @db.Decimal(9, 6)
+  /// A ficha da classe (pacote pagina-fundo, regra 4): nulo = vale o campo do fundo.
+  performanceFee            Decimal?  @map("performance_fee") @db.Decimal(9, 6)
+  performanceHurdleKind     String?   @map("performance_hurdle_kind")
+  performanceHurdleIndex    String?   @map("performance_hurdle_index")
+  performanceHurdleValue    Decimal?  @map("performance_hurdle_value") @db.Decimal(12, 6)
+  performancePeriod         String?   @map("performance_period")
+  performanceMethod         String?   @map("performance_method")
+  performanceHighWaterMark  Boolean?  @map("performance_high_water_mark")
+  maxAdministrationFee      Decimal?  @map("max_administration_fee") @db.Decimal(9, 6)
+  exitFee                   Decimal?  @map("exit_fee") @db.Decimal(9, 6)
+  targetAudience            String?   @map("target_audience")
+  taxation                  String?
+  applicationQuotaDays      Int?      @map("application_quota_days")
+  applicationSettlementDays Int?      @map("application_settlement_days")
+  redemptionQuotaDays       Int?      @map("redemption_quota_days")
+  redemptionSettlementDays  Int?      @map("redemption_settlement_days")
+  termsDayCount             String?   @map("terms_day_count")
+  notes                     String?
+  fieldSources              Json      @map("field_sources")
+  validFrom                 DateTime  @map("valid_from")
+  validTo                   DateTime? @map("valid_to")
+  knownFrom                 DateTime  @map("known_from")
+  knownTo                   DateTime? @map("known_to")
+  recordedBy                String?   @map("recorded_by")
 
   @@index([classId, knownTo, validFrom])
   @@map("fund_class_versions")
@@ -690,6 +788,7 @@ enum IngestionRunStatus {
 /// Uma leitura do arquivo bruto por uma versão do leitor. Reprocessar é criar
 /// outra execução sobre o mesmo arquivo.
 model IngestionRun {
+  dailyPortfolioReview DailyPortfolioReview?
   id            String             @id @default(uuid())
   fileId        String             @map("file_id")
   file          IngestionFile      @relation(fields: [fileId], references: [id], onDelete: Restrict)
@@ -719,6 +818,7 @@ model IngestionRun {
 /// `valid_to` o dia seguinte; o conhecimento fecha quando chega outra versão do
 /// mesmo dia.
 model AdminPosition {
+  dailyPortfolioPublication DailyPortfolioReview?
   id                String       @id @default(uuid())
   runId             String       @map("run_id")
   run               IngestionRun @relation(fields: [runId], references: [id], onDelete: Restrict)
@@ -794,6 +894,33 @@ model AdminPosition {
   @@index([classId, positionDate, knownTo])
   @@index([status, knownTo])
   @@map("admin_positions")
+}
+
+/// Uma versão do XML recebido para Gestão Diária, mantida fora das posições publicadas.
+model DailyPortfolioReview {
+  id                  String   @id @default(uuid())
+  fundId              String   @map("fund_id")
+  classId             String   @map("class_id")
+  positionDate        DateTime @map("position_date") @db.Date
+  runId               String   @unique @map("run_id")
+  input               Json
+  receivedAt          DateTime @default(now()) @map("received_at")
+  receivedBy          String   @map("received_by")
+  publishedPositionId String?  @unique @map("published_position_id")
+  publishedAt         DateTime? @map("published_at")
+  publishedBy         String?   @map("published_by")
+  /// Anulação (regra de dado 5: corrigir não apaga). O upload e a carteira em revisão ficam
+  /// guardados, mas deixam de valer para o dia; a versão publicada só é anulada com aprovação.
+  voidedAt            DateTime? @map("voided_at")
+  voidedBy            String?   @map("voided_by")
+  voidReason          String?   @map("void_reason")
+  fund                Fund      @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  fundClass           FundClass @relation(fields: [classId], references: [id], onDelete: Restrict)
+  run               IngestionRun @relation(fields: [runId], references: [id], onDelete: Restrict)
+  publishedPosition   AdminPosition? @relation(fields: [publishedPositionId], references: [id], onDelete: Restrict)
+
+  @@index([classId, positionDate, receivedAt])
+  @@map("daily_portfolio_reviews")
 }
 
 /// Uma linha de ativo da carteira do administrador, normalizada, com o bloco

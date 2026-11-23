@@ -54,10 +54,30 @@ export async function classes() {
     }))
     .sort((a, b) => a.fundName.localeCompare(b.fundName) || a.className.localeCompare(b.className));
 }
+export interface QuotaSeriesOptions {
+  /** Último dia da série (inclusive). */
+  upTo?: string;
+  /** "Como sabíamos em" (ADR 0004); sem ele, o que se sabe hoje. */
+  knownAt?: Date;
+}
+
 /** A série de cota da classe: um ponto por dia, pela precedência de fonte. */
-export async function quotaSeries(classId: string): Promise<(QuotaPoint & { source: string })[]> {
+export async function quotaSeries(
+  classId: string,
+  options: QuotaSeriesOptions = {},
+): Promise<(QuotaPoint & { source: string })[]> {
+  const known = options.knownAt
+    ? {
+        knownFrom: { lte: options.knownAt },
+        OR: [{ knownTo: null }, { knownTo: { gt: options.knownAt } }],
+      }
+    : { knownTo: null };
   const rows = await prisma.adminPosition.findMany({
-    where: { classId, knownTo: null },
+    where: {
+      classId,
+      ...known,
+      ...(options.upTo ? { positionDate: { lte: new Date(`${options.upTo}T00:00:00.000Z`) } } : {}),
+    },
     orderBy: { positionDate: 'asc' },
     select: {
       positionDate: true,

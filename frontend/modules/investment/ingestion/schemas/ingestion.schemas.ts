@@ -31,6 +31,8 @@ const fileItemSchema = z.object({
   pendentes: z.number(),
   nao_conciliadas: z.number(),
   achados: z.number(),
+  tem_erro_de_leitura: z.boolean().optional(),
+  tem_aviso_de_valores: z.boolean().optional(),
   fundos: z.array(z.object({ cnpj: z.string(), nome_no_arquivo: z.string().nullable() })),
   primeira_data: z.string().nullable(),
   ultima_data: z.string().nullable(),
@@ -157,11 +159,13 @@ export type PositionDetail = z.infer<typeof positionDetailResponseSchema>['carte
 const summaryPositionSchema = z.object({
   indice: z.number(),
   fundo_cnpj: z.string(),
+  nome_no_arquivo: z.string().nullable().optional(),
   isin_header: z.string().nullable(),
   data: z.string(),
   situacao: z.enum(['publicada', 'pendente']),
   classe_casada_por: z.string(),
   concilia: z.boolean(),
+  conferencias: z.array(checkSchema).default([]),
   linhas: z.number(),
   achados: z.array(findingSchema),
 });

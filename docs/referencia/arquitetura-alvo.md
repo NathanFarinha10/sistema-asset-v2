@@ -14,7 +14,7 @@ Cinco decisões estruturam tudo:
 4. **Uma definição por número.** PL, caixa, exposição e retorno têm uma fórmula só, num catálogo, e toda tela lê dele.
 5. **Todo número se explica.** Clicar num valor mostra de onde ele veio: fonte, arquivo, regra, quem corrigiu.
 
-O que se mantém do sistema atual é a organização macro da barra lateral: Dashboard Geral, Atividades, Cadastro, Oportunidades, Operação e Gestão. Dentro dela, o desenho é de uma plataforma multiativos, sem pressupor que crédito privado e real estate sejam o centro.
+O que se mantém do sistema atual é a organização macro da barra lateral: Dashboard, Atividades, Cadastro, Oportunidades, Operação e Gestão. Dentro dela, o desenho é de uma plataforma multiativos, sem pressupor que crédito privado e real estate sejam o centro.
 
 ## Diagnóstico do motor atual
 
@@ -56,7 +56,7 @@ flowchart TB
   N["Núcleo bitemporal: cadastro mestre · livro de transações · eventos · preços e mercado · grafo de participação · livro do administrador (ABOR)"]
   M["Motores (cálculo puro): posição e valor · cota gerencial · performance · risco · liquidez · crédito · enquadramento · projeção de caixa · receita da gestora"]
   L["Leitura (pré-calculado): posições e PL materializados · catálogo de métricas · proveniência de cada número"]
-  E["Experiência: Dashboard Geral · Atividades · Cadastro · Oportunidades · Operação · Gestão · API para portal do cotista, BI e integrações"]
+  E["Experiência: Dashboard · Atividades · Cadastro · Oportunidades · Operação · Gestão · API para portal do cotista, BI e integrações"]
   F --> I --> N --> M --> L --> E
 ```
 
@@ -65,6 +65,11 @@ _O dado sobe por seis camadas; a tela só lê o que os motores já calcularam. O
 O núcleo é a única camada que guarda verdade. Abaixo dele, tudo é transporte e conferência; acima, tudo é cálculo reproduzível e apresentação. Fluxos de trabalho (esteira, filas, aprovações) atravessam as camadas: a exceção da ingestão, a quebra de reconciliação e o limite estourado viram atividades da mesma fila.
 
 ## Ingestão
+
+A Gestão Diária recebe e valida o XML em revisão. O comparativo usa a posição anterior
+e as movimentações registradas no livro. O consolidado parte do XML e só entra na
+carteira do fundo após aprovação. O histórico preserva suas fontes e versões
+(adendo do ADR 0007).
 
 Toda fonte entra pelo mesmo caminho, e cada fonte tem um **contrato**: o que traz, quando deve chegar, quem responde por ela e quais campos manda. A fonte é tratada como fornecedora, não como verdade.
 
@@ -214,7 +219,7 @@ A linguagem visual segue a gramática do design da Stripe com a paleta instituci
 - **Manrope no lugar da Söhne.** Display em 300 com tracking negativo; corpo em 400, porque o 300 da Stripe cansa numa tabela densa. Lora fica para documento e PDF.
 - **`tnum` em todo número**, como na Stripe, e um selo de estado do dado (oficial, gerencial, estimado, manual, quebra) que a Stripe não tem e uma gestora precisa.
 - **Paleta semântica própria:** sucesso em verde, alerta e atraso em terracota, vermelho só para erro e exclusão. Retorno negativo é sinal, não cor.
-- **Faixa atmosférica** (o gradient mesh da Stripe, em navy, Asset, Wealth, sunset e dourado) só no login e no topo do Dashboard Geral, nunca atrás de dado.
+- **Faixa atmosférica** (o gradient mesh da Stripe, em navy, Asset, Wealth, sunset e dourado) só no login e no topo do Dashboard, nunca atrás de dado.
 - **Tema escuro** como a pista escura da Stripe: fundo `#0E1D33`, barra lateral e cartões em navy 900.
 
 ## Mapa da barra lateral
@@ -224,14 +229,14 @@ As seis seções macro ficam como estão. Dentro de cada uma, a faixa da seção
 - **Cadastro**, hoje vazia, passa a ser a casa do cadastro mestre.
 - **Operação** passa a se organizar pela cadeia Gestora › Fundo › Ativo, e não por módulo.
 
-| Seção               | Grupos e páginas                                                                                                                                                                                                                                                                                                                                                    | Abre em                                                        |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| **Dashboard Geral** | Gestora (AUM, receita, captação, por mesa e por gestora) · Mercado (curvas, índices, Focus) · Operação do dia (arquivos recebidos, quebras, cota oficial × gerencial, eventos do dia)                                                                                                                                                                               | O que mudou desde ontem                                        |
-| **Atividades**      | Minhas tarefas · Filas por área · Pendências de dados (quebras, exceções de ingestão, eventos a aprovar) · Solicitações internas e externas · Agenda regulatória                                                                                                                                                                                                    | Minhas pendências, por prazo                                   |
-| **Cadastro**        | Instrumentos (com moldes e identificadores) · Emissores e grupos econômicos · Pessoas (cotistas, devedores, contrapartes, prestadores, PF e PJ) · Fundos, classes e subclasses · Índices, curvas e calendários · Fontes e correspondências de código                                                                                                                | Cadastros com pendência (sem identificador, conflito de fonte) |
-| **Oportunidades**   | Funil comercial (Investment Solutions, Fundos Discricionários) · Estruturação e viabilidade de novos produtos · Prospecção de ativos (antes de virar operação) · Investor relations (relatórios a cotistas, portal)                                                                                                                                                 | Funil, por etapa                                               |
-| **Operação**        | _Carteiras:_ Gestora, Fundos, Ativos, Lastros · _Mesas:_ crédito, real estate, renda fixa, renda variável e fundos, derivativos, cada uma com suas ferramentas · _Trading:_ ideias, esteira, boletas, rateio, comitê · _Controle:_ risco, enquadramento, liquidez, performance · _Backoffice:_ ingestão, reconciliação, eventos, preços, fechamento do dia, passivo | Mesa do usuário, na lista de ativos                            |
-| **Gestão**          | Usuários, papéis e escopos · Metodologias (versões e aprovações) · Relatórios e BI · Pessoas · Auditoria · Configurações da plataforma                                                                                                                                                                                                                              | Usuários                                                       |
+| Seção             | Grupos e páginas                                                                                                                                                                                                                                                                                                                                                    | Abre em                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| **Dashboard**     | Gestora (AUM, receita, captação, por mesa e por gestora) · Mercado (curvas, índices, Focus) · Operação do dia (arquivos recebidos, quebras, cota oficial × gerencial, eventos do dia)                                                                                                                                                                               | O que mudou desde ontem                                        |
+| **Atividades**    | Minhas tarefas · Filas por área · Pendências de dados (quebras, exceções de ingestão, eventos a aprovar) · Solicitações internas e externas · Agenda regulatória                                                                                                                                                                                                    | Minhas pendências, por prazo                                   |
+| **Cadastro**      | Instrumentos (com moldes e identificadores) · Emissores e grupos econômicos · Pessoas (cotistas, devedores, contrapartes, prestadores, PF e PJ) · Fundos, classes e subclasses · Índices, curvas e calendários · Fontes e correspondências de código                                                                                                                | Cadastros com pendência (sem identificador, conflito de fonte) |
+| **Oportunidades** | Funil comercial (Investment Solutions, Fundos Discricionários) · Estruturação e viabilidade de novos produtos · Prospecção de ativos (antes de virar operação) · Investor relations (relatórios a cotistas, portal)                                                                                                                                                 | Funil, por etapa                                               |
+| **Operação**      | _Carteiras:_ Gestora, Fundos, Ativos, Lastros · _Mesas:_ crédito, real estate, renda fixa, renda variável e fundos, derivativos, cada uma com suas ferramentas · _Trading:_ ideias, esteira, boletas, rateio, comitê · _Controle:_ risco, enquadramento, liquidez, performance · _Backoffice:_ ingestão, reconciliação, eventos, preços, fechamento do dia, passivo | Mesa do usuário, na lista de ativos                            |
+| **Gestão**        | Usuários, papéis e escopos · Metodologias (versões e aprovações) · Relatórios e BI · Pessoas · Auditoria · Configurações da plataforma                                                                                                                                                                                                                              | Usuários                                                       |
 
 Duas regras evitam que a barra volte a inchar:
 

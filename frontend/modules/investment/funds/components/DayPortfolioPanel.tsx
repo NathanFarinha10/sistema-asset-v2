@@ -1,0 +1,223 @@
+'use client';
+
+import { useState } from 'react';
+
+import { Button } from '@/shared/components/ui/Button';
+import { DataTable } from '@/shared/components/ui/DataTable';
+import { PanelSection } from '@/shared/components/ui/FactList';
+import { FiguresBand } from '@/shared/components/ui/FiguresBand';
+import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
+import { StatusSeal } from '@/shared/components/ui/StatusSeal';
+import { downloadXlsx } from '@/shared/lib/exportXlsx';
+import { useRemote } from '@/shared/lib/useRemote';
+import { formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
+
+import type { DayPortfolio } from '../schemas/funds.schemas';
+import { getDayPortfolio } from '../services/funds.service';
+import { dayPortfolioSheets } from '../utils/dayPortfolioExport';
+import { positionStatus, SOURCE_LABELS } from '../utils/fundView';
+
+const load = (key: string) => {
+  const [ids, query = ''] = key.split('?');
+  const [fundId, positionId] = ids.split('|');
+  return getDayPortfolio(fundId, positionId, new URLSearchParams(query));
+};
+
+const DIRECTION_LABELS: Record<string, string> = { C: 'A receber', D: 'A pagar' };
+
+/**
+ * A carteira do dia (pacote pagina-fundo, "Carteira › Posição do dia"): os seis números, a
+ * os ativos, as provisões e a exportação para Excel.
+ */
+export function DayPortfolioPanel({
+  fundId,
+  fundName,
+  className,
+  positionId,
+  query,
+  multiClassMemory,
+}: {
+  fundId: string;
+  fundName: string;
+  className: string;
+  positionId: string;
+  query: string;
+  /** Memória de cálculo de fundo com várias classes: as linhas são do fundo inteiro. */
+  multiClassMemory: boolean;
+}) {
+  const remote = useRemote(`${fundId}|${positionId}?${query}`, load);
+  const [exporting, setExporting] = useState<{ busy: boolean; error: string | null }>({
+    busy: false,
+    error: null,
+  });
+
+  if (remote?.status === 'loading') return <LoadingSkeleton variant="table" rows={6} />;
+  if (remote?.status === 'error') {
+    return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
+  }
+  if (remote?.status !== 'ready') return null;
+  const d: DayPortfolio = remote.data;
+  const c = d.carteira;
+
+  const exportExcel = async () => {
+    setExporting({ busy: true, error: null });
+    try {
+      const { name, sheets } = dayPortfolioSheets(d, { fundName, className });
+      await downloadXlsx(name, sheets);
+      setExporting({ busy: false, error: null });
+    } catch (error) {
+      setExporting({
+        busy: false,
+        error: error instanceof Error ? error.message : 'A planilha não foi gerada.',
+      });
+    }
+  };
+
+  return (
+    <PanelSection
+      title={`Carteira de ${formatDate(c.data)} · ${SOURCE_LABELS[c.fonte] ?? c.fonte}`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="flex items-center gap-2 text-caption text-ink-mute">
+          <StatusSeal status={positionStatus(c)} compact />
+          {c.concilia ? (
+            'Valores conferidos'
+          ) : (
+            <span className="text-overdue">Valores da carteira divergentes</span>
+          )}
+        </span>
+        <Button variant="secondary" onClick={() => void exportExcel()} disabled={exporting.busy}>
+          {exporting.busy ? 'Gerando…' : 'Exportar Excel'}
+        </Button>
+      </div>
+      {exporting.error ? (
+        <p role="alert" className="text-body-md text-destructive">
+          {exporting.error}
+        </p>
+      ) : null}
+
+      <FiguresBand
+        figures={[
+          { label: 'PL', value: formatCurrency(c.pl), status: positionStatus(c) },
+          { label: 'Cota patrimonial', value: formatNumber(c.cota, 8) },
+          { label: 'Quantidade de cotas', value: formatNumber(c.cotas, 6) },
+        ]}
+      />
+      <FiguresBand
+        figures={[
+          { label: 'Total de ativos', value: formatCurrency(c.total_ativos) },
+          { label: 'A receber', value: formatCurrency(c.a_receber) },
+          { label: 'A pagar', value: formatCurrency(c.a_pagar) },
+        ]}
+      />
+
+      <DataTable
+        caption="Ativos da carteira"
+        rows={d.linhas}
+        getRowKey={(row) => String(row.ordem)}
+        density="dense"
+        maxHeight={480}
+        columns={[
+          {
+            key: 'ativo',
+            header: 'Ativo',
+            render: (row) => (
+              <span className="flex flex-col">
+                <span>{row.descricao}</span>
+                <span className="text-caption text-ink-mute">
+                  {[row.codigo, row.isin].filter(Boolean).join(' · ') || row.bloco}
+                  {row.instrumento_id ? '' : ' · sem instrumento no cadastro'}
+                </span>
+              </span>
+            ),
+          },
+          {
+            key: 'indexador',
+            header: 'Indexador e taxa',
+            render: (row) =>
+              row.indexador ? (
+                <span className="tnum">
+                  {row.indexador}
+                  {row.taxa !== null ? ` · ${formatNumber(row.taxa, 2)}` : ''}
+                </span>
+              ) : (
+                '—'
+              ),
+          },
+          {
+            key: 'venc',
+            header: 'Vencimento',
+            numeric: true,
+            render: (row) => formatDate(row.vencimento),
+          },
+          {
+            key: 'quantidade',
+            header: 'Quantidade',
+            numeric: true,
+            render: (row) => formatNumber(row.quantidade, 6),
+          },
+          { key: 'pu', header: 'PU', numeric: true, render: (row) => formatNumber(row.pu, 8) },
+          {
+            key: 'valor',
+            header: 'Valor',
+            numeric: true,
+            render: (row) => formatCurrency(row.valor),
+          },
+          {
+            key: 'pct',
+            header: '% do PL',
+            numeric: true,
+            render: (row) => (row.pct_pl === null ? '—' : `${formatNumber(row.pct_pl, 2)}%`),
+          },
+          {
+            key: 'pdd',
+            header: 'PDD',
+            numeric: true,
+            render: (row) => (row.pdd_pct === null ? '—' : `${formatNumber(row.pdd_pct, 2)}%`),
+          },
+        ]}
+      />
+      {multiClassMemory ? (
+        <p className="text-caption text-ink-mute">
+          Na memória de cálculo de um fundo com várias classes, as linhas são os ativos do fundo
+          inteiro; o PL e a cota são os da classe.
+        </p>
+      ) : null}
+
+      <div className="flex flex-col gap-3">
+        <h4 className="text-heading-md text-ink-heading">Provisões</h4>
+        {d.provisoes.length === 0 ? (
+          <p className="text-body-md text-ink-mute">A carteira não traz provisões.</p>
+        ) : (
+          <DataTable
+            caption="Provisões da carteira"
+            rows={d.provisoes}
+            getRowKey={(row) => `${row.codigo}|${row.sentido}|${row.data}|${row.valor}`}
+            density="dense"
+            maxHeight={320}
+            columns={[
+              {
+                key: 'codigo',
+                header: 'Código',
+                render: (row) => <span className="tnum">{row.codigo ?? '—'}</span>,
+              },
+              {
+                key: 'sentido',
+                header: 'Sentido',
+                render: (row) =>
+                  row.sentido ? (DIRECTION_LABELS[row.sentido] ?? row.sentido) : '—',
+              },
+              { key: 'data', header: 'Data', numeric: true, render: (row) => formatDate(row.data) },
+              {
+                key: 'valor',
+                header: 'Valor',
+                numeric: true,
+                render: (row) => formatCurrency(row.valor),
+              },
+            ]}
+          />
+        )}
+      </div>
+    </PanelSection>
+  );
+}

@@ -10,6 +10,7 @@ import { Pill } from '@/shared/components/ui/Pill';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { Tabs } from '@/shared/components/ui/Tabs';
+import type { AccountView } from '@/shared/config/fundSheet';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatCnpj, formatDate, formatNumber } from '@/shared/utils/format';
 
@@ -26,8 +27,12 @@ import {
 } from '../types/fund.types';
 import { formatFee, FUND_RECORD_TABS, type FundRecordTab } from '../utils/fundQuery';
 
+import type { SheetActions } from './SheetTabs';
+
 import { ClassDialog } from './ClassDialog';
 import { FundFormModal } from './FundFormModal';
+import { SheetTab, AccountsTab } from './SheetTabs';
+import { AccountModal, ClassSheetModal, FundSheetModal } from './SheetDialogs';
 
 const label = (labels: Record<string, string>, value: string) => labels[value] ?? value;
 
@@ -243,11 +248,14 @@ function DetailBody({
   history,
   tab,
   onOpenClass,
+  edit,
 }: {
   fund: FundDetail;
   history: FundHistory | null;
   tab: FundRecordTab;
   onOpenClass?: (row: FundClass) => void;
+  /** As ações de edição da ficha e das contas; ausente = só leitura. */
+  edit?: SheetActions;
 }) {
   const fees = [
     ['Gestão', formatFee(fund.taxas.gestao)],
@@ -310,6 +318,9 @@ function DetailBody({
       </div>
     );
   }
+
+  if (tab === 'ficha') return <SheetTab fund={fund} edit={edit} />;
+  if (tab === 'contas') return <AccountsTab fund={fund} edit={edit} />;
 
   if (tab === 'fontes') {
     return (
@@ -411,7 +422,13 @@ export interface FundDetailPanelProps {
   onChanged: () => void;
 }
 
-type Dialog = { kind: 'fundo' } | { kind: 'classe'; fundClass?: FundClass } | null;
+type Dialog =
+  | { kind: 'fundo' }
+  | { kind: 'classe'; fundClass?: FundClass }
+  | { kind: 'ficha' }
+  | { kind: 'ficha-classe'; fundClass: FundClass }
+  | { kind: 'conta'; account?: AccountView }
+  | null;
 
 /**
  * O fundo aberto sobre a lista: um resumo fixo no topo e a ficha em abas (resumo, classes,
@@ -518,12 +535,40 @@ export function FundDetailPanel({
               onOpenClass={
                 canEdit ? (fundClass) => setDialog({ kind: 'classe', fundClass }) : undefined
               }
+              edit={
+                canEdit
+                  ? {
+                      fundSheet: () => setDialog({ kind: 'ficha' }),
+                      classSheet: (fundClass) => setDialog({ kind: 'ficha-classe', fundClass }),
+                      account: (account) => setDialog({ kind: 'conta', account }),
+                      accountEnded: changed,
+                    }
+                  : undefined
+              }
             />
           </div>
         ) : null}
       </SidePanel>
       {dialog?.kind === 'fundo' && fund ? (
         <FundFormModal fund={fund} onClose={() => setDialog(null)} onSaved={changed} />
+      ) : null}
+      {dialog?.kind === 'ficha' && fund ? (
+        <FundSheetModal fund={fund} onClose={() => setDialog(null)} onSaved={changed} />
+      ) : null}
+      {dialog?.kind === 'ficha-classe' ? (
+        <ClassSheetModal
+          fundClass={dialog.fundClass}
+          onClose={() => setDialog(null)}
+          onSaved={changed}
+        />
+      ) : null}
+      {dialog?.kind === 'conta' && fund ? (
+        <AccountModal
+          fund={fund}
+          account={dialog.account}
+          onClose={() => setDialog(null)}
+          onSaved={changed}
+        />
       ) : null}
       {dialog?.kind === 'classe' && fund ? (
         <ClassDialog

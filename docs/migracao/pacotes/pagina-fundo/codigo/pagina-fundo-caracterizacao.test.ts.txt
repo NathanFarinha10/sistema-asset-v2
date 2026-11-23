@@ -1,0 +1,161 @@
+/**
+ * Caracterização dos helpers da página do fundo que não tinham teste:
+ * Análise › Composição (`computeFundAnalysis`, `computeDerivatives`),
+ * Análise › Vencimentos (`computeMaturities`, `computeRateSummary`), o tipo da
+ * classe (`inferClassKind`) e as demonstrações contábeis (`computeStatements`,
+ * `balanceDiff`, `consolidateLines`). Trava o comportamento de hoje para o pacote
+ * de migração "Página do fundo"; os casos "defeito" são o que NÃO copiar.
+ */
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import {
+  computeDerivatives, computeFundAnalysis, computeMaturities, computeRateSummary, fundProfile, inferClassKind, taxaPlausivel,
+} from "@/lib/carteiras-helpers";
+import { balanceDiff, computeStatements, consolidateLines } from "@/lib/demonstracoes-helpers";
+import type { PortfolioPositionRow } from "@/lib/carteiras-types";
+import type { StatementEntryLine } from "@/lib/demonstracoes-types";
+
+const perto = (a: number, b: number, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol, `esperado ~${b}, veio ${a}`);
+
+const pos = (o: Partial<PortfolioPositionRow>): PortfolioPositionRow => ({
+  asset_class: "titprivado", segment: "credito_privado", code: null, isin: null, description: "X", issuer: null, indexador: null,
+  due_date: null, quantity: null, unit_price: null, market_value: 0, operation: null, notional: 0, provision_pct: null, risk_level: null,
+  coupon: null, pct_index: null, raw: {}, asset_key: "x", common_name: null, acquisition_cost: null,
+  ...o,
+} as unknown as PortfolioPositionRow);
+
+describe("tipo da classe e perfil", () => {
+  test("o tipo da classe sai do nome da carteira (FII HIGH)", () => {
+    assert.equal(inferClassKind("FII HIGH SUB", "BR0E33CTF018"), "subordinada");
+    assert.equal(inferClassKind("FII HIGH MZ", "BR0E33CTF067"), "mezanino");
+    assert.equal(inferClassKind("FII HIGH SENIOR V", null), "senior");
+    assert.equal(inferClassKind("FIDC HIGH BRAVE", "BR0SKGCTF003"), null);
+  });
+
+  test("perfil pelo tipo ANBIMA: 431 e FIAGRO não têm perfil próprio", () => {
+    assert.equal(fundProfile("348"), "FIDC");
+    assert.equal(fundProfile("374"), "FII");
+    assert.equal(fundProfile("1353"), "FII");
+    assert.equal(fundProfile("331"), "MULTIMERCADO");
+    assert.equal(fundProfile("431"), "OUTRO");
+    assert.equal(fundProfile(null), "OUTRO");
+  });
+});
+
+describe("Análise › Composição", () => {
+  test("PDD estimada = valor × % de provisão do XML; média sobre o crédito", () => {
+    const a = computeFundAnalysis("348", [
+      pos({ market_value: 1_000_000, provision_pct: 10, issuer: "A" }),
+      pos({ market_value: 3_000_000, issuer: "B" }),
+      pos({ asset_class: "caixa", segment: "caixa", market_value: 1_000_000 }),
+    ], 5_000_000, "2026-09-25");
+    assert.equal(a.profile, "FIDC");
+    perto(a.credit_exposure, 4_000_000);
+    perto(a.credit_pct_pl, 80);
+    perto(a.pdd_estimated, 100_000);
+    perto(a.pdd_avg_pct, 2.5);
+    perto(a.provisioned_pct_credit, 25);
+    perto(a.largest_issuer_pct, 60);
+    assert.equal(a.issuer_count, 2);
+  });
+
+  test("ativo sem emissor não entra na concentração (nem no número de emissores)", () => {
+    const a = computeFundAnalysis("348", [pos({ market_value: 9_187_571.56 })], 10_609_941.71, "2026-09-25");
+    assert.equal(a.issuer_count, 0);
+    assert.equal(a.largest_issuer_pct, 0);
+  });
+
+  test("derivativos: exposição bruta sem caixa nem aluguel; vendido pelo nocional", () => {
+    const d = computeDerivatives([
+      pos({ asset_class: "acoes", segment: "renda_variavel", market_value: 1_000, notional: 1_000, operation: "C" }),
+      pos({ asset_class: "acoes", segment: "renda_variavel", market_value: -300, notional: 300, operation: "V" }),
+      pos({ asset_class: "acoes", segment: "renda_variavel", market_value: 500, notional: 500, operation: "T" }),
+      pos({ asset_class: "caixa", segment: "caixa", market_value: 200, notional: 200 }),
+    ], 1_000);
+    perto(d.gross_exposure, 1_300);
+    perto(d.net_exposure, 700);
+    perto(d.short_value, 300);
+    perto(d.lending_notional, 500);
+    perto(d.lending_pct, 50);
+    assert.equal(d.has_any, true);
+  });
+});
+
+describe("Análise › Vencimentos", () => {
+  test("faixas por dias corridos até o vencimento; prazo médio só dos não vencidos", () => {
+    const m = computeMaturities([
+      pos({ due_date: "2026-12-31", market_value: 100 }),
+      pos({ due_date: "2030-01-01", market_value: 300 }),
+      pos({ due_date: "2026-01-01", market_value: 50 }),
+      pos({ due_date: null, market_value: 1_000 }),
+    ], [], "2026-09-25");
+    assert.equal(m.overdue_value, 50);
+    assert.equal(m.no_maturity_value, 1_000);
+    assert.equal(m.buckets.find((b) => b.key === "0_6m")!.value, 100);
+    assert.equal(m.buckets.find((b) => b.key === "2_5a")!.value, 300);
+    const esperado = Math.round((100 * 97 + 300 * 1194) / 400);
+    assert.equal(m.weighted_avg_term_days, esperado);
+  });
+
+  test("carteira sem vencimento (memória de cálculo) deixa a aba vazia", () => {
+    const m = computeMaturities([pos({ market_value: 9_531_652.21 })], [], "2026-09-25");
+    assert.equal(m.weighted_avg_term_days, null);
+    assert.equal(m.no_maturity_value, 9_531_652.21);
+  });
+
+  test("taxa média ponderada por família, com o rótulo da tela", () => {
+    const r = computeRateSummary([
+      pos({ indexador: "IAP", coupon: 7, market_value: 100 }),
+      pos({ indexador: "IAP", coupon: 9, market_value: 300 }),
+      pos({ indexador: "DI1", pct_index: 110, coupon: 0, market_value: 100 }),
+    ]);
+    assert.equal(r.headline, "IPCA + 8,50%");
+    assert.ok(r.families.some((f) => f.label === "110,00% CDI"));
+  });
+
+  test("defeito: a taxa média não filtra a taxa implausível do XML (HGI ATIV: 146,44%)", () => {
+    const r = computeRateSummary([
+      pos({ description: "CRI 23E2052806", coupon: 107.4, market_value: 1_050_053.73 }),
+      pos({ description: "CRI 22J1206765", coupon: 167.75, market_value: 1_924_207.88 }),
+    ]);
+    assert.equal(taxaPlausivel(107.4), false);
+    assert.equal(r.headline, "146,44%");
+  });
+});
+
+describe("demonstrações contábeis", () => {
+  const linha = (o: Partial<StatementEntryLine>): StatementEntryLine => ({
+    id: Math.random().toString(36), statement: "dre", section: "Receitas", code: null, label: "x", kind: "line", sign: 1,
+    auto_source: null, position: 0, auto_value: null, value: 0, edited: false, note: null, ...o,
+  });
+
+  test("linha soma com o sinal; subtotal é a seção; total é a soma dos subtotais", () => {
+    const [dre] = computeStatements([
+      linha({ section: "Receitas", value: 100, position: 1 }),
+      linha({ section: "Receitas", kind: "subtotal", label: "Total receitas", position: 2 }),
+      linha({ section: "Despesas", value: 30, sign: -1, position: 3 }),
+      linha({ section: "Despesas", kind: "subtotal", label: "Total despesas", position: 4 }),
+      linha({ section: "Resultado", kind: "total", label: "Resultado", position: 5 }),
+    ]);
+    assert.equal(dre.total, 70);
+    assert.equal(dre.lines.find((l) => l.label === "Total despesas")!.value, -30);
+  });
+
+  test("o balanço fecha quando ativo = passivo + PL", () => {
+    const [bp] = computeStatements([
+      linha({ statement: "bp", section: "Ativo", value: 100, position: 1 }),
+      linha({ statement: "bp", section: "Ativo", kind: "subtotal", position: 2 }),
+      linha({ statement: "bp", section: "Passivo", value: 10, position: 3 }),
+      linha({ statement: "bp", section: "Passivo", kind: "subtotal", position: 4 }),
+      linha({ statement: "bp", section: "Patrimônio líquido", value: 90, position: 5 }),
+    ]);
+    assert.equal(balanceDiff(bp), 0);
+  });
+
+  test("consolidação: DRE soma os meses; o balanço fica com o último mês", () => {
+    const m1 = [linha({ value: 10 }), linha({ statement: "bp", section: "Ativo", value: 100 })];
+    const m2 = [linha({ value: 15 }), linha({ statement: "bp", section: "Ativo", value: 130 })];
+    assert.equal(consolidateLines([m1, m2], "dre")[0].value, 25);
+    assert.equal(consolidateLines([m1, m2], "bp")[0].value, 130);
+  });
+});

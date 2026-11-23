@@ -12,7 +12,7 @@ export default function NotFound() {
             href="/inicio"
             className="text-body-md text-primary underline-offset-2 hover:underline"
           >
-            Voltar ao Dashboard Geral
+            Voltar ao Dashboard
           </Link>
         }
       >

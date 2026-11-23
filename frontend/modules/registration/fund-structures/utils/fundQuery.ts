@@ -7,6 +7,8 @@ export const FUND_RECORD_TABS = [
   { id: 'resumo', label: 'Resumo' },
   { id: 'classes', label: 'Classes' },
   { id: 'taxas', label: 'Taxas e prazos' },
+  { id: 'ficha', label: 'Ficha completa' },
+  { id: 'contas', label: 'Contas' },
   { id: 'fontes', label: 'Fontes' },
   { id: 'historico', label: 'Histórico' },
 ] as const;

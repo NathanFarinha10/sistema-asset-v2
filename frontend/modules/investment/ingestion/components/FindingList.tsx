@@ -4,6 +4,14 @@ import { formatCurrency } from '@/shared/utils/format';
 import type { Check, Finding } from '../schemas/ingestion.schemas';
 import { FINDING_LABELS, label } from '../types/ingestion.types';
 
+const CHECK_LABELS: Record<string, string> = {
+  pl_cota: 'Patrimônio pela cota × quantidade de cotas',
+  pl_ativos: 'Patrimônio pelos ativos, obrigações e cotas em trânsito',
+  ativos_linhas: 'Total de ativos pela soma das posições',
+  receber_provisoes: 'Valores a receber pelas provisões de crédito',
+  pagar_provisoes: 'Valores a pagar pelas provisões de débito',
+};
+
 /**
  * Os achados de um arquivo ou de uma carteira. Todo achado vira pendência do backoffice; o
  * que "bloqueia" impede publicar a carteira. Terracota, não vermelho: é dado a resolver, não
@@ -46,16 +54,20 @@ export function CheckTable({ checks }: { checks: Check[] }) {
       getRowKey={(row) => row.id}
       density="dense"
       columns={[
-        { key: 'rotulo', header: 'Conferência', render: (row) => row.rotulo },
+        {
+          key: 'rotulo',
+          header: 'Verificação',
+          render: (row) => CHECK_LABELS[row.id] ?? row.rotulo,
+        },
         {
           key: 'esperado',
-          header: 'Esperado',
+          header: 'No arquivo',
           numeric: true,
           render: (row) => formatCurrency(row.esperado),
         },
         {
           key: 'obtido',
-          header: 'Obtido',
+          header: 'Recalculado',
           numeric: true,
           render: (row) => formatCurrency(row.obtido),
         },

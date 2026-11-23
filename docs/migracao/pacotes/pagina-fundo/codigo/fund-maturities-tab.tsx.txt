@@ -1,0 +1,186 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
+import { CalendarClock, TrendingUp, TrendingDown, Percent } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatBRL } from "@/lib/currency";
+import { fetchFundMaturities, indexadorLabel } from "@/lib/carteiras";
+
+const dateFmt = (s: string | null) => (s ? new Date(`${s}T00:00:00`).toLocaleDateString("pt-BR") : "—");
+const compact = (v: number) => new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 }).format(v);
+
+export function FundMaturitiesTab({ cnpj, classKey }: { cnpj: string; classKey?: string }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ["portfolio", "fund", cnpj, "maturities", classKey],
+    queryFn: () => fetchFundMaturities(cnpj, undefined, classKey),
+  });
+
+  if (isLoading || !data) {
+    return <div className="p-10 text-center text-sm text-muted-foreground">Carregando vencimentos…</div>;
+  }
+
+  const termYears = data.weighted_avg_term_days != null ? (data.weighted_avg_term_days / 365).toFixed(1) : null;
+  const hasMaturities = data.buckets.some((b) => b.value > 0);
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
+        <Stat label="Prazo médio (ativos)" value={termYears ? `${termYears} anos` : "—"} sub={data.weighted_avg_term_days != null ? `${data.weighted_avg_term_days} dias` : undefined} />
+        <Stat
+          label="Taxa média (crédito/RF)"
+          value={data.rate_summary.headline ?? "—"}
+          sub={data.rate_summary.families[0] ? `${data.rate_summary.families[0].pct_of_credit.toFixed(0)}% da RF` : undefined}
+        />
+        <Stat label="Vencido" value={formatBRL(data.overdue_value)} tone={data.overdue_value > 0 ? "neg" : undefined} />
+        <Stat label="A receber (provisões)" value={formatBRL(data.cashflow_receivable)} tone="pos" icon={<TrendingUp className="size-3.5" />} />
+        <Stat label="A pagar (provisões)" value={formatBRL(data.cashflow_payable)} tone="neg" icon={<TrendingDown className="size-3.5" />} />
+      </div>
+
+      {data.rate_summary.families.length > 0 && (
+        <Card title="Taxa média da carteira (por indexador)" icon={<Percent className="size-4 text-muted-foreground" />}>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Indexador</TableHead>
+                <TableHead>Taxa média ponderada</TableHead>
+                <TableHead className="text-right">% da RF</TableHead>
+                <TableHead className="text-right">Valor</TableHead>
+                <TableHead className="text-center">Papéis</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {data.rate_summary.families.map((r) => (
+                <TableRow key={r.family}>
+                  <TableCell className="text-sm text-muted-foreground">{r.indexador_label}</TableCell>
+                  <TableCell className="text-sm font-medium text-primary">{r.label}</TableCell>
+                  <TableCell className="text-right text-sm font-mono">{r.pct_of_credit.toFixed(1)}%</TableCell>
+                  <TableCell className="text-right text-sm font-mono">{formatBRL(r.market_value)}</TableCell>
+                  <TableCell className="text-center text-sm">{r.count}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <p className="text-xs text-muted-foreground mt-3">
+            Ponderação por valor de mercado sobre a renda fixa (crédito privado + títulos públicos). Cupom/spread lido do XML ANBIMA.
+          </p>
+        </Card>
+      )}
+
+      <Card title="Cronograma de vencimentos (por faixa)">
+        {hasMaturities ? (
+          <ResponsiveContainer width="100%" height={260}>
+            <BarChart data={data.buckets} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#E3E4E7" vertical={false} />
+              <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+              <YAxis tickFormatter={compact} tick={{ fontSize: 11 }} width={54} />
+              <Tooltip formatter={(v: number) => [formatBRL(v), "Valor"]} />
+              <Bar dataKey="value" fill="#1B365D" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        ) : (
+          <p className="text-sm text-muted-foreground p-6 text-center">
+            Esta carteira não possui ativos com data de vencimento (ex.: fundo de cotas, ações ou imóveis).
+          </p>
+        )}
+        {data.no_maturity_value > 0 && (
+          <p className="text-xs text-muted-foreground mt-3">
+            Sem vencimento (cotas, ações, imóveis, caixa): {formatBRL(data.no_maturity_value)}.
+          </p>
+        )}
+      </Card>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card title="Próximos vencimentos">
+          {data.upcoming.length === 0 ? (
+            <p className="text-sm text-muted-foreground p-4">Nenhum vencimento futuro identificado.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Ativo</TableHead>
+                  <TableHead>Vencimento</TableHead>
+                  <TableHead className="text-right">Prazo</TableHead>
+                  <TableHead className="text-right">Valor</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.upcoming.map((m, i) => (
+                  <TableRow key={i}>
+                    <TableCell className="text-sm">
+                      <div className="font-medium text-foreground">{m.description}</div>
+                      <div className="text-xs text-muted-foreground">{m.indexador ? indexadorLabel(m.indexador) : "—"}</div>
+                    </TableCell>
+                    <TableCell className="text-sm">{dateFmt(m.due_date)}</TableCell>
+                    <TableCell className="text-right text-sm text-muted-foreground">
+                      {m.days_to_maturity < 365 ? `${m.days_to_maturity}d` : `${(m.days_to_maturity / 365).toFixed(1)}a`}
+                    </TableCell>
+                    <TableCell className="text-right text-sm font-mono">{formatBRL(m.market_value)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
+
+        <Card title="Fluxo de caixa — provisões datadas" icon={<CalendarClock className="size-4 text-muted-foreground" />}>
+          {data.cashflow.length === 0 ? (
+            <p className="text-sm text-muted-foreground p-4">Nenhuma provisão com data definida.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Data</TableHead>
+                  <TableHead>Provisão</TableHead>
+                  <TableHead className="text-center">Tipo</TableHead>
+                  <TableHead className="text-right">Valor</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.cashflow.map((e, i) => (
+                  <TableRow key={i}>
+                    <TableCell className="text-sm">{dateFmt(e.date)}</TableCell>
+                    <TableCell className="text-sm">{e.label}</TableCell>
+                    <TableCell className="text-center">
+                      <Badge variant={e.credit_debit === "C" ? "secondary" : "outline"}>
+                        {e.credit_debit === "C" ? "Recebe" : e.credit_debit === "D" ? "Paga" : "—"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className={`text-right text-sm font-mono ${e.credit_debit === "C" ? "text-success" : "text-destructive"}`}>
+                      {formatBRL(e.value)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, value, sub, tone, icon }: { label: string; value: string; sub?: string; tone?: "pos" | "neg"; icon?: React.ReactNode }) {
+  return (
+    <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-4">
+      <div className="mono-label flex items-center gap-1">{icon}{label}</div>
+      <div className={`text-xl font-semibold mt-1 tabular-nums ${tone === "pos" ? "text-success" : tone === "neg" ? "text-destructive" : "text-primary"}`}>
+        {value}
+      </div>
+      {sub ? <div className="text-xs text-muted-foreground mt-0.5">{sub}</div> : null}
+    </div>
+  );
+}
+
+function Card({ title, children, icon }: { title: string; children: React.ReactNode; icon?: React.ReactNode }) {
+  return (
+    <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5">
+      <div className="flex items-center gap-2 mb-4">
+        {icon}
+        <h3 className="text-sm font-semibold text-primary">{title}</h3>
+      </div>
+      {children}
+    </div>
+  );
+}

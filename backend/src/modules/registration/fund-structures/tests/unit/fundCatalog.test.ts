@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { FundSnapshot } from '../../repositories/fundReadRepository';
 import { listFundsQuerySchema } from '../../schemas/fundSchemas';
 import { fundCatalog, fundIssues, isClassClosed } from '../../utils/fundCatalog';
+import { emptyClassSheet, emptyFundSheet } from '../../utils/fundSheet';
 
 const ASSET = '45036300000169';
 
@@ -34,6 +35,7 @@ const fund = (overrides: Partial<FundSnapshot>): FundSnapshot => ({
   redemptionQuotaDays: null,
   redemptionSettlementDays: null,
   termsDayCount: null,
+  sheet: emptyFundSheet(),
   fieldSources: {},
   validFrom: new Date('2022-11-04'),
   knownFrom: new Date('2026-11-04'),
@@ -50,6 +52,7 @@ const fund = (overrides: Partial<FundSnapshot>): FundSnapshot => ({
       managementFee: null,
       administrationFee: null,
       custodyFee: null,
+      sheet: emptyClassSheet(),
       identifiers: [{ kind: 'isin', value: 'BR0E33CTF000', source: 'sistema_anterior' }],
     },
   ],

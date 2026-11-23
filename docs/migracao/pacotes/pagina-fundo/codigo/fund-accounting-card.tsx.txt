@@ -1,0 +1,116 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { Scale, TrendingUp, TrendingDown } from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatBRL } from "@/lib/currency";
+import { fetchFundAccountingResult, type AccountingPosition } from "@/lib/carteiras";
+
+/** Resultado contábil consolidado: marcação atual × custo de aquisição cadastrado. */
+export function FundAccountingCard({ cnpj, classKey }: { cnpj: string; classKey?: string }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ["portfolio", "fund", cnpj, "accounting", classKey],
+    queryFn: () => fetchFundAccountingResult(cnpj, classKey),
+  });
+
+  if (isLoading || !data) {
+    return <div className="p-8 text-center text-sm text-muted-foreground">Calculando resultado contábil…</div>;
+  }
+
+  if (data.covered_count === 0) {
+    return (
+      <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5">
+        <Header />
+        <p className="text-sm text-muted-foreground mt-3">
+          Nenhum ativo com custo de aquisição cadastrado. Preencha o custo em cada posição na aba <strong>Carteira</strong> (lápis na linha do ativo) para ver o resultado.
+        </p>
+      </div>
+    );
+  }
+
+  const isLoss = data.total_result < 0;
+
+  return (
+    <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5 space-y-4">
+      <Header />
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <Stat label="Custo de aquisição" value={formatBRL(data.total_cost)} />
+        <Stat label="Marcação atual" value={formatBRL(data.total_market)} />
+        <Stat
+          label={isLoss ? "Prejuízo contábil" : "Ganho contábil"}
+          value={formatBRL(data.total_result)}
+          tone={isLoss ? "neg" : "pos"}
+        />
+        <Stat label="Resultado / PL" value={`${data.result_pct_pl >= 0 ? "+" : ""}${data.result_pct_pl.toFixed(2)}%`} tone={isLoss ? "neg" : "pos"} />
+      </div>
+
+      <p className="text-[11px] text-muted-foreground">
+        Considera os {data.covered_count} de {data.total_positions} ativos com custo cadastrado (marcação de {formatBRL(data.coverage_value)}).
+        Resultado não realizado — diferença entre a marcação de {data.position_date.split("-").reverse().join("/")} e o custo de aquisição.
+      </p>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <ResultTable title="Prejuízos" icon={<TrendingDown className="size-4 text-destructive" />} rows={data.losses} empty="Sem prejuízos." />
+        <ResultTable title="Ganhos" icon={<TrendingUp className="size-4 text-success" />} rows={data.gains} empty="Sem ganhos." />
+      </div>
+    </div>
+  );
+}
+
+function ResultTable({ title, icon, rows, empty }: { title: string; icon: React.ReactNode; rows: AccountingPosition[]; empty: string }) {
+  return (
+    <div className="rounded-lg border border-border overflow-hidden">
+      <div className="flex items-center gap-1.5 px-3 py-2 border-b border-border bg-muted/30">
+        {icon}<span className="text-xs font-semibold text-primary">{title} ({rows.length})</span>
+      </div>
+      {rows.length === 0 ? (
+        <p className="p-4 text-sm text-muted-foreground">{empty}</p>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="h-8">Ativo</TableHead>
+              <TableHead className="h-8 text-right">Custo</TableHead>
+              <TableHead className="h-8 text-right">Marcação</TableHead>
+              <TableHead className="h-8 text-right">Resultado</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((r) => (
+              <TableRow key={r.asset_key}>
+                <TableCell className="text-xs py-1.5">
+                  <div className="font-medium text-foreground truncate max-w-[220px]">{r.description}</div>
+                  {r.isin && <div className="text-[10px] text-muted-foreground font-mono">{r.isin}</div>}
+                </TableCell>
+                <TableCell className="text-xs py-1.5 text-right font-mono text-muted-foreground">{formatBRL(r.acquisition_cost)}</TableCell>
+                <TableCell className="text-xs py-1.5 text-right font-mono">{formatBRL(r.market_value)}</TableCell>
+                <TableCell className={`text-xs py-1.5 text-right font-mono font-semibold ${r.result >= 0 ? "text-success" : "text-destructive"}`}>
+                  {formatBRL(r.result)}<span className="text-[10px] font-normal ml-1">({r.result_pct >= 0 ? "+" : ""}{r.result_pct.toFixed(1)}%)</span>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </div>
+  );
+}
+
+function Header() {
+  return (
+    <div className="flex items-center gap-2">
+      <Scale className="size-4 text-cta" />
+      <h3 className="text-sm font-semibold text-primary">Resultado contábil (marcação × custo)</h3>
+    </div>
+  );
+}
+
+function Stat({ label, value, tone }: { label: string; value: string; tone?: "pos" | "neg" }) {
+  return (
+    <div className="rounded-lg border border-border p-3">
+      <div className="mono-label">{label}</div>
+      <div className={`text-base font-semibold mt-0.5 tabular-nums ${tone === "neg" ? "text-destructive" : tone === "pos" ? "text-success" : "text-primary"}`}>{value}</div>
+    </div>
+  );
+}

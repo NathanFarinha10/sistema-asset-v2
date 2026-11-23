@@ -297,7 +297,7 @@ O sistema tem dois papéis de cor:
 - Display em Manrope 300 com tracking negativo; corpo em Manrope 400. A Stripe usa 300 no corpo, mas numa grade densa o 300 cansa a leitura.
 - `tnum` em toda célula de número, moeda, data, percentual e documento.
 - Superfície em branco sobre `{colors.canvas-soft}`, com borda `{colors.hairline}` e sombra quase imperceptível.
-- Faixa atmosférica (gradiente azul, Asset, Wealth e sunset) **só** no login e no topo do Dashboard Geral, nunca atrás de dado.
+- Faixa atmosférica (gradiente azul, Asset, Wealth e sunset) **só** no login e no topo do Dashboard, nunca atrás de dado.
 - A barra lateral é a "casca escura" da Stripe: `{colors.brand-dark-900}` com o item ativo em `{colors.primary-hover}` e o filete dourado.
 
 ## Cores
@@ -345,13 +345,13 @@ A Stripe não tem paleta semântica no marketing; uma plataforma de investimento
 
 Todo número que pode ter mais de uma origem mostra o seu estado com o mesmo selo:
 
-| Estado | Selo | Significado |
-| --- | --- | --- |
-| Oficial | `status-official` (verde) | Reconciliado com o administrador |
-| Gerencial | `pill-tag-soft` (azul) | Só no livro da gestora, ainda sem confirmação |
-| Estimado | `pill-tag-gold` (dourado) | Calculado por modelo ou com premissa |
-| Manual | contorno `{colors.hairline-input}` | Lançado ou corrigido à mão, com autor |
-| Quebra | `status-break` (terracota) | Diverge da fonte e tem pendência aberta |
+| Estado    | Selo                               | Significado                                   |
+| --------- | ---------------------------------- | --------------------------------------------- |
+| Oficial   | `status-official` (verde)          | Reconciliado com o administrador              |
+| Gerencial | `pill-tag-soft` (azul)             | Só no livro da gestora, ainda sem confirmação |
+| Estimado  | `pill-tag-gold` (dourado)          | Calculado por modelo ou com premissa          |
+| Manual    | contorno `{colors.hairline-input}` | Lançado ou corrigido à mão, com autor         |
+| Quebra    | `status-break` (terracota)         | Diverge da fonte e tem pendência aberta       |
 
 ### Gráficos
 
@@ -373,21 +373,21 @@ O `ss01` da Stripe não se aplica: o Manrope não tem conjunto estilístico equi
 
 ### Hierarquia
 
-| Token | Tamanho | Peso | Altura | Tracking | Uso |
-| --- | --- | --- | --- | --- | --- |
-| `{typography.display-xl}` | 40px | 300 | 1.1 | -0.8px | Título do login e do Dashboard Geral |
-| `{typography.display-lg}` | 32px | 300 | 1.1 | -0.64px | Nome da entidade na página (fundo, ativo) |
-| `{typography.display-md}` | 26px | 300 | 1.15 | -0.26px | Título de tela |
-| `{typography.figure-xl}` | 28px | 300 | 1.1 | -0.56px | Número-chave em cartão (PL, AUM), com `tnum` |
-| `{typography.heading-lg}` | 20px | 400 | 1.3 | -0.2px | Título de cartão grande |
-| `{typography.heading-md}` | 16px | 500 | 1.4 | 0 | Título de cartão e de faixa de seção |
-| `{typography.body-lg}` | 15px | 400 | 1.5 | 0 | Texto explicativo |
-| `{typography.body-md}` | 14px | 400 | 1.45 | 0 | Corpo padrão da interface |
-| `{typography.body-tabular}` | 13px | 400 | 1.4 | -0.2px | Célula de tabela, com `tnum` |
-| `{typography.button-md}` | 14px | 500 | 1.0 | 0 | Rótulo de botão |
-| `{typography.caption}` | 12px | 400 | 1.4 | -0.1px | Legenda, ajuda, etiqueta, com `tnum` |
-| `{typography.micro-cap}` | 10.5px | 600 | 1.15 | 1.2px | Rótulo em caixa-alta (cabeçalho de tabela, rótulo de número) |
-| `{typography.document-title}` | 28px | 400 | 1.2 | -0.28px | Título de documento e PDF (Lora) |
+| Token                         | Tamanho | Peso | Altura | Tracking | Uso                                                          |
+| ----------------------------- | ------- | ---- | ------ | -------- | ------------------------------------------------------------ |
+| `{typography.display-xl}`     | 40px    | 300  | 1.1    | -0.8px   | Título do login e do Dashboard                               |
+| `{typography.display-lg}`     | 32px    | 300  | 1.1    | -0.64px  | Nome da entidade na página (fundo, ativo)                    |
+| `{typography.display-md}`     | 26px    | 300  | 1.15   | -0.26px  | Título de tela                                               |
+| `{typography.figure-xl}`      | 28px    | 300  | 1.1    | -0.56px  | Número-chave em cartão (PL, AUM), com `tnum`                 |
+| `{typography.heading-lg}`     | 20px    | 400  | 1.3    | -0.2px   | Título de cartão grande                                      |
+| `{typography.heading-md}`     | 16px    | 500  | 1.4    | 0        | Título de cartão e de faixa de seção                         |
+| `{typography.body-lg}`        | 15px    | 400  | 1.5    | 0        | Texto explicativo                                            |
+| `{typography.body-md}`        | 14px    | 400  | 1.45   | 0        | Corpo padrão da interface                                    |
+| `{typography.body-tabular}`   | 13px    | 400  | 1.4    | -0.2px   | Célula de tabela, com `tnum`                                 |
+| `{typography.button-md}`      | 14px    | 500  | 1.0    | 0        | Rótulo de botão                                              |
+| `{typography.caption}`        | 12px    | 400  | 1.4    | -0.1px   | Legenda, ajuda, etiqueta, com `tnum`                         |
+| `{typography.micro-cap}`      | 10.5px  | 600  | 1.15   | 1.2px    | Rótulo em caixa-alta (cabeçalho de tabela, rótulo de número) |
+| `{typography.document-title}` | 28px    | 400  | 1.2    | -0.28px  | Título de documento e PDF (Lora)                             |
 
 ### Princípios
 
@@ -414,17 +414,17 @@ O `ss01` da Stripe não se aplica: o Manrope não tem conjunto estilístico equi
 
 ### Filosofia de espaço
 
-A Stripe distribui muito espaço no marketing e aperta a 32px onde se compara e decide. Aqui quase tudo é comparar e decidir, então a densidade é a da segunda metade da Stripe. O ar fica em dois lugares: o login e o topo do Dashboard Geral, sobre a faixa atmosférica.
+A Stripe distribui muito espaço no marketing e aperta a 32px onde se compara e decide. Aqui quase tudo é comparar e decidir, então a densidade é a da segunda metade da Stripe. O ar fica em dois lugares: o login e o topo do Dashboard, sobre a faixa atmosférica.
 
 ## Elevação e profundidade
 
-| Nível | Tratamento | Uso |
-| --- | --- | --- |
-| 0 | Plano, só borda `{colors.hairline}` | Cartão, tabela |
-| 1 | `box-shadow: rgba(14,29,51,0.06) 0 1px 3px` | Cartão sobre `canvas-soft` |
-| 2 | `box-shadow: rgba(14,29,51,0.08) 0 8px 24px, rgba(14,29,51,0.04) 0 2px 6px` | Popover, menu, painel flutuante |
-| 3 | `box-shadow: rgba(14,29,51,0.18) 0 24px 48px` | Modal e busca global |
-| 4 | Faixa atmosférica | Login e topo do Dashboard Geral |
+| Nível | Tratamento                                                                  | Uso                             |
+| ----- | --------------------------------------------------------------------------- | ------------------------------- |
+| 0     | Plano, só borda `{colors.hairline}`                                         | Cartão, tabela                  |
+| 1     | `box-shadow: rgba(14,29,51,0.06) 0 1px 3px`                                 | Cartão sobre `canvas-soft`      |
+| 2     | `box-shadow: rgba(14,29,51,0.08) 0 8px 24px, rgba(14,29,51,0.04) 0 2px 6px` | Popover, menu, painel flutuante |
+| 3     | `box-shadow: rgba(14,29,51,0.18) 0 24px 48px`                               | Modal e busca global            |
+| 4     | Faixa atmosférica                                                           | Login e topo do Dashboard       |
 
 ### Faixa atmosférica
 
@@ -434,13 +434,13 @@ Não entra atrás de tabela, de gráfico nem de formulário. O dado nunca disput
 
 ## Formas
 
-| Token | Valor | Uso |
-| --- | --- | --- |
-| `{rounded.xs}` | 4px | Selo de tabela, marcador |
-| `{rounded.sm}` | 6px | Campo de formulário |
-| `{rounded.md}` | 8px | Item de menu, alerta, cartão compacto |
-| `{rounded.lg}` | 12px | Cartão, tabela, painel |
-| `{rounded.xl}` | 16px | Modal, busca global |
+| Token            | Valor  | Uso                                   |
+| ---------------- | ------ | ------------------------------------- |
+| `{rounded.xs}`   | 4px    | Selo de tabela, marcador              |
+| `{rounded.sm}`   | 6px    | Campo de formulário                   |
+| `{rounded.md}`   | 8px    | Item de menu, alerta, cartão compacto |
+| `{rounded.lg}`   | 12px   | Cartão, tabela, painel                |
+| `{rounded.xl}`   | 16px   | Modal, busca global                   |
 | `{rounded.pill}` | 9999px | Todo botão, etiqueta e selo de estado |
 
 ## Componentes
@@ -457,7 +457,7 @@ Não entra atrás de tabela, de gráfico nem de formulário. O dado nunca disput
 - **`card`**: branco, borda `{colors.hairline}`, raio 12px, sombra de nível 1 sobre `canvas-soft`.
 - **`card-figures`**: a faixa de números-chave da página de entidade. Rótulo em `micro-cap`, valor em `figure-xl` e uma linha de contexto em `caption`.
 - **`card-cream-band`**: faixa quente para contexto que muda a leitura ("datas-base entre 07/02 e 28/09", "mostrando só a mesa de crédito").
-- **`card-featured-dark`**: navy, para o único destaque de uma tela (o total da gestora no Dashboard Geral).
+- **`card-featured-dark`**: navy, para o único destaque de uma tela (o total da gestora no Dashboard).
 
 ### Tabela de dados
 
@@ -477,7 +477,7 @@ Não entra atrás de tabela, de gráfico nem de formulário. O dado nunca disput
 
 ### Navegação
 
-- **`sidebar`**: navy 900 com as seis seções macro (Dashboard Geral, Atividades, Cadastro, Oportunidades, Operação, Gestão), na ordem fixa.
+- **`sidebar`**: navy 900 com as seis seções macro (Dashboard, Atividades, Cadastro, Oportunidades, Operação, Gestão), na ordem fixa.
 - **`sidebar-item-active`**: fundo `{colors.primary-hover}` e filete dourado de 3px à esquerda.
 - **`section-band`**: faixa no topo de cada tela. Nome da seção em `heading-md`; o seletor de mesa e a data de referência ficam à direita. Seção sem grupos nomeados: as páginas numa linha, a ativa sublinhada em dourado. Seção com grupos nomeados (Operação): **dois níveis**, os grupos em cima (o ativo sublinhado em dourado) e, numa segunda linha sobre `canvas-soft`, só as páginas do grupo ativo, em pílulas (a ativa em `primary-subdued`). Página que é visão de outra não entra na faixa: a troca de visão fica em sub-abas no topo do conteúdo.
 - **Busca global** (Ctrl+K): modal de nível 3, raio 16px, resultados agrupados (telas, fundos, ativos, pessoas).
@@ -496,7 +496,7 @@ Não entra atrás de tabela, de gráfico nem de formulário. O dado nunca disput
 - `tnum` em todo número, data, percentual e documento.
 - Selo de estado do dado em todo número que pode ser oficial, gerencial, estimado ou manual.
 - Dourado como acento e indicador; `{colors.gold-ink}` quando o dourado for texto.
-- Faixa atmosférica só no login e no topo do Dashboard Geral.
+- Faixa atmosférica só no login e no topo do Dashboard.
 
 ### Não faça
 
@@ -510,12 +510,12 @@ Não entra atrás de tabela, de gráfico nem de formulário. O dado nunca disput
 
 ## Comportamento responsivo
 
-| Nome | Largura | Mudanças |
-| --- | --- | --- |
-| Amplo | ≥ 1440px | Painel lateral de contexto visível na página de entidade |
-| Desktop | 1024–1439px | Painel lateral recolhe para um botão; barra lateral fixa |
-| Tablet | 768–1023px | Barra lateral vira gaveta; faixa da seção rola na horizontal |
-| Celular | < 768px | Consulta, não operação: números-chave e listas; tabelas viram cartões por linha |
+| Nome    | Largura     | Mudanças                                                                        |
+| ------- | ----------- | ------------------------------------------------------------------------------- |
+| Amplo   | ≥ 1440px    | Painel lateral de contexto visível na página de entidade                        |
+| Desktop | 1024–1439px | Painel lateral recolhe para um botão; barra lateral fixa                        |
+| Tablet  | 768–1023px  | Barra lateral vira gaveta; faixa da seção rola na horizontal                    |
+| Celular | < 768px     | Consulta, não operação: números-chave e listas; tabelas viram cartões por linha |
 
 - Alvo de toque com no mínimo 40×40px no celular.
 - O display desce de 40 para 32 e 26px.

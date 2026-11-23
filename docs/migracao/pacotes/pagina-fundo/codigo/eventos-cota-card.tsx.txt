@@ -1,0 +1,221 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { ClipboardList, Plus, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatBRL } from "@/lib/currency";
+import { errorMessage } from "@/lib/errors";
+import { fetchCurrentUser, can } from "@/lib/usuarios";
+import {
+  TIPO_EVENTO_LABELS, fetchEventosCota, lerListaDeEventos, registrarEventosEmLote, removerEventoCota, removerEventosManuais,
+  salvarEventoCota, type TipoEventoCota,
+} from "@/lib/eventos-cota";
+
+const dataBr = (s: string) => new Date(`${s}T00:00:00`).toLocaleDateString("pt-BR");
+
+/**
+ * Amortizações e rendimentos do fundo: o valor que sai da cota sem ser perda.
+ *
+ * Os que vieram da memória de cálculo foram confirmados na importação; os do
+ * período em XML são lançados aqui, porque o arquivo ANBIMA não traz o evento.
+ * Cada um entra na rentabilidade no dia em que a cota cai.
+ */
+export function EventosCotaCard({ cnpj, classKey }: { cnpj: string; classKey: string }) {
+  const qc = useQueryClient();
+  const { data: me } = useQuery({ queryKey: ["me"], queryFn: fetchCurrentUser });
+  const { data: eventos = [] } = useQuery({ queryKey: ["portfolio", "eventos-cota", cnpj, classKey], queryFn: () => fetchEventosCota(cnpj, classKey) });
+  const podeEditar = can(me?.role, "import_portfolio");
+
+  const [data, setData] = useState("");
+  const [tipo, setTipo] = useState<TipoEventoCota>("amortizacao");
+  const [valor, setValor] = useState("");
+  const [nota, setNota] = useState("");
+
+  const atualizar = () => qc.invalidateQueries({ queryKey: ["portfolio"] });
+
+  const salvar = useMutation({
+    mutationFn: () => salvarEventoCota({ fund_cnpj: cnpj, class_key: classKey, date: data, kind: tipo, amount: Number(valor.replace(/\./g, "").replace(",", ".")), note: nota || null }),
+    onSuccess: () => {
+      toast.success("Evento registrado — a rentabilidade já o considera.");
+      setData(""); setValor(""); setNota("");
+      atualizar();
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  const remover = useMutation({
+    mutationFn: (id: string) => removerEventoCota(id),
+    onSuccess: () => { toast.success("Evento removido."); atualizar(); },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  // Lista colada: data e valor por cota — o rendimento mensal de FII entra assim.
+  const [colando, setColando] = useState(false);
+  const [texto, setTexto] = useState("");
+  const [tipoLista, setTipoLista] = useState<TipoEventoCota>("rendimento");
+  const lista = useMemo(() => lerListaDeEventos(texto), [texto]);
+  const registrarLista = useMutation({
+    mutationFn: () => registrarEventosEmLote({ fund_cnpj: cnpj, class_key: classKey, kind: tipoLista, note: "Lista colada", eventos: lista.eventos }),
+    onSuccess: (r) => {
+      if (r.pulados.length) toast.warning(`${r.gravados} registrado(s); ${r.pulados.length} ficaram de fora — ${r.pulados.slice(0, 3).map((p) => `${dataBr(p.date)}: ${p.motivo}`).join("; ")}${r.pulados.length > 3 ? "…" : ""}`);
+      else toast.success(`${r.gravados} evento(s) registrado(s) — a rentabilidade já os considera.`);
+      setTexto(""); setColando(false);
+      atualizar();
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const [confirmarLimpeza, setConfirmarLimpeza] = useState(false);
+  const limpar = useMutation({
+    mutationFn: () => removerEventosManuais(cnpj, classKey, "rendimento"),
+    onSuccess: (n) => { toast.success(`${n} rendimento(s) lançado(s) à mão removido(s).`); setConfirmarLimpeza(false); atualizar(); },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const rendimentosManuais = eventos.filter((e) => e.kind === "rendimento" && e.source === "manual").length;
+
+  const total = eventos.reduce((s, e) => s + e.amount, 0);
+  const valorOk = Number(valor.replace(/\./g, "").replace(",", ".")) > 0;
+
+  return (
+    <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5 space-y-4">
+      <div className="flex items-baseline justify-between gap-3 flex-wrap">
+        <div>
+          <h3 className="text-sm font-semibold text-primary">Amortizações e rendimentos</h3>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Valor devolvido ao cotista. Sem ele, a queda da cota no dia do pagamento aparece como prejuízo.
+          </p>
+        </div>
+        {eventos.length > 0 && <p className="text-xs text-muted-foreground tnum">{eventos.length} evento(s) · {formatBRL(total)}</p>}
+      </div>
+
+      {eventos.length > 0 ? (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Data</TableHead>
+              <TableHead>Tipo</TableHead>
+              <TableHead className="text-right">Valor pago</TableHead>
+              <TableHead>Origem</TableHead>
+              <TableHead>Observação</TableHead>
+              <TableHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {eventos.map((e) => (
+              <TableRow key={e.id}>
+                <TableCell className="tnum">{dataBr(e.date)}</TableCell>
+                <TableCell>{TIPO_EVENTO_LABELS[e.kind]}</TableCell>
+                <TableCell className="text-right tnum">{formatBRL(e.amount)}</TableCell>
+                <TableCell className="text-xs text-muted-foreground">{e.source === "memoria" ? "Memória de cálculo" : "Lançado à mão"}</TableCell>
+                <TableCell className="text-xs text-muted-foreground">{e.note ?? "—"}</TableCell>
+                <TableCell className="text-right">
+                  {podeEditar && (
+                    <Button size="sm" variant="ghost" onClick={() => remover.mutate(e.id)} disabled={remover.isPending} title="Remover evento">
+                      <Trash2 className="size-3.5" />
+                    </Button>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      ) : (
+        <p className="text-sm text-muted-foreground">Nenhuma amortização ou rendimento registrado.</p>
+      )}
+
+      {podeEditar && (
+        <div className="grid gap-3 sm:grid-cols-[150px_200px_170px_1fr_auto] items-end border-t border-border pt-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="ev-data">Dia em que a cota cai</Label>
+            <Input id="ev-data" type="date" value={data} onChange={(e) => setData(e.target.value)} className="tnum" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="ev-tipo">Tipo</Label>
+            <Select value={tipo} onValueChange={(v) => setTipo(v as TipoEventoCota)}>
+              <SelectTrigger id="ev-tipo"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {(Object.keys(TIPO_EVENTO_LABELS) as TipoEventoCota[]).map((k) => <SelectItem key={k} value={k}>{TIPO_EVENTO_LABELS[k]}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="ev-valor">Valor total pago (R$)</Label>
+            <Input id="ev-valor" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="2.400.000,00" className="tnum" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="ev-nota">Observação</Label>
+            <Input id="ev-nota" value={nota} onChange={(e) => setNota(e.target.value)} placeholder="opcional" />
+          </div>
+          <Button variant="outline" onClick={() => salvar.mutate()} disabled={!data || !valorOk || salvar.isPending}>
+            <Plus className="size-3.5" /> Registrar
+          </Button>
+        </div>
+      )}
+
+      {podeEditar && (
+        <div className="space-y-3">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button variant="ghost" size="sm" onClick={() => setColando((v) => !v)}>
+              <ClipboardList className="size-3.5" /> {colando ? "Fechar a lista" : "Colar lista (data e valor por cota)"}
+            </Button>
+            {rendimentosManuais > 0 && (
+              confirmarLimpeza ? (
+                <>
+                  <span className="text-xs text-muted-foreground">Remover os {rendimentosManuais} rendimentos lançados à mão?</span>
+                  <Button variant="outline" size="sm" onClick={() => limpar.mutate()} disabled={limpar.isPending}>Confirmar</Button>
+                  <Button variant="ghost" size="sm" onClick={() => setConfirmarLimpeza(false)}>Cancelar</Button>
+                </>
+              ) : (
+                <Button variant="ghost" size="sm" onClick={() => setConfirmarLimpeza(true)}>
+                  <Trash2 className="size-3.5" /> Remover rendimentos lançados à mão
+                </Button>
+              )
+            )}
+          </div>
+          {colando && (
+            <div className="space-y-2 rounded-lg border border-border p-3">
+              <p className="text-xs text-muted-foreground">
+                Uma linha por evento: o dia em que a cota cai e o valor <strong>por cota</strong> — por exemplo <span className="tnum">31/12/2020; 0,5076</span>.
+                O total pago sai da quantidade de cotas da carteira daquele dia. Dia que já tem evento do mesmo tipo fica de fora.
+              </p>
+              <div className="flex gap-3 items-end flex-wrap">
+                <div className="space-y-1.5">
+                  <Label htmlFor="ev-lista-tipo">Tipo</Label>
+                  <Select value={tipoLista} onValueChange={(v) => setTipoLista(v as TipoEventoCota)}>
+                    <SelectTrigger id="ev-lista-tipo" className="w-56"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {(Object.keys(TIPO_EVENTO_LABELS) as TipoEventoCota[]).map((k) => <SelectItem key={k} value={k}>{TIPO_EVENTO_LABELS[k]}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <Textarea
+                aria-label="Lista de eventos"
+                value={texto}
+                onChange={(e) => setTexto(e.target.value)}
+                rows={8}
+                className="tnum text-xs"
+                placeholder={"31/12/2020; 0,5076\n29/01/2021; 0,6255"}
+              />
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <p className="text-xs text-muted-foreground tnum">
+                  {lista.eventos.length} linha(s) válida(s)
+                  {lista.erros.length ? ` · ${lista.erros.length} com problema (${lista.erros.slice(0, 2).map((e) => `linha ${e.linha}: ${e.motivo}`).join("; ")})` : ""}
+                </p>
+                <Button variant="outline" size="sm" onClick={() => registrarLista.mutate()} disabled={!lista.eventos.length || registrarLista.isPending}>
+                  <Plus className="size-3.5" /> Registrar {lista.eventos.length}
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

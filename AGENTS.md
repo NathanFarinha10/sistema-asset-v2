@@ -36,6 +36,11 @@ O **livro de investimentos da própria gestora**:
 - **Uma definição por número** (ADR 0008).
 - **Todo número sabe de onde veio.**
 
+Na **Gestão Diária**, a posição anterior e os lançamentos do livro formam a carteira
+paralela. O XML é a base do consolidado, com ajustes justificados. A aprovação de outra
+pessoa publica a carteira da classe. As fontes e versões anteriores ficam guardadas
+(adendo do ADR 0007).
+
 ---
 
 ## 🏗️ Arquitetura
@@ -57,14 +62,14 @@ frontend: app/ (casca de rota) → modules/<domínio>/<módulo>/ (components, se
 
 ### Domínios (ADR 0006)
 
-| Seção da barra | Domínio do código | Responde |
-| --- | --- | --- |
-| Dashboard Geral | — (composição no frontend, lendo contratos públicos) | Como está a casa? |
-| Atividades | `task` | O que precisa acontecer, por quem e até quando? |
-| Cadastro | `registration` | O que é cada coisa e quem é cada pessoa? (dado mestre) |
-| Oportunidades | `opportunity` | O que ainda não é carteira? |
-| Operação | `investment` (5º domínio, registrado no ADR 0006) | O que temos, como está e o que fazemos com isso? |
-| Gestão | `management` | Quem usa o sistema e como ele está regulado? |
+| Seção da barra | Domínio do código                                    | Responde                                               |
+| -------------- | ---------------------------------------------------- | ------------------------------------------------------ |
+| Dashboard      | — (composição no frontend, lendo contratos públicos) | Como está a casa?                                      |
+| Atividades     | `task`                                               | O que precisa acontecer, por quem e até quando?        |
+| Cadastro       | `registration`                                       | O que é cada coisa e quem é cada pessoa? (dado mestre) |
+| Oportunidades  | `opportunity`                                        | O que ainda não é carteira?                            |
+| Operação       | `investment` (5º domínio, registrado no ADR 0006)    | O que temos, como está e o que fazemos com isso?       |
+| Gestão         | `management`                                         | Quem usa o sistema e como ele está regulado?           |
 
 Criar um domínio novo exige um ADR. Criar um item na barra lateral fora das seis seções é
 proibido: página nova entra na faixa da seção (`docs/plano/navegacao.json`). Fora das seções

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { Prisma, type IngestionRunStatus } from '@prisma/client';
 
 import { prisma } from '@shared/database/prisma';
+import { AppError } from '@shared/errors';
 
 import type { IngestionFinding } from '../types/finding.types';
 import type { PositionDraft } from '../utils/positionDraft';
@@ -41,7 +42,7 @@ export async function createRun(data: {
   fileId: string;
   layout: string;
   parserVersion: string;
-  trigger: 'envio' | 'reprocessamento';
+  trigger: 'envio' | 'reprocessamento' | 'gestao_diaria';
   requestedBy: string | null;
 }) {
   return prisma.ingestionRun.create({
@@ -151,6 +152,91 @@ const provisionRows = (draft: PositionDraft) =>
     date: provision.dt ? day(provision.dt) : null,
     value: provision.valor,
   }));
+
+export async function stageDailyPortfolio(input: {
+  fileId: string;
+  draft: PositionDraft;
+  layout: string;
+  parserVersion: string;
+  generator: string | null;
+  findings: IngestionFinding[];
+  userId: string;
+}) {
+  const { draft } = input;
+  if (!draft.fundId || !draft.classId) throw new Error('Carteira diária sem fundo ou classe.');
+  const { fundId, classId } = draft;
+  return prisma.$transaction(async (tx) => {
+    const run = await tx.ingestionRun.create({
+      data: {
+        fileId: input.fileId,
+        layout: input.layout,
+        parserVersion: input.parserVersion,
+        generator: input.generator,
+        findings: toJson(input.findings),
+        trigger: 'gestao_diaria',
+        requestedBy: input.userId,
+        status: 'DONE',
+        finishedAt: new Date(),
+      },
+    });
+    return tx.dailyPortfolioReview.create({
+      data: {
+        fundId,
+        classId,
+        positionDate: day(draft.positionDate),
+        runId: run.id,
+        input: toJson(draft),
+        receivedBy: input.userId,
+      },
+    });
+  });
+}
+
+export async function publishDailyPortfolio(
+  id: string,
+  draft: PositionDraft,
+  approvedBy: string,
+  now: Date,
+) {
+  return prisma.$transaction(
+    async (tx) => {
+      const review = await tx.dailyPortfolioReview.findUniqueOrThrow({ where: { id } });
+      if (review.publishedPositionId) return review.publishedPositionId;
+      if (review.voidedAt) {
+        throw new AppError('Esta carteira foi anulada. Envie um novo XML.', 409, {
+          code: 'REVISAO_ANULADA',
+        });
+      }
+      const latest = await tx.dailyPortfolioReview.findFirst({
+        where: { classId: review.classId, positionDate: review.positionDate, voidedAt: null },
+        orderBy: [{ receivedAt: 'desc' }, { id: 'desc' }],
+      });
+      if (latest?.id !== id) {
+        throw new AppError('Um XML mais recente chegou. Revise a nova carteira.', 409, {
+          code: 'XML_ATUALIZADO',
+        });
+      }
+      await tx.adminPosition.updateMany({
+        where: { ...seriesWhere(draft), knownTo: null },
+        data: { knownTo: now },
+      });
+      const position = await tx.adminPosition.create({
+        data: {
+          ...positionRow(draft, review.runId, approvedBy, { from: now, to: null }),
+          lines: { create: lineRows(draft) },
+          provisions: { create: provisionRows(draft) },
+        },
+        select: { id: true },
+      });
+      await tx.dailyPortfolioReview.update({
+        where: { id },
+        data: { publishedPositionId: position.id, publishedBy: approvedBy, publishedAt: now },
+      });
+      return position.id;
+    },
+    { isolationLevel: 'Serializable', timeout: 60_000 },
+  );
+}
 
 /** A série da carteira: mesma fonte, mesmo dia e mesma classe (ou o ISIN do header). */
 const seriesWhere = (draft: PositionDraft): Prisma.AdminPositionWhereInput => ({

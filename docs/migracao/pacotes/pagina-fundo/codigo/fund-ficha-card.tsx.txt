@@ -1,0 +1,159 @@
+"use client";
+
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { IdCard, ExternalLink, Landmark } from "lucide-react";
+import {
+  fetchFundInfo,
+  fetchFundBankAccounts,
+  fetchFundClassFicha,
+  fundTypeLabel,
+  BANK_ACCOUNT_KIND_LABELS,
+  ACCOUNT_TYPE_LABELS,
+  type FundBankAccount,
+  type FundIdentity,
+} from "@/lib/carteiras";
+
+const fee = (v: number | null) => (v != null ? `${v.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}% a.a.` : "—");
+const dplus = (v: number | null) => (v != null ? `D+${v}` : "—");
+const txt = (v: string | null) => v || "—";
+
+const isMulti = (k?: string) => k != null && k !== "";
+
+/** Ficha completa do fundo no Panorama: dados gerais, taxas, prestadores, condições e contas. */
+export function FundFichaCard({ cnpj, identity, classKey }: { cnpj: string; identity: FundIdentity; classKey?: string }) {
+  const { data: info } = useQuery({ queryKey: ["portfolio", "fund", cnpj, "info"], queryFn: () => fetchFundInfo(cnpj) });
+  const { data: accounts = [] } = useQuery({ queryKey: ["portfolio", "fund", cnpj, "accounts"], queryFn: () => fetchFundBankAccounts(cnpj) });
+  const { data: cls } = useQuery({
+    queryKey: ["portfolio", "fund", cnpj, "class-ficha", classKey],
+    queryFn: () => fetchFundClassFicha(cnpj, classKey as string),
+    enabled: isMulti(classKey),
+  });
+
+  // A ficha da classe sobrepõe a do fundo campo a campo (quando preenchida).
+  const pick = <T,>(clsVal: T | null | undefined, fundVal: T | null | undefined): { v: T | null; over: boolean } =>
+    clsVal != null ? { v: clsVal, over: true } : { v: fundVal ?? null, over: false };
+  const taxaAdm = pick(cls?.taxa_adm, info?.taxa_adm);
+  const taxaGestao = pick(cls?.taxa_gestao, info?.taxa_gestao);
+  const taxaPerf = pick(cls?.taxa_performance, info?.taxa_performance);
+  const bench = pick(cls?.benchmark, info?.benchmark);
+  const cotResg = pick(cls?.cotizacao_resgate, info?.cotizacao_resgate);
+  const liqResg = pick(cls?.liquidacao_resgate, info?.liquidacao_resgate);
+  const pubAlvo = pick(cls?.publico_alvo, info?.publico_alvo);
+  const trib = pick(cls?.tributacao, info?.tributacao);
+  const over = (b: boolean) => (b ? " *" : "");
+
+  const gerais: [string, string, string?][] = [
+    ["CNPJ", identity.fund_cnpj],
+    ["ISIN", txt(identity.isin)],
+    ["Tipo", fundTypeLabel(identity.fund_type_code)],
+    ["Listado", info?.listed ? `Sim${info.ticker ? ` · ${info.ticker}` : ""}` : "Não"],
+  ];
+  const prestadores: [string, string, string?][] = [
+    ["Administrador", txt(identity.admin_name), identity.admin_cnpj ?? undefined],
+    ["Gestor", txt(identity.manager_name), identity.manager_cnpj ?? undefined],
+    ["Custodiante", txt(identity.custodian_name), identity.custodian_cnpj ?? undefined],
+    ["Escriturador", txt(info?.escriturador ?? null)],
+    ["Auditor", txt(info?.auditor ?? null)],
+    ["Agência de rating", txt(info?.rating_agency ?? null)],
+  ];
+  const taxas: [string, string, string?][] = [
+    ["Taxa de administração" + over(taxaAdm.over), fee(taxaAdm.v)],
+    ["Taxa de gestão" + over(taxaGestao.over), fee(taxaGestao.v)],
+    ["Taxa de performance" + over(taxaPerf.over || bench.over), taxaPerf.v != null ? `${taxaPerf.v}%${bench.v ? ` sobre ${bench.v}` : ""}` : "—"],
+    ["Taxa de custódia", fee(info?.taxa_custodia ?? null)],
+    ["Taxa máxima", fee(info?.taxa_max ?? null)],
+    ["Taxa de saída", fee(info?.taxa_saida ?? null)],
+  ];
+  const condicoes: [string, string, string?][] = [
+    ["Classe ANBIMA", txt(info?.classe_anbima ?? null)],
+    ["Público-alvo" + over(pubAlvo.over), txt(pubAlvo.v)],
+    ["Condomínio", txt(info?.condominio ?? null)],
+    ["Tributação" + over(trib.over), txt(trib.v)],
+    ["Cotização (aplic./resg.)" + over(cotResg.over), `${dplus(info?.cotizacao_aplicacao ?? null)} / ${dplus(cotResg.v)}`],
+    ["Liquidação de resgate" + over(liqResg.over), dplus(liqResg.v)],
+  ];
+
+  return (
+    <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5">
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-2">
+          <IdCard className="size-4 text-muted-foreground" />
+          <h3 className="text-sm font-semibold text-primary">Ficha do fundo</h3>
+        </div>
+        <Link href={`/gestao/fundos/${cnpj}?tab=cadastro`} className="text-xs text-cta hover:underline inline-flex items-center gap-1">
+          Editar no Cadastro <ExternalLink className="size-3" />
+        </Link>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-x-6 gap-y-5">
+        <Block title="Dados gerais" rows={gerais} />
+        <Block title="Prestadores de serviço" rows={prestadores} />
+        <Block title="Taxas" rows={taxas} />
+        <Block title="Condições" rows={condicoes} />
+        <div className="md:col-span-2">
+          <BankAccounts accounts={accounts} />
+        </div>
+      </div>
+
+      {cls && isMulti(classKey) && [taxaAdm, taxaGestao, taxaPerf, bench, cotResg, liqResg, pubAlvo, trib].some((x) => x.over) && (
+        <p className="text-[11px] text-muted-foreground mt-3">* valor específico desta classe (sobrepõe a ficha do fundo).</p>
+      )}
+    </div>
+  );
+}
+
+function Block({ title, rows }: { title: string; rows: [string, string, string?][] }) {
+  return (
+    <div>
+      <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-2">{title}</div>
+      <dl className="space-y-1">
+        {rows.map(([k, v, sub]) => (
+          <div key={k} className="flex items-baseline justify-between gap-2 text-sm">
+            <dt className="text-muted-foreground truncate">{k}</dt>
+            <dd className="text-foreground font-medium text-right shrink-0 max-w-[60%] truncate" title={sub ? `${v} · ${sub}` : v}>{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+/** Resumo das contas do fundo — usa o número quando bancária, ou o identificador livre. */
+function BankAccounts({ accounts }: { accounts: FundBankAccount[] }) {
+  return (
+    <div>
+      <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-2 flex items-center gap-1">
+        <Landmark className="size-3" /> Contas do fundo
+      </div>
+      {accounts.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nenhuma conta cadastrada.</p>
+      ) : (
+        <ul className="space-y-1.5">
+          {accounts.map((a) => (
+            <li key={a.id} className="flex items-baseline justify-between gap-3 text-sm border-b border-border/60 last:border-0 pb-1.5 last:pb-0">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-medium text-foreground truncate">{a.label}</span>
+                  {a.main && <span className="text-[9px] rounded bg-cta/10 text-cta px-1 py-0 font-medium">principal</span>}
+                </div>
+                <div className="text-[11px] text-muted-foreground">{BANK_ACCOUNT_KIND_LABELS[a.kind]}{a.currency !== "BRL" ? ` · ${a.currency}` : ""}</div>
+              </div>
+              <div className="text-xs text-right shrink-0 font-mono text-foreground">{describeAccount(a)}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function describeAccount(a: FundBankAccount): string {
+  const bankParts = [
+    a.bank_name || a.bank_code ? [a.bank_name, a.bank_code ? `(${a.bank_code})` : null].filter(Boolean).join(" ") : null,
+    a.agency ? `Ag. ${a.agency}` : null,
+    a.account_number ? `C/${a.account_type ? ` ${ACCOUNT_TYPE_LABELS[a.account_type] ?? a.account_type}` : ""} ${a.account_number}${a.account_digit ? `-${a.account_digit}` : ""}` : null,
+  ].filter(Boolean);
+  if (bankParts.length) return bankParts.join(" · ");
+  return a.identifier || "—";
+}

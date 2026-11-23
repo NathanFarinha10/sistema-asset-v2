@@ -1,5 +1,8 @@
 import { asOfWhere, type AsOf } from '@shared/database/bitemporal';
 import { prisma } from '@shared/database/prisma';
+import type { QuotaEvent, QuotaEventKind } from '@shared/domain/quotaEvents';
+
+export { quotaSeries } from '@shared/database/classQuotaSeries';
 
 import type { ClassPosition } from '../utils/fundSummary';
 
@@ -56,6 +59,8 @@ export interface FundRow {
   id: string;
   cnpj: string;
   name: string;
+  /** O tipo ANBIMA do cadastro (vale sobre o do arquivo, §24). */
+  anbimaTypeCode: string | null;
   managerName: string | null;
   administratorName: string | null;
   classes: { id: string; name: string; kind: string; closed: boolean }[];
@@ -85,6 +90,7 @@ export async function funds(asOf: AsOf, fundId?: string): Promise<FundRow[]> {
     id: version.fundId,
     cnpj: version.fund.cnpj,
     name: version.name,
+    anbimaTypeCode: version.anbimaTypeCode,
     managerName: version.managerName,
     administratorName: version.administratorName,
     classes: classes
@@ -136,6 +142,52 @@ export async function recentPositions(
   return rows.map(toPosition);
 }
 
+/** Quantas linhas de ativo cada carteira tem (a classe que carrega a carteira tem linhas). */
+export async function lineCounts(positionIds: string[]): Promise<Map<string, number>> {
+  if (positionIds.length === 0) return new Map();
+  const rows = await prisma.adminPositionLine.groupBy({
+    by: ['positionId'],
+    where: { positionId: { in: positionIds } },
+    _count: { _all: true },
+  });
+  return new Map(rows.map((row) => [row.positionId, row._count._all]));
+}
+
+/**
+ * Os eventos de cota das classes como sabíamos em `knownAt`: lançados até lá e não anulados
+ * até lá (a tabela de eventos é a do módulo Eventos; aqui só se lê).
+ */
+export async function quotaEvents(
+  classIds: string[],
+  knownAt: Date,
+): Promise<Map<string, QuotaEvent[]>> {
+  if (classIds.length === 0) return new Map();
+  const rows = await prisma.fundQuotaEvent.findMany({
+    where: {
+      classId: { in: classIds },
+      createdAt: { lte: knownAt },
+      OR: [{ annulledAt: null }, { annulledAt: { gt: knownAt } }],
+    },
+    orderBy: { date: 'asc' },
+    select: { classId: true, date: true, kind: true, amount: true, perQuota: true, factor: true },
+  });
+  const num = (value: { toString(): string } | null) =>
+    value === null ? null : Number(value.toString());
+  const map = new Map<string, QuotaEvent[]>();
+  for (const row of rows) {
+    const list = map.get(row.classId) ?? [];
+    list.push({
+      date: iso(row.date),
+      kind: row.kind as QuotaEventKind,
+      amount: num(row.amount),
+      perQuota: num(row.perQuota),
+      factor: num(row.factor),
+    });
+    map.set(row.classId, list);
+  }
+  return map;
+}
+
 export interface BookInfo {
   cutoffDate: string;
   valuation: { date: string; quotaValue: number | null; netAssets: number; status: string } | null;
@@ -178,4 +230,150 @@ export async function books(classIds: string[], upTo: string): Promise<Map<strin
       ];
     }),
   );
+}
+
+/* ------------------------------------ análise ------------------------------------ */
+
+/** As linhas e as provisões de uma carteira, para a Análise da classe. */
+export async function positionContent(positionId: string) {
+  const [position, lines, provisions] = await Promise.all([
+    prisma.adminPosition.findUnique({
+      where: { id: positionId },
+      select: { fundTypeCode: true },
+    }),
+    prisma.adminPositionLine.findMany({
+      where: { positionId },
+      orderBy: { lineOrder: 'asc' },
+      select: {
+        lineOrder: true,
+        block: true,
+        code: true,
+        isin: true,
+        quantity: true,
+        unitPrice: true,
+        description: true,
+        issuerCnpj: true,
+        indexer: true,
+        maturity: true,
+        marketValue: true,
+        notional: true,
+        operation: true,
+        provisionPct: true,
+        riskLevel: true,
+        instrumentId: true,
+        fields: true,
+      },
+    }),
+    prisma.adminPositionProvision.findMany({
+      where: { positionId },
+      orderBy: { provisionOrder: 'asc' },
+      select: { code: true, direction: true, date: true, value: true },
+    }),
+  ]);
+  return {
+    fundTypeCode: position?.fundTypeCode ?? null,
+    lines: lines.map((l) => ({
+      order: l.lineOrder,
+      block: l.block,
+      code: l.code,
+      isin: l.isin,
+      quantity: l.quantity === null ? null : Number(l.quantity.toString()),
+      unitPrice: l.unitPrice === null ? null : Number(l.unitPrice.toString()),
+      description: l.description,
+      issuerCnpj: l.issuerCnpj,
+      indexer: l.indexer,
+      maturity: l.maturity ? iso(l.maturity) : null,
+      marketValue: Number(l.marketValue.toString()),
+      notional: Number(l.notional.toString()),
+      operation: l.operation,
+      provisionPct: l.provisionPct === null ? null : Number(l.provisionPct.toString()),
+      riskLevel: l.riskLevel,
+      instrumentId: l.instrumentId,
+      fields: (l.fields ?? {}) as Record<string, unknown>,
+    })),
+    provisions: provisions.map((p) => ({
+      code: p.code,
+      direction: p.direction,
+      date: p.date ? iso(p.date) : null,
+      value: p.value === null ? 0 : Number(p.value.toString()),
+    })),
+  };
+}
+
+/** A categoria e o emissor de cada instrumento do cadastro (o que vale hoje). */
+export async function instrumentInfos(ids: (string | null)[]) {
+  const wanted = [...new Set(ids.filter((v): v is string => Boolean(v)))];
+  const map = new Map<string, { category: string; issuerCnpj: string | null }>();
+  if (wanted.length === 0) return map;
+  const rows = await prisma.instrumentVersion.findMany({
+    where: { instrumentId: { in: wanted }, knownTo: null },
+    orderBy: { validFrom: 'asc' },
+    select: { instrumentId: true, category: true, issuerCnpj: true },
+  });
+  for (const r of rows) map.set(r.instrumentId, { category: r.category, issuerCnpj: r.issuerCnpj });
+  return map;
+}
+
+/** O nome de cada emissor pelo CNPJ, como o cadastro o chama hoje. */
+export async function issuerNames(cnpjs: (string | null)[]) {
+  const wanted = [...new Set(cnpjs.filter((v): v is string => Boolean(v)))];
+  const map = new Map<string, string>();
+  if (wanted.length === 0) return map;
+  const rows = await prisma.issuerVersion.findMany({
+    where: { knownTo: null, validTo: null, name: { not: null }, issuer: { cnpj: { in: wanted } } },
+    select: { name: true, issuer: { select: { cnpj: true } } },
+  });
+  for (const r of rows) if (r.name) map.set(r.issuer.cnpj, r.name);
+  return map;
+}
+
+/* ------------------------------------ carteira do dia ------------------------------------ */
+
+const decimalOrNull = (value: { toString(): string } | null) =>
+  value === null ? null : Number(value.toString());
+
+/** O cabeçalho de uma carteira: totais, cota e de quem ela é. */
+export async function positionHeader(positionId: string) {
+  const row = await prisma.adminPosition.findUnique({
+    where: { id: positionId },
+    select: {
+      id: true,
+      fundId: true,
+      classId: true,
+      positionDate: true,
+      source: true,
+      netAssets: true,
+      totalAssets: true,
+      receivables: true,
+      payables: true,
+      quotaValue: true,
+      quotaCount: true,
+      reconciled: true,
+    },
+  });
+  if (!row) return null;
+  return {
+    id: row.id,
+    fundId: row.fundId,
+    classId: row.classId,
+    date: iso(row.positionDate),
+    source: row.source,
+    netAssets: Number(row.netAssets.toString()),
+    totalAssets: Number(row.totalAssets.toString()),
+    receivables: decimalOrNull(row.receivables),
+    payables: decimalOrNull(row.payables),
+    quotaValue: Number(row.quotaValue.toString()),
+    quotaCount: Number(row.quotaCount.toString()),
+    reconciled: row.reconciled,
+  };
+}
+
+/** A carteira anterior da mesma classe, de qualquer fonte, como sabíamos em `knownAt`. */
+export async function previousPosition(classId: string, before: string, knownAt: Date) {
+  const row = await prisma.adminPosition.findFirst({
+    where: { classId, positionDate: { lt: day(before) }, ...knownAtFilter(knownAt) },
+    orderBy: [{ positionDate: 'desc' }, { knownFrom: 'desc' }],
+    select: { id: true, positionDate: true },
+  });
+  return row ? { id: row.id, date: iso(row.positionDate) } : null;
 }

@@ -69,7 +69,7 @@ describe('paridade com docs/plano/navegacao.json', () => {
 describe('o mapa', () => {
   it('tem as seis seções na ordem da barra lateral', () => {
     expect(SECTIONS.map((section) => section.label)).toEqual([
-      'Dashboard Geral',
+      'Dashboard',
       'Atividades',
       'Cadastro',
       'Oportunidades',
@@ -81,8 +81,9 @@ describe('o mapa', () => {
   // 53: Classificações, Índices e Fontes saíram do Cadastro para o Painel de Desenvolvimento.
   // 52: Novos Produtos saiu de Oportunidades; a viabilidade virou etapa do funil (17/11/2026).
   // 53: entrou Visão das Mesas; as cinco mesas viraram visões dela (17/11/2026).
-  it('tem 53 páginas e 8 tipos de entidade', () => {
-    expect(allPages()).toHaveLength(53);
+  // 49: Portfólios e Cotistas saíram do mapa por ora (23/11/2026).
+  it('tem 49 páginas e 8 tipos de entidade', () => {
+    expect(allPages()).toHaveLength(49);
     expect(ENTITIES).toHaveLength(8);
   });
 
@@ -163,20 +164,40 @@ describe('faixa da seção', () => {
       ])
     );
 
-  it('mostra só as páginas-mãe, no máximo cinco por grupo', () => {
+  // 23/11/2026: Gestoras, Fundos (com Risco), Backoffice (com Gestão Diária e Trading), Ativos e
+  // Monitoramento (as mesas). Portfólios e Cotistas saíram da faixa por ora.
+  it('mostra só as páginas-mãe, na ordem pedida', () => {
     expect(band()).toEqual({
-      Carteiras: ['Fundos', 'Ativos', 'Portfólios', 'Cotistas'],
-      Mesas: ['Visão das Mesas'],
-      Trading: ['Esteira', 'Boletas e Rateio', 'Comitê'],
-      Controle: ['Risco', 'Enquadramento', 'Liquidez', 'Performance'],
-      Backoffice: [
-        'Fechamento do Dia',
-        'Ingestão e Reconciliação',
-        'Livro de Transações',
-        'Eventos e Preços',
-        'Passivo',
-      ],
+      Gestoras: ['Gestoras'],
+      Fundos: ['Fundos', 'Risco'],
+      Backoffice: ['Gestão Diária', 'Fechamento do Dia', 'Eventos e Preços', 'Passivo', 'Trading'],
+      Ativos: ['Ativos'],
+      Monitoramento: ['Visão das Mesas'],
     });
+    expect(Object.keys(band())).toEqual([
+      'Gestoras',
+      'Fundos',
+      'Backoffice',
+      'Ativos',
+      'Monitoramento',
+    ]);
+  });
+
+  it('Risco e Trading reúnem as outras páginas como subabas (visões)', () => {
+    const views = (path: string) => pageViews(findPageByPath(path)!.page).map((p) => p.label);
+    expect(views('/operacao/controle/risco')).toEqual([
+      'Risco',
+      'Enquadramento',
+      'Liquidez',
+      'Performance',
+    ]);
+    expect(views('/operacao/trading/boletas')).toEqual([
+      'Esteira',
+      'Ideias',
+      'Simulador',
+      'Boletas e Rateio',
+      'Comitê',
+    ]);
   });
 
   it('toda visão aponta para uma mãe que existe na faixa', () => {
@@ -198,11 +219,13 @@ describe('faixa da seção', () => {
       'esteira',
       'ideias',
       'simulador',
+      'boletas',
+      'comite',
     ]);
   });
 
   it('página sem visões não mostra a troca; mesas trocam pelo seletor', () => {
-    expect(pageViews(findPageByPath('/operacao/controle/risco')!.page)).toEqual([]);
+    expect(pageViews(findPageByPath('/operacao/backoffice/passivo')!.page)).toEqual([]);
     const credito = findPageByPath('/operacao/mesas/credito')!.page;
     expect(bandPageId(credito)).toBe('mesas');
     expect(pageViews(credito)).toEqual([]);

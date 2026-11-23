@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import type { FundOverview } from '../../schemas/funds.schemas';
 import {
+  chosenClassId,
   defaultFundSubTab,
   fundStatus,
   fundSubTabs,
   isFundSubTab,
   isFundTab,
   isLate,
+  pageClasses,
   positionStatus,
 } from '../../utils/fundView';
 
@@ -71,6 +73,7 @@ describe('estado do dado dos fundos', () => {
     expect(fundSubTabs('risco')).toEqual(['indicadores', 'liquidez', 'enquadramento']);
     expect(fundSubTabs('resultados')).toEqual(['performance']);
     expect(fundSubTabs('panorama')).toEqual([]);
+    expect(fundSubTabs('analise')).toEqual(['composicao', 'vencimentos']);
     expect(defaultFundSubTab('risco')).toBe('indicadores');
     expect(defaultFundSubTab('resultados')).toBe('performance');
     expect(defaultFundSubTab('carteira')).toBeUndefined();
@@ -79,5 +82,25 @@ describe('estado do dado dos fundos', () => {
     expect(isFundSubTab('resultados', 'contabil')).toBe(false);
     expect(isFundSubTab('risco', undefined)).toBe(false);
     expect(isFundSubTab('carteira', 'indicadores')).toBe(false);
+  });
+});
+
+describe('classe da página', () => {
+  const classes = [
+    { id: 'senior-i', encerrada: true },
+    { id: 'senior-v', encerrada: false },
+    { id: 'sub', encerrada: false },
+    { id: 'mz', encerrada: false },
+  ];
+
+  it('a barra tem só as vivas, com a que carrega a carteira primeiro', () => {
+    expect(pageClasses(classes, 'sub').map((c) => c.id)).toEqual(['sub', 'senior-v', 'mz']);
+  });
+
+  it('abre na que carrega a carteira; a pedida vale se estiver na barra', () => {
+    expect(chosenClassId(classes, 'sub', null)).toBe('sub');
+    expect(chosenClassId(classes, 'sub', 'mz')).toBe('mz');
+    expect(chosenClassId(classes, 'sub', 'senior-i')).toBe('sub');
+    expect(chosenClassId([{ id: 'x', encerrada: true }], null, null)).toBeNull();
   });
 });

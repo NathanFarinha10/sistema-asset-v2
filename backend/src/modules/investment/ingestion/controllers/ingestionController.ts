@@ -81,6 +81,8 @@ const toFileItem = (file: FileListRow | FileDetailRow, summary: FileSummary) => 
     pendentes: summary.pending,
     nao_conciliadas: summary.unreconciled,
     achados: summary.findings,
+    tem_erro_de_leitura: summary.hasReadErrors,
+    tem_aviso_de_valores: summary.hasCheckWarnings,
     fundos: summary.funds.map((f) => ({ cnpj: f.cnpj, nome_no_arquivo: f.name })),
     primeira_data: summary.firstDate,
     ultima_data: summary.lastDate,
@@ -124,11 +126,13 @@ const toPositionHeader = (
 const toSummaryPosition = (p: PositionSummary) => ({
   indice: p.fundIndex,
   fundo_cnpj: p.fundCnpj,
+  nome_no_arquivo: p.fundName,
   isin_header: p.headerIsin,
   data: p.positionDate,
   situacao: p.status,
   classe_casada_por: p.classMatch,
   concilia: p.reconciled,
+  conferencias: toChecks(p.checks),
   linhas: p.lines,
   achados: toFindings(p.findings),
 });

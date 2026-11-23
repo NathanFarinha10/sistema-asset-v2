@@ -45,6 +45,48 @@ export async function getFundHistory(id: string): Promise<FundHistory> {
 
 export type ProviderPayload = { cnpj: string | null; nome: string | null } | null;
 
+/** A taxa de performance vai inteira (ela vale em bloco); `null` limpa. */
+export type PerformancePayload = {
+  taxa: number | null;
+  regua: { forma: string; indice: string; valor: number | null } | null;
+  periodicidade: string | null;
+  metodo: string | null;
+  linha_dagua: boolean | null;
+} | null;
+
+export interface FundSheetPayload {
+  taxa_performance?: PerformancePayload;
+  taxa_maxima_administracao?: number | null;
+  taxa_saida?: number | null;
+  classe_anbima?: string | null;
+  publico_alvo?: string | null;
+  tributacao?: string | null;
+  agencia_rating?: ProviderPayload;
+  minimos?: {
+    aplicacao_inicial?: number | null;
+    movimentacao?: number | null;
+    saldo?: number | null;
+  };
+  inicio?: string | null;
+  observacoes?: string | null;
+}
+
+export interface ClassSheetPayload {
+  taxa_performance?: PerformancePayload;
+  taxa_maxima_administracao?: number | null;
+  taxa_saida?: number | null;
+  publico_alvo?: string | null;
+  tributacao?: string | null;
+  prazos?: {
+    aplicacao_cotizacao?: number | null;
+    aplicacao_liquidacao?: number | null;
+    resgate_cotizacao?: number | null;
+    resgate_liquidacao?: number | null;
+    contagem?: string | null;
+  };
+  observacoes?: string | null;
+}
+
 /** Os campos de escrita do fundo: ausente não muda; `null` limpa. */
 export interface FundPayload {
   nome?: string;
@@ -66,6 +108,8 @@ export interface FundPayload {
     resgate_liquidacao?: number | null;
     contagem?: string | null;
   };
+  /** A ficha completa: só os campos que mudaram. */
+  ficha?: FundSheetPayload;
   /** Os grupos conferidos e mantidos (a gestora achada pelo nome, por exemplo). */
   confirmar?: string[];
 }
@@ -114,6 +158,8 @@ export interface ClassPayload {
   isin?: string | null;
   taxas?: { gestao?: number | null; administracao?: number | null; custodia?: number | null };
   vigente_desde?: string | null;
+  /** A ficha da classe: só os campos que mudaram; vazio = vale o do fundo. */
+  ficha?: ClassSheetPayload;
 }
 
 export async function createClass(fundId: string, payload: ClassPayload): Promise<void> {
@@ -144,5 +190,51 @@ export async function requestClassKind(
     `/classes/${classId}/kind`,
     { tipo, motivo },
     'Não foi possível pedir a mudança de tipo.'
+  );
+}
+
+/* ------------------------------------ contas ------------------------------------ */
+
+/** Os campos de escrita da conta: ausente não muda; `null` limpa. */
+export interface AccountPayload {
+  classe_id?: string | null;
+  rotulo?: string;
+  tipo?: string;
+  banco_codigo?: string | null;
+  banco_nome?: string | null;
+  agencia?: string | null;
+  conta?: string | null;
+  digito?: string | null;
+  tipo_de_conta?: string | null;
+  moeda?: string;
+  identificador?: string | null;
+  principal?: boolean;
+  observacoes?: string | null;
+}
+
+export async function createAccount(fundId: string, payload: AccountPayload): Promise<void> {
+  await send('POST', `/${fundId}/accounts`, payload, 'Não foi possível criar a conta.');
+}
+
+export async function updateAccount(
+  fundId: string,
+  accountId: string,
+  payload: AccountPayload
+): Promise<void> {
+  await send(
+    'PATCH',
+    `/${fundId}/accounts/${accountId}`,
+    payload,
+    'Não foi possível salvar a conta.'
+  );
+}
+
+/** Encerra a conta numa data: ela deixa de valer, e o histórico fica. */
+export async function endAccount(fundId: string, accountId: string, encerradaEm: string) {
+  await send(
+    'POST',
+    `/${fundId}/accounts/${accountId}/end`,
+    { encerrada_em: encerradaEm },
+    'Não foi possível encerrar a conta.'
   );
 }

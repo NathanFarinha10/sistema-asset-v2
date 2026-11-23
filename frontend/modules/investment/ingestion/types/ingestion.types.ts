@@ -4,9 +4,9 @@ export const FILE_FILTERS = ['com_pendente', 'com_achado', 'nao_concilia', 'recu
 export type FileFilter = (typeof FILE_FILTERS)[number];
 
 export const FILE_FILTER_LABELS: Record<FileFilter, string> = {
-  com_pendente: 'Carteira pendente',
-  com_achado: 'Com achado',
-  nao_concilia: 'Não concilia',
+  com_pendente: 'Cadastro ou leitura pendente',
+  com_achado: 'Com ocorrências',
+  nao_concilia: 'Valores divergentes',
   recusado: 'Recusado',
 };
 
@@ -19,15 +19,16 @@ export const RUN_STATUS_LABELS: Record<string, string> = {
 
 export const RUN_TRIGGER_LABELS: Record<string, string> = {
   envio: 'Envio',
+  gestao_diaria: 'Gestão Diária',
   reprocessamento: 'Reprocessamento',
 };
 
 export const CLASS_MATCH_LABELS: Record<string, string> = {
-  isin: 'pelo ISIN do header',
+  isin: 'Identificada pelo ISIN do arquivo',
   decisao: 'por decisão registrada',
-  isin_de_preenchimento: 'ISIN de preenchimento no header',
+  isin_de_preenchimento: 'O arquivo informa um ISIN genérico',
   isin_sem_classe: 'ISIN sem classe no cadastro',
-  sem_isin: 'header sem ISIN',
+  sem_isin: 'O arquivo não informa um ISIN',
   fundo_sem_cadastro: 'fundo sem cadastro',
   classe_unica: 'pela classe única do fundo',
   chave_provisoria: 'pela chave provisória da memória',
@@ -38,6 +39,7 @@ export const FINDING_LABELS: Record<string, string> = {
   falha_tecnica: 'Falha técnica',
   leiaute_desconhecido: 'Leiaute desconhecido',
   xml_malformado: 'XML malformado',
+  xml_fora_do_contexto: 'XML pendente na Gestão Diária',
   sem_fundo: 'Arquivo sem fundo',
   sem_header: 'Fundo sem header',
   bloco_desconhecido: 'Bloco desconhecido',
@@ -65,15 +67,11 @@ export const BLOCK_LABELS: Record<string, string> = {
   imoveis: 'Imóvel',
 };
 
-export const OPERATION_LABELS: Record<string, string> = {
-  C: 'Comprada',
-  V: 'Vendida',
-  T: 'Aluguel',
-};
-
 export const SOURCE_LABELS: Record<string, string> = {
   xml_anbima: 'XML do administrador',
+  xml_gestao_diaria: 'XML da Gestão Diária',
   memoria_de_calculo: 'Memória de cálculo',
+  sistema_anterior: 'Histórico importado',
 };
 
 export const label = (labels: Record<string, string>, value: string | null) =>

@@ -77,3 +77,4 @@ ledgerRouter.post(
 
 /** O executor do pedido de estorno, para o `app.ts` registrar nas Aprovações. */
 export { reversalExecutor } from './services/ledgerService';
+export { projectDailyPortfolio } from './services/dailyProjectionService';

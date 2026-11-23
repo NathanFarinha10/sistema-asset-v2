@@ -12,8 +12,14 @@ import * as repository from '../repositories/ingestionRepository';
 import { loadRegistrySnapshot } from '../repositories/registryReadRepository';
 import type { AnbimaFundBlock } from '../types/anbima.types';
 import type { IngestionFinding } from '../types/finding.types';
+import type { PositionCheck } from '../utils/anbima/checks';
 import { decodeAnbimaFile } from '../utils/anbima/decode';
-import { ANBIMA_LAYOUT, ANBIMA_SOURCE, PARSER_VERSION } from '../utils/anbima/layout';
+import {
+  ANBIMA_LAYOUT,
+  ANBIMA_SOURCE,
+  DAILY_XML_SOURCE,
+  PARSER_VERSION,
+} from '../utils/anbima/layout';
 import { parseAnbimaFile, type ParsedFund } from '../utils/anbima/parser';
 import { buildLegacyDraft } from '../utils/legacy/legacyDraft';
 import {
@@ -72,11 +78,13 @@ const defaultDeps: IngestionDeps = {
 export interface PositionSummary {
   fundIndex: number;
   fundCnpj: string;
+  fundName: string | null;
   headerIsin: string | null;
   positionDate: string;
   status: 'publicada' | 'pendente';
   classMatch: string;
   reconciled: boolean;
+  checks: PositionCheck[];
   lines: number;
   findings: IngestionFinding[];
 }
@@ -98,11 +106,13 @@ export interface IngestionSummary {
 const summarize = (draft: PositionDraft): PositionSummary => ({
   fundIndex: draft.fundIndex,
   fundCnpj: draft.fundCnpj,
+  fundName: draft.block.header.nome,
   headerIsin: draft.headerIsin,
   positionDate: draft.positionDate,
   status: draft.status,
   classMatch: draft.classMatch,
   reconciled: draft.reconciled,
+  checks: draft.checks,
   lines: draft.lines.length,
   findings: draft.findings,
 });
@@ -300,6 +310,11 @@ export async function reprocessFile(
   const file = await deps.repo.findFileById(fileId);
   if (!file) {
     throw new AppError('Arquivo não encontrado.', 404, { code: 'ARQUIVO_NAO_ENCONTRADO' });
+  }
+  if (file.source === DAILY_XML_SOURCE) {
+    throw new AppError('Reenvie este XML pela Gestão Diária para revisar o dia.', 409, {
+      code: 'XML_GESTAO_DIARIA',
+    });
   }
   const bytes = await deps.store.get(file.storageKey);
   if (sha256Hex(bytes) !== file.sha256) {

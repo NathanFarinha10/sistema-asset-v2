@@ -5539,7 +5539,7 @@
     "/registration/funds/{id}": {
       "get": {
         "summary": "Detalha um fundo, com as classes",
-        "description": "O fundo vigente na data `data`, como o sistema sabia em `conhecido`: prestadores, taxas, fonte de cada campo, o nome em cada fonte e todas as classes que já teve até a data, com as encerradas marcadas.",
+        "description": "O fundo vigente na data `data`, como o sistema sabia em `conhecido`: prestadores, taxas, fonte de cada campo, o nome em cada fonte e todas as classes que já teve até a data, com as encerradas marcadas. Traz também `ficha` (a ficha completa do fundo), `contas` (as vigentes na data, a principal primeiro) e, em cada classe, `ficha` (o que a classe tem de diferente) e `ficha_efetiva` (cada campo com `valor` e `origem`: classe ou fundo; pacote pagina-fundo, regra 4).",
         "tags": ["Cadastro › Fundos e classes"],
         "security": [
           {
@@ -5857,7 +5857,7 @@
       },
       "patch": {
         "summary": "Edita a ficha do fundo",
-        "description": "Merge parcial: ausente não muda; `null` limpa. As três taxas têm uma fonte só, e os prazos também. Regras: prestador com nome pede o CNPJ; só fundo listado tem ticker; prazo pede a contagem (dias úteis ou corridos). `confirmar` marca um grupo como conferido sem mudar o valor (a gestora achada pelo nome, por exemplo) e fecha a pendência da fila. Gravar taxa fecha \"Taxas do fundo a confirmar\". Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum (algo tem de mudar ou ser confirmado).\n\n**Campos opcionais:** `nome`, `tipo_anbima`, `gestora`, `administrador`, `custodiante`, `auditor`, `escriturador`, `distribuidor`, `listado`, `ticker`, `condominio`, `taxas`, `prazos`, `confirmar`, `vigente_desde` (padrão: agora).",
+        "description": "Merge parcial: ausente não muda; `null` limpa. As três taxas têm uma fonte só, e os prazos também. Regras: prestador com nome pede o CNPJ; só fundo listado tem ticker; prazo pede a contagem (dias úteis ou corridos). `ficha` é a ficha completa (taxa de performance com régua, periodicidade e método; taxa máxima e de saída; classe ANBIMA, público-alvo e tributação em listas fechadas; agência de rating com CNPJ; mínimos; início; observações), com fonte própria por grupo. `confirmar` marca um grupo como conferido sem mudar o valor (a gestora achada pelo nome, por exemplo) e fecha a pendência da fila. Gravar taxa fecha \"Taxas do fundo a confirmar\". Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum (algo tem de mudar ou ser confirmado).\n\n**Campos opcionais:** `nome`, `tipo_anbima`, `gestora`, `administrador`, `custodiante`, `auditor`, `escriturador`, `distribuidor`, `listado`, `ticker`, `condominio`, `taxas`, `prazos`, `confirmar`, `vigente_desde` (padrão: agora).",
         "tags": ["Cadastro › Fundos e classes"],
         "security": [
           {
@@ -6068,6 +6068,100 @@
                         "nullable": true,
                         "enum": ["uteis", "corridos"]
                       }
+                    }
+                  },
+                  "ficha": {
+                    "type": "object",
+                    "description": "A ficha completa do fundo (pacote pagina-fundo, decisão 4). Merge parcial por campo.",
+                    "properties": {
+                      "taxa_performance": {
+                        "type": "object",
+                        "nullable": true,
+                        "description": "Vale em bloco; `null` limpa. Com `taxa`, pede a régua (`forma` índice, percentual ou spread; `indice` = código da série; `valor` = % do índice ou spread a.a.), `periodicidade` (mensal, trimestral, semestral, anual) e `metodo` (ativo, passivo, ajuste).",
+                        "properties": {
+                          "taxa": {
+                            "type": "number",
+                            "nullable": true,
+                            "description": "% sobre o que exceder a régua"
+                          },
+                          "regua": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "forma": {
+                                "type": "string",
+                                "enum": ["indice", "percentual", "spread"]
+                              },
+                              "indice": { "type": "string", "example": "CDI" },
+                              "valor": { "type": "number", "nullable": true }
+                            }
+                          },
+                          "periodicidade": {
+                            "type": "string",
+                            "nullable": true,
+                            "enum": ["mensal", "trimestral", "semestral", "anual"]
+                          },
+                          "metodo": {
+                            "type": "string",
+                            "nullable": true,
+                            "enum": ["ativo", "passivo", "ajuste"]
+                          },
+                          "linha_dagua": { "type": "boolean", "nullable": true }
+                        }
+                      },
+                      "taxa_maxima_administracao": { "type": "number", "nullable": true },
+                      "taxa_saida": { "type": "number", "nullable": true },
+                      "classe_anbima": {
+                        "type": "string",
+                        "nullable": true,
+                        "enum": [
+                          "renda_fixa",
+                          "acoes",
+                          "multimercado",
+                          "cambial",
+                          "fii",
+                          "fidc",
+                          "fiagro",
+                          "fip",
+                          "etf",
+                          "previdencia"
+                        ]
+                      },
+                      "publico_alvo": {
+                        "type": "string",
+                        "nullable": true,
+                        "enum": ["geral", "qualificado", "profissional"]
+                      },
+                      "tributacao": {
+                        "type": "string",
+                        "nullable": true,
+                        "enum": [
+                          "longo_prazo",
+                          "curto_prazo",
+                          "acoes",
+                          "imobiliario",
+                          "participacoes",
+                          "isento_ou_outro"
+                        ]
+                      },
+                      "agencia_rating": {
+                        "type": "object",
+                        "nullable": true,
+                        "properties": {
+                          "cnpj": { "type": "string", "nullable": true },
+                          "nome": { "type": "string", "nullable": true }
+                        }
+                      },
+                      "minimos": {
+                        "type": "object",
+                        "properties": {
+                          "aplicacao_inicial": { "type": "number", "nullable": true },
+                          "movimentacao": { "type": "number", "nullable": true },
+                          "saldo": { "type": "number", "nullable": true }
+                        }
+                      },
+                      "inicio": { "type": "string", "format": "date", "nullable": true },
+                      "observacoes": { "type": "string", "nullable": true }
                     }
                   },
                   "confirmar": {
@@ -6614,362 +6708,6 @@
             }
           }
         }
-      },
-      "post": {
-        "summary": "Envia um arquivo",
-        "description": "Guarda o bruto pelo SHA-256 e roda o pipeline: lê, confere, casa com o cadastro e grava a carteira do administrador. O mesmo conteúdo não é lido de novo (200, `ja_recebido`). Leiaute desconhecido não é erro: a execução termina `recusada` e o bruto fica guardado.\n\n**Campos obrigatórios:** `arquivo`.\n\n**Campos opcionais:** nenhum.",
-        "tags": ["Operação › Backoffice › Ingestão"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "type": "object",
-                "required": ["arquivo"],
-                "properties": {
-                  "arquivo": {
-                    "type": "string",
-                    "format": "binary",
-                    "description": "XML ANBIMA 4.01, até 25 MB"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Arquivo já recebido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "envio": {
-                      "type": "object",
-                      "properties": {
-                        "arquivo_id": {
-                          "type": "string",
-                          "format": "uuid"
-                        },
-                        "sha256": {
-                          "type": "string"
-                        },
-                        "ja_recebido": {
-                          "type": "boolean",
-                          "description": "O mesmo conteúdo já tinha sido recebido: nada foi lido de novo"
-                        },
-                        "execucao_id": {
-                          "type": "string",
-                          "format": "uuid",
-                          "nullable": true
-                        },
-                        "situacao_da_execucao": {
-                          "type": "string",
-                          "enum": ["concluida", "recusada", "falhou"],
-                          "nullable": true
-                        },
-                        "achados_do_arquivo": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "description": "Achado da ingestão. Todo achado vira pendência; `erro` impede publicar a carteira.",
-                            "properties": {
-                              "codigo": {
-                                "type": "string",
-                                "example": "linha_sem_par"
-                              },
-                              "severidade": {
-                                "type": "string",
-                                "enum": ["erro", "aviso"]
-                              },
-                              "caminho": {
-                                "type": "string",
-                                "example": "fundo[1]/linha[6]"
-                              },
-                              "mensagem": {
-                                "type": "string"
-                              },
-                              "valor": {
-                                "type": "string",
-                                "nullable": true
-                              },
-                              "detalhes": {
-                                "type": "object",
-                                "nullable": true
-                              }
-                            }
-                          }
-                        },
-                        "carteiras": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "indice": {
-                                "type": "integer"
-                              },
-                              "fundo_cnpj": {
-                                "type": "string"
-                              },
-                              "isin_header": {
-                                "type": "string",
-                                "nullable": true
-                              },
-                              "data": {
-                                "type": "string",
-                                "format": "date"
-                              },
-                              "situacao": {
-                                "type": "string",
-                                "enum": ["publicada", "pendente"]
-                              },
-                              "classe_casada_por": {
-                                "type": "string",
-                                "example": "isin",
-                                "description": "`isin`, `decisao` ou o motivo da pendência (`isin_de_preenchimento`, `isin_sem_classe`, `sem_isin`, `fundo_sem_cadastro`)"
-                              },
-                              "concilia": {
-                                "type": "boolean"
-                              },
-                              "linhas": {
-                                "type": "integer"
-                              },
-                              "achados": {
-                                "type": "array",
-                                "items": {
-                                  "type": "object",
-                                  "description": "Achado da ingestão. Todo achado vira pendência; `erro` impede publicar a carteira.",
-                                  "properties": {
-                                    "codigo": {
-                                      "type": "string",
-                                      "example": "linha_sem_par"
-                                    },
-                                    "severidade": {
-                                      "type": "string",
-                                      "enum": ["erro", "aviso"]
-                                    },
-                                    "caminho": {
-                                      "type": "string",
-                                      "example": "fundo[1]/linha[6]"
-                                    },
-                                    "mensagem": {
-                                      "type": "string"
-                                    },
-                                    "valor": {
-                                      "type": "string",
-                                      "nullable": true
-                                    },
-                                    "detalhes": {
-                                      "type": "object",
-                                      "nullable": true
-                                    }
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        },
-                        "versoes_substituidas": {
-                          "type": "integer",
-                          "description": "Versões anteriores do mesmo dia cujo conhecimento foi fechado"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "201": {
-            "description": "Arquivo recebido e lido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "envio": {
-                      "type": "object",
-                      "properties": {
-                        "arquivo_id": {
-                          "type": "string",
-                          "format": "uuid"
-                        },
-                        "sha256": {
-                          "type": "string"
-                        },
-                        "ja_recebido": {
-                          "type": "boolean",
-                          "description": "O mesmo conteúdo já tinha sido recebido: nada foi lido de novo"
-                        },
-                        "execucao_id": {
-                          "type": "string",
-                          "format": "uuid",
-                          "nullable": true
-                        },
-                        "situacao_da_execucao": {
-                          "type": "string",
-                          "enum": ["concluida", "recusada", "falhou"],
-                          "nullable": true
-                        },
-                        "achados_do_arquivo": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "description": "Achado da ingestão. Todo achado vira pendência; `erro` impede publicar a carteira.",
-                            "properties": {
-                              "codigo": {
-                                "type": "string",
-                                "example": "linha_sem_par"
-                              },
-                              "severidade": {
-                                "type": "string",
-                                "enum": ["erro", "aviso"]
-                              },
-                              "caminho": {
-                                "type": "string",
-                                "example": "fundo[1]/linha[6]"
-                              },
-                              "mensagem": {
-                                "type": "string"
-                              },
-                              "valor": {
-                                "type": "string",
-                                "nullable": true
-                              },
-                              "detalhes": {
-                                "type": "object",
-                                "nullable": true
-                              }
-                            }
-                          }
-                        },
-                        "carteiras": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "indice": {
-                                "type": "integer"
-                              },
-                              "fundo_cnpj": {
-                                "type": "string"
-                              },
-                              "isin_header": {
-                                "type": "string",
-                                "nullable": true
-                              },
-                              "data": {
-                                "type": "string",
-                                "format": "date"
-                              },
-                              "situacao": {
-                                "type": "string",
-                                "enum": ["publicada", "pendente"]
-                              },
-                              "classe_casada_por": {
-                                "type": "string",
-                                "example": "isin",
-                                "description": "`isin`, `decisao` ou o motivo da pendência (`isin_de_preenchimento`, `isin_sem_classe`, `sem_isin`, `fundo_sem_cadastro`)"
-                              },
-                              "concilia": {
-                                "type": "boolean"
-                              },
-                              "linhas": {
-                                "type": "integer"
-                              },
-                              "achados": {
-                                "type": "array",
-                                "items": {
-                                  "type": "object",
-                                  "description": "Achado da ingestão. Todo achado vira pendência; `erro` impede publicar a carteira.",
-                                  "properties": {
-                                    "codigo": {
-                                      "type": "string",
-                                      "example": "linha_sem_par"
-                                    },
-                                    "severidade": {
-                                      "type": "string",
-                                      "enum": ["erro", "aviso"]
-                                    },
-                                    "caminho": {
-                                      "type": "string",
-                                      "example": "fundo[1]/linha[6]"
-                                    },
-                                    "mensagem": {
-                                      "type": "string"
-                                    },
-                                    "valor": {
-                                      "type": "string",
-                                      "nullable": true
-                                    },
-                                    "detalhes": {
-                                      "type": "object",
-                                      "nullable": true
-                                    }
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        },
-                        "versoes_substituidas": {
-                          "type": "integer",
-                          "description": "Versões anteriores do mesmo dia cujo conhecimento foi fechado"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Arquivo ausente, vazio, de outro tipo ou em outro campo (ARQUIVO_AUSENTE, ARQUIVO_VAZIO, TIPO_DE_ARQUIVO_INVALIDO, ENVIO_INVALIDO)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Não autenticado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Papel sem a capacidade (SEM_PERMISSAO). Pode: Administrador, Backoffice.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "Arquivo acima de 25 MB (ARQUIVO_GRANDE_DEMAIS)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/investment/ingestion/files/{id}": {
@@ -7262,10 +7000,174 @@
         }
       }
     },
+    "/investment/ingestion/daily/classes": {
+      "get": {
+        "summary": "Lista fundos, classes e datas pendentes da Gestão Diária",
+        "tags": ["Operação › Backoffice › Gestão Diária"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": { "200": { "description": "Classes e dias pendentes" } }
+      }
+    },
+    "/investment/ingestion/daily/review": {
+      "get": {
+        "summary": "Consulta a revisão e a comparação de uma classe na data",
+        "tags": ["Operação › Backoffice › Gestão Diária"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "classe",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "in": "query",
+            "name": "data",
+            "required": true,
+            "schema": { "type": "string", "format": "date" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "XML, carteira paralela, diferenças e pedido de aprovação, se disponíveis"
+          }
+        }
+      }
+    },
+    "/investment/ingestion/daily/xml": {
+      "post": {
+        "summary": "Guarda e lê o XML para revisão, antes da publicação",
+        "description": "**Campos obrigatórios:** `classe` e `data` na consulta e `arquivo` no envio multipart.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Backoffice › Gestão Diária"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "classe",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "in": "query",
+            "name": "data",
+            "required": true,
+            "schema": { "type": "string", "format": "date" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["arquivo"],
+                "properties": { "arquivo": { "type": "string", "format": "binary" } }
+              }
+            }
+          }
+        },
+        "responses": { "201": { "description": "Identificador da revisão do XML" } }
+      }
+    },
+    "/investment/ingestion/daily/reviews/{id}/preview": {
+      "post": {
+        "summary": "Valida a carteira consolidada",
+        "description": "**Campos obrigatórios:** `ajustes` (lista de ajustes justificados), `motivo` e `versao` da comparação.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Backoffice › Gestão Diária"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": { "200": { "description": "Consolidado e resultados das verificações" } }
+      }
+    },
+    "/investment/ingestion/daily/reviews/{id}/approval": {
+      "post": {
+        "summary": "Encaminha o consolidado para aprovação",
+        "description": "**Campos obrigatórios:** `ajustes` (lista de ajustes justificados), `motivo` e `versao` da comparação.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Backoffice › Gestão Diária"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": { "202": { "description": "Identificador do pedido de aprovação" } }
+      }
+    },
+    "/investment/ingestion/daily/reviews/{id}/return": {
+      "post": {
+        "summary": "Volta a carteira para a revisão",
+        "description": "Cancela o pedido de aprovação pendente (só quem pediu), para corrigir ajustes ou trocar o XML. Carteira já publicada não volta: use a anulação.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Backoffice › Gestão Diária"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": { "motivo": { "type": "string", "maxLength": 2000 } }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "`voltou`: se havia pedido pendente cancelado" } }
+      }
+    },
+    "/investment/ingestion/daily/reviews/{id}/void": {
+      "post": {
+        "summary": "Anula a carteira do dia e o upload",
+        "description": "Nada é apagado: o upload e a revisão ficam guardados, mas deixam de valer. Antes da publicação a anulação é imediata (200); carteira publicada abre um pedido de anulação que outra pessoa aprova (202).\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Backoffice › Gestão Diária"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": { "motivo": { "type": "string", "maxLength": 2000 } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Carteira anulada" },
+          "202": { "description": "Pedido de anulação aberto (`pedido_id`)" }
+        }
+      }
+    },
     "/investment/ingestion/preview": {
       "post": {
-        "summary": "Prévia de um arquivo, sem guardar",
-        "description": "Lê e casa com o cadastro sem guardar nada: o que a execução gravaria se o arquivo fosse confirmado agora. Diz se o mesmo conteúdo já foi recebido.\n\n**Campos obrigatórios:** `arquivo`.\n\n**Campos opcionais:** nenhum.",
+        "summary": "Valida um XML de carteira sem guardar",
+        "description": "Lê o XML, verifica o cadastro e devolve as conferências internas de valores (`conferencias`) e o nome informado no arquivo (`nome_no_arquivo`) de cada carteira. Informa se o mesmo conteúdo já foi recebido. O envio confirmado devolve o mesmo resumo de validação.\n\n**Campos obrigatórios:** `arquivo`.\n\n**Campos opcionais:** nenhum.",
         "tags": ["Operação › Backoffice › Ingestão"],
         "security": [
           {
@@ -9238,7 +9140,7 @@
     "/investment/funds/{id}": {
       "get": {
         "summary": "Um fundo no dia",
-        "description": "O mesmo resumo da lista para um fundo, com o histórico curto de cada classe: as últimas carteiras até `data`, de todas as fontes.",
+        "description": "O mesmo resumo da lista para um fundo, com o histórico curto de cada classe: as últimas carteiras até `data`, de todas as fontes. Traz também `classe_da_carteira` (a classe que a página abre: a viva que carrega a carteira, com linhas de ativo e a carteira mais recente), `linhas_da_ultima` em cada classe e `estrutura` (com mais de uma classe viva com carteira: cada classe na última carteira, pela senioridade, com `subordinacao` = (mezanino + subordinada) ÷ PL total, `razao_senior`, `sobrecolateralizacao` = PL total ÷ sênior, `colchao` e `mesma_data`; nula com uma classe só).",
         "tags": ["Operação › Fundos"],
         "security": [
           {
@@ -13360,11 +13262,283 @@
         }
       }
     },
+    "/investment/funds/{id}/positions/{carteiraId}": {
+      "get": {
+        "summary": "Carteira do dia",
+        "description": "Uma carteira do fundo (aba Carteira): os totais (PL, cota, quantidade, total de ativos, a receber, a pagar), a identidade do PL (ativos + a receber − a pagar = PL, com a diferença quando não fecha), as linhas (indexador, cupom do arquivo em `taxa`, vencimento, quantidade, PU, valor, `% do PL`, PDD) e as provisões, com `nova` = não existia na carteira anterior da mesma classe por código e sentido (sem carteira anterior, nenhuma é nova). A carteira tem de ser do fundo (404 se não for).",
+        "tags": ["Operação › Fundos"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" },
+            "description": "Id do fundo"
+          },
+          {
+            "name": "carteiraId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" },
+            "description": "Id da carteira (do histórico do fundo)"
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date" },
+            "description": "Vigente em (AAAA-MM-DD). Ausente = hoje."
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date" },
+            "description": "Como sabíamos em (AAAA-MM-DD). Ausente = agora."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Carteira do dia",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "carteira": { "type": "object" },
+                    "identidade": {
+                      "type": "object",
+                      "properties": {
+                        "ativos": { "type": "number" },
+                        "a_receber": { "type": "number" },
+                        "a_pagar": { "type": "number" },
+                        "pl": { "type": "number" },
+                        "diferenca": { "type": "number" },
+                        "fecha": { "type": "boolean" }
+                      }
+                    },
+                    "anterior": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "id": { "type": "string" },
+                        "data": { "type": "string", "format": "date" }
+                      }
+                    },
+                    "linhas": { "type": "array", "items": { "type": "object" } },
+                    "provisoes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "codigo": { "type": "string", "nullable": true },
+                          "sentido": { "type": "string", "nullable": true },
+                          "data": { "type": "string", "nullable": true },
+                          "valor": { "type": "number" },
+                          "nova": { "type": "boolean" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "404": {
+            "description": "Fundo não encontrado na data (FUNDO_NAO_ENCONTRADO)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          }
+        }
+      }
+    },
+    "/investment/funds/{id}/analysis": {
+      "get": {
+        "summary": "Análise da classe: Composição e Vencimentos",
+        "description": "A última carteira da classe até `data` (como sabíamos em `conhecido`), lida pelo motor `fundAnalysis` (versão em `analise.versao`). Composição: crédito privado (% do PL), PDD estimada = Σ valor × % de provisão do XML (média sobre o crédito), emissores (o do cadastro; sem cadastro, o do arquivo), segmento (pela categoria do cadastro; sem cadastro, pelo bloco), indexador, e exposição bruta sem caixa e sem aluguel, com vendidos, opções e aluguel. Vencimentos: faixas por dias corridos, prazo médio ponderado só dos não vencidos, taxa média por família de indexador só com taxa plausível (a implausível vem em `fora_da_media`), próximos 20 vencimentos e as provisões datadas. `analise` é nula sem carteira; `linhas` = 0 quando a classe não carrega a carteira. `lacunas` diz o que o arquivo não traz (PDD, emissor).",
+        "tags": ["Operação › Fundos"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" },
+            "description": "Id do fundo"
+          },
+          {
+            "name": "classe",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" },
+            "description": "A classe analisada"
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date" },
+            "description": "Vigente em (AAAA-MM-DD). Ausente = hoje."
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date" },
+            "description": "Como sabíamos em (AAAA-MM-DD). Ausente = agora."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Análise da classe",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "type": "string", "format": "date" },
+                    "classe": {
+                      "type": "object",
+                      "properties": { "id": { "type": "string" }, "nome": { "type": "string" } }
+                    },
+                    "carteira": { "type": "object", "nullable": true },
+                    "analise": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "versao": { "type": "string" },
+                        "linhas": { "type": "integer" },
+                        "composicao": { "type": "object" },
+                        "vencimentos": { "type": "object" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "404": {
+            "description": "Fundo não encontrado na data (FUNDO_NAO_ENCONTRADO)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          }
+        }
+      }
+    },
+    "/investment/funds/{id}/evolution": {
+      "get": {
+        "summary": "Evolução do PL e da cota patrimonial",
+        "description": "Para o Panorama do fundo: a série diária de PL e cota patrimonial de cada classe até `data` (uma carteira por dia; o XML do administrador vence a memória de cálculo), como sabíamos em `conhecido`. A cota é a divulgada; o retorno de qualquer tela usa a cota ajustada. `pagamentos` conta as amortizações e os rendimentos registrados até a data (o total soma o valor informado ou o valor por cota × a quantidade de cotas do dia; `sem_valor` são os eventos sem como chegar ao total). `retorno_acumulado` é o retorno da série inteira sobre a cota ajustada por eventos (nulo com menos de duas cotas). Classe encerrada sem carteira não aparece.",
+        "tags": ["Operação › Fundos"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" },
+            "description": "Id do fundo"
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date" },
+            "description": "Vigente em (AAAA-MM-DD). Ausente = hoje."
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date" },
+            "description": "Como sabíamos em (AAAA-MM-DD). Ausente = agora."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Séries por classe",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "type": "string", "format": "date" },
+                    "fundo_id": { "type": "string", "format": "uuid" },
+                    "classes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": { "type": "string", "format": "uuid" },
+                          "nome": { "type": "string" },
+                          "encerrada": { "type": "boolean" },
+                          "retorno_acumulado": { "type": "number", "nullable": true },
+                          "pontos": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "data": { "type": "string", "format": "date" },
+                                "pl": { "type": "number" },
+                                "cota": { "type": "number" },
+                                "fonte": {
+                                  "type": "string",
+                                  "enum": ["xml_anbima", "memoria_de_calculo"]
+                                }
+                              }
+                            }
+                          },
+                          "pagamentos": {
+                            "type": "object",
+                            "properties": {
+                              "quantidade": { "type": "integer" },
+                              "total": { "type": "number" },
+                              "sem_valor": { "type": "integer" }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "404": {
+            "description": "Fundo não encontrado na data (FUNDO_NAO_ENCONTRADO)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          }
+        }
+      }
+    },
     "/investment/funds/house": {
       "get": {
         "summary": "Big Numbers da casa",
         "description": "AUM bruto (soma do PL da carteira vigente de cada classe até a data, sem corte por idade, com a idade de cada classe), variações contra 30 dias, fim do ano e 12 meses, quebras por gestora, tipo e administrador, receita de gestão estimada, captação líquida estimada por mês e as maiores variações de cota. Sem `data`, usa a última data com carteira; data fora da base é presa nos limites.",
-        "tags": ["Dashboard Geral"],
+        "tags": ["Dashboard"],
         "security": [
           {
             "cookieAuth": []
@@ -13440,7 +13614,7 @@
       "get": {
         "summary": "Exposição por mesa",
         "description": "A soma das posições próprias da carteira vigente de cada classe, pela mesa de cada posição (regra da classe de ativo ou exceção). Linhas sem ativo no cadastro ficam fora e são declaradas.",
-        "tags": ["Dashboard Geral"],
+        "tags": ["Dashboard"],
         "security": [
           {
             "cookieAuth": []
@@ -13506,7 +13680,7 @@
       "get": {
         "summary": "Eventos próximos de fundos e de ativos",
         "description": "Entre `data` (padrão: hoje) e `dias` depois (padrão 30, até 180). Fundos: as ocorrências pendentes da agenda do fundo (Atividades › Agenda). Ativos: os vencimentos das carteiras mais recentes de cada classe (um por ativo e data, com os fundos que o têm) e os pagamentos por vir dos eventos de ativos aprovados. Só leitura.",
-        "tags": ["Dashboard Geral"],
+        "tags": ["Dashboard"],
         "security": [{ "cookieAuth": [] }],
         "parameters": [
           {
@@ -13529,7 +13703,7 @@
       "get": {
         "summary": "Dia da operação",
         "description": "O fechamento por classe já vista (não recebida, não conciliou, a validar, fechada), a cota oficial contra a gerencial das classes com livro e as liquidações do livro na data. Classe encerrada no cadastro não espera carteira.",
-        "tags": ["Dashboard Geral"],
+        "tags": ["Dashboard"],
         "security": [
           {
             "cookieAuth": []
@@ -13740,7 +13914,7 @@
       "get": {
         "summary": "Lista os painéis",
         "description": "Os meus (não arquivados) e os compartilhados por outras pessoas.",
-        "tags": ["Dashboard Geral › Painéis salvos"],
+        "tags": ["Dashboard › Painéis salvos"],
         "security": [
           {
             "cookieAuth": []
@@ -13772,7 +13946,7 @@
       "post": {
         "summary": "Cria um painel",
         "description": "O painel nasce privado e vazio.\n\n**Campos obrigatórios:** `nome`.\n\n**Campos opcionais:** `descricao`.",
-        "tags": ["Dashboard Geral › Painéis salvos"],
+        "tags": ["Dashboard › Painéis salvos"],
         "security": [
           {
             "cookieAuth": []
@@ -13836,7 +14010,7 @@
       "get": {
         "summary": "As métricas que viram cartão",
         "description": "As métricas do catálogo que o painel aceita.",
-        "tags": ["Dashboard Geral › Painéis salvos"],
+        "tags": ["Dashboard › Painéis salvos"],
         "security": [
           {
             "cookieAuth": []
@@ -13870,7 +14044,7 @@
       "get": {
         "summary": "Um painel",
         "description": "Com os cartões e se a pessoa pode editar. Painel privado de outra pessoa responde 404.",
-        "tags": ["Dashboard Geral › Painéis salvos"],
+        "tags": ["Dashboard › Painéis salvos"],
         "security": [
           {
             "cookieAuth": []
@@ -13924,7 +14098,7 @@
       "patch": {
         "summary": "Salva o painel",
         "description": "Merge parcial; `cartoes`, quando vem, substitui a lista. Cada cartão é uma métrica do catálogo com os parâmetros dela. Só o dono.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `nome`, `descricao`, `visibilidade`, `cartoes`.",
-        "tags": ["Dashboard Geral › Painéis salvos"],
+        "tags": ["Dashboard › Painéis salvos"],
         "security": [
           {
             "cookieAuth": []
@@ -14047,7 +14221,7 @@
       "post": {
         "summary": "Arquiva o painel",
         "description": "O link deixa de abrir para os outros. Só o dono.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
-        "tags": ["Dashboard Geral › Painéis salvos"],
+        "tags": ["Dashboard › Painéis salvos"],
         "security": [
           {
             "cookieAuth": []
@@ -14113,7 +14287,7 @@
       "post": {
         "summary": "Duplica para mim",
         "description": "Cria um painel privado da pessoa com os mesmos cartões.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
-        "tags": ["Dashboard Geral › Painéis salvos"],
+        "tags": ["Dashboard › Painéis salvos"],
         "security": [
           {
             "cookieAuth": []
@@ -15712,6 +15886,210 @@
         ]
       }
     },
+    "/registration/funds/{id}/accounts": {
+      "post": {
+        "tags": ["Cadastro › Fundos e classes"],
+        "security": [{ "cookieAuth": [] }],
+        "summary": "Nova conta do fundo",
+        "description": "Cria a conta com vigência a partir de agora. A conta bancária pede banco, agência e número; a conta no exterior pede o identificador; a classe titular tem de ser do fundo. Marcar `principal` tira a marca da principal atual, na mesma transação (só uma por fundo). Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `rotulo`, `tipo`.\n\n**Campos opcionais:** `classe_id`, `banco_codigo`, `banco_nome`, `agencia`, `conta`, `digito`, `tipo_de_conta`, `moeda` (padrão BRL), `identificador`, `principal`, `observacoes`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" },
+            "description": "Id do fundo"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "classe_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true,
+                    "description": "Classe titular; nula = o fundo"
+                  },
+                  "rotulo": { "type": "string", "description": "A finalidade (Liquidação B3)" },
+                  "tipo": {
+                    "type": "string",
+                    "enum": ["bancaria", "liquidacao", "margem", "custodia", "exterior", "outra"]
+                  },
+                  "banco_codigo": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "COMPE, 3 dígitos"
+                  },
+                  "banco_nome": { "type": "string", "nullable": true },
+                  "agencia": { "type": "string", "nullable": true },
+                  "conta": { "type": "string", "nullable": true },
+                  "digito": { "type": "string", "nullable": true },
+                  "tipo_de_conta": {
+                    "type": "string",
+                    "nullable": true,
+                    "enum": ["corrente", "investimento", "pagamento"]
+                  },
+                  "moeda": { "type": "string", "example": "BRL" },
+                  "identificador": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "IBAN, SWIFT, ISPB ou conta B3"
+                  },
+                  "principal": { "type": "boolean" },
+                  "observacoes": { "type": "string", "nullable": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Conta criada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "id": { "type": "string", "format": "uuid" } }
+                }
+              }
+            }
+          },
+          "400": { "description": "Nada mudou ou regra da ficha" },
+          "404": { "description": "Fundo não encontrado" }
+        }
+      }
+    },
+    "/registration/funds/{id}/accounts/{contaId}": {
+      "patch": {
+        "tags": ["Cadastro › Fundos e classes"],
+        "security": [{ "cookieAuth": [] }],
+        "summary": "Editar conta do fundo",
+        "description": "Merge parcial: ausente não muda; `null` limpa. Abre uma versão nova; a anterior fica no histórico. A conta só se edita pelo fundo dono (404 se for de outro). Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum (algo tem de mudar).\n\n**Campos opcionais:** os mesmos da criação.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" },
+            "description": "Id do fundo"
+          },
+          {
+            "name": "contaId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" },
+            "description": "Id da conta"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "classe_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true,
+                    "description": "Classe titular; nula = o fundo"
+                  },
+                  "rotulo": { "type": "string", "description": "A finalidade (Liquidação B3)" },
+                  "tipo": {
+                    "type": "string",
+                    "enum": ["bancaria", "liquidacao", "margem", "custodia", "exterior", "outra"]
+                  },
+                  "banco_codigo": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "COMPE, 3 dígitos"
+                  },
+                  "banco_nome": { "type": "string", "nullable": true },
+                  "agencia": { "type": "string", "nullable": true },
+                  "conta": { "type": "string", "nullable": true },
+                  "digito": { "type": "string", "nullable": true },
+                  "tipo_de_conta": {
+                    "type": "string",
+                    "nullable": true,
+                    "enum": ["corrente", "investimento", "pagamento"]
+                  },
+                  "moeda": { "type": "string", "example": "BRL" },
+                  "identificador": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "IBAN, SWIFT, ISPB ou conta B3"
+                  },
+                  "principal": { "type": "boolean" },
+                  "observacoes": { "type": "string", "nullable": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Campos alterados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "campos_alterados": { "type": "array", "items": { "type": "string" } }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Nada mudou ou regra da ficha" },
+          "404": { "description": "Fundo não encontrado" }
+        }
+      }
+    },
+    "/registration/funds/{id}/accounts/{contaId}/end": {
+      "post": {
+        "tags": ["Cadastro › Fundos e classes"],
+        "security": [{ "cookieAuth": [] }],
+        "summary": "Encerrar conta do fundo",
+        "description": "Fecha a vigência na data (não apaga). A data não pode ser futura. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `encerrada_em` (AAAA-MM-DD).\n\n**Campos opcionais:** nenhum.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" },
+            "description": "Id do fundo"
+          },
+          {
+            "name": "contaId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" },
+            "description": "Id da conta"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["encerrada_em"],
+                "properties": { "encerrada_em": { "type": "string", "format": "date" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "Encerrada" },
+          "400": { "description": "Nada mudou ou regra da ficha" },
+          "404": { "description": "Fundo não encontrado" }
+        }
+      }
+    },
     "/registration/funds/{id}/history": {
       "get": {
         "summary": "O histórico do fundo e das classes",
@@ -15915,6 +16293,81 @@
                   "isin": {
                     "type": "string",
                     "nullable": true
+                  },
+                  "ficha": {
+                    "type": "object",
+                    "description": "A ficha da classe: vazio = vale o do fundo (regra 4). Merge parcial por campo.",
+                    "properties": {
+                      "taxa_performance": {
+                        "type": "object",
+                        "nullable": true,
+                        "description": "Vale em bloco; `null` limpa. Com `taxa`, pede a régua (`forma` índice, percentual ou spread; `indice` = código da série; `valor` = % do índice ou spread a.a.), `periodicidade` (mensal, trimestral, semestral, anual) e `metodo` (ativo, passivo, ajuste).",
+                        "properties": {
+                          "taxa": {
+                            "type": "number",
+                            "nullable": true,
+                            "description": "% sobre o que exceder a régua"
+                          },
+                          "regua": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "forma": {
+                                "type": "string",
+                                "enum": ["indice", "percentual", "spread"]
+                              },
+                              "indice": { "type": "string", "example": "CDI" },
+                              "valor": { "type": "number", "nullable": true }
+                            }
+                          },
+                          "periodicidade": {
+                            "type": "string",
+                            "nullable": true,
+                            "enum": ["mensal", "trimestral", "semestral", "anual"]
+                          },
+                          "metodo": {
+                            "type": "string",
+                            "nullable": true,
+                            "enum": ["ativo", "passivo", "ajuste"]
+                          },
+                          "linha_dagua": { "type": "boolean", "nullable": true }
+                        }
+                      },
+                      "taxa_maxima_administracao": { "type": "number", "nullable": true },
+                      "taxa_saida": { "type": "number", "nullable": true },
+                      "publico_alvo": {
+                        "type": "string",
+                        "nullable": true,
+                        "enum": ["geral", "qualificado", "profissional"]
+                      },
+                      "tributacao": {
+                        "type": "string",
+                        "nullable": true,
+                        "enum": [
+                          "longo_prazo",
+                          "curto_prazo",
+                          "acoes",
+                          "imobiliario",
+                          "participacoes",
+                          "isento_ou_outro"
+                        ]
+                      },
+                      "prazos": {
+                        "type": "object",
+                        "properties": {
+                          "aplicacao_cotizacao": { "type": "integer", "nullable": true },
+                          "aplicacao_liquidacao": { "type": "integer", "nullable": true },
+                          "resgate_cotizacao": { "type": "integer", "nullable": true },
+                          "resgate_liquidacao": { "type": "integer", "nullable": true },
+                          "contagem": {
+                            "type": "string",
+                            "nullable": true,
+                            "enum": ["uteis", "corridos"]
+                          }
+                        }
+                      },
+                      "observacoes": { "type": "string", "nullable": true }
+                    }
                   },
                   "taxas": {
                     "type": "object",
@@ -19783,8 +20236,8 @@
       "description": "A ata do comitê: rascunho editável, fechamento com quórum (Diretor de risco e compliance e mais Diretor de gestão ou Gestor de portfólio) e impacto congelado no servidor; a ata fechada não muda, e a correção é uma versão nova."
     },
     {
-      "name": "Dashboard Geral",
-      "description": "Os números do Dashboard Geral (pacote dashboard-geral), cada um no módulo que o calcula e no catálogo de métricas: Big Numbers (investment/funds), exposição por mesa (investment/assets) e o dia da operação (investment/closing). Só leitura."
+      "name": "Dashboard",
+      "description": "Os números do Dashboard (pacote dashboard-geral), cada um no módulo que o calcula e no catálogo de métricas: Big Numbers (investment/funds), exposição por mesa (investment/assets) e o dia da operação (investment/closing). Só leitura."
     },
     {
       "name": "Gestão › Catálogo de métricas",
@@ -19795,7 +20248,7 @@
       "description": "As séries do BCB (CDI, Selic diária e meta, IPCA, IGP-M, INCC, dólar e euro PTAX), o Focus guardado por data da pesquisa e a ETTJ da ANBIMA (pacote dashboard-geral, fase B). Só recebe acréscimos: a revisão da fonte vira aviso na coleta."
     },
     {
-      "name": "Dashboard Geral › Painéis salvos",
+      "name": "Dashboard › Painéis salvos",
       "description": "Painéis da pessoa, montados com métricas do catálogo (pacote dashboard-geral, fase C). O compartilhado abre por link para quem está logado, só leitura; só o dono edita. Não se apaga: arquiva."
     },
     {

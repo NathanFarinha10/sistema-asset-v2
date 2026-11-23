@@ -1,0 +1,3657 @@
+{
+  "formato": "sistema-asset.pagina-fundo-manual",
+  "versao": 1,
+  "gerado_em": "2026-11-17T19:03:34.394Z",
+  "fichas_do_fundo": [
+    {
+      "id": "ee07040e-39c9-4bdc-abbb-08d9a8812cb3",
+      "fundCnpj": "20132453000189",
+      "fundName": "FII BTOWERS",
+      "taxaAdm": null,
+      "taxaGestao": null,
+      "taxaPerformance": null,
+      "benchmark": null,
+      "taxaMax": null,
+      "taxaCustodia": null,
+      "taxaSaida": null,
+      "highWaterMark": false,
+      "listed": false,
+      "ticker": null,
+      "publicoAlvo": null,
+      "classeAnbima": null,
+      "tributacao": null,
+      "condominio": null,
+      "cotizacaoAplicacao": null,
+      "cotizacaoResgate": null,
+      "liquidacaoResgate": null,
+      "aplicacaoMinima": null,
+      "movimentacaoMinima": null,
+      "saldoMinimo": null,
+      "dataInicio": null,
+      "auditor": null,
+      "ratingAgency": null,
+      "escriturador": null,
+      "distribuidor": null,
+      "politicaInvestimento": null,
+      "observacoes": null,
+      "managerName": "HIGH GESTAO",
+      "managerCnpj": "08647754000140",
+      "fundTypeCode": "1353",
+      "updatedAt": "2026-10-27T17:49:56.676Z"
+    },
+    {
+      "id": "dcf37ce2-4da1-451c-b2f1-06f735f364e6",
+      "fundCnpj": "38456508000171",
+      "fundName": "FII HGI ATIV",
+      "taxaAdm": null,
+      "taxaGestao": "1",
+      "taxaPerformance": null,
+      "benchmark": null,
+      "taxaMax": null,
+      "taxaCustodia": null,
+      "taxaSaida": null,
+      "highWaterMark": false,
+      "listed": true,
+      "ticker": "HGIC11",
+      "publicoAlvo": null,
+      "classeAnbima": null,
+      "tributacao": null,
+      "condominio": "fechado",
+      "cotizacaoAplicacao": null,
+      "cotizacaoResgate": null,
+      "liquidacaoResgate": null,
+      "aplicacaoMinima": null,
+      "movimentacaoMinima": null,
+      "saldoMinimo": null,
+      "dataInicio": null,
+      "auditor": null,
+      "ratingAgency": null,
+      "escriturador": null,
+      "distribuidor": null,
+      "politicaInvestimento": null,
+      "observacoes": null,
+      "managerName": null,
+      "managerCnpj": null,
+      "fundTypeCode": null,
+      "updatedAt": "2026-07-23T13:33:03.316Z"
+    },
+    {
+      "id": "4146e822-d69a-4c07-bb7c-93588ffb5889",
+      "fundCnpj": "41778415000178",
+      "fundName": "FII HIGH",
+      "taxaAdm": null,
+      "taxaGestao": null,
+      "taxaPerformance": null,
+      "benchmark": null,
+      "taxaMax": null,
+      "taxaCustodia": null,
+      "taxaSaida": null,
+      "highWaterMark": false,
+      "listed": false,
+      "ticker": null,
+      "publicoAlvo": null,
+      "classeAnbima": null,
+      "tributacao": null,
+      "condominio": null,
+      "cotizacaoAplicacao": null,
+      "cotizacaoResgate": null,
+      "liquidacaoResgate": null,
+      "aplicacaoMinima": null,
+      "movimentacaoMinima": null,
+      "saldoMinimo": null,
+      "dataInicio": null,
+      "auditor": null,
+      "ratingAgency": null,
+      "escriturador": null,
+      "distribuidor": null,
+      "politicaInvestimento": null,
+      "observacoes": null,
+      "managerName": null,
+      "managerCnpj": null,
+      "fundTypeCode": null,
+      "updatedAt": "2026-09-28T19:30:07.912Z"
+    },
+    {
+      "id": "a3c6f697-20e9-4054-9c31-aad2e2039240",
+      "fundCnpj": "43049803000143",
+      "fundName": "XEQUE-MATE FIMM",
+      "taxaAdm": "0.2",
+      "taxaGestao": "1.8",
+      "taxaPerformance": null,
+      "benchmark": null,
+      "taxaMax": null,
+      "taxaCustodia": "0.05",
+      "taxaSaida": null,
+      "highWaterMark": false,
+      "listed": true,
+      "ticker": "TEST11",
+      "publicoAlvo": null,
+      "classeAnbima": null,
+      "tributacao": null,
+      "condominio": null,
+      "cotizacaoAplicacao": null,
+      "cotizacaoResgate": null,
+      "liquidacaoResgate": null,
+      "aplicacaoMinima": null,
+      "movimentacaoMinima": null,
+      "saldoMinimo": null,
+      "dataInicio": null,
+      "auditor": null,
+      "ratingAgency": null,
+      "escriturador": null,
+      "distribuidor": null,
+      "politicaInvestimento": null,
+      "observacoes": null,
+      "managerName": null,
+      "managerCnpj": null,
+      "fundTypeCode": null,
+      "updatedAt": "2026-07-23T13:24:35.492Z"
+    },
+    {
+      "id": "f4dd3052-c078-4591-ad01-a15749735718",
+      "fundCnpj": "53866872000101",
+      "fundName": "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+      "taxaAdm": "0.2",
+      "taxaGestao": "1",
+      "taxaPerformance": null,
+      "benchmark": null,
+      "taxaMax": null,
+      "taxaCustodia": null,
+      "taxaSaida": null,
+      "highWaterMark": false,
+      "listed": false,
+      "ticker": null,
+      "publicoAlvo": null,
+      "classeAnbima": null,
+      "tributacao": null,
+      "condominio": null,
+      "cotizacaoAplicacao": null,
+      "cotizacaoResgate": null,
+      "liquidacaoResgate": null,
+      "aplicacaoMinima": null,
+      "movimentacaoMinima": null,
+      "saldoMinimo": null,
+      "dataInicio": null,
+      "auditor": null,
+      "ratingAgency": null,
+      "escriturador": null,
+      "distribuidor": null,
+      "politicaInvestimento": null,
+      "observacoes": null,
+      "managerName": null,
+      "managerCnpj": null,
+      "fundTypeCode": null,
+      "updatedAt": "2026-08-31T17:32:35.026Z"
+    },
+    {
+      "id": "b7e1c874-9916-4e01-b530-12e6bcd2bf53",
+      "fundCnpj": "57620020000182",
+      "fundName": "Real Estate Related FIDC",
+      "taxaAdm": null,
+      "taxaGestao": null,
+      "taxaPerformance": null,
+      "benchmark": null,
+      "taxaMax": null,
+      "taxaCustodia": null,
+      "taxaSaida": null,
+      "highWaterMark": false,
+      "listed": false,
+      "ticker": null,
+      "publicoAlvo": null,
+      "classeAnbima": null,
+      "tributacao": null,
+      "condominio": null,
+      "cotizacaoAplicacao": null,
+      "cotizacaoResgate": null,
+      "liquidacaoResgate": null,
+      "aplicacaoMinima": null,
+      "movimentacaoMinima": null,
+      "saldoMinimo": null,
+      "dataInicio": null,
+      "auditor": null,
+      "ratingAgency": null,
+      "escriturador": null,
+      "distribuidor": null,
+      "politicaInvestimento": null,
+      "observacoes": null,
+      "managerName": null,
+      "managerCnpj": null,
+      "fundTypeCode": null,
+      "updatedAt": "2026-09-28T18:37:13.259Z"
+    },
+    {
+      "id": "5c152fa0-0601-4506-8913-75aa1d25e565",
+      "fundCnpj": "66940344000199",
+      "fundName": "FIDC HIGH BRAVE",
+      "taxaAdm": null,
+      "taxaGestao": null,
+      "taxaPerformance": null,
+      "benchmark": null,
+      "taxaMax": null,
+      "taxaCustodia": null,
+      "taxaSaida": null,
+      "highWaterMark": false,
+      "listed": false,
+      "ticker": null,
+      "publicoAlvo": null,
+      "classeAnbima": null,
+      "tributacao": null,
+      "condominio": null,
+      "cotizacaoAplicacao": null,
+      "cotizacaoResgate": null,
+      "liquidacaoResgate": null,
+      "aplicacaoMinima": null,
+      "movimentacaoMinima": null,
+      "saldoMinimo": null,
+      "dataInicio": null,
+      "auditor": null,
+      "ratingAgency": null,
+      "escriturador": null,
+      "distribuidor": null,
+      "politicaInvestimento": null,
+      "observacoes": null,
+      "managerName": null,
+      "managerCnpj": null,
+      "fundTypeCode": null,
+      "updatedAt": "2026-09-29T17:28:31.569Z"
+    }
+  ],
+  "fichas_de_classe": [
+    {
+      "id": "5d774bc8-797a-491a-a916-4dd03fb3d63d",
+      "fundCnpj": "41778415000178",
+      "classKey": "BR0E33CTF067",
+      "kind": "subordinada",
+      "seniority": null,
+      "apelido": null,
+      "taxaAdm": null,
+      "taxaGestao": null,
+      "taxaPerformance": null,
+      "benchmark": null,
+      "cotizacaoResgate": null,
+      "liquidacaoResgate": null,
+      "publicoAlvo": null,
+      "tributacao": null,
+      "observacoes": null,
+      "updatedBy": "a842d65c-20cf-456c-90a1-e1f9ffa65ccd",
+      "updatedAt": "2026-08-13T17:57:07.806Z"
+    },
+    {
+      "id": "78948c9b-b335-4cc1-b54f-9c0104c91146",
+      "fundCnpj": "41778415000178",
+      "classKey": "BR0E33CTF018",
+      "kind": "senior",
+      "seniority": null,
+      "apelido": null,
+      "taxaAdm": null,
+      "taxaGestao": null,
+      "taxaPerformance": null,
+      "benchmark": null,
+      "cotizacaoResgate": null,
+      "liquidacaoResgate": null,
+      "publicoAlvo": null,
+      "tributacao": null,
+      "observacoes": null,
+      "updatedBy": "a842d65c-20cf-456c-90a1-e1f9ffa65ccd",
+      "updatedAt": "2026-08-13T17:57:14.019Z"
+    }
+  ],
+  "contas": [
+    {
+      "id": "42543745-f546-47a7-a91c-86965076f5a2",
+      "fundCnpj": "53866872000101",
+      "label": "CETIP",
+      "kind": "liquidacao",
+      "bankName": null,
+      "bankCode": null,
+      "agency": null,
+      "accountNumber": "****5-9",
+      "accountDigit": null,
+      "accountType": null,
+      "currency": "BRL",
+      "identifier": null,
+      "main": false,
+      "notes": null,
+      "position": 0,
+      "updatedBy": "a842d65c-20cf-456c-90a1-e1f9ffa65ccd",
+      "updatedAt": "2026-08-28T14:21:31.153Z"
+    }
+  ],
+  "apelidos_de_provisao": [],
+  "demonstracoes": {
+    "modelos": [
+      {
+        "nome": "Crédito privado",
+        "do_sistema": true,
+        "descricao": "Fundos de crédito (CRI/CCI/debêntures): juros, correção, PDD e marcação.",
+        "linhas": [
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Juros de ativos de crédito",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Correção monetária (IPCA/IGP-M)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Rendimento de caixa e compromissadas",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Ganho de capital realizado",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Resultado de marcação (não realizado)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "resultado_marcacao"
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Total de receitas",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Constituição de PDD",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Taxa de administração",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": "desp_adm"
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Taxa de gestão",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Taxa de performance",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": "desp_perf"
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Tributos",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": "desp_tributos"
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Outras despesas",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": "desp_outras"
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Total de despesas",
+            "tipo": "subtotal",
+            "sinal": -1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Resultado",
+            "rotulo": "Resultado líquido do período",
+            "tipo": "total",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Resultado líquido do período",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "resultado_economico"
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "(+) Ajustes sem efeito caixa (PDD, marcação)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Variação de valores a receber",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Variação de valores a pagar",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Caixa das operações",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades de captação",
+            "rotulo": "Captação líquida (aportes − resgates)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "captacao_liquida"
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades de captação",
+            "rotulo": "Caixa de captação",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Variação de caixa",
+            "rotulo": "Caixa no início do período",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "cf_saldo_inicial"
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Variação de caixa",
+            "rotulo": "Variação líquida de caixa",
+            "tipo": "total",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Variação de caixa",
+            "rotulo": "Caixa no fim do período",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "cf_saldo_final"
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Disponibilidades",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "disponibilidades"
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Carteira de ativos (a mercado)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "ativos"
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Valores a receber",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "a_receber"
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Total do ativo",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Passivo",
+            "rotulo": "Valores a pagar",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "a_pagar"
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Passivo",
+            "rotulo": "Taxas e tributos a pagar",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Passivo",
+            "rotulo": "Total do passivo",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Patrimônio líquido",
+            "rotulo": "Patrimônio líquido",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "pl_final"
+          }
+        ]
+      },
+      {
+        "nome": "Multimercado",
+        "do_sistema": true,
+        "descricao": "Fundos multimercado: renda variável, renda fixa, derivativos e câmbio.",
+        "linhas": [
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Resultado de renda variável",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Resultado de renda fixa",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Resultado de derivativos",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Resultado cambial",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Rendimento de caixa e compromissadas",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Resultado de marcação (não realizado)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "resultado_marcacao"
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Total de receitas",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Taxa de administração",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": "desp_adm"
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Taxa de gestão",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Taxa de performance",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": "desp_perf"
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Tributos",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": "desp_tributos"
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Outras despesas",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": "desp_outras"
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Total de despesas",
+            "tipo": "subtotal",
+            "sinal": -1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Resultado",
+            "rotulo": "Resultado líquido do período",
+            "tipo": "total",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Resultado líquido do período",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "resultado_economico"
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "(+) Ajustes sem efeito caixa (PDD, marcação)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Variação de valores a receber",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Variação de valores a pagar",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Caixa das operações",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades de captação",
+            "rotulo": "Captação líquida (aportes − resgates)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "captacao_liquida"
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades de captação",
+            "rotulo": "Caixa de captação",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Variação de caixa",
+            "rotulo": "Caixa no início do período",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "cf_saldo_inicial"
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Variação de caixa",
+            "rotulo": "Variação líquida de caixa",
+            "tipo": "total",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Variação de caixa",
+            "rotulo": "Caixa no fim do período",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "cf_saldo_final"
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Disponibilidades",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "disponibilidades"
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Carteira de ativos (a mercado)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "ativos"
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Valores a receber",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "a_receber"
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Total do ativo",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Passivo",
+            "rotulo": "Valores a pagar",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "a_pagar"
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Passivo",
+            "rotulo": "Taxas e tributos a pagar",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Passivo",
+            "rotulo": "Total do passivo",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Patrimônio líquido",
+            "rotulo": "Patrimônio líquido",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "pl_final"
+          }
+        ]
+      },
+      {
+        "nome": "Fundo imobiliário (FII)",
+        "do_sistema": true,
+        "descricao": "FIIs: aluguéis, CRI, ganho em imóveis e despesas imobiliárias.",
+        "linhas": [
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Receita de aluguéis",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Receita de CRI e renda fixa",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Ganho de capital com imóveis",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Resultado de marcação (não realizado)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "resultado_marcacao"
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Total de receitas",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Despesas dos imóveis (IPTU, condomínio, manutenção)",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Taxa de administração",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": "desp_adm"
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Taxa de gestão",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Taxa de performance",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": "desp_perf"
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Tributos",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": "desp_tributos"
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Outras despesas",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": "desp_outras"
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Total de despesas",
+            "tipo": "subtotal",
+            "sinal": -1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Resultado",
+            "rotulo": "Resultado líquido do período",
+            "tipo": "total",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Resultado líquido do período",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "resultado_economico"
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "(+) Ajustes sem efeito caixa (PDD, marcação)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Variação de valores a receber",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Variação de valores a pagar",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Caixa das operações",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades de captação",
+            "rotulo": "Captação líquida (aportes − resgates)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "captacao_liquida"
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades de captação",
+            "rotulo": "Caixa de captação",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Variação de caixa",
+            "rotulo": "Caixa no início do período",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "cf_saldo_inicial"
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Variação de caixa",
+            "rotulo": "Variação líquida de caixa",
+            "tipo": "total",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Variação de caixa",
+            "rotulo": "Caixa no fim do período",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "cf_saldo_final"
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Disponibilidades",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "disponibilidades"
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Carteira de ativos (a mercado)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "ativos"
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Valores a receber",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "a_receber"
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Total do ativo",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Passivo",
+            "rotulo": "Valores a pagar",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "a_pagar"
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Passivo",
+            "rotulo": "Taxas e tributos a pagar",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Passivo",
+            "rotulo": "Total do passivo",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Patrimônio líquido",
+            "rotulo": "Patrimônio líquido",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "pl_final"
+          }
+        ]
+      },
+      {
+        "nome": "Fundo imobiliário (FII) (cópia)",
+        "do_sistema": false,
+        "descricao": null,
+        "linhas": [
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Receita de aluguéis",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Receita de CRI e renda fixa",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Ganho de capital com imóveis",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Resultado de marcação (não realizado)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "resultado_marcacao"
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Total de receitas",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Despesas dos imóveis (IPTU, condomínio, manutenção)",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Taxa de administração",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": "desp_adm"
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Taxa de gestão",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Taxa de performance",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": "desp_perf"
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Tributos",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": "desp_tributos"
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Outras despesas",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": "desp_outras"
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Total de despesas",
+            "tipo": "subtotal",
+            "sinal": -1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Resultado",
+            "rotulo": "Resultado líquido do período",
+            "tipo": "total",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Resultado líquido do período",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "resultado_economico"
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "(+) Ajustes sem efeito caixa (PDD, marcação)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Variação de valores a receber",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Variação de valores a pagar",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Caixa das operações",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades de captação",
+            "rotulo": "Captação líquida (aportes − resgates)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "captacao_liquida"
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades de captação",
+            "rotulo": "Caixa de captação",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Variação de caixa",
+            "rotulo": "Caixa no início do período",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "cf_saldo_inicial"
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Variação de caixa",
+            "rotulo": "Variação líquida de caixa",
+            "tipo": "total",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Variação de caixa",
+            "rotulo": "Caixa no fim do período",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "cf_saldo_final"
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Aluguel 2",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Disponibilidades",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "disponibilidades"
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Carteira de ativos (a mercado)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "ativos"
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Valores a receber",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "a_receber"
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Total do ativo",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Passivo",
+            "rotulo": "Valores a pagar",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "a_pagar"
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Passivo",
+            "rotulo": "Taxas e tributos a pagar",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Passivo",
+            "rotulo": "Total do passivo",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Patrimônio líquido",
+            "rotulo": "Patrimônio líquido",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "pl_final"
+          }
+        ]
+      },
+      {
+        "nome": "Fundo imobiliário (FII) (cópia)",
+        "do_sistema": false,
+        "descricao": null,
+        "linhas": [
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Receita de aluguéis",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Receita de CRI e renda fixa",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Ganho de capital com imóveis",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Resultado de marcação (não realizado)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "resultado_marcacao"
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Total de receitas",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Despesas dos imóveis (IPTU, condomínio, manutenção)",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Taxa de administração",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": "desp_adm"
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Taxa de gestão",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Taxa de performance",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": "desp_perf"
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Tributos",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": "desp_tributos"
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Outras despesas",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": "desp_outras"
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Total de despesas",
+            "tipo": "subtotal",
+            "sinal": -1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Resultado",
+            "rotulo": "Resultado líquido do período",
+            "tipo": "total",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Resultado líquido do período",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "resultado_economico"
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "(+) Ajustes sem efeito caixa (PDD, marcação)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Variação de valores a receber",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Variação de valores a pagar",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Caixa das operações",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades de captação",
+            "rotulo": "Captação líquida (aportes − resgates)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "captacao_liquida"
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades de captação",
+            "rotulo": "Caixa de captação",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Variação de caixa",
+            "rotulo": "Caixa no início do período",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "cf_saldo_inicial"
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Variação de caixa",
+            "rotulo": "Variação líquida de caixa",
+            "tipo": "total",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Variação de caixa",
+            "rotulo": "Caixa no fim do período",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "cf_saldo_final"
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Disponibilidades",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "disponibilidades"
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Carteira de ativos (a mercado)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "ativos"
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Valores a receber",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "a_receber"
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Total do ativo",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Passivo",
+            "rotulo": "Valores a pagar",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "a_pagar"
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Passivo",
+            "rotulo": "Taxas e tributos a pagar",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Passivo",
+            "rotulo": "Total do passivo",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte_automatica": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Patrimônio líquido",
+            "rotulo": "Patrimônio líquido",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte_automatica": "pl_final"
+          }
+        ]
+      }
+    ],
+    "atribuicoes": [
+      {
+        "fundo_cnpj": "41778415000178",
+        "classe": "BR0E33CTF067",
+        "modelo": "Fundo imobiliário (FII)"
+      },
+      {
+        "fundo_cnpj": "20132453000189",
+        "classe": "BRBTWRCTF004",
+        "modelo": "Fundo imobiliário (FII)"
+      },
+      {
+        "fundo_cnpj": "53866872000101",
+        "classe": "BRDAMACTF007",
+        "modelo": "Fundo imobiliário (FII)"
+      }
+    ],
+    "apuracoes": [
+      {
+        "fundo_cnpj": "20132453000189",
+        "classe": "BRBTWRCTF004",
+        "competencia": "2026-05",
+        "modelo": "Fundo imobiliário (FII)",
+        "situacao": "rascunho",
+        "fechada_em": null,
+        "linhas": [
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Receita de aluguéis",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Receita de CRI e renda fixa",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Ganho de capital com imóveis",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Resultado de marcação (não realizado)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "resultado_marcacao",
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Total de receitas",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Despesas dos imóveis (IPTU, condomínio, manutenção)",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Taxa de administração",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": "desp_adm",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Taxa de gestão",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Taxa de performance",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": "desp_perf",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Tributos",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": "desp_tributos",
+            "automatico": "0",
+            "valor": "10000",
+            "editada": true,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Outras despesas",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": "desp_outras",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Total de despesas",
+            "tipo": "subtotal",
+            "sinal": -1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Resultado",
+            "rotulo": "Resultado líquido do período",
+            "tipo": "total",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Resultado líquido do período",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "resultado_economico",
+            "automatico": "342502.19",
+            "valor": "342502.19",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "(+) Ajustes sem efeito caixa (PDD, marcação)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Variação de valores a receber",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Variação de valores a pagar",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Caixa das operações",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades de captação",
+            "rotulo": "Captação líquida (aportes − resgates)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "captacao_liquida",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades de captação",
+            "rotulo": "Caixa de captação",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Variação de caixa",
+            "rotulo": "Caixa no início do período",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "cf_saldo_inicial",
+            "automatico": "11724.62",
+            "valor": "11724.62",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Variação de caixa",
+            "rotulo": "Variação líquida de caixa",
+            "tipo": "total",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Variação de caixa",
+            "rotulo": "Caixa no fim do período",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "cf_saldo_final",
+            "automatico": "10952.59",
+            "valor": "10952.59",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Disponibilidades",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "disponibilidades",
+            "automatico": "10952.59",
+            "valor": "10952.59",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Carteira de ativos (a mercado)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "ativos",
+            "automatico": "95871835.37",
+            "valor": "95871835.37",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Valores a receber",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "a_receber",
+            "automatico": "655015.87",
+            "valor": "655015.87",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Total do ativo",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Passivo",
+            "rotulo": "Valores a pagar",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "a_pagar",
+            "automatico": "168819.42",
+            "valor": "168819.42",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Passivo",
+            "rotulo": "Taxas e tributos a pagar",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Passivo",
+            "rotulo": "Total do passivo",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Patrimônio líquido",
+            "rotulo": "Patrimônio líquido",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "pl_final",
+            "automatico": "96368984.41",
+            "valor": "96368984.41",
+            "editada": false,
+            "nota": null
+          }
+        ]
+      },
+      {
+        "fundo_cnpj": "41778415000178",
+        "classe": "BR0E33CTF067",
+        "competencia": "2026-05",
+        "modelo": "Fundo imobiliário (FII)",
+        "situacao": "rascunho",
+        "fechada_em": null,
+        "linhas": [
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Receita de aluguéis",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Receita de CRI e renda fixa",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Ganho de capital com imóveis",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Resultado de marcação (não realizado)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "resultado_marcacao",
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Total de receitas",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Despesas dos imóveis (IPTU, condomínio, manutenção)",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Taxa de administração",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": "desp_adm",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Taxa de gestão",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Taxa de performance",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": "desp_perf",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Tributos",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": "desp_tributos",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Outras despesas",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": "desp_outras",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Total de despesas",
+            "tipo": "subtotal",
+            "sinal": -1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Resultado",
+            "rotulo": "Resultado líquido do período",
+            "tipo": "total",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Resultado líquido do período",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "resultado_economico",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "(+) Ajustes sem efeito caixa (PDD, marcação)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Variação de valores a receber",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Variação de valores a pagar",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Caixa das operações",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades de captação",
+            "rotulo": "Captação líquida (aportes − resgates)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "captacao_liquida",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades de captação",
+            "rotulo": "Caixa de captação",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Variação de caixa",
+            "rotulo": "Caixa no início do período",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "cf_saldo_inicial",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Variação de caixa",
+            "rotulo": "Variação líquida de caixa",
+            "tipo": "total",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Variação de caixa",
+            "rotulo": "Caixa no fim do período",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "cf_saldo_final",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Disponibilidades",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "disponibilidades",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Carteira de ativos (a mercado)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "ativos",
+            "automatico": "90896526.23",
+            "valor": "90896526.23",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Valores a receber",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "a_receber",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Total do ativo",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Passivo",
+            "rotulo": "Valores a pagar",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "a_pagar",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Passivo",
+            "rotulo": "Taxas e tributos a pagar",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Passivo",
+            "rotulo": "Total do passivo",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Patrimônio líquido",
+            "rotulo": "Patrimônio líquido",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "pl_final",
+            "automatico": "90896526.23",
+            "valor": "90896526.23",
+            "editada": false,
+            "nota": null
+          }
+        ]
+      },
+      {
+        "fundo_cnpj": "53866872000101",
+        "classe": "BRDAMACTF007",
+        "competencia": "2026-05",
+        "modelo": "Fundo imobiliário (FII)",
+        "situacao": "fechado",
+        "fechada_em": "2026-08-28T14:44:00.564Z",
+        "linhas": [
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Receita de aluguéis",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Receita de CRI e renda fixa",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Ganho de capital com imóveis",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Resultado de marcação (não realizado)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "resultado_marcacao",
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Total de receitas",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Despesas dos imóveis (IPTU, condomínio, manutenção)",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Taxa de administração",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": "desp_adm",
+            "automatico": "49117.8",
+            "valor": "49117.8",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Taxa de gestão",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Taxa de performance",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": "desp_perf",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Tributos",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": "desp_tributos",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Outras despesas",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": "desp_outras",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Total de despesas",
+            "tipo": "subtotal",
+            "sinal": -1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Resultado",
+            "rotulo": "Resultado líquido do período",
+            "tipo": "total",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Resultado líquido do período",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "resultado_economico",
+            "automatico": "-1596936.22",
+            "valor": "-1596936.22",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "(+) Ajustes sem efeito caixa (PDD, marcação)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Variação de valores a receber",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Variação de valores a pagar",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Caixa das operações",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades de captação",
+            "rotulo": "Captação líquida (aportes − resgates)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "captacao_liquida",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades de captação",
+            "rotulo": "Caixa de captação",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Variação de caixa",
+            "rotulo": "Caixa no início do período",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "cf_saldo_inicial",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Variação de caixa",
+            "rotulo": "Variação líquida de caixa",
+            "tipo": "total",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Variação de caixa",
+            "rotulo": "Caixa no fim do período",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "cf_saldo_final",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Disponibilidades",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "disponibilidades",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Carteira de ativos (a mercado)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "ativos",
+            "automatico": "41277977.36",
+            "valor": "41277977.36",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Valores a receber",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "a_receber",
+            "automatico": "13789.57",
+            "valor": "13789.57",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Total do ativo",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Passivo",
+            "rotulo": "Valores a pagar",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "a_pagar",
+            "automatico": "102378.6",
+            "valor": "102378.6",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Passivo",
+            "rotulo": "Taxas e tributos a pagar",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Passivo",
+            "rotulo": "Total do passivo",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Patrimônio líquido",
+            "rotulo": "Patrimônio líquido",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "pl_final",
+            "automatico": "41189388.33",
+            "valor": "41189388.33",
+            "editada": false,
+            "nota": null
+          }
+        ]
+      },
+      {
+        "fundo_cnpj": "53866872000101",
+        "classe": "BRDAMACTF007",
+        "competencia": "2026-08",
+        "modelo": "Fundo imobiliário (FII)",
+        "situacao": "rascunho",
+        "fechada_em": null,
+        "linhas": [
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Receita de aluguéis",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Receita de CRI e renda fixa",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Ganho de capital com imóveis",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Resultado de marcação (não realizado)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "resultado_marcacao",
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Receitas",
+            "rotulo": "Total de receitas",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Despesas dos imóveis (IPTU, condomínio, manutenção)",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Taxa de administração",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": "desp_adm",
+            "automatico": "46847.02",
+            "valor": "46847.02",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Taxa de gestão",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Taxa de performance",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": "desp_perf",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Tributos",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": "desp_tributos",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Outras despesas",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": "desp_outras",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Despesas",
+            "rotulo": "Total de despesas",
+            "tipo": "subtotal",
+            "sinal": -1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dre",
+            "secao": "Resultado",
+            "rotulo": "Resultado líquido do período",
+            "tipo": "total",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Resultado líquido do período",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "resultado_economico",
+            "automatico": "-3213861.67",
+            "valor": "-3213861.67",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "(+) Ajustes sem efeito caixa (PDD, marcação)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Variação de valores a receber",
+            "tipo": "line",
+            "sinal": -1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Variação de valores a pagar",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades operacionais",
+            "rotulo": "Caixa das operações",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades de captação",
+            "rotulo": "Captação líquida (aportes − resgates)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "captacao_liquida",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Atividades de captação",
+            "rotulo": "Caixa de captação",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Variação de caixa",
+            "rotulo": "Caixa no início do período",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "cf_saldo_inicial",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Variação de caixa",
+            "rotulo": "Variação líquida de caixa",
+            "tipo": "total",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "dfc",
+            "secao": "Variação de caixa",
+            "rotulo": "Caixa no fim do período",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "cf_saldo_final",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Disponibilidades",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "disponibilidades",
+            "automatico": "0",
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Carteira de ativos (a mercado)",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "ativos",
+            "automatico": "30726513.82",
+            "valor": "30726513.82",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Valores a receber",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "a_receber",
+            "automatico": "7310773.69",
+            "valor": "7310773.69",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Ativo",
+            "rotulo": "Total do ativo",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Passivo",
+            "rotulo": "Valores a pagar",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "a_pagar",
+            "automatico": "61760.99",
+            "valor": "61760.99",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Passivo",
+            "rotulo": "Taxas e tributos a pagar",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Passivo",
+            "rotulo": "Total do passivo",
+            "tipo": "subtotal",
+            "sinal": 1,
+            "fonte": null,
+            "automatico": null,
+            "valor": "0",
+            "editada": false,
+            "nota": null
+          },
+          {
+            "demonstracao": "bp",
+            "secao": "Patrimônio líquido",
+            "rotulo": "Patrimônio líquido",
+            "tipo": "line",
+            "sinal": 1,
+            "fonte": "pl_final",
+            "automatico": "37975526.52",
+            "valor": "37975526.52",
+            "editada": false,
+            "nota": null
+          }
+        ]
+      }
+    ]
+  },
+  "fidc": {
+    "relatorios": [],
+    "covenants": [
+      {
+        "id": "c75bdf2b-346a-46a2-b4e3-38506b02ef24",
+        "fundCnpj": "66940344000199",
+        "name": "Subordinação Mínima",
+        "metric": "subordinacao",
+        "direction": "min",
+        "limitPct": "20",
+        "createdAt": "2026-07-20T13:32:15.738Z"
+      }
+    ],
+    "watchlist": []
+  },
+  "auditoria": [
+    {
+      "em": "2026-07-08T20:18:30.674Z",
+      "acao": "liquidity_zeragem",
+      "entidade": "53866872000101",
+      "por": "Nathan Farinha",
+      "detalhe": "Marcou zeragem: BR0000000000"
+    },
+    {
+      "em": "2026-07-08T20:18:32.983Z",
+      "acao": "liquidity_zeragem",
+      "entidade": "53866872000101",
+      "por": "Nathan Farinha",
+      "detalhe": "Removeu zeragem: BR0000000000"
+    },
+    {
+      "em": "2026-07-23T13:30:08.365Z",
+      "acao": "snapshot_validation",
+      "entidade": "38456508000171",
+      "por": "Nathan Farinha",
+      "detalhe": "Validou FII HGI ATIV · 2026-06-26"
+    },
+    {
+      "em": "2026-07-23T13:30:13.346Z",
+      "acao": "snapshot_validation",
+      "entidade": "38456508000171",
+      "por": "Nathan Farinha",
+      "detalhe": "Removeu validação de FII HGI ATIV · 2026-06-26"
+    },
+    {
+      "em": "2026-07-23T19:40:39.008Z",
+      "acao": "statement_template",
+      "entidade": null,
+      "por": "Nathan Farinha",
+      "detalhe": "Criou modelo de demonstração: Fundo imobiliário (FII) (cópia)"
+    },
+    {
+      "em": "2026-07-23T19:40:46.226Z",
+      "acao": "statement_template",
+      "entidade": null,
+      "por": "Nathan Farinha",
+      "detalhe": "Editou modelo 73579184-fca8-4d53-ab25-83f782d2f0e0"
+    },
+    {
+      "em": "2026-07-23T19:40:54.122Z",
+      "acao": "statement_assignment",
+      "entidade": "20132453000189",
+      "por": "Nathan Farinha",
+      "detalhe": "Classe BRBTWRCTF004 → modelo f6236ddd-596f-4e12-b556-397a637243c6"
+    },
+    {
+      "em": "2026-07-23T19:40:57.001Z",
+      "acao": "statement_entry",
+      "entidade": "20132453000189",
+      "por": "Nathan Farinha",
+      "detalhe": "Iniciou apuração 2026-05 (classe BRBTWRCTF004)"
+    },
+    {
+      "em": "2026-07-23T19:41:09.896Z",
+      "acao": "statement_entry",
+      "entidade": "20132453000189",
+      "por": "Nathan Farinha",
+      "detalhe": "Fechou apuração 2026-05"
+    },
+    {
+      "em": "2026-07-23T19:41:21.030Z",
+      "acao": "statement_entry",
+      "entidade": "20132453000189",
+      "por": "Nathan Farinha",
+      "detalhe": "Reabriu apuração 2026-05"
+    },
+    {
+      "em": "2026-08-10T12:47:29.136Z",
+      "acao": "statement_assignment",
+      "entidade": "41778415000178",
+      "por": "Nathan Farinha",
+      "detalhe": "Classe BR0E33CTF067 → modelo f6236ddd-596f-4e12-b556-397a637243c6"
+    },
+    {
+      "em": "2026-08-10T12:47:31.217Z",
+      "acao": "statement_entry",
+      "entidade": "41778415000178",
+      "por": "Nathan Farinha",
+      "detalhe": "Iniciou apuração 2026-05 (classe BR0E33CTF067)"
+    },
+    {
+      "em": "2026-08-10T13:01:51.080Z",
+      "acao": "snapshot_validation",
+      "entidade": "41778415000178",
+      "por": "Nathan Farinha",
+      "detalhe": "Validou FII HIGH MZ · 2026-05-04"
+    },
+    {
+      "em": "2026-08-13T17:41:51.537Z",
+      "acao": "snapshot_validation",
+      "entidade": "20132453000189",
+      "por": null,
+      "detalhe": "Validou FII BTOWERS · 2026-05-25"
+    },
+    {
+      "em": "2026-08-13T17:50:53.991Z",
+      "acao": "statement_entry",
+      "entidade": "20132453000189",
+      "por": null,
+      "detalhe": "Editou apuração 2026-05"
+    },
+    {
+      "em": "2026-08-13T17:51:11.196Z",
+      "acao": "statement_entry",
+      "entidade": "20132453000189",
+      "por": null,
+      "detalhe": "Fechou apuração 2026-05"
+    },
+    {
+      "em": "2026-08-13T17:52:08.300Z",
+      "acao": "statement_template",
+      "entidade": null,
+      "por": null,
+      "detalhe": "Criou modelo de demonstração: Novo modelo"
+    },
+    {
+      "em": "2026-08-13T17:52:13.593Z",
+      "acao": "statement_template",
+      "entidade": null,
+      "por": null,
+      "detalhe": "Editou modelo c36f4cd3-5f89-472f-8860-0d117620ca42"
+    },
+    {
+      "em": "2026-08-13T17:52:18.671Z",
+      "acao": "statement_assignment",
+      "entidade": "20132453000189",
+      "por": null,
+      "detalhe": "Classe BRBTWRCTF004 � \u0019 modelo c36f4cd3-5f89-472f-8860-0d117620ca42"
+    },
+    {
+      "em": "2026-08-13T17:52:43.650Z",
+      "acao": "statement_template",
+      "entidade": null,
+      "por": null,
+      "detalhe": "Editou modelo c36f4cd3-5f89-472f-8860-0d117620ca42"
+    },
+    {
+      "em": "2026-08-13T17:52:59.900Z",
+      "acao": "statement_template",
+      "entidade": null,
+      "por": null,
+      "detalhe": "Editou modelo c36f4cd3-5f89-472f-8860-0d117620ca42"
+    },
+    {
+      "em": "2026-08-13T17:53:13.387Z",
+      "acao": "statement_assignment",
+      "entidade": "20132453000189",
+      "por": null,
+      "detalhe": "Classe BRBTWRCTF004 � \u0019 modelo 73579184-fca8-4d53-ab25-83f782d2f0e0"
+    },
+    {
+      "em": "2026-08-13T17:53:15.767Z",
+      "acao": "statement_assignment",
+      "entidade": "20132453000189",
+      "por": null,
+      "detalhe": "Classe BRBTWRCTF004 � \u0019 modelo 899760c1-cef8-4be7-b921-f6988d17a361"
+    },
+    {
+      "em": "2026-08-13T17:53:19.985Z",
+      "acao": "statement_assignment",
+      "entidade": "20132453000189",
+      "por": null,
+      "detalhe": "Classe BRBTWRCTF004 � \u0019 modelo c36f4cd3-5f89-472f-8860-0d117620ca42"
+    },
+    {
+      "em": "2026-08-13T17:53:26.458Z",
+      "acao": "statement_entry",
+      "entidade": "20132453000189",
+      "por": null,
+      "detalhe": "Reabriu apuração 2026-05"
+    },
+    {
+      "em": "2026-08-13T17:53:29.558Z",
+      "acao": "statement_assignment",
+      "entidade": "20132453000189",
+      "por": null,
+      "detalhe": "Classe BRBTWRCTF004 � \u0019 modelo 73579184-fca8-4d53-ab25-83f782d2f0e0"
+    },
+    {
+      "em": "2026-08-13T17:53:30.881Z",
+      "acao": "statement_assignment",
+      "entidade": "20132453000189",
+      "por": null,
+      "detalhe": "Classe BRBTWRCTF004 � \u0019 modelo ca12611c-c168-4a09-8c4b-ce9f899f081f"
+    },
+    {
+      "em": "2026-08-13T17:53:39.322Z",
+      "acao": "statement_template",
+      "entidade": null,
+      "por": null,
+      "detalhe": "Editou modelo c36f4cd3-5f89-472f-8860-0d117620ca42"
+    },
+    {
+      "em": "2026-08-13T17:54:01.660Z",
+      "acao": "statement_template",
+      "entidade": null,
+      "por": null,
+      "detalhe": "Editou modelo c36f4cd3-5f89-472f-8860-0d117620ca42"
+    },
+    {
+      "em": "2026-08-13T17:54:18.622Z",
+      "acao": "statement_assignment",
+      "entidade": "20132453000189",
+      "por": null,
+      "detalhe": "Classe BRBTWRCTF004 � \u0019 modelo c36f4cd3-5f89-472f-8860-0d117620ca42"
+    },
+    {
+      "em": "2026-08-13T17:55:07.823Z",
+      "acao": "statement_template",
+      "entidade": null,
+      "por": null,
+      "detalhe": "Editou modelo 73579184-fca8-4d53-ab25-83f782d2f0e0"
+    },
+    {
+      "em": "2026-08-13T17:55:25.878Z",
+      "acao": "statement_template",
+      "entidade": null,
+      "por": null,
+      "detalhe": "Editou modelo 73579184-fca8-4d53-ab25-83f782d2f0e0"
+    },
+    {
+      "em": "2026-08-13T17:55:36.321Z",
+      "acao": "statement_assignment",
+      "entidade": "20132453000189",
+      "por": null,
+      "detalhe": "Classe BRBTWRCTF004 � \u0019 modelo 73579184-fca8-4d53-ab25-83f782d2f0e0"
+    },
+    {
+      "em": "2026-08-13T17:55:40.053Z",
+      "acao": "statement_assignment",
+      "entidade": "20132453000189",
+      "por": null,
+      "detalhe": "Classe BRBTWRCTF004 � \u0019 modelo f6236ddd-596f-4e12-b556-397a637243c6"
+    },
+    {
+      "em": "2026-08-13T17:56:53.953Z",
+      "acao": "fund_class_info",
+      "entidade": "41778415000178",
+      "por": null,
+      "detalhe": "Classe BR0E33CTF067 � \u0019 senior"
+    },
+    {
+      "em": "2026-08-13T17:57:07.873Z",
+      "acao": "fund_class_info",
+      "entidade": "41778415000178",
+      "por": null,
+      "detalhe": "Classe BR0E33CTF067 � \u0019 subordinada"
+    },
+    {
+      "em": "2026-08-13T17:57:14.065Z",
+      "acao": "fund_class_info",
+      "entidade": "41778415000178",
+      "por": null,
+      "detalhe": "Classe BR0E33CTF018 � \u0019 senior"
+    },
+    {
+      "em": "2026-08-28T14:20:30.498Z",
+      "acao": "fund_info",
+      "entidade": "53866872000101",
+      "por": null,
+      "detalhe": "Editou a ficha de DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL"
+    },
+    {
+      "em": "2026-08-28T14:21:13.713Z",
+      "acao": "fund_bank_account",
+      "entidade": "53866872000101",
+      "por": null,
+      "detalhe": "Adicionou conta: CETIP"
+    },
+    {
+      "em": "2026-08-28T14:21:21.966Z",
+      "acao": "fund_bank_account",
+      "entidade": "53866872000101",
+      "por": null,
+      "detalhe": "Atualizou conta: CETIP"
+    },
+    {
+      "em": "2026-08-28T14:21:31.161Z",
+      "acao": "fund_bank_account",
+      "entidade": "53866872000101",
+      "por": null,
+      "detalhe": "Atualizou conta: CETIP"
+    },
+    {
+      "em": "2026-08-28T14:21:34.236Z",
+      "acao": "fund_info",
+      "entidade": "53866872000101",
+      "por": null,
+      "detalhe": "Editou a ficha de DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL"
+    },
+    {
+      "em": "2026-08-28T14:24:00.482Z",
+      "acao": "snapshot_validation",
+      "entidade": "53866872000101",
+      "por": null,
+      "detalhe": "Validou DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL · 2026-08-24"
+    },
+    {
+      "em": "2026-08-28T14:41:44.520Z",
+      "acao": "statement_assignment",
+      "entidade": "53866872000101",
+      "por": null,
+      "detalhe": "Classe BRDAMACTF007 � \u0019 modelo f6236ddd-596f-4e12-b556-397a637243c6"
+    },
+    {
+      "em": "2026-08-28T14:41:47.223Z",
+      "acao": "statement_assignment",
+      "entidade": "53866872000101",
+      "por": null,
+      "detalhe": "Classe BRDAMACTF007 � \u0019 modelo 73579184-fca8-4d53-ab25-83f782d2f0e0"
+    },
+    {
+      "em": "2026-08-28T14:41:48.521Z",
+      "acao": "statement_assignment",
+      "entidade": "53866872000101",
+      "por": null,
+      "detalhe": "Classe BRDAMACTF007 � \u0019 modelo 899760c1-cef8-4be7-b921-f6988d17a361"
+    },
+    {
+      "em": "2026-08-28T14:41:53.073Z",
+      "acao": "statement_assignment",
+      "entidade": "53866872000101",
+      "por": null,
+      "detalhe": "Classe BRDAMACTF007 � \u0019 modelo c36f4cd3-5f89-472f-8860-0d117620ca42"
+    },
+    {
+      "em": "2026-08-28T14:42:01.879Z",
+      "acao": "statement_template",
+      "entidade": null,
+      "por": null,
+      "detalhe": "Criou modelo de demonstração: Novo modelo"
+    },
+    {
+      "em": "2026-08-28T14:42:11.768Z",
+      "acao": "statement_template",
+      "entidade": null,
+      "por": null,
+      "detalhe": "Removeu modelo 6b31b4bd-4304-4216-8e40-f4e88f48dce6"
+    },
+    {
+      "em": "2026-08-28T14:42:16.018Z",
+      "acao": "statement_template",
+      "entidade": null,
+      "por": null,
+      "detalhe": "Removeu modelo c36f4cd3-5f89-472f-8860-0d117620ca42"
+    },
+    {
+      "em": "2026-08-28T14:42:18.975Z",
+      "acao": "statement_assignment",
+      "entidade": "53866872000101",
+      "por": null,
+      "detalhe": "Classe BRDAMACTF007 � \u0019 modelo 899760c1-cef8-4be7-b921-f6988d17a361"
+    },
+    {
+      "em": "2026-08-28T14:42:28.456Z",
+      "acao": "statement_assignment",
+      "entidade": "53866872000101",
+      "por": null,
+      "detalhe": "Classe BRDAMACTF007 � \u0019 modelo f6236ddd-596f-4e12-b556-397a637243c6"
+    },
+    {
+      "em": "2026-08-28T14:42:31.760Z",
+      "acao": "statement_entry",
+      "entidade": "53866872000101",
+      "por": null,
+      "detalhe": "Iniciou apuração 2026-08 (classe BRDAMACTF007)"
+    },
+    {
+      "em": "2026-08-28T14:42:56.535Z",
+      "acao": "statement_template",
+      "entidade": null,
+      "por": null,
+      "detalhe": "Criou modelo de demonstração: Fundo imobiliário (FII) (cópia)"
+    },
+    {
+      "em": "2026-08-28T14:43:52.541Z",
+      "acao": "statement_entry",
+      "entidade": "53866872000101",
+      "por": null,
+      "detalhe": "Iniciou apuração 2026-05 (classe BRDAMACTF007)"
+    },
+    {
+      "em": "2026-08-28T14:44:00.573Z",
+      "acao": "statement_entry",
+      "entidade": "53866872000101",
+      "por": null,
+      "detalhe": "Fechou apuração 2026-05"
+    },
+    {
+      "em": "2026-08-28T14:44:02.875Z",
+      "acao": "statement_entry",
+      "entidade": "53866872000101",
+      "por": null,
+      "detalhe": "Fechou apuração 2026-08"
+    },
+    {
+      "em": "2026-08-28T14:44:57.349Z",
+      "acao": "statement_entry",
+      "entidade": "53866872000101",
+      "por": null,
+      "detalhe": "Reabriu apuração 2026-08"
+    },
+    {
+      "em": "2026-08-31T17:32:11.545Z",
+      "acao": "fund_info",
+      "entidade": "53866872000101",
+      "por": null,
+      "detalhe": "Editou a ficha de DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL"
+    },
+    {
+      "em": "2026-08-31T17:32:35.067Z",
+      "acao": "fund_info",
+      "entidade": "53866872000101",
+      "por": null,
+      "detalhe": "Editou a ficha de DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL"
+    },
+    {
+      "em": "2026-09-22T13:44:10.409Z",
+      "acao": "fund_info",
+      "entidade": "66940344000199",
+      "por": null,
+      "detalhe": "Editou a ficha de FIDC HIGH"
+    },
+    {
+      "em": "2026-09-22T14:31:32.062Z",
+      "acao": "portfolio_manual",
+      "entidade": "43049803000143",
+      "por": null,
+      "detalhe": "Carteira manual de 2026-06-25 · 33 posição(ões) · PL R$ 9.632.955,64"
+    },
+    {
+      "em": "2026-09-22T14:34:18.234Z",
+      "acao": "portfolio_manual",
+      "entidade": "43049803000143",
+      "por": null,
+      "detalhe": "Carteira manual de 2026-06-25 · 33 posição(ões) · PL R$ 9.632.955,64"
+    },
+    {
+      "em": "2026-09-28T18:37:13.322Z",
+      "acao": "fund_info",
+      "entidade": "57620020000182",
+      "por": null,
+      "detalhe": "Editou a ficha de Real Estate Related FIDC"
+    },
+    {
+      "em": "2026-09-28T19:30:07.970Z",
+      "acao": "fund_info",
+      "entidade": "41778415000178",
+      "por": null,
+      "detalhe": "Editou a ficha de FII HIGH"
+    },
+    {
+      "em": "2026-09-29T17:28:31.639Z",
+      "acao": "fund_info",
+      "entidade": "66940344000199",
+      "por": null,
+      "detalhe": "Editou a ficha de FIDC HIGH BRAVE"
+    },
+    {
+      "em": "2026-10-27T17:49:56.716Z",
+      "acao": "fund_info",
+      "entidade": "20132453000189",
+      "por": null,
+      "detalhe": "Editou a ficha de FII BTOWERS"
+    }
+  ]
+}

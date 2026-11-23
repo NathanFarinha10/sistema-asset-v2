@@ -1,7 +1,7 @@
 import { asOfFromDates } from '@shared/database/bitemporal';
 import { AppError } from '@shared/errors';
 
-import { fundReadRepository } from '../repositories/fundReadRepository';
+import { fundReadRepository, type AccountSnapshot } from '../repositories/fundReadRepository';
 import type { FundDetailQuery, ListFundsQuery } from '../schemas/fundSchemas';
 import { fundCatalog, fundIssues, type FundCatalogItem } from '../utils/fundCatalog';
 
@@ -24,12 +24,13 @@ export const fundService = {
     id: string,
     query: FundDetailQuery,
     now: Date,
-  ): Promise<FundCatalogItem & { validAt: Date }> => {
+  ): Promise<FundCatalogItem & { validAt: Date; accounts: AccountSnapshot[] }> => {
     const asOf = asOfFromDates(query.data, query.conhecido, now);
     const fund = await fundReadRepository.findAsOf(id, asOf);
     if (!fund) {
       throw new AppError('Fundo não encontrado nesta data', 404, { code: 'FUND_NOT_FOUND' });
     }
-    return { ...fund, issues: fundIssues(fund), validAt: asOf.validAt };
+    const accounts = await fundReadRepository.accounts(id, asOf);
+    return { ...fund, issues: fundIssues(fund), validAt: asOf.validAt, accounts };
   },
 };

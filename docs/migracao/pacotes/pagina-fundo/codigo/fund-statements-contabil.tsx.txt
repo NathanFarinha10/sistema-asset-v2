@@ -1,0 +1,279 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { FileSpreadsheet, Lock, LockOpen, RefreshCw, Settings2, Sparkles } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { toast } from "sonner";
+import { formatBRL } from "@/lib/currency";
+import { fetchCurrentUser, can } from "@/lib/usuarios";
+import {
+  fetchStatementTemplates,
+  fetchStatementAssignment,
+  setStatementAssignment,
+  listStatementCompetencias,
+  fetchStatementEntry,
+  draftStatementEntry,
+  saveStatementEntryLines,
+  refreshStatementAuto,
+  setStatementEntryStatus,
+  fetchStatementConsolidation,
+  computeStatements,
+  balanceDiff,
+  STATEMENT_LABELS,
+  STATEMENT_ORDER,
+  GRANULARITY_LABELS,
+  type StatementEntry,
+  type StatementEntryLine,
+  type ComputedStatement,
+  type ConsolidationGranularity,
+} from "@/lib/demonstracoes";
+import { StatementTemplateManager } from "./statement-template-manager";
+import { errorMessage } from "@/lib/errors";
+
+const monthLabel = (c: string) => {
+  const meses = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  return `${meses[Number(c.slice(5, 7)) - 1]}/${c.slice(2, 4)}`;
+};
+
+export function FundStatementsContabil({ cnpj, classKey }: { cnpj: string; classKey?: string }) {
+  const ck = classKey ?? "";
+  const qc = useQueryClient();
+  const { data: me } = useQuery({ queryKey: ["me"], queryFn: fetchCurrentUser });
+  const canEdit = can(me?.role, "import_portfolio");
+
+  const [granularity, setGranularity] = useState<ConsolidationGranularity>("mensal");
+  const [competencia, setCompetencia] = useState<string | null>(null);
+  const [managerOpen, setManagerOpen] = useState(false);
+
+  const { data: templates = [] } = useQuery({ queryKey: ["statement-templates"], queryFn: fetchStatementTemplates });
+  const { data: assignment } = useQuery({ queryKey: ["statement-assignment", cnpj, ck], queryFn: () => fetchStatementAssignment(cnpj, ck) });
+  const { data: comps = [] } = useQuery({ queryKey: ["statement-comps", cnpj, ck], queryFn: () => listStatementCompetencias(cnpj, ck) });
+
+  const activeComp = competencia ?? comps[0]?.competencia ?? null;
+  const year = activeComp ? Number(activeComp.slice(0, 4)) : new Date().getFullYear();
+
+  const assign = useMutation({
+    mutationFn: (id: string | null) => setStatementAssignment(cnpj, ck, id),
+    onSuccess: () => { toast.success("Modelo atribuído."); qc.invalidateQueries({ queryKey: ["statement-assignment", cnpj, ck] }); },
+    onError: (e) => toast.error(errorMessage(e) || "Erro."),
+  });
+
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ["statement-entry", cnpj, ck] });
+    qc.invalidateQueries({ queryKey: ["statement-comps", cnpj, ck] });
+    qc.invalidateQueries({ queryKey: ["statement-consolidation", cnpj, ck] });
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-4 space-y-3">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2">
+            <FileSpreadsheet className="size-4 text-cta" />
+            <h3 className="text-sm font-semibold text-primary">Demonstrações contábeis (oficiais)</h3>
+          </div>
+          {canEdit && (
+            <Button size="sm" variant="ghost" onClick={() => setManagerOpen(true)} className="gap-1.5">
+              <Settings2 className="size-3.5" /> Modelos
+            </Button>
+          )}
+        </div>
+
+        {/* Modelo atribuído à classe */}
+        <div className="flex items-center gap-2 flex-wrap text-sm">
+          <span className="text-muted-foreground">Modelo da classe:</span>
+          {canEdit ? (
+            <Select value={assignment?.template_id ?? "none"} onValueChange={(v) => assign.mutate(v === "none" ? null : v)}>
+              <SelectTrigger className="w-64 h-8"><SelectValue placeholder="Sem modelo" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Sem modelo</SelectItem>
+                {templates.map((t) => <SelectItem key={t.id} value={t.id}>{t.name}{t.is_system ? " (base)" : ""}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          ) : (
+            <span className="font-medium text-foreground">{assignment?.template_name ?? "—"}</span>
+          )}
+        </div>
+
+        {/* Período / granularidade */}
+        <div className="flex items-center gap-2 flex-wrap">
+          {(["mensal", "trimestral", "semestral", "anual"] as ConsolidationGranularity[]).map((g) => (
+            <button
+              key={g}
+              onClick={() => setGranularity(g)}
+              className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${granularity === g ? "bg-primary text-primary-foreground border-primary" : "bg-background border-border text-muted-foreground hover:text-primary"}`}
+            >
+              {GRANULARITY_LABELS[g]}
+            </button>
+          ))}
+          {granularity === "mensal" && comps.length > 0 && (
+            <Select value={activeComp ?? undefined} onValueChange={setCompetencia}>
+              <SelectTrigger className="w-40 h-8"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {comps.map((c) => (
+                  <SelectItem key={c.competencia} value={c.competencia}>
+                    {monthLabel(c.competencia)} {c.status === "fechado" ? "· fechado" : c.status === "rascunho" ? "· rascunho" : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          {granularity !== "mensal" && <span className="text-xs text-muted-foreground">Ano {year} · consolida os meses fechados</span>}
+        </div>
+      </div>
+
+      {!assignment?.template_id ? (
+        <Empty text="Atribua um modelo de demonstração a esta classe para começar a apurar." />
+      ) : granularity === "mensal" ? (
+        activeComp ? <MonthlyEntry cnpj={cnpj} ck={ck} competencia={activeComp} canEdit={canEdit} onChange={invalidate} /> : <Empty text="Sem carteiras importadas para apurar." />
+      ) : (
+        <Consolidated cnpj={cnpj} ck={ck} granularity={granularity} year={year} />
+      )}
+
+      <StatementTemplateManager open={managerOpen} onOpenChange={setManagerOpen} />
+    </div>
+  );
+}
+
+function Empty({ text }: { text: string }) {
+  return <div className="bg-surface border border-border rounded-xl p-8 text-center text-sm text-muted-foreground">{text}</div>;
+}
+
+// ----------------------------- apuração mensal -----------------------------
+
+function MonthlyEntry({ cnpj, ck, competencia, canEdit, onChange }: { cnpj: string; ck: string; competencia: string; canEdit: boolean; onChange: () => void }) {
+  const qc = useQueryClient();
+  const { data: entry, isLoading } = useQuery({ queryKey: ["statement-entry", cnpj, ck, competencia], queryFn: () => fetchStatementEntry(cnpj, ck, competencia) });
+  const [edits, setEdits] = useState<Record<string, number>>({});
+
+  const refetch = () => { qc.invalidateQueries({ queryKey: ["statement-entry", cnpj, ck, competencia] }); onChange(); };
+
+  const draft = useMutation({ mutationFn: () => draftStatementEntry(cnpj, ck, competencia), onSuccess: () => { toast.success("Apuração iniciada."); refetch(); }, onError: (e) => toast.error(errorMessage(e) || "Erro.") });
+  const save = useMutation({
+    mutationFn: () => saveStatementEntryLines(entry!.id, Object.entries(edits).map(([id, value]) => ({ id, value, note: entry!.lines.find((l) => l.id === id)?.note ?? null }))),
+    onSuccess: () => { toast.success("Valores salvos."); setEdits({}); refetch(); },
+    onError: (e) => toast.error(errorMessage(e) || "Erro."),
+  });
+  const refresh = useMutation({ mutationFn: () => refreshStatementAuto(entry!.id), onSuccess: () => { toast.success("Automático recalculado."); setEdits({}); refetch(); }, onError: (e) => toast.error(errorMessage(e) || "Erro.") });
+  const toggle = useMutation({ mutationFn: (status: "rascunho" | "fechado") => setStatementEntryStatus(entry!.id, status), onSuccess: () => { toast.success("Status atualizado."); refetch(); }, onError: (e) => toast.error(errorMessage(e) || "Erro.") });
+
+  // aplica edições locais sobre as linhas para recalcular subtotais ao vivo
+  const previewLines: StatementEntryLine[] = useMemo(
+    () => (entry?.lines ?? []).map((l) => (l.id in edits ? { ...l, value: edits[l.id], edited: true } : l)),
+    [entry, edits],
+  );
+  const computed = useMemo(() => computeStatements(previewLines), [previewLines]);
+
+  if (isLoading) return <Empty text="Carregando apuração…" />;
+  if (!entry) {
+    return (
+      <div className="bg-surface border border-border rounded-xl p-8 text-center space-y-3">
+        <p className="text-sm text-muted-foreground">Nenhuma apuração para {monthLabel(competencia)} ainda.</p>
+        {canEdit && <Button size="sm" onClick={() => draft.mutate()} disabled={draft.isPending}><Sparkles className="size-3.5" /> Iniciar apuração (rascunho automático)</Button>}
+      </div>
+    );
+  }
+
+  const closed = entry.status === "fechado";
+  const dirty = Object.keys(edits).length > 0;
+  const editable = canEdit && !closed;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3 flex-wrap bg-surface border border-border rounded-xl px-4 py-2.5">
+        <div className="flex items-center gap-2 text-sm">
+          <span className="text-muted-foreground">{entry.template_name} ·</span>
+          {closed ? (
+            <Badge variant="secondary" className="gap-1 text-success"><Lock className="size-3" /> Fechada{entry.closed_at ? ` em ${new Date(entry.closed_at).toLocaleDateString("pt-BR")}` : ""}</Badge>
+          ) : (
+            <Badge variant="outline" className="gap-1 text-cta">Rascunho</Badge>
+          )}
+        </div>
+        {canEdit && (
+          <div className="flex items-center gap-2">
+            {!closed && <Button size="sm" variant="ghost" onClick={() => refresh.mutate()} disabled={refresh.isPending} className="gap-1.5"><RefreshCw className="size-3.5" /> Recalcular auto</Button>}
+            {!closed && dirty && <Button size="sm" onClick={() => save.mutate()} disabled={save.isPending}>Salvar valores</Button>}
+            {!closed && !dirty && <Button size="sm" variant="outline" onClick={() => toggle.mutate("fechado")} disabled={toggle.isPending}><Lock className="size-3.5" /> Fechar mês</Button>}
+            {closed && <Button size="sm" variant="outline" onClick={() => toggle.mutate("rascunho")} disabled={toggle.isPending}><LockOpen className="size-3.5" /> Reabrir</Button>}
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+        {STATEMENT_ORDER.map((s) => {
+          const cs = computed.find((c) => c.statement === s);
+          return cs ? <StatementCard key={s} cs={cs} editable={editable} edits={edits} setEdits={setEdits} /> : null;
+        })}
+      </div>
+    </div>
+  );
+}
+
+function StatementCard({ cs, editable, edits, setEdits }: { cs: ComputedStatement; editable: boolean; edits: Record<string, number>; setEdits: (u: (e: Record<string, number>) => Record<string, number>) => void }) {
+  const bal = balanceDiff(cs);
+  return (
+    <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+      <div className="px-4 py-2.5 border-b border-border bg-muted/30">
+        <span className="text-sm font-semibold text-primary">{STATEMENT_LABELS[cs.statement]}</span>
+      </div>
+      <div className="p-3 space-y-0.5">
+        {cs.lines.map((l) => {
+          const isTotal = l.kind === "total" || l.kind === "subtotal";
+          if (l.kind === "header") return <div key={l.id} className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold pt-2">{l.label}</div>;
+          return (
+            <div key={l.id} className={`flex items-center justify-between gap-2 ${isTotal ? "border-t border-border mt-1 pt-1.5" : ""}`}>
+              <span className={`text-xs ${isTotal ? "font-semibold text-foreground" : "text-muted-foreground"} truncate`}>
+                {l.label}
+                {l.auto_source && !isTotal && <span className="ml-1 text-[9px] text-cta" title="Preenchido pelo automático">auto</span>}
+              </span>
+              {isTotal ? (
+                <span className={`text-xs font-mono font-semibold ${l.value < 0 ? "text-destructive" : "text-primary"}`}>{formatBRL(l.value)}</span>
+              ) : editable ? (
+                <input
+                  type="number"
+                  value={(edits[l.id] ?? l.raw_value).toString()}
+                  onChange={(e) => { const v = Number(e.target.value); setEdits((prev) => ({ ...prev, [l.id]: Number.isFinite(v) ? v : 0 })); }}
+                  className="h-6 w-28 rounded border border-border bg-background px-1.5 text-xs text-right font-mono focus:border-cta outline-none"
+                />
+              ) : (
+                <span className={`text-xs font-mono ${l.value < 0 ? "text-destructive" : "text-foreground"}`}>{formatBRL(l.value)}</span>
+              )}
+            </div>
+          );
+        })}
+        {bal != null && (
+          <div className={`text-[10px] mt-2 pt-1.5 border-t border-border ${Math.abs(bal) < 1 ? "text-success" : "text-destructive"}`}>
+            {Math.abs(bal) < 1 ? "Balanço fecha (Ativo = Passivo + PL)." : `Balanço não fecha: diferença ${formatBRL(bal)}.`}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ----------------------------- consolidação -----------------------------
+
+function Consolidated({ cnpj, ck, granularity, year }: { cnpj: string; ck: string; granularity: ConsolidationGranularity; year: number }) {
+  const { data: views = [], isLoading } = useQuery({
+    queryKey: ["statement-consolidation", cnpj, ck, granularity, year],
+    queryFn: () => fetchStatementConsolidation(cnpj, ck, granularity, year),
+  });
+  if (isLoading) return <Empty text="Consolidando…" />;
+  if (views.length === 0) return <Empty text={`Nenhum mês fechado em ${year}. Feche as apurações mensais para consolidar.`} />;
+  return (
+    <div className="space-y-4">
+      {views.map((v) => (
+        <div key={v.competencia} className="space-y-3">
+          <div className="text-sm font-semibold text-primary">{v.label}</div>
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+            {v.statements.map((cs) => <StatementCard key={cs.statement} cs={cs} editable={false} edits={{}} setEdits={() => {}} />)}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

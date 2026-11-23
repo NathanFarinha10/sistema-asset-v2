@@ -1,0 +1,154 @@
+"use server";
+
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { computeFidcMetrics, evaluateCovenants } from "@/lib/fidc-helpers";
+import { logAudit } from "@/lib/audit";
+import { assertCapability } from "@/lib/usuarios-actions";
+import { parseOrThrow, zUuid, zCnpj, zText, zIsoDate, zMoney, zPct } from "@/lib/validation";
+import type {
+  FidcReportRow,
+  FidcReportInput,
+  FidcOverview,
+  FidcWatchRow,
+  FidcWatchInput,
+  FidcCovenantRow,
+  FidcCovenantInput,
+  WatchKind,
+  WatchSeverity,
+  WatchStatus,
+  CovenantMetric,
+} from "@/lib/fidc-types";
+
+const num = (v: Prisma.Decimal | null | undefined): number | null => (v == null ? null : Number(v));
+const numReq = (v: Prisma.Decimal | null | undefined): number => (v == null ? 0 : Number(v));
+const isoDate = (d: Date): string => d.toISOString().slice(0, 10);
+const dateFromIso = (s: string): Date => new Date(`${s}T00:00:00.000Z`);
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function mapReport(r: any): FidcReportRow {
+  return {
+    id: r.id, fund_cnpj: r.fundCnpj, fund_name: r.fundName, reference_date: isoDate(r.referenceDate),
+    pl: numReq(r.pl), senior_value: num(r.seniorValue), mezzanine_value: num(r.mezzanineValue),
+    subordinated_value: num(r.subordinatedValue), carteira_total: num(r.carteiraTotal),
+    a_vencer: num(r.aVencer), vencido_1_30: num(r.vencido1a30), vencido_31_60: num(r.vencido31a60),
+    vencido_61_90: num(r.vencido61a90), vencido_91_180: num(r.vencido91a180), vencido_180_mais: num(r.vencido180mais),
+    pdd: num(r.pdd), num_cedentes: r.numCedentes, num_sacados: r.numSacados, notes: r.notes,
+    created_at: r.createdAt.toISOString(),
+  };
+}
+function mapWatch(w: any): FidcWatchRow {
+  return { id: w.id, fund_cnpj: w.fundCnpj, name: w.name, kind: w.kind as WatchKind, reason: w.reason, severity: w.severity as WatchSeverity, status: w.status as WatchStatus, created_at: w.createdAt.toISOString() };
+}
+function mapCov(c: any): FidcCovenantRow {
+  return { id: c.id, fund_cnpj: c.fundCnpj, name: c.name, metric: c.metric as CovenantMetric, direction: c.direction as "min" | "max", limit_pct: Number(c.limitPct) };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+export async function fetchFidcOverview(cnpj: string): Promise<FidcOverview> {
+  const reports = await prisma.fidcReport.findMany({ where: { fundCnpj: cnpj }, orderBy: { referenceDate: "desc" } });
+  const rows = reports.map(mapReport);
+  const latestRow = rows[0] ?? null;
+  const latest = latestRow ? { ...latestRow, metrics: computeFidcMetrics(latestRow) } : null;
+
+  const series = [...rows].reverse().map((r) => {
+    const m = computeFidcMetrics(r);
+    return {
+      reference_date: r.reference_date,
+      subordination_ratio: m.subordination_ratio,
+      inadimplencia: m.inadimplencia,
+      pdd_ratio: m.pdd_ratio,
+      carteira_total: r.carteira_total ?? 0,
+    };
+  });
+
+  const [watch, covRows] = await Promise.all([
+    prisma.fidcWatchItem.findMany({ where: { fundCnpj: cnpj }, orderBy: [{ status: "asc" }, { createdAt: "desc" }] }),
+    prisma.fidcCovenant.findMany({ where: { fundCnpj: cnpj }, orderBy: { createdAt: "asc" } }),
+  ]);
+  const covenants = evaluateCovenants(covRows.map(mapCov), latest?.metrics ?? null);
+
+  return { latest, reports: rows, series, watch: watch.map(mapWatch), covenants };
+}
+
+export async function createFidcReport(input: FidcReportInput): Promise<string> {
+  await assertCapability("manage_fidc");
+  parseOrThrow(zCnpj, input.fund_cnpj, "Estratificação FIDC");
+  parseOrThrow(zIsoDate, input.reference_date, "Estratificação FIDC");
+  parseOrThrow(zMoney, input.pl, "Estratificação FIDC");
+  const data = {
+    fundName: input.fund_name,
+    pl: input.pl,
+    seniorValue: input.senior_value ?? null,
+    mezzanineValue: input.mezzanine_value ?? null,
+    subordinatedValue: input.subordinated_value ?? null,
+    carteiraTotal: input.carteira_total ?? null,
+    aVencer: input.a_vencer ?? null,
+    vencido1a30: input.vencido_1_30 ?? null,
+    vencido31a60: input.vencido_31_60 ?? null,
+    vencido61a90: input.vencido_61_90 ?? null,
+    vencido91a180: input.vencido_91_180 ?? null,
+    vencido180mais: input.vencido_180_mais ?? null,
+    pdd: input.pdd ?? null,
+    numCedentes: input.num_cedentes ?? null,
+    numSacados: input.num_sacados ?? null,
+    notes: input.notes ?? null,
+  };
+  const r = await prisma.fidcReport.upsert({
+    where: { fundCnpj_referenceDate: { fundCnpj: input.fund_cnpj, referenceDate: dateFromIso(input.reference_date) } },
+    create: { fundCnpj: input.fund_cnpj, referenceDate: dateFromIso(input.reference_date), ...data },
+    update: data,
+  });
+  await logAudit("fidc_report", input.fund_cnpj, `estratificação ${input.reference_date}`);
+  return r.id;
+}
+
+export async function deleteFidcReport(id: string): Promise<void> {
+  await assertCapability("manage_fidc");
+  const reportId = parseOrThrow(zUuid, id, "Estratificação FIDC");
+  const r = await prisma.fidcReport.findUnique({ where: { id: reportId }, select: { fundCnpj: true, referenceDate: true } });
+  await prisma.fidcReport.delete({ where: { id: reportId } });
+  await logAudit("fidc_report_delete", r?.fundCnpj ?? null, `Excluiu a estratificação de ${r?.referenceDate.toISOString().slice(0, 10) ?? reportId}`);
+}
+
+export async function addFidcWatch(input: FidcWatchInput): Promise<string> {
+  await assertCapability("manage_fidc");
+  parseOrThrow(zCnpj, input.fund_cnpj, "Watchlist FIDC");
+  const name = parseOrThrow(zText(200), input.name, "Watchlist FIDC");
+  const w = await prisma.fidcWatchItem.create({
+    data: { fundCnpj: input.fund_cnpj, name, kind: input.kind, reason: input.reason ?? null, severity: input.severity },
+  });
+  await logAudit("fidc_watch", input.fund_cnpj, `Incluiu ${name} na watchlist (${input.severity})`);
+  return w.id;
+}
+
+export async function setFidcWatchStatus(id: string, status: WatchStatus): Promise<void> {
+  await assertCapability("manage_fidc");
+  const watchId = parseOrThrow(zUuid, id, "Watchlist FIDC");
+  const w = await prisma.fidcWatchItem.update({ where: { id: watchId }, data: { status }, select: { name: true, fundCnpj: true } });
+  await logAudit("fidc_watch_status", w.fundCnpj, `${w.name} → ${status}`);
+}
+
+export async function deleteFidcWatch(id: string): Promise<void> {
+  await assertCapability("manage_fidc");
+  await prisma.fidcWatchItem.delete({ where: { id: parseOrThrow(zUuid, id, "Watchlist FIDC") } });
+  await logAudit("fidc_watch_delete", null, "Removeu um item da watchlist");
+}
+
+export async function addFidcCovenant(input: FidcCovenantInput): Promise<string> {
+  await assertCapability("manage_fidc");
+  parseOrThrow(zCnpj, input.fund_cnpj, "Covenant FIDC");
+  const name = parseOrThrow(zText(200), input.name, "Covenant FIDC");
+  parseOrThrow(zPct, input.limit_pct, "Covenant FIDC");
+  const c = await prisma.fidcCovenant.create({
+    data: { fundCnpj: input.fund_cnpj, name, metric: input.metric, direction: input.direction, limitPct: input.limit_pct },
+  });
+  await logAudit("fidc_covenant", input.fund_cnpj, `Criou o covenant ${name} (${input.direction} ${input.limit_pct}%)`);
+  return c.id;
+}
+
+export async function deleteFidcCovenant(id: string): Promise<void> {
+  await assertCapability("manage_fidc");
+  await prisma.fidcCovenant.delete({ where: { id: parseOrThrow(zUuid, id, "Covenant FIDC") } });
+  await logAudit("fidc_covenant_delete", null, "Excluiu um covenant");
+}

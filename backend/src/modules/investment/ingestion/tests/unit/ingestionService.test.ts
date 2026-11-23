@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { RawFileStore } from '@shared/storage/rawFileStore';
 
 import {
+  previewAnbimaFile,
   receiveAnbimaFile,
   receiveLegacyExportFile,
   reprocessFile,
@@ -117,6 +118,25 @@ const sub = fileXml(
 );
 
 describe('pipeline do XML ANBIMA', () => {
+  it('a prévia mostra as divergências de valores sem guardar o XML ou a carteira', async () => {
+    const { deps, blobs, runs, saved } = fakeDeps();
+    const xml = sub.replace('<patliq>100</patliq>', '<patliq>120</patliq>');
+    const preview = await previewAnbimaFile(file(xml).bytes, deps);
+
+    expect(preview.positions).toMatchObject([
+      {
+        fundName: 'FUNDO TESTE',
+        reconciled: false,
+        checks: expect.arrayContaining([
+          expect.objectContaining({ id: 'pl_cota', expected: 120, actual: 100, ok: false }),
+        ]),
+      },
+    ]);
+    expect(blobs.size).toBe(0);
+    expect(runs).toHaveLength(0);
+    expect(saved).toHaveLength(0);
+  });
+
   it('guarda o bruto pelo hash, lê, casa e grava a carteira', async () => {
     const { deps, blobs, saved, runs } = fakeDeps();
     const summary = await receiveAnbimaFile(file(sub), deps);

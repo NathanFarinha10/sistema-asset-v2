@@ -1,0 +1,661 @@
+// lib/carteiras-helpers.ts, linhas 642-1301 — perfil, Composição (computeFundAnalysis, computeDerivatives), taxa por família (formatRate, computeRateSummary), tipo da classe (inferClassKind), Vencimentos (computeMaturities). SEM TESTE no sistema anterior
+/** Perfil do fundo a partir do código `tipofundo` (348=FIDC, 374/1353=FII). */
+export function fundProfile(code: string | null): FundProfile {
+  if (code === "348") return "FIDC";
+  if (code === "374" || code === "1353") return "FII";
+  if (code === "331") return "MULTIMERCADO";
+  return "OUTRO";
+}
+
+/**
+ * Indicadores de análise adaptados às classes presentes na carteira: relatório
+ * de PDD (impacto da marcação de crédito), rating, concentração de emissores,
+ * mix de indexadores e blocos por classe (imóveis/fundos/RV/caixa).
+ */
+export function computeFundAnalysis(
+  fundTypeCode: string | null,
+  positions: PortfolioPositionRow[],
+  netWorth: number,
+  positionDate: string,
+): FundAnalysis {
+  const pl = netWorth || 0;
+  const pctPL = (v: number) => (pl ? (v / pl) * 100 : 0);
+
+  const credit = positions.filter((p) => p.segment === "credito_privado");
+  const credit_exposure = credit.reduce((s, p) => s + p.market_value, 0);
+
+  const provisioned = positions.filter((p) => (p.provision_pct ?? 0) > 0);
+  const pdd_estimated = provisioned.reduce((s, p) => s + p.market_value * ((p.provision_pct ?? 0) / 100), 0);
+  const provisioned_value = provisioned.reduce((s, p) => s + p.market_value, 0);
+
+  const top_provisioned: ProvisionedAsset[] = provisioned
+    .map((p) => ({
+      description: p.description,
+      issuer: p.issuer,
+      market_value: p.market_value,
+      provision_pct: p.provision_pct ?? 0,
+      provision_value: p.market_value * ((p.provision_pct ?? 0) / 100),
+      indexador: p.indexador,
+      due_date: p.due_date,
+    }))
+    .sort((a, b) => b.provision_value - a.provision_value)
+    .slice(0, 10);
+
+  const issuerMap = new Map<string, number>();
+  for (const p of positions) if (p.issuer) issuerMap.set(p.issuer, (issuerMap.get(p.issuer) ?? 0) + p.market_value);
+  const issuersSorted = [...issuerMap.entries()].map(([key, value]) => ({ key, value })).sort((a, b) => b.value - a.value);
+  const top_issuers: ConsolidationBucket[] = issuersSorted
+    .slice(0, 10)
+    .map((i) => ({ key: i.key, label: i.key, value: i.value, count: 1, pct: pctPL(i.value) }));
+  const largest_issuer_pct = issuersSorted.length ? pctPL(issuersSorted[0].value) : 0;
+  const top5_issuers_pct = pctPL(issuersSorted.slice(0, 5).reduce((s, i) => s + i.value, 0));
+
+  const by_indexador = bucketize(
+    positions
+      .filter((p) => p.indexador)
+      .map((p) => ({ key: p.indexador as string, label: indexadorLabel(p.indexador), value: p.market_value })),
+  );
+  const by_segment = bucketize(
+    positions.map((p) => ({ key: p.segment, label: SEGMENT_LABELS[p.segment] ?? p.segment, value: p.market_value })),
+  );
+
+  const derivatives = computeDerivatives(positions, pl);
+
+  const sumSeg = (seg: PortfolioSegment) => positions.filter((p) => p.segment === seg).reduce((s, p) => s + p.market_value, 0);
+  const countSeg = (seg: PortfolioSegment) => positions.filter((p) => p.segment === seg).length;
+  const imv = sumSeg("imoveis");
+  const fnd = sumSeg("fundos");
+  const eq = sumSeg("renda_variavel");
+  const csh = sumSeg("caixa");
+
+  return {
+    profile: fundProfile(fundTypeCode),
+    fund_type_code: fundTypeCode,
+    net_worth: pl,
+    position_date: positionDate,
+    credit_exposure,
+    credit_pct_pl: pctPL(credit_exposure),
+    pdd_estimated,
+    pdd_avg_pct: credit_exposure ? (pdd_estimated / credit_exposure) * 100 : 0,
+    provisioned_value,
+    provisioned_pct_credit: credit_exposure ? (provisioned_value / credit_exposure) * 100 : 0,
+    top_provisioned,
+    issuer_count: issuerMap.size,
+    largest_issuer_pct,
+    top5_issuers_pct,
+    top_issuers,
+    by_indexador,
+    by_segment,
+    real_estate_value: imv,
+    real_estate_pct: pctPL(imv),
+    real_estate_count: countSeg("imoveis"),
+    funds_value: fnd,
+    funds_pct: pctPL(fnd),
+    funds_count: countSeg("fundos"),
+    equity_value: eq,
+    equity_pct: pctPL(eq),
+    cash_value: csh,
+    cash_pct: pctPL(csh),
+    derivatives,
+  };
+}
+
+// ----------------------------- derivativos, vendidos e aluguel -----------------------------
+
+const rawStr = (raw: Record<string, unknown>, k: string): string | null => {
+  const v = raw?.[k];
+  return typeof v === "string" && v.trim() ? v.trim() : null;
+};
+const rawNumber = (raw: Record<string, unknown>, k: string): number | null => {
+  const v = raw?.[k];
+  if (v == null || v === "") return null;
+  const n = typeof v === "number" ? v : Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+
+/**
+ * Resume o que uma carteira de multimercado tem além de exposição comprada:
+ * posições vendidas, opções em aberto e contratos de aluguel de ações.
+ *
+ * A exposição bruta soma o módulo das posições de mercado (exclui caixa e o
+ * aluguel, que não compõe os ativos) — é ela, e não o PL, que mostra alavancagem.
+ */
+export function computeDerivatives(
+  positions: Pick<PortfolioPositionRow, "asset_class" | "segment" | "description" | "code" | "operation" | "notional" | "market_value" | "due_date" | "raw">[],
+  netWorth: number,
+): DerivativesSummary {
+  const pl = netWorth || 1;
+  const pct = (v: number) => (v / pl) * 100;
+
+  const market = positions.filter((p) => p.segment !== "caixa" && p.operation !== "T");
+  const shorts = market.filter((p) => p.operation === "V");
+  const short_value = shorts.reduce((s, p) => s + p.notional, 0);
+  const gross_exposure = market.reduce((s, p) => s + Math.abs(p.market_value), 0);
+  const net_exposure = market.reduce((s, p) => s + p.market_value, 0);
+
+  const options: OptionPosition[] = positions
+    .filter((p) => p.asset_class === "opcoes")
+    .map((p) => ({
+      description: p.description,
+      code: p.code,
+      underlying: rawStr(p.raw, "ativobase"),
+      operation: p.operation,
+      strike: rawNumber(p.raw, "precoexercicio"),
+      due_date: p.due_date,
+      quantity: rawNumber(p.raw, "qtdisponivel"),
+      market_value: p.market_value,
+      hedge: rawStr(p.raw, "hedge")?.toUpperCase() === "S",
+    }))
+    .sort((a, b) => Math.abs(b.market_value) - Math.abs(a.market_value));
+
+  const lending: LendingPosition[] = positions
+    .filter((p) => p.operation === "T")
+    .map((p) => ({
+      description: p.description,
+      code: p.code,
+      notional: p.notional,
+      rate: rawNumber(p.raw, "txalug"),
+      due_date: rawStr(p.raw, "dtvencalug"),
+      counterparty: rawStr(p.raw, "cnpjinter"),
+    }))
+    .sort((a, b) => b.notional - a.notional);
+
+  const lending_notional = lending.reduce((s, l) => s + l.notional, 0);
+  const options_value = options.reduce((s, o) => s + o.market_value, 0);
+
+  return {
+    has_any: shorts.length > 0 || options.length > 0 || lending.length > 0,
+    short_value,
+    short_pct: pct(short_value),
+    short_count: shorts.length,
+    gross_exposure,
+    net_exposure,
+    gross_pct: pct(gross_exposure),
+    options,
+    options_value,
+    lending,
+    lending_notional,
+    lending_pct: pct(lending_notional),
+  };
+}
+
+// ----------------------------- vencimentos / fluxo -----------------------------
+
+type MaturityPos = Pick<PortfolioPositionRow, "asset_class" | "description" | "issuer" | "due_date" | "market_value" | "indexador" | "risk_level" | "coupon" | "pct_index">;
+
+type RatePos = Pick<PortfolioPositionRow, "asset_class" | "indexador" | "coupon" | "pct_index" | "market_value">;
+
+/** Classifica um papel numa família de taxa a partir do indexador (+cupom/%índice). */
+function rateFamily(indexador: string | null, coupon: number | null, pctIndex: number | null): string {
+  const c = (indexador ?? "").toUpperCase();
+  if (c === "PRE") return "pre";
+  if (["IAP", "IPC", "IPCA"].includes(c)) return "ipca";
+  if (["IGP", "IGM", "IGPM"].includes(c)) return "igpm";
+  if (["SLC", "SEL", "SELIC"].includes(c)) return "selic";
+  if (c === "TR") return "tr";
+  if (["DI1", "DII", "CDI"].includes(c)) {
+    const isPct = pctIndex != null && Math.abs(pctIndex - 100) > 0.5 && (coupon == null || Math.abs(coupon) < 0.01);
+    return isPct ? "cdi_pct" : "cdi_spread";
+  }
+  return "outros";
+}
+
+/** Valor de taxa representativo: %índice p/ "%CDI"; cupom/spread para os demais. */
+function rateValue(family: string, coupon: number | null, pctIndex: number | null): number | null {
+  if (family === "cdi_pct") return pctIndex;
+  return coupon;
+}
+
+const fmtPct = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function formatFamily(family: string, avg: number): string {
+  switch (family) {
+    case "pre": return `Pré ${fmtPct(avg)}%`;
+    case "ipca": return `IPCA + ${fmtPct(avg)}%`;
+    case "igpm": return `IGP-M + ${fmtPct(avg)}%`;
+    case "selic": return `Selic + ${fmtPct(avg)}%`;
+    case "tr": return `TR + ${fmtPct(avg)}%`;
+    case "cdi_pct": return `${fmtPct(avg)}% CDI`;
+    case "cdi_spread": return `CDI + ${fmtPct(avg)}%`;
+    default: return `${fmtPct(avg)}%`;
+  }
+}
+
+const RATE_INDEXADOR_LABEL: Record<string, string> = {
+  pre: "Prefixado", ipca: "IPCA", igpm: "IGP-M", selic: "Selic", tr: "TR", cdi_pct: "CDI", cdi_spread: "CDI", outros: "Outros",
+};
+
+/** Taxa formatada de um único papel (ex.: "CDI + 3,96%", "IPCA + 8,10%", "108,00% CDI"). */
+export function formatRate(indexador: string | null, coupon: number | null, pctIndex: number | null): string {
+  const fam = rateFamily(indexador, coupon, pctIndex);
+  const v = rateValue(fam, coupon, pctIndex);
+  if (v == null) return indexadorLabel(indexador);
+  return formatFamily(fam, v);
+}
+
+/** ISIN placeholder da ANBIMA (ex.: "BR0000000000") — não identifica o ativo. */
+const PLACEHOLDER_ISIN = /^BR0{6,}$|^0+$|^$/;
+
+/** O ISIN quando ele identifica o papel; o de preenchimento vira null. */
+export function isinReal(isin: string | null): string | null {
+  return isin && !PLACEHOLDER_ISIN.test(isin) ? isin : null;
+}
+
+/** Chave estável de um ativo: ISIN real quando existe, senão o código (codativo). */
+export function assetIdKey(p: { isin: string | null; code: string | null; issuer?: string | null; description: string }): string {
+  return isinReal(p.isin) ?? p.code ?? p.issuer ?? p.description;
+}
+
+/**
+ * Uma posição é, na prática, cota de fundo quando é `cotas` ou quando é renda variável
+ * cujo ISIN é de cota de fundo ("CTF") ou o código segue o padrão de ticker de fundo (…11).
+ */
+export function isFundLikeAsset(assetClass: string, code: string | null, isin: string | null): boolean {
+  if (assetClass === "cotas") return true;
+  if (assetClass !== "acoes") return false;
+  return /CTF/i.test(isin ?? "") || /11$/.test(code ?? "");
+}
+
+/** Chave do fundo investido no monitor: CNPJ do fundo, senão código (ticker), senão ISIN real. */
+export function investedFundKey(p: { issuer: string | null; code: string | null; isin: string | null; description: string }): string {
+  if (p.issuer && /^\d{14}$/.test(p.issuer)) return p.issuer;
+  if (p.code) return p.code;
+  if (p.isin && !PLACEHOLDER_ISIN.test(p.isin)) return p.isin;
+  return p.description;
+}
+
+/* ------------------- consolidado de ativos (look-through) ------------------- */
+
+/** Uma carteira entregue pelo administrador: um fundo, uma classe, uma data. */
+export interface SnapshotVigente {
+  id: string;
+  fund_cnpj: string;
+  fund_name: string;
+  class_key: string;
+  class_label: string;
+  position_date: string;
+}
+
+/** Uma posição já normalizada, do jeito que a agregação precisa dela. */
+export interface PosicaoParaConsolidar {
+  snapshot_id: string;
+  segment: PortfolioSegment;
+  asset_class: AnbimaAssetClass;
+  description: string;
+  isin: string | null;
+  code: string | null;
+  issuer: string | null;
+  indexador: string | null;
+  coupon: number | null;
+  pct_index: number | null;
+  due_date: string | null;
+  market_value: number;
+  quantity: number | null;
+  provision_pct: number | null;
+  /** Nível de risco do XML (crédito). Só o monitor de crédito o usa. */
+  risk_level?: string | null;
+}
+
+/**
+ * Escolhe a carteira vigente de cada **classe**, não de cada fundo.
+ *
+ * Um fundo da 175 tem classes, e cada classe é uma carteira com data-base
+ * própria. Pegar só a mais recente do CNPJ descarta a outra classe inteira: era
+ * o que a tela de Ativos fazia, e sumia com R$ 90,9 milhões de crédito do FII
+ * HIGH MZ porque a classe irmã tinha carteira mais nova. O resto do sistema já
+ * chaveia por `fundo|classe`; esta é a mesma regra, num lugar só.
+ */
+export function vigentesPorClasse<T extends SnapshotVigente>(snapshots: T[]): T[] {
+  const porClasse = new Map<string, T>();
+  for (const s of snapshots) {
+    const chave = `${s.fund_cnpj}|${s.class_key}`;
+    const atual = porClasse.get(chave);
+    if (!atual || s.position_date > atual.position_date) porClasse.set(chave, s);
+  }
+  return [...porClasse.values()];
+}
+
+/**
+ * Descrição, taxa e vencimento do ativo: vale sempre a **aparição mais
+ * recente**.
+ *
+ * O mesmo papel vem em várias linhas, de várias carteiras, e os campos mudam de
+ * um arquivo para o outro — a mesma CRI aparecia com "IPCA + 3.960,19%" numa
+ * tela e "IPCA + 19,93%" na outra só porque cada uma pegava uma linha
+ * diferente. Código e ISIN são exceção: o arquivo novo só os substitui quando
+ * os traz, senão o identificador se perderia.
+ */
+interface MetaAtivo {
+  description: string;
+  isin: string | null;
+  code: string | null;
+  issuer: string | null;
+  indexador: string | null;
+  coupon: number | null;
+  pct_index: number | null;
+  due_date: string | null;
+  provision_pct?: number | null;
+  risk_level?: string | null;
+}
+
+function metaMaisRecente<T extends MetaAtivo>(atual: T, nova: MetaAtivo): T {
+  return { ...atual, ...nova, code: nova.code ?? atual.code, isin: nova.isin ?? atual.isin };
+}
+
+/**
+ * Consolida as posições das carteiras vigentes por ativo, com look-through.
+ *
+ * O mesmo ativo em duas classes do mesmo fundo soma, e as duas aparecem na
+ * lista de detentores — são carteiras distintas, com data-base distinta. Por
+ * isso `fund_count` conta CNPJs (é o que interessa para concentração) e
+ * `class_count` conta carteiras (é o que explica duas linhas do mesmo fundo).
+ */
+export function consolidarAtivos(
+  snapshots: SnapshotVigente[],
+  posicoes: PosicaoParaConsolidar[],
+): {
+  ativos: Omit<AggregatedAsset, "common_name" | "monitor_kind" | "monitor_key">[];
+  base: ConsolidatedAssets["base"];
+} {
+  const vigentes = vigentesPorClasse(snapshots);
+  const porId = new Map(vigentes.map((s) => [s.id, s]));
+
+  interface Acc {
+    ativo: Omit<AggregatedAsset, "common_name" | "monitor_kind" | "monitor_key">;
+    provPonderada: number;
+    provBase: number;
+    porCarteira: Map<string, AssetHolding>;
+    /** Data da posição de onde vieram os metadados atuais. */
+    dataMeta: string;
+  }
+  const mapa = new Map<string, Acc>();
+
+  for (const p of posicoes) {
+    const s = porId.get(p.snapshot_id);
+    if (!s) continue; // carteira antiga: não é posição vigente
+    const idKey = assetIdKey(p);
+    const chave = `${p.segment}|${idKey}`;
+
+    let a = mapa.get(chave);
+    if (!a) {
+      a = {
+        ativo: {
+          key: chave, asset_key: idKey, description: p.description,
+          isin: p.isin, code: p.code, issuer: p.issuer, indexador: p.indexador,
+          coupon: p.coupon, pct_index: p.pct_index, due_date: p.due_date,
+          asset_class: p.asset_class, segment: p.segment,
+          total_value: 0, provision_pct: null, fund_count: 0, class_count: 0, holdings: [],
+        },
+        provPonderada: 0,
+        provBase: 0,
+        porCarteira: new Map(),
+        dataMeta: s.position_date,
+      };
+      mapa.set(chave, a);
+    } else if (s.position_date >= a.dataMeta) {
+      // Mesma regra do histórico: a linha mais nova manda na descrição e na taxa.
+      a.dataMeta = s.position_date;
+      const { description, isin, code, issuer, indexador, coupon, pct_index, due_date } = metaMaisRecente(a.ativo, p);
+      Object.assign(a.ativo, { description, isin, code, issuer, indexador, coupon, pct_index, due_date });
+    }
+
+    a.ativo.total_value += p.market_value;
+    if (p.provision_pct != null && p.market_value > 0) {
+      a.provPonderada += p.market_value * p.provision_pct;
+      a.provBase += p.market_value;
+    }
+
+    // Uma linha por carteira: a mesma classe pode trazer o ativo em mais de
+    // uma posição (séries, vencimentos), e somá-las é o certo.
+    const chaveCarteira = `${s.fund_cnpj}|${s.class_key}`;
+    const h = a.porCarteira.get(chaveCarteira);
+    if (h) {
+      h.value += p.market_value;
+      if (p.quantity != null) h.quantity = (h.quantity ?? 0) + p.quantity;
+    } else {
+      a.porCarteira.set(chaveCarteira, {
+        fund_cnpj: s.fund_cnpj, fund_name: s.fund_name,
+        class_key: s.class_key, class_label: s.class_label,
+        position_date: s.position_date,
+        value: p.market_value, quantity: p.quantity,
+      });
+    }
+  }
+
+  const ativos = [...mapa.values()].map(({ ativo, provPonderada, provBase, porCarteira }) => {
+    const holdings = [...porCarteira.values()].sort((x, y) => y.value - x.value);
+    return {
+      ...ativo,
+      provision_pct: provBase > 0 ? provPonderada / provBase : null,
+      fund_count: new Set(holdings.map((h) => h.fund_cnpj)).size,
+      class_count: holdings.length,
+      holdings,
+    };
+  });
+
+  const datas = vigentes.map((s) => s.position_date).filter(Boolean).sort();
+  return {
+    ativos,
+    base: {
+      fund_count: new Set(vigentes.map((s) => s.fund_cnpj)).size,
+      class_count: vigentes.length,
+      oldest_date: datas[0] ?? null,
+      newest_date: datas[datas.length - 1] ?? null,
+    },
+  };
+}
+
+/** A vida de um ativo nas carteiras, além da posição de hoje. */
+export interface HistoricoDoAtivo {
+  asset_key: string;
+  /** Exposição total da gestora em cada data-base em que o ativo apareceu. */
+  history: { date: string; value: number }[];
+  first_seen: string;
+  last_seen: string;
+  /** Metadados da posição mais recente vista, em qualquer carteira. */
+  ultimo: Pick<
+    PosicaoParaConsolidar,
+    "description" | "isin" | "code" | "issuer" | "indexador" | "coupon" | "pct_index" | "due_date" | "provision_pct" | "risk_level"
+  >;
+}
+
+/**
+ * Série histórica de cada ativo, sobre **todas** as carteiras já importadas.
+ *
+ * O consolidado responde "quanto temos hoje"; isto responde "desde quando, e
+ * quanto já foi". São perguntas diferentes e por isso duas funções: o ativo que
+ * saiu da carteira não tem posição vigente nenhuma e mesmo assim precisa
+ * aparecer, arquivado, com o histórico que teve.
+ *
+ * Os metadados vêm da aparição mais recente: descrição, taxa e vencimento
+ * mudam de um arquivo para o outro, e o mais novo é o que vale.
+ */
+export function historicoDeAtivos(
+  snapshots: SnapshotVigente[],
+  posicoes: PosicaoParaConsolidar[],
+): HistoricoDoAtivo[] {
+  const porId = new Map(snapshots.map((s) => [s.id, s]));
+
+  interface Acc {
+    asset_key: string;
+    porData: Map<string, number>;
+    first_seen: string;
+    last_seen: string;
+    ultimo: HistoricoDoAtivo["ultimo"];
+  }
+  const mapa = new Map<string, Acc>();
+
+  for (const p of posicoes) {
+    const s = porId.get(p.snapshot_id);
+    if (!s) continue;
+    const chave = assetIdKey(p);
+    const meta: HistoricoDoAtivo["ultimo"] = {
+      description: p.description, isin: p.isin, code: p.code, issuer: p.issuer,
+      indexador: p.indexador, coupon: p.coupon, pct_index: p.pct_index,
+      due_date: p.due_date, provision_pct: p.provision_pct, risk_level: p.risk_level ?? null,
+    };
+
+    let a = mapa.get(chave);
+    if (!a) {
+      a = { asset_key: chave, porData: new Map(), first_seen: s.position_date, last_seen: s.position_date, ultimo: meta };
+      mapa.set(chave, a);
+    }
+    if (s.position_date < a.first_seen) a.first_seen = s.position_date;
+    if (s.position_date >= a.last_seen) {
+      a.last_seen = s.position_date;
+      a.ultimo = metaMaisRecente(a.ultimo, meta);
+    }
+    a.porData.set(s.position_date, (a.porData.get(s.position_date) ?? 0) + p.market_value);
+  }
+
+  return [...mapa.values()].map((a) => ({
+    asset_key: a.asset_key,
+    history: [...a.porData.entries()].map(([date, value]) => ({ date, value })).sort((x, y) => x.date.localeCompare(y.date)),
+    first_seen: a.first_seen,
+    last_seen: a.last_seen,
+    ultimo: a.ultimo,
+  }));
+}
+
+/**
+ * Deduz o tipo da classe pelo nome ("… SUB", "… MZ", "SENIOR"). É só um palpite:
+ * quando as classes têm nomes iguais (comum em FIDC) não há como distinguir e o
+ * analista precisa confirmar na estrutura do fundo.
+ */
+export function inferClassKind(name: string, isin: string | null): FundClassKind | null {
+  const s = `${name} ${isin ?? ""}`.toUpperCase();
+  if (/\bSUB\b|SUBORDINAD/.test(s)) return "subordinada";
+  if (/\bMZ\b|\bMEZ\b|MEZANIN/.test(s)) return "mezanino";
+  if (/\bSEN\b|SENIOR|SÊNIOR/.test(s)) return "senior";
+  return null;
+}
+
+/** Ordem natural de senioridade (menor = mais sênior). */
+export const CLASS_SENIORITY_ORDER: Record<FundClassKind, number> = {
+  senior: 1, mezanino: 2, subordinada: 3, unica: 1,
+};
+
+const RF_CLASSES = new Set(["titprivado", "titpublico"]);
+
+/** Taxa média ponderada por família (renda fixa: crédito privado + títulos públicos). */
+export function computeRateSummary(positions: RatePos[]): RateSummary {
+  const agg = new Map<string, { mv: number; wsum: number; count: number }>();
+  let credit_value = 0;
+  for (const p of positions) {
+    if (!RF_CLASSES.has(p.asset_class)) continue;
+    const fam = rateFamily(p.indexador, p.coupon, p.pct_index);
+    const rate = rateValue(fam, p.coupon, p.pct_index);
+    if (rate == null || p.market_value <= 0) continue;
+    const a = agg.get(fam) ?? { mv: 0, wsum: 0, count: 0 };
+    a.mv += p.market_value;
+    a.wsum += p.market_value * rate;
+    a.count += 1;
+    agg.set(fam, a);
+    credit_value += p.market_value;
+  }
+  const families: RateFamilyRow[] = [...agg.entries()]
+    .map(([family, a]) => {
+      const avg = a.mv ? a.wsum / a.mv : 0;
+      return {
+        family,
+        label: formatFamily(family, avg),
+        indexador_label: RATE_INDEXADOR_LABEL[family] ?? "Outros",
+        avg_rate: avg,
+        market_value: a.mv,
+        pct_of_credit: credit_value ? (a.mv / credit_value) * 100 : 0,
+        count: a.count,
+      };
+    })
+    .sort((x, y) => y.market_value - x.market_value);
+  return { headline: families[0]?.label ?? null, credit_value, families };
+}
+type ProvisionInput = { code: string | null; credit_debit: "C" | "D" | null; date: string | null; value: number };
+
+const DAY_MS = 86_400_000;
+const dayDiff = (dueIso: string, asOfMs: number) =>
+  Math.round((new Date(`${dueIso}T00:00:00Z`).getTime() - asOfMs) / DAY_MS);
+
+/** Cronograma de vencimentos dos ativos + calendário de provisões (fluxo de caixa). */
+export function computeMaturities(positions: MaturityPos[], provisions: ProvisionInput[], asOf: string): FundMaturities {
+  const asOfMs = new Date(`${asOf}T00:00:00Z`).getTime();
+  const defs = [
+    { key: "vencido", label: "Vencido", min: -Infinity, max: 0 },
+    { key: "0_6m", label: "Até 6 meses", min: 0, max: 182 },
+    { key: "6_12m", label: "6–12 meses", min: 182, max: 365 },
+    { key: "1_2a", label: "1–2 anos", min: 365, max: 730 },
+    { key: "2_5a", label: "2–5 anos", min: 730, max: 1825 },
+    { key: "5a", label: "5+ anos", min: 1825, max: Infinity },
+  ];
+  const bucketVals = new Map(defs.map((d) => [d.key, { value: 0, count: 0 }]));
+
+  let no_maturity_value = 0;
+  let overdue_value = 0;
+  let wSum = 0;
+  let wDen = 0;
+
+  for (const p of positions) {
+    if (!p.due_date) {
+      no_maturity_value += p.market_value;
+      continue;
+    }
+    const days = dayDiff(p.due_date, asOfMs);
+    const def = defs.find((d) => days >= d.min && days < d.max) ?? defs[defs.length - 1];
+    const bv = bucketVals.get(def.key)!;
+    bv.value += p.market_value;
+    bv.count += 1;
+    if (days < 0) {
+      overdue_value += p.market_value;
+    } else {
+      wSum += p.market_value * days;
+      wDen += p.market_value;
+    }
+  }
+
+  const totalBuckets = [...bucketVals.values()].reduce((s, b) => s + b.value, 0) || 1;
+  const buckets = defs.map((d) => {
+    const bv = bucketVals.get(d.key)!;
+    return { key: d.key, label: d.label, value: bv.value, count: bv.count, pct: (bv.value / totalBuckets) * 100 };
+  });
+
+  const upcoming: MaturityItem[] = positions
+    .filter((p) => p.due_date)
+    .map((p) => ({
+      description: p.description,
+      issuer: p.issuer,
+      due_date: p.due_date as string,
+      market_value: p.market_value,
+      indexador: p.indexador,
+      days_to_maturity: dayDiff(p.due_date as string, asOfMs),
+      risk_level: p.risk_level,
+    }))
+    .filter((m) => m.days_to_maturity >= 0)
+    .sort((a, b) => a.days_to_maturity - b.days_to_maturity)
+    .slice(0, 20);
+
+  const cashflow: CashflowEvent[] = provisions
+    .filter((p) => p.date)
+    .map((p) => ({
+      date: p.date as string,
+      credit_debit: p.credit_debit,
+      value: p.value,
+      code: p.code,
+      label: provisaoLabel(p.code, p.credit_debit),
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  const cashflow_receivable = cashflow.filter((e) => e.date >= asOf && e.credit_debit === "C").reduce((s, e) => s + e.value, 0);
+  const cashflow_payable = cashflow.filter((e) => e.date >= asOf && e.credit_debit === "D").reduce((s, e) => s + e.value, 0);
+
+  return {
+    position_date: asOf,
+    buckets,
+    no_maturity_value,
+    overdue_value,
+    weighted_avg_term_days: wDen ? Math.round(wSum / wDen) : null,
+    rate_summary: computeRateSummary(positions),
+    upcoming,
+    cashflow,
+    cashflow_receivable,
+    cashflow_payable,
+  };
+}

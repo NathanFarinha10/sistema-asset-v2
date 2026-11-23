@@ -1,0 +1,308 @@
+"use server";
+
+import { prisma } from "@/lib/prisma";
+import { auth } from "@/auth";
+import { assertCapability } from "@/lib/usuarios-actions";
+import { logAudit } from "@/lib/audit";
+import { fetchFundStatements, fetchFundAccountingResult } from "@/lib/carteiras-actions";
+import { computeStatements, consolidateLines } from "@/lib/demonstracoes-helpers";
+import { STARTER_TEMPLATES } from "@/lib/demonstracoes-types";
+import type {
+  StatementTemplate, StatementTemplateDetail, StatementTemplateLine, TemplateLineDef,
+  StatementAssignment, StatementEntry, StatementEntryLine, StatementKind, LineKind,
+  AutoSource, AutoValues, ConsolidationGranularity, StatementPeriodView, ComputedStatement,
+} from "@/lib/demonstracoes-types";
+
+const num = (v: unknown): number => (v == null ? 0 : Number(v));
+const numN = (v: unknown): number | null => (v == null ? null : Number(v));
+
+async function uid(): Promise<string | null> {
+  const s = await auth();
+  return s?.user?.id ?? null;
+}
+
+// ----------------------------- modelos (templates) -----------------------------
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function toTemplateLine(r: any): StatementTemplateLine {
+  return {
+    id: r.id, statement: r.statement as StatementKind, section: r.section, code: r.code,
+    label: r.label, kind: r.kind as LineKind, sign: r.sign, auto_source: (r.autoSource ?? null) as AutoSource | null,
+    position: r.position,
+  };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+/** Cria os modelos-base na primeira vez que a lista é consultada. */
+async function ensureStarterTemplates(): Promise<void> {
+  const count = await prisma.statementTemplate.count({ where: { isSystem: true } });
+  if (count > 0) return;
+  for (const t of STARTER_TEMPLATES) {
+    await prisma.statementTemplate.create({
+      data: {
+        name: t.name, description: t.description, isSystem: true,
+        lines: { create: t.lines.map((l, i) => ({ statement: l.statement, section: l.section, code: l.code ?? null, label: l.label, kind: l.kind, sign: l.sign, autoSource: l.auto_source ?? null, position: i })) },
+      },
+    });
+  }
+}
+
+export async function fetchStatementTemplates(): Promise<StatementTemplate[]> {
+  await ensureStarterTemplates();
+  const rows = await prisma.statementTemplate.findMany({
+    orderBy: [{ isSystem: "desc" }, { name: "asc" }],
+    include: { _count: { select: { lines: true } } },
+  });
+  return rows.map((r) => ({ id: r.id, name: r.name, description: r.description, is_system: r.isSystem, line_count: r._count.lines, updated_at: r.updatedAt.toISOString() }));
+}
+
+export async function fetchStatementTemplate(id: string): Promise<StatementTemplateDetail> {
+  const r = await prisma.statementTemplate.findUniqueOrThrow({ where: { id }, include: { lines: { orderBy: { position: "asc" } } } });
+  return { id: r.id, name: r.name, description: r.description, is_system: r.isSystem, line_count: r.lines.length, updated_at: r.updatedAt.toISOString(), lines: r.lines.map(toTemplateLine) };
+}
+
+/** Cria um modelo (opcionalmente clonando as linhas de outro). */
+export async function createStatementTemplate(name: string, cloneFromId?: string): Promise<string> {
+  const me = await assertCapability("manage_statements");
+  let lines: TemplateLineDef[] = [];
+  if (cloneFromId) {
+    const src = await fetchStatementTemplate(cloneFromId);
+    lines = src.lines;
+  }
+  const t = await prisma.statementTemplate.create({
+    data: {
+      name: name.trim() || "Novo modelo", createdBy: me.id, isSystem: false,
+      lines: { create: lines.map((l, i) => ({ statement: l.statement, section: l.section, code: l.code ?? null, label: l.label, kind: l.kind, sign: l.sign, autoSource: l.auto_source ?? null, position: i })) },
+    },
+  });
+  await logAudit("statement_template", null, `Criou modelo de demonstração: ${name}`);
+  return t.id;
+}
+
+/** Substitui nome/descrição e o conjunto de linhas de um modelo (não altera apurações já criadas). */
+export async function saveStatementTemplate(id: string, input: { name: string; description: string | null; lines: TemplateLineDef[] }): Promise<void> {
+  await assertCapability("manage_statements");
+  await prisma.$transaction([
+    prisma.statementTemplate.update({ where: { id }, data: { name: input.name.trim() || "Modelo", description: input.description?.trim() || null } }),
+    prisma.statementTemplateLine.deleteMany({ where: { templateId: id } }),
+    prisma.statementTemplateLine.createMany({ data: input.lines.map((l, i) => ({ templateId: id, statement: l.statement, section: l.section, code: l.code ?? null, label: l.label, kind: l.kind, sign: l.sign, autoSource: l.auto_source ?? null, position: i })) }),
+  ]);
+  await logAudit("statement_template", null, `Editou modelo ${id}`);
+}
+
+export async function deleteStatementTemplate(id: string): Promise<void> {
+  await assertCapability("manage_statements");
+  const t = await prisma.statementTemplate.findUnique({ where: { id }, select: { isSystem: true } });
+  if (t?.isSystem) throw new Error("Modelos-base do sistema não podem ser removidos. Clone e edite.");
+  await prisma.statementTemplate.delete({ where: { id } });
+  await logAudit("statement_template", null, `Removeu modelo ${id}`);
+}
+
+// ----------------------------- atribuição por classe -----------------------------
+
+export async function fetchStatementAssignment(cnpj: string, classKey = ""): Promise<StatementAssignment> {
+  const a = await prisma.statementAssignment.findUnique({ where: { fundCnpj_classKey: { fundCnpj: cnpj, classKey } } });
+  if (!a) return { fund_cnpj: cnpj, class_key: classKey, template_id: null, template_name: null };
+  const t = await prisma.statementTemplate.findUnique({ where: { id: a.templateId }, select: { name: true } });
+  return { fund_cnpj: cnpj, class_key: classKey, template_id: a.templateId, template_name: t?.name ?? null };
+}
+
+export async function setStatementAssignment(cnpj: string, classKey: string, templateId: string | null): Promise<void> {
+  const me = await assertCapability("manage_statements");
+  if (templateId == null) {
+    await prisma.statementAssignment.deleteMany({ where: { fundCnpj: cnpj, classKey } });
+    return;
+  }
+  await prisma.statementAssignment.upsert({
+    where: { fundCnpj_classKey: { fundCnpj: cnpj, classKey } },
+    create: { fundCnpj: cnpj, classKey, templateId, updatedBy: me.id },
+    update: { templateId, updatedBy: me.id },
+  });
+  await logAudit("statement_assignment", cnpj, `Classe ${classKey || "única"} �  modelo ${templateId}`);
+}
+
+// ----------------------------- valores automáticos -----------------------------
+
+/** Deriva o que o rascunho consegue preencher para uma competência (YYYY-MM). */
+async function computeAutoValues(cnpj: string, classKey: string, competencia: string): Promise<AutoValues> {
+  const out: AutoValues = {};
+  const st = await fetchFundStatements(cnpj, classKey, "mensal").catch(() => null);
+  if (st) {
+    const periods = st.periods;
+    const idx = periods.findIndex((p) => p.date.slice(0, 7) === competencia);
+    const p = idx >= 0 ? periods[idx] : null;
+    if (p) {
+      out.pl_final = p.pl;
+      out.pl_inicial = idx > 0 ? periods[idx - 1].pl : p.pl - p.captacao_liquida - p.resultado_liquido;
+      // Despesas entram como magnitude positiva � o sinal (��1) já está na linha do modelo.
+      out.desp_adm = Math.abs(p.desp_adm);
+      out.desp_perf = Math.abs(p.desp_perf);
+      out.desp_tributos = Math.abs(p.desp_tributos);
+      out.desp_outras = Math.abs(p.desp_outras);
+      out.captacao_liquida = p.captacao_liquida;
+      out.resultado_economico = p.resultado_liquido;
+      out.a_receber = p.receber;
+      out.a_pagar = p.pagar;
+      out.disponibilidades = p.caixa;
+      out.ativos = p.ativos - p.caixa; // carteira sem o caixa (disponibilidades vão em linha própria)
+      out.cf_saldo_inicial = p.cf_saldo_inicial;
+      out.cf_saldo_final = p.cf_saldo_final;
+    }
+  }
+  // Resultado de marcação � custo (posição atual � sugestão a ajustar).
+  const acc = await fetchFundAccountingResult(cnpj, classKey || undefined).catch(() => null);
+  if (acc && acc.covered_count > 0) out.resultado_marcacao = acc.total_result;
+  return out;
+}
+
+// ----------------------------- apuração mensal -----------------------------
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function toEntryLine(r: any): StatementEntryLine {
+  return {
+    id: r.id, statement: r.statement as StatementKind, section: r.section, code: r.code, label: r.label,
+    kind: r.kind as LineKind, sign: r.sign, auto_source: (r.autoSource ?? null) as AutoSource | null,
+    position: r.position, auto_value: numN(r.autoValue), value: num(r.value), edited: r.edited, note: r.note,
+  };
+}
+function toEntry(r: any): StatementEntry {
+  return {
+    id: r.id, fund_cnpj: r.fundCnpj, class_key: r.classKey, competencia: r.competencia,
+    template_id: r.templateId, template_name: r.templateName, status: r.status,
+    closed_at: r.closedAt ? r.closedAt.toISOString() : null, updated_at: r.updatedAt.toISOString(),
+    lines: (r.lines ?? []).map(toEntryLine).sort((a: StatementEntryLine, b: StatementEntryLine) => a.position - b.position),
+  };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+/** Meses disponíveis (das carteiras) e o status da apuração de cada um. */
+export async function listStatementCompetencias(cnpj: string, classKey = ""): Promise<{ competencia: string; status: "sem" | "rascunho" | "fechado" }[]> {
+  const snaps = await prisma.portfolioSnapshot.findMany({
+    where: { fundCnpj: cnpj, classKey }, select: { positionDate: true }, orderBy: { positionDate: "desc" },
+  });
+  const months = [...new Set(snaps.map((s) => s.positionDate.toISOString().slice(0, 7)))];
+  const entries = await prisma.statementEntry.findMany({ where: { fundCnpj: cnpj, classKey }, select: { competencia: true, status: true } });
+  const byComp = new Map(entries.map((e) => [e.competencia, e.status]));
+  return months.map((m) => ({ competencia: m, status: (byComp.get(m) as "rascunho" | "fechado") ?? "sem" }));
+}
+
+export async function fetchStatementEntry(cnpj: string, classKey: string, competencia: string): Promise<StatementEntry | null> {
+  const r = await prisma.statementEntry.findUnique({
+    where: { fundCnpj_classKey_competencia: { fundCnpj: cnpj, classKey, competencia } },
+    include: { lines: true },
+  });
+  return r ? toEntry(r) : null;
+}
+
+/** Cria a apuração do mês materializando o modelo atribuído e pré-preenchendo o automático. */
+export async function draftStatementEntry(cnpj: string, classKey: string, competencia: string): Promise<StatementEntry> {
+  const me = await assertCapability("manage_statements");
+  const existing = await fetchStatementEntry(cnpj, classKey, competencia);
+  if (existing) return existing;
+
+  const assignment = await prisma.statementAssignment.findUnique({ where: { fundCnpj_classKey: { fundCnpj: cnpj, classKey } } });
+  if (!assignment) throw new Error("Atribua um modelo de demonstração a esta classe antes de apurar o mês.");
+  const template = await fetchStatementTemplate(assignment.templateId);
+  const auto = await computeAutoValues(cnpj, classKey, competencia);
+
+  const created = await prisma.statementEntry.create({
+    data: {
+      fundCnpj: cnpj, classKey, competencia, templateId: template.id, templateName: template.name,
+      status: "rascunho", updatedBy: me.id,
+      lines: {
+        create: template.lines.map((l) => {
+          const autoVal = l.auto_source ? auto[l.auto_source] ?? null : null;
+          return { statement: l.statement, section: l.section, code: l.code ?? null, label: l.label, kind: l.kind, sign: l.sign, autoSource: l.auto_source ?? null, position: l.position, autoValue: autoVal, value: l.kind === "line" ? autoVal ?? 0 : 0, edited: false };
+        }),
+      },
+    },
+    include: { lines: true },
+  });
+  await logAudit("statement_entry", cnpj, `Iniciou apuração ${competencia} (classe ${classKey || "única"})`);
+  return toEntry(created);
+}
+
+/** Recalcula o automático e reaplica às linhas ainda não ajustadas manualmente. */
+export async function refreshStatementAuto(entryId: string): Promise<StatementEntry> {
+  await assertCapability("manage_statements");
+  const entry = await prisma.statementEntry.findUniqueOrThrow({ where: { id: entryId }, include: { lines: true } });
+  if (entry.status === "fechado") throw new Error("Apuração fechada. Reabra para recalcular.");
+  const auto = await computeAutoValues(entry.fundCnpj, entry.classKey, entry.competencia);
+  await prisma.$transaction(
+    entry.lines.filter((l) => l.autoSource).map((l) => {
+      const autoVal = auto[l.autoSource as AutoSource] ?? null;
+      return prisma.statementEntryLine.update({
+        where: { id: l.id },
+        data: { autoValue: autoVal, ...(l.edited ? {} : { value: autoVal ?? 0 }) },
+      });
+    }),
+  );
+  return (await fetchStatementEntry(entry.fundCnpj, entry.classKey, entry.competencia))!;
+}
+
+/** Salva os valores/notas das linhas editadas (só em rascunho). */
+export async function saveStatementEntryLines(entryId: string, lines: { id: string; value: number; note: string | null }[]): Promise<void> {
+  const me = await assertCapability("manage_statements");
+  const entry = await prisma.statementEntry.findUniqueOrThrow({ where: { id: entryId }, select: { status: true, fundCnpj: true, competencia: true } });
+  if (entry.status === "fechado") throw new Error("Apuração fechada. Reabra para editar.");
+  await prisma.$transaction(lines.map((l) => prisma.statementEntryLine.update({ where: { id: l.id }, data: { value: l.value, note: l.note, edited: true } })));
+  await prisma.statementEntry.update({ where: { id: entryId }, data: { updatedBy: me.id } });
+  await logAudit("statement_entry", entry.fundCnpj, `Editou apuração ${entry.competencia}`);
+}
+
+export async function setStatementEntryStatus(entryId: string, status: "rascunho" | "fechado"): Promise<void> {
+  const me = await assertCapability("manage_statements");
+  const entry = await prisma.statementEntry.update({
+    where: { id: entryId },
+    data: { status, closedBy: status === "fechado" ? me.id : null, closedAt: status === "fechado" ? new Date() : null },
+    select: { fundCnpj: true, competencia: true },
+  });
+  await logAudit("statement_entry", entry.fundCnpj, `${status === "fechado" ? "Fechou" : "Reabriu"} apuração ${entry.competencia}`);
+}
+
+export async function deleteStatementEntry(entryId: string): Promise<void> {
+  await assertCapability("manage_statements");
+  await prisma.statementEntry.delete({ where: { id: entryId } });
+}
+
+// ----------------------------- consolidação -----------------------------
+
+/** Consolida apurações FECHADAS por trimestre/ano (DRE/DFC somam; BP usa o último mês). */
+export async function fetchStatementConsolidation(cnpj: string, classKey: string, granularity: ConsolidationGranularity, year: number): Promise<StatementPeriodView[]> {
+  const entries = await prisma.statementEntry.findMany({
+    where: { fundCnpj: cnpj, classKey, competencia: { startsWith: `${year}-` } },
+    include: { lines: true }, orderBy: { competencia: "asc" },
+  });
+  const closed = entries.filter((e) => e.status === "fechado").map(toEntry);
+  if (closed.length === 0) return [];
+
+  const groupKey = (comp: string): string => {
+    if (granularity === "anual") return comp.slice(0, 4);
+    if (granularity === "semestral") return `${comp.slice(0, 4)}-S${Math.ceil(Number(comp.slice(5, 7)) / 6)}`;
+    if (granularity === "trimestral") return `${comp.slice(0, 4)}-T${Math.ceil(Number(comp.slice(5, 7)) / 3)}`;
+    return comp;
+  };
+  const labelOf = (g: string): string => {
+    if (granularity === "mensal") {
+      const meses = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+      return `${meses[Number(g.slice(5, 7)) - 1]}/${g.slice(2, 4)}`;
+    }
+    return g;
+  };
+
+  const groups = new Map<string, StatementEntry[]>();
+  for (const e of closed) {
+    const g = groupKey(e.competencia);
+    (groups.get(g) ?? groups.set(g, []).get(g)!).push(e);
+  }
+
+  const views: StatementPeriodView[] = [];
+  for (const [g, es] of [...groups.entries()].sort()) {
+    const linesByStatement: ComputedStatement[] = (["dre", "dfc", "bp"] as StatementKind[]).map((s) => {
+      const consolidated = consolidateLines(es.map((e) => e.lines), s);
+      return computeStatements(consolidated).find((c) => c.statement === s)!;
+    }).filter(Boolean);
+    views.push({ competencia: g, label: labelOf(g), status: granularity === "mensal" ? "fechado" : "consolidado", statements: linesByStatement });
+  }
+  return views;
+}

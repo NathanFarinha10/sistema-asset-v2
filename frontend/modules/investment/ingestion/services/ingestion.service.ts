@@ -62,12 +62,3 @@ export async function sendFile(file: File): Promise<SendResult> {
   });
   return sendResponseSchema.parse(body).envio;
 }
-
-/** Lê de novo o mesmo bruto, com o leitor e o cadastro de agora. */
-export async function reprocessFile(id: string): Promise<SendResult> {
-  const body = await apiFetch<unknown>(`${BASE}/files/${id}/reprocess`, {
-    method: 'POST',
-    fallbackError: 'Não foi possível reprocessar o arquivo.',
-  });
-  return sendResponseSchema.parse(body).envio;
-}

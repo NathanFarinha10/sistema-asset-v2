@@ -1,5 +1,16 @@
 import type { ClassKind } from '../types/fundStructure.types';
 
+import {
+  applyClassSheetPatch,
+  applyFundSheetPatch,
+  emptyFundSheet,
+  sheetSources,
+  type ClassSheet,
+  type ClassSheetPatch,
+  type FundSheet,
+  type FundSheetPatch,
+} from './fundSheet';
+
 /**
  * A escrita manual de Cadastro › Fundos e classes (ADR 0005; pacote cadastro-mestre, regras 15
  * e 16 e "Fundos, classes e fundo investido"). Funções puras: o que muda numa edição, a fonte
@@ -35,10 +46,15 @@ export interface FundFields {
   redemptionQuotaDays: number | null;
   redemptionSettlementDays: number | null;
   termsDayCount: string | null;
+  /** A ficha completa (pacote pagina-fundo): performance, listas fechadas, mínimos. */
+  sheet: FundSheet;
 }
 
 /** O que a pessoa manda mudar: ausente não muda; nulo limpa. */
-export type FundPatch = Partial<Omit<FundFields, 'name'>> & { name?: string };
+export type FundPatch = Partial<Omit<FundFields, 'name' | 'sheet'>> & {
+  name?: string;
+  sheet?: FundSheetPatch;
+};
 
 export const PROVIDER_FIELDS = [
   'manager',
@@ -158,8 +174,16 @@ export function applyFundEdit(
   }
   for (const group of confirm) changed.add(group);
 
+  let sheetChanged: string[] = [];
+  if (patch.sheet) {
+    const sheet = applyFundSheetPatch(current.sheet, patch.sheet);
+    if ('error' in sheet) return refuse(sheet.error.code, sheet.error.message);
+    fields.sheet = sheet.sheet;
+    sheetChanged = sheet.changed;
+  }
+
   const manual: FieldSource = { fonte: 'manual', autor: by.author, em: by.at.toISOString() };
-  const fieldSources = { ...currentSources };
+  const fieldSources = sheetSources(currentSources, sheetChanged, by);
   for (const group of changed) fieldSources[group] = manual;
 
   const resolved: string[] = [];
@@ -169,7 +193,13 @@ export function applyFundEdit(
   if (changed.has('fees') && FEE_FIELDS.some((key) => fields[key] !== null)) {
     resolved.push('taxas_a_confirmar');
   }
-  return { ok: true, changed: [...changed], fields, fieldSources, resolved };
+  return {
+    ok: true,
+    changed: [...changed, ...sheetChanged.map((g) => `ficha.${g}` as FundSourceGroup)],
+    fields,
+    fieldSources,
+    resolved,
+  };
 }
 
 const NO_PROVIDER: Provider = { cnpj: null, name: null };
@@ -194,6 +224,7 @@ export const emptyFund = (name: string): FundFields => ({
   redemptionQuotaDays: null,
   redemptionSettlementDays: null,
   termsDayCount: null,
+  sheet: emptyFundSheet(),
 });
 
 /* ------------------------------------ classes ------------------------------------ */
@@ -207,17 +238,23 @@ export interface ClassFields {
   managementFee: number | null;
   administrationFee: number | null;
   custodyFee: number | null;
+  /** A ficha da classe: nulo = vale o do fundo (pacote pagina-fundo, regra 4). */
+  sheet: ClassSheet;
 }
 
 /** O tipo não entra aqui: mudar o tipo de uma classe passa por aprovação. */
-export type ClassPatch = Partial<Omit<ClassFields, 'kind' | 'kindSource'>>;
+export type ClassPatch = Partial<Omit<ClassFields, 'kind' | 'kindSource' | 'sheet'>> & {
+  sheet?: ClassSheetPatch;
+};
 
 export function applyClassEdit(
   current: ClassFields,
   currentSources: Record<string, FieldSource>,
   patch: ClassPatch,
   by: { author: string | null; at: Date },
-): { changed: string[]; fields: ClassFields; fieldSources: Record<string, FieldSource> } {
+):
+  | { changed: string[]; fields: ClassFields; fieldSources: Record<string, FieldSource> }
+  | { error: { code: string; message: string } } {
   const fields: ClassFields = { ...current };
   const changed = new Set<string>();
   if (patch.name !== undefined && patch.name !== current.name) {
@@ -230,10 +267,21 @@ export function applyClassEdit(
     fields[key] = value;
     changed.add('fees');
   }
+  let sheetChanged: string[] = [];
+  if (patch.sheet) {
+    const sheet = applyClassSheetPatch(current.sheet, patch.sheet);
+    if ('error' in sheet) return { error: sheet.error };
+    fields.sheet = sheet.sheet;
+    sheetChanged = sheet.changed;
+  }
   const manual: FieldSource = { fonte: 'manual', autor: by.author, em: by.at.toISOString() };
-  const fieldSources = { ...currentSources };
+  const fieldSources = sheetSources(currentSources, sheetChanged, by);
   for (const group of changed) fieldSources[group] = manual;
-  return { changed: [...changed], fields, fieldSources };
+  return {
+    changed: [...changed, ...sheetChanged.map((g) => `ficha.${g}`)],
+    fields,
+    fieldSources,
+  };
 }
 
 export type ClassCheck = { ok: true } | { ok: false; code: string; message: string };

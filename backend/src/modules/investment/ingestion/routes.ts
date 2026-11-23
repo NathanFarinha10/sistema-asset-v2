@@ -1,6 +1,15 @@
 import { Router } from 'express';
 
 import {
+  getDailyClasses,
+  getDailyReview,
+  postDailyApproval,
+  postDailyPreview,
+  postDailyReturn,
+  postDailyVoid,
+  postDailyXml,
+} from './controllers/dailyPortfolioController';
+import {
   authenticate,
   requireCapability,
   uploadSingleFile,
@@ -12,10 +21,15 @@ import {
   getPosition,
   listFiles,
   previewFile,
-  receiveFile,
   reprocess,
 } from './controllers/ingestionController';
 import { registerIngestionListeners } from './listeners';
+import {
+  dailyContextSchema,
+  dailyReasonSchema,
+  dailyReviewParams,
+  dailySubmissionSchema,
+} from './schemas/dailyPortfolioSchemas';
 import {
   fileIdParamsSchema,
   listFilesQuerySchema,
@@ -54,9 +68,55 @@ ingestionRouter.get(
 );
 
 const canSend = requireCapability('enviar_arquivo');
+const canReview = requireCapability('reconciliar');
+
+export { dailyPublicationExecutor, dailyVoidExecutor } from './services/dailyPortfolioService';
+
+ingestionRouter.get('/daily/classes', authenticate, getDailyClasses);
+ingestionRouter.get(
+  '/daily/review',
+  authenticate,
+  validateRequest({ query: dailyContextSchema }),
+  getDailyReview,
+);
+ingestionRouter.post(
+  '/daily/xml',
+  authenticate,
+  canSend,
+  validateRequest({ query: dailyContextSchema }),
+  upload,
+  postDailyXml,
+);
+ingestionRouter.post(
+  '/daily/reviews/:id/preview',
+  authenticate,
+  canReview,
+  validateRequest({ params: dailyReviewParams, body: dailySubmissionSchema }),
+  postDailyPreview,
+);
+ingestionRouter.post(
+  '/daily/reviews/:id/approval',
+  authenticate,
+  canReview,
+  validateRequest({ params: dailyReviewParams, body: dailySubmissionSchema }),
+  postDailyApproval,
+);
+ingestionRouter.post(
+  '/daily/reviews/:id/return',
+  authenticate,
+  canReview,
+  validateRequest({ params: dailyReviewParams, body: dailyReasonSchema }),
+  postDailyReturn,
+);
+ingestionRouter.post(
+  '/daily/reviews/:id/void',
+  authenticate,
+  canReview,
+  validateRequest({ params: dailyReviewParams, body: dailyReasonSchema }),
+  postDailyVoid,
+);
 
 ingestionRouter.post('/preview', authenticate, canSend, upload, previewFile);
-ingestionRouter.post('/files', authenticate, canSend, upload, receiveFile);
 ingestionRouter.post(
   '/files/:id/reprocess',
   authenticate,

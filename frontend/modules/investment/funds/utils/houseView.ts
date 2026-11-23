@@ -56,16 +56,6 @@ export function signedPct(pct: number | null): string {
 
 export const businessDays = (n: number): string => (n === 1 ? '1 dia útil' : `${n} dias úteis`);
 
-/** O que o resumo do topo lê do dia da operação (Dashboard › Dia da operação). */
-export interface DaySnapshot {
-  data: string;
-  total: number;
-  por_situacao: { ausente: number; divergente: number; a_validar: number; validada: number };
-  controles: { resumo: { rompimentos_abertos: number; sob_pressao: number } } | null;
-}
-
-const plural = (n: number, one: string, many: string) =>
-  `${n.toLocaleString('pt-BR')} ${n === 1 ? one : many}`;
 const brDate = (iso: string) => iso.split('-').reverse().join('/');
 const millions = (value: number) =>
   value >= 1e9
@@ -73,34 +63,9 @@ const millions = (value: number) =>
     : `R$ ${(value / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi`;
 
 /**
- * O resumo do topo do Dashboard Geral, numa frase: o AUM e o Year to Date (da carteira mais
- * recente) e o dia da operação (as carteiras do dia, os rompimentos e a pressão de liquidez).
- * A tela só junta números prontos dos módulos; não calcula nada.
+ * O resumo do topo do Dashboard numa linha: o AUM bruto sob gestão na data escolhida (pedido de
+ * 23/11/2026). A tela só formata o número que o motor já devolveu.
  */
-export function houseSummary(h: HouseOverview, day: DaySnapshot | null): string {
-  const ytd = h.comparacao.fim_do_ano.variacao_pct;
-  const parts = [
-    `AUM bruto de ${millions(h.aum_bruto)} em ${plural(h.fundos, 'fundo', 'fundos')}${ytd === null ? '' : ` (${signedPct(ytd)} no ano)`}${h.janela.ate ? `, com a última carteira de ${brDate(h.janela.ate)}` : ''}.`,
-  ];
-  if (day) {
-    const s = day.por_situacao;
-    const pending = s.ausente + s.divergente + s.a_validar;
-    const detail = [
-      s.ausente ? plural(s.ausente, 'ausente', 'ausentes') : null,
-      s.divergente ? plural(s.divergente, 'divergente', 'divergentes') : null,
-      s.a_validar ? `${s.a_validar.toLocaleString('pt-BR')} a validar` : null,
-    ].filter(Boolean);
-    parts.push(
-      pending === 0
-        ? `Em ${brDate(day.data)}, as ${plural(day.total, 'carteira', 'carteiras')} do dia estão validadas.`
-        : `Em ${brDate(day.data)}, ${plural(s.validada, 'carteira validada', 'carteiras validadas')} de ${day.total.toLocaleString('pt-BR')}; ${pending.toLocaleString('pt-BR')} pendente${pending === 1 ? '' : 's'} (${detail.join(', ')}).`
-    );
-    const c = day.controles?.resumo;
-    if (c) {
-      parts.push(
-        `${plural(c.rompimentos_abertos, 'rompimento de enquadramento aberto', 'rompimentos de enquadramento abertos')} e ${plural(c.sob_pressao, 'fundo sob pressão de liquidez', 'fundos sob pressão de liquidez')}.`
-      );
-    }
-  }
-  return parts.join(' ');
+export function houseSummary(h: HouseOverview): string {
+  return `${millions(h.aum_bruto)} sob gestão em ${brDate(h.data)}.`;
 }

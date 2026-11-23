@@ -3,7 +3,11 @@ import type { RequestHandler } from 'express';
 import { asOfFromDates } from '@shared/database/bitemporal';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
 
-import type { FundDetailQuery, FundOverviewQuery } from '../schemas/fundOverviewSchemas';
+import type {
+  FundAnalysisQuery,
+  FundDetailQuery,
+  FundOverviewQuery,
+} from '../schemas/fundOverviewSchemas';
 import { fundOverviewService } from '../services/fundOverviewService';
 import type { ClassPosition } from '../utils/fundSummary';
 
@@ -70,13 +74,51 @@ export const listFundOverview: RequestHandler = async (req, res, next) => {
   }
 };
 
+/** A evolução do PL e da cota patrimonial de cada classe, com os pagamentos ao cotista. */
+export const getFundEvolution: RequestHandler<{ id: string }> = async (req, res, next) => {
+  try {
+    const query = req.query as unknown as FundOverviewQuery;
+    const now = new Date();
+    const date = query.data ?? dayInSaoPaulo(now);
+    const asOf = asOfFromDates(date, query.conhecido, now);
+    const { fund, classes } = await fundOverviewService.evolution({
+      fundId: req.params.id,
+      date,
+      asOf,
+    });
+    res.json({
+      data: date,
+      fundo_id: fund.id,
+      classes: classes.map((c) => ({
+        id: c.id,
+        nome: c.name,
+        encerrada: c.closed,
+        pontos: c.points.map((p) => ({
+          data: p.date,
+          pl: p.netAssets,
+          cota: p.quotaValue,
+          fonte: p.source,
+        })),
+        retorno_acumulado: c.accumulatedReturn,
+        pagamentos: {
+          quantidade: c.payouts.count,
+          total: c.payouts.total,
+          sem_valor: c.payouts.unpriced,
+        },
+      })),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getFundOverview: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
     const query = req.query as unknown as FundDetailQuery;
     const now = new Date();
     const date = query.data ?? dayInSaoPaulo(now);
     const asOf = asOfFromDates(date, query.conhecido, now);
-    const { fund, history } = await fundOverviewService.detail({
+    const { fund, history, lines, carrierId, structure } = await fundOverviewService.detail({
       fundId: req.params.id,
       date,
       asOf,
@@ -87,13 +129,265 @@ export const getFundOverview: RequestHandler<{ id: string }> = async (req, res, 
       data: date,
       fundo: {
         ...base,
+        classe_da_carteira: carrierId,
         classes: base.classes.map((c) => ({
           ...c,
+          linhas_da_ultima: c.ultima_carteira ? (lines.get(c.ultima_carteira.carteira_id) ?? 0) : 0,
           historico: (history.get(c.id) ?? []).map(position),
         })),
+        estrutura: structure
+          ? {
+              classes: structure.rows.map((r) => ({
+                id: r.id,
+                nome: r.name,
+                tipo: r.kind,
+                senioridade: r.seniority,
+                pl: r.netAssets,
+                participacao: r.share,
+                cota: r.quotaValue,
+                data: r.date,
+              })),
+              pl_total: structure.total,
+              subordinacao: structure.subordination,
+              razao_senior: structure.seniorRatio,
+              sobrecolateralizacao: structure.overcollateralization,
+              colchao: structure.cushion,
+              mesma_data: structure.sameDate,
+            }
+          : null,
       },
     });
   } catch (error) {
     next(error);
   }
+};
+
+/** Análise da classe: Composição e Vencimentos da última carteira até a data. */
+export const getFundAnalysis: RequestHandler<{ id: string }> = async (req, res, next) => {
+  try {
+    const query = req.query as unknown as FundAnalysisQuery;
+    const now = new Date();
+    const date = query.data ?? dayInSaoPaulo(now);
+    const asOf = asOfFromDates(date, query.conhecido, now);
+    const r = await fundOverviewService.analysis({
+      fundId: req.params.id,
+      classId: query.classe,
+      date,
+      asOf,
+    });
+    const a = r.analysis;
+    res.json({
+      data: date,
+      classe: { id: r.klass.id, nome: r.klass.name },
+      carteira: position(r.position),
+      analise: a
+        ? {
+            versao: a.version,
+            linhas: a.lineCount,
+            composicao: {
+              perfil: a.composition.profile,
+              credito: {
+                exposicao: a.composition.credit.exposure,
+                pct_pl: a.composition.credit.pctPl,
+                pdd_estimada: a.composition.credit.pddEstimated,
+                pdd_pct_credito: a.composition.credit.pddPctCredit,
+                provisionado: a.composition.credit.provisionedValue,
+                provisionado_pct_credito: a.composition.credit.provisionedPctCredit,
+                maiores_pdd: a.composition.credit.topProvisioned.map((p) => ({
+                  descricao: p.description,
+                  emissor: p.issuer,
+                  valor: p.marketValue,
+                  pct_provisao: p.provisionPct,
+                  provisao: p.provisionValue,
+                  indexador: p.indexer,
+                  vencimento: p.maturity,
+                })),
+              },
+              emissores: {
+                quantidade: a.composition.issuers.count,
+                maior_pct_pl: a.composition.issuers.largestPctPl,
+                cinco_maiores_pct_pl: a.composition.issuers.top5PctPl,
+                maiores: a.composition.issuers.top.map((i) => ({
+                  cnpj: i.cnpj,
+                  nome: i.label,
+                  valor: i.value,
+                  pct_pl: i.pctPl,
+                })),
+              },
+              por_segmento: a.composition.bySegment.map(bucketOut),
+              por_indexador: a.composition.byIndexer.map(bucketOut),
+              derivativos: {
+                tem: a.composition.derivatives.hasAny,
+                exposicao_bruta: a.composition.derivatives.grossExposure,
+                exposicao_bruta_pct_pl: a.composition.derivatives.grossPctPl,
+                exposicao_liquida: a.composition.derivatives.netExposure,
+                vendido: a.composition.derivatives.shortValue,
+                vendido_pct_pl: a.composition.derivatives.shortPctPl,
+                vendidas: a.composition.derivatives.shortCount,
+                opcoes: a.composition.derivatives.options.map((o) => ({
+                  descricao: o.description,
+                  codigo: o.code,
+                  ativo_base: o.underlying,
+                  operacao: o.operation,
+                  strike: o.strike,
+                  vencimento: o.maturity,
+                  valor: o.marketValue,
+                  hedge: o.hedge,
+                })),
+                aluguel: a.composition.derivatives.lending.map((l) => ({
+                  descricao: l.description,
+                  codigo: l.code,
+                  nocional: l.notional,
+                  taxa: l.rate,
+                  vencimento: l.maturity,
+                })),
+                aluguel_total: a.composition.derivatives.lendingNotional,
+                aluguel_pct_pl: a.composition.derivatives.lendingPctPl,
+              },
+              lacunas: {
+                credito_sem_pdd_no_arquivo: a.composition.gaps.creditWithoutProvisionData,
+                credito_sem_emissor: a.composition.gaps.creditWithoutIssuer,
+              },
+            },
+            vencimentos: {
+              faixas: a.maturities.buckets.map((b) => ({
+                chave: b.key,
+                rotulo: b.label,
+                valor: b.value,
+                quantidade: b.count,
+                pct: b.pct,
+              })),
+              sem_vencimento: a.maturities.noMaturityValue,
+              vencido: a.maturities.overdueValue,
+              prazo_medio_dias: a.maturities.weightedAvgTermDays,
+              taxas: {
+                manchete: a.maturities.rates.headline,
+                base: a.maturities.rates.rateValue,
+                familias: a.maturities.rates.families.map((f) => ({
+                  familia: f.family,
+                  rotulo: f.label,
+                  taxa_media: f.avgRate,
+                  valor: f.value,
+                  pct: f.pctOfRated,
+                  quantidade: f.count,
+                })),
+                fora_da_media: a.maturities.rates.excluded.map((e) => ({
+                  descricao: e.description,
+                  taxa: e.rate,
+                  valor: e.value,
+                })),
+              },
+              proximos: a.maturities.upcoming.map((m) => ({
+                descricao: m.description,
+                emissor: m.issuer,
+                vencimento: m.maturity,
+                valor: m.marketValue,
+                indexador: m.indexer,
+                dias: m.days,
+                risco: m.riskLevel,
+              })),
+              fluxo: a.maturities.cashflow.map((e) => ({
+                data: e.date,
+                sentido: e.direction,
+                codigo: e.code,
+                valor: e.value,
+              })),
+              a_receber: a.maturities.receivable,
+              a_pagar: a.maturities.payable,
+            },
+          }
+        : null,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const bucketOut = (b: {
+  key: string;
+  label: string;
+  value: number;
+  pctPl: number;
+  count: number;
+}) => ({
+  chave: b.key,
+  rotulo: b.label,
+  valor: b.value,
+  pct_pl: b.pctPl,
+  quantidade: b.count,
+});
+
+/** A carteira do dia: totais, identidade do PL e provisões (com as novas marcadas). */
+export const getDayPortfolio: RequestHandler<{ id: string; carteiraId: string }> = async (
+  req,
+  res,
+  next,
+) => {
+  try {
+    const query = req.query as unknown as FundOverviewQuery;
+    const asOf = asOfFromDates(query.data, query.conhecido, new Date());
+    const r = await fundOverviewService.dayPortfolio({
+      fundId: req.params.id,
+      positionId: req.params.carteiraId,
+      knownAt: asOf.knownAt,
+    });
+    res.json({
+      carteira: {
+        id: r.header.id,
+        data: r.header.date,
+        fonte: r.header.source,
+        pl: r.header.netAssets,
+        cota: r.header.quotaValue,
+        cotas: r.header.quotaCount,
+        total_ativos: r.header.totalAssets,
+        a_receber: r.header.receivables,
+        a_pagar: r.header.payables,
+        concilia: r.header.reconciled,
+      },
+      identidade: {
+        ativos: r.identity.totalAssets,
+        a_receber: r.identity.receivables,
+        a_pagar: r.identity.payables,
+        pl: r.identity.netAssets,
+        diferenca: r.identity.difference,
+        fecha: r.identity.closes,
+      },
+      anterior: r.previous ? { id: r.previous.id, data: r.previous.date } : null,
+      linhas: r.lines.map((l) => ({
+        ordem: l.order,
+        bloco: l.block,
+        descricao: l.description,
+        codigo: l.code,
+        isin: l.isin,
+        emissor_cnpj: l.issuerCnpj,
+        indexador: l.indexer,
+        taxa: rateOf(l.fields),
+        vencimento: l.maturity,
+        quantidade: l.quantity,
+        pu: l.unitPrice,
+        valor: l.marketValue,
+        pct_pl: r.header.netAssets ? (l.marketValue / r.header.netAssets) * 100 : null,
+        pdd_pct: l.provisionPct,
+        operacao: l.operation,
+        instrumento_id: l.instrumentId,
+      })),
+      provisoes: r.provisions.map((p) => ({
+        codigo: p.code,
+        sentido: p.direction,
+        data: p.date,
+        valor: p.value,
+        nova: p.isNew,
+      })),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** O cupom da linha, como o arquivo traz (`coupom`); sem ele, nulo. */
+const rateOf = (fields: Record<string, unknown>): number | null => {
+  const v = fields.coupom;
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(String(v).replace(',', '.'));
+  return Number.isFinite(n) ? n : null;
 };

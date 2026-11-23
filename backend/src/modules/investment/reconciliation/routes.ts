@@ -24,6 +24,8 @@ import {
 } from './schemas/reconciliationSchemas';
 
 export { breakJustificationExecutor } from './services/reconciliationService';
+export { reconcile as compareDailyPortfolios } from './utils/reconcile';
+export { RECONCILIATION_POLICY as DAILY_COMPARISON_POLICY } from './utils/policy';
 
 /**
  * Operação › Backoffice › Reconciliação (pacote reconciliacao). Todos leem; reconciliar, apontar

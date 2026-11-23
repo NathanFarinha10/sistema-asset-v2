@@ -1,0 +1,211 @@
+/**
+ * Números de aceitação do que a página do fundo mostra e ainda não estava em
+ * pacote nenhum (pacote de migração "Página do fundo"). SÓ LEITURA.
+ *
+ *   npx tsx --env-file=.env scripts/exportar-pagina-fundo-plataforma.ts <pasta> [cnpj...]
+ *   (padrão: DAMA FII, Real Estate Related FIDC, FII HIGH, Xeque-Mate FIMM, HGI ATIV, FIDC HIGH)
+ *
+ * Para a carteira vigente da classe principal de cada fundo (e de todas as
+ * classes, na estrutura), roda as mesmas funções puras da tela:
+ *   - estrutura de classes e subordinação (= `fetchFundStructure`);
+ *   - Análise › Composição (`computeFundAnalysis`, com derivativos);
+ *   - Análise › Vencimentos (`computeMaturities`, `computeRateSummary`), e quantas
+ *     linhas entram na taxa média com taxa implausível (`taxaPlausivel`);
+ *   - Resultados › Gerencial: previsão de taxas (= `fetchFundFeeForecast`) e o
+ *     resultado de marcação × custo (= `fetchFundAccountingResult`).
+ * E exporta o dado manual da página: ficha do fundo e das classes, contas (número
+ * mascarado), apelidos de provisão, modelos e apurações das demonstrações
+ * contábeis, relatórios e covenants de FIDC.
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { prisma } from "@/lib/prisma";
+import {
+  assetIdKey, CLASS_SENIORITY_ORDER, computeFundAnalysis, computeMaturities, computeRateSummary, inferClassKind, taxaPlausivel,
+} from "@/lib/carteiras-helpers";
+import type { AnbimaAssetClass } from "@/lib/anbima-types";
+import type { FundClassKind, PortfolioPositionRow, PortfolioSegment } from "@/lib/carteiras-types";
+
+const PADRAO = ["53866872000101", "57620020000182", "41778415000178", "43049803000143", "38456508000171", "66940344000199"];
+const dia = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
+const n = (v: unknown) => (v == null ? null : Number(v));
+const r2 = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 100) / 100);
+const r4 = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 1e4) / 1e4);
+const rawNum = (raw: unknown, k: string) => { const v = (raw as Record<string, unknown> | null)?.[k]; const x = v == null || v === "" ? null : Number(v); return x != null && Number.isFinite(x) ? x : null; };
+const mascarar = (s: string | null) => (s == null ? null : s.length <= 3 ? "***" : `${"*".repeat(s.length - 3)}${s.slice(-3)}`);
+
+/** Dias úteis (segunda a sexta, sem feriado) — a mesma conta de `fetchFundFeeForecast`. */
+function diasUteis(de: string, ate: string): string[] {
+  const out: string[] = [];
+  const d = new Date(`${de}T00:00:00Z`);
+  const fim = new Date(`${ate}T00:00:00Z`);
+  while (d <= fim) { const w = d.getUTCDay(); if (w !== 0 && w !== 6) out.push(d.toISOString().slice(0, 10)); d.setUTCDate(d.getUTCDate() + 1); }
+  return out;
+}
+
+async function main() {
+  const [pasta, ...cnpjsPedidos] = process.argv.slice(2);
+  if (!pasta) throw new Error("Informe a pasta de saída.");
+  mkdirSync(pasta, { recursive: true });
+  const cnpjs = cnpjsPedidos.length ? cnpjsPedidos : PADRAO;
+
+  const fundos: unknown[] = [];
+  for (const cnpj of cnpjs) {
+    const [snaps, infoClasses, info, overrides] = await Promise.all([
+      prisma.portfolioSnapshot.findMany({
+        where: { fundCnpj: cnpj }, orderBy: [{ classKey: "asc" }, { positionDate: "desc" }],
+        select: { id: true, classKey: true, isin: true, fundName: true, fundTypeCode: true, netWorth: true, quotaValue: true, positionDate: true, origin: true },
+      }),
+      prisma.fundClassInfo.findMany({ where: { fundCnpj: cnpj } }),
+      prisma.fundInfo.findUnique({ where: { fundCnpj: cnpj } }),
+      prisma.positionOverride.findMany({ where: { fundCnpj: cnpj } }),
+    ]);
+    if (snaps.length === 0) continue;
+
+    // Estrutura (= fetchFundStructure): última carteira de cada classe.
+    const ultima = new Map<string, (typeof snaps)[number]>();
+    for (const s of snaps) if (!ultima.has(s.classKey)) ultima.set(s.classKey, s);
+    const linhasClasse = [...ultima.values()];
+    const totalPl = linhasClasse.reduce((t, s) => t + Number(s.netWorth ?? 0), 0);
+    const unica = linhasClasse.length <= 1;
+    const classes = linhasClasse.map((s) => {
+      const ci = infoClasses.find((c) => c.classKey === s.classKey);
+      const inferido = inferClassKind(s.fundName, s.isin);
+      const kind = (ci?.kind as FundClassKind | null) ?? (unica ? "unica" : inferido ?? "unica");
+      return {
+        classe: s.classKey, nome_na_carteira: s.fundName, tipo: kind, tipo_cadastrado: ci?.kind ?? null, tipo_inferido_pelo_nome: inferido,
+        senioridade: ci?.seniority ?? CLASS_SENIORITY_ORDER[kind], pl: r2(Number(s.netWorth ?? 0)), pct: r4(totalPl ? (Number(s.netWorth ?? 0) / totalPl) * 100 : 0),
+        cota: n(s.quotaValue), data: dia(s.positionDate), origem: s.origin,
+      };
+    }).sort((a, b) => a.senioridade - b.senioridade || (b.pl ?? 0) - (a.pl ?? 0));
+    const soma = (k: FundClassKind) => classes.filter((c) => c.tipo === k).reduce((t, c) => t + (c.pl ?? 0), 0);
+    const senior = soma("senior"), mez = soma("mezanino"), sub = soma("subordinada");
+    const estrutura = {
+      varias_classes: linhasClasse.length > 1, pl_total: r2(totalPl), classes,
+      subordinacao_pct: r4(totalPl ? ((mez + sub) / totalPl) * 100 : 0), razao_senior_pct: r4(totalPl ? (senior / totalPl) * 100 : 0),
+      sobrecolateralizacao: senior > 0 ? r4(totalPl / senior) : null, colchao: r2(mez + sub),
+    };
+
+    // Classe principal (maior PL na última carteira) — a que a página abre.
+    const principal = [...linhasClasse].sort((a, b) => Number(b.netWorth ?? 0) - Number(a.netWorth ?? 0))[0];
+    const [posicoes, provisoes] = await Promise.all([
+      prisma.portfolioPosition.findMany({ where: { snapshotId: principal.id }, orderBy: { position: "asc" } }),
+      prisma.portfolioProvision.findMany({ where: { snapshotId: principal.id }, orderBy: { position: "asc" } }),
+    ]);
+    const ovs = new Map(overrides.map((o) => [o.assetKey, o]));
+    const linhas: PortfolioPositionRow[] = posicoes.map((p) => {
+      const asset_key = assetIdKey({ isin: p.isin, code: p.code, issuer: p.issuer, description: p.description });
+      const ov = ovs.get(asset_key);
+      return {
+        asset_class: p.assetClass as AnbimaAssetClass, segment: p.segment as PortfolioSegment, code: p.code, isin: p.isin, description: p.description,
+        issuer: p.issuer, indexador: p.indexador, due_date: dia(p.dueDate), quantity: n(p.quantity), unit_price: n(p.unitPrice),
+        market_value: ov?.marketValue != null ? Number(ov.marketValue) : Number(p.marketValue), operation: p.operation as PortfolioPositionRow["operation"],
+        notional: n(p.notional) ?? Number(p.marketValue), provision_pct: n(p.provisionPct), risk_level: p.riskLevel,
+        coupon: ov?.coupon != null ? Number(ov.coupon) : rawNum(p.raw, "coupom"), pct_index: rawNum(p.raw, "percindex"),
+        raw: (p.raw ?? {}) as Record<string, unknown>, asset_key, common_name: null, acquisition_cost: ov?.acquisitionCost != null ? Number(ov.acquisitionCost) : null,
+      } as unknown as PortfolioPositionRow;
+    });
+    const pl = Number(principal.netWorth ?? 0);
+    const data = dia(principal.positionDate)!;
+    const tipo = info?.fundTypeCode ?? principal.fundTypeCode;
+
+    const analise = computeFundAnalysis(tipo, linhas, pl, data);
+    const venc = computeMaturities(linhas, provisoes.map((p) => ({ code: p.code, credit_debit: p.creditDebit as "C" | "D" | null, date: dia(p.date), value: Number(p.value) })), data);
+    const taxas = computeRateSummary(linhas);
+    const rf = linhas.filter((l) => l.asset_class === "titprivado" || l.asset_class === "titpublico");
+    const implausiveis = rf.filter((l) => l.coupon != null && !taxaPlausivel(l.coupon));
+
+    // Previsão de taxas do mês (= fetchFundFeeForecast): ficha do FUNDO, 252, sem feriado.
+    const ano = Number(data.slice(0, 4)), mes = Number(data.slice(5, 7));
+    const fimMes = new Date(Date.UTC(ano, mes, 0)).toISOString().slice(0, 10);
+    const serie = await prisma.portfolioSnapshot.findMany({
+      where: { fundCnpj: cnpj, classKey: principal.classKey, positionDate: { lte: new Date(`${fimMes}T00:00:00Z`) } },
+      orderBy: { positionDate: "asc" }, select: { positionDate: true, netWorth: true },
+    });
+    const plAntes = (d: string) => { let v = 0; for (const s of serie) { const sd = dia(s.positionDate)!; if (sd < d) v = Number(s.netWorth ?? 0); else break; } return v; };
+    const uteis = diasUteis(`${data.slice(0, 7)}-01`, fimMes);
+    const decorridos = uteis.filter((d) => d <= data), restantes = uteis.filter((d) => d > data);
+    const linhaTaxa = (rotulo: string, aa: number | null) => {
+      if (aa == null || aa <= 0) return null;
+      const diaria = aa / 100 / 252;
+      const prov = decorridos.reduce((t, d) => t + plAntes(d) * diaria, 0);
+      const proj = restantes.length * pl * diaria;
+      return { taxa: rotulo, aa, provisionado: r2(prov), projetado: r2(proj), total: r2(prov + proj) };
+    };
+    const previsao = {
+      mes: data.slice(0, 7), data_base: data, dias_uteis: uteis.length, decorridos: decorridos.length,
+      linhas: [linhaTaxa("Administração", n(info?.taxaAdm)), linhaTaxa("Gestão", n(info?.taxaGestao)), linhaTaxa("Custódia", n(info?.taxaCustodia))].filter(Boolean),
+    };
+    const comCusto = linhas.filter((l) => l.acquisition_cost != null);
+    const contabil = {
+      com_custo: comCusto.length, linhas: linhas.length,
+      resultado_total: r2(comCusto.reduce((t, l) => t + (l.market_value - (l.acquisition_cost as number)), 0)),
+      itens: comCusto.map((l) => ({ ativo: l.asset_key, descricao: l.description, mercado: r2(l.market_value), custo: l.acquisition_cost, resultado: r2(l.market_value - (l.acquisition_cost as number)) })),
+    };
+
+    fundos.push({
+      fundo_cnpj: cnpj, fundo: info?.fundName ?? principal.fundName, tipo_anbima: tipo,
+      estrutura,
+      classe_principal: { classe: principal.classKey, data, origem: principal.origin, pl: r2(pl), linhas: linhas.length, provisoes: provisoes.length },
+      composicao: {
+        perfil: analise.profile, credito_privado: r2(analise.credit_exposure), credito_pct_pl: r4(analise.credit_pct_pl), pdd_estimada: r2(analise.pdd_estimated),
+        pdd_media_pct: r4(analise.pdd_avg_pct), credito_provisionado_pct: r4(analise.provisioned_pct_credit), posicoes_provisionadas: analise.top_provisioned.map((p) => ({ ...p, market_value: r2(p.market_value), provision_value: r2(p.provision_value) })),
+        emissores: analise.issuer_count, maior_emissor_pct: r4(analise.largest_issuer_pct), top5_emissores_pct: r4(analise.top5_issuers_pct),
+        por_indexador: analise.by_indexador.map((b) => ({ indexador: b.label, valor: r2(b.value), pct: r4(b.pct) })),
+        por_segmento: analise.by_segment.map((b) => ({ segmento: b.label, valor: r2(b.value), pct: r4(b.pct) })),
+        imoveis_pct: r4(analise.real_estate_pct), fundos_pct: r4(analise.funds_pct), renda_variavel_pct: r4(analise.equity_pct), caixa_pct: r4(analise.cash_pct),
+        derivativos: { tem: analise.derivatives.has_any, vendido: r2(analise.derivatives.short_value), exposicao_bruta: r2(analise.derivatives.gross_exposure), exposicao_bruta_pct: r4(analise.derivatives.gross_pct), exposicao_liquida: r2(analise.derivatives.net_exposure), opcoes: analise.derivatives.options.length, aluguel: analise.derivatives.lending.length, aluguel_pct: r4(analise.derivatives.lending_pct) },
+      },
+      vencimentos: {
+        prazo_medio_dias: venc.weighted_avg_term_days, vencido: r2(venc.overdue_value), sem_vencimento: r2(venc.no_maturity_value),
+        faixas: venc.buckets.map((b) => ({ faixa: b.label, valor: r2(b.value), linhas: b.count, pct: r4(b.pct) })),
+        a_receber: r2(venc.cashflow_receivable), a_pagar: r2(venc.cashflow_payable), proximos: venc.upcoming.slice(0, 5),
+        taxa_media: { manchete: taxas.headline, familias: taxas.families.map((f) => ({ familia: f.label, media: r4(f.avg_rate), valor: r2(f.market_value), linhas: f.count })) },
+        linhas_rf: rf.length, linhas_com_taxa_implausivel: implausiveis.length,
+        exemplos_implausiveis: implausiveis.slice(0, 5).map((l) => ({ descricao: l.description, indexador: l.indexador, coupom: l.coupon, valor: r2(l.market_value) })),
+      },
+      previsao_de_taxas: previsao,
+      resultado_contabil: contabil,
+    });
+  }
+
+  // Dado manual da página.
+  const [fichas, classes, contas, apelidos, modelos, apuracoes, atribuicoes, fidcRel, fidcCov, fidcWatch, auditoria] = await Promise.all([
+    prisma.fundInfo.findMany({ orderBy: { fundCnpj: "asc" } }),
+    prisma.fundClassInfo.findMany(),
+    prisma.fundBankAccount.findMany(),
+    prisma.provisionAlias.findMany(),
+    prisma.statementTemplate.findMany({ include: { lines: { orderBy: { position: "asc" } } } }),
+    prisma.statementEntry.findMany({ include: { lines: { orderBy: { position: "asc" } } }, orderBy: [{ fundCnpj: "asc" }, { competencia: "asc" }] }),
+    prisma.statementAssignment.findMany(),
+    prisma.fidcReport.findMany(),
+    prisma.fidcCovenant.findMany(),
+    prisma.fidcWatchItem.findMany(),
+    prisma.auditLog.findMany({
+      where: { action: { in: ["fund_info", "fund_class_info", "fund_class_ficha", "fund_bank_account", "statement_template", "statement_assignment", "statement_entry", "portfolio_manual", "snapshot_validation", "liquidity_zeragem"] } },
+      orderBy: { createdAt: "asc" }, select: { action: true, entity: true, userName: true, detail: true, createdAt: true },
+    }),
+  ]);
+  const manual = {
+    fichas_do_fundo: fichas,
+    fichas_de_classe: classes,
+    contas: contas.map((c) => ({ ...c, accountNumber: mascarar(c.accountNumber), agency: mascarar(c.agency), identifier: mascarar(c.identifier) })),
+    apelidos_de_provisao: apelidos,
+    demonstracoes: {
+      modelos: modelos.map((m) => ({ nome: m.name, do_sistema: m.isSystem, descricao: m.description, linhas: m.lines.map((l) => ({ demonstracao: l.statement, secao: l.section, rotulo: l.label, tipo: l.kind, sinal: l.sign, fonte_automatica: l.autoSource })) })),
+      atribuicoes: atribuicoes.map((a) => ({ fundo_cnpj: a.fundCnpj, classe: a.classKey, modelo: modelos.find((m) => m.id === a.templateId)?.name ?? a.templateId })),
+      apuracoes: apuracoes.map((e) => ({
+        fundo_cnpj: e.fundCnpj, classe: e.classKey, competencia: e.competencia, modelo: e.templateName, situacao: e.status, fechada_em: e.closedAt?.toISOString() ?? null,
+        linhas: e.lines.map((l) => ({ demonstracao: l.statement, secao: l.section, rotulo: l.label, tipo: l.kind, sinal: l.sign, fonte: l.autoSource, automatico: l.autoValue?.toString() ?? null, valor: l.value.toString(), editada: l.edited, nota: l.note })),
+      })),
+    },
+    fidc: { relatorios: fidcRel, covenants: fidcCov, watchlist: fidcWatch },
+    auditoria: auditoria.map((a) => ({ em: a.createdAt.toISOString(), acao: a.action, entidade: a.entity, por: a.userName, detalhe: a.detail })),
+  };
+
+  const json = (v: unknown) => JSON.stringify(v, (_, x) => (typeof x === "bigint" ? Number(x) : x), 2);
+  writeFileSync(join(pasta, "pagina-fundo.json"), json({ formato: "sistema-asset.pagina-fundo", versao: 1, gerado_em: new Date().toISOString(), fundos }));
+  writeFileSync(join(pasta, "dados-manuais.json"), json({ formato: "sistema-asset.pagina-fundo-manual", versao: 1, gerado_em: new Date().toISOString(), ...manual }));
+  console.log(json({ fundos: fundos.length, fichas: fichas.length, contas: contas.length, apuracoes: apuracoes.length }));
+}
+main().finally(() => prisma.$disconnect());

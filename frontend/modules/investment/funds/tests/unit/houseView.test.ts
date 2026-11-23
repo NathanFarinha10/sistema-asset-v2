@@ -39,28 +39,13 @@ describe('Visão da gestora', () => {
     expect(businessDays(3)).toBe('3 dias úteis');
   });
 
-  it('o resumo do topo junta o AUM e o dia da operação numa frase', () => {
-    const house = {
-      data: '2026-11-16',
-      janela: { de: '2026-07-03', ate: '2026-09-28' },
-      aum_bruto: 1_234_000_000,
-      fundos: 10,
-      comparacao: { fim_do_ano: { variacao_pct: 5.24 } },
-    } as HouseOverview;
-    expect(houseSummary(house, null)).toBe(
-      'AUM bruto de R$ 1,23 bi em 10 fundos (+5,2% no ano), com a última carteira de 28/09/2026.'
+  it('o resumo do topo traz só o AUM bruto na data', () => {
+    const base = { data: '2026-11-16' };
+    expect(houseSummary({ ...base, aum_bruto: 1_234_000_000 } as HouseOverview)).toBe(
+      'R$ 1,23 bi sob gestão em 16/11/2026.'
     );
-    const text = houseSummary(house, {
-      data: '2026-11-16',
-      total: 16,
-      por_situacao: { ausente: 10, divergente: 1, a_validar: 0, validada: 5 },
-      controles: { resumo: { rompimentos_abertos: 1, sob_pressao: 2 } },
-    });
-    expect(text).toContain(
-      'Em 16/11/2026, 5 carteiras validadas de 16; 11 pendentes (10 ausentes, 1 divergente).'
-    );
-    expect(text).toContain(
-      '1 rompimento de enquadramento aberto e 2 fundos sob pressão de liquidez.'
+    expect(houseSummary({ ...base, aum_bruto: 473_347_479.06 } as HouseOverview)).toBe(
+      'R$ 473,3 mi sob gestão em 16/11/2026.'
     );
   });
 });

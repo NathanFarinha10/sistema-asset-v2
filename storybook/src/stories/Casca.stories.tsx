@@ -28,7 +28,7 @@ const meta: Meta = { title: 'Componentes/Casca', parameters: { layout: 'fullscre
 export default meta;
 
 const SECTIONS = [
-  { id: 'dashboard', label: 'Dashboard Geral', href: '#', icon: <LayoutDashboard size={18} /> },
+  { id: 'dashboard', label: 'Dashboard', href: '#', icon: <LayoutDashboard size={18} /> },
   { id: 'atividades', label: 'Atividades', href: '#', icon: <CheckSquare size={18} /> },
   { id: 'cadastro', label: 'Cadastro', href: '#', icon: <Contact size={18} /> },
   { id: 'oportunidades', label: 'Oportunidades', href: '#', icon: <Target size={18} /> },

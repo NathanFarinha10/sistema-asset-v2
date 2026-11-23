@@ -1,0 +1,209 @@
+"use server";
+
+import { prisma } from "@/lib/prisma";
+import { assertCapability } from "@/lib/usuarios-actions";
+import { logAudit } from "@/lib/audit";
+import { AppError, ERROR_CODES } from "@/lib/errors";
+import { parseOrThrow, zCnpj, zUuid } from "@/lib/validation";
+import { quantidadeNoEvento } from "@/lib/eventos-cota-helpers";
+import {
+  zClasseDoEvento,
+  zTipoEvento,
+  zEventoCota,
+  zEventosDaMemoria,
+  zEventosEmLote,
+  type EventoCotaInput,
+  type EventoCotaRow,
+  type EventosDaMemoriaInput,
+  type EventosEmLoteInput,
+  type ResultadoEmLote,
+  type OrigemEventoCota,
+  type TipoEventoCota,
+} from "@/lib/eventos-cota-types";
+import type { PagamentoDeCota } from "@/lib/carteiras-types";
+
+const isoDate = (d: Date): string => d.toISOString().slice(0, 10);
+const dateFromIso = (s: string): Date => new Date(`${s}T00:00:00.000Z`);
+const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+type Linha = { id: string; fundCnpj: string; classKey: string; date: Date; kind: string; amount: unknown; perQuota: unknown; source: string; note: string | null };
+
+const paraRow = (e: Linha): EventoCotaRow => ({
+  id: e.id,
+  fund_cnpj: e.fundCnpj,
+  class_key: e.classKey,
+  date: isoDate(e.date),
+  kind: e.kind as TipoEventoCota,
+  amount: Number(e.amount),
+  per_quota: e.perQuota == null ? null : Number(e.perQuota),
+  source: e.source as OrigemEventoCota,
+  note: e.note,
+});
+
+/** Remove todos os eventos lançados à mão numa classe — desfaz uma lista colada errada. */
+export async function removerEventosManuais(cnpj: string, classKey: string, kind: TipoEventoCota): Promise<number> {
+  await assertCapability("import_portfolio");
+  const fundCnpj = parseOrThrow(zCnpj, cnpj, "Eventos de cota");
+  const classe = parseOrThrow(zClasseDoEvento, classKey ?? "", "Eventos de cota");
+  const tipo = parseOrThrow(zTipoEvento, kind, "Eventos de cota");
+  const { count } = await prisma.fundQuotaEvent.deleteMany({ where: { fundCnpj, classKey: classe, kind: tipo, source: "manual" } });
+  if (count) await logAudit("fund_quota_event", fundCnpj, `Removeu ${count} ${tipo === "amortizacao" ? "amortização(ões)" : "rendimento(s)"} lançados à mão`);
+  return count;
+}
+
+/** Eventos de uma classe, em ordem de data. */
+export async function fetchEventosCota(cnpj: string, classKey: string): Promise<EventoCotaRow[]> {
+  const fundCnpj = parseOrThrow(zCnpj, cnpj, "Eventos de cota");
+  const classe = parseOrThrow(zClasseDoEvento, classKey ?? "", "Eventos de cota");
+  const rows = await prisma.fundQuotaEvent.findMany({ where: { fundCnpj, classKey: classe }, orderBy: { date: "asc" } });
+  return rows.map(paraRow);
+}
+
+/**
+ * Pagamentos de vários fundos de uma vez, por `fundo|classe` — é o que a lista de
+ * fundos precisa para calcular a rentabilidade do mês e do ano de todos.
+ */
+export async function pagamentosPorClasse(fundos?: string[]): Promise<Map<string, PagamentoDeCota[]>> {
+  const rows = await prisma.fundQuotaEvent.findMany({
+    where: fundos ? { fundCnpj: { in: fundos } } : {},
+    orderBy: { date: "asc" },
+  });
+  const mapa = new Map<string, PagamentoDeCota[]>();
+  for (const r of rows) {
+    const k = `${r.fundCnpj}|${r.classKey}`;
+    const { date, kind, amount, per_quota } = paraRow(r);
+    (mapa.get(k) ?? mapa.set(k, []).get(k)!).push({ date, kind, amount, per_quota });
+  }
+  return mapa;
+}
+
+/** Registra ou corrige um evento lançado à mão. */
+export async function salvarEventoCota(input: EventoCotaInput): Promise<EventoCotaRow> {
+  const me = await assertCapability("import_portfolio");
+  const v = parseOrThrow(zEventoCota, input, "Evento de cota");
+  const dados = {
+    fundCnpj: v.fund_cnpj,
+    classKey: v.class_key,
+    date: dateFromIso(v.date),
+    kind: v.kind,
+    amount: v.amount,
+    perQuota: v.per_quota,
+    note: v.note,
+  };
+
+  const conflito = await prisma.fundQuotaEvent.findUnique({
+    where: { fundCnpj_classKey_date_kind: { fundCnpj: v.fund_cnpj, classKey: v.class_key, date: dados.date, kind: v.kind } },
+    select: { id: true },
+  });
+  if (conflito && conflito.id !== v.id) {
+    throw new AppError(ERROR_CODES.CONFLICT, "Já existe um evento desse tipo nessa data para esta classe — edite o existente.");
+  }
+
+  const salvo = v.id
+    ? await prisma.fundQuotaEvent.update({ where: { id: v.id }, data: { ...dados, source: "manual" } })
+    : await prisma.fundQuotaEvent.create({ data: { ...dados, source: "manual", createdBy: me.id } });
+
+  await logAudit("fund_quota_event", v.fund_cnpj, `${v.id ? "Corrigiu" : "Registrou"} ${v.kind === "amortizacao" ? "amortização" : "rendimento"} de ${brl(v.amount)} em ${v.date}`);
+  return paraRow(salvo);
+}
+
+export async function removerEventoCota(id: string): Promise<void> {
+  await assertCapability("import_portfolio");
+  const eventoId = parseOrThrow(zUuid, id, "Evento de cota");
+  const e = await prisma.fundQuotaEvent.findUnique({ where: { id: eventoId } });
+  if (!e) return;
+  await prisma.fundQuotaEvent.delete({ where: { id: eventoId } });
+  await logAudit("fund_quota_event", e.fundCnpj, `Removeu ${e.kind === "amortizacao" ? "amortização" : "rendimento"} de ${brl(Number(e.amount))} em ${isoDate(e.date)}`);
+}
+
+/**
+ * Grava uma lista de eventos colada pelo analista (valor por cota).
+ *
+ * O total pago sai da quantidade de cotas da carteira do dia — ou da seguinte,
+ * que é onde a cota aparece reduzida (`quantidadeNoEvento`). Linha sem carteira
+ * naquele período, ou com evento do mesmo tipo já registrado no dia, fica de fora
+ * e volta na resposta com o motivo: sobrescrever calado desfaria correção de alguém.
+ */
+export async function registrarEventosEmLote(input: EventosEmLoteInput): Promise<ResultadoEmLote> {
+  const me = await assertCapability("import_portfolio");
+  const v = parseOrThrow(zEventosEmLote, input, "Eventos de cota");
+
+  const [serie, existentes] = await Promise.all([
+    prisma.portfolioSnapshot.findMany({
+      where: { fundCnpj: v.fund_cnpj, classKey: v.class_key },
+      select: { positionDate: true, quotaQuantity: true },
+    }),
+    prisma.fundQuotaEvent.findMany({ where: { fundCnpj: v.fund_cnpj, classKey: v.class_key, kind: v.kind }, select: { date: true } }),
+  ]);
+  const quantidades = serie.map((s) => ({ date: isoDate(s.positionDate), quota_quantity: s.quotaQuantity == null ? null : Number(s.quotaQuantity) }));
+  const ocupadas = new Set(existentes.map((e) => isoDate(e.date)));
+
+  const pulados: ResultadoEmLote["pulados"] = [];
+  const novos: { date: string; per_quota: number; amount: number }[] = [];
+  for (const e of v.eventos) {
+    if (ocupadas.has(e.date)) { pulados.push({ date: e.date, motivo: "já há evento desse tipo nesse dia" }); continue; }
+    const qtd = quantidadeNoEvento(quantidades, e.date);
+    if (qtd == null) { pulados.push({ date: e.date, motivo: "sem carteira do fundo nessa data ou depois" }); continue; }
+    novos.push({ ...e, amount: Math.round(e.per_quota * qtd * 100) / 100 });
+  }
+
+  if (novos.length) {
+    await prisma.fundQuotaEvent.createMany({
+      data: novos.map((e) => ({
+        fundCnpj: v.fund_cnpj,
+        classKey: v.class_key,
+        date: dateFromIso(e.date),
+        kind: v.kind,
+        amount: e.amount,
+        perQuota: e.per_quota,
+        note: v.note,
+        source: "manual",
+        createdBy: me.id,
+      })),
+    });
+    const total = novos.reduce((s, e) => s + e.amount, 0);
+    await logAudit("fund_quota_event", v.fund_cnpj, `Registrou ${novos.length} ${v.kind === "amortizacao" ? "amortização(ões)" : "rendimento(s)"} por lista · ${brl(total)} de ${novos[0].date} a ${novos[novos.length - 1].date}`);
+  }
+  return { gravados: novos.length, pulados };
+}
+
+/**
+ * Grava os eventos confirmados na importação da memória.
+ *
+ * Substitui o que a memória registrou no período importado — desmarcar um
+ * candidato numa reimportação tem de tirá-lo. Evento lançado à mão na mesma data
+ * e tipo prevalece: é correção de alguém, e a memória não passa por cima.
+ */
+export async function registrarEventosDaMemoria(input: EventosDaMemoriaInput): Promise<number> {
+  const me = await assertCapability("import_portfolio");
+  const v = parseOrThrow(zEventosDaMemoria, input, "Eventos de cota da memória");
+  const periodo = { gte: dateFromIso(v.de), lte: dateFromIso(v.ate) };
+
+  const gravados = await prisma.$transaction(async (tx) => {
+    await tx.fundQuotaEvent.deleteMany({ where: { fundCnpj: v.fund_cnpj, classKey: v.class_key, source: "memoria", date: periodo } });
+    const manuais = await tx.fundQuotaEvent.findMany({
+      where: { fundCnpj: v.fund_cnpj, classKey: v.class_key, date: periodo },
+      select: { date: true, kind: true },
+    });
+    const ocupado = new Set(manuais.map((m) => `${isoDate(m.date)}|${m.kind}`));
+    const novos = v.eventos.filter((e) => !ocupado.has(`${e.date}|${e.kind}`));
+    if (novos.length) {
+      await tx.fundQuotaEvent.createMany({
+        data: novos.map((e) => ({
+          fundCnpj: v.fund_cnpj,
+          classKey: v.class_key,
+          date: dateFromIso(e.date),
+          kind: e.kind,
+          amount: e.amount,
+          note: e.note,
+          source: "memoria",
+          createdBy: me.id,
+        })),
+      });
+    }
+    return novos.length;
+  });
+
+  await logAudit("fund_quota_event", v.fund_cnpj, `Memória de cálculo: ${gravados} evento(s) de cota confirmados de ${v.de} a ${v.ate}`);
+  return gravados;
+}

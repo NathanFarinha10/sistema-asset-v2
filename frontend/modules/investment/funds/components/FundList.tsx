@@ -26,7 +26,7 @@ function oldest(fund: FundOverview) {
 
 /**
  * Operação › Fundos: como está cada fundo no dia (PL, data e fonte da última carteira, se está
- * atrasado, se o livro está aberto). A linha abre a página do fundo.
+ * atrasado). A linha abre a página do fundo.
  */
 export function FundList() {
   const router = useRouter();
@@ -134,14 +134,6 @@ export function FundList() {
                   header: 'Classes',
                   numeric: true,
                   render: (row) => formatNumber(row.classes.filter((c) => !c.encerrada).length),
-                },
-                {
-                  key: 'livro',
-                  header: 'Livro',
-                  render: (row) =>
-                    row.classes.some((c) => c.livro)
-                      ? `Aberto em ${formatDate(row.classes.find((c) => c.livro)?.livro?.corte)}`
-                      : '—',
                 },
               ]}
             />

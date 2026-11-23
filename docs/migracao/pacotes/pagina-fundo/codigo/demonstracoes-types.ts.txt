@@ -1,0 +1,256 @@
+/** Tipos e modelos-base do módulo de Demonstrações contábeis (DRE / DFC / BP). */
+
+export type StatementKind = "dre" | "dfc" | "bp";
+export const STATEMENT_LABELS: Record<StatementKind, string> = {
+  dre: "DRE — Resultado",
+  dfc: "DFC — Fluxo de Caixa",
+  bp: "BP — Balanço Patrimonial",
+};
+export const STATEMENT_ORDER: StatementKind[] = ["dre", "dfc", "bp"];
+
+/** Natureza da linha. `subtotal`/`total` são calculadas; `header` é só rótulo. */
+export type LineKind = "line" | "subtotal" | "total" | "header";
+
+export type EntryStatus = "rascunho" | "fechado";
+
+/**
+ * Fontes automáticas que o rascunho consegue preencher a partir dos dados que já
+ * temos (XML de posição, accrual de taxas, marcação × custo). O que não estiver
+ * aqui é sempre manual.
+ */
+export type AutoSource =
+  | "pl_final" | "pl_inicial"
+  | "desp_adm" | "desp_perf" | "desp_tributos" | "desp_outras"
+  | "captacao_liquida"
+  | "resultado_economico" | "resultado_marcacao"
+  | "ativos" | "a_receber" | "a_pagar" | "disponibilidades"
+  | "cf_saldo_inicial" | "cf_saldo_final";
+
+export const AUTO_SOURCE_LABELS: Record<AutoSource, string> = {
+  pl_final: "PL de fechamento",
+  pl_inicial: "PL de abertura",
+  desp_adm: "Taxa de administração (XML)",
+  desp_perf: "Taxa de performance (XML)",
+  desp_tributos: "Tributos (XML)",
+  desp_outras: "Outras despesas (XML)",
+  captacao_liquida: "Captação líquida (Δcotas)",
+  resultado_economico: "Resultado econômico (cota)",
+  resultado_marcacao: "Resultado de marcação × custo",
+  ativos: "Carteira de ativos (XML)",
+  a_receber: "Valores a receber (XML)",
+  a_pagar: "Valores a pagar (XML)",
+  disponibilidades: "Disponibilidades / caixa (XML)",
+  cf_saldo_inicial: "Caixa inicial",
+  cf_saldo_final: "Caixa final",
+};
+
+/** Definição de uma linha de modelo (usada nos modelos-base e no editor). */
+export interface TemplateLineDef {
+  statement: StatementKind;
+  section: string;
+  code?: string;
+  label: string;
+  kind: LineKind;
+  sign: number; // +1 / -1
+  auto_source?: AutoSource | null;
+}
+
+export interface StatementTemplate {
+  id: string;
+  name: string;
+  description: string | null;
+  is_system: boolean;
+  line_count: number;
+  updated_at: string;
+}
+
+export interface StatementTemplateLine extends TemplateLineDef {
+  id: string;
+  position: number;
+}
+
+export interface StatementTemplateDetail extends StatementTemplate {
+  lines: StatementTemplateLine[];
+}
+
+export interface StatementAssignment {
+  fund_cnpj: string;
+  class_key: string;
+  template_id: string | null;
+  template_name: string | null;
+}
+
+/** Uma linha de uma apuração, com valor efetivo e sugestão automática. */
+export interface StatementEntryLine {
+  id: string;
+  statement: StatementKind;
+  section: string;
+  code: string | null;
+  label: string;
+  kind: LineKind;
+  sign: number;
+  auto_source: AutoSource | null;
+  position: number;
+  auto_value: number | null;
+  value: number;
+  edited: boolean;
+  note: string | null;
+}
+
+export interface StatementEntry {
+  id: string;
+  fund_cnpj: string;
+  class_key: string;
+  competencia: string; // YYYY-MM
+  template_id: string | null;
+  template_name: string;
+  status: EntryStatus;
+  closed_at: string | null;
+  updated_at: string;
+  lines: StatementEntryLine[];
+}
+
+/** Linha computada para exibição (com totais/subtotais resolvidos). */
+export interface ComputedLine {
+  id: string;
+  section: string;
+  code: string | null;
+  label: string;
+  kind: LineKind;
+  value: number; // já com o sinal aplicado para totais
+  raw_value: number; // valor digitado (sem sinal)
+  edited: boolean;
+  auto_value: number | null;
+  auto_source: AutoSource | null;
+  note: string | null;
+}
+
+export interface ComputedStatement {
+  statement: StatementKind;
+  lines: ComputedLine[];
+  total: number; // total da demonstração (para DRE = resultado; BP checa ativo=passivo+PL)
+}
+
+/** Uma competência consolidada (mês, trimestre ou ano). */
+export interface StatementPeriodView {
+  competencia: string; // "2026-05" | "2026-T2" | "2026"
+  label: string;
+  status: EntryStatus | "consolidado";
+  statements: ComputedStatement[];
+}
+
+export type ConsolidationGranularity = "mensal" | "trimestral" | "semestral" | "anual";
+
+export const GRANULARITY_LABELS: Record<ConsolidationGranularity, string> = {
+  mensal: "Mensal",
+  trimestral: "Trimestral",
+  semestral: "Semestral",
+  anual: "Anual",
+};
+
+// ----------------------------- valores automáticos -----------------------------
+
+/** Valores que o rascunho automático consegue derivar para uma competência. */
+export type AutoValues = Partial<Record<AutoSource, number>>;
+
+// ----------------------------- modelos-base -----------------------------
+
+const dre = (section: string, label: string, sign: number, auto?: AutoSource, kind: LineKind = "line"): TemplateLineDef =>
+  ({ statement: "dre", section, label, sign, kind, auto_source: auto ?? null });
+const dfc = (section: string, label: string, sign: number, auto?: AutoSource, kind: LineKind = "line"): TemplateLineDef =>
+  ({ statement: "dfc", section, label, sign, kind, auto_source: auto ?? null });
+const bp = (section: string, label: string, sign: number, auto?: AutoSource, kind: LineKind = "line"): TemplateLineDef =>
+  ({ statement: "bp", section, label, sign, kind, auto_source: auto ?? null });
+
+/** DFC e BP são iguais entre os modelos-base; só a DRE muda por estratégia. */
+const dfcBase: TemplateLineDef[] = [
+  dfc("Atividades operacionais", "Resultado líquido do período", 1, "resultado_economico"),
+  dfc("Atividades operacionais", "(+) Ajustes sem efeito caixa (PDD, marcação)", 1),
+  dfc("Atividades operacionais", "Variação de valores a receber", -1),
+  dfc("Atividades operacionais", "Variação de valores a pagar", 1),
+  dfc("Atividades operacionais", "Caixa das operações", 1, undefined, "subtotal"),
+  dfc("Atividades de captação", "Captação líquida (aportes − resgates)", 1, "captacao_liquida"),
+  dfc("Atividades de captação", "Caixa de captação", 1, undefined, "subtotal"),
+  dfc("Variação de caixa", "Caixa no início do período", 1, "cf_saldo_inicial"),
+  dfc("Variação de caixa", "Variação líquida de caixa", 1, undefined, "total"),
+  dfc("Variação de caixa", "Caixa no fim do período", 1, "cf_saldo_final"),
+];
+
+const bpBase: TemplateLineDef[] = [
+  bp("Ativo", "Disponibilidades", 1, "disponibilidades"),
+  bp("Ativo", "Carteira de ativos (a mercado)", 1, "ativos"),
+  bp("Ativo", "Valores a receber", 1, "a_receber"),
+  bp("Ativo", "Total do ativo", 1, undefined, "subtotal"),
+  bp("Passivo", "Valores a pagar", 1, "a_pagar"),
+  bp("Passivo", "Taxas e tributos a pagar", 1),
+  bp("Passivo", "Total do passivo", 1, undefined, "subtotal"),
+  bp("Patrimônio líquido", "Patrimônio líquido", 1, "pl_final"),
+];
+
+const despesasComuns: TemplateLineDef[] = [
+  dre("Despesas", "Taxa de administração", -1, "desp_adm"),
+  dre("Despesas", "Taxa de gestão", -1),
+  dre("Despesas", "Taxa de performance", -1, "desp_perf"),
+  dre("Despesas", "Tributos", -1, "desp_tributos"),
+  dre("Despesas", "Outras despesas", -1, "desp_outras"),
+  dre("Despesas", "Total de despesas", -1, undefined, "subtotal"),
+];
+
+export interface StarterTemplate {
+  name: string;
+  description: string;
+  lines: TemplateLineDef[];
+}
+
+export const STARTER_TEMPLATES: StarterTemplate[] = [
+  {
+    name: "Crédito privado",
+    description: "Fundos de crédito (CRI/CCI/debêntures): juros, correção, PDD e marcação.",
+    lines: [
+      dre("Receitas", "Juros de ativos de crédito", 1),
+      dre("Receitas", "Correção monetária (IPCA/IGP-M)", 1),
+      dre("Receitas", "Rendimento de caixa e compromissadas", 1),
+      dre("Receitas", "Ganho de capital realizado", 1),
+      dre("Receitas", "Resultado de marcação (não realizado)", 1, "resultado_marcacao"),
+      dre("Receitas", "Total de receitas", 1, undefined, "subtotal"),
+      dre("Despesas", "Constituição de PDD", -1),
+      ...despesasComuns,
+      dre("Resultado", "Resultado líquido do período", 1, undefined, "total"),
+      ...dfcBase,
+      ...bpBase,
+    ],
+  },
+  {
+    name: "Multimercado",
+    description: "Fundos multimercado: renda variável, renda fixa, derivativos e câmbio.",
+    lines: [
+      dre("Receitas", "Resultado de renda variável", 1),
+      dre("Receitas", "Resultado de renda fixa", 1),
+      dre("Receitas", "Resultado de derivativos", 1),
+      dre("Receitas", "Resultado cambial", 1),
+      dre("Receitas", "Rendimento de caixa e compromissadas", 1),
+      dre("Receitas", "Resultado de marcação (não realizado)", 1, "resultado_marcacao"),
+      dre("Receitas", "Total de receitas", 1, undefined, "subtotal"),
+      ...despesasComuns,
+      dre("Resultado", "Resultado líquido do período", 1, undefined, "total"),
+      ...dfcBase,
+      ...bpBase,
+    ],
+  },
+  {
+    name: "Fundo imobiliário (FII)",
+    description: "FIIs: aluguéis, CRI, ganho em imóveis e despesas imobiliárias.",
+    lines: [
+      dre("Receitas", "Receita de aluguéis", 1),
+      dre("Receitas", "Receita de CRI e renda fixa", 1),
+      dre("Receitas", "Ganho de capital com imóveis", 1),
+      dre("Receitas", "Resultado de marcação (não realizado)", 1, "resultado_marcacao"),
+      dre("Receitas", "Total de receitas", 1, undefined, "subtotal"),
+      dre("Despesas", "Despesas dos imóveis (IPTU, condomínio, manutenção)", -1),
+      ...despesasComuns,
+      dre("Resultado", "Resultado líquido do período", 1, undefined, "total"),
+      ...dfcBase,
+      ...bpBase,
+    ],
+  },
+];

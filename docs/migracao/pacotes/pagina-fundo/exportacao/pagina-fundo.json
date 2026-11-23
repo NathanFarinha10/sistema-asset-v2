@@ -1,0 +1,1255 @@
+{
+  "formato": "sistema-asset.pagina-fundo",
+  "versao": 1,
+  "gerado_em": "2026-11-17T19:03:34.392Z",
+  "fundos": [
+    {
+      "fundo_cnpj": "53866872000101",
+      "fundo": "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+      "tipo_anbima": "431",
+      "estrutura": {
+        "varias_classes": false,
+        "pl_total": 38050621.75,
+        "classes": [
+          {
+            "classe": "BRDAMACTF007",
+            "nome_na_carteira": "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+            "tipo": "unica",
+            "tipo_cadastrado": null,
+            "tipo_inferido_pelo_nome": null,
+            "senioridade": 1,
+            "pl": 38050621.75,
+            "pct": 100,
+            "cota": 6.87202617,
+            "data": "2026-09-24",
+            "origem": "memoria"
+          }
+        ],
+        "subordinacao_pct": 0,
+        "razao_senior_pct": 0,
+        "sobrecolateralizacao": null,
+        "colchao": 0
+      },
+      "classe_principal": {
+        "classe": "BRDAMACTF007",
+        "data": "2026-09-24",
+        "origem": "memoria",
+        "pl": 38050621.75,
+        "linhas": 16,
+        "provisoes": 0
+      },
+      "composicao": {
+        "perfil": "OUTRO",
+        "credito_privado": 0,
+        "credito_pct_pl": 0,
+        "pdd_estimada": 0,
+        "pdd_media_pct": 0,
+        "credito_provisionado_pct": 0,
+        "posicoes_provisionadas": [],
+        "emissores": 2,
+        "maior_emissor_pct": 36.5442,
+        "top5_emissores_pct": 39.1497,
+        "por_indexador": [],
+        "por_segmento": [
+          {
+            "segmento": "Renda variável",
+            "valor": 19859073.18,
+            "pct": 50.2471
+          },
+          {
+            "segmento": "Fundos",
+            "valor": 19663724.41,
+            "pct": 49.7529
+          }
+        ],
+        "imoveis_pct": 0,
+        "fundos_pct": 51.6778,
+        "renda_variavel_pct": 52.1912,
+        "caixa_pct": 0,
+        "derivativos": {
+          "tem": false,
+          "vendido": 0,
+          "exposicao_bruta": 39522797.59,
+          "exposicao_bruta_pct": 103.869,
+          "exposicao_liquida": 39522797.59,
+          "opcoes": 0,
+          "aluguel": 0,
+          "aluguel_pct": 0
+        }
+      },
+      "vencimentos": {
+        "prazo_medio_dias": null,
+        "vencido": 0,
+        "sem_vencimento": 39522797.59,
+        "faixas": [
+          {
+            "faixa": "Vencido",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          },
+          {
+            "faixa": "Até 6 meses",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          },
+          {
+            "faixa": "6–12 meses",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          },
+          {
+            "faixa": "1–2 anos",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          },
+          {
+            "faixa": "2–5 anos",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          },
+          {
+            "faixa": "5+ anos",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          }
+        ],
+        "a_receber": 0,
+        "a_pagar": 0,
+        "proximos": [],
+        "taxa_media": {
+          "manchete": null,
+          "familias": []
+        },
+        "linhas_rf": 0,
+        "linhas_com_taxa_implausivel": 0,
+        "exemplos_implausiveis": []
+      },
+      "previsao_de_taxas": {
+        "mes": "2026-09",
+        "data_base": "2026-09-24",
+        "dias_uteis": 22,
+        "decorridos": 18,
+        "linhas": [
+          {
+            "taxa": "Administração",
+            "aa": 0.2,
+            "provisionado": 5449.7,
+            "projetado": 1207.96,
+            "total": 6657.65
+          },
+          {
+            "taxa": "Gestão",
+            "aa": 1,
+            "provisionado": 27248.49,
+            "projetado": 6039.78,
+            "total": 33288.27
+          }
+        ]
+      },
+      "resultado_contabil": {
+        "com_custo": 0,
+        "linhas": 16,
+        "resultado_total": 0,
+        "itens": []
+      }
+    },
+    {
+      "fundo_cnpj": "57620020000182",
+      "fundo": "Real Estate Related FIDC",
+      "tipo_anbima": "348",
+      "estrutura": {
+        "varias_classes": false,
+        "pl_total": 10609941.71,
+        "classes": [
+          {
+            "classe": "BR0P5JCTF002",
+            "nome_na_carteira": "Real Estate Related FIDC",
+            "tipo": "unica",
+            "tipo_cadastrado": null,
+            "tipo_inferido_pelo_nome": null,
+            "senioridade": 1,
+            "pl": 10609941.71,
+            "pct": 100,
+            "cota": 1.05603696,
+            "data": "2026-09-25",
+            "origem": "memoria"
+          }
+        ],
+        "subordinacao_pct": 0,
+        "razao_senior_pct": 0,
+        "sobrecolateralizacao": null,
+        "colchao": 0
+      },
+      "classe_principal": {
+        "classe": "BR0P5JCTF002",
+        "data": "2026-09-25",
+        "origem": "memoria",
+        "pl": 10609941.71,
+        "linhas": 9,
+        "provisoes": 0
+      },
+      "composicao": {
+        "perfil": "FIDC",
+        "credito_privado": 9187571.56,
+        "credito_pct_pl": 86.594,
+        "pdd_estimada": 0,
+        "pdd_media_pct": 0,
+        "credito_provisionado_pct": 0,
+        "posicoes_provisionadas": [],
+        "emissores": 0,
+        "maior_emissor_pct": 0,
+        "top5_emissores_pct": 0,
+        "por_indexador": [],
+        "por_segmento": [
+          {
+            "segmento": "Crédito privado",
+            "valor": 9187571.56,
+            "pct": 96.3901
+          },
+          {
+            "segmento": "Fundos",
+            "valor": 344080.65,
+            "pct": 3.6099
+          }
+        ],
+        "imoveis_pct": 0,
+        "fundos_pct": 3.243,
+        "renda_variavel_pct": 0,
+        "caixa_pct": 0,
+        "derivativos": {
+          "tem": false,
+          "vendido": 0,
+          "exposicao_bruta": 9531652.21,
+          "exposicao_bruta_pct": 89.837,
+          "exposicao_liquida": 9531652.21,
+          "opcoes": 0,
+          "aluguel": 0,
+          "aluguel_pct": 0
+        }
+      },
+      "vencimentos": {
+        "prazo_medio_dias": null,
+        "vencido": 0,
+        "sem_vencimento": 9531652.21,
+        "faixas": [
+          {
+            "faixa": "Vencido",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          },
+          {
+            "faixa": "Até 6 meses",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          },
+          {
+            "faixa": "6–12 meses",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          },
+          {
+            "faixa": "1–2 anos",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          },
+          {
+            "faixa": "2–5 anos",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          },
+          {
+            "faixa": "5+ anos",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          }
+        ],
+        "a_receber": 0,
+        "a_pagar": 0,
+        "proximos": [],
+        "taxa_media": {
+          "manchete": null,
+          "familias": []
+        },
+        "linhas_rf": 8,
+        "linhas_com_taxa_implausivel": 0,
+        "exemplos_implausiveis": []
+      },
+      "previsao_de_taxas": {
+        "mes": "2026-09",
+        "data_base": "2026-09-25",
+        "dias_uteis": 22,
+        "decorridos": 19,
+        "linhas": []
+      },
+      "resultado_contabil": {
+        "com_custo": 0,
+        "linhas": 9,
+        "resultado_total": 0,
+        "itens": []
+      }
+    },
+    {
+      "fundo_cnpj": "41778415000178",
+      "fundo": "FII HIGH",
+      "tipo_anbima": "1353",
+      "estrutura": {
+        "varias_classes": true,
+        "pl_total": 154803971.46,
+        "classes": [
+          {
+            "classe": "MEMORIA-SENIOR-V",
+            "nome_na_carteira": "FII HIGH SENIOR V",
+            "tipo": "senior",
+            "tipo_cadastrado": null,
+            "tipo_inferido_pelo_nome": "senior",
+            "senioridade": 1,
+            "pl": 77186011.54,
+            "pct": 49.8605,
+            "cota": 103.26024038,
+            "data": "2026-09-23",
+            "origem": "memoria"
+          },
+          {
+            "classe": "BR0E33CTF018",
+            "nome_na_carteira": "FII HIGH SUB",
+            "tipo": "senior",
+            "tipo_cadastrado": "senior",
+            "tipo_inferido_pelo_nome": "subordinada",
+            "senioridade": 1,
+            "pl": 36947116.37,
+            "pct": 23.867,
+            "cota": 627.70083991,
+            "data": "2026-09-23",
+            "origem": "memoria"
+          },
+          {
+            "classe": "BR0E33CTF000",
+            "nome_na_carteira": "FII HIGH SENIOR I",
+            "tipo": "senior",
+            "tipo_cadastrado": null,
+            "tipo_inferido_pelo_nome": "senior",
+            "senioridade": 1,
+            "pl": 0,
+            "pct": 0,
+            "cota": 53.57980774,
+            "data": "2025-02-07",
+            "origem": "memoria"
+          },
+          {
+            "classe": "BR0E33CTF026",
+            "nome_na_carteira": "FII HIGH SENIOR II",
+            "tipo": "senior",
+            "tipo_cadastrado": null,
+            "tipo_inferido_pelo_nome": "senior",
+            "senioridade": 1,
+            "pl": 0,
+            "pct": 0,
+            "cota": 120.27720872,
+            "data": "2025-02-07",
+            "origem": "memoria"
+          },
+          {
+            "classe": "BR0E33CTF034",
+            "nome_na_carteira": "FII HIGH SENIOR III",
+            "tipo": "senior",
+            "tipo_cadastrado": null,
+            "tipo_inferido_pelo_nome": "senior",
+            "senioridade": 1,
+            "pl": 0,
+            "pct": 0,
+            "cota": 100.9062058,
+            "data": "2025-02-07",
+            "origem": "memoria"
+          },
+          {
+            "classe": "BR0E33CTF042",
+            "nome_na_carteira": "FII HIGH SENIOR IV",
+            "tipo": "senior",
+            "tipo_cadastrado": null,
+            "tipo_inferido_pelo_nome": "senior",
+            "senioridade": 1,
+            "pl": 0,
+            "pct": 0,
+            "cota": 109.23079968,
+            "data": "2025-02-07",
+            "origem": "memoria"
+          },
+          {
+            "classe": "BR0E33CTF067",
+            "nome_na_carteira": "FII HIGH MZ",
+            "tipo": "subordinada",
+            "tipo_cadastrado": "subordinada",
+            "tipo_inferido_pelo_nome": "mezanino",
+            "senioridade": 3,
+            "pl": 40670843.55,
+            "pct": 26.2725,
+            "cota": 123.35818214,
+            "data": "2026-09-23",
+            "origem": "memoria"
+          }
+        ],
+        "subordinacao_pct": 26.2725,
+        "razao_senior_pct": 73.7275,
+        "sobrecolateralizacao": 1.3563,
+        "colchao": 40670843.55
+      },
+      "classe_principal": {
+        "classe": "MEMORIA-SENIOR-V",
+        "data": "2026-09-23",
+        "origem": "memoria",
+        "pl": 77186011.54,
+        "linhas": 0,
+        "provisoes": 0
+      },
+      "composicao": {
+        "perfil": "FII",
+        "credito_privado": 0,
+        "credito_pct_pl": 0,
+        "pdd_estimada": 0,
+        "pdd_media_pct": 0,
+        "credito_provisionado_pct": 0,
+        "posicoes_provisionadas": [],
+        "emissores": 0,
+        "maior_emissor_pct": 0,
+        "top5_emissores_pct": 0,
+        "por_indexador": [],
+        "por_segmento": [],
+        "imoveis_pct": 0,
+        "fundos_pct": 0,
+        "renda_variavel_pct": 0,
+        "caixa_pct": 0,
+        "derivativos": {
+          "tem": false,
+          "vendido": 0,
+          "exposicao_bruta": 0,
+          "exposicao_bruta_pct": 0,
+          "exposicao_liquida": 0,
+          "opcoes": 0,
+          "aluguel": 0,
+          "aluguel_pct": 0
+        }
+      },
+      "vencimentos": {
+        "prazo_medio_dias": null,
+        "vencido": 0,
+        "sem_vencimento": 0,
+        "faixas": [
+          {
+            "faixa": "Vencido",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          },
+          {
+            "faixa": "Até 6 meses",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          },
+          {
+            "faixa": "6–12 meses",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          },
+          {
+            "faixa": "1–2 anos",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          },
+          {
+            "faixa": "2–5 anos",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          },
+          {
+            "faixa": "5+ anos",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          }
+        ],
+        "a_receber": 0,
+        "a_pagar": 0,
+        "proximos": [],
+        "taxa_media": {
+          "manchete": null,
+          "familias": []
+        },
+        "linhas_rf": 0,
+        "linhas_com_taxa_implausivel": 0,
+        "exemplos_implausiveis": []
+      },
+      "previsao_de_taxas": {
+        "mes": "2026-09",
+        "data_base": "2026-09-23",
+        "dias_uteis": 22,
+        "decorridos": 17,
+        "linhas": []
+      },
+      "resultado_contabil": {
+        "com_custo": 0,
+        "linhas": 0,
+        "resultado_total": 0,
+        "itens": []
+      }
+    },
+    {
+      "fundo_cnpj": "43049803000143",
+      "fundo": "XEQUE-MATE FIMM",
+      "tipo_anbima": "331",
+      "estrutura": {
+        "varias_classes": false,
+        "pl_total": 11773351.5,
+        "classes": [
+          {
+            "classe": "BR0AB2CTF003",
+            "nome_na_carteira": "XEQUE-MATE FIMM",
+            "tipo": "unica",
+            "tipo_cadastrado": null,
+            "tipo_inferido_pelo_nome": null,
+            "senioridade": 1,
+            "pl": 11773351.5,
+            "pct": 100,
+            "cota": 1.23676141,
+            "data": "2026-09-28",
+            "origem": "xml"
+          }
+        ],
+        "subordinacao_pct": 0,
+        "razao_senior_pct": 0,
+        "sobrecolateralizacao": null,
+        "colchao": 0
+      },
+      "classe_principal": {
+        "classe": "BR0AB2CTF003",
+        "data": "2026-09-28",
+        "origem": "xml",
+        "pl": 11773351.5,
+        "linhas": 50,
+        "provisoes": 13
+      },
+      "composicao": {
+        "perfil": "MULTIMERCADO",
+        "credito_privado": 0,
+        "credito_pct_pl": 0,
+        "pdd_estimada": 0,
+        "pdd_media_pct": 0,
+        "credito_provisionado_pct": 0,
+        "posicoes_provisionadas": [],
+        "emissores": 1,
+        "maior_emissor_pct": 7.7437,
+        "top5_emissores_pct": 7.7437,
+        "por_indexador": [
+          {
+            "indexador": "Renda variável",
+            "valor": 14012246.92,
+            "pct": 100
+          },
+          {
+            "indexador": "SEL",
+            "valor": 0,
+            "pct": 0
+          }
+        ],
+        "por_segmento": [
+          {
+            "segmento": "Renda variável",
+            "valor": 14012246.92,
+            "pct": 93.8911
+          },
+          {
+            "segmento": "Fundos",
+            "valor": 911691.14,
+            "pct": 6.1089
+          },
+          {
+            "segmento": "Títulos públicos",
+            "valor": 0,
+            "pct": 0
+          },
+          {
+            "segmento": "Caixa e equivalentes",
+            "valor": 0,
+            "pct": 0
+          }
+        ],
+        "imoveis_pct": 0,
+        "fundos_pct": 7.7437,
+        "renda_variavel_pct": 119.0166,
+        "caixa_pct": 0,
+        "derivativos": {
+          "tem": true,
+          "vendido": 1277635.49,
+          "exposicao_bruta": 17479209.04,
+          "exposicao_bruta_pct": 148.4642,
+          "exposicao_liquida": 14923938.06,
+          "opcoes": 0,
+          "aluguel": 10,
+          "aluguel_pct": 27.5542
+        }
+      },
+      "vencimentos": {
+        "prazo_medio_dias": null,
+        "vencido": 0,
+        "sem_vencimento": 14923938.06,
+        "faixas": [
+          {
+            "faixa": "Vencido",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          },
+          {
+            "faixa": "Até 6 meses",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          },
+          {
+            "faixa": "6–12 meses",
+            "valor": 0,
+            "linhas": 2,
+            "pct": 0
+          },
+          {
+            "faixa": "1–2 anos",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          },
+          {
+            "faixa": "2–5 anos",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          },
+          {
+            "faixa": "5+ anos",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          }
+        ],
+        "a_receber": 11688.3,
+        "a_pagar": 8552.04,
+        "proximos": [
+          {
+            "description": "210100",
+            "issuer": null,
+            "due_date": "2027-09-01",
+            "market_value": -1277635.49,
+            "indexador": "SEL",
+            "days_to_maturity": 338,
+            "risk_level": null
+          },
+          {
+            "description": "210100",
+            "issuer": null,
+            "due_date": "2027-09-01",
+            "market_value": 1277635.49,
+            "indexador": "SEL",
+            "days_to_maturity": 338,
+            "risk_level": null
+          }
+        ],
+        "taxa_media": {
+          "manchete": "Selic + 1,87%",
+          "familias": [
+            {
+              "familia": "Selic + 1,87%",
+              "media": 1.87,
+              "valor": 1277635.49,
+              "linhas": 1
+            }
+          ]
+        },
+        "linhas_rf": 2,
+        "linhas_com_taxa_implausivel": 0,
+        "exemplos_implausiveis": []
+      },
+      "previsao_de_taxas": {
+        "mes": "2026-09",
+        "data_base": "2026-09-28",
+        "dias_uteis": 22,
+        "decorridos": 20,
+        "linhas": [
+          {
+            "taxa": "Administração",
+            "aa": 0.2,
+            "provisionado": 1808.85,
+            "projetado": 186.88,
+            "total": 1995.72
+          },
+          {
+            "taxa": "Gestão",
+            "aa": 1.8,
+            "provisionado": 16279.61,
+            "projetado": 1681.91,
+            "total": 17961.52
+          },
+          {
+            "taxa": "Custódia",
+            "aa": 0.05,
+            "provisionado": 452.21,
+            "projetado": 46.72,
+            "total": 498.93
+          }
+        ]
+      },
+      "resultado_contabil": {
+        "com_custo": 0,
+        "linhas": 50,
+        "resultado_total": 0,
+        "itens": []
+      }
+    },
+    {
+      "fundo_cnpj": "38456508000171",
+      "fundo": "FII HGI ATIV",
+      "tipo_anbima": "374",
+      "estrutura": {
+        "varias_classes": false,
+        "pl_total": 50172516.98,
+        "classes": [
+          {
+            "classe": "BRHGICCTF009",
+            "nome_na_carteira": "FII HGI ATIV",
+            "tipo": "unica",
+            "tipo_cadastrado": null,
+            "tipo_inferido_pelo_nome": null,
+            "senioridade": 1,
+            "pl": 50172516.98,
+            "pct": 100,
+            "cota": 108.43259572,
+            "data": "2026-07-03",
+            "origem": "memoria"
+          }
+        ],
+        "subordinacao_pct": 0,
+        "razao_senior_pct": 0,
+        "sobrecolateralizacao": null,
+        "colchao": 0
+      },
+      "classe_principal": {
+        "classe": "BRHGICCTF009",
+        "data": "2026-07-03",
+        "origem": "memoria",
+        "pl": 50172516.98,
+        "linhas": 35,
+        "provisoes": 0
+      },
+      "composicao": {
+        "perfil": "FII",
+        "credito_privado": 3170135.12,
+        "credito_pct_pl": 6.3185,
+        "pdd_estimada": 0,
+        "pdd_media_pct": 0,
+        "credito_provisionado_pct": 0,
+        "posicoes_provisionadas": [],
+        "emissores": 6,
+        "maior_emissor_pct": 38.7073,
+        "top5_emissores_pct": 68.8637,
+        "por_indexador": [],
+        "por_segmento": [
+          {
+            "segmento": "Fundos",
+            "valor": 31576411.96,
+            "pct": 65.3287
+          },
+          {
+            "segmento": "Imóveis",
+            "valor": 11321580.87,
+            "pct": 23.4233
+          },
+          {
+            "segmento": "Crédito privado",
+            "valor": 3170135.12,
+            "pct": 6.5587
+          },
+          {
+            "segmento": "Títulos públicos",
+            "valor": 1279912.42,
+            "pct": 2.648
+          },
+          {
+            "segmento": "Renda variável",
+            "valor": 985689.24,
+            "pct": 2.0393
+          },
+          {
+            "segmento": "Caixa e equivalentes",
+            "valor": 942.39,
+            "pct": 0.0019
+          }
+        ],
+        "imoveis_pct": 22.5653,
+        "fundos_pct": 62.9357,
+        "renda_variavel_pct": 1.9646,
+        "caixa_pct": 0.0019,
+        "derivativos": {
+          "tem": false,
+          "vendido": 0,
+          "exposicao_bruta": 48333729.61,
+          "exposicao_bruta_pct": 96.3351,
+          "exposicao_liquida": 48333729.61,
+          "opcoes": 0,
+          "aluguel": 0,
+          "aluguel_pct": 0
+        }
+      },
+      "vencimentos": {
+        "prazo_medio_dias": null,
+        "vencido": 0,
+        "sem_vencimento": 48334672,
+        "faixas": [
+          {
+            "faixa": "Vencido",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          },
+          {
+            "faixa": "Até 6 meses",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          },
+          {
+            "faixa": "6–12 meses",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          },
+          {
+            "faixa": "1–2 anos",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          },
+          {
+            "faixa": "2–5 anos",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          },
+          {
+            "faixa": "5+ anos",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          }
+        ],
+        "a_receber": 0,
+        "a_pagar": 0,
+        "proximos": [],
+        "taxa_media": {
+          "manchete": "146,44%",
+          "familias": [
+            {
+              "familia": "146,44%",
+              "media": 146.4436,
+              "valor": 2974261.61,
+              "linhas": 2
+            }
+          ]
+        },
+        "linhas_rf": 4,
+        "linhas_com_taxa_implausivel": 2,
+        "exemplos_implausiveis": [
+          {
+            "descricao": "CRI 23E2052806",
+            "indexador": null,
+            "coupom": 107.4,
+            "valor": 1050053.73
+          },
+          {
+            "descricao": "CRI 22J1206765",
+            "indexador": null,
+            "coupom": 167.75,
+            "valor": 1924207.88
+          }
+        ]
+      },
+      "previsao_de_taxas": {
+        "mes": "2026-07",
+        "data_base": "2026-07-03",
+        "dias_uteis": 23,
+        "decorridos": 3,
+        "linhas": [
+          {
+            "taxa": "Gestão",
+            "aa": 1,
+            "provisionado": 5962,
+            "projetado": 39819.46,
+            "total": 45781.46
+          }
+        ]
+      },
+      "resultado_contabil": {
+        "com_custo": 2,
+        "linhas": 35,
+        "resultado_total": 2124261.61,
+        "itens": [
+          {
+            "ativo": "BRTSSACRI331",
+            "descricao": "CRI 23E2052806",
+            "mercado": 1050053.73,
+            "custo": 450000,
+            "resultado": 600053.73
+          },
+          {
+            "ativo": "BRASTECRI1O6",
+            "descricao": "CRI 22J1206765",
+            "mercado": 1924207.88,
+            "custo": 400000,
+            "resultado": 1524207.88
+          }
+        ]
+      }
+    },
+    {
+      "fundo_cnpj": "66940344000199",
+      "fundo": "FIDC HIGH BRAVE",
+      "tipo_anbima": "348",
+      "estrutura": {
+        "varias_classes": true,
+        "pl_total": 11402389.9,
+        "classes": [
+          {
+            "classe": "BR0SKGCTF003",
+            "nome_na_carteira": "FIDC HIGH",
+            "tipo": "unica",
+            "tipo_cadastrado": null,
+            "tipo_inferido_pelo_nome": null,
+            "senioridade": 1,
+            "pl": 6832945.65,
+            "pct": 59.9256,
+            "cota": 1172.32452901,
+            "data": "2026-09-25",
+            "origem": "xml"
+          },
+          {
+            "classe": "BR0000000000",
+            "nome_na_carteira": "FIDC HIGH",
+            "tipo": "unica",
+            "tipo_cadastrado": null,
+            "tipo_inferido_pelo_nome": null,
+            "senioridade": 1,
+            "pl": 4569444.25,
+            "pct": 40.0744,
+            "cota": 1023.07226144,
+            "data": "2026-07-08",
+            "origem": "xml"
+          }
+        ],
+        "subordinacao_pct": 0,
+        "razao_senior_pct": 0,
+        "sobrecolateralizacao": null,
+        "colchao": 0
+      },
+      "classe_principal": {
+        "classe": "BR0SKGCTF003",
+        "data": "2026-09-25",
+        "origem": "xml",
+        "pl": 6832945.65,
+        "linhas": 27,
+        "provisoes": 9
+      },
+      "composicao": {
+        "perfil": "FIDC",
+        "credito_privado": 20523390.02,
+        "credito_pct_pl": 300.3593,
+        "pdd_estimada": 516195.44,
+        "pdd_media_pct": 2.5152,
+        "credito_provisionado_pct": 30.2817,
+        "posicoes_provisionadas": [
+          {
+            "description": "26G05152840",
+            "issuer": "22610500000188",
+            "market_value": 288474.28,
+            "provision_pct": 48.08,
+            "provision_value": 138698.43,
+            "indexador": "IAP",
+            "due_date": "2027-02-25"
+          },
+          {
+            "description": "26G05152837",
+            "issuer": "22610500000188",
+            "market_value": 2691576.21,
+            "provision_pct": 4.41,
+            "provision_value": 118698.51,
+            "indexador": "IAP",
+            "due_date": "2031-01-20"
+          },
+          {
+            "description": "24H01469771",
+            "issuer": "32402502000135",
+            "market_value": 1995080.48,
+            "provision_pct": 3.77,
+            "provision_value": 75214.53,
+            "indexador": "IAP",
+            "due_date": "2034-11-10"
+          },
+          {
+            "description": "24G02236654",
+            "issuer": "32402502000135",
+            "market_value": 236250.07,
+            "provision_pct": 30.51,
+            "provision_value": 72079.9,
+            "indexador": "IAP",
+            "due_date": "2027-09-10"
+          },
+          {
+            "description": "26G05152838",
+            "issuer": "22610500000188",
+            "market_value": 95111.83,
+            "provision_pct": 65.97,
+            "provision_value": 62745.27,
+            "indexador": "IAP",
+            "due_date": "2026-10-25"
+          },
+          {
+            "description": "26G05152839",
+            "issuer": "22610500000188",
+            "market_value": 50035.13,
+            "provision_pct": 49.28,
+            "provision_value": 24657.31,
+            "indexador": "IAP",
+            "due_date": "2026-11-10"
+          },
+          {
+            "description": "26G05152844",
+            "issuer": "22610500000188",
+            "market_value": 181506.92,
+            "provision_pct": 8.25,
+            "provision_value": 14974.32,
+            "indexador": "IAP",
+            "due_date": "2027-01-10"
+          },
+          {
+            "description": "26G05152845",
+            "issuer": "22610500000188",
+            "market_value": 608865.63,
+            "provision_pct": 1.18,
+            "provision_value": 7184.61,
+            "indexador": "IAP",
+            "due_date": "2028-11-10"
+          },
+          {
+            "description": "24A01795901",
+            "issuer": "32402502000135",
+            "market_value": 67921.14,
+            "provision_pct": 2.86,
+            "provision_value": 1942.54,
+            "indexador": "IAP",
+            "due_date": "2034-02-10"
+          }
+        ],
+        "emissores": 2,
+        "maior_emissor_pct": 204.7402,
+        "top5_emissores_pct": 300.3593,
+        "por_indexador": [
+          {
+            "indexador": "IPCA",
+            "valor": 20063224.99,
+            "pct": 82.2862
+          },
+          {
+            "indexador": "Prefixado",
+            "valor": 3858844.82,
+            "pct": 15.8265
+          },
+          {
+            "indexador": "IGP-M",
+            "valor": 460165.03,
+            "pct": 1.8873
+          }
+        ],
+        "por_segmento": [
+          {
+            "segmento": "Crédito privado",
+            "valor": 20523390.02,
+            "pct": 84.1704
+          },
+          {
+            "segmento": "Títulos públicos",
+            "valor": 3858844.82,
+            "pct": 15.8259
+          },
+          {
+            "segmento": "Caixa e equivalentes",
+            "valor": 904.8,
+            "pct": 0.0037
+          }
+        ],
+        "imoveis_pct": 0,
+        "fundos_pct": 0,
+        "renda_variavel_pct": 0,
+        "caixa_pct": 0.0132,
+        "derivativos": {
+          "tem": false,
+          "vendido": 0,
+          "exposicao_bruta": 24382234.84,
+          "exposicao_bruta_pct": 356.8334,
+          "exposicao_liquida": 24382234.84,
+          "opcoes": 0,
+          "aluguel": 0,
+          "aluguel_pct": 0
+        }
+      },
+      "vencimentos": {
+        "prazo_medio_dias": 1640,
+        "vencido": 0,
+        "sem_vencimento": 904.8,
+        "faixas": [
+          {
+            "faixa": "Vencido",
+            "valor": 0,
+            "linhas": 0,
+            "pct": 0
+          },
+          {
+            "faixa": "Até 6 meses",
+            "valor": 615128.16,
+            "linhas": 4,
+            "pct": 2.5229
+          },
+          {
+            "faixa": "6–12 meses",
+            "valor": 236250.07,
+            "linhas": 1,
+            "pct": 0.9689
+          },
+          {
+            "faixa": "1–2 anos",
+            "valor": 3858844.82,
+            "linhas": 1,
+            "pct": 15.8265
+          },
+          {
+            "faixa": "2–5 anos",
+            "valor": 11288761.29,
+            "linhas": 4,
+            "pct": 46.2991
+          },
+          {
+            "faixa": "5+ anos",
+            "valor": 8383250.5,
+            "linhas": 16,
+            "pct": 34.3826
+          }
+        ],
+        "a_receber": 0,
+        "a_pagar": 32205.42,
+        "proximos": [
+          {
+            "description": "26G05152838",
+            "issuer": "22610500000188",
+            "due_date": "2026-10-25",
+            "market_value": 95111.83,
+            "indexador": "IAP",
+            "days_to_maturity": 30,
+            "risk_level": "BB"
+          },
+          {
+            "description": "26G05152839",
+            "issuer": "22610500000188",
+            "due_date": "2026-11-10",
+            "market_value": 50035.13,
+            "indexador": "IAP",
+            "days_to_maturity": 46,
+            "risk_level": "BB"
+          },
+          {
+            "description": "26G05152844",
+            "issuer": "22610500000188",
+            "due_date": "2027-01-10",
+            "market_value": 181506.92,
+            "indexador": "IAP",
+            "days_to_maturity": 107,
+            "risk_level": "BB"
+          },
+          {
+            "description": "26G05152840",
+            "issuer": "22610500000188",
+            "due_date": "2027-02-25",
+            "market_value": 288474.28,
+            "indexador": "IAP",
+            "days_to_maturity": 153,
+            "risk_level": "BB"
+          },
+          {
+            "description": "24G02236654",
+            "issuer": "32402502000135",
+            "due_date": "2027-09-10",
+            "market_value": 236250.07,
+            "indexador": "IAP",
+            "days_to_maturity": 350,
+            "risk_level": "MM"
+          }
+        ],
+        "taxa_media": {
+          "manchete": "IPCA + 7,09%",
+          "familias": [
+            {
+              "familia": "IPCA + 7,09%",
+              "media": 7.0868,
+              "valor": 20063224.99,
+              "linhas": 24
+            },
+            {
+              "familia": "Pré 0,00%",
+              "media": 0,
+              "valor": 3858844.82,
+              "linhas": 1
+            },
+            {
+              "familia": "IGP-M + 1,15%",
+              "media": 1.15,
+              "valor": 460165.03,
+              "linhas": 1
+            }
+          ]
+        },
+        "linhas_rf": 26,
+        "linhas_com_taxa_implausivel": 1,
+        "exemplos_implausiveis": [
+          {
+            "descricao": "24G02236654",
+            "indexador": "IAP",
+            "coupom": 80.86,
+            "valor": 236250.07
+          }
+        ]
+      },
+      "previsao_de_taxas": {
+        "mes": "2026-09",
+        "data_base": "2026-09-25",
+        "dias_uteis": 22,
+        "decorridos": 19,
+        "linhas": []
+      },
+      "resultado_contabil": {
+        "com_custo": 0,
+        "linhas": 27,
+        "resultado_total": 0,
+        "itens": []
+      }
+    }
+  ]
+}

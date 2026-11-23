@@ -6,22 +6,28 @@ import { getFund, getFundDraft, listFunds } from './controllers/fundController';
 import {
   addClassLabel,
   addFundLabel,
+  createAccount,
   createClass,
   createFund,
+  endAccount,
   endClass,
   endClassIdentifier,
   endFund,
   endFundIdentifier,
   getFundHistory,
   requestClassKind,
+  updateAccount,
   updateClass,
   updateFund,
 } from './controllers/fundWriteController';
 import {
+  accountParamsSchema,
   classIdParamsSchema,
+  createAccountBodySchema,
   classKindBodySchema,
   createClassBodySchema,
   createFundBodySchema,
+  endAccountBodySchema,
   endClassBodySchema,
   fundDetailQuerySchema,
   fundDraftQuerySchema,
@@ -29,6 +35,7 @@ import {
   identifierIdParamsSchema,
   labelBodySchema,
   listFundsQuerySchema,
+  updateAccountBodySchema,
   updateClassBodySchema,
   updateFundBodySchema,
 } from './schemas/fundSchemas';
@@ -121,6 +128,26 @@ fundRouter.post(
   ...canEdit,
   validateRequest({ params: fundIdParamsSchema, body: createClassBodySchema }),
   createClass,
+);
+
+// As contas do fundo: a rota leva o fundo, e a conta só se mexe pelo fundo dono.
+fundRouter.post(
+  '/:id/accounts',
+  ...canEdit,
+  validateRequest({ params: fundIdParamsSchema, body: createAccountBodySchema }),
+  createAccount,
+);
+fundRouter.patch(
+  '/:id/accounts/:contaId',
+  ...canEdit,
+  validateRequest({ params: accountParamsSchema, body: updateAccountBodySchema }),
+  updateAccount,
+);
+fundRouter.post(
+  '/:id/accounts/:contaId/end',
+  ...canEdit,
+  validateRequest({ params: accountParamsSchema, body: endAccountBodySchema }),
+  endAccount,
 );
 
 /** O executor do pedido de mudança de tipo de classe, para o `app.ts` registrar. */

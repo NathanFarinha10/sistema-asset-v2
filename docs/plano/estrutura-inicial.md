@@ -43,21 +43,21 @@ O objetivo da primeira entrega é **navegar pela plataforma inteira** antes de e
 
 ### Componentes base (`shared/components/ui`, cada um com story)
 
-| Componente | Notas |
-| --- | --- |
-| `Button` | Variantes `primary` (pílula azul), `secondary`, `ghost`, `destructive`; tamanhos `sm` e `md` |
-| `Field`, `TextInput`, `Select`, `TextArea`, `DateInput` | Rótulo associado, ajuda, erro com `role="alert"` |
-| `Card`, `FiguresBand` | Cartão e faixa de números-chave (rótulo em micro-cap, valor em `figure-xl` com `tnum`) |
-| `Pill`, `StatusSeal` | Etiqueta neutra e dourada; selo de estado do dado (oficial, gerencial, estimado, manual, quebra) |
-| `DataTable` | Densa, com cabeçalho fixo, número à direita com `tnum`, linha clicável, totais no rodapé, vazio `—`; virtualizada |
-| `Tabs`, `SubTabs` | Aba refletida na rota |
-| `EmptyState`, `LoadingSkeleton`, `ErrorState`, `PartialDataBanner`, `NoPermission` | Os estados de toda página |
-| `Modal`, `SidePanel` | O `SidePanel` é a casca dos fluxos guiados (passos no topo) |
-| `CommandPalette` | Busca Ctrl+K |
-| `Sidebar`, `SectionBand`, `PageHeader`, `EntityHeader`, `Breadcrumb`, `ContextPanel` | A casca |
-| `MesaSelector`, `ReferenceDatePicker` | Contexto na URL |
-| `ProvenanceDrawer` | Gaveta "de onde vem este número"; no rascunho, com dado de exemplo |
-| `AtmosphericBand` | A faixa de gradiente (SVG), só no login e no Dashboard Geral |
+| Componente                                                                           | Notas                                                                                                             |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `Button`                                                                             | Variantes `primary` (pílula azul), `secondary`, `ghost`, `destructive`; tamanhos `sm` e `md`                      |
+| `Field`, `TextInput`, `Select`, `TextArea`, `DateInput`                              | Rótulo associado, ajuda, erro com `role="alert"`                                                                  |
+| `Card`, `FiguresBand`                                                                | Cartão e faixa de números-chave (rótulo em micro-cap, valor em `figure-xl` com `tnum`)                            |
+| `Pill`, `StatusSeal`                                                                 | Etiqueta neutra e dourada; selo de estado do dado (oficial, gerencial, estimado, manual, quebra)                  |
+| `DataTable`                                                                          | Densa, com cabeçalho fixo, número à direita com `tnum`, linha clicável, totais no rodapé, vazio `—`; virtualizada |
+| `Tabs`, `SubTabs`                                                                    | Aba refletida na rota                                                                                             |
+| `EmptyState`, `LoadingSkeleton`, `ErrorState`, `PartialDataBanner`, `NoPermission`   | Os estados de toda página                                                                                         |
+| `Modal`, `SidePanel`                                                                 | O `SidePanel` é a casca dos fluxos guiados (passos no topo)                                                       |
+| `CommandPalette`                                                                     | Busca Ctrl+K                                                                                                      |
+| `Sidebar`, `SectionBand`, `PageHeader`, `EntityHeader`, `Breadcrumb`, `ContextPanel` | A casca                                                                                                           |
+| `MesaSelector`, `ReferenceDatePicker`                                                | Contexto na URL                                                                                                   |
+| `ProvenanceDrawer`                                                                   | Gaveta "de onde vem este número"; no rascunho, com dado de exemplo                                                |
+| `AtmosphericBand`                                                                    | A faixa de gradiente (SVG), só no login e no Dashboard                                                            |
 
 ### Navegação
 

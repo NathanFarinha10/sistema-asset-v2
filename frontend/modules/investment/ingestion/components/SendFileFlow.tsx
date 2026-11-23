@@ -3,320 +3,255 @@
 import { useState } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
-import { DataTable } from '@/shared/components/ui/DataTable';
-import { PanelSection } from '@/shared/components/ui/FactList';
 import { Field } from '@/shared/components/ui/Field';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
 import { formatCnpj, formatDate, formatNumber } from '@/shared/utils/format';
 
 import type { Finding, Preview, SendResult, SummaryPosition } from '../schemas/ingestion.schemas';
 import { previewFile, sendFile } from '../services/ingestion.service';
-import { CLASS_MATCH_LABELS, label } from '../types/ingestion.types';
 import { formatBytes } from '../utils/ingestionQuery';
 
-import { FindingList } from './FindingList';
+import { CheckTable, FindingList } from './FindingList';
+import { ValidationStatus } from './ValidationStatus';
 
-const STEPS = ['Arquivo', 'Prévia', 'Resultado'];
+const STEPS = ['Escolher XML', 'Revisar validação', 'Confirmação'];
 
 type FlowState =
-  | { step: 'choose'; file: File | null; error: string | null }
+  | { step: 'choose'; file: File | null; error?: string }
   | { step: 'reading'; file: File }
-  | { step: 'preview'; file: File; preview: Preview; error: string | null }
-  | { step: 'sending'; file: File; preview: Preview }
+  | { step: 'review'; file: File; preview: Preview; error?: string }
+  | { step: 'saving'; preview: Preview }
   | { step: 'done'; result: SendResult };
+
+const initialState: FlowState = { step: 'choose', file: null };
 
 const message = (error: unknown, fallback: string) =>
   error instanceof Error ? error.message : fallback;
 
-function PositionsSummary({
+const needsReview = (position: SummaryPosition) =>
+  position.situacao === 'pendente' || !position.concilia;
+
+function ValidationResults({
   positions,
-  fileFindings,
+  findings,
 }: {
   positions: SummaryPosition[];
-  fileFindings: Finding[];
+  findings: Finding[];
 }) {
   return (
-    <div className="flex flex-col gap-6">
-      {positions.length > 0 ? (
-        <DataTable
-          caption="Carteiras lidas no arquivo"
-          rows={positions}
-          getRowKey={(row) => String(row.indice)}
-          density="dense"
-          columns={[
-            {
-              key: 'fundo',
-              header: 'Fundo e dia',
-              render: (row) => (
-                <span className="flex flex-col whitespace-nowrap">
-                  <span className="tnum">{formatCnpj(row.fundo_cnpj)}</span>
-                  <span className="tnum text-caption text-ink-mute">
-                    {row.isin_header ?? 'sem ISIN'} · {formatDate(row.data)}
-                  </span>
-                </span>
-              ),
-            },
-            {
-              key: 'classe',
-              header: 'Classe',
-              render: (row) => label(CLASS_MATCH_LABELS, row.classe_casada_por),
-            },
-            {
-              key: 'situacao',
-              header: 'Situação',
-              render: (row) => (
-                <span className="flex flex-col">
-                  {row.situacao === 'pendente' ? (
-                    <span className="text-overdue">Pendente</span>
-                  ) : (
-                    <span className="text-success">Publicada</span>
-                  )}
-                  {row.concilia ? (
-                    <span className="text-caption text-ink-mute">concilia</span>
-                  ) : (
-                    <span className="text-caption text-overdue">não concilia</span>
-                  )}
-                </span>
-              ),
-            },
-            {
-              key: 'linhas',
-              header: 'Linhas',
-              numeric: true,
-              render: (row) => formatNumber(row.linhas),
-            },
-          ]}
-        />
-      ) : null}
-      {fileFindings.length > 0 ? (
-        <PanelSection title="Achados do arquivo">
-          <FindingList findings={fileFindings} />
-        </PanelSection>
-      ) : null}
-      {positions
-        .filter((position) => position.achados.length > 0)
-        .map((position) => (
-          <PanelSection
-            key={position.indice}
-            title={`Achados · ${formatCnpj(position.fundo_cnpj)} · ${formatDate(position.data)}`}
-          >
-            <FindingList findings={position.achados} />
-          </PanelSection>
-        ))}
+    <div className="flex flex-col gap-3">
+      <FindingList findings={findings} />
+      {positions.map((position) => {
+        const review = needsReview(position);
+        const warnings =
+          position.achados.length > 0 || position.conferencias.some((check) => !check.fecha);
+        const details = position.achados.length > 0 || position.conferencias.length > 0;
+        return (
+          <article key={position.indice} className="rounded-lg border border-hairline p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 className="tnum text-heading-md text-ink-heading">
+                  {position.nome_no_arquivo || formatCnpj(position.fundo_cnpj)}
+                </h3>
+                <p className="tnum text-caption text-ink-secondary">
+                  {formatDate(position.data)} · {formatNumber(position.linhas)} linhas
+                  {position.isin_header ? ` · ${position.isin_header}` : ''}
+                </p>
+              </div>
+              <ValidationStatus state={review ? 'attention' : warnings ? 'warning' : 'valid'} />
+            </div>
+            {details ? (
+              <details className="mt-3" open={review || undefined}>
+                <summary className="cursor-pointer text-body-md text-primary">
+                  Ver verificações
+                </summary>
+                <div className="mt-3 flex flex-col gap-3">
+                  <FindingList findings={position.achados} />
+                  {position.conferencias.length > 0 ? (
+                    <CheckTable checks={position.conferencias} />
+                  ) : null}
+                </div>
+              </details>
+            ) : null}
+          </article>
+        );
+      })}
     </div>
   );
 }
 
-export interface SendFileFlowProps {
-  open: boolean;
+interface SendFileFlowProps {
   onClose: () => void;
-  /** Abre o arquivo recebido (o novo, ou o que já existia com o mesmo conteúdo). */
   onOpenFile: (fileId: string) => void;
-  /** Algo foi gravado: a lista precisa recarregar. */
   onSent: () => void;
 }
 
-/**
- * Fluxo "Enviar arquivo" (arquitetura de páginas › Fluxos guiados): fonte e arquivo → prévia
- * do que o leitor leu e casou → confirmar. A prévia não grava nada; só a confirmação guarda o
- * bruto e grava a carteira. O mesmo conteúdo, mesmo renomeado, não é lido de novo.
- */
-export function SendFileFlow({ open, onClose, onOpenFile, onSent }: SendFileFlowProps) {
-  const [state, setState] = useState<FlowState>({ step: 'choose', file: null, error: null });
+export function SendFileFlow({ onClose, onOpenFile, onSent }: SendFileFlowProps) {
+  const [state, setState] = useState<FlowState>(initialState);
 
-  if (!open) return null;
-
-  const close = () => {
-    setState({ step: 'choose', file: null, error: null });
-    onClose();
-  };
-
-  const read = async (file: File) => {
+  const validate = async (file: File) => {
     setState({ step: 'reading', file });
     try {
-      setState({ step: 'preview', file, preview: await previewFile(file), error: null });
-    } catch (error) {
-      setState({ step: 'choose', file, error: message(error, 'Não foi possível ler o arquivo.') });
-    }
-  };
-
-  const confirm = async (file: File, preview: Preview) => {
-    setState({ step: 'sending', file, preview });
-    try {
-      const result = await sendFile(file);
-      setState({ step: 'done', result });
-      onSent();
+      setState({ step: 'review', file, preview: await previewFile(file) });
     } catch (error) {
       setState({
-        step: 'preview',
+        step: 'choose',
         file,
-        preview,
-        error: message(error, 'Não foi possível enviar o arquivo.'),
+        error: message(error, 'Não foi possível validar o XML.'),
       });
     }
   };
 
-  const currentStep =
-    state.step === 'done' ? 2 : state.step === 'choose' || state.step === 'reading' ? 0 : 1;
+  const save = async (file: File, preview: Preview) => {
+    setState({ step: 'saving', preview });
+    try {
+      setState({ step: 'done', result: await sendFile(file) });
+      onSent();
+    } catch (error) {
+      setState({
+        step: 'review',
+        file,
+        preview,
+        error: message(error, 'Não foi possível salvar o XML.'),
+      });
+    }
+  };
 
-  let body: React.ReactNode = null;
-  let footer: React.ReactNode = null;
+  let body;
+  let footer;
+  let currentStep = 0;
 
   if (state.step === 'choose' || state.step === 'reading') {
-    const file = state.file;
+    const { file } = state;
+    const reading = state.step === 'reading';
     body = (
       <div className="flex flex-col gap-4">
-        <p className="text-body-md text-ink-secondary">
-          Fonte: <span className="text-ink">XML ANBIMA do administrador (leiaute 4.01)</span>. O
-          arquivo vai como chegou, sem renomear: o nome não é prova de nada, o conteúdo é.
+        <p className="text-body-md text-ink">
+          Selecione o XML que você recebeu do administrador. Você verá o resultado da validação
+          antes de decidir se quer salvar.
         </p>
         <Field
           label="Arquivo XML"
-          hint="Até 25 MB. Nada é gravado antes da confirmação."
-          error={state.step === 'choose' && state.error ? state.error : undefined}
+          hint="XML ANBIMA 4.01, até 25 MB."
+          error={state.step === 'choose' ? state.error : undefined}
         >
           <input
             type="file"
             accept=".xml,application/xml,text/xml"
             className="block w-full text-body-md text-ink file:mr-3 file:cursor-pointer file:rounded-full file:border file:border-primary file:bg-canvas file:px-3 file:py-1 file:text-button-sm file:text-primary"
+            disabled={reading}
             onChange={(event) =>
-              setState({ step: 'choose', file: event.target.files?.[0] ?? null, error: null })
+              setState({ step: 'choose', file: event.target.files?.[0] ?? null })
             }
-            disabled={state.step === 'reading'}
           />
         </Field>
         {file ? (
-          <p className="tnum text-caption text-ink-mute">
+          <p className="tnum text-caption text-ink-secondary">
             {file.name} · {formatBytes(file.size)}
           </p>
         ) : null}
       </div>
     );
     footer = (
-      <Button
-        variant="primary"
-        disabled={!file || state.step === 'reading'}
-        onClick={() => file && read(file)}
-      >
-        {state.step === 'reading' ? 'Lendo…' : 'Ler o arquivo'}
+      <Button variant="primary" disabled={!file || reading} onClick={() => file && validate(file)}>
+        {reading ? 'Validando…' : 'Validar XML'}
       </Button>
     );
-  }
-
-  if (state.step === 'preview' || state.step === 'sending') {
-    const { preview, file } = state;
+  } else if (state.step === 'review' || state.step === 'saving') {
+    currentStep = 1;
+    const { preview } = state;
+    const duplicate = preview.ja_recebido;
+    const refused = preview.situacao === 'recusado';
+    const hasReview = preview.achados_do_arquivo.length > 0 || preview.carteiras.some(needsReview);
+    const reviewMessage = refused
+      ? 'O XML foi recusado. Você pode trocar o arquivo ou guardar o original com o motivo da recusa.'
+      : hasReview
+        ? 'A validação encontrou pontos para revisar. Se continuar, o histórico vai guardar o resultado da validação.'
+        : 'As verificações principais passaram. Confira o fundo e a data antes de salvar.';
     body = (
-      <div className="flex flex-col gap-6">
-        <p className="tnum text-caption text-ink-mute">
-          {preview.nome} · {formatBytes(preview.tamanho_bytes)}
-          {preview.gerador ? ` · ${preview.gerador}` : ''}
+      <div className="flex flex-col gap-4">
+        <p className="tnum break-all text-caption text-ink-secondary">{preview.nome}</p>
+        <p role="status" className="text-body-md text-ink">
+          {duplicate ? `Este XML já está no histórico como “${duplicate.nome}”.` : reviewMessage}
         </p>
-        {preview.ja_recebido ? (
-          <p
-            role="status"
-            className="rounded-lg bg-primary-subdued px-4 py-3 text-body-md text-ink"
-          >
-            Este conteúdo já foi recebido, como “{preview.ja_recebido.nome}”. Confirmar não lê de
-            novo; para ler com o cadastro de agora, use Reprocessar no arquivo recebido.
-          </p>
+        {!duplicate ? (
+          <ValidationResults positions={preview.carteiras} findings={preview.achados_do_arquivo} />
         ) : null}
-        {preview.situacao === 'recusado' ? (
-          <p className="text-body-md text-ink-secondary">
-            O leitor não aceita este arquivo. Se confirmar, o bruto fica guardado e a recusa vira
-            pendência do backoffice, para reprocessar quando o leitor for atualizado.
-          </p>
-        ) : null}
-        <PositionsSummary positions={preview.carteiras} fileFindings={preview.achados_do_arquivo} />
-        {state.step === 'preview' && state.error ? (
+        {state.step === 'review' && state.error ? (
           <p role="alert" className="text-body-md text-destructive">
             {state.error}
           </p>
         ) : null}
       </div>
     );
-    footer = preview.ja_recebido ? (
-      <>
-        <Button
-          variant="ghost"
-          onClick={() => setState({ step: 'choose', file: null, error: null })}
-        >
-          Escolher outro
-        </Button>
-        <Button
-          variant="primary"
-          onClick={() => {
-            const id = preview.ja_recebido?.arquivo_id;
-            close();
-            if (id) onOpenFile(id);
-          }}
-        >
-          Abrir o arquivo recebido
-        </Button>
-      </>
-    ) : (
-      <>
-        <Button
-          variant="ghost"
-          disabled={state.step === 'sending'}
-          onClick={() => setState({ step: 'choose', file: null, error: null })}
-        >
-          Escolher outro
-        </Button>
-        <Button
-          variant="primary"
-          disabled={state.step === 'sending'}
-          onClick={() => confirm(file, preview)}
-        >
-          {state.step === 'sending' ? 'Enviando…' : 'Confirmar envio'}
-        </Button>
-      </>
-    );
-  }
-
-  if (state.step === 'done') {
-    const { result } = state;
-    body = (
-      <div className="flex flex-col gap-6">
-        <p role="status" className="text-body-md text-ink">
-          {result.situacao_da_execucao === 'recusada'
-            ? 'Arquivo guardado. O leitor recusou o conteúdo; a recusa ficou registrada para o backoffice.'
-            : `Arquivo guardado e lido: ${formatNumber(result.carteiras.length)} carteira(s) gravada(s).`}
-          {result.versoes_substituidas > 0
-            ? ` ${formatNumber(result.versoes_substituidas)} versão(ões) anterior(es) do mesmo dia continuam guardadas.`
-            : ''}
-        </p>
-        <PositionsSummary positions={result.carteiras} fileFindings={result.achados_do_arquivo} />
-      </div>
-    );
     footer = (
       <>
         <Button
           variant="ghost"
-          onClick={() => setState({ step: 'choose', file: null, error: null })}
+          disabled={state.step === 'saving'}
+          onClick={() => setState(initialState)}
         >
-          Enviar outro
+          Trocar arquivo
         </Button>
-        <Button
-          variant="primary"
-          onClick={() => {
-            close();
-            onOpenFile(result.arquivo_id);
-          }}
-        >
-          Abrir o arquivo
-        </Button>
+        {duplicate ? (
+          <Button variant="primary" onClick={() => onOpenFile(duplicate.arquivo_id)}>
+            Ver no histórico
+          </Button>
+        ) : (
+          <Button
+            variant="primary"
+            disabled={state.step === 'saving'}
+            onClick={() => state.step === 'review' && save(state.file, preview)}
+          >
+            {state.step === 'saving'
+              ? 'Salvando…'
+              : refused
+                ? 'Registrar recusa'
+                : hasReview
+                  ? 'Salvar para revisão'
+                  : 'Salvar no histórico'}
+          </Button>
+        )}
       </>
+    );
+  } else {
+    currentStep = 2;
+    const { result } = state;
+    const savedMessage = result.ja_recebido
+      ? 'Este XML já está no histórico.'
+      : result.situacao_da_execucao === 'recusada'
+        ? 'A recusa foi registrada. Nenhuma carteira foi importada.'
+        : 'O XML e o resultado da validação foram salvos no histórico.';
+    body = (
+      <div className="flex flex-col gap-4">
+        <p role="status" className="text-body-md text-ink">
+          {savedMessage}
+        </p>
+        {result.versoes_substituidas > 0 ? (
+          <p className="text-body-md text-ink-secondary">
+            As versões anteriores da mesma data continuam guardadas.
+          </p>
+        ) : null}
+        <ValidationResults positions={result.carteiras} findings={result.achados_do_arquivo} />
+      </div>
+    );
+    footer = (
+      <Button variant="primary" onClick={() => onOpenFile(result.arquivo_id)}>
+        Ver no histórico
+      </Button>
     );
   }
 
   return (
     <SidePanel
-      title="Enviar arquivo"
+      title="Nova carteira"
       open
-      onClose={close}
+      onClose={() => {
+        if (state.step !== 'saving') onClose();
+      }}
       steps={STEPS}
       currentStep={currentStep}
-      footer={<div className="flex justify-end gap-2">{footer}</div>}
+      footer={footer}
     >
       {body}
     </SidePanel>

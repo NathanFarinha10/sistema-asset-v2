@@ -1,0 +1,98 @@
+"use client";
+
+import { useState } from "react";
+import { useResetOnOpen } from "@/hooks/use-reset-on-open";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { toast } from "sonner";
+import { createFidcReport, type FidcReportInput } from "@/lib/fidc";
+
+const empty = (cnpj: string, fundName: string): FidcReportInput => ({
+  fund_cnpj: cnpj, fund_name: fundName, reference_date: new Date().toISOString().slice(0, 10), pl: 0,
+});
+
+export function FidcReportDialog({ open, onOpenChange, cnpj, fundName }: { open: boolean; onOpenChange: (o: boolean) => void; cnpj: string; fundName: string }) {
+  const qc = useQueryClient();
+  const [form, setForm] = useState<FidcReportInput>(empty(cnpj, fundName));
+
+  useResetOnOpen(open, () => setForm(empty(cnpj, fundName)));
+  const set = <K extends keyof FidcReportInput>(k: K, v: FidcReportInput[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const nv = (s: string): number | null => (s === "" ? null : Number(s));
+
+  const save = useMutation({
+    mutationFn: () => createFidcReport(form),
+    onSuccess: () => { toast.success("Estratificação salva."); qc.invalidateQueries({ queryKey: ["fidc", cnpj] }); onOpenChange(false); },
+    onError: () => toast.error("Erro ao salvar."),
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>Estratificação do FIDC</DialogTitle></DialogHeader>
+        <div className="space-y-5">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div>
+              <Label className="mono-label">Data de referência</Label>
+              <Input type="date" className="mt-1" value={form.reference_date} onChange={(e) => set("reference_date", e.target.value)} />
+            </div>
+            <Num label="PL total (R$)" value={form.pl} onChange={(v) => set("pl", v ?? 0)} />
+            <Num label="Carteira DC (R$)" value={form.carteira_total} onChange={(v) => set("carteira_total", v)} />
+            <Num label="PDD (R$)" value={form.pdd} onChange={(v) => set("pdd", v)} />
+          </div>
+
+          <Section title="Estrutura de cotas">
+            <Num label="Sênior (R$)" value={form.senior_value} onChange={(v) => set("senior_value", v)} />
+            <Num label="Mezanino (R$)" value={form.mezzanine_value} onChange={(v) => set("mezzanine_value", v)} />
+            <Num label="Subordinada (R$)" value={form.subordinated_value} onChange={(v) => set("subordinated_value", v)} />
+          </Section>
+
+          <Section title="Aging da carteira (R$)">
+            <Num label="A vencer" value={form.a_vencer} onChange={(v) => set("a_vencer", v)} />
+            <Num label="1–30 dias" value={form.vencido_1_30} onChange={(v) => set("vencido_1_30", v)} />
+            <Num label="31–60 dias" value={form.vencido_31_60} onChange={(v) => set("vencido_31_60", v)} />
+            <Num label="61–90 dias" value={form.vencido_61_90} onChange={(v) => set("vencido_61_90", v)} />
+            <Num label="91–180 dias" value={form.vencido_91_180} onChange={(v) => set("vencido_91_180", v)} />
+            <Num label="180+ dias" value={form.vencido_180_mais} onChange={(v) => set("vencido_180_mais", v)} />
+          </Section>
+
+          <Section title="Contagens (opcional)">
+            <div><Label className="mono-label">Nº cedentes</Label><Input type="number" className="mt-1" value={form.num_cedentes ?? ""} onChange={(e) => set("num_cedentes", nv(e.target.value))} /></div>
+            <div><Label className="mono-label">Nº sacados</Label><Input type="number" className="mt-1" value={form.num_sacados ?? ""} onChange={(e) => set("num_sacados", nv(e.target.value))} /></div>
+          </Section>
+
+          <div>
+            <Label className="mono-label">Observações</Label>
+            <Textarea className="mt-1" rows={2} value={form.notes ?? ""} onChange={(e) => set("notes", e.target.value)} />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancelar</Button>
+          <Button onClick={() => save.mutate()} disabled={!form.reference_date || !form.pl || save.isPending}>
+            {save.isPending ? "Salvando..." : "Salvar estratificação"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <div className="text-xs font-semibold uppercase tracking-wide text-primary mb-2">{title}</div>
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">{children}</div>
+    </div>
+  );
+}
+function Num({ label, value, onChange }: { label: string; value: number | null | undefined; onChange: (v: number | null) => void }) {
+  return (
+    <div>
+      <Label className="mono-label">{label}</Label>
+      <Input type="number" className="mt-1" value={value ?? ""} onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))} />
+    </div>
+  );
+}

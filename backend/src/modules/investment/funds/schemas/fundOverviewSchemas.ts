@@ -30,3 +30,15 @@ export const houseQuerySchema = z.object({
   gestora: managerFilterSchema,
 });
 export type HouseQuery = z.output<typeof houseQuerySchema>;
+
+export const fundAnalysisQuerySchema = z.object({
+  classe: z.uuid('Informe a classe'),
+  data: isoDay.optional(),
+  conhecido: isoDay.optional(),
+});
+export type FundAnalysisQuery = z.output<typeof fundAnalysisQuerySchema>;
+
+export const fundPositionParamsSchema = z.object({
+  id: z.uuid('Informe um id de fundo válido'),
+  carteiraId: z.uuid('Informe um id de carteira válido'),
+});

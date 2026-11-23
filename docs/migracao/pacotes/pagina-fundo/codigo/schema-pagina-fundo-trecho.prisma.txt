@@ -1,0 +1,240 @@
+// prisma/schema.prisma — modelos da página do fundo que não vieram em pacote anterior
+model FundInfo {
+  id                   String    @id @default(uuid()) @db.Uuid
+  fundCnpj             String    @unique @map("fund_cnpj")
+  fundName             String    @map("fund_name")
+  taxaAdm              Decimal?  @map("taxa_adm") @db.Decimal(9, 4)
+  taxaGestao           Decimal?  @map("taxa_gestao") @db.Decimal(9, 4)
+  taxaPerformance      Decimal?  @map("taxa_performance") @db.Decimal(9, 4)
+  benchmark            String?
+  taxaMax              Decimal?  @map("taxa_max") @db.Decimal(9, 4)
+  taxaCustodia         Decimal?  @map("taxa_custodia") @db.Decimal(9, 4)
+  taxaSaida            Decimal?  @map("taxa_saida") @db.Decimal(9, 4)
+  highWaterMark        Boolean   @default(false) @map("high_water_mark")
+  listed               Boolean   @default(false) // fundo listado em bolsa
+  ticker               String? // código de negociação, quando listado
+  publicoAlvo          String?   @map("publico_alvo")
+  classeAnbima         String?   @map("classe_anbima")
+  tributacao           String?
+  condominio           String? // aberto | fechado
+  cotizacaoAplicacao   Int?      @map("cotizacao_aplicacao")
+  cotizacaoResgate     Int?      @map("cotizacao_resgate")
+  liquidacaoResgate    Int?      @map("liquidacao_resgate")
+  aplicacaoMinima      Decimal?  @map("aplicacao_minima") @db.Decimal(18, 2)
+  movimentacaoMinima   Decimal?  @map("movimentacao_minima") @db.Decimal(18, 2)
+  saldoMinimo          Decimal?  @map("saldo_minimo") @db.Decimal(18, 2)
+  dataInicio           DateTime? @map("data_inicio") @db.Date
+  auditor              String?
+  ratingAgency         String?   @map("rating_agency")
+  escriturador         String?
+  distribuidor         String?
+  politicaInvestimento String?   @map("politica_investimento")
+  observacoes          String?
+  /// Gestora e tipo informados à mão: valem sobre o que a carteira traz, para
+  /// o fundo cujo arquivo não declara (a memória do BTowers não tem cabeçalho).
+  managerName          String?   @map("manager_name")
+  managerCnpj          String?   @map("manager_cnpj")
+  fundTypeCode         String?   @map("fund_type_code")
+  updatedAt            DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("fund_infos")
+}
+
+model FundClassInfo {
+  id        String   @id @default(uuid()) @db.Uuid
+  fundCnpj  String   @map("fund_cnpj")
+  classKey  String   @map("class_key")
+  kind      String? // senior | mezanino | subordinada | unica
+  seniority Int? // ordem de senioridade (1 = mais sênior)
+  apelido   String?
+  // ---- ficha específica da classe (sobrepõe a ficha do fundo quando preenchida) ----
+  taxaAdm           Decimal? @map("taxa_adm") @db.Decimal(9, 4)
+  taxaGestao        Decimal? @map("taxa_gestao") @db.Decimal(9, 4)
+  taxaPerformance   Decimal? @map("taxa_performance") @db.Decimal(9, 4)
+  benchmark         String?
+  cotizacaoResgate  Int?     @map("cotizacao_resgate")
+  liquidacaoResgate Int?     @map("liquidacao_resgate")
+  publicoAlvo       String?  @map("publico_alvo")
+  tributacao        String?
+  observacoes       String?
+  updatedBy String?  @map("updated_by")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([fundCnpj, classKey])
+  @@map("fund_class_infos")
+}
+
+model FundBankAccount {
+  id            String   @id @default(uuid()) @db.Uuid
+  fundCnpj      String   @map("fund_cnpj")
+  label         String // apelido/finalidade (ex.: "Conta movimento principal")
+  kind          String   @default("bancaria") // bancaria | liquidacao | margem | custodia | exterior | outra
+  bankName      String?  @map("bank_name")
+  bankCode      String?  @map("bank_code") // número COMPE
+  agency        String?
+  accountNumber String?  @map("account_number")
+  accountDigit  String?  @map("account_digit")
+  accountType   String?  @map("account_type") // corrente | poupanca | investimento | pagamento
+  currency      String   @default("BRL")
+  identifier    String? // IBAN/SWIFT/ISPB/conta na B3 — campo livre p/ contas não-padrão
+  main          Boolean  @default(false) // conta principal do fundo
+  notes         String?
+  position      Int      @default(0)
+  updatedBy     String?  @map("updated_by")
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([fundCnpj])
+  @@map("fund_bank_accounts")
+}
+
+model ProvisionAlias {
+  id        String   @id @default(uuid()) @db.Uuid
+  fundCnpj  String   @map("fund_cnpj")
+  code      String // código da provisão no XML
+  alias     String // nome secundário dado pelo analista
+  updatedBy String?  @map("updated_by")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([fundCnpj, code])
+  @@map("provision_aliases")
+}
+
+model StatementTemplate {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  description String?
+  isSystem    Boolean  @default(false) @map("is_system") // modelo-base entregue pelo sistema
+  createdBy   String?  @map("created_by")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  lines StatementTemplateLine[]
+
+  @@map("statement_templates")
+}
+
+model StatementTemplateLine {
+  id         String  @id @default(uuid()) @db.Uuid
+  templateId String  @map("template_id") @db.Uuid
+  statement  String // dre | dfc | bp
+  section    String // grupo (ex.: "Receitas", "Ativo circulante", "Atividades operacionais")
+  code       String? // código contábil opcional
+  label      String
+  kind       String  @default("line") // line | subtotal | total | header
+  sign       Int     @default(1) // +1 receita/entrada/ativo, -1 despesa/saída
+  autoSource String? @map("auto_source") // chave da fonte automática (ex.: "desp_adm")
+  position   Int     @default(0)
+
+  template StatementTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@index([templateId])
+  @@map("statement_template_lines")
+}
+
+model StatementAssignment {
+  id         String   @id @default(uuid()) @db.Uuid
+  fundCnpj   String   @map("fund_cnpj")
+  classKey   String   @default("") @map("class_key")
+  templateId String   @map("template_id") @db.Uuid
+  updatedBy  String?  @map("updated_by")
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([fundCnpj, classKey])
+  @@map("statement_assignments")
+}
+
+model StatementEntry {
+  id           String   @id @default(uuid()) @db.Uuid
+  fundCnpj     String   @map("fund_cnpj")
+  classKey     String   @default("") @map("class_key")
+  competencia  String // "YYYY-MM"
+  templateId   String?  @map("template_id") @db.Uuid
+  templateName String   @map("template_name")
+  status       String   @default("rascunho") // rascunho | fechado
+  closedBy     String?  @map("closed_by")
+  closedAt     DateTime? @map("closed_at") @db.Timestamptz(6)
+  updatedBy    String?  @map("updated_by")
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  lines StatementEntryLine[]
+
+  @@unique([fundCnpj, classKey, competencia])
+  @@index([fundCnpj])
+  @@map("statement_entries")
+}
+
+model StatementEntryLine {
+  id         String   @id @default(uuid()) @db.Uuid
+  entryId    String   @map("entry_id") @db.Uuid
+  statement  String
+  section    String
+  code       String?
+  label      String
+  kind       String   @default("line")
+  sign       Int      @default(1)
+  autoSource String?  @map("auto_source")
+  position   Int      @default(0)
+  autoValue  Decimal? @map("auto_value") @db.Decimal(18, 2) // sugestão automática
+  value      Decimal  @default(0) @db.Decimal(18, 2) // valor efetivo
+  edited     Boolean  @default(false) // ajustado manualmente pelo analista
+  note       String?
+
+  entry StatementEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+
+  @@index([entryId])
+  @@map("statement_entry_lines")
+}
+
+model FidcReport {
+  id                String   @id @default(uuid()) @db.Uuid
+  fundCnpj          String   @map("fund_cnpj")
+  fundName          String   @map("fund_name")
+  referenceDate     DateTime @map("reference_date") @db.Date
+  pl                Decimal  @db.Decimal(18, 2)
+  seniorValue       Decimal? @map("senior_value") @db.Decimal(18, 2)
+  mezzanineValue    Decimal? @map("mezzanine_value") @db.Decimal(18, 2)
+  subordinatedValue Decimal? @map("subordinated_value") @db.Decimal(18, 2)
+  carteiraTotal     Decimal? @map("carteira_total") @db.Decimal(18, 2)
+  aVencer           Decimal? @map("a_vencer") @db.Decimal(18, 2)
+  vencido1a30       Decimal? @map("vencido_1_30") @db.Decimal(18, 2)
+  vencido31a60      Decimal? @map("vencido_31_60") @db.Decimal(18, 2)
+  vencido61a90      Decimal? @map("vencido_61_90") @db.Decimal(18, 2)
+  vencido91a180     Decimal? @map("vencido_91_180") @db.Decimal(18, 2)
+  vencido180mais    Decimal? @map("vencido_180_mais") @db.Decimal(18, 2)
+  pdd               Decimal? @db.Decimal(18, 2)
+  numCedentes       Int?     @map("num_cedentes")
+  numSacados        Int?     @map("num_sacados")
+  notes             String?
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([fundCnpj, referenceDate])
+  @@index([fundCnpj])
+  @@map("fidc_reports")
+}
+
+model FidcWatchItem {
+  id        String   @id @default(uuid()) @db.Uuid
+  fundCnpj  String   @map("fund_cnpj")
+  name      String
+  kind      String   @default("cedente") // cedente | sacado | ativo | outro
+  reason    String?
+  severity  String   @default("media") // baixa | media | alta
+  status    String   @default("aberto") // aberto | resolvido
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([fundCnpj])
+  @@map("fidc_watch_items")
+}
+
+model FidcCovenant {
+  id        String   @id @default(uuid()) @db.Uuid
+  fundCnpj  String   @map("fund_cnpj")
+  name      String
+  metric    String // subordinacao | inadimplencia | pdd
+  direction String // min | max
+  limitPct  Decimal  @map("limit_pct") @db.Decimal(9, 4)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([fundCnpj])
+  @@map("fidc_covenants")
+}
+

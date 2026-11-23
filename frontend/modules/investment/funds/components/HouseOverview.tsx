@@ -275,17 +275,6 @@ export function HouseOverview() {
           </tbody>
         </table>
       </Card>
-
-      <details className="text-body-md text-ink-secondary">
-        <summary className="cursor-pointer text-ink">Definições dos números (catálogo)</summary>
-        <ul className="mt-2 flex flex-col gap-1">
-          {h.metricas.map((m) => (
-            <li key={m.id}>
-              <span className="text-ink">{m.nome}:</span> {m.definicao}
-            </li>
-          ))}
-        </ul>
-      </details>
     </section>
   );
 }

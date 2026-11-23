@@ -1,6 +1,10 @@
 import { asOfWhere, type AsOf } from '@shared/database/bitemporal';
 import { prisma } from '@shared/database/prisma';
 
+import type { ClassSheet, FundSheet } from '../utils/fundSheet';
+
+import { classSheetOf, fundSheetOf } from './sheetRows';
+
 export interface ClassSnapshot {
   id: string;
   legacyKey: string | null;
@@ -13,7 +17,28 @@ export interface ClassSnapshot {
   managementFee: number | null;
   administrationFee: number | null;
   custodyFee: number | null;
+  /** A ficha da classe: nulo = vale o do fundo. */
+  sheet: ClassSheet;
   identifiers: { kind: string; value: string; source: string }[];
+}
+
+/** Uma conta do fundo vigente na data. */
+export interface AccountSnapshot {
+  id: string;
+  classId: string | null;
+  label: string;
+  kind: string;
+  bankCode: string | null;
+  bankName: string | null;
+  branch: string | null;
+  accountNumber: string | null;
+  accountDigit: string | null;
+  accountType: string | null;
+  currency: string;
+  identifier: string | null;
+  primary: boolean;
+  notes: string | null;
+  validFrom: Date;
 }
 
 /** Um fundo como o cadastro o via numa data, com as classes e os nomes por fonte. */
@@ -45,6 +70,7 @@ export interface FundSnapshot {
   redemptionQuotaDays: number | null;
   redemptionSettlementDays: number | null;
   termsDayCount: string | null;
+  sheet: FundSheet;
   fieldSources: unknown;
   validFrom: Date;
   knownFrom: Date;
@@ -115,6 +141,7 @@ async function snapshots(asOf: AsOf, fundIds?: string[]): Promise<FundSnapshot[]
         managementFee: decimal(version.managementFee),
         administrationFee: decimal(version.administrationFee),
         custodyFee: decimal(version.custodyFee),
+        sheet: classSheetOf(version),
         identifiers: fundClass.identifiers.map(({ kind, value, source }) => ({
           kind,
           value,
@@ -152,6 +179,7 @@ async function snapshots(asOf: AsOf, fundIds?: string[]): Promise<FundSnapshot[]
     redemptionQuotaDays: version.redemptionQuotaDays,
     redemptionSettlementDays: version.redemptionSettlementDays,
     termsDayCount: version.termsDayCount,
+    sheet: fundSheetOf(version),
     fieldSources: version.fieldSources,
     validFrom: version.validFrom,
     knownFrom: version.knownFrom,
@@ -163,7 +191,33 @@ async function snapshots(asOf: AsOf, fundIds?: string[]): Promise<FundSnapshot[]
   }));
 }
 
+/** As contas vigentes do fundo na data, a principal primeiro. */
+async function accounts(fundId: string, asOf: AsOf): Promise<AccountSnapshot[]> {
+  const rows = await prisma.fundAccountVersion.findMany({
+    where: { ...asOfWhere(asOf), account: { fundId } },
+    orderBy: [{ primary: 'desc' }, { label: 'asc' }],
+  });
+  return rows.map((v) => ({
+    id: v.accountId,
+    classId: v.classId,
+    label: v.label,
+    kind: v.kind,
+    bankCode: v.bankCode,
+    bankName: v.bankName,
+    branch: v.branch,
+    accountNumber: v.accountNumber,
+    accountDigit: v.accountDigit,
+    accountType: v.accountType,
+    currency: v.currency,
+    identifier: v.identifier,
+    primary: v.primary,
+    notes: v.notes,
+    validFrom: v.validFrom,
+  }));
+}
+
 export const fundReadRepository = {
+  accounts,
   listAsOf: (asOf: AsOf): Promise<FundSnapshot[]> => snapshots(asOf),
   findAsOf: async (id: string, asOf: AsOf): Promise<FundSnapshot | null> =>
     (await snapshots(asOf, [id]))[0] ?? null,

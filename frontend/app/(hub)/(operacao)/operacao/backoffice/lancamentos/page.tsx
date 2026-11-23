@@ -1,4 +1,3 @@
-import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
 import { getHubContext } from '@/app/(hub)/_lib/hubContext';
@@ -6,15 +5,9 @@ import { LedgerWorkspace, PostBoletaButton } from '@/modules/investment/ledger';
 import { canDo } from '@/modules/management/auth';
 import { PageHeader } from '@/shared/components/ui/PageHeader';
 import { LoadingSkeleton } from '@/shared/components/ui/States';
-import { findPageByPath } from '@/shared/config/navigation';
-
-const ROUTE = '/operacao/backoffice/lancamentos';
 
 /** Operação › Backoffice › Livro de transações (ADR 0003; pacote livro-e-cota-gerencial). */
 export default async function Page() {
-  const located = findPageByPath(ROUTE);
-  if (!located) notFound();
-  const { page } = located;
   const { role } = await getHubContext();
   const permissions = {
     canPost: canDo(role, 'lancar_boleta'),
@@ -24,8 +17,8 @@ export default async function Page() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title={page.label}
-        question={page.question}
+        title="Livro de Transações"
+        question="Consulte os lançamentos por fundo e data."
         actions={
           permissions.canPost ? (
             <Suspense fallback={null}>

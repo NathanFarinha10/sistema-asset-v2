@@ -3,14 +3,18 @@ import { apiFetch } from '@/shared/lib/api';
 import { houseResponseSchema, type HouseOverview } from '../schemas/house.schemas';
 
 import {
+  analysisResponseSchema,
+  dayPortfolioResponseSchema,
+  evolutionResponseSchema,
   fundDetailResponseSchema,
   fundListResponseSchema,
-  positionResponseSchema,
   registryResponseSchema,
+  type DayPortfolio,
+  type FundAnalysis,
   type FundDetail,
+  type FundEvolution,
   type FundOverview,
   type FundRegistry,
-  type PositionLines,
 } from '../schemas/funds.schemas';
 
 const suffix = (query: URLSearchParams) => (query.toString() ? `?${query.toString()}` : '');
@@ -29,11 +33,33 @@ export async function getFund(id: string, query: URLSearchParams): Promise<FundD
   return fundDetailResponseSchema.parse(body).fundo;
 }
 
-export async function getPositionLines(positionId: string): Promise<PositionLines> {
-  const body = await apiFetch<unknown>(`/investment/ingestion/positions/${positionId}`, {
-    fallbackError: 'Não foi possível carregar a carteira.',
+/** A evolução do PL e da cota patrimonial de cada classe até a data (Panorama do fundo). */
+export async function getFundEvolution(id: string, query: URLSearchParams): Promise<FundEvolution> {
+  const body = await apiFetch<unknown>(`/investment/funds/${id}/evolution${suffix(query)}`, {
+    fallbackError: 'Não foi possível carregar a evolução do fundo.',
   });
-  return positionResponseSchema.parse(body).carteira;
+  return evolutionResponseSchema.parse(body);
+}
+
+/** Análise da classe: Composição e Vencimentos da última carteira até a data. */
+export async function getFundAnalysis(id: string, query: URLSearchParams): Promise<FundAnalysis> {
+  const body = await apiFetch<unknown>(`/investment/funds/${id}/analysis${suffix(query)}`, {
+    fallbackError: 'Não foi possível carregar a análise da classe.',
+  });
+  return analysisResponseSchema.parse(body);
+}
+
+/** A carteira do dia: totais, identidade do PL, linhas e provisões (com as novas). */
+export async function getDayPortfolio(
+  fundId: string,
+  positionId: string,
+  query: URLSearchParams
+): Promise<DayPortfolio> {
+  const body = await apiFetch<unknown>(
+    `/investment/funds/${fundId}/positions/${positionId}${suffix(query)}`,
+    { fallbackError: 'Não foi possível carregar a carteira do dia.' }
+  );
+  return dayPortfolioResponseSchema.parse(body);
 }
 
 export async function getFundRegistry(id: string, query: URLSearchParams): Promise<FundRegistry> {

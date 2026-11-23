@@ -10,19 +10,14 @@ import { formatCnpj, formatCurrency, formatDate, formatNumber } from '@/shared/u
 
 import type { PositionDetail } from '../schemas/ingestion.schemas';
 import { getPosition } from '../services/ingestion.service';
-import { BLOCK_LABELS, label, OPERATION_LABELS } from '../types/ingestion.types';
+import { BLOCK_LABELS, label } from '../types/ingestion.types';
 
 const loadPosition = (id: string) => getPosition(id);
 
 function Lines({ position }: { position: PositionDetail }) {
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-body-md text-ink-secondary">
-        As linhas na ordem do arquivo, como vieram: nada foi somado nem descartado. O valor já tem o
-        sinal da operação (vendida negativa, aluguel fora dos ativos). Esta é a carteira do
-        administrador, para conferência; a posição oficial vem do livro da gestora.
-      </p>
-      <PanelSection title={`Linhas (${position.linhas.length})`}>
+      <PanelSection title={`Posições (${formatNumber(position.linhas.length)})`}>
         <DataTable
           caption="Linhas da carteira do administrador"
           rows={position.linhas}
@@ -31,10 +26,10 @@ function Lines({ position }: { position: PositionDetail }) {
           maxHeight={420}
           columns={[
             { key: 'ordem', header: '#', numeric: true, render: (row) => row.ordem },
-            { key: 'bloco', header: 'Bloco', render: (row) => label(BLOCK_LABELS, row.bloco) },
+            { key: 'bloco', header: 'Tipo', render: (row) => label(BLOCK_LABELS, row.bloco) },
             {
               key: 'papel',
-              header: 'Papel',
+              header: 'Ativo',
               render: (row) => (
                 <span className="flex flex-col">
                   <span>{row.descricao}</span>
@@ -43,11 +38,6 @@ function Lines({ position }: { position: PositionDetail }) {
                   ) : null}
                 </span>
               ),
-            },
-            {
-              key: 'operacao',
-              header: 'Operação',
-              render: (row) => label(OPERATION_LABELS, row.operacao),
             },
             {
               key: 'quantidade',
@@ -63,7 +53,7 @@ function Lines({ position }: { position: PositionDetail }) {
             },
             {
               key: 'face',
-              header: 'Face',
+              header: 'Valor de face',
               numeric: true,
               render: (row) => (row.face === row.valor ? null : formatCurrency(row.face)),
             },
@@ -72,7 +62,7 @@ function Lines({ position }: { position: PositionDetail }) {
               header: 'Cadastro',
               render: (row) =>
                 row.bloco === 'caixa' ? null : row.instrumento_id ? (
-                  <span className="text-success">Casado</span>
+                  <span className="text-success">Identificado</span>
                 ) : (
                   <span className="text-overdue">Sem cadastro</span>
                 ),

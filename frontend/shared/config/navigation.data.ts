@@ -3,7 +3,7 @@
 import type { NavigationData } from './navigation.types';
 
 export const NAVIGATION_DATA: NavigationData = {
-  version: '2026-11-17',
+  version: '2026-11-19',
   tabs: [
     {
       id: 'panorama',
@@ -66,7 +66,7 @@ export const NAVIGATION_DATA: NavigationData = {
   sections: [
     {
       id: 'dashboard',
-      label: 'Dashboard Geral',
+      label: 'Dashboard',
       icon: 'LayoutDashboard',
       description: 'Os números da gestora, o mercado e as operações do dia.',
       domain: null,
@@ -286,12 +286,25 @@ export const NAVIGATION_DATA: NavigationData = {
       icon: 'Cog',
       description: 'Fundos, ativos e o trabalho das mesas.',
       domain: 'investment',
-      entryRoute: '/operacao/fundos',
+      entryRoute: '/operacao/gestoras',
       hasDeskSelector: true,
       hasReferenceDate: true,
       groups: [
         {
-          label: 'Carteiras',
+          label: 'Gestoras',
+          pages: [
+            {
+              id: 'gestoras',
+              label: 'Gestoras',
+              route: '/operacao/gestoras',
+              question: 'Quanto cada gestora da casa administra?',
+              actions: [],
+              entity: 'gestora',
+            },
+          ],
+        },
+        {
+          label: 'Fundos',
           pages: [
             {
               id: 'fundos',
@@ -302,14 +315,145 @@ export const NAVIGATION_DATA: NavigationData = {
               entity: 'fundo',
             },
             {
-              id: 'gestoras',
-              label: 'Gestoras',
-              route: '/operacao/gestoras',
-              question: 'Quanto cada gestora da casa administra?',
+              id: 'risco',
+              label: 'Risco',
+              route: '/operacao/controle/risco',
+              question: 'Quanto podemos perder, e onde?',
+              content: 'VaR e stress por fundo e mesa; maiores contribuições; cenários',
               actions: [],
-              entity: 'gestora',
-              parent: 'fundos',
             },
+            {
+              id: 'enquadramento',
+              label: 'Enquadramento',
+              route: '/operacao/controle/enquadramento',
+              question: 'Alguém está fora das regras?',
+              content:
+                'Violações ativas e alertas por fundo, regra e severidade; regras CVM, ANBIMA, regulamento e internas',
+              actions: [],
+              parent: 'risco',
+            },
+            {
+              id: 'liquidez',
+              label: 'Liquidez',
+              route: '/operacao/controle/liquidez',
+              question: 'Pagamos os resgates?',
+              content: 'Escada de liquidez contra passivo programado por fundo; fundos sob pressão',
+              actions: [],
+              parent: 'risco',
+            },
+            {
+              id: 'performance',
+              label: 'Performance',
+              route: '/operacao/controle/performance',
+              question: 'Quem rendeu quanto contra o benchmark?',
+              content: 'Ranking de fundos por janela; atribuição por mesa e por classe de ativo',
+              actions: [],
+              parent: 'risco',
+            },
+          ],
+        },
+        {
+          label: 'Backoffice',
+          pages: [
+            {
+              id: 'gestao-diaria',
+              label: 'Gestão Diária',
+              route: '/operacao/carteiras/gestao-diaria',
+              question: 'Escolha o fundo e a data para conferir e publicar a carteira.',
+              content:
+                'Dias pendentes, XML, carteira paralela, ajustes do consolidado, validação e aprovação',
+              actions: ['Ler XML', 'Validar carteira', 'Enviar para aprovação'],
+            },
+            {
+              id: 'fechamento',
+              label: 'Fechamento do Dia',
+              route: '/operacao/backoffice/fechamento',
+              question: 'O dia de cada fundo fechou?',
+              content:
+                'Checklist por fundo: arquivos, preços, eventos, reconciliação, cota; quem fechou e quando',
+              actions: ['Fechar o dia', 'Reabrir com motivo'],
+            },
+            {
+              id: 'eventos',
+              label: 'Eventos',
+              route: '/operacao/backoffice/eventos',
+              question: 'Que eventos vêm aí, e quais faltam confirmar?',
+              content:
+                'Calendário de juros, amortizações, proventos, grupamentos e chamadas de capital, por fonte e estado',
+              actions: ['Lançar evento', 'Aprovar'],
+              bandLabel: 'Eventos e Preços',
+            },
+            {
+              id: 'precos',
+              label: 'Preços',
+              route: '/operacao/backoffice/precos',
+              question: 'Todo ativo tem preço hoje, e de qual fonte?',
+              content: 'Preços por hierarquia, faltantes, variações fora do padrão, preço manual',
+              actions: ['Informar preço', 'Trocar fonte'],
+              parent: 'eventos',
+            },
+            {
+              id: 'passivo',
+              label: 'Passivo',
+              route: '/operacao/backoffice/passivo',
+              question: 'Quem aplicou e resgatou, e o que está para sair?',
+              content:
+                'Aplicações, resgates, cotização e liquidação por fundo; fila de resgates programados',
+              actions: ['Lançar movimentação', 'Importar do escriturador'],
+            },
+            {
+              id: 'esteira',
+              label: 'Esteira',
+              route: '/operacao/trading/esteira',
+              question: 'Onde está cada operação?',
+              content:
+                'Operações por etapa (análise, pré-operação, aprovação, ordem, execução, liquidação, reconciliação), com quem está e há quanto tempo',
+              actions: ['Nova operação', 'Registrar etapa'],
+              bandLabel: 'Trading',
+              detailRoute: '/operacao/trading/operacoes/:id',
+            },
+            {
+              id: 'ideias',
+              label: 'Ideias',
+              route: '/operacao/trading/ideias',
+              question: 'O que a mesa quer fazer?',
+              content: 'Teses ainda sem operação, com instrumento, fundo-alvo e dono',
+              actions: ['Nova ideia', 'Abrir operação'],
+              parent: 'esteira',
+            },
+            {
+              id: 'simulador',
+              label: 'Simulador',
+              route: '/operacao/trading/simulador',
+              question: 'Se eu fizer isto, o fundo continua dentro das regras?',
+              content: 'Carteira projetada; enquadramento, risco e liquidez antes e depois',
+              actions: ['Simular', 'Salvar cenário', 'Levar à esteira'],
+              parent: 'esteira',
+            },
+            {
+              id: 'boletas',
+              label: 'Boletas e Rateio',
+              route: '/operacao/trading/boletas',
+              question: 'O que foi executado hoje, e para qual fundo?',
+              content: 'Ordens-mãe, execuções, rateio entre fundos, confirmação de liquidação',
+              actions: ['Nova boleta', 'Ratear', 'Importar nota de corretagem'],
+              parent: 'esteira',
+            },
+            {
+              id: 'comite',
+              label: 'Comitê',
+              route: '/operacao/trading/comite',
+              question: 'O que o comitê decidiu?',
+              content: 'Reuniões, pautas e atas com o impacto congelado',
+              actions: ['Nova reunião', 'Registrar decisão', 'Gerar PDF'],
+              parent: 'esteira',
+              detailRoute: '/operacao/trading/comite/:id',
+            },
+          ],
+        },
+        {
+          label: 'Ativos',
+          pages: [
             {
               id: 'ativos',
               label: 'Ativos',
@@ -336,26 +480,10 @@ export const NAVIGATION_DATA: NavigationData = {
               entity: 'lastro',
               parent: 'ativos',
             },
-            {
-              id: 'portfolios',
-              label: 'Portfólios',
-              route: '/operacao/portfolios',
-              question: 'Como vão as teses e os books?',
-              actions: [],
-              entity: 'portfolio',
-            },
-            {
-              id: 'cotistas',
-              label: 'Cotistas',
-              route: '/operacao/cotistas',
-              question: 'Quem investe em quê, e quanto?',
-              actions: [],
-              entity: 'cotista',
-            },
           ],
         },
         {
-          label: 'Mesas',
+          label: 'Monitoramento',
           pages: [
             {
               id: 'mesas',
@@ -491,164 +619,6 @@ export const NAVIGATION_DATA: NavigationData = {
             },
           ],
         },
-        {
-          label: 'Trading',
-          pages: [
-            {
-              id: 'esteira',
-              label: 'Esteira',
-              route: '/operacao/trading/esteira',
-              question: 'Onde está cada operação?',
-              content:
-                'Operações por etapa (análise, pré-operação, aprovação, ordem, execução, liquidação, reconciliação), com quem está e há quanto tempo',
-              actions: ['Nova operação', 'Registrar etapa'],
-              detailRoute: '/operacao/trading/operacoes/:id',
-            },
-            {
-              id: 'ideias',
-              label: 'Ideias',
-              route: '/operacao/trading/ideias',
-              question: 'O que a mesa quer fazer?',
-              content: 'Teses ainda sem operação, com instrumento, fundo-alvo e dono',
-              actions: ['Nova ideia', 'Abrir operação'],
-              parent: 'esteira',
-            },
-            {
-              id: 'simulador',
-              label: 'Simulador',
-              route: '/operacao/trading/simulador',
-              question: 'Se eu fizer isto, o fundo continua dentro das regras?',
-              content: 'Carteira projetada; enquadramento, risco e liquidez antes e depois',
-              actions: ['Simular', 'Salvar cenário', 'Levar à esteira'],
-              parent: 'esteira',
-            },
-            {
-              id: 'boletas',
-              label: 'Boletas e Rateio',
-              route: '/operacao/trading/boletas',
-              question: 'O que foi executado hoje, e para qual fundo?',
-              content: 'Ordens-mãe, execuções, rateio entre fundos, confirmação de liquidação',
-              actions: ['Nova boleta', 'Ratear', 'Importar nota de corretagem'],
-            },
-            {
-              id: 'comite',
-              label: 'Comitê',
-              route: '/operacao/trading/comite',
-              question: 'O que o comitê decidiu?',
-              content: 'Reuniões, pautas e atas com o impacto congelado',
-              actions: ['Nova reunião', 'Registrar decisão', 'Gerar PDF'],
-              detailRoute: '/operacao/trading/comite/:id',
-            },
-          ],
-        },
-        {
-          label: 'Controle',
-          pages: [
-            {
-              id: 'risco',
-              label: 'Risco',
-              route: '/operacao/controle/risco',
-              question: 'Quanto podemos perder, e onde?',
-              content: 'VaR e stress por fundo e mesa; maiores contribuições; cenários',
-              actions: [],
-            },
-            {
-              id: 'enquadramento',
-              label: 'Enquadramento',
-              route: '/operacao/controle/enquadramento',
-              question: 'Alguém está fora das regras?',
-              content:
-                'Violações ativas e alertas por fundo, regra e severidade; regras CVM, ANBIMA, regulamento e internas',
-              actions: [],
-            },
-            {
-              id: 'liquidez',
-              label: 'Liquidez',
-              route: '/operacao/controle/liquidez',
-              question: 'Pagamos os resgates?',
-              content: 'Escada de liquidez contra passivo programado por fundo; fundos sob pressão',
-              actions: [],
-            },
-            {
-              id: 'performance',
-              label: 'Performance',
-              route: '/operacao/controle/performance',
-              question: 'Quem rendeu quanto contra o benchmark?',
-              content: 'Ranking de fundos por janela; atribuição por mesa e por classe de ativo',
-              actions: [],
-            },
-          ],
-        },
-        {
-          label: 'Backoffice',
-          pages: [
-            {
-              id: 'fechamento',
-              label: 'Fechamento do Dia',
-              route: '/operacao/backoffice/fechamento',
-              question: 'O dia de cada fundo fechou?',
-              content:
-                'Checklist por fundo: arquivos, preços, eventos, reconciliação, cota; quem fechou e quando',
-              actions: ['Fechar o dia', 'Reabrir com motivo'],
-            },
-            {
-              id: 'ingestao',
-              label: 'Ingestão',
-              route: '/operacao/backoffice/ingestao',
-              question: 'O que entrou, e o que falhou?',
-              content:
-                'Arquivos recebidos por fonte, execuções do parser, linhas aceitas e rejeitadas',
-              actions: ['Enviar arquivo', 'Reprocessar'],
-              bandLabel: 'Ingestão e Reconciliação',
-            },
-            {
-              id: 'reconciliacao',
-              label: 'Reconciliação',
-              route: '/operacao/backoffice/reconciliacao',
-              question: 'O nosso livro bate com o do administrador?',
-              content: 'Quebras IBOR × ABOR por fundo, linha e valor; idade da quebra; causa',
-              actions: ['Resolver', 'Justificar', 'Abrir chamado'],
-              parent: 'ingestao',
-            },
-            {
-              id: 'lancamentos',
-              label: 'Livro de Transações',
-              route: '/operacao/backoffice/lancamentos',
-              question: 'O que movimentou cada fundo?',
-              content:
-                'Lançamentos de todos os fundos com filtro por tipo, fundo, ativo e data; estornos ligados ao original',
-              actions: ['Lançar', 'Estornar'],
-            },
-            {
-              id: 'eventos',
-              label: 'Eventos',
-              route: '/operacao/backoffice/eventos',
-              question: 'Que eventos vêm aí, e quais faltam confirmar?',
-              content:
-                'Calendário de juros, amortizações, proventos, grupamentos e chamadas de capital, por fonte e estado',
-              actions: ['Lançar evento', 'Aprovar'],
-              bandLabel: 'Eventos e Preços',
-            },
-            {
-              id: 'precos',
-              label: 'Preços',
-              route: '/operacao/backoffice/precos',
-              question: 'Todo ativo tem preço hoje, e de qual fonte?',
-              content: 'Preços por hierarquia, faltantes, variações fora do padrão, preço manual',
-              actions: ['Informar preço', 'Trocar fonte'],
-              parent: 'eventos',
-            },
-            {
-              id: 'passivo',
-              label: 'Passivo',
-              route: '/operacao/backoffice/passivo',
-              question: 'Quem aplicou e resgatou, e o que está para sair?',
-              content:
-                'Aplicações, resgates, cotização e liquidação por fundo; fila de resgates programados',
-              actions: ['Lançar movimentação', 'Importar do escriturador'],
-            },
-          ],
-        },
       ],
     },
     {
@@ -744,8 +714,7 @@ export const NAVIGATION_DATA: NavigationData = {
       shortRoute: '/f/:id',
       tabs: ['panorama', 'carteira', 'analise', 'resultados', 'risco', 'governanca', 'cadastro'],
       subTabs: {
-        carteira: ['Posição do dia', 'Extrato', 'Passivo'],
-        analise: ['Composição', 'Look-through'],
+        analise: ['Composição', 'Vencimentos', 'Look-through'],
         resultados: ['Performance', 'Contábil', 'Gerencial'],
         risco: ['Indicadores', 'Liquidez', 'Enquadramento', 'Subordinação e covenants (FIDC)'],
       },

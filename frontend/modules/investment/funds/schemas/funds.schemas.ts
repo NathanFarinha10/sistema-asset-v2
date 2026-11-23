@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { accountSchema, effectiveSheetSchema, fundSheetSchema } from '@/shared/config/fundSheet';
+
 /** Respostas de `/investment/fund-overview`, `/investment/ingestion/positions/:id` e do cadastro. */
 
 const positionSchema = z.object({
@@ -53,43 +55,41 @@ export type FundClassOverview = FundOverview['classes'][number];
 
 export const fundListResponseSchema = z.object({ data: z.string(), fundos: z.array(fundSchema) });
 
+/** A estrutura do fundo com mais de uma classe viva (subordinação e índices, do backend). */
+const structureSchema = z.object({
+  classes: z.array(
+    z.object({
+      id: z.string(),
+      nome: z.string(),
+      tipo: z.string(),
+      senioridade: z.number(),
+      pl: z.number(),
+      participacao: z.number(),
+      cota: z.number(),
+      data: z.string(),
+    })
+  ),
+  pl_total: z.number(),
+  subordinacao: z.number(),
+  razao_senior: z.number(),
+  sobrecolateralizacao: z.number().nullable(),
+  colchao: z.number(),
+  mesma_data: z.boolean(),
+});
+export type FundStructure = z.infer<typeof structureSchema>;
+
 export const fundDetailResponseSchema = z.object({
   data: z.string(),
   fundo: fundSchema.extend({
-    classes: z.array(classSchema.extend({ historico: z.array(positionSchema) })),
+    /** A classe que a página abre: a que carrega a carteira. */
+    classe_da_carteira: z.string().nullable(),
+    classes: z.array(
+      classSchema.extend({ linhas_da_ultima: z.number(), historico: z.array(positionSchema) })
+    ),
+    estrutura: structureSchema.nullable(),
   }),
 });
 export type FundDetail = z.infer<typeof fundDetailResponseSchema>['fundo'];
-
-/** A carteira do administrador (ou da reconstrução) com as linhas, como a ingestão a guarda. */
-export const positionResponseSchema = z.object({
-  carteira: z.object({
-    id: z.string(),
-    linhas: z.array(
-      z.object({
-        ordem: z.number(),
-        bloco: z.string(),
-        codigo: z.string().nullable(),
-        isin: z.string().nullable(),
-        descricao: z.string(),
-        quantidade: z.number().nullable(),
-        pu: z.number().nullable(),
-        valor: z.number(),
-        exposicao: z.string(),
-        instrumento_id: z.string().nullable(),
-      })
-    ),
-    provisoes: z.array(
-      z.object({
-        codigo: z.string().nullable(),
-        sentido: z.string().nullable(),
-        data: z.string().nullable(),
-        valor: z.number().nullable(),
-      })
-    ),
-  }),
-});
-export type PositionLines = z.infer<typeof positionResponseSchema>['carteira'];
 
 /** O mínimo do cadastro que a aba Cadastro mostra (a edição fica em Cadastro › Fundos). */
 export const registryResponseSchema = z.object({
@@ -103,6 +103,16 @@ export const registryResponseSchema = z.object({
       .object({ cnpj: z.string().nullable(), nome: z.string().nullable() })
       .nullable(),
     custodiante: z.object({ cnpj: z.string().nullable(), nome: z.string().nullable() }).nullable(),
+    auditor: z.object({ cnpj: z.string().nullable(), nome: z.string().nullable() }).nullable(),
+    escriturador: z.object({ cnpj: z.string().nullable(), nome: z.string().nullable() }).nullable(),
+    distribuidor: z.object({ cnpj: z.string().nullable(), nome: z.string().nullable() }).nullable(),
+    prazos: z.object({
+      aplicacao_cotizacao: z.number().nullable(),
+      aplicacao_liquidacao: z.number().nullable(),
+      resgate_cotizacao: z.number().nullable(),
+      resgate_liquidacao: z.number().nullable(),
+      contagem: z.string().nullable(),
+    }),
     listado: z.boolean().nullable(),
     ticker: z.string().nullable(),
     condominio: z.string().nullable(),
@@ -111,6 +121,8 @@ export const registryResponseSchema = z.object({
       administracao: z.number().nullable(),
       custodia: z.number().nullable(),
     }),
+    ficha: fundSheetSchema,
+    contas: z.array(accountSchema),
     classes: z.array(
       z.object({
         id: z.string(),
@@ -119,9 +131,231 @@ export const registryResponseSchema = z.object({
         encerrada: z.boolean(),
         vigente_desde: z.string().nullable(),
         vigente_ate: z.string().nullable(),
+        ficha_efetiva: effectiveSheetSchema,
         identificadores: z.array(z.object({ tipo: z.string(), valor: z.string() })),
       })
     ),
   }),
 });
 export type FundRegistry = z.infer<typeof registryResponseSchema>['fundo'];
+
+/** `/investment/funds/:id/evolution`: a série de PL e cota patrimonial de cada classe. */
+export const evolutionResponseSchema = z.object({
+  data: z.string(),
+  fundo_id: z.string(),
+  classes: z.array(
+    z.object({
+      id: z.string(),
+      nome: z.string(),
+      encerrada: z.boolean(),
+      retorno_acumulado: z.number().nullable(),
+      pontos: z.array(
+        z.object({ data: z.string(), pl: z.number(), cota: z.number(), fonte: z.string() })
+      ),
+      pagamentos: z.object({
+        quantidade: z.number(),
+        total: z.number(),
+        sem_valor: z.number(),
+      }),
+    })
+  ),
+});
+export type FundEvolution = z.infer<typeof evolutionResponseSchema>;
+export type ClassEvolution = FundEvolution['classes'][number];
+
+const bucketSchema = z.object({
+  chave: z.string(),
+  rotulo: z.string(),
+  valor: z.number(),
+  pct_pl: z.number(),
+  quantidade: z.number(),
+});
+
+/** `/investment/funds/:id/analysis`: Composição e Vencimentos da classe (números prontos). */
+export const analysisResponseSchema = z.object({
+  data: z.string(),
+  classe: z.object({ id: z.string(), nome: z.string() }),
+  carteira: positionSchema.nullable(),
+  analise: z
+    .object({
+      versao: z.string(),
+      linhas: z.number(),
+      composicao: z.object({
+        perfil: z.string(),
+        credito: z.object({
+          exposicao: z.number(),
+          pct_pl: z.number(),
+          pdd_estimada: z.number(),
+          pdd_pct_credito: z.number(),
+          provisionado: z.number(),
+          provisionado_pct_credito: z.number(),
+          maiores_pdd: z.array(
+            z.object({
+              descricao: z.string(),
+              emissor: z.string().nullable(),
+              valor: z.number(),
+              pct_provisao: z.number(),
+              provisao: z.number(),
+              indexador: z.string().nullable(),
+              vencimento: z.string().nullable(),
+            })
+          ),
+        }),
+        emissores: z.object({
+          quantidade: z.number(),
+          maior_pct_pl: z.number(),
+          cinco_maiores_pct_pl: z.number(),
+          maiores: z.array(
+            z.object({ cnpj: z.string(), nome: z.string(), valor: z.number(), pct_pl: z.number() })
+          ),
+        }),
+        por_segmento: z.array(bucketSchema),
+        por_indexador: z.array(bucketSchema),
+        derivativos: z.object({
+          tem: z.boolean(),
+          exposicao_bruta: z.number(),
+          exposicao_bruta_pct_pl: z.number(),
+          exposicao_liquida: z.number(),
+          vendido: z.number(),
+          vendido_pct_pl: z.number(),
+          vendidas: z.number(),
+          opcoes: z.array(
+            z.object({
+              descricao: z.string(),
+              codigo: z.string().nullable(),
+              ativo_base: z.string().nullable(),
+              operacao: z.string().nullable(),
+              strike: z.number().nullable(),
+              vencimento: z.string().nullable(),
+              valor: z.number(),
+              hedge: z.boolean(),
+            })
+          ),
+          aluguel: z.array(
+            z.object({
+              descricao: z.string(),
+              codigo: z.string().nullable(),
+              nocional: z.number(),
+              taxa: z.number().nullable(),
+              vencimento: z.string().nullable(),
+            })
+          ),
+          aluguel_total: z.number(),
+          aluguel_pct_pl: z.number(),
+        }),
+        lacunas: z.object({
+          credito_sem_pdd_no_arquivo: z.boolean(),
+          credito_sem_emissor: z.number(),
+        }),
+      }),
+      vencimentos: z.object({
+        faixas: z.array(
+          z.object({
+            chave: z.string(),
+            rotulo: z.string(),
+            valor: z.number(),
+            quantidade: z.number(),
+            pct: z.number(),
+          })
+        ),
+        sem_vencimento: z.number(),
+        vencido: z.number(),
+        prazo_medio_dias: z.number().nullable(),
+        taxas: z.object({
+          manchete: z.string().nullable(),
+          base: z.number(),
+          familias: z.array(
+            z.object({
+              familia: z.string(),
+              rotulo: z.string(),
+              taxa_media: z.number(),
+              valor: z.number(),
+              pct: z.number(),
+              quantidade: z.number(),
+            })
+          ),
+          fora_da_media: z.array(
+            z.object({ descricao: z.string(), taxa: z.number(), valor: z.number() })
+          ),
+        }),
+        proximos: z.array(
+          z.object({
+            descricao: z.string(),
+            emissor: z.string().nullable(),
+            vencimento: z.string(),
+            valor: z.number(),
+            indexador: z.string().nullable(),
+            dias: z.number(),
+            risco: z.string().nullable(),
+          })
+        ),
+        fluxo: z.array(
+          z.object({
+            data: z.string(),
+            sentido: z.string().nullable(),
+            codigo: z.string().nullable(),
+            valor: z.number(),
+          })
+        ),
+        a_receber: z.number(),
+        a_pagar: z.number(),
+      }),
+    })
+    .nullable(),
+});
+export type FundAnalysis = z.infer<typeof analysisResponseSchema>;
+
+/** `/investment/funds/:id/positions/:carteiraId`: a carteira do dia (aba Carteira). */
+export const dayPortfolioResponseSchema = z.object({
+  carteira: z.object({
+    id: z.string(),
+    data: z.string(),
+    fonte: z.string(),
+    pl: z.number(),
+    cota: z.number(),
+    cotas: z.number(),
+    total_ativos: z.number(),
+    a_receber: z.number().nullable(),
+    a_pagar: z.number().nullable(),
+    concilia: z.boolean(),
+  }),
+  identidade: z.object({
+    ativos: z.number(),
+    a_receber: z.number(),
+    a_pagar: z.number(),
+    pl: z.number(),
+    diferenca: z.number(),
+    fecha: z.boolean(),
+  }),
+  anterior: z.object({ id: z.string(), data: z.string() }).nullable(),
+  linhas: z.array(
+    z.object({
+      ordem: z.number(),
+      bloco: z.string(),
+      descricao: z.string(),
+      codigo: z.string().nullable(),
+      isin: z.string().nullable(),
+      emissor_cnpj: z.string().nullable(),
+      indexador: z.string().nullable(),
+      taxa: z.number().nullable(),
+      vencimento: z.string().nullable(),
+      quantidade: z.number().nullable(),
+      pu: z.number().nullable(),
+      valor: z.number(),
+      pct_pl: z.number().nullable(),
+      pdd_pct: z.number().nullable(),
+      operacao: z.string().nullable(),
+      instrumento_id: z.string().nullable(),
+    })
+  ),
+  provisoes: z.array(
+    z.object({
+      codigo: z.string().nullable(),
+      sentido: z.string().nullable(),
+      data: z.string().nullable(),
+      valor: z.number(),
+      nova: z.boolean(),
+    })
+  ),
+});
+export type DayPortfolio = z.infer<typeof dayPortfolioResponseSchema>;

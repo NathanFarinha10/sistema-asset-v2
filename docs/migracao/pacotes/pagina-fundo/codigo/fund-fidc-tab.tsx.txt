@@ -1,0 +1,262 @@
+"use client";
+
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ResponsiveContainer, BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, Cell } from "recharts";
+import { Plus, Trash2, CheckCircle2, XCircle, AlertTriangle, ShieldAlert } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { toast } from "sonner";
+import { formatBRL } from "@/lib/currency";
+import {
+  fetchFidcOverview, deleteFidcReport, addFidcWatch, setFidcWatchStatus, deleteFidcWatch,
+  addFidcCovenant, deleteFidcCovenant,
+  COVENANT_METRIC_LABELS, WATCH_KIND_LABELS,
+  type CovenantMetric, type WatchKind, type WatchSeverity,
+} from "@/lib/fidc";
+import { FidcReportDialog } from "./fidc-report-dialog";
+
+const pct1 = (v: number | null) => (v == null ? "—" : `${v.toFixed(1)}%`);
+const shortDate = (s: string) => new Date(`${s}T00:00:00`).toLocaleDateString("pt-BR", { month: "2-digit", year: "2-digit" });
+const fullDate = (s: string) => new Date(`${s}T00:00:00`).toLocaleDateString("pt-BR");
+const compact = (v: number) => new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 }).format(v);
+
+const SEV_VARIANT: Record<WatchSeverity, "secondary" | "accent" | "destructive"> = { baixa: "secondary", media: "accent", alta: "destructive" };
+
+export function FundFidcTab({ cnpj, fundName }: { cnpj: string; fundName: string }) {
+  const qc = useQueryClient();
+  const [reportOpen, setReportOpen] = useState(false);
+  const { data } = useQuery({ queryKey: ["fidc", cnpj], queryFn: () => fetchFidcOverview(cnpj) });
+  const invalidate = () => qc.invalidateQueries({ queryKey: ["fidc", cnpj] });
+
+  const delReport = useMutation({ mutationFn: (id: string) => deleteFidcReport(id), onSuccess: () => { toast.success("Removido."); invalidate(); } });
+
+  if (!data) return <div className="p-10 text-center text-sm text-muted-foreground">Carregando FIDC…</div>;
+  const { latest, series, reports, covenants, watch } = data;
+  const m = latest?.metrics;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-semibold text-primary">Monitoria do FIDC</h3>
+        <Button size="sm" onClick={() => setReportOpen(true)}><Plus className="size-3.5" /> Nova estratificação</Button>
+      </div>
+
+      {!latest ? (
+        <div className="bg-surface border border-dashed border-border rounded-xl p-10 text-center text-sm text-muted-foreground">
+          Nenhuma estratificação cadastrada. Clique em <strong>Nova estratificação</strong> para inserir subordinação, aging e PDD.
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+            <Stat label="Subordinação" value={pct1(m!.subordination_ratio)} />
+            <Stat label="Inadimplência" value={pct1(m!.inadimplencia)} tone={m!.inadimplencia > 5 ? "warn" : undefined} />
+            <Stat label="PDD / carteira" value={pct1(m!.pdd_ratio)} />
+            <Stat label="PL" value={formatBRL(latest.pl)} />
+            <Stat label="Carteira DC" value={formatBRL(latest.carteira_total)} />
+            <Stat label="Vencidos" value={formatBRL(m!.overdue_total)} tone={m!.overdue_total > 0 ? "warn" : undefined} />
+          </div>
+
+          {covenants.length > 0 && (
+            <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5">
+              <div className="mono-label mb-3">Covenants</div>
+              <div className="space-y-1.5">
+                {covenants.map((c) => (
+                  <div key={c.id} className="flex items-center justify-between text-sm">
+                    <div className="flex items-center gap-2">
+                      {c.ok ? <CheckCircle2 className="size-4 text-success" /> : <XCircle className="size-4 text-destructive" />}
+                      <span className="text-foreground">{c.name}</span>
+                      <span className="text-xs text-muted-foreground">({COVENANT_METRIC_LABELS[c.metric]})</span>
+                    </div>
+                    <span className={`font-mono text-xs ${c.ok ? "text-muted-foreground" : "text-destructive"}`}>
+                      {pct1(c.actual)} {c.direction === "min" ? "≥" : "≤"} {c.limit_pct.toFixed(1)}%
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <ChartCard title="Aging da carteira">
+              <ResponsiveContainer width="100%" height={220}>
+                <BarChart data={m!.aging} margin={{ top: 4, right: 8, left: 8, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E3E4E7" vertical={false} />
+                  <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+                  <YAxis tickFormatter={compact} tick={{ fontSize: 10 }} width={48} />
+                  <Tooltip formatter={(v: number) => [formatBRL(v), "Valor"]} />
+                  <Bar dataKey="value" radius={[4, 4, 0, 0]}>
+                    {m!.aging.map((a, i) => <Cell key={i} fill={a.bucket === "a_vencer" ? "#1B365D" : a.bucket === "vencido_180_mais" ? "#B43A2F" : "#CE8B42"} />)}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </ChartCard>
+
+            <ChartCard title="Evolução — subordinação e inadimplência (%)">
+              <ResponsiveContainer width="100%" height={220}>
+                <LineChart data={series} margin={{ top: 4, right: 8, left: 8, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E3E4E7" vertical={false} />
+                  <XAxis dataKey="reference_date" tickFormatter={shortDate} tick={{ fontSize: 10 }} minTickGap={20} />
+                  <YAxis tickFormatter={(v: number) => `${v.toFixed(0)}%`} tick={{ fontSize: 10 }} width={40} />
+                  <Tooltip formatter={(v: number, n: string) => [`${v.toFixed(1)}%`, n === "subordination_ratio" ? "Subordinação" : "Inadimplência"]} labelFormatter={(l) => fullDate(l as string)} />
+                  <Line type="monotone" dataKey="subordination_ratio" stroke="#2E7D5B" strokeWidth={2} dot={false} />
+                  <Line type="monotone" dataKey="inadimplencia" stroke="#B43A2F" strokeWidth={2} dot={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </ChartCard>
+          </div>
+        </>
+      )}
+
+      <CovenantsManager cnpj={cnpj} covenants={covenants} onChange={invalidate} />
+      <WatchlistManager cnpj={cnpj} watch={watch} onChange={invalidate} />
+
+      {reports.length > 0 && (
+        <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+          <div className="px-5 py-3 border-b border-border mono-label">Histórico de estratificações</div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Referência</TableHead>
+                <TableHead className="text-right">PL</TableHead>
+                <TableHead className="text-right">Carteira</TableHead>
+                <TableHead className="text-right">PDD</TableHead>
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {reports.map((r) => (
+                <TableRow key={r.id}>
+                  <TableCell className="text-sm">{fullDate(r.reference_date)}</TableCell>
+                  <TableCell className="text-right text-sm font-mono">{formatBRL(r.pl)}</TableCell>
+                  <TableCell className="text-right text-sm font-mono">{formatBRL(r.carteira_total)}</TableCell>
+                  <TableCell className="text-right text-sm font-mono">{formatBRL(r.pdd)}</TableCell>
+                  <TableCell className="text-right">
+                    <button onClick={() => window.confirm(`Remover estratificação de ${fullDate(r.reference_date)}?`) && delReport.mutate(r.id)} className="text-muted-foreground hover:text-destructive">
+                      <Trash2 className="size-4" />
+                    </button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+
+      <FidcReportDialog open={reportOpen} onOpenChange={setReportOpen} cnpj={cnpj} fundName={fundName} />
+    </div>
+  );
+}
+
+function CovenantsManager({ cnpj, covenants, onChange }: { cnpj: string; covenants: { id: string }[]; onChange: () => void }) {
+  const [name, setName] = useState("");
+  const [metric, setMetric] = useState<CovenantMetric>("subordinacao");
+  const [limit, setLimit] = useState("");
+  const add = useMutation({
+    mutationFn: () => addFidcCovenant({ fund_cnpj: cnpj, name: name || COVENANT_METRIC_LABELS[metric], metric, direction: metric === "subordinacao" ? "min" : "max", limit_pct: Number(limit) || 0 }),
+    onSuccess: () => { toast.success("Covenant adicionado."); setName(""); setLimit(""); onChange(); },
+  });
+  const del = useMutation({ mutationFn: (id: string) => deleteFidcCovenant(id), onSuccess: onChange });
+
+  return (
+    <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5">
+      <div className="flex items-center gap-2 mb-4"><ShieldAlert className="size-4 text-muted-foreground" /><h3 className="text-sm font-semibold text-primary">Covenants monitorados</h3></div>
+      <div className="grid grid-cols-[1fr_170px_110px_auto] gap-2 items-end mb-3">
+        <div><Label className="mono-label">Nome</Label><Input className="mt-1" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Subordinação mínima" /></div>
+        <div>
+          <Label className="mono-label">Métrica</Label>
+          <Select value={metric} onValueChange={(v) => setMetric(v as CovenantMetric)}>
+            <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+            <SelectContent>{(Object.keys(COVENANT_METRIC_LABELS) as CovenantMetric[]).map((k) => <SelectItem key={k} value={k}>{COVENANT_METRIC_LABELS[k]}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+        <div><Label className="mono-label">Limite %</Label><Input type="number" className="mt-1" value={limit} onChange={(e) => setLimit(e.target.value)} /></div>
+        <Button size="sm" onClick={() => add.mutate()} disabled={!limit || add.isPending}><Plus className="size-3.5" /> Add</Button>
+      </div>
+      {covenants.length === 0 && <p className="text-sm text-muted-foreground">Nenhum covenant. Ex.: subordinação ≥ 20%, inadimplência ≤ 5%.</p>}
+    </div>
+  );
+}
+
+function WatchlistManager({ cnpj, watch, onChange }: { cnpj: string; watch: import("@/lib/fidc").FidcWatchRow[]; onChange: () => void }) {
+  const [name, setName] = useState("");
+  const [kind, setKind] = useState<WatchKind>("cedente");
+  const [severity, setSeverity] = useState<WatchSeverity>("media");
+  const [reason, setReason] = useState("");
+
+  const add = useMutation({
+    mutationFn: () => addFidcWatch({ fund_cnpj: cnpj, name, kind, severity, reason: reason || null }),
+    onSuccess: () => { toast.success("Item adicionado à watchlist."); setName(""); setReason(""); onChange(); },
+  });
+  const toggle = useMutation({ mutationFn: ({ id, status }: { id: string; status: "aberto" | "resolvido" }) => setFidcWatchStatus(id, status), onSuccess: onChange });
+  const del = useMutation({ mutationFn: (id: string) => deleteFidcWatch(id), onSuccess: onChange });
+
+  return (
+    <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5">
+      <div className="flex items-center gap-2 mb-4"><AlertTriangle className="size-4 text-muted-foreground" /><h3 className="text-sm font-semibold text-primary">Watchlist</h3></div>
+      <div className="grid grid-cols-[1fr_130px_120px_1fr_auto] gap-2 items-end mb-3">
+        <div><Label className="mono-label">Nome</Label><Input className="mt-1" value={name} onChange={(e) => setName(e.target.value)} placeholder="Cedente / sacado / ativo" /></div>
+        <div>
+          <Label className="mono-label">Tipo</Label>
+          <Select value={kind} onValueChange={(v) => setKind(v as WatchKind)}>
+            <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+            <SelectContent>{(Object.keys(WATCH_KIND_LABELS) as WatchKind[]).map((k) => <SelectItem key={k} value={k}>{WATCH_KIND_LABELS[k]}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label className="mono-label">Severidade</Label>
+          <Select value={severity} onValueChange={(v) => setSeverity(v as WatchSeverity)}>
+            <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="baixa">Baixa</SelectItem>
+              <SelectItem value="media">Média</SelectItem>
+              <SelectItem value="alta">Alta</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div><Label className="mono-label">Motivo</Label><Input className="mt-1" value={reason} onChange={(e) => setReason(e.target.value)} /></div>
+        <Button size="sm" onClick={() => add.mutate()} disabled={!name || add.isPending}><Plus className="size-3.5" /> Add</Button>
+      </div>
+      {watch.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nenhum item em observação.</p>
+      ) : (
+        <div className="divide-y divide-border">
+          {watch.map((w) => (
+            <div key={w.id} className="flex items-center gap-3 py-2 text-sm">
+              <Badge variant={SEV_VARIANT[w.severity]} className="text-[10px]">{w.severity}</Badge>
+              <div className="flex-1 min-w-0">
+                <span className={w.status === "resolvido" ? "line-through text-muted-foreground" : "text-foreground font-medium"}>{w.name}</span>
+                <span className="text-xs text-muted-foreground ml-2">{WATCH_KIND_LABELS[w.kind]}{w.reason ? ` · ${w.reason}` : ""}</span>
+              </div>
+              <button onClick={() => toggle.mutate({ id: w.id, status: w.status === "resolvido" ? "aberto" : "resolvido" })} className="text-xs text-muted-foreground hover:text-primary">
+                {w.status === "resolvido" ? "Reabrir" : "Resolver"}
+              </button>
+              <button onClick={() => del.mutate(w.id)} className="text-muted-foreground hover:text-destructive"><Trash2 className="size-3.5" /></button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Stat({ label, value, tone }: { label: string; value: string; tone?: "warn" }) {
+  return (
+    <div className="rounded-lg border border-border bg-surface px-4 py-3">
+      <div className="mono-label">{label}</div>
+      <div className={`text-base font-semibold mt-1 tabular-nums ${tone === "warn" ? "text-cta" : "text-primary"}`}>{value}</div>
+    </div>
+  );
+}
+function ChartCard({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5">
+      <h3 className="text-sm font-semibold text-primary mb-4">{title}</h3>
+      {children}
+    </div>
+  );
+}

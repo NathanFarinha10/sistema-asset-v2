@@ -1,0 +1,81 @@
+/** Funções puras do módulo de Demonstrações (cálculo de subtotais/totais). */
+
+import type {
+  StatementEntryLine, ComputedLine, ComputedStatement, StatementKind,
+} from "@/lib/demonstracoes-types";
+import { STATEMENT_ORDER } from "@/lib/demonstracoes-types";
+
+/**
+ * Resolve subtotais e totais de uma apuração.
+ * - `line`: contribui com `valor × sinal` para o subtotal da sua seção.
+ * - `subtotal`: soma das linhas (`line`) da mesma seção.
+ * - `total`: soma dos subtotais da demonstração.
+ * - `header`: apenas rótulo.
+ */
+export function computeStatements(lines: StatementEntryLine[]): ComputedStatement[] {
+  const out: ComputedStatement[] = [];
+
+  for (const statement of STATEMENT_ORDER) {
+    const stLines = lines.filter((l) => l.statement === statement).sort((a, b) => a.position - b.position);
+    if (stLines.length === 0) continue;
+
+    const subtotalOf = (section: string) =>
+      stLines.filter((l) => l.kind === "line" && l.section === section).reduce((s, l) => s + l.value * l.sign, 0);
+
+    // subtotais por seção (calculados uma vez)
+    const subtotals = new Map<string, number>();
+    for (const l of stLines) if (l.kind === "subtotal") subtotals.set(l.section, subtotalOf(l.section));
+    const totalValue = [...subtotals.values()].reduce((s, v) => s + v, 0);
+
+    const computed: ComputedLine[] = stLines.map((l) => {
+      let value = 0;
+      if (l.kind === "line") value = l.value * l.sign;
+      else if (l.kind === "subtotal") value = subtotals.get(l.section) ?? subtotalOf(l.section);
+      else if (l.kind === "total") value = totalValue;
+      return {
+        id: l.id, section: l.section, code: l.code, label: l.label, kind: l.kind,
+        value, raw_value: l.value, edited: l.edited, auto_value: l.auto_value,
+        auto_source: l.auto_source, note: l.note,
+      };
+    });
+
+    const totalLine = computed.find((l) => l.kind === "total");
+    out.push({ statement, lines: computed, total: totalLine ? totalLine.value : totalValue });
+  }
+
+  return out;
+}
+
+/** Diferença Ativo − (Passivo + PL) do BP, para checar se o balanço fecha. */
+export function balanceDiff(computed: ComputedStatement | undefined): number | null {
+  if (!computed || computed.statement !== "bp") return null;
+  const ativo = computed.lines.find((l) => l.kind === "subtotal" && /ativo/i.test(l.section))?.value ?? 0;
+  const passivo = computed.lines.find((l) => l.kind === "subtotal" && /passivo/i.test(l.section))?.value ?? 0;
+  const pl = computed.lines.filter((l) => l.kind === "line" && /patrim/i.test(l.section)).reduce((s, l) => s + l.value, 0);
+  return ativo - (passivo + pl);
+}
+
+/** Soma linha a linha várias apurações (para consolidação trimestral/anual). */
+export function sumEntries(entriesLines: StatementEntryLine[][]): StatementEntryLine[] {
+  if (entriesLines.length === 0) return [];
+  // usa a primeira apuração como esqueleto (mesma estrutura de linhas)
+  const base = entriesLines[0];
+  return base.map((line, i) => {
+    const value = entriesLines.reduce((s, ls) => s + (ls[i]?.value ?? 0), 0);
+    const auto = entriesLines.some((ls) => ls[i]?.auto_value != null)
+      ? entriesLines.reduce((s, ls) => s + (ls[i]?.auto_value ?? 0), 0)
+      : null;
+    return { ...line, value, auto_value: auto };
+  });
+}
+
+/** BP consolidado usa o saldo do fim do período (não soma), diferente de DRE/DFC de fluxo. */
+export function consolidateLines(entriesLines: StatementEntryLine[][], statement: StatementKind): StatementEntryLine[] {
+  if (entriesLines.length === 0) return [];
+  if (statement === "bp") {
+    // Balanço é posição: vale o último mês do período.
+    return entriesLines[entriesLines.length - 1].filter((l) => l.statement === "bp");
+  }
+  const perStatement = entriesLines.map((ls) => ls.filter((l) => l.statement === statement));
+  return sumEntries(perStatement);
+}

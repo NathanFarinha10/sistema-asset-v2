@@ -35,11 +35,43 @@ export const CLASS_KIND_LABELS: Record<string, string> = {
   subordinada: 'Subordinada',
 };
 
+/**
+ * As classes da barra da página (pacote pagina-fundo, regra 1, decisão de 17/11/2026): só as
+ * vivas, a que carrega a carteira primeiro, as outras pela ordem do cadastro.
+ */
+export function pageClasses<T extends { id: string; encerrada: boolean }>(
+  classes: T[],
+  carrierId: string | null
+): T[] {
+  const live = classes.filter((c) => !c.encerrada);
+  return [...live].sort((a, b) => Number(b.id === carrierId) - Number(a.id === carrierId));
+}
+
+/**
+ * A classe da página: a pedida em `?classe=`, se estiver na barra; senão a que carrega a
+ * carteira; senão a primeira viva. Nula só quando o fundo não tem classe viva.
+ */
+export function chosenClassId(
+  classes: { id: string; encerrada: boolean }[],
+  carrierId: string | null,
+  wanted: string | null
+): string | null {
+  const bar = pageClasses(classes, carrierId);
+  return (bar.find((c) => c.id === wanted) ?? bar[0])?.id ?? null;
+}
+
 /** Atraso de carteira que merece cor de alerta: mais de uma semana. */
 export const isLate = (days: number | null) => days !== null && days > 7;
 
 /** As abas do fundo que já têm conteúdo (a aba sem conteúdo não aparece). */
-export const FUND_TABS = ['panorama', 'carteira', 'resultados', 'risco', 'cadastro'] as const;
+export const FUND_TABS = [
+  'panorama',
+  'carteira',
+  'analise',
+  'resultados',
+  'risco',
+  'cadastro',
+] as const;
 export type FundTab = (typeof FUND_TABS)[number];
 export const isFundTab = (tab: string): tab is FundTab =>
   (FUND_TABS as readonly string[]).includes(tab);
@@ -49,12 +81,15 @@ export const isFundTab = (tab: string): tab is FundTab =>
  * A aba que não está aqui não tem sub-abas.
  */
 export const FUND_SUB_TABS = {
+  analise: ['composicao', 'vencimentos'],
   risco: ['indicadores', 'liquidez', 'enquadramento'],
   resultados: ['performance'],
 } as const satisfies Partial<Record<FundTab, readonly string[]>>;
 
 /** O rótulo de cada sub-aba com conteúdo. */
 export const FUND_SUB_TAB_LABELS: Record<string, string> = {
+  composicao: 'Composição',
+  vencimentos: 'Vencimentos',
   indicadores: 'Indicadores',
   liquidez: 'Liquidez',
   enquadramento: 'Enquadramento',

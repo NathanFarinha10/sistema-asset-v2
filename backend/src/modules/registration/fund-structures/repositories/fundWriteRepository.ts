@@ -5,6 +5,9 @@ import { prisma } from '@shared/database/prisma';
 import { closeWorkItems } from '@shared/database/workQueue';
 
 import type { ClassFields, FieldSource, FundFields } from '../utils/fundEdit';
+import { emptyClassSheet } from '../utils/fundSheet';
+
+import { classSheetColumns, classSheetOf, fundSheetColumns, fundSheetOf } from './sheetRows';
 
 /**
  * A escrita de fundos e classes. Versão de fundo e de classe são bitemporais (ADR 0004): editar
@@ -71,6 +74,7 @@ const toFundRow = (v: FundVersionRow): BitemporalRow<FundData> => ({
     redemptionQuotaDays: v.redemptionQuotaDays,
     redemptionSettlementDays: v.redemptionSettlementDays,
     termsDayCount: v.termsDayCount,
+    sheet: fundSheetOf(v),
     fieldSources: (v.fieldSources ?? {}) as Record<string, FieldSource>,
     recordedBy: v.recordedBy,
   },
@@ -109,6 +113,7 @@ const fundCreate = (fundId: string, row: Omit<BitemporalRow<FundData>, 'rowId' |
     redemptionQuotaDays: d.redemptionQuotaDays,
     redemptionSettlementDays: d.redemptionSettlementDays,
     termsDayCount: d.termsDayCount,
+    ...fundSheetColumns(d.sheet),
     fieldSources: toJson(d.fieldSources),
     recordedBy: d.recordedBy,
     validFrom: row.validFrom,
@@ -164,6 +169,7 @@ export async function createFund(params: {
           managementFee: null,
           administrationFee: null,
           custodyFee: null,
+          sheet: emptyClassSheet(),
         },
         fieldSources: {},
         isin: null,
@@ -288,6 +294,7 @@ const toClassRow = (v: ClassVersionRow): BitemporalRow<ClassData> => ({
     managementFee: num(v.managementFee),
     administrationFee: num(v.administrationFee),
     custodyFee: num(v.custodyFee),
+    sheet: classSheetOf(v),
     fieldSources: (v.fieldSources ?? {}) as Record<string, FieldSource>,
     recordedBy: v.recordedBy,
   },
@@ -308,6 +315,7 @@ const classCreate = (
   managementFee: row.data.managementFee,
   administrationFee: row.data.administrationFee,
   custodyFee: row.data.custodyFee,
+  ...classSheetColumns(row.data.sheet),
   fieldSources: toJson(row.data.fieldSources),
   recordedBy: row.data.recordedBy,
   validFrom: row.validFrom,

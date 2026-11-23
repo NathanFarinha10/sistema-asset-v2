@@ -13,6 +13,7 @@ export const FINDING_CODES = {
   falha_tecnica: 'Falha técnica na execução',
   leiaute_desconhecido: 'Leiaute desconhecido',
   xml_malformado: 'XML malformado',
+  xml_fora_do_contexto: 'XML pendente na Gestão Diária',
   sem_fundo: 'Arquivo sem <fundo>',
   sem_header: '<fundo> sem <header>',
   bloco_desconhecido: 'Bloco que o leitor não conhece',

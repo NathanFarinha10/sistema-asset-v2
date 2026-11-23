@@ -9,6 +9,13 @@ import { fundService } from '../services/fundService';
 import { isClassClosed, type FundIssue } from '../utils/fundCatalog';
 import { draftFromStructuring } from '../utils/structuringDraft';
 
+import {
+  presentAccount,
+  presentClassSheet,
+  presentEffectiveSheet,
+  presentFundSheet,
+} from './sheetContract';
+
 /** O rascunho do Novo fundo a partir de um fundo em estruturação de Oportunidades. */
 export const getFundDraft: RequestHandler = async (req, res, next) => {
   try {
@@ -53,6 +60,7 @@ const toClass = (fundClass: FundSnapshot['classes'][number], validAt: Date) => (
     administracao: fundClass.administrationFee,
     custodia: fundClass.custodyFee,
   },
+  ficha: presentClassSheet(fundClass.sheet),
   identificadores: fundClass.identifiers.map((i) => ({
     tipo: i.kind,
     valor: i.value,
@@ -121,6 +129,8 @@ export const getFund: RequestHandler<{ id: string }> = async (req, res, next) =>
           administracao: fund.administrationFee,
           custodia: fund.custodyFee,
         },
+        ficha: presentFundSheet(fund.sheet),
+        contas: fund.accounts.map(presentAccount),
         vigente_desde: day(fund.validFrom),
         conhecido_desde: fund.knownFrom.toISOString(),
         fontes_dos_campos: fund.fieldSources,
@@ -130,7 +140,30 @@ export const getFund: RequestHandler<{ id: string }> = async (req, res, next) =>
           visto_desde: day(l.firstSeenOn),
           visto_ate: day(l.lastSeenOn),
         })),
-        classes: fund.classes.map((c) => toClass(c, fund.validAt)),
+        classes: fund.classes.map((c) => ({
+          ...toClass(c, fund.validAt),
+          ficha_efetiva: presentEffectiveSheet(
+            {
+              managementFee: fund.managementFee,
+              administrationFee: fund.administrationFee,
+              custodyFee: fund.custodyFee,
+              terms: {
+                applicationQuotaDays: fund.applicationQuotaDays,
+                applicationSettlementDays: fund.applicationSettlementDays,
+                redemptionQuotaDays: fund.redemptionQuotaDays,
+                redemptionSettlementDays: fund.redemptionSettlementDays,
+                termsDayCount: fund.termsDayCount,
+              },
+              sheet: fund.sheet,
+            },
+            {
+              managementFee: c.managementFee,
+              administrationFee: c.administrationFee,
+              custodyFee: c.custodyFee,
+              sheet: c.sheet,
+            },
+          ),
+        })),
       },
     });
   } catch (error) {

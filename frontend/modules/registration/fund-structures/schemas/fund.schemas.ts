@@ -1,5 +1,12 @@
 import { z } from 'zod';
 
+import {
+  accountSchema,
+  classSheetSchema,
+  effectiveSheetSchema,
+  fundSheetSchema,
+} from '@/shared/config/fundSheet';
+
 /** Respostas de `/registration/funds`, validadas na borda. */
 
 const party = z.object({ cnpj: z.string().nullable(), nome: z.string().nullable() }).nullable();
@@ -41,6 +48,8 @@ const classSchema = z.object({
   vigente_desde: z.string().nullable(),
   vigente_ate: z.string().nullable(),
   taxas: fees,
+  ficha: classSheetSchema,
+  ficha_efetiva: effectiveSheetSchema,
   identificadores: z.array(z.object({ tipo: z.string(), valor: z.string(), fonte: z.string() })),
 });
 
@@ -61,6 +70,8 @@ export const fundDetailResponseSchema = z.object({
       resgate_liquidacao: z.number().nullable(),
       contagem: z.string().nullable(),
     }),
+    ficha: fundSheetSchema,
+    contas: z.array(accountSchema),
     vigente_desde: z.string().nullable(),
     conhecido_desde: z.string(),
     fontes_dos_campos: z.record(

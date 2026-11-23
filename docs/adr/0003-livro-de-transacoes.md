@@ -54,3 +54,9 @@ gerencial; híbrido):
 - **A memória de cálculo deixa de existir** para o fundo que entra no livro.
 - **Piloto: DAMA FII.** Tem XML regular do BTG para conferir, poucas operações, memória até
   24/09/2026 e o caso real do ajuste de liquidação.
+
+## Adendo de 19/11/2026 — carteira paralela da Gestão Diária
+
+A projeção parte da última carteira publicada anterior à data e aplica a variação
+dos lançamentos conhecidos no livro. O XML e essa projeção são os dois lados da
+comparação. A publicação do consolidado revisado segue a aprovação do ADR 0007.

@@ -1,0 +1,445 @@
+"use client";
+
+import { useState } from "react";
+import { useSyncOnChange } from "@/hooks/use-reset-on-open";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus, Trash2, Pencil } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { toast } from "sonner";
+import { errorMessage } from "@/lib/errors";
+import {
+  fetchFundInfo,
+  saveFundInfo,
+  fetchFundBankAccounts,
+  saveFundBankAccount,
+  deleteFundBankAccount,
+  fetchFundClasses,
+  fetchFundClassFicha,
+  saveFundClassFicha,
+  BANK_ACCOUNT_KIND_LABELS,
+  ACCOUNT_TYPE_LABELS,
+  FUND_TYPE_LABELS,
+  fundTypeLabel,
+  type FundInfoInput,
+  type FundBankAccount,
+  type FundBankAccountInput,
+  type FundClassRow,
+  type FundClassFichaInput,
+} from "@/lib/carteiras";
+
+const numVal = (v: string): number | null => (v === "" ? null : Number(v));
+const DO_ARQUIVO = "__arquivo__";
+
+/**
+ * Os números da operação: taxas, prazos, prestadores e contas. Regulamento,
+ * comunicados, documentos e a agenda de obrigações ficam na aba Governança.
+ */
+export function FundCadastroTab({ cnpj }: { cnpj: string }) {
+  const { data: classes = [] } = useQuery({ queryKey: ["portfolio", "fund", cnpj, "classes"], queryFn: () => fetchFundClasses(cnpj) });
+  return (
+    <div className="space-y-6">
+      <FichaOperacional cnpj={cnpj} />
+      {classes.length > 1 && <ClassFichas cnpj={cnpj} classes={classes} />}
+      <ContasBancarias cnpj={cnpj} />
+    </div>
+  );
+}
+
+// ============================ Ficha por classe (multi-classe) ============================
+
+function ClassFichas({ cnpj, classes }: { cnpj: string; classes: FundClassRow[] }) {
+  const qc = useQueryClient();
+  const [classKey, setClassKey] = useState(classes[0].class_key);
+  const { data } = useQuery({ queryKey: ["portfolio", "fund", cnpj, "class-ficha", classKey], queryFn: () => fetchFundClassFicha(cnpj, classKey) });
+  const [form, setForm] = useState<FundClassFichaInput>({});
+
+  useSyncOnChange(data, (v) => {
+    if (v) {
+      const { fund_cnpj: _c, class_key: _k, ...rest } = v;
+      void _c; void _k;
+      setForm(rest);
+    }
+  });
+
+  const set = <K extends keyof FundClassFichaInput>(k: K, v: FundClassFichaInput[K]) => setForm((f) => ({ ...f, [k]: v }));
+
+  const save = useMutation({
+    mutationFn: () => saveFundClassFicha(cnpj, classKey, form),
+    onSuccess: () => { toast.success("Ficha da classe salva."); qc.invalidateQueries({ queryKey: ["portfolio", "fund", cnpj] }); },
+    onError: (e) => toast.error(errorMessage(e) || "Erro ao salvar."),
+  });
+
+  return (
+    <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5 space-y-4">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <h3 className="text-sm font-semibold text-primary">Ficha por classe</h3>
+          <p className="text-xs text-muted-foreground">Preencha só o que difere da ficha do fundo — os campos vazios usam a ficha geral.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Select value={classKey} onValueChange={setClassKey}>
+            <SelectTrigger className="w-56"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {classes.map((c) => <SelectItem key={c.class_key} value={c.class_key}>{c.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Button size="sm" onClick={() => save.mutate()} disabled={save.isPending}>{save.isPending ? "Salvando..." : "Salvar"}</Button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <Num label="Taxa de administração (% a.a.)" value={form.taxa_adm} onChange={(v) => set("taxa_adm", v)} />
+        <Num label="Taxa de gestão (% a.a.)" value={form.taxa_gestao} onChange={(v) => set("taxa_gestao", v)} />
+        <Num label="Taxa de performance (%)" value={form.taxa_performance} onChange={(v) => set("taxa_performance", v)} />
+        <Txt label="Benchmark" value={form.benchmark} onChange={(v) => set("benchmark", v)} />
+        <Num label="Cotização resgate (D+)" value={form.cotizacao_resgate} onChange={(v) => set("cotizacao_resgate", v)} />
+        <Num label="Liquidação resgate (D+)" value={form.liquidacao_resgate} onChange={(v) => set("liquidacao_resgate", v)} />
+        <Txt label="Público-alvo" value={form.publico_alvo} onChange={(v) => set("publico_alvo", v)} />
+        <Txt label="Tributação" value={form.tributacao} onChange={(v) => set("tributacao", v)} />
+      </div>
+      <div>
+        <Label className="mono-label">Observações</Label>
+        <Input className="mt-1" value={form.observacoes ?? ""} onChange={(e) => set("observacoes", e.target.value || null)} />
+      </div>
+    </div>
+  );
+}
+
+// ============================ Ficha operacional ============================
+
+function FichaOperacional({ cnpj }: { cnpj: string }) {
+  const qc = useQueryClient();
+  const { data } = useQuery({ queryKey: ["portfolio", "fund", cnpj, "info"], queryFn: () => fetchFundInfo(cnpj) });
+  const [form, setForm] = useState<FundInfoInput>({});
+
+  useSyncOnChange(data, (v) => {
+    if (v) {
+      const { fund_cnpj: _omit, ...rest } = v;
+      void _omit;
+      setForm(rest);
+    }
+  });
+
+  const set = <K extends keyof FundInfoInput>(k: K, v: FundInfoInput[K]) => setForm((f) => ({ ...f, [k]: v }));
+
+  const save = useMutation({
+    mutationFn: () => saveFundInfo(cnpj, form),
+    onSuccess: () => {
+      toast.success("Ficha operacional salva.");
+      qc.invalidateQueries({ queryKey: ["portfolio", "fund", cnpj] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  return (
+    <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5 space-y-5">
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-semibold text-primary">Ficha operacional do fundo</h3>
+        <Button size="sm" onClick={() => save.mutate()} disabled={save.isPending}>
+          {save.isPending ? "Salvando..." : "Salvar ficha"}
+        </Button>
+      </div>
+
+      <Section title="Identificação">
+        <Txt
+          label="Nome do fundo no sistema"
+          value={form.fund_name}
+          onChange={(v) => set("fund_name", v)}
+          placeholder="Vazio: o nome do arquivo do administrador"
+        />
+        <p className="text-xs text-muted-foreground pt-6 md:col-span-3">
+          É o nome que a lista, o panorama e os relatórios mostram. O XML traz o nome que o administrador tem cadastrado,
+          que pode ficar para trás numa mudança de nome.
+        </p>
+        <Txt label="Gestora" value={form.manager_name} onChange={(v) => set("manager_name", v)} placeholder="Vazio: a do arquivo" />
+        <Txt label="CNPJ da gestora" value={form.manager_cnpj} onChange={(v) => set("manager_cnpj", v)} placeholder="Só números" />
+        <div>
+          <Label className="mono-label">Tipo do fundo</Label>
+          <Select value={form.fund_type_code ?? DO_ARQUIVO} onValueChange={(v) => set("fund_type_code", v === DO_ARQUIVO ? null : v)}>
+            <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value={DO_ARQUIVO}>O do arquivo</SelectItem>
+              {Object.keys(FUND_TYPE_LABELS).map((code) => (
+                <SelectItem key={code} value={code}>{fundTypeLabel(code)}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <p className="text-xs text-muted-foreground pt-6">
+          Preencha só quando o arquivo não traz ou traz errado — a memória de cálculo nem sempre declara. Vale para o filtro de
+          gestora e o AUM por tipo do Big Numbers.
+        </p>
+      </Section>
+
+      <Section title="Taxas">
+        <Num label="Taxa de administração (% a.a.)" value={form.taxa_adm} onChange={(v) => set("taxa_adm", v)} />
+        <Num label="Taxa de gestão (% a.a.)" value={form.taxa_gestao} onChange={(v) => set("taxa_gestao", v)} />
+        <Num label="Taxa de performance (%)" value={form.taxa_performance} onChange={(v) => set("taxa_performance", v)} />
+        <Txt label="Benchmark" value={form.benchmark} onChange={(v) => set("benchmark", v)} placeholder="Ex.: CDI, IPCA+, IMA-B" />
+        <Num label="Taxa máxima adm. (% a.a.)" value={form.taxa_max} onChange={(v) => set("taxa_max", v)} />
+        <Num label="Taxa de custódia (% a.a.)" value={form.taxa_custodia} onChange={(v) => set("taxa_custodia", v)} />
+        <Num label="Taxa de saída (%)" value={form.taxa_saida} onChange={(v) => set("taxa_saida", v)} />
+        <div className="flex items-center gap-2 pt-6">
+          <Switch checked={!!form.high_water_mark} onCheckedChange={(v) => set("high_water_mark", v)} />
+          <Label className="text-sm">Marca d&apos;água (high water mark)</Label>
+        </div>
+      </Section>
+
+      <Section title="Condições e prazos">
+        <div>
+          <Label className="mono-label">Condomínio</Label>
+          <Select value={form.condominio ?? ""} onValueChange={(v) => set("condominio", v)}>
+            <SelectTrigger className="mt-1"><SelectValue placeholder="—" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="aberto">Aberto</SelectItem>
+              <SelectItem value="fechado">Fechado</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <Txt label="Público-alvo" value={form.publico_alvo} onChange={(v) => set("publico_alvo", v)} placeholder="Geral / Qualificado / Profissional" />
+        <Txt label="Classificação ANBIMA" value={form.classe_anbima} onChange={(v) => set("classe_anbima", v)} />
+        <Txt label="Tributação" value={form.tributacao} onChange={(v) => set("tributacao", v)} placeholder="Ex.: Longo prazo / Isento (FII)" />
+        <Num label="Cotização aplicação (D+)" value={form.cotizacao_aplicacao} onChange={(v) => set("cotizacao_aplicacao", v)} />
+        <Num label="Cotização resgate (D+)" value={form.cotizacao_resgate} onChange={(v) => set("cotizacao_resgate", v)} />
+        <Num label="Liquidação resgate (D+)" value={form.liquidacao_resgate} onChange={(v) => set("liquidacao_resgate", v)} />
+        <Num label="Aplicação mínima (R$)" value={form.aplicacao_minima} onChange={(v) => set("aplicacao_minima", v)} />
+        <Num label="Movimentação mínima (R$)" value={form.movimentacao_minima} onChange={(v) => set("movimentacao_minima", v)} />
+        <Num label="Saldo mínimo (R$)" value={form.saldo_minimo} onChange={(v) => set("saldo_minimo", v)} />
+        <div>
+          <Label className="mono-label">Data de início</Label>
+          <Input type="date" className="mt-1" value={form.data_inicio ?? ""} onChange={(e) => set("data_inicio", e.target.value || null)} />
+        </div>
+        <div className="flex items-center gap-2 pt-6">
+          <Switch checked={!!form.listed} onCheckedChange={(v) => set("listed", v)} />
+          <Label className="text-sm">Listado em bolsa</Label>
+        </div>
+        {form.listed && (
+          <Txt label="Ticker" value={form.ticker} onChange={(v) => set("ticker", v)} placeholder="Ex.: XPML11" />
+        )}
+      </Section>
+
+      <Section title="Prestadores de serviço">
+        <Txt label="Auditor independente" value={form.auditor} onChange={(v) => set("auditor", v)} />
+        <Txt label="Agência de rating" value={form.rating_agency} onChange={(v) => set("rating_agency", v)} />
+        <Txt label="Escriturador" value={form.escriturador} onChange={(v) => set("escriturador", v)} />
+        <Txt label="Distribuidor" value={form.distribuidor} onChange={(v) => set("distribuidor", v)} />
+      </Section>
+
+      <div className="grid grid-cols-1 gap-3">
+        <p className="text-xs text-muted-foreground">
+          A política de investimento e os demais pontos do regulamento ficam em <strong>Governança › Regulamento</strong>,
+          com a cláusula de origem.
+        </p>
+        <div>
+          <Label className="mono-label">Observações</Label>
+          <Textarea className="mt-1" rows={2} value={form.observacoes ?? ""} onChange={(e) => set("observacoes", e.target.value)} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <div className="text-xs font-semibold uppercase tracking-wide text-primary mb-2">{title}</div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">{children}</div>
+    </div>
+  );
+}
+function Num({ label, value, onChange }: { label: string; value: number | null | undefined; onChange: (v: number | null) => void }) {
+  return (
+    <div>
+      <Label className="mono-label">{label}</Label>
+      <Input type="number" className="mt-1" value={value ?? ""} onChange={(e) => onChange(numVal(e.target.value))} />
+    </div>
+  );
+}
+function Txt({ label, value, onChange, placeholder }: { label: string; value: string | null | undefined; onChange: (v: string | null) => void; placeholder?: string }) {
+  return (
+    <div>
+      <Label className="mono-label">{label}</Label>
+      <Input className="mt-1" value={value ?? ""} placeholder={placeholder} onChange={(e) => onChange(e.target.value || null)} />
+    </div>
+  );
+}
+
+// ============================ Contas do fundo ============================
+
+const emptyAccount: FundBankAccountInput = {
+  label: "", kind: "bancaria", bank_name: null, bank_code: null, agency: null,
+  account_number: null, account_digit: null, account_type: null, currency: "BRL",
+  identifier: null, main: false, notes: null,
+};
+
+function ContasBancarias({ cnpj }: { cnpj: string }) {
+  const qc = useQueryClient();
+  const { data: accounts = [] } = useQuery({ queryKey: ["portfolio", "fund", cnpj, "accounts"], queryFn: () => fetchFundBankAccounts(cnpj) });
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<FundBankAccountInput | null>(null);
+
+  const invalidate = () => qc.invalidateQueries({ queryKey: ["portfolio", "fund", cnpj, "accounts"] });
+
+  const startNew = () => { setEditingId("new"); setDraft({ ...emptyAccount, main: accounts.length === 0 }); };
+  const startEdit = (a: FundBankAccount) => {
+    setEditingId(a.id);
+    const { id: _i, fund_cnpj: _f, position: _p, ...rest } = a;
+    void _i; void _f; void _p;
+    setDraft(rest);
+  };
+
+  const save = useMutation({
+    mutationFn: () => saveFundBankAccount(cnpj, editingId === "new" ? null : editingId, draft!),
+    onSuccess: () => { toast.success("Conta salva."); setEditingId(null); setDraft(null); invalidate(); },
+    onError: (e) => toast.error(errorMessage(e) || "Erro ao salvar."),
+  });
+  const del = useMutation({
+    mutationFn: (id: string) => deleteFundBankAccount(cnpj, id),
+    onSuccess: () => { toast.success("Conta removida."); invalidate(); },
+    onError: (e) => toast.error(errorMessage(e) || "Erro."),
+  });
+
+  const setD = <K extends keyof FundBankAccountInput>(k: K, v: FundBankAccountInput[K]) => setDraft((d) => (d ? { ...d, [k]: v } : d));
+  const isBank = draft?.kind === "bancaria" || draft?.kind === "liquidacao";
+
+  return (
+    <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5">
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="text-sm font-semibold text-primary">Contas do fundo</h3>
+        {editingId === null && (
+          <Button size="sm" variant="outline" onClick={startNew}><Plus className="size-3.5" /> Adicionar conta</Button>
+        )}
+      </div>
+
+      {accounts.length === 0 && editingId === null ? (
+        <p className="text-sm text-muted-foreground">Nenhuma conta cadastrada. Um fundo pode ter várias contas — bancárias ou de outra natureza (liquidação, margem, custódia, exterior).</p>
+      ) : (
+        <div className="divide-y divide-border">
+          {accounts.map((a) => (
+            <div key={a.id} className="flex items-center gap-3 py-2.5">
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-sm font-medium text-foreground truncate">{a.label}</span>
+                  {a.main && <Badge variant="accent" className="text-[10px] px-1.5 py-0">principal</Badge>}
+                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0">{BANK_ACCOUNT_KIND_LABELS[a.kind]}</Badge>
+                </div>
+                <div className="text-xs text-muted-foreground truncate">{accountLine(a)}</div>
+              </div>
+              <button onClick={() => startEdit(a)} className="text-muted-foreground hover:text-primary shrink-0" title="Editar"><Pencil className="size-3.5" /></button>
+              <button onClick={() => del.mutate(a.id)} className="text-muted-foreground hover:text-destructive shrink-0" title="Remover"><Trash2 className="size-3.5" /></button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {editingId !== null && draft && (
+        <div className="mt-4 border border-cta/30 rounded-lg p-4 space-y-3">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="md:col-span-2">
+              <Label className="mono-label">Nome / finalidade da conta</Label>
+              <Input className="mt-1" value={draft.label} onChange={(e) => setD("label", e.target.value)} placeholder="Ex.: Conta movimento principal" />
+            </div>
+            <div>
+              <Label className="mono-label">Tipo de conta</Label>
+              <Select value={draft.kind} onValueChange={(v) => setD("kind", v as FundBankAccountInput["kind"])}>
+                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(BANK_ACCOUNT_KIND_LABELS) as (keyof typeof BANK_ACCOUNT_KIND_LABELS)[]).map((k) => (
+                    <SelectItem key={k} value={k}>{BANK_ACCOUNT_KIND_LABELS[k]}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label className="mono-label">Moeda</Label>
+              <Input className="mt-1" value={draft.currency} onChange={(e) => setD("currency", e.target.value.toUpperCase())} placeholder="BRL" />
+            </div>
+          </div>
+
+          {isBank ? (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="md:col-span-2">
+                <Label className="mono-label">Instituição</Label>
+                <Input className="mt-1" value={draft.bank_name ?? ""} onChange={(e) => setD("bank_name", e.target.value || null)} placeholder="Ex.: Banco BTG Pactual" />
+              </div>
+              <div>
+                <Label className="mono-label">Nº do banco (COMPE)</Label>
+                <Input className="mt-1" value={draft.bank_code ?? ""} onChange={(e) => setD("bank_code", e.target.value || null)} placeholder="208" />
+              </div>
+              <div>
+                <Label className="mono-label">Natureza</Label>
+                <Select value={draft.account_type ?? ""} onValueChange={(v) => setD("account_type", v || null)}>
+                  <SelectTrigger className="mt-1"><SelectValue placeholder="—" /></SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(ACCOUNT_TYPE_LABELS).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="mono-label">Agência</Label>
+                <Input className="mt-1" value={draft.agency ?? ""} onChange={(e) => setD("agency", e.target.value || null)} />
+              </div>
+              <div>
+                <Label className="mono-label">Conta</Label>
+                <Input className="mt-1" value={draft.account_number ?? ""} onChange={(e) => setD("account_number", e.target.value || null)} />
+              </div>
+              <div>
+                <Label className="mono-label">Dígito</Label>
+                <Input className="mt-1" value={draft.account_digit ?? ""} onChange={(e) => setD("account_digit", e.target.value || null)} />
+              </div>
+              <div className="md:col-span-2">
+                <Label className="mono-label">Identificador adicional (ISPB, IBAN, SWIFT…)</Label>
+                <Input className="mt-1" value={draft.identifier ?? ""} onChange={(e) => setD("identifier", e.target.value || null)} />
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <Label className="mono-label">Instituição / contraparte</Label>
+                <Input className="mt-1" value={draft.bank_name ?? ""} onChange={(e) => setD("bank_name", e.target.value || null)} placeholder="Ex.: B3, corretora, banco no exterior" />
+              </div>
+              <div>
+                <Label className="mono-label">Identificador (conta B3, IBAN, SWIFT, nº de margem…)</Label>
+                <Input className="mt-1" value={draft.identifier ?? ""} onChange={(e) => setD("identifier", e.target.value || null)} placeholder="Campo livre para contas fora do padrão bancário" />
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3 items-end">
+            <div>
+              <Label className="mono-label">Observações</Label>
+              <Input className="mt-1" value={draft.notes ?? ""} onChange={(e) => setD("notes", e.target.value || null)} />
+            </div>
+            <div className="flex items-center gap-2 pb-2">
+              <Switch checked={draft.main} onCheckedChange={(v) => setD("main", v)} />
+              <Label className="text-sm">Conta principal</Label>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="ghost" onClick={() => { setEditingId(null); setDraft(null); }}>Cancelar</Button>
+            <Button size="sm" onClick={() => save.mutate()} disabled={save.isPending || !draft.label.trim()}>Salvar conta</Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function accountLine(a: FundBankAccount): string {
+  const bank = [
+    a.bank_name || a.bank_code ? [a.bank_name, a.bank_code ? `(${a.bank_code})` : null].filter(Boolean).join(" ") : null,
+    a.agency ? `Ag. ${a.agency}` : null,
+    a.account_number ? `Conta ${a.account_number}${a.account_digit ? `-${a.account_digit}` : ""}` : null,
+  ].filter(Boolean);
+  const parts = bank.length ? bank : [a.identifier].filter(Boolean);
+  if (a.currency !== "BRL") parts.push(a.currency);
+  if (a.notes) parts.push(a.notes);
+  return parts.join(" · ") || "—";
+}

@@ -7,6 +7,7 @@ import {
   checkNewClass,
   emptyFund,
 } from '../../utils/fundEdit';
+import { emptyClassSheet } from '../../utils/fundSheet';
 
 const AT = new Date('2026-11-11T12:00:00.000Z');
 const by = { author: 'u-ana', at: AT };
@@ -96,10 +97,12 @@ describe('classes', () => {
     managementFee: null,
     administrationFee: null,
     custodyFee: null,
+    sheet: emptyClassSheet(),
   };
 
   it('a edição da classe não mexe no tipo; a taxa da classe tem fonte própria', () => {
     const r = applyClassEdit(sub, {}, { name: 'Subordinada', managementFee: 1.5 }, by);
+    if ('error' in r) throw new Error(r.error.message);
     expect(r.changed).toEqual(['fees']);
     expect(r.fields).toMatchObject({ kind: 'subordinada', managementFee: 1.5 });
     expect(r.fieldSources.fees.fonte).toBe('manual');

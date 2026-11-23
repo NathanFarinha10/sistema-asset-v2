@@ -17,7 +17,7 @@ export default function Page() {
   const { page } = located;
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={page.label} question={page.question} />
+      <PageHeader title={page.label} />
       <Suspense fallback={<LoadingSkeleton variant="figures" />}>
         <DayOverview />
       </Suspense>

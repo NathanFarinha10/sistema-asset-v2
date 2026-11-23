@@ -4,14 +4,24 @@ import { domainEvents } from '@shared/events/domainEvents';
 
 import type {
   ClassKindBody,
+  CreateAccountBody,
   CreateClassBody,
   CreateFundBody,
   LabelBody,
+  UpdateAccountBody,
   UpdateClassBody,
   UpdateFundBody,
 } from '../schemas/fundSchemas';
+import { accountService } from '../services/accountService';
 import { fundWriteService } from '../services/fundWriteService';
 import type { ClassPatch, FundPatch, Provider } from '../utils/fundEdit';
+
+import {
+  toAccountFields,
+  toAccountPatch,
+  toClassSheetPatch,
+  toFundSheetPatch,
+} from './sheetContract';
 
 const actor = (req: Parameters<RequestHandler>[0]) => req.auth?.userId ?? null;
 const day = (date: Date | null): string | null => (date ? date.toISOString().slice(0, 10) : null);
@@ -48,6 +58,7 @@ const toFundPatch = (body: Omit<UpdateFundBody, 'confirmar'>): FundPatch => ({
   redemptionQuotaDays: body.prazos?.resgate_cotizacao,
   redemptionSettlementDays: body.prazos?.resgate_liquidacao,
   termsDayCount: body.prazos?.contagem,
+  sheet: toFundSheetPatch(body.ficha),
 });
 
 const toClassFees = (
@@ -166,7 +177,7 @@ export const updateClass: RequestHandler<{ id: string }> = async (req, res, next
     const body = req.body as UpdateClassBody;
     const result = await fundWriteService.updateClass(
       req.params.id,
-      { name: body.nome, ...toClassFees(body.taxas) },
+      { name: body.nome, ...toClassFees(body.taxas), sheet: toClassSheetPatch(body.ficha) },
       body.isin ?? null,
       actor(req),
     );
@@ -252,6 +263,51 @@ export const endFundIdentifier: RequestHandler<{ id: string }> = async (req, res
 export const endClassIdentifier: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
     await fundWriteService.endIdentifier('classe', req.params.id, actor(req));
+    res.status(204).end();
+  } catch (error) {
+    next(error);
+  }
+};
+
+/* ------------------------------------ contas ------------------------------------ */
+
+export const createAccount: RequestHandler<{ id: string }> = async (req, res, next) => {
+  try {
+    const body = req.body as CreateAccountBody;
+    const id = await accountService.create(req.params.id, toAccountFields(body), actor(req));
+    res.status(201).json({ id });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateAccount: RequestHandler<{ id: string; contaId: string }> = async (
+  req,
+  res,
+  next,
+) => {
+  try {
+    const body = req.body as UpdateAccountBody;
+    const result = await accountService.update(
+      req.params.id,
+      req.params.contaId,
+      toAccountPatch(body),
+      actor(req),
+    );
+    res.json({ campos_alterados: result.changed });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const endAccount: RequestHandler<{ id: string; contaId: string }> = async (
+  req,
+  res,
+  next,
+) => {
+  try {
+    const body = req.body as { encerrada_em: string };
+    await accountService.end(req.params.id, req.params.contaId, body.encerrada_em);
     res.status(204).end();
   } catch (error) {
     next(error);

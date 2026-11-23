@@ -21,7 +21,7 @@ export default function Page() {
     <div className="flex flex-col gap-6">
       {/* O topo do Dashboard Geral é o outro lugar da faixa atmosférica (DESIGN.md). */}
       <AtmosphericBand>
-        <p className="micro-cap opacity-80">Dashboard Geral</p>
+        <p className="micro-cap opacity-80">Dashboard</p>
         {/* No lugar da pergunta da página, o resumo do dia numa frase (pedido de 16/11/2026). */}
         <Suspense fallback={<p className="mt-2 text-heading-lg opacity-80">Carregando…</p>}>
           <HouseSummary />

@@ -1,9 +1,21 @@
+import {
+  dayNumber,
+  isoFromDay,
+  nearestIndex,
+  niceScale,
+  sampleSeries,
+  type Frame,
+  type Scale,
+} from '@/shared/utils/chartScale';
 import { formatDate } from '@/shared/utils/format';
 
 /**
- * A geometria do gráfico das cotas (pura): amostragem, escalas e o caminho de cada linha. É
- * desenho, não conta de negócio: as cotas vêm prontas da API.
+ * A geometria do gráfico das cotas (pura): as duas linhas, cota do arquivo e cota ajustada, e os
+ * dias de evento. Datas, amostragem e escala vêm de `shared/utils/chartScale`.
  */
+
+export { dayNumber, isoFromDay, nearestIndex, niceScale, sampleSeries };
+export type { Frame, Scale };
 
 export const CHART_SERIES = [
   { key: 'cota', label: 'Cota do arquivo' },
@@ -17,87 +29,7 @@ export interface ChartPoint {
   cota_ajustada: number;
 }
 
-export interface Frame {
-  width: number;
-  height: number;
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
-}
-
 export const MAX_DRAWN_POINTS = 400;
-const DAY_MS = 86_400_000;
-
-/** Dias desde 1970 de uma data ISO (sem fuso). */
-export function dayNumber(iso: string): number {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
-  if (!match) return 0;
-  return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) / DAY_MS;
-}
-
-/** Data ISO de um número de dias desde 1970. */
-export function isoFromDay(day: number): string {
-  return new Date(Math.round(day) * DAY_MS).toISOString().slice(0, 10);
-}
-
-/**
- * Reduz a série ao que cabe no desenho: mantém o primeiro, o último e os dias marcados, e
- * espaça o resto por igual. Série menor que o limite volta inteira. A ordem não muda.
- */
-export function sampleSeries<T extends { data: string }>(
-  points: T[],
-  max: number,
-  keepDates: string[]
-): T[] {
-  if (points.length <= max) return points;
-  const keep = new Set(keepDates);
-  const picked = new Set<number>([0, points.length - 1]);
-  points.forEach((point, index) => {
-    if (keep.has(point.data)) picked.add(index);
-  });
-  const budget = max - picked.size;
-  if (budget > 0) {
-    for (let step = 1; step <= budget; step += 1) {
-      picked.add(Math.round((step * (points.length - 1)) / (budget + 1)));
-    }
-  }
-  return [...picked]
-    .sort((a, b) => a - b)
-    .map((index) => points[index])
-    .filter((point): point is T => point !== undefined);
-}
-
-/** Passo "redondo" (1, 2, 2,5, 5 × 10ⁿ) para cerca de `count` divisões. */
-function niceStep(span: number, count: number): number {
-  const raw = span / count;
-  const pow = 10 ** Math.floor(Math.log10(raw));
-  return [1, 2, 2.5, 5, 10].map((m) => m * pow).find((s) => s >= raw) ?? raw;
-}
-
-export interface Scale {
-  min: number;
-  max: number;
-  ticks: number[];
-  /** Casas decimais que distinguem um tique do outro. */
-  decimals: number;
-}
-
-/** Escala com limites e tiques redondos que cobrem [min, max]. */
-export function niceScale(min: number, max: number, count = 4): Scale {
-  const pad = min === max ? Math.max(Math.abs(min) * 0.05, 0.01) : 0;
-  const low = min - pad;
-  const high = max + pad;
-  const step = niceStep(high - low, count);
-  const scaleMin = Math.floor(low / step + 1e-9) * step;
-  const scaleMax = Math.ceil(high / step - 1e-9) * step;
-  const divisions = Math.max(1, Math.round((scaleMax - scaleMin) / step));
-  const ticks = Array.from({ length: divisions + 1 }, (_, i) =>
-    Number((scaleMin + i * step).toFixed(10))
-  );
-  const decimals = step >= 1 ? 0 : Math.min(8, Math.ceil(-Math.log10(step) - 1e-9));
-  return { min: scaleMin, max: scaleMax, ticks, decimals };
-}
 
 export interface ChartGeometry {
   x: (day: number) => number;
@@ -153,18 +85,4 @@ export function chartGeometry(
     .map((item) => ({ x: x(item.day), date: item.date }));
 
   return { x, y, path, xs, yScale, xTicks, markers };
-}
-
-/** O índice do ponto mais perto de uma posição horizontal; -1 sem pontos. */
-export function nearestIndex(xs: number[], target: number): number {
-  let best = -1;
-  let bestDistance = Infinity;
-  xs.forEach((value, index) => {
-    const distance = Math.abs(value - target);
-    if (distance < bestDistance) {
-      best = index;
-      bestDistance = distance;
-    }
-  });
-  return best;
 }

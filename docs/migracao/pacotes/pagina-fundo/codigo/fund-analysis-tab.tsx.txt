@@ -1,0 +1,281 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { ShieldAlert, Layers, Building2, Wallet, Scale, TrendingDown, Sigma } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatBRL } from "@/lib/currency";
+import {
+  fetchFundAnalysis,
+  indexadorLabel,
+  OPERATION_LABELS,
+  type ConsolidationBucket,
+  type FundAnalysis,
+  type DerivativesSummary,
+  type AnbimaOperation,
+} from "@/lib/carteiras";
+
+const pct1 = (v: number) => `${v.toFixed(1)}%`;
+const fmtCnpj = (c: string | null) =>
+  c && c.replace(/\D/g, "").length === 14 && c !== "00000000000000"
+    ? c.replace(/\D/g, "").replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5")
+    : "—";
+const dateFmt = (s: string | null) => (s ? new Date(`${s}T00:00:00`).toLocaleDateString("pt-BR") : "—");
+
+const PROFILE_NOTE: Record<FundAnalysis["profile"], string> = {
+  FIDC: "FIDC — foco em crédito: destaque para PDD (impacto da marcação) e concentração de sacados/emissores.",
+  FII: "FII — visão de imóveis e crédito imobiliário (CRI), indexadores e caixa.",
+  MULTIMERCADO: "Multimercado — carteira multiativo: destaque para exposição bruta, posições vendidas, opções e aluguel de ações.",
+  OUTRO: "Indicadores gerais da carteira: crédito, concentração, indexadores e composição por classe.",
+};
+
+export function FundAnalysisTab({ cnpj, classKey }: { cnpj: string; classKey?: string }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ["portfolio", "fund", cnpj, "analysis", classKey],
+    queryFn: () => fetchFundAnalysis(cnpj, undefined, classKey),
+  });
+
+  if (isLoading || !data) {
+    return <div className="p-10 text-center text-sm text-muted-foreground">Carregando análise…</div>;
+  }
+
+  const hasCredit = data.credit_exposure > 0;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Badge variant="secondary">{data.profile}</Badge>
+        <span>{PROFILE_NOTE[data.profile]}</span>
+        <span className="ml-auto text-xs">Posição de {dateFmt(data.position_date)}</span>
+      </div>
+
+      {data.derivatives.has_any && <DerivativesBlock d={data.derivatives} />}
+
+      {/* Crédito / PDD */}
+      {hasCredit && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <Stat label="Exposição a crédito" value={formatBRL(data.credit_exposure)} sub={pct1(data.credit_pct_pl) + " do PL"} />
+            <Stat
+              label="PDD estimada (marcação)"
+              value={formatBRL(data.pdd_estimated)}
+              sub={pct1(data.pdd_avg_pct) + " médio"}
+              tone="warn"
+              icon={<ShieldAlert className="size-3.5" />}
+            />
+            <Stat label="Crédito provisionado" value={formatBRL(data.provisioned_value)} sub={pct1(data.provisioned_pct_credit) + " do crédito"} />
+            <Stat label="Nº de emissores" value={String(data.issuer_count)} sub={`maior ${pct1(data.largest_issuer_pct)} do PL`} />
+          </div>
+
+          <Card title="Relatório de PDD — posições provisionadas">
+            {data.top_provisioned.length === 0 ? (
+              <p className="text-sm text-muted-foreground p-4">Nenhuma posição com provisão de crédito.</p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Ativo</TableHead>
+                    <TableHead className="text-right">% Prov.</TableHead>
+                    <TableHead className="text-right">PDD (R$)</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.top_provisioned.map((a, i) => (
+                    <TableRow key={i}>
+                      <TableCell className="text-sm">
+                        <div className="font-medium text-foreground">{a.description}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {a.indexador ? indexadorLabel(a.indexador) : "—"} · venc. {dateFmt(a.due_date)} · {formatBRL(a.market_value)}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right text-sm font-mono text-cta">{pct1(a.provision_pct)}</TableCell>
+                      <TableCell className="text-right text-sm font-mono">{formatBRL(a.provision_value)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </Card>
+        </div>
+      )}
+
+      {/* Concentração + indexador */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card title="Concentração por emissor (% do PL)" icon={<Layers className="size-4 text-muted-foreground" />}>
+          <BarList buckets={data.top_issuers} emptyLabel="Sem emissores identificados." usePctAsGiven />
+          {data.top_issuers.length > 0 && (
+            <p className="text-xs text-muted-foreground mt-3">Top 5 emissores concentram {pct1(data.top5_issuers_pct)} do PL.</p>
+          )}
+        </Card>
+        <Card title="Exposição por indexador" icon={<Wallet className="size-4 text-muted-foreground" />}>
+          <BarList buckets={data.by_indexador} emptyLabel="Sem dados de indexador." />
+        </Card>
+      </div>
+
+      {/* Composição por classe */}
+      <Card title="Composição por classe de ativo" icon={<Building2 className="size-4 text-muted-foreground" />}>
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+          <MiniStat label="Crédito privado" value={formatBRL(data.credit_exposure)} sub={pct1(data.credit_pct_pl)} />
+          <MiniStat label="Imóveis" value={formatBRL(data.real_estate_value)} sub={`${pct1(data.real_estate_pct)} · ${data.real_estate_count}`} />
+          <MiniStat label="Fundos" value={formatBRL(data.funds_value)} sub={`${pct1(data.funds_pct)} · ${data.funds_count}`} />
+          <MiniStat label="Renda variável" value={formatBRL(data.equity_value)} sub={pct1(data.equity_pct)} />
+          <MiniStat label="Caixa" value={formatBRL(data.cash_value)} sub={pct1(data.cash_pct)} />
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+/** Posições vendidas, opções em aberto e aluguel de ações — típico de multimercado. */
+function DerivativesBlock({ d }: { d: DerivativesSummary }) {
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <Stat
+          label="Exposição bruta"
+          value={formatBRL(d.gross_exposure)}
+          sub={`${pct1(d.gross_pct)} do PL`}
+          tone={d.gross_pct > 100 ? "warn" : undefined}
+          icon={<Scale className="size-3.5" />}
+        />
+        <Stat label="Exposição líquida" value={formatBRL(d.net_exposure)} sub="comprado − vendido" />
+        <Stat
+          label="Posições vendidas"
+          value={formatBRL(d.short_value)}
+          sub={`${d.short_count} posição(ões) · ${pct1(d.short_pct)} do PL`}
+          tone={d.short_count > 0 ? "warn" : undefined}
+          icon={<TrendingDown className="size-3.5" />}
+        />
+        <Stat label="Ações em aluguel" value={formatBRL(d.lending_notional)} sub={`${d.lending.length} contrato(s) · ${pct1(d.lending_pct)} do PL`} />
+      </div>
+
+      {d.options.length > 0 && (
+        <Card title={`Opções em aberto (${d.options.length})`} icon={<Sigma className="size-4 text-muted-foreground" />}>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Série</TableHead>
+                <TableHead>Ativo base</TableHead>
+                <TableHead className="text-center">Operação</TableHead>
+                <TableHead className="text-right">Strike</TableHead>
+                <TableHead>Vencimento</TableHead>
+                <TableHead className="text-right">Quantidade</TableHead>
+                <TableHead className="text-right">Valor</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {d.options.map((o, i) => (
+                <TableRow key={i}>
+                  <TableCell className="text-sm font-medium text-foreground">
+                    {o.code ?? o.description}
+                    {o.hedge && <Badge variant="secondary" className="ml-1.5 text-[10px] px-1.5 py-0">hedge</Badge>}
+                  </TableCell>
+                  <TableCell className="text-sm">{o.underlying ?? "—"}</TableCell>
+                  <TableCell className="text-center"><OpBadge op={o.operation} /></TableCell>
+                  <TableCell className="text-right text-sm font-mono">
+                    {o.strike != null ? o.strike.toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : "—"}
+                  </TableCell>
+                  <TableCell className="text-sm">{dateFmt(o.due_date)}</TableCell>
+                  <TableCell className="text-right text-sm font-mono">{o.quantity?.toLocaleString("pt-BR") ?? "—"}</TableCell>
+                  <TableCell className={`text-right text-sm font-mono ${o.market_value < 0 ? "text-destructive" : ""}`}>
+                    {formatBRL(o.market_value)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Card>
+      )}
+
+      {d.lending.length > 0 && (
+        <Card title={`Aluguel de ações (${d.lending.length})`}>
+          <p className="text-xs text-muted-foreground px-4 pt-3 -mb-1">
+            Não compõem o valor de ativos do fundo — a contrapartida está registrada nas provisões a pagar.
+          </p>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Ativo</TableHead>
+                <TableHead className="text-right">Valor de face</TableHead>
+                <TableHead className="text-right">Taxa</TableHead>
+                <TableHead>Vencimento</TableHead>
+                <TableHead>Intermediário</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {d.lending.map((l, i) => (
+                <TableRow key={i}>
+                  <TableCell className="text-sm font-medium text-foreground">{l.code ?? l.description}</TableCell>
+                  <TableCell className="text-right text-sm font-mono">{formatBRL(l.notional)}</TableCell>
+                  <TableCell className="text-right text-sm font-mono">{l.rate != null ? `${l.rate.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%` : "—"}</TableCell>
+                  <TableCell className="text-sm">{dateFmt(l.due_date)}</TableCell>
+                  <TableCell className="text-xs font-mono text-muted-foreground">{fmtCnpj(l.counterparty)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function OpBadge({ op }: { op: AnbimaOperation }) {
+  if (!op) return <span className="text-xs text-muted-foreground">—</span>;
+  const style = op === "V" ? "bg-destructive/10 text-destructive" : op === "T" ? "bg-cta/10 text-cta" : "bg-muted text-muted-foreground";
+  return <span className={`inline-block rounded-md px-1.5 py-0.5 text-[11px] font-medium ${style}`}>{OPERATION_LABELS[op]}</span>;
+}
+
+function BarList({ buckets, emptyLabel, usePctAsGiven }: { buckets: ConsolidationBucket[]; emptyLabel: string; usePctAsGiven?: boolean }) {
+  const max = buckets.reduce((m, b) => Math.max(m, b.value), 0) || 1;
+  if (buckets.length === 0) return <p className="text-sm text-muted-foreground p-4">{emptyLabel}</p>;
+  return (
+    <div className="space-y-3 p-1">
+      {buckets.map((b) => (
+        <div key={b.key}>
+          <div className="flex items-center justify-between text-sm mb-1">
+            <span className="text-foreground truncate pr-2">{b.label}</span>
+            <span className="font-mono text-xs text-muted-foreground shrink-0">
+              {formatBRL(b.value)} · {b.pct.toFixed(1)}%
+            </span>
+          </div>
+          <div className="h-2 rounded-full bg-muted overflow-hidden">
+            <div className="h-full bg-cta rounded-full" style={{ width: `${usePctAsGiven ? Math.min(100, b.pct) : (b.value / max) * 100}%` }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Stat({ label, value, sub, tone, icon }: { label: string; value: string; sub?: string; tone?: "warn"; icon?: React.ReactNode }) {
+  return (
+    <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-4">
+      <div className="mono-label flex items-center gap-1">{icon}{label}</div>
+      <div className={`text-xl font-semibold mt-1 tabular-nums ${tone === "warn" ? "text-cta" : "text-primary"}`}>{value}</div>
+      {sub ? <div className="text-xs text-muted-foreground mt-0.5">{sub}</div> : null}
+    </div>
+  );
+}
+
+function MiniStat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <div className="rounded-lg border border-border bg-surface px-4 py-3">
+      <div className="mono-label">{label}</div>
+      <div className="text-base font-semibold text-primary mt-1 tabular-nums">{value}</div>
+      {sub ? <div className="text-xs text-muted-foreground">{sub}</div> : null}
+    </div>
+  );
+}
+
+function Card({ title, children, icon }: { title: string; children: React.ReactNode; icon?: React.ReactNode }) {
+  return (
+    <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+      <div className="px-5 py-3 border-b border-border flex items-center gap-2">
+        {icon}
+        <h3 className="text-sm font-semibold text-primary">{title}</h3>
+      </div>
+      <div className="p-3">{children}</div>
+    </div>
+  );
+}

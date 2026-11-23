@@ -1,0 +1,132 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import * as XLSX from "xlsx";
+import { montarWorkbook, nomeDeArquivo, FMT, type Aba } from "@/lib/export-xlsx";
+
+interface Pos {
+  descricao: string;
+  valor: number;
+  vencimento: string | null;
+  taxa: number | null;
+}
+
+const posicoes: Pos[] = [
+  { descricao: "CRI Florata", valor: 1_234_567.89, vencimento: "2030-06-15", taxa: 11.5 },
+  { descricao: "LFT 2027", valor: -500_000, vencimento: "2027-03-01", taxa: null },
+  { descricao: "Caixa", valor: 42.5, vencimento: null, taxa: null },
+];
+
+const aba: Aba<Pos> = {
+  nome: "Carteira",
+  cabecalho: [["Fundo", "FIDC HIGH"], ["Data", "23/07/2026"]],
+  colunas: [
+    { titulo: "Descrição", valor: (p) => p.descricao },
+    { titulo: "Valor", valor: (p) => p.valor, tipo: "moeda" },
+    { titulo: "Vencimento", valor: (p) => p.vencimento, tipo: "data" },
+    { titulo: "Taxa", valor: (p) => p.taxa, tipo: "percentual" },
+  ],
+  linhas: posicoes,
+};
+
+/** Lê a planilha de volta como matriz crua, do jeito que o Excel veria. */
+const comoMatriz = (ws: XLSX.WorkSheet) => XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, raw: true, defval: null });
+
+describe("exportação para Excel", () => {
+  test("número sai como número, não como texto formatado", () => {
+    const ws = montarWorkbook([aba]).Sheets["Carteira"];
+    const m = comoMatriz(ws);
+    const linhaCri = m.find((l) => l[0] === "CRI Florata")!;
+    assert.equal(typeof linhaCri[1], "number", "senão a coluna não soma no Excel");
+    assert.equal(linhaCri[1], 1_234_567.89);
+  });
+
+  test("valor negativo preserva o sinal (posição vendida)", () => {
+    const ws = montarWorkbook([aba]).Sheets["Carteira"];
+    const m = comoMatriz(ws);
+    const lft = m.find((l) => l[0] === "LFT 2027")!;
+    assert.equal(lft[1], -500_000);
+  });
+
+  test("data sai como data de verdade, no dia certo", () => {
+    const ws = montarWorkbook([aba]).Sheets["Carteira"];
+    const m = comoMatriz(ws) as unknown[][];
+    const linha = m.find((l) => l[0] === "CRI Florata")!;
+    const d = linha[2] as Date;
+    assert.ok(d instanceof Date, "precisa ser Date para o Excel filtrar por período");
+    // O horário de meio-dia UTC evita o vencimento "andar" um dia por fuso.
+    assert.equal(d.toISOString().slice(0, 10), "2030-06-15");
+  });
+
+  test("célula vazia continua vazia, não vira zero", () => {
+    const ws = montarWorkbook([aba]).Sheets["Carteira"];
+    const m = comoMatriz(ws) as unknown[][];
+    const caixa = m.find((l) => l[0] === "Caixa")!;
+    assert.equal(caixa[2], null, "sem vencimento não pode virar 1900-01-00");
+    assert.equal(caixa[3], null, "sem taxa não pode virar 0%");
+  });
+
+  test("aplica o formato pt-BR na célula, não na string", () => {
+    const ws = montarWorkbook([aba]).Sheets["Carteira"];
+    // Cabeçalho de 2 linhas + 1 em branco + títulos = dados começam na linha 4 (índice 3).
+    const cel = ws[XLSX.utils.encode_cell({ r: 4, c: 1 })] as XLSX.CellObject;
+    assert.equal(cel.z, FMT.moeda);
+    assert.equal(cel.t, "n", "tipo numérico");
+  });
+
+  test("cabeçalho de contexto vem antes da tabela", () => {
+    const m = comoMatriz(montarWorkbook([aba]).Sheets["Carteira"]);
+    assert.equal(m[0][0], "Fundo");
+    assert.equal(m[0][1], "FIDC HIGH");
+    assert.deepEqual(m[3], ["Descrição", "Valor", "Vencimento", "Taxa"]);
+  });
+
+  test("congela o cabeçalho e liga o filtro", () => {
+    const ws = montarWorkbook([aba]).Sheets["Carteira"] as XLSX.WorkSheet & { "!freeze"?: unknown; "!autofilter"?: { ref: string } };
+    assert.ok(ws["!freeze"], "sem congelar, rolar 500 posições perde o cabeçalho");
+    assert.ok(ws["!autofilter"]?.ref.startsWith("A4"), "o filtro começa na linha de títulos");
+  });
+
+  test("várias abas no mesmo arquivo", () => {
+    const wb = montarWorkbook([aba, { ...aba, nome: "Vencimentos" }]);
+    assert.deepEqual(wb.SheetNames, ["Carteira", "Vencimentos"]);
+  });
+
+  test("nome de aba inválido para o Excel é saneado", () => {
+    const wb = montarWorkbook([{ ...aba, nome: "Risco: limites/2026 [oficial] com nome muito comprido" }]);
+    const nome = wb.SheetNames[0];
+    assert.ok(nome.length <= 31, `Excel corta em 31: ${nome}`);
+    assert.ok(!/[:\\/?*[\]]/.test(nome), `sem caractere proibido: ${nome}`);
+  });
+
+  test("tabela vazia não quebra nem cria filtro inválido", () => {
+    const wb = montarWorkbook([{ ...aba, linhas: [] }]);
+    const ws = wb.Sheets["Carteira"] as XLSX.WorkSheet & { "!autofilter"?: unknown };
+    assert.equal(ws["!autofilter"], undefined);
+    const m = comoMatriz(ws);
+    assert.deepEqual(m[3], ["Descrição", "Valor", "Vencimento", "Taxa"]);
+  });
+
+  test("o arquivo gerado abre de volta com os mesmos números", () => {
+    // Round-trip: escreve em memória e relê, como o Excel faria.
+    const buf = XLSX.write(montarWorkbook([aba]), { type: "buffer", bookType: "xlsx" });
+    const relido = XLSX.read(buf, { type: "buffer", cellDates: true });
+    const m = XLSX.utils.sheet_to_json<unknown[]>(relido.Sheets["Carteira"], { header: 1, raw: true, defval: null });
+    const cri = m.find((l) => l[0] === "CRI Florata")!;
+    assert.equal(cri[1], 1_234_567.89);
+    assert.equal((cri[2] as Date).toISOString().slice(0, 10), "2030-06-15");
+  });
+});
+
+describe("nome de arquivo", () => {
+  test("tira acento e caractere problemático", () => {
+    assert.equal(nomeDeArquivo("Carteira", "FUNDO AÇÃO/2026"), "Carteira-FUNDO-ACAO-2026.xlsx");
+  });
+
+  test("junta as partes e ignora as vazias", () => {
+    assert.equal(nomeDeArquivo("posicoes", null, "2026-08-11"), "posicoes-2026-08-11.xlsx");
+  });
+
+  test("nunca devolve arquivo sem nome", () => {
+    assert.equal(nomeDeArquivo("///"), "export.xlsx");
+  });
+});
