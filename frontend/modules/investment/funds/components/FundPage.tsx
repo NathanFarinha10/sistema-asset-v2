@@ -32,7 +32,6 @@ import {
   fundSubTabs,
   isFundSubTab,
   isFundTab,
-  isLate,
   pageClasses,
   type FundTab,
 } from '../utils/fundView';
@@ -131,12 +130,6 @@ export function FundPage({
     {
       label: 'Última carteira',
       value: position ? formatDate(position.data) : '—',
-      context:
-        position && chosen ? (
-          <span className={isLate(chosen.dias_desde) ? 'text-overdue' : undefined}>
-            {chosen.dias_desde === 0 ? 'do dia' : ` dias atrás`}
-          </span>
-        ) : undefined,
     },
   ];
   return (
@@ -189,9 +182,6 @@ export function FundPage({
           {active?.label}
           {activeSub ? ` › ${FUND_SUB_TAB_LABELS[activeSub] ?? activeSub}` : ''}
         </h2>
-        {active?.question && tab !== 'panorama' ? (
-          <p className="text-body-lg text-ink-mute">{active.question}</p>
-        ) : null}
       </div>
       {tab === 'panorama' ? (
         <FundPanorama fund={fund} classId={classId} query={contextQuery} />

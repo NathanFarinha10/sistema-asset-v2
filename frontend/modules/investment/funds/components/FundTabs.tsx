@@ -8,19 +8,14 @@ import { FactList, PanelSection } from '@/shared/components/ui/FactList';
 import { Pill } from '@/shared/components/ui/Pill';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
-import { formatCnpj, formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
+import { formatCnpj, formatDate, formatNumber } from '@/shared/utils/format';
 
-import type { FundDetail, PositionSummary } from '../schemas/funds.schemas';
+import type { FundDetail } from '../schemas/funds.schemas';
 import { getFundRegistry } from '../services/funds.service';
-import { CLASS_KIND_LABELS, SOURCE_LABELS } from '../utils/fundView';
+import { CLASS_KIND_LABELS } from '../utils/fundView';
 
 import { DayPortfolioPanel } from './DayPortfolioPanel';
 import { FundClassesCard, FundEvolutionCharts, FundSheet } from './FundPanoramaPanels';
-
-function PositionCell({ position }: { position: PositionSummary | null }) {
-  if (!position) return <span className="text-ink-mute">—</span>;
-  return <span className="tnum">{formatDate(position.data)}</span>;
-}
 
 /**
  * Panorama: a evolução do PL e da cota patrimonial, a última carteira de cada classe e a
@@ -56,74 +51,46 @@ export function FundPortfolio({
 }) {
   // A classe é a da página (barra de classes); a encerrada não entra na barra.
   const chosen = fund.classes.find((c) => c.id === classId) ?? null;
-  const [positionId, setPositionId] = useState<string | null>(null);
-  const selected =
-    chosen?.historico.find((p) => p.carteira_id === positionId) ?? chosen?.historico[0] ?? null;
+  const [pickedDate, setPickedDate] = useState<string | null>(null);
 
   if (!chosen) {
     return <EmptyState title="Sem classes">O fundo não tem classe no cadastro.</EmptyState>;
   }
 
+  // O histórico vem da mais nova para a mais antiga. A data escolhida no calendário leva à
+  // carteira mais recente até ela; sem escolha, a mais recente.
+  const history = chosen.historico;
+  const selected =
+    (pickedDate ? history.find((p) => p.data <= pickedDate) : null) ?? history[0] ?? null;
+  const newest = history[0]?.data;
+  const oldest = history[history.length - 1]?.data;
+
   return (
     <div className="flex flex-col gap-6">
-      <PanelSection title="Histórico de carteiras">
-        <p className="mb-3 text-body-md text-ink-secondary">
-          Selecione uma data para ver os ativos. Para consultar períodos anteriores, mude a data de
-          referência no topo da página.
-        </p>
-        {chosen.historico.length === 0 ? (
-          <EmptyState title="Sem carteira até a data">
-            Consulte o{' '}
-            <Link
-              href="/operacao/backoffice/ingestao"
-              className="text-primary underline-offset-2 hover:underline"
-            >
-              histórico de arquivos
-            </Link>{' '}
-            para acompanhar os XMLs recebidos.
-          </EmptyState>
-        ) : (
-          <DataTable
-            caption={`Carteiras de ${chosen.nome}`}
-            rows={chosen.historico}
-            getRowKey={(row) => row.carteira_id}
-            selectedKey={selected?.carteira_id}
-            onRowClick={(row) => setPositionId(row.carteira_id)}
-            density="dense"
-            maxHeight={300}
-            columns={[
-              {
-                key: 'data',
-                header: 'Data',
-                numeric: true,
-                render: (row) => <PositionCell position={row} />,
-              },
-              {
-                key: 'fonte',
-                header: 'Fonte',
-                render: (row) => SOURCE_LABELS[row.fonte] ?? row.fonte,
-              },
-              { key: 'pl', header: 'PL', numeric: true, render: (row) => formatCurrency(row.pl) },
-              {
-                key: 'cota',
-                header: 'Cota',
-                numeric: true,
-                render: (row) => formatNumber(row.cota, 8),
-              },
-              {
-                key: 'concilia',
-                header: 'Validação de valores',
-                render: (row) =>
-                  row.concilia ? (
-                    'Valores conferidos'
-                  ) : (
-                    <span className="text-overdue">Valores divergentes</span>
-                  ),
-              },
-            ]}
+      {history.length === 0 ? (
+        <EmptyState title="Sem carteira até a data">
+          Consulte o{' '}
+          <Link
+            href="/operacao/backoffice/ingestao"
+            className="text-primary underline-offset-2 hover:underline"
+          >
+            histórico de arquivos
+          </Link>{' '}
+          para acompanhar os XMLs recebidos.
+        </EmptyState>
+      ) : (
+        <label className="flex items-center gap-2 self-start">
+          <span className="micro-cap text-ink-mute">Carteira de</span>
+          <input
+            type="date"
+            value={selected?.data ?? ''}
+            min={oldest}
+            max={newest}
+            onChange={(event) => setPickedDate(event.target.value || null)}
+            className="tnum h-8 rounded-full border border-hairline-input bg-canvas px-3 text-button-sm text-ink focus:border-primary focus:outline-none"
           />
-        )}
-      </PanelSection>
+        </label>
+      )}
       {selected ? (
         <DayPortfolioPanel
           fundId={fund.id}
@@ -135,11 +102,10 @@ export function FundPortfolio({
             fund.classes.filter((c) => !c.encerrada).length > 1 && selected.fonte !== 'xml_anbima'
           }
         />
-      ) : null}{' '}
+      ) : null}
     </div>
   );
 }
-
 const loadRegistry = (key: string) => {
   const [id, query = ''] = key.split('?');
   return getFundRegistry(id, new URLSearchParams(query));

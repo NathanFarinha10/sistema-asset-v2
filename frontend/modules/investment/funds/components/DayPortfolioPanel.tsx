@@ -7,7 +7,6 @@ import { DataTable } from '@/shared/components/ui/DataTable';
 import { PanelSection } from '@/shared/components/ui/FactList';
 import { FiguresBand } from '@/shared/components/ui/FiguresBand';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
-import { StatusSeal } from '@/shared/components/ui/StatusSeal';
 import { downloadXlsx } from '@/shared/lib/exportXlsx';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
@@ -15,7 +14,6 @@ import { formatCurrency, formatDate, formatNumber } from '@/shared/utils/format'
 import type { DayPortfolio } from '../schemas/funds.schemas';
 import { getDayPortfolio } from '../services/funds.service';
 import { dayPortfolioSheets } from '../utils/dayPortfolioExport';
-import { positionStatus, SOURCE_LABELS } from '../utils/fundView';
 
 const load = (key: string) => {
   const [ids, query = ''] = key.split('?');
@@ -74,12 +72,9 @@ export function DayPortfolioPanel({
   };
 
   return (
-    <PanelSection
-      title={`Carteira de ${formatDate(c.data)} · ${SOURCE_LABELS[c.fonte] ?? c.fonte}`}
-    >
+    <PanelSection title={`Carteira de ${formatDate(c.data)}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="flex items-center gap-2 text-caption text-ink-mute">
-          <StatusSeal status={positionStatus(c)} compact />
           {c.concilia ? (
             'Valores conferidos'
           ) : (
@@ -98,7 +93,7 @@ export function DayPortfolioPanel({
 
       <FiguresBand
         figures={[
-          { label: 'PL', value: formatCurrency(c.pl), status: positionStatus(c) },
+          { label: 'PL', value: formatCurrency(c.pl) },
           { label: 'Cota patrimonial', value: formatNumber(c.cota, 8) },
           { label: 'Quantidade de cotas', value: formatNumber(c.cotas, 6) },
         ]}
@@ -124,12 +119,27 @@ export function DayPortfolioPanel({
             render: (row) => (
               <span className="flex flex-col">
                 <span>{row.descricao}</span>
-                <span className="text-caption text-ink-mute">
-                  {[row.codigo, row.isin].filter(Boolean).join(' · ') || row.bloco}
-                  {row.instrumento_id ? '' : ' · sem instrumento no cadastro'}
-                </span>
+                {row.instrumento_id ? null : (
+                  <span className="text-caption text-ink-mute">sem instrumento no cadastro</span>
+                )}
               </span>
             ),
+          },
+          {
+            key: 'codigo',
+            header: 'Código',
+            // O código que repete o nome do ativo não aparece de novo.
+            render: (row) =>
+              row.codigo && row.codigo !== row.descricao ? (
+                <span className="tnum">{row.codigo}</span>
+              ) : (
+                '—'
+              ),
+          },
+          {
+            key: 'isin',
+            header: 'ISIN',
+            render: (row) => (row.isin ? <span className="tnum">{row.isin}</span> : '—'),
           },
           {
             key: 'indexador',
