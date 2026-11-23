@@ -507,3 +507,34 @@ export async function quotasByCnpj(cnpjs: string[]): Promise<Map<string, string[
   }
   return map;
 }
+
+/**
+ * As carteiras da classe de cada dia do período (a versão mais recente conhecida de cada dia), da
+ * mais antiga para a mais nova, mais a última anterior ao período (a base do primeiro dia).
+ */
+export async function classPositionsOfPeriod(
+  classId: string,
+  from: string,
+  to: string,
+  knownAt: Date,
+): Promise<{ id: string; date: string; source: string }[]> {
+  const [inside, before] = await Promise.all([
+    prisma.adminPosition.findMany({
+      where: {
+        classId,
+        positionDate: { gte: day(from), lte: day(to) },
+        ...knownAtFilter(knownAt),
+      },
+      orderBy: [{ positionDate: 'asc' }, { knownFrom: 'desc' }],
+      distinct: ['positionDate'],
+      select: { id: true, positionDate: true, source: true },
+    }),
+    prisma.adminPosition.findFirst({
+      where: { classId, positionDate: { lt: day(from) }, ...knownAtFilter(knownAt) },
+      orderBy: [{ positionDate: 'desc' }, { knownFrom: 'desc' }],
+      select: { id: true, positionDate: true, source: true },
+    }),
+  ]);
+  const rows = before ? [before, ...inside] : inside;
+  return rows.map((row) => ({ id: row.id, date: iso(row.positionDate), source: row.source }));
+}

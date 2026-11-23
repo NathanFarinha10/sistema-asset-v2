@@ -14,7 +14,7 @@ const keysOf = (category: string) =>
 describe('catálogo da ficha por tipo', () => {
   it('começa pela família de crédito', () => {
     expect(PROFILE_CATEGORIES.sort()).toEqual(
-      ['ccb', 'cci', 'cra', 'cri', 'debenture', 'nota_comercial'].sort(),
+      ['ccb', 'cci', 'cra', 'cri', 'debenture', 'imovel', 'nota_comercial'].sort(),
     );
     expect(hasProfile('acao')).toBe(false);
     expect(profileGroups('acao')).toEqual([]);
@@ -48,6 +48,22 @@ describe('catálogo da ficha por tipo', () => {
     expect(keysOf('debenture')).toContain('especie');
     expect(keysOf('debenture')).not.toContain('securitizadora');
     expect(keysOf('cci')).toContain('imovel_matricula');
+  });
+
+  it('o imóvel tem ficha própria, sem a base de crédito (pacote real-estate-assets)', () => {
+    expect(profileGroups('imovel').map((g) => g.label)).toEqual([
+      'Identificação',
+      'Localização',
+      'Registro e documentação',
+      'Vagas e escaninhos',
+    ]);
+    expect(keysOf('imovel')).toEqual(
+      expect.arrayContaining(['empreendimento', 'torre', 'unidade', 'cartorio', 'matricula_data']),
+    );
+    expect(keysOf('imovel')).not.toContain('indexador');
+    expect(hasProfile('imovel')).toBe(true);
+    const ok = checkProfilePatch('imovel', { cartorio: ' 1ª Circunscrição ', indisponivel: true });
+    expect(ok).toEqual({ ok: true, values: { cartorio: '1ª Circunscrição', indisponivel: true } });
   });
 
   it('nenhuma chave se repete dentro de um tipo', () => {

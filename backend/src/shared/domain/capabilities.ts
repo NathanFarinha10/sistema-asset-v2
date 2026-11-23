@@ -195,6 +195,19 @@ export const CAPABILITIES = {
     'Analista de investimentos',
     'Diretor de gestão',
   ],
+  /**
+   * Imóveis (Real Estate Assets): registrar proposta, avançar etapa, recusar, bloquear, anotar,
+   * pedir a venda e estornar, e aprovar o que o outro pediu (quem pede não aprova). No sistema
+   * anterior era `manage_real_estate` (gestor, operacional e analista). Matriz proposta em
+   * 23/11/2026, a confirmar.
+   */
+  gerir_imoveis: [
+    'Administrador',
+    'Diretor de gestão',
+    'Gestor de portfólio',
+    'Analista de investimentos',
+    'Operações',
+  ],
 } as const satisfies Record<string, readonly RoleName[]>;
 
 export type Capability = keyof typeof CAPABILITIES;
@@ -231,6 +244,7 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   simular_produto: 'salvar e arquivar simulações de novos produtos',
   gerir_oportunidades: 'gerir oportunidades e fundos em estruturação',
   analisar_novos_ativos: 'analisar ativos novos antes da esteira',
+  gerir_imoveis: 'gerir o ciclo comercial dos imóveis e aprovar o que o outro pediu',
 };
 
 /** Algum dos papéis da pessoa tem a capacidade. */

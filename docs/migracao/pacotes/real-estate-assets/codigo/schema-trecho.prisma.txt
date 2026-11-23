@@ -1,0 +1,288 @@
+﻿// Trechos de prisma/schema.prisma (commit 71a611b). Numeração de linha = a do arquivo no commit lido.
+
+// ===== RealEstateUnit..RealEstateProposal (linhas 1734-1889) =====
+model RealEstateUnit {
+  id                    String   @id @default(uuid()) @db.Uuid
+  codigo                String
+  tipo                  String?
+  ap                    String?
+  torre                 String?
+  empreendimento        String
+  fundCnpj              String?  @map("fund_cnpj")
+  fundName              String?  @map("fund_name")
+  quotasOverride        Float?   @map("quotas_override")
+  // localização
+  endereco              String?
+  cidade                String?
+  uf                    String?
+  cep                   String?
+  cartorio              String?
+  areaTotal             Float?   @map("area_total")
+  // documentação — a data da última atualização responde sozinha se está em dia
+  matricula             String?
+  matriculaData         String?  @map("matricula_data")
+  certidaoOnus          String?  @map("certidao_onus")
+  certidaoOnusData      String?  @map("certidao_onus_data")
+  indisponivel          String?
+  indisponibilidadeDesc String?  @map("indisponibilidade_desc")
+  // aquisição / venda
+  dataAquisicao         String?  @map("data_aquisicao")
+  valorAquisicao        Float?   @map("valor_aquisicao")
+  unCusto               Float?   @map("un_custo")
+  valorContabil         Float?   @map("valor_contabil")
+  valorMercado          Float?   @map("valor_mercado")
+  propostaVenda         Float?   @map("proposta_venda")
+  comissaoPct           Float?   @map("comissao_pct")
+  valorLiquidoFundo     Float?   @map("valor_liquido_fundo")
+  condominio            Float?
+  condominioPagoFundo   String?  @map("condominio_pago_fundo")
+  iptu                  Float?
+  iptuPagoFundo         String?  @map("iptu_pago_fundo")
+  // fluxo / custos / listas
+  pagamentoFinal        Float?   @map("pagamento_final")
+  desligamento          String?
+  fluxo                 Json? // [{ data, valor }]
+  custos                Json? // [{ desc, valor }]
+  /** Despesas recorrentes com valor médio: [{ desc, valor, periodicidade, pago_pelo_fundo }] */
+  despesas              Json?
+  debitos               Json? // [{ desc, valor, situacao, vencimento }]
+  garagens              Json? // string[]
+  escaninhos            Json? // string[]
+  // situação
+  status                String   @default("Em Estoque")
+  retomado              Boolean  @default(false) // imóvel retomado (ex.: distrato)
+  justificativaBloqueio String?  @map("justificativa_bloqueio")
+  dataEstoque           String?  @map("data_estoque")
+  dataVenda             String?  @map("data_venda")
+  lucroRealizado        Float?   @map("lucro_realizado")
+  createdBy             String?  @map("created_by")
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  proposals RealEstateProposal[]
+  events    RealEstateUnitEvent[]
+  ledger    RealEstateUnitLedger[]
+  docs      RealEstateUnitDoc[]
+
+  @@index([fundCnpj])
+  @@map("real_estate_units")
+}
+
+/// Documento do imóvel: matrícula, certidão, IPTU, contrato, laudo.
+///
+/// O arquivo fica em `data`, como data URL — o sistema não tem bucket, e o
+/// documento de uma matrícula é o que prova a propriedade: deixá-lo num drive
+/// à parte é como não tê-lo. A coluna é lida sob demanda (`fetchImovelDoc`),
+/// nunca na listagem: uma lista que trouxesse o conteúdo de dez PDFs seria
+/// dezenas de MB para desenhar cinco linhas.
+model RealEstateUnitDoc {
+  id     String @id @default(uuid()) @db.Uuid
+  unitId String @map("unit_id") @db.Uuid
+  unit   RealEstateUnit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  /// matricula | certidao_onus | iptu | contrato | laudo | outro
+  tipo String @default("outro")
+  nome String
+  /// `data:<mime>;base64,...`
+  data String
+  /// Bytes do arquivo original, para a tela informar sem decodificar o base64.
+  tamanho Int
+  nota    String?
+
+  createdBy String?  @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([unitId, tipo])
+  @@map("real_estate_unit_docs")
+}
+
+model RealEstateUnitEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  unitId    String   @map("unit_id") @db.Uuid
+  date      String // YYYY-MM-DD
+  title     String
+  kind      String   @default("outro") // juridico | obra | comercial | financeiro | documental | vistoria | outro
+  note      String?
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  unit RealEstateUnit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@index([unitId])
+  @@map("real_estate_unit_events")
+}
+
+/**
+ * Lançamento realizado do imóvel — despesa, custo ou receita com data.
+ *
+ * As listas da ficha (`custos`, `despesas`) são premissa; aqui é o que
+ * efetivamente entrou ou saiu, e é disso que saem o fluxo de caixa e a linha do
+ * tempo financeira da unidade.
+ */
+model RealEstateUnitLedger {
+  id          String   @id @default(uuid()) @db.Uuid
+  unitId      String   @map("unit_id") @db.Uuid
+  date        String // YYYY-MM-DD
+  kind        String // despesa | custo | receita
+  category    String?
+  description String
+  /** Sempre positivo; o sinal vem de `kind`. */
+  amount      Float
+  note        String?
+  createdBy   String?  @map("created_by")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  unit RealEstateUnit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@index([unitId, date])
+  @@map("real_estate_unit_ledger")
+}
+
+model RealEstateProposal {
+  id        String   @id @default(uuid()) @db.Uuid
+  unitId    String   @map("unit_id") @db.Uuid
+  cliente   String
+  corretor  String?
+  data      String?
+  valor     Float?
+  formaPgto String?  @map("forma_pgto")
+  entrada   Float?
+  parcelas  Int?
+  etapa     String   @default("Proposta recebida")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  unit RealEstateUnit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@index([unitId])
+  @@map("real_estate_proposals")
+}
+
+// ===== CciAtivo: campos do imóvel e do colateral (linhas 1339-1358) =====
+  // ---- imóvel: nada disso vem da servicer, é classificação da casa ----
+  estado      String? // UF
+  localizacao String?
+  tipologia   String?
+  area        Decimal?  @db.Decimal(12, 2)
+  dataLaudo   DateTime? @map("data_laudo") @db.Date
+  /// Valor de liquidação forçada do laudo: o que o imóvel faz numa venda rápida.
+  /// Vem do painel de origem e é o denominador conservador do LTV.
+  vendaForcada Decimal? @map("venda_forcada") @db.Decimal(18, 2)
+  /// Link da pasta do ativo (Drive, SharePoint, rede). Só http/https.
+  pasta String?
+
+  // ---- colateral retido ----
+  /// `null` deixa deduzir pelo valor/histórico; explícito vence a dedução,
+  /// porque um contrato pode ter retenção e estar com o colateral já zerado.
+  colTem     Boolean?  @map("col_tem")
+  colValor   Decimal?  @map("col_valor") @db.Decimal(18, 2)
+  colLtvAlvo Decimal?  @map("col_ltv_alvo") @db.Decimal(6, 2)
+  colMeses   Int?      @map("col_meses")
+  colProxima DateTime? @map("col_proxima") @db.Date
+
+// ===== CciFoto (linhas 1409-1430) =====
+/// Foto da garantia.
+///
+/// Tabela própria, e não uma coluna `Json` no ativo: a imagem chega como data
+/// URL de algumas centenas de KB, e numa coluna do `CciAtivo` ela viajaria em
+/// toda leitura da carteira — que carrega as 28 CCIs para calcular o arrasto da
+/// provisão. Aqui só é lida quem abre a ficha.
+model CciFoto {
+  id    String   @id @default(uuid()) @db.Uuid
+  cciId String   @map("cci_id") @db.Uuid
+  cci   CciAtivo @relation(fields: [cciId], references: [id], onDelete: Cascade)
+
+  /// Nome do arquivo de origem, só para legenda e `alt`.
+  nome String
+  /// `data:image/...;base64,...` — a mesma forma que o painel de origem guarda.
+  data  String
+  ordem Int    @default(0)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([cciId, ordem])
+  @@map("cci_fotos")
+}
+
+// ===== Asset e AssetIdentifier (linhas 1957-1993) =====
+model Asset {
+  id         String   @id @default(uuid()) @db.Uuid
+  name       String
+  categoria  String // cri | cra | debenture | … (ATIVO_CATEGORIAS)
+  mesa       String // credito_privado | real_estate | renda_fixa | renda_variavel
+  segment    String? // segmento da carteira na última sincronização
+  issuerName String?  @map("issuer_name")
+  issuerCnpj String?  @map("issuer_cnpj")
+  origem     String   @default("carteira") // carteira | manual
+  notes      String?
+  createdBy  String?  @map("created_by")
+  updatedBy  String?  @map("updated_by")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  identifiers AssetIdentifier[]
+
+  @@index([categoria])
+  @@index([mesa])
+  @@map("assets")
+}
+
+/// Cada forma pela qual um ativo aparece nas carteiras. `chave` é o `assetIdKey`
+/// da posição — o mesmo que correções, negociações e fichas já usam.
+model AssetIdentifier {
+  id        String   @id @default(uuid()) @db.Uuid
+  assetId   String   @map("asset_id") @db.Uuid
+  kind      String // chave | isin | codigo
+  value     String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@unique([kind, value])
+  @@index([assetId])
+  @@map("asset_identifiers")
+}
+
+// ===== RealEstateProject (lado Equity) (linhas 765-776) =====
+model RealEstateProject {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  projectType String   @map("project_type") // desenvolvimento | renda
+  status      String   @default("estudo") // estudo | aprovado | em_andamento | encerrado
+  assumptions Json
+  createdBy   String?  @map("created_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("real_estate_projects")
+}
+
+// ===== RolePermission e UserPermission (linhas 57-83) =====
+model RolePermission {
+  role       String
+  capability String
+  allowed    Boolean
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy  String?  @map("updated_by") @db.Uuid
+
+  @@id([role, capability])
+  @@map("role_permissions")
+}
+
+/**
+ * Exceção individual, aplicada sobre o que o papel do usuário já concede.
+ * Ausência de linha = herda do papel.
+ */
+model UserPermission {
+  userId     String   @map("user_id") @db.Uuid
+  capability String
+  allowed    Boolean
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy  String?  @map("updated_by") @db.Uuid
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, capability])
+  @@map("user_permissions")
+}
+

@@ -1,0 +1,299 @@
+/**
+ * Colateral retido e repasses — cálculo puro.
+ *
+ * Em parte das operações a casa retém recebíveis como reforço de garantia e vai
+ * devolvendo (repassando) conforme o LTV volta ao alvo. Nada disso vem da
+ * servicer: é controle interno, e é por isso que os campos são todos editáveis.
+ */
+
+import type { CciRow } from "@/lib/cci-types";
+
+/** Alvo de LTV e janela de reavaliação quando o contrato não define os seus. */
+export const COL_LTV_PADRAO = 70;
+export const COL_MESES_PADRAO = 3;
+
+const n = (v: unknown): number | null => {
+  if (v === null || v === undefined || v === "") return null;
+  const x = typeof v === "number" ? v : Number(v);
+  return Number.isFinite(x) ? x : null;
+};
+
+export interface Repasse {
+  id?: string;
+  data: string;
+  valor: number;
+  /** Colateral que sobra DEPOIS deste repasse. */
+  saldo: number;
+  nota?: string | null;
+}
+
+export interface ColateralCci {
+  tem: boolean;
+  /** Colateral ainda retido. */
+  valor: number;
+  ltv_alvo: number;
+  meses: number;
+  proxima: string | null;
+  /** Quanto precisa continuar retido para segurar o LTV no alvo. */
+  necessario: number;
+  /** O que pode ser devolvido na próxima janela. */
+  excedente: number;
+  /** LTV só do imóvel, sem contar o colateral. */
+  ltv_imovel: number | null;
+  /** LTV considerando imóvel + colateral — é o que a régua enxerga. */
+  ltv_efetivo: number | null;
+}
+
+export const colValor = (a: CciRow): number => Math.max(0, n(a.col_valor) ?? 0);
+export const colLtvAlvo = (a: CciRow): number => {
+  const v = n(a.col_ltv_alvo);
+  return v != null && v > 0 ? v : COL_LTV_PADRAO;
+};
+export const colMeses = (a: CciRow): number => {
+  const v = n(a.col_meses);
+  return v != null && v > 0 ? Math.round(v) : COL_MESES_PADRAO;
+};
+
+/**
+ * Se o contrato tem retenção de colateral.
+ *
+ * A marca explícita vence: o ativo pode estar com o colateral todo devolvido —
+ * valor zero, sem repasse pendente — e ainda assim ser um contrato com
+ * retenção. Só quando ela não foi preenchida é que se deduz pelo histórico.
+ */
+export function temColateral(a: CciRow, repasses: Repasse[] = []): boolean {
+  if (a.col_tem === true) return true;
+  if (a.col_tem === false) return false;
+  return colValor(a) > 0 || repasses.length > 0;
+}
+
+/**
+ * Colateral que precisa ficar retido para o LTV não passar do alvo.
+ *
+ * `saldo / alvo` é a garantia total exigida; o que o imóvel não cobre tem de vir
+ * do colateral. Sem saldo ou sem laudo não há o que exigir — e zero aqui
+ * significaria "pode devolver tudo", que é a conclusão errada.
+ */
+export function colNecessario(a: CciRow): number {
+  const saldo = n(a.saldo_devedor);
+  const garantia = n(a.valor_garantia);
+  const alvo = colLtvAlvo(a);
+  if (saldo == null || garantia == null || alvo <= 0) return 0;
+  return Math.max(0, saldo / (alvo / 100) - garantia);
+}
+
+/** Excedente liberável na próxima janela. */
+export const colExcedente = (a: CciRow): number => Math.max(0, colValor(a) - colNecessario(a));
+
+/** LTV contra o laudo do imóvel, ignorando o colateral. */
+export function ltvImovel(a: CciRow): number | null {
+  const saldo = n(a.saldo_devedor);
+  const garantia = n(a.valor_garantia);
+  if (saldo == null || garantia == null || garantia <= 0) return null;
+  return (saldo / garantia) * 100;
+}
+
+/**
+ * LTV contra o valor de liquidação forçada do laudo.
+ *
+ * É o LTV que importa quando a saída é leilão: o laudo dá dois números, e o de
+ * mercado pressupõe prazo de venda que a execução não tem. Fica separado de
+ * `ltvImovel` em vez de substituí-lo porque nem todo laudo traz o valor forçado
+ * — usar um fallback faria a mesma coluna significar coisas diferentes por
+ * linha.
+ */
+export function ltvForcado(a: CciRow): number | null {
+  const saldo = n(a.saldo_devedor);
+  const forcado = n(a.venda_forcada);
+  if (saldo == null || forcado == null || forcado <= 0) return null;
+  return (saldo / forcado) * 100;
+}
+
+/**
+ * Deságio do laudo: quanto o valor de liquidação forçada fica abaixo do de
+ * mercado. Nulo quando falta um dos dois.
+ */
+export function desagioForcado(a: CciRow): number | null {
+  const mercado = n(a.valor_garantia);
+  const forcado = n(a.venda_forcada);
+  if (mercado == null || forcado == null || mercado <= 0) return null;
+  return (1 - forcado / mercado) * 100;
+}
+
+/** LTV contra imóvel + colateral retido. */
+export function ltvEfetivo(a: CciRow): number | null {
+  const saldo = n(a.saldo_devedor);
+  const garantia = (n(a.valor_garantia) ?? 0) + colValor(a);
+  if (saldo == null || garantia <= 0) return null;
+  return (saldo / garantia) * 100;
+}
+
+/**
+ * Tipologias do painel de origem.
+ *
+ * Lista fechada, e não texto livre, porque é por ela que a carteira é quebrada
+ * na tela: "Home equity" e "home-equity" digitados à mão viram duas fatias do
+ * mesmo risco. O valor que já estiver gravado continua aparecendo, para uma
+ * classificação antiga não sumir ao abrir a ficha.
+ */
+export const TIPOLOGIAS = ["Home Equity", "Financiamento"] as const;
+
+/** Indexadores usados na carteira, na grafia do painel de origem. */
+export const INDEXADORES = ["IPCA", "IGPM", "CDI", "Pré", "TR"] as const;
+
+export function colateralDe(a: CciRow, repasses: Repasse[] = []): ColateralCci {
+  return {
+    tem: temColateral(a, repasses),
+    valor: colValor(a),
+    ltv_alvo: colLtvAlvo(a),
+    meses: colMeses(a),
+    proxima: a.col_proxima ?? null,
+    necessario: colNecessario(a),
+    excedente: colExcedente(a),
+    ltv_imovel: ltvImovel(a),
+    ltv_efetivo: ltvEfetivo(a),
+  };
+}
+
+/**
+ * Soma `n` meses a uma data ISO, sem estourar o fim do mês.
+ *
+ * 31/01 + 1 mês vira 28/02, não 03/03: a data-limite de uma janela de
+ * reavaliação não pode pular para o mês seguinte por causa do calendário.
+ */
+export function somaMeses(iso: string, meses: number): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso ?? ""));
+  if (!m) return null;
+  const ano = Number(m[1]), mes = Number(m[2]) - 1, dia = Number(m[3]);
+  const alvo = new Date(Date.UTC(ano, mes + meses, 1));
+  const ultimoDia = new Date(Date.UTC(alvo.getUTCFullYear(), alvo.getUTCMonth() + 1, 0)).getUTCDate();
+  alvo.setUTCDate(Math.min(dia, ultimoDia));
+  return alvo.toISOString().slice(0, 10);
+}
+
+/**
+ * Recalcula o extrato de repasses a partir de um valor de partida.
+ *
+ * Ordena por data antes de acumular: os lançamentos entram fora de ordem com
+ * frequência, e sem ordenar o saldo de cada linha dependeria da ordem de
+ * digitação em vez da cronologia.
+ *
+ * Devolve também o colateral final, que é o que fica gravado na CCI.
+ */
+export function recalcularRepasses(
+  colateralInicial: number,
+  lancamentos: { id?: string; data: string; valor: number; nota?: string | null }[],
+): { repasses: Repasse[]; colateral_final: number } {
+  const ordem = [...lancamentos].sort((a, b) => a.data.localeCompare(b.data));
+
+  let saldo = Math.max(0, colateralInicial);
+  const repasses = ordem.map((r) => {
+    saldo = Math.max(0, saldo - (n(r.valor) ?? 0));
+    return { id: r.id, data: r.data, valor: n(r.valor) ?? 0, saldo, nota: r.nota ?? null };
+  });
+
+  return { repasses, colateral_final: saldo };
+}
+
+/* ============================== emissão ============================== */
+
+export interface PontoEmissao {
+  /** "AAAA-MM" da emissão. */
+  ym: string;
+  label: string;
+  /** Volume emitido no mês. */
+  ticket: number;
+  /** Taxa média das operações emitidas no mês. */
+  taxa: number | null;
+  n: number;
+}
+
+/** "mai/22" e "2022-05" viram "2022-05"; o resto não é mês. */
+export function emissaoParaYm(bruto: string | null): string | null {
+  const s = String(bruto ?? "").trim().toLowerCase();
+  if (!s) return null;
+
+  const iso = /^(\d{4})-(\d{2})/.exec(s);
+  if (iso) return `${iso[1]}-${iso[2]}`;
+
+  const MES: Record<string, string> = {
+    jan: "01", fev: "02", mar: "03", abr: "04", mai: "05", jun: "06",
+    jul: "07", ago: "08", set: "09", out: "10", nov: "11", dez: "12",
+  };
+  const br = /^([a-zç]{3})[a-zç]*[/\-. ](\d{2,4})$/.exec(s);
+  if (br && MES[br[1]]) {
+    const ano = br[2].length === 2 ? `20${br[2]}` : br[2];
+    return `${ano}-${MES[br[1]]}`;
+  }
+
+  const num = /^(\d{1,2})[/\-.](\d{2,4})$/.exec(s);
+  if (num) {
+    const mes = String(Number(num[1])).padStart(2, "0");
+    const ano = num[2].length === 2 ? `20${num[2]}` : num[2];
+    if (Number(mes) >= 1 && Number(mes) <= 12) return `${ano}-${mes}`;
+  }
+  return null;
+}
+
+/**
+ * Volume e taxa por safra de emissão.
+ *
+ * A taxa é média SIMPLES das operações do mês, e não ponderada: a pergunta aqui
+ * é a que preço a mesa originou naquele mês, e ponderar pelo tamanho deixaria
+ * uma operação grande responder pela safra inteira.
+ */
+export function serieEmissao(lista: CciRow[], mesLabel: (ym: string) => string): PontoEmissao[] {
+  const m = new Map<string, { ticket: number; somaTaxa: number; nTaxa: number; n: number }>();
+
+  for (const a of lista) {
+    const ym = emissaoParaYm(a.emissao);
+    if (!ym) continue;
+    const acc = m.get(ym) ?? { ticket: 0, somaTaxa: 0, nTaxa: 0, n: 0 };
+    acc.n += 1;
+    acc.ticket += n(a.valor_emissao) ?? 0;
+    const t = n(a.taxa);
+    if (t != null) { acc.somaTaxa += t; acc.nTaxa += 1; }
+    m.set(ym, acc);
+  }
+
+  return [...m.keys()].sort().map((ym) => {
+    const a = m.get(ym) as { ticket: number; somaTaxa: number; nTaxa: number; n: number };
+    return { ym, label: mesLabel(ym), ticket: a.ticket, taxa: a.nTaxa ? a.somaTaxa / a.nTaxa : null, n: a.n };
+  });
+}
+
+/* ============================== arquivamento ============================== */
+
+export const MOTIVOS_ARQUIVAMENTO = [
+  { id: "quitado", label: "Quitado" },
+  { id: "cedido", label: "Cedido" },
+  { id: "arrematado", label: "Arrematado" },
+  { id: "estoque", label: "Estoque" },
+] as const;
+
+export type MotivoArquivamento = (typeof MOTIVOS_ARQUIVAMENTO)[number]["id"];
+
+export const motivoLabel = (id: string | null): string =>
+  MOTIVOS_ARQUIVAMENTO.find((m) => m.id === id)?.label ?? "—";
+
+export const SITUACOES = ["ativa", "arquivada", "prospeccao"] as const;
+export type SituacaoCci = (typeof SITUACOES)[number];
+
+/**
+ * Link da pasta do ativo.
+ *
+ * Só http e https passam: um valor colado de fora não pode virar um
+ * `javascript:` que executa quando alguém clica.
+ */
+export function urlPasta(bruto: string | null): string | null {
+  const t = String(bruto ?? "").trim();
+  if (!t) return null;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(t) && !/^https?:/i.test(t)) return null;
+  const comEsquema = /^https?:\/\//i.test(t) ? t : `https://${t}`;
+  try {
+    const u = new URL(comEsquema);
+    return /^https?:$/.test(u.protocol) ? u.href : null;
+  } catch {
+    return null;
+  }
+}

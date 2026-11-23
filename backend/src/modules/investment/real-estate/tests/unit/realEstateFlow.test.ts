@@ -1,0 +1,281 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  checkAdvance,
+  checkBlock,
+  checkCreateProposal,
+  checkRecuse,
+  checkReverse,
+  checkSale,
+  checkUnblock,
+  deriveCommercialState,
+  deriveProposals,
+  liveEvents,
+  nextStage,
+  proposalsToRecuse,
+  type StoredEvent,
+} from '../../utils/realEstateFlow';
+
+let counter = 0;
+const event = (over: Partial<StoredEvent> & Pick<StoredEvent, 'kind'>): StoredEvent => {
+  counter += 1;
+  return {
+    id: `e${counter}`,
+    instrumentId: 'bv-204',
+    proposalId: null,
+    occurredOn: '2026-10-01',
+    data: {},
+    reversesId: null,
+    recordedAt: `2026-10-01T10:00:${String(counter).padStart(2, '0')}.000Z`,
+    recordedBy: 'u1',
+    requestedBy: null,
+    approvedBy: null,
+    ...over,
+  };
+};
+
+const created = (proposalId: string, over: Record<string, unknown> = {}, on = '2026-10-01') =>
+  event({
+    kind: 'proposta_criada',
+    proposalId,
+    occurredOn: on,
+    data: { cliente: 'Maria', corretor: 'João', valor: 500_000, ...over },
+  });
+const step = (proposalId: string, etapa: string) =>
+  event({ kind: 'proposta_etapa', proposalId, data: { etapa } });
+const recused = (proposalId: string, motivo = 'preço baixo') =>
+  event({ kind: 'proposta_recusada', proposalId, data: { motivo } });
+const sale = (data: Record<string, unknown> = {}, over: Partial<StoredEvent> = {}) =>
+  event({ kind: 'venda', data, ...over });
+
+const TODAY = '2026-11-23';
+
+describe('propostas derivadas dos fatos', () => {
+  it('a proposta nasce recebida, avança uma etapa por vez e guarda o histórico com o autor', () => {
+    const [p] = deriveProposals(
+      [created('p1'), step('p1', 'em_analise'), step('p1', 'aprovada')],
+      TODAY,
+    );
+    expect(p).toMatchObject({ id: 'p1', client: 'Maria', value: 500_000, stage: 'aprovada' });
+    expect(p.history.map((h) => h.stage)).toEqual(['recebida', 'em_analise', 'aprovada']);
+    expect(p.history[0].by).toBe('u1');
+  });
+
+  it('recusada fica fora da sequência, com o motivo', () => {
+    const [p] = deriveProposals([created('p1'), recused('p1', 'valor')], TODAY);
+    expect(p.stage).toBe('recusada');
+    expect(p.recusedReason).toBe('valor');
+  });
+
+  it('o fato de venda leva a proposta a vendida', () => {
+    const [p] = deriveProposals(
+      [
+        created('p1'),
+        step('p1', 'em_analise'),
+        step('p1', 'aprovada'),
+        sale({ proposta_id: 'p1' }),
+      ],
+      TODAY,
+    );
+    expect(p.stage).toBe('vendida');
+  });
+
+  it('a validade vencida tira da negociação só quem ainda não foi aprovado', () => {
+    const proposals = deriveProposals(
+      [
+        created('p1', { validade: '2026-11-01' }),
+        created('p2', { validade: '2026-11-01' }),
+        step('p2', 'em_analise'),
+        step('p2', 'aprovada'),
+      ],
+      TODAY,
+    );
+    expect(proposals.find((p) => p.id === 'p1')?.expired).toBe(true);
+    expect(proposals.find((p) => p.id === 'p2')?.expired).toBe(false);
+  });
+
+  it('o fato estornado não conta', () => {
+    const recuse = recused('p1');
+    const reversal = event({ kind: 'estorno', reversesId: recuse.id });
+    expect(liveEvents([created('p1'), recuse, reversal]).map((e) => e.kind)).toEqual([
+      'proposta_criada',
+    ]);
+  });
+});
+
+describe('estado comercial do imóvel', () => {
+  const state = (
+    events: StoredEvent[],
+    carteira: 'na_carteira' | 'fora_da_carteira' | 'nunca_em_carteira' = 'na_carteira',
+  ) => deriveCommercialState(events, deriveProposals(events, TODAY), carteira).state;
+
+  it('na carteira e sem proposta é "em carteira, à venda" (decisão de 23/11/2026)', () => {
+    expect(state([])).toBe('disponivel');
+    expect(state([], 'fora_da_carteira')).toBe('fora_da_carteira');
+    expect(state([], 'nunca_em_carteira')).toBe('sem_carteira');
+  });
+
+  it('proposta em curso põe em negociação; recusar a última devolve o imóvel à venda sozinho', () => {
+    expect(state([created('p1')])).toBe('em_negociacao');
+    expect(state([created('p1'), recused('p1')])).toBe('disponivel');
+  });
+
+  it('proposta vencida não mantém a negociação', () => {
+    expect(state([created('p1', { validade: '2026-11-01' })])).toBe('disponivel');
+  });
+
+  it('bloqueado vence a negociação; desbloquear volta', () => {
+    const block = event({ kind: 'bloqueio', data: { justificativa: 'ação judicial' } });
+    expect(state([created('p1'), block])).toBe('bloqueado');
+    expect(state([created('p1'), block, event({ kind: 'desbloqueio' })])).toBe('em_negociacao');
+  });
+
+  it('vendido vence tudo, mesmo fora da carteira; data e preço ficam em branco se não houver', () => {
+    const view = deriveCommercialState([sale()], [], 'fora_da_carteira');
+    expect(view.state).toBe('vendido');
+    expect(view.sale).toMatchObject({ price: null, buyer: null, proposalId: null });
+    const dated = deriveCommercialState(
+      [sale({ preco: 470_000, comprador: 'Maria' })],
+      [],
+      'na_carteira',
+    );
+    expect(dated.sale).toMatchObject({ price: 470_000, buyer: 'Maria', date: '2026-10-01' });
+  });
+
+  it('estornar a venda devolve o imóvel ao que a carteira conta', () => {
+    const s = sale({}, { occurredOn: null });
+    const reversal = event({ kind: 'estorno', reversesId: s.id });
+    expect(state([s, reversal])).toBe('disponivel');
+    expect(deriveCommercialState([s], [], 'na_carteira').sale?.date).toBeNull();
+  });
+});
+
+describe('comandos conferidos antes de virar fato', () => {
+  const available = { state: 'disponivel' as const };
+
+  it('proposta: cliente, valor positivo e validade não vencida; imóvel vendido ou bloqueado não recebe', () => {
+    expect(
+      checkCreateProposal(available, { client: 'Maria', value: 1, validUntil: null }, TODAY).ok,
+    ).toBe(true);
+    expect(
+      checkCreateProposal(available, { client: ' ', value: 1, validUntil: null }, TODAY),
+    ).toMatchObject({ code: 'CLIENTE_OBRIGATORIO' });
+    expect(
+      checkCreateProposal(available, { client: 'M', value: 0, validUntil: null }, TODAY),
+    ).toMatchObject({ code: 'VALOR_INVALIDO' });
+    expect(
+      checkCreateProposal(available, { client: 'M', value: 1, validUntil: '2026-11-01' }, TODAY),
+    ).toMatchObject({ code: 'VALIDADE_INVALIDA' });
+    expect(
+      checkCreateProposal({ state: 'vendido' }, { client: 'M', value: 1, validUntil: null }, TODAY),
+    ).toMatchObject({ code: 'IMOVEL_VENDIDO' });
+    expect(
+      checkCreateProposal(
+        { state: 'bloqueado' },
+        { client: 'M', value: 1, validUntil: null },
+        TODAY,
+      ),
+    ).toMatchObject({ code: 'IMOVEL_BLOQUEADO' });
+  });
+
+  it('avança uma etapa por vez; a venda não é etapa; a venda de uma proposta já vendida não repete', () => {
+    const [p] = deriveProposals([created('p1')], TODAY);
+    expect(nextStage('recebida')).toBe('em_analise');
+    expect(nextStage('vendida')).toBeNull();
+    expect(nextStage('recusada')).toBeNull();
+    expect(checkAdvance(p, [p], available, 'em_analise').ok).toBe(true);
+    expect(checkAdvance(p, [p], available, 'aprovada')).toMatchObject({
+      code: 'ETAPA_FORA_DE_ORDEM',
+    });
+    expect(checkAdvance(p, [p], available, 'vendida')).toMatchObject({ code: 'VENDA_A_PARTE' });
+  });
+
+  it('só uma proposta aprovada por imóvel (exclusividade)', () => {
+    const proposals = deriveProposals(
+      [
+        created('p1'),
+        step('p1', 'em_analise'),
+        step('p1', 'aprovada'),
+        created('p2'),
+        step('p2', 'em_analise'),
+      ],
+      TODAY,
+    );
+    const p2 = proposals.find((p) => p.id === 'p2')!;
+    expect(checkAdvance(p2, proposals, available, 'aprovada')).toMatchObject({
+      code: 'JA_HA_APROVADA',
+    });
+  });
+
+  it('aprovar uma recusa sozinha as abertas ainda não aprovadas', () => {
+    const proposals = deriveProposals(
+      [created('p1'), step('p1', 'em_analise'), created('p2'), created('p3'), recused('p3')],
+      TODAY,
+    );
+    expect(proposalsToRecuse(proposals, 'p1')).toEqual(['p2']);
+  });
+
+  it('proposta recusada, vencida ou de imóvel bloqueado não avança', () => {
+    const [recusedProposal] = deriveProposals([created('p1'), recused('p1')], TODAY);
+    expect(checkAdvance(recusedProposal, [recusedProposal], available, 'em_analise')).toMatchObject(
+      { code: 'PROPOSTA_ENCERRADA' },
+    );
+    const [old] = deriveProposals([created('p1', { validade: '2026-11-01' })], TODAY);
+    expect(checkAdvance(old, [old], available, 'em_analise')).toMatchObject({
+      code: 'PROPOSTA_VENCIDA',
+    });
+    const [open] = deriveProposals([created('p1')], TODAY);
+    expect(checkAdvance(open, [open], { state: 'bloqueado' }, 'em_analise')).toMatchObject({
+      code: 'IMOVEL_BLOQUEADO',
+    });
+  });
+
+  it('recusar pede o motivo e não recusa o que já acabou', () => {
+    const [p] = deriveProposals([created('p1')], TODAY);
+    expect(checkRecuse(p, '').ok).toBe(false);
+    expect(checkRecuse(p, 'valor').ok).toBe(true);
+    const [done] = deriveProposals([created('p1'), recused('p1')], TODAY);
+    expect(checkRecuse(done, 'x')).toMatchObject({ code: 'PROPOSTA_ENCERRADA' });
+  });
+
+  it('venda: de proposta aprovada ou com contrato, ou histórica sem proposta; data nunca no futuro', () => {
+    const proposals = deriveProposals(
+      [created('p1'), created('p2'), step('p2', 'em_analise'), step('p2', 'aprovada')],
+      TODAY,
+    );
+    expect(checkSale(available, proposals, { proposalId: 'p2', date: null }, TODAY).ok).toBe(true);
+    expect(checkSale(available, proposals, { proposalId: 'p1', date: null }, TODAY)).toMatchObject({
+      code: 'PROPOSTA_NAO_APROVADA',
+    });
+    expect(checkSale(available, proposals, { proposalId: 'x', date: null }, TODAY)).toMatchObject({
+      code: 'PROPOSTA_NAO_ENCONTRADA',
+    });
+    // Venda antiga, sem proposta, sem data nem preço: passa e fica em branco.
+    expect(
+      checkSale({ state: 'fora_da_carteira' }, [], { proposalId: null, date: null }, TODAY).ok,
+    ).toBe(true);
+    expect(checkSale(available, [], { proposalId: null, date: '2027-01-01' }, TODAY)).toMatchObject(
+      { code: 'DATA_INVALIDA' },
+    );
+    expect(
+      checkSale({ state: 'vendido' }, [], { proposalId: null, date: null }, TODAY),
+    ).toMatchObject({ code: 'IMOVEL_VENDIDO' });
+  });
+
+  it('bloqueio pede justificativa (o sistema anterior só pedia na tela); desbloquear só o bloqueado', () => {
+    expect(checkBlock(available, ' ')).toMatchObject({ code: 'JUSTIFICATIVA_OBRIGATORIA' });
+    expect(checkBlock(available, 'ação judicial').ok).toBe(true);
+    expect(checkBlock({ state: 'bloqueado' }, 'x')).toMatchObject({ code: 'JA_BLOQUEADO' });
+    expect(checkUnblock(available)).toMatchObject({ code: 'NAO_BLOQUEADO' });
+    expect(checkUnblock({ state: 'bloqueado' }).ok).toBe(true);
+  });
+
+  it('estorna venda, bloqueio, desbloqueio e anotação; proposta se corrige recusando; só uma vez', () => {
+    const s = sale();
+    const reversal = event({ kind: 'estorno', reversesId: s.id });
+    expect(checkReverse(s, [s]).ok).toBe(true);
+    expect(checkReverse(s, [s, reversal])).toMatchObject({ code: 'JA_ESTORNADO' });
+    const proposalEvent = created('p1');
+    expect(checkReverse(proposalEvent, [proposalEvent])).toMatchObject({ code: 'NAO_ESTORNAVEL' });
+  });
+});

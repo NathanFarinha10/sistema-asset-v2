@@ -1,0 +1,90 @@
+"use client";
+
+import { useState } from "react";
+import { useResetOnOpen } from "@/hooks/use-reset-on-open";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { toast } from "sonner";
+import { saveProposal, nomeImovel, FORMAS_PGTO, ETAPAS, type UnitRow } from "@/lib/imoveis";
+import { errorMessage } from "@/lib/errors";
+
+export function RealEstateProposalDialog({
+  open, onOpenChange, units,
+}: { open: boolean; onOpenChange: (o: boolean) => void; units: UnitRow[] }) {
+  const qc = useQueryClient();
+  const available = units.filter((u) => !["Vendido", "Distratado", "Bloqueado"].includes(u.status));
+  const [f, setF] = useState<Record<string, string>>({});
+
+  useResetOnOpen(open, () =>
+    setF({ unit_id: available[0]?.id ?? "", data: new Date().toISOString().slice(0, 10), forma_pgto: "À vista", etapa: "Proposta recebida" }),
+  );
+
+  const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
+
+  const save = useMutation({
+    mutationFn: () => {
+      if (!f.unit_id || !f.cliente) throw new Error("Imóvel e cliente são obrigatórios.");
+      return saveProposal({
+        unit_id: f.unit_id, cliente: f.cliente.trim(), corretor: f.corretor || null, data: f.data || null,
+        valor: f.valor ? Number(f.valor) : null, forma_pgto: f.forma_pgto || null,
+        entrada: f.entrada ? Number(f.entrada) : null, parcelas: f.parcelas ? Number(f.parcelas) : null,
+        etapa: (f.etapa || "Proposta recebida") as ProposalEtapaType,
+      });
+    },
+    onSuccess: () => { toast.success("Proposta registrada."); qc.invalidateQueries({ queryKey: ["real-estate"] }); onOpenChange(false); },
+    onError: (e) => toast.error(errorMessage(e) || "Erro."),
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader><DialogTitle>Nova proposta</DialogTitle></DialogHeader>
+        {available.length === 0 ? (
+          <p className="text-sm text-muted-foreground py-6 text-center">Cadastre ao menos um imóvel disponível antes de registrar propostas.</p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <F label="Imóvel">
+              <select value={f.unit_id || ""} onChange={(e) => set("unit_id", e.target.value)} className="h-9 w-full rounded-md border border-border bg-surface px-3 text-sm">
+                {available.map((u) => <option key={u.id} value={u.id}>{(u.codigo || "") + " · " + nomeImovel(u) + " — " + (u.empreendimento || "")}</option>)}
+              </select>
+            </F>
+            <F label="Cliente"><Input value={f.cliente || ""} onChange={(e) => set("cliente", e.target.value)} /></F>
+            <F label="Corretor"><Input value={f.corretor || ""} onChange={(e) => set("corretor", e.target.value)} /></F>
+            <F label="Data da proposta"><Input type="date" value={f.data || ""} onChange={(e) => set("data", e.target.value)} /></F>
+            <F label="Valor ofertado (R$)"><Input type="number" step="0.01" value={f.valor || ""} onChange={(e) => set("valor", e.target.value)} /></F>
+            <F label="Forma de pagamento">
+              <select value={f.forma_pgto || ""} onChange={(e) => set("forma_pgto", e.target.value)} className="h-9 w-full rounded-md border border-border bg-surface px-3 text-sm">
+                {FORMAS_PGTO.map((o) => <option key={o} value={o}>{o}</option>)}
+              </select>
+            </F>
+            <F label="Entrada (R$)"><Input type="number" step="0.01" value={f.entrada || ""} onChange={(e) => set("entrada", e.target.value)} /></F>
+            <F label="Nº de parcelas"><Input type="number" value={f.parcelas || ""} onChange={(e) => set("parcelas", e.target.value)} /></F>
+            <F label="Etapa">
+              <select value={f.etapa || ""} onChange={(e) => set("etapa", e.target.value)} className="h-9 w-full rounded-md border border-border bg-surface px-3 text-sm">
+                {ETAPAS.map((o) => <option key={o} value={o}>{o}</option>)}
+              </select>
+            </F>
+          </div>
+        )}
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancelar</Button>
+          <Button onClick={() => save.mutate()} disabled={save.isPending || available.length === 0}>Registrar proposta</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type ProposalEtapaType = (typeof ETAPAS)[number];
+
+function F({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <Label className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1 block">{label}</Label>
+      {children}
+    </div>
+  );
+}

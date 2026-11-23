@@ -1,0 +1,240 @@
+/** Regras financeiras e agregações do módulo de estoque imobiliário (puro). */
+
+import type {
+  UnitRow, UnitStatus, RealEstateDashboard, DashboardKpis, Etapa,
+  DespesaItem, LedgerEntryRow, CashflowMonth, CashflowSummary,
+} from "@/lib/imoveis-types";
+import { ETAPAS, PERIODICIDADE_POR_ANO } from "@/lib/imoveis-types";
+
+const nz = (v: number | null | undefined): number => (v == null || isNaN(v) ? 0 : v);
+
+/** Custos variáveis acumulados (lista). */
+export function totalCustos(u: UnitRow): number {
+  return (u.custos ?? []).reduce((a, c) => a + nz(c.valor), 0);
+}
+
+// ----------------------------- despesas recorrentes -----------------------------
+
+/** Uma despesa trazida para a régua mensal (anual ÷ 12, trimestral ÷ 3…). */
+export function despesaMensalizada(d: DespesaItem): number {
+  const porAno = PERIODICIDADE_POR_ANO[d.periodicidade] ?? 12;
+  return (nz(d.valor) * porAno) / 12;
+}
+
+/**
+ * Custo de carrego mensal do imóvel.
+ *
+ * Só entra o que o **fundo** paga: água e energia de um imóvel alugado são do
+ * locatário e não custam nada ao fundo — somá-las inflaria o carrego.
+ */
+export function totalDespesasMensais(u: Pick<UnitRow, "despesas">): number {
+  return (u.despesas ?? []).filter((d) => d.pago_pelo_fundo).reduce((a, d) => a + despesaMensalizada(d), 0);
+}
+
+/** Todas as despesas mensalizadas, inclusive as repassadas — para a tela mostrar o total cheio. */
+export function totalDespesasMensaisBruto(u: Pick<UnitRow, "despesas">): number {
+  return (u.despesas ?? []).reduce((a, d) => a + despesaMensalizada(d), 0);
+}
+
+// ----------------------------- fluxo de caixa realizado -----------------------------
+
+const mesLabel = (ym: string) => {
+  const [a, m] = ym.split("-");
+  return `${m}/${a}`;
+};
+
+/**
+ * Fluxo de caixa do imóvel a partir dos lançamentos realizados.
+ *
+ * Os meses sem lançamento aparecem zerados entre o primeiro e o último: sem
+ * isso o acumulado dá saltos e a linha do tempo mente sobre o ritmo do gasto.
+ */
+export function cashflowMensal(entries: LedgerEntryRow[]): CashflowSummary {
+  const validos = entries.filter((e) => /^\d{4}-\d{2}-\d{2}$/.test(e.date));
+  const vazio: CashflowSummary = {
+    meses: [], total_receitas: 0, total_despesas: 0, total_custos: 0, saldo: 0,
+    saida_media_mensal: 0, por_categoria: [], primeiro: null, ultimo: null,
+  };
+  if (validos.length === 0) return vazio;
+
+  const porMes = new Map<string, { receitas: number; despesas: number; custos: number }>();
+  const porCategoria = new Map<string, { category: string; kind: LedgerEntryRow["kind"]; total: number }>();
+
+  for (const e of validos) {
+    const ym = e.date.slice(0, 7);
+    const cur = porMes.get(ym) ?? { receitas: 0, despesas: 0, custos: 0 };
+    const valor = Math.abs(nz(e.amount));
+    if (e.kind === "receita") cur.receitas += valor;
+    else if (e.kind === "custo") cur.custos += valor;
+    else cur.despesas += valor;
+    porMes.set(ym, cur);
+
+    const cat = (e.category || "Sem categoria").trim();
+    const chave = `${e.kind}|${cat}`;
+    const acc = porCategoria.get(chave) ?? { category: cat, kind: e.kind, total: 0 };
+    acc.total += valor;
+    porCategoria.set(chave, acc);
+  }
+
+  const chaves = [...porMes.keys()].sort();
+  const primeiro = chaves[0];
+  const ultimo = chaves[chaves.length - 1];
+
+  const meses: CashflowMonth[] = [];
+  let acumulado = 0;
+  const [a0, m0] = primeiro.split("-").map(Number);
+  const [a1, m1] = ultimo.split("-").map(Number);
+  for (let ano = a0, mes = m0; ano < a1 || (ano === a1 && mes <= m1); ) {
+    const ym = `${ano}-${String(mes).padStart(2, "0")}`;
+    const v = porMes.get(ym) ?? { receitas: 0, despesas: 0, custos: 0 };
+    const saldo = v.receitas - v.despesas - v.custos;
+    acumulado += saldo;
+    meses.push({ month: ym, label: mesLabel(ym), ...v, saldo, acumulado });
+    mes += 1;
+    if (mes > 12) { mes = 1; ano += 1; }
+  }
+
+  const total_receitas = meses.reduce((a, m) => a + m.receitas, 0);
+  const total_despesas = meses.reduce((a, m) => a + m.despesas, 0);
+  const total_custos = meses.reduce((a, m) => a + m.custos, 0);
+
+  return {
+    meses,
+    total_receitas,
+    total_despesas,
+    total_custos,
+    saldo: total_receitas - total_despesas - total_custos,
+    saida_media_mensal: meses.length ? (total_despesas + total_custos) / meses.length : 0,
+    por_categoria: [...porCategoria.values()].sort((a, b) => b.total - a.total),
+    primeiro,
+    ultimo,
+  };
+}
+
+/** Débitos ainda não quitados na unidade. */
+export function debitosEmAberto(u: Pick<UnitRow, "debitos">): number {
+  return (u.debitos ?? []).filter((d) => d.situacao !== "Quitado").reduce((a, d) => a + nz(d.valor), 0);
+}
+
+/** Total do fluxo de recebimento (parcelas + pagamento final). */
+export function totalFluxo(u: UnitRow): number {
+  return (u.fluxo ?? []).reduce((a, p) => a + nz(p.valor), 0) + nz(u.pagamento_final);
+}
+
+/** Valor líquido do fundo: informado OU venda − comissão%. */
+export function vlf(u: UnitRow): number | null {
+  if (u.valor_liquido_fundo != null && !isNaN(u.valor_liquido_fundo)) return u.valor_liquido_fundo;
+  if (u.proposta_venda != null) return u.proposta_venda * (1 - nz(u.comissao_pct) / 100);
+  return null;
+}
+
+/** Valor de aquisição (UN/Custo) — campo unificado, com fallback para o legado `un_custo`. */
+export function custoAquisicao(u: Pick<UnitRow, "valor_aquisicao" | "un_custo">): number {
+  return nz(u.valor_aquisicao) || nz(u.un_custo);
+}
+
+/** ROI da unidade: (saída − custo) / custo. */
+export function roiImovel(u: UnitRow): number {
+  const custo = custoAquisicao(u) + totalCustos(u);
+  const liq = vlf(u);
+  const saida = liq != null ? liq : nz(u.valor_mercado);
+  return custo ? (saida - custo) / custo : NaN;
+}
+
+/** Excedente em R$ sobre o valor de aquisição (UN/Custo). */
+export function excedenteRS(u: UnitRow): number {
+  const liq = vlf(u);
+  return liq != null ? liq - custoAquisicao(u) : 0;
+}
+
+/** Excedente por quota do fundo. */
+export function excedenteQuota(u: UnitRow): number {
+  return u.fund_quotas ? excedenteRS(u) / u.fund_quotas : 0;
+}
+
+/** Lucro projetado da unidade (se não vendida). */
+export function lucroProjetado(u: UnitRow): number {
+  const l = vlf(u);
+  return l == null ? 0 : l - custoAquisicao(u) - totalCustos(u);
+}
+
+/** Dias em estoque (entrada → venda ou hoje). */
+export function diasEstoque(u: UnitRow, todayIso: string): number {
+  if (!u.data_estoque) return 0;
+  return Math.round((new Date(u.data_venda || todayIso).getTime() - new Date(u.data_estoque).getTime()) / 86400000);
+}
+
+export function nomeImovel(u: Pick<UnitRow, "tipo" | "torre" | "ap" | "codigo">): string {
+  const s = [u.tipo, u.torre || "", u.ap ? `· ${u.ap}` : ""].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+  return s || u.codigo || "Imóvel";
+}
+
+export const STATUS_BADGE: Record<UnitStatus, string> = {
+  "Em Estoque": "bg-success/10 text-success",
+  "Em Carteira": "bg-cta/10 text-cta",
+  "Alugada": "bg-accent/15 text-accent-foreground",
+  "Em negociação": "bg-primary/10 text-primary",
+  "Vendido": "bg-primary text-primary-foreground",
+  "Distratado": "bg-destructive/10 text-destructive",
+  "Bloqueado": "bg-muted text-muted-foreground",
+};
+
+/** Etapa da proposta → status resultante do imóvel (ao avançar). */
+export function nextEtapa(etapa: Etapa): Etapa {
+  const idx = (ETAPAS as readonly string[]).indexOf(etapa);
+  return idx >= 0 && idx < ETAPAS.length - 1 ? ETAPAS[idx + 1] : etapa;
+}
+
+/**
+ * Dashboard consolidado (KPIs + séries) a partir das unidades filtradas.
+ *
+ * Deixou de olhar as propostas quando os indicadores comerciais (funil,
+ * conversão, ticket, ranking de corretor) saíram da tela — o pipeline já conta
+ * essa história na aba dele.
+ */
+export function computeDashboard(units: UnitRow[], todayIso: string): RealEstateDashboard {
+  const sum = (arr: UnitRow[], f: (u: UnitRow) => number | null) => arr.reduce((a, x) => a + nz(f(x)), 0);
+  const cnt = (s: UnitStatus) => units.filter((u) => u.status === s).length;
+
+  const total = units.length;
+  const vendidosArr = units.filter((u) => u.status === "Vendido");
+  const estoqueAtivo = units.filter((u) => u.status !== "Vendido" && u.status !== "Distratado");
+
+  const kpis: DashboardKpis = {
+    total,
+    disponivel: cnt("Em Estoque"),
+    em_carteira: cnt("Em Carteira"),
+    alugada: cnt("Alugada"),
+    em_negociacao: cnt("Em negociação"),
+    vendido: vendidosArr.length,
+    taxa_venda: total ? vendidosArr.length / total : 0,
+    valor_estoque: sum(estoqueAtivo, (u) => u.proposta_venda),
+    valor_contabil: sum(estoqueAtivo, (u) => u.valor_contabil),
+    valor_mercado: sum(estoqueAtivo, (u) => u.valor_mercado),
+    receita_realizada: sum(vendidosArr, vlf),
+    receita_projetada: sum(estoqueAtivo, vlf),
+    lucro_realizado: sum(vendidosArr, (u) => u.lucro_realizado),
+    lucro_projetado: sum(estoqueAtivo, lucroProjetado),
+  };
+
+  // Receita realizada × projetada — últimos 12 meses (R$ mil)
+  const today = new Date(`${todayIso}T00:00:00Z`);
+  const receita_mensal: RealEstateDashboard["receita_mensal"] = [];
+  const real: number[] = [];
+  for (let m = 11; m >= 0; m--) {
+    const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - m, 1));
+    const key = d.toISOString().slice(0, 7);
+    const month = d.toLocaleDateString("pt-BR", { month: "short" });
+    const r = Math.round(sum(vendidosArr.filter((u) => String(u.data_venda || "").startsWith(key)), vlf) / 1000);
+    real.push(r);
+    receita_mensal.push({ month, realizada: r, projetada: null });
+  }
+  const positivos = real.filter((v) => v > 0);
+  const media = positivos.length ? positivos.reduce((a, b) => a + b, 0) / positivos.length : 0;
+  receita_mensal.forEach((pt, i) => { pt.projetada = i >= 9 && media ? Math.round(media * 1.08) : null; });
+
+  const STATUSES: UnitStatus[] = ["Em Estoque", "Em Carteira", "Alugada", "Em negociação", "Vendido", "Distratado", "Bloqueado"];
+  const status_dist = STATUSES.map((s) => ({ status: s, count: cnt(s) }));
+
+  return { kpis, receita_mensal, status_dist };
+}

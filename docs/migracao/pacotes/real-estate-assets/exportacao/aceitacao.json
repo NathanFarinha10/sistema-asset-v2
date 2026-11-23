@@ -1,0 +1,498 @@
+{
+  "gerado_em": "2026-11-23T20:22:32.759Z",
+  "data_de_referencia": "2026-11-23",
+  "contagens": {
+    "unidades": 43,
+    "propostas": 0,
+    "eventos": 0,
+    "lancamentos": 0,
+    "documentos": 0,
+    "projetos_viabilidade": 1,
+    "ativos_imovel_no_cadastro": 47,
+    "por_status": {
+      "Vendido": 20,
+      "Em Estoque": 13,
+      "Em negociação": 2,
+      "Em Carteira": 8
+    },
+    "por_empreendimento": {
+      "Bella": 39,
+      "Belvedere": 4
+    }
+  },
+  "dashboard": {
+    "kpis": {
+      "total": 43,
+      "disponivel": 13,
+      "em_carteira": 8,
+      "alugada": 0,
+      "em_negociacao": 2,
+      "vendido": 20,
+      "taxa_venda": 0.46511627906976744,
+      "valor_estoque": 500000,
+      "valor_contabil": 500000,
+      "valor_mercado": 500000,
+      "receita_realizada": 0,
+      "receita_projetada": 470000,
+      "lucro_realizado": 0,
+      "lucro_projetado": -30000
+    },
+    "receita_mensal": [
+      {
+        "month": "nov.",
+        "realizada": 0,
+        "projetada": null
+      },
+      {
+        "month": "dez.",
+        "realizada": 0,
+        "projetada": null
+      },
+      {
+        "month": "jan.",
+        "realizada": 0,
+        "projetada": null
+      },
+      {
+        "month": "fev.",
+        "realizada": 0,
+        "projetada": null
+      },
+      {
+        "month": "mar.",
+        "realizada": 0,
+        "projetada": null
+      },
+      {
+        "month": "abr.",
+        "realizada": 0,
+        "projetada": null
+      },
+      {
+        "month": "mai.",
+        "realizada": 0,
+        "projetada": null
+      },
+      {
+        "month": "jun.",
+        "realizada": 0,
+        "projetada": null
+      },
+      {
+        "month": "jul.",
+        "realizada": 0,
+        "projetada": null
+      },
+      {
+        "month": "ago.",
+        "realizada": 0,
+        "projetada": null
+      },
+      {
+        "month": "set.",
+        "realizada": 0,
+        "projetada": null
+      },
+      {
+        "month": "out.",
+        "realizada": 0,
+        "projetada": null
+      }
+    ],
+    "status_dist": [
+      {
+        "status": "Em Estoque",
+        "count": 13
+      },
+      {
+        "status": "Em Carteira",
+        "count": 8
+      },
+      {
+        "status": "Alugada",
+        "count": 0
+      },
+      {
+        "status": "Em negociação",
+        "count": 2
+      },
+      {
+        "status": "Vendido",
+        "count": 20
+      },
+      {
+        "status": "Distratado",
+        "count": 0
+      },
+      {
+        "status": "Bloqueado",
+        "count": 0
+      }
+    ]
+  },
+  "sinais_de_dado": {
+    "sem_fundo_vinculado": 43,
+    "sem_matricula": 5,
+    "matricula_com_ponto": 12,
+    "vendido_sem_data_de_venda": 20,
+    "vendido_sem_valor_liquido": 20,
+    "data_aquisicao_igual_2023_12_01": 42,
+    "comissao_6": 43,
+    "sem_valor_de_mercado": 42,
+    "roi_menos_100_por_cento": 41,
+    "roi_indefinido": 1,
+    "com_despesas_recorrentes": 0,
+    "com_custos": 0,
+    "com_debitos": 0,
+    "com_garagem": 38,
+    "com_escaninho": 22,
+    "com_fluxo": 13,
+    "indisponiveis": [
+      {
+        "codigo": "BE-301",
+        "descricao": "Unidade consta AV10;  Garagem 48 consta AV11 e AV12"
+      },
+      {
+        "codigo": "BE-702",
+        "descricao": "Unidade consta AV10;  Garagem e escaninho consta AV11 e AV12"
+      }
+    ],
+    "cartorios_distintos": [
+      "Cartório de Registro de Imóveis da 1ª Circunscrição de Itumbiara-GO",
+      "Cartório de Registro de Imóveis da 2ª Circunscrição de Itumbiara-GO"
+    ],
+    "ceps_distintos": [
+      "Bella|75523-425",
+      "Belvedere|75.524-140"
+    ]
+  },
+  "pagamento_final": [
+    {
+      "codigo": "BA-1202",
+      "status": "Em Carteira",
+      "pagamento_final": 315726.46,
+      "un_custo": 279847.87,
+      "valor_ultimo_na_carteira": 315726.46,
+      "igual_ao_valor_da_carteira": true,
+      "abaixo_de_mil": false,
+      "fluxo_itens": 0,
+      "fluxo_soma": 0
+    },
+    {
+      "codigo": "BA-1303",
+      "status": "Em Carteira",
+      "pagamento_final": 174226.55,
+      "un_custo": 154431.05,
+      "valor_ultimo_na_carteira": 174226.55,
+      "igual_ao_valor_da_carteira": true,
+      "abaixo_de_mil": false,
+      "fluxo_itens": 0,
+      "fluxo_soma": 0
+    },
+    {
+      "codigo": "BA-1601",
+      "status": "Vendido",
+      "pagamento_final": 571047.1,
+      "un_custo": 455622.63,
+      "valor_ultimo_na_carteira": 520384.17,
+      "igual_ao_valor_da_carteira": false,
+      "abaixo_de_mil": false,
+      "fluxo_itens": 0,
+      "fluxo_soma": 0
+    },
+    {
+      "codigo": "BA-1703",
+      "status": "Em Carteira",
+      "pagamento_final": 75320.53,
+      "un_custo": 66764.16,
+      "valor_ultimo_na_carteira": 75320.53,
+      "igual_ao_valor_da_carteira": true,
+      "abaixo_de_mil": false,
+      "fluxo_itens": 0,
+      "fluxo_soma": 0
+    },
+    {
+      "codigo": "BA-1804",
+      "status": "Em Carteira",
+      "pagamento_final": 381568.72,
+      "un_custo": 338208.06,
+      "valor_ultimo_na_carteira": 381568.72,
+      "igual_ao_valor_da_carteira": true,
+      "abaixo_de_mil": false,
+      "fluxo_itens": 0,
+      "fluxo_soma": 0
+    },
+    {
+      "codigo": "BA-501",
+      "status": "Vendido",
+      "pagamento_final": 205809.36,
+      "un_custo": 478917.11,
+      "valor_ultimo_na_carteira": 535809.37,
+      "igual_ao_valor_da_carteira": false,
+      "abaixo_de_mil": false,
+      "fluxo_itens": 2,
+      "fluxo_soma": 311940.64
+    },
+    {
+      "codigo": "BA-504",
+      "status": "Vendido",
+      "pagamento_final": 513000,
+      "un_custo": 478917.11,
+      "valor_ultimo_na_carteira": 535809.37,
+      "igual_ao_valor_da_carteira": false,
+      "abaixo_de_mil": false,
+      "fluxo_itens": 0,
+      "fluxo_soma": 0
+    },
+    {
+      "codigo": "BA-601",
+      "status": "Vendido",
+      "pagamento_final": 175000,
+      "un_custo": 482284.68,
+      "valor_ultimo_na_carteira": 539608.46,
+      "igual_ao_valor_da_carteira": false,
+      "abaixo_de_mil": false,
+      "fluxo_itens": 2,
+      "fluxo_soma": 371250
+    },
+    {
+      "codigo": "BA-604",
+      "status": "Vendido",
+      "pagamento_final": 437686.6,
+      "un_custo": 482284.68,
+      "valor_ultimo_na_carteira": 509707.88,
+      "igual_ao_valor_da_carteira": false,
+      "abaixo_de_mil": false,
+      "fluxo_itens": 3,
+      "fluxo_soma": 82066.23
+    },
+    {
+      "codigo": "BA-704",
+      "status": "Vendido",
+      "pagamento_final": 105400,
+      "un_custo": 447525.65,
+      "valor_ultimo_na_carteira": 504890.04,
+      "igual_ao_valor_da_carteira": false,
+      "abaixo_de_mil": false,
+      "fluxo_itens": 4,
+      "fluxo_soma": 421600
+    },
+    {
+      "codigo": "BA-901",
+      "status": "Vendido",
+      "pagamento_final": 464260.34,
+      "un_custo": 451888.02,
+      "valor_ultimo_na_carteira": 516110.08,
+      "igual_ao_valor_da_carteira": false,
+      "abaixo_de_mil": false,
+      "fluxo_itens": 3,
+      "fluxo_soma": 59483.35
+    },
+    {
+      "codigo": "BV-101",
+      "status": "Vendido",
+      "pagamento_final": 350000,
+      "un_custo": null,
+      "valor_ultimo_na_carteira": 354619.98,
+      "igual_ao_valor_da_carteira": false,
+      "abaixo_de_mil": false,
+      "fluxo_itens": 1,
+      "fluxo_soma": 1500
+    },
+    {
+      "codigo": "BV-104",
+      "status": "Vendido",
+      "pagamento_final": 320,
+      "un_custo": 283125,
+      "valor_ultimo_na_carteira": 322810.22,
+      "igual_ao_valor_da_carteira": false,
+      "abaixo_de_mil": true,
+      "fluxo_itens": 2,
+      "fluxo_soma": 18.2
+    },
+    {
+      "codigo": "BV-1301",
+      "status": "Em Carteira",
+      "pagamento_final": 292705.25,
+      "un_custo": 244031.37,
+      "valor_ultimo_na_carteira": 275310.88,
+      "igual_ao_valor_da_carteira": false,
+      "abaixo_de_mil": false,
+      "fluxo_itens": 0,
+      "fluxo_soma": 0
+    },
+    {
+      "codigo": "BV-1403",
+      "status": "Em Carteira",
+      "pagamento_final": 136300.47,
+      "un_custo": 120814.78,
+      "valor_ultimo_na_carteira": 136300.47,
+      "igual_ao_valor_da_carteira": true,
+      "abaixo_de_mil": false,
+      "fluxo_itens": 0,
+      "fluxo_soma": 0
+    },
+    {
+      "codigo": "BV-1701",
+      "status": "Em Carteira",
+      "pagamento_final": 189098.75,
+      "un_custo": 167611.75,
+      "valor_ultimo_na_carteira": 189098.75,
+      "igual_ao_valor_da_carteira": true,
+      "abaixo_de_mil": false,
+      "fluxo_itens": 0,
+      "fluxo_soma": 0
+    },
+    {
+      "codigo": "BV-1801",
+      "status": "Em Carteira",
+      "pagamento_final": 190978.85,
+      "un_custo": 169282.66,
+      "valor_ultimo_na_carteira": 190978.85,
+      "igual_ao_valor_da_carteira": true,
+      "abaixo_de_mil": false,
+      "fluxo_itens": 0,
+      "fluxo_soma": 0
+    },
+    {
+      "codigo": "BV-201",
+      "status": "Vendido",
+      "pagamento_final": 319.2,
+      "un_custo": 345707,
+      "valor_ultimo_na_carteira": 385518.39,
+      "igual_ao_valor_da_carteira": false,
+      "abaixo_de_mil": true,
+      "fluxo_itens": 1,
+      "fluxo_soma": 59.25
+    },
+    {
+      "codigo": "BV-301",
+      "status": "Vendido",
+      "pagamento_final": 356.25,
+      "un_custo": 321609,
+      "valor_ultimo_na_carteira": 366820.86,
+      "igual_ao_valor_da_carteira": false,
+      "abaixo_de_mil": true,
+      "fluxo_itens": 0,
+      "fluxo_soma": 0
+    },
+    {
+      "codigo": "BV-304",
+      "status": "Vendido",
+      "pagamento_final": 351.2,
+      "un_custo": 356934,
+      "valor_ultimo_na_carteira": 398186.34,
+      "igual_ao_valor_da_carteira": false,
+      "abaixo_de_mil": true,
+      "fluxo_itens": 3,
+      "fluxo_soma": 24050
+    },
+    {
+      "codigo": "BV-404",
+      "status": "Vendido",
+      "pagamento_final": 135,
+      "un_custo": 326223,
+      "valor_ultimo_na_carteira": 371935.46,
+      "igual_ao_valor_da_carteira": false,
+      "abaixo_de_mil": true,
+      "fluxo_itens": 2,
+      "fluxo_soma": 230.75
+    },
+    {
+      "codigo": "BV-803",
+      "status": "Vendido",
+      "pagamento_final": 340000,
+      "un_custo": 279859.42,
+      "valor_ultimo_na_carteira": 315739.43,
+      "igual_ao_valor_da_carteira": false,
+      "abaixo_de_mil": false,
+      "fluxo_itens": 1,
+      "fluxo_soma": 54800
+    },
+    {
+      "codigo": "BE-301",
+      "status": "Vendido",
+      "pagamento_final": 350000,
+      "un_custo": 1098965.21,
+      "valor_ultimo_na_carteira": 1025000,
+      "igual_ao_valor_da_carteira": false,
+      "abaixo_de_mil": false,
+      "fluxo_itens": 2,
+      "fluxo_soma": 410000
+    },
+    {
+      "codigo": "BE-702",
+      "status": "Vendido",
+      "pagamento_final": 350000,
+      "un_custo": 238294.52,
+      "valor_ultimo_na_carteira": 1108000,
+      "igual_ao_valor_da_carteira": false,
+      "abaixo_de_mil": false,
+      "fluxo_itens": 2,
+      "fluxo_soma": 410000
+    }
+  ],
+  "ponte": {
+    "nomes_no_bloco_hgi_ativ": 45,
+    "casam_com_unidade_por_nome": 43,
+    "sem_unidade": [
+      {
+        "nome": "Bella Aurora 1403",
+        "ultimo_dia": "2024-12-30",
+        "valor_ultimo": 205907.53
+      },
+      {
+        "nome": "Bella Aurora 702",
+        "ultimo_dia": "2025-05-02",
+        "valor_ultimo": 118834.08
+      }
+    ],
+    "unidades_sem_posicao_na_carteira": [],
+    "casam_por_matricula_com_o_bloco": 0,
+    "ativos_no_cadastro_mestre_com_unidade": 43
+  },
+  "divergencias_status_x_carteira": [
+    {
+      "codigo": "BA-304",
+      "status": "Vendido",
+      "ultimo_dia_na_carteira": "2026-07-03",
+      "problema": "Vendido na base de estoque, mas ainda está na última carteira"
+    },
+    {
+      "codigo": "BA-504",
+      "status": "Vendido",
+      "ultimo_dia_na_carteira": "2026-07-03",
+      "problema": "Vendido na base de estoque, mas ainda está na última carteira"
+    },
+    {
+      "codigo": "BV-101",
+      "status": "Vendido",
+      "ultimo_dia_na_carteira": "2026-07-03",
+      "problema": "Vendido na base de estoque, mas ainda está na última carteira"
+    },
+    {
+      "codigo": "BV-401",
+      "status": "Em Estoque",
+      "ultimo_dia_na_carteira": "2025-01-30",
+      "problema": "Fora da carteira desde essa data, mas a base de estoque não o dá como vendido"
+    },
+    {
+      "codigo": "BE-1402",
+      "status": "Em negociação",
+      "ultimo_dia_na_carteira": "2026-02-26",
+      "problema": "Fora da carteira desde essa data, mas a base de estoque não o dá como vendido"
+    },
+    {
+      "codigo": "BE-301",
+      "status": "Vendido",
+      "ultimo_dia_na_carteira": "2026-07-03",
+      "problema": "Vendido na base de estoque, mas ainda está na última carteira"
+    },
+    {
+      "codigo": "BE-702",
+      "status": "Vendido",
+      "ultimo_dia_na_carteira": "2026-07-03",
+      "problema": "Vendido na base de estoque, mas ainda está na última carteira"
+    }
+  ]
+}

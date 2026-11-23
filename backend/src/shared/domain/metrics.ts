@@ -591,6 +591,55 @@ export const METRICS: Metric[] = [
     notes: [],
   },
   {
+    id: 'valor_dos_imoveis',
+    name: 'Valor dos imóveis na carteira',
+    definition: 'Quanto valem os imóveis que estão na última carteira de cada classe.',
+    formula:
+      'Σ valor de mercado da linha do imóvel na última carteira da classe que o detém (só exposição própria). O imóvel fora da última carteira não entra.',
+    unit: 'BRL',
+    source: 'Carteiras do administrador e memória de cálculo; imóvel do cadastro mestre',
+    owner: 'Gestor da mesa de real estate',
+    engine: 'investment/real-estate › realEstateView 1.0.0',
+    seal: 'gerencial',
+    screens: ['Operação › Monitoramento › Imóveis'],
+    notes: [
+      'O valor vem da carteira, não de campo digitado: o `valor de mercado` do sistema anterior estava preenchido em 1 de 43 unidades.',
+      'A reavaliação é semestral e em bloco (30/06 e 31/12); o valor muda quando a carteira muda.',
+    ],
+  },
+  {
+    id: 'imoveis_na_carteira',
+    name: 'Imóveis na carteira',
+    definition: 'Quantos imóveis do cadastro aparecem na última carteira da classe que os detém.',
+    formula:
+      'Contagem dos imóveis cuja última aparição é a data da última carteira da classe. Os que apareceram e não estão mais contam à parte como fora da carteira; os que nunca apareceram, como sem carteira.',
+    unit: 'quantidade',
+    source: 'Carteiras do administrador e memória de cálculo; imóvel do cadastro mestre',
+    owner: 'Gestor da mesa de real estate',
+    engine: 'investment/real-estate › realEstateView 1.0.0',
+    seal: 'gerencial',
+    screens: ['Operação › Monitoramento › Imóveis'],
+    notes: [
+      '"Fora da carteira" não quer dizer vendido: é o que a carteira mostra. A venda será um evento registrado e aprovado, com data e preço.',
+    ],
+  },
+  {
+    id: 'variacao_do_imovel',
+    name: 'Variação do valor do imóvel',
+    definition:
+      'Quanto o imóvel mudou de valor entre a primeira e a última carteira em que aparece.',
+    formula: 'valor na última aparição − valor na primeira; em % sobre o valor da primeira.',
+    unit: 'pct',
+    source: 'Carteiras do administrador e memória de cálculo',
+    owner: 'Gestor da mesa de real estate',
+    engine: 'investment/real-estate › realEstateView 1.0.0',
+    seal: 'gerencial',
+    screens: ['Operação › Monitoramento › Imóveis'],
+    notes: [
+      'Mistura reavaliação e amortização (o valor de algumas unidades cai devagar como o de um recebível). Não é retorno nem ROI: o ROI do sistema anterior (−100% sem preço) não foi trazido.',
+    ],
+  },
+  {
     id: 'pdd_estimada',
     name: 'PDD estimada da classe',
     definition: 'Quanto a marcação de crédito da carteira provisiona, somando os ativos.',

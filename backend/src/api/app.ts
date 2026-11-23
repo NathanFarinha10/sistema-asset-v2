@@ -2,6 +2,12 @@ import cookieParser from 'cookie-parser';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import swaggerUi from 'swagger-ui-express';
 import { assetRouter } from '@modules/investment/assets/routes';
+import {
+  proposalApprovalExecutor,
+  realEstateRouter,
+  saleExecutor,
+  saleReversalExecutor,
+} from '@modules/investment/real-estate/routes';
 import { closingRouter } from '@modules/investment/closing/routes';
 import { breachExceptionExecutor, complianceRouter } from '@modules/investment/compliance/routes';
 import { fundOverviewRouter } from '@modules/investment/funds/routes';
@@ -79,6 +85,9 @@ registerApprovalExecutor(assetEventAnnulmentExecutor);
 registerApprovalExecutor(manualPriceExecutor);
 registerApprovalExecutor(manualPriceAnnulmentExecutor);
 registerApprovalExecutor(breachExceptionExecutor);
+registerApprovalExecutor(proposalApprovalExecutor);
+registerApprovalExecutor(saleExecutor);
+registerApprovalExecutor(saleReversalExecutor);
 
 export const app = express();
 
@@ -122,6 +131,7 @@ app.use('/investment/ingestion', ingestionRouter);
 app.use('/investment/ledger', ledgerRouter);
 app.use('/investment/funds', fundOverviewRouter);
 app.use('/investment/assets', assetRouter);
+app.use('/investment/real-estate', realEstateRouter);
 app.use('/investment/trading', tradingRouter);
 app.use('/investment/closing', closingRouter);
 app.use('/investment/reconciliation', reconciliationRouter);

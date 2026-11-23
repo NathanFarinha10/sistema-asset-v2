@@ -1,0 +1,762 @@
+[
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 101",
+    "asset_key": "Bella Aurora 101",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 102",
+    "asset_key": "Bella Aurora 102",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 103",
+    "asset_key": "Bella Aurora 103",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 104",
+    "asset_key": "Bella Aurora 104",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 1202",
+    "asset_key": "Bella Aurora 1202",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 1303",
+    "asset_key": "Bella Aurora 1303",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 1403",
+    "asset_key": "Bella Aurora 1403",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 1601",
+    "asset_key": "Bella Aurora 1601",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 1703",
+    "asset_key": "Bella Aurora 1703",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 1804",
+    "asset_key": "Bella Aurora 1804",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 201",
+    "asset_key": "Bella Aurora 201",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 203",
+    "asset_key": "Bella Aurora 203",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 204",
+    "asset_key": "Bella Aurora 204",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 304",
+    "asset_key": "Bella Aurora 304",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 404",
+    "asset_key": "Bella Aurora 404",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 501",
+    "asset_key": "Bella Aurora 501",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 504",
+    "asset_key": "Bella Aurora 504",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 601",
+    "asset_key": "Bella Aurora 601",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 604",
+    "asset_key": "Bella Aurora 604",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 702",
+    "asset_key": "Bella Aurora 702",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 704",
+    "asset_key": "Bella Aurora 704",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 901",
+    "asset_key": "Bella Aurora 901",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 1001",
+    "asset_key": "Bella Vista 1001",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 101",
+    "asset_key": "Bella Vista 101",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 104",
+    "asset_key": "Bella Vista 104",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 1301",
+    "asset_key": "Bella Vista 1301",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 1403",
+    "asset_key": "Bella Vista 1403",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 1701",
+    "asset_key": "Bella Vista 1701",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 1801",
+    "asset_key": "Bella Vista 1801",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 201",
+    "asset_key": "Bella Vista 201",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 204",
+    "asset_key": "Bella Vista 204",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 301",
+    "asset_key": "Bella Vista 301",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 304",
+    "asset_key": "Bella Vista 304",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 401",
+    "asset_key": "Bella Vista 401",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 404",
+    "asset_key": "Bella Vista 404",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 501",
+    "asset_key": "Bella Vista 501",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 504",
+    "asset_key": "Bella Vista 504",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 601",
+    "asset_key": "Bella Vista 601",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 801",
+    "asset_key": "Bella Vista 801",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 803",
+    "asset_key": "Bella Vista 803",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 901",
+    "asset_key": "Bella Vista 901",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Belvedere 1102",
+    "asset_key": "Belvedere 1102",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Belvedere 1402",
+    "asset_key": "Belvedere 1402",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Belvedere 301",
+    "asset_key": "Belvedere 301",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Belvedere 702",
+    "asset_key": "Belvedere 702",
+    "trade_date": "2024-06-28",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 1001",
+    "asset_key": "Bella Vista 1001",
+    "trade_date": "2024-09-30",
+    "quantity_delta": "-1.00000000",
+    "quantity_after": "0.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 501",
+    "asset_key": "Bella Vista 501",
+    "trade_date": "2024-09-30",
+    "quantity_delta": "-1.00000000",
+    "quantity_after": "0.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 504",
+    "asset_key": "Bella Vista 504",
+    "trade_date": "2024-09-30",
+    "quantity_delta": "-1.00000000",
+    "quantity_after": "0.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 601",
+    "asset_key": "Bella Vista 601",
+    "trade_date": "2024-09-30",
+    "quantity_delta": "-1.00000000",
+    "quantity_after": "0.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 801",
+    "asset_key": "Bella Vista 801",
+    "trade_date": "2024-09-30",
+    "quantity_delta": "-1.00000000",
+    "quantity_after": "0.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 901",
+    "asset_key": "Bella Vista 901",
+    "trade_date": "2024-09-30",
+    "quantity_delta": "-1.00000000",
+    "quantity_after": "0.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 203",
+    "asset_key": "Bella Aurora 203",
+    "trade_date": "2024-12-27",
+    "quantity_delta": "-1.00000000",
+    "quantity_after": "0.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 1403",
+    "asset_key": "Bella Aurora 1403",
+    "trade_date": "2024-12-31",
+    "quantity_delta": "-1.00000000",
+    "quantity_after": "0.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 401",
+    "asset_key": "Bella Vista 401",
+    "trade_date": "2025-01-31",
+    "quantity_delta": "-1.00000000",
+    "quantity_after": "0.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 1601",
+    "asset_key": "Bella Aurora 1601",
+    "trade_date": "2025-02-28",
+    "quantity_delta": "-1.00000000",
+    "quantity_after": "0.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 901",
+    "asset_key": "Bella Aurora 901",
+    "trade_date": "2025-02-28",
+    "quantity_delta": "-1.00000000",
+    "quantity_after": "0.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 604",
+    "asset_key": "Bella Aurora 604",
+    "trade_date": "2025-04-10",
+    "quantity_delta": "-1.00000000",
+    "quantity_after": "0.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 301",
+    "asset_key": "Bella Vista 301",
+    "trade_date": "2025-04-25",
+    "quantity_delta": "-1.00000000",
+    "quantity_after": "0.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 702",
+    "asset_key": "Bella Aurora 702",
+    "trade_date": "2025-05-05",
+    "quantity_delta": "-1.00000000",
+    "quantity_after": "0.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 104",
+    "asset_key": "Bella Vista 104",
+    "trade_date": "2025-06-30",
+    "quantity_delta": "-1.00000000",
+    "quantity_after": "0.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 404",
+    "asset_key": "Bella Vista 404",
+    "trade_date": "2025-06-30",
+    "quantity_delta": "-1.00000000",
+    "quantity_after": "0.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 704",
+    "asset_key": "Bella Aurora 704",
+    "trade_date": "2025-08-29",
+    "quantity_delta": "-1.00000000",
+    "quantity_after": "0.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 803",
+    "asset_key": "Bella Vista 803",
+    "trade_date": "2025-09-04",
+    "quantity_delta": "-1.00000000",
+    "quantity_after": "0.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Belvedere 1102",
+    "asset_key": "Belvedere 1102",
+    "trade_date": "2025-10-07",
+    "quantity_delta": "-1.00000000",
+    "quantity_after": "0.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 201",
+    "asset_key": "Bella Vista 201",
+    "trade_date": "2025-11-28",
+    "quantity_delta": "-1.00000000",
+    "quantity_after": "0.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 304",
+    "asset_key": "Bella Vista 304",
+    "trade_date": "2025-11-28",
+    "quantity_delta": "-1.00000000",
+    "quantity_after": "0.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 1001",
+    "asset_key": "Bella Vista 1001",
+    "trade_date": "2025-12-31",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 501",
+    "asset_key": "Bella Vista 501",
+    "trade_date": "2025-12-31",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 504",
+    "asset_key": "Bella Vista 504",
+    "trade_date": "2025-12-31",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 601",
+    "asset_key": "Bella Vista 601",
+    "trade_date": "2025-12-31",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 801",
+    "asset_key": "Bella Vista 801",
+    "trade_date": "2025-12-31",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Vista 901",
+    "asset_key": "Bella Vista 901",
+    "trade_date": "2025-12-31",
+    "quantity_delta": "1.00000000",
+    "quantity_after": "1.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 501",
+    "asset_key": "Bella Aurora 501",
+    "trade_date": "2026-02-27",
+    "quantity_delta": "-1.00000000",
+    "quantity_after": "0.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Belvedere 1402",
+    "asset_key": "Belvedere 1402",
+    "trade_date": "2026-02-27",
+    "quantity_delta": "-1.00000000",
+    "quantity_after": "0.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 404",
+    "asset_key": "Bella Aurora 404",
+    "trade_date": "2026-05-05",
+    "quantity_delta": "-1.00000000",
+    "quantity_after": "0.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  },
+  {
+    "fund_cnpj": "38456508000171",
+    "asset_label": "Bella Aurora 601",
+    "asset_key": "Bella Aurora 601",
+    "trade_date": "2026-05-05",
+    "quantity_delta": "-1.00000000",
+    "quantity_after": "0.00000000",
+    "unit_price": null,
+    "source": "detectado"
+  }
+]

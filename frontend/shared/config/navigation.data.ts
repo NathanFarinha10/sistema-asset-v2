@@ -569,6 +569,35 @@ export const NAVIGATION_DATA: NavigationData = {
                 },
               ],
             },
+            {
+              id: 'imoveis',
+              label: 'Imóveis',
+              route: '/operacao/imoveis',
+              question: 'Como estão os imóveis e o que falta vender?',
+              content:
+                'Visão geral dos imóveis pela carteira: em carteira à venda, em negociação, vendidos e bloqueados, valor na carteira e quebra por empreendimento',
+              actions: ['Nova proposta', 'Registrar venda'],
+            },
+            {
+              id: 'imoveis-estoque',
+              label: 'Estoque',
+              route: '/operacao/imoveis/estoque',
+              question: 'Que imóveis temos, onde estão e em que estado?',
+              content:
+                'Um imóvel por linha, com o valor e a situação que a carteira conta e o estado comercial dos fatos; o imóvel abre com propostas, linha do tempo e as ações (proposta, venda, bloqueio, anotação, estorno)',
+              actions: ['Nova proposta', 'Registrar venda', 'Bloquear', 'Anotar'],
+              parent: 'imoveis',
+            },
+            {
+              id: 'imoveis-propostas',
+              label: 'Propostas',
+              route: '/operacao/imoveis/propostas',
+              question: 'Que propostas estão em curso?',
+              content:
+                'O funil de todos os imóveis: proposta recebida, em análise, aprovada (segundo olho), contrato assinado, vendida e recusada',
+              actions: ['Avançar', 'Recusar'],
+              parent: 'imoveis',
+            },
           ],
         },
       ],

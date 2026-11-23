@@ -17,6 +17,7 @@ import {
 import { evolutionPoints, payoutSummary } from '../utils/fundEvolution';
 import { daysBehind, fundTotal, type ClassPosition } from '../utils/fundSummary';
 import { comparePortfolios } from '../utils/portfolioComparison';
+import { DIFFERENCES_VERSION, groupDifferences } from '../utils/quantityDifferences';
 
 /**
  * Reconhece, pelo cadastro de hoje, a cota de fundo que o XML mandou com ISIN de preenchimento
@@ -355,5 +356,70 @@ export const fundOverviewService = {
       conference,
       conferenceVersion: FEE_CONFERENCE_VERSION,
     };
+  },
+
+  /**
+   * As diferenças de quantidade entre carteiras vizinhas da classe num mês. Cada carteira do mês
+   * é comparada com a anterior que existe; o que mudou de quantidade vira uma linha. Não são
+   * operações: servem para investigar o que não tem boleta nem evento.
+   */
+  async classDifferences(params: {
+    fundId: string;
+    classId: string;
+    month: string;
+    knownAt: Date;
+  }) {
+    if (!(await repository.classBelongsToFund(params.classId, params.fundId))) {
+      throw new AppError('Classe não encontrada neste fundo.', 404, {
+        code: 'CLASSE_NAO_ENCONTRADA',
+      });
+    }
+    const [year, monthNumber] = params.month.split('-').map(Number);
+    const from = `${params.month}-01`;
+    const to = new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10);
+    const positions = await repository.classPositionsOfPeriod(
+      params.classId,
+      from,
+      to,
+      params.knownAt,
+    );
+
+    const contents = new Map<string, Awaited<ReturnType<typeof repository.positionContent>>>();
+    const contentOf = async (id: string) => {
+      const found = contents.get(id);
+      if (found) return found;
+      const content = await repository.positionContent(id);
+      const lines = await withQuotaInstruments(content.lines);
+      const resolved = { ...content, lines };
+      contents.set(id, resolved);
+      return resolved;
+    };
+    const toLine = (l: Awaited<ReturnType<typeof contentOf>>['lines'][number]) => ({
+      order: l.order,
+      instrumentId: l.instrumentId,
+      description: l.description,
+      block: l.block,
+      quantity: l.quantity,
+      unitPrice: l.unitPrice,
+      marketValue: l.marketValue,
+    });
+
+    const pairs: {
+      date: string;
+      previousDate: string;
+      rows: ReturnType<typeof comparePortfolios>['rows'];
+    }[] = [];
+    for (let i = 1; i < positions.length; i += 1) {
+      const [current, previous] = await Promise.all([
+        contentOf(positions[i].id),
+        contentOf(positions[i - 1].id),
+      ]);
+      pairs.push({
+        date: positions[i].date,
+        previousDate: positions[i - 1].date,
+        rows: comparePortfolios(current.lines.map(toLine), previous.lines.map(toLine)).rows,
+      });
+    }
+    return { month: params.month, version: DIFFERENCES_VERSION, groups: groupDifferences(pairs) };
   },
 };

@@ -166,6 +166,7 @@ model Instrument {
   profiles          InstrumentProfile[]
   documents         InstrumentDocument[]
   prospects         AssetProspect[]
+  realEstateEvents  RealEstateEvent[]
 
   @@map("instruments")
 }
@@ -3199,4 +3200,44 @@ model CaptureTarget {
 
   @@index([endedAt])
   @@map("capture_targets")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// investment · imóveis (Real Estate Assets)
+//
+// Pacote `docs/migracao/pacotes/real-estate-assets.md`. O imóvel é um instrumento da categoria
+// `imovel`; o que muda nele fora do cadastro (propostas, venda, bloqueio, anotação) é um fato
+// registrado aqui. Só se acrescenta: corrigir é estornar (um fato que anula outro). O estado
+// comercial do imóvel e a etapa de cada proposta DERIVAM destes fatos e da carteira, nunca de um
+// campo digitado (o `status` do sistema anterior era digitado e divergia da carteira em 7 de 43).
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Um fato do ciclo comercial de um imóvel e quando o sistema passou a saber dele.
+model RealEstateEvent {
+  id           String           @id @default(uuid())
+  instrumentId String           @map("instrument_id")
+  instrument   Instrument       @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+  /// `REAL_ESTATE_EVENT_KINDS`: proposta_criada, proposta_etapa, proposta_recusada, venda,
+  /// bloqueio, desbloqueio, anotacao.
+  kind         String
+  /// A proposta a que o fato pertence (uuid gerado na criação); nulo nos demais.
+  proposalId   String?          @map("proposal_id")
+  /// Quando valeu. Nulo quando não se sabe (venda antiga sem data): fica em branco, não inventado.
+  occurredOn   DateTime?        @map("occurred_on") @db.Date
+  /// O conteúdo do fato (cliente, valor, etapa, justificativa…), validado no código.
+  data         Json
+  /// No estorno, o fato que ele anula. Um fato é anulado uma vez só.
+  reversesId   String?          @unique @map("reverses_id")
+  reverses     RealEstateEvent? @relation("RealEstateReversal", fields: [reversesId], references: [id], onDelete: Restrict)
+  reversedBy   RealEstateEvent? @relation("RealEstateReversal")
+  /// Quem pediu e quem aprovou, quando o fato passou pelo segundo olho.
+  requestedBy  String?          @map("requested_by")
+  approvedBy   String?          @map("approved_by")
+  /// Quando o sistema passou a saber (o conhecimento).
+  recordedAt   DateTime         @default(now()) @map("recorded_at")
+  recordedBy   String?          @map("recorded_by")
+
+  @@index([instrumentId, recordedAt])
+  @@index([proposalId])
+  @@map("real_estate_events")
 }

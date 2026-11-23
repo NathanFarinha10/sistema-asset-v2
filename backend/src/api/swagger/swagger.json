@@ -9343,6 +9343,950 @@
         }
       }
     },
+    "/investment/real-estate": {
+      "get": {
+        "summary": "Imóveis pela carteira, com o estado comercial",
+        "description": "Os imóveis do cadastro mestre (categoria `imovel`) com o que a carteira conta de cada um (primeira e última carteira, valor, variação, fundo, situação: `na_carteira`, `fora_da_carteira` ou `nunca_em_carteira`) e o **estado comercial** que os fatos registrados dão: `disponivel` (em carteira, à venda), `em_negociacao` (há proposta em curso), `bloqueado`, `vendido`, `fora_da_carteira` e `sem_carteira`. O estado deriva dos fatos e da carteira, nunca de campo digitado. O valor vem da carteira e só a exposição própria entra nos totais. Fora da carteira não quer dizer vendido. Métricas: `valor_dos_imoveis`, `imoveis_na_carteira`, `variacao_do_imovel`.",
+        "tags": ["Operação › Imóveis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Vigente em (AAAA-MM-DD). Ausente = hoje."
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como sabíamos em (AAAA-MM-DD). Ausente = agora."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resumo, empreendimentos e imóveis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Falta a capacidade gerir_imoveis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A regra do ciclo recusou o comando (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/real-estate/properties/{id}": {
+      "get": {
+        "summary": "Um imóvel: propostas e linha do tempo",
+        "description": "O imóvel com o estado comercial, as propostas (etapa atual, histórico de etapas, validade, vencida) e a linha do tempo de fatos, do mais novo ao mais antigo, com quem registrou, quem aprovou e se foi estornado.",
+        "tags": ["Operação › Imóveis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do imóvel (instrumento da categoria imovel)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Imóvel, propostas e linha do tempo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Falta a capacidade gerir_imoveis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A regra do ciclo recusou o comando (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/real-estate/proposals": {
+      "get": {
+        "summary": "Propostas de todos os imóveis",
+        "description": "O funil: as propostas de todos os imóveis, as em curso primeiro.",
+        "tags": ["Operação › Imóveis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Vigente em (AAAA-MM-DD). Ausente = hoje."
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como sabíamos em (AAAA-MM-DD). Ausente = agora."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Propostas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Falta a capacidade gerir_imoveis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A regra do ciclo recusou o comando (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/real-estate/properties/{id}/proposals": {
+      "post": {
+        "summary": "Registrar proposta",
+        "description": "Registra a proposta recebida. Pede a capacidade `gerir_imoveis`. **Campos obrigatórios:** `cliente`, `valor` (maior que zero). **Campos opcionais:** `corretor`, `forma_pagamento`, `entrada`, `parcelas`, `validade` (hoje ou depois; vencida, a proposta sai da negociação), `nota`. Imóvel vendido ou bloqueado não recebe proposta.",
+        "tags": ["Operação › Imóveis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do imóvel (instrumento da categoria imovel)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "cliente, valor; opcionais: corretor, forma_pagamento, entrada, parcelas, validade, nota"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Proposta criada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Falta a capacidade gerir_imoveis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A regra do ciclo recusou o comando (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/real-estate/proposals/{proposalId}/advance": {
+      "post": {
+        "summary": "Avançar a proposta uma etapa",
+        "description": "Avança uma etapa por vez: recebida, em análise, aprovada, contrato assinado. **Aprovar abre pedido de aprovação** (202, o segundo olho: quem pede não aprova), e a aprovação recusa sozinha as outras propostas abertas do imóvel (só uma proposta aprovada por imóvel). As demais etapas valem na hora (200). A venda não é etapa: se registra em `/sale`. **Campos obrigatórios:** `etapa` (em_analise, aprovada ou contrato_assinado). **Campos opcionais:** `nota`.",
+        "tags": ["Operação › Imóveis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "proposalId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da proposta"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "etapa; opcional: nota"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Etapa registrada (ou pedido aberto, 202)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Falta a capacidade gerir_imoveis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A regra do ciclo recusou o comando (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/real-estate/proposals/{proposalId}/recuse": {
+      "post": {
+        "summary": "Recusar a proposta",
+        "description": "Recusa a proposta, com o motivo. Recusar a última proposta devolve o imóvel à venda sozinho (o estado deriva dos fatos). **Campos obrigatórios:** `motivo`. **Campos opcionais:** nenhum.",
+        "tags": ["Operação › Imóveis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "proposalId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da proposta"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "motivo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Proposta recusada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Falta a capacidade gerir_imoveis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A regra do ciclo recusou o comando (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/real-estate/properties/{id}/sale": {
+      "post": {
+        "summary": "Pedir o registro da venda",
+        "description": "Abre pedido de aprovação da venda (202): outra pessoa aprova em Atividades › Aprovações. **A data, o preço e o comprador que não se sabe ficam em branco**, nunca inventados; com proposta, o preço padrão é o valor dela. Sem proposta, é uma venda antiga. A proposta, quando informada, tem de estar aprovada ou com contrato assinado. **Campos obrigatórios:** `motivo`. **Campos opcionais:** `proposta_id`, `data` (não futura), `preco`, `comprador`, `nota`.",
+        "tags": ["Operação › Imóveis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do imóvel (instrumento da categoria imovel)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "motivo; opcionais: proposta_id, data, preco, comprador, nota"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Pedido aberto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Falta a capacidade gerir_imoveis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A regra do ciclo recusou o comando (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/real-estate/properties/{id}/block": {
+      "post": {
+        "summary": "Bloquear o imóvel",
+        "description": "Bloqueia o imóvel, com a justificativa (a regra vale no servidor, não só na tela). Um imóvel bloqueado não recebe proposta nem venda. **Campos obrigatórios:** `justificativa`. **Campos opcionais:** nenhum.",
+        "tags": ["Operação › Imóveis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do imóvel (instrumento da categoria imovel)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "justificativa"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Bloqueio registrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Falta a capacidade gerir_imoveis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A regra do ciclo recusou o comando (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/real-estate/properties/{id}/unblock": {
+      "post": {
+        "summary": "Desbloquear o imóvel",
+        "description": "Desbloqueia o imóvel. **Campos obrigatórios:** nenhum. **Campos opcionais:** `nota`.",
+        "tags": ["Operação › Imóveis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do imóvel (instrumento da categoria imovel)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "opcional: nota"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Desbloqueio registrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Falta a capacidade gerir_imoveis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A regra do ciclo recusou o comando (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/real-estate/properties/{id}/notes": {
+      "post": {
+        "summary": "Anotar no imóvel",
+        "description": "Registra uma anotação na linha do tempo. **Campos obrigatórios:** `texto`. **Campos opcionais:** `data` (não futura; padrão hoje).",
+        "tags": ["Operação › Imóveis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do imóvel (instrumento da categoria imovel)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "texto; opcional: data"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Anotação registrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Falta a capacidade gerir_imoveis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A regra do ciclo recusou o comando (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/real-estate/events/{eventId}/reverse": {
+      "post": {
+        "summary": "Estornar um fato",
+        "description": "Estorna a venda (abre pedido de aprovação, 202), o bloqueio, o desbloqueio ou a anotação (na hora, 201). Nada se apaga: o fato fica na linha do tempo como estornado, com o motivo. A proposta não se estorna: corrija recusando-a. **Campos obrigatórios:** `motivo`. **Campos opcionais:** nenhum.",
+        "tags": ["Operação › Imóveis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do fato"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "motivo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Fato estornado (ou pedido aberto, 202)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Falta a capacidade gerir_imoveis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A regra do ciclo recusou o comando (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/investment/assets/{id}": {
       "get": {
         "summary": "Um ativo e quem o detém",
@@ -13484,6 +14428,66 @@
                     "taxas_cadastradas": { "type": "object" },
                     "apropriacao": { "type": "object" },
                     "conferencia": { "type": "object" }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "404": {
+            "description": "Classe não encontrada neste fundo (CLASSE_NAO_ENCONTRADA)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          }
+        }
+      }
+    },
+    "/investment/funds/{id}/classes/{classId}/differences": {
+      "get": {
+        "summary": "Diferenças de quantidade entre carteiras vizinhas da classe num mês",
+        "description": "Cada carteira do mês (`mes`, AAAA-MM; padrão o mês de hoje) é comparada com a anterior que existe na mesma classe, e o que mudou de quantidade vira um item, com o PU e o valor aproximado (variação × PU). **Não são operações**: a operação nasce de boleta ou de evento, nunca da diferença entre duas carteiras (por isso `sentido` é `reducao` ou `aumento`, nunca compra e venda). É o que se investiga quando falta uma e o outro. Linhas de cota com ISIN de preenchimento são reconhecidas pelo CNPJ do fundo investido quando o cadastro tem uma cota só dele. Só os dias com diferença aparecem, do mais recente ao mais antigo. A classe tem de ser do fundo (404 se não for).",
+        "tags": ["Operação › Fundos"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" },
+            "description": "Id do fundo"
+          },
+          {
+            "name": "classId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" },
+            "description": "Id da classe"
+          },
+          {
+            "name": "mes",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])$" },
+            "description": "Competência (AAAA-MM). Ausente = o mês de hoje."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Diferenças por dia",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "competencia": { "type": "string" },
+                    "versao": { "type": "string" },
+                    "dias": { "type": "array", "items": { "type": "object" } }
                   }
                 }
               }

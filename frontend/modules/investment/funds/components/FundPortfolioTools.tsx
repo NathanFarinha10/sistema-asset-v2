@@ -10,12 +10,18 @@ import { useRemote } from '@/shared/lib/useRemote';
 import { formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
 
 import type { ComparisonRow } from '../schemas/funds.schemas';
-import { getClassFees, getComparison, getDayPortfolio } from '../services/funds.service';
+import {
+  getClassDifferences,
+  getClassFees,
+  getComparison,
+  getDayPortfolio,
+} from '../services/funds.service';
 import {
   CHANGE_LABELS,
   COMPARISON_LABELS,
   filterComparison,
   fundsRateLabel,
+  weekdayDate,
   type ComparisonFilter,
 } from '../utils/portfolioTools';
 
@@ -522,6 +528,124 @@ export function FeesPanel({
           },
         ]}
       />
+    </section>
+  );
+}
+
+const loadDifferences = (key: string) => {
+  const [fundId, classId, month] = key.split('|');
+  return getClassDifferences(fundId, classId, month);
+};
+
+/**
+ * As diferenças de quantidade entre carteiras vizinhas da classe no mês. Não são operações: a
+ * operação nasce de boleta ou de evento, e isto é o que se investiga quando falta uma e o outro.
+ */
+export function QuantityDifferencesPanel({
+  fundId,
+  classId,
+  month,
+}: {
+  fundId: string;
+  classId: string;
+  month: string;
+}) {
+  const remote = useRemote(`${fundId}|${classId}|${month}`, loadDifferences);
+  const title = (
+    <div className="flex flex-col gap-1">
+      <h3 className="text-heading-md text-ink-heading">Diferenças entre carteiras</h3>
+      <p className="text-caption text-ink-mute">
+        A quantidade que mudou de uma carteira para a seguinte. Não são operações: operação vem de
+        boleta ou de evento, e o valor é aproximado (variação × PU). A soma do dia só conta os
+        papéis que estão nas duas carteiras.
+      </p>
+    </div>
+  );
+
+  if (remote?.status === 'loading') {
+    return (
+      <section className="flex flex-col gap-3">
+        {title}
+        <LoadingSkeleton variant="table" rows={4} />
+      </section>
+    );
+  }
+  if (remote?.status === 'error') {
+    return (
+      <section className="flex flex-col gap-3">
+        {title}
+        <ErrorState code={remote.code}>{remote.message}</ErrorState>
+      </section>
+    );
+  }
+  if (remote?.status !== 'ready') return null;
+  const { dias } = remote.data;
+
+  if (dias.length === 0) {
+    return (
+      <section className="flex flex-col gap-3">
+        {title}
+        <EmptyState title="Nenhuma diferença de quantidade">
+          As carteiras de {month.slice(5)}/{month.slice(0, 4)} não mudam de quantidade entre si.
+        </EmptyState>
+      </section>
+    );
+  }
+
+  return (
+    <section className="flex flex-col gap-3">
+      {title}
+      <div className="flex flex-col gap-4">
+        {dias.map((dia) => (
+          <div
+            key={dia.data}
+            className="overflow-hidden rounded-lg border border-hairline bg-canvas"
+          >
+            <div className="flex items-center justify-between gap-3 bg-canvas-soft px-4 py-2.5 text-body-md">
+              <span className="tnum font-medium text-ink-heading">
+                {weekdayDate(dia.data)}
+                <span className="font-normal text-ink-mute">
+                  {' '}
+                  · contra {formatDate(dia.carteira_anterior)}
+                </span>
+              </span>
+              <span className="tnum text-ink-secondary">
+                ≈ {formatCurrency(dia.soma_aproximada)}
+              </span>
+            </div>
+            <ul>
+              {dia.itens.map((item) => (
+                <li
+                  key={item.chave}
+                  className="flex items-center gap-4 border-t border-hairline px-4 py-2.5"
+                >
+                  <Pill tone={item.sentido === 'reducao' ? 'gold' : 'neutral'}>
+                    {item.presenca === 'entrou'
+                      ? 'Entrou'
+                      : item.presenca === 'saiu'
+                        ? 'Saiu'
+                        : item.sentido === 'reducao'
+                          ? 'Redução'
+                          : 'Aumento'}
+                  </Pill>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="text-body-md text-ink">{item.descricao}</span>
+                    <span className="tnum text-caption text-ink-mute">
+                      {formatNumber(item.variacao_quantidade, 6)}
+                      {item.pu === null ? '' : ` × ${formatCurrency(item.pu)}`}
+                    </span>
+                  </span>
+                  <span className="tnum text-body-md text-ink">
+                    {item.valor_aproximado === null
+                      ? '—'
+                      : `≈ ${formatCurrency(item.valor_aproximado)}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }

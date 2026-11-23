@@ -1,0 +1,295 @@
+/**
+ * Exportação do módulo Real Estate Assets (gestão de imóveis) para a plataforma
+ * nova (pacote de migração "Real Estate Assets"). SÓ LEITURA.
+ *
+ *   npx tsx --env-file=.env scripts/exportar-imoveis-plataforma.ts <pasta> [--arquivos]
+ *
+ * Grava, na pasta:
+ *   unidades.json            as unidades como estão no banco + o que a tela calcula delas
+ *   propostas.json           propostas comerciais
+ *   eventos.json             eventos lançados à mão na linha do tempo
+ *   lancamentos.json         lançamentos realizados (despesa, custo, receita)
+ *   documentos.json          metadados dos documentos, com sha256 e tipo MIME (sem o conteúdo)
+ *   documentos/<imóvel>/...  os arquivos, só com --arquivos (decodificados da data URL)
+ *   ativos-imovel.json       o cadastro mestre (assets) da categoria "imovel" e seus identificadores
+ *   ponte-unidade-carteira.json  a unidade × o nome do bloco "imoveis" da carteira × o ativo do cadastro
+ *   mudancas-de-valor.csv    cada vez que o valor de um imóvel mudou na carteira (reavaliação ou baixa)
+ *   saidas-detectadas.json   negociações detectadas por foto para os imóveis
+ *   cci-imovel.json          o que as CCIs guardam do imóvel em garantia
+ *   projetos-viabilidade.json  estudos de viabilidade (lado Equity; só para registro)
+ *   permissoes.json          capacidade manage_real_estate: padrão, exceções e quem a tem
+ *   aceitacao.json           números de aceitação: dashboard, cálculos por unidade, divergências
+ *
+ * Nada aqui escreve no banco.
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { join } from "node:path";
+import { prisma } from "@/lib/prisma";
+import {
+  computeDashboard, custoAquisicao, debitosEmAberto, diasEstoque, excedenteRS, lucroProjetado, roiImovel,
+  totalCustos, totalDespesasMensais, totalFluxo, vlf,
+} from "@/lib/imoveis-helpers";
+import type { UnitRow, UnitStatus, FluxoItem, CustoItem, DespesaItem, DebitoItem } from "@/lib/imoveis-types";
+import { PERMISSIONS } from "@/lib/usuarios-types";
+
+const dia = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
+const r2 = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 100) / 100);
+const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+const soDigitos = (s: string | null | undefined) => (s ?? "").replace(/\D/g, "");
+const json = (pasta: string, nome: string, v: unknown) => writeFileSync(join(pasta, nome), JSON.stringify(v, null, 2), "utf8");
+const hoje = new Date().toISOString().slice(0, 10);
+
+type Linha = Awaited<ReturnType<typeof prisma.realEstateUnit.findMany>>[number];
+
+/** O mesmo mapeamento de `toUnitRow` (lib/imoveis-actions.ts), sem a resolução de cotas por fundo. */
+function paraUnitRow(u: Linha): UnitRow {
+  return {
+    id: u.id, codigo: u.codigo, tipo: u.tipo, ap: u.ap, torre: u.torre, empreendimento: u.empreendimento,
+    fund_cnpj: u.fundCnpj, fund_name: u.fundName, fund_quotas: u.quotasOverride != null ? Number(u.quotasOverride) : 0,
+    endereco: u.endereco, cidade: u.cidade, uf: u.uf, cep: u.cep, cartorio: u.cartorio, area_total: u.areaTotal,
+    matricula: u.matricula, matricula_data: u.matriculaData, certidao_onus: u.certidaoOnus, certidao_onus_data: u.certidaoOnusData,
+    indisponivel: u.indisponivel, indisponibilidade_desc: u.indisponibilidadeDesc,
+    data_aquisicao: u.dataAquisicao, valor_aquisicao: u.valorAquisicao, un_custo: u.unCusto,
+    valor_contabil: u.valorContabil, valor_mercado: u.valorMercado, proposta_venda: u.propostaVenda,
+    comissao_pct: u.comissaoPct, valor_liquido_fundo: u.valorLiquidoFundo,
+    condominio: u.condominio, condominio_pago_fundo: u.condominioPagoFundo, iptu: u.iptu, iptu_pago_fundo: u.iptuPagoFundo,
+    pagamento_final: u.pagamentoFinal, desligamento: u.desligamento,
+    fluxo: (u.fluxo as unknown as FluxoItem[]) ?? [], custos: (u.custos as unknown as CustoItem[]) ?? [],
+    despesas: (u.despesas as unknown as DespesaItem[]) ?? [], debitos: (u.debitos as unknown as DebitoItem[]) ?? [],
+    garagens: (u.garagens as unknown as string[]) ?? [], escaninhos: (u.escaninhos as unknown as string[]) ?? [],
+    status: u.status as UnitStatus, retomado: !!u.retomado, justificativa_bloqueio: u.justificativaBloqueio,
+    data_estoque: u.dataEstoque, data_venda: u.dataVenda, lucro_realizado: u.lucroRealizado, quotas_override: u.quotasOverride,
+  };
+}
+
+/** Chave que casa a unidade com o nome do bloco da carteira ("Bella Vista 101"). */
+const nomeDaUnidade = (u: { empreendimento: string; torre: string | null; ap: string | null }) =>
+  norm([u.empreendimento, u.torre, u.ap].filter(Boolean).join(" "));
+
+async function main() {
+  const [pasta, ...flags] = process.argv.slice(2);
+  if (!pasta) throw new Error("Informe a pasta de saída.");
+  mkdirSync(pasta, { recursive: true });
+  const comArquivos = flags.includes("--arquivos");
+
+  const unidadesDb = await prisma.realEstateUnit.findMany({ orderBy: [{ empreendimento: "asc" }, { torre: "asc" }, { codigo: "asc" }] });
+  const rows = unidadesDb.map(paraUnitRow);
+
+  // ---------- unidades ----------
+  const unidades = unidadesDb.map((u, i) => {
+    const r = rows[i];
+    return {
+      ...u,
+      createdAt: u.createdAt.toISOString(),
+      updatedAt: u.updatedAt.toISOString(),
+      calculados: {
+        custo_aquisicao: r2(custoAquisicao(r)),
+        total_custos: r2(totalCustos(r)),
+        valor_liquido_fundo_efetivo: r2(vlf(r)),
+        roi: Number.isFinite(roiImovel(r)) ? Math.round(roiImovel(r) * 1e4) / 1e4 : null,
+        excedente_rs: r2(excedenteRS(r)),
+        lucro_projetado: r2(lucroProjetado(r)),
+        dias_estoque: diasEstoque(r, hoje),
+        carrego_mensal_do_fundo: r2(totalDespesasMensais(r)),
+        debitos_em_aberto: r2(debitosEmAberto(r)),
+        total_fluxo: r2(totalFluxo(r)),
+        matricula_normalizada: soDigitos(r.matricula) || null,
+      },
+    };
+  });
+  json(pasta, "unidades.json", unidades);
+
+  // ---------- tabelas que hoje estão vazias (o esquema fica pronto para quando tiverem linhas) ----------
+  const [propostas, eventos, lancamentos, documentos, projetos] = await Promise.all([
+    prisma.realEstateProposal.findMany({ orderBy: { createdAt: "asc" } }),
+    prisma.realEstateUnitEvent.findMany({ orderBy: [{ unitId: "asc" }, { date: "asc" }] }),
+    prisma.realEstateUnitLedger.findMany({ orderBy: [{ unitId: "asc" }, { date: "asc" }] }),
+    prisma.realEstateUnitDoc.findMany({ orderBy: [{ unitId: "asc" }, { createdAt: "asc" }] }),
+    prisma.realEstateProject.findMany({ orderBy: { createdAt: "asc" } }),
+  ]);
+  json(pasta, "propostas.json", propostas.map((p) => ({ ...p, createdAt: p.createdAt.toISOString() })));
+  json(pasta, "eventos.json", eventos.map((e) => ({ ...e, createdAt: e.createdAt.toISOString() })));
+  json(pasta, "lancamentos.json", lancamentos.map((l) => ({ ...l, createdAt: l.createdAt.toISOString(), updatedAt: l.updatedAt.toISOString() })));
+
+  const codigoDe = new Map(unidadesDb.map((u) => [u.id, u.codigo]));
+  const metaDocs = documentos.map((d) => {
+    const m = /^data:([^;]+);base64,([\s\S]*)$/.exec(d.data);
+    const bytes = m ? Buffer.from(m[2], "base64") : Buffer.alloc(0);
+    if (comArquivos && m) {
+      const dir = join(pasta, "documentos", codigoDe.get(d.unitId) ?? d.unitId);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, `${d.id.slice(0, 8)}-${d.nome.replace(/[\\/:*?"<>|]/g, "_")}`), bytes);
+    }
+    return {
+      id: d.id, unit_id: d.unitId, unit_codigo: codigoDe.get(d.unitId) ?? null, tipo: d.tipo, nome: d.nome,
+      mime: m?.[1] ?? null, bytes_declarados: d.tamanho, bytes_reais: bytes.length,
+      sha256: bytes.length ? createHash("sha256").update(bytes).digest("hex") : null,
+      nota: d.nota, created_by: d.createdBy, created_at: d.createdAt.toISOString(),
+    };
+  });
+  json(pasta, "documentos.json", metaDocs);
+  json(pasta, "projetos-viabilidade.json", projetos.map((p) => ({ ...p, createdAt: p.createdAt.toISOString(), updatedAt: p.updatedAt.toISOString() })));
+
+  // ---------- cadastro mestre ----------
+  const ativos = await prisma.asset.findMany({ where: { categoria: "imovel" }, include: { identifiers: true }, orderBy: { name: "asc" } });
+  json(pasta, "ativos-imovel.json", ativos.map((a) => ({
+    id: a.id, name: a.name, categoria: a.categoria, mesa: a.mesa, origem: a.origem, segment: a.segment,
+    identificadores: a.identifiers.map((i) => ({ kind: i.kind, value: i.value })),
+    created_at: a.createdAt.toISOString(),
+  })));
+
+  // ---------- carteira: bloco "imoveis" ----------
+  const serie = await prisma.$queryRawUnsafe<{ fund_cnpj: string; fund_name: string; nome: string; data: Date; valor: string; origin: string }[]>(`
+    select s.fund_cnpj, s.fund_name, p.description nome, s.position_date data, p.market_value::text valor, s.origin
+    from portfolio_positions p join portfolio_snapshots s on s.id = p.snapshot_id
+    where p.asset_class = 'imoveis' order by s.fund_cnpj, p.description, s.position_date`);
+
+  type Estado = { fundo: string; cnpj: string; nome: string; primeiro: string; ultimo: string; dias: number; valor_primeiro: number; valor_ultimo: number; origens: Set<string> };
+  const porNome = new Map<string, Estado>();
+  const mudancas: string[] = ["fundo_cnpj;nome;data;valor_anterior;valor_novo"];
+  const anterior = new Map<string, number>();
+  for (const s of serie) {
+    const chave = `${s.fund_cnpj}|${s.nome}`;
+    const v = Number(s.valor);
+    const d = dia(s.data) as string;
+    const e = porNome.get(chave) ?? { fundo: s.fund_name, cnpj: s.fund_cnpj, nome: s.nome, primeiro: d, ultimo: d, dias: 0, valor_primeiro: v, valor_ultimo: v, origens: new Set<string>() };
+    e.ultimo = d; e.dias += 1; e.valor_ultimo = v; e.origens.add(s.origin);
+    porNome.set(chave, e);
+    const ant = anterior.get(chave);
+    if (ant == null) mudancas.push(`${s.fund_cnpj};${s.nome};${d};;${v.toFixed(2)}`);
+    else if (Math.abs(ant - v) > 0.005) mudancas.push(`${s.fund_cnpj};${s.nome};${d};${ant.toFixed(2)};${v.toFixed(2)}`);
+    anterior.set(chave, v);
+  }
+  writeFileSync(join(pasta, "mudancas-de-valor.csv"), mudancas.join("\n"), "utf8");
+
+  const ultimaCarteira = new Map<string, string>();
+  const snaps = await prisma.portfolioSnapshot.groupBy({ by: ["fundCnpj"], _max: { positionDate: true } });
+  for (const s of snaps) if (s._max.positionDate) ultimaCarteira.set(s.fundCnpj, dia(s._max.positionDate) as string);
+
+  const assetPorNome = new Map(ativos.map((a) => [norm(a.name), a]));
+  const porNomeUnidade = new Map(unidadesDb.map((u) => [nomeDaUnidade(u), u]));
+  const hgi = "38456508000171";
+
+  const ponte = [...porNome.values()].map((e) => {
+    const u = porNomeUnidade.get(norm(e.nome));
+    const a = assetPorNome.get(norm(e.nome));
+    const fim = ultimaCarteira.get(e.cnpj) ?? null;
+    return {
+      fundo: e.fundo, fundo_cnpj: e.cnpj, nome_no_bloco: e.nome,
+      primeiro_dia: e.primeiro, ultimo_dia: e.ultimo, dias_na_carteira: e.dias,
+      valor_primeiro: r2(e.valor_primeiro), valor_ultimo: r2(e.valor_ultimo), origens: [...e.origens],
+      ultima_carteira_do_fundo: fim, ainda_na_ultima_carteira: fim != null && e.ultimo === fim,
+      unidade: u ? { id: u.id, codigo: u.codigo, status: u.status, matricula: u.matricula, fund_cnpj: u.fundCnpj } : null,
+      ativo_cadastro_id: a?.id ?? null,
+    };
+  });
+  json(pasta, "ponte-unidade-carteira.json", ponte);
+
+  // ---------- negociações detectadas ----------
+  const trades = await prisma.$queryRawUnsafe<{ fund_cnpj: string; asset_label: string | null; asset_key: string; trade_date: Date; quantity_delta: string; quantity_after: string; unit_price: string | null; source: string }[]>(`
+    select fund_cnpj, asset_label, asset_key, trade_date, quantity_delta::text, quantity_after::text, unit_price::text, source
+    from asset_trades where fund_cnpj = '${hgi}' and (asset_label ilike 'Bella %' or asset_label ilike 'Belvedere %') order by trade_date, asset_label`);
+  json(pasta, "saidas-detectadas.json", trades.map((t) => ({ ...t, trade_date: dia(t.trade_date) })));
+
+  // ---------- CCI ----------
+  const [cci] = await prisma.$queryRawUnsafe<Record<string, unknown>[]>(`
+    select count(*)::int total, count(localizacao)::int com_localizacao, count(tipologia)::int com_tipologia, count(area)::int com_area,
+           count(data_laudo)::int com_laudo, count(venda_forcada)::int com_venda_forcada, count(pasta)::int com_pasta,
+           count(valor_garantia)::int com_valor_garantia, coalesce(sum(valor_garantia),0)::text soma_valor_garantia,
+           count(*) filter (where arquivado_motivo in ('estoque','arrematado'))::int arrematadas_ou_estoque
+    from cci_ativos`);
+  const [fotos] = await prisma.$queryRawUnsafe<Record<string, unknown>[]>(`select count(*)::int fotos, count(distinct cci_id)::int ccis_com_foto, coalesce(sum(length(data)),0)::text chars_base64 from cci_fotos`);
+  json(pasta, "cci-imovel.json", { cci, fotos });
+
+  // ---------- permissões ----------
+  const [rp, up, usuarios] = await Promise.all([
+    prisma.rolePermission.findMany({ where: { capability: "manage_real_estate" } }),
+    prisma.userPermission.findMany({ where: { capability: "manage_real_estate" } }),
+    prisma.user.groupBy({ by: ["role"], _count: true }),
+  ]);
+  json(pasta, "permissoes.json", {
+    padrao_no_codigo: PERMISSIONS.manage_real_estate, admin: "sempre tem tudo",
+    excecoes_por_papel: rp, excecoes_por_usuario: up.length, usuarios_por_papel: usuarios.map((u) => ({ papel: u.role, n: u._count })),
+  });
+
+  // ---------- aceitação ----------
+  const dash = computeDashboard(rows, hoje);
+  const porStatus: Record<string, number> = {};
+  for (const u of rows) porStatus[u.status] = (porStatus[u.status] ?? 0) + 1;
+
+  const divergencias = ponte.filter((p) => p.fundo_cnpj === hgi && p.unidade).flatMap((p) => {
+    const st = p.unidade!.status;
+    const saiu = !p.ainda_na_ultima_carteira;
+    const out: { codigo: string; status: string; ultimo_dia_na_carteira: string; problema: string }[] = [];
+    if (st === "Vendido" && !saiu) out.push({ codigo: p.unidade!.codigo, status: st, ultimo_dia_na_carteira: p.ultimo_dia, problema: "Vendido na base de estoque, mas ainda está na última carteira" });
+    if (st !== "Vendido" && saiu) out.push({ codigo: p.unidade!.codigo, status: st, ultimo_dia_na_carteira: p.ultimo_dia, problema: "Fora da carteira desde essa data, mas a base de estoque não o dá como vendido" });
+    return out;
+  });
+  const semUnidade = ponte.filter((p) => !p.unidade && p.fundo_cnpj === hgi).map((p) => ({ nome: p.nome_no_bloco, ultimo_dia: p.ultimo_dia, valor_ultimo: p.valor_ultimo }));
+  const unidadesSemCarteira = unidades.filter((u) => !ponte.some((p) => p.unidade?.id === u.id)).map((u) => u.codigo);
+
+  // pagamento_final: o campo mistura três coisas e duas escalas
+  const pgto = unidades.filter((u) => u.pagamentoFinal != null).map((u) => {
+    const carteira = ponte.find((p) => p.unidade?.id === u.id);
+    return {
+      codigo: u.codigo, status: u.status, pagamento_final: u.pagamentoFinal, un_custo: u.unCusto,
+      valor_ultimo_na_carteira: carteira?.valor_ultimo ?? null,
+      igual_ao_valor_da_carteira: carteira?.valor_ultimo != null ? Math.abs((u.pagamentoFinal as number) - carteira.valor_ultimo) < 0.01 : null,
+      abaixo_de_mil: (u.pagamentoFinal as number) < 1000,
+      fluxo_itens: ((u.fluxo as unknown as FluxoItem[] | null) ?? []).length,
+      fluxo_soma: r2(((u.fluxo as unknown as FluxoItem[] | null) ?? []).reduce((a, f) => a + (Number(f.valor) || 0), 0)),
+    };
+  });
+
+  const cont = (f: (u: UnitRow) => boolean) => rows.filter(f).length;
+  json(pasta, "aceitacao.json", {
+    gerado_em: new Date().toISOString(), data_de_referencia: hoje,
+    contagens: {
+      unidades: unidades.length, propostas: propostas.length, eventos: eventos.length, lancamentos: lancamentos.length,
+      documentos: documentos.length, projetos_viabilidade: projetos.length, ativos_imovel_no_cadastro: ativos.length,
+      por_status: porStatus,
+      por_empreendimento: Object.fromEntries([...new Set(rows.map((u) => u.empreendimento))].map((e) => [e, cont((u) => u.empreendimento === e)])),
+    },
+    dashboard: dash,
+    sinais_de_dado: {
+      sem_fundo_vinculado: cont((u) => !u.fund_cnpj),
+      sem_matricula: cont((u) => !u.matricula),
+      matricula_com_ponto: cont((u) => !!u.matricula && u.matricula.includes(".")),
+      vendido_sem_data_de_venda: cont((u) => u.status === "Vendido" && !u.data_venda),
+      vendido_sem_valor_liquido: cont((u) => u.status === "Vendido" && vlf(u) == null),
+      data_aquisicao_igual_2023_12_01: cont((u) => u.data_aquisicao === "2023-12-01"),
+      comissao_6: cont((u) => u.comissao_pct === 6),
+      sem_valor_de_mercado: cont((u) => u.valor_mercado == null),
+      roi_menos_100_por_cento: cont((u) => roiImovel(u) === -1),
+      roi_indefinido: cont((u) => !Number.isFinite(roiImovel(u))),
+      com_despesas_recorrentes: cont((u) => u.despesas.length > 0),
+      com_custos: cont((u) => u.custos.length > 0),
+      com_debitos: cont((u) => u.debitos.length > 0),
+      com_garagem: cont((u) => u.garagens.length > 0),
+      com_escaninho: cont((u) => u.escaninhos.length > 0),
+      com_fluxo: cont((u) => u.fluxo.length > 0),
+      indisponiveis: rows.filter((u) => u.indisponivel === "Sim").map((u) => ({ codigo: u.codigo, descricao: u.indisponibilidade_desc })),
+      cartorios_distintos: [...new Set(rows.map((u) => (u.cartorio ?? "").replace(/\s+/g, " ").trim()).filter(Boolean))],
+      ceps_distintos: [...new Set(rows.map((u) => `${u.empreendimento}|${u.cep}`))],
+    },
+    pagamento_final: pgto,
+    ponte: {
+      nomes_no_bloco_hgi_ativ: ponte.filter((p) => p.fundo_cnpj === hgi).length,
+      casam_com_unidade_por_nome: ponte.filter((p) => p.fundo_cnpj === hgi && p.unidade).length,
+      sem_unidade: semUnidade,
+      unidades_sem_posicao_na_carteira: unidadesSemCarteira,
+      casam_por_matricula_com_o_bloco: 0,
+      ativos_no_cadastro_mestre_com_unidade: ponte.filter((p) => p.unidade && p.ativo_cadastro_id).length,
+    },
+    divergencias_status_x_carteira: divergencias,
+  });
+
+  console.log(JSON.stringify({
+    unidades: unidades.length, propostas: propostas.length, eventos: eventos.length, lancamentos: lancamentos.length,
+    documentos: documentos.length, ativos: ativos.length, nomesNaCarteira: porNome.size, mudancas: mudancas.length - 1, trades: trades.length,
+    divergencias: divergencias.length, semUnidade: semUnidade.length,
+  }));
+}
+
+main().then(() => process.exit(0)).catch((e) => { console.error(e); process.exit(1); });

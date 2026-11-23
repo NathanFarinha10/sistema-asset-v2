@@ -1,0 +1,4 @@
+/** Barrel do módulo de estoque imobiliário (Real Estate Assets). */
+export * from "@/lib/imoveis-types";
+export * from "@/lib/imoveis-helpers";
+export * from "@/lib/imoveis-actions";

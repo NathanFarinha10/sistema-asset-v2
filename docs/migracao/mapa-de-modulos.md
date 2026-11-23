@@ -51,7 +51,7 @@ Cada linha é um tema do sistema anterior. Use esta tabela para escrever o **ped
 | PE imobiliário: books | `lib/pe-imob-*` (consolidado) | 15 | Operação › Portfólios | F4 | — |
 | PE imobiliário: organograma | `lib/pe-imob-diagrama.ts` | 15 | Mesa de real estate › Organograma (prancha livre, não altera cadastro) | F5 | — |
 | PE imobiliário: dívida e waterfall (sem tela) | `lib/imob-debt.ts`, `lib/waterfall.ts`, `tests/waterfall.test.ts` | pend. 6 | Motor de projeção (quando a tela voltar) | F5 | — |
-| Imóveis: unidades, documentos, linha do tempo, propostas | `lib/imoveis-*`, `lib/imovel-pdf.ts`, `tests/imoveis-fluxo.test.ts` | 16 | Unidade é **lastro**; Mesa de real estate › Estoque e comercial | F4 | Documento dentro do banco |
+| Imóveis: unidades, documentos, linha do tempo, propostas | `lib/imoveis-*`, `lib/imovel-pdf.ts`, `tests/imoveis-fluxo.test.ts` | 16 | Unidade é **lastro**; Operação › Monitoramento › Imóveis | F4 | Documento dentro do banco |
 
 ## Comercial, atividades e gestão
 

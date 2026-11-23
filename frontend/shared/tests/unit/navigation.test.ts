@@ -83,8 +83,9 @@ describe('o mapa', () => {
   // 53: entrou Visão das Mesas; as cinco mesas viraram visões dela (17/11/2026).
   // 49: Portfólios e Cotistas saíram do mapa por ora (23/11/2026).
   // 45: Fechamento do Dia, Eventos, Preços e Passivo saíram do mapa por ora (23/11/2026).
-  it('tem 45 páginas e 8 tipos de entidade', () => {
-    expect(allPages()).toHaveLength(45);
+  // 48: entrou Imóveis em Monitoramento, com as visões Estoque e Propostas (23/11/2026).
+  it('tem 48 páginas e 8 tipos de entidade', () => {
+    expect(allPages()).toHaveLength(48);
     expect(ENTITIES).toHaveLength(8);
   });
 
@@ -173,7 +174,7 @@ describe('faixa da seção', () => {
       Fundos: ['Fundos', 'Risco'],
       Backoffice: ['Nova Carteira', 'Trading'],
       Ativos: ['Ativos'],
-      Monitoramento: ['Visão das Mesas'],
+      Monitoramento: ['Visão das Mesas', 'Imóveis'],
     });
     expect(Object.keys(band())).toEqual([
       'Gestoras',
@@ -199,6 +200,11 @@ describe('faixa da seção', () => {
       'Boletas e Rateio',
       'Comitê',
     ]);
+  });
+
+  it('Imóveis reúne Estoque e Propostas como visões (decisão de 23/11/2026)', () => {
+    const views = pageViews(findPageByPath('/operacao/imoveis/estoque')!.page).map((p) => p.label);
+    expect(views).toEqual(['Imóveis', 'Estoque', 'Propostas']);
   });
 
   it('toda visão aponta para uma mãe que existe na faixa', () => {

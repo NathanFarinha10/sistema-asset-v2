@@ -1,0 +1,159 @@
+// Importa o estoque de imóveis exportado do sistema anterior (CSV com um JSON
+// por linha na coluna `dados`).
+//
+// Uso:
+//   node --env-file=.env scripts/import-imoveis.mjs "caminho/arquivo.csv"           (simulação)
+//   node --env-file=.env scripts/import-imoveis.mjs "caminho/arquivo.csv" --aplicar (grava)
+//
+// Sem --aplicar ele NÃO escreve nada: só mostra o que faria. É idempotente —
+// casa por `codigo` + `empreendimento`, então rodar duas vezes atualiza em vez
+// de duplicar.
+
+import { readFileSync } from "node:fs";
+import { parse } from "csv-parse/sync";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "@prisma/client";
+
+/**
+ * De qual fundo é cada imóvel.
+ *
+ * O sistema anterior usava um id próprio (`fund_1779...`), que não é CNPJ.
+ * Preencha aqui o CNPJ e o nome de cada um; o que não estiver mapeado entra
+ * sem fundo e pode ser ajustado depois na tela.
+ */
+const FUNDOS = {
+  // "fund_1779288818562": { cnpj: "00000000000000", nome: "NOME DO FUNDO" },
+  // "fund_1779196657789": { cnpj: "00000000000000", nome: "NOME DO FUNDO" },
+};
+
+/**
+ * "Disponível" era o termo do sistema anterior para o imóvel à venda; aqui o
+ * mesmo estado se chama "Em Estoque", e o antigo "Reservado" virou "Em Carteira".
+ */
+const STATUS = {
+  "Disponível": "Em Estoque",
+  "Vendido": "Vendido",
+  "Reservado": "Em Carteira",
+  "Em negociação": "Em negociação",
+};
+
+const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const txt = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);
+const lista = (v) => (Array.isArray(v) && v.length ? v : null);
+
+function paraUnidade(o) {
+  const fundo = FUNDOS[o.fundoId];
+  return {
+    codigo: txt(o.codigo) ?? "(sem código)",
+    tipo: txt(o.tipo),
+    ap: txt(o.ap),
+    torre: txt(o.torre),
+    empreendimento: txt(o.empreendimento) ?? "(sem empreendimento)",
+    fundCnpj: fundo?.cnpj ?? null,
+    fundName: fundo?.nome ?? null,
+
+    endereco: txt(o.endereco),
+    cidade: txt(o.cidade),
+    uf: txt(o.uf),
+    cep: txt(o.cep),
+    cartorio: txt(o.cartorio),
+    areaTotal: num(o.areaTotal),
+
+    matricula: txt(o.matricula),
+    matriculaData: txt(o.matriculaData),
+    certidaoOnus: txt(o.certidaoOnus),
+    certidaoOnusData: txt(o.certidaoOnusData),
+    indisponivel: txt(o.indisponivel),
+    indisponibilidadeDesc: txt(o.indisponibilidadeDesc),
+
+    dataAquisicao: txt(o.dataAquisicao),
+    valorAquisicao: num(o.valorAquisicao),
+    unCusto: num(o.unCusto),
+    valorContabil: num(o.valorContabil),
+    valorMercado: num(o.valorMercado),
+    propostaVenda: num(o.propostaVenda),
+    comissaoPct: num(o.comissaoPct),
+    valorLiquidoFundo: num(o.valorLiquidoFundo),
+    condominio: num(o.condominio),
+    condominioPagoFundo: txt(o.condominioPagoFundo),
+    iptu: num(o.iptu),
+    iptuPagoFundo: txt(o.iptuPagoFundo),
+
+    pagamentoFinal: num(o.pagamentoFinal),
+    desligamento: txt(o.desligamento),
+    fluxo: lista(o.fluxo),
+    custos: lista(o.custos),
+    garagens: lista(o.garagens),
+    escaninhos: lista(o.escaninhos),
+
+    status: STATUS[o.status] ?? "Em Estoque",
+    dataEstoque: txt(o.dataEstoque),
+  };
+}
+
+async function main() {
+  const arquivo = process.argv[2];
+  const aplicar = process.argv.includes("--aplicar");
+  if (!arquivo) {
+    console.error('Uso: node --env-file=.env scripts/import-imoveis.mjs "arquivo.csv" [--aplicar]');
+    process.exit(1);
+  }
+
+  const linhas = parse(readFileSync(arquivo, "utf8"), { columns: true, skip_empty_lines: true });
+  const unidades = linhas.map((l) => paraUnidade(JSON.parse(l.dados)));
+
+  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
+
+  const existentes = await prisma.realEstateUnit.findMany({ select: { id: true, codigo: true, empreendimento: true } });
+  const chave = (c, e) => `${c}|${(e ?? "").trim()}`;
+  const porChave = new Map(existentes.map((u) => [chave(u.codigo, u.empreendimento), u.id]));
+
+  const criar = unidades.filter((u) => !porChave.has(chave(u.codigo, u.empreendimento)));
+  const atualizar = unidades.filter((u) => porChave.has(chave(u.codigo, u.empreendimento)));
+
+  console.log(`\nArquivo: ${arquivo}`);
+  console.log(`Imóveis no CSV: ${unidades.length}`);
+  console.log(`Já no sistema:  ${existentes.length}`);
+  console.log(`  criar:     ${criar.length}`);
+  console.log(`  atualizar: ${atualizar.length}`);
+
+  const porStatus = {};
+  for (const u of unidades) porStatus[u.status] = (porStatus[u.status] ?? 0) + 1;
+  console.log("\nPor situação:");
+  for (const [k, v] of Object.entries(porStatus)) console.log(`  ${String(v).padStart(3)}  ${k}`);
+
+  const semFundo = unidades.filter((u) => !u.fundCnpj).length;
+  console.log(`\nSem fundo associado: ${semFundo} de ${unidades.length}`);
+  if (semFundo > 0 && Object.keys(FUNDOS).length === 0) {
+    console.log("  (o mapa FUNDOS no topo do script está vazio — preencha para vincular)");
+  }
+
+  const soma = (k) => unidades.reduce((s, u) => s + (u[k] ?? 0), 0);
+  console.log("\nTotais (para conferir depois):");
+  console.log(`  custo unitário: ${soma("unCusto").toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`);
+  console.log(`  pagamento final: ${soma("pagamentoFinal").toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`);
+  console.log(`  lançamentos de fluxo: ${unidades.reduce((s, u) => s + (u.fluxo?.length ?? 0), 0)}`);
+
+  if (!aplicar) {
+    console.log("\n--- SIMULAÇÃO: nada foi gravado. Rode com --aplicar para valer. ---\n");
+    await prisma.$disconnect();
+    return;
+  }
+
+  // Tudo numa transação: se uma linha falhar, nenhuma entra.
+  await prisma.$transaction([
+    ...criar.map((u) => prisma.realEstateUnit.create({ data: u })),
+    ...atualizar.map((u) =>
+      prisma.realEstateUnit.update({ where: { id: porChave.get(chave(u.codigo, u.empreendimento)) }, data: u }),
+    ),
+  ]);
+
+  const total = await prisma.realEstateUnit.count();
+  console.log(`\nGravado. Total de imóveis no sistema agora: ${total}\n`);
+  await prisma.$disconnect();
+}
+
+main().catch((e) => {
+  console.error("Falhou:", e.message);
+  process.exit(1);
+});

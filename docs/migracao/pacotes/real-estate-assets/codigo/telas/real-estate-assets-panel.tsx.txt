@@ -1,0 +1,390 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, PieChart, Pie, Cell, Legend,
+} from "recharts";
+import { Plus } from "lucide-react";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { toast } from "sonner";
+import { fetchMyCapabilities } from "@/lib/usuarios";
+import {
+  fetchRealEstateData, deleteUnit, advanceProposal, recuseProposal, computeDashboard,
+  vlf, roiImovel, excedenteRS, excedenteQuota, totalCustos, totalDespesasMensais, custoAquisicao, debitosEmAberto,
+  nomeImovel, STATUS_BADGE, UNIT_STATUSES, ETAPAS,
+  type UnitRow, type ProposalRow, type RealEstateData,
+} from "@/lib/imoveis";
+import { RealEstateUnitDialog } from "./real-estate-unit-dialog";
+import { RealEstateProposalDialog } from "./real-estate-proposal-dialog";
+import { RealEstateTimelineDialog } from "./real-estate-timeline-dialog";
+import { errorMessage } from "@/lib/errors";
+
+const money = (v: number | null | undefined) => (v == null || isNaN(Number(v)) ? "—" : Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }));
+const money2 = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 4 });
+const pct = (v: number) => (isNaN(v) || !isFinite(v) ? "—" : `${(v * 100).toFixed(1).replace(".", ",")}%`);
+const dateFmt = (s: string | null) => (s ? String(s).slice(0, 10).split("-").reverse().join("/") : "—");
+const compact = (v: number) => new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 }).format(v);
+const CH = { green: "var(--color-success)", cta: "var(--color-cta)", primary: "var(--color-primary)", red: "var(--color-destructive)", grey: "var(--color-muted-foreground)" };
+const STATUS_COLORS: Record<string, string> = {
+  "Em Estoque": CH.green, "Em Carteira": CH.cta, "Alugada": "var(--color-accent)", "Em negociação": CH.primary,
+  "Vendido": "#19231F", "Distratado": CH.red, "Bloqueado": CH.grey,
+};
+
+export function RealEstateAssetsPanel() {
+  const { data, isLoading } = useQuery({ queryKey: ["real-estate"], queryFn: fetchRealEstateData });
+  // A capacidade vem do servidor: ela considera as exceções por papel e por
+  // usuário, que a matriz estática do código não conhece. E é `manage_real_estate`
+  // que as actions exigem — a tela pedia `import_portfolio` e divergia da trava.
+  const { data: caps = [] } = useQuery({ queryKey: ["my-capabilities"], queryFn: fetchMyCapabilities });
+  const canEdit = caps.includes("manage_real_estate");
+
+  const [unitDialog, setUnitDialog] = useState(false);
+  const [editUnit, setEditUnit] = useState<UnitRow | null>(null);
+  const [propDialog, setPropDialog] = useState(false);
+
+  return (
+    <div className="p-8 space-y-6 animate-entrance">
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="text-[26px] font-semibold tracking-tight text-primary">Real Estate Assets</h1>
+          <p className="text-sm text-muted-foreground mt-1.5">Gestão de estoque de imóveis dos fundos — cadastro por unidade, posição financeira, pipeline comercial e ROI.</p>
+        </div>
+      </div>
+
+      {isLoading || !data ? (
+        <div className="p-12 text-center text-sm text-muted-foreground">Carregando estoque…</div>
+      ) : (
+        <Tabs defaultValue="dashboard">
+          <TabsList>
+            <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
+            <TabsTrigger value="estoque">Estoque de Imóveis</TabsTrigger>
+            <TabsTrigger value="pipeline">Pipeline Comercial</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="dashboard"><DashboardView data={data} /></TabsContent>
+          <TabsContent value="estoque">
+            <EstoqueView data={data} canEdit={canEdit} onNew={() => { setEditUnit(null); setUnitDialog(true); }} onEdit={(u) => { setEditUnit(u); setUnitDialog(true); }} />
+          </TabsContent>
+          <TabsContent value="pipeline">
+            <PipelineView data={data} canEdit={canEdit} onNew={() => setPropDialog(true)} />
+          </TabsContent>
+        </Tabs>
+      )}
+
+      {data && (
+        <>
+          <RealEstateUnitDialog open={unitDialog} onOpenChange={setUnitDialog} unit={editUnit} funds={data.funds}
+            suggestedCodigo={`IMV-${String(data.units.length + 1).padStart(3, "0")}`} />
+          <RealEstateProposalDialog open={propDialog} onOpenChange={setPropDialog} units={data.units} />
+        </>
+      )}
+    </div>
+  );
+}
+
+/* ===================== DASHBOARD ===================== */
+function DashboardView({ data }: { data: RealEstateData }) {
+  const [fundFilter, setFundFilter] = useState("");
+  const today = new Date().toISOString().slice(0, 10);
+
+  const dash = useMemo(() => {
+    const units = fundFilter === "_none" ? data.units.filter((u) => !u.fund_cnpj)
+      : fundFilter ? data.units.filter((u) => u.fund_cnpj === fundFilter) : data.units;
+    return computeDashboard(units, today);
+  }, [data, fundFilter, today]);
+
+  const k = dash.kpis;
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-end">
+        <select value={fundFilter} onChange={(e) => setFundFilter(e.target.value)} className="h-9 rounded-md border border-border bg-surface px-3 text-sm">
+          <option value="">Todos os fundos</option>
+          <option value="_none">— Sem fundo vinculado —</option>
+          {data.funds.map((f) => <option key={f.fund_cnpj} value={f.fund_cnpj}>{f.fund_name}</option>)}
+        </select>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3">
+        <Kpi label="Imóveis no portfólio" value={String(k.total)} />
+        <Kpi label="Em estoque" value={String(k.disponivel)} />
+        <Kpi label="Em carteira" value={String(k.em_carteira)} />
+        <Kpi label="Alugadas" value={String(k.alugada)} />
+        <Kpi label="Em negociação" value={String(k.em_negociacao)} />
+        <Kpi label="Vendidos" value={String(k.vendido)} />
+        <Kpi label="Taxa de venda" value={pct(k.taxa_venda)} sub="vendidos / portfólio" />
+      </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3">
+        <Kpi label="Valor do estoque" value={money(k.valor_estoque)} sub="preço pedido" />
+        <Kpi label="Valor contábil" value={money(k.valor_contabil)} />
+        <Kpi label="Valor de mercado" value={money(k.valor_mercado)} />
+        <Kpi label="Receita realizada" value={money(k.receita_realizada)} sub="líq. comissão" />
+        <Kpi label="Receita projetada" value={money(k.receita_projetada)} sub="estoque ativo" />
+        <Kpi label="Lucro realizado" value={money(k.lucro_realizado)} />
+        <Kpi label="Lucro projetado" value={money(k.lucro_projetado)} />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Card title="Receita realizada × projetada" hint="últimos 12 meses · R$ mil">
+          <ResponsiveContainer width="100%" height={250}>
+            <BarChart data={dash.receita_mensal} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+              <XAxis dataKey="month" tick={{ fontSize: 11 }} /><YAxis tickFormatter={compact} tick={{ fontSize: 11 }} width={46} />
+              <Tooltip formatter={(v: number) => `${v} mil`} contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid var(--color-border)", background: "var(--color-surface)" }} />
+              <Legend />
+              <Bar dataKey="realizada" name="Realizada" fill={CH.green} radius={[4, 4, 0, 0]} />
+              <Bar dataKey="projetada" name="Projetada" fill={CH.cta} radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </Card>
+        <Card title="Estoque por status">
+          <ResponsiveContainer width="100%" height={250}>
+            <PieChart>
+              <Pie data={dash.status_dist.filter((s) => s.count > 0)} dataKey="count" nameKey="status" innerRadius="58%" outerRadius="82%" paddingAngle={2}>
+                {dash.status_dist.filter((s) => s.count > 0).map((s) => <Cell key={s.status} fill={STATUS_COLORS[s.status]} />)}
+              </Pie>
+              <Legend /><Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid var(--color-border)", background: "var(--color-surface)" }} />
+            </PieChart>
+          </ResponsiveContainer>
+        </Card>
+      </div>
+
+    </div>
+  );
+}
+
+/* ===================== ESTOQUE ===================== */
+function EstoqueView({ data, canEdit, onNew, onEdit }: { data: RealEstateData; canEdit: boolean; onNew: () => void; onEdit: (u: UnitRow) => void }) {
+  const qc = useQueryClient();
+  const [timelineUnit, setTimelineUnit] = useState<UnitRow | null>(null);
+  const [q, setQ] = useState(""); const [st, setSt] = useState(""); const [emp, setEmp] = useState(""); const [hideSold, setHideSold] = useState(false);
+  const [fundSel, setFundSel] = useState<string[]>([]); // vazio = todos
+  const emps = useMemo(() => [...new Set(data.units.map((u) => u.empreendimento).filter(Boolean))].sort(), [data]);
+  // fundos presentes no estoque (inclui "sem fundo" quando houver)
+  const fundOpts = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const u of data.units) m.set(u.fund_cnpj ?? "_none", u.fund_cnpj ? (u.fund_name ?? u.fund_cnpj) : "Sem fundo vinculado");
+    return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [data]);
+  const toggleFund = (k: string) => setFundSel((prev) => (prev.includes(k) ? prev.filter((x) => x !== k) : [...prev, k]));
+
+  const del = useMutation({
+    mutationFn: (id: string) => deleteUnit(id),
+    onSuccess: () => { toast.success("Imóvel excluído."); qc.invalidateQueries({ queryKey: ["real-estate"] }); },
+    onError: (e) => toast.error(errorMessage(e) || "Erro."),
+  });
+
+  const rows = data.units.filter((u) => {
+    const ql = q.toLowerCase();
+    return (!ql || (nomeImovel(u) + (u.tipo || "") + (u.ap || "") + (u.codigo || "") + (u.empreendimento || "") + (u.matricula || "")).toLowerCase().includes(ql))
+      && (!st || u.status === st) && (!emp || u.empreendimento === emp) && (!hideSold || u.status !== "Vendido")
+      && (fundSel.length === 0 || fundSel.includes(u.fund_cnpj ?? "_none"));
+  });
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-2 flex-wrap">
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar imóvel, AP, empreendimento…" className="w-64 h-9" />
+        <select value={st} onChange={(e) => setSt(e.target.value)} className="h-9 rounded-md border border-border bg-surface px-3 text-sm"><option value="">Status: todos</option>{UNIT_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}</select>
+        <select value={emp} onChange={(e) => setEmp(e.target.value)} className="h-9 rounded-md border border-border bg-surface px-3 text-sm"><option value="">Empreendimento: todos</option>{emps.map((e) => <option key={e} value={e}>{e}</option>)}</select>
+        <label className="flex items-center gap-1.5 text-sm text-muted-foreground"><input type="checkbox" checked={hideSold} onChange={(e) => setHideSold(e.target.checked)} /> Ocultar vendidos</label>
+        <div className="flex-1" />
+        {canEdit && <Button size="sm" onClick={onNew} className="gap-1.5"><Plus className="size-3.5" /> Cadastrar imóvel</Button>}
+      </div>
+
+      {fundOpts.length > 1 && (
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-xs uppercase tracking-wide text-muted-foreground">Fundos</span>
+          {fundOpts.map(([key, label]) => {
+            const on = fundSel.includes(key);
+            return (
+              <button key={key} type="button" onClick={() => toggleFund(key)}
+                className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${on ? "bg-primary text-primary-foreground border-primary" : "bg-background border-border text-muted-foreground hover:border-primary/40"}`}>
+                {label}
+              </button>
+            );
+          })}
+          {fundSel.length > 0 && (
+            <button onClick={() => setFundSel([])} className="text-xs text-cta hover:underline">limpar ({fundSel.length})</button>
+          )}
+        </div>
+      )}
+
+      <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] overflow-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Código</TableHead><TableHead>Imóvel</TableHead><TableHead>AP</TableHead><TableHead>Matrícula</TableHead><TableHead>Empreendimento</TableHead><TableHead>Status</TableHead>
+              <TableHead className="text-right">Aquisição (UN/Custo)</TableHead><TableHead className="text-right">Proposta</TableHead><TableHead className="text-right">Custos</TableHead>
+              <TableHead className="text-right">Vlr. Líq. Fundo</TableHead><TableHead className="text-right">Exced./Quota</TableHead><TableHead className="text-right">Excedente</TableHead>
+              <TableHead className="text-right">ROI</TableHead><TableHead>Desligamento</TableHead>{canEdit && <TableHead />}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.length === 0 ? (
+              <TableRow><TableCell colSpan={canEdit ? 15 : 14} className="p-10 text-center text-sm text-muted-foreground">{data.units.length ? "Nenhum imóvel corresponde aos filtros." : "Estoque vazio. Cadastre a primeira unidade."}</TableCell></TableRow>
+            ) : rows.map((u) => {
+              const roi = roiImovel(u);
+              return (
+                <TableRow key={u.id}>
+                  <TableCell className="font-mono text-xs">{u.codigo || "—"}</TableCell>
+                  <TableCell className="text-sm">
+                    <div className="font-medium text-foreground flex items-center gap-1.5 flex-wrap">
+                      {nomeImovel(u)}
+                      {u.indisponivel === "Sim" && <Badge variant="outline" className="text-destructive text-[10px]">Indisponível</Badge>}
+                      {u.retomado && <Badge variant="outline" className="text-cta text-[10px]">Retomado</Badge>}
+                      {debitosEmAberto(u) > 0 && (
+                        <Badge variant="outline" className="text-destructive text-[10px]" title="Débitos em aberto na unidade">Débitos {money(debitosEmAberto(u))}</Badge>
+                      )}
+                      {u.status === "Bloqueado" && u.justificativa_bloqueio && (
+                        <Badge variant="outline" className="text-muted-foreground text-[10px]" title={u.justificativa_bloqueio}>Bloqueio: {u.justificativa_bloqueio.slice(0, 30)}{u.justificativa_bloqueio.length > 30 ? "…" : ""}</Badge>
+                      )}
+                    </div>
+                    <div className="text-xs text-muted-foreground tnum">{[
+                      u.area_total ? `${u.area_total} m²` : "",
+                      (u.cidade || "") + (u.uf ? "/" + u.uf : ""),
+                      u.garagens.length ? `${u.garagens.length} vaga(s)` : "",
+                      u.escaninhos.length ? `${u.escaninhos.length} esc.` : "",
+                      totalDespesasMensais(u) ? `${money(totalDespesasMensais(u))}/mês ao fundo` : "",
+                    ].filter(Boolean).join(" · ")}</div>
+                  </TableCell>
+                  <TableCell className="font-mono text-xs">{u.ap || "—"}</TableCell>
+                  <TableCell className="font-mono text-xs">{u.matricula || "—"}</TableCell>
+                  <TableCell className="text-sm">{u.empreendimento || "—"}</TableCell>
+                  <TableCell><span className={`inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full ${STATUS_BADGE[u.status]}`}>{u.status}</span></TableCell>
+                  <TableCell className="text-right font-mono text-sm">{money(custoAquisicao(u))}</TableCell>
+                  <TableCell className="text-right font-mono text-sm">{money(u.proposta_venda)}</TableCell>
+                  <TableCell className="text-right font-mono text-sm">{money(totalCustos(u))}</TableCell>
+                  <TableCell className="text-right font-mono text-sm">{money(vlf(u))}</TableCell>
+                  <TableCell className="text-right font-mono text-sm">{money2(excedenteQuota(u))}</TableCell>
+                  <TableCell className="text-right font-mono text-sm">{money(excedenteRS(u))}</TableCell>
+                  <TableCell className={`text-right font-mono text-sm ${roi >= 0 ? "text-success" : "text-destructive"}`}>{pct(roi)}</TableCell>
+                  <TableCell className="font-mono text-xs">{dateFmt(u.desligamento)}</TableCell>
+                  {canEdit && (
+                    <TableCell className="text-right whitespace-nowrap">
+                      <button className="text-muted-foreground text-sm hover:text-primary hover:underline" onClick={() => setTimelineUnit(u)}>Histórico</button>
+                      {" · "}
+                      <button className="text-cta text-sm hover:underline" onClick={() => onEdit(u)}>Editar</button>
+                      {u.status !== "Vendido" && <> · <button className="text-destructive text-sm hover:underline" onClick={() => { if (confirm(`Excluir "${nomeImovel(u)}"?`)) del.mutate(u.id); }}>Excluir</button></>}
+                    </TableCell>
+                  )}
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
+
+      <RealEstateTimelineDialog unit={timelineUnit} onClose={() => setTimelineUnit(null)} canEdit={canEdit} />
+    </div>
+  );
+}
+
+/* ===================== PIPELINE ===================== */
+function PipelineView({ data, canEdit, onNew }: { data: RealEstateData; canEdit: boolean; onNew: () => void }) {
+  const qc = useQueryClient();
+  const adv = useMutation({ mutationFn: (id: string) => advanceProposal(id), onSuccess: () => qc.invalidateQueries({ queryKey: ["real-estate"] }), onError: (e) => toast.error(errorMessage(e) || "Erro.") });
+  const rec = useMutation({ mutationFn: (id: string) => recuseProposal(id), onSuccess: () => qc.invalidateQueries({ queryKey: ["real-estate"] }), onError: (e) => toast.error(errorMessage(e) || "Erro.") });
+  const unitById = (id: string) => data.units.find((u) => u.id === id);
+  const cols = ["Em Estoque", ...ETAPAS];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-end">{canEdit && <Button size="sm" onClick={onNew} className="gap-1.5"><Plus className="size-3.5" /> Nova proposta</Button>}</div>
+
+      <div className="grid grid-flow-col auto-cols-[minmax(190px,1fr)] gap-3 overflow-x-auto pb-2">
+        {cols.map((col) => {
+          const items = col === "Em Estoque" ? data.units.filter((u) => u.status === "Em Estoque") : data.proposals.filter((p) => p.etapa === col);
+          return (
+            <div key={col} className="bg-muted/40 border border-border rounded-xl p-2.5 min-h-[140px]">
+              <div className="flex items-center justify-between text-[11px] uppercase tracking-wide text-muted-foreground mb-2 px-1">
+                <span>{col}</span><span className="font-mono bg-surface border border-border rounded px-1.5">{items.length}</span>
+              </div>
+              <div className="space-y-2">
+                {col === "Em Estoque"
+                  ? (items as UnitRow[]).map((u) => (
+                    <div key={u.id} className="bg-surface border border-border border-l-[3px] border-l-muted-foreground rounded-lg p-2.5 text-xs shadow-[var(--shadow-card)]">
+                      <div className="font-semibold text-sm text-foreground">{nomeImovel(u)}</div>
+                      <div className="text-muted-foreground">{u.empreendimento || ""}</div>
+                      <div className="font-mono font-semibold mt-1.5">{money(u.proposta_venda)}</div>
+                    </div>
+                  ))
+                  : (items as ProposalRow[]).map((p) => {
+                    const u = unitById(p.unit_id);
+                    return (
+                      <div key={p.id} className="bg-surface border border-border border-l-[3px] border-l-cta rounded-lg p-2.5 text-xs shadow-[var(--shadow-card)]">
+                        <div className="font-semibold text-sm text-foreground">{u ? nomeImovel(u) : "—"}</div>
+                        <div className="text-muted-foreground">{p.cliente} · {p.corretor}</div>
+                        <div className="text-muted-foreground">{dateFmt(p.data)} · {p.forma_pgto}</div>
+                        <div className="font-mono font-semibold mt-1.5">{money(p.valor)}</div>
+                        {canEdit && col !== "Vendida" && (
+                          <div className="flex gap-1.5 mt-2">
+                            <Button size="sm" className="h-7 text-xs px-2" onClick={() => adv.mutate(p.id)} disabled={adv.isPending}>Avançar →</Button>
+                            <Button size="sm" variant="outline" className="h-7 text-xs px-2" onClick={() => rec.mutate(p.id)}>Recusar</Button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                {items.length === 0 && <div className="text-xs text-muted-foreground px-1">—</div>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] overflow-auto">
+        <div className="px-5 py-3 border-b border-border text-sm font-semibold text-primary">Controle de propostas</div>
+        <Table>
+          <TableHeader><TableRow><TableHead>Imóvel</TableHead><TableHead>Cliente</TableHead><TableHead>Corretor</TableHead><TableHead>Data</TableHead><TableHead className="text-right">Valor</TableHead><TableHead>Pagamento</TableHead><TableHead className="text-right">Entrada</TableHead><TableHead className="text-center">Parcelas</TableHead><TableHead>Etapa</TableHead>{canEdit && <TableHead />}</TableRow></TableHeader>
+          <TableBody>
+            {data.proposals.length === 0 ? (
+              <TableRow><TableCell colSpan={canEdit ? 10 : 9} className="p-8 text-center text-sm text-muted-foreground">Nenhuma proposta registrada.</TableCell></TableRow>
+            ) : [...data.proposals].sort((a, b) => String(b.data).localeCompare(String(a.data))).map((p) => {
+              const u = unitById(p.unit_id);
+              return (
+                <TableRow key={p.id}>
+                  <TableCell className="text-sm font-medium">{u ? nomeImovel(u) : "—"}</TableCell>
+                  <TableCell className="text-sm">{p.cliente}</TableCell><TableCell className="text-sm">{p.corretor || "—"}</TableCell>
+                  <TableCell className="font-mono text-xs">{dateFmt(p.data)}</TableCell>
+                  <TableCell className="text-right font-mono text-sm">{money(p.valor)}</TableCell>
+                  <TableCell className="text-sm">{p.forma_pgto || "—"}</TableCell>
+                  <TableCell className="text-right font-mono text-sm">{money(p.entrada)}</TableCell>
+                  <TableCell className="text-center text-sm">{p.parcelas || "—"}</TableCell>
+                  <TableCell><Badge variant={p.etapa === "Vendida" ? "secondary" : p.etapa === "Recusada" ? "outline" : "secondary"} className={p.etapa === "Vendida" ? "text-success" : p.etapa === "Recusada" ? "text-destructive" : ""}>{p.etapa}</Badge></TableCell>
+                  {canEdit && <TableCell className="text-right">{!["Vendida", "Recusada"].includes(p.etapa) && <button className="text-cta text-sm hover:underline" onClick={() => adv.mutate(p.id)}>Avançar</button>}</TableCell>}
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  );
+}
+
+/* ===================== shared ===================== */
+function Kpi({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-4">
+      <div className="mono-label">{label}</div>
+      <div className="text-xl font-semibold text-primary mt-1 tabular-nums font-mono">{value}</div>
+      {sub && <div className="text-[11px] text-muted-foreground mt-0.5">{sub}</div>}
+    </div>
+  );
+}
+function Card({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-4">
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="text-sm font-semibold text-primary">{title}</h3>
+        {hint && <span className="text-[11px] text-muted-foreground">{hint}</span>}
+      </div>
+      {children}
+    </div>
+  );
+}

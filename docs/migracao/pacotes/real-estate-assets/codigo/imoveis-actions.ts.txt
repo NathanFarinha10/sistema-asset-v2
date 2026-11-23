@@ -1,0 +1,395 @@
+"use server";
+
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { assertCapability } from "@/lib/usuarios-actions";
+import { logAudit } from "@/lib/audit";
+import { totalCustos, nextEtapa, custoAquisicao } from "@/lib/imoveis-helpers";
+import type {
+  RealEstateData, UnitRow, UnitInput, ProposalRow, ProposalInput, FundLink, FluxoItem, CustoItem, DespesaItem, DebitoItem, UnitStatus, Etapa,
+  TimelineEntry, UnitEventInput, UnitEventKind, LedgerEntryRow, LedgerEntryInput, LedgerKind,
+  DocRow, DocInput, DocTipo,
+} from "@/lib/imoveis-types";
+import { LEDGER_KINDS, LEDGER_KIND_LABELS, DOC_TIPOS, DOC_TIPO_LABELS, UNIT_EVENT_KINDS } from "@/lib/imoveis-types";
+import { parseOrThrow, zIsoDate, zMoney, zText, zTextOpt, zUuid } from "@/lib/validation";
+import { AppError, ERROR_CODES } from "@/lib/errors";
+
+const num = (v: unknown): number => (v == null ? 0 : Number(v));
+const todayIso = () => new Date().toISOString().slice(0, 10);
+
+/** Fundos do sistema com a quantidade de cotas da última carteira. */
+async function loadFunds(): Promise<{ list: FundLink[]; byCnpj: Map<string, FundLink> }> {
+  const snaps = await prisma.portfolioSnapshot.findMany({
+    orderBy: [{ fundCnpj: "asc" }, { positionDate: "desc" }],
+    select: { fundCnpj: true, fundName: true, quotaQuantity: true },
+  });
+  const byCnpj = new Map<string, FundLink>();
+  for (const s of snaps) {
+    if (!byCnpj.has(s.fundCnpj)) byCnpj.set(s.fundCnpj, { fund_cnpj: s.fundCnpj, fund_name: s.fundName, quotas: num(s.quotaQuantity) });
+  }
+  return { list: [...byCnpj.values()].sort((a, b) => a.fund_name.localeCompare(b.fund_name)), byCnpj };
+}
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function toUnitRow(u: any, byCnpj: Map<string, FundLink>): UnitRow {
+  const fund = u.fundCnpj ? byCnpj.get(u.fundCnpj) : undefined;
+  const fund_quotas = u.quotasOverride != null ? Number(u.quotasOverride) : fund?.quotas ?? 0;
+  return {
+    id: u.id, codigo: u.codigo, tipo: u.tipo, ap: u.ap, torre: u.torre, empreendimento: u.empreendimento,
+    fund_cnpj: u.fundCnpj, fund_name: u.fundName ?? fund?.fund_name ?? null, fund_quotas,
+    endereco: u.endereco, cidade: u.cidade, uf: u.uf, cep: u.cep, cartorio: u.cartorio, area_total: u.areaTotal,
+    matricula: u.matricula, matricula_data: u.matriculaData,
+    certidao_onus: u.certidaoOnus, certidao_onus_data: u.certidaoOnusData,
+    indisponivel: u.indisponivel, indisponibilidade_desc: u.indisponibilidadeDesc,
+    data_aquisicao: u.dataAquisicao, valor_aquisicao: u.valorAquisicao, un_custo: u.unCusto,
+    valor_contabil: u.valorContabil, valor_mercado: u.valorMercado, proposta_venda: u.propostaVenda,
+    comissao_pct: u.comissaoPct, valor_liquido_fundo: u.valorLiquidoFundo,
+    condominio: u.condominio, condominio_pago_fundo: u.condominioPagoFundo, iptu: u.iptu, iptu_pago_fundo: u.iptuPagoFundo,
+    pagamento_final: u.pagamentoFinal, desligamento: u.desligamento,
+    fluxo: (u.fluxo as FluxoItem[]) ?? [], custos: (u.custos as CustoItem[]) ?? [],
+    despesas: (u.despesas as DespesaItem[]) ?? [], debitos: (u.debitos as DebitoItem[]) ?? [],
+    garagens: (u.garagens as string[]) ?? [], escaninhos: (u.escaninhos as string[]) ?? [],
+    status: u.status as UnitStatus, retomado: !!u.retomado, justificativa_bloqueio: u.justificativaBloqueio,
+    data_estoque: u.dataEstoque, data_venda: u.dataVenda,
+    lucro_realizado: u.lucroRealizado, quotas_override: u.quotasOverride,
+  };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+function toProposalRow(p: { id: string; unitId: string; cliente: string; corretor: string | null; data: string | null; valor: number | null; formaPgto: string | null; entrada: number | null; parcelas: number | null; etapa: string }): ProposalRow {
+  return { id: p.id, unit_id: p.unitId, cliente: p.cliente, corretor: p.corretor, data: p.data, valor: p.valor, forma_pgto: p.formaPgto, entrada: p.entrada, parcelas: p.parcelas, etapa: p.etapa as Etapa };
+}
+
+export async function fetchRealEstateData(): Promise<RealEstateData> {
+  const { list, byCnpj } = await loadFunds();
+  const [units, proposals] = await Promise.all([
+    prisma.realEstateUnit.findMany({ orderBy: { createdAt: "asc" } }),
+    prisma.realEstateProposal.findMany({ orderBy: { data: "desc" } }),
+  ]);
+  return {
+    units: units.map((u) => toUnitRow(u, byCnpj)),
+    proposals: proposals.map(toProposalRow),
+    funds: list,
+  };
+}
+
+/** Monta os campos do Prisma a partir do input (snake -> camel). */
+function unitData(input: UnitInput, fundName: string | null): Prisma.RealEstateUnitUncheckedCreateInput {
+  return {
+    codigo: input.codigo, tipo: input.tipo ?? null, ap: input.ap ?? null, torre: input.torre ?? null,
+    empreendimento: input.empreendimento, fundCnpj: input.fund_cnpj ?? null, fundName, quotasOverride: input.quotas_override ?? null,
+    endereco: input.endereco ?? null, cidade: input.cidade ?? null, uf: input.uf ?? null, cep: input.cep ?? null,
+    cartorio: input.cartorio ?? null, areaTotal: input.area_total ?? null,
+    matricula: input.matricula ?? null, matriculaData: input.matricula_data ?? null,
+    certidaoOnus: input.certidao_onus ?? null, certidaoOnusData: input.certidao_onus_data ?? null,
+    indisponivel: input.indisponivel ?? null, indisponibilidadeDesc: input.indisponibilidade_desc ?? null,
+    dataAquisicao: input.data_aquisicao ?? null, valorAquisicao: input.valor_aquisicao ?? null, unCusto: input.un_custo ?? null,
+    valorContabil: input.valor_contabil ?? null, valorMercado: input.valor_mercado ?? null, propostaVenda: input.proposta_venda ?? null,
+    comissaoPct: input.comissao_pct ?? null, valorLiquidoFundo: input.valor_liquido_fundo ?? null,
+    condominio: input.condominio ?? null, condominioPagoFundo: input.condominio_pago_fundo ?? null,
+    iptu: input.iptu ?? null, iptuPagoFundo: input.iptu_pago_fundo ?? null,
+    pagamentoFinal: input.pagamento_final ?? null, desligamento: input.desligamento ?? null,
+    fluxo: (input.fluxo ?? []) as unknown as Prisma.InputJsonValue,
+    custos: (input.custos ?? []) as unknown as Prisma.InputJsonValue,
+    despesas: (input.despesas ?? []) as unknown as Prisma.InputJsonValue,
+    debitos: (input.debitos ?? []) as unknown as Prisma.InputJsonValue,
+    garagens: (input.garagens ?? []) as unknown as Prisma.InputJsonValue,
+    escaninhos: (input.escaninhos ?? []) as unknown as Prisma.InputJsonValue,
+    status: input.status, retomado: input.retomado ?? false,
+    // a justificativa só faz sentido enquanto o imóvel está bloqueado
+    justificativaBloqueio: input.status === "Bloqueado" ? (input.justificativa_bloqueio?.trim() || null) : null,
+    dataEstoque: input.data_estoque ?? null, dataVenda: input.data_venda ?? null,
+    lucroRealizado: input.lucro_realizado ?? null,
+  };
+}
+
+export async function saveUnit(input: UnitInput): Promise<void> {
+  const me = await assertCapability("manage_real_estate");
+  let fundName: string | null = null;
+  if (input.fund_cnpj) {
+    const { byCnpj } = await loadFunds();
+    fundName = byCnpj.get(input.fund_cnpj)?.fund_name ?? null;
+  }
+  const data = unitData(input, fundName);
+  if (input.id) {
+    await prisma.realEstateUnit.update({ where: { id: input.id }, data });
+  } else {
+    await prisma.realEstateUnit.create({ data: { ...data, createdBy: me.id } });
+  }
+  await logAudit("real_estate_unit", input.id ?? null, `${input.id ? "Editou" : "Cadastrou"} imóvel ${input.codigo}`);
+}
+
+export async function deleteUnit(id: string): Promise<void> {
+  await assertCapability("manage_real_estate");
+  const u = await prisma.realEstateUnit.findUnique({ where: { id }, select: { status: true, codigo: true } });
+  if (!u) return;
+  if (u.status === "Vendido") throw new Error("Imóveis vendidos não podem ser excluídos — compõem o histórico de receita e lucro.");
+  await prisma.realEstateUnit.delete({ where: { id } });
+  await logAudit("real_estate_unit", id, `Excluiu imóvel ${u.codigo}`);
+}
+
+/* ----------------------------- histórico do imóvel ----------------------------- */
+
+const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+
+/** Linha do tempo do imóvel: eventos derivados da ficha + eventos lançados pelo analista. */
+export async function fetchUnitTimeline(unitId: string): Promise<TimelineEntry[]> {
+  const [u, proposals, manual, lancamentos] = await Promise.all([
+    prisma.realEstateUnit.findUnique({ where: { id: unitId } }),
+    prisma.realEstateProposal.findMany({ where: { unitId }, orderBy: { data: "asc" } }),
+    prisma.realEstateUnitEvent.findMany({ where: { unitId }, orderBy: { date: "asc" } }),
+    prisma.realEstateUnitLedger.findMany({ where: { unitId }, orderBy: { date: "asc" } }),
+  ]);
+  if (!u) throw new Error("Imóvel não encontrado.");
+
+  const out: TimelineEntry[] = [];
+  const push = (date: string | null, title: string, detail: string | null, kind: UnitEventKind, key: string) => {
+    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) out.push({ id: `auto:${key}`, date, title, detail, kind, source: "auto" });
+  };
+
+  push(u.dataAquisicao, "Aquisição do imóvel", u.valorAquisicao ? brl(u.valorAquisicao) : null, "financeiro", "aquisicao");
+  push(u.dataEstoque, "Entrada em estoque", null, "comercial", "estoque");
+  push(u.matriculaData, "Matrícula atualizada", u.matricula ? `Matrícula ${u.matricula}` : null, "documental", "matricula");
+  push(u.certidaoOnusData, "Certidão de ônus atualizada", null, "documental", "certidao");
+
+  const fluxo = (u.fluxo as FluxoItem[] | null) ?? [];
+  fluxo.forEach((p, i) => push(p.data, "Parcela do fluxo de recebimento", brl(Number(p.valor) || 0), "financeiro", `fluxo${i}`));
+
+  const debitos = (u.debitos as DebitoItem[] | null) ?? [];
+  debitos.forEach((d, i) => push(d.vencimento, `Vencimento de débito — ${d.desc || "sem descrição"}`, `${brl(Number(d.valor) || 0)} · ${d.situacao}`, "financeiro", `debito${i}`));
+
+  for (const p of proposals) {
+    push(p.data, `Proposta — ${p.cliente}`, [p.valor ? brl(p.valor) : null, p.corretor, p.etapa].filter(Boolean).join(" · "), "comercial", `prop${p.id}`);
+  }
+
+  // Lançamentos realizados entram como eventos financeiros: é o que faz a linha
+  // do tempo contar a vida do imóvel, e não só os marcos da ficha.
+  for (const l of lancamentos) {
+    const sinal = l.kind === "receita" ? "+" : "−";
+    push(
+      l.date,
+      `${LEDGER_KIND_LABELS[l.kind as LedgerKind]} — ${l.description}`,
+      [`${sinal} ${brl(Number(l.amount) || 0)}`, l.category, l.note].filter(Boolean).join(" · "),
+      "financeiro",
+      `ledger${l.id}`,
+    );
+  }
+
+  push(u.desligamento, "Desligamento", u.pagamentoFinal ? `Pagamento final ${brl(u.pagamentoFinal)}` : null, "financeiro", "desligamento");
+  push(u.dataVenda, "Venda concluída", u.valorLiquidoFundo ? `Líquido ao fundo ${brl(u.valorLiquidoFundo)}` : null, "comercial", "venda");
+  if (u.status === "Bloqueado" && u.justificativaBloqueio) {
+    push(u.updatedAt.toISOString().slice(0, 10), "Imóvel bloqueado", u.justificativaBloqueio, "juridico", "bloqueio");
+  }
+
+  for (const e of manual) {
+    out.push({ id: e.id, date: e.date, title: e.title, detail: e.note, kind: e.kind as UnitEventKind, source: "manual" });
+  }
+
+  return out.sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title));
+}
+
+/** Lança ou corrige um evento da linha do tempo. Com `id`, edita no lugar. */
+export async function saveUnitEvent(input: UnitEventInput): Promise<void> {
+  await assertCapability("manage_real_estate");
+  const unitId = parseOrThrow(zUuid, input.unit_id, "Evento do imóvel");
+  const date = parseOrThrow(zIsoDate, input.date, "Evento do imóvel");
+  const title = parseOrThrow(zText(200), input.title, "Evento do imóvel");
+  const note = parseOrThrow(zTextOpt(1000), input.note, "Evento do imóvel");
+  if (!UNIT_EVENT_KINDS.includes(input.kind)) throw new AppError(ERROR_CODES.VALIDATION, "Tipo de evento inválido.");
+
+  const data = { unitId, date, title, kind: input.kind, note };
+  if (input.id) {
+    const id = parseOrThrow(zUuid, input.id, "Evento do imóvel");
+    const antes = await prisma.realEstateUnitEvent.findUnique({ where: { id }, select: { title: true } });
+    if (!antes) throw new AppError(ERROR_CODES.NOT_FOUND, "Evento não encontrado.");
+    await prisma.realEstateUnitEvent.update({ where: { id }, data });
+    await logAudit("real_estate_event", unitId, `Editou o evento "${antes.title}" (${date} — ${title})`);
+  } else {
+    await prisma.realEstateUnitEvent.create({ data });
+    await logAudit("real_estate_event", unitId, `Lançou o evento "${title}" em ${date}`);
+  }
+}
+
+export async function deleteUnitEvent(id: string): Promise<void> {
+  await assertCapability("manage_real_estate");
+  const eventId = parseOrThrow(zUuid, id, "Evento do imóvel");
+  const e = await prisma.realEstateUnitEvent.findUnique({ where: { id: eventId }, select: { unitId: true, title: true, date: true } });
+  if (!e) throw new AppError(ERROR_CODES.NOT_FOUND, "Evento não encontrado.");
+  await prisma.realEstateUnitEvent.delete({ where: { id: eventId } });
+  await logAudit("real_estate_event", e.unitId, `Excluiu o evento "${e.title}" de ${e.date}`);
+}
+
+/* ----------------------------- lançamentos do imóvel ----------------------------- */
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function toLedgerRow(e: any): LedgerEntryRow {
+  return {
+    id: e.id, unit_id: e.unitId, date: e.date, kind: e.kind as LedgerKind,
+    category: e.category, description: e.description, amount: Number(e.amount) || 0,
+    note: e.note, created_at: e.createdAt.toISOString(),
+  };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+/** Despesas, custos e receitas efetivamente lançados na unidade, do mais recente ao mais antigo. */
+export async function fetchUnitLedger(unitId: string): Promise<LedgerEntryRow[]> {
+  const id = parseOrThrow(zUuid, unitId, "Lançamentos do imóvel");
+  const rows = await prisma.realEstateUnitLedger.findMany({ where: { unitId: id }, orderBy: [{ date: "desc" }, { createdAt: "desc" }] });
+  return rows.map(toLedgerRow);
+}
+
+export async function saveLedgerEntry(input: LedgerEntryInput): Promise<void> {
+  const me = await assertCapability("manage_real_estate");
+  const unitId = parseOrThrow(zUuid, input.unit_id, "Lançamento do imóvel");
+  const date = parseOrThrow(zIsoDate, input.date, "Lançamento do imóvel");
+  const description = parseOrThrow(zText(300), input.description, "Lançamento do imóvel");
+  const amount = parseOrThrow(zMoney, Number(input.amount), "Lançamento do imóvel");
+  const category = parseOrThrow(zTextOpt(120), input.category, "Lançamento do imóvel");
+  const note = parseOrThrow(zTextOpt(500), input.note, "Lançamento do imóvel");
+  if (!LEDGER_KINDS.includes(input.kind)) throw new AppError(ERROR_CODES.VALIDATION, "Tipo de lançamento inválido.");
+  // O sinal vem do tipo, não do número digitado: guardar negativo aqui faria a
+  // despesa somar ao saldo em vez de subtrair.
+  if (amount <= 0) throw new AppError(ERROR_CODES.VALIDATION, "O valor do lançamento deve ser maior que zero.");
+
+  const data = { unitId, date, kind: input.kind, category, description, amount, note };
+  if (input.id) {
+    const id = parseOrThrow(zUuid, input.id, "Lançamento do imóvel");
+    await prisma.realEstateUnitLedger.update({ where: { id }, data });
+  } else {
+    await prisma.realEstateUnitLedger.create({ data: { ...data, createdBy: me.id } });
+  }
+  await logAudit("real_estate_ledger", unitId, `${input.id ? "Editou" : "Lançou"} ${LEDGER_KIND_LABELS[input.kind]} de ${brl(amount)} em ${date} — ${description}`);
+}
+
+export async function deleteLedgerEntry(id: string): Promise<void> {
+  await assertCapability("manage_real_estate");
+  const entryId = parseOrThrow(zUuid, id, "Lançamento do imóvel");
+  const e = await prisma.realEstateUnitLedger.findUnique({ where: { id: entryId }, select: { unitId: true, description: true, amount: true } });
+  if (!e) throw new AppError(ERROR_CODES.NOT_FOUND, "Lançamento não encontrado.");
+  await prisma.realEstateUnitLedger.delete({ where: { id: entryId } });
+  await logAudit("real_estate_ledger", e.unitId, `Excluiu o lançamento ${e.description} (${brl(Number(e.amount) || 0)})`);
+}
+
+/* ============================== documentos ============================== */
+
+/** Teto por arquivo. Matrícula digitalizada passa longe disso; scan inteiro de contrato, não. */
+const DOC_MAX_BYTES = 10 * 1024 * 1024;
+const DOC_MAX_POR_IMOVEL = 30;
+/**
+ * O que pode ser anexado.
+ *
+ * Só PDF e imagem: o valor vira `href`/`src` na tela, e um HTML ou SVG anexado
+ * executaria script no domínio da aplicação ao ser aberto.
+ */
+const DOC_DATA_URL = /^data:(application\/pdf|image\/(png|jpe?g|webp)|application\/vnd\.openxmlformats-officedocument\.[a-z.]+|application\/msword);base64,[A-Za-z0-9+/=]+$/;
+
+/** Documentos do imóvel — só os metadados; o arquivo vem em `fetchImovelDoc`. */
+export async function fetchImovelDocs(unitId: string): Promise<DocRow[]> {
+  const id = parseOrThrow(zUuid, unitId, "Documentos do imóvel");
+  const rows = await prisma.realEstateUnitDoc.findMany({
+    where: { unitId: id },
+    select: { id: true, unitId: true, tipo: true, nome: true, tamanho: true, nota: true, createdAt: true },
+    orderBy: [{ tipo: "asc" }, { createdAt: "desc" }],
+  });
+  return rows.map((d) => ({
+    id: d.id, unit_id: d.unitId, tipo: d.tipo as DocTipo, nome: d.nome,
+    tamanho: d.tamanho, nota: d.nota, created_at: d.createdAt.toISOString(),
+  }));
+}
+
+/** O arquivo de um documento, para abrir ou baixar. */
+export async function fetchImovelDoc(id: string): Promise<{ nome: string; data: string }> {
+  const docId = parseOrThrow(zUuid, id, "Documento");
+  const d = await prisma.realEstateUnitDoc.findUnique({ where: { id: docId }, select: { nome: true, data: true } });
+  if (!d) throw new AppError(ERROR_CODES.NOT_FOUND, "Documento não encontrado.");
+  return d;
+}
+
+export async function addImovelDoc(input: DocInput): Promise<void> {
+  const me = await assertCapability("manage_real_estate");
+  const unitId = parseOrThrow(zUuid, input.unit_id, "Documento do imóvel");
+  const nome = parseOrThrow(zText(200), input.nome, "Documento do imóvel");
+  const nota = parseOrThrow(zTextOpt(500), input.nota, "Documento do imóvel");
+  if (!DOC_TIPOS.includes(input.tipo)) throw new AppError(ERROR_CODES.VALIDATION, "Tipo de documento inválido.");
+  if (!DOC_DATA_URL.test(String(input.data ?? ""))) {
+    throw new AppError(ERROR_CODES.VALIDATION, "Formato não aceito: anexe PDF, imagem ou documento do Office.");
+  }
+  const tamanho = Math.max(0, Math.round(Number(input.tamanho) || 0));
+  if (tamanho > DOC_MAX_BYTES) {
+    throw new AppError(ERROR_CODES.VALIDATION, `Arquivo acima de ${DOC_MAX_BYTES / (1024 * 1024)} MB.`);
+  }
+
+  const unidade = await prisma.realEstateUnit.findUnique({ where: { id: unitId }, select: { codigo: true } });
+  if (!unidade) throw new AppError(ERROR_CODES.NOT_FOUND, "Imóvel não encontrado.");
+  const quantos = await prisma.realEstateUnitDoc.count({ where: { unitId } });
+  if (quantos >= DOC_MAX_POR_IMOVEL) {
+    throw new AppError(ERROR_CODES.CONFLICT, `Este imóvel já tem ${DOC_MAX_POR_IMOVEL} documentos anexados.`);
+  }
+
+  await prisma.realEstateUnitDoc.create({
+    data: { unitId, tipo: input.tipo, nome, data: input.data, tamanho, nota, createdBy: me.id },
+  });
+  await logAudit(
+    "real_estate_doc",
+    unitId,
+    `Anexou ${DOC_TIPO_LABELS[input.tipo]} "${nome}" ao imóvel ${unidade.codigo}`,
+  );
+}
+
+export async function deleteImovelDoc(id: string): Promise<void> {
+  await assertCapability("manage_real_estate");
+  const docId = parseOrThrow(zUuid, id, "Documento");
+  const d = await prisma.realEstateUnitDoc.findUnique({ where: { id: docId }, select: { unitId: true, nome: true } });
+  if (!d) throw new AppError(ERROR_CODES.NOT_FOUND, "Documento não encontrado.");
+  await prisma.realEstateUnitDoc.delete({ where: { id: docId } });
+  await logAudit("real_estate_doc", d.unitId, `Removeu o documento "${d.nome}"`);
+}
+
+export async function saveProposal(input: ProposalInput): Promise<void> {
+  await assertCapability("manage_real_estate");
+  const data = {
+    unitId: input.unit_id, cliente: input.cliente, corretor: input.corretor ?? null, data: input.data ?? null,
+    valor: input.valor ?? null, formaPgto: input.forma_pgto ?? null, entrada: input.entrada ?? null,
+    parcelas: input.parcelas ?? null, etapa: input.etapa,
+  };
+  if (input.id) {
+    await prisma.realEstateProposal.update({ where: { id: input.id }, data });
+  } else {
+    await prisma.realEstateProposal.create({ data });
+    // nova proposta em imóvel Em Estoque -> Em negociação
+    const unit = await prisma.realEstateUnit.findUnique({ where: { id: input.unit_id }, select: { status: true } });
+    if (unit?.status === "Em Estoque") await prisma.realEstateUnit.update({ where: { id: input.unit_id }, data: { status: "Em negociação" } });
+  }
+}
+
+export async function advanceProposal(id: string): Promise<void> {
+  await assertCapability("manage_real_estate");
+  const p = await prisma.realEstateProposal.findUnique({ where: { id } });
+  if (!p) return;
+  const nova = nextEtapa(p.etapa as Etapa);
+  await prisma.realEstateProposal.update({ where: { id }, data: { etapa: nova } });
+
+  const u = await prisma.realEstateUnit.findUnique({ where: { id: p.unitId } });
+  if (!u) return;
+  if (nova === "Aprovada" || nova === "Contrato assinado") {
+    await prisma.realEstateUnit.update({ where: { id: u.id }, data: { status: "Em Carteira" } });
+  } else if (nova === "Vendida") {
+    const row = toUnitRow(u, new Map());
+    const liquido = num(p.valor) * (1 - num(u.comissaoPct) / 100);
+    const lucro = liquido - custoAquisicao(row) - totalCustos(row);
+    await prisma.realEstateUnit.update({
+      where: { id: u.id },
+      data: { status: "Vendido", dataVenda: todayIso(), valorLiquidoFundo: liquido, lucroRealizado: lucro },
+    });
+  }
+}
+
+export async function recuseProposal(id: string): Promise<void> {
+  await assertCapability("manage_real_estate");
+  await prisma.realEstateProposal.update({ where: { id }, data: { etapa: "Recusada" } });
+}
+
+export async function deleteProposal(id: string): Promise<void> {
+  await assertCapability("manage_real_estate");
+  await prisma.realEstateProposal.delete({ where: { id } });
+}

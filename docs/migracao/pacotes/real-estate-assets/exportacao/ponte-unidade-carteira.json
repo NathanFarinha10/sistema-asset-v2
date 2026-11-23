@@ -1,0 +1,1059 @@
+[
+  {
+    "fundo": "FII BTOWERS",
+    "fundo_cnpj": "20132453000189",
+    "nome_no_bloco": "Imóvel - Brookfield Towers",
+    "primeiro_dia": "2017-06-05",
+    "ultimo_dia": "2026-09-24",
+    "dias_na_carteira": 2337,
+    "valor_primeiro": 37889574,
+    "valor_ultimo": 101200000,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-09-24",
+    "ainda_na_ultima_carteira": true,
+    "unidade": null,
+    "ativo_cadastro_id": "727fa8e4-d1b1-46d0-9eb5-a8762f338303"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Aurora 101",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-07-03",
+    "dias_na_carteira": 488,
+    "valor_primeiro": 431665.46,
+    "valor_ultimo": 462355.96,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": true,
+    "unidade": {
+      "id": "bc7cfaf5-e3d6-45ed-b6e9-73e35782bc45",
+      "codigo": "BA-101",
+      "status": "Em Estoque",
+      "matricula": "29.520",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "23a823aa-b649-429f-ab62-f46091f3cee8"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Aurora 102",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-07-03",
+    "dias_na_carteira": 488,
+    "valor_primeiro": 431665.46,
+    "valor_ultimo": 462355.96,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": true,
+    "unidade": {
+      "id": "ade13c38-bb94-4c58-b1b6-11ff5230b514",
+      "codigo": "BA-102",
+      "status": "Em negociação",
+      "matricula": "29.524",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "536cbb2b-e09f-4e9a-8646-427e3ef777ed"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Aurora 103",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-07-03",
+    "dias_na_carteira": 488,
+    "valor_primeiro": 431665.46,
+    "valor_ultimo": 462355.96,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": true,
+    "unidade": {
+      "id": "57215624-b135-42e9-aade-8ec810ab206a",
+      "codigo": "BA-103",
+      "status": "Em Estoque",
+      "matricula": "29527",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "1b7637a6-3a56-44e7-839c-4bcc807708ea"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Aurora 104",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-07-03",
+    "dias_na_carteira": 488,
+    "valor_primeiro": 431665.46,
+    "valor_ultimo": 462355.96,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": true,
+    "unidade": {
+      "id": "872f4c02-b126-42f3-a4ad-b37e1edcd587",
+      "codigo": "BA-104",
+      "status": "Em Estoque",
+      "matricula": "29530",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "80012025-edb7-48c3-b0eb-45055210ab76"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Aurora 1202",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-07-03",
+    "dias_na_carteira": 488,
+    "valor_primeiro": 319001.09,
+    "valor_ultimo": 315726.46,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": true,
+    "unidade": {
+      "id": "4a8a532f-8064-49f3-8d68-67419195017f",
+      "codigo": "BA-1202",
+      "status": "Em Carteira",
+      "matricula": "25741",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "14d6a462-42e6-45e2-a89c-d42ee5c64ae5"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Aurora 1303",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-07-03",
+    "dias_na_carteira": 488,
+    "valor_primeiro": 176042.54,
+    "valor_ultimo": 174226.55,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": true,
+    "unidade": {
+      "id": "c305cbc7-dd1e-46ee-bf32-18022c87714d",
+      "codigo": "BA-1303",
+      "status": "Em Carteira",
+      "matricula": "25744",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "b9356970-f391-410b-9001-74d641bfbcd7"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Aurora 1403",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2024-12-30",
+    "dias_na_carteira": 129,
+    "valor_primeiro": 205907.53,
+    "valor_ultimo": 205907.53,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": false,
+    "unidade": null,
+    "ativo_cadastro_id": "92d7e142-6704-442b-a931-d43081dda25e"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Aurora 1601",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2025-02-27",
+    "dias_na_carteira": 171,
+    "valor_primeiro": 520384.17,
+    "valor_ultimo": 520384.17,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": false,
+    "unidade": {
+      "id": "efaa14c9-3c9c-451d-9805-bad272be6423",
+      "codigo": "BA-1601",
+      "status": "Vendido",
+      "matricula": "28630",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "9af67e75-ba47-4531-976c-4ff93c78886b"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Aurora 1703",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-07-03",
+    "dias_na_carteira": 488,
+    "valor_primeiro": 76111.04,
+    "valor_ultimo": 75320.53,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": true,
+    "unidade": {
+      "id": "8a4090fb-4309-41e1-99db-b65d1a2821f8",
+      "codigo": "BA-1703",
+      "status": "Em Carteira",
+      "matricula": null,
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "70d904bf-100c-4d23-aacf-0902d69bcb2b"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Aurora 1804",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-07-03",
+    "dias_na_carteira": 488,
+    "valor_primeiro": 385526.72,
+    "valor_ultimo": 381568.72,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": true,
+    "unidade": {
+      "id": "9452d1ac-7ea9-4769-b550-8bd9090167f3",
+      "codigo": "BA-1804",
+      "status": "Em Carteira",
+      "matricula": "25754",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "24316224-c565-4559-b78a-4756dad76e74"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Aurora 201",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-07-03",
+    "dias_na_carteira": 488,
+    "valor_primeiro": 475157.48,
+    "valor_ultimo": 505403.68,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": true,
+    "unidade": {
+      "id": "308ffa50-f422-4bca-84ce-87518c4f7d3b",
+      "codigo": "BA-201",
+      "status": "Em Estoque",
+      "matricula": "29533",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "282d1045-e110-4ed6-bf48-64076795f4a3"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Aurora 203",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2024-12-26",
+    "dias_na_carteira": 127,
+    "valor_primeiro": 475157.48,
+    "valor_ultimo": 475157.48,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": false,
+    "unidade": {
+      "id": "b7b55e93-d33e-490a-ab0b-9fb4e72c3cd1",
+      "codigo": "BA-203",
+      "status": "Vendido",
+      "matricula": null,
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "15810d35-7a68-4ddd-9890-6c3b1e693d4b"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Aurora 204",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-07-03",
+    "dias_na_carteira": 488,
+    "valor_primeiro": 475157.48,
+    "valor_ultimo": 505403.68,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": true,
+    "unidade": {
+      "id": "ea3d950f-3951-4e21-b2a3-9acec2092233",
+      "codigo": "BA-204",
+      "status": "Em Estoque",
+      "matricula": "29536",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "d267b06d-47d1-474a-a485-eee2ff49c3fb"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Aurora 304",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-07-03",
+    "dias_na_carteira": 488,
+    "valor_primeiro": 491806.77,
+    "valor_ultimo": 521870.72,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": true,
+    "unidade": {
+      "id": "9ffaf1c9-6b9c-44bb-85b8-5b187a847dda",
+      "codigo": "BA-304",
+      "status": "Vendido",
+      "matricula": "29327",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "fe0b061b-5b05-42b6-9c92-f2520631d2b0"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Aurora 404",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-05-04",
+    "dias_na_carteira": 464,
+    "valor_primeiro": 500337.07,
+    "valor_ultimo": 530311.71,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": false,
+    "unidade": {
+      "id": "db328fba-1a4e-4c9e-a6c3-b117ce399406",
+      "codigo": "404-BA",
+      "status": "Vendido",
+      "matricula": "29539",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "e97e7d00-e90a-4b2e-b363-839d3a7050a7"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Aurora 501",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-02-26",
+    "dias_na_carteira": 420,
+    "valor_primeiro": 505880.87,
+    "valor_ultimo": 535809.37,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": false,
+    "unidade": {
+      "id": "fec2d245-313b-495e-8175-653151f21c25",
+      "codigo": "BA-501",
+      "status": "Vendido",
+      "matricula": "29330",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "9cc308c5-7804-4c30-8d71-d40d70849c95"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Aurora 504",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-07-03",
+    "dias_na_carteira": 488,
+    "valor_primeiro": 505880.87,
+    "valor_ultimo": 535809.37,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": true,
+    "unidade": {
+      "id": "0e259975-31d0-4a65-9ce8-f43f6d75e167",
+      "codigo": "BA-504",
+      "status": "Vendido",
+      "matricula": "29542",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "1dbf87d5-fc39-4053-9de9-fcbb9ddd4715"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Aurora 601",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-05-04",
+    "dias_na_carteira": 464,
+    "valor_primeiro": 509707.88,
+    "valor_ultimo": 539608.46,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": false,
+    "unidade": {
+      "id": "938a6bfb-248a-434d-b7db-d4014541a73f",
+      "codigo": "BA-601",
+      "status": "Vendido",
+      "matricula": "28.784",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "233ee914-45f1-4d8c-abda-45d44910f720"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Aurora 604",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2025-04-09",
+    "dias_na_carteira": 198,
+    "valor_primeiro": 509707.88,
+    "valor_ultimo": 509707.88,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": false,
+    "unidade": {
+      "id": "1c4eaba5-121f-43b5-aff2-4270dea38fdc",
+      "codigo": "BA-604",
+      "status": "Vendido",
+      "matricula": "28.787",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "248b0119-35ee-4ba6-be61-315ca566af4a"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Aurora 702",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2025-05-02",
+    "dias_na_carteira": 212,
+    "valor_primeiro": 118834.08,
+    "valor_ultimo": 118834.08,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": false,
+    "unidade": null,
+    "ativo_cadastro_id": "4cb86e2f-dc82-4642-8a4f-e16d01ad6a10"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Aurora 704",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2025-08-28",
+    "dias_na_carteira": 295,
+    "valor_primeiro": 510137.08,
+    "valor_ultimo": 504890.04,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": false,
+    "unidade": {
+      "id": "f9c14023-8dcf-4b04-9f0f-76015c2ebd27",
+      "codigo": "BA-704",
+      "status": "Vendido",
+      "matricula": "29545",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "411800da-c9e1-4bd2-9cbf-b710a84b42d3"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Aurora 901",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2025-02-27",
+    "dias_na_carteira": 171,
+    "valor_primeiro": 516110.08,
+    "valor_ultimo": 516110.08,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": false,
+    "unidade": {
+      "id": "93759ab1-fca2-46f2-967a-b48731d2df94",
+      "codigo": "BA-901",
+      "status": "Vendido",
+      "matricula": "28.634",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "7f7e5f1b-e74f-4bac-b934-c8e3d0e7a237"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Vista 1001",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-07-03",
+    "dias_na_carteira": 173,
+    "valor_primeiro": 384739.86,
+    "valor_ultimo": 479000,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": true,
+    "unidade": {
+      "id": "a8794fdb-d384-4f1e-975b-d6049e949ac5",
+      "codigo": "BV-1001",
+      "status": "Em Estoque",
+      "matricula": "29.518",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "bb5be2dc-76fe-427e-b0b9-cda3842b7fb8"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Vista 101",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-07-03",
+    "dias_na_carteira": 488,
+    "valor_primeiro": 322810.22,
+    "valor_ultimo": 354619.98,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": true,
+    "unidade": {
+      "id": "6b29a9de-6b2c-4252-98d4-ef6d8f290cd8",
+      "codigo": "BV-101",
+      "status": "Vendido",
+      "matricula": "28.778",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "212d3681-ad58-49bb-bd9d-eb2b927d1d75"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Vista 104",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2025-06-27",
+    "dias_na_carteira": 251,
+    "valor_primeiro": 322810.22,
+    "valor_ultimo": 322810.22,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": false,
+    "unidade": {
+      "id": "68b2faad-6018-4eec-893a-5430e8ada26a",
+      "codigo": "BV-104",
+      "status": "Vendido",
+      "matricula": "28865",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "9aa034b9-930f-4e1a-a943-7ed40f21b765"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Vista 1301",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-07-03",
+    "dias_na_carteira": 488,
+    "valor_primeiro": 278173.68,
+    "valor_ultimo": 275310.88,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": true,
+    "unidade": {
+      "id": "5fb2b6b4-2f29-42da-bdbc-c48ada4bad5b",
+      "codigo": "BV-1301",
+      "status": "Em Carteira",
+      "matricula": "27275",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "d856177c-eb96-45f7-8249-34683912a006"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Vista 1403",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-07-03",
+    "dias_na_carteira": 488,
+    "valor_primeiro": 137718.77,
+    "valor_ultimo": 136300.47,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": true,
+    "unidade": {
+      "id": "4659b68f-263a-466c-8d0a-8eab18db07ec",
+      "codigo": "BV-1403",
+      "status": "Em Carteira",
+      "matricula": null,
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "7082cb7e-cb16-4f0f-80e4-87f856fd63e7"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Vista 1701",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-07-03",
+    "dias_na_carteira": 488,
+    "valor_primeiro": 191064.45,
+    "valor_ultimo": 189098.75,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": true,
+    "unidade": {
+      "id": "80317e20-5137-4b56-8b48-3cc4099dbe8c",
+      "codigo": "BV-1701",
+      "status": "Em Carteira",
+      "matricula": null,
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "bc924d6e-1c8b-49f2-aedf-5c4744f66485"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Vista 1801",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-07-03",
+    "dias_na_carteira": 488,
+    "valor_primeiro": 192960.07,
+    "valor_ultimo": 190978.85,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": true,
+    "unidade": {
+      "id": "6f376574-738a-40b4-9c87-6954b461c170",
+      "codigo": "BV-1801",
+      "status": "Em Carteira",
+      "matricula": null,
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "0cfe221d-7800-48f0-95ca-10f41c07769f"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Vista 201",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2025-11-27",
+    "dias_na_carteira": 359,
+    "valor_primeiro": 354034.35,
+    "valor_ultimo": 385518.39,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": false,
+    "unidade": {
+      "id": "21a2c9e7-b643-4cc6-b023-0f683eae294b",
+      "codigo": "BV-201",
+      "status": "Vendido",
+      "matricula": "28.780",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "aaafca45-992c-4225-8529-dd5d2ec4989b"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Vista 204",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-07-03",
+    "dias_na_carteira": 488,
+    "valor_primeiro": 354034.35,
+    "valor_ultimo": 385518.39,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": true,
+    "unidade": {
+      "id": "b8ffd171-dfae-4983-9395-83034fd0b9d8",
+      "codigo": "BV-204",
+      "status": "Em Estoque",
+      "matricula": "28867",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "14103d7c-d1e9-426b-8d42-d7dcd0b04f47"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Vista 301",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2025-04-24",
+    "dias_na_carteira": 207,
+    "valor_primeiro": 366820.86,
+    "valor_ultimo": 366820.86,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": false,
+    "unidade": {
+      "id": "852bd13b-327f-4b00-bb7e-d0c975fc670e",
+      "codigo": "BV-301",
+      "status": "Vendido",
+      "matricula": "28782",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "3160a1fe-f10a-4979-b782-e5efa3fe532b"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Vista 304",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2025-11-27",
+    "dias_na_carteira": 359,
+    "valor_primeiro": 366820.86,
+    "valor_ultimo": 398186.34,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": false,
+    "unidade": {
+      "id": "f5aefb30-3ca6-4c72-a3c7-1cb30dc0946d",
+      "codigo": "BV-304",
+      "status": "Vendido",
+      "matricula": "28869",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "94a7dde7-def9-4476-82c7-0b38c3585528"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Vista 401",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2025-01-30",
+    "dias_na_carteira": 151,
+    "valor_primeiro": 371935.46,
+    "valor_ultimo": 371935.46,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": false,
+    "unidade": {
+      "id": "f86d58bb-c05e-4f06-8866-adc695e9113e",
+      "codigo": "BV-401",
+      "status": "Em Estoque",
+      "matricula": "28653",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "6fc337a8-223f-4c9e-91dc-cb9f59629266"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Vista 404",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2025-06-27",
+    "dias_na_carteira": 251,
+    "valor_primeiro": 371935.46,
+    "valor_ultimo": 371935.46,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": false,
+    "unidade": {
+      "id": "c4c1f91f-88c7-40d3-91f6-134379eaff6a",
+      "codigo": "BV-404",
+      "status": "Vendido",
+      "matricula": "29325",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "12577abf-1df7-4914-81d6-ac7c2b584fc1"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Vista 501",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-07-03",
+    "dias_na_carteira": 173,
+    "valor_primeiro": 376209.55,
+    "valor_ultimo": 454000,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": true,
+    "unidade": {
+      "id": "350a33fc-8fa5-4549-833c-8c855a4c74ac",
+      "codigo": "BV-501",
+      "status": "Em Estoque",
+      "matricula": "29.508",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "19f20786-5660-4c52-8a29-a3a2a9b0042a"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Vista 504",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-07-03",
+    "dias_na_carteira": 173,
+    "valor_primeiro": 376209.55,
+    "valor_ultimo": 454000,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": true,
+    "unidade": {
+      "id": "cf824898-8643-4854-9964-9bfa9546aea7",
+      "codigo": "BV-504",
+      "status": "Em Estoque",
+      "matricula": "29.510",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "dc592fc3-7483-441f-87e0-715d4f77f216"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Vista 601",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-07-03",
+    "dias_na_carteira": 173,
+    "valor_primeiro": 378766.86,
+    "valor_ultimo": 460000,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": true,
+    "unidade": {
+      "id": "0ed5ca21-3faa-4cc8-94dd-64d2c071e2d1",
+      "codigo": "BV-601",
+      "status": "Em Estoque",
+      "matricula": "29512",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "5a5fbb07-c14c-47a6-8223-7b4abca7ac3e"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Vista 801",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-07-03",
+    "dias_na_carteira": 173,
+    "valor_primeiro": 382182.55,
+    "valor_ultimo": 470000,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": true,
+    "unidade": {
+      "id": "9aac0633-ccf6-4f94-b43f-a53c97b232e8",
+      "codigo": "BV-801",
+      "status": "Em Estoque",
+      "matricula": "29.514",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "e99814b1-bd6c-4d90-ada7-0fc0d6d71b2f"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Vista 803",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2025-09-03",
+    "dias_na_carteira": 299,
+    "valor_primeiro": 319018.98,
+    "valor_ultimo": 315739.43,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": false,
+    "unidade": {
+      "id": "604fddb0-097b-4828-b55d-2faeed21c12c",
+      "codigo": "BV-803",
+      "status": "Vendido",
+      "matricula": "26586",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "4e40e040-9f5e-4715-82d4-7eb4278f41e2"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Bella Vista 901",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-07-03",
+    "dias_na_carteira": 173,
+    "valor_primeiro": 383881.46,
+    "valor_ultimo": 475000,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": true,
+    "unidade": {
+      "id": "d6b21e43-0d32-48ed-b454-745126311b48",
+      "codigo": "BV-901",
+      "status": "Em Estoque",
+      "matricula": "29.516",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "4b642328-1b3c-45c0-a24e-78d5f06b8622"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Belvedere 1102",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2025-10-06",
+    "dias_na_carteira": 322,
+    "valor_primeiro": 806015.16,
+    "valor_ultimo": 1270287.29,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": false,
+    "unidade": {
+      "id": "4190b8fa-a79a-4d6d-8715-0ccaacfcecd2",
+      "codigo": "BE-1102",
+      "status": "Vendido",
+      "matricula": "36875",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "319aac3f-fe04-4b80-bcb4-5e6d391a1b9a"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Belvedere 1402",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-02-26",
+    "dias_na_carteira": 420,
+    "valor_primeiro": 271950.31,
+    "valor_ultimo": 268840.76,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": false,
+    "unidade": {
+      "id": "e0b4f8df-e4a0-4e47-ad3e-dc5c7a7139b4",
+      "codigo": "BE-1402",
+      "status": "Em negociação",
+      "matricula": "36881",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "09e32474-59b0-4e25-bff8-28ea4829e81a"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Belvedere 301",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-07-03",
+    "dias_na_carteira": 488,
+    "valor_primeiro": 784823.53,
+    "valor_ultimo": 1025000,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": true,
+    "unidade": {
+      "id": "b9cfc387-7c0c-4b42-8c7f-64ea3ce54b4a",
+      "codigo": "BE-301",
+      "status": "Vendido",
+      "matricula": "36858",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "03a442c3-8b1c-486b-b4dd-ff07fdd365e9"
+  },
+  {
+    "fundo": "FII HGI ATIV",
+    "fundo_cnpj": "38456508000171",
+    "nome_no_bloco": "Belvedere 702",
+    "primeiro_dia": "2024-06-28",
+    "ultimo_dia": "2026-07-03",
+    "dias_na_carteira": 488,
+    "valor_primeiro": 784823.53,
+    "valor_ultimo": 1108000,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-07-03",
+    "ainda_na_ultima_carteira": true,
+    "unidade": {
+      "id": "790bf9d2-65e8-4d65-8654-db957b63e392",
+      "codigo": "BE-702",
+      "status": "Vendido",
+      "matricula": "36867",
+      "fund_cnpj": null
+    },
+    "ativo_cadastro_id": "af9013f8-9995-4aaf-85cd-a7c98c131aaf"
+  },
+  {
+    "fundo": "FII HIGH SUB",
+    "fundo_cnpj": "41778415000178",
+    "nome_no_bloco": "LOTE 11 - Aldeia do Vale",
+    "primeiro_dia": "2022-11-24",
+    "ultimo_dia": "2024-07-11",
+    "dias_na_carteira": 409,
+    "valor_primeiro": 1600000,
+    "valor_ultimo": 1700000,
+    "origens": [
+      "memoria"
+    ],
+    "ultima_carteira_do_fundo": "2026-09-23",
+    "ainda_na_ultima_carteira": false,
+    "unidade": null,
+    "ativo_cadastro_id": "3bc64f30-6e83-4d8d-8f4e-4f9516148632"
+  }
+]

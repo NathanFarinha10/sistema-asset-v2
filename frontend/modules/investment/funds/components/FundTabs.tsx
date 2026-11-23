@@ -19,7 +19,13 @@ import { ClassStatement } from '@/modules/investment/ledger';
 
 import { DayPortfolioPanel } from './DayPortfolioPanel';
 import { FundClassesCard, FundEvolutionCharts, FundSheet } from './FundPanoramaPanels';
-import { ComparisonPanel, FeesPanel, ProvisionsPanel, ToolHeader } from './FundPortfolioTools';
+import {
+  ComparisonPanel,
+  FeesPanel,
+  ProvisionsPanel,
+  QuantityDifferencesPanel,
+  ToolHeader,
+} from './FundPortfolioTools';
 
 /**
  * Panorama: a evolução do PL e da cota patrimonial, a última carteira de cada classe e a
@@ -126,6 +132,11 @@ export function FundPortfolio({
         <div className="flex flex-col gap-4">
           <ToolHeader title="Movimentações" dateControl={dateControl} />
           <ClassStatement classId={chosen.id} month={monthOf(selected.data)} />
+          <QuantityDifferencesPanel
+            fundId={fund.id}
+            classId={chosen.id}
+            month={monthOf(selected.data)}
+          />
         </div>
       ) : (
         <DayPortfolioPanel

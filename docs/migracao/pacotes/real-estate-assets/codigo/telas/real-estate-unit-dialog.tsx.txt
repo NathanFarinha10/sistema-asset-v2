@@ -1,0 +1,456 @@
+"use client";
+
+import { useState } from "react";
+import { useResetOnOpen } from "@/hooks/use-reset-on-open";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Plus, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { toast } from "sonner";
+import { errorMessage } from "@/lib/errors";
+import {
+  saveUnit, despesaMensalizada, TIPOS_IMOVEL, UNIT_STATUSES, DEBITO_SITUACOES, PERIODICIDADES, PERIODICIDADE_LABELS, DESPESAS_COMUNS,
+  type UnitRow, type UnitInput, type FundLink, type FluxoItem, type CustoItem, type DespesaItem, type DebitoItem,
+  type UnitStatus, type DebitoSituacao, type Periodicidade,
+} from "@/lib/imoveis";
+import { ImovelDocs } from "@/components/real-estate-docs";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type FormState = Record<string, any>;
+
+const SCALAR_KEYS = [
+  "codigo", "tipo", "ap", "torre", "empreendimento", "fund_cnpj", "quotas_override",
+  "endereco", "cidade", "uf", "cep", "cartorio", "area_total",
+  "matricula", "matricula_data", "certidao_onus", "certidao_onus_data", "indisponivel", "indisponibilidade_desc",
+  "data_aquisicao", "valor_aquisicao", "valor_contabil", "valor_mercado", "proposta_venda", "comissao_pct", "valor_liquido_fundo",
+  "condominio", "condominio_pago_fundo", "iptu", "iptu_pago_fundo",
+  "pagamento_final", "desligamento", "status", "retomado", "justificativa_bloqueio", "data_estoque",
+] as const;
+
+function initFrom(unit: UnitRow | null, suggestedCodigo: string): FormState {
+  if (unit) {
+    const f: FormState = {};
+    for (const k of SCALAR_KEYS) f[k] = (unit as any)[k] ?? "";
+    return f;
+  }
+  return { codigo: suggestedCodigo, tipo: "Apartamento", status: "Em Estoque", retomado: false, data_estoque: new Date().toISOString().slice(0, 10) };
+}
+
+const numOrNull = (v: any): number | null => (v === "" || v == null || isNaN(Number(v)) ? null : Number(v));
+
+export function RealEstateUnitDialog({
+  open, onOpenChange, unit, funds, suggestedCodigo,
+}: { open: boolean; onOpenChange: (o: boolean) => void; unit: UnitRow | null; funds: FundLink[]; suggestedCodigo: string }) {
+  const qc = useQueryClient();
+  const [form, setForm] = useState<FormState>(() => initFrom(unit, suggestedCodigo));
+  const [fluxo, setFluxo] = useState<FluxoItem[]>(unit?.fluxo ?? []);
+  const [custos, setCustos] = useState<CustoItem[]>(unit?.custos ?? []);
+  const [despesas, setDespesas] = useState<DespesaItem[]>(unit?.despesas ?? []);
+  const [debitos, setDebitos] = useState<DebitoItem[]>(unit?.debitos ?? []);
+  const [garagens, setGaragens] = useState<string[]>(unit?.garagens ?? []);
+  const [escaninhos, setEscaninhos] = useState<string[]>(unit?.escaninhos ?? []);
+
+  useResetOnOpen(open, () => {
+    setForm(initFrom(unit, suggestedCodigo));
+    setFluxo(unit?.fluxo ?? []); setCustos(unit?.custos ?? []); setDespesas(unit?.despesas ?? []); setDebitos(unit?.debitos ?? []);
+    setGaragens(unit?.garagens ?? []); setEscaninhos(unit?.escaninhos ?? []);
+  });
+
+  const set = (k: string, v: any) => setForm((s) => {
+    const next = { ...s, [k]: v };
+    if (k === "proposta_venda" || k === "comissao_pct") {
+      const venda = numOrNull(next.proposta_venda);
+      if (venda != null) next.valor_liquido_fundo = String(Math.round(venda * (1 - (Number(next.comissao_pct) || 0) / 100) * 100) / 100);
+    }
+    return next;
+  });
+
+  const save = useMutation({
+    mutationFn: () => {
+      const input: UnitInput = {
+        id: unit?.id,
+        codigo: String(form.codigo || "").trim(),
+        empreendimento: String(form.empreendimento || "").trim(),
+        status: (form.status || "Em Estoque") as UnitStatus,
+        retomado: !!form.retomado,
+        justificativa_bloqueio: form.justificativa_bloqueio || null,
+        tipo: form.tipo || null, ap: form.ap || null, torre: form.torre || null, fund_cnpj: form.fund_cnpj || null,
+        quotas_override: numOrNull(form.quotas_override),
+        endereco: form.endereco || null, cidade: form.cidade || null, uf: form.uf || null, cep: form.cep || null,
+        cartorio: form.cartorio || null, area_total: numOrNull(form.area_total),
+        matricula: form.matricula || null, matricula_data: form.matricula_data || null,
+        certidao_onus: form.certidao_onus || null, certidao_onus_data: form.certidao_onus_data || null,
+        indisponivel: form.indisponivel || null, indisponibilidade_desc: form.indisponibilidade_desc || null,
+        data_aquisicao: form.data_aquisicao || null, valor_aquisicao: numOrNull(form.valor_aquisicao),
+        valor_contabil: numOrNull(form.valor_contabil), valor_mercado: numOrNull(form.valor_mercado), proposta_venda: numOrNull(form.proposta_venda),
+        comissao_pct: numOrNull(form.comissao_pct), valor_liquido_fundo: numOrNull(form.valor_liquido_fundo),
+        condominio: numOrNull(form.condominio), condominio_pago_fundo: form.condominio_pago_fundo || null,
+        iptu: numOrNull(form.iptu), iptu_pago_fundo: form.iptu_pago_fundo || null,
+        pagamento_final: numOrNull(form.pagamento_final), desligamento: form.desligamento || null,
+        data_estoque: form.data_estoque || null,
+        fluxo: fluxo.filter((x) => x.valor || x.data), custos: custos.filter((x) => x.valor || x.desc),
+        despesas: despesas.filter((x) => x.valor || x.desc),
+        debitos: debitos.filter((x) => x.valor || x.desc),
+        garagens: garagens.filter(Boolean), escaninhos: escaninhos.filter(Boolean),
+      };
+      if (!input.codigo || !input.empreendimento) throw new Error("Código e empreendimento são obrigatórios.");
+      if (input.status === "Bloqueado" && !input.justificativa_bloqueio) throw new Error("Informe a justificativa do bloqueio.");
+      return saveUnit(input);
+    },
+    onSuccess: () => { toast.success("Imóvel salvo."); qc.invalidateQueries({ queryKey: ["real-estate"] }); onOpenChange(false); },
+    onError: (e) => toast.error(errorMessage(e) || "Erro ao salvar."),
+  });
+
+  const totalFluxoV = fluxo.reduce((a, x) => a + (Number(x.valor) || 0), 0) + (numOrNull(form.pagamento_final) || 0);
+  const totalCustosV = custos.reduce((a, x) => a + (Number(x.valor) || 0), 0);
+  const despesasTotalMes = despesas.reduce((a, d) => a + despesaMensalizada(d), 0);
+  const despesasFundoMes = despesas.filter((d) => d.pago_pelo_fundo).reduce((a, d) => a + despesaMensalizada(d), 0);
+  const debitosTotalV = debitos.reduce((a, x) => a + (Number(x.valor) || 0), 0);
+  const debitosAbertoV = debitos.filter((x) => x.situacao !== "Quitado").reduce((a, x) => a + (Number(x.valor) || 0), 0);
+  const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-4xl max-h-[88vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>{unit ? "Editar imóvel" : "Cadastrar imóvel"}</DialogTitle></DialogHeader>
+
+        <div className="space-y-5">
+          <Section title="Identificação">
+            <Grid>
+              <Field label="Código interno"><Input value={form.codigo || ""} onChange={(e) => set("codigo", e.target.value)} /></Field>
+              <Field label="Imóvel">
+                <Sel value={form.tipo || ""} onChange={(v) => set("tipo", v)} options={TIPOS_IMOVEL as unknown as string[]} />
+              </Field>
+              <Field label="AP / Unidade"><Input value={form.ap || ""} onChange={(e) => set("ap", e.target.value)} /></Field>
+              <Field label="Torre / Bloco"><Input value={form.torre || ""} onChange={(e) => set("torre", e.target.value)} /></Field>
+              <Field label="Empreendimento"><Input value={form.empreendimento || ""} onChange={(e) => set("empreendimento", e.target.value)} /></Field>
+              <Field label="Fundo">
+                <select value={form.fund_cnpj || ""} onChange={(e) => set("fund_cnpj", e.target.value)} className="h-9 w-full rounded-md border border-border bg-surface px-3 text-sm">
+                  <option value="">Sem fundo vinculado</option>
+                  {funds.map((f) => <option key={f.fund_cnpj} value={f.fund_cnpj}>{f.fund_name} {f.quotas ? `— ${f.quotas.toLocaleString("pt-BR")} cotas` : ""}</option>)}
+                </select>
+              </Field>
+              {form.fund_cnpj && !funds.find((f) => f.fund_cnpj === form.fund_cnpj)?.quotas && (
+                <Field label="Nº de cotas (manual)"><Input type="number" value={form.quotas_override || ""} onChange={(e) => set("quotas_override", e.target.value)} placeholder="fundo sem carteira importada" /></Field>
+              )}
+            </Grid>
+          </Section>
+
+          <Section title="Localização e registro">
+            <Grid>
+              <Field label="Endereço"><Input value={form.endereco || ""} onChange={(e) => set("endereco", e.target.value)} /></Field>
+              <Field label="Cidade"><Input value={form.cidade || ""} onChange={(e) => set("cidade", e.target.value)} /></Field>
+              <Field label="UF"><Input maxLength={2} value={form.uf || ""} onChange={(e) => set("uf", e.target.value.toUpperCase())} /></Field>
+              <Field label="CEP"><Input value={form.cep || ""} onChange={(e) => set("cep", e.target.value)} /></Field>
+              <Field label="Cartório"><Input value={form.cartorio || ""} onChange={(e) => set("cartorio", e.target.value)} /></Field>
+              <Field label="Área total (m²)"><Input type="number" value={form.area_total || ""} onChange={(e) => set("area_total", e.target.value)} /></Field>
+            </Grid>
+          </Section>
+
+          <Section title="Vagas de garagem e escaninhos">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <IdList label="Garagens" items={garagens} setItems={setGaragens} placeholder="G2-15" />
+              <IdList label="Escaninhos" items={escaninhos} setItems={setEscaninhos} placeholder="ESC-07" />
+            </div>
+          </Section>
+
+          <Section title="Documentação e restrições">
+            <Grid>
+              <Field label="Número da matrícula"><Input value={form.matricula || ""} onChange={(e) => set("matricula", e.target.value)} /></Field>
+              <Field label="Atualização da matrícula"><Input type="date" value={form.matricula_data || ""} onChange={(e) => set("matricula_data", e.target.value)} /></Field>
+              <Field label="Certidão de ônus?"><Sel value={form.certidao_onus || ""} onChange={(v) => set("certidao_onus", v)} options={["", "Sim", "Não"]} /></Field>
+              <Field label="Atualização da certidão"><Input type="date" value={form.certidao_onus_data || ""} onChange={(e) => set("certidao_onus_data", e.target.value)} /></Field>
+              <Field label="Indisponibilidade?"><Sel value={form.indisponivel || ""} onChange={(v) => set("indisponivel", v)} options={["", "Sim", "Não"]} /></Field>
+              {form.indisponivel === "Sim" && (
+                <Field label="Descrição da restrição" full><Input value={form.indisponibilidade_desc || ""} onChange={(e) => set("indisponibilidade_desc", e.target.value)} placeholder="penhora, bloqueio CNIB, inventário…" /></Field>
+              )}
+            </Grid>
+          </Section>
+
+          {/* Os arquivos pendem da unidade, então só existem depois que ela
+              existe: no cadastro de um imóvel novo a seção aparece ao salvar. */}
+          <Section title="Documentos">
+            {unit ? (
+              <ImovelDocs unitId={unit.id} podeEditar />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Salve o cadastro para anexar matrícula, certidão e demais documentos.
+              </p>
+            )}
+          </Section>
+
+          <Section title="Aquisição e venda">
+            <Grid>
+              <Field label="Data de aquisição"><Input type="date" value={form.data_aquisicao || ""} onChange={(e) => set("data_aquisicao", e.target.value)} /></Field>
+              <Money label="Valor de aquisição (UN/Custo)" value={form.valor_aquisicao} onChange={(v) => set("valor_aquisicao", v)} />
+              <Money label="Valor contábil (Fundo)" value={form.valor_contabil} onChange={(v) => set("valor_contabil", v)} />
+              <Money label="Valor de mercado" value={form.valor_mercado} onChange={(v) => set("valor_mercado", v)} />
+              <Money label="Proposta de venda" value={form.proposta_venda} onChange={(v) => set("proposta_venda", v)} />
+              <Field label="Comissão de venda (%)"><Input type="number" value={form.comissao_pct || ""} onChange={(e) => set("comissao_pct", e.target.value)} placeholder="ex.: 5" /></Field>
+              <Money label="Valor líquido fundo (auto)" value={form.valor_liquido_fundo} onChange={(v) => set("valor_liquido_fundo", v)} />
+              <Money label="Condomínio mensal (médio)" value={form.condominio} onChange={(v) => set("condominio", v)} />
+              <Field label="Condomínio pago pelo fundo?"><Sel value={form.condominio_pago_fundo || ""} onChange={(v) => set("condominio_pago_fundo", v)} options={["", "Sim, pago pelo fundo", "Não — comprador/terceiro", "Isento"]} /></Field>
+              <Money label="IPTU anual" value={form.iptu} onChange={(v) => set("iptu", v)} />
+              <Field label="IPTU pago pelo fundo?"><Sel value={form.iptu_pago_fundo || ""} onChange={(v) => set("iptu_pago_fundo", v)} options={["", "Sim, pago pelo fundo", "Não — comprador/terceiro", "Isento"]} /></Field>
+            </Grid>
+          </Section>
+
+          <Section title="Fluxo de recebimento">
+            <RowedFluxo items={fluxo} setItems={setFluxo} />
+            <div className="text-xs text-muted-foreground text-right mt-1">Total do fluxo (parcelas + pagamento final): {brl(totalFluxoV)}</div>
+            <Grid>
+              <Money label="Pagamento final" value={form.pagamento_final} onChange={(v) => set("pagamento_final", v)} />
+              <Field label="Data de desligamento"><Input type="date" value={form.desligamento || ""} onChange={(e) => set("desligamento", e.target.value)} /></Field>
+            </Grid>
+          </Section>
+
+          <Section title="Custos do imóvel">
+            <p className="text-xs text-muted-foreground mb-2">
+              Gastos pontuais da operação (ITBI, reforma, corretagem). O que se repete todo mês vai na seção de despesas.
+            </p>
+            <RowedCustos items={custos} setItems={setCustos} />
+            <div className="text-xs text-muted-foreground text-right mt-1">Total de custos: {brl(totalCustosV)}</div>
+          </Section>
+
+          <Section title="Despesas recorrentes">
+            <p className="text-xs text-muted-foreground mb-2">
+              O que o imóvel consome enquanto está na carteira — água, energia, seguro, taxas — com o valor médio no período.
+              Só o que o <strong className="text-foreground">fundo paga</strong> entra no custo de carrego mensal.
+            </p>
+            <RowedDespesas items={despesas} setItems={setDespesas} />
+            <div className="text-xs text-right mt-1">
+              <span className="text-muted-foreground">Carrego do fundo: </span>
+              <span className="font-semibold text-foreground tnum">{brl(despesasFundoMes)}/mês</span>
+              <span className="text-muted-foreground tnum"> · total das despesas {brl(despesasTotalMes)}/mês · {brl(despesasFundoMes * 12)}/ano ao fundo</span>
+            </div>
+          </Section>
+
+          <Section title="Débitos da unidade">
+            <p className="text-xs text-muted-foreground mb-2">
+              Débitos existentes (IPTU, condomínio, taxas) e a situação de cada um. Quitados não entram no total em aberto.
+            </p>
+            <RowedDebitos items={debitos} setItems={setDebitos} />
+            <div className="text-xs text-right mt-1">
+              <span className="text-muted-foreground">Total em aberto: </span>
+              <span className={debitosAbertoV > 0 ? "text-destructive font-semibold" : "text-muted-foreground"}>{brl(debitosAbertoV)}</span>
+              <span className="text-muted-foreground"> · total geral: {brl(debitosTotalV)}</span>
+            </div>
+          </Section>
+
+          <Section title="Situação comercial">
+            <Grid>
+              <Field label="Status da unidade"><Sel value={form.status || "Em Estoque"} onChange={(v) => set("status", v)} options={UNIT_STATUSES as unknown as string[]} /></Field>
+              <Field label="Data de entrada em estoque"><Input type="date" value={form.data_estoque || ""} onChange={(e) => set("data_estoque", e.target.value)} /></Field>
+              <Field label="Imóvel retomado?">
+                <Sel value={form.retomado ? "Sim" : "Não"} onChange={(v) => set("retomado", v === "Sim")} options={["Não", "Sim"]} />
+              </Field>
+              {form.status === "Bloqueado" && (
+                <Field label="Justificativa do bloqueio" full>
+                  <Input value={form.justificativa_bloqueio || ""} onChange={(e) => set("justificativa_bloqueio", e.target.value)} placeholder="ex.: liminar judicial, pendência documental, negociação suspensa…" />
+                </Field>
+              )}
+            </Grid>
+          </Section>
+        </div>
+
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancelar</Button>
+          <Button onClick={() => save.mutate()} disabled={save.isPending}>Salvar imóvel</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <fieldset className="border border-border rounded-lg p-4">
+      <legend className="px-1.5 text-[11px] font-semibold uppercase tracking-wide text-cta">{title}</legend>
+      {children}
+    </fieldset>
+  );
+}
+function Grid({ children }: { children: React.ReactNode }) {
+  return <div className="grid grid-cols-1 md:grid-cols-3 gap-3">{children}</div>;
+}
+function Field({ label, children, full }: { label: string; children: React.ReactNode; full?: boolean }) {
+  return (
+    <div className={full ? "md:col-span-3" : ""}>
+      <Label className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1 block">{label}</Label>
+      {children}
+    </div>
+  );
+}
+function Sel({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: string[] }) {
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)} className="h-9 w-full rounded-md border border-border bg-surface px-3 text-sm">
+      {options.map((o) => <option key={o} value={o}>{o || "—"}</option>)}
+    </select>
+  );
+}
+function Money({ label, value, onChange }: { label: string; value: any; onChange: (v: string) => void }) {
+  return <Field label={label}><Input type="number" step="0.01" value={value ?? ""} onChange={(e) => onChange(e.target.value)} /></Field>;
+}
+function IdList({ label, items, setItems, placeholder }: { label: string; items: string[]; setItems: (v: string[]) => void; placeholder: string }) {
+  return (
+    <div>
+      <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1.5">{label}</div>
+      <div className="space-y-1.5">
+        {items.map((v, i) => (
+          <div key={i} className="flex gap-1.5">
+            <Input value={v} placeholder={placeholder} onChange={(e) => setItems(items.map((x, j) => (j === i ? e.target.value : x)))} className="h-8" />
+            <Button size="icon" variant="ghost" className="size-8 text-destructive" onClick={() => setItems(items.filter((_, j) => j !== i))}><Trash2 className="size-4" /></Button>
+          </div>
+        ))}
+      </div>
+      <Button size="sm" variant="outline" className="mt-1.5 gap-1" onClick={() => setItems([...items, ""])}><Plus className="size-3.5" /> Adicionar</Button>
+    </div>
+  );
+}
+/** Gera N parcelas iguais com vencimento mensal, ajustando centavos na última. */
+function ParcelGenerator({ onGenerate }: { onGenerate: (rows: FluxoItem[]) => void }) {
+  const [qtd, setQtd] = useState("");
+  const [modo, setModo] = useState<"total" | "parcela">("total");
+  const [valor, setValor] = useState("");
+  const [inicio, setInicio] = useState(new Date().toISOString().slice(0, 10));
+
+  const gerar = () => {
+    const n = Math.floor(Number(qtd) || 0);
+    const v = Number(valor) || 0;
+    if (n <= 0 || v <= 0 || !inicio) return;
+    const cents = Math.round(v * 100);
+    // no modo "total", distribui os centavos que sobram na última parcela
+    const base = modo === "total" ? Math.floor(cents / n) : cents;
+    const rows: FluxoItem[] = [];
+    for (let i = 0; i < n; i++) {
+      const d = new Date(`${inicio}T00:00:00Z`);
+      d.setUTCMonth(d.getUTCMonth() + i);
+      const isLast = i === n - 1;
+      const c = modo === "total" && isLast ? cents - base * (n - 1) : base;
+      rows.push({ data: d.toISOString().slice(0, 10), valor: c / 100 });
+    }
+    onGenerate(rows);
+    setQtd(""); setValor("");
+  };
+
+  const n = Math.floor(Number(qtd) || 0);
+  const v = Number(valor) || 0;
+  const previewParcela = n > 0 && v > 0 ? (modo === "total" ? v / n : v) : null;
+  const previewTotal = n > 0 && v > 0 ? (modo === "total" ? v : v * n) : null;
+
+  return (
+    <div className="rounded-lg border border-dashed border-border p-3 mb-2 space-y-2">
+      <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Gerar parcelas iguais</div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+        <Input type="number" min="1" value={qtd} onChange={(e) => setQtd(e.target.value)} placeholder="Nº de parcelas" className="h-8" />
+        <select value={modo} onChange={(e) => setModo(e.target.value as "total" | "parcela")} className="h-8 rounded-md border border-border bg-surface px-2 text-sm">
+          <option value="total">Valor total</option>
+          <option value="parcela">Valor por parcela</option>
+        </select>
+        <Input type="number" step="0.01" value={valor} onChange={(e) => setValor(e.target.value)} placeholder={modo === "total" ? "Valor total" : "Valor da parcela"} className="h-8" />
+        <Input type="date" value={inicio} onChange={(e) => setInicio(e.target.value)} className="h-8" title="1º vencimento" />
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] text-muted-foreground">
+          {previewParcela != null
+            ? `${n}× ${previewParcela.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} · total ${previewTotal!.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} · mensal a partir de ${inicio.split("-").reverse().join("/")}`
+            : "Informe quantidade, valor e o 1º vencimento."}
+        </span>
+        <Button size="sm" variant="outline" onClick={gerar} disabled={!previewParcela} className="gap-1 shrink-0">
+          <Plus className="size-3.5" /> Gerar
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function RowedDebitos({ items, setItems }: { items: DebitoItem[]; setItems: (v: DebitoItem[]) => void }) {
+  const upd = (i: number, patch: Partial<DebitoItem>) => setItems(items.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  return (
+    <div className="space-y-1.5">
+      {items.map((it, i) => (
+        <div key={i} className="grid grid-cols-[1.4fr_1fr_1fr_1fr_36px] gap-1.5 items-center">
+          <Input placeholder="Descrição (IPTU 2025, condomínio…)" value={it.desc} onChange={(e) => upd(i, { desc: e.target.value })} className="h-8" />
+          <Input type="number" step="0.01" placeholder="Valor" value={it.valor || ""} onChange={(e) => upd(i, { valor: Number(e.target.value) })} className="h-8" />
+          <select value={it.situacao} onChange={(e) => upd(i, { situacao: e.target.value as DebitoSituacao })} className="h-8 rounded-md border border-border bg-surface px-2 text-sm">
+            {DEBITO_SITUACOES.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+          <Input type="date" value={it.vencimento || ""} onChange={(e) => upd(i, { vencimento: e.target.value })} className="h-8" title="Vencimento" />
+          <Button size="icon" variant="ghost" className="size-8 text-destructive" onClick={() => setItems(items.filter((_, j) => j !== i))}><Trash2 className="size-4" /></Button>
+        </div>
+      ))}
+      <Button size="sm" variant="outline" className="gap-1" onClick={() => setItems([...items, { desc: "", valor: 0, situacao: "Em aberto", vencimento: "" }])}>
+        <Plus className="size-3.5" /> Adicionar débito
+      </Button>
+    </div>
+  );
+}
+
+function RowedFluxo({ items, setItems }: { items: FluxoItem[]; setItems: (v: FluxoItem[]) => void }) {
+  return (
+    <div className="space-y-1.5">
+      <ParcelGenerator onGenerate={(rows) => setItems([...items, ...rows])} />
+      {items.map((it, i) => (
+        <div key={i} className="grid grid-cols-[1fr_1fr_36px] gap-1.5 items-center">
+          <Input type="date" value={it.data} onChange={(e) => setItems(items.map((x, j) => (j === i ? { ...x, data: e.target.value } : x)))} className="h-8" />
+          <Input type="number" step="0.01" placeholder="Valor" value={it.valor || ""} onChange={(e) => setItems(items.map((x, j) => (j === i ? { ...x, valor: Number(e.target.value) } : x)))} className="h-8" />
+          <Button size="icon" variant="ghost" className="size-8 text-destructive" onClick={() => setItems(items.filter((_, j) => j !== i))}><Trash2 className="size-4" /></Button>
+        </div>
+      ))}
+      <Button size="sm" variant="outline" className="gap-1" onClick={() => setItems([...items, { data: "", valor: 0 }])}><Plus className="size-3.5" /> Adicionar parcela</Button>
+    </div>
+  );
+}
+function RowedDespesas({ items, setItems }: { items: DespesaItem[]; setItems: (v: DespesaItem[]) => void }) {
+  const upd = (i: number, patch: Partial<DespesaItem>) => setItems(items.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const brlMes = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+  return (
+    <div className="space-y-1.5">
+      <datalist id="despesas-comuns">
+        {DESPESAS_COMUNS.map((d) => <option key={d} value={d} />)}
+      </datalist>
+      {items.map((it, i) => (
+        <div key={i} className="grid grid-cols-[1.4fr_1fr_1fr_1.1fr_70px_36px] gap-1.5 items-center">
+          <Input list="despesas-comuns" placeholder="Despesa (água, energia…)" value={it.desc} onChange={(e) => upd(i, { desc: e.target.value })} className="h-8" />
+          <Input type="number" step="0.01" placeholder="Valor médio" value={it.valor || ""} onChange={(e) => upd(i, { valor: Number(e.target.value) })} className="h-8 tnum" />
+          <select value={it.periodicidade} onChange={(e) => upd(i, { periodicidade: e.target.value as Periodicidade })} className="h-8 rounded-md border border-border bg-surface px-2 text-sm">
+            {PERIODICIDADES.map((p) => <option key={p} value={p}>{PERIODICIDADE_LABELS[p]}</option>)}
+          </select>
+          <select
+            value={it.pago_pelo_fundo ? "fundo" : "terceiro"}
+            onChange={(e) => upd(i, { pago_pelo_fundo: e.target.value === "fundo" })}
+            className="h-8 rounded-md border border-border bg-surface px-2 text-sm"
+            title="Quem arca com a despesa"
+          >
+            <option value="fundo">Pago pelo fundo</option>
+            <option value="terceiro">Locatário / terceiro</option>
+          </select>
+          <span className="text-[11px] text-muted-foreground tnum text-right" title="equivalente mensal">
+            {brlMes(despesaMensalizada(it))}
+          </span>
+          <Button size="icon" variant="ghost" className="size-8 text-destructive" onClick={() => setItems(items.filter((_, j) => j !== i))}><Trash2 className="size-4" /></Button>
+        </div>
+      ))}
+      <Button size="sm" variant="outline" className="gap-1" onClick={() => setItems([...items, { desc: "", valor: 0, periodicidade: "mensal", pago_pelo_fundo: true }])}>
+        <Plus className="size-3.5" /> Adicionar despesa
+      </Button>
+    </div>
+  );
+}
+
+function RowedCustos({ items, setItems }: { items: CustoItem[]; setItems: (v: CustoItem[]) => void }) {
+  return (
+    <div className="space-y-1.5">
+      {items.map((it, i) => (
+        <div key={i} className="grid grid-cols-[1.4fr_1fr_36px] gap-1.5 items-center">
+          <Input placeholder="Descrição (ITBI, reforma…)" value={it.desc} onChange={(e) => setItems(items.map((x, j) => (j === i ? { ...x, desc: e.target.value } : x)))} className="h-8" />
+          <Input type="number" step="0.01" placeholder="Valor" value={it.valor || ""} onChange={(e) => setItems(items.map((x, j) => (j === i ? { ...x, valor: Number(e.target.value) } : x)))} className="h-8" />
+          <Button size="icon" variant="ghost" className="size-8 text-destructive" onClick={() => setItems(items.filter((_, j) => j !== i))}><Trash2 className="size-4" /></Button>
+        </div>
+      ))}
+      <Button size="sm" variant="outline" className="gap-1" onClick={() => setItems([...items, { desc: "", valor: 0 }])}><Plus className="size-3.5" /> Adicionar custo</Button>
+    </div>
+  );
+}

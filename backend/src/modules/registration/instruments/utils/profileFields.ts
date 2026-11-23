@@ -211,15 +211,78 @@ const EXTRAS: Record<string, Partial<Record<string, ProfileField[]>>> = {
   nota_comercial: {},
 };
 
-/** As categorias que já têm ficha própria (a família de crédito). */
-export const PROFILE_CATEGORIES = Object.keys(EXTRAS);
+/**
+ * A ficha do imóvel (pacote real-estate-assets): a unidade autônoma, com a matrícula, o
+ * cartório e o que o sistema anterior guardava no cadastro dela. Tem grupos próprios, porque a
+ * base de crédito não serve. Valores, status, propostas e fluxos não estão aqui: valor vem da
+ * carteira, e o estado do imóvel deriva de eventos, não de um campo digitado.
+ */
+const REAL_ESTATE_GROUPS: ProfileGroup[] = [
+  {
+    id: 'identificacao',
+    label: 'Identificação',
+    fields: [
+      { key: 'empreendimento', label: 'Empreendimento', type: 'text', hint: 'Ex.: Bella' },
+      { key: 'torre', label: 'Torre ou bloco', type: 'text', hint: 'Ex.: Aurora' },
+      { key: 'unidade', label: 'Unidade', type: 'text', hint: 'Ex.: 101' },
+      { key: 'tipo_unidade', label: 'Tipo da unidade', type: 'text', hint: 'Ex.: Apartamento' },
+      { key: 'area_total', label: 'Área total (m²)', type: 'decimal' },
+    ],
+  },
+  {
+    id: 'localizacao',
+    label: 'Localização',
+    fields: [
+      { key: 'endereco', label: 'Endereço', type: 'text' },
+      { key: 'cidade', label: 'Cidade', type: 'text' },
+      { key: 'uf', label: 'UF', type: 'text' },
+      { key: 'cep', label: 'CEP', type: 'text' },
+    ],
+  },
+  {
+    id: 'registro',
+    label: 'Registro e documentação',
+    fields: [
+      {
+        key: 'cartorio',
+        label: 'Cartório de registro',
+        type: 'text',
+        hint: 'A matrícula só vale dentro do cartório',
+      },
+      { key: 'matricula_data', label: 'Matrícula atualizada em', type: 'date' },
+      { key: 'certidao_onus_data', label: 'Certidão de ônus de', type: 'date' },
+      { key: 'indisponivel', label: 'Indisponível', type: 'boolean' },
+      {
+        key: 'indisponibilidade_descricao',
+        label: 'Motivo da indisponibilidade',
+        type: 'longtext',
+      },
+    ],
+  },
+  {
+    id: 'vagas',
+    label: 'Vagas e escaninhos',
+    fields: [
+      { key: 'garagens', label: 'Garagens', type: 'text', hint: 'Ex.: 52/52A' },
+      { key: 'escaninhos', label: 'Escaninhos', type: 'text', hint: 'Ex.: 50' },
+    ],
+  },
+];
+
+/** As categorias com grupos próprios, fora da base de crédito. */
+const CUSTOM_GROUPS: Record<string, ProfileGroup[]> = { imovel: REAL_ESTATE_GROUPS };
+
+/** As categorias que já têm ficha própria (a família de crédito e o imóvel). */
+export const PROFILE_CATEGORIES = [...Object.keys(EXTRAS), ...Object.keys(CUSTOM_GROUPS)];
 
 export function hasProfile(category: string): boolean {
-  return category in EXTRAS;
+  return category in EXTRAS || category in CUSTOM_GROUPS;
 }
 
 /** Os grupos e campos da ficha de uma categoria; vazio se ela ainda não tem ficha. */
 export function profileGroups(category: string): ProfileGroup[] {
+  const custom = CUSTOM_GROUPS[category];
+  if (custom) return custom;
   const extras = EXTRAS[category];
   if (!extras) return [];
   return BASE.map((group) => ({

@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { authenticate, validateRequest } from '../../../api/middlewares';
 
 import {
+  getClassDifferences,
   getClassFees,
   getComparison,
   getDayPortfolio,
@@ -13,6 +14,7 @@ import {
 } from './controllers/fundOverviewController';
 import { getHouse } from './controllers/houseController';
 import {
+  classDifferencesQuerySchema,
   classFeesParamsSchema,
   classFeesQuerySchema,
   comparisonParamsSchema,
@@ -60,6 +62,12 @@ fundOverviewRouter.get(
   authenticate,
   validateRequest({ params: classFeesParamsSchema, query: classFeesQuerySchema }),
   getClassFees,
+);
+fundOverviewRouter.get(
+  '/:id/classes/:classId/differences',
+  authenticate,
+  validateRequest({ params: classFeesParamsSchema, query: classDifferencesQuerySchema }),
+  getClassDifferences,
 );
 fundOverviewRouter.get(
   '/:id/analysis',

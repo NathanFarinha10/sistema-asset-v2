@@ -4,6 +4,7 @@ import { asOfFromDates } from '@shared/database/bitemporal';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
 
 import type {
+  ClassDifferencesQuery,
   ClassFeesQuery,
   FundAnalysisQuery,
   FundDetailQuery,
@@ -517,6 +518,48 @@ export const getClassFees: RequestHandler<{ id: string; classId: string }> = asy
           diferenca: c.differencePct,
         })),
       },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Diferenças de quantidade entre carteiras vizinhas da classe num mês. Não são operações: a
+ * operação nasce de boleta ou de evento; isto é o que se investiga quando falta uma e o outro.
+ */
+export const getClassDifferences: RequestHandler<{ id: string; classId: string }> = async (
+  req,
+  res,
+  next,
+) => {
+  try {
+    const query = req.query as unknown as ClassDifferencesQuery;
+    const today = dayInSaoPaulo(new Date());
+    const r = await fundOverviewService.classDifferences({
+      fundId: req.params.id,
+      classId: req.params.classId,
+      month: query.mes ?? today.slice(0, 7),
+      knownAt: new Date(),
+    });
+    res.json({
+      competencia: r.month,
+      versao: r.version,
+      dias: r.groups.map((g) => ({
+        data: g.date,
+        carteira_anterior: g.previousDate,
+        soma_aproximada: g.approxNet,
+        itens: g.items.map((i) => ({
+          chave: i.key,
+          descricao: i.description,
+          instrumento_id: i.instrumentId,
+          sentido: i.direction,
+          presenca: i.presence,
+          variacao_quantidade: i.quantityDelta,
+          pu: i.unitPrice,
+          valor_aproximado: i.approxValue,
+        })),
+      })),
     });
   } catch (error) {
     next(error);

@@ -454,3 +454,29 @@ export const classFeesResponseSchema = z.object({
   }),
 });
 export type ClassFees = z.infer<typeof classFeesResponseSchema>;
+
+/** `/investment/funds/:id/classes/:classId/differences`: diferenças de quantidade entre carteiras. */
+export const classDifferencesResponseSchema = z.object({
+  competencia: z.string(),
+  versao: z.string(),
+  dias: z.array(
+    z.object({
+      data: z.string(),
+      carteira_anterior: z.string(),
+      soma_aproximada: z.number(),
+      itens: z.array(
+        z.object({
+          chave: z.string(),
+          descricao: z.string(),
+          instrumento_id: z.string().nullable(),
+          sentido: z.enum(['reducao', 'aumento']),
+          presenca: z.enum(['alterado', 'entrou', 'saiu']),
+          variacao_quantidade: z.number(),
+          pu: z.number().nullable(),
+          valor_aproximado: z.number().nullable(),
+        })
+      ),
+    })
+  ),
+});
+export type ClassDifferences = z.infer<typeof classDifferencesResponseSchema>;

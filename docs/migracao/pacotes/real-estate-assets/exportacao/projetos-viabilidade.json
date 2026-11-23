@@ -1,0 +1,39 @@
+[
+  {
+    "id": "29a26f75-2536-4323-b5c3-b71fa07c9b94",
+    "name": "Edifício Highpar",
+    "projectType": "desenvolvimento",
+    "status": "estudo",
+    "assumptions": {
+      "vgv": 90000000,
+      "type": "desenvolvimento",
+      "tax_pct": 4,
+      "opex_pct": 8,
+      "land_cost": 10000000,
+      "land_month": 1,
+      "start_date": "2026-07-07",
+      "hold_months": 120,
+      "sales_curve": "s_curve",
+      "sales_start": 1,
+      "monthly_rent": 400000,
+      "sales_months": 30,
+      "exit_cap_rate": 8,
+      "marketing_pct": 2,
+      "occupancy_pct": 95,
+      "commission_pct": 4,
+      "other_costs_pct": 3,
+      "acquisition_cost": 50000000,
+      "down_payment_pct": 20,
+      "construction_cost": 40000000,
+      "construction_curve": "s_curve",
+      "construction_start": 2,
+      "rent_growth_annual": 5,
+      "construction_months": 24,
+      "installments_months": 36,
+      "discount_rate_annual": 15
+    },
+    "createdBy": "a842d65c-20cf-456c-90a1-e1f9ffa65ccd",
+    "createdAt": "2026-07-07T19:51:43.453Z",
+    "updatedAt": "2026-07-07T19:51:43.453Z"
+  }
+]

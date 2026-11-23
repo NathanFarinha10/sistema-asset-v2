@@ -1,0 +1,237 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ResponsiveContainer, LineChart, Line, BarChart, Bar, Cell, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
+import { ArrowLeft, Save, FileDown } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { toast } from "sonner";
+import { formatBRL } from "@/lib/currency";
+import {
+  runRealEstateProjection, updateProject, STATUS_LABELS,
+  type RealEstateProjectRow, type RealEstateAssumptions, type CurveType, type ProjectStatus, type ProjectMonth,
+} from "@/lib/imovel";
+import { generateImovelPdf } from "@/lib/imovel-pdf";
+
+const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
+const brl0 = (v: number) => new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 }).format(v);
+const compact = (v: number) => new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 }).format(v);
+const mfmt = (s: string) => new Date(`${s}T00:00:00`).toLocaleDateString("pt-BR", { month: "2-digit", year: "2-digit" });
+
+export function ImovelWorkspace({ project, onBack }: { project: RealEstateProjectRow; onBack: () => void }) {
+  const qc = useQueryClient();
+  const [name, setName] = useState(project.name);
+  const [status, setStatus] = useState<ProjectStatus>(project.status);
+  const [a, setA] = useState<RealEstateAssumptions>(project.assumptions);
+  const proj = useMemo(() => runRealEstateProjection(a), [a]);
+  const isDev = a.type === "desenvolvimento";
+  const set = <K extends keyof RealEstateAssumptions>(k: K, v: RealEstateAssumptions[K]) => setA((p) => ({ ...p, [k]: v }));
+
+  const save = useMutation({
+    mutationFn: () => updateProject(project.id, name, status, a),
+    onSuccess: () => { toast.success("Projeto salvo."); qc.invalidateQueries({ queryKey: ["imovel"] }); },
+    onError: () => toast.error("Erro ao salvar."),
+  });
+
+  const s = proj.summary;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div className="flex items-center gap-3">
+          <button onClick={onBack} className="text-muted-foreground hover:text-primary"><ArrowLeft className="size-5" /></button>
+          <Input value={name} onChange={(e) => setName(e.target.value)} className="w-72 font-semibold text-primary" />
+          <Select value={status} onValueChange={(v) => setStatus(v as ProjectStatus)}>
+            <SelectTrigger className="w-40 h-8"><SelectValue /></SelectTrigger>
+            <SelectContent>{(Object.keys(STATUS_LABELS) as ProjectStatus[]).map((k) => <SelectItem key={k} value={k}>{STATUS_LABELS[k]}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="outline" onClick={() => generateImovelPdf(name, a, proj)}><FileDown className="size-3.5" /> PDF</Button>
+          <Button size="sm" onClick={() => save.mutate()} disabled={save.isPending}><Save className="size-3.5" /> {save.isPending ? "Salvando..." : "Salvar"}</Button>
+        </div>
+      </div>
+
+      <Tabs defaultValue="premissas">
+        <TabsList>
+          <TabsTrigger value="premissas">Premissas</TabsTrigger>
+          <TabsTrigger value="fluxo">Fluxo de Caixa</TabsTrigger>
+          <TabsTrigger value="indicadores">Indicadores</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="premissas">
+          <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5 space-y-6">
+            <Section title="Geral">
+              <div><Label className="mono-label">Início</Label><Input type="date" className="mt-1" value={a.start_date} onChange={(e) => set("start_date", e.target.value)} /></div>
+              <Num label="Taxa de desconto % a.a." value={a.discount_rate_annual} onChange={(v) => set("discount_rate_annual", v)} />
+            </Section>
+
+            {isDev ? (
+              <>
+                <Section title="Terreno e obra">
+                  <Num label="Terreno (R$)" value={a.land_cost} onChange={(v) => set("land_cost", v)} />
+                  <Num label="Mês do terreno" value={a.land_month} onChange={(v) => set("land_month", v)} />
+                  <Num label="Custo de obra (R$)" value={a.construction_cost} onChange={(v) => set("construction_cost", v)} />
+                  <Num label="Início da obra (mês)" value={a.construction_start} onChange={(v) => set("construction_start", v)} />
+                  <Num label="Duração da obra (meses)" value={a.construction_months} onChange={(v) => set("construction_months", v)} />
+                  <Curve label="Curva de obra" value={a.construction_curve} onChange={(v) => set("construction_curve", v)} />
+                </Section>
+                <Section title="Vendas (VGV)">
+                  <Num label="VGV (R$)" value={a.vgv} onChange={(v) => set("vgv", v)} />
+                  <Num label="Início das vendas (mês)" value={a.sales_start} onChange={(v) => set("sales_start", v)} />
+                  <Num label="Duração das vendas (meses)" value={a.sales_months} onChange={(v) => set("sales_months", v)} />
+                  <Curve label="Curva de vendas" value={a.sales_curve} onChange={(v) => set("sales_curve", v)} />
+                  <Num label="Entrada %" value={a.down_payment_pct} onChange={(v) => set("down_payment_pct", v)} />
+                  <Num label="Parcelas (meses)" value={a.installments_months} onChange={(v) => set("installments_months", v)} />
+                </Section>
+                <Section title="Custos (% do VGV / receita)">
+                  <Num label="Comissão %" value={a.commission_pct} onChange={(v) => set("commission_pct", v)} />
+                  <Num label="Marketing %" value={a.marketing_pct} onChange={(v) => set("marketing_pct", v)} />
+                  <Num label="Impostos % (receita)" value={a.tax_pct} onChange={(v) => set("tax_pct", v)} />
+                  <Num label="Outros %" value={a.other_costs_pct} onChange={(v) => set("other_costs_pct", v)} />
+                </Section>
+              </>
+            ) : (
+              <Section title="Ativo de renda">
+                <Num label="Aquisição (R$)" value={a.acquisition_cost} onChange={(v) => set("acquisition_cost", v)} />
+                <Num label="Aluguel mensal (R$)" value={a.monthly_rent} onChange={(v) => set("monthly_rent", v)} />
+                <Num label="Ocupação %" value={a.occupancy_pct} onChange={(v) => set("occupancy_pct", v)} />
+                <Num label="Reajuste % a.a." value={a.rent_growth_annual} onChange={(v) => set("rent_growth_annual", v)} />
+                <Num label="OPEX % da receita" value={a.opex_pct} onChange={(v) => set("opex_pct", v)} />
+                <Num label="Prazo (meses)" value={a.hold_months} onChange={(v) => set("hold_months", v)} />
+                <Num label="Cap rate de saída %" value={a.exit_cap_rate} onChange={(v) => set("exit_cap_rate", v)} />
+              </Section>
+            )}
+          </div>
+        </TabsContent>
+
+        <TabsContent value="fluxo"><FluxoTable months={proj.months} isDev={isDev} /></TabsContent>
+
+        <TabsContent value="indicadores" className="space-y-6">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <Kpi label="TIR (a.a.)" value={pct(s.tir_aa)} tone="pos" />
+            <Kpi label="VPL" value={formatBRL(s.vpl)} tone={s.vpl >= 0 ? "pos" : "neg"} />
+            {isDev ? (
+              <>
+                <Kpi label="Margem" value={pct(s.margem)} />
+                <Kpi label="Exposição máx. de caixa" value={formatBRL(s.exposicao_maxima)} />
+                <Kpi label="VGV" value={formatBRL(s.vgv)} />
+                <Kpi label="Custo total" value={formatBRL(s.custo_total)} />
+                <Kpi label="Lucro" value={formatBRL(s.lucro)} tone="pos" />
+                <Kpi label="Payback" value={s.payback_month ? `mês ${s.payback_month}` : "—"} />
+              </>
+            ) : (
+              <>
+                <Kpi label="Dividend yield" value={pct(s.dividend_yield)} tone="pos" />
+                <Kpi label="Cap rate entrada" value={pct(s.cap_rate_entrada)} />
+                <Kpi label="NOI ano 1" value={formatBRL(s.noi_ano1)} />
+                <Kpi label="Valor de saída" value={formatBRL(s.valor_saida)} />
+              </>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Chart title="Fluxo de caixa acumulado">
+              <ResponsiveContainer width="100%" height={260}>
+                <LineChart data={proj.months} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E3E4E7" vertical={false} />
+                  <XAxis dataKey="date" tickFormatter={mfmt} tick={{ fontSize: 10 }} minTickGap={24} />
+                  <YAxis tickFormatter={compact} tick={{ fontSize: 10 }} width={48} />
+                  <Tooltip formatter={(v: number) => [formatBRL(v), "Acumulado"]} labelFormatter={(l) => mfmt(l as string)} />
+                  <Line type="monotone" dataKey="cumulative_cf" stroke="#1B365D" strokeWidth={2} dot={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </Chart>
+
+            <Chart title="Fluxo de caixa mensal">
+              <ResponsiveContainer width="100%" height={260}>
+                <BarChart data={proj.months} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E3E4E7" vertical={false} />
+                  <XAxis dataKey="date" tickFormatter={mfmt} tick={{ fontSize: 10 }} minTickGap={24} />
+                  <YAxis tickFormatter={compact} tick={{ fontSize: 10 }} width={48} />
+                  <Tooltip formatter={(v: number) => [formatBRL(v), "Fluxo"]} labelFormatter={(l) => mfmt(l as string)} />
+                  <Bar dataKey="net_cf">{proj.months.map((m, i) => <Cell key={i} fill={m.net_cf >= 0 ? "#2E7D5B" : "#B43A2F"} />)}</Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </Chart>
+          </div>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function FluxoTable({ months, isDev }: { months: ProjectMonth[]; isDev: boolean }) {
+  return (
+    <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] overflow-auto max-h-[70vh]">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Mês</TableHead><TableHead>Data</TableHead>
+            {isDev ? (
+              <>
+                <TableHead className="text-right">Terreno</TableHead>
+                <TableHead className="text-right">Obra</TableHead>
+                <TableHead className="text-right">Vendas (VGV)</TableHead>
+                <TableHead className="text-right">Recebimentos</TableHead>
+                <TableHead className="text-right">Custos venda</TableHead>
+                <TableHead className="text-right">Impostos</TableHead>
+              </>
+            ) : (
+              <>
+                <TableHead className="text-right">NOI</TableHead>
+                <TableHead className="text-right">Saída</TableHead>
+                <TableHead className="text-right">Aquisição</TableHead>
+              </>
+            )}
+            <TableHead className="text-right">Fluxo líquido</TableHead>
+            <TableHead className="text-right">Acumulado</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {months.map((m) => (
+            <TableRow key={m.month}>
+              <TableCell className="text-xs">{m.month}</TableCell>
+              <TableCell className="text-xs whitespace-nowrap">{mfmt(m.date)}</TableCell>
+              {isDev ? (
+                <>
+                  <NumCell v={-m.land} /><NumCell v={-m.construction} /><NumCell v={m.sales_value} /><NumCell v={m.receipts} /><NumCell v={-m.selling_costs} /><NumCell v={-m.taxes} />
+                </>
+              ) : (
+                <><NumCell v={m.noi} /><NumCell v={m.exit_value} /><NumCell v={-m.outflow} /></>
+              )}
+              <NumCell v={m.net_cf} bold />
+              <NumCell v={m.cumulative_cf} bold />
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+const NumCell = ({ v, bold }: { v: number; bold?: boolean }) => (
+  <TableCell className={`text-right text-xs font-mono whitespace-nowrap ${bold ? "font-semibold" : ""} ${v < 0 ? "text-destructive" : ""}`}>
+    {Math.abs(v) < 0.5 ? "—" : v < 0 ? `(${brl0(-v)})` : brl0(v)}
+  </TableCell>
+);
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (<div><div className="text-xs font-semibold uppercase tracking-wide text-primary mb-2">{title}</div><div className="grid grid-cols-2 md:grid-cols-4 gap-3">{children}</div></div>);
+}
+function Num({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+  return (<div><Label className="mono-label">{label}</Label><Input type="number" className="mt-1" value={value} onChange={(e) => onChange(Number(e.target.value) || 0)} /></div>);
+}
+function Curve({ label, value, onChange }: { label: string; value: CurveType; onChange: (v: CurveType) => void }) {
+  return (<div><Label className="mono-label">{label}</Label><Select value={value} onValueChange={(v) => onChange(v as CurveType)}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="linear">Linear</SelectItem><SelectItem value="s_curve">Curva S</SelectItem></SelectContent></Select></div>);
+}
+function Kpi({ label, value, tone }: { label: string; value: string; tone?: "pos" | "neg" }) {
+  return (<div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-4"><div className="mono-label">{label}</div><div className={`text-lg font-semibold mt-1 tabular-nums ${tone === "pos" ? "text-success" : tone === "neg" ? "text-destructive" : "text-primary"}`}>{value}</div></div>);
+}
+function Chart({ title, children }: { title: string; children: React.ReactNode }) {
+  return (<div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5"><h3 className="text-sm font-semibold text-primary mb-4">{title}</h3>{children}</div>);
+}

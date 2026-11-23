@@ -110,4 +110,12 @@ export const documentFormSchema = z
 export type DocumentForm = z.input<typeof documentFormSchema>;
 
 /** As categorias que já têm ficha própria (espelho de `utils/profileFields` da API). */
-export const PROFILE_CATEGORIES = ['cri', 'cra', 'debenture', 'ccb', 'cci', 'nota_comercial'];
+export const PROFILE_CATEGORIES = [
+  'cri',
+  'cra',
+  'debenture',
+  'ccb',
+  'cci',
+  'nota_comercial',
+  'imovel',
+];

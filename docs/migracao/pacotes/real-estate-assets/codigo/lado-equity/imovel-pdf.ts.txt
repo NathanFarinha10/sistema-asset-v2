@@ -1,0 +1,69 @@
+import { formatBRL } from "@/lib/currency";
+import { criarPdf, nomePdf } from "@/lib/pdf-kit";
+import { PROJECT_TYPE_LABELS, type RealEstateAssumptions, type ProjectResult } from "@/lib/imovel-types";
+
+const pct = (v: number) => `${(v * 100).toFixed(2)}%`;
+
+/** Estudo de viabilidade de um imóvel — desenvolvimento ou renda. */
+export function generateImovelPdf(name: string, a: RealEstateAssumptions, proj: ProjectResult) {
+  const s = proj.summary;
+  const desenvolvimento = a.type === "desenvolvimento";
+
+  const pdf = criarPdf({
+    titulo: "Estudo de Viabilidade",
+    subtitulo: `${name} · ${PROJECT_TYPE_LABELS[a.type]}`,
+    etiqueta: "Real estate",
+    referencia: desenvolvimento ? "Incorporação" : "Ativo de renda",
+    capa: "faixa",
+  });
+
+  pdf.secao("Resultado");
+  pdf.kpis(
+    desenvolvimento
+      ? [
+          { label: "TIR (a.a.)", valor: pct(s.tir_aa), tom: s.tir_aa >= 0 ? "pos" : "neg" },
+          { label: "VPL", valor: formatBRL(s.vpl), tom: s.vpl >= 0 ? "pos" : "neg" },
+          { label: "Margem", valor: pct(s.margem) },
+          { label: "Payback", valor: s.payback_month ? `mês ${s.payback_month}` : "—" },
+        ]
+      : [
+          { label: "TIR (a.a.)", valor: pct(s.tir_aa), tom: s.tir_aa >= 0 ? "pos" : "neg" },
+          { label: "VPL", valor: formatBRL(s.vpl), tom: s.vpl >= 0 ? "pos" : "neg" },
+          { label: "Dividend yield", valor: pct(s.dividend_yield) },
+          { label: "Cap rate de entrada", valor: pct(s.cap_rate_entrada) },
+        ],
+  );
+
+  if (desenvolvimento) {
+    pdf.campos([
+      { label: "VGV", valor: formatBRL(s.vgv) },
+      { label: "Custo total", valor: formatBRL(s.custo_total) },
+      { label: "Lucro", valor: formatBRL(s.lucro) },
+      { label: "Exposição máxima de caixa", valor: formatBRL(s.exposicao_maxima) },
+    ], 2);
+
+    pdf.secao("Premissas");
+    pdf.campos([
+      { label: "Terreno", valor: `${formatBRL(a.land_cost)} (mês ${a.land_month})` },
+      { label: "Obra", valor: `${formatBRL(a.construction_cost)} em ${a.construction_months} meses` },
+      { label: "Vendas", valor: `${a.sales_months} meses · entrada ${a.down_payment_pct}% + ${a.installments_months} parcelas` },
+      { label: "Custos de venda", valor: `comissão ${a.commission_pct}% · marketing ${a.marketing_pct}% · impostos ${a.tax_pct}% · outros ${a.other_costs_pct}%` },
+    ]);
+  } else {
+    pdf.campos([
+      { label: "NOI ano 1", valor: formatBRL(s.noi_ano1) },
+      { label: "Valor de saída", valor: formatBRL(s.valor_saida) },
+    ], 2);
+
+    pdf.secao("Premissas");
+    pdf.campos([
+      { label: "Aquisição", valor: formatBRL(a.acquisition_cost) },
+      { label: "Aluguel mensal", valor: `${formatBRL(a.monthly_rent)} · ocupação ${a.occupancy_pct}%` },
+      { label: "Reajuste / OPEX", valor: `${a.rent_growth_annual}% a.a. · ${a.opex_pct}% da receita` },
+      { label: "Prazo / cap de saída", valor: `${a.hold_months} meses · ${a.exit_cap_rate}%` },
+    ]);
+  }
+
+  pdf.nota("Simulação a partir das premissas informadas. Não constitui laudo de avaliação nem recomendação de investimento.");
+  pdf.salvar(nomePdf("Viabilidade_Imovel", name));
+}

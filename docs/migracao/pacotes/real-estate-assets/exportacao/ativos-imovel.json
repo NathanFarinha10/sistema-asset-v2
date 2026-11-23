@@ -1,0 +1,895 @@
+[
+  {
+    "id": "23a823aa-b649-429f-ab62-f46091f3cee8",
+    "name": "Bella Aurora 101",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Aurora 101"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Aurora 101"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "536cbb2b-e09f-4e9a-8646-427e3ef777ed",
+    "name": "Bella Aurora 102",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Aurora 102"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Aurora 102"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "1b7637a6-3a56-44e7-839c-4bcc807708ea",
+    "name": "Bella Aurora 103",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Aurora 103"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Aurora 103"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "80012025-edb7-48c3-b0eb-45055210ab76",
+    "name": "Bella Aurora 104",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Aurora 104"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Aurora 104"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "14d6a462-42e6-45e2-a89c-d42ee5c64ae5",
+    "name": "Bella Aurora 1202",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Aurora 1202"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Aurora 1202"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "b9356970-f391-410b-9001-74d641bfbcd7",
+    "name": "Bella Aurora 1303",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Aurora 1303"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Aurora 1303"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "92d7e142-6704-442b-a931-d43081dda25e",
+    "name": "Bella Aurora 1403",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Aurora 1403"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Aurora 1403"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "9af67e75-ba47-4531-976c-4ff93c78886b",
+    "name": "Bella Aurora 1601",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Aurora 1601"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Aurora 1601"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "70d904bf-100c-4d23-aacf-0902d69bcb2b",
+    "name": "Bella Aurora 1703",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Aurora 1703"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Aurora 1703"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "24316224-c565-4559-b78a-4756dad76e74",
+    "name": "Bella Aurora 1804",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Aurora 1804"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Aurora 1804"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "282d1045-e110-4ed6-bf48-64076795f4a3",
+    "name": "Bella Aurora 201",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Aurora 201"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Aurora 201"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "15810d35-7a68-4ddd-9890-6c3b1e693d4b",
+    "name": "Bella Aurora 203",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Aurora 203"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Aurora 203"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "d267b06d-47d1-474a-a485-eee2ff49c3fb",
+    "name": "Bella Aurora 204",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Aurora 204"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Aurora 204"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "fe0b061b-5b05-42b6-9c92-f2520631d2b0",
+    "name": "Bella Aurora 304",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Aurora 304"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Aurora 304"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "e97e7d00-e90a-4b2e-b363-839d3a7050a7",
+    "name": "Bella Aurora 404",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Aurora 404"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Aurora 404"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "9cc308c5-7804-4c30-8d71-d40d70849c95",
+    "name": "Bella Aurora 501",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Aurora 501"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Aurora 501"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "1dbf87d5-fc39-4053-9de9-fcbb9ddd4715",
+    "name": "Bella Aurora 504",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Aurora 504"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Aurora 504"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "233ee914-45f1-4d8c-abda-45d44910f720",
+    "name": "Bella Aurora 601",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Aurora 601"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Aurora 601"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "248b0119-35ee-4ba6-be61-315ca566af4a",
+    "name": "Bella Aurora 604",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Aurora 604"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Aurora 604"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "4cb86e2f-dc82-4642-8a4f-e16d01ad6a10",
+    "name": "Bella Aurora 702",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Aurora 702"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Aurora 702"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "411800da-c9e1-4bd2-9cbf-b710a84b42d3",
+    "name": "Bella Aurora 704",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Aurora 704"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Aurora 704"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "7f7e5f1b-e74f-4bac-b934-c8e3d0e7a237",
+    "name": "Bella Aurora 901",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Aurora 901"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Aurora 901"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "bb5be2dc-76fe-427e-b0b9-cda3842b7fb8",
+    "name": "Bella Vista 1001",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Vista 1001"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Vista 1001"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "212d3681-ad58-49bb-bd9d-eb2b927d1d75",
+    "name": "Bella Vista 101",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Vista 101"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Vista 101"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "9aa034b9-930f-4e1a-a943-7ed40f21b765",
+    "name": "Bella Vista 104",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Vista 104"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Vista 104"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "d856177c-eb96-45f7-8249-34683912a006",
+    "name": "Bella Vista 1301",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Vista 1301"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Vista 1301"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "7082cb7e-cb16-4f0f-80e4-87f856fd63e7",
+    "name": "Bella Vista 1403",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Vista 1403"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Vista 1403"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "bc924d6e-1c8b-49f2-aedf-5c4744f66485",
+    "name": "Bella Vista 1701",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Vista 1701"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Vista 1701"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "0cfe221d-7800-48f0-95ca-10f41c07769f",
+    "name": "Bella Vista 1801",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Vista 1801"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Vista 1801"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "aaafca45-992c-4225-8529-dd5d2ec4989b",
+    "name": "Bella Vista 201",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Vista 201"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Vista 201"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "14103d7c-d1e9-426b-8d42-d7dcd0b04f47",
+    "name": "Bella Vista 204",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Vista 204"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Vista 204"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "3160a1fe-f10a-4979-b782-e5efa3fe532b",
+    "name": "Bella Vista 301",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Vista 301"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Vista 301"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "94a7dde7-def9-4476-82c7-0b38c3585528",
+    "name": "Bella Vista 304",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Vista 304"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Vista 304"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "6fc337a8-223f-4c9e-91dc-cb9f59629266",
+    "name": "Bella Vista 401",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Vista 401"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Vista 401"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "12577abf-1df7-4914-81d6-ac7c2b584fc1",
+    "name": "Bella Vista 404",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Vista 404"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Vista 404"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "19f20786-5660-4c52-8a29-a3a2a9b0042a",
+    "name": "Bella Vista 501",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Vista 501"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Vista 501"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "dc592fc3-7483-441f-87e0-715d4f77f216",
+    "name": "Bella Vista 504",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Vista 504"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Vista 504"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "5a5fbb07-c14c-47a6-8223-7b4abca7ac3e",
+    "name": "Bella Vista 601",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Vista 601"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Vista 601"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "e99814b1-bd6c-4d90-ada7-0fc0d6d71b2f",
+    "name": "Bella Vista 801",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Vista 801"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Vista 801"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "4e40e040-9f5e-4715-82d4-7eb4278f41e2",
+    "name": "Bella Vista 803",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Vista 803"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Vista 803"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "4b642328-1b3c-45c0-a24e-78d5f06b8622",
+    "name": "Bella Vista 901",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Bella Vista 901"
+      },
+      {
+        "kind": "codigo",
+        "value": "Bella Vista 901"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "319aac3f-fe04-4b80-bcb4-5e6d391a1b9a",
+    "name": "Belvedere 1102",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Belvedere 1102"
+      },
+      {
+        "kind": "codigo",
+        "value": "Belvedere 1102"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "09e32474-59b0-4e25-bff8-28ea4829e81a",
+    "name": "Belvedere 1402",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Belvedere 1402"
+      },
+      {
+        "kind": "codigo",
+        "value": "Belvedere 1402"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "03a442c3-8b1c-486b-b4dd-ff07fdd365e9",
+    "name": "Belvedere 301",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Belvedere 301"
+      },
+      {
+        "kind": "codigo",
+        "value": "Belvedere 301"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "af9013f8-9995-4aaf-85cd-a7c98c131aaf",
+    "name": "Belvedere 702",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Belvedere 702"
+      },
+      {
+        "kind": "codigo",
+        "value": "Belvedere 702"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "727fa8e4-d1b1-46d0-9eb5-a8762f338303",
+    "name": "Imóvel - Brookfield Towers",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "Imóvel - Brookfield Towers"
+      },
+      {
+        "kind": "codigo",
+        "value": "Imóvel - Brookfield Towers"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  },
+  {
+    "id": "3bc64f30-6e83-4d8d-8f4e-4f9516148632",
+    "name": "LOTE 11 - Aldeia do Vale",
+    "categoria": "imovel",
+    "mesa": "real_estate",
+    "origem": "carteira",
+    "segment": "imoveis",
+    "identificadores": [
+      {
+        "kind": "chave",
+        "value": "LOTE 11 - Aldeia do Vale"
+      },
+      {
+        "kind": "codigo",
+        "value": "LOTE 11 - Aldeia do Vale"
+      }
+    ],
+    "created_at": "2026-11-03T18:47:45.045Z"
+  }
+]

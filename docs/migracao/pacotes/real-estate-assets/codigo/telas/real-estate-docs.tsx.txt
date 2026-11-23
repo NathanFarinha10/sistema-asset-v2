@@ -1,0 +1,163 @@
+"use client";
+
+/**
+ * Documentos do imóvel.
+ *
+ * Matrícula, certidão de ônus, IPTU, contrato e laudo ficam com a unidade, e
+ * não num drive à parte: o documento que prova a propriedade tem de estar onde
+ * se olha o imóvel. Cada anexo é gravado na hora — não espera o "Salvar" do
+ * cadastro, que edita outra coisa.
+ */
+
+import { useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Download, FileText, Paperclip, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { errorMessage } from "@/lib/errors";
+import { ACCEPT_DOCUMENTOS, baixarArquivo as baixar, lerArquivo } from "@/lib/arquivos";
+import {
+  fetchImovelDocs, fetchImovelDoc, addImovelDoc, deleteImovelDoc,
+  DOC_TIPOS, DOC_TIPO_LABELS, tamanhoEmTexto, type DocTipo,
+} from "@/lib/imoveis";
+
+/** O mesmo teto da action; aqui só para avisar antes de subir. */
+const MAX_BYTES = 10 * 1024 * 1024;
+
+const dataBr = (iso: string) => new Date(iso).toLocaleDateString("pt-BR");
+
+export function ImovelDocs({ unitId, podeEditar }: { unitId: string; podeEditar: boolean }) {
+  const qc = useQueryClient();
+  const input = useRef<HTMLInputElement>(null);
+  const [tipo, setTipo] = useState<DocTipo>("matricula");
+  const [nota, setNota] = useState("");
+
+  const { data: docs = [], isLoading } = useQuery({
+    queryKey: ["imovel-docs", unitId],
+    queryFn: () => fetchImovelDocs(unitId),
+  });
+
+  const anexar = useMutation({
+    mutationFn: async (file: File) => {
+      if (file.size > MAX_BYTES) throw new Error(`Arquivo acima de ${MAX_BYTES / (1024 * 1024)} MB.`);
+      return addImovelDoc({
+        unit_id: unitId,
+        tipo,
+        nome: file.name,
+        data: await lerArquivo(file),
+        tamanho: file.size,
+        nota: nota || null,
+      });
+    },
+    onSuccess: () => {
+      toast.success("Documento anexado.");
+      setNota("");
+      qc.invalidateQueries({ queryKey: ["imovel-docs", unitId] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  const apagar = useMutation({
+    mutationFn: (id: string) => deleteImovelDoc(id),
+    onSuccess: () => {
+      toast.success("Documento removido.");
+      qc.invalidateQueries({ queryKey: ["imovel-docs", unitId] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  // O arquivo só desce quando alguém pede: a listagem não carrega conteúdo.
+  const baixarDoc = useMutation({
+    mutationFn: (id: string) => fetchImovelDoc(id),
+    onSuccess: (d) => baixar(d.nome, d.data),
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  return (
+    <div className="space-y-3">
+      {isLoading ? (
+        <p className="text-sm text-muted-foreground">Carregando documentos…</p>
+      ) : docs.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nenhum documento anexado.</p>
+      ) : (
+        <ul className="divide-y divide-border rounded-lg border border-border">
+          {docs.map((d) => (
+            <li key={d.id} className="flex items-center gap-3 px-3 py-2">
+              <FileText className="size-4 text-muted-foreground shrink-0" />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm truncate">
+                  <span className="font-medium">{DOC_TIPO_LABELS[d.tipo]}</span>
+                  <span className="text-muted-foreground"> · {d.nome}</span>
+                </p>
+                <p className="text-[11px] text-muted-foreground tnum">
+                  {tamanhoEmTexto(d.tamanho)} · {dataBr(d.created_at)}
+                  {d.nota ? ` · ${d.nota}` : ""}
+                </p>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                title="Baixar"
+                onClick={() => baixarDoc.mutate(d.id)}
+                disabled={baixarDoc.isPending}
+              >
+                <Download className="size-3.5" />
+              </Button>
+              {podeEditar && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  title="Remover"
+                  onClick={() => apagar.mutate(d.id)}
+                  disabled={apagar.isPending}
+                >
+                  <Trash2 className="size-3.5" />
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {podeEditar && (
+        <div className="grid gap-2 sm:grid-cols-[180px_1fr_auto] sm:items-end">
+          <div className="space-y-1.5">
+            <Label htmlFor="doc-tipo">Tipo</Label>
+            <Select value={tipo} onValueChange={(v) => setTipo(v as DocTipo)}>
+              <SelectTrigger id="doc-tipo"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {DOC_TIPOS.map((t) => <SelectItem key={t} value={t}>{DOC_TIPO_LABELS[t]}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="doc-nota">Observação</Label>
+            <Input id="doc-nota" value={nota} onChange={(e) => setNota(e.target.value)} placeholder="ex.: 2ª via de 03/2026" />
+          </div>
+          <input
+            ref={input}
+            type="file"
+            hidden
+            accept={ACCEPT_DOCUMENTOS}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) anexar.mutate(file);
+            }}
+          />
+          <Button variant="outline" onClick={() => input.current?.click()} disabled={anexar.isPending}>
+            <Paperclip className="size-3.5" /> {anexar.isPending ? "Enviando…" : "Anexar"}
+          </Button>
+        </div>
+      )}
+
+      <p className="text-[11px] text-muted-foreground">
+        PDF, imagem ou documento do Office, até {MAX_BYTES / (1024 * 1024)} MB. O arquivo é gravado no ato — não
+        depende do botão Salvar do cadastro.
+      </p>
+    </div>
+  );
+}

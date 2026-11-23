@@ -1,0 +1,341 @@
+/**
+ * O ciclo comercial dos imóveis (pacote real-estate-assets, seções 1.2, 1.3 e 7). Função pura:
+ * dos fatos registrados e do que a carteira conta, deriva a etapa de cada proposta e o estado
+ * comercial do imóvel, e confere cada comando antes de ele virar fato.
+ *
+ * Decisões do usuário (23/11/2026):
+ * - "Em carteira" é o imóvel disponível para venda: na última carteira, sem proposta em curso;
+ * - data e preço de venda que não existirem ficam em branco, nunca inventados;
+ * - o ciclo de aprovação é criado aqui: aprovar a proposta e registrar a venda passam pelo
+ *   segundo olho (quem pede não aprova).
+ *
+ * O que muda em relação ao sistema anterior (pacote, seção 7): o `status` não é digitado; a
+ * proposta tem histórico de etapas, autor, validade e exclusividade; recusar a última proposta
+ * devolve o imóvel à venda sozinho (o estado deriva); nada se apaga, só se estorna.
+ */
+
+import {
+  PROPOSAL_STAGES,
+  type CommercialState,
+  type ProposalStage,
+  type ProposalStatus,
+  type RealEstateEventKind,
+} from '../types/realEstate.types';
+
+export const FLOW_VERSION = '1.0.0';
+
+export interface StoredEvent {
+  id: string;
+  instrumentId: string;
+  kind: RealEstateEventKind;
+  proposalId: string | null;
+  occurredOn: string | null;
+  data: Record<string, unknown>;
+  reversesId: string | null;
+  recordedAt: string;
+  recordedBy: string | null;
+  requestedBy: string | null;
+  approvedBy: string | null;
+}
+
+/** Os fatos que valem: sem os estornados e sem os próprios estornos. */
+export function liveEvents(events: StoredEvent[]): StoredEvent[] {
+  const reversed = new Set(events.flatMap((e) => (e.reversesId ? [e.reversesId] : [])));
+  return events.filter((e) => e.kind !== 'estorno' && !reversed.has(e.id));
+}
+
+const text = (data: Record<string, unknown>, key: string): string | null => {
+  const value = data[key];
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+};
+const num = (data: Record<string, unknown>, key: string): number | null => {
+  const value = data[key];
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+};
+
+export interface StageStep {
+  stage: ProposalStatus;
+  on: string;
+  by: string | null;
+  note: string | null;
+}
+
+export interface Proposal {
+  id: string;
+  instrumentId: string;
+  client: string;
+  broker: string | null;
+  value: number;
+  paymentMethod: string | null;
+  down: number | null;
+  installments: number | null;
+  validUntil: string | null;
+  note: string | null;
+  stage: ProposalStatus;
+  createdOn: string;
+  history: StageStep[];
+  recusedReason: string | null;
+  /** Recebida ou em análise com a validade vencida: deixa de contar como negociação. */
+  expired: boolean;
+}
+
+const OPEN: ProposalStatus[] = ['recebida', 'em_analise', 'aprovada', 'contrato_assinado'];
+export const isOpen = (proposal: Pick<Proposal, 'stage' | 'expired'>): boolean =>
+  OPEN.includes(proposal.stage) && !proposal.expired;
+
+/** A etapa seguinte da sequência; a última e a recusada não têm. */
+export function nextStage(stage: ProposalStatus): ProposalStage | null {
+  if (stage === 'recusada') return null;
+  const index = PROPOSAL_STAGES.indexOf(stage);
+  return index >= 0 && index < PROPOSAL_STAGES.length - 1 ? PROPOSAL_STAGES[index + 1] : null;
+}
+
+/**
+ * As propostas, cada uma dobrada dos seus fatos. A etapa é a do último fato; `vendida` vem do
+ * fato de venda que aponta para ela.
+ */
+export function deriveProposals(events: StoredEvent[], today: string): Proposal[] {
+  const live = liveEvents(events).sort((a, b) => a.recordedAt.localeCompare(b.recordedAt));
+  const proposals = new Map<string, Proposal>();
+  const day = (e: StoredEvent) => e.occurredOn ?? e.recordedAt.slice(0, 10);
+
+  for (const event of live) {
+    const id =
+      event.proposalId ?? (event.kind === 'venda' ? text(event.data, 'proposta_id') : null);
+    if (!id) continue;
+    if (event.kind === 'proposta_criada') {
+      proposals.set(id, {
+        id,
+        instrumentId: event.instrumentId,
+        client: text(event.data, 'cliente') ?? '—',
+        broker: text(event.data, 'corretor'),
+        value: num(event.data, 'valor') ?? 0,
+        paymentMethod: text(event.data, 'forma_pagamento'),
+        down: num(event.data, 'entrada'),
+        installments: num(event.data, 'parcelas'),
+        validUntil: text(event.data, 'validade'),
+        note: text(event.data, 'nota'),
+        stage: 'recebida',
+        createdOn: day(event),
+        history: [{ stage: 'recebida', on: day(event), by: event.recordedBy, note: null }],
+        recusedReason: null,
+        expired: false,
+      });
+      continue;
+    }
+    const proposal = proposals.get(id);
+    if (!proposal) continue;
+    if (event.kind === 'proposta_etapa') {
+      const stage = text(event.data, 'etapa') as ProposalStage | null;
+      if (stage && PROPOSAL_STAGES.includes(stage)) {
+        proposal.stage = stage;
+        proposal.history.push({
+          stage,
+          on: day(event),
+          by: event.recordedBy,
+          note: text(event.data, 'nota'),
+        });
+      }
+    } else if (event.kind === 'proposta_recusada') {
+      proposal.stage = 'recusada';
+      proposal.recusedReason = text(event.data, 'motivo');
+      proposal.history.push({
+        stage: 'recusada',
+        on: day(event),
+        by: event.recordedBy,
+        note: proposal.recusedReason,
+      });
+    } else if (event.kind === 'venda') {
+      proposal.stage = 'vendida';
+      proposal.history.push({ stage: 'vendida', on: day(event), by: event.recordedBy, note: null });
+    }
+  }
+
+  return [...proposals.values()].map((p) => ({
+    ...p,
+    expired:
+      p.validUntil !== null &&
+      p.validUntil < today &&
+      (p.stage === 'recebida' || p.stage === 'em_analise'),
+  }));
+}
+
+export interface Sale {
+  eventId: string;
+  date: string | null;
+  price: number | null;
+  buyer: string | null;
+  proposalId: string | null;
+}
+
+export interface CommercialView {
+  state: CommercialState;
+  sale: Sale | null;
+  blockedReason: string | null;
+  openProposals: number;
+}
+
+/**
+ * O estado comercial do imóvel. A ordem de força: vendido, bloqueado, em negociação (há proposta
+ * em curso) e, sem nada disso, o que a carteira conta: em carteira (à venda), fora dela ou sem
+ * carteira.
+ */
+export function deriveCommercialState(
+  events: StoredEvent[],
+  proposals: Proposal[],
+  carteira: 'na_carteira' | 'fora_da_carteira' | 'nunca_em_carteira',
+): CommercialView {
+  const live = liveEvents(events).sort((a, b) => a.recordedAt.localeCompare(b.recordedAt));
+  const saleEvent = [...live].reverse().find((e) => e.kind === 'venda') ?? null;
+  const sale: Sale | null = saleEvent
+    ? {
+        eventId: saleEvent.id,
+        date: saleEvent.occurredOn,
+        price: num(saleEvent.data, 'preco'),
+        buyer: text(saleEvent.data, 'comprador'),
+        proposalId: text(saleEvent.data, 'proposta_id'),
+      }
+    : null;
+  const lastBlock = [...live]
+    .reverse()
+    .find((e) => e.kind === 'bloqueio' || e.kind === 'desbloqueio');
+  const blocked = lastBlock?.kind === 'bloqueio';
+  const openProposals = proposals.filter(isOpen).length;
+
+  let state: CommercialState;
+  if (sale) state = 'vendido';
+  else if (blocked) state = 'bloqueado';
+  else if (openProposals > 0) state = 'em_negociacao';
+  else if (carteira === 'na_carteira') state = 'disponivel';
+  else if (carteira === 'fora_da_carteira') state = 'fora_da_carteira';
+  else state = 'sem_carteira';
+
+  return {
+    state,
+    sale,
+    blockedReason: blocked && lastBlock ? text(lastBlock.data, 'justificativa') : null,
+    openProposals,
+  };
+}
+
+/* ------------------------------------- comandos ------------------------------------- */
+
+export type Check = { ok: true } | { ok: false; code: string; message: string };
+const ok: Check = { ok: true };
+const refuse = (code: string, message: string): Check => ({ ok: false, code, message });
+
+const isoDay = /^\d{4}-\d{2}-\d{2}$/;
+
+export function checkCreateProposal(
+  view: Pick<CommercialView, 'state'>,
+  input: { client: string; value: number; validUntil: string | null },
+  today: string,
+): Check {
+  if (view.state === 'vendido') return refuse('IMOVEL_VENDIDO', 'O imóvel já foi vendido.');
+  if (view.state === 'bloqueado') return refuse('IMOVEL_BLOQUEADO', 'O imóvel está bloqueado.');
+  if (input.client.trim() === '') return refuse('CLIENTE_OBRIGATORIO', 'Informe o cliente.');
+  if (!(input.value > 0))
+    return refuse('VALOR_INVALIDO', 'O valor da proposta tem de ser maior que zero.');
+  if (input.validUntil !== null && (!isoDay.test(input.validUntil) || input.validUntil < today)) {
+    return refuse('VALIDADE_INVALIDA', 'A validade tem de ser hoje ou depois.');
+  }
+  return ok;
+}
+
+/** Avançar uma etapa por vez; a venda se registra à parte; só uma proposta aprovada por imóvel. */
+export function checkAdvance(
+  proposal: Proposal,
+  others: Proposal[],
+  view: Pick<CommercialView, 'state'>,
+  to: ProposalStage,
+): Check {
+  if (view.state === 'vendido') return refuse('IMOVEL_VENDIDO', 'O imóvel já foi vendido.');
+  if (view.state === 'bloqueado') return refuse('IMOVEL_BLOQUEADO', 'O imóvel está bloqueado.');
+  if (proposal.stage === 'recusada' || proposal.stage === 'vendida') {
+    return refuse('PROPOSTA_ENCERRADA', 'A proposta já está encerrada.');
+  }
+  if (proposal.expired) return refuse('PROPOSTA_VENCIDA', 'A validade da proposta venceu.');
+  if (to === 'vendida') {
+    return refuse('VENDA_A_PARTE', 'A venda se registra em "Registrar venda", com o segundo olho.');
+  }
+  if (nextStage(proposal.stage) !== to) {
+    return refuse('ETAPA_FORA_DE_ORDEM', 'A proposta avança uma etapa por vez.');
+  }
+  if (
+    to === 'aprovada' &&
+    others.some(
+      (p) => p.id !== proposal.id && (p.stage === 'aprovada' || p.stage === 'contrato_assinado'),
+    )
+  ) {
+    return refuse('JA_HA_APROVADA', 'Já há outra proposta aprovada para este imóvel.');
+  }
+  return ok;
+}
+
+/** As propostas abertas que a aprovação desta recusa sozinha (exclusividade). */
+export function proposalsToRecuse(proposals: Proposal[], approvedId: string): string[] {
+  return proposals
+    .filter((p) => p.id !== approvedId && (p.stage === 'recebida' || p.stage === 'em_analise'))
+    .map((p) => p.id);
+}
+
+export function checkRecuse(proposal: Proposal, reason: string): Check {
+  if (proposal.stage === 'recusada' || proposal.stage === 'vendida') {
+    return refuse('PROPOSTA_ENCERRADA', 'A proposta já está encerrada.');
+  }
+  if (reason.trim() === '')
+    return refuse('MOTIVO_OBRIGATORIO', 'Diga por que a proposta foi recusada.');
+  return ok;
+}
+
+/**
+ * A venda: de uma proposta aprovada ou com contrato assinado, ou histórica, sem proposta. A data e
+ * o preço são opcionais: o que não se sabe fica em branco.
+ */
+export function checkSale(
+  view: Pick<CommercialView, 'state'>,
+  proposals: Proposal[],
+  input: { proposalId: string | null; date: string | null },
+  today: string,
+): Check {
+  if (view.state === 'vendido') return refuse('IMOVEL_VENDIDO', 'O imóvel já está como vendido.');
+  if (view.state === 'bloqueado') return refuse('IMOVEL_BLOQUEADO', 'O imóvel está bloqueado.');
+  if (input.date !== null && (!isoDay.test(input.date) || input.date > today)) {
+    return refuse('DATA_INVALIDA', 'A data da venda não pode ser futura.');
+  }
+  if (input.proposalId !== null) {
+    const proposal = proposals.find((p) => p.id === input.proposalId);
+    if (!proposal)
+      return refuse('PROPOSTA_NAO_ENCONTRADA', 'Proposta não encontrada neste imóvel.');
+    if (proposal.stage !== 'aprovada' && proposal.stage !== 'contrato_assinado') {
+      return refuse(
+        'PROPOSTA_NAO_APROVADA',
+        'Só uma proposta aprovada ou com contrato assinado vira venda.',
+      );
+    }
+  }
+  return ok;
+}
+
+export function checkBlock(view: Pick<CommercialView, 'state'>, justification: string): Check {
+  if (view.state === 'vendido') return refuse('IMOVEL_VENDIDO', 'O imóvel já foi vendido.');
+  if (view.state === 'bloqueado') return refuse('JA_BLOQUEADO', 'O imóvel já está bloqueado.');
+  if (justification.trim() === '')
+    return refuse('JUSTIFICATIVA_OBRIGATORIA', 'Diga por que o imóvel é bloqueado.');
+  return ok;
+}
+
+export function checkUnblock(view: Pick<CommercialView, 'state'>): Check {
+  return view.state === 'bloqueado' ? ok : refuse('NAO_BLOQUEADO', 'O imóvel não está bloqueado.');
+}
+
+/** Só se estorna venda, bloqueio, desbloqueio e anotação; a proposta se corrige recusando. */
+export function checkReverse(event: StoredEvent, all: StoredEvent[]): Check {
+  if (!['venda', 'bloqueio', 'desbloqueio', 'anotacao'].includes(event.kind)) {
+    return refuse('NAO_ESTORNAVEL', 'Este fato não se estorna: corrija a proposta recusando-a.');
+  }
+  if (all.some((e) => e.reversesId === event.id)) {
+    return refuse('JA_ESTORNADO', 'O fato já foi estornado.');
+  }
+  return ok;
+}

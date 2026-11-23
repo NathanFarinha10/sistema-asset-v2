@@ -75,6 +75,8 @@ export const instrumentProfileService = {
     effectiveFrom: string | null,
     by: string | null,
     now = new Date(),
+    /** De onde vêm os valores: `manual` na tela; `sistema_anterior` na carga. */
+    origin = 'manual',
   ) {
     const category = await repository.currentCategory(instrumentId, now);
     if (!category) throw notFound();
@@ -101,7 +103,7 @@ export const instrumentProfileService = {
       base?.data.fields ?? {},
       base?.data.fieldSources ?? {},
       checked.values,
-      { fonte: 'manual', autor: by, em: now.toISOString() },
+      { fonte: origin, autor: by, em: now.toISOString() },
     );
     if (edit.changed.length === 0) {
       throw new AppError('Nada mudou: os campos já têm esses valores.', 400, {

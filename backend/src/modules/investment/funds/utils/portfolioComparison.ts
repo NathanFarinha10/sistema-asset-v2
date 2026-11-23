@@ -187,6 +187,7 @@ export function comparePortfolios(
   rows.sort(
     (x, y) =>
       ORDER[x.category] - ORDER[y.category] ||
+      Number(y.changes.includes('quantidade')) - Number(x.changes.includes('quantidade')) ||
       Math.abs(y.valueDelta) - Math.abs(x.valueDelta) ||
       x.description.localeCompare(y.description),
   );

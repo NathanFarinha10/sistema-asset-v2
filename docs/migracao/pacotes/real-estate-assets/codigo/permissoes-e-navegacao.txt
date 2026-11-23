@@ -1,0 +1,57 @@
+﻿// Permissão e navegação do módulo (commit 71a611b).
+
+// ===== lib/usuarios-types.ts: papéis (5-25), capacidade (60, 94, 126, 152) e padrão (206-207) =====
+export type Role = "admin" | "gestor" | "analista" | "compliance" | "operacional" | "leitura";
+
+export const ROLE_LABELS: Record<Role, string> = {
+  admin: "Administrador",
+  gestor: "Gestor",
+  analista: "Analista",
+  compliance: "Compliance",
+  operacional: "Operacional / Backoffice",
+  leitura: "Somente leitura",
+};
+
+export const ROLE_DESCRIPTIONS: Record<Role, string> = {
+  admin: "Acesso total, incluindo gestão de usuários.",
+  gestor: "Todas as operações do sistema, exceto gestão de usuários.",
+  analista: "Análises, research, produtos, PE imobiliário e monitoramento.",
+  compliance: "Enquadramento, comitê, risco e passivo.",
+  operacional: "Carteiras, conciliação, cadastro, contábil e ativos reais.",
+  leitura: "Apenas visualização � não grava nada.",
+};
+
+export const ROLES: Role[] = ["admin", "gestor", "analista", "compliance", "operacional", "leitura"];
+// ...
+// linha 60: | "manage_real_estate"
+// linha 94: manage_real_estate: "Gerenciar imóveis e estoques",
+// linha 126: manage_real_estate: "Empreendimentos, unidades e propostas do estoque.",
+// linha 152: { label: "Estruturados e ativos reais", capabilities: ["manage_fidc", "manage_pe_imob", "manage_real_estate"] },
+// linha 207: manage_real_estate: ["gestor", "operacional", "analista"],
+
+// ===== components/navegacao.ts: Operação > Mesas (87-111) =====
+  {
+    id: "operacao",
+    label: "Operação",
+    descricao: "Fundos, ativos e o trabalho das mesas.",
+    icon: Cog,
+    comMesa: true,
+    grupos: [
+      {
+        label: "Gestão de fundos",
+        paginas: [
+          { to: "/gestao/fundos", label: "Fundos" },
+          { to: "/gestao/ativos", label: "Ativos" },
+          { to: "/gestao/trading", label: "Trading" },
+        ],
+      },
+      {
+        label: "Mesas",
+        paginas: [
+          { to: "/monitoring/private-credit", label: "Private Credit", mesa: "credito_privado" },
+          { to: "/monitoring/ccis", label: "CCIs", mesa: "credito_privado" },
+          { to: "/monitoring/real-estate-equity", label: "Real Estate Equity", mesa: "real_estate" },
+          { to: "/monitoring/real-estate-assets", label: "Real Estate Assets", mesa: "real_estate" },
+          { to: "/monitoring/fundos", label: "Fundos investidos", mesa: "renda_variavel" },
+        ],
+      },

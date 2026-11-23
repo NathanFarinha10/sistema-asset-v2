@@ -1,0 +1,353 @@
+export const UNIT_STATUSES = ["Em Estoque", "Em Carteira", "Alugada", "Em negociação", "Vendido", "Distratado", "Bloqueado"] as const;
+export type UnitStatus = (typeof UNIT_STATUSES)[number];
+
+export const TIPOS_IMOVEL = ["Apartamento", "Sala comercial", "Loja", "Casa", "Galpão", "Terreno"] as const;
+
+export const ETAPAS = ["Proposta recebida", "Em análise", "Aprovada", "Contrato assinado", "Vendida"] as const;
+export type Etapa = (typeof ETAPAS)[number] | "Recusada";
+
+export const FORMAS_PGTO = ["À vista", "Financiamento bancário", "Parcelado direto", "FGTS + financiamento", "Permuta"] as const;
+
+export interface FluxoItem {
+  data: string;
+  valor: number;
+}
+export interface CustoItem {
+  desc: string;
+  valor: number;
+}
+
+// ----------------------------- documentos -----------------------------
+
+export const DOC_TIPOS = ["matricula", "certidao_onus", "iptu", "contrato", "laudo", "outro"] as const;
+export type DocTipo = (typeof DOC_TIPOS)[number];
+
+export const DOC_TIPO_LABELS: Record<DocTipo, string> = {
+  matricula: "Matrícula",
+  certidao_onus: "Certidão de ônus",
+  iptu: "IPTU / carnê",
+  contrato: "Contrato",
+  laudo: "Laudo de avaliação",
+  outro: "Outro",
+};
+
+/**
+ * Documento do imóvel na listagem — **sem o arquivo**.
+ *
+ * O conteúdo vem sob demanda (`fetchImovelDoc`): trazer dez PDFs para desenhar
+ * cinco linhas seria dezenas de MB atravessando a fronteira a cada abertura da
+ * ficha.
+ */
+export interface DocRow {
+  id: string;
+  unit_id: string;
+  tipo: DocTipo;
+  nome: string;
+  /** Bytes do arquivo original. */
+  tamanho: number;
+  nota: string | null;
+  created_at: string;
+}
+
+export interface DocInput {
+  unit_id: string;
+  tipo: DocTipo;
+  nome: string;
+  /** `data:<mime>;base64,...` */
+  data: string;
+  tamanho: number;
+  nota?: string | null;
+}
+
+/** Tamanho em texto, para a tela dizer o peso sem decodificar o base64. */
+export { tamanhoEmTexto } from "@/lib/arquivos";
+
+// ----------------------------- despesas recorrentes -----------------------------
+
+export const PERIODICIDADES = ["mensal", "bimestral", "trimestral", "semestral", "anual"] as const;
+export type Periodicidade = (typeof PERIODICIDADES)[number];
+
+export const PERIODICIDADE_LABELS: Record<Periodicidade, string> = {
+  mensal: "Mensal",
+  bimestral: "Bimestral",
+  trimestral: "Trimestral",
+  semestral: "Semestral",
+  anual: "Anual",
+};
+
+/** Quantas vezes a despesa cai no ano — é o que permite mensalizar tudo na mesma régua. */
+export const PERIODICIDADE_POR_ANO: Record<Periodicidade, number> = {
+  mensal: 12,
+  bimestral: 6,
+  trimestral: 4,
+  semestral: 2,
+  anual: 1,
+};
+
+/** Sugestões da tela; o analista pode digitar qualquer outra. */
+export const DESPESAS_COMUNS = [
+  "Água",
+  "Energia elétrica",
+  "Gás",
+  "Condomínio",
+  "IPTU",
+  "Seguro",
+  "Internet",
+  "Zeladoria / limpeza",
+  "Manutenção",
+  "Taxa de administração",
+] as const;
+
+/**
+ * Despesa recorrente do imóvel (água, energia, seguro…) com o valor médio.
+ *
+ * É diferente de `CustoItem`: custo é gasto pontual da operação (ITBI, reforma),
+ * despesa é o que se repete enquanto o imóvel está na carteira.
+ */
+export interface DespesaItem {
+  desc: string;
+  valor: number; // valor médio no período informado
+  periodicidade: Periodicidade;
+  /** Quem arca — o fundo ou o locatário/terceiro. Só o do fundo entra no custo de carrego. */
+  pago_pelo_fundo: boolean;
+}
+
+export const DEBITO_SITUACOES = ["Em aberto", "Parcelado", "Em negociação", "Judicial", "Quitado"] as const;
+export type DebitoSituacao = (typeof DEBITO_SITUACOES)[number];
+
+/** Débito existente na unidade (IPTU atrasado, condomínio, taxas…). */
+export interface DebitoItem {
+  desc: string;
+  valor: number;
+  situacao: DebitoSituacao;
+  vencimento: string; // YYYY-MM-DD (opcional, "" quando não informado)
+}
+
+// ----------------------------- lançamentos (fluxo de caixa) -----------------------------
+
+export const LEDGER_KINDS = ["despesa", "custo", "receita"] as const;
+export type LedgerKind = (typeof LEDGER_KINDS)[number];
+
+export const LEDGER_KIND_LABELS: Record<LedgerKind, string> = {
+  despesa: "Despesa",
+  custo: "Custo",
+  receita: "Receita",
+};
+
+/**
+ * Um lançamento efetivo na vida do imóvel — o que de fato entrou ou saiu, com data.
+ *
+ * As listas da ficha (`custos`, `despesas`) são premissa: o que se espera gastar.
+ * Aqui é realizado, e é disso que sai o fluxo de caixa e a linha do tempo.
+ */
+export interface LedgerEntryRow {
+  id: string;
+  unit_id: string;
+  date: string; // YYYY-MM-DD
+  kind: LedgerKind;
+  category: string | null;
+  description: string;
+  /** Sempre positivo; o sinal vem de `kind` (receita entra, despesa e custo saem). */
+  amount: number;
+  note: string | null;
+  created_at: string;
+}
+
+export interface LedgerEntryInput {
+  id?: string;
+  unit_id: string;
+  date: string;
+  kind: LedgerKind;
+  category?: string | null;
+  description: string;
+  amount: number;
+  note?: string | null;
+}
+
+/** Um mês do fluxo de caixa do imóvel. */
+export interface CashflowMonth {
+  month: string; // YYYY-MM
+  label: string; // mm/aaaa
+  receitas: number;
+  despesas: number;
+  custos: number;
+  saldo: number; // receitas − (despesas + custos)
+  acumulado: number;
+}
+
+export interface CashflowSummary {
+  meses: CashflowMonth[];
+  total_receitas: number;
+  total_despesas: number;
+  total_custos: number;
+  saldo: number;
+  /** Média mensal de saída considerando os meses cobertos pelos lançamentos. */
+  saida_media_mensal: number;
+  por_categoria: { category: string; kind: LedgerKind; total: number }[];
+  primeiro: string | null;
+  ultimo: string | null;
+}
+
+/** Uma unidade do estoque (dados brutos + campos calculados). */
+export interface UnitRow {
+  id: string;
+  codigo: string;
+  tipo: string | null;
+  ap: string | null;
+  torre: string | null;
+  empreendimento: string;
+  fund_cnpj: string | null;
+  fund_name: string | null;
+  fund_quotas: number; // resolvido: override ?? quotas do XML ?? 0
+  // localização
+  endereco: string | null;
+  cidade: string | null;
+  uf: string | null;
+  cep: string | null;
+  cartorio: string | null;
+  area_total: number | null;
+  // documentação — a data da última atualização responde sozinha se a matrícula está em dia
+  matricula: string | null;
+  matricula_data: string | null;
+  certidao_onus: string | null;
+  certidao_onus_data: string | null;
+  indisponivel: string | null;
+  indisponibilidade_desc: string | null;
+  // aquisição / venda
+  data_aquisicao: string | null;
+  /** Valor de aquisição (UN/Custo) — campo único; `un_custo` fica só como legado. */
+  valor_aquisicao: number | null;
+  un_custo: number | null;
+  valor_contabil: number | null;
+  valor_mercado: number | null;
+  proposta_venda: number | null;
+  comissao_pct: number | null;
+  valor_liquido_fundo: number | null;
+  condominio: number | null;
+  condominio_pago_fundo: string | null;
+  iptu: number | null;
+  iptu_pago_fundo: string | null;
+  // fluxo / custos / listas
+  pagamento_final: number | null;
+  desligamento: string | null;
+  fluxo: FluxoItem[];
+  custos: CustoItem[];
+  despesas: DespesaItem[];
+  debitos: DebitoItem[];
+  garagens: string[];
+  escaninhos: string[];
+  // situação
+  status: UnitStatus;
+  retomado: boolean; // imóvel retomado (ex.: distrato)
+  justificativa_bloqueio: string | null; // obrigatório quando status = "Bloqueado"
+  data_estoque: string | null;
+  data_venda: string | null;
+  lucro_realizado: number | null;
+  quotas_override: number | null;
+}
+
+/** Payload de entrada para criar/editar uma unidade (todos os campos editáveis). */
+export type UnitInput = Partial<Omit<UnitRow, "id" | "fund_quotas" | "fund_name">> & {
+  id?: string;
+  codigo: string;
+  empreendimento: string;
+  status: UnitStatus;
+};
+
+export interface ProposalRow {
+  id: string;
+  unit_id: string;
+  cliente: string;
+  corretor: string | null;
+  data: string | null;
+  valor: number | null;
+  forma_pgto: string | null;
+  entrada: number | null;
+  parcelas: number | null;
+  etapa: Etapa;
+}
+
+export interface ProposalInput {
+  id?: string;
+  unit_id: string;
+  cliente: string;
+  corretor?: string | null;
+  data?: string | null;
+  valor?: number | null;
+  forma_pgto?: string | null;
+  entrada?: number | null;
+  parcelas?: number | null;
+  etapa: Etapa;
+}
+
+// ----------------------------- histórico do imóvel -----------------------------
+
+export const UNIT_EVENT_KINDS = ["juridico", "obra", "comercial", "financeiro", "documental", "vistoria", "outro"] as const;
+export type UnitEventKind = (typeof UNIT_EVENT_KINDS)[number];
+
+export const UNIT_EVENT_LABELS: Record<UnitEventKind, string> = {
+  juridico: "Jurídico",
+  obra: "Obra / reforma",
+  comercial: "Comercial",
+  financeiro: "Financeiro",
+  documental: "Documental",
+  vistoria: "Vistoria",
+  outro: "Outro",
+};
+
+/** Uma entrada da linha do tempo: derivada da ficha (auto) ou lançada pelo analista (manual). */
+export interface TimelineEntry {
+  id: string; // id do evento manual, ou chave sintética para os automáticos
+  date: string;
+  title: string;
+  detail: string | null;
+  kind: UnitEventKind;
+  source: "auto" | "manual";
+}
+
+export interface UnitEventInput {
+  id?: string;
+  unit_id: string;
+  date: string;
+  title: string;
+  kind: UnitEventKind;
+  note?: string | null;
+}
+
+export interface FundLink {
+  fund_cnpj: string;
+  fund_name: string;
+  quotas: number; // quantidade de cotas da última carteira
+}
+
+export interface RealEstateData {
+  units: UnitRow[];
+  proposals: ProposalRow[];
+  funds: FundLink[];
+}
+
+// -------- Dashboard --------
+
+export interface DashboardKpis {
+  total: number;
+  disponivel: number;
+  em_carteira: number;
+  alugada: number;
+  em_negociacao: number;
+  vendido: number;
+  taxa_venda: number; // fração
+  // financeiro
+  valor_estoque: number;
+  valor_contabil: number;
+  valor_mercado: number;
+  receita_realizada: number;
+  receita_projetada: number;
+  lucro_realizado: number;
+  lucro_projetado: number;
+}
+
+export interface RealEstateDashboard {
+  kpis: DashboardKpis;
+  receita_mensal: { month: string; realizada: number; projetada: number | null }[];
+  status_dist: { status: string; count: number }[];
+}

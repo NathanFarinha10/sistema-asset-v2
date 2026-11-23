@@ -1,0 +1,221 @@
+/**
+ * Testes de CARACTERIZAÇÃO do módulo Real Estate Assets (pacote de migração).
+ *
+ * Travam o que o código faz HOJE nas funções puras que `imoveis-fluxo.test.ts`
+ * não cobre: valor líquido, custo de aquisição, ROI, excedente, lucro projetado,
+ * dias em estoque, nome do imóvel, etapa da proposta e as contas do dashboard.
+ * Os testes marcados "DEFEITO" descrevem o comportamento atual que a plataforma
+ * nova NÃO deve repetir — estão aqui para que a diferença seja uma decisão, e não
+ * um acidente.
+ *
+ * `efeitoDeAvancar` é a TRANSCRIÇÃO de `advanceProposal` (lib/imoveis-actions.ts,
+ * linhas 365-385): a action grava no banco e por isso não é testável aqui; o que
+ * ela decide está copiado sem alteração de regra.
+ */
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import {
+  computeDashboard, custoAquisicao, debitosEmAberto, diasEstoque, excedenteQuota, excedenteRS, lucroProjetado,
+  nextEtapa, nomeImovel, roiImovel, totalCustos, totalFluxo, vlf,
+} from "@/lib/imoveis-helpers";
+import { ETAPAS, type Etapa, type UnitRow } from "@/lib/imoveis-types";
+
+const perto = (a: number, b: number, tol = 0.01) => assert.ok(Math.abs(a - b) <= tol, `esperado ~${b}, veio ${a}`);
+
+const unit = (over: Partial<UnitRow>): UnitRow =>
+  ({
+    id: "u", codigo: "IMV-1", tipo: "Apartamento", ap: null, torre: null, empreendimento: "Edifício",
+    fund_cnpj: null, fund_name: null, fund_quotas: 0, endereco: null, cidade: null, uf: null, cep: null,
+    cartorio: null, area_total: null, matricula: null, matricula_data: null, certidao_onus: null,
+    certidao_onus_data: null, indisponivel: null, indisponibilidade_desc: null, data_aquisicao: null,
+    valor_aquisicao: null, un_custo: null, valor_contabil: null, valor_mercado: null, proposta_venda: null,
+    comissao_pct: null, valor_liquido_fundo: null, condominio: null, condominio_pago_fundo: null, iptu: null,
+    iptu_pago_fundo: null, pagamento_final: null, desligamento: null, fluxo: [], custos: [], despesas: [],
+    debitos: [], garagens: [], escaninhos: [], status: "Em Estoque", retomado: false,
+    justificativa_bloqueio: null, data_estoque: null, data_venda: null, lucro_realizado: null,
+    quotas_override: null,
+    ...over,
+  }) as UnitRow;
+
+describe("imóveis — valor líquido do fundo (vlf)", () => {
+  test("o valor informado vence a conta venda − comissão", () => {
+    assert.equal(vlf(unit({ valor_liquido_fundo: 400_000, proposta_venda: 500_000, comissao_pct: 6 })), 400_000);
+  });
+  test("sem valor informado: proposta de venda × (1 − comissão%)", () => {
+    perto(vlf(unit({ proposta_venda: 500_000, comissao_pct: 6 }))!, 470_000);
+  });
+  test("comissão vazia vale zero: o líquido é a própria proposta", () => {
+    perto(vlf(unit({ proposta_venda: 500_000 }))!, 500_000);
+  });
+  test("sem proposta e sem valor informado, é null — não zero", () => {
+    assert.equal(vlf(unit({ comissao_pct: 6 })), null);
+  });
+  test("valor líquido informado como zero vale zero (não cai na conta)", () => {
+    assert.equal(vlf(unit({ valor_liquido_fundo: 0, proposta_venda: 500_000 })), 0);
+  });
+});
+
+describe("imóveis — custo de aquisição", () => {
+  test("valor_aquisicao vence; un_custo é só legado", () => {
+    assert.equal(custoAquisicao({ valor_aquisicao: 500_000, un_custo: 385_518 }), 500_000);
+    assert.equal(custoAquisicao({ valor_aquisicao: null, un_custo: 385_518 }), 385_518);
+    assert.equal(custoAquisicao({ valor_aquisicao: null, un_custo: null }), 0);
+  });
+  test("DEFEITO: valor_aquisicao = 0 cai no legado, porque a conta usa ||", () => {
+    assert.equal(custoAquisicao({ valor_aquisicao: 0, un_custo: 385_518 }), 385_518);
+  });
+});
+
+describe("imóveis — ROI, excedente e lucro", () => {
+  test("ROI = (saída − custo) / custo, com os custos pontuais somados ao custo", () => {
+    const u = unit({ valor_aquisicao: 400_000, custos: [{ desc: "ITBI", valor: 12_000 }, { desc: "Reforma", valor: 8_000 }], proposta_venda: 500_000, comissao_pct: 0 });
+    perto(totalCustos(u), 20_000);
+    perto(roiImovel(u), (500_000 - 420_000) / 420_000, 1e-9);
+  });
+  test("sem valor líquido, a saída é o valor de mercado", () => {
+    perto(roiImovel(unit({ valor_aquisicao: 400_000, valor_mercado: 440_000 })), 0.1, 1e-9);
+  });
+  test("DEFEITO: sem preço nenhum, o ROI é −100% (a saída vira zero), e não 'indefinido'", () => {
+    assert.equal(roiImovel(unit({ un_custo: 413_808.79 })), -1);
+  });
+  test("sem custo, o ROI é NaN", () => {
+    assert.ok(Number.isNaN(roiImovel(unit({ proposta_venda: 500_000 }))));
+  });
+  test("excedente = líquido − custo; sem líquido é zero", () => {
+    perto(excedenteRS(unit({ valor_aquisicao: 400_000, proposta_venda: 500_000, comissao_pct: 6 })), 70_000);
+    assert.equal(excedenteRS(unit({ valor_aquisicao: 400_000 })), 0);
+  });
+  test("excedente por quota divide pelas cotas resolvidas; sem cotas, zero", () => {
+    perto(excedenteQuota(unit({ valor_aquisicao: 400_000, proposta_venda: 500_000, fund_quotas: 1_000 })), 100);
+    assert.equal(excedenteQuota(unit({ valor_aquisicao: 400_000, proposta_venda: 500_000, fund_quotas: 0 })), 0);
+  });
+  test("caso real BV-204: aquisição 500.000, proposta 500.000, comissão 6% → líquido 470.000, lucro −30.000", () => {
+    const u = unit({ codigo: "BV-204", valor_aquisicao: 500_000, valor_mercado: 500_000, valor_contabil: 500_000, proposta_venda: 500_000, comissao_pct: 6, un_custo: 385_518 });
+    perto(vlf(u)!, 470_000);
+    perto(lucroProjetado(u), -30_000);
+  });
+  test("DEFEITO: sem preço, o lucro projetado é zero — a unidade sem proposta não aparece como prejuízo", () => {
+    assert.equal(lucroProjetado(unit({ valor_aquisicao: 400_000 })), 0);
+  });
+});
+
+describe("imóveis — débitos, fluxo e dias em estoque", () => {
+  test("débito quitado não entra no total em aberto", () => {
+    const u = unit({ debitos: [
+      { desc: "IPTU", valor: 1_000, situacao: "Em aberto", vencimento: "" },
+      { desc: "Condomínio", valor: 500, situacao: "Quitado", vencimento: "" },
+      { desc: "Taxa", valor: 250, situacao: "Judicial", vencimento: "" },
+    ] });
+    perto(debitosEmAberto(u), 1_250);
+  });
+  test("total do fluxo = parcelas + pagamento final", () => {
+    perto(totalFluxo(unit({ fluxo: [{ data: "2026-01-10", valor: 1_000 }, { data: "2026-02-10", valor: 1_500 }], pagamento_final: 350_000 })), 352_500);
+  });
+  test("DEFEITO: o fluxo soma sem olhar a escala — 18,2 e 320 (milhares) se misturam com 24.050 (reais)", () => {
+    perto(totalFluxo(unit({ fluxo: [{ data: "2025-07-20", valor: 3.6 }, { data: "2025-08-30", valor: 14.6 }], pagamento_final: 320 })), 338.2);
+  });
+  test("dias em estoque: da entrada à venda; sem venda, até hoje; sem entrada, zero", () => {
+    assert.equal(diasEstoque(unit({ data_estoque: "2026-07-20", data_venda: "2026-08-19" }), "2026-12-31"), 30);
+    assert.equal(diasEstoque(unit({ data_estoque: "2026-07-20" }), "2026-07-30"), 10);
+    assert.equal(diasEstoque(unit({}), "2026-07-30"), 0);
+  });
+});
+
+describe("imóveis — nome e etapa", () => {
+  test("nome do imóvel: tipo + torre + '· ap'; sem nada, o código; sem código, 'Imóvel'", () => {
+    assert.equal(nomeImovel({ tipo: "Apartamento", torre: "Vista", ap: "101", codigo: "BV-101" }), "Apartamento Vista · 101");
+    assert.equal(nomeImovel({ tipo: "Apartamento", torre: null, ap: "1102", codigo: "BE-1102" }), "Apartamento · 1102");
+    assert.equal(nomeImovel({ tipo: null, torre: null, ap: null, codigo: "BE-1102" }), "BE-1102");
+    assert.equal(nomeImovel({ tipo: null, torre: null, ap: null, codigo: "" }), "Imóvel");
+  });
+  test("a etapa avança uma casa por vez e para em Vendida", () => {
+    assert.deepEqual(ETAPAS.map((e) => nextEtapa(e)), ["Em análise", "Aprovada", "Contrato assinado", "Vendida", "Vendida"]);
+  });
+  test("Recusada e etapa desconhecida não avançam", () => {
+    assert.equal(nextEtapa("Recusada"), "Recusada");
+    assert.equal(nextEtapa("Qualquer coisa" as Etapa), "Qualquer coisa");
+  });
+});
+
+/**
+ * Transcrição de `advanceProposal`: o que acontece com a UNIDADE quando a
+ * proposta avança. Devolve o novo estado da unidade (ou null se nada muda).
+ */
+function efeitoDeAvancar(etapaAtual: Etapa, proposta: { valor: number | null }, u: UnitRow, hojeIso: string) {
+  const nova = nextEtapa(etapaAtual);
+  if (nova === "Aprovada" || nova === "Contrato assinado") return { etapa: nova, unidade: { status: "Em Carteira" as const } };
+  if (nova === "Vendida") {
+    const liquido = (proposta.valor ?? 0) * (1 - (u.comissao_pct ?? 0) / 100);
+    const lucro = liquido - custoAquisicao(u) - totalCustos(u);
+    return { etapa: nova, unidade: { status: "Vendido" as const, data_venda: hojeIso, valor_liquido_fundo: liquido, lucro_realizado: lucro } };
+  }
+  return { etapa: nova, unidade: null };
+}
+
+describe("imóveis — o que avançar a proposta faz com a unidade (transcrição de advanceProposal)", () => {
+  const u = unit({ valor_aquisicao: 400_000, comissao_pct: 6, custos: [{ desc: "ITBI", valor: 10_000 }] });
+  test("Proposta recebida → Em análise: a unidade não muda", () => {
+    assert.equal(efeitoDeAvancar("Proposta recebida", { valor: 500_000 }, u, "2026-11-23").unidade, null);
+  });
+  test("Em análise → Aprovada e Aprovada → Contrato assinado: a unidade vai a 'Em Carteira'", () => {
+    assert.equal(efeitoDeAvancar("Em análise", { valor: 500_000 }, u, "2026-11-23").unidade?.status, "Em Carteira");
+    assert.equal(efeitoDeAvancar("Aprovada", { valor: 500_000 }, u, "2026-11-23").unidade?.status, "Em Carteira");
+  });
+  test("Contrato assinado → Vendida: Vendido, data = o dia do clique, líquido = valor × (1 − comissão%), lucro = líquido − custo − custos", () => {
+    const r = efeitoDeAvancar("Contrato assinado", { valor: 500_000 }, u, "2026-11-23");
+    assert.equal(r.unidade?.status, "Vendido");
+    assert.deepEqual(r.unidade && "data_venda" in r.unidade ? r.unidade.data_venda : null, "2026-11-23");
+    perto((r.unidade as { valor_liquido_fundo: number }).valor_liquido_fundo, 470_000);
+    perto((r.unidade as { lucro_realizado: number }).lucro_realizado, 60_000);
+  });
+  test("DEFEITO: proposta sem valor vende por zero e o lucro sai negativo (custo + custos)", () => {
+    const r = efeitoDeAvancar("Contrato assinado", { valor: null }, u, "2026-11-23");
+    perto((r.unidade as { valor_liquido_fundo: number }).valor_liquido_fundo, 0);
+    perto((r.unidade as { lucro_realizado: number }).lucro_realizado, -410_000);
+  });
+});
+
+describe("imóveis — dashboard", () => {
+  const hoje = "2026-11-23";
+  test("estoque ativo exclui Vendido e Distratado e inclui Em Carteira, Alugada, Bloqueado e Em negociação", () => {
+    const d = computeDashboard([
+      unit({ id: "1", status: "Em Estoque", proposta_venda: 100 }),
+      unit({ id: "2", status: "Em Carteira", proposta_venda: 200 }),
+      unit({ id: "3", status: "Bloqueado", proposta_venda: 400 }),
+      unit({ id: "4", status: "Em negociação", proposta_venda: 800 }),
+      unit({ id: "5", status: "Vendido", proposta_venda: 1_600 }),
+      unit({ id: "6", status: "Distratado", proposta_venda: 3_200 }),
+    ], hoje);
+    assert.equal(d.kpis.valor_estoque, 1_500);
+    assert.equal(d.kpis.total, 6);
+    perto(d.kpis.taxa_venda, 1 / 6, 1e-9);
+  });
+  test("receita realizada soma o líquido dos vendidos; lucro realizado soma o campo lucro_realizado", () => {
+    const d = computeDashboard([
+      unit({ id: "1", status: "Vendido", valor_liquido_fundo: 400_000, lucro_realizado: 50_000, data_venda: "2026-10-05" }),
+      unit({ id: "2", status: "Vendido", proposta_venda: 300_000, comissao_pct: 10, lucro_realizado: null, data_venda: "2026-10-20" }),
+    ], hoje);
+    perto(d.kpis.receita_realizada, 670_000);
+    perto(d.kpis.lucro_realizado, 50_000);
+    const out = d.receita_mensal.find((m) => m.realizada > 0)!;
+    assert.equal(out.realizada, 670); // em R$ mil, no mês da data_venda
+  });
+  test("DEFEITO: vendido sem data_venda não cai em mês nenhum do gráfico, mas conta na receita realizada", () => {
+    const d = computeDashboard([unit({ id: "1", status: "Vendido", valor_liquido_fundo: 400_000 })], hoje);
+    perto(d.kpis.receita_realizada, 400_000);
+    assert.ok(d.receita_mensal.every((m) => m.realizada === 0));
+  });
+  test("DEFEITO: a série 'projetada' é inventada — média dos meses com venda × 1,08, só nos três últimos meses", () => {
+    const d = computeDashboard([
+      unit({ id: "1", status: "Vendido", valor_liquido_fundo: 1_000_000, data_venda: "2026-03-10" }),
+      unit({ id: "2", status: "Vendido", valor_liquido_fundo: 3_000_000, data_venda: "2026-05-10" }),
+    ], hoje);
+    const proj = d.receita_mensal.map((m) => m.projetada);
+    assert.deepEqual(proj.slice(0, 9), new Array(9).fill(null));
+    assert.deepEqual(proj.slice(9), [2_160, 2_160, 2_160]); // média 2.000 mil × 1,08
+  });
+  test("sem nenhuma venda, nada é projetado", () => {
+    const d = computeDashboard([unit({ id: "1" })], hoje);
+    assert.ok(d.receita_mensal.every((m) => m.projetada === null));
+  });
+});

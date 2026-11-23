@@ -1,0 +1,19 @@
+{
+  "cci": {
+    "total": 28,
+    "com_localizacao": 0,
+    "com_tipologia": 0,
+    "com_area": 0,
+    "com_laudo": 0,
+    "com_venda_forcada": 0,
+    "com_pasta": 0,
+    "com_valor_garantia": 26,
+    "soma_valor_garantia": "40132462.82",
+    "arrematadas_ou_estoque": 0
+  },
+  "fotos": {
+    "fotos": 1,
+    "ccis_com_foto": 1,
+    "chars_base64": "2051"
+  }
+}

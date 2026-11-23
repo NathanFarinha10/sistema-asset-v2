@@ -1,0 +1,188 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import {
+  cashflowMensal,
+  despesaMensalizada,
+  totalDespesasMensais,
+  totalDespesasMensaisBruto,
+  computeDashboard,
+  STATUS_BADGE,
+} from "@/lib/imoveis-helpers";
+import { UNIT_STATUSES, type DespesaItem, type LedgerEntryRow, type UnitRow, type UnitStatus } from "@/lib/imoveis-types";
+
+const perto = (a: number, b: number, tol = 0.01) => assert.ok(Math.abs(a - b) <= tol, `esperado ~${b}, veio ${a}`);
+
+const desp = (over: Partial<DespesaItem>): DespesaItem => ({
+  desc: "Água",
+  valor: 100,
+  periodicidade: "mensal",
+  pago_pelo_fundo: true,
+  ...over,
+});
+
+const lanc = (over: Partial<LedgerEntryRow>): LedgerEntryRow => ({
+  id: over.id ?? "l1",
+  unit_id: "u1",
+  date: "2026-01-10",
+  kind: "despesa",
+  category: "Água",
+  description: "Conta de água",
+  amount: 100,
+  note: null,
+  created_at: "2026-01-10T00:00:00.000Z",
+  ...over,
+});
+
+const unit = (over: Partial<UnitRow>): UnitRow =>
+  ({
+    id: "u", codigo: "IMV-1", tipo: "Apartamento", ap: null, torre: null, empreendimento: "Edifício",
+    fund_cnpj: null, fund_name: null, fund_quotas: 0, endereco: null, cidade: null, uf: null, cep: null,
+    cartorio: null, area_total: null, matricula: null, matricula_data: null, certidao_onus: null,
+    certidao_onus_data: null, indisponivel: null, indisponibilidade_desc: null, data_aquisicao: null,
+    valor_aquisicao: null, un_custo: null, valor_contabil: null, valor_mercado: null, proposta_venda: null,
+    comissao_pct: null, valor_liquido_fundo: null, condominio: null, condominio_pago_fundo: null, iptu: null,
+    iptu_pago_fundo: null, pagamento_final: null, desligamento: null, fluxo: [], custos: [], despesas: [],
+    debitos: [], garagens: [], escaninhos: [], status: "Em Estoque", retomado: false,
+    justificativa_bloqueio: null, data_estoque: null, data_venda: null, lucro_realizado: null,
+    quotas_override: null,
+    ...over,
+  }) as UnitRow;
+
+describe("imóveis — despesas recorrentes", () => {
+  test("mensaliza cada periodicidade na mesma régua", () => {
+    perto(despesaMensalizada(desp({ valor: 120, periodicidade: "mensal" })), 120);
+    perto(despesaMensalizada(desp({ valor: 120, periodicidade: "bimestral" })), 60);
+    perto(despesaMensalizada(desp({ valor: 120, periodicidade: "trimestral" })), 40);
+    perto(despesaMensalizada(desp({ valor: 120, periodicidade: "semestral" })), 20);
+    perto(despesaMensalizada(desp({ valor: 1200, periodicidade: "anual" })), 100);
+  });
+
+  test("o carrego do fundo ignora o que o locatário paga", () => {
+    const u = unit({
+      despesas: [
+        desp({ desc: "Água", valor: 100, pago_pelo_fundo: false }),
+        desp({ desc: "Seguro", valor: 600, periodicidade: "anual", pago_pelo_fundo: true }),
+        desp({ desc: "Condomínio", valor: 400, pago_pelo_fundo: true }),
+      ],
+    });
+    perto(totalDespesasMensais(u), 450, 0.01); // 50 do seguro + 400 do condomínio
+    perto(totalDespesasMensaisBruto(u), 550, 0.01); // com a água do locatário
+  });
+
+  test("imóvel sem despesas cadastradas não custa carrego", () => {
+    perto(totalDespesasMensais(unit({})), 0);
+    perto(totalDespesasMensais({ despesas: undefined as unknown as DespesaItem[] }), 0);
+  });
+
+  test("valor inválido não vira NaN no total", () => {
+    const u = unit({ despesas: [desp({ valor: NaN }), desp({ valor: 200 })] });
+    perto(totalDespesasMensais(u), 200);
+  });
+});
+
+describe("imóveis — fluxo de caixa realizado", () => {
+  test("sem lançamentos, o fluxo é vazio e não inventa meses", () => {
+    const cf = cashflowMensal([]);
+    assert.deepEqual(cf.meses, []);
+    assert.equal(cf.primeiro, null);
+    assert.equal(cf.saldo, 0);
+  });
+
+  test("agrupa por mês separando receita, despesa e custo", () => {
+    const cf = cashflowMensal([
+      lanc({ id: "a", date: "2026-01-05", kind: "despesa", amount: 300 }),
+      lanc({ id: "b", date: "2026-01-20", kind: "custo", amount: 1000, category: "Reforma" }),
+      lanc({ id: "c", date: "2026-01-31", kind: "receita", amount: 2500, category: "Aluguel" }),
+    ]);
+    assert.equal(cf.meses.length, 1);
+    const m = cf.meses[0];
+    perto(m.receitas, 2500);
+    perto(m.despesas, 300);
+    perto(m.custos, 1000);
+    perto(m.saldo, 1200);
+    perto(m.acumulado, 1200);
+    assert.equal(m.label, "01/2026");
+  });
+
+  test("meses sem lançamento aparecem zerados para o acumulado não dar salto", () => {
+    const cf = cashflowMensal([
+      lanc({ id: "a", date: "2026-01-10", kind: "receita", amount: 1000 }),
+      lanc({ id: "b", date: "2026-04-10", kind: "despesa", amount: 400 }),
+    ]);
+    assert.deepEqual(cf.meses.map((m) => m.month), ["2026-01", "2026-02", "2026-03", "2026-04"]);
+    perto(cf.meses[1].saldo, 0);
+    perto(cf.meses[3].acumulado, 600);
+  });
+
+  test("a série atravessa a virada do ano", () => {
+    const cf = cashflowMensal([
+      lanc({ id: "a", date: "2025-11-10", kind: "despesa", amount: 100 }),
+      lanc({ id: "b", date: "2026-02-10", kind: "despesa", amount: 100 }),
+    ]);
+    assert.deepEqual(cf.meses.map((m) => m.month), ["2025-11", "2025-12", "2026-01", "2026-02"]);
+    perto(cf.meses[3].acumulado, -200);
+  });
+
+  test("o sinal vem do tipo, não do número: valor negativo não vira receita", () => {
+    const cf = cashflowMensal([lanc({ kind: "despesa", amount: -500 })]);
+    perto(cf.total_despesas, 500);
+    perto(cf.saldo, -500);
+  });
+
+  test("data inválida é descartada em vez de quebrar a série", () => {
+    const cf = cashflowMensal([lanc({ id: "a", date: "" }), lanc({ id: "b", date: "2026-03-01", amount: 50 })]);
+    assert.equal(cf.meses.length, 1);
+    perto(cf.total_despesas, 50);
+  });
+
+  test("saída média mensal divide pelos meses cobertos, não pelos lançamentos", () => {
+    const cf = cashflowMensal([
+      lanc({ id: "a", date: "2026-01-10", amount: 300 }),
+      lanc({ id: "b", date: "2026-01-20", amount: 300 }),
+      lanc({ id: "c", date: "2026-02-10", amount: 600 }),
+    ]);
+    assert.equal(cf.meses.length, 2);
+    perto(cf.saida_media_mensal, 600);
+  });
+
+  test("agrupa por categoria, separando tipos de mesmo nome", () => {
+    const cf = cashflowMensal([
+      lanc({ id: "a", category: "Água", amount: 100 }),
+      lanc({ id: "b", category: "Água", amount: 150 }),
+      lanc({ id: "c", category: "Aluguel", kind: "receita", amount: 2000 }),
+      lanc({ id: "d", category: null, amount: 80 }),
+    ]);
+    const agua = cf.por_categoria.find((c) => c.category === "Água" && c.kind === "despesa");
+    perto(agua?.total ?? 0, 250);
+    assert.ok(cf.por_categoria.some((c) => c.category === "Sem categoria"));
+    assert.equal(cf.por_categoria[0].category, "Aluguel", "ordena pelo maior total");
+  });
+});
+
+describe("imóveis — status Em Carteira e Alugada", () => {
+  test("o catálogo tem os dois estados novos e não tem mais Reservado", () => {
+    assert.ok((UNIT_STATUSES as readonly string[]).includes("Em Carteira"));
+    assert.ok((UNIT_STATUSES as readonly string[]).includes("Alugada"));
+    assert.ok(!(UNIT_STATUSES as readonly string[]).includes("Reservado"));
+  });
+
+  test("todo status tem cor de badge — senão a célula sai sem estilo", () => {
+    for (const s of UNIT_STATUSES) assert.ok(STATUS_BADGE[s as UnitStatus], `sem badge para ${s}`);
+  });
+
+  test("o dashboard conta os dois estados e mantém a alugada no estoque ativo", () => {
+    const d = computeDashboard(
+      [
+        unit({ id: "1", status: "Em Carteira" }),
+        unit({ id: "2", status: "Alugada", valor_mercado: 500_000 }),
+        unit({ id: "3", status: "Vendido" }),
+      ],
+      "2026-09-18",
+    );
+    assert.equal(d.kpis.em_carteira, 1);
+    assert.equal(d.kpis.alugada, 1);
+    assert.equal(d.kpis.vendido, 1);
+    perto(d.kpis.valor_mercado, 500_000, 1);
+    assert.ok(d.status_dist.some((s) => s.status === "Alugada" && s.count === 1));
+  });
+});

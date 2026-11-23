@@ -63,3 +63,12 @@ export const classFeesQuerySchema = z.object({
     .default(252),
 });
 export type ClassFeesQuery = z.output<typeof classFeesQuerySchema>;
+
+export const classDifferencesQuerySchema = z.object({
+  /** A competência (AAAA-MM); sem ela, o mês de hoje. */
+  mes: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use a competência no formato AAAA-MM')
+    .optional(),
+});
+export type ClassDifferencesQuery = z.output<typeof classDifferencesQuerySchema>;

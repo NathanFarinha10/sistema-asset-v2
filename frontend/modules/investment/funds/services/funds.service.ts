@@ -4,6 +4,7 @@ import { houseResponseSchema, type HouseOverview } from '../schemas/house.schema
 
 import {
   analysisResponseSchema,
+  classDifferencesResponseSchema,
   classFeesResponseSchema,
   comparisonResponseSchema,
   dayPortfolioResponseSchema,
@@ -11,6 +12,7 @@ import {
   fundDetailResponseSchema,
   fundListResponseSchema,
   registryResponseSchema,
+  type ClassDifferences,
   type ClassFees,
   type DayPortfolio,
   type PortfolioComparison,
@@ -104,4 +106,17 @@ export async function getClassFees(
     { fallbackError: 'Não foi possível calcular as taxas da classe.' }
   );
   return classFeesResponseSchema.parse(body);
+}
+
+/** As diferenças de quantidade entre carteiras vizinhas da classe num mês (a investigar). */
+export async function getClassDifferences(
+  fundId: string,
+  classId: string,
+  month: string
+): Promise<ClassDifferences> {
+  const body = await apiFetch<unknown>(
+    `/investment/funds/${fundId}/classes/${classId}/differences?mes=${month}`,
+    { fallbackError: 'Não foi possível listar as diferenças entre carteiras.' }
+  );
+  return classDifferencesResponseSchema.parse(body);
 }

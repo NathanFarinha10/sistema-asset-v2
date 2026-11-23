@@ -1,0 +1,204 @@
+﻿// Trechos que ligam o imóvel à carteira (commit 71a611b).
+
+// ===== lib/anbima-types.ts: AnbimaImovel (linhas 161-177) =====
+export interface AnbimaImovel {
+  logradouro: string | null;
+  numero: string | null;
+  complemento: string | null;
+  cidade: string | null;
+  estado: string | null;
+  cep: string | null;
+  nomecomercial: string | null;
+  percpart: number | null;
+  valorcontabil: number | null;
+  valoravaliacao: number | null;
+  aluguelcontratado: number | null;
+  aluguelatrasado: number | null;
+  tipoimovel: string | null;
+  tipouso: string | null;
+  matricula: string | null;
+}
+
+// ===== lib/anbima-parser.ts: mapImovel (linhas 250-271) e a posição gerada (linhas 512-531) =====
+  };
+}
+
+function mapImovel(n: XmlNode): AnbimaImovel {
+  return {
+    logradouro: text(n, "logradouro"),
+    numero: text(n, "numero"),
+    complemento: text(n, "complemento"),
+    cidade: text(n, "cidade"),
+    estado: text(n, "estado"),
+    cep: text(n, "cep"),
+    nomecomercial: text(n, "nomecomercial"),
+    percpart: num(n, "percpart"),
+    valorcontabil: num(n, "valorcontabil"),
+    valoravaliacao: num(n, "valoravaliacao"),
+    aluguelcontratado: num(n, "aluguelcontratado"),
+    aluguelatrasado: num(n, "aluguelatrasado"),
+    tipoimovel: text(n, "tipoimovel"),
+    tipouso: text(n, "tipouso"),
+    matricula: text(n, "matricula"),
+  };
+}
+// ...
+  for (const im of p.imoveis) {
+    const local = [im.cidade, im.estado].filter(Boolean).join("/");
+    out.push({
+      assetClass: "imoveis",
+      code: im.matricula,
+      isin: null,
+      description: [im.nomecomercial, local].filter(Boolean).join(" — ") || "Imóvel",
+      issuer: null,
+      indexador: null,
+      dueDate: null,
+      quantity: null,
+      unitPrice: null,
+      marketValue: n0(im.valorcontabil),
+      operation: "C",
+      notional: n0(im.valorcontabil),
+      provisionPct: null,
+      riskLevel: null,
+      raw: { ...im },
+    });
+  }
+
+// ===== lib/ativos-helpers.ts: inferirCategoria (linhas 30-79) =====
+/**
+ * Categoria de partida do papel.
+ *
+ * A classificação que alguém já fez na ficha (crédito ou fundo investido) vale
+ * sobre o palpite pelo nome. O palpite olha a classe ANBIMA e, dentro de
+ * crédito e de cotas, a sigla na descrição ou no código.
+ */
+export function inferirCategoria(p: {
+  asset_class: AnbimaAssetClass;
+  segment: PortfolioSegment;
+  description: string;
+  code: string | null;
+  isin: string | null;
+  tipo_credito?: string | null;
+  tipo_fundo?: string | null;
+}): AtivoCategoria {
+  if (p.segment === "caixa" || p.asset_class === "caixa") return "caixa";
+  if (p.asset_class === "imoveis" || p.segment === "imoveis") return "imovel";
+  if (p.asset_class === "titpublico") return "titulo_publico";
+  if (p.asset_class === "swap" || p.asset_class === "termo" || p.asset_class === "futuro") return "derivativo";
+  if (p.asset_class === "opcoes") return "opcao";
+
+  const texto = ` ${p.description} ${p.code ?? ""} `.toUpperCase();
+  if (p.asset_class === "titprivado") {
+    if (p.tipo_credito && CATEGORIA_DO_CREDITO[p.tipo_credito]) return CATEGORIA_DO_CREDITO[p.tipo_credito];
+    if (/\bCRI\b/.test(texto)) return "cri";
+    if (/\bCRA\b/.test(texto)) return "cra";
+    if (/\bCCB\b/.test(texto)) return "ccb";
+    if (/\bCCI\b/.test(texto)) return "cci";
+    if (/\bDEB|DEBENTURE|DEBÊNTURE/.test(texto)) return "debenture";
+    if (/\bNC\b|NOTA COMERCIAL/.test(texto)) return "nota_comercial";
+    if (/\b(CDB|LF|LCI|LCA|LIG|DPGE)\b/.test(texto)) return "titulo_bancario";
+    return "credito_outro";
+  }
+
+  const ehCota = p.asset_class === "cotas" || /CTF/.test(p.isin ?? "") || /11$/.test(p.code ?? "");
+  if (ehCota) {
+    if (p.tipo_fundo && CATEGORIA_DO_FUNDO[p.tipo_fundo]) return CATEGORIA_DO_FUNDO[p.tipo_fundo];
+    if (p.tipo_fundo) return "cota_fundo";
+    if (/\bFIDC\b/.test(texto)) return "cota_fidc";
+    // "IMOBIL" sem o I final: o XML trunca ("HIGH FUNDO DE INVEST IMOBIL MEZA").
+    if (/\bFII\b|IMOBIL/.test(texto)) return "cota_fii";
+    return "cota_fundo";
+  }
+  if (p.asset_class !== "acoes") return "credito_outro";
+  // Ação de bolsa tem ticker (SMTO3, PETR4, BOVA11); o resto que o arquivo
+  // chama de ação é participação fora de bolsa — "HIGH DES IMO", R$ 155 mi.
+  const ticker = /^[A-Z]{4}\d{1,2}[A-Z]?\b/;
+  return [p.code, p.description].some((t) => t && ticker.test(t.trim().toUpperCase())) ? "acao" : "participacao";
+}
+
+// ===== lib/ativos-types.ts: categoria -> mesa (linhas 40-70) =====
+
+/** Quem opera o papel e responde por ele. Proposta da arquitetura, ainda aberta. */
+export const ATIVO_MESAS = ["credito_privado", "real_estate", "renda_fixa", "renda_variavel"] as const;
+export type AtivoMesa = (typeof ATIVO_MESAS)[number];
+
+export const MESA_LABELS: Record<AtivoMesa, string> = {
+  credito_privado: "Crédito privado",
+  real_estate: "Real estate",
+  renda_fixa: "Renda fixa e caixa",
+  renda_variavel: "Renda variável e fundos",
+};
+
+/** Mesa de partida de cada categoria. O cadastro pode mudar a de um ativo. */
+export const MESA_DA_CATEGORIA: Record<AtivoCategoria, AtivoMesa> = {
+  cri: "credito_privado",
+  cra: "credito_privado",
+  debenture: "credito_privado",
+  ccb: "credito_privado",
+  cci: "credito_privado",
+  nota_comercial: "credito_privado",
+  credito_outro: "credito_privado",
+  cota_fidc: "credito_privado",
+  imovel: "real_estate",
+  cota_fii: "real_estate",
+  // Participação fora de bolsa, aqui, é SPE ou incorporadora.
+  participacao: "real_estate",
+  titulo_publico: "renda_fixa",
+  titulo_bancario: "renda_fixa",
+  caixa: "renda_fixa",
+  cota_fundo: "renda_variavel",
+  acao: "renda_variavel",
+
+// ===== lib/memoria-calculo-helpers.ts: leitura da aba Imoveis (335-345) e sugestão de classificação (657-681) =====
+    return [];
+  }
+  const isins = isinsDaAbaDePu(planilha);
+  const usados = new Map<string, number>();
+  const lidos = lerAbaDeBlocos(ativos, "Ativos", hoje, isins, usados, avisos);
+  const imoveis = aba(planilha, "Imoveis", "Imóveis");
+  if (imoveis) lidos.push(...lerAbaDeBlocos(imoveis, "Imoveis", hoje, isins, usados, avisos));
+  return lidos;
+}
+
+/**
+// ...
+/**
+ * Sugestão de classificação pelo nome do bloco. É ponto de partida para o
+ * analista confirmar, não decisão: o nome é texto livre de quem montou a planilha.
+ *
+ * Ticker de quatro letras terminado em 11–13 é cota listada, e o XML ANBIMA a
+ * traz como ação — segue a mesma convenção para não partir a série do ativo
+ * quando o XML chegar.
+ */
+export function sugerirMapeamento(bloco: Pick<MemoriaBloco, "nome" | "isin_sugerido"> & { aba?: string }): MapeamentoAtivo {
+  const nome = bloco.nome.trim();
+  const n = normalizar(nome);
+  const base = { nome, description: nome, isin: bloco.isin_sugerido, code: null, issuer: null };
+  if (normalizar(bloco.aba).startsWith("imove")) return { ...base, asset_class: "imoveis", segment: "imoveis" };
+  if (n.includes("compromissada")) return { ...base, asset_class: "titpublico", segment: "titulos_publicos" };
+  // "Ajuste de Liquidação" e "AJUSTES" (DAMA): diferença de liquidação a pagar ou
+  // receber. Não é ativo nem caixa — fica fora da carteira e vai para o passivo.
+  if (/^ajustes?\b/.test(n)) return { ...base, asset_class: "caixa", segment: "caixa", fora_da_carteira: true };
+  // Direito de preferência (subscrição) é negociado em bolsa, e o XML o traz como ação.
+  if (/^(direito de (preferencia|subscricao)|recibo de subscricao)\b/.test(n)) return { ...base, asset_class: "acoes", segment: "renda_variavel" };
+  if (/^(imovel|terreno|edificio|lote)\b/.test(n)) return { ...base, asset_class: "imoveis", segment: "imoveis" };
+  // 11 é a cota; 12 a 15 são direito e recibo de subscrição da mesma cota (TGAR15).
+  // Há ticker de cinco letras (SNELL11).
+  if (/^[A-Z]{4,5}1[1-5]$/.test(nome.toUpperCase()) && !nome.includes(" ")) {
+    return { ...base, asset_class: "acoes", segment: "renda_variavel", code: nome.toUpperCase() };
+  }
+
+// ===== lib/carteiras-helpers.ts: liquidez padrão por classe (1366-1378) =====
+/** Mapa padrão de liquidez por classe de ativo (editável pelo analista). */
+export const DEFAULT_LIQUIDITY_TIERS: Record<AnbimaAssetClass, LiquidityTier> = {
+  caixa: "D0",
+  titpublico: "D1",
+  acoes: "D5",
+  cotas: "D30",
+  titprivado: "iliquido",
+  imoveis: "iliquido",
+  swap: "D5",
+  termo: "D5",
+  opcoes: "D5",
+  futuro: "D5",
+};

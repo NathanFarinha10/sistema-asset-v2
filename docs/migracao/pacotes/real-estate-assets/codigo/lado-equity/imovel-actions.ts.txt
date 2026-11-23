@@ -1,0 +1,68 @@
+"use server";
+
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { auth } from "@/auth";
+import { assertCapability, fetchCurrentUser } from "@/lib/usuarios-actions";
+import { logAudit } from "@/lib/audit";
+import { parseOrThrow, zUuid, zText } from "@/lib/validation";
+import type { RealEstateProjectRow, RealEstateAssumptions, ProjectType, ProjectStatus } from "@/lib/imovel-types";
+
+async function currentUserId(): Promise<string | null> {
+  // Resolve os dois modos (com e sem login) — ver lib/auth-mode.ts.
+  return (await fetchCurrentUser())?.id ?? null;
+}
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function toRow(p: any): RealEstateProjectRow {
+  return {
+    id: p.id,
+    name: p.name,
+    project_type: p.projectType as ProjectType,
+    status: p.status as ProjectStatus,
+    assumptions: p.assumptions as RealEstateAssumptions,
+    created_at: p.createdAt.toISOString(),
+    updated_at: p.updatedAt.toISOString(),
+  };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+export async function fetchProjects(): Promise<RealEstateProjectRow[]> {
+  const rows = await prisma.realEstateProject.findMany({ orderBy: { updatedAt: "desc" } });
+  return rows.map(toRow);
+}
+
+export async function fetchProject(id: string): Promise<RealEstateProjectRow> {
+  const p = await prisma.realEstateProject.findUniqueOrThrow({ where: { id } });
+  return toRow(p);
+}
+
+export async function createProject(name: string, type: ProjectType, assumptions: RealEstateAssumptions): Promise<string> {
+  await assertCapability("manage_real_estate");
+  const nome = parseOrThrow(zText(200), name, "Projeto imobiliário");
+  const uid = await currentUserId();
+  const p = await prisma.realEstateProject.create({
+    data: { name: nome, projectType: type, assumptions: assumptions as unknown as Prisma.InputJsonValue, createdBy: uid },
+  });
+  await logAudit("imovel_project_create", null, `Criou o projeto ${nome}`);
+  return p.id;
+}
+
+export async function updateProject(id: string, name: string, status: ProjectStatus, assumptions: RealEstateAssumptions): Promise<void> {
+  await assertCapability("manage_real_estate");
+  const projectId = parseOrThrow(zUuid, id, "Projeto imobiliário");
+  const nome = parseOrThrow(zText(200), name, "Projeto imobiliário");
+  await prisma.realEstateProject.update({
+    where: { id: projectId },
+    data: { name: nome, status, projectType: assumptions.type, assumptions: assumptions as unknown as Prisma.InputJsonValue },
+  });
+  await logAudit("imovel_project_update", null, `Editou o projeto ${nome}`);
+}
+
+export async function deleteProject(id: string): Promise<void> {
+  await assertCapability("manage_real_estate");
+  const projectId = parseOrThrow(zUuid, id, "Projeto imobiliário");
+  const p = await prisma.realEstateProject.findUnique({ where: { id: projectId }, select: { name: true } });
+  await prisma.realEstateProject.delete({ where: { id: projectId } });
+  await logAudit("imovel_project_delete", null, `Excluiu o projeto ${p?.name ?? projectId}`);
+}

@@ -1,0 +1,7 @@
+"use client";
+
+import { RealEstateAssetsPanel } from "@/components/real-estate-assets-panel";
+
+export default function RealEstateAssetsPage() {
+  return <RealEstateAssetsPanel />;
+}
