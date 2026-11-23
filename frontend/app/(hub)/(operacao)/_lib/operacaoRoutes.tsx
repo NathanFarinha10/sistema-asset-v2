@@ -1,5 +1,4 @@
 import { notFound, redirect } from 'next/navigation';
-import type { ReactNode } from 'react';
 
 import { DraftPage } from '@/app/(hub)/_components/DraftPage';
 import { EntityPage } from '@/modules/investment/examples';
@@ -16,27 +15,18 @@ function toParams(raw: Record<string, string | string[] | undefined>): URLSearch
   return params;
 }
 
-/** A query de contexto (data, visão bitemporal, mesa) que viaja nos links das abas. */
+/** A query de contexto (data e visão bitemporal) que viaja nos links das abas. */
 async function contextQuery(searchParams: SearchParams): Promise<string> {
   const context = parseUrlContext(toParams(await searchParams));
   return toSearchParams({ ...context, flow: null }).toString();
 }
 
 /** Lista de Operação (Gestoras, Fundos, Ativos…) em rascunho, com o exemplo quando houver. */
-export async function renderListPage(
-  route: string,
-  searchParams: SearchParams,
-  example?: (desk: string | null) => ReactNode
-) {
+export async function renderListPage(route: string, searchParams: SearchParams) {
   const located = findPageByPath(route);
   if (!located || located.page.route !== route) notFound();
   const raw = await searchParams;
-  const { desk } = parseUrlContext(toParams(raw));
-  return (
-    <DraftPage page={located.page} searchParams={raw}>
-      {example ? example(desk) : null}
-    </DraftPage>
-  );
+  return <DraftPage page={located.page} searchParams={raw} />;
 }
 
 export interface EntityRouteParams {

@@ -12,10 +12,10 @@ O HighSDK usa route groups que não aparecem na URL, com URLs pelo recurso.
 ## Decisão
 
 - **Barra lateral:** só as seis seções, na ordem fixa, com a busca (Ctrl+K) no topo. Clicar numa seção leva à página de entrada dela.
-- **Faixa da seção:** no topo de toda tela, mostra o nome da seção e as páginas agrupadas. Em Operação, mostra também o seletor de mesa e a data de referência. É a faixa que cresce, nunca a barra.
+- **Faixa da seção:** no topo de toda tela, mostra o nome da seção e as páginas agrupadas. Não mostra seletor de mesa nem data de referência (adendo de 23/11/2026). É a faixa que cresce, nunca a barra.
 - **Rotas em português, sem acento, com o prefixo da seção:** `/inicio`, `/atividades/...`, `/cadastro/...`, `/oportunidades/...`, `/operacao/...`, `/gestao/...`. Isso diverge do HighSDK, porque a URL é lida por quem usa e a seção é a primeira informação dela.
 - **A aba é parte do endereço:** `/operacao/fundos/:id/risco`.
-- **O contexto viaja na query:** `?data=` (data de referência), `?conhecido=` (visão bitemporal), `?mesa=`, `?fluxo=` (fluxo guiado aberto). Copiar o link reproduz a tela.
+- **O contexto viaja na query:** `?data=` (data de referência), `?fluxo=` (fluxo guiado aberto). Copiar o link reproduz a tela.
 - **Rotas curtas** para e-mail e relatório: `/f/:id`, `/a/:id` e `/l/:id`.
 - A configuração de navegação é **gerada de `docs/plano/navegacao.json`**, e qualquer página nova entra primeiro nesse arquivo.
 - **API:** paths em inglês, pelo recurso, como no HighSDK.
@@ -58,3 +58,9 @@ desenvolvimento, aberto por um ícone discreto.
   papel.
 - Quem não tem o papel (por exemplo, o Diretor de gestão, que edita a classificação) deixa de
   ver essas telas, até receber o papel.
+
+## Adendo de 23/11/2026 — sem mesa e sem data na faixa
+
+- A faixa da seção deixa de ter o seletor de mesa e o seletor de data. Não se filtra a visualização por mesa, e ?mesa= não é mais lido.
+- A data de referência (`?data=`) continua na URL, mas o controle mora dentro das páginas em que a data muda o que se vê (Fundos, Gestoras, Ativos e a página do fundo), pelo componente `ContextDateControl`. Ele mostra os números oficiais do dia escolhido.
+- A visão retroativa ("como sabíamos em", `?conhecido=`) deixou de existir na tela: o parâmetro é ignorado. A bitemporalidade do dado (ADR 0004) segue no banco.

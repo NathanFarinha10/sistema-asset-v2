@@ -117,7 +117,7 @@ export const TabelaVazia: StoryObj = {
     <DataTable<ExampleRow>
       rows={[]}
       getRowKey={(row) => row.id}
-      emptyMessage="Nenhum ativo nesta mesa; troque a mesa no topo."
+      emptyMessage="Nenhum ativo nesta busca; mude a busca."
       columns={[{ key: 'name', header: 'Ativo', render: (row) => row.name }]}
     />
   ),

@@ -71,8 +71,6 @@ export const NAVIGATION_DATA: NavigationData = {
       description: 'Os números da gestora, o mercado e as operações do dia.',
       domain: null,
       entryRoute: '/inicio',
-      hasDeskSelector: false,
-      hasReferenceDate: false,
       groups: [
         {
           label: null,
@@ -114,8 +112,6 @@ export const NAVIGATION_DATA: NavigationData = {
       description: 'O trabalho de cada um, as filas e o que espera aprovação.',
       domain: 'task',
       entryRoute: '/atividades',
-      hasDeskSelector: false,
-      hasReferenceDate: false,
       groups: [
         {
           label: null,
@@ -183,8 +179,6 @@ export const NAVIGATION_DATA: NavigationData = {
       description: 'O dado mestre: instrumentos, emissores, pessoas, fundos e réguas.',
       domain: 'registration',
       entryRoute: '/cadastro/instrumentos',
-      hasDeskSelector: false,
-      hasReferenceDate: false,
       groups: [
         {
           label: null,
@@ -234,8 +228,6 @@ export const NAVIGATION_DATA: NavigationData = {
       description: 'O que ainda não é carteira, e o que a gestora mostra para fora.',
       domain: 'opportunity',
       entryRoute: '/oportunidades/investment-solutions',
-      hasDeskSelector: false,
-      hasReferenceDate: false,
       groups: [
         {
           label: null,
@@ -287,8 +279,6 @@ export const NAVIGATION_DATA: NavigationData = {
       description: 'Fundos, ativos e o trabalho das mesas.',
       domain: 'investment',
       entryRoute: '/operacao/gestoras',
-      hasDeskSelector: true,
-      hasReferenceDate: true,
       groups: [
         {
           label: 'Gestoras',
@@ -357,49 +347,12 @@ export const NAVIGATION_DATA: NavigationData = {
           pages: [
             {
               id: 'gestao-diaria',
-              label: 'Gestão Diária',
+              label: 'Nova Carteira',
               route: '/operacao/carteiras/gestao-diaria',
               question: 'Escolha o fundo e a data para conferir e publicar a carteira.',
               content:
                 'Dias pendentes, XML, carteira paralela, ajustes do consolidado, validação e aprovação',
               actions: ['Ler XML', 'Validar carteira', 'Enviar para aprovação'],
-            },
-            {
-              id: 'fechamento',
-              label: 'Fechamento do Dia',
-              route: '/operacao/backoffice/fechamento',
-              question: 'O dia de cada fundo fechou?',
-              content:
-                'Checklist por fundo: arquivos, preços, eventos, reconciliação, cota; quem fechou e quando',
-              actions: ['Fechar o dia', 'Reabrir com motivo'],
-            },
-            {
-              id: 'eventos',
-              label: 'Eventos',
-              route: '/operacao/backoffice/eventos',
-              question: 'Que eventos vêm aí, e quais faltam confirmar?',
-              content:
-                'Calendário de juros, amortizações, proventos, grupamentos e chamadas de capital, por fonte e estado',
-              actions: ['Lançar evento', 'Aprovar'],
-              bandLabel: 'Eventos e Preços',
-            },
-            {
-              id: 'precos',
-              label: 'Preços',
-              route: '/operacao/backoffice/precos',
-              question: 'Todo ativo tem preço hoje, e de qual fonte?',
-              content: 'Preços por hierarquia, faltantes, variações fora do padrão, preço manual',
-              actions: ['Informar preço', 'Trocar fonte'],
-              parent: 'eventos',
-            },
-            {
-              id: 'passivo',
-              label: 'Passivo',
-              route: '/operacao/backoffice/passivo',
-              question: 'Quem aplicou e resgatou, e o que está para sair?',
-              content:
-                'Aplicações, resgates, cotização e liquidação por fundo; fila de resgates programados',
-              actions: ['Lançar movimentação', 'Importar do escriturador'],
             },
             {
               id: 'esteira',
@@ -490,8 +443,7 @@ export const NAVIGATION_DATA: NavigationData = {
               label: 'Visão das Mesas',
               route: '/operacao/mesas',
               question: 'Como está cada mesa?',
-              content:
-                'As cinco mesas lado a lado; com uma mesa escolhida no seletor, abre direto a página dela',
+              content: 'As mesas lado a lado; cada cartão abre a página da mesa',
               actions: [],
             },
             {
@@ -628,8 +580,6 @@ export const NAVIGATION_DATA: NavigationData = {
       description: 'Usuários, metodologias e a regulação da plataforma.',
       domain: 'management',
       entryRoute: '/gestao/usuarios',
-      hasDeskSelector: false,
-      hasReferenceDate: false,
       groups: [
         {
           label: null,

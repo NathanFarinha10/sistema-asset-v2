@@ -67,26 +67,32 @@ export const BarraLateral: StoryObj = {
   },
 };
 
-export const FaixaDaSecao: StoryObj = {
-  name: 'SectionBand em dois níveis, com mesa e data',
+export const DataDaPagina: StoryObj = {
+  name: 'ReferenceDatePicker dentro da página (carteiras)',
   render: () => {
-    const [mesa, setMesa] = useState<string | null>('credito');
     const [date, setDate] = useState('2026-09-30');
+    return (
+      <PageHeader
+        title="Fundos"
+        actions={
+          <ReferenceDatePicker
+            value={date}
+            today="2026-11-03"
+            onChange={setDate}
+          />
+        }
+      />
+    );
+  },
+};
+
+export const FaixaDaSecao: StoryObj = {
+  name: 'SectionBand em dois níveis',
+  render: () => {
     return (
       <SectionBand
         sectionLabel="Operação"
         activePageId="fundos"
-        controls={
-          <>
-            <MesaSelector mesas={MESAS} value={mesa} onChange={setMesa} />
-            <ReferenceDatePicker
-              value={date}
-              today="2026-11-03"
-              onChange={setDate}
-              onKnownAtChange={() => undefined}
-            />
-          </>
-        }
         groups={[
           {
             label: 'Carteiras',
@@ -101,9 +107,8 @@ export const FaixaDaSecao: StoryObj = {
           {
             label: 'Backoffice',
             pages: [
-              { id: 'fechamento', label: 'Fechamento do Dia', href: '#' },
-              { id: 'ingestao', label: 'Ingestão e Reconciliação', href: '#' },
-              { id: 'passivo', label: 'Passivo', href: '#', comingSoon: true },
+              { id: 'nova-carteira', label: 'Nova Carteira', href: '#' },
+              { id: 'trading', label: 'Trading', href: '#' },
             ],
           },
         ]}

@@ -6,6 +6,7 @@ import { FundCompliancePanel } from '@/modules/investment/compliance';
 import { FundLiquidityPanel } from '@/modules/investment/liquidity';
 import { FundPerformancePanel } from '@/modules/investment/performance';
 import { FundRiskPanel } from '@/modules/investment/risk';
+import { ContextDateControl } from '@/shared/components/ui/ContextDateControl';
 import { EntityHeader } from '@/shared/components/ui/EntityHeader';
 import { FiguresBand, type Figure } from '@/shared/components/ui/FiguresBand';
 import { FilterChips } from '@/shared/components/ui/FilterChips';
@@ -175,6 +176,7 @@ export function FundPage({
           </>
         }
       />
+      <ContextDateControl />
       {multi ? (
         <FilterChips<string>
           label="Classe"

@@ -479,7 +479,7 @@ Não entra atrás de tabela, de gráfico nem de formulário. O dado nunca disput
 
 - **`sidebar`**: navy 900 com as seis seções macro (Dashboard, Atividades, Cadastro, Oportunidades, Operação, Gestão), na ordem fixa.
 - **`sidebar-item-active`**: fundo `{colors.primary-hover}` e filete dourado de 3px à esquerda.
-- **`section-band`**: faixa no topo de cada tela. Nome da seção em `heading-md`; o seletor de mesa e a data de referência ficam à direita. Seção sem grupos nomeados: as páginas numa linha, a ativa sublinhada em dourado. Seção com grupos nomeados (Operação): **dois níveis**, os grupos em cima (o ativo sublinhado em dourado) e, numa segunda linha sobre `canvas-soft`, só as páginas do grupo ativo, em pílulas (a ativa em `primary-subdued`). Página que é visão de outra não entra na faixa: a troca de visão fica em sub-abas no topo do conteúdo.
+- **`section-band`**: faixa no topo de cada tela. Nome da seção em `heading-md`; à direita ficam só as ações globais (notificações). Não há seletor de mesa nem data de referência na faixa: a data mora dentro das páginas de carteira. Seção sem grupos nomeados: as páginas numa linha, a ativa sublinhada em dourado. Seção com grupos nomeados (Operação): **dois níveis**, os grupos em cima (o ativo sublinhado em dourado) e, numa segunda linha sobre `canvas-soft`, só as páginas do grupo ativo, em pílulas (a ativa em `primary-subdued`). Página que é visão de outra não entra na faixa: a troca de visão fica em sub-abas no topo do conteúdo.
 - **Busca global** (Ctrl+K): modal de nível 3, raio 16px, resultados agrupados (telas, fundos, ativos, pessoas).
 
 ### Etiquetas e selos

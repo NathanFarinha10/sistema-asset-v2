@@ -37,8 +37,6 @@ const data = {
     description: section.descricao,
     domain: section.dominio,
     entryRoute: section.abreEm,
-    hasDeskSelector: Boolean(section.faixa?.seletorDeMesa),
-    hasReferenceDate: Boolean(section.faixa?.dataDeReferencia),
     groups: section.grupos.map((group) => ({ label: group.label, pages: group.paginas.map(page) })),
   })),
   entities: source.entidades.map((entity) => ({

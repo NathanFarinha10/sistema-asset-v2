@@ -12,7 +12,7 @@ A profundidade não vem do menu, e sim da **página de entidade**: gestora, fund
 
 - **Rota em português, sem acento**, porque o endereço é lido por quem usa: `/operacao/fundos/:id/carteira`. A API continua em inglês, como manda o padrão.
 - **A aba é parte do endereço.** Um link para "a aba Risco do FII HIGH" abre exatamente ela.
-- **O contexto viaja na consulta da URL:** `?data=2026-09-30` (data de referência), `?conhecido=2026-10-05` (visão "como sabíamos") e `?mesa=credito`. Copiar o link reproduz o que a pessoa via.
+- **O contexto viaja na consulta da URL:** `?data=2026-09-30` (data de referência). Copiar o link reproduz o que a pessoa via.
 - **Rota curta para entidade:** `/f/:id`, `/a/:id` e `/l/:id` redirecionam para fundo, ativo e lastro. São os links que vão em e-mail e em relatório.
 - Nas tabelas abaixo, **"Abre em"** é o que a seção mostra primeiro, e **"Pergunta"** é o que a página responde. Página que não responde a uma pergunta não entra.
 
@@ -22,7 +22,7 @@ Toda tela tem as mesmas cinco faixas, sempre no mesmo lugar:
 
 - **Barra lateral** com as seis seções e a busca.
 - **Cabeçalho** com as notificações.
-- **Faixa da seção** com as páginas agrupadas, a mesa e a data.
+- **Faixa da seção** só com as páginas agrupadas. Não há seletor de mesa nem data na faixa (23/11/2026).
 - **Conteúdo.**
 - **Painel de contexto**, só nas páginas de entidade e em tela larga.
 
@@ -57,7 +57,7 @@ flowchart LR
   A[Atividades · 6] --- A1[Minhas Tarefas · Filas por Área · Pendências de Dados · Aprovações · Agenda · Solicitações]
   C[Cadastro · 4] --- C1[Instrumentos · Emissores e Grupos · Pessoas · Fundos e Classes]
   O[Oportunidades · 4] --- O1[Investment Solutions · Fundos Discricionários · Novos Ativos · Relações com Investidores]
-  P[Operação · 10 na faixa] --- P1[Gestoras 1 · Fundos 2 · Backoffice 5 · Ativos 1 · Monitoramento 1]
+  P[Operação · 7 na faixa] --- P1[Gestoras 1 · Fundos 2 · Backoffice 2 · Ativos 1 · Monitoramento 1]
   P1 --> E[Entidades, sete abas cada: Gestora · Fundo · Classe · Ativo · Lastro · Emissor · Portfólio · Cotista]
   G[Gestão · 7] --- G1[Usuários e Acessos · Metodologias · Catálogo de Métricas · Relatórios · Auditoria · Configurações · Organização]
 ```
@@ -232,15 +232,15 @@ Em uso desde 16/11/2026 (pacote oportunidades):
 
 ## Operação
 
-A maior seção: 27 páginas em cinco grupos, 10 delas na faixa e as demais como visões, mais as páginas de entidade. A faixa da seção tem o **seletor de mesa** e a **data de referência**, e as duas escolhas valem em todas as páginas do grupo. Abre em **Gestoras**.
+A maior seção: 27 páginas em cinco grupos, 10 delas na faixa e as demais como visões, mais as páginas de entidade. A faixa não tem seletor de mesa nem data: a data de referência fica dentro das páginas em que ela muda o que se vê (Fundos, Gestoras, Ativos e a página do fundo). Abre em **Gestoras**.
 
 A faixa é de dois níveis (reorganização de 17/11/2026): Gestoras · Fundos · Backoffice · Ativos · Monitoramento em cima e as páginas do grupo ativo embaixo. Página que é visão de outra não ocupa lugar na faixa; a troca de visão fica no topo do conteúdo.
 
-Reorganização de 23/11/2026, sem mudar rotas: **Gestoras** (a página Gestoras, que era visão de Fundos); **Fundos** (Fundos e Risco, e Risco reúne como subabas Enquadramento, Liquidez e Performance, as páginas do antigo Controle); **Backoffice** em terceiro (Gestão Diária, as páginas de antes e Trading, que reúne como subabas Esteira, Ideias, Simulador, Boletas e Rateio e Comitê); **Ativos** (com Emissores e Lastros como visões); **Monitoramento** (Visão das Mesas e as cinco mesas). Os grupos Controle, Trading e Mesas deixaram de existir, e Portfólios e Cotistas saíram do mapa por ora.
+Reorganização de 23/11/2026, sem mudar rotas: **Gestoras** (a página Gestoras, que era visão de Fundos); **Fundos** (Fundos e Risco, e Risco reúne como subabas Enquadramento, Liquidez e Performance, as páginas do antigo Controle); **Backoffice** em terceiro (Nova Carteira, a antiga Gestão Diária, e Trading, que reúne como subabas Esteira, Ideias, Simulador, Boletas e Rateio e Comitê); **Ativos** (com Emissores e Lastros como visões); **Monitoramento** (Visão das Mesas e as cinco mesas). Os grupos Controle, Trading e Mesas deixaram de existir, e Portfólios, Cotistas, Fechamento do Dia, Eventos, Preços e Passivo saíram do mapa por ora (as telas de Eventos, Preços e Passivo foram removidas; os módulos e as regras continuam).
 
-### Gestão Diária (em Backoffice)
+### Nova Carteira (em Backoffice)
 
-**Gestão Diária** (`/operacao/carteiras/gestao-diaria`) reúne fundo, classe e dias pendentes.
+**Nova Carteira** (antiga Gestão Diária, `/operacao/carteiras/gestao-diaria`) reúne fundo, classe e dias pendentes.
 Para a data escolhida, a tela avança por XML, comparação com a carteira paralela, revisão e
 validação do consolidado, aprovação e publicação. A aprovação acontece em **Atividades →
 Aprovações**. **Histórico de arquivos** abre `/operacao/backoffice/ingestao` para consulta.
@@ -260,7 +260,7 @@ As listas que levam às páginas de entidade. Todas são listas-grade com agrupa
 
 ### Mesas
 
-Cada mesa é um espaço de trabalho em `/operacao/mesas/:mesa`. Todas têm as mesmas três abas: Panorama, Carteira (ativos e lastros da mesa) e Risco (limites da mesa). Além delas, cada mesa tem as suas **ferramentas**, como sub-páginas. Na faixa, o grupo Mesas tem uma página só, **Visão das Mesas** (`/operacao/mesas`): com "Todas as mesas" no seletor, mostra as cinco lado a lado; com uma mesa escolhida, abre direto a página dela. Na página de uma mesa, trocar a mesa no seletor troca de página.
+Cada mesa é um espaço de trabalho em `/operacao/mesas/:mesa`. Todas têm as mesmas três abas: Panorama, Carteira (ativos e lastros da mesa) e Risco (limites da mesa). Além delas, cada mesa tem as suas **ferramentas**, como sub-páginas. Na faixa, o grupo Mesas tem uma página só, **Visão das Mesas** (`/operacao/mesas`): mostra as cinco mesas lado a lado, e cada cartão abre a página da mesa. Não há filtro por mesa.
 
 Pelo ADR 0012, a mesa passa a ser **dado**, cadastrado em Gestão › Organização. Ela tem nome livre e uma **especialidade**, e é a especialidade que traz as ferramentas da tabela abaixo. As cinco mesas da tabela são os primeiros registros. Entram mais duas especialidades: private equity e participações, e multiestratégia e alocação.
 
@@ -297,16 +297,9 @@ Visões transversais, de todos os fundos ao mesmo tempo. A visão de um fundo s�
 
 ### Backoffice
 
-Na faixa ficam Fechamento do Dia, Eventos e Preços e Passivo. Preços é visão de Eventos.
+Na faixa ficam Nova Carteira e Trading. Fechamento do Dia, Eventos, Preços e Passivo saíram por ora (23/11/2026): o usuário vai pensar em outro mecanismo para cada um.
 Livro de Transações e Reconciliação permanecem acessíveis pelos vínculos existentes de
-outros módulos. A Gestão Diária reúne ingestão, conciliação e aprovação da carteira.
-
-| Página            | Rota                              | Pergunta                                         | Conteúdo principal                                                                                  | Ações                                         |
-| ----------------- | --------------------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Fechamento do Dia | `/operacao/backoffice/fechamento` | O dia de cada fundo fechou?                      | Checklist por fundo: arquivos, preços, eventos, reconciliação, cota; quem fechou e quando           | Fechar o dia; reabrir com motivo              |
-| Eventos           | `/operacao/backoffice/eventos`    | Que eventos vêm aí, e quais faltam confirmar?    | Calendário de juros, amortizações, proventos, grupamentos e chamadas de capital, por fonte e estado | Lançar evento; aprovar                        |
-| Preços            | `/operacao/backoffice/precos`     | Todo ativo tem preço hoje, e de qual fonte?      | Preços por hierarquia, faltantes, variações fora do padrão, preço manual                            | Informar preço; trocar fonte                  |
-| Passivo           | `/operacao/backoffice/passivo`    | Quem aplicou e resgatou, e o que está para sair? | Aplicações, resgates, cotização e liquidação por fundo; fila de resgates programados                | Lançar movimentação; importar do escriturador |
+outros módulos. A Nova Carteira reúne ingestão, conciliação e aprovação da carteira.
 
 ## Gestão
 
@@ -351,7 +344,7 @@ Fluxo guiado é o que muda número oficial ou tem mais de uma etapa. Ele abre co
 | Lançar Evento              | Eventos, página do ativo ou do fundo, pendência              | Tipo · data e valor · fonte e evidência · impacto na cota                                                     | Evento aguardando aprovação                                     |
 | Aplicação ou Resgate       | Passivo, página do fundo, página do cotista                  | Cotista · classe · valor ou cotas · datas de cotização e liquidação                                           | Lançamento e efeito na escada de liquidez                       |
 | Novo Instrumento           | Cadastro, Nova operação, pendência "sem par"                 | Molde · identificadores · emissor · características do molde (cronograma, indexador) · mesa                   | Instrumento no cadastro; a pendência que o pediu é reprocessada |
-| Gestão Diária              | Operação › Backoffice › Gestão Diária                        | Fundo · classe · data · XML · comparação · revisão e validação · aprovação                                    | Carteira publicada após aprovação                               |
+| Nova Carteira              | Operação › Backoffice › Nova Carteira                        | Fundo · classe · data · XML · comparação · revisão e validação · aprovação                                    | Carteira publicada após aprovação                               |
 | Resolver Quebra            | Reconciliação, Pendências, selo de quebra em qualquer número | Lado a lado IBOR × administrador · causa · ação (lançar, corrigir, aceitar diferença, chamar o administrador) | Quebra fechada com causa, ou aberta com dono                    |
 | Aprovar                    | Aprovações, notificação                                      | Antes e depois · evidência · decisão                                                                          | Registro aprovado ou devolvido com motivo                       |
 | Nova Versão de Metodologia | Metodologias, ferramenta da mesa                             | Parâmetros · simulação do impacto na carteira inteira · justificativa                                         | Versão aguardando aprovação; vigora a partir da data escolhida  |
@@ -363,16 +356,16 @@ Fluxo guiado é o que muda número oficial ou tem mais de uma etapa. Ele abre co
 
 Presentes em toda tela, sempre no mesmo lugar.
 
-| Elemento           | Onde fica                                                       | O que faz                                                                                                                                |
-| ------------------ | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Busca (Ctrl+K)     | Barra lateral, no topo                                          | Encontra fundo, ativo, lastro, emissor, pessoa e tela por nome, ISIN, CNPJ ou ticker; executa ações ("nova boleta", "quebras do HGAG11") |
-| Data de referência | Faixa da seção, à direita                                       | Define o dia em que tudo é lido. Fora de hoje, uma marca dourada avisa. Tem a opção "como sabíamos em" para a visão bitemporal           |
-| Seletor de mesa    | Faixa da seção de Operação                                      | Filtra listas e painéis pela mesa; abre na mesa da pessoa                                                                                |
-| Proveniência       | Gaveta aberta ao clicar em qualquer número com o selo de estado | Mostra de onde veio o número: fonte, arquivo, hora, regra, cálculo, quem corrigiu. Inclui atalho para a pendência, se houver             |
-| Painel de contexto | Lateral direita da página de entidade, em tela larga            | Quem detém, eventos próximos, pendências abertas, últimas operações                                                                      |
-| Notificações       | Cabeçalho, à direita                                            | Prazo vencendo, aprovação pedida, quebra nova num fundo meu, arquivo atrasado; cada uma leva à tela certa                                |
-| Comparar datas     | Ao lado da data de referência                                   | Escolhe uma segunda data; listas e números-chave mostram as duas e a variação                                                            |
-| Exportar           | Menu da lista-grade                                             | Planilha com as colunas visíveis e a data de referência no cabeçalho                                                                     |
+| Elemento           | Onde fica                                                        | O que faz                                                                                                                                                               |
+| ------------------ | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Busca (Ctrl+K)     | Barra lateral, no topo                                           | Encontra fundo, ativo, lastro, emissor, pessoa e tela por nome, ISIN, CNPJ ou ticker; executa ações ("nova boleta", "quebras do HGAG11")                                |
+| Data de referência | Dentro das páginas de carteira (Fundos, Gestoras, Ativos, fundo) | Define o dia em que tudo é lido. Fora de hoje, uma marca dourada avisa. Mostra os números oficiais do dia, sem visão retroativa ("como sabíamos em" saiu em 23/11/2026) |
+| Seletor de mesa    | Removido em 23/11/2026                                           | Não se filtra mais a visualização por mesa                                                                                                                              |
+| Proveniência       | Gaveta aberta ao clicar em qualquer número com o selo de estado  | Mostra de onde veio o número: fonte, arquivo, hora, regra, cálculo, quem corrigiu. Inclui atalho para a pendência, se houver                                            |
+| Painel de contexto | Lateral direita da página de entidade, em tela larga             | Quem detém, eventos próximos, pendências abertas, últimas operações                                                                                                     |
+| Notificações       | Cabeçalho, à direita                                             | Prazo vencendo, aprovação pedida, quebra nova num fundo meu, arquivo atrasado; cada uma leva à tela certa                                                               |
+| Comparar datas     | Ao lado da data de referência                                    | Escolhe uma segunda data; listas e números-chave mostram as duas e a variação                                                                                           |
+| Exportar           | Menu da lista-grade                                              | Planilha com as colunas visíveis e a data de referência no cabeçalho                                                                                                    |
 
 ## Estados, acesso e celular
 

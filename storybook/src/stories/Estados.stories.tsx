@@ -24,8 +24,8 @@ export const Rascunho: StoryObj = {
 
 export const Vazio: StoryObj = {
   render: () => (
-    <EmptyState title="Nenhum fundo nesta mesa" action={<Button>Ver todas as mesas</Button>}>
-      Troque a mesa no topo para ver os fundos de outra mesa.
+    <EmptyState title="Nenhum fundo nesta busca" action={<Button>Limpar busca</Button>}>
+      Mude a busca para ver outros fundos.
     </EmptyState>
   ),
 };

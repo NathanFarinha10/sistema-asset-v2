@@ -1,10 +1,10 @@
 import Link from 'next/link';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 
 import { Card } from '@/shared/components/ui/Card';
 import { PageHeader } from '@/shared/components/ui/PageHeader';
 import { Pill } from '@/shared/components/ui/Pill';
-import { allPages, deskPage, findPageByPath } from '@/shared/config/navigation';
+import { allPages, findPageByPath } from '@/shared/config/navigation';
 import { parseUrlContext, toSearchParams } from '@/shared/lib/urlContext';
 
 const ROUTE = '/operacao/mesas';
@@ -12,8 +12,7 @@ const ROUTE = '/operacao/mesas';
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 /**
- * Operação › Mesas: as cinco mesas lado a lado. Com uma mesa escolhida no seletor, a página
- * dela abre direto: o grupo Mesas da faixa tem uma página só, e o seletor é a troca de mesa.
+ * Operação › Monitoramento: as mesas lado a lado. Cada cartão abre a página da mesa.
  */
 export default async function Page({ searchParams }: { searchParams: SearchParams }) {
   const located = findPageByPath(ROUTE);
@@ -28,9 +27,6 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   const context = parseUrlContext(params);
   const query = toSearchParams({ ...context, flow: null }).toString();
   const withQuery = (route: string) => (query ? `${route}?${query}` : route);
-
-  const chosen = deskPage(context.desk);
-  if (chosen) redirect(withQuery(chosen.route));
 
   const desks = allPages()
     .map((item) => item.page)

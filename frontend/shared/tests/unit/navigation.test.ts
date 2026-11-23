@@ -82,8 +82,9 @@ describe('o mapa', () => {
   // 52: Novos Produtos saiu de Oportunidades; a viabilidade virou etapa do funil (17/11/2026).
   // 53: entrou Visão das Mesas; as cinco mesas viraram visões dela (17/11/2026).
   // 49: Portfólios e Cotistas saíram do mapa por ora (23/11/2026).
-  it('tem 49 páginas e 8 tipos de entidade', () => {
-    expect(allPages()).toHaveLength(49);
+  // 45: Fechamento do Dia, Eventos, Preços e Passivo saíram do mapa por ora (23/11/2026).
+  it('tem 45 páginas e 8 tipos de entidade', () => {
+    expect(allPages()).toHaveLength(45);
     expect(ENTITIES).toHaveLength(8);
   });
 
@@ -170,7 +171,7 @@ describe('faixa da seção', () => {
     expect(band()).toEqual({
       Gestoras: ['Gestoras'],
       Fundos: ['Fundos', 'Risco'],
-      Backoffice: ['Gestão Diária', 'Fechamento do Dia', 'Eventos e Preços', 'Passivo', 'Trading'],
+      Backoffice: ['Nova Carteira', 'Trading'],
       Ativos: ['Ativos'],
       Monitoramento: ['Visão das Mesas'],
     });
@@ -225,7 +226,7 @@ describe('faixa da seção', () => {
   });
 
   it('página sem visões não mostra a troca; mesas trocam pelo seletor', () => {
-    expect(pageViews(findPageByPath('/operacao/backoffice/passivo')!.page)).toEqual([]);
+    expect(pageViews(findPageByPath('/operacao/carteiras/gestao-diaria')!.page)).toEqual([]);
     const credito = findPageByPath('/operacao/mesas/credito')!.page;
     expect(bandPageId(credito)).toBe('mesas');
     expect(pageViews(credito)).toEqual([]);

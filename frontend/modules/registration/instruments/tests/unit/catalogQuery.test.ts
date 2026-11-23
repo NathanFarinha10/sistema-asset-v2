@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { parseCatalogState, toApiQuery, withCatalogState } from '../../utils/catalogQuery';
 
-const NO_CONTEXT = { referenceDate: null, knownAt: null, desk: null };
+const NO_CONTEXT = { referenceDate: null, knownAt: null };
 const ID = '8dc8f5fc-aefb-4dd9-8d95-7aa7e35f0fa4';
 
 describe('estado da lista na URL', () => {
@@ -70,12 +70,10 @@ describe('query da API', () => {
     const query = toApiQuery(state, {
       referenceDate: '2026-09-30',
       knownAt: null,
-      desk: 'credito',
     });
     expect(Object.fromEntries(query)).toEqual({
       categoria: 'cri',
       data: '2026-09-30',
-      mesa: 'credito',
       pagina: '1',
       por_pagina: '100',
     });

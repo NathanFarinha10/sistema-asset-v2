@@ -8,7 +8,7 @@ import { Pill } from '@/shared/components/ui/Pill';
 import { SearchBox } from '@/shared/components/ui/SearchBox';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { CATEGORY_LABELS, vocabularyLabel } from '@/shared/config/instruments';
-import { DESKS, entityHref } from '@/shared/config/navigation';
+import { entityHref } from '@/shared/config/navigation';
 import { parseUrlContext, withContext } from '@/shared/lib/urlContext';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
@@ -16,11 +16,10 @@ import { formatCurrency, formatDate, formatNumber } from '@/shared/utils/format'
 import { listAssets } from '../services/assets.service';
 
 const loadList = (key: string) => listAssets(new URLSearchParams(key));
-const deskLabel = (id: string | null) => DESKS.find((desk) => desk.id === id)?.label ?? id ?? '—';
 
 /**
  * Operação › Ativos: o que os fundos têm, por ativo, somando a última carteira de cada classe.
- * Respeita a mesa escolhida na faixa da seção. A linha abre a página do ativo.
+ * A linha abre a página do ativo.
  */
 export function AssetList() {
   const router = useRouter();
@@ -32,7 +31,6 @@ export function AssetList() {
   const query = new URLSearchParams();
   if (context.referenceDate) query.set('data', context.referenceDate);
   if (context.knownAt) query.set('conhecido', context.knownAt);
-  if (context.desk) query.set('mesa', context.desk);
   if (search) query.set('busca', search);
   const remote = useRemote(query.toString(), loadList);
 
@@ -56,18 +54,13 @@ export function AssetList() {
         hint="Parte do nome, com ou sem acento"
         placeholder="Ex.: RECD11, Golden Laghetto"
       />
-      {context.desk ? (
-        <p className="text-body-md text-ink-secondary">
-          Só os ativos da mesa <strong className="font-medium">{deskLabel(context.desk)}</strong>.
-        </p>
-      ) : null}
       {remote?.status === 'loading' ? <LoadingSkeleton variant="table" rows={8} /> : null}
       {remote?.status === 'error' ? (
         <ErrorState code={remote.code}>{remote.message}</ErrorState>
       ) : null}
       {data ? (
         data.ativos.length === 0 ? (
-          <EmptyState title="Nenhum ativo">Mude a busca, a mesa ou a data.</EmptyState>
+          <EmptyState title="Nenhum ativo">Mude a busca ou a data.</EmptyState>
         ) : (
           <>
             <DataTable

@@ -6,7 +6,7 @@ O objetivo da primeira entrega é **navegar pela plataforma inteira** antes de e
 
 - [ ] O repositório segue a estrutura do HighSDK (ADR 0002) com o domínio `investment` registrado (ADR 0006) e `npm run lint`, `npm run format:check` e `npm test` passando em `backend/` e `frontend/`.
 - [ ] A barra lateral tem **exatamente** as seis seções, na ordem do `navegacao.json`, com a busca no topo e o menu do usuário no rodapé.
-- [ ] Toda tela tem a **faixa da seção** com as páginas agrupadas. Em Operação, a faixa tem também o seletor de mesa e a data de referência.
+- [ ] Toda tela tem a **faixa da seção** com as páginas agrupadas. A faixa não tem seletor de mesa nem data de referência; a data fica dentro das páginas de carteira.
 - [ ] As **56 páginas** do `navegacao.json` existem e abrem, cada uma com:
   - título e pergunta;
   - o conteúdo previsto;
@@ -55,7 +55,7 @@ O objetivo da primeira entrega é **navegar pela plataforma inteira** antes de e
 | `Modal`, `SidePanel`                                                                 | O `SidePanel` é a casca dos fluxos guiados (passos no topo)                                                       |
 | `CommandPalette`                                                                     | Busca Ctrl+K                                                                                                      |
 | `Sidebar`, `SectionBand`, `PageHeader`, `EntityHeader`, `Breadcrumb`, `ContextPanel` | A casca                                                                                                           |
-| `MesaSelector`, `ReferenceDatePicker`                                                | Contexto na URL                                                                                                   |
+| `ReferenceDatePicker`, `ContextDateControl`                                          | Contexto na URL                                                                                                   |
 | `ProvenanceDrawer`                                                                   | Gaveta "de onde vem este número"; no rascunho, com dado de exemplo                                                |
 | `AtmosphericBand`                                                                    | A faixa de gradiente (SVG), só no login e no Dashboard                                                            |
 
@@ -87,7 +87,7 @@ O objetivo da primeira entrega é **navegar pela plataforma inteira** antes de e
 ### Mesas
 
 - `/operacao/mesas/[mesa]` com as abas Panorama, Carteira e Risco, mais as ferramentas como sub-páginas.
-- A faixa esconde as mesas que não são a escolhida.
+- Não há filtro por mesa na faixa.
 
 ## Backend
 

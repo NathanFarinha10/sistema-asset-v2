@@ -49,8 +49,6 @@ export interface NavSection {
   description: string;
   domain: string | null;
   entryRoute: string;
-  hasDeskSelector: boolean;
-  hasReferenceDate: boolean;
   groups: NavGroup[];
 }
 

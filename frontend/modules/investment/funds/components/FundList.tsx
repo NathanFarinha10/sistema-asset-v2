@@ -5,7 +5,6 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { DataTable } from '@/shared/components/ui/DataTable';
 import { SearchBox } from '@/shared/components/ui/SearchBox';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
-import { StatusSeal } from '@/shared/components/ui/StatusSeal';
 import { entityHref } from '@/shared/config/navigation';
 import { parseUrlContext, withContext } from '@/shared/lib/urlContext';
 import { useRemote } from '@/shared/lib/useRemote';
@@ -13,7 +12,7 @@ import { formatCnpj, formatCurrency, formatDate, formatNumber } from '@/shared/u
 
 import type { FundOverview } from '../schemas/funds.schemas';
 import { listFunds } from '../services/funds.service';
-import { fundStatus, GAP_LABELS, isLate, SOURCE_LABELS } from '../utils/fundView';
+import { GAP_LABELS, isLate } from '../utils/fundView';
 
 const loadList = (key: string) => listFunds(new URLSearchParams(key));
 
@@ -25,8 +24,8 @@ function oldest(fund: FundOverview) {
 }
 
 /**
- * Operação › Fundos: como está cada fundo no dia (PL, data e fonte da última carteira, se está
- * atrasado). A linha abre a página do fundo.
+ * Operação › Fundos: como está cada fundo no dia (PL e data da última carteira, em vermelho
+ * quando atrasada). A linha abre a página do fundo.
  */
 export function FundList() {
   const router = useRouter();
@@ -81,33 +80,30 @@ export function FundList() {
                 {
                   key: 'fundo',
                   header: 'Fundo',
-                  render: (row) => (
-                    <span className="flex flex-col">
-                      <span>{row.nome}</span>
-                      <span className="tnum text-caption text-ink-mute">
-                        {formatCnpj(row.cnpj)}
-                        {row.gestora ? ` · ${row.gestora}` : ''}
-                      </span>
-                    </span>
-                  ),
+                  render: (row) => row.nome.toLocaleUpperCase('pt-BR'),
+                },
+                {
+                  key: 'cnpj',
+                  header: 'CNPJ',
+                  render: (row) => <span className="tnum">{formatCnpj(row.cnpj)}</span>,
+                },
+                {
+                  key: 'gestora',
+                  header: 'Gestora',
+                  render: (row) => row.gestora ?? '—',
                 },
                 {
                   key: 'pl',
                   header: 'PL',
                   numeric: true,
-                  render: (row) => {
-                    const status = fundStatus(row);
-                    return row.pl === null ? (
+                  render: (row) =>
+                    row.pl === null ? (
                       <span className="text-caption text-ink-mute">
                         {row.pl_ausente ? GAP_LABELS[row.pl_ausente] : '—'}
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-2">
-                        {formatCurrency(row.pl)}
-                        {status ? <StatusSeal status={status} compact /> : null}
-                      </span>
-                    );
-                  },
+                      formatCurrency(row.pl)
+                    ),
                 },
                 {
                   key: 'data',
@@ -117,14 +113,8 @@ export function FundList() {
                     const late = oldest(row);
                     if (!late?.ultima_carteira) return '—';
                     return (
-                      <span className="flex flex-col items-end">
-                        <span className={isLate(late.dias_desde) ? 'text-overdue' : undefined}>
-                          {formatDate(late.ultima_carteira.data)}
-                        </span>
-                        <span className="text-caption text-ink-mute">
-                          {SOURCE_LABELS[late.ultima_carteira.fonte] ?? late.ultima_carteira.fonte}
-                          {late.dias_desde ? ` · ${formatNumber(late.dias_desde)} dias` : ''}
-                        </span>
+                      <span className={isLate(late.dias_desde) ? 'text-overdue' : undefined}>
+                        {formatDate(late.ultima_carteira.data)}
                       </span>
                     );
                   },

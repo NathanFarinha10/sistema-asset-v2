@@ -102,7 +102,6 @@
       "descricao": "Fundos, ativos e o trabalho das mesas.",
       "dominio": "investment",
       "abreEm": "/operacao/gestoras",
-      "faixa": { "seletorDeMesa": true, "dataDeReferencia": true },
       "$comentario": "Faixa em dois níveis (17/11/2026): os grupos em cima, as páginas do grupo ativo embaixo. Página com 'dentroDe' não aparece na faixa: é uma visão da página-mãe, que acende por ela e mostra a troca de visão no topo do conteúdo. 'rotuloNaFaixa' é o nome da mãe na faixa quando ela reúne visões.",
       "grupos": [
         {
@@ -124,11 +123,7 @@
         {
           "label": "Backoffice",
           "paginas": [
-            { "id": "gestao-diaria", "label": "Gestão Diária", "rota": "/operacao/carteiras/gestao-diaria", "pergunta": "Escolha o fundo e a data para conferir e publicar a carteira.", "conteudo": "Dias pendentes, XML, carteira paralela, ajustes do consolidado, validação e aprovação", "acoes": ["Ler XML", "Validar carteira", "Enviar para aprovação"] },
-            { "id": "fechamento", "label": "Fechamento do Dia", "rota": "/operacao/backoffice/fechamento", "pergunta": "O dia de cada fundo fechou?", "conteudo": "Checklist por fundo: arquivos, preços, eventos, reconciliação, cota; quem fechou e quando", "acoes": ["Fechar o dia", "Reabrir com motivo"] },
-            { "id": "eventos", "label": "Eventos", "rotuloNaFaixa": "Eventos e Preços", "rota": "/operacao/backoffice/eventos", "pergunta": "Que eventos vêm aí, e quais faltam confirmar?", "conteudo": "Calendário de juros, amortizações, proventos, grupamentos e chamadas de capital, por fonte e estado", "acoes": ["Lançar evento", "Aprovar"] },
-            { "id": "precos", "label": "Preços", "rota": "/operacao/backoffice/precos", "dentroDe": "eventos", "pergunta": "Todo ativo tem preço hoje, e de qual fonte?", "conteudo": "Preços por hierarquia, faltantes, variações fora do padrão, preço manual", "acoes": ["Informar preço", "Trocar fonte"] },
-            { "id": "passivo", "label": "Passivo", "rota": "/operacao/backoffice/passivo", "pergunta": "Quem aplicou e resgatou, e o que está para sair?", "conteudo": "Aplicações, resgates, cotização e liquidação por fundo; fila de resgates programados", "acoes": ["Lançar movimentação", "Importar do escriturador"] },
+            { "id": "gestao-diaria", "label": "Nova Carteira", "rota": "/operacao/carteiras/gestao-diaria", "pergunta": "Escolha o fundo e a data para conferir e publicar a carteira.", "conteudo": "Dias pendentes, XML, carteira paralela, ajustes do consolidado, validação e aprovação", "acoes": ["Ler XML", "Validar carteira", "Enviar para aprovação"] },
             { "id": "esteira", "label": "Esteira", "rotuloNaFaixa": "Trading", "rota": "/operacao/trading/esteira", "pergunta": "Onde está cada operação?", "conteudo": "Operações por etapa (análise, pré-operação, aprovação, ordem, execução, liquidação, reconciliação), com quem está e há quanto tempo", "detalhe": "/operacao/trading/operacoes/:id", "acoes": ["Nova operação", "Registrar etapa"] },
             { "id": "ideias", "label": "Ideias", "rota": "/operacao/trading/ideias", "dentroDe": "esteira", "pergunta": "O que a mesa quer fazer?", "conteudo": "Teses ainda sem operação, com instrumento, fundo-alvo e dono", "acoes": ["Nova ideia", "Abrir operação"] },
             { "id": "simulador", "label": "Simulador", "rota": "/operacao/trading/simulador", "dentroDe": "esteira", "pergunta": "Se eu fizer isto, o fundo continua dentro das regras?", "conteudo": "Carteira projetada; enquadramento, risco e liquidez antes e depois", "acoes": ["Simular", "Salvar cenário", "Levar à esteira"] },
@@ -147,7 +142,7 @@
         {
           "label": "Monitoramento",
           "paginas": [
-            { "id": "mesas", "label": "Visão das Mesas", "rota": "/operacao/mesas", "pergunta": "Como está cada mesa?", "conteudo": "As cinco mesas lado a lado; com uma mesa escolhida no seletor, abre direto a página dela" },
+            { "id": "mesas", "label": "Visão das Mesas", "rota": "/operacao/mesas", "pergunta": "Como está cada mesa?", "conteudo": "As mesas lado a lado; cada cartão abre a página da mesa" },
             { "id": "mesa-credito", "label": "Crédito Privado", "rota": "/operacao/mesas/credito", "mesa": "credito", "dentroDe": "mesas", "pergunta": "Como está a carteira de crédito?", "ferramentas": [
               { "label": "Rating e PDD", "rota": "/operacao/mesas/credito/rating" },
               { "label": "Cobrança e Execução", "rota": "/operacao/mesas/credito/cobranca" },

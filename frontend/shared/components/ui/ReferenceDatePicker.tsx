@@ -7,22 +7,17 @@ export interface ReferenceDatePickerProps {
   /** Hoje, para saber quando avisar que a tela não está no presente. */
   today: string;
   onChange: (date: string) => void;
-  /** Visão bitemporal "como sabíamos em", `?conhecido=`. `null` = como sabemos hoje. */
-  knownAt?: string | null;
-  onKnownAtChange?: (date: string | null) => void;
   className?: string;
 }
 
 /**
- * Data de referência da faixa da seção. Fora de hoje, uma marca dourada avisa
+ * Data de referência de uma página: mostra os números oficiais daquele dia. Fora de hoje, uma marca dourada avisa
  * (arquitetura de páginas › Elementos globais).
  */
 export function ReferenceDatePicker({
   value,
   today,
   onChange,
-  knownAt = null,
-  onKnownAtChange,
   className,
 }: ReferenceDatePickerProps) {
   const notToday = value !== today;
@@ -56,18 +51,6 @@ export function ReferenceDatePicker({
             voltar a hoje
           </button>
         </span>
-      ) : null}
-      {onKnownAtChange ? (
-        <label className="flex items-center gap-2">
-          <span className="micro-cap text-ink-mute">Como sabíamos em</span>
-          <input
-            type="date"
-            value={knownAt ?? ''}
-            max={today}
-            onChange={(event) => onKnownAtChange(event.target.value || null)}
-            className={cn(inputClasses, knownAt ? 'border-gold' : 'border-hairline-input')}
-          />
-        </label>
       ) : null}
     </div>
   );

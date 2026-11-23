@@ -12,7 +12,7 @@ export default async function Page() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Gestão Diária"
+        title="Nova Carteira"
         question="Escolha o fundo e a data para conferir e publicar a carteira."
         actions={
           <Link

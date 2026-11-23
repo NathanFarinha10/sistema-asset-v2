@@ -18,11 +18,8 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 
 import { LogoutButton } from '@/modules/management/auth';
-import { listDesks } from '@/modules/management/people-org';
 import { Button } from '@/shared/components/ui/Button';
 import { CommandPalette } from '@/shared/components/ui/CommandPalette';
-import { MesaSelector } from '@/shared/components/ui/MesaSelector';
-import { ReferenceDatePicker } from '@/shared/components/ui/ReferenceDatePicker';
 import { SectionBand } from '@/shared/components/ui/SectionBand';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
 import { SubTabs } from '@/shared/components/ui/Tabs';
@@ -30,8 +27,6 @@ import { Sidebar } from '@/shared/components/ui/Sidebar';
 import {
   bandGroups,
   bandPageId,
-  deskPage,
-  DESKS,
   DEV_PANEL,
   DEV_PANEL_PREFIX,
   findDevPageByPath,
@@ -42,11 +37,8 @@ import {
   pageViews,
   SECTIONS,
 } from '@/shared/config/navigation';
-import { parseUrlContext, todayIso, toSearchParams, withContext } from '@/shared/lib/urlContext';
-import { useRemote } from '@/shared/lib/useRemote';
+import { parseUrlContext, toSearchParams, withContext } from '@/shared/lib/urlContext';
 import type { SearchItem } from '@/shared/utils/search';
-
-const loadDesks = () => listDesks();
 
 // Os ícones do JSON, pelo nome do lucide.
 const SECTION_ICONS: Record<string, LucideIcon> = {
@@ -72,7 +64,7 @@ export interface HubShellProps {
 
 /**
  * A casca de toda tela (arquitetura de páginas › A casca): barra lateral, faixa da seção com
- * mesa e data, conteúdo, busca Ctrl+K e o painel do fluxo guiado aberto por `?fluxo=`.
+ * só as páginas, conteúdo, busca Ctrl+K e o painel do fluxo guiado aberto por `?fluxo=`.
  */
 export function HubShell({
   visibleSectionIds,
@@ -91,20 +83,8 @@ export function HubShell({
   const [drawerPath, setDrawerPath] = useState<string | null>(null);
   const drawerOpen = drawerPath === pathname;
 
-  const parsed = parseUrlContext(searchParams);
-  const today = todayIso();
+  const context = parseUrlContext(searchParams);
   const section = findSectionByPath(pathname);
-
-  // As mesas são dado (ADR 0012). Até a lista chegar, valem as da navegação; depois, a mesa
-  // que não existe mais é descartada, e a faixa mostra as ferramentas pela especialidade.
-  const desks = useRemote(section?.hasDeskSelector ? 'mesas-da-casa' : null, loadDesks);
-  const deskList = desks?.status === 'ready' ? desks.data : null;
-  const selectedDesk = deskList?.find((desk) => desk.slug === parsed.desk) ?? null;
-  const context = deskList && parsed.desk && !selectedDesk ? { ...parsed, desk: null } : parsed;
-  const deskOptions = deskList
-    ? deskList.map((desk) => ({ id: desk.slug, label: desk.name }))
-    : DESKS;
-  const deskSpecialty = selectedDesk?.specialty ?? context.desk;
   const activePage = findPageByPath(pathname)?.page ?? null;
   const flow = findFlow(context.flow);
 
@@ -132,18 +112,13 @@ export function HubShell({
     router.push(withContext(item.href, context));
   };
 
-  // Com uma mesa escolhida, "Visão das Mesas" abre direto a página dela.
-  const chosenDeskPage = deskPage(deskSpecialty);
   const groups = section
     ? bandGroups(section).map((group) => ({
         label: group.label,
         pages: group.pages.map((page) => ({
           id: page.id,
           label: page.bandLabel ?? page.label,
-          href: withContext(
-            page.id === 'mesas' && chosenDeskPage ? chosenDeskPage.route : page.route,
-            context
-          ),
+          href: withContext(page.route, context),
           comingSoon: page.comingSoon,
         })),
       }))
@@ -151,17 +126,6 @@ export function HubShell({
 
   // As visões da página (Fundos · Gestoras; Ativos · Emissores · Lastros…), no topo do conteúdo.
   const views = activePage ? pageViews(activePage) : [];
-
-  // Na página de uma mesa, trocar a mesa no seletor troca de página: a mesa é o endereço.
-  const changeDesk = (desk: string | null) => {
-    if (!activePage?.desk && activePage?.id !== 'mesas') {
-      replaceContext({ desk });
-      return;
-    }
-    const specialty = deskList?.find((item) => item.slug === desk)?.specialty ?? desk;
-    const target = deskPage(specialty)?.route ?? '/operacao/mesas';
-    router.push(withContext(target, { ...context, desk }));
-  };
 
   // O Painel de Desenvolvimento fica fora das seis seções: a faixa dele só aparece para quem
   // tem o papel; os demais veem só o aviso de sem permissão.
@@ -185,18 +149,6 @@ export function HubShell({
 
   const controls = (
     <>
-      {section?.hasDeskSelector ? (
-        <MesaSelector mesas={deskOptions} value={context.desk} onChange={changeDesk} />
-      ) : null}
-      {section?.hasReferenceDate ? (
-        <ReferenceDatePicker
-          value={context.referenceDate ?? today}
-          today={today}
-          onChange={(date) => replaceContext({ referenceDate: date === today ? null : date })}
-          knownAt={context.knownAt}
-          onKnownAtChange={(knownAt) => replaceContext({ knownAt })}
-        />
-      ) : null}
       <span title="Em construção">
         <button
           type="button"

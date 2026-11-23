@@ -84,7 +84,7 @@ export function withCatalogState(
 /** A query da API para o estado da tela e o contexto da URL. */
 export function toApiQuery(
   state: CatalogState,
-  context: { referenceDate: string | null; knownAt: string | null; desk: string | null }
+  context: { referenceDate: string | null; knownAt: string | null }
 ): URLSearchParams {
   const query = new URLSearchParams();
   if (state.search) query.set('busca', state.search);
@@ -92,7 +92,6 @@ export function toApiQuery(
   if (state.issue !== 'todos') query.set('pendencia', state.issue);
   if (context.referenceDate) query.set('data', context.referenceDate);
   if (context.knownAt) query.set('conhecido', context.knownAt);
-  if (context.desk) query.set('mesa', context.desk);
   query.set('pagina', String(state.page));
   query.set('por_pagina', '100');
   return query;
