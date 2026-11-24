@@ -334,7 +334,10 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
     - `utils/portfolioMatch.ts` avisa quando a mesma exposição aparece na carteira do
       administrador e nos fatos da servicer. Aviso, não dedução;
     - a leitura traz a `avaliacao` de cada lastro (`/investment/underlyings`), a metodologia
-      (`/methodology`) e as execuções (`/assessments`). Rodar o motor pede `gerir_credito`.
+      (`/methodology`) e as execuções (`/assessments`). Rodar o motor pede `gerir_credito`;
+    - o formato da execução (1.1.0) guarda o LTV e a nota de cada pilar e critério, para a tela ler
+      o resultado: a página do lastro (modules/investment/underlyings no frontend) e o simulador de
+      PDD (`POST /simulation`, que calcula e não grava) usam isso.
 
     ```bash
     npm run investment:run-credit-assessment -- --semear     # grava a metodologia 1.0

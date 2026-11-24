@@ -122,6 +122,22 @@ export interface ServicerPlanOptions {
 const key = (value: string | null | undefined) =>
   (value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
+/** O nome do campo para quem lê a pendência (a chave interna é em inglês). */
+const FIELD_LABELS: Record<CreditCorrectableField, string> = {
+  balance: 'o saldo devedor',
+  collateralValue: 'o valor da garantia',
+  overdueAmount: 'o valor inadimplente',
+  daysPastDue: 'os dias de atraso',
+  paidInstallments: 'as parcelas pagas',
+  totalInstallments: 'as parcelas totais',
+  rate: 'a taxa',
+  indexer: 'o indexador',
+  duration: 'a duration',
+  maturity: 'o vencimento',
+  debtorName: 'o devedor',
+  vehicle: 'o veículo',
+};
+
 const SAME_EPSILON = 0.005;
 const sameValue = (a: unknown, b: unknown): boolean => {
   if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) < SAME_EPSILON;
@@ -397,8 +413,8 @@ export function planServicerIngestion(
       }
       pendencies.push({
         kind: 'servicer_diverge_da_correcao',
-        title: `CCI ${row.code}: a servicer discorda da correção de ${correction.field}`,
-        description: `A servicer trouxe ${JSON.stringify(incoming)} para ${correction.field}, e o analista tinha fixado ${JSON.stringify(correction.value)}. A correção continua valendo até ser solta. Confira se ela ainda se justifica.`,
+        title: `CCI ${row.code}: a servicer discorda da correção de ${FIELD_LABELS[correction.field]}`,
+        description: `A servicer trouxe ${JSON.stringify(incoming)} para ${FIELD_LABELS[correction.field]}, e o analista tinha fixado ${JSON.stringify(correction.value)}. A correção continua valendo até ser solta. Confira se ela ainda se justifica.`,
         subjectId: credit.instrumentId,
         subjectLabel: credit.name,
         dedupeKey,
@@ -413,7 +429,7 @@ export function planServicerIngestion(
         code: 'servicer_diverge_da_correcao',
         contractCode: row.code,
         line: row.line,
-        message: `${row.code}: a servicer trouxe ${JSON.stringify(incoming)} para ${correction.field}; vale a correção do analista (${JSON.stringify(correction.value)}).`,
+        message: `${row.code}: a servicer trouxe ${JSON.stringify(incoming)} para ${FIELD_LABELS[correction.field]}; vale a correção do analista (${JSON.stringify(correction.value)}).`,
       });
     }
 

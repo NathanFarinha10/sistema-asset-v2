@@ -9718,7 +9718,7 @@
     "/investment/underlyings/assessments/latest": {
       "get": {
         "summary": "Última execução do motor de crédito",
-        "description": "A execução mais recente, como foi gravada: a versão da metodologia, a versão de cada motor, o hash das entradas, o resumo da carteira (indicadores, provisão com o efeito do arrasto, percentual efetivo por faixa, concentração, distribuição de rating e quantos ratings são preliminares) e o rating e a provisão de cada CCI. A tela lê isto e não refaz a conta. Sem execução, execucao vem nula. Só leitura.",
+        "description": "A execução mais recente, como foi gravada: a versão da metodologia, a versão de cada motor, o hash das entradas, o resumo da carteira (indicadores, provisão com o efeito do arrasto, percentual efetivo por faixa, concentração, distribuição de rating e quantos ratings são preliminares) e o rating (com a nota de cada pilar e critério) e a provisão de cada CCI. A tela lê isto e não refaz a conta. Sem execução, execucao vem nula. Só leitura.",
         "tags": ["Operação › Lastros"],
         "security": [{ "cookieAuth": [] }],
         "responses": {
@@ -9807,6 +9807,78 @@
           "409": {
             "description": "Sem metodologia cadastrada ou sem CCIs para avaliar (METODOLOGIA_NAO_CADASTRADA, SEM_LASTROS)",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          }
+        }
+      }
+    },
+    "/investment/underlyings/simulation": {
+      "post": {
+        "summary": "Simular a provisão movendo devedores de faixa",
+        "description": "Simula a provisão da carteira de CCIs movendo cada devedor (o grupo devedor + veículo que a provisão enxerga) para uma faixa da régua. Opera por faixa, não por dia solto, e sobre o saldo consolidado do grupo. Não grava nada: o estado é de quem chama. Devolve, por grupo, a provisão atual, a simulada e as faixas que a régua do veículo oferece; faixa que não existe é ignorada. Sem metodologia gravada responde `METODOLOGIA_NAO_CADASTRADA` (409). **Campos obrigatórios:** nenhum. **Campos opcionais:** `cenarios` (objeto: chave do grupo → id da faixa).",
+        "tags": ["Operação › Lastros"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "cenarios": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Simulação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Sem metodologia cadastrada (METODOLOGIA_NAO_CADASTRADA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
           }
         }
       }
@@ -10276,7 +10348,7 @@
     "/investment/underlyings/{id}": {
       "get": {
         "summary": "Ficha de um lastro de crédito (CCI)",
-        "description": "O fato da fonte com as correções por cima, o fluxo e os marcos da execução 9.514 (dias na etapa só quando o marco tem data), os detalhes que a fonte traz (referência, id da emissão, cedente), as correções do analista (campo, valor, motivo, fonte) o histórico dos fatos por data-base e por conhecimento (o que o sistema sabia em cada momento) e a `avaliacao` da última execução do motor (rating, tetos, provisão). Só leitura.",
+        "description": "O fato da fonte com as correções por cima, o fluxo e os marcos da execução 9.514 (dias na etapa só quando o marco tem data), os detalhes que a fonte traz (referência, id da emissão, cedente), as correções do analista (campo, valor, motivo, fonte) o histórico dos fatos por data-base e por conhecimento (o que o sistema sabia em cada momento) a `avaliacao` da última execução do motor (rating, nota por pilar e critério, tetos, provisão, LTV), como cada fonte chama a CCI (`identificadores`) e as pendências abertas dela na fila da mesa de crédito. Só leitura.",
         "tags": ["Operação › Lastros"],
         "security": [
           {

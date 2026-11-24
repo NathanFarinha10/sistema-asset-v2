@@ -146,6 +146,36 @@ export async function absentInstrumentIds(): Promise<Set<string>> {
   return new Set(rows.flatMap((r) => (r.subjectId ? [r.subjectId] : [])));
 }
 
+/** As pendências abertas de uma CCI (da fila da mesa de crédito), da mais antiga para a mais nova. */
+export async function openPendenciesOf(instrumentId: string) {
+  const rows = await prisma.queueItem.findMany({
+    where: {
+      origin: SERVICER_QUEUE_ORIGIN,
+      subjectId: instrumentId,
+      status: { in: ['OPEN', 'IN_PROGRESS', 'WAITING'] },
+    },
+    orderBy: { createdAt: 'asc' },
+    select: {
+      id: true,
+      kind: true,
+      title: true,
+      description: true,
+      dueDate: true,
+      status: true,
+      createdAt: true,
+    },
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    kind: row.kind,
+    title: row.title,
+    description: row.description,
+    dueDate: isoDay(row.dueDate),
+    status: row.status,
+    createdAt: row.createdAt.toISOString(),
+  }));
+}
+
 /* ------------------------------------------------ lotes ------------------------------------------------ */
 
 export interface ServicerBatchRow {

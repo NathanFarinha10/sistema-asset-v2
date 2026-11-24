@@ -17,6 +17,12 @@ export const assessmentBodySchema = z.object({
 });
 export type AssessmentBody = z.output<typeof assessmentBodySchema>;
 
+/** POST /simulation: chave do grupo de devedor → id da faixa da régua para onde movê-lo. */
+export const simulationBodySchema = z.object({
+  cenarios: z.record(z.string().min(1), z.string().min(1)).default({}),
+});
+export type SimulationBody = z.output<typeof simulationBodySchema>;
+
 export const runsQuerySchema = z.object({
   limite: z.coerce
     .number({ message: 'O limite deve ser um número' })

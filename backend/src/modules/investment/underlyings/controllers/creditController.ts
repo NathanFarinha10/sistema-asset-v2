@@ -2,7 +2,7 @@ import type { RequestHandler } from 'express';
 
 import type { CreditAssessment, CreditAssessmentItem } from '../utils/creditAssessment';
 import type { DelinquencyPoint } from '../utils/creditSeries';
-import type { ExecutionStatus, ExecutionStep } from '../utils/execution';
+import { stageLabel, type ExecutionStatus, type ExecutionStep } from '../utils/execution';
 import type { CreditDetail, CreditSummary, CreditTotals } from '../utils/creditView';
 import type { RunRow } from '../repositories/creditAssessmentRepository';
 import type {
@@ -10,7 +10,9 @@ import type {
   CreditParams,
   CreditQuery,
   RunsQuery,
+  SimulationBody,
 } from '../schemas/creditSchemas';
+import type { Scenario } from '../utils/creditIndicators';
 import { creditAssessmentService } from '../services/creditAssessmentService';
 import { creditReadService, type AssessmentMeta } from '../services/creditReadService';
 
@@ -60,7 +62,20 @@ const assessmentOf = (a: CreditAssessmentItem) => ({
     default_declarado: a.rating.declaredDefault,
     spread_bps: a.rating.spreadBps,
     tetos: a.rating.ceilings.map((c) => ({ rating: c.rating, motivo: c.reason })),
+    pilares: a.rating.pillars.map((p) => ({
+      id: p.id,
+      nome: p.name,
+      peso: p.weight,
+      nota: p.score,
+      criterios: p.criteria.map((c) => ({
+        id: c.id,
+        nome: c.name,
+        peso: c.weight,
+        nota: c.score,
+      })),
+    })),
   },
+  ltv: a.ltv,
   provisao: {
     faixa: a.provision.bandId,
     percentual: a.provision.pct,
@@ -132,6 +147,7 @@ const detailOf = (c: CreditDetail) => ({
   marcos_execucao: c.markers.map((m) => ({
     id: m.id,
     etapa: m.stage,
+    etapa_rotulo: stageLabel(m.stage),
     data: m.date,
     nota: m.note,
   })),
@@ -216,13 +232,27 @@ export const listCredits: RequestHandler = async (req, res, next) => {
 export const getCredit: RequestHandler = async (req, res, next) => {
   try {
     const { id } = req.params as unknown as CreditParams;
-    const { credit, history, corrections, assessment, unconfirmed } =
+    const { credit, history, corrections, assessment, unconfirmed, pendencies } =
       await creditReadService.detail(id, knownAt(req.query as CreditQuery));
     res.json({
       lastro: { ...detailOf(credit), confirmada_no_arquivo_mais_recente: !unconfirmed },
       avaliacao: assessment
         ? { execucao: metaOf(assessment.run), ...assessmentOf(assessment.item) }
         : null,
+      identificadores: credit.identifiers.map((i) => ({
+        tipo: i.kind,
+        valor: i.value,
+        fonte: i.source,
+      })),
+      pendencias: pendencies.map((p) => ({
+        id: p.id,
+        tipo: p.kind,
+        titulo: p.title,
+        descricao: p.description,
+        prazo: p.dueDate,
+        situacao: p.status,
+        aberta_em: p.createdAt,
+      })),
       correcoes: corrections.map((c) => ({
         campo: c.field,
         valor: c.value,
@@ -263,6 +293,45 @@ export const getSeries: RequestHandler = async (req, res, next) => {
     res.json({
       carteira: all.points.map(pointOf),
       veiculos: vehicles.map((v) => ({ nome: v.vehicle, pontos: v.points.map(pointOf) })),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const postSimulation: RequestHandler = async (req, res, next) => {
+  try {
+    const body = req.body as SimulationBody;
+    const { methodologyLabel, simulation, scales } = await creditAssessmentService.simulate(
+      body.cenarios,
+    );
+    const scenarioOf = (s: Scenario | null) =>
+      s
+        ? { faixa: s.band.id, rotulo: s.band.label, percentual: s.pct, provisao: s.provision }
+        : null;
+    res.json({
+      metodologia: methodologyLabel,
+      saldo_devedor: simulation.balance,
+      provisao_atual: simulation.currentProvision,
+      provisao_simulada: simulation.simulatedProvision,
+      diferenca: simulation.delta,
+      grupos_simulados: simulation.simulatedCount,
+      grupos: simulation.lines.map((line) => ({
+        chave: line.group.key,
+        devedor: line.group.debtor,
+        veiculo: line.group.vehicle || null,
+        ccis: line.group.count,
+        saldo_devedor: line.group.balance,
+        dias_de_atraso: line.group.days,
+        atual: scenarioOf(line.current),
+        simulado: scenarioOf(line.simulated),
+        diferenca: line.delta,
+        faixas: (scales.get(line.group.key) ?? []).map((band) => ({
+          id: band.id,
+          rotulo: band.label,
+          percentual: band.pct,
+        })),
+      })),
     });
   } catch (error) {
     next(error);

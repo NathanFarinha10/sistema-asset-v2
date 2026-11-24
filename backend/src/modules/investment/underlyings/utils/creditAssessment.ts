@@ -13,8 +13,8 @@ import {
   provisionOf,
   type PortfolioProvision,
 } from './creditProvision';
-import { CREDIT_RATING_ENGINE_VERSION, assessCredit } from './creditRating';
-import type { CreditExposure } from './creditTypes';
+import { CREDIT_RATING_ENGINE_VERSION, assessCredit, ltvOf } from './creditRating';
+import type { CreditExposure, PillarScore } from './creditTypes';
 
 /**
  * Uma execução do motor de crédito sobre a carteira (ADR 0008): as exposições (a entrada) passam
@@ -23,7 +23,14 @@ import type { CreditExposure } from './creditTypes';
  * o que foi gravado, nunca refaz a conta.
  */
 
+/**
+ * ssessment é o formato da execução (o que cada item guarda): 1.1.0 passou a guardar o LTV e a nota
+ * de cada pilar e critério, para a tela ler o resultado em vez de refazer a conta.
+ */
+export const CREDIT_ASSESSMENT_FORMAT_VERSION = '1.1.0';
+
 export const CREDIT_ENGINE_VERSIONS = {
+  assessment: CREDIT_ASSESSMENT_FORMAT_VERSION,
   rating: CREDIT_RATING_ENGINE_VERSION,
   provision: CREDIT_PROVISION_ENGINE_VERSION,
   indicators: CREDIT_INDICATORS_ENGINE_VERSION,
@@ -32,6 +39,8 @@ export const CREDIT_ENGINE_VERSIONS = {
 export interface CreditAssessmentItem {
   instrumentId: string;
   code: string;
+  /** O LTV da CCI, em % (uma definição só: creditRating.ltvOf); nulo sem garantia. */
+  ltv: number | null;
   rating: {
     score: number | null;
     rating: string | null;
@@ -43,6 +52,8 @@ export interface CreditAssessmentItem {
     declaredDefault: boolean;
     spreadBps: number | null;
     ceilings: { rating: string; reason: string }[];
+    /** A nota de cada pilar e de cada critério, com o peso e a cobertura que ela teve. */
+    pillars: PillarScore[];
   };
   provision: {
     bandId: string;
@@ -91,6 +102,7 @@ export function runCreditAssessment(
     return {
       instrumentId: exposure.id,
       code: exposure.code,
+      ltv: ltvOf(exposure),
       rating: {
         score: rating.score,
         rating: rating.rating,
@@ -102,6 +114,7 @@ export function runCreditAssessment(
         declaredDefault: rating.declaredDefault,
         spreadBps: rating.spreadBps,
         ceilings: rating.ceilings,
+        pillars: rating.pillars,
       },
       provision: {
         bandId: provision.band.id,

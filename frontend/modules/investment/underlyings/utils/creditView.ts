@@ -1,0 +1,167 @@
+import { EMPTY_VALUE, formatNumber } from '@/shared/utils/format';
+
+import type { CreditRow } from '../schemas/credit.schemas';
+
+/** As abas do lastro que já têm conteúdo (a aba sem conteúdo não aparece). */
+export const CREDIT_TABS = [
+  'panorama',
+  'carteira',
+  'analise',
+  'risco',
+  'governanca',
+  'cadastro',
+] as const;
+export type CreditTab = (typeof CREDIT_TABS)[number];
+export const isCreditTab = (tab: string): tab is CreditTab =>
+  (CREDIT_TABS as readonly string[]).includes(tab);
+
+/** As sub-abas, na ordem do `navegacao.json`; só entram as que têm conteúdo. */
+const SUB_TABS: Partial<Record<CreditTab, readonly string[]>> = {
+  carteira: ['quem-carrega'],
+  risco: ['inadimplencia-e-pdd', 'simulador-de-pdd', 'execucao-9514'],
+};
+
+export const CREDIT_SUB_TAB_LABELS: Record<string, string> = {
+  'quem-carrega': 'Quem carrega',
+  'inadimplencia-e-pdd': 'Inadimplência e PDD',
+  'simulador-de-pdd': 'Simulador de PDD',
+  'execucao-9514': 'Execução 9.514',
+};
+
+export const creditSubTabs = (tab: string): readonly string[] =>
+  isCreditTab(tab) ? (SUB_TABS[tab] ?? []) : [];
+export const defaultCreditSubTab = (tab: string): string | undefined => creditSubTabs(tab)[0];
+export const isCreditSubTab = (tab: string, sub: string | undefined): boolean =>
+  sub !== undefined && creditSubTabs(tab).includes(sub);
+
+/** Percentual que a API já devolve em pontos (55,25 → "55,25%"); vazio é "—", nunca zero. */
+export function formatPoints(value: number | null | undefined, digits = 2): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return EMPTY_VALUE;
+  return `${formatNumber(value, digits)}%`;
+}
+
+/** O mês de emissão (AAAA-MM) como MM/AAAA; o que não tem essa forma volta como veio. */
+export function formatIssuedMonth(month: string | null | undefined): string | null {
+  if (!month) return null;
+  const match = /^(\d{4})-(\d{2})$/.exec(month);
+  return match ? `${match[2]}/${match[1]}` : month;
+}
+
+/** A nota 0–100 com uma casa; vazio é "—". */
+export const formatScore = (value: number | null | undefined): string =>
+  value === null || value === undefined ? EMPTY_VALUE : formatNumber(value, 1);
+
+/** Os campos que o analista pode corrigir, como a API os nomeia, para a tela. */
+export const CORRECTED_FIELD_LABELS: Record<string, string> = {
+  balance: 'Saldo devedor',
+  collateralValue: 'Valor da garantia',
+  overdueAmount: 'Valor inadimplente',
+  daysPastDue: 'Dias de atraso',
+  paidInstallments: 'Parcelas pagas',
+  totalInstallments: 'Parcelas totais',
+  rate: 'Taxa',
+  indexer: 'Indexador',
+  duration: 'Duration',
+  maturity: 'Vencimento',
+  debtorName: 'Devedor',
+  vehicle: 'Veículo',
+};
+
+export const fieldLabel = (field: string): string => CORRECTED_FIELD_LABELS[field] ?? field;
+
+export const FACT_SOURCE_LABELS: Record<string, string> = {
+  sistema_anterior: 'Sistema anterior',
+  servicer: 'Servicer',
+  manual: 'Manual',
+};
+
+export const sourceLabel = (source: string): string => FACT_SOURCE_LABELS[source] ?? source;
+
+export const PENDENCY_LABELS: Record<string, string> = {
+  cci_sem_cadastro: 'CCI sem cadastro',
+  cci_ausente_no_arquivo: 'Sumiu do arquivo da servicer',
+  cetip_novo: 'CETIP a incluir no cadastro',
+  servicer_diverge_da_correcao: 'Servicer discorda da correção',
+};
+
+export const pendencyLabel = (kind: string): string => PENDENCY_LABELS[kind] ?? kind;
+
+/** A situação de um item da fila de Atividades. */
+export const PENDENCY_STATUS_LABELS: Record<string, string> = {
+  OPEN: 'Aberta',
+  IN_PROGRESS: 'Em andamento',
+  WAITING: 'Aguardando',
+};
+
+export const pendencyStatusLabel = (status: string): string =>
+  PENDENCY_STATUS_LABELS[status] ?? status;
+
+export const STEP_STATE_LABELS: Record<'done' | 'current' | 'pending', string> = {
+  done: 'Feita',
+  current: 'Atual',
+  pending: 'Pendente',
+};
+
+/** O que a pessoa precisa olhar numa CCI: o que não fecha, em frases curtas. */
+export function attentionOf(row: CreditRow): string[] {
+  const items: string[] = [];
+  if (!row.confirmada_no_arquivo_mais_recente) {
+    items.push('Não veio no arquivo mais recente da servicer: a posição está sem confirmar.');
+  }
+  if (row.valor_garantia === null) items.push('Sem valor de garantia: o LTV não se calcula.');
+  if (row.avaliacao?.rating.preliminar) {
+    items.push(
+      `Rating preliminar: a cobertura é de ${formatPoints(row.avaliacao.rating.cobertura * 100, 0)}, abaixo do mínimo da metodologia.`
+    );
+  }
+  if (
+    row.parcelas_pagas !== null &&
+    row.parcelas_total !== null &&
+    row.parcelas_pagas > row.parcelas_total
+  ) {
+    items.push(
+      `${formatNumber(row.parcelas_pagas)} parcelas pagas de ${formatNumber(row.parcelas_total)}.`
+    );
+  }
+  if (row.execucao.etapa && row.execucao.dias_na_etapa === null) {
+    items.push('Em execução sem marco datado: os dias na etapa são desconhecidos.');
+  }
+  return items;
+}
+
+export interface CreditFilter {
+  search: string;
+  vehicle: string | null;
+}
+
+const fold = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+
+/** A busca (nome, códigos e devedor, sem acento nem caixa) e o veículo. */
+export function filterCredits(rows: readonly CreditRow[], filter: CreditFilter): CreditRow[] {
+  const needle = fold(filter.search.trim());
+  return rows.filter((row) => {
+    if (filter.vehicle !== null && row.veiculo?.nome !== filter.vehicle) return false;
+    if (!needle) return true;
+    return [row.nome, row.codigos.servicer, row.codigos.cetip, row.devedor]
+      .filter((value): value is string => !!value)
+      .some((value) => fold(value).includes(needle));
+  });
+}
+
+/** Os veículos presentes na lista, do maior saldo para o menor. */
+export function vehiclesOf(rows: readonly CreditRow[]): { name: string; count: number }[] {
+  const totals = new Map<string, { balance: number; count: number }>();
+  for (const row of rows) {
+    const name = row.veiculo?.nome;
+    if (!name) continue;
+    const current = totals.get(name) ?? { balance: 0, count: 0 };
+    totals.set(name, { balance: current.balance + row.saldo_devedor, count: current.count + 1 });
+  }
+  return [...totals.entries()]
+    .sort((a, b) => b[1].balance - a[1].balance || a[0].localeCompare(b[0]))
+    .map(([name, value]) => ({ name, count: value.count }));
+}

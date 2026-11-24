@@ -14,6 +14,7 @@ import {
   getSeries,
   listAssessments,
   listCredits,
+  postSimulation,
   runAssessment,
 } from './controllers/creditController';
 import {
@@ -28,6 +29,7 @@ import {
   creditParamsSchema,
   creditQuerySchema,
   runsQuerySchema,
+  simulationBodySchema,
 } from './schemas/creditSchemas';
 import {
   servicerBatchParamsSchema,
@@ -63,6 +65,12 @@ underlyingsRouter.get(
   authenticate,
   validateRequest({ query: creditQuerySchema }),
   getMethodology,
+);
+underlyingsRouter.post(
+  '/simulation',
+  authenticate,
+  validateRequest({ body: simulationBodySchema }),
+  postSimulation,
 );
 underlyingsRouter.get(
   '/series',

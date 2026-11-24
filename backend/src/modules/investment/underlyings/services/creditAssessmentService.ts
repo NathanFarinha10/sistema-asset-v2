@@ -7,6 +7,8 @@ import * as repository from '../repositories/creditRepository';
 import { creditConfigurationSchema } from '../schemas/methodologySchemas';
 import { CREDIT_ENGINE_VERSIONS, runCreditAssessment } from '../utils/creditAssessment';
 import { DEFAULT_CONFIGURATION, type CreditConfiguration } from '../utils/creditMethodology';
+import { simulateProvision } from '../utils/creditIndicators';
+import { scaleOfVehicle } from '../utils/creditProvision';
 import { exposureOf } from '../utils/creditView';
 import { stableStringify } from '../utils/stableJson';
 
@@ -136,6 +138,32 @@ export const creditAssessmentService = {
       now,
     });
     return { run, existed: false };
+  },
+
+  /**
+   * Simula a provisão movendo devedores de faixa da régua (scenarios: chave do grupo → id da faixa).
+   * Não grava nada: o estado é de quem chama. Opera sobre as CCIs que o sistema conhece hoje e a
+   * metodologia vigente, e devolve, por grupo, as faixas que a régua do veículo oferece.
+   */
+  async simulate(scenarios: Readonly<Record<string, string>>, knownAt = new Date()) {
+    const methodology = await this.methodology(knownAt);
+    const [rows, vehicles] = await Promise.all([
+      repository.listCredits(knownAt),
+      repository.vehiclesAt(knownAt),
+    ]);
+    const exposures = rows.map((row) => exposureOf(row, vehicles));
+    const config = methodology.configuration;
+    const simulation = simulateProvision(exposures, config, scenarios);
+    return {
+      methodologyLabel: methodology.label,
+      simulation,
+      scales: new Map(
+        simulation.lines.map((line) => [
+          line.group.key,
+          scaleOfVehicle(line.group.vehicle || null, config),
+        ]),
+      ),
+    };
   },
 
   latest: () => assessments.latestRun(),

@@ -259,6 +259,17 @@ As listas que levam às páginas de entidade. Todas são listas-grade com agrupa
 | Portfólios | `/operacao/portfolios` | `/operacao/portfolios/:id/<aba>`                                                     | Como vão as teses e os books?                                   |
 | Cotistas   | `/operacao/cotistas`   | `/operacao/cotistas/:id/<aba>`                                                       | Quem investe em quê, e quanto?                                  |
 
+### Lastros: a CCI (17/11 a 24/11/2026)
+
+A lista **Lastros** (`/operacao/lastros`) é a das CCIs que os fundos carregam, e a página do lastro usa o esqueleto de sete abas. Ela lê o resultado do motor de crédito e **não refaz conta** (ADR 0008); onde a aba ainda não tem conteúdo, ela **não aparece**:
+
+- **Lista:** números-chave (saldo, provisão, LTV da carteira e só das CCIs com garantia, saldo acima de 90 dias, valor vencido, elegíveis, concentração, execução 9.514), a faixa "A olhar" (CCI sem confirmar, sem garantia, rating preliminar), a série mensal de inadimplência, busca, filtro por veículo e a tabela com rating (com a marca de **preliminar**), nota, provisão e etapa.
+- **Panorama:** saldo, atraso, LTV, rating e etapa, o que olhar e as condições da CCI. **Carteira › Quem carrega:** o veículo e o fundo da plataforma.
+- **Análise:** o rating (calculado, publicado, do comitê), a cobertura, os tetos e a nota por pilar e critério; o critério sem nota aparece como "sem nota", nunca zero.
+- **Risco:** **Inadimplência e PDD** (a faixa, o arrasto, o líquido e a régua), **Simulador de PDD** (move o devedor de faixa, sem gravar) e **Execução 9.514** (as etapas, os dias e a meta da mesa).
+- **Governança:** pendências abertas na fila da mesa de crédito, correções do analista e marcos da execução. **Cadastro:** identificadores, dados da servicer e o histórico dos fatos.
+- **Ainda sem conteúdo (não aparecem):** Resultados, Carteira › Unidades e Extrato do colateral, e o que depende de lançar a análise (DSCR, critérios qualitativos, rating do comitê), o laudo e as fotos.
+
 ### Monitoramento: Imóveis e Real Estate Equity
 
 **Sem Visão das Mesas (decisão de 24/11/2026).** A página Visão das Mesas e as páginas de mesa em `/operacao/mesas/:mesa` (Crédito Privado, Real Estate, Renda Fixa e Caixa, Renda Variável e Fundos, Derivativos, todas rascunho, menos a de Real Estate) saíram do mapa; não se quer trabalhar por esse caminho. A mesa continua existindo como **dado** (taxonomia do instrumento, escopo, Gestão › Organização, ADR 0012), mas não tem espaço de trabalho próprio. O grupo Monitoramento ficou com **Imóveis** e **Real Estate Equity**, lado a lado na faixa.

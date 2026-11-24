@@ -196,6 +196,8 @@ export function summarizeCredit(
 }
 
 export interface CreditDetail extends CreditSummary {
+  /** Como cada fonte chama a CCI (código da servicer, CETIP), com a fonte. */
+  identifiers: { kind: string; value: string; source: string }[];
   issuedAmount: number | null;
   purpose: string | null;
   behavior: number[] | null;
@@ -212,6 +214,7 @@ export function detailOfCredit(
   const markers = markersOf(source);
   return {
     ...summarizeCredit(source, vehicles, today),
+    identifiers: source.identifiers,
     issuedAmount: source.fact.issuedAmount,
     purpose: source.fact.purpose,
     behavior: source.fact.behavior,

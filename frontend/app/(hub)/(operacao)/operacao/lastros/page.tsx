@@ -1,9 +1,24 @@
-import { renderListPage } from '@/app/(hub)/(operacao)/_lib/operacaoRoutes';
+import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
 
-export default function Page({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  return renderListPage('/operacao/lastros', searchParams);
+import { CreditList } from '@/modules/investment/underlyings';
+import { PageHeader } from '@/shared/components/ui/PageHeader';
+import { LoadingSkeleton } from '@/shared/components/ui/States';
+import { findPageByPath } from '@/shared/config/navigation';
+
+const ROUTE = '/operacao/lastros';
+
+/** Operação › Ativos › Lastros: as CCIs que os fundos carregam, com rating e provisão do motor. */
+export default function Page() {
+  const located = findPageByPath(ROUTE);
+  if (!located) notFound();
+  const { page } = located;
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader title={page.label} question={page.question} />
+      <Suspense fallback={<LoadingSkeleton variant="figures" rows={2} />}>
+        <CreditList />
+      </Suspense>
+    </div>
+  );
 }

@@ -11,7 +11,7 @@ import {
   type CreditConfiguration,
 } from '../../utils/creditMethodology';
 import { isEligible, portfolioProvision, provisionOf } from '../../utils/creditProvision';
-import { runCreditAssessment } from '../../utils/creditAssessment';
+import { CREDIT_ENGINE_VERSIONS, runCreditAssessment } from '../../utils/creditAssessment';
 import { assessCredit } from '../../utils/creditRating';
 import type { CreditExposure } from '../../utils/creditTypes';
 import { planCreditLoad } from '../../utils/legacyCreditLoad';
@@ -239,6 +239,26 @@ describe('a carteira real de 28 CCIs (números de aceitação)', () => {
     close(run.summary.concentrationTop5, 56.98);
     expect(run.summary.ratingDistribution['D']).toBe(7);
     expect(runCreditAssessment(PORTFOLIO, CONFIG)).toEqual(run);
+  });
+
+  it('cada item guarda o LTV e a nota de cada pilar e critério, para a tela ler sem refazer a conta', () => {
+    const run = runCreditAssessment(PORTFOLIO, CONFIG);
+    const item = run.items.find((i) => i.code === 'CCI-HB-503193');
+    close(item?.ltv ?? null, 23.05, 0.01);
+    expect(item?.rating.pillars.map((p) => p.id)).toEqual([
+      'colateral',
+      'fluxo',
+      'credito',
+      'estrutura',
+    ]);
+    // Só LTV e atraso têm nota: o pilar de fluxo e o de estrutura ficam sem nota, nunca zero.
+    expect(item?.rating.pillars.find((p) => p.id === 'fluxo')?.score).toBeNull();
+    expect(item?.rating.pillars.find((p) => p.id === 'colateral')?.score).not.toBeNull();
+    // Sem garantia, o LTV é nulo e o pilar de colateral também.
+    const noCollateral = run.items.find((i) => i.code === '22C00048306');
+    expect(noCollateral?.ltv).toBeNull();
+    expect(noCollateral?.rating.pillars.find((p) => p.id === 'colateral')?.score).toBeNull();
+    expect(CREDIT_ENGINE_VERSIONS.assessment).toBe('1.1.0');
   });
 
   it('a régua padrão é a de 15 faixas (a de HIGH REALTY é só do veículo)', () => {

@@ -504,4 +504,16 @@ Ficam pendentes as perguntas 2, 4, 5, 7 a 13 e 15. Nenhuma delas bloqueia a prim
 - **Série mensal de inadimplência por faixa** (acima de 30, 60 e 90 dias), derivada dos fatos de cada data-base e por veículo, no lugar das constantes do sistema anterior. **Não vieram** as séries de recebimento e de rastro: precisam do que foi pago em cada mês, que o arquivo da servicer não traz. O histórico digitado até 06/2026 não foi carregado, porque a pergunta 12 (se ele é o oficial) segue sem resposta.
 - **CETIP e `codigo_if`:** a ponte com a carteira dos fundos continua exigindo o CETIP. Quando a servicer o trouxer, a pendência chega ao cadastro; se o CETIP já for de outro cadastro (o XML tem 53 CCIs), a inclusão é recusada e a saída é a proposta de união do cadastro mestre (ADR 0005).
 
-Próxima: etapa 4 (páginas do Lastro, o colateral, a análise e a metodologia com aprovação).
+**Etapa 4, parte 1 (24/11/2026): as páginas de leitura do Lastro.** Feita, **sem migration**. A lista de Lastros e a página de uma CCI (Panorama, Carteira › Quem carrega, Análise, Risco com as três sub-abas, Governança e Cadastro) leem o que as etapas 1 a 3 gravaram. Ver `arquitetura-de-paginas.md` › Lastros.
+
+- **A tela lê resultado:** o rating, a nota por pilar e critério, o LTV e a provisão vêm da execução gravada do motor. O formato da execução subiu para 1.1.0, para guardar o LTV e a nota de cada critério; rodar o motor de novo grava a execução no formato novo.
+- **O simulador de PDD** é uma rota de cálculo sem gravação (`POST /investment/underlyings/simulation`). Conferido no navegador contra o número do pacote: mover o maior devedor para a faixa de 1 a 15 dias baixa a provisão em R$ 2.792.089,05.
+- **A leitura da ficha** passou a trazer os identificadores, as pendências abertas da CCI e o rótulo de cada etapa da execução.
+- **Dado pessoal na tela:** a lista e a ficha mostram o nome do devedor, inclusive pessoa física (pergunta 14 da seção 9, sem resposta). A API já exige login; quem vê o quê por papel é decisão pendente.
+
+**O que falta da etapa 4** (cada parte exige decisão ou migration, e fica para as próximas):
+
+1. **Análise** (a pergunta 4, de onde vem o DSCR): lançar o DSCR, os critérios qualitativos, o rating do comitê, a elegibilidade manual, o default declarado e a recuperação, como decisão com autor, data e motivo; registrar a etapa da execução; e liberar a correção do analista.
+2. **Colateral:** o extrato de repasses e o colateral retido (as duas CCIs com LTV-alvo e janela já preenchidos), que mudam o LTV de todos os motores.
+3. **Metodologia nova com aprovação de outra pessoa** (Gestão › Metodologias): hoje só a versão 1.0, gravada por script.
+4. **Laudo, fotos e a lâmina em PDF**, e a **Prospecção** de CCIs em Oportunidades.
