@@ -47,7 +47,10 @@ export function EquityProjectPage({ id, tab }: { id: string; tab?: string }) {
     return (
       <ErrorState code={remote.code}>
         {remote.message}{' '}
-        <Link href="/operacao/mesas/real-estate/empreendimentos" className="text-primary underline">
+        <Link
+          href="/operacao/real-estate-equity/empreendimentos"
+          className="text-primary underline"
+        >
           Voltar aos empreendimentos
         </Link>
       </ErrorState>
@@ -62,11 +65,11 @@ export function EquityProjectPage({ id, tab }: { id: string; tab?: string }) {
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-2">
         <nav aria-label="Caminho" className="text-caption text-ink-mute">
-          <Link href="/operacao/mesas/real-estate" className="hover:text-ink">
-            Mesa de real estate
+          <Link href="/operacao/real-estate-equity" className="hover:text-ink">
+            Real Estate Equity
           </Link>{' '}
           ›{' '}
-          <Link href="/operacao/mesas/real-estate/empreendimentos" className="hover:text-ink">
+          <Link href="/operacao/real-estate-equity/empreendimentos" className="hover:text-ink">
             Empreendimentos
           </Link>
         </nav>

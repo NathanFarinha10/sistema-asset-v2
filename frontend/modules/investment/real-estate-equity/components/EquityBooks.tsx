@@ -513,7 +513,7 @@ function BookDetail({
 /* --------------------------------------------- a página --------------------------------------------- */
 
 /**
- * Operação › Mesas › Real Estate › Books (pacote real-estate-equity, regra 1.8): os cenários de
+ * Operação › Monitoramento › Real Estate Equity › Books (pacote real-estate-equity, regra 1.8): os cenários de
  * alocação. A lista à esquerda e o book aberto à direita (`?book=`). Só se acrescenta: editar
  * guarda a versão anterior, e encerrar fecha a vigência (o sistema anterior excluía).
  */

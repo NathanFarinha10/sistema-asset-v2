@@ -12,7 +12,7 @@ import type { TrackRecordRow } from '../schemas/equity.schemas';
 import { formatMonth, PHASE_LABELS, phaseLabel } from '../utils/equityView';
 
 export const projectHref = (id: string, tab?: string): string =>
-  `/operacao/mesas/real-estate/empreendimentos/${id}${tab ? `/${tab}` : ''}`;
+  `/operacao/real-estate-equity/empreendimentos/${id}${tab ? `/${tab}` : ''}`;
 
 const FILTERS = [
   { id: 'todas', label: 'Todas' },

@@ -1,9 +1,9 @@
 import { Suspense } from 'react';
 
-import { RealEstateDeskShell } from '@/app/(hub)/(operacao)/_lib/realEstateDesk';
+import { EquityPageFrame } from '@/app/(hub)/(operacao)/_lib/equityPage';
 import { EquityProjectPage } from '@/modules/investment/real-estate-equity';
 
-/** Operação › Mesas › Real Estate › Empreendimentos › um empreendimento, com as abas de entidade. */
+/** Operação › Monitoramento › Real Estate Equity › Empreendimentos › um empreendimento, com as abas de entidade. */
 export default async function Page({
   params,
 }: {
@@ -11,10 +11,10 @@ export default async function Page({
 }) {
   const { id, aba = [] } = await params;
   return (
-    <RealEstateDeskShell active="/operacao/mesas/real-estate/empreendimentos" compact>
+    <EquityPageFrame route="/operacao/real-estate-equity/empreendimentos" compact>
       <Suspense>
         <EquityProjectPage id={id} tab={aba[0]} />
       </Suspense>
-    </RealEstateDeskShell>
+    </EquityPageFrame>
   );
 }

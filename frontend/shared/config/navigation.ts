@@ -134,22 +134,14 @@ export function bandPageId(page: NavPage): string {
 
 /**
  * As visões da família da página (a mãe primeiro, depois as filhas na ordem do mapa), para a
- * troca de visão no topo do conteúdo. Vazio quando a página não tem visões, ou quando as
- * visões são mesas: quem troca de mesa é o seletor de mesa da faixa.
+ * troca de visão no topo do conteúdo. Vazio quando a página não tem visões.
  */
 export function pageViews(page: NavPage): NavPage[] {
   const rootId = bandPageId(page);
   const family = allPages()
     .map((located) => located.page)
     .filter((item) => item.id === rootId || item.parent === rootId);
-  if (family.length < 2 || family.some((item) => item.desk)) return [];
-  return family;
-}
-
-/** A página da mesa (`/operacao/mesas/credito`) pela especialidade, se houver. */
-export function deskPage(deskId: string | null): NavPage | null {
-  if (!deskId) return null;
-  return allPages().find((located) => located.page.desk === deskId)?.page ?? null;
+  return family.length < 2 ? [] : family;
 }
 
 export function findEntity(id: string): NavEntity | null {

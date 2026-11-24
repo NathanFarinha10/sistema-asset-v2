@@ -86,7 +86,7 @@ O objetivo da primeira entrega é **navegar pela plataforma inteira** antes de e
 
 ### Mesas
 
-- `/operacao/mesas/[mesa]` com as abas Panorama, Carteira e Risco, mais as ferramentas como sub-páginas.
+- Sem Visão das Mesas nem páginas de mesa (24/11/2026): o grupo Monitoramento tem Imóveis e Real Estate Equity (`/operacao/real-estate-equity`, com as visões Empreendimentos, Books e Organograma).
 - Não há filtro por mesa na faixa.
 
 ## Backend

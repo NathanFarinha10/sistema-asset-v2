@@ -205,7 +205,7 @@ export function ProjectPortfolio({ project }: { project: EquityProject }) {
           Soma informada{' '}
           <span className="tnum">{formatStake(Math.round(sum * 10_000) / 10_000)}</span>
           {withoutPct > 0 ? `; ${withoutPct} sócio(s) sem percentual.` : '.'}{' '}
-          <Link href="/operacao/mesas/real-estate/organograma" className="text-primary underline">
+          <Link href="/operacao/real-estate-equity/organograma" className="text-primary underline">
             Ver o organograma
           </Link>
         </p>

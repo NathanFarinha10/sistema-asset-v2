@@ -36,9 +36,7 @@ export function DraftPage({ page, searchParams, detailId, children }: DraftPageP
     page.content ??
     (page.entity
       ? `Lista-grade com agrupamento, totais e colunas escolhidas; cada linha abre a página da entidade. Obedece à mesa e à data da faixa.`
-      : page.tools
-        ? `Espaço de trabalho da mesa: Panorama, Carteira e Risco, mais as ferramentas ${page.tools.map((tool) => tool.label).join(', ')}.`
-        : 'Conteúdo descrito em docs/referencia/arquitetura-de-paginas.md.');
+      : 'Conteúdo descrito em docs/referencia/arquitetura-de-paginas.md.');
 
   return (
     <div className="flex flex-col gap-6">

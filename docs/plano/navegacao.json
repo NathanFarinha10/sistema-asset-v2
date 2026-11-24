@@ -7,7 +7,11 @@
     { "id": "analise", "label": "Análise", "pergunta": "O que pensamos?" },
     { "id": "resultados", "label": "Resultados", "pergunta": "Quanto rendeu?" },
     { "id": "risco", "label": "Risco", "pergunta": "O que pode dar errado?" },
-    { "id": "governanca", "label": "Governança", "pergunta": "O que foi decidido?" },
+    {
+      "id": "governanca",
+      "label": "Governança",
+      "pergunta": "O que foi decidido?"
+    },
     { "id": "cadastro", "label": "Cadastro", "pergunta": "Quem é?" }
   ],
   "mesas": [
@@ -29,9 +33,30 @@
         {
           "label": null,
           "paginas": [
-            { "id": "visao-gestora", "label": "Asset", "rota": "/inicio", "pergunta": "Como está a casa hoje, e o que mudou desde ontem?", "conteudo": "AUM total e por gestora, mesa e tipo de fundo; receita de gestão; captação líquida; maiores variações do dia; contadores de pendência", "acoes": ["Trocar gestora e data", "Exportar"] },
-            { "id": "mercado", "label": "Mercado", "rota": "/inicio/mercado", "pergunta": "O que o mercado fez e espera?", "conteudo": "Curvas DI, pré e IPCA; CDI, Selic, IPCA, câmbio; Focus; calendário macro", "acoes": ["Comparar duas datas"] },
-            { "id": "dia-operacao", "label": "Operações", "rota": "/inicio/dia", "pergunta": "O dia fechou?", "conteudo": "Arquivos recebidos contra esperados; cota oficial contra gerencial; quebras abertas; eventos, liquidações e resgates do dia", "acoes": ["Abrir a pendência", "Cobrar arquivo atrasado"] }
+            {
+              "id": "visao-gestora",
+              "label": "Asset",
+              "rota": "/inicio",
+              "pergunta": "Como está a casa hoje, e o que mudou desde ontem?",
+              "conteudo": "AUM total e por gestora, mesa e tipo de fundo; receita de gestão; captação líquida; maiores variações do dia; contadores de pendência",
+              "acoes": ["Trocar gestora e data", "Exportar"]
+            },
+            {
+              "id": "mercado",
+              "label": "Mercado",
+              "rota": "/inicio/mercado",
+              "pergunta": "O que o mercado fez e espera?",
+              "conteudo": "Curvas DI, pré e IPCA; CDI, Selic, IPCA, câmbio; Focus; calendário macro",
+              "acoes": ["Comparar duas datas"]
+            },
+            {
+              "id": "dia-operacao",
+              "label": "Operações",
+              "rota": "/inicio/dia",
+              "pergunta": "O dia fechou?",
+              "conteudo": "Arquivos recebidos contra esperados; cota oficial contra gerencial; quebras abertas; eventos, liquidações e resgates do dia",
+              "acoes": ["Abrir a pendência", "Cobrar arquivo atrasado"]
+            }
           ]
         }
       ]
@@ -47,12 +72,54 @@
         {
           "label": null,
           "paginas": [
-            { "id": "minhas-tarefas", "label": "Minhas Tarefas", "rota": "/atividades", "pergunta": "O que é meu, e até quando?", "conteudo": "Tarefas, etapas da esteira, aprovações e pendências atribuídas à pessoa; lista ou quadro", "acoes": ["Concluir", "Delegar", "Devolver à fila"] },
-            { "id": "filas", "label": "Filas por Área", "rota": "/atividades/filas", "pergunta": "O que está esperando alguém pegar?", "conteudo": "Uma coluna por área; espera máxima; SLA", "acoes": ["Puxar", "Redistribuir"] },
-            { "id": "pendencias", "label": "Pendências de Dados", "rota": "/atividades/pendencias", "pergunta": "O que não fechou no dado?", "conteudo": "Exceções de ingestão, quebras, cadastros sem par, conflitos de fonte, preços faltando", "acoes": ["Resolver", "Reprocessar"] },
-            { "id": "aprovacoes", "label": "Aprovações", "rota": "/atividades/aprovacoes", "pergunta": "O que espera o meu segundo olho?", "conteudo": "Evento manual, preço manual, estorno, metodologia, operação na alçada; antes e depois", "acoes": ["Aprovar", "Devolver com motivo"] },
-            { "id": "agenda", "label": "Agenda", "rota": "/atividades/agenda", "pergunta": "O que vence ou acontece nos próximos dias?", "conteudo": "Obrigações regulatórias, assembleias, contratos a vencer, eventos de ativos, liquidações", "acoes": ["Nova obrigação", "Anexar evidência"] },
-            { "id": "solicitacoes", "label": "Solicitações", "rota": "/atividades/solicitacoes", "pergunta": "O que outras áreas e pessoas de fora pediram?", "conteudo": "Pedidos internos e externos com triagem, responsável e prazo", "acoes": ["Nova solicitação", "Converter em tarefa"] }
+            {
+              "id": "minhas-tarefas",
+              "label": "Minhas Tarefas",
+              "rota": "/atividades",
+              "pergunta": "O que é meu, e até quando?",
+              "conteudo": "Tarefas, etapas da esteira, aprovações e pendências atribuídas à pessoa; lista ou quadro",
+              "acoes": ["Concluir", "Delegar", "Devolver à fila"]
+            },
+            {
+              "id": "filas",
+              "label": "Filas por Área",
+              "rota": "/atividades/filas",
+              "pergunta": "O que está esperando alguém pegar?",
+              "conteudo": "Uma coluna por área; espera máxima; SLA",
+              "acoes": ["Puxar", "Redistribuir"]
+            },
+            {
+              "id": "pendencias",
+              "label": "Pendências de Dados",
+              "rota": "/atividades/pendencias",
+              "pergunta": "O que não fechou no dado?",
+              "conteudo": "Exceções de ingestão, quebras, cadastros sem par, conflitos de fonte, preços faltando",
+              "acoes": ["Resolver", "Reprocessar"]
+            },
+            {
+              "id": "aprovacoes",
+              "label": "Aprovações",
+              "rota": "/atividades/aprovacoes",
+              "pergunta": "O que espera o meu segundo olho?",
+              "conteudo": "Evento manual, preço manual, estorno, metodologia, operação na alçada; antes e depois",
+              "acoes": ["Aprovar", "Devolver com motivo"]
+            },
+            {
+              "id": "agenda",
+              "label": "Agenda",
+              "rota": "/atividades/agenda",
+              "pergunta": "O que vence ou acontece nos próximos dias?",
+              "conteudo": "Obrigações regulatórias, assembleias, contratos a vencer, eventos de ativos, liquidações",
+              "acoes": ["Nova obrigação", "Anexar evidência"]
+            },
+            {
+              "id": "solicitacoes",
+              "label": "Solicitações",
+              "rota": "/atividades/solicitacoes",
+              "pergunta": "O que outras áreas e pessoas de fora pediram?",
+              "conteudo": "Pedidos internos e externos com triagem, responsável e prazo",
+              "acoes": ["Nova solicitação", "Converter em tarefa"]
+            }
           ]
         }
       ]
@@ -68,10 +135,38 @@
         {
           "label": null,
           "paginas": [
-            { "id": "instrumentos", "label": "Instrumentos", "rota": "/cadastro/instrumentos", "pergunta": "O que é cada papel?", "conteudo": "Instrumentos por molde e categoria, identificadores, emissor, mesa, qualidade do cadastro", "acoes": ["Novo instrumento", "Unir", "Separar"] },
-            { "id": "emissores", "label": "Emissores e Grupos", "rota": "/cadastro/emissores", "pergunta": "Quem deve o quê, e a que grupo pertence?", "conteudo": "Emissores, grupos econômicos, setor, rating público", "acoes": ["Novo emissor", "Mover para grupo"] },
-            { "id": "pessoas", "label": "Pessoas", "rota": "/cadastro/pessoas", "pergunta": "Quem é esta pessoa para a gestora?", "conteudo": "PF e PJ com papéis (cotista, devedor, contraparte, prestador, contato), documentos, KYC", "acoes": ["Nova pessoa", "Atribuir papel"] },
-            { "id": "fundos-classes", "label": "Fundos e Classes", "rota": "/cadastro/fundos", "pergunta": "Como cada fundo está estruturado?", "conteudo": "Fundo, classes e subclasses da 175; prestadores; taxas; prazos; gestora", "acoes": ["Novo fundo", "Nova classe"] }
+            {
+              "id": "instrumentos",
+              "label": "Instrumentos",
+              "rota": "/cadastro/instrumentos",
+              "pergunta": "O que é cada papel?",
+              "conteudo": "Instrumentos por molde e categoria, identificadores, emissor, mesa, qualidade do cadastro",
+              "acoes": ["Novo instrumento", "Unir", "Separar"]
+            },
+            {
+              "id": "emissores",
+              "label": "Emissores e Grupos",
+              "rota": "/cadastro/emissores",
+              "pergunta": "Quem deve o quê, e a que grupo pertence?",
+              "conteudo": "Emissores, grupos econômicos, setor, rating público",
+              "acoes": ["Novo emissor", "Mover para grupo"]
+            },
+            {
+              "id": "pessoas",
+              "label": "Pessoas",
+              "rota": "/cadastro/pessoas",
+              "pergunta": "Quem é esta pessoa para a gestora?",
+              "conteudo": "PF e PJ com papéis (cotista, devedor, contraparte, prestador, contato), documentos, KYC",
+              "acoes": ["Nova pessoa", "Atribuir papel"]
+            },
+            {
+              "id": "fundos-classes",
+              "label": "Fundos e Classes",
+              "rota": "/cadastro/fundos",
+              "pergunta": "Como cada fundo está estruturado?",
+              "conteudo": "Fundo, classes e subclasses da 175; prestadores; taxas; prazos; gestora",
+              "acoes": ["Novo fundo", "Nova classe"]
+            }
           ]
         }
       ]
@@ -87,10 +182,38 @@
         {
           "label": null,
           "paginas": [
-            { "id": "investment-solutions", "label": "Investment Solutions", "rota": "/oportunidades/investment-solutions", "pergunta": "Que fundos novos estamos desenhando?", "conteudo": "Funil de fundos (originação, viabilidade, até a proposta aprovada), estruturação e leitura do funil", "acoes": ["Nova oportunidade de fundo", "Levar à estruturação"] },
-            { "id": "discricionarios", "label": "Fundos Discricionários", "rota": "/oportunidades/discricionarios", "pergunta": "Que fundos novos estamos desenhando?", "conteudo": "O mesmo processo de Investment Solutions, tocado por outra área: funil de fundos e estruturação", "acoes": ["Nova oportunidade de fundo", "Levar à estruturação"] },
-            { "id": "novos-ativos", "label": "Novos Ativos", "rota": "/oportunidades/novos-ativos", "pergunta": "O que estamos analisando para comprar?", "conteudo": "Esteiras de análise por tipo de ativo (crédito estruturado, cotas de fundos), com checklist e critérios, até a recomendação; depois, Cadastro e esteira de Trading", "acoes": ["Novo ativo em análise", "Levar à esteira"] },
-            { "id": "investidores", "label": "Relações com Investidores", "rota": "/oportunidades/investidores", "pergunta": "Em que etapa está cada investidor?", "conteudo": "Funil de investidores (escritórios de investimento e pessoas físicas); depois, relatórios mensais, cartas, informes de rendimento, portal do cotista", "acoes": ["Nova oportunidade", "Mover etapa"] }
+            {
+              "id": "investment-solutions",
+              "label": "Investment Solutions",
+              "rota": "/oportunidades/investment-solutions",
+              "pergunta": "Que fundos novos estamos desenhando?",
+              "conteudo": "Funil de fundos (originação, viabilidade, até a proposta aprovada), estruturação e leitura do funil",
+              "acoes": ["Nova oportunidade de fundo", "Levar à estruturação"]
+            },
+            {
+              "id": "discricionarios",
+              "label": "Fundos Discricionários",
+              "rota": "/oportunidades/discricionarios",
+              "pergunta": "Que fundos novos estamos desenhando?",
+              "conteudo": "O mesmo processo de Investment Solutions, tocado por outra área: funil de fundos e estruturação",
+              "acoes": ["Nova oportunidade de fundo", "Levar à estruturação"]
+            },
+            {
+              "id": "novos-ativos",
+              "label": "Novos Ativos",
+              "rota": "/oportunidades/novos-ativos",
+              "pergunta": "O que estamos analisando para comprar?",
+              "conteudo": "Esteiras de análise por tipo de ativo (crédito estruturado, cotas de fundos), com checklist e critérios, até a recomendação; depois, Cadastro e esteira de Trading",
+              "acoes": ["Novo ativo em análise", "Levar à esteira"]
+            },
+            {
+              "id": "investidores",
+              "label": "Relações com Investidores",
+              "rota": "/oportunidades/investidores",
+              "pergunta": "Em que etapa está cada investidor?",
+              "conteudo": "Funil de investidores (escritórios de investimento e pessoas físicas); depois, relatórios mensais, cartas, informes de rendimento, portal do cotista",
+              "acoes": ["Nova oportunidade", "Mover etapa"]
+            }
           ]
         }
       ]
@@ -99,7 +222,7 @@
       "id": "operacao",
       "label": "Operação",
       "icone": "Cog",
-      "descricao": "Fundos, ativos e o trabalho das mesas.",
+      "descricao": "Fundos, ativos e o acompanhamento da carteira.",
       "dominio": "investment",
       "abreEm": "/operacao/gestoras",
       "$comentario": "Faixa em dois níveis (17/11/2026): os grupos em cima, as páginas do grupo ativo embaixo. Página com 'dentroDe' não aparece na faixa: é uma visão da página-mãe, que acende por ela e mostra a troca de visão no topo do conteúdo. 'rotuloNaFaixa' é o nome da mãe na faixa quando ela reúne visões.",
@@ -107,71 +230,213 @@
         {
           "label": "Gestoras",
           "paginas": [
-            { "id": "gestoras", "label": "Gestoras", "rota": "/operacao/gestoras", "entidade": "gestora", "pergunta": "Quanto cada gestora da casa administra?" }
+            {
+              "id": "gestoras",
+              "label": "Gestoras",
+              "rota": "/operacao/gestoras",
+              "entidade": "gestora",
+              "pergunta": "Quanto cada gestora da casa administra?"
+            }
           ]
         },
         {
           "label": "Fundos",
           "paginas": [
-            { "id": "fundos", "label": "Fundos", "rota": "/operacao/fundos", "entidade": "fundo", "pergunta": "Como está cada fundo hoje (PL, cota, retorno, estado do dia)?" },
-            { "id": "risco", "label": "Risco", "rota": "/operacao/controle/risco", "pergunta": "Quanto podemos perder, e onde?", "conteudo": "VaR e stress por fundo e mesa; maiores contribuições; cenários" },
-            { "id": "enquadramento", "dentroDe": "risco", "label": "Enquadramento", "rota": "/operacao/controle/enquadramento", "pergunta": "Alguém está fora das regras?", "conteudo": "Violações ativas e alertas por fundo, regra e severidade; regras CVM, ANBIMA, regulamento e internas" },
-            { "id": "liquidez", "dentroDe": "risco", "label": "Liquidez", "rota": "/operacao/controle/liquidez", "pergunta": "Pagamos os resgates?", "conteudo": "Escada de liquidez contra passivo programado por fundo; fundos sob pressão" },
-            { "id": "performance", "dentroDe": "risco", "label": "Performance", "rota": "/operacao/controle/performance", "pergunta": "Quem rendeu quanto contra o benchmark?", "conteudo": "Ranking de fundos por janela; atribuição por mesa e por classe de ativo" }
+            {
+              "id": "fundos",
+              "label": "Fundos",
+              "rota": "/operacao/fundos",
+              "entidade": "fundo",
+              "pergunta": "Como está cada fundo hoje (PL, cota, retorno, estado do dia)?"
+            },
+            {
+              "id": "risco",
+              "label": "Risco",
+              "rota": "/operacao/controle/risco",
+              "pergunta": "Quanto podemos perder, e onde?",
+              "conteudo": "VaR e stress por fundo e mesa; maiores contribuições; cenários"
+            },
+            {
+              "id": "enquadramento",
+              "dentroDe": "risco",
+              "label": "Enquadramento",
+              "rota": "/operacao/controle/enquadramento",
+              "pergunta": "Alguém está fora das regras?",
+              "conteudo": "Violações ativas e alertas por fundo, regra e severidade; regras CVM, ANBIMA, regulamento e internas"
+            },
+            {
+              "id": "liquidez",
+              "dentroDe": "risco",
+              "label": "Liquidez",
+              "rota": "/operacao/controle/liquidez",
+              "pergunta": "Pagamos os resgates?",
+              "conteudo": "Escada de liquidez contra passivo programado por fundo; fundos sob pressão"
+            },
+            {
+              "id": "performance",
+              "dentroDe": "risco",
+              "label": "Performance",
+              "rota": "/operacao/controle/performance",
+              "pergunta": "Quem rendeu quanto contra o benchmark?",
+              "conteudo": "Ranking de fundos por janela; atribuição por mesa e por classe de ativo"
+            }
           ]
         },
         {
           "label": "Backoffice",
           "paginas": [
-            { "id": "gestao-diaria", "label": "Nova Carteira", "rota": "/operacao/carteiras/gestao-diaria", "pergunta": "Escolha o fundo e a data para conferir e publicar a carteira.", "conteudo": "Dias pendentes, XML, carteira paralela, ajustes do consolidado, validação e aprovação", "acoes": ["Ler XML", "Validar carteira", "Enviar para aprovação"] },
-            { "id": "esteira", "label": "Esteira", "rotuloNaFaixa": "Trading", "rota": "/operacao/trading/esteira", "pergunta": "Onde está cada operação?", "conteudo": "Operações por etapa (análise, pré-operação, aprovação, ordem, execução, liquidação, reconciliação), com quem está e há quanto tempo", "detalhe": "/operacao/trading/operacoes/:id", "acoes": ["Nova operação", "Registrar etapa"] },
-            { "id": "ideias", "label": "Ideias", "rota": "/operacao/trading/ideias", "dentroDe": "esteira", "pergunta": "O que a mesa quer fazer?", "conteudo": "Teses ainda sem operação, com instrumento, fundo-alvo e dono", "acoes": ["Nova ideia", "Abrir operação"] },
-            { "id": "simulador", "label": "Simulador", "rota": "/operacao/trading/simulador", "dentroDe": "esteira", "pergunta": "Se eu fizer isto, o fundo continua dentro das regras?", "conteudo": "Carteira projetada; enquadramento, risco e liquidez antes e depois", "acoes": ["Simular", "Salvar cenário", "Levar à esteira"] },
-            { "id": "boletas", "dentroDe": "esteira", "label": "Boletas e Rateio", "rota": "/operacao/trading/boletas", "pergunta": "O que foi executado hoje, e para qual fundo?", "conteudo": "Ordens-mãe, execuções, rateio entre fundos, confirmação de liquidação", "acoes": ["Nova boleta", "Ratear", "Importar nota de corretagem"] },
-            { "id": "comite", "dentroDe": "esteira", "label": "Comitê", "rota": "/operacao/trading/comite", "pergunta": "O que o comitê decidiu?", "conteudo": "Reuniões, pautas e atas com o impacto congelado", "detalhe": "/operacao/trading/comite/:id", "acoes": ["Nova reunião", "Registrar decisão", "Gerar PDF"] }
+            {
+              "id": "gestao-diaria",
+              "label": "Nova Carteira",
+              "rota": "/operacao/carteiras/gestao-diaria",
+              "pergunta": "Escolha o fundo e a data para conferir e publicar a carteira.",
+              "conteudo": "Dias pendentes, XML, carteira paralela, ajustes do consolidado, validação e aprovação",
+              "acoes": ["Ler XML", "Validar carteira", "Enviar para aprovação"]
+            },
+            {
+              "id": "esteira",
+              "label": "Esteira",
+              "rotuloNaFaixa": "Trading",
+              "rota": "/operacao/trading/esteira",
+              "pergunta": "Onde está cada operação?",
+              "conteudo": "Operações por etapa (análise, pré-operação, aprovação, ordem, execução, liquidação, reconciliação), com quem está e há quanto tempo",
+              "detalhe": "/operacao/trading/operacoes/:id",
+              "acoes": ["Nova operação", "Registrar etapa"]
+            },
+            {
+              "id": "ideias",
+              "label": "Ideias",
+              "rota": "/operacao/trading/ideias",
+              "dentroDe": "esteira",
+              "pergunta": "O que a mesa quer fazer?",
+              "conteudo": "Teses ainda sem operação, com instrumento, fundo-alvo e dono",
+              "acoes": ["Nova ideia", "Abrir operação"]
+            },
+            {
+              "id": "simulador",
+              "label": "Simulador",
+              "rota": "/operacao/trading/simulador",
+              "dentroDe": "esteira",
+              "pergunta": "Se eu fizer isto, o fundo continua dentro das regras?",
+              "conteudo": "Carteira projetada; enquadramento, risco e liquidez antes e depois",
+              "acoes": ["Simular", "Salvar cenário", "Levar à esteira"]
+            },
+            {
+              "id": "boletas",
+              "dentroDe": "esteira",
+              "label": "Boletas e Rateio",
+              "rota": "/operacao/trading/boletas",
+              "pergunta": "O que foi executado hoje, e para qual fundo?",
+              "conteudo": "Ordens-mãe, execuções, rateio entre fundos, confirmação de liquidação",
+              "acoes": ["Nova boleta", "Ratear", "Importar nota de corretagem"]
+            },
+            {
+              "id": "comite",
+              "dentroDe": "esteira",
+              "label": "Comitê",
+              "rota": "/operacao/trading/comite",
+              "pergunta": "O que o comitê decidiu?",
+              "conteudo": "Reuniões, pautas e atas com o impacto congelado",
+              "detalhe": "/operacao/trading/comite/:id",
+              "acoes": ["Nova reunião", "Registrar decisão", "Gerar PDF"]
+            }
           ]
         },
         {
           "label": "Ativos",
           "paginas": [
-            { "id": "ativos", "label": "Ativos", "rota": "/operacao/ativos", "entidade": "ativo", "pergunta": "O que os fundos têm, por mesa, categoria e emissor?" },
-            { "id": "emissores-carteira", "label": "Emissores", "rota": "/operacao/emissores", "entidade": "emissor", "dentroDe": "ativos", "pergunta": "Quanto devemos a cada emissor e grupo, somando todos os fundos?" },
-            { "id": "lastros", "label": "Lastros", "rota": "/operacao/lastros", "entidade": "lastro", "dentroDe": "ativos", "pergunta": "O que está por trás dos ativos (CCI, CCB, imóvel, unidade)?" }
+            {
+              "id": "ativos",
+              "label": "Ativos",
+              "rota": "/operacao/ativos",
+              "entidade": "ativo",
+              "pergunta": "O que os fundos têm, por mesa, categoria e emissor?"
+            },
+            {
+              "id": "emissores-carteira",
+              "label": "Emissores",
+              "rota": "/operacao/emissores",
+              "entidade": "emissor",
+              "dentroDe": "ativos",
+              "pergunta": "Quanto devemos a cada emissor e grupo, somando todos os fundos?"
+            },
+            {
+              "id": "lastros",
+              "label": "Lastros",
+              "rota": "/operacao/lastros",
+              "entidade": "lastro",
+              "dentroDe": "ativos",
+              "pergunta": "O que está por trás dos ativos (CCI, CCB, imóvel, unidade)?"
+            }
           ]
         },
         {
           "label": "Monitoramento",
           "paginas": [
-            { "id": "mesas", "label": "Visão das Mesas", "rota": "/operacao/mesas", "pergunta": "Como está cada mesa?", "conteudo": "As mesas lado a lado; cada cartão abre a página da mesa" },
-            { "id": "mesa-credito", "label": "Crédito Privado", "rota": "/operacao/mesas/credito", "mesa": "credito", "dentroDe": "mesas", "pergunta": "Como está a carteira de crédito?", "ferramentas": [
-              { "label": "Rating e PDD", "rota": "/operacao/mesas/credito/rating" },
-              { "label": "Cobrança e Execução", "rota": "/operacao/mesas/credito/cobranca" },
-              { "label": "Base da Servicer", "rota": "/operacao/mesas/credito/servicer" },
-              { "label": "Colaterais", "rota": "/operacao/mesas/credito/colaterais" }
-            ] },
-            { "id": "mesa-real-estate", "label": "Real Estate", "rota": "/operacao/mesas/real-estate", "mesa": "real-estate", "dentroDe": "mesas", "pergunta": "Como estão os imóveis e as incorporações?", "detalhe": "/operacao/mesas/real-estate/empreendimentos/:id", "ferramentas": [
-              { "label": "Empreendimentos", "rota": "/operacao/mesas/real-estate/empreendimentos" },
-              { "label": "Books", "rota": "/operacao/mesas/real-estate/books" },
-              { "label": "Organograma", "rota": "/operacao/mesas/real-estate/organograma" }
-            ] },
-            { "id": "mesa-renda-fixa", "label": "Renda Fixa e Caixa", "rota": "/operacao/mesas/renda-fixa", "mesa": "renda-fixa", "dentroDe": "mesas", "pergunta": "Como estão os títulos e o caixa?", "ferramentas": [
-              { "label": "Curvas e Marcação", "rota": "/operacao/mesas/renda-fixa/curvas" },
-              { "label": "Caixa e Compromissadas", "rota": "/operacao/mesas/renda-fixa/caixa" },
-              { "label": "Vencimentos e Fluxos", "rota": "/operacao/mesas/renda-fixa/vencimentos" }
-            ] },
-            { "id": "mesa-renda-variavel", "label": "Renda Variável e Fundos", "rota": "/operacao/mesas/renda-variavel", "mesa": "renda-variavel", "dentroDe": "mesas", "pergunta": "Como estão ações, FIIs e fundos investidos?", "ferramentas": [
-              { "label": "Fundos Investidos", "rota": "/operacao/mesas/renda-variavel/fundos-investidos" },
-              { "label": "Liquidez de Bolsa", "rota": "/operacao/mesas/renda-variavel/liquidez" },
-              { "label": "Proventos", "rota": "/operacao/mesas/renda-variavel/proventos" }
-            ] },
-            { "id": "mesa-derivativos", "label": "Derivativos", "rota": "/operacao/mesas/derivativos", "mesa": "derivativos", "dentroDe": "mesas", "pergunta": "Qual a exposição em derivativos?", "ferramentas": [
-              { "label": "Gregas e Sensibilidades", "rota": "/operacao/mesas/derivativos/gregas" },
-              { "label": "Margem e Ajustes", "rota": "/operacao/mesas/derivativos/margem" },
-              { "label": "Vencimentos e Rolagem", "rota": "/operacao/mesas/derivativos/rolagem" }
-            ] },
-            { "id": "imoveis", "label": "Imóveis", "rota": "/operacao/imoveis", "pergunta": "Como estão os imóveis e o que falta vender?", "conteudo": "Visão geral dos imóveis pela carteira: em carteira à venda, em negociação, vendidos e bloqueados, valor na carteira e quebra por empreendimento", "acoes": ["Nova proposta", "Registrar venda"] },
-            { "id": "imoveis-estoque", "label": "Estoque", "rota": "/operacao/imoveis/estoque", "dentroDe": "imoveis", "pergunta": "Que imóveis temos, onde estão e em que estado?", "conteudo": "Um imóvel por linha, com o valor e a situação que a carteira conta e o estado comercial dos fatos; o imóvel abre com propostas, linha do tempo e as ações (proposta, venda, bloqueio, anotação, estorno)", "acoes": ["Nova proposta", "Registrar venda", "Bloquear", "Anotar"] },
-            { "id": "imoveis-propostas", "label": "Propostas", "rota": "/operacao/imoveis/propostas", "dentroDe": "imoveis", "pergunta": "Que propostas estão em curso?", "conteudo": "O funil de todos os imóveis: proposta recebida, em análise, aprovada (segundo olho), contrato assinado, vendida e recusada", "acoes": ["Avançar", "Recusar"] }
+            {
+              "id": "imoveis",
+              "label": "Imóveis",
+              "rota": "/operacao/imoveis",
+              "pergunta": "Como estão os imóveis e o que falta vender?",
+              "conteudo": "Visão geral dos imóveis pela carteira: em carteira à venda, em negociação, vendidos e bloqueados, valor na carteira e quebra por empreendimento",
+              "acoes": ["Nova proposta", "Registrar venda"]
+            },
+            {
+              "id": "imoveis-estoque",
+              "label": "Estoque",
+              "rota": "/operacao/imoveis/estoque",
+              "dentroDe": "imoveis",
+              "pergunta": "Que imóveis temos, onde estão e em que estado?",
+              "conteudo": "Um imóvel por linha, com o valor e a situação que a carteira conta e o estado comercial dos fatos; o imóvel abre com propostas, linha do tempo e as ações (proposta, venda, bloqueio, anotação, estorno)",
+              "acoes": [
+                "Nova proposta",
+                "Registrar venda",
+                "Bloquear",
+                "Anotar"
+              ]
+            },
+            {
+              "id": "imoveis-propostas",
+              "label": "Propostas",
+              "rota": "/operacao/imoveis/propostas",
+              "dentroDe": "imoveis",
+              "pergunta": "Que propostas estão em curso?",
+              "conteudo": "O funil de todos os imóveis: proposta recebida, em análise, aprovada (segundo olho), contrato assinado, vendida e recusada",
+              "acoes": ["Avançar", "Recusar"]
+            },
+            {
+              "id": "equity",
+              "label": "Real Estate Equity",
+              "rota": "/operacao/real-estate-equity",
+              "pergunta": "Como estão as incorporações em que a casa tem participação?",
+              "conteudo": "O dashboard do Equity: MOIC, DPI, RVPI e TIR agregada, o valor da participação (carteira e NAV do Equity lado a lado), o capital consolidado e o track record dos empreendimentos"
+            },
+            {
+              "id": "equity-empreendimentos",
+              "label": "Empreendimentos",
+              "rota": "/operacao/real-estate-equity/empreendimentos",
+              "dentroDe": "equity",
+              "pergunta": "Que empreendimentos o Equity acompanha e como está cada um?",
+              "conteudo": "Um empreendimento por linha; cada um abre a página de entidade com Panorama, Carteira, Análise, Resultados e Cadastro",
+              "detalhe": "/operacao/real-estate-equity/empreendimentos/:id"
+            },
+            {
+              "id": "equity-books",
+              "label": "Books",
+              "rota": "/operacao/real-estate-equity/books",
+              "dentroDe": "equity",
+              "pergunta": "Que cenários de alocação a casa está montando?",
+              "conteudo": "Cenários de alocação sobre os fluxos dos empreendimentos, com capital, obra, resultado e TIR, sem e com financiamento; versões com vigência, sem exclusão",
+              "acoes": ["Novo book"]
+            },
+            {
+              "id": "equity-organograma",
+              "label": "Organograma",
+              "rota": "/operacao/real-estate-equity/organograma",
+              "dentroDe": "equity",
+              "pergunta": "Por que holdings a casa chega a cada empreendimento?",
+              "conteudo": "A cadeia de participação desenhada do quadro societário do Cadastro, com a participação direta e a efetiva de cada degrau"
+            }
           ]
         }
       ]
@@ -187,55 +452,323 @@
         {
           "label": null,
           "paginas": [
-            { "id": "usuarios", "label": "Usuários e Acessos", "rota": "/gestao/usuarios", "pergunta": "Quem pode fazer o quê, e sobre o quê?", "conteudo": "Usuários; papéis; matriz papel × capacidade; exceções por pessoa; escopo (fundos e mesas); áreas das filas", "acoes": ["Convidar", "Mudar papel", "Definir escopo"] },
-            { "id": "metodologias", "label": "Metodologias", "rota": "/gestao/metodologias", "pergunta": "Com que regra cada número é calculado?", "conteudo": "Versões de rating, PDD, stress, hierarquia de preços, alçadas e tolerâncias; quem aprovou; o que mudou", "acoes": ["Nova versão", "Comparar versões"] },
-            { "id": "metricas", "label": "Catálogo de Métricas", "rota": "/gestao/metricas", "pergunta": "O que significa este número?", "conteudo": "Cada métrica com nome, fórmula, unidade, fonte, dono e as telas que a usam", "acoes": ["Propor métrica"] },
-            { "id": "relatorios", "label": "Relatórios", "rota": "/gestao/relatorios", "pergunta": "Que relatórios existem, e quando saem?", "conteudo": "Modelos de PDF e planilha (relatório mensal, risco, cotistas, ata, lâmina); agendamentos; histórico de envios", "acoes": ["Gerar", "Agendar"] },
-            { "id": "auditoria", "label": "Auditoria", "rota": "/gestao/auditoria", "pergunta": "Quem fez o quê, e quando?", "conteudo": "Trilha de ações e acessos, filtrável por pessoa, entidade e período", "acoes": ["Exportar"] },
-            { "id": "configuracoes", "label": "Configurações", "rota": "/gestao/configuracoes", "pergunta": "Como a plataforma está regulada?", "conteudo": "Calendários, SLAs das filas e das fontes, notificações, integrações", "acoes": ["Editar"] },
-            { "id": "pessoas-org", "label": "Organização", "rota": "/gestao/organizacao", "pergunta": "Como a casa está organizada?", "conteudo": "Organograma do grupo: gestoras, áreas, mesas, cargos e pessoas; o que é de cada mesa (fundos, classes de ativo, posições)", "acoes": ["Editar estrutura", "Atribuir à mesa"] }
+            {
+              "id": "usuarios",
+              "label": "Usuários e Acessos",
+              "rota": "/gestao/usuarios",
+              "pergunta": "Quem pode fazer o quê, e sobre o quê?",
+              "conteudo": "Usuários; papéis; matriz papel × capacidade; exceções por pessoa; escopo (fundos e mesas); áreas das filas",
+              "acoes": ["Convidar", "Mudar papel", "Definir escopo"]
+            },
+            {
+              "id": "metodologias",
+              "label": "Metodologias",
+              "rota": "/gestao/metodologias",
+              "pergunta": "Com que regra cada número é calculado?",
+              "conteudo": "Versões de rating, PDD, stress, hierarquia de preços, alçadas e tolerâncias; quem aprovou; o que mudou",
+              "acoes": ["Nova versão", "Comparar versões"]
+            },
+            {
+              "id": "metricas",
+              "label": "Catálogo de Métricas",
+              "rota": "/gestao/metricas",
+              "pergunta": "O que significa este número?",
+              "conteudo": "Cada métrica com nome, fórmula, unidade, fonte, dono e as telas que a usam",
+              "acoes": ["Propor métrica"]
+            },
+            {
+              "id": "relatorios",
+              "label": "Relatórios",
+              "rota": "/gestao/relatorios",
+              "pergunta": "Que relatórios existem, e quando saem?",
+              "conteudo": "Modelos de PDF e planilha (relatório mensal, risco, cotistas, ata, lâmina); agendamentos; histórico de envios",
+              "acoes": ["Gerar", "Agendar"]
+            },
+            {
+              "id": "auditoria",
+              "label": "Auditoria",
+              "rota": "/gestao/auditoria",
+              "pergunta": "Quem fez o quê, e quando?",
+              "conteudo": "Trilha de ações e acessos, filtrável por pessoa, entidade e período",
+              "acoes": ["Exportar"]
+            },
+            {
+              "id": "configuracoes",
+              "label": "Configurações",
+              "rota": "/gestao/configuracoes",
+              "pergunta": "Como a plataforma está regulada?",
+              "conteudo": "Calendários, SLAs das filas e das fontes, notificações, integrações",
+              "acoes": ["Editar"]
+            },
+            {
+              "id": "pessoas-org",
+              "label": "Organização",
+              "rota": "/gestao/organizacao",
+              "pergunta": "Como a casa está organizada?",
+              "conteudo": "Organograma do grupo: gestoras, áreas, mesas, cargos e pessoas; o que é de cada mesa (fundos, classes de ativo, posições)",
+              "acoes": ["Editar estrutura", "Atribuir à mesa"]
+            }
           ]
         }
       ]
     }
   ],
   "entidades": [
-    { "id": "gestora", "label": "Gestora", "rota": "/operacao/gestoras/:id/:aba", "abas": ["panorama", "carteira", "analise", "resultados", "risco", "governanca", "cadastro"] },
-    { "id": "fundo", "label": "Fundo", "rota": "/operacao/fundos/:id/:aba", "rotaCurta": "/f/:id", "abas": ["panorama", "carteira", "analise", "resultados", "risco", "governanca", "cadastro"], "subAbas": { "carteira": ["Posição do dia", "Comparação", "Provisões", "Taxas", "Movimentações"], "analise": ["Composição", "Vencimentos", "Look-through"], "resultados": ["Performance", "Contábil", "Gerencial"], "risco": ["Indicadores", "Liquidez", "Enquadramento", "Subordinação e covenants (FIDC)"] } },
-    { "id": "classe", "label": "Classe", "rota": "/operacao/fundos/:id/classes/:classe/:aba", "abas": ["panorama", "carteira", "analise", "resultados", "risco", "governanca", "cadastro"] },
-    { "id": "ativo", "label": "Ativo", "rota": "/operacao/ativos/:id/:aba", "rotaCurta": "/a/:id", "abas": ["panorama", "carteira", "analise", "resultados", "risco", "governanca", "cadastro"], "subAbas": { "carteira": ["Detido por", "Lastros", "Negociações"] } },
-    { "id": "lastro", "label": "Lastro", "rota": "/operacao/lastros/:id/:aba", "rotaCurta": "/l/:id", "abas": ["panorama", "carteira", "analise", "resultados", "risco", "governanca", "cadastro"], "subAbas": { "risco": ["Inadimplência e PDD", "Simulador de PDD", "Execução 9.514 (CCI)"], "carteira": ["Unidades", "Extrato do colateral", "Quem carrega"] } },
-    { "id": "emissor", "label": "Emissor", "rota": "/operacao/emissores/:id/:aba", "abas": ["panorama", "carteira", "analise", "risco", "governanca", "cadastro"] },
-    { "id": "portfolio", "label": "Portfólio", "rota": "/operacao/portfolios/:id/:aba", "abas": ["panorama", "carteira", "resultados", "risco", "governanca"] },
-    { "id": "cotista", "label": "Cotista", "rota": "/operacao/cotistas/:id/:aba", "abas": ["panorama", "carteira", "resultados", "governanca", "cadastro"] }
+    {
+      "id": "gestora",
+      "label": "Gestora",
+      "rota": "/operacao/gestoras/:id/:aba",
+      "abas": [
+        "panorama",
+        "carteira",
+        "analise",
+        "resultados",
+        "risco",
+        "governanca",
+        "cadastro"
+      ]
+    },
+    {
+      "id": "fundo",
+      "label": "Fundo",
+      "rota": "/operacao/fundos/:id/:aba",
+      "rotaCurta": "/f/:id",
+      "abas": [
+        "panorama",
+        "carteira",
+        "analise",
+        "resultados",
+        "risco",
+        "governanca",
+        "cadastro"
+      ],
+      "subAbas": {
+        "carteira": [
+          "Posição do dia",
+          "Comparação",
+          "Provisões",
+          "Taxas",
+          "Movimentações"
+        ],
+        "analise": ["Composição", "Vencimentos", "Look-through"],
+        "resultados": ["Performance", "Contábil", "Gerencial"],
+        "risco": [
+          "Indicadores",
+          "Liquidez",
+          "Enquadramento",
+          "Subordinação e covenants (FIDC)"
+        ]
+      }
+    },
+    {
+      "id": "classe",
+      "label": "Classe",
+      "rota": "/operacao/fundos/:id/classes/:classe/:aba",
+      "abas": [
+        "panorama",
+        "carteira",
+        "analise",
+        "resultados",
+        "risco",
+        "governanca",
+        "cadastro"
+      ]
+    },
+    {
+      "id": "ativo",
+      "label": "Ativo",
+      "rota": "/operacao/ativos/:id/:aba",
+      "rotaCurta": "/a/:id",
+      "abas": [
+        "panorama",
+        "carteira",
+        "analise",
+        "resultados",
+        "risco",
+        "governanca",
+        "cadastro"
+      ],
+      "subAbas": { "carteira": ["Detido por", "Lastros", "Negociações"] }
+    },
+    {
+      "id": "lastro",
+      "label": "Lastro",
+      "rota": "/operacao/lastros/:id/:aba",
+      "rotaCurta": "/l/:id",
+      "abas": [
+        "panorama",
+        "carteira",
+        "analise",
+        "resultados",
+        "risco",
+        "governanca",
+        "cadastro"
+      ],
+      "subAbas": {
+        "risco": [
+          "Inadimplência e PDD",
+          "Simulador de PDD",
+          "Execução 9.514 (CCI)"
+        ],
+        "carteira": ["Unidades", "Extrato do colateral", "Quem carrega"]
+      }
+    },
+    {
+      "id": "emissor",
+      "label": "Emissor",
+      "rota": "/operacao/emissores/:id/:aba",
+      "abas": [
+        "panorama",
+        "carteira",
+        "analise",
+        "risco",
+        "governanca",
+        "cadastro"
+      ]
+    },
+    {
+      "id": "portfolio",
+      "label": "Portfólio",
+      "rota": "/operacao/portfolios/:id/:aba",
+      "abas": ["panorama", "carteira", "resultados", "risco", "governanca"]
+    },
+    {
+      "id": "cotista",
+      "label": "Cotista",
+      "rota": "/operacao/cotistas/:id/:aba",
+      "abas": ["panorama", "carteira", "resultados", "governanca", "cadastro"]
+    }
   ],
   "fluxos": [
-    { "id": "nova-operacao", "label": "Nova Operação", "passos": ["Instrumento", "Fundo e classe", "Lado e tamanho", "Tese", "Pré-operação"] },
-    { "id": "nova-boleta", "label": "Boleta e Rateio", "passos": ["Ordem-mãe", "Execuções", "Regra de rateio", "Conferência por fundo"] },
-    { "id": "lancar-evento", "label": "Lançar Evento", "passos": ["Tipo", "Data e valor", "Fonte e evidência", "Impacto na cota"] },
-    { "id": "movimentacao-passivo", "label": "Aplicação ou Resgate", "passos": ["Cotista", "Classe", "Valor ou cotas", "Datas de cotização e liquidação"] },
-    { "id": "novo-instrumento", "label": "Novo Instrumento", "passos": ["Molde", "Identificadores", "Emissor", "Características do molde", "Mesa"] },
-    { "id": "enviar-arquivo", "label": "Enviar Arquivo", "passos": ["Fonte", "Arquivo", "Prévia do parser", "Confirmar"] },
-    { "id": "resolver-quebra", "label": "Resolver Quebra", "passos": ["IBOR × administrador", "Causa", "Ação"] },
-    { "id": "aprovar", "label": "Aprovar", "passos": ["Antes e depois", "Evidência", "Decisão"] },
-    { "id": "nova-metodologia", "label": "Nova Versão de Metodologia", "passos": ["Parâmetros", "Simulação do impacto", "Justificativa"] },
-    { "id": "decisao-comite", "label": "Decisão de Comitê", "passos": ["Pauta", "Impacto congelado", "Votos", "Decisão"] },
-    { "id": "unir-cadastros", "label": "Unir ou Separar Cadastros", "passos": ["Registros lado a lado", "Campo a campo", "Efeito nas posições"] },
-    { "id": "fechar-dia", "label": "Fechar o Dia", "passos": ["Checklist do fundo", "Pendências que impedem", "Confirmação"] }
+    {
+      "id": "nova-operacao",
+      "label": "Nova Operação",
+      "passos": [
+        "Instrumento",
+        "Fundo e classe",
+        "Lado e tamanho",
+        "Tese",
+        "Pré-operação"
+      ]
+    },
+    {
+      "id": "nova-boleta",
+      "label": "Boleta e Rateio",
+      "passos": [
+        "Ordem-mãe",
+        "Execuções",
+        "Regra de rateio",
+        "Conferência por fundo"
+      ]
+    },
+    {
+      "id": "lancar-evento",
+      "label": "Lançar Evento",
+      "passos": ["Tipo", "Data e valor", "Fonte e evidência", "Impacto na cota"]
+    },
+    {
+      "id": "movimentacao-passivo",
+      "label": "Aplicação ou Resgate",
+      "passos": [
+        "Cotista",
+        "Classe",
+        "Valor ou cotas",
+        "Datas de cotização e liquidação"
+      ]
+    },
+    {
+      "id": "novo-instrumento",
+      "label": "Novo Instrumento",
+      "passos": [
+        "Molde",
+        "Identificadores",
+        "Emissor",
+        "Características do molde",
+        "Mesa"
+      ]
+    },
+    {
+      "id": "enviar-arquivo",
+      "label": "Enviar Arquivo",
+      "passos": ["Fonte", "Arquivo", "Prévia do parser", "Confirmar"]
+    },
+    {
+      "id": "resolver-quebra",
+      "label": "Resolver Quebra",
+      "passos": ["IBOR × administrador", "Causa", "Ação"]
+    },
+    {
+      "id": "aprovar",
+      "label": "Aprovar",
+      "passos": ["Antes e depois", "Evidência", "Decisão"]
+    },
+    {
+      "id": "nova-metodologia",
+      "label": "Nova Versão de Metodologia",
+      "passos": ["Parâmetros", "Simulação do impacto", "Justificativa"]
+    },
+    {
+      "id": "decisao-comite",
+      "label": "Decisão de Comitê",
+      "passos": ["Pauta", "Impacto congelado", "Votos", "Decisão"]
+    },
+    {
+      "id": "unir-cadastros",
+      "label": "Unir ou Separar Cadastros",
+      "passos": [
+        "Registros lado a lado",
+        "Campo a campo",
+        "Efeito nas posições"
+      ]
+    },
+    {
+      "id": "fechar-dia",
+      "label": "Fechar o Dia",
+      "passos": ["Checklist do fundo", "Pendências que impedem", "Confirmação"]
+    }
   ],
   "painelDesenvolvimento": {
     "$comentario": "Fora das seis seções e da barra lateral (ADR 0009, adendo de 16/11/2026): abre por um ícone discreto no rodapé da barra; só o papel Desenvolvimento entra.",
     "label": "Painel de Desenvolvimento",
     "abreEm": "/desenvolvimento/classificacoes",
     "paginas": [
-      { "id": "classificacoes", "label": "Classificações", "rota": "/desenvolvimento/classificacoes", "pergunta": "Em que classe de ativo cada coisa entra?", "conteudo": "Classes de ativo e subclasses (versionadas); estratégia, listagem, indexador, setor, região; padrão por categoria e exceções por ativo; mandato do fundo ao lado da classificação ANBIMA e CVM", "acoes": ["Nova versão", "Classificar ativo"] },
-      { "id": "mercado-referencias", "label": "Índices, Curvas e Calendários", "rota": "/desenvolvimento/mercado", "pergunta": "Com que réguas o sistema calcula?", "conteudo": "Índices, curvas, feriados por praça, convenções de contagem", "acoes": ["Nova série", "Corrigir ponto", "Lançar feriado"] },
-      { "id": "fontes", "label": "Fontes e Correspondências", "rota": "/desenvolvimento/fontes", "pergunta": "De onde vem cada dado, e como cada fonte chama cada coisa?", "conteudo": "Contrato de cada fonte, com a saúde ao vivo; tabela de correspondência de códigos; linhas de carteira sem par", "acoes": ["Nova correspondência", "Ligar linha sem par"] }
+      {
+        "id": "classificacoes",
+        "label": "Classificações",
+        "rota": "/desenvolvimento/classificacoes",
+        "pergunta": "Em que classe de ativo cada coisa entra?",
+        "conteudo": "Classes de ativo e subclasses (versionadas); estratégia, listagem, indexador, setor, região; padrão por categoria e exceções por ativo; mandato do fundo ao lado da classificação ANBIMA e CVM",
+        "acoes": ["Nova versão", "Classificar ativo"]
+      },
+      {
+        "id": "mercado-referencias",
+        "label": "Índices, Curvas e Calendários",
+        "rota": "/desenvolvimento/mercado",
+        "pergunta": "Com que réguas o sistema calcula?",
+        "conteudo": "Índices, curvas, feriados por praça, convenções de contagem",
+        "acoes": ["Nova série", "Corrigir ponto", "Lançar feriado"]
+      },
+      {
+        "id": "fontes",
+        "label": "Fontes e Correspondências",
+        "rota": "/desenvolvimento/fontes",
+        "pergunta": "De onde vem cada dado, e como cada fonte chama cada coisa?",
+        "conteudo": "Contrato de cada fonte, com a saúde ao vivo; tabela de correspondência de códigos; linhas de carteira sem par",
+        "acoes": ["Nova correspondência", "Ligar linha sem par"]
+      }
     ]
   },
   "rotasForaDaBarra": [
-    { "rota": "/conta", "label": "Minha Conta", "abertaPor": "menu do usuário no rodapé da barra lateral" },
-    { "rota": "/desenvolvimento", "label": "Painel de Desenvolvimento", "abertaPor": "ícone discreto no rodapé da barra lateral; só o papel Desenvolvimento entra" },
+    {
+      "rota": "/conta",
+      "label": "Minha Conta",
+      "abertaPor": "menu do usuário no rodapé da barra lateral"
+    },
+    {
+      "rota": "/desenvolvimento",
+      "label": "Painel de Desenvolvimento",
+      "abertaPor": "ícone discreto no rodapé da barra lateral; só o papel Desenvolvimento entra"
+    },
     { "rota": "/login", "label": "Entrar" }
   ]
 }

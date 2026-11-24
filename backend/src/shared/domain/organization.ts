@@ -25,8 +25,8 @@ export type AreaKind = (typeof AREA_KINDS)[number]['id'];
 export const AREA_KIND_IDS = AREA_KINDS.map((a) => a.id) as [AreaKind, ...AreaKind[]];
 
 /**
- * As especialidades de mesa. É a especialidade que traz as ferramentas da mesa (as
- * sub-páginas em `/operacao/mesas/:mesa`); o nome da mesa é livre. Os ids das cinco primeiras
+ * As especialidades de mesa; o nome da mesa é livre. A mesa é dado (taxonomia e escopo) e não
+ * abre página de trabalho: a Visão das Mesas saiu da navegação em 24/11/2026. Os ids das cinco primeiras
  * são os das mesas da navegação de antes do ADR 0012.
  */
 export const DESK_SPECIALTIES = [

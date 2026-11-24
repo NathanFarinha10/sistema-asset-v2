@@ -276,7 +276,7 @@ export const NAVIGATION_DATA: NavigationData = {
       id: 'operacao',
       label: 'Operação',
       icon: 'Cog',
-      description: 'Fundos, ativos e o trabalho das mesas.',
+      description: 'Fundos, ativos e o acompanhamento da carteira.',
       domain: 'investment',
       entryRoute: '/operacao/gestoras',
       groups: [
@@ -439,134 +439,6 @@ export const NAVIGATION_DATA: NavigationData = {
           label: 'Monitoramento',
           pages: [
             {
-              id: 'mesas',
-              label: 'Visão das Mesas',
-              route: '/operacao/mesas',
-              question: 'Como está cada mesa?',
-              content: 'As mesas lado a lado; cada cartão abre a página da mesa',
-              actions: [],
-            },
-            {
-              id: 'mesa-credito',
-              label: 'Crédito Privado',
-              route: '/operacao/mesas/credito',
-              question: 'Como está a carteira de crédito?',
-              actions: [],
-              desk: 'credito',
-              parent: 'mesas',
-              tools: [
-                {
-                  label: 'Rating e PDD',
-                  route: '/operacao/mesas/credito/rating',
-                },
-                {
-                  label: 'Cobrança e Execução',
-                  route: '/operacao/mesas/credito/cobranca',
-                },
-                {
-                  label: 'Base da Servicer',
-                  route: '/operacao/mesas/credito/servicer',
-                },
-                {
-                  label: 'Colaterais',
-                  route: '/operacao/mesas/credito/colaterais',
-                },
-              ],
-            },
-            {
-              id: 'mesa-real-estate',
-              label: 'Real Estate',
-              route: '/operacao/mesas/real-estate',
-              question: 'Como estão os imóveis e as incorporações?',
-              actions: [],
-              desk: 'real-estate',
-              parent: 'mesas',
-              detailRoute: '/operacao/mesas/real-estate/empreendimentos/:id',
-              tools: [
-                {
-                  label: 'Empreendimentos',
-                  route: '/operacao/mesas/real-estate/empreendimentos',
-                },
-                {
-                  label: 'Books',
-                  route: '/operacao/mesas/real-estate/books',
-                },
-                {
-                  label: 'Organograma',
-                  route: '/operacao/mesas/real-estate/organograma',
-                },
-              ],
-            },
-            {
-              id: 'mesa-renda-fixa',
-              label: 'Renda Fixa e Caixa',
-              route: '/operacao/mesas/renda-fixa',
-              question: 'Como estão os títulos e o caixa?',
-              actions: [],
-              desk: 'renda-fixa',
-              parent: 'mesas',
-              tools: [
-                {
-                  label: 'Curvas e Marcação',
-                  route: '/operacao/mesas/renda-fixa/curvas',
-                },
-                {
-                  label: 'Caixa e Compromissadas',
-                  route: '/operacao/mesas/renda-fixa/caixa',
-                },
-                {
-                  label: 'Vencimentos e Fluxos',
-                  route: '/operacao/mesas/renda-fixa/vencimentos',
-                },
-              ],
-            },
-            {
-              id: 'mesa-renda-variavel',
-              label: 'Renda Variável e Fundos',
-              route: '/operacao/mesas/renda-variavel',
-              question: 'Como estão ações, FIIs e fundos investidos?',
-              actions: [],
-              desk: 'renda-variavel',
-              parent: 'mesas',
-              tools: [
-                {
-                  label: 'Fundos Investidos',
-                  route: '/operacao/mesas/renda-variavel/fundos-investidos',
-                },
-                {
-                  label: 'Liquidez de Bolsa',
-                  route: '/operacao/mesas/renda-variavel/liquidez',
-                },
-                {
-                  label: 'Proventos',
-                  route: '/operacao/mesas/renda-variavel/proventos',
-                },
-              ],
-            },
-            {
-              id: 'mesa-derivativos',
-              label: 'Derivativos',
-              route: '/operacao/mesas/derivativos',
-              question: 'Qual a exposição em derivativos?',
-              actions: [],
-              desk: 'derivativos',
-              parent: 'mesas',
-              tools: [
-                {
-                  label: 'Gregas e Sensibilidades',
-                  route: '/operacao/mesas/derivativos/gregas',
-                },
-                {
-                  label: 'Margem e Ajustes',
-                  route: '/operacao/mesas/derivativos/margem',
-                },
-                {
-                  label: 'Vencimentos e Rolagem',
-                  route: '/operacao/mesas/derivativos/rolagem',
-                },
-              ],
-            },
-            {
               id: 'imoveis',
               label: 'Imóveis',
               route: '/operacao/imoveis',
@@ -594,6 +466,46 @@ export const NAVIGATION_DATA: NavigationData = {
                 'O funil de todos os imóveis: proposta recebida, em análise, aprovada (segundo olho), contrato assinado, vendida e recusada',
               actions: ['Avançar', 'Recusar'],
               parent: 'imoveis',
+            },
+            {
+              id: 'equity',
+              label: 'Real Estate Equity',
+              route: '/operacao/real-estate-equity',
+              question: 'Como estão as incorporações em que a casa tem participação?',
+              content:
+                'O dashboard do Equity: MOIC, DPI, RVPI e TIR agregada, o valor da participação (carteira e NAV do Equity lado a lado), o capital consolidado e o track record dos empreendimentos',
+              actions: [],
+            },
+            {
+              id: 'equity-empreendimentos',
+              label: 'Empreendimentos',
+              route: '/operacao/real-estate-equity/empreendimentos',
+              question: 'Que empreendimentos o Equity acompanha e como está cada um?',
+              content:
+                'Um empreendimento por linha; cada um abre a página de entidade com Panorama, Carteira, Análise, Resultados e Cadastro',
+              actions: [],
+              parent: 'equity',
+              detailRoute: '/operacao/real-estate-equity/empreendimentos/:id',
+            },
+            {
+              id: 'equity-books',
+              label: 'Books',
+              route: '/operacao/real-estate-equity/books',
+              question: 'Que cenários de alocação a casa está montando?',
+              content:
+                'Cenários de alocação sobre os fluxos dos empreendimentos, com capital, obra, resultado e TIR, sem e com financiamento; versões com vigência, sem exclusão',
+              actions: ['Novo book'],
+              parent: 'equity',
+            },
+            {
+              id: 'equity-organograma',
+              label: 'Organograma',
+              route: '/operacao/real-estate-equity/organograma',
+              question: 'Por que holdings a casa chega a cada empreendimento?',
+              content:
+                'A cadeia de participação desenhada do quadro societário do Cadastro, com a participação direta e a efetiva de cada degrau',
+              actions: [],
+              parent: 'equity',
             },
           ],
         },

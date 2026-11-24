@@ -177,3 +177,12 @@ Decisões do usuário em 05/11/2026:
      gestão ou o Gestor de portfólio. Ficam para depois as capacidades de rateio, liquidação,
      evento, preço manual e fechamento do dia, que nascem com as suas telas.
 - **Cada fase que mexe no banco passa por migration aprovada pelo usuário.**
+
+## Adendo de 24/11/2026: a mesa deixa de ter página de trabalho
+
+A Visão das Mesas e as páginas em `/operacao/mesas/:mesa` saíram da navegação, e com elas o
+seletor de mesa da faixa e a rota `:mesa` descritos acima. A mesa continua sendo **dado**
+cadastrado em Gestão › Organização, com especialidade, e serve de taxonomia do instrumento e de
+escopo de acesso. O que vivia na mesa de Real Estate virou a página Real Estate Equity, em
+Operação › Monitoramento (`/operacao/real-estate-equity`). Se uma mesa voltar a ter ferramentas
+próprias, elas entram como páginas de Monitoramento, pelo protocolo de migração.

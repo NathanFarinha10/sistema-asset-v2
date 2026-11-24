@@ -7,7 +7,6 @@ import {
   allPages,
   bandGroups,
   bandPageId,
-  deskPage,
   DESKS,
   DEV_PANEL,
   ENTITIES,
@@ -26,7 +25,6 @@ import {
 
 interface RawPage {
   rota: string;
-  ferramentas?: { rota: string }[];
 }
 interface RawJson {
   versao: string;
@@ -41,17 +39,11 @@ const jsonPath = fileURLToPath(new URL('../../../../docs/plano/navegacao.json', 
 const raw = JSON.parse(readFileSync(jsonPath, 'utf8')) as RawJson;
 
 describe('paridade com docs/plano/navegacao.json', () => {
-  it('tem as mesmas rotas de página e de ferramenta', () => {
+  it('tem as mesmas rotas de página', () => {
     const fromJson = raw.secoes.flatMap((section) =>
-      section.grupos.flatMap((group) =>
-        group.paginas.flatMap((page) => [page.rota, ...(page.ferramentas ?? []).map((t) => t.rota)])
-      )
+      section.grupos.flatMap((group) => group.paginas.map((page) => page.rota))
     );
-    const fromConfig = allPages().flatMap(({ page }) => [
-      page.route,
-      ...(page.tools ?? []).map((tool) => tool.route),
-    ]);
-    expect(fromConfig).toEqual(fromJson);
+    expect(allPages().map(({ page }) => page.route)).toEqual(fromJson);
   });
 
   it('tem as mesmas seções, entidades, abas, fluxos e mesas', () => {
@@ -80,12 +72,13 @@ describe('o mapa', () => {
 
   // 53: Classificações, Índices e Fontes saíram do Cadastro para o Painel de Desenvolvimento.
   // 52: Novos Produtos saiu de Oportunidades; a viabilidade virou etapa do funil (17/11/2026).
-  // 53: entrou Visão das Mesas; as cinco mesas viraram visões dela (17/11/2026).
   // 49: Portfólios e Cotistas saíram do mapa por ora (23/11/2026).
   // 45: Fechamento do Dia, Eventos, Preços e Passivo saíram do mapa por ora (23/11/2026).
   // 48: entrou Imóveis em Monitoramento, com as visões Estoque e Propostas (23/11/2026).
-  it('tem 48 páginas e 8 tipos de entidade', () => {
-    expect(allPages()).toHaveLength(48);
+  // 46: saiu a Visão das Mesas com as cinco mesas (rascunhos); entrou Real Estate Equity ao lado
+  //     de Imóveis, com as visões Empreendimentos, Books e Organograma (24/11/2026).
+  it('tem 46 páginas e 8 tipos de entidade', () => {
+    expect(allPages()).toHaveLength(46);
     expect(ENTITIES).toHaveLength(8);
   });
 
@@ -106,7 +99,9 @@ describe('página ativa', () => {
 
   it('a página de entidade acende a lista de onde ela vem', () => {
     expect(findPageByPath('/operacao/fundos/fundo-exemplo/risco')?.page.id).toBe('fundos');
-    expect(findPageByPath('/operacao/mesas/credito/rating')?.page.id).toBe('mesa-credito');
+    expect(findPageByPath('/operacao/real-estate-equity/empreendimentos/e1/risco')?.page.id).toBe(
+      'equity-empreendimentos'
+    );
   });
 
   it('casa por segmento inteiro', () => {
@@ -167,14 +162,14 @@ describe('faixa da seção', () => {
     );
 
   // 23/11/2026: Gestoras, Fundos (com Risco), Backoffice (com Gestão Diária e Trading), Ativos e
-  // Monitoramento (as mesas). Portfólios e Cotistas saíram da faixa por ora.
+  // Monitoramento (Imóveis e Real Estate Equity). Portfólios e Cotistas saíram da faixa por ora.
   it('mostra só as páginas-mãe, na ordem pedida', () => {
     expect(band()).toEqual({
       Gestoras: ['Gestoras'],
       Fundos: ['Fundos', 'Risco'],
       Backoffice: ['Nova Carteira', 'Trading'],
       Ativos: ['Ativos'],
-      Monitoramento: ['Visão das Mesas', 'Imóveis'],
+      Monitoramento: ['Imóveis', 'Real Estate Equity'],
     });
     expect(Object.keys(band())).toEqual([
       'Gestoras',
@@ -207,6 +202,19 @@ describe('faixa da seção', () => {
     expect(views).toEqual(['Imóveis', 'Estoque', 'Propostas']);
   });
 
+  it('Real Estate Equity reúne Empreendimentos, Books e Organograma como visões (24/11/2026)', () => {
+    const views = pageViews(findPageByPath('/operacao/real-estate-equity/books')!.page);
+    expect(views.map((p) => p.label)).toEqual([
+      'Real Estate Equity',
+      'Empreendimentos',
+      'Books',
+      'Organograma',
+    ]);
+    const detail = resolveRoute('/operacao/real-estate-equity/empreendimentos/e1');
+    expect(detail).toMatchObject({ kind: 'detail', detailId: 'e1' });
+    expect(detail?.page.id).toBe('equity-empreendimentos');
+  });
+
   it('toda visão aponta para uma mãe que existe na faixa', () => {
     const ids = new Set(allPages().map(({ page }) => page.id));
     for (const { page } of allPages()) {
@@ -231,13 +239,8 @@ describe('faixa da seção', () => {
     ]);
   });
 
-  it('página sem visões não mostra a troca; mesas trocam pelo seletor', () => {
+  it('página sem visões não mostra a troca', () => {
     expect(pageViews(findPageByPath('/operacao/carteiras/gestao-diaria')!.page)).toEqual([]);
-    const credito = findPageByPath('/operacao/mesas/credito')!.page;
-    expect(bandPageId(credito)).toBe('mesas');
-    expect(pageViews(credito)).toEqual([]);
-    expect(deskPage('credito')?.route).toBe('/operacao/mesas/credito');
-    expect(deskPage(null)).toBeNull();
   });
 });
 

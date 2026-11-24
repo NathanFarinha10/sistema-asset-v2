@@ -11,7 +11,7 @@ Módulos previstos (ADR 0006). Cada um nasce pelo protocolo de migração (`docs
 | `assets`         | Ativos detidos pelos fundos                           | Operação › Ativos                |
 | `underlyings`    | Lastros: CCI, CCB, imóvel, unidade                    | Operação › Lastros               |
 | `portfolios`     | Teses e books                                         | Operação › Portfólios            |
-| `desks`          | Mesas e suas ferramentas                              | Operação › Mesas                 |
+| `desks`          | Mesas (taxonomia e escopo; sem páginas de mesa)       | Gestão › Organização             |
 | `trading`        | Ideias, esteira, boletas e rateio, simulador, comitê  | Operação › Trading               |
 | `control`        | Risco, enquadramento, liquidez, performance (motores) | Operação › Controle              |
 | `ingestion`      | Pipeline de arquivos com bruto imutável (ADR 0007)    | Backoffice › Ingestão            |

@@ -31,7 +31,7 @@ export function useEquityQuery(): string {
 const mi = (value: number, digits: number) => `${formatNumber(value / 1_000_000, digits)} mi`;
 
 /**
- * Operação › Mesas › Real Estate › Panorama: o dashboard do Equity (pacote real-estate-equity). A
+ * Operação › Monitoramento › Real Estate Equity: o dashboard do Equity (pacote real-estate-equity). A
  * tela lê o que a API calculou. ATENÇÃO ao que os números são: o capital é MODELADO pela planilha
  * (não caixa) e o NAV é a 100% do projeto (não a fatia do fundo); a carteira conta outro número.
  */
