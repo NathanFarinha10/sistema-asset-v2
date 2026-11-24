@@ -1,0 +1,251 @@
+// Importa o fluxo mensal e os aportes/retornos de cada empreendimento, a partir
+// das abas por projeto da planilha de fluxos.
+//
+// Uso:
+//   node --env-file=.env scripts/import-pe-fluxos.mjs "planilha.xlsx"            (simulação)
+//   node --env-file=.env scripts/import-pe-fluxos.mjs "planilha.xlsx" --aplicar  (grava)
+//
+// Cada aba de projeto ("4.1", "6.3", …) traz os meses nas linhas e as rubricas
+// nas colunas. O nome da aba é o código do projeto na aba "Resumo".
+//
+// ATENÇÃO às linhas 512 e 513 de cada aba: são TOTAIS, não meses. Somá-las
+// junto com os dados triplica tudo. Só entram linhas com data válida na coluna B.
+
+import { readFileSync } from "node:fs";
+import * as XLSX from "xlsx";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "@prisma/client";
+
+/**
+ * Coluna (0-indexada) de cada rubrica do fluxo mensal.
+ *
+ * Só as FOLHAS entram — as colunas que a planilha calcula (R Receita,
+ * AP Total de Gastos, AR Fluxo Antes Financiamento, AS/BA acumulados,
+ * AZ Saldo Mensal, J/K líquidos, V % Evolução) o sistema refaz sozinho, com as
+ * mesmas fórmulas. Importá-las seria guardar a mesma informação duas vezes.
+ *
+ * Custo de Obra (Z) e Taxa de Gestão (AF) parecem calculadas, mas não são: nas
+ * abas legadas (10.1.x) as parcelas vêm zeradas e o total vem cheio. São elas
+ * que somam no total de gastos; as parcelas ficam como detalhe.
+ */
+const COL = {
+  data: 1,                     // B
+  evento: 3,                   // D
+  unidades_vendidas: 5,        // F  Vel Vendas Brutas
+  vgv_bruto: 6,                // G
+  unidades_distratadas: 7,     // H  Qtde Distratos
+  vgv_distratado: 8,           // I
+  receita_unidades: 12,        // M
+  inadimplencia: 13,           // N
+  estoque: 14,                 // O
+  devolucoes_distratos: 15,    // P
+  outras_receitas: 16,         // Q
+  impostos: 20,                // U
+  taxa_obra: 22,               // W
+  pos_obra: 23,                // X
+  obra: 24,                    // Y
+  custo_obra: 25,              // Z   entra no total de gastos
+  terreno: 27,                 // AB
+  taxa_gestao_investida: 29,   // AD
+  taxa_gestao_socio: 30,       // AE
+  taxa_gestao: 31,             // AF  entra no total de gastos
+  incorporacao: 33,            // AH
+  marketing: 35,               // AJ
+  comercial: 37,               // AL
+  outras_despesas: 39,         // AN
+  liberacao_fin: 47,           // AV  Liberação SFH
+  amortizacao_fin: 48,         // AW  Amortização SFH
+  despesas_financeiras: 49,    // AX
+};
+
+/** Movimentos de capital do investidor. */
+const COL_APORTE = 61; // BJ Necessidade de Investimento (negativo = aporte)
+const COL_RETORNO = 64; // BM Retorno (positivo = devolução)
+
+const RUBRICAS = Object.keys(COL).filter((k) => k !== "data" && k !== "evento");
+
+const n = (v) => (typeof v === "number" && Number.isFinite(v) && Math.abs(v) > 1e-9 ? v : null);
+const mes = (v) => (v instanceof Date && v.getFullYear() > 1990 ? v.toISOString().slice(0, 7) : null);
+const texto = (v) => {
+  if (v == null) return null;
+  const s = String(v).replace(/\s+/g, " ").trim();
+  // A planilha usa 0 como "sem evento" (a fórmula devolve zero quando não há).
+  return s && s !== "0" ? s.slice(0, 120) : null;
+};
+
+/**
+ * Só entram como aporte/distribuição os movimentos ATÉ a data-base do projeto.
+ *
+ * A planilha modela a vida inteira do empreendimento — há distribuições
+ * projetadas até 2045. Tratá-las como realizadas inflaria o DPI e o "distribuído"
+ * com dinheiro que ainda não circulou, e o NAV (net investido + lucro projetado)
+ * viraria negativo. O fluxo mensal completo continua sendo importado; o corte
+ * vale só para os movimentos de capital, que são o que alimenta as métricas de
+ * performance realizada.
+ */
+function lerAba(ws, dataBase) {
+  const m = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, blankrows: false });
+  const fluxos = [];
+  const movimentos = [];
+  const projetados = { aportes: 0, distribuicoes: 0 };
+
+  for (const l of m) {
+    const ref = mes(l?.[COL.data]);
+    if (!ref) continue; // descarta cabeçalhos e as linhas de total
+
+    const linha = { ref_month: ref, evento: texto(l[COL.evento]) };
+    let temRubrica = false;
+    for (const r of RUBRICAS) {
+      const v = n(l[COL[r]]);
+      linha[r] = v;
+      if (v != null) temRubrica = true;
+    }
+    // Um marco sozinho não cria linha: a coluna Evento vem preenchida em quase
+    // todo mês do calendário, inclusive muito depois do fim do projeto.
+    if (temRubrica) fluxos.push(linha);
+
+    // Abaixo de um centavo não é movimento de capital, é sobra de arredondamento
+    // da planilha. Cada aba traz uma linha-modelo datada de 2004 com um
+    // centésimo de centavo na coluna de retorno: importá-la ancorava o fluxo do
+    // projeto 19 anos antes do primeiro aporte real.
+    const CENTAVO = 0.01;
+    const movimento = (v) => (v != null && Math.abs(v) >= CENTAVO ? v : null);
+    const ap = movimento(n(l[COL_APORTE]));
+    const ret = movimento(n(l[COL_RETORNO]));
+    const realizado = !dataBase || ref <= dataBase;
+    if (ap != null && ap < 0) {
+      if (realizado) movimentos.push({ date: `${ref}-01`, value: Math.abs(ap), kind: "aporte" });
+      else projetados.aportes += Math.abs(ap);
+    }
+    if (ret != null && ret > 0) {
+      if (realizado) movimentos.push({ date: `${ref}-01`, value: ret, kind: "distribuicao" });
+      else projetados.distribuicoes += ret;
+    }
+  }
+
+  return { fluxos, movimentos, projetados };
+}
+
+async function main() {
+  const caminho = process.argv[2];
+  const aplicar = process.argv.includes("--aplicar");
+  if (!caminho) {
+    console.error('Uso: node --env-file=.env scripts/import-pe-fluxos.mjs "planilha.xlsx" [--aplicar]');
+    process.exit(1);
+  }
+
+  const wb = XLSX.read(readFileSync(caminho), { cellDates: true });
+
+  // código da aba -> nome do projeto (do Resumo)
+  const res = XLSX.utils.sheet_to_json(wb.Sheets["Resumo"], { header: 1, raw: true, defval: null, blankrows: false });
+  const nomePorCodigo = new Map();
+  const basePorCodigo = new Map();
+  for (const l of res.slice(2)) {
+    const cod = l?.[1] == null ? "" : String(l[1]).trim();
+    const proj = l?.[3] == null ? "" : String(l[3]).trim();
+    if (!cod || !proj) continue;
+    nomePorCodigo.set(cod, proj.replace(/_/g, " "));
+    // Coluna F: data-base da análise — a fronteira entre realizado e projetado.
+    const base = mes(l[5]);
+    if (base) basePorCodigo.set(cod, base);
+  }
+
+  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
+  const emps = await prisma.empreendimento.findMany({ select: { id: true, name: true } });
+  const idPorNome = new Map(emps.map((e) => [e.name.toLowerCase(), e.id]));
+
+  const brl = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+  const plano = [];
+  const semEmpreendimento = [];
+
+  for (const [cod, nome] of nomePorCodigo) {
+    const ws = wb.Sheets[cod];
+    if (!ws) continue;
+    const id = idPorNome.get(nome.toLowerCase());
+    if (!id) { semEmpreendimento.push(`${cod} (${nome})`); continue; }
+    const { fluxos, movimentos, projetados } = lerAba(ws, basePorCodigo.get(cod));
+    if (fluxos.length || movimentos.length) {
+      plano.push({ cod, nome, id, fluxos, movimentos, projetados, base: basePorCodigo.get(cod) ?? "—" });
+    }
+  }
+
+  const totFluxos = plano.reduce((s, p) => s + p.fluxos.length, 0);
+  const aportes = plano.flatMap((p) => p.movimentos.filter((m) => m.kind === "aporte"));
+  const distrib = plano.flatMap((p) => p.movimentos.filter((m) => m.kind === "distribuicao"));
+
+  console.log(`\nProjetos com aba de fluxo: ${plano.length}`);
+  if (semEmpreendimento.length) {
+    console.log(`Sem empreendimento correspondente (${semEmpreendimento.length}): ${semEmpreendimento.join(", ")}`);
+  }
+  console.log(`\nMeses de fluxo:  ${totFluxos}`);
+  console.log("\nMovimentos de capital REALIZADOS (até a data-base de cada projeto):");
+  console.log(`  Aportes:       ${aportes.length}  somando ${brl(aportes.reduce((s, a) => s + a.value, 0))}`);
+  console.log(`  Distribuições: ${distrib.length}  somando ${brl(distrib.reduce((s, a) => s + a.value, 0))}`);
+  const projAp = plano.reduce((s, p) => s + p.projetados.aportes, 0);
+  const projDist = plano.reduce((s, p) => s + p.projetados.distribuicoes, 0);
+  console.log("\nDeixados de fora por serem PROJEÇÃO (após a data-base):");
+  console.log(`  Aportes:       ${brl(projAp)}`);
+  console.log(`  Distribuições: ${brl(projDist)}`);
+
+  console.log("\nMaiores:");
+  for (const p of [...plano].sort((a, b) => b.fluxos.length - a.fluxos.length).slice(0, 6)) {
+    console.log(`  ${p.cod.padEnd(8)} ${p.nome.slice(0, 20).padEnd(22)} ${String(p.fluxos.length).padStart(4)} meses  ${String(p.movimentos.length).padStart(3)} movimentos`);
+  }
+
+  if (!aplicar) {
+    console.log("\n--- SIMULAÇÃO: nada foi gravado. Rode com --aplicar para valer. ---\n");
+    await prisma.$disconnect();
+    return;
+  }
+
+  for (const p of plano) {
+    // A planilha é a fonte: refaz o fluxo e os movimentos do empreendimento.
+    await prisma.empreendimentoFluxo.deleteMany({ where: { empreendimentoId: p.id } });
+    await prisma.empreendimentoAporte.deleteMany({ where: { empreendimentoId: p.id } });
+
+    if (p.fluxos.length) {
+      await prisma.empreendimentoFluxo.createMany({
+        data: p.fluxos.map((f) => ({
+          empreendimentoId: p.id,
+          refMonth: f.ref_month,
+          source: "planilha",
+          evento: f.evento,
+          unidadesVendidas: f.unidades_vendidas, vgvBruto: f.vgv_bruto,
+          unidadesDistratadas: f.unidades_distratadas, vgvDistratado: f.vgv_distratado,
+          receitaUnidades: f.receita_unidades, inadimplencia: f.inadimplencia,
+          estoque: f.estoque, devolucoesDistratos: f.devolucoes_distratos,
+          outrasReceitas: f.outras_receitas,
+          impostos: f.impostos,
+          taxaObra: f.taxa_obra, posObra: f.pos_obra, obra: f.obra, custoObra: f.custo_obra,
+          terreno: f.terreno,
+          taxaGestaoInvestida: f.taxa_gestao_investida, taxaGestaoSocio: f.taxa_gestao_socio,
+          taxaGestao: f.taxa_gestao,
+          incorporacao: f.incorporacao, marketing: f.marketing, comercial: f.comercial,
+          outrasDespesas: f.outras_despesas,
+          liberacaoFin: f.liberacao_fin, amortizacaoFin: f.amortizacao_fin,
+          despesasFinanceiras: f.despesas_financeiras,
+        })),
+      });
+    }
+    if (p.movimentos.length) {
+      await prisma.empreendimentoAporte.createMany({
+        data: p.movimentos.map((mv) => ({
+          empreendimentoId: p.id,
+          date: new Date(`${mv.date}T00:00:00.000Z`),
+          value: mv.value,
+          kind: mv.kind,
+          notes: "Importado da planilha de fluxos",
+        })),
+      });
+    }
+  }
+
+  const [f, a] = await Promise.all([prisma.empreendimentoFluxo.count(), prisma.empreendimentoAporte.count()]);
+  console.log(`\nGravado. Meses de fluxo: ${f} · movimentos de capital: ${a}\n`);
+  await prisma.$disconnect();
+}
+
+main().catch((e) => {
+  console.error("Falhou:", e.message);
+  process.exit(1);
+});

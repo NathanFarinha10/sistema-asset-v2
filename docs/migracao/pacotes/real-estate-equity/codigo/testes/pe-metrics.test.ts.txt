@@ -1,0 +1,109 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { computePortfolioMetrics } from "@/lib/pe-imob-helpers";
+import type { AporteRow } from "@/lib/pe-imob-types";
+
+const perto = (a: number, b: number, tol = 1e-6) =>
+  assert.ok(Math.abs(a - b) <= tol, `esperado ~${b}, veio ${a}`);
+
+const aporte = (date: string, value: number, kind: "aporte" | "distribuicao" = "aporte"): AporteRow => ({
+  id: `${date}-${value}`, empreendimento_id: "e1", date, value, kind, notes: null, created_at: `${date}T00:00:00Z`,
+});
+
+describe("métricas de portfólio PE", () => {
+  test("TVPI é exatamente DPI + RVPI", () => {
+    const { pe } = computePortfolioMetrics([
+      { aportes: [aporte("2022-01-01", 1000), aporte("2023-06-01", 400, "distribuicao")], nav: 900, vintage: 2022 },
+      { aportes: [aporte("2023-01-01", 500)], nav: 700, vintage: 2023 },
+    ]);
+    perto(pe.tvpi, pe.dpi + pe.rvpi);
+    // MOIC e TVPI são a mesma medida nesta implementação.
+    perto(pe.moic, pe.tvpi);
+  });
+
+  test("DPI e RVPI batem com as definições", () => {
+    const { pe } = computePortfolioMetrics([
+      { aportes: [aporte("2022-01-01", 1000), aporte("2023-06-01", 400, "distribuicao")], nav: 900, vintage: 2022 },
+    ]);
+    perto(pe.paid_in, 1000);
+    perto(pe.distributions, 400);
+    perto(pe.nav, 900);
+    perto(pe.dpi, 0.4); // 400 / 1000
+    perto(pe.rvpi, 0.9); // 900 / 1000
+    perto(pe.tvpi, 1.3);
+  });
+
+  test("fundo ainda sem distribuição tem DPI zero e TVPI = RVPI", () => {
+    const { pe } = computePortfolioMetrics([{ aportes: [aporte("2024-01-01", 500)], nav: 600, vintage: 2024 }]);
+    perto(pe.dpi, 0);
+    perto(pe.tvpi, pe.rvpi);
+    perto(pe.tvpi, 1.2);
+  });
+
+  test("sem aportes não divide por zero", () => {
+    const { pe } = computePortfolioMetrics([{ aportes: [], nav: 0, vintage: 2024 }]);
+    perto(pe.dpi, 0);
+    perto(pe.rvpi, 0);
+    perto(pe.tvpi, 0);
+    assert.ok(Number.isFinite(pe.tvpi));
+  });
+
+  test("J-curve começa negativa e vira positiva com as distribuições", () => {
+    const { jCurve } = computePortfolioMetrics([
+      { aportes: [aporte("2022-01-01", 1000), aporte("2024-01-01", 1500, "distribuicao")], nav: 0, vintage: 2022 },
+    ]);
+    assert.ok(jCurve[0].cumulative_net < 0, "o primeiro ponto é o aporte");
+    assert.ok(jCurve[jCurve.length - 1].cumulative_net > 0, "termina positiva");
+    perto(jCurve[jCurve.length - 1].cumulative_net, 500);
+  });
+
+  test("safras separam os deals por vintage", () => {
+    const { byVintage } = computePortfolioMetrics([
+      { aportes: [aporte("2022-01-01", 1000)], nav: 1100, vintage: 2022 },
+      { aportes: [aporte("2023-01-01", 500)], nav: 550, vintage: 2023 },
+      { aportes: [aporte("2023-05-01", 300)], nav: 330, vintage: 2023 },
+    ]);
+    const v2023 = byVintage.find((v) => v.vintage === 2023);
+    assert.equal(v2023?.count, 2);
+    perto(v2023!.paid_in, 800);
+  });
+
+  test("TIR agrupada é positiva quando o portfólio valorizou", () => {
+    const { pe } = computePortfolioMetrics([
+      { aportes: [aporte("2020-01-01", 1000), aporte("2024-01-01", 2000, "distribuicao")], nav: 0, vintage: 2020 },
+    ]);
+    assert.ok(pe.pooled_irr > 0, `TIR agrupada deveria ser positiva, veio ${pe.pooled_irr}`);
+  });
+
+  test("meses vazios no início não mudam a TIR", () => {
+    // Regressão real: a planilha trazia, em cada projeto, uma linha-modelo
+    // datada de 2004 com valor de centésimo de centavo. Ela não altera a raiz
+    // da TIR (zero dividido por qualquer coisa é zero), mas divide o VPL
+    // inteiro por (1+r)^230 — e a bisseção, que parava quando |vpl| < 1e-6,
+    // aceitava o primeiro chute. A tela mostrava 409.500% a.a.
+    const flow = [aporte("2023-01-01", 1_000_000), aporte("2024-01-01", 2_000_000, "distribuicao")];
+    const limpo = computePortfolioMetrics([{ aportes: flow, nav: 0, vintage: 2023 }]);
+    const comRuido = computePortfolioMetrics([
+      { aportes: [aporte("2004-02-01", 0.001, "distribuicao"), ...flow], nav: 0, vintage: 2023 },
+    ]);
+    perto(comRuido.pe.pooled_irr, limpo.pe.pooled_irr, 1e-6);
+  });
+
+  test("TIR fora de escala não é reportada como se fosse calculada", () => {
+    // Mil vezes o capital em um mês não é TIR, é denominador minúsculo.
+    // Melhor não reportar do que reportar um número com cara de calculado.
+    const { pe } = computePortfolioMetrics([
+      { aportes: [aporte("2023-01-01", 1), aporte("2023-02-01", 1000, "distribuicao")], nav: 0, vintage: 2023 },
+    ]);
+    perto(pe.pooled_irr, 0);
+  });
+
+  test("TIR plausivelmente alta continua sendo reportada", () => {
+    // Dobrar o capital em um ano é ~100% a.a. — alto, mas real. Não pode ser
+    // descartado junto com o caso degenerate.
+    const { pe } = computePortfolioMetrics([
+      { aportes: [aporte("2023-01-01", 1_000_000), aporte("2024-01-01", 2_000_000, "distribuicao")], nav: 0, vintage: 2023 },
+    ]);
+    assert.ok(pe.pooled_irr > 0.8 && pe.pooled_irr < 1.3, `esperado ~100% a.a., veio ${(pe.pooled_irr * 100).toFixed(1)}%`);
+  });
+});

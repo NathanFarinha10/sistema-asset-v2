@@ -1,0 +1,116 @@
+{
+  "data_de_referencia": "2026-11-24",
+  "participacoes_e_imoveis_na_ultima_carteira": [
+    {
+      "fund_cnpj": "43961015000129",
+      "fund_name": "B2C WAREHOUSE FIM",
+      "description": "TGAR11",
+      "code": "TGAR11",
+      "market_value": 5375.1,
+      "position_date": "2026-09-24",
+      "origin": "memoria",
+      "asset_class": "acoes"
+    },
+    {
+      "fund_cnpj": "53866872000101",
+      "fund_name": "DAMA FUNDO DE INVESTIMENTO IMOBILIARIO RESPONSABIL",
+      "description": "TGAR11",
+      "code": "TGAR11",
+      "market_value": 1808855.75,
+      "position_date": "2026-11-03",
+      "origin": "xml",
+      "asset_class": "acoes"
+    },
+    {
+      "fund_cnpj": "20132453000189",
+      "fund_name": "FII BTOWERS",
+      "description": "Imóvel - Brookfield Towers",
+      "code": "Imóvel - Brookfield Towers",
+      "market_value": 101200000,
+      "position_date": "2026-09-24",
+      "origin": "memoria",
+      "asset_class": "imoveis"
+    },
+    {
+      "fund_cnpj": "41778415000178",
+      "fund_name": "FII HIGH SUB",
+      "description": "HIGH DESENVOLVIMENTO IMOBILIÁRIO LTDA",
+      "code": "HIGH DES IMO",
+      "market_value": 155045006.9,
+      "position_date": "2026-09-23",
+      "origin": "memoria",
+      "asset_class": "acoes"
+    }
+  ],
+  "ativos_no_cadastro_mestre": [
+    {
+      "id": "221b5237-5aab-43b5-9480-223eadace3a7",
+      "name": "AFAC HDI",
+      "categoria": "participacao",
+      "mesa": "real_estate",
+      "origem": "carteira",
+      "identificadores": [
+        {
+          "kind": "chave",
+          "value": "AFAC HDI"
+        },
+        {
+          "kind": "codigo",
+          "value": "AFAC HDI"
+        }
+      ]
+    },
+    {
+      "id": "f353ed3f-24e5-4481-9700-88b3dab749ad",
+      "name": "HIGH DESENVOLVIMENTO IMOBILIÁRIO LTDA",
+      "categoria": "participacao",
+      "mesa": "real_estate",
+      "origem": "carteira",
+      "identificadores": [
+        {
+          "kind": "chave",
+          "value": "HIGH DES IMO"
+        },
+        {
+          "kind": "codigo",
+          "value": "HIGH DES IMO"
+        }
+      ]
+    },
+    {
+      "id": "d9869576-63ef-4226-b4a7-434f7825e8d4",
+      "name": "PALME BOOK 1 DESENVOLVIMENTO LTDA",
+      "categoria": "participacao",
+      "mesa": "real_estate",
+      "origem": "carteira",
+      "identificadores": [
+        {
+          "kind": "chave",
+          "value": "PALME BOOK 1 DESENVOLVIMENTO LTDA"
+        },
+        {
+          "kind": "codigo",
+          "value": "PALME BOOK 1 DESENVOLVIMENTO LTDA"
+        }
+      ]
+    }
+  ],
+  "empreendimentos_com_nome_igual_a_uma_posicao": [],
+  "empreendimentos_sem_posicao_de_mesmo_nome": 29,
+  "comparacao_de_valor": {
+    "carteira_high_des_imo": {
+      "fundo": "FII HIGH SUB",
+      "data": "2026-09-23",
+      "valor": 155045006.9
+    },
+    "soma_nav_marcado_100pct_dos_projetos": 233711477,
+    "soma_nav_marcado_x_pct_hdi": 95615894.76,
+    "soma_nav_que_a_tela_usa_100pct": 310972258.09,
+    "soma_nav_so_dos_projetos_sem_marcacao": 77260781.09,
+    "soma_nav_pelo_modelo_puro_100pct": 1275868516.11,
+    "projetos_com_marcacao": 26,
+    "data_das_marcacoes": [
+      "2023-12-01"
+    ]
+  }
+}

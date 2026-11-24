@@ -1,0 +1,391 @@
+/**
+ * Exportação do Real Estate Equity (PE imobiliário) para a plataforma nova
+ * (pacote de migração "Real Estate Equity"). SÓ LEITURA.
+ *
+ *   npx tsx --env-file=.env scripts/exportar-equity-plataforma.ts <pasta>
+ *
+ * Grava, na pasta:
+ *   empreendimentos.json   o cadastro como está no banco + o que a tela calcula de cada projeto
+ *   socios.json            quadro societário (hoje, só a linha "HDI" de cada projeto)
+ *   aportes.csv            aportes e distribuições (100% do projeto)
+ *   valuations.json        marcações de NAV
+ *   realizados.json        medição de obra e vendas lançada
+ *   fluxos.csv             o fluxo mensal por rubrica (planilha), todos os projetos
+ *   projecoes.csv          o fluxo projetado antes e após financiamento, todos os projetos
+ *   books.json             books e alocações
+ *   diagramas.json         organograma (hoje vazio)
+ *   ponte-carteira.json    o que a carteira mostra do Equity e como se liga (ou não) aos projetos
+ *   auditoria.json         o que a trilha registra do módulo
+ *   permissoes.json        capacidade manage_pe_imob: padrão, exceções e usuários
+ *   aceitacao.json         números de aceitação: dashboard, book, projetos, DCF, controle de capital
+ *
+ * Nada aqui escreve no banco. Os números que dependem do dia (TIR realizada,
+ * capital ainda a aportar, NAV) usam a data de referência gravada em `aceitacao.json`.
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { prisma } from "@/lib/prisma";
+import {
+  computeEmpMetrics, computePortfolioMetrics, computeProjecao, consolidarProjecao,
+  consolidarCurvasObra, curvaDeObra, descontarFluxo, insightsPortfolio, linhaDoTempoProjeto, sensibilidadeDcf, ticketMedio,
+  type SerieAlocada,
+} from "@/lib/pe-imob-helpers";
+import { runCapitalControl } from "@/lib/capital-control";
+import { runRealEstateProjection } from "@/lib/imovel-engine";
+import { PERMISSIONS } from "@/lib/usuarios-types";
+import type {
+  AporteRow, EmpreendimentoRow, FluxoRow, ProjecaoRow, ProjecaoView, CurvaObra, LinhaTempoProjeto, EmpStatus, Tipologia,
+} from "@/lib/pe-imob-types";
+import type { RealEstateAssumptions } from "@/lib/imovel-types";
+import { defaultWaterfall } from "@/lib/waterfall";
+import { defaultDebt } from "@/lib/imob-debt";
+
+const dia = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
+const n = (v: unknown) => (v == null ? null : Number(v));
+const r2 = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 100) / 100);
+const r4 = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 1e4) / 1e4);
+const json = (pasta: string, nome: string, v: unknown) => writeFileSync(join(pasta, nome), JSON.stringify(v, null, 2), "utf8");
+const csv = (pasta: string, nome: string, linhas: (string | number | null)[][]) =>
+  writeFileSync(join(pasta, nome), linhas.map((l) => l.map((c) => (c == null ? "" : String(c))).join(";")).join("\n"), "utf8");
+const HOJE = new Date().toISOString().slice(0, 10);
+
+/** Campos do fluxo, na ordem da grade (`FLUXO_FIELDS` em pe-imob-actions.ts). */
+const FLUXO_CAMPOS: { key: keyof FluxoRow; col: string }[] = [
+  { key: "unidades_vendidas", col: "unidadesVendidas" }, { key: "vgv_bruto", col: "vgvBruto" },
+  { key: "unidades_distratadas", col: "unidadesDistratadas" }, { key: "vgv_distratado", col: "vgvDistratado" },
+  { key: "receita_unidades", col: "receitaUnidades" }, { key: "inadimplencia", col: "inadimplencia" },
+  { key: "estoque", col: "estoque" }, { key: "devolucoes_distratos", col: "devolucoesDistratos" },
+  { key: "outras_receitas", col: "outrasReceitas" }, { key: "impostos", col: "impostos" },
+  { key: "taxa_obra", col: "taxaObra" }, { key: "pos_obra", col: "posObra" }, { key: "obra", col: "obra" },
+  { key: "custo_obra", col: "custoObra" }, { key: "terreno", col: "terreno" },
+  { key: "taxa_gestao_investida", col: "taxaGestaoInvestida" }, { key: "taxa_gestao_socio", col: "taxaGestaoSocio" },
+  { key: "taxa_gestao", col: "taxaGestao" }, { key: "incorporacao", col: "incorporacao" },
+  { key: "marketing", col: "marketing" }, { key: "comercial", col: "comercial" },
+  { key: "outras_despesas", col: "outrasDespesas" }, { key: "liberacao_fin", col: "liberacaoFin" },
+  { key: "amortizacao_fin", col: "amortizacaoFin" }, { key: "despesas_financeiras", col: "despesasFinanceiras" },
+  { key: "evolucao_obra_pct", col: "evolucaoObraPct" },
+];
+
+async function main() {
+  const pasta = process.argv[2];
+  if (!pasta) throw new Error("Informe a pasta de saída.");
+  mkdirSync(pasta, { recursive: true });
+
+  const [emps, socios, aportesDb, valuationsDb, realizadosDb, fluxosDb, projecoesDb, booksDb] = await Promise.all([
+    prisma.empreendimento.findMany({ orderBy: { name: "asc" } }),
+    prisma.empreendimentoSocio.findMany(),
+    prisma.empreendimentoAporte.findMany({ orderBy: [{ empreendimentoId: "asc" }, { date: "asc" }] }),
+    prisma.empreendimentoValuation.findMany({ orderBy: [{ empreendimentoId: "asc" }, { refDate: "asc" }] }),
+    prisma.empreendimentoRealizado.findMany({ orderBy: [{ empreendimentoId: "asc" }, { refDate: "asc" }] }),
+    prisma.empreendimentoFluxo.findMany({ orderBy: [{ empreendimentoId: "asc" }, { refMonth: "asc" }] }),
+    prisma.empreendimentoProjecao.findMany({ orderBy: [{ empreendimentoId: "asc" }, { refMonth: "asc" }] }),
+    prisma.imobBook.findMany({ orderBy: { createdAt: "asc" } }),
+  ]);
+  const nome = new Map(emps.map((e) => [e.id, e.name]));
+
+  // ---------------- por empreendimento: o que a tela calcula ----------------
+  const porEmp = <T extends { empreendimentoId: string }>(l: T[]) => {
+    const m = new Map<string, T[]>();
+    for (const x of l) m.set(x.empreendimentoId, [...(m.get(x.empreendimentoId) ?? []), x]);
+    return m;
+  };
+  const aportesPorEmp = porEmp(aportesDb);
+  const valsPorEmp = porEmp(valuationsDb);
+  const fluxosPorEmp = porEmp(fluxosDb);
+  const projPorEmp = porEmp(projecoesDb);
+  const sociosPorEmp = porEmp(socios);
+
+  const projecaoDe = (id: string): ProjecaoView | null => {
+    const l = projPorEmp.get(id) ?? [];
+    if (!l.length) return null;
+    const rows: ProjecaoRow[] = l.map((r) => ({ ref_month: r.refMonth, antes_fin: n(r.antesFin), apos_fin: n(r.aposFin) }));
+    return computeProjecao(rows);
+  };
+  const fluxoRowsDe = (id: string): FluxoRow[] =>
+    (fluxosPorEmp.get(id) ?? []).map((f) => {
+      const o: Record<string, unknown> = { id: f.id, ref_month: f.refMonth, evento: f.evento ?? null };
+      for (const { key, col } of FLUXO_CAMPOS) o[key] = n((f as unknown as Record<string, unknown>)[col]);
+      return o as unknown as FluxoRow;
+    });
+  const aportesDe = (id: string): AporteRow[] =>
+    (aportesPorEmp.get(id) ?? []).map((a) => ({
+      id: a.id, empreendimento_id: a.empreendimentoId, date: dia(a.date) as string, value: Number(a.value),
+      kind: a.kind as AporteRow["kind"], notes: a.notes, created_at: a.createdAt.toISOString(),
+    }));
+
+  const detalhes = emps.map((e) => {
+    const row: EmpreendimentoRow = {
+      id: e.id, name: e.name, cnpj: e.cnpj, cidade: e.cidade, estado: e.estado, endereco: e.endereco,
+      tipologia: e.tipologia as Tipologia, status: e.status as EmpStatus, vgv: Number(e.vgv), custo_total: Number(e.custoTotal),
+      unidades: e.unidades, permuta_pct: n(e.permutaPct), start_date: dia(e.startDate), notes: e.notes,
+      projection: e.projection as unknown as RealEstateAssumptions, waterfall: defaultWaterfall(), debt: defaultDebt(),
+      created_at: e.createdAt.toISOString(), updated_at: e.updatedAt.toISOString(),
+    };
+    const aportes = aportesDe(e.id);
+    const vals = valsPorEmp.get(e.id) ?? [];
+    const navOverride = vals.length ? Number(vals[vals.length - 1].fairValue) : null;
+    const projecao = projecaoDe(e.id);
+    const metrics = computeEmpMetrics(row, aportes, projecao, navOverride, HOJE);
+    return { e, row, aportes, vals, navOverride, projecao, metrics, fluxo: fluxoRowsDe(e.id) };
+  });
+
+  const hdiDe = (id: string) => {
+    const s = (sociosPorEmp.get(id) ?? []).find((x) => x.name === "HDI");
+    return s ? Number(s.participationPct) : null;
+  };
+
+  const empreendimentos = detalhes.map(({ e, row, metrics, projecao, vals, fluxo, aportes }) => {
+    const curva = curvaDeObra(fluxo, HOJE.slice(0, 7));
+    const r = projecao?.resumo ?? null;
+    return {
+      id: e.id, name: e.name, cnpj: e.cnpj, cidade: e.cidade, estado: e.estado, endereco: e.endereco,
+      tipologia: e.tipologia, status: e.status, vgv: Number(e.vgv), custo_total: Number(e.custoTotal), unidades: e.unidades,
+      ticket_medio: r2(ticketMedio(Number(e.vgv), e.unidades)), permuta_pct: n(e.permutaPct), start_date: dia(e.startDate),
+      hdi_pct: hdiDe(e.id), notes: e.notes, created_by: e.createdBy, created_at: e.createdAt.toISOString(), updated_at: e.updatedAt.toISOString(),
+      premissas: row.projection, tem_waterfall: e.waterfall != null, tem_divida: e.debt != null,
+      linhas: { fluxo: fluxo.length, projecao: projecao?.pontos.length ?? 0, aportes: aportes.length, valuations: vals.length },
+      projecao_resumo: r && {
+        ...Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === "number" ? r2(v) : v])),
+        tir_antes: r4(r.tir_antes), tir_apos: r4(r.tir_apos),
+      },
+      metricas: {
+        total_aportado: r2(metrics.total_aportado), total_distribuido: r2(metrics.total_distribuido), net_investido: r2(metrics.net_investido),
+        projected_profit: r2(metrics.projected_profit), projected_irr: r4(metrics.projected_irr), realized_irr: r4(metrics.realized_irr),
+        exposicao_maxima: r2(metrics.exposicao_maxima), exposicao_futura: r2(metrics.exposicao_futura), payback: metrics.payback,
+        payback_meses: metrics.payback_meses, valor_atual_estimado: r2(metrics.valor_atual_estimado), fonte: metrics.fonte,
+      },
+      curva_de_obra: {
+        base: curva.base, total: r2(curva.total), inicio: curva.inicio, fim: curva.fim, duracao_meses: curva.duracao_meses,
+        pct_hoje: r2(curva.hoje?.pct ?? null), fase_hoje: curva.hoje?.fase ?? null, pos_obra_total: r2(curva.pos_obra_total), pos_obra_fim: curva.pos_obra_fim,
+        marcos: curva.marcos,
+      },
+    };
+  });
+  json(pasta, "empreendimentos.json", empreendimentos);
+
+  // A estrutura (sócia, SPE, quadro direto) só existe como texto em `notes`; aqui ela sai em colunas.
+  const campo = (notas: string | null, rotulo: string) => new RegExp(`^${rotulo}:\\s*(.+)$`, "m").exec(notas ?? "")?.[1]?.trim() ?? null;
+  csv(pasta, "estrutura.csv", [
+    ["empreendimento", "codigo_na_planilha", "socia_holding", "spe", "quadro_societario_direto", "hdi_look_through_pct", "cnpj_cadastrado"],
+    ...emps.map((e) => [e.name, campo(e.notes, "Código na planilha"), campo(e.notes, "Sócia"), campo(e.notes, "SPE"), campo(e.notes, "Quadro societário direto"), hdiDe(e.id), e.cnpj]),
+  ]);
+
+  json(pasta, "socios.json", socios.map((s) => ({
+    id: s.id, empreendimento: nome.get(s.empreendimentoId), empreendimento_id: s.empreendimentoId, name: s.name, kind: s.kind,
+    participation_pct: Number(s.participationPct), is_gestora: s.isGestora, holding_empreendimento_id: s.holdingEmpreendimentoId, created_at: s.createdAt.toISOString(),
+  })));
+
+  csv(pasta, "aportes.csv", [
+    ["empreendimento", "empreendimento_id", "data", "tipo", "valor", "notas"],
+    ...aportesDb.map((a) => [nome.get(a.empreendimentoId) ?? "", a.empreendimentoId, dia(a.date), a.kind, Number(a.value), a.notes]),
+  ]);
+  json(pasta, "valuations.json", valuationsDb.map((v) => ({
+    id: v.id, empreendimento: nome.get(v.empreendimentoId), empreendimento_id: v.empreendimentoId, ref_date: dia(v.refDate), method: v.method,
+    fair_value: Number(v.fairValue), note: v.note, created_by: v.createdBy, created_at: v.createdAt.toISOString(),
+  })));
+  json(pasta, "realizados.json", realizadosDb.map((r) => ({
+    id: r.id, empreendimento: nome.get(r.empreendimentoId), empreendimento_id: r.empreendimentoId, ref_date: dia(r.refDate),
+    obra_pct: n(r.obraPct), vendas_pct: n(r.vendasPct), custo_acum: n(r.custoAcum), receita_acum: n(r.receitaAcum),
+  })));
+  csv(pasta, "fluxos.csv", [
+    ["empreendimento", "empreendimento_id", "ref_month", "evento", ...FLUXO_CAMPOS.map((c) => c.key), "source"],
+    ...fluxosDb.map((f) => [
+      nome.get(f.empreendimentoId) ?? "", f.empreendimentoId, f.refMonth, f.evento,
+      ...FLUXO_CAMPOS.map((c) => n((f as unknown as Record<string, unknown>)[c.col])), f.source,
+    ]),
+  ]);
+  csv(pasta, "projecoes.csv", [
+    ["empreendimento", "empreendimento_id", "ref_month", "antes_fin", "apos_fin", "source"],
+    ...projecoesDb.map((p) => [nome.get(p.empreendimentoId) ?? "", p.empreendimentoId, p.refMonth, n(p.antesFin), n(p.aposFin), p.source]),
+  ]);
+  json(pasta, "books.json", booksDb.map((b) => ({
+    id: b.id, name: b.name, notes: b.notes, created_by: b.createdBy, created_at: b.createdAt.toISOString(), updated_at: b.updatedAt.toISOString(),
+    allocations: ((b.allocations as unknown as { empreendimento_id: string; stake_pct: number }[]) ?? []).map((a) => ({ ...a, empreendimento: nome.get(a.empreendimento_id) ?? null })),
+  })));
+  const diagramas = await prisma.imobDiagrama.findMany({ include: { nos: true, arestas: true } });
+  json(pasta, "diagramas.json", diagramas);
+
+  // ---------------- elo com a carteira ----------------
+  const participacoes = await prisma.$queryRawUnsafe<{ fund_cnpj: string; fund_name: string; description: string; code: string | null; market_value: string; position_date: Date; origin: string; asset_class: string }[]>(`
+    select s.fund_cnpj, s.fund_name, p.description, p.code, p.market_value::text, s.position_date, s.origin, p.asset_class
+    from portfolio_positions p join portfolio_snapshots s on s.id = p.snapshot_id
+    where s.position_date = (select max(x.position_date) from portfolio_snapshots x where x.fund_cnpj = s.fund_cnpj and x.class_key = s.class_key)
+      and (p.description ~* '(HIGH DES|HDI|HIGHLAND|CINQ|PALME|TGAR|TGH|HIGHREALTY|HSC|P&A|Brookfield|Aldeia)' or p.code ~* '(HIGH DES|HDI|PALME)')
+    order by s.fund_name, p.description`);
+  const ativosPart = await prisma.asset.findMany({ where: { OR: [{ categoria: "participacao" }, { name: { contains: "HDI", mode: "insensitive" } }, { name: { contains: "PALME", mode: "insensitive" } }] }, include: { identifiers: true } });
+
+  const nomesNaCarteira = await prisma.$queryRawUnsafe<{ empreendimento: string; achados: number }[]>(`
+    select e.name empreendimento, count(distinct p.id)::int achados from empreendimentos e
+    left join portfolio_positions p on lower(p.description) = lower(e.name) or lower(coalesce(p.code,'')) = lower(e.name)
+    group by 1 order by 2 desc, 1`);
+
+  const somaNav100 = detalhes.reduce((s, d) => s + (d.navOverride ?? 0), 0);
+  const somaNavHdi = detalhes.reduce((s, d) => s + (d.navOverride ?? 0) * ((hdiDe(d.e.id) ?? 0) / 100), 0);
+  // O NAV que a tela usa é a marcação quando existe e o modelo quando não existe.
+  const somaNavEfetivo = detalhes.reduce((s, d) => s + d.metrics.valor_atual_estimado, 0);
+  // O modelo puro: aportado líquido + resultado projetado, sem olhar marcação nenhuma.
+  const somaNavModelo = detalhes.reduce((s, d) => s + d.metrics.net_investido + d.metrics.projected_profit, 0);
+  const somaNavSoDosSemMarcacao = detalhes.filter((d) => d.navOverride == null).reduce((s, d) => s + d.metrics.valor_atual_estimado, 0);
+  const hdiCarteira = participacoes.find((p) => p.code === "HIGH DES IMO");
+  json(pasta, "ponte-carteira.json", {
+    data_de_referencia: HOJE,
+    participacoes_e_imoveis_na_ultima_carteira: participacoes.map((p) => ({ ...p, position_date: dia(p.position_date), market_value: Number(p.market_value) })),
+    ativos_no_cadastro_mestre: ativosPart.map((a) => ({ id: a.id, name: a.name, categoria: a.categoria, mesa: a.mesa, origem: a.origem, identificadores: a.identifiers.map((i) => ({ kind: i.kind, value: i.value })) })),
+    empreendimentos_com_nome_igual_a_uma_posicao: nomesNaCarteira.filter((x) => x.achados > 0),
+    empreendimentos_sem_posicao_de_mesmo_nome: nomesNaCarteira.filter((x) => x.achados === 0).length,
+    comparacao_de_valor: {
+      carteira_high_des_imo: hdiCarteira ? { fundo: hdiCarteira.fund_name, data: dia(hdiCarteira.position_date), valor: Number(hdiCarteira.market_value) } : null,
+      soma_nav_marcado_100pct_dos_projetos: r2(somaNav100),
+      soma_nav_marcado_x_pct_hdi: r2(somaNavHdi),
+      soma_nav_que_a_tela_usa_100pct: r2(somaNavEfetivo),
+      soma_nav_so_dos_projetos_sem_marcacao: r2(somaNavSoDosSemMarcacao),
+      soma_nav_pelo_modelo_puro_100pct: r2(somaNavModelo),
+      projetos_com_marcacao: detalhes.filter((d) => d.navOverride != null).length,
+      data_das_marcacoes: [...new Set(valuationsDb.map((v) => dia(v.refDate)))],
+    },
+  });
+
+  // ---------------- trilha e permissões ----------------
+  const trilha = await prisma.auditLog.findMany({ where: { action: { startsWith: "pe_imob" } }, orderBy: { createdAt: "asc" } });
+  json(pasta, "auditoria.json", trilha.map((t) => ({ created_at: t.createdAt.toISOString(), user_name: t.userName, action: t.action, entity: t.entity, detail: t.detail })));
+  const [rp, up, usuarios] = await Promise.all([
+    prisma.rolePermission.findMany({ where: { capability: "manage_pe_imob" } }),
+    prisma.userPermission.findMany({ where: { capability: "manage_pe_imob" } }),
+    prisma.user.groupBy({ by: ["role"], _count: true }),
+  ]);
+  json(pasta, "permissoes.json", {
+    padrao_no_codigo: PERMISSIONS.manage_pe_imob, admin: "sempre tem tudo",
+    excecoes_por_papel: rp, excecoes_por_usuario: up.length, usuarios_por_papel: usuarios.map((u) => ({ papel: u.role, n: u._count })),
+  });
+
+  // ---------------- aceitação ----------------
+  const vintageOf = (d: (typeof detalhes)[number]): number => {
+    const first = d.aportes.filter((a) => a.kind === "aporte").map((a) => a.date).sort()[0];
+    return Number((first ?? d.row.start_date ?? d.row.created_at).slice(0, 4));
+  };
+  const consolidado = consolidarProjecao(
+    detalhes.map((d) => ({
+      empreendimento_id: d.e.id, stake_pct: 100,
+      rows: (d.projecao?.pontos ?? []).map((p) => ({ ref_month: p.ref_month, antes_fin: p.antes_fin, apos_fin: p.apos_fin })),
+    })),
+  );
+  const { pe, jCurve, byVintage } = computePortfolioMetrics(
+    detalhes.map((d) => ({ aportes: d.aportes, nav: d.metrics.valor_atual_estimado, vintage: vintageOf(d) })),
+  );
+  const encerrado = (s: string) => s === "entregue" || s === "encerrado";
+  const track = detalhes.map((d) => ({
+    nome: d.e.name, encerrado: encerrado(d.e.status), irr: d.metrics.projected_irr, exposicao_maxima: d.metrics.exposicao_maxima,
+    payback: d.metrics.payback, fonte: d.metrics.fonte,
+  }));
+  const insights = insightsPortfolio({
+    projetos: track, moic: pe.moic, tir_agregada: pe.pooled_irr, distribuido: pe.distributions, aportado: pe.paid_in,
+    consolidado: consolidado.resumo, hoje: HOJE,
+  });
+
+  // Book: o mesmo caminho de `simulateBook`, sobre as alocações gravadas.
+  const books = booksDb.map((b) => {
+    const allocs = (b.allocations as unknown as { empreendimento_id: string; stake_pct: number }[]) ?? [];
+    const series: SerieAlocada[] = [];
+    const curvas: { curva: CurvaObra; stake_pct: number; nome: string }[] = [];
+    const tempo: LinhaTempoProjeto[] = [];
+    const itens = allocs.flatMap((a) => {
+      const d = detalhes.find((x) => x.e.id === a.empreendimento_id);
+      if (!d || !d.projecao) return [];
+      const k = a.stake_pct / 100;
+      series.push({ empreendimento_id: d.e.id, stake_pct: a.stake_pct, rows: d.projecao.pontos.map((p) => ({ ref_month: p.ref_month, antes_fin: p.antes_fin, apos_fin: p.apos_fin })) });
+      if (d.fluxo.length) {
+        curvas.push({ curva: curvaDeObra(d.fluxo, HOJE.slice(0, 7)), stake_pct: a.stake_pct, nome: d.e.name });
+        tempo.push(linhaDoTempoProjeto({ empreendimento_id: d.e.id, name: d.e.name, stake_pct: a.stake_pct, status: d.e.status as EmpStatus }, d.fluxo, HOJE.slice(0, 7)));
+      }
+      const r = d.projecao.resumo;
+      return [{
+        nome: d.e.name, stake_pct: a.stake_pct, vgv_alocado: r2(Number(d.e.vgv) * k),
+        antes: { capital_exigido: r2(r.exposicao_maxima_antes * k), resultado: r2(r.total_antes * k), tir: r4(r.tir_antes), payback: r.mes_virada_antes },
+        apos: { capital_exigido: r2(r.exposicao_maxima_apos * k), resultado: r2(r.total_apos * k), tir: r4(r.tir_apos), payback: r.mes_virada_apos },
+      }];
+    });
+    const c = series.length ? consolidarProjecao(series) : null;
+    const somaPioresMeses = (lado: "antes" | "apos") => itens.reduce((s, i) => s + (i[lado].capital_exigido ?? 0), 0);
+    const obra = curvas.length ? consolidarCurvasObra(curvas, HOJE.slice(0, 7)) : null;
+    return {
+      nome: b.name, projetos: itens.length,
+      itens,
+      consolidado: c && Object.fromEntries(Object.entries(c.resumo).map(([k, v]) => [k, typeof v === "number" ? (k.startsWith("tir") ? r4(v) : r2(v)) : v])),
+      soma_dos_piores_meses_de_cada_projeto: { antes: r2(somaPioresMeses("antes")), apos: r2(somaPioresMeses("apos")) },
+      obra: obra && { total: r2(obra.total), inicio: obra.inicio, fim: obra.fim, pico: obra.pico && { ref_month: obra.pico.ref_month, valor: r2(obra.pico.valor) }, hoje_pct: r2(obra.hoje_pct), projetos_custo_cheio: obra.projetos_custo_cheio },
+      linha_do_tempo: tempo.map((t) => ({ name: t.name, inicio: t.inicio, obra_inicio: t.obra_inicio, obra_fim: t.obra_fim, fim_obra: t.fim_obra, entrega: t.entrega, fin_inicio: t.fin_inicio, desligamento: t.desligamento, fin_liberado: r2(t.fin_liberado), fin_amortizado: r2(t.fin_amortizado) })),
+    };
+  });
+
+  // Santuá: DCF, controle de capital, premissas × planilha.
+  const exemplos = ["Santuá", "Uniq", "Palme"].flatMap((alvo) => detalhes.filter((d) => d.e.name.toLowerCase().includes(alvo.toLowerCase())));
+  const casos = exemplos.map((d) => {
+    const pontos = (d.projecao?.pontos ?? []).map((p) => ({ ref_month: p.ref_month, fluxo: p.apos_fin }));
+    const dcf = descontarFluxo(pontos, HOJE, 15);
+    const sens = sensibilidadeDcf(pontos, HOJE, 15);
+    const cc = runCapitalControl((d.projecao?.pontos ?? []).map((p) => ({ date: `${p.ref_month}-01`, net: p.apos_fin })));
+    const motor = runRealEstateProjection(d.row.projection);
+    return {
+      nome: d.e.name,
+      pela_planilha: d.projecao && {
+        resultado_apos: r2(d.projecao.resumo.total_apos), resultado_antes: r2(d.projecao.resumo.total_antes), custo_financiamento: r2(d.projecao.resumo.custo_financiamento),
+        capital_exigido_apos: r2(d.projecao.resumo.exposicao_maxima_apos), capital_exigido_antes: r2(d.projecao.resumo.exposicao_maxima_antes),
+        mes_do_pico_apos: d.projecao.resumo.mes_exposicao_maxima_apos, payback_apos: d.projecao.resumo.mes_virada_apos,
+        tir_apos: r4(d.projecao.resumo.tir_apos), tir_antes: r4(d.projecao.resumo.tir_antes), poupou_de_capital: r2(d.projecao.resumo.alavancagem_poupou),
+        inicio: d.projecao.resumo.inicio, fim: d.projecao.resumo.fim, meses: d.projecao.resumo.meses,
+      },
+      pelas_premissas_de_cadastro: { resultado: r2(motor.summary.lucro), tir: r4(motor.summary.tir_aa), capital_exigido: r2(motor.summary.exposicao_maxima), payback_mes: motor.summary.payback_month },
+      dcf_15pct_aa_data_base_hoje: { vp: r2(dcf.vp), nominal: r2(dcf.nominal), meses: dcf.meses.length, primeiro: dcf.primeiro_mes, ultimo: dcf.ultimo_mes, sensibilidade: sens.map((s) => ({ taxa: s.taxa, vp: r2(s.vp) })) },
+      controle_de_capital: { aplicavel: cc.applicable, chamado: r2(cc.total_called), devolvido: r2(cc.total_returned), liquido: r2(cc.net_invested), pico: r2(cc.peak_exposure), mes_do_pico: cc.peak_exposure_at, primeira_chamada: cc.first_call_at, primeira_devolucao: cc.first_return_at, payback: cc.payback_at, tir: r4(cc.irr) },
+      nav_marcado_100pct: d.navOverride, nav_modelo: r2(d.metrics.valor_atual_estimado),
+    };
+  });
+
+  json(pasta, "aceitacao.json", {
+    gerado_em: new Date().toISOString(), data_de_referencia: HOJE,
+    contagens: {
+      empreendimentos: emps.length, fluxos: fluxosDb.length, projecoes: projecoesDb.length, valuations: valuationsDb.length, socios: socios.length,
+      aportes: aportesDb.length, distribuicoes: aportesDb.filter((a) => a.kind === "distribuicao").length, realizados: realizadosDb.length,
+      books: booksDb.length, diagramas: diagramas.length, auditoria: trilha.length,
+    },
+    cadastro: {
+      por_status: Object.fromEntries([...new Set(emps.map((e) => e.status))].map((s) => [s, emps.filter((e) => e.status === s).length])),
+      vgv_total: r2(emps.reduce((s, e) => s + Number(e.vgv), 0)), custo_total: r2(emps.reduce((s, e) => s + Number(e.custoTotal), 0)),
+      unidades_total: emps.reduce((s, e) => s + (e.unidades ?? 0), 0), projetos_com_unidades: emps.filter((e) => e.unidades != null).length,
+      projetos_com_cnpj: emps.filter((e) => e.cnpj).length,
+      premissas_distintas: new Set(emps.map((e) => JSON.stringify({ ...(e.projection as object), vgv: 0, construction_cost: 0, start_date: "", construction_months: 0, sales_months: 0 }))).size,
+      hdi_pct: { soma: r2(socios.reduce((s, x) => s + Number(x.participationPct), 0)), min: Math.min(...socios.map((x) => Number(x.participationPct))), max: Math.max(...socios.map((x) => Number(x.participationPct))), abaixo_de_1pct: socios.filter((x) => Number(x.participationPct) < 1).length },
+      fluxo: {
+        de: fluxosDb.reduce((m, f) => (f.refMonth < m ? f.refMonth : m), "9999-99"),
+        ate: fluxosDb.reduce((m, f) => (f.refMonth > m ? f.refMonth : m), "0000-00"),
+        source_valores: [...new Set(fluxosDb.map((f) => f.source))],
+      },
+      projecao: {
+        de: projecoesDb.reduce((m, f) => (f.refMonth < m ? f.refMonth : m), "9999-99"),
+        ate: projecoesDb.reduce((m, f) => (f.refMonth > m ? f.refMonth : m), "0000-00"),
+        meses_sem_antes_fin: projecoesDb.filter((p) => p.antesFin == null).length,
+      },
+    },
+    dashboard: {
+      projetos: emps.length, encerrados: emps.filter((e) => encerrado(e.status)).length,
+      pe: Object.fromEntries(Object.entries(pe).map(([k, v]) => [k, k === "pooled_irr" ? r4(v) : r2(v)])),
+      consolidado: Object.fromEntries(Object.entries(consolidado.resumo).map(([k, v]) => [k, typeof v === "number" ? (k.startsWith("tir") ? r4(v) : r2(v)) : v])),
+      j_curve_pontos: jCurve.length, j_curve_ultimo: jCurve[jCurve.length - 1] ?? null,
+      safras: byVintage.map((v) => ({ safra: v.vintage, projetos: v.count, capital_chamado: r2(v.paid_in), tvpi: r4(v.tvpi), dpi: r4(v.dpi), tir: r4(v.irr) })),
+      nav_total: r2(pe.nav),
+      projetos_sem_planilha: detalhes.filter((d) => d.metrics.fonte === "premissas").map((d) => d.e.name),
+      insights,
+    },
+    books,
+    casos,
+    projetos: empreendimentos.map((e) => ({
+      nome: e.name, status: e.status, vgv: e.vgv, unidades: e.unidades, hdi_pct: e.hdi_pct, fonte: e.metricas.fonte,
+      resultado: e.metricas.projected_profit, tir: e.metricas.projected_irr, capital_exigido: e.metricas.exposicao_maxima, payback: e.metricas.payback,
+      aportado: e.metricas.total_aportado, distribuido: e.metricas.total_distribuido, nav: e.metricas.valor_atual_estimado,
+    })),
+  });
+
+  console.log(JSON.stringify({ empreendimentos: emps.length, fluxos: fluxosDb.length, projecoes: projecoesDb.length, aportes: aportesDb.length, valuations: valuationsDb.length, trilha: trilha.length, casos: casos.length }));
+}
+
+main().then(() => process.exit(0)).catch((e) => { console.error(e); process.exit(1); });

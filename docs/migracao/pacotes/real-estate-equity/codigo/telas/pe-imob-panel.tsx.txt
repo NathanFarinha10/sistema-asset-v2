@@ -1,0 +1,361 @@
+"use client";
+
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine } from "recharts";
+import { Plus, Trash2, ChevronRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { toast } from "sonner";
+import { Topbar, PAGE_PADDING } from "@/components/topbar";
+import { formatBRL } from "@/lib/currency";
+import { BRAND } from "@/lib/chart-colors";
+import { defaultAssumptions } from "@/lib/imovel";
+import {
+  fetchImobDashboard, fetchEmpreendimentos, createEmpreendimento, deleteEmpreendimento, fetchBooks, createBook, deleteBook,
+  TIPOLOGIA_LABELS, EMP_STATUS_LABELS, type Tipologia,
+} from "@/lib/pe-imob";
+import { EmpreendimentoDetailView } from "./pe-imob-empreendimento";
+import { BookView } from "./pe-imob-book";
+import { EsquemaTab } from "./pe-imob-esquema";
+
+const pct1 = (v: number) => `${v.toFixed(1)}%`;
+const compact = (v: number) => new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 }).format(v);
+const mfmt = (s: string) => new Date(`${s}T00:00:00`).toLocaleDateString("pt-BR", { month: "2-digit", year: "2-digit" });
+/** `AAAA-MM` como mm/aaaa, sem passar por Date — o mês de referência não tem dia. */
+const mMes = (ym: string) => `${ym.slice(5, 7)}/${ym.slice(0, 4)}`;
+
+export function PeImobPanel() {
+  const [emp, setEmp] = useState<string | null>(null);
+  const [book, setBook] = useState<string | null>(null);
+
+  return (
+    <div className={`${PAGE_PADDING} animate-entrance`}>
+      <Topbar
+        title="Equity Imobiliário"
+        subtitle="Portfólio de incorporações investidas — projeção de caixa, track record, aportes e books."
+      />
+
+      {emp ? (
+        <EmpreendimentoDetailView id={emp} onBack={() => setEmp(null)} />
+      ) : book ? (
+        <BookView id={book} onBack={() => setBook(null)} />
+      ) : (
+        <Tabs defaultValue="dashboard">
+          <TabsList>
+            <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
+            <TabsTrigger value="empreendimentos">Empreendimentos</TabsTrigger>
+            <TabsTrigger value="organograma">Organograma</TabsTrigger>
+            <TabsTrigger value="books">Books</TabsTrigger>
+          </TabsList>
+          <TabsContent value="dashboard"><Dashboard onOpen={setEmp} /></TabsContent>
+          <TabsContent value="empreendimentos"><EmpList onOpen={setEmp} /></TabsContent>
+          <TabsContent value="organograma" className="mt-6"><EsquemaTab /></TabsContent>
+          <TabsContent value="books"><BookList onOpen={setBook} /></TabsContent>
+        </Tabs>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Dashboard.
+ *
+ * Duas perguntas no topo — o dinheiro rendeu (TIR) e quanto ele multiplicou
+ * (MOIC) —, e o resto da tela respondendo "com base em quê": a curva do capital,
+ * o track record projeto a projeto e as safras. A régua de oito KPIs que havia
+ * aqui não era oito respostas; era oito números sem pergunta.
+ */
+function Dashboard({ onOpen }: { onOpen: (id: string) => void }) {
+  const { data: d } = useQuery({ queryKey: ["pe-imob", "dashboard"], queryFn: fetchImobDashboard });
+  if (!d) return <div className="p-10 text-center text-sm text-muted-foreground">Carregando…</div>;
+
+  const c = d.consolidado;
+  const entregues = d.track_record.filter((t) => t.encerrado);
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Destaque
+          label="TIR agregada"
+          value={d.pe.pooled_irr ? pct1(d.pe.pooled_irr * 100) : "—"}
+          hint="capital chamado, distribuições e NAV, no calendário em que aconteceram"
+        />
+        <Destaque
+          label="MOIC"
+          value={`${d.pe.moic.toFixed(2)}x`}
+          hint={`${formatBRL(d.pe.distributions)} devolvidos + ${formatBRL(d.pe.nav)} de NAV sobre ${formatBRL(d.pe.paid_in)} aportados`}
+        />
+        <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5 flex flex-col justify-center gap-1">
+          <div className="mono-label">Carteira</div>
+          <p className="text-sm text-foreground">
+            <span className="tabular-nums font-semibold text-primary">{d.count}</span> projetos,{" "}
+            <span className="tabular-nums font-semibold text-primary">{d.encerrados}</span> entregues ·{" "}
+            {formatBRL(d.total_vgv)} de VGV
+            {d.total_unidades > 0 ? ` · ${d.total_unidades.toLocaleString("pt-BR")} unidades` : ""}
+          </p>
+          <p className="text-[11px] text-muted-foreground">
+            Capital exigido no pico: {formatBRL(c.exposicao_maxima_apos)}
+            {c.mes_exposicao_maxima_apos ? ` em ${mMes(c.mes_exposicao_maxima_apos)}` : ""}
+            {c.mes_virada_apos ? ` · payback em ${mMes(c.mes_virada_apos)}` : ""}
+          </p>
+        </div>
+      </div>
+
+      {d.insights.length > 0 && (
+        <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5">
+          <h3 className="text-sm font-semibold text-primary mb-3">Leitura da carteira</h3>
+          <ul className="space-y-2">
+            {d.insights.map((i) => (
+              <li key={i.id} className="flex gap-2.5 text-sm">
+                <span
+                  className="mt-1.5 size-1.5 rounded-full shrink-0"
+                  style={{ background: i.tom === "bom" ? BRAND.success : i.tom === "atencao" ? BRAND.overdue : BRAND.muted }}
+                />
+                <span className="text-foreground">{i.texto}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5">
+          <h3 className="text-sm font-semibold text-primary">Curva J — capital chamado e devolvido</h3>
+          <p className="text-[11px] text-muted-foreground mt-0.5 mb-4">
+            Negativo é capital na rua; positivo é capital já devolvido, com o NAV como último ponto.
+          </p>
+          {d.j_curve.length === 0 ? <p className="text-sm text-muted-foreground">Sem aportes/distribuições lançados.</p> : (
+            <ResponsiveContainer width="100%" height={240}>
+              <LineChart data={d.j_curve} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={BRAND.muted} strokeOpacity={0.3} vertical={false} />
+                <XAxis dataKey="date" tickFormatter={mfmt} tick={{ fontSize: 10 }} minTickGap={24} />
+                <YAxis tickFormatter={compact} tick={{ fontSize: 10 }} width={48} />
+                <Tooltip formatter={(v: number) => [formatBRL(v), "Líquido acum."]} labelFormatter={(l) => mfmt(l as string)} />
+                <ReferenceLine y={0} stroke={BRAND.chumbo} strokeWidth={1} />
+                <Line type="monotone" dataKey="cumulative_net" stroke={BRAND.highpar} strokeWidth={2} dot={false} />
+              </LineChart>
+            </ResponsiveContainer>
+          )}
+        </div>
+
+        <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5">
+          <h3 className="text-sm font-semibold text-primary">Caixa consolidado projetado</h3>
+          <p className="text-[11px] text-muted-foreground mt-0.5 mb-4">
+            Soma das projeções de todos os projetos. Abaixo de zero é capital exposto; o cruzamento é o payback.
+          </p>
+          {d.exposure_curve.length === 0 ? <p className="text-sm text-muted-foreground">Sem projeções importadas.</p> : (
+            <ResponsiveContainer width="100%" height={240}>
+              <LineChart data={d.exposure_curve} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={BRAND.muted} strokeOpacity={0.3} vertical={false} />
+                <XAxis dataKey="date" tickFormatter={mfmt} tick={{ fontSize: 10 }} minTickGap={24} />
+                <YAxis tickFormatter={compact} tick={{ fontSize: 10 }} width={48} />
+                <Tooltip formatter={(v: number) => [formatBRL(v), "Caixa acum."]} labelFormatter={(l) => mfmt(l as string)} />
+                <ReferenceLine y={0} stroke={BRAND.chumbo} strokeWidth={1} />
+                <Line type="monotone" dataKey="acumulado" stroke={BRAND.highpar} strokeWidth={2} dot={false} />
+              </LineChart>
+            </ResponsiveContainer>
+          )}
+        </div>
+      </div>
+
+      <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+        <div className="px-5 py-3 border-b border-border flex items-baseline justify-between">
+          <span className="mono-label">Track record por projeto</span>
+          <span className="text-[11px] text-muted-foreground">{entregues.length} entregues primeiro, depois os em andamento</span>
+        </div>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Projeto</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="text-right">Unidades</TableHead>
+              <TableHead className="text-right">VGV</TableHead>
+              <TableHead className="text-right">Capital exigido</TableHead>
+              <TableHead className="text-right">Resultado</TableHead>
+              <TableHead className="text-right">TIR</TableHead>
+              <TableHead className="text-right">Payback</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {d.track_record.map((t) => (
+              <TableRow key={t.id} className="cursor-pointer hover:bg-muted/40" onClick={() => onOpen(t.id)}>
+                <TableCell className="font-medium text-primary">
+                  {t.name}
+                  {t.fonte === "premissas" && (
+                    <span className="block text-[10px] text-[var(--color-overdue)]">sem fluxo importado</span>
+                  )}
+                </TableCell>
+                <TableCell><Badge variant={t.encerrado ? "secondary" : "outline"}>{EMP_STATUS_LABELS[t.status]}</Badge></TableCell>
+                <TableCell className="text-right text-sm tnum">{t.unidades ?? "—"}</TableCell>
+                <TableCell className="text-right text-sm tnum">
+                  {formatBRL(t.vgv)}
+                  {t.ticket_medio != null && (
+                    <span className="block text-[10px] text-muted-foreground">ticket {formatBRL(t.ticket_medio)}</span>
+                  )}
+                </TableCell>
+                <TableCell className="text-right text-sm tnum">{formatBRL(t.capital_exigido)}</TableCell>
+                <TableCell className={`text-right text-sm tnum ${t.resultado >= 0 ? "text-success" : "text-destructive"}`}>{formatBRL(t.resultado)}</TableCell>
+                <TableCell className="text-right text-sm tnum">{t.irr ? pct1(t.irr * 100) : "—"}</TableCell>
+                <TableCell className="text-right text-sm tnum">
+                  {t.payback ? mMes(t.payback) : "—"}
+                  {t.payback_meses != null && <span className="block text-[10px] text-muted-foreground">{t.payback_meses} meses</span>}
+                </TableCell>
+              </TableRow>
+            ))}
+            {d.track_record.length === 0 && <TableRow><TableCell colSpan={8} className="p-8 text-center text-sm text-muted-foreground">Nenhum empreendimento cadastrado.</TableCell></TableRow>}
+          </TableBody>
+        </Table>
+      </div>
+
+      <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+        <div className="px-5 py-3 border-b border-border mono-label">Desempenho por safra</div>
+        {d.by_vintage.length === 0 ? <p className="p-6 text-sm text-muted-foreground">Sem safras.</p> : (
+          <Table>
+            <TableHeader><TableRow><TableHead>Safra</TableHead><TableHead className="text-center">Projetos</TableHead><TableHead className="text-right">Capital chamado</TableHead><TableHead className="text-right">MOIC</TableHead><TableHead className="text-right">DPI</TableHead><TableHead className="text-right">TIR</TableHead></TableRow></TableHeader>
+            <TableBody>
+              {d.by_vintage.map((v) => (
+                <TableRow key={v.vintage}>
+                  <TableCell className="font-medium text-primary tnum">{v.vintage}</TableCell>
+                  <TableCell className="text-center text-sm tnum">{v.count}</TableCell>
+                  <TableCell className="text-right text-sm tnum">{formatBRL(v.paid_in)}</TableCell>
+                  <TableCell className="text-right text-sm tnum">{v.tvpi.toFixed(2)}x</TableCell>
+                  <TableCell className="text-right text-sm tnum">{v.dpi.toFixed(2)}x</TableCell>
+                  <TableCell className="text-right text-sm tnum">{v.irr ? pct1(v.irr * 100) : "—"}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function EmpList({ onOpen }: { onOpen: (id: string) => void }) {
+  const qc = useQueryClient();
+  const [creating, setCreating] = useState(false);
+  const { data: emps = [], isLoading } = useQuery({ queryKey: ["pe-imob", "list"], queryFn: fetchEmpreendimentos });
+  const del = useMutation({ mutationFn: (id: string) => deleteEmpreendimento(id), onSuccess: () => { toast.success("Empreendimento removido."); qc.invalidateQueries({ queryKey: ["pe-imob"] }); } });
+
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-end"><Button size="sm" onClick={() => setCreating(true)}><Plus className="size-3.5" /> Novo empreendimento</Button></div>
+      <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+        {isLoading ? <div className="p-12 text-center text-sm text-muted-foreground">Carregando…</div> : emps.length === 0 ? (
+          <div className="p-12 text-center text-sm text-muted-foreground">Nenhum empreendimento. Cadastre a primeira SPE.</div>
+        ) : (
+          <Table>
+            <TableHeader><TableRow><TableHead>Empreendimento</TableHead><TableHead>Tipologia</TableHead><TableHead>Status</TableHead><TableHead className="text-right">VGV</TableHead><TableHead className="text-right">Capital exigido</TableHead><TableHead className="text-right">TIR proj.</TableHead><TableHead className="text-right">Payback</TableHead><TableHead /></TableRow></TableHeader>
+            <TableBody>
+              {emps.map((e) => (
+                <TableRow key={e.id} className="cursor-pointer hover:bg-muted/40" onClick={() => onOpen(e.id)}>
+                  <TableCell className="font-medium text-primary">{e.name}<div className="text-xs text-muted-foreground">{[e.cidade, e.estado].filter(Boolean).join("/")}</div></TableCell>
+                  <TableCell><Badge variant="secondary">{TIPOLOGIA_LABELS[e.tipologia]}</Badge></TableCell>
+                  <TableCell className="text-sm">{EMP_STATUS_LABELS[e.status]}</TableCell>
+                  <TableCell className="text-right text-sm tnum">{formatBRL(e.vgv)}</TableCell>
+                  <TableCell className="text-right text-sm tnum">{formatBRL(e.metrics.exposicao_maxima)}</TableCell>
+                  <TableCell className="text-right text-sm tnum">{e.metrics.projected_irr ? pct1(e.metrics.projected_irr * 100) : "—"}</TableCell>
+                  <TableCell className="text-right text-sm tnum">{e.metrics.payback ? mMes(e.metrics.payback) : "—"}</TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-1">
+                      <button onClick={(ev) => { ev.stopPropagation(); if (window.confirm(`Excluir "${e.name}"?`)) del.mutate(e.id); }} className="text-muted-foreground hover:text-destructive"><Trash2 className="size-4" /></button>
+                      <ChevronRight className="size-4 text-muted-foreground" />
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </div>
+      <NewEmpDialog open={creating} onOpenChange={setCreating} onCreated={onOpen} />
+    </div>
+  );
+}
+
+function NewEmpDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (o: boolean) => void; onCreated: (id: string) => void }) {
+  const qc = useQueryClient();
+  const [name, setName] = useState("");
+  const [tipologia, setTipologia] = useState<Tipologia>("residencial");
+  const [vgv, setVgv] = useState("");
+  const [custo, setCusto] = useState("");
+  const create = useMutation({
+    mutationFn: () => {
+      const proj = { ...defaultAssumptions("desenvolvimento"), vgv: Number(vgv) || 90_000_000, construction_cost: Math.max(0, (Number(custo) || 50_000_000) - 10_000_000) };
+      return createEmpreendimento({ name: name || "Novo empreendimento", tipologia, status: "estudo", vgv: Number(vgv) || 0, custo_total: Number(custo) || 0, projection: proj });
+    },
+    onSuccess: (id) => { toast.success("Empreendimento criado."); qc.invalidateQueries({ queryKey: ["pe-imob"] }); onOpenChange(false); setName(""); setVgv(""); setCusto(""); onCreated(id); },
+    onError: () => toast.error("Erro ao criar."),
+  });
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader><DialogTitle>Novo empreendimento (SPE)</DialogTitle></DialogHeader>
+        <div className="space-y-3">
+          <div><Label>Nome</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Residencial Jardins SPE" /></div>
+          <div><Label>Tipologia</Label><Select value={tipologia} onValueChange={(v) => setTipologia(v as Tipologia)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{(Object.keys(TIPOLOGIA_LABELS) as Tipologia[]).map((k) => <SelectItem key={k} value={k}>{TIPOLOGIA_LABELS[k]}</SelectItem>)}</SelectContent></Select></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><Label>VGV (R$)</Label><Input type="number" value={vgv} onChange={(e) => setVgv(e.target.value)} /></div>
+            <div><Label>Custo total (R$)</Label><Input type="number" value={custo} onChange={(e) => setCusto(e.target.value)} /></div>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancelar</Button>
+          <Button onClick={() => create.mutate()} disabled={create.isPending}>{create.isPending ? "Criando..." : "Criar e abrir"}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function BookList({ onOpen }: { onOpen: (id: string) => void }) {
+  const qc = useQueryClient();
+  const [name, setName] = useState("");
+  const { data: books = [] } = useQuery({ queryKey: ["pe-imob", "books"], queryFn: fetchBooks });
+  const create = useMutation({ mutationFn: () => createBook(name || "Novo book"), onSuccess: (id) => { toast.success("Book criado."); setName(""); qc.invalidateQueries({ queryKey: ["pe-imob"] }); onOpen(id); } });
+  const del = useMutation({ mutationFn: (id: string) => deleteBook(id), onSuccess: () => { toast.success("Book removido."); qc.invalidateQueries({ queryKey: ["pe-imob"] }); } });
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-end justify-end gap-2">
+        <div><Label className="mono-label">Nome do book</Label><Input className="mt-1 w-64" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Book Residencial SP" /></div>
+        <Button size="sm" onClick={() => create.mutate()} disabled={create.isPending}><Plus className="size-3.5" /> Criar book</Button>
+      </div>
+      <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+        {books.length === 0 ? <div className="p-12 text-center text-sm text-muted-foreground">Nenhum book. Crie portfólios com alocações parciais em empreendimentos.</div> : (
+          <Table>
+            <TableHeader><TableRow><TableHead>Book</TableHead><TableHead className="text-center">Empreendimentos</TableHead><TableHead>Atualizado</TableHead><TableHead /></TableRow></TableHeader>
+            <TableBody>
+              {books.map((b) => (
+                <TableRow key={b.id} className="cursor-pointer hover:bg-muted/40" onClick={() => onOpen(b.id)}>
+                  <TableCell className="font-medium text-primary">{b.name}</TableCell>
+                  <TableCell className="text-center text-sm">{b.allocations.length}</TableCell>
+                  <TableCell className="text-sm">{new Date(b.updated_at).toLocaleDateString("pt-BR")}</TableCell>
+                  <TableCell className="text-right"><div className="flex items-center justify-end gap-1"><button onClick={(e) => { e.stopPropagation(); if (window.confirm(`Excluir "${b.name}"?`)) del.mutate(b.id); }} className="text-muted-foreground hover:text-destructive"><Trash2 className="size-4" /></button><ChevronRight className="size-4 text-muted-foreground" /></div></TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Número de destaque do topo: um por pergunta, com a base logo abaixo. */
+function Destaque({ label, value, hint }: { label: string; value: string; hint: string }) {
+  return (
+    <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5">
+      <div className="mono-label">{label}</div>
+      <div className="text-3xl font-semibold text-primary mt-1 tabular-nums">{value}</div>
+      <p className="text-[11px] text-muted-foreground mt-1.5">{hint}</p>
+    </div>
+  );
+}

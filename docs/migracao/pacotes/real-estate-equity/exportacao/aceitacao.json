@@ -1,0 +1,1000 @@
+{
+  "gerado_em": "2026-11-24T13:00:47.750Z",
+  "data_de_referencia": "2026-11-24",
+  "contagens": {
+    "empreendimentos": 29,
+    "fluxos": 4667,
+    "projecoes": 4666,
+    "valuations": 26,
+    "socios": 29,
+    "aportes": 1008,
+    "distribuicoes": 146,
+    "realizados": 29,
+    "books": 2,
+    "diagramas": 0,
+    "auditoria": 23
+  },
+  "cadastro": {
+    "por_status": {
+      "estudo": 12,
+      "entregue": 11,
+      "obras": 5,
+      "lancamento": 1
+    },
+    "vgv_total": 3469490601.05,
+    "custo_total": 1929721946.1,
+    "unidades_total": 6238,
+    "projetos_com_unidades": 27,
+    "projetos_com_cnpj": 0,
+    "premissas_distintas": 1,
+    "hdi_pct": {
+      "soma": 1056.04,
+      "min": 0.02,
+      "max": 100,
+      "abaixo_de_1pct": 13
+    },
+    "fluxo": {
+      "de": "2016-01",
+      "ate": "2045-12",
+      "source_valores": [
+        "planilha"
+      ]
+    },
+    "projecao": {
+      "de": "2016-01",
+      "ate": "2045-12",
+      "meses_sem_antes_fin": 44
+    }
+  },
+  "dashboard": {
+    "projetos": 29,
+    "encerrados": 11,
+    "pe": {
+      "paid_in": 367562624.35,
+      "distributions": 179715615.44,
+      "nav": 310972258.09,
+      "dpi": 0.49,
+      "rvpi": 0.85,
+      "tvpi": 1.33,
+      "moic": 1.33,
+      "pooled_irr": 0.135
+    },
+    "consolidado": {
+      "meses": 358,
+      "inicio": "2016-01",
+      "fim": "2045-12",
+      "total_antes": 1218356436.11,
+      "total_apos": 1088021507.2,
+      "custo_financiamento": 130334928.91,
+      "exposicao_maxima_antes": 336331989.1,
+      "exposicao_maxima_apos": 261260744.57,
+      "mes_exposicao_maxima_antes": "2025-12",
+      "mes_exposicao_maxima_apos": "2029-09",
+      "mes_virada_antes": "2031-02",
+      "mes_virada_apos": "2032-02",
+      "tir_antes": 0.1453,
+      "tir_apos": 0.1583,
+      "alavancagem_poupou": 75071244.53
+    },
+    "j_curve_pontos": 126,
+    "j_curve_ultimo": {
+      "date": "2026-11-24",
+      "cumulative_contrib": 367562624.3500001,
+      "cumulative_dist": 490687873.53,
+      "cumulative_net": 123125249.17999989
+    },
+    "safras": [
+      {
+        "safra": 2016,
+        "projetos": 2,
+        "capital_chamado": 25442730.83,
+        "tvpi": 4.9733,
+        "dpi": 2.8973,
+        "tir": 0.3461
+      },
+      {
+        "safra": 2018,
+        "projetos": 2,
+        "capital_chamado": 44438765.44,
+        "tvpi": 0.6703,
+        "dpi": 0.4028,
+        "tir": -0.1781
+      },
+      {
+        "safra": 2019,
+        "projetos": 6,
+        "capital_chamado": 89653526.01,
+        "tvpi": 0.7296,
+        "dpi": 0.4977,
+        "tir": -0.1193
+      },
+      {
+        "safra": 2021,
+        "projetos": 5,
+        "capital_chamado": 138740237.57,
+        "tvpi": 0.7139,
+        "dpi": 0.2337,
+        "tir": -0.1848
+      },
+      {
+        "safra": 2022,
+        "projetos": 3,
+        "capital_chamado": 37650565.23,
+        "tvpi": 1.0636,
+        "dpi": 0.2936,
+        "tir": 0.027
+      },
+      {
+        "safra": 2023,
+        "projetos": 3,
+        "capital_chamado": 2988437.11,
+        "tvpi": 15.2274,
+        "dpi": 0,
+        "tir": 2.0471
+      },
+      {
+        "safra": 2024,
+        "projetos": 4,
+        "capital_chamado": 9935248.96,
+        "tvpi": 4.0464,
+        "dpi": 0,
+        "tir": 1.064
+      },
+      {
+        "safra": 2025,
+        "projetos": 3,
+        "capital_chamado": 18568240.7,
+        "tvpi": 2.1401,
+        "dpi": 0,
+        "tir": 0.8779
+      },
+      {
+        "safra": 2026,
+        "projetos": 1,
+        "capital_chamado": 144872.5,
+        "tvpi": 30.4406,
+        "dpi": 0,
+        "tir": 167.8181
+      }
+    ],
+    "nav_total": 310972258.09,
+    "projetos_sem_planilha": [],
+    "insights": [
+      {
+        "id": "entregues",
+        "texto": "11 projeto(s) entregue(s) ou encerrado(s), com TIR média de 4,3% ponderada pelo capital exigido.",
+        "tom": "bom"
+      },
+      {
+        "id": "devolucao",
+        "texto": "De R$ 367,6 mi aportados, R$ 179,7 mi já voltaram — 48,9% do capital chamado.",
+        "tom": "neutro"
+      },
+      {
+        "id": "pico",
+        "texto": "O capital exigido pela carteira chega ao máximo de R$ 261,3 mi em 09/2029.",
+        "tom": "atencao"
+      },
+      {
+        "id": "payback",
+        "texto": "A carteira consolidada devolve o capital em 02/2032.",
+        "tom": "neutro"
+      },
+      {
+        "id": "concentracao",
+        "texto": "Os três maiores (Aparecida Centro, SPE Retiro, BGreat) concentram 30,9% do capital exigido.",
+        "tom": "neutro"
+      }
+    ]
+  },
+  "books": [
+    {
+      "nome": "Palme Book",
+      "projetos": 4,
+      "itens": [
+        {
+          "nome": "Santuá",
+          "stake_pct": 100,
+          "vgv_alocado": 92640977.64,
+          "antes": {
+            "capital_exigido": 50121239.23,
+            "resultado": 10683234.68,
+            "tir": 0.1254,
+            "payback": "2028-05"
+          },
+          "apos": {
+            "capital_exigido": 26076972,
+            "resultado": 4955377.56,
+            "tir": 0.0863,
+            "payback": "2029-06"
+          }
+        },
+        {
+          "nome": "Senda",
+          "stake_pct": 100,
+          "vgv_alocado": 137218340.01,
+          "antes": {
+            "capital_exigido": 65358004.42,
+            "resultado": 27276668.55,
+            "tir": 0.1919,
+            "payback": "2029-07"
+          },
+          "apos": {
+            "capital_exigido": 17139258.13,
+            "resultado": 8905401.4,
+            "tir": 0.1889,
+            "payback": "2029-07"
+          }
+        },
+        {
+          "nome": "Uniq",
+          "stake_pct": 100,
+          "vgv_alocado": 80528779.7,
+          "antes": {
+            "capital_exigido": 46929998.1,
+            "resultado": 14076368.6,
+            "tir": 0.1701,
+            "payback": "2027-08"
+          },
+          "apos": {
+            "capital_exigido": 7614985.22,
+            "resultado": 5194921.75,
+            "tir": 0.1851,
+            "payback": "2026-11"
+          }
+        },
+        {
+          "nome": "Jd da Luz",
+          "stake_pct": 100,
+          "vgv_alocado": 124058026.59,
+          "antes": {
+            "capital_exigido": 54834845.79,
+            "resultado": 19878448.26,
+            "tir": 0.175,
+            "payback": "2030-02"
+          },
+          "apos": {
+            "capital_exigido": 28731001.76,
+            "resultado": 14608062.25,
+            "tir": 0.1769,
+            "payback": "2030-07"
+          }
+        }
+      ],
+      "consolidado": {
+        "meses": 150,
+        "inicio": "2021-09",
+        "fim": "2034-02",
+        "total_antes": 71914720.09,
+        "total_apos": 33663762.96,
+        "custo_financiamento": 38250957.13,
+        "exposicao_maxima_antes": 102195067.72,
+        "exposicao_maxima_apos": 52634322.92,
+        "mes_exposicao_maxima_antes": "2029-01",
+        "mes_exposicao_maxima_apos": "2028-03",
+        "mes_virada_antes": "2029-08",
+        "mes_virada_apos": "2029-11",
+        "tir_antes": 0.1685,
+        "tir_apos": 0.1551,
+        "alavancagem_poupou": 49560744.8
+      },
+      "soma_dos_piores_meses_de_cada_projeto": {
+        "antes": 217244087.54,
+        "apos": 79562217.11
+      },
+      "obra": {
+        "total": 246517042.73,
+        "inicio": "2021-10",
+        "fim": "2029-10",
+        "pico": {
+          "ref_month": "2026-10",
+          "valor": 7937233.14
+        },
+        "hoje_pct": 36.43,
+        "projetos_custo_cheio": []
+      },
+      "linha_do_tempo": [
+        {
+          "name": "Santuá",
+          "inicio": "2022-07",
+          "obra_inicio": "2023-07",
+          "obra_fim": "2028-06",
+          "fim_obra": "2027-12",
+          "entrega": "2027-11",
+          "fin_inicio": "2026-08",
+          "desligamento": "2028-05",
+          "fin_liberado": 35350000,
+          "fin_amortizado": 35350000.02
+        },
+        {
+          "name": "Senda",
+          "inicio": "2022-09",
+          "obra_inicio": "2024-06",
+          "obra_fim": "2029-08",
+          "fim_obra": "2029-03",
+          "entrega": null,
+          "fin_inicio": "2026-10",
+          "desligamento": "2029-08",
+          "fin_liberado": 67000000.01,
+          "fin_amortizado": 67000000.02
+        },
+        {
+          "name": "Uniq",
+          "inicio": "2021-10",
+          "obra_inicio": "2021-10",
+          "obra_fim": "2027-08",
+          "fim_obra": "2026-08",
+          "entrega": "2026-04",
+          "fin_inicio": "2025-01",
+          "desligamento": "2027-08",
+          "fin_liberado": 48606274.78,
+          "fin_amortizado": 48606274.77
+        },
+        {
+          "name": "Jd da Luz",
+          "inicio": "2025-01",
+          "obra_inicio": "2025-04",
+          "obra_fim": "2029-10",
+          "fim_obra": "2029-03",
+          "entrega": null,
+          "fin_inicio": "2028-04",
+          "desligamento": "2030-01",
+          "fin_liberado": 47623967,
+          "fin_amortizado": 47623966.99
+        }
+      ]
+    },
+    {
+      "nome": "Novo book",
+      "projetos": 0,
+      "itens": [],
+      "consolidado": null,
+      "soma_dos_piores_meses_de_cada_projeto": {
+        "antes": 0,
+        "apos": 0
+      },
+      "obra": null,
+      "linha_do_tempo": []
+    }
+  ],
+  "casos": [
+    {
+      "nome": "RP015 - Santuá 2",
+      "pela_planilha": {
+        "resultado_apos": 16340560.9,
+        "resultado_antes": 24761087.8,
+        "custo_financiamento": 8420526.9,
+        "capital_exigido_apos": 16842252.78,
+        "capital_exigido_antes": 55767705.06,
+        "mes_do_pico_apos": "2029-10",
+        "payback_apos": "2030-06",
+        "tir_apos": 0.3939,
+        "tir_antes": 0.2514,
+        "poupou_de_capital": 38925452.28,
+        "inicio": "2025-02",
+        "fim": "2035-05",
+        "meses": 124
+      },
+      "pelas_premissas_de_cadastro": {
+        "resultado": 29178163.8,
+        "tir": 0.2417,
+        "capital_exigido": 42808117.54,
+        "payback_mes": 42
+      },
+      "dcf_15pct_aa_data_base_hoje": {
+        "vp": 7097396.31,
+        "nominal": 16858251.46,
+        "meses": 103,
+        "primeiro": "2026-11",
+        "ultimo": "2035-05",
+        "sensibilidade": [
+          {
+            "taxa": 13,
+            "vp": 8033895.32
+          },
+          {
+            "taxa": 14,
+            "vp": 7554874.43
+          },
+          {
+            "taxa": 15,
+            "vp": 7097396.31
+          },
+          {
+            "taxa": 16,
+            "vp": 6660377.11
+          },
+          {
+            "taxa": 17,
+            "vp": 6242794.81
+          }
+        ]
+      },
+      "controle_de_capital": {
+        "aplicavel": true,
+        "chamado": 16842252.78,
+        "devolvido": 33182813.68,
+        "liquido": -16340560.9,
+        "pico": 16842252.78,
+        "mes_do_pico": "2029-10-01",
+        "primeira_chamada": "2025-02-01",
+        "primeira_devolucao": "2029-11-01",
+        "payback": "2030-06-01",
+        "tir": 0.344
+      },
+      "nav_marcado_100pct": null,
+      "nav_modelo": 16418333.05
+    },
+    {
+      "nome": "Santuá",
+      "pela_planilha": {
+        "resultado_apos": 4955377.56,
+        "resultado_antes": 10683234.68,
+        "custo_financiamento": 5727857.12,
+        "capital_exigido_apos": 26076972,
+        "capital_exigido_antes": 50121239.23,
+        "mes_do_pico_apos": "2027-07",
+        "payback_apos": "2029-06",
+        "tir_apos": 0.0863,
+        "tir_antes": 0.1254,
+        "poupou_de_capital": 24044267.23,
+        "inicio": "2021-12",
+        "fim": "2032-11",
+        "meses": 129
+      },
+      "pelas_premissas_de_cadastro": {
+        "resultado": 15262718.63,
+        "tir": 0.1381,
+        "capital_exigido": 39313518.22,
+        "payback_mes": 49
+      },
+      "dcf_15pct_aa_data_base_hoje": {
+        "vp": 18432517.62,
+        "nominal": 24431362.08,
+        "meses": 73,
+        "primeiro": "2026-11",
+        "ultimo": "2032-11",
+        "sensibilidade": [
+          {
+            "taxa": 13,
+            "vp": 19099251.14
+          },
+          {
+            "taxa": 14,
+            "vp": 18761618.7
+          },
+          {
+            "taxa": 15,
+            "vp": 18432517.62
+          },
+          {
+            "taxa": 16,
+            "vp": 18111647.33
+          },
+          {
+            "taxa": 17,
+            "vp": 17798720.59
+          }
+        ]
+      },
+      "controle_de_capital": {
+        "aplicavel": true,
+        "chamado": 26076972,
+        "devolvido": 31032349.56,
+        "liquido": -4955377.56,
+        "pico": 26076972,
+        "mes_do_pico": "2027-07-01",
+        "primeira_chamada": "2021-12-01",
+        "primeira_devolucao": "2027-08-01",
+        "payback": "2029-06-01",
+        "tir": 0.083
+      },
+      "nav_marcado_100pct": 3350000,
+      "nav_modelo": 3350000
+    },
+    {
+      "nome": "Uniq",
+      "pela_planilha": {
+        "resultado_apos": 5194921.75,
+        "resultado_antes": 14076368.6,
+        "custo_financiamento": 8881446.85,
+        "capital_exigido_apos": 7614985.22,
+        "capital_exigido_antes": 46929998.1,
+        "mes_do_pico_apos": "2026-01",
+        "payback_apos": "2026-11",
+        "tir_apos": 0.1851,
+        "tir_antes": 0.1701,
+        "poupou_de_capital": 39315012.88,
+        "inicio": "2021-09",
+        "fim": "2031-07",
+        "meses": 119
+      },
+      "pelas_premissas_de_cadastro": {
+        "resultado": 13699923.78,
+        "tir": 0.1433,
+        "capital_exigido": 40271072.98,
+        "payback_mes": 43
+      },
+      "dcf_15pct_aa_data_base_hoje": {
+        "vp": 3650947.62,
+        "nominal": 5231456.74,
+        "meses": 57,
+        "primeiro": "2026-11",
+        "ultimo": "2031-07",
+        "sensibilidade": [
+          {
+            "taxa": 13,
+            "vp": 3830499.63
+          },
+          {
+            "taxa": 14,
+            "vp": 3739694.52
+          },
+          {
+            "taxa": 15,
+            "vp": 3650947.62
+          },
+          {
+            "taxa": 16,
+            "vp": 3564196.93
+          },
+          {
+            "taxa": 17,
+            "vp": 3479382.81
+          }
+        ]
+      },
+      "controle_de_capital": {
+        "aplicavel": true,
+        "chamado": 7614985.22,
+        "devolvido": 12809906.97,
+        "liquido": -5194921.75,
+        "pico": 7614985.22,
+        "mes_do_pico": "2026-01-01",
+        "primeira_chamada": "2021-09-01",
+        "primeira_devolucao": "2026-02-01",
+        "payback": "2028-04-01",
+        "tir": 0.1603
+      },
+      "nav_marcado_100pct": 5820000,
+      "nav_modelo": 5820000
+    }
+  ],
+  "projetos": [
+    {
+      "nome": "Acacias",
+      "status": "estudo",
+      "vgv": 247320634.98,
+      "unidades": 500,
+      "hdi_pct": 99,
+      "fonte": "planilha",
+      "resultado": 188074166.22,
+      "tir": 0.2203,
+      "capital_exigido": 44523807.48,
+      "payback": "2035-01",
+      "aportado": 33904.37,
+      "distribuido": 0,
+      "nav": 10760000
+    },
+    {
+      "nome": "Alto da Gloria",
+      "status": "estudo",
+      "vgv": 61026360,
+      "unidades": null,
+      "hdi_pct": 100,
+      "fonte": "planilha",
+      "resultado": 3783164.75,
+      "tir": 0.1059,
+      "capital_exigido": 16386304.19,
+      "payback": "2030-07",
+      "aportado": 48000,
+      "distribuido": 0,
+      "nav": 6840000
+    },
+    {
+      "nome": "Aparecida Centro",
+      "status": "estudo",
+      "vgv": 619927764.19,
+      "unidades": 1131,
+      "hdi_pct": 59.4,
+      "fonte": "planilha",
+      "resultado": 228755481.72,
+      "tir": 0.1524,
+      "capital_exigido": 86342842.97,
+      "payback": "2035-02",
+      "aportado": 18442468.55,
+      "distribuido": 0,
+      "nav": 16480000
+    },
+    {
+      "nome": "BGreat",
+      "status": "entregue",
+      "vgv": 160220263.71,
+      "unidades": 276,
+      "hdi_pct": 0.04,
+      "fonte": "planilha",
+      "resultado": 548516.95,
+      "tir": 0.0028,
+      "capital_exigido": 79827148.66,
+      "payback": "2029-09",
+      "aportado": 79827148.66,
+      "distribuido": 29933284.72,
+      "nav": 50442380.89
+    },
+    {
+      "nome": "Baldani",
+      "status": "estudo",
+      "vgv": 91837382.95,
+      "unidades": 139,
+      "hdi_pct": 50,
+      "fonte": "planilha",
+      "resultado": 13797523.63,
+      "tir": 0.3196,
+      "capital_exigido": 19473903.53,
+      "payback": "2030-05",
+      "aportado": 400235,
+      "distribuido": 0,
+      "nav": 10239500
+    },
+    {
+      "nome": "Cidade Verde",
+      "status": "obras",
+      "vgv": 65972945.85,
+      "unidades": 403,
+      "hdi_pct": 67.4784,
+      "fonte": "planilha",
+      "resultado": 59080335.18,
+      "tir": 0.1622,
+      "capital_exigido": 14872682.95,
+      "payback": "2032-04",
+      "aportado": 13674082.54,
+      "distribuido": 0,
+      "nav": 21825000
+    },
+    {
+      "nome": "Duo",
+      "status": "entregue",
+      "vgv": 65002717.69,
+      "unidades": 140,
+      "hdi_pct": 0.04,
+      "fonte": "planilha",
+      "resultado": 1436924.31,
+      "tir": 0.0258,
+      "capital_exigido": 16573614.33,
+      "payback": "2027-11",
+      "aportado": 16573614.34,
+      "distribuido": 15152407.93,
+      "nav": 2330000
+    },
+    {
+      "nome": "Horizonte",
+      "status": "entregue",
+      "vgv": 189042914.64,
+      "unidades": 181,
+      "hdi_pct": 0.02,
+      "fonte": "planilha",
+      "resultado": 42654483.59,
+      "tir": 0.388,
+      "capital_exigido": 8934705.09,
+      "payback": "2021-09",
+      "aportado": 8934705.09,
+      "distribuido": 51589188.68,
+      "nav": 43600000
+    },
+    {
+      "nome": "Jardã",
+      "status": "obras",
+      "vgv": 89989795.1,
+      "unidades": 167,
+      "hdi_pct": 6.0034,
+      "fonte": "planilha",
+      "resultado": 6597978.45,
+      "tir": 0.1119,
+      "capital_exigido": 13446952.92,
+      "payback": "2028-09",
+      "aportado": 13446952.92,
+      "distribuido": 365548.68,
+      "nav": 6230000
+    },
+    {
+      "nome": "Jd América 3",
+      "status": "estudo",
+      "vgv": 103532020,
+      "unidades": 52,
+      "hdi_pct": 100,
+      "fonte": "planilha",
+      "resultado": 15843777.83,
+      "tir": 0.2393,
+      "capital_exigido": 21981310.24,
+      "payback": "2030-12",
+      "aportado": 281859.37,
+      "distribuido": 0,
+      "nav": 1580000
+    },
+    {
+      "nome": "Jd Gramado",
+      "status": "estudo",
+      "vgv": 173902820,
+      "unidades": 247,
+      "hdi_pct": 0.8039,
+      "fonte": "planilha",
+      "resultado": 31132640.25,
+      "tir": 0.1572,
+      "capital_exigido": 31088730.53,
+      "payback": "2029-11",
+      "aportado": 12221557.04,
+      "distribuido": 0,
+      "nav": 4434000
+    },
+    {
+      "nome": "Jd da Luz",
+      "status": "estudo",
+      "vgv": 124058026.59,
+      "unidades": 92,
+      "hdi_pct": 87.04,
+      "fonte": "planilha",
+      "resultado": 14608062.25,
+      "tir": 0.1769,
+      "capital_exigido": 28731001.76,
+      "payback": "2030-07",
+      "aportado": 5458242.88,
+      "distribuido": 0,
+      "nav": 3434000
+    },
+    {
+      "nome": "Ladeira",
+      "status": "estudo",
+      "vgv": 207342047.32,
+      "unidades": 330,
+      "hdi_pct": 50,
+      "fonte": "planilha",
+      "resultado": 31229310.42,
+      "tir": 0.1149,
+      "capital_exigido": 49021998.17,
+      "payback": "2033-10",
+      "aportado": 2525604.48,
+      "distribuido": 0,
+      "nav": 14510500
+    },
+    {
+      "nome": "Life",
+      "status": "entregue",
+      "vgv": 31465556.16,
+      "unidades": 144,
+      "hdi_pct": 0.0798,
+      "fonte": "planilha",
+      "resultado": 7275882.56,
+      "tir": 0.1106,
+      "capital_exigido": 19844915.83,
+      "payback": "2026-12",
+      "aportado": 19844915.83,
+      "distribuido": 11056004.29,
+      "nav": 6150000
+    },
+    {
+      "nome": "Linea",
+      "status": "entregue",
+      "vgv": 58619819.96,
+      "unidades": 136,
+      "hdi_pct": 0.8019,
+      "fonte": "planilha",
+      "resultado": 469610,
+      "tir": 0.0065,
+      "capital_exigido": 21479134.38,
+      "payback": "2029-04",
+      "aportado": 21479134.38,
+      "distribuido": 0,
+      "nav": 782000
+    },
+    {
+      "nome": "Liv Marista",
+      "status": "entregue",
+      "vgv": 81811265.09,
+      "unidades": 153,
+      "hdi_pct": 0.0352,
+      "fonte": "planilha",
+      "resultado": -717971.86,
+      "tir": -0.0079,
+      "capital_exigido": 29015817.3,
+      "payback": null,
+      "aportado": 29015817.29,
+      "distribuido": 17897778.28,
+      "nav": 10400067.15
+    },
+    {
+      "nome": "Natto",
+      "status": "entregue",
+      "vgv": 84139834.68,
+      "unidades": 87,
+      "hdi_pct": 0.032,
+      "fonte": "planilha",
+      "resultado": 5735926.95,
+      "tir": 0.0544,
+      "capital_exigido": 19135818.4,
+      "payback": "2029-02",
+      "aportado": 15422948.15,
+      "distribuido": 0,
+      "nav": 1490000
+    },
+    {
+      "nome": "Nova Suíca",
+      "status": "estudo",
+      "vgv": 0,
+      "unidades": 101,
+      "hdi_pct": 50,
+      "fonte": "planilha",
+      "resultado": 6124540.32,
+      "tir": 0.1932,
+      "capital_exigido": 11630016.61,
+      "payback": "2030-09",
+      "aportado": 144872.5,
+      "distribuido": 0,
+      "nav": 4410000
+    },
+    {
+      "nome": "Orby",
+      "status": "obras",
+      "vgv": 113301194.63,
+      "unidades": 151,
+      "hdi_pct": 0.04,
+      "fonte": "planilha",
+      "resultado": 7445669.55,
+      "tir": 0.1674,
+      "capital_exigido": 14593043.55,
+      "payback": "2027-10",
+      "aportado": 12245790.2,
+      "distribuido": 0,
+      "nav": 2120000
+    },
+    {
+      "nome": "RP015 - Santuá 2",
+      "status": "estudo",
+      "vgv": 107085139.86,
+      "unidades": 227,
+      "hdi_pct": 40,
+      "fonte": "planilha",
+      "resultado": 16340560.9,
+      "tir": 0.3939,
+      "capital_exigido": 16842252.78,
+      "payback": "2030-06",
+      "aportado": 77772.15,
+      "distribuido": 0,
+      "nav": 16418333.05
+    },
+    {
+      "nome": "SPE Retiro",
+      "status": "estudo",
+      "vgv": 0,
+      "unidades": null,
+      "hdi_pct": 61.3305,
+      "fonte": "planilha",
+      "resultado": 212158940.32,
+      "tir": 0.1882,
+      "capital_exigido": 85726621.58,
+      "payback": "2034-06",
+      "aportado": 4161242.34,
+      "distribuido": 0,
+      "nav": 24428000
+    },
+    {
+      "nome": "Santuá",
+      "status": "obras",
+      "vgv": 92640977.64,
+      "unidades": 129,
+      "hdi_pct": 87.04,
+      "fonte": "planilha",
+      "resultado": 4955377.56,
+      "tir": 0.0863,
+      "capital_exigido": 26076972,
+      "payback": "2029-06",
+      "aportado": 16372016.39,
+      "distribuido": 0,
+      "nav": 3350000
+    },
+    {
+      "nome": "Senda",
+      "status": "lancamento",
+      "vgv": 137218340.01,
+      "unidades": 141,
+      "hdi_pct": 87.04,
+      "fonte": "planilha",
+      "resultado": 8905401.4,
+      "tir": 0.1889,
+      "capital_exigido": 17139258.13,
+      "payback": "2029-07",
+      "aportado": 4131566.86,
+      "distribuido": 0,
+      "nav": 1012477
+    },
+    {
+      "nome": "Talk Marista",
+      "status": "entregue",
+      "vgv": 86784603.17,
+      "unidades": 74,
+      "hdi_pct": 0.036,
+      "fonte": "planilha",
+      "resultado": 6011037.98,
+      "tir": 0.0958,
+      "capital_exigido": 16508025.76,
+      "payback": "2025-03",
+      "aportado": 16508025.74,
+      "distribuido": 22125585.92,
+      "nav": 9220000
+    },
+    {
+      "nome": "Tempus",
+      "status": "entregue",
+      "vgv": 19254059.38,
+      "unidades": 107,
+      "hdi_pct": 0.8039,
+      "fonte": "planilha",
+      "resultado": 2734849.64,
+      "tir": 0.0334,
+      "capital_exigido": 28220040.53,
+      "payback": "2027-06",
+      "aportado": 28220040.53,
+      "distribuido": 10363744.49,
+      "nav": 3860000
+    },
+    {
+      "nome": "Tordilhos",
+      "status": "estudo",
+      "vgv": 282464627.11,
+      "unidades": 850,
+      "hdi_pct": 59.4,
+      "fonte": "planilha",
+      "resultado": 165726741.25,
+      "tir": 0.2753,
+      "capital_exigido": 48945362.57,
+      "payback": "2032-07",
+      "aportado": 62597.63,
+      "distribuido": 0,
+      "nav": 20756000
+    },
+    {
+      "nome": "Uniq",
+      "status": "obras",
+      "vgv": 80528779.7,
+      "unidades": 74,
+      "hdi_pct": 49.5,
+      "fonte": "planilha",
+      "resultado": 5194921.75,
+      "tir": 0.1851,
+      "capital_exigido": 7614985.22,
+      "payback": "2026-11",
+      "aportado": 7614985.22,
+      "distribuido": 2127308.08,
+      "nav": 5820000
+    },
+    {
+      "nome": "Wish Faber",
+      "status": "entregue",
+      "vgv": 39448134.72,
+      "unidades": 77,
+      "hdi_pct": 0.04,
+      "fonte": "planilha",
+      "resultado": 4835305.6,
+      "tir": 0.3068,
+      "capital_exigido": 7694954.29,
+      "payback": "2024-05",
+      "aportado": 7694954.29,
+      "distribuido": 12530259.89,
+      "nav": 5460000
+    },
+    {
+      "nome": "Wish Morumbi",
+      "status": "entregue",
+      "vgv": 55552575.92,
+      "unidades": 129,
+      "hdi_pct": 0.04,
+      "fonte": "planilha",
+      "resultado": -2717652.27,
+      "tir": -0.0803,
+      "capital_exigido": 12697569.61,
+      "payback": null,
+      "aportado": 12697569.61,
+      "distribuido": 6574504.48,
+      "nav": 2590000
+    }
+  ]
+}

@@ -1,0 +1,163 @@
+[
+  {
+    "created_at": "2026-08-27T20:35:50.123Z",
+    "user_name": null,
+    "action": "pe_imob_delete",
+    "entity": "d9915757-9b2e-4976-a19b-6a323fde1120",
+    "detail": "Excluiu o empreendimento TESTE FLUXO"
+  },
+  {
+    "created_at": "2026-08-27T20:35:52.075Z",
+    "user_name": null,
+    "action": "pe_imob_delete",
+    "entity": "e0370bf1-b3bd-438d-9d24-63f56c6e5c3d",
+    "detail": "Excluiu o empreendimento TESTE FLUXO"
+  },
+  {
+    "created_at": "2026-08-27T20:35:53.819Z",
+    "user_name": null,
+    "action": "pe_imob_delete",
+    "entity": "764acc8a-4c4b-43fb-85be-cb3cfcf60cd3",
+    "detail": "Excluiu o empreendimento SPE Highpar"
+  },
+  {
+    "created_at": "2026-08-27T20:56:18.319Z",
+    "user_name": null,
+    "action": "pe_imob_book",
+    "entity": "b1c59d01-c36d-4692-95ce-4378079c27ee",
+    "detail": "Criou o book Novo book"
+  },
+  {
+    "created_at": "2026-08-28T12:26:44.570Z",
+    "user_name": null,
+    "action": "pe_imob_book",
+    "entity": "b1c59d01-c36d-4692-95ce-4378079c27ee",
+    "detail": "Editou o book Novo book (4 alocações)"
+  },
+  {
+    "created_at": "2026-08-28T12:27:47.911Z",
+    "user_name": null,
+    "action": "pe_imob_book",
+    "entity": "b1c59d01-c36d-4692-95ce-4378079c27ee",
+    "detail": "Editou o book Palme Book (4 alocações)"
+  },
+  {
+    "created_at": "2026-08-28T12:27:57.217Z",
+    "user_name": null,
+    "action": "pe_imob_book_delete",
+    "entity": "ea470a7b-a01e-4224-9661-da034812a8e6",
+    "detail": "Excluiu um book"
+  },
+  {
+    "created_at": "2026-08-28T13:13:29.287Z",
+    "user_name": null,
+    "action": "pe_imob_update",
+    "entity": "0d70ea63-9546-4c8d-a3ab-6f73a1273d65",
+    "detail": "Editou o empreendimento Uniq"
+  },
+  {
+    "created_at": "2026-09-23T20:05:58.546Z",
+    "user_name": null,
+    "action": "pe_imob_valuation",
+    "entity": "2a49b7db-85de-480d-9d29-7df6a2a30193",
+    "detail": "Marcou NAV em 2026-09-23 (dcf)"
+  },
+  {
+    "created_at": "2026-09-23T20:06:13.565Z",
+    "user_name": null,
+    "action": "pe_imob_valuation_delete",
+    "entity": "b4a52f2b-01bb-4d3e-b57c-233e52a3e786",
+    "detail": "Removeu uma marcação de NAV"
+  },
+  {
+    "created_at": "2026-09-23T20:34:37.931Z",
+    "user_name": null,
+    "action": "pe_imob_diagrama",
+    "entity": "31e861cd-5305-4f4f-bf11-17fec398e687",
+    "detail": "Criou o esquema societário Estrutura HDI (teste)"
+  },
+  {
+    "created_at": "2026-09-23T20:35:12.763Z",
+    "user_name": null,
+    "action": "pe_imob_diagrama_no",
+    "entity": "31e861cd-5305-4f4f-bf11-17fec398e687",
+    "detail": "Criou a caixa Família Teste Holding"
+  },
+  {
+    "created_at": "2026-09-23T20:35:41.027Z",
+    "user_name": null,
+    "action": "pe_imob_diagrama_no",
+    "entity": "31e861cd-5305-4f4f-bf11-17fec398e687",
+    "detail": "Criou a caixa SPE Teste Livre"
+  },
+  {
+    "created_at": "2026-09-23T20:36:59.891Z",
+    "user_name": null,
+    "action": "pe_imob_diagrama_aresta",
+    "entity": "31e861cd-5305-4f4f-bf11-17fec398e687",
+    "detail": "Ligou Família Teste Holding a SPE Teste Livre (60%)"
+  },
+  {
+    "created_at": "2026-09-23T20:37:06.954Z",
+    "user_name": null,
+    "action": "pe_imob_diagrama",
+    "entity": "31e861cd-5305-4f4f-bf11-17fec398e687",
+    "detail": "Arrumou o desenho do esquema Estrutura HDI (teste)"
+  },
+  {
+    "created_at": "2026-09-23T20:38:10.399Z",
+    "user_name": null,
+    "action": "pe_imob_diagrama",
+    "entity": "31e861cd-5305-4f4f-bf11-17fec398e687",
+    "detail": "Arrumou o desenho do esquema Estrutura HDI (teste)"
+  },
+  {
+    "created_at": "2026-09-23T20:38:10.426Z",
+    "user_name": null,
+    "action": "pe_imob_diagrama",
+    "entity": "31e861cd-5305-4f4f-bf11-17fec398e687",
+    "detail": "Copiou 30 caixas dos projetos para o esquema Estrutura HDI (teste)"
+  },
+  {
+    "created_at": "2026-09-23T20:41:22.251Z",
+    "user_name": null,
+    "action": "pe_imob_diagrama",
+    "entity": "31e861cd-5305-4f4f-bf11-17fec398e687",
+    "detail": "Excluiu o esquema societário Estrutura HDI (teste) e o desenho dele"
+  },
+  {
+    "created_at": "2026-09-23T20:42:53.628Z",
+    "user_name": null,
+    "action": "pe_imob_diagrama",
+    "entity": "cb261c3e-9c96-47a6-ac28-f69e1ed32243",
+    "detail": "Criou o esquema societário Teste HDI"
+  },
+  {
+    "created_at": "2026-09-23T20:43:03.433Z",
+    "user_name": null,
+    "action": "pe_imob_diagrama_no",
+    "entity": "cb261c3e-9c96-47a6-ac28-f69e1ed32243",
+    "detail": "Criou a caixa ADA"
+  },
+  {
+    "created_at": "2026-09-23T20:43:08.852Z",
+    "user_name": null,
+    "action": "pe_imob_diagrama_no",
+    "entity": "cb261c3e-9c96-47a6-ac28-f69e1ed32243",
+    "detail": "Excluiu a caixa ADA e as ligações dela"
+  },
+  {
+    "created_at": "2026-09-23T20:43:18.589Z",
+    "user_name": null,
+    "action": "pe_imob_diagrama",
+    "entity": "cb261c3e-9c96-47a6-ac28-f69e1ed32243",
+    "detail": "Excluiu o esquema societário Teste HDI e o desenho dele"
+  },
+  {
+    "created_at": "2026-10-30T14:26:10.178Z",
+    "user_name": null,
+    "action": "pe_imob_book",
+    "entity": "2d4ec7d1-e1e2-433a-94b9-2cd5b7b96fc2",
+    "detail": "Criou o book Novo book"
+  }
+]

@@ -158,6 +158,26 @@ export const updateProfileBodySchema = z.object({
 });
 export type UpdateProfileBody = z.output<typeof updateProfileBodySchema>;
 
+/** O quadro societário: a lista dos sócios diretos substitui a que valia (regras em `ownership.ts`). */
+export const updateOwnershipBodySchema = z.object({
+  socios: z
+    .array(
+      z.object({
+        instrumento_id: z.uuid('Informe um id de instrumento válido').nullable(),
+        nome: z.string().trim().max(200, 'O nome tem no máximo 200 caracteres').nullable(),
+        percentual: z
+          .number({ message: 'O percentual deve ser um número' })
+          .gt(0, 'O percentual deve ser maior que zero')
+          .max(100, 'O percentual não passa de 100')
+          .nullable(),
+      }),
+    )
+    .max(60, 'No máximo 60 sócios'),
+  vigente_desde: isoDay.nullable(),
+  motivo: z.string().trim().max(500, 'O motivo tem no máximo 500 caracteres').nullable(),
+});
+export type UpdateOwnershipBody = z.output<typeof updateOwnershipBodySchema>;
+
 export const instrumentDocumentBodySchema = z.object({
   tipo: z.enum(INSTRUMENT_DOCUMENT_TYPES, { message: 'Tipo de documento inválido' }),
   titulo: z.string().trim().min(1, 'Dê um título').max(200),

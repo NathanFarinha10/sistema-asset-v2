@@ -1,0 +1,237 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import {
+  computeExposure, computeProjecao, consolidarProjecao, capitalAindaExigido,
+  mesesEntre, insightsPortfolio, computeEmpMetrics, ticketMedio,
+} from "@/lib/pe-imob-helpers";
+import type { AporteRow, ProjecaoRow, EmpreendimentoRow } from "@/lib/pe-imob-types";
+
+const perto = (a: number, b: number, tol = 1e-6) =>
+  assert.ok(Math.abs(a - b) <= tol, `esperado ~${b}, veio ${a}`);
+
+const mes = (ref: string, antes: number, apos = antes): ProjecaoRow => ({
+  ref_month: ref, antes_fin: antes, apos_fin: apos,
+});
+
+const aporte = (date: string, value: number, kind: "aporte" | "distribuicao" = "aporte"): AporteRow => ({
+  id: `${date}-${value}`, empreendimento_id: "e1", date, value, kind, notes: null, created_at: `${date}T00:00:00Z`,
+});
+
+describe("convenção de sinal da exposição", () => {
+  test("aporte deixa o acumulado negativo; distribuição traz de volta", () => {
+    // Exposição de capital é dinheiro que saiu: no gráfico ela desce. O
+    // acumulado era positivo enquanto o ponto era negativo, e o mesmo fato
+    // aparecia com dois sinais na mesma tela.
+    const pts = computeExposure([
+      aporte("2024-01-01", 1000),
+      aporte("2024-06-01", 500),
+      aporte("2025-01-01", 400, "distribuicao"),
+    ]);
+    assert.deepEqual(pts.map((p) => p.acumulado), [-1000, -1500, -1100]);
+    assert.deepEqual(pts.map((p) => p.aporte), [-1000, -500, 0]);
+    assert.deepEqual(pts.map((p) => p.distribuicao), [0, 0, 400]);
+  });
+
+  test("devolvido tudo, o acumulado passa de zero", () => {
+    const pts = computeExposure([aporte("2024-01-01", 1000), aporte("2026-01-01", 1300, "distribuicao")]);
+    perto(pts[pts.length - 1].acumulado, 300);
+  });
+});
+
+describe("payback", () => {
+  test("é a volta ao positivo que ficou, não a primeira", () => {
+    // Formato real de incorporação em fases: o caixa volta ao positivo no fim
+    // das vendas da primeira torre e mergulha de novo na obra da segunda. A
+    // primeira volta não é payback — o capital voltou para a rua depois dela.
+    const { resumo } = computeProjecao([
+      mes("2025-01", -100),
+      mes("2025-02", 150),   // acumulado +50: parecia payback
+      mes("2025-03", -400),  // volta a -350
+      mes("2025-04", 100),
+      mes("2025-05", 300),   // acumulado +50 de novo, agora para valer
+    ]);
+    assert.equal(resumo.mes_exposicao_maxima_antes, "2025-03");
+    assert.equal(resumo.mes_virada_antes, "2025-05");
+  });
+
+  test("projeto que sobe e nunca mais desce mantém a virada", () => {
+    const { resumo } = computeProjecao([mes("2025-01", -100), mes("2025-02", -100), mes("2025-03", 250)]);
+    assert.equal(resumo.mes_virada_antes, "2025-03");
+  });
+
+  test("meses entre o início e o payback", () => {
+    assert.equal(mesesEntre("2025-01", "2025-05"), 4);
+    assert.equal(mesesEntre("2024-11", "2025-02"), 3);
+    assert.equal(mesesEntre(null, "2025-02"), null);
+    assert.equal(mesesEntre("2025-01", null), null);
+  });
+});
+
+describe("consolidação de projeções", () => {
+  const a: ProjecaoRow[] = [mes("2025-01", -100), mes("2025-02", -100), mes("2025-03", 300)];
+  const b: ProjecaoRow[] = [mes("2025-02", -200), mes("2025-03", -200), mes("2025-04", 600)];
+
+  test("soma mês a mês, respeitando o calendário de cada projeto", () => {
+    const { pontos } = consolidarProjecao([
+      { empreendimento_id: "a", stake_pct: 100, rows: a },
+      { empreendimento_id: "b", stake_pct: 100, rows: b },
+    ]);
+    assert.deepEqual(pontos.map((p) => p.ref_month), ["2025-01", "2025-02", "2025-03", "2025-04"]);
+    assert.deepEqual(pontos.map((p) => p.apos_fin), [-100, -300, 100, 600]);
+    assert.deepEqual(pontos.map((p) => p.acum_apos), [-100, -400, -300, 300]);
+  });
+
+  test("a alocação parcial multiplica o fluxo, não o resultado", () => {
+    const meio = consolidarProjecao([{ empreendimento_id: "a", stake_pct: 50, rows: a }]);
+    const inteiro = consolidarProjecao([{ empreendimento_id: "a", stake_pct: 100, rows: a }]);
+    perto(meio.resumo.total_apos, inteiro.resumo.total_apos / 2);
+    perto(meio.resumo.exposicao_maxima_apos, inteiro.resumo.exposicao_maxima_apos / 2);
+    // A TIR não se divide: ela é a mesma taxa sobre metade do capital.
+    perto(meio.resumo.tir_apos, inteiro.resumo.tir_apos, 1e-9);
+  });
+
+  test("book de um projeto só reporta o que o projeto reporta", () => {
+    const book = consolidarProjecao([{ empreendimento_id: "a", stake_pct: 100, rows: a }]);
+    const projeto = computeProjecao(a);
+    assert.deepEqual(book.resumo, projeto.resumo);
+  });
+
+  test("o pico consolidado não é a soma dos picos", () => {
+    // Os projetos afundam em meses diferentes: somar os piores meses de cada um
+    // exigiria capital que a carteira nunca precisa ao mesmo tempo.
+    const { resumo } = consolidarProjecao([
+      { empreendimento_id: "a", stake_pct: 100, rows: [mes("2025-01", -1000), mes("2025-02", 1200)] },
+      { empreendimento_id: "b", stake_pct: 100, rows: [mes("2025-03", -800), mes("2025-04", 900)] },
+    ]);
+    perto(resumo.exposicao_maxima_apos, 1000); // e não 1800
+  });
+
+  test("sem séries, devolve consolidado vazio sem quebrar", () => {
+    const { pontos, resumo } = consolidarProjecao([]);
+    assert.equal(pontos.length, 0);
+    assert.equal(resumo.meses, 0);
+  });
+
+  test("os dois cenários de financiamento viajam juntos e separados", () => {
+    // O SFH cobre parte da obra e é devolvido com juros: o cenário com
+    // financiamento exige menos capital e entrega menos resultado. Os dois
+    // acumulados precisam existir lado a lado para a tela alternar entre eles.
+    const { pontos, resumo } = consolidarProjecao([
+      {
+        empreendimento_id: "a",
+        stake_pct: 100,
+        rows: [
+          { ref_month: "2025-01", antes_fin: -1000, apos_fin: -300 },
+          { ref_month: "2025-02", antes_fin: 1500, apos_fin: 1500 },
+          { ref_month: "2025-03", antes_fin: 0, apos_fin: -780 },
+        ],
+      },
+    ]);
+    assert.deepEqual(pontos.map((p) => p.acum_antes), [-1000, 500, 500]);
+    assert.deepEqual(pontos.map((p) => p.acum_apos), [-300, 1200, 420]);
+    perto(resumo.exposicao_maxima_antes, 1000);
+    perto(resumo.exposicao_maxima_apos, 300);
+    perto(resumo.custo_financiamento, 80);
+    perto(resumo.alavancagem_poupou, 700);
+    assert.equal(resumo.mes_virada_antes, "2025-02");
+    assert.equal(resumo.mes_virada_apos, "2025-02");
+  });
+});
+
+describe("capital ainda exigido", () => {
+  const pontos = computeProjecao([
+    mes("2025-01", -300),
+    mes("2025-02", -300),
+    mes("2025-03", -400),
+    mes("2025-04", 500),
+    mes("2025-05", 900),
+  ]).pontos;
+
+  test("conta só o que ainda está pela frente", () => {
+    // Em fev o acumulado é −600 e o pior ponto à frente é −1000: faltam 400.
+    perto(capitalAindaExigido(pontos, "2025-03-10"), 400);
+  });
+
+  test("projeto que já passou do fundo do poço não exige mais nada", () => {
+    perto(capitalAindaExigido(pontos, "2025-05-01"), 0);
+  });
+
+  test("antes do começo, exige a curva inteira", () => {
+    perto(capitalAindaExigido(pontos, "2024-01-01"), 1000);
+  });
+});
+
+describe("ticket médio", () => {
+  test("é o VGV por unidade", () => {
+    perto(ticketMedio(620_000_000, 1131) as number, 548_187.44, 0.01);
+  });
+
+  test("sem unidades não inventa ticket", () => {
+    // Zero unidades daria infinito; devolver zero fingiria um ticket apurado.
+    assert.equal(ticketMedio(1_000_000, 0), null);
+    assert.equal(ticketMedio(1_000_000, null), null);
+    assert.equal(ticketMedio(0, 100), null);
+  });
+});
+
+describe("métricas do projeto", () => {
+  const emp = {
+    id: "e1", name: "Projeto", projection: {}, vgv: 0, custo_total: 0,
+  } as unknown as EmpreendimentoRow;
+
+  test("a planilha manda quando existe, e a fonte fica registrada", () => {
+    const projecao = computeProjecao([mes("2025-01", -1000), mes("2025-02", 1500)]);
+    const m = computeEmpMetrics(emp, [], projecao, null, "2025-03-01");
+    perto(m.projected_profit, 500);
+    perto(m.exposicao_maxima, 1000);
+    assert.equal(m.payback, "2025-02");
+    assert.equal(m.payback_meses, 1);
+    assert.equal(m.fonte, "planilha");
+  });
+
+  test("o NAV marcado vence a estimativa do modelo", () => {
+    const projecao = computeProjecao([mes("2025-01", -1000), mes("2025-02", 1500)]);
+    const m = computeEmpMetrics(emp, [aporte("2025-01-01", 800)], projecao, 950, "2025-03-01");
+    perto(m.valor_atual_estimado, 950);
+    perto(m.net_investido, 800);
+  });
+});
+
+describe("leitura da carteira", () => {
+  const consolidado = computeProjecao([mes("2025-01", -1000), mes("2025-06", 1500)]).resumo;
+
+  test("conta os entregues e pondera a TIR pelo capital", () => {
+    const [i] = insightsPortfolio({
+      projetos: [
+        { nome: "A", encerrado: true, irr: 0.2, exposicao_maxima: 1000, payback: "2024-01", fonte: "planilha" },
+        { nome: "B", encerrado: true, irr: 0.1, exposicao_maxima: 1000, payback: "2024-06", fonte: "planilha" },
+        { nome: "C", encerrado: false, irr: 0.9, exposicao_maxima: 5000, payback: null, fonte: "planilha" },
+      ],
+      moic: 1.4, tir_agregada: 0.18, distribuido: 700, aportado: 1000,
+      consolidado, hoje: "2025-03-01",
+    });
+    assert.equal(i.id, "entregues");
+    assert.match(i.texto, /2 projeto/);
+    assert.match(i.texto, /15/); // (20% + 10%) / 2, ponderado por capital igual
+  });
+
+  test("avisa quando o projeto ainda não tem fluxo importado", () => {
+    const out = insightsPortfolio({
+      projetos: [{ nome: "A", encerrado: false, irr: 0, exposicao_maxima: 0, payback: null, fonte: "premissas" }],
+      moic: 0, tir_agregada: 0, distribuido: 0, aportado: 0,
+      consolidado, hoje: "2025-03-01",
+    });
+    const aviso = out.find((i) => i.id === "sem-planilha");
+    assert.ok(aviso, "o aviso precisa aparecer");
+    assert.equal(aviso.tom, "atencao");
+  });
+
+  test("não inventa leitura sem base", () => {
+    const out = insightsPortfolio({
+      projetos: [],
+      moic: 0, tir_agregada: 0, distribuido: 0, aportado: 0,
+      consolidado: computeProjecao([]).resumo, hoje: "2025-03-01",
+    });
+    assert.equal(out.length, 0);
+  });
+});

@@ -1,0 +1,100 @@
+export type ProjectType = "desenvolvimento" | "renda";
+export type CurveType = "linear" | "s_curve";
+export type ProjectStatus = "estudo" | "aprovado" | "em_andamento" | "encerrado";
+
+export const PROJECT_TYPE_LABELS: Record<ProjectType, string> = {
+  desenvolvimento: "Desenvolvimento",
+  renda: "Renda",
+};
+export const STATUS_LABELS: Record<ProjectStatus, string> = {
+  estudo: "Em estudo",
+  aprovado: "Aprovado",
+  em_andamento: "Em andamento",
+  encerrado: "Encerrado",
+};
+
+export interface RealEstateAssumptions {
+  type: ProjectType;
+  start_date: string;
+  discount_rate_annual: number; // taxa de desconto p/ VPL
+
+  // ---- Desenvolvimento ----
+  land_cost: number;
+  land_month: number;
+  construction_cost: number;
+  construction_start: number;
+  construction_months: number;
+  construction_curve: CurveType;
+  vgv: number;
+  sales_start: number;
+  sales_months: number;
+  sales_curve: CurveType;
+  commission_pct: number; // % do VGV
+  marketing_pct: number;
+  tax_pct: number; // impostos sobre receita recebida (ex.: RET)
+  other_costs_pct: number;
+  down_payment_pct: number; // entrada na venda
+  installments_months: number; // saldo parcelado (0 = à vista)
+
+  // ---- Renda ----
+  acquisition_cost: number;
+  monthly_rent: number;
+  occupancy_pct: number;
+  rent_growth_annual: number;
+  opex_pct: number; // % da receita
+  hold_months: number;
+  exit_cap_rate: number; // % — cap rate de saída
+}
+
+export interface ProjectMonth {
+  month: number;
+  date: string;
+  // desenvolvimento
+  land: number;
+  construction: number;
+  sales_value: number; // VGV vendido no mês
+  receipts: number; // caixa recebido
+  selling_costs: number;
+  taxes: number;
+  // renda
+  noi: number;
+  exit_value: number;
+  // comum
+  inflow: number;
+  outflow: number;
+  net_cf: number;
+  cumulative_cf: number;
+}
+
+export interface ProjectSummary {
+  type: ProjectType;
+  tir_aa: number; // fração
+  vpl: number; // R$
+  // desenvolvimento
+  vgv: number;
+  custo_total: number;
+  lucro: number;
+  margem: number; // fração (lucro/VGV)
+  exposicao_maxima: number; // pico de caixa aportado (positivo)
+  payback_month: number | null;
+  // renda
+  noi_ano1: number;
+  cap_rate_entrada: number; // fração
+  dividend_yield: number; // fração
+  valor_saida: number;
+}
+
+export interface ProjectResult {
+  months: ProjectMonth[];
+  summary: ProjectSummary;
+}
+
+export interface RealEstateProjectRow {
+  id: string;
+  name: string;
+  project_type: ProjectType;
+  status: ProjectStatus;
+  assumptions: RealEstateAssumptions;
+  created_at: string;
+  updated_at: string;
+}

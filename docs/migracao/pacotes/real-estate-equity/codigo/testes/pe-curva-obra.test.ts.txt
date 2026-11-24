@@ -1,0 +1,226 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { curvaDeObra, consolidarCurvasObra, linhaDoTempoProjeto } from "@/lib/pe-imob-helpers";
+import type { FluxoRow } from "@/lib/pe-imob-types";
+
+const perto = (a: number, b: number, tol = 0.005) =>
+  assert.ok(Math.abs(a - b) <= tol, `esperado ~${b}, veio ${a}`);
+
+const linha = (over: Partial<FluxoRow> & { ref_month: string }): FluxoRow => ({
+  id: null, evento: null,
+  unidades_vendidas: null, vgv_bruto: null, unidades_distratadas: null, vgv_distratado: null,
+  receita_unidades: null, inadimplencia: null, estoque: null, devolucoes_distratos: null, outras_receitas: null,
+  impostos: null, taxa_obra: null, pos_obra: null, obra: null, custo_obra: null, terreno: null,
+  taxa_gestao_investida: null, taxa_gestao_socio: null, taxa_gestao: null,
+  incorporacao: null, marketing: null, comercial: null, outras_despesas: null,
+  liberacao_fin: null, amortizacao_fin: null, despesas_financeiras: null, evolucao_obra_pct: null,
+  ...over,
+});
+
+describe("curva de obra", () => {
+  // O desenho do Santuá, encolhido: obra de 2025-01 a 2025-03 e pós-obra
+  // (assistência técnica) anos depois, que na planilha se arrasta até 2032.
+  const comPosObra = [
+    linha({ ref_month: "2024-12", evento: "Lançamento" }),
+    linha({ ref_month: "2025-01", evento: "Início Obra", obra: -100, taxa_obra: -10, custo_obra: -110 }),
+    linha({ ref_month: "2025-02", obra: -300, taxa_obra: -10, custo_obra: -310 }),
+    linha({ ref_month: "2025-03", evento: "Fim Obra", obra: -100, taxa_obra: -10, custo_obra: -110 }),
+    linha({ ref_month: "2025-04", evento: "Entrega" }),
+    linha({ ref_month: "2027-06", pos_obra: -25, custo_obra: -25 }),
+    linha({ ref_month: "2030-01", pos_obra: -25, custo_obra: -25 }),
+  ];
+
+  test("a curva é a linha de obra, e fecha 100% quando a obra acaba", () => {
+    // Pelo custo cheio a curva só chegaria a 100% em 2030, três anos depois de
+    // as chaves saírem — era o que a coluna da grade mostrava.
+    const c = curvaDeObra(comPosObra, "2030-06");
+    assert.equal(c.base, "obra");
+    assert.equal(c.total, 500);
+    const emFimDeObra = c.pontos.find((p) => p.ref_month === "2025-03")!;
+    perto(emFimDeObra.obra_pct, 100);
+    assert.equal(c.fim, "2025-03");
+  });
+
+  test("pós-obra é reportado à parte, com a data até onde vai", () => {
+    const c = curvaDeObra(comPosObra, "2025-02");
+    assert.equal(c.pos_obra_total, 50);
+    assert.equal(c.pos_obra_fim, "2030-01");
+    assert.equal(c.taxa_obra_total, 30);
+  });
+
+  test("sem as parcelas lançadas, a base é o custo cheio", () => {
+    // Cinco projetos legados só têm `custo_obra`; ali não há como separar.
+    const legado = [
+      linha({ ref_month: "2025-01", custo_obra: -200 }),
+      linha({ ref_month: "2025-02", custo_obra: -300 }),
+    ];
+    const c = curvaDeObra(legado, "2025-02");
+    assert.equal(c.base, "custo_obra");
+    assert.equal(c.total, 500);
+    perto(c.pontos[0].obra_pct, 40);
+  });
+
+  test("estorno não faz a obra andar para trás", () => {
+    const comEstorno = [
+      linha({ ref_month: "2025-01", obra: -300 }),
+      linha({ ref_month: "2025-02", obra: 100 }), // acerto de custo, crédito
+    ];
+    const c = curvaDeObra(comEstorno, "2025-02");
+    assert.equal(c.total, 400);
+    assert.ok(c.pontos[1].obra_pct > c.pontos[0].obra_pct);
+  });
+
+  test("início, fim, duração e pico saem dos meses com obra", () => {
+    const c = curvaDeObra(comPosObra, "2025-02");
+    assert.equal(c.inicio, "2025-01");
+    assert.equal(c.fim, "2025-03");
+    assert.equal(c.duracao_meses, 3, "três meses de obra, contando as duas pontas");
+    assert.equal(c.pico?.ref_month, "2025-02");
+    assert.equal(c.pico?.valor, 300);
+  });
+
+  test("hoje é o último mês decorrido, e diz a fase", () => {
+    // O mês corrente ainda está acontecendo; o seguinte é promessa.
+    perto(curvaDeObra(comPosObra, "2025-02").hoje!.pct, 80);
+    assert.equal(curvaDeObra(comPosObra, "2024-12").hoje?.fase, "pre");
+    assert.equal(curvaDeObra(comPosObra, "2025-02").hoje?.fase, "obra");
+    assert.equal(curvaDeObra(comPosObra, "2026-01").hoje?.fase, "pos");
+    assert.equal(curvaDeObra(comPosObra, "2020-01").hoje, null, "antes da planilha não há ponto");
+  });
+
+  test("marco repetido entra uma vez só, na primeira aparição", () => {
+    // Cidade Verde repete "Obra" em 24 meses seguidos e "Aprovação" em 20.
+    const repetido = [
+      linha({ ref_month: "2025-01", evento: "Obra", obra: -100 }),
+      linha({ ref_month: "2025-02", evento: "Obra", obra: -100 }),
+      linha({ ref_month: "2025-03", evento: "obra", obra: -100 }),
+      linha({ ref_month: "2025-06", evento: "Habite-se" }),
+    ];
+    const c = curvaDeObra(repetido, "2025-06");
+    assert.equal(c.marcos.length, 2);
+    assert.deepEqual(c.marcos.map((m) => m.ref_month), ["2025-01", "2025-06"]);
+    assert.equal(c.marcos[1].tipo, "entrega", "habite-se é entrega");
+  });
+
+  test("o marco é classificado sem depender de acento ou caixa", () => {
+    const variantes = [
+      linha({ ref_month: "2025-01", evento: "Início obra" }),
+      linha({ ref_month: "2025-02", evento: "INICIO DAS OBRAS" }),
+      linha({ ref_month: "2025-03", evento: "Fim Obra" }),
+      linha({ ref_month: "2025-04", evento: "Lançamento" }),
+      linha({ ref_month: "2025-05", evento: "Liberação FCT" }),
+    ];
+    assert.deepEqual(
+      curvaDeObra(variantes, "2025-05").marcos.map((m) => m.tipo),
+      ["inicio_obra", "inicio_obra", "fim_obra", "lancamento", "outro"],
+    );
+  });
+
+  test("projeto sem obra lançada não quebra nem inventa curva", () => {
+    const c = curvaDeObra([linha({ ref_month: "2025-01" })], "2025-01");
+    assert.equal(c.total, 0);
+    assert.equal(c.inicio, null);
+    assert.equal(c.duracao_meses, 0);
+    assert.equal(c.pico, null);
+    assert.equal(c.pontos[0].obra_pct, 0);
+  });
+});
+
+describe("curva de obra consolidada do book", () => {
+  const projA = [
+    linha({ ref_month: "2025-01", obra: -100 }),
+    linha({ ref_month: "2025-02", obra: -300 }),
+  ];
+  const projB = [
+    linha({ ref_month: "2025-02", obra: -200 }),
+    linha({ ref_month: "2025-03", obra: -200 }),
+  ];
+  const series = [
+    { curva: curvaDeObra(projA, "2025-02"), stake_pct: 100, nome: "A" },
+    { curva: curvaDeObra(projB, "2025-02"), stake_pct: 50, nome: "B" },
+  ];
+
+  test("a obra entra na fatia alocada, como o VGV e o capital", () => {
+    const c = consolidarCurvasObra(series, "2025-02");
+    assert.equal(c.total, 400 + 200, "400 de A inteiro e 200 da metade de B");
+  });
+
+  test("os meses se sobrepõem no calendário, não em fila", () => {
+    const c = consolidarCurvasObra(series, "2025-02");
+    assert.deepEqual(c.pontos.map((p) => p.ref_month), ["2025-01", "2025-02", "2025-03"]);
+    assert.equal(c.pontos[1].obra_mes, 400, "300 de A + metade dos 200 de B");
+    assert.equal(c.pico?.ref_month, "2025-02");
+  });
+
+  test("o executado do book é sobre o total do book", () => {
+    const c = consolidarCurvasObra(series, "2025-02");
+    perto(c.hoje_pct as number, (500 / 600) * 100);
+  });
+
+  test("projeto com curva pelo custo cheio é nomeado, para a tela avisar", () => {
+    const legado = [linha({ ref_month: "2025-01", custo_obra: -100 })];
+    const c = consolidarCurvasObra(
+      [...series, { curva: curvaDeObra(legado, "2025-02"), stake_pct: 100, nome: "Legado" }],
+      "2025-02",
+    );
+    assert.deepEqual(c.projetos_custo_cheio, ["Legado"]);
+  });
+
+  test("book vazio não quebra", () => {
+    const c = consolidarCurvasObra([], "2025-02");
+    assert.equal(c.total, 0);
+    assert.equal(c.inicio, null);
+    assert.equal(c.hoje_pct, null);
+  });
+});
+
+describe("linha do tempo do projeto", () => {
+  const base = { empreendimento_id: "a", name: "Projeto A", stake_pct: 100, status: "obras" as const };
+  const fluxo = [
+    linha({ ref_month: "2024-10", evento: "Lançamento", terreno: -500 }),
+    linha({ ref_month: "2025-01", evento: "Início Obra", obra: -300, liberacao_fin: 200 }),
+    linha({ ref_month: "2025-02", obra: -300, liberacao_fin: 300 }),
+    linha({ ref_month: "2025-06", evento: "Entrega", amortizacao_fin: -200 }),
+    linha({ ref_month: "2025-08", amortizacao_fin: -300, receita_unidades: 1200 }),
+    linha({ ref_month: "2026-01" }), // mês vazio no fim da planilha
+  ];
+
+  test("o financiamento vai da primeira liberação à última amortização", () => {
+    const t = linhaDoTempoProjeto(base, fluxo, "2025-03");
+    assert.equal(t.fin_inicio, "2025-01");
+    assert.equal(t.fin_fim, "2025-08");
+    assert.equal(t.fin_meses, 8);
+    assert.equal(t.fin_liberado, 500);
+    assert.equal(t.fin_amortizado, 500);
+  });
+
+  test("desligamento é a quitação, não a última liberação", () => {
+    assert.equal(linhaDoTempoProjeto(base, fluxo, "2025-03").desligamento, "2025-08");
+  });
+
+  test("sem amortização lançada não há desligamento a mostrar", () => {
+    // O banco parou de liberar, mas a planilha não diz quando a dívida acabou.
+    const semAmort = fluxo.filter((r) => !r.amortizacao_fin);
+    const t = linhaDoTempoProjeto(base, semAmort, "2025-03");
+    assert.equal(t.desligamento, null);
+    assert.equal(t.fin_fim, "2025-02", "a janela termina na última liberação conhecida");
+  });
+
+  test("a janela do projeto ignora o mês vazio do fim da planilha", () => {
+    // A planilha vem com meses em branco depois do fim; usá-los esticaria a
+    // barra do projeto por anos de nada.
+    const t = linhaDoTempoProjeto(base, fluxo, "2025-03");
+    assert.equal(t.inicio, "2024-10");
+    assert.equal(t.fim, "2025-08");
+  });
+
+  test("marcos e obra vêm da mesma leitura da curva", () => {
+    const t = linhaDoTempoProjeto(base, fluxo, "2025-03");
+    assert.equal(t.lancamento, "2024-10");
+    assert.equal(t.entrega, "2025-06");
+    assert.equal(t.obra_inicio, "2025-01");
+    assert.equal(t.obra_fim, "2025-02");
+    assert.equal(t.obra_total, 600);
+    assert.equal(t.obra_pct_hoje, 100);
+  });
+});

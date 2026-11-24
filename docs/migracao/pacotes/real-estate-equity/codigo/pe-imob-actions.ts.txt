@@ -1,0 +1,831 @@
+"use server";
+
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { runRealEstateProjection } from "@/lib/imovel-engine";
+import {
+  computeEmpMetrics, computeExposure, computePortfolioMetrics, computeProjecao,
+  consolidarProjecao, insightsPortfolio, ticketMedio, curvaDeObra, consolidarCurvasObra,
+  linhaDoTempoProjeto, type SerieAlocada,
+} from "@/lib/pe-imob-helpers";
+import {
+  arranjarEmArvore, encaixarNaGrade,
+  type DiagramaNo, type DiagramaAresta, type DiagramaRow, type NoTipo, type ArestaEstilo,
+} from "@/lib/pe-imob-diagrama";
+import { runWaterfall, defaultWaterfall, type WaterfallConfig, type WaterfallResult, type IndexSeries } from "@/lib/waterfall";
+import { runDebtSchedule, defaultDebt, type DebtConfig } from "@/lib/imob-debt";
+import { runCapitalControl } from "@/lib/capital-control";
+import type {
+  EmpreendimentoRow, EmpreendimentoInput, EmpreendimentoDetail, SocioRow, SocioInput, AporteRow, AporteInput,
+  RealizadoRow, RealizadoInput, ImobDashboard, Tipologia, EmpStatus, SocioKind, AporteKind,
+  BookRow, BookAllocation, BookResult, BookItemResult, BookItemCenario, TrackRecordRow,
+  ValuationRow, ValuationInput, ValuationMethod, NavBridge, FluxoRow, ProjecaoRow, ProjecaoView,
+  CurvaObra, LinhaTempoProjeto,
+} from "@/lib/pe-imob-types";
+import {
+  empreendimentoInputSchema, socioInputSchema, aporteInputSchema, realizadoInputSchema,
+  valuationInputSchema, fluxoBatchSchema, bookAllocationsSchema,
+  diagramaInputSchema, diagramaNoInputSchema, diagramaArestaInputSchema, posicoesSchema,
+  type DiagramaInput, type DiagramaNoInput, type DiagramaArestaInput, type PosicoesInput,
+} from "@/lib/pe-imob-types";
+import { assertCapability, fetchCurrentUser } from "@/lib/usuarios-actions";
+import { logAudit } from "@/lib/audit";
+import { parseOrThrow, zUuid, zText } from "@/lib/validation";
+import { AppError, ERROR_CODES } from "@/lib/errors";
+import type { RealEstateAssumptions } from "@/lib/imovel-types";
+
+const num = (v: Prisma.Decimal | null | undefined): number | null => (v == null ? null : Number(v));
+const numReq = (v: Prisma.Decimal | null | undefined): number => (v == null ? 0 : Number(v));
+const isoDate = (d: Date | null | undefined): string | null => (d ? d.toISOString().slice(0, 10) : null);
+const dateFromIso = (s: string): Date => new Date(`${s}T00:00:00.000Z`);
+async function currentUserId(): Promise<string | null> {
+  // Resolve os dois modos (com e sem login) — ver lib/auth-mode.ts.
+  return (await fetchCurrentUser())?.id ?? null;
+}
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function mapEmp(e: any): EmpreendimentoRow {
+  return {
+    id: e.id, name: e.name, cnpj: e.cnpj, cidade: e.cidade, estado: e.estado, endereco: e.endereco,
+    tipologia: e.tipologia as Tipologia, status: e.status as EmpStatus, vgv: numReq(e.vgv), custo_total: numReq(e.custoTotal),
+    unidades: e.unidades ?? null,
+    permuta_pct: num(e.permutaPct), start_date: isoDate(e.startDate), notes: e.notes,
+    projection: e.projection as RealEstateAssumptions,
+    waterfall: (e.waterfall as WaterfallConfig | null) ?? defaultWaterfall(),
+    debt: (e.debt as DebtConfig | null) ?? defaultDebt(),
+    created_at: e.createdAt.toISOString(), updated_at: e.updatedAt.toISOString(),
+  };
+}
+function mapSocio(s: any): SocioRow {
+  return { id: s.id, empreendimento_id: s.empreendimentoId, name: s.name, kind: s.kind as SocioKind, participation_pct: numReq(s.participationPct), holding_empreendimento_id: s.holdingEmpreendimentoId, created_at: s.createdAt.toISOString() };
+}
+function mapAporte(a: any): AporteRow {
+  return { id: a.id, empreendimento_id: a.empreendimentoId, date: isoDate(a.date) ?? "", value: numReq(a.value), kind: a.kind as AporteKind, notes: a.notes, created_at: a.createdAt.toISOString() };
+}
+function mapReal(r: any): RealizadoRow {
+  return { id: r.id, empreendimento_id: r.empreendimentoId, ref_date: isoDate(r.refDate) ?? "", obra_pct: num(r.obraPct), vendas_pct: num(r.vendasPct), custo_acum: num(r.custoAcum), receita_acum: num(r.receitaAcum) };
+}
+function mapValuation(v: any): ValuationRow {
+  return { id: v.id, empreendimento_id: v.empreendimentoId, ref_date: isoDate(v.refDate) ?? "", method: v.method as ValuationMethod, fair_value: numReq(v.fairValue), note: v.note, created_at: v.createdAt.toISOString() };
+}
+
+/** Decompõe a variação do NAV entre marcações (aportes, distribuições, valorização). */
+function buildNavBridge(aportes: AporteRow[], valuations: ValuationRow[], navEffective: number, netInvested: number, realized: number): NavBridge {
+  const last = valuations[valuations.length - 1] ?? null;
+  let prevNav = 0, prevDate = "0000-00";
+  const periods = valuations.map((v) => {
+    const ap = aportes.filter((a) => a.kind === "aporte" && a.date > prevDate && a.date <= v.ref_date).reduce((s, a) => s + a.value, 0);
+    const di = aportes.filter((a) => a.kind === "distribuicao" && a.date > prevDate && a.date <= v.ref_date).reduce((s, a) => s + a.value, 0);
+    const appreciation = v.fair_value - prevNav - ap + di;
+    prevNav = v.fair_value; prevDate = v.ref_date;
+    return { ref_date: v.ref_date, method: v.method, nav: v.fair_value, aportes: ap, distribuicoes: di, appreciation };
+  });
+  return {
+    net_invested: netInvested, appreciation: navEffective - netInvested, nav: navEffective,
+    is_appraised: last != null, last_valuation_date: last?.ref_date ?? null, realized, periods,
+  };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+/**
+ * Séries mensais dos índices de correção usados nas waterfalls indexadas.
+ * Retorna variação % por mês (YYYY-MM), como o BCB publica.
+ */
+async function loadIndexSeries(codes: string[]): Promise<IndexSeries> {
+  const wanted = [...new Set(codes.filter(Boolean))];
+  if (wanted.length === 0) return {};
+  const rows = await prisma.marketQuote.findMany({
+    where: { indexCode: { in: wanted } },
+    select: { indexCode: true, date: true, value: true },
+    orderBy: { date: "asc" },
+  });
+  const out: IndexSeries = {};
+  for (const r of rows) {
+    const month = r.date.toISOString().slice(0, 7);
+    (out[r.indexCode] ??= {})[month] = Number(r.value);
+  }
+  return out;
+}
+
+/**
+ * Projeções importadas, por empreendimento.
+ *
+ * Uma consulta só para a carteira inteira: `loadAll` roda no dashboard e no
+ * book, e 29 consultas separadas seriam 29 idas ao banco para montar a mesma
+ * tela.
+ */
+async function loadProjecoes(ids?: string[]): Promise<Map<string, ProjecaoView>> {
+  const rows = await prisma.empreendimentoProjecao.findMany({
+    where: ids ? { empreendimentoId: { in: ids } } : undefined,
+    orderBy: { refMonth: "asc" },
+  });
+  const porEmp = new Map<string, ProjecaoRow[]>();
+  for (const r of rows) {
+    const lista = porEmp.get(r.empreendimentoId) ?? [];
+    lista.push({
+      ref_month: r.refMonth,
+      antes_fin: r.antesFin == null ? null : Number(r.antesFin),
+      apos_fin: r.aposFin == null ? null : Number(r.aposFin),
+    });
+    porEmp.set(r.empreendimentoId, lista);
+  }
+  return new Map([...porEmp.entries()].map(([id, lista]) => [id, computeProjecao(lista)]));
+}
+
+async function loadAll(): Promise<EmpreendimentoDetail[]> {
+  const emps = await prisma.empreendimento.findMany({ include: { socios: true, aportes: true, realizados: { orderBy: { refDate: "asc" } }, valuations: { orderBy: { refDate: "asc" } } }, orderBy: { createdAt: "desc" } });
+  const sociosByEmp = new Map<string, SocioRow[]>();
+  for (const e of emps) sociosByEmp.set(e.id, e.socios.map(mapSocio));
+  const projecoes = await loadProjecoes();
+
+  // índices exigidos por qualquer waterfall indexada da carteira
+  const indexCodes = emps.flatMap((e) => {
+    const wf = (e.waterfall as WaterfallConfig | null) ?? null;
+    return (wf?.indexed_tiers ?? []).map((t) => t.index_code).filter((c): c is string => !!c);
+  });
+  const indexSeries = await loadIndexSeries(indexCodes);
+  return emps.map((e) => {
+    const row = mapEmp(e);
+    const aportes = e.aportes.map(mapAporte).sort((a, b) => a.date.localeCompare(b.date));
+    const valuations = e.valuations.map(mapValuation);
+    const navOverride = valuations.length ? valuations[valuations.length - 1].fair_value : null;
+    const projecao = projecoes.get(e.id) ?? null;
+    const metrics = computeEmpMetrics(row, aportes, projecao, navOverride);
+    const nav_bridge = buildNavBridge(aportes, valuations, metrics.valor_atual_estimado, metrics.net_investido, metrics.total_distribuido);
+
+    // Dívida do projeto — cronograma sobre o motor de premissas.
+    const proj = runRealEstateProjection(row.projection);
+    const debt_result = runDebtSchedule(proj.months, row.vgv || proj.summary.vgv, row.debt);
+
+    /**
+     * Fluxo de caixa do projeto, mês a mês.
+     *
+     * Sai da planilha quando ela existe — é o mesmo fluxo da aba Projeção, e é
+     * o que faz o gráfico do projeto, o do book e o do dashboard contarem a
+     * mesma história. Sem planilha, o motor de premissas responde.
+     */
+    let cum = 0;
+    const equityMonths = projecao
+      ? projecao.pontos.map((p) => ({ date: `${p.ref_month}-01`, net: p.apos_fin }))
+      : (row.debt.enabled ? debt_result.levered_net : proj.months.map((mo) => ({ date: mo.date, net: mo.net_cf })));
+    const projected_cf = equityMonths.map((mo) => { cum += mo.net; return { date: mo.date, net: mo.net, cumulative: cum }; });
+
+    // Waterfall sobre o fluxo de equity do veículo (projetado e realizado).
+    const wf = row.waterfall;
+    // `runWaterfall` já devolve resultado vazio quando a cascata está desligada.
+    const waterfall_projected = runWaterfall(projected_cf.map((p) => ({ date: p.date, net: p.net })), wf, indexSeries);
+    let waterfall_realized: WaterfallResult | null = null;
+    if (wf.enabled && aportes.length) {
+      const today = new Date().toISOString().slice(0, 7);
+      const realizedCf = aportes.map((a) => ({ date: a.date.slice(0, 7), net: a.kind === "aporte" ? -a.value : a.value }));
+      if (metrics.valor_atual_estimado > 0) realizedCf.push({ date: today, net: metrics.valor_atual_estimado });
+      waterfall_realized = runWaterfall(realizedCf, wf, indexSeries);
+    }
+
+    // Aportes e devoluções derivados do fluxo de equity (o que o investidor precisa pôr e pode receber).
+    const capital_control = runCapitalControl(projected_cf.map((p) => ({ date: p.date, net: p.net })));
+
+    return { ...row, socios: sociosByEmp.get(e.id) ?? [], aportes, realizados: e.realizados.map(mapReal), valuations, nav_bridge, metrics, exposure: computeExposure(aportes), projected_cf, waterfall_projected, waterfall_realized, debt_result, capital_control };
+  });
+}
+
+export async function fetchEmpreendimentos(): Promise<EmpreendimentoDetail[]> { return loadAll(); }
+export async function fetchEmpreendimento(id: string): Promise<EmpreendimentoDetail> {
+  const all = await loadAll();
+  const found = all.find((e) => e.id === id);
+  if (!found) throw new Error("Empreendimento não encontrado.");
+  return found;
+}
+
+function empData(input: EmpreendimentoInput) {
+  return {
+    name: input.name, cnpj: input.cnpj ?? null, cidade: input.cidade ?? null, estado: input.estado ?? null, endereco: input.endereco ?? null,
+    tipologia: input.tipologia, status: input.status, vgv: input.vgv, custoTotal: input.custo_total,
+    unidades: input.unidades ?? null, permutaPct: input.permuta_pct ?? null,
+    startDate: input.start_date ? dateFromIso(input.start_date) : null, notes: input.notes ?? null,
+    projection: input.projection as unknown as Prisma.InputJsonValue,
+  };
+}
+export async function createEmpreendimento(input: EmpreendimentoInput): Promise<string> {
+  await assertCapability("manage_pe_imob");
+  const data = parseOrThrow(empreendimentoInputSchema, input, "Empreendimento");
+  const uid = await currentUserId();
+  const e = await prisma.empreendimento.create({ data: { ...empData(data as unknown as EmpreendimentoInput), createdBy: uid } });
+  await logAudit("pe_imob_create", e.id, `Criou o empreendimento ${data.name}`);
+  return e.id;
+}
+export async function updateEmpreendimento(id: string, input: EmpreendimentoInput): Promise<void> {
+  await assertCapability("manage_pe_imob");
+  const empId = parseOrThrow(zUuid, id, "Empreendimento");
+  const data = parseOrThrow(empreendimentoInputSchema, input, "Empreendimento");
+  await prisma.empreendimento.update({ where: { id: empId }, data: empData(data as unknown as EmpreendimentoInput) });
+  await logAudit("pe_imob_update", empId, `Editou o empreendimento ${data.name}`);
+}
+export async function deleteEmpreendimento(id: string): Promise<void> {
+  await assertCapability("manage_pe_imob");
+  const empId = parseOrThrow(zUuid, id, "Empreendimento");
+  const emp = await prisma.empreendimento.findUnique({ where: { id: empId }, select: { name: true } });
+  await prisma.empreendimento.delete({ where: { id: empId } });
+  await logAudit("pe_imob_delete", empId, `Excluiu o empreendimento ${emp?.name ?? empId}`);
+}
+
+export async function saveWaterfall(id: string, config: WaterfallConfig): Promise<void> {
+  await assertCapability("manage_pe_imob");
+  const empId = parseOrThrow(zUuid, id, "Waterfall");
+  await prisma.empreendimento.update({ where: { id: empId }, data: { waterfall: config as unknown as Prisma.InputJsonValue } });
+  await logAudit("pe_imob_waterfall", empId, `Alterou a waterfall (modelo ${config.model ?? "european"})`);
+}
+
+/** Séries mensais dos índices de correção, para o preview da waterfall na tela. */
+export async function fetchIndexSeries(codes: string[]): Promise<IndexSeries> {
+  return loadIndexSeries(codes);
+}
+
+export async function saveDebt(id: string, config: DebtConfig): Promise<void> {
+  await assertCapability("manage_pe_imob");
+  const empId = parseOrThrow(zUuid, id, "Dívida");
+  await prisma.empreendimento.update({ where: { id: empId }, data: { debt: config as unknown as Prisma.InputJsonValue } });
+  await logAudit("pe_imob_debt", empId, "Alterou a estrutura de dívida");
+}
+
+// ---- fluxo mensal lançado (módulo planilha) ----
+
+/** Campos numéricos da grade, na ordem em que a planilha modelo os mostra. */
+const FLUXO_FIELDS: { key: keyof FluxoRow; col: string }[] = [
+  { key: "unidades_vendidas", col: "unidadesVendidas" }, { key: "vgv_bruto", col: "vgvBruto" },
+  { key: "unidades_distratadas", col: "unidadesDistratadas" }, { key: "vgv_distratado", col: "vgvDistratado" },
+  { key: "receita_unidades", col: "receitaUnidades" }, { key: "inadimplencia", col: "inadimplencia" },
+  { key: "estoque", col: "estoque" }, { key: "devolucoes_distratos", col: "devolucoesDistratos" },
+  { key: "outras_receitas", col: "outrasReceitas" },
+  { key: "impostos", col: "impostos" },
+  { key: "taxa_obra", col: "taxaObra" }, { key: "pos_obra", col: "posObra" }, { key: "obra", col: "obra" },
+  { key: "custo_obra", col: "custoObra" }, { key: "terreno", col: "terreno" },
+  { key: "taxa_gestao_investida", col: "taxaGestaoInvestida" }, { key: "taxa_gestao_socio", col: "taxaGestaoSocio" },
+  { key: "taxa_gestao", col: "taxaGestao" }, { key: "incorporacao", col: "incorporacao" },
+  { key: "marketing", col: "marketing" }, { key: "comercial", col: "comercial" },
+  { key: "outras_despesas", col: "outrasDespesas" }, { key: "liberacao_fin", col: "liberacaoFin" },
+  { key: "amortizacao_fin", col: "amortizacaoFin" }, { key: "despesas_financeiras", col: "despesasFinanceiras" },
+  { key: "evolucao_obra_pct", col: "evolucaoObraPct" },
+];
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function mapFluxo(f: any): FluxoRow {
+  const out: Record<string, unknown> = { id: f.id, ref_month: f.refMonth, evento: f.evento ?? null };
+  for (const { key, col } of FLUXO_FIELDS) out[key] = num(f[col]);
+  return out as unknown as FluxoRow;
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+export async function fetchFluxos(empreendimentoId: string): Promise<FluxoRow[]> {
+  const rows = await prisma.empreendimentoFluxo.findMany({ where: { empreendimentoId }, orderBy: { refMonth: "asc" } });
+  return rows.map(mapFluxo);
+}
+
+/** Fluxos de vários projetos numa consulta só — o book precisa de todos. */
+async function loadFluxos(ids: string[]): Promise<Map<string, FluxoRow[]>> {
+  if (ids.length === 0) return new Map();
+  const rows = await prisma.empreendimentoFluxo.findMany({
+    where: { empreendimentoId: { in: ids } },
+    orderBy: { refMonth: "asc" },
+  });
+  const porEmp = new Map<string, FluxoRow[]>();
+  for (const r of rows) {
+    const lista = porEmp.get(r.empreendimentoId) ?? [];
+    lista.push(mapFluxo(r));
+    porEmp.set(r.empreendimentoId, lista);
+  }
+  return porEmp;
+}
+
+/**
+ * Curva de caixa projetada do empreendimento, nas óticas antes e após
+ * financiamento. Vem da planilha; é leitura, não há escrita pela tela.
+ */
+export async function fetchProjecao(empreendimentoId: string): Promise<ProjecaoView> {
+  const empId = parseOrThrow(zUuid, empreendimentoId, "Projeção");
+  const rows = await prisma.empreendimentoProjecao.findMany({
+    where: { empreendimentoId: empId },
+    orderBy: { refMonth: "asc" },
+  });
+  return computeProjecao(
+    rows.map((r) => ({
+      ref_month: r.refMonth,
+      antes_fin: r.antesFin == null ? null : Number(r.antesFin),
+      apos_fin: r.aposFin == null ? null : Number(r.aposFin),
+    })),
+  );
+}
+
+/**
+ * Grava o fluxo lançado na planilha. Substitui os meses enviados; meses com
+ * todas as rubricas vazias são removidos, para a grade poder "apagar" uma linha.
+ */
+export async function saveFluxos(empreendimentoId: string, rows: FluxoRow[]): Promise<void> {
+  await assertCapability("manage_pe_imob");
+  const empId = parseOrThrow(zUuid, empreendimentoId, "Fluxo mensal");
+  const parsed = parseOrThrow(fluxoBatchSchema, rows, "Fluxo mensal") as FluxoRow[];
+  const uid = await currentUserId();
+  const isEmpty = (r: FluxoRow) =>
+    !r.evento && FLUXO_FIELDS.every(({ key }) => (r as unknown as Record<string, unknown>)[key] == null);
+  const toDelete = parsed.filter(isEmpty).map((r) => r.ref_month);
+  const toWrite = parsed.filter((r) => !isEmpty(r));
+
+  await prisma.$transaction([
+    ...(toDelete.length ? [prisma.empreendimentoFluxo.deleteMany({ where: { empreendimentoId: empId, refMonth: { in: toDelete } } })] : []),
+    ...toWrite.map((r) => {
+      const data: Record<string, unknown> = { updatedBy: uid, source: "manual", evento: r.evento || null };
+      for (const { key, col } of FLUXO_FIELDS) data[col] = (r as unknown as Record<string, number | null>)[key] ?? null;
+      return prisma.empreendimentoFluxo.upsert({
+        where: { empreendimentoId_refMonth: { empreendimentoId: empId, refMonth: r.ref_month } },
+        create: { empreendimentoId: empId, refMonth: r.ref_month, ...data },
+        update: data,
+      });
+    }),
+  ]);
+  await logAudit("pe_imob_fluxo", empId, `Gravou ${toWrite.length} mês(es) do fluxo${toDelete.length ? ` e removeu ${toDelete.length}` : ""}`);
+}
+
+export async function addValuation(input: ValuationInput): Promise<void> {
+  await assertCapability("manage_pe_imob");
+  const v = parseOrThrow(valuationInputSchema, input, "Valuation");
+  await prisma.empreendimentoValuation.upsert({
+    where: { empreendimentoId_refDate: { empreendimentoId: v.empreendimento_id, refDate: dateFromIso(v.ref_date) } },
+    create: { empreendimentoId: v.empreendimento_id, refDate: dateFromIso(v.ref_date), method: v.method, fairValue: v.fair_value, note: v.note, createdBy: await currentUserId() },
+    update: { method: v.method, fairValue: v.fair_value, note: v.note },
+  });
+  await logAudit("pe_imob_valuation", v.empreendimento_id, `Marcou NAV em ${v.ref_date} (${v.method})`);
+}
+export async function deleteValuation(id: string): Promise<void> {
+  await assertCapability("manage_pe_imob");
+  await prisma.empreendimentoValuation.delete({ where: { id: parseOrThrow(zUuid, id, "Valuation") } });
+  await logAudit("pe_imob_valuation_delete", id, "Removeu uma marcação de NAV");
+}
+
+/* =========================== esquema societário =========================== */
+
+/**
+ * O esquema é desenho, não cadastro.
+ *
+ * Nenhuma leitura de carteira, métrica ou quadro societário passa por aqui:
+ * criar uma caixa chamada "Holding da família" não muda número nenhum em lugar
+ * nenhum, e é exatamente para isso que ele serve — poder desenhar o que o
+ * sistema não modela.
+ */
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const mapNo = (n: any): DiagramaNo => ({
+  id: n.id, rotulo: n.rotulo, subtitulo: n.subtitulo, tipo: n.tipo as NoTipo,
+  x: Number(n.x), y: Number(n.y), largura: Number(n.largura),
+});
+const mapAresta = (a: any): DiagramaAresta => ({
+  id: a.id, de_id: a.deId, para_id: a.paraId, pct: num(a.pct),
+  rotulo: a.rotulo, estilo: a.estilo as ArestaEstilo,
+});
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+/** Lista as pranchas e devolve uma delas inteira (a pedida, ou a primeira). */
+export async function fetchDiagramas(id?: string | null): Promise<{
+  lista: { id: string; nome: string; updated_at: string }[];
+  atual: DiagramaRow | null;
+}> {
+  const lista = await prisma.imobDiagrama.findMany({
+    orderBy: { nome: "asc" },
+    select: { id: true, nome: true, updatedAt: true },
+  });
+  if (lista.length === 0) return { lista: [], atual: null };
+
+  const alvo = (id && lista.some((d) => d.id === id) ? id : lista[0].id) as string;
+  const d = await prisma.imobDiagrama.findUnique({
+    where: { id: alvo },
+    include: { nos: { orderBy: { createdAt: "asc" } }, arestas: true },
+  });
+  return {
+    lista: lista.map((l) => ({ id: l.id, nome: l.nome, updated_at: l.updatedAt.toISOString() })),
+    atual: d
+      ? { id: d.id, nome: d.nome, notas: d.notas, nos: d.nos.map(mapNo), arestas: d.arestas.map(mapAresta), updated_at: d.updatedAt.toISOString() }
+      : null,
+  };
+}
+
+/** Cria ou renomeia uma prancha. */
+export async function saveDiagrama(input: DiagramaInput): Promise<string> {
+  await assertCapability("manage_pe_imob");
+  const d = parseOrThrow(diagramaInputSchema, input, "Esquema");
+  const salvo = d.id
+    ? await prisma.imobDiagrama.update({ where: { id: d.id }, data: { nome: d.nome, notas: d.notas } })
+    : await prisma.imobDiagrama.create({ data: { nome: d.nome, notas: d.notas } });
+  await logAudit("pe_imob_diagrama", salvo.id, `${d.id ? "Renomeou" : "Criou"} o esquema societário ${d.nome}`);
+  return salvo.id;
+}
+
+export async function deleteDiagrama(id: string): Promise<void> {
+  await assertCapability("manage_pe_imob");
+  const did = parseOrThrow(zUuid, id, "Esquema");
+  const d = await prisma.imobDiagrama.findUnique({ where: { id: did }, select: { nome: true } });
+  if (!d) throw new AppError(ERROR_CODES.NOT_FOUND, "Esquema não encontrado.");
+  await prisma.imobDiagrama.delete({ where: { id: did } });
+  await logAudit("pe_imob_diagrama", did, `Excluiu o esquema societário ${d.nome} e o desenho dele`);
+}
+
+/** Cria ou edita uma caixa. */
+export async function saveDiagramaNo(input: DiagramaNoInput): Promise<string> {
+  await assertCapability("manage_pe_imob");
+  const n = parseOrThrow(diagramaNoInputSchema, input, "Caixa");
+  const data = {
+    rotulo: n.rotulo, subtitulo: n.subtitulo, tipo: n.tipo,
+    x: encaixarNaGrade(n.x), y: encaixarNaGrade(n.y), largura: n.largura, notas: n.notas,
+  };
+  const salvo = n.id
+    ? await prisma.imobDiagramaNo.update({ where: { id: n.id }, data })
+    : await prisma.imobDiagramaNo.create({ data: { ...data, diagramaId: n.diagrama_id } });
+  await logAudit("pe_imob_diagrama_no", n.diagrama_id, `${n.id ? "Editou" : "Criou"} a caixa ${n.rotulo}`);
+  return salvo.id;
+}
+
+export async function deleteDiagramaNo(id: string): Promise<void> {
+  await assertCapability("manage_pe_imob");
+  const nid = parseOrThrow(zUuid, id, "Caixa");
+  const n = await prisma.imobDiagramaNo.findUnique({ where: { id: nid }, select: { rotulo: true, diagramaId: true } });
+  if (!n) throw new AppError(ERROR_CODES.NOT_FOUND, "Caixa não encontrada.");
+  await prisma.imobDiagramaNo.delete({ where: { id: nid } });
+  await logAudit("pe_imob_diagrama_no", n.diagramaId, `Excluiu a caixa ${n.rotulo} e as ligações dela`);
+}
+
+/**
+ * Grava as posições depois de arrastar.
+ *
+ * Sem auditoria: mover caixa é ajuste de desenho, e uma linha de trilha por
+ * arrasto afogaria o que a trilha existe para mostrar.
+ */
+export async function saveDiagramaPosicoes(input: PosicoesInput): Promise<void> {
+  await assertCapability("manage_pe_imob");
+  const p = parseOrThrow(posicoesSchema, input, "Posições");
+  if (p.posicoes.length === 0) return;
+  await prisma.$transaction(
+    p.posicoes.map((pos) =>
+      prisma.imobDiagramaNo.update({
+        where: { id: pos.id, diagramaId: p.diagrama_id },
+        data: { x: encaixarNaGrade(pos.x), y: encaixarNaGrade(pos.y) },
+      }),
+    ),
+  );
+}
+
+/** Liga duas caixas, ou corrige a ligação. */
+export async function saveDiagramaAresta(input: DiagramaArestaInput): Promise<void> {
+  await assertCapability("manage_pe_imob");
+  const a = parseOrThrow(diagramaArestaInputSchema, input, "Ligação");
+
+  const [de, para] = await Promise.all([
+    prisma.imobDiagramaNo.findUnique({ where: { id: a.de_id }, select: { rotulo: true, diagramaId: true } }),
+    prisma.imobDiagramaNo.findUnique({ where: { id: a.para_id }, select: { rotulo: true, diagramaId: true } }),
+  ]);
+  if (!de || !para) throw new AppError(ERROR_CODES.NOT_FOUND, "Caixa não encontrada.");
+  // Ligação entre pranchas diferentes desenharia uma linha para fora do papel.
+  if (de.diagramaId !== a.diagrama_id || para.diagramaId !== a.diagrama_id) {
+    throw new AppError(ERROR_CODES.VALIDATION, "As duas caixas precisam estar no mesmo esquema.");
+  }
+
+  await prisma.imobDiagramaAresta.upsert({
+    where: { deId_paraId: { deId: a.de_id, paraId: a.para_id } },
+    create: { diagramaId: a.diagrama_id, deId: a.de_id, paraId: a.para_id, pct: a.pct, rotulo: a.rotulo, estilo: a.estilo },
+    update: { pct: a.pct, rotulo: a.rotulo, estilo: a.estilo },
+  });
+  const quanto = a.pct == null ? "" : ` (${a.pct}%)`;
+  await logAudit("pe_imob_diagrama_aresta", a.diagrama_id, `Ligou ${de.rotulo} a ${para.rotulo}${quanto}`);
+}
+
+export async function deleteDiagramaAresta(id: string): Promise<void> {
+  await assertCapability("manage_pe_imob");
+  const aid = parseOrThrow(zUuid, id, "Ligação");
+  const a = await prisma.imobDiagramaAresta.findUnique({
+    where: { id: aid },
+    include: { de: { select: { rotulo: true } }, para: { select: { rotulo: true } } },
+  });
+  if (!a) throw new AppError(ERROR_CODES.NOT_FOUND, "Ligação não encontrada.");
+  await prisma.imobDiagramaAresta.delete({ where: { id: aid } });
+  await logAudit("pe_imob_diagrama_aresta", a.diagramaId, `Removeu a ligação de ${a.de.rotulo} para ${a.para.rotulo}`);
+}
+
+/** Reposiciona tudo em árvore, a pedido do botão "Arrumar". */
+export async function arrumarDiagrama(id: string): Promise<void> {
+  await assertCapability("manage_pe_imob");
+  const did = parseOrThrow(zUuid, id, "Esquema");
+  const d = await prisma.imobDiagrama.findUnique({ where: { id: did }, include: { nos: true, arestas: true } });
+  if (!d) throw new AppError(ERROR_CODES.NOT_FOUND, "Esquema não encontrado.");
+  const posicoes = arranjarEmArvore(d.nos.map(mapNo), d.arestas.map(mapAresta));
+  if (posicoes.length === 0) return;
+  await prisma.$transaction(
+    posicoes.map((p) => prisma.imobDiagramaNo.update({ where: { id: p.id }, data: { x: p.x, y: p.y } })),
+  );
+  await logAudit("pe_imob_diagrama", did, `Arrumou o desenho do esquema ${d.nome}`);
+}
+
+/**
+ * Semeia uma prancha com o quadro societário dos projetos.
+ *
+ * É uma **cópia**, feita quando o usuário pede: dali em diante o desenho é dele
+ * e segue a própria vida. Serve para não ter de redesenhar à mão 29 SPEs que já
+ * estão cadastradas — e nada obriga a usar.
+ */
+export async function semearDiagramaComProjetos(id: string): Promise<number> {
+  await assertCapability("manage_pe_imob");
+  const did = parseOrThrow(zUuid, id, "Esquema");
+  const d = await prisma.imobDiagrama.findUnique({ where: { id: did }, select: { id: true, nome: true } });
+  if (!d) throw new AppError(ERROR_CODES.NOT_FOUND, "Esquema não encontrado.");
+
+  const emps = await prisma.empreendimento.findMany({ include: { socios: true }, orderBy: { name: "asc" } });
+  const existentes = await prisma.imobDiagramaNo.findMany({ where: { diagramaId: did }, select: { id: true, rotulo: true } });
+
+  // Uma caixa por nome: o mesmo sócio em cinco projetos é uma caixa com cinco
+  // linhas saindo dela, não cinco caixas repetidas.
+  const porRotulo = new Map(existentes.map((n) => [n.rotulo.toLocaleLowerCase("pt-BR"), n.id]));
+  const novas: { rotulo: string; tipo: NoTipo }[] = [];
+  const querCaixa = (rotulo: string, tipo: NoTipo) => {
+    const chave = rotulo.toLocaleLowerCase("pt-BR");
+    if (porRotulo.has(chave) || novas.some((n) => n.rotulo.toLocaleLowerCase("pt-BR") === chave)) return;
+    novas.push({ rotulo, tipo });
+  };
+  for (const e of emps) {
+    querCaixa(e.name, "spe");
+    for (const s of e.socios) querCaixa(s.name, (s.kind === "spe" ? "holding" : s.kind) as NoTipo);
+  }
+
+  const criadas = await prisma.$transaction(async (tx) => {
+    for (const n of novas) {
+      const criada = await tx.imobDiagramaNo.create({ data: { diagramaId: did, rotulo: n.rotulo, tipo: n.tipo, x: 0, y: 0 } });
+      porRotulo.set(n.rotulo.toLocaleLowerCase("pt-BR"), criada.id);
+    }
+    let ligacoes = 0;
+    for (const e of emps) {
+      const alvo = porRotulo.get(e.name.toLocaleLowerCase("pt-BR"));
+      if (!alvo) continue;
+      for (const s of e.socios) {
+        const dono = porRotulo.get(s.name.toLocaleLowerCase("pt-BR"));
+        if (!dono || dono === alvo) continue;
+        await tx.imobDiagramaAresta.upsert({
+          where: { deId_paraId: { deId: dono, paraId: alvo } },
+          create: { diagramaId: did, deId: dono, paraId: alvo, pct: s.participationPct, estilo: "solida" },
+          update: {},
+        });
+        ligacoes += 1;
+      }
+    }
+    return { caixas: novas.length, ligacoes };
+  });
+
+  await arrumarDiagrama(did);
+  await logAudit("pe_imob_diagrama", did, `Copiou ${criadas.caixas} caixas dos projetos para o esquema ${d.nome}`);
+  return criadas.caixas;
+}
+
+// ---- Sócios ----
+export async function addSocio(input: SocioInput): Promise<void> {
+  await assertCapability("manage_pe_imob");
+  const s = parseOrThrow(socioInputSchema, input, "Sócio");
+  await prisma.empreendimentoSocio.create({ data: { empreendimentoId: s.empreendimento_id, name: s.name, kind: s.kind, participationPct: s.participation_pct, holdingEmpreendimentoId: s.holding_empreendimento_id } });
+  await logAudit("pe_imob_socio", s.empreendimento_id, `Adicionou o sócio ${s.name} (${s.participation_pct}%)`);
+}
+export async function deleteSocio(id: string): Promise<void> {
+  await assertCapability("manage_pe_imob");
+  await prisma.empreendimentoSocio.delete({ where: { id: parseOrThrow(zUuid, id, "Sócio") } });
+  await logAudit("pe_imob_socio_delete", id, "Removeu um sócio");
+}
+
+// ---- Aportes ----
+export async function addAporte(input: AporteInput): Promise<void> {
+  await assertCapability("manage_pe_imob");
+  const a = parseOrThrow(aporteInputSchema, input, "Aporte");
+  await prisma.empreendimentoAporte.create({ data: { empreendimentoId: a.empreendimento_id, date: dateFromIso(a.date), value: a.value, kind: a.kind, notes: a.notes } });
+  await logAudit("pe_imob_aporte", a.empreendimento_id, `Lançou ${a.kind} de ${a.value} em ${a.date}`);
+}
+export async function deleteAporte(id: string): Promise<void> {
+  await assertCapability("manage_pe_imob");
+  await prisma.empreendimentoAporte.delete({ where: { id: parseOrThrow(zUuid, id, "Aporte") } });
+  await logAudit("pe_imob_aporte_delete", id, "Removeu um aporte/distribuição");
+}
+
+// ---- Realizado ----
+export async function upsertRealizado(input: RealizadoInput): Promise<void> {
+  await assertCapability("manage_pe_imob");
+  const r = parseOrThrow(realizadoInputSchema, input, "Realizado");
+  await prisma.empreendimentoRealizado.upsert({
+    where: { empreendimentoId_refDate: { empreendimentoId: r.empreendimento_id, refDate: dateFromIso(r.ref_date) } },
+    create: { empreendimentoId: r.empreendimento_id, refDate: dateFromIso(r.ref_date), obraPct: r.obra_pct, vendasPct: r.vendas_pct, custoAcum: r.custo_acum, receitaAcum: r.receita_acum },
+    update: { obraPct: r.obra_pct, vendasPct: r.vendas_pct, custoAcum: r.custo_acum, receitaAcum: r.receita_acum },
+  });
+}
+export async function deleteRealizado(id: string): Promise<void> {
+  await assertCapability("manage_pe_imob");
+  await prisma.empreendimentoRealizado.delete({ where: { id: parseOrThrow(zUuid, id, "Realizado") } });
+}
+
+// ---- Dashboard ----
+
+/** Projeto que já entregou ou encerrou — é o que forma track record. */
+const encerrado = (status: EmpStatus): boolean => status === "entregue" || status === "encerrado";
+
+export async function fetchImobDashboard(): Promise<ImobDashboard> {
+  const emps = await loadAll();
+  const hoje = new Date().toISOString().slice(0, 10);
+
+  // O consolidado é a soma das projeções dos projetos, na convenção de caixa:
+  // negativo enquanto há capital na rua.
+  const projecoes = await loadProjecoes();
+  const consolidado = consolidarProjecao(
+    emps.map((e) => ({
+      empreendimento_id: e.id,
+      stake_pct: 100,
+      rows: (projecoes.get(e.id)?.pontos ?? []).map((p) => ({ ref_month: p.ref_month, antes_fin: p.antes_fin, apos_fin: p.apos_fin })),
+    })),
+  );
+  const exposure_curve = consolidado.pontos.map((p) => ({ date: `${p.ref_month}-01`, acumulado: p.acum_apos }));
+
+  // Safra (vintage): 1º aporte, senão início da obra, senão criação.
+  const vintageOf = (e: EmpreendimentoDetail): number => {
+    const firstAporte = e.aportes.filter((a) => a.kind === "aporte").map((a) => a.date).sort()[0];
+    const y = firstAporte ?? e.start_date ?? e.created_at;
+    return Number(y.slice(0, 4));
+  };
+  const { pe, jCurve, byVintage } = computePortfolioMetrics(
+    emps.map((e) => ({ aportes: e.aportes, nav: e.metrics.valor_atual_estimado, vintage: vintageOf(e) })),
+  );
+
+  const track_record: TrackRecordRow[] = emps
+    .map((e) => ({
+      id: e.id, name: e.name, status: e.status, encerrado: encerrado(e.status), vgv: e.vgv,
+      unidades: e.unidades,
+      ticket_medio: ticketMedio(e.vgv, e.unidades),
+      capital_exigido: e.metrics.exposicao_maxima,
+      resultado: e.metrics.projected_profit,
+      irr: e.metrics.projected_irr,
+      payback: e.metrics.payback,
+      payback_meses: e.metrics.payback_meses,
+      fonte: e.metrics.fonte,
+    }))
+    .sort((a, b) => Number(b.encerrado) - Number(a.encerrado) || b.resultado - a.resultado);
+
+  return {
+    count: emps.length,
+    encerrados: emps.filter((e) => encerrado(e.status)).length,
+    total_vgv: emps.reduce((s, e) => s + e.vgv, 0),
+    total_unidades: emps.reduce((s, e) => s + (e.unidades ?? 0), 0),
+    pe, j_curve: jCurve, by_vintage: byVintage,
+    exposure_curve,
+    consolidado: consolidado.resumo,
+    track_record,
+    insights: insightsPortfolio({
+      projetos: track_record.map((t) => ({
+        nome: t.name, encerrado: t.encerrado, irr: t.irr,
+        exposicao_maxima: t.capital_exigido, payback: t.payback, fonte: t.fonte,
+      })),
+      moic: pe.moic,
+      tir_agregada: pe.pooled_irr,
+      distribuido: pe.distributions,
+      aportado: pe.paid_in,
+      consolidado: consolidado.resumo,
+      hoje,
+    }),
+  };
+}
+
+// ---- Books ----
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function mapBook(b: any): BookRow {
+  return { id: b.id, name: b.name, allocations: (b.allocations as BookAllocation[]) ?? [], notes: b.notes, created_at: b.createdAt.toISOString(), updated_at: b.updatedAt.toISOString() };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+export async function fetchBooks(): Promise<BookRow[]> {
+  const rows = await prisma.imobBook.findMany({ orderBy: { updatedAt: "desc" } });
+  return rows.map(mapBook);
+}
+export async function fetchBook(id: string): Promise<BookRow> {
+  return mapBook(await prisma.imobBook.findUniqueOrThrow({ where: { id } }));
+}
+export async function createBook(name: string): Promise<string> {
+  await assertCapability("manage_pe_imob");
+  const nome = parseOrThrow(zText(200), name, "Book");
+  const uid = await currentUserId();
+  const b = await prisma.imobBook.create({ data: { name: nome, allocations: [] as unknown as Prisma.InputJsonValue, createdBy: uid } });
+  await logAudit("pe_imob_book", b.id, `Criou o book ${nome}`);
+  return b.id;
+}
+export async function updateBook(id: string, name: string, allocations: BookAllocation[]): Promise<void> {
+  await assertCapability("manage_pe_imob");
+  const bookId = parseOrThrow(zUuid, id, "Book");
+  const nome = parseOrThrow(zText(200), name, "Book");
+  const allocs = parseOrThrow(bookAllocationsSchema, allocations, "Book");
+  await prisma.imobBook.update({ where: { id: bookId }, data: { name: nome, allocations: allocs as unknown as Prisma.InputJsonValue } });
+  await logAudit("pe_imob_book", bookId, `Editou o book ${nome} (${allocs.length} alocações)`);
+}
+export async function deleteBook(id: string): Promise<void> {
+  await assertCapability("manage_pe_imob");
+  await prisma.imobBook.delete({ where: { id: parseOrThrow(zUuid, id, "Book") } });
+  await logAudit("pe_imob_book_delete", id, "Excluiu um book");
+}
+
+/**
+ * Simula o resultado de um book (alocações parciais em empreendimentos).
+ *
+ * Os números saem da projeção importada de cada projeto, e não do motor de
+ * premissas: era isso que fazia o book divergir da aba Projeção do próprio
+ * projeto — começando em outro mês e com outro resultado.
+ */
+export async function simulateBook(allocations: BookAllocation[]): Promise<BookResult> {
+  const emps = await loadAll();
+  const byId = new Map(emps.map((e) => [e.id, e]));
+  const ids = allocations.map((a) => a.empreendimento_id);
+  const [projecoes, fluxos] = await Promise.all([loadProjecoes(ids), loadFluxos(ids)]);
+
+  const items: BookItemResult[] = [];
+  const series: SerieAlocada[] = [];
+  const curvas: { curva: CurvaObra; stake_pct: number; nome: string }[] = [];
+  const linhaDoTempo: LinhaTempoProjeto[] = [];
+
+  for (const alloc of allocations) {
+    const e = byId.get(alloc.empreendimento_id);
+    if (!e) continue;
+    const stake = alloc.stake_pct / 100;
+    const v = projecoes.get(e.id) ?? null;
+    const motor = v ? null : runRealEstateProjection(e.projection);
+
+    // Sem planilha, o motor de premissas responde um fluxo só: ele não modela
+    // financiamento, então os dois cenários do projeto são o mesmo número.
+    const doMotor = (): BookItemCenario => ({
+      invest_projetado: (motor as NonNullable<typeof motor>).summary.exposicao_maxima * stake,
+      lucro_projetado: (motor as NonNullable<typeof motor>).summary.lucro * stake,
+      irr: (motor as NonNullable<typeof motor>).summary.tir_aa,
+      payback: null,
+    });
+
+    items.push({
+      empreendimento_id: e.id, name: e.name, tipologia: e.tipologia, status: e.status,
+      cidade: e.cidade, estado: e.estado, stake_pct: alloc.stake_pct,
+      vgv_alocado: e.vgv * stake,
+      // A unidade alocada acompanha a fatia; o ticket médio, não — ele é o
+      // preço do apartamento, e não muda porque o book comprou metade deles.
+      unidades_alocadas: e.unidades == null ? null : Math.round(e.unidades * stake),
+      ticket_medio: ticketMedio(e.vgv, e.unidades),
+      inicio: v?.resumo.inicio ?? null,
+      fim: v?.resumo.fim ?? null,
+      fonte: v ? "planilha" : "premissas",
+      antes: v
+        ? {
+            invest_projetado: v.resumo.exposicao_maxima_antes * stake,
+            lucro_projetado: v.resumo.total_antes * stake,
+            irr: v.resumo.tir_antes,
+            payback: v.resumo.mes_virada_antes,
+          }
+        : doMotor(),
+      apos: v
+        ? {
+            invest_projetado: v.resumo.exposicao_maxima_apos * stake,
+            lucro_projetado: v.resumo.total_apos * stake,
+            irr: v.resumo.tir_apos,
+            payback: v.resumo.mes_virada_apos,
+          }
+        : doMotor(),
+    });
+
+    series.push({
+      empreendimento_id: e.id,
+      stake_pct: alloc.stake_pct,
+      rows: v
+        ? v.pontos.map((p) => ({ ref_month: p.ref_month, antes_fin: p.antes_fin, apos_fin: p.apos_fin }))
+        : (motor as NonNullable<typeof motor>).months.map((m) => ({ ref_month: m.date.slice(0, 7), antes_fin: m.net_cf, apos_fin: m.net_cf })),
+    });
+
+    // Obra e linha do tempo saem da planilha de fluxo. Projeto sem planilha
+    // fica de fora das duas: o motor de premissas não conhece marco nem
+    // financiamento, e inventar datas seria pior que não mostrar.
+    const f = fluxos.get(e.id);
+    if (f && f.length) {
+      curvas.push({ curva: curvaDeObra(f), stake_pct: alloc.stake_pct, nome: e.name });
+      linhaDoTempo.push(
+        linhaDoTempoProjeto({ empreendimento_id: e.id, name: e.name, stake_pct: alloc.stake_pct, status: e.status }, f),
+      );
+    }
+  }
+
+  // A TIR e o payback do book saem do fluxo consolidado, não da média dos
+  // projetos: somar fluxos e calcular uma vez respeita o calendário — projetos
+  // que se sobrepõem no tempo mudam a resposta, e a média não enxerga isso.
+  const consolidado = consolidarProjecao(series);
+
+  return {
+    total_vgv_alocado: items.reduce((s, i) => s + i.vgv_alocado, 0),
+    total_unidades_alocadas: items.reduce((s, i) => s + (i.unidades_alocadas ?? 0), 0),
+    resumo: consolidado.resumo,
+    fluxo_mensal: consolidado.pontos.map((p) => ({
+      ref_month: p.ref_month,
+      antes_fin: p.antes_fin, apos_fin: p.apos_fin,
+      acum_antes: p.acum_antes, acum_apos: p.acum_apos,
+    })),
+    items,
+    obra: consolidarCurvasObra(curvas),
+    // Ordenada pelo começo: a linha do tempo se lê de cima para baixo, e um
+    // projeto de 2018 no meio de projetos de 2028 não conta história nenhuma.
+    linha_do_tempo: linhaDoTempo.sort((a, b) => (a.inicio ?? "9999").localeCompare(b.inicio ?? "9999")),
+  };
+}

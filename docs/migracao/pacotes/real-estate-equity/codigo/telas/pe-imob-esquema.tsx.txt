@@ -1,0 +1,716 @@
+"use client";
+
+/**
+ * Esquema societário — prancha de desenho livre.
+ *
+ * Aqui não se consulta cadastro: a caixa existe porque alguém a desenhou, e sai
+ * do lugar onde alguém a arrastou. Nada do que se faz nesta tela altera projeto,
+ * quadro societário ou métrica — é justamente por isso que cabe aqui a holding
+ * da família, o veículo que ainda vai existir e a empresa que não está em
+ * sistema nenhum.
+ *
+ * A única ponte com a carteira é um botão que **copia** os projetos e sócios
+ * cadastrados para dentro do desenho, uma vez, a pedido. Depois disso o desenho
+ * segue a própria vida.
+ */
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import {
+  Copy, Layers, Link2, Minus, MoreHorizontal, Pencil, Plus, Trash2, Wand2, X,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Card, CardContent } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
+import { errorMessage } from "@/lib/errors";
+import {
+  fetchDiagramas, saveDiagrama, deleteDiagrama, saveDiagramaNo, deleteDiagramaNo,
+  saveDiagramaPosicoes, saveDiagramaAresta, deleteDiagramaAresta, arrumarDiagrama,
+  semearDiagramaComProjetos,
+  caminhoAresta, limitesDiagrama, participacaoEfetiva, motivoParaNaoLigar, encaixarNaGrade,
+  NO_TIPOS, NO_TIPO_LABELS, NO_ALTURA, NO_LARGURA,
+  type DiagramaNo, type DiagramaAresta, type NoTipo, type ArestaEstilo,
+} from "@/lib/pe-imob";
+
+const pct1 = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
+
+/** Tom da caixa por tipo. Só tokens — a prancha segue o tema como o resto. */
+const TOM: Record<NoTipo, string> = {
+  holding: "border-primary/45 bg-primary/5",
+  spe: "border-cta/45 bg-cta/5",
+  fundo: "border-success/45 bg-success/5",
+  investidor: "border-accent/60 bg-accent/10",
+  incorporador: "border-border bg-card",
+  permutante: "border-border bg-card",
+  outro: "border-border bg-card",
+};
+const TOM_TEXTO: Record<NoTipo, string> = {
+  holding: "text-primary",
+  spe: "text-cta",
+  fundo: "text-success",
+  investidor: "text-muted-foreground",
+  incorporador: "text-muted-foreground",
+  permutante: "text-muted-foreground",
+  outro: "text-muted-foreground",
+};
+
+type XY = { x: number; y: number };
+
+export function EsquemaTab() {
+  const qc = useQueryClient();
+  const [diagramaId, setDiagramaId] = useState<string | null>(null);
+  const { data, isLoading } = useQuery({
+    queryKey: ["pe-imob", "esquema", diagramaId],
+    queryFn: () => fetchDiagramas(diagramaId),
+  });
+
+  const atual = data?.atual ?? null;
+  const lista = data?.lista ?? [];
+
+  // Posições locais enquanto o arrasto acontece: o servidor só é avisado
+  // quando a caixa é solta.
+  const [pos, setPos] = useState<Record<string, XY>>({});
+  const [zoom, setZoom] = useState(1);
+  const [selecionado, setSelecionado] = useState<string | null>(null);
+  const [ligandoDe, setLigandoDe] = useState<string | null>(null);
+  const [caixaEmEdicao, setCaixaEmEdicao] = useState<DiagramaNo | "nova" | null>(null);
+  const [ligacaoEmEdicao, setLigacaoEmEdicao] = useState<{ de: DiagramaNo; para: DiagramaNo; aresta: DiagramaAresta | null } | null>(null);
+  const [esquemaEmEdicao, setEsquemaEmEdicao] = useState<{ id: string | null; nome: string; notas: string } | null>(null);
+  const [confirmando, setConfirmando] = useState<"excluir-esquema" | "copiar-projetos" | null>(null);
+
+  // Trocar de prancha zera o que era daquela: posições em arrasto, seleção e
+  // ligação pela metade. Ajuste em render, que é o que o React pede aqui.
+  const [pranchaAnterior, setPranchaAnterior] = useState(atual?.id);
+  if (atual?.id !== pranchaAnterior) {
+    setPranchaAnterior(atual?.id);
+    setPos({});
+    setSelecionado(null);
+    setLigandoDe(null);
+  }
+
+  const invalidar = () => qc.invalidateQueries({ queryKey: ["pe-imob", "esquema"] });
+  const aoErrar = (e: unknown) => toast.error(errorMessage(e));
+
+  const mExcluirCaixa = useMutation({ mutationFn: deleteDiagramaNo, onSuccess: () => { toast.success("Caixa excluída."); invalidar(); }, onError: aoErrar });
+  const mExcluirLigacao = useMutation({ mutationFn: deleteDiagramaAresta, onSuccess: () => { toast.success("Ligação removida."); invalidar(); }, onError: aoErrar });
+  const mArrumar = useMutation({ mutationFn: arrumarDiagrama, onSuccess: () => { setPos({}); toast.success("Desenho arrumado."); invalidar(); }, onError: aoErrar });
+  const mMover = useMutation({ mutationFn: saveDiagramaPosicoes, onError: aoErrar });
+  const mSemear = useMutation({
+    mutationFn: semearDiagramaComProjetos,
+    onSuccess: (n) => { setPos({}); setConfirmando(null); toast.success(n === 0 ? "Nada a copiar: as caixas já existem." : `${n} caixas copiadas dos projetos.`); invalidar(); },
+    onError: aoErrar,
+  });
+  const mExcluirEsquema = useMutation({
+    mutationFn: deleteDiagrama,
+    onSuccess: () => { setConfirmando(null); setDiagramaId(null); toast.success("Esquema excluído."); invalidar(); },
+    onError: aoErrar,
+  });
+
+  /* ----------------------------- arrasto ----------------------------- */
+
+  const arraste = useRef<{ id: string; x0: number; y0: number; mx: number; my: number; moveu: boolean } | null>(null);
+  const ultimo = useRef<XY | null>(null);
+  const cliqueSuprimido = useRef(false);
+
+  const aoPressionar = useCallback((e: React.MouseEvent, n: DiagramaNo, atualXY: XY) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    arraste.current = { id: n.id, x0: atualXY.x, y0: atualXY.y, mx: e.clientX, my: e.clientY, moveu: false };
+    ultimo.current = atualXY;
+  }, []);
+
+  useEffect(() => {
+    const mover = (e: MouseEvent) => {
+      const a = arraste.current;
+      if (!a) return;
+      const x = a.x0 + (e.clientX - a.mx) / zoom;
+      const y = a.y0 + (e.clientY - a.my) / zoom;
+      if (!a.moveu && Math.abs(e.clientX - a.mx) + Math.abs(e.clientY - a.my) < 3) return;
+      a.moveu = true;
+      ultimo.current = { x, y };
+      setPos((p) => ({ ...p, [a.id]: { x, y } }));
+    };
+    const soltar = () => {
+      const a = arraste.current;
+      arraste.current = null;
+      if (!a || !a.moveu || !ultimo.current || !atual) return;
+      cliqueSuprimido.current = true;
+      const alvo = { x: encaixarNaGrade(Math.max(0, ultimo.current.x)), y: encaixarNaGrade(Math.max(0, ultimo.current.y)) };
+      setPos((p) => ({ ...p, [a.id]: alvo }));
+      mMover.mutate({ diagrama_id: atual.id, posicoes: [{ id: a.id, ...alvo }] });
+    };
+    window.addEventListener("mousemove", mover);
+    window.addEventListener("mouseup", soltar);
+    return () => {
+      window.removeEventListener("mousemove", mover);
+      window.removeEventListener("mouseup", soltar);
+    };
+  }, [zoom, atual, mMover]);
+
+  useEffect(() => {
+    const aoTeclar = (e: KeyboardEvent) => { if (e.key === "Escape") setLigandoDe(null); };
+    window.addEventListener("keydown", aoTeclar);
+    return () => window.removeEventListener("keydown", aoTeclar);
+  }, []);
+
+  /* ----------------------------- geometria ----------------------------- */
+
+  const nos = useMemo<DiagramaNo[]>(
+    () => (atual?.nos ?? []).map((n) => ({ ...n, ...(pos[n.id] ?? {}) })),
+    [atual, pos],
+  );
+  const porId = useMemo(() => new Map(nos.map((n) => [n.id, n])), [nos]);
+  const limites = useMemo(() => limitesDiagrama(nos), [nos]);
+  const linhas = useMemo(
+    () =>
+      (atual?.arestas ?? []).flatMap((a) => {
+        const de = porId.get(a.de_id);
+        const para = porId.get(a.para_id);
+        if (!de || !para) return [];
+        return [{ aresta: a, de, para, ...caminhoAresta(de, para) }];
+      }),
+    [atual, porId],
+  );
+
+  const aoClicarCaixa = (n: DiagramaNo) => {
+    if (cliqueSuprimido.current) { cliqueSuprimido.current = false; return; }
+    if (!ligandoDe) { setSelecionado((s) => (s === n.id ? null : n.id)); return; }
+    const de = porId.get(ligandoDe);
+    setLigandoDe(null);
+    if (!de) return;
+    const motivo = motivoParaNaoLigar(atual?.arestas ?? [], de.id, n.id);
+    if (motivo) { toast.error(motivo); return; }
+    setLigacaoEmEdicao({ de, para: n, aresta: null });
+  };
+
+  /* ------------------------------- telas ------------------------------- */
+
+  if (isLoading) return <div className="p-10 text-center text-sm text-muted-foreground">Carregando esquema…</div>;
+
+  if (lista.length === 0) {
+    return (
+      <>
+        <Card className="mx-auto max-w-lg">
+          <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
+            <Layers className="size-8 text-muted-foreground" />
+            <p className="text-sm text-muted-foreground">
+              Nenhum esquema societário ainda. A prancha é livre: as caixas que você desenhar aqui
+              não alteram projeto, quadro societário nem métrica nenhuma.
+            </p>
+            <Button onClick={() => setEsquemaEmEdicao({ id: null, nome: "", notas: "" })}>
+              <Plus className="size-4" /> Criar esquema
+            </Button>
+          </CardContent>
+        </Card>
+        {esquemaEmEdicao && (
+          <EsquemaDialog
+            valor={esquemaEmEdicao}
+            onFechar={() => setEsquemaEmEdicao(null)}
+            onSalvo={(id) => { setDiagramaId(id); invalidar(); }}
+          />
+        )}
+      </>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Select value={atual?.id ?? ""} onValueChange={(v) => setDiagramaId(v)}>
+          <SelectTrigger className="w-64"><SelectValue placeholder="Esquema" /></SelectTrigger>
+          <SelectContent>
+            {lista.map((d) => <SelectItem key={d.id} value={d.id}>{d.nome}</SelectItem>)}
+          </SelectContent>
+        </Select>
+
+        <Button onClick={() => setCaixaEmEdicao("nova")} disabled={!atual}>
+          <Plus className="size-4" /> Nova caixa
+        </Button>
+        <Button variant="outline" onClick={() => atual && mArrumar.mutate(atual.id)} disabled={!atual || nos.length === 0}>
+          <Wand2 className="size-4" /> Arrumar
+        </Button>
+
+        <div className="flex items-center gap-1 rounded-md border px-1">
+          <Button variant="ghost" size="icon" className="size-7" onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.1).toFixed(2)))} aria-label="Reduzir">
+            <Minus className="size-3.5" />
+          </Button>
+          <button type="button" className="w-12 text-center text-xs tnum text-muted-foreground" onClick={() => setZoom(1)}>
+            {Math.round(zoom * 100)}%
+          </button>
+          <Button variant="ghost" size="icon" className="size-7" onClick={() => setZoom((z) => Math.min(1.5, +(z + 0.1).toFixed(2)))} aria-label="Ampliar">
+            <Plus className="size-3.5" />
+          </Button>
+        </div>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label="Mais ações"><MoreHorizontal className="size-4" /></Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => setEsquemaEmEdicao({ id: null, nome: "", notas: "" })}>
+              <Plus className="size-4" /> Novo esquema
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={!atual}
+              onSelect={() => atual && setEsquemaEmEdicao({ id: atual.id, nome: atual.nome, notas: atual.notas ?? "" })}
+            >
+              <Pencil className="size-4" /> Renomear
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={!atual} onSelect={() => setConfirmando("copiar-projetos")}>
+              <Copy className="size-4" /> Copiar estrutura dos projetos
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem disabled={!atual} onSelect={() => setConfirmando("excluir-esquema")}>
+              <Trash2 className="size-4" /> Excluir esquema
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        {ligandoDe && (
+          <div className="flex items-center gap-2 rounded-md border border-primary/40 bg-primary/5 px-3 py-1.5 text-xs text-primary">
+            Clique na caixa de destino
+            <Button variant="ghost" size="icon" className="size-5" onClick={() => setLigandoDe(null)} aria-label="Cancelar ligação">
+              <X className="size-3" />
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {/* prancha */}
+      <div
+        className="relative h-[620px] overflow-auto rounded-lg border bg-muted/20"
+        style={{ backgroundImage: "radial-gradient(var(--color-border) 1px, transparent 0)", backgroundSize: "20px 20px" }}
+        onClick={() => { setSelecionado(null); setLigandoDe(null); }}
+      >
+        <div
+          className="relative origin-top-left"
+          style={{
+            width: Math.max(limites.largura + 200, 1200),
+            height: Math.max(limites.altura + 200, 560),
+            transform: `scale(${zoom})`,
+          }}
+        >
+          <svg className="pointer-events-none absolute inset-0 size-full overflow-visible">
+            <defs>
+              <marker id="esq-seta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" className="fill-muted-foreground" />
+              </marker>
+              <marker id="esq-seta-ativa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" className="fill-primary" />
+              </marker>
+            </defs>
+            {linhas.map(({ aresta, d }) => {
+              const ativa = selecionado === aresta.de_id || selecionado === aresta.para_id;
+              return (
+                <g key={aresta.id}>
+                  <path
+                    d={d}
+                    fill="none"
+                    strokeWidth={ativa ? 2 : 1.5}
+                    strokeDasharray={aresta.estilo === "tracejada" ? "6 4" : undefined}
+                    className={ativa ? "stroke-primary" : "stroke-muted-foreground/60"}
+                    markerEnd={`url(#${ativa ? "esq-seta-ativa" : "esq-seta"})`}
+                  />
+                </g>
+              );
+            })}
+          </svg>
+
+          {/* rótulos das ligações, por cima da linha e clicáveis */}
+          {linhas.map(({ aresta, de, para, rotulo }) => {
+            const texto = [aresta.pct == null ? null : pct1(aresta.pct), aresta.rotulo].filter(Boolean).join(" · ");
+            if (!texto) return null;
+            return (
+              <button
+                key={`r-${aresta.id}`}
+                type="button"
+                className="absolute -translate-x-1/2 -translate-y-1/2 rounded border bg-card px-1.5 py-0.5 text-[11px] tnum text-muted-foreground shadow-sm hover:border-primary hover:text-primary"
+                style={{ left: rotulo.x, top: rotulo.y }}
+                onClick={(e) => { e.stopPropagation(); setLigacaoEmEdicao({ de, para, aresta }); }}
+              >
+                {texto}
+              </button>
+            );
+          })}
+
+          {/* ligações sem rótulo: um ponto para poder clicar nelas */}
+          {linhas.map(({ aresta, de, para, rotulo }) => {
+            const temTexto = aresta.pct != null || !!aresta.rotulo;
+            if (temTexto) return null;
+            return (
+              <button
+                key={`p-${aresta.id}`}
+                type="button"
+                aria-label="Editar ligação"
+                className="absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border bg-card opacity-40 hover:opacity-100"
+                style={{ left: rotulo.x, top: rotulo.y }}
+                onClick={(e) => { e.stopPropagation(); setLigacaoEmEdicao({ de, para, aresta }); }}
+              />
+            );
+          })}
+
+          {nos.map((n) => {
+            const ativo = selecionado === n.id;
+            const alvoDeLigacao = ligandoDe && ligandoDe !== n.id;
+            return (
+              <div
+                key={n.id}
+                className={`group absolute select-none rounded-lg border shadow-sm transition-shadow ${TOM[n.tipo]} ${
+                  ativo ? "ring-2 ring-primary" : ""
+                } ${alvoDeLigacao ? "cursor-copy hover:ring-2 hover:ring-primary" : "cursor-grab"} ${
+                  ligandoDe === n.id ? "ring-2 ring-primary" : ""
+                }`}
+                style={{ left: n.x, top: n.y, width: n.largura, height: NO_ALTURA }}
+                onMouseDown={(e) => { if (!ligandoDe) aoPressionar(e, n, { x: n.x, y: n.y }); }}
+                onClick={(e) => { e.stopPropagation(); aoClicarCaixa(n); }}
+                onDoubleClick={(e) => { e.stopPropagation(); setCaixaEmEdicao(n); }}
+              >
+                <div className="flex h-full flex-col justify-center gap-0.5 px-3">
+                  <div className="flex items-center gap-1.5">
+                    <span className={`text-[10px] font-medium uppercase tracking-wide ${TOM_TEXTO[n.tipo]}`}>
+                      {NO_TIPO_LABELS[n.tipo]}
+                    </span>
+                  </div>
+                  <span className="truncate text-sm font-medium leading-tight">{n.rotulo}</span>
+                  {n.subtitulo && <span className="truncate text-xs text-muted-foreground">{n.subtitulo}</span>}
+                </div>
+
+                <div className="absolute -top-3 right-1 hidden items-center gap-0.5 rounded-md border bg-card p-0.5 shadow-sm group-hover:flex">
+                  <Button
+                    variant="ghost" size="icon" className="size-6" aria-label="Ligar a outra caixa"
+                    onClick={(e) => { e.stopPropagation(); setLigandoDe(n.id); }}
+                  >
+                    <Link2 className="size-3.5" />
+                  </Button>
+                  <Button
+                    variant="ghost" size="icon" className="size-6" aria-label="Editar caixa"
+                    onClick={(e) => { e.stopPropagation(); setCaixaEmEdicao(n); }}
+                  >
+                    <Pencil className="size-3.5" />
+                  </Button>
+                  <Button
+                    variant="ghost" size="icon" className="size-6" aria-label="Excluir caixa"
+                    onClick={(e) => { e.stopPropagation(); mExcluirCaixa.mutate(n.id); }}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
+
+          {nos.length === 0 && (
+            <p className="absolute left-1/2 top-24 -translate-x-1/2 text-sm text-muted-foreground">
+              Prancha vazia. Comece com “Nova caixa” — ou copie a estrutura dos projetos pelo menu.
+            </p>
+          )}
+        </div>
+      </div>
+
+      {atual && <Efetiva nos={nos} arestas={atual.arestas} />}
+
+      {/* Os diálogos montam ao abrir: é assim que o formulário nasce
+          preenchido sem sincronizar prop em efeito. */}
+      {caixaEmEdicao && atual && (
+        <CaixaDialog
+          key={caixaEmEdicao === "nova" ? "nova" : caixaEmEdicao.id}
+          valor={caixaEmEdicao}
+          diagramaId={atual.id}
+          proximaPosicao={{ x: encaixarNaGrade(40 + (nos.length % 6) * (NO_LARGURA + 30)), y: encaixarNaGrade(40 + Math.floor(nos.length / 6) * 150) }}
+          onFechar={() => setCaixaEmEdicao(null)}
+          onSalvo={invalidar}
+        />
+      )}
+      {ligacaoEmEdicao && atual && (
+        <LigacaoDialog
+          key={ligacaoEmEdicao.aresta?.id ?? `${ligacaoEmEdicao.de.id}-${ligacaoEmEdicao.para.id}`}
+          valor={ligacaoEmEdicao}
+          diagramaId={atual.id}
+          onFechar={() => setLigacaoEmEdicao(null)}
+          onSalvo={invalidar}
+          onExcluir={(id) => { mExcluirLigacao.mutate(id); setLigacaoEmEdicao(null); }}
+        />
+      )}
+      {esquemaEmEdicao && (
+        <EsquemaDialog
+          key={esquemaEmEdicao.id ?? "novo"}
+          valor={esquemaEmEdicao}
+          onFechar={() => setEsquemaEmEdicao(null)}
+          onSalvo={(id) => { setDiagramaId(id); invalidar(); }}
+        />
+      )}
+
+      <Dialog open={confirmando != null} onOpenChange={(o) => !o && setConfirmando(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{confirmando === "copiar-projetos" ? "Copiar estrutura dos projetos" : "Excluir esquema"}</DialogTitle>
+            <DialogDescription>
+              {confirmando === "copiar-projetos"
+                ? "Cria uma caixa por projeto e por sócio cadastrado, ligadas pela participação do quadro societário. É uma cópia: dali em diante o desenho é seu, e editá-lo não muda nada nos projetos."
+                : "O desenho inteiro deste esquema será apagado. Os projetos e o quadro societário não são afetados."}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmando(null)}>Cancelar</Button>
+            {confirmando === "copiar-projetos" ? (
+              <Button onClick={() => atual && mSemear.mutate(atual.id)} disabled={mSemear.isPending}>
+                {mSemear.isPending ? "Copiando…" : "Copiar"}
+              </Button>
+            ) : (
+              <Button variant="destructive" onClick={() => atual && mExcluirEsquema.mutate(atual.id)} disabled={mExcluirEsquema.isPending}>
+                Excluir
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+/* ------------------------- participação efetiva ------------------------- */
+
+function Efetiva({ nos, arestas }: { nos: DiagramaNo[]; arestas: DiagramaAresta[] }) {
+  const [de, setDe] = useState<string>("");
+  const [para, setPara] = useState<string>("");
+  const r = de && para ? participacaoEfetiva(arestas, de, para) : null;
+
+  return (
+    <Card>
+      <CardContent className="flex flex-wrap items-end gap-3 py-4">
+        <div className="space-y-1">
+          <Label className="text-xs text-muted-foreground">Participação efetiva de</Label>
+          <Select value={de} onValueChange={setDe}>
+            <SelectTrigger className="w-56"><SelectValue placeholder="Caixa" /></SelectTrigger>
+            <SelectContent>{nos.map((n) => <SelectItem key={n.id} value={n.id}>{n.rotulo}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs text-muted-foreground">em</Label>
+          <Select value={para} onValueChange={setPara}>
+            <SelectTrigger className="w-56"><SelectValue placeholder="Caixa" /></SelectTrigger>
+            <SelectContent>{nos.map((n) => <SelectItem key={n.id} value={n.id}>{n.rotulo}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+        {r && (
+          <div className="flex items-baseline gap-2">
+            <span className="text-2xl font-medium tnum">{pct1(r.pct)}</span>
+            <span className="text-xs text-muted-foreground">
+              {r.caminhos === 0 ? "nenhum caminho entre as duas" : `${r.caminhos} caminho${r.caminhos > 1 ? "s" : ""}`}
+              {r.sem_percentual > 0 && ` · ${r.sem_percentual} sem percentual, fora da conta`}
+            </span>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+/* ------------------------------- diálogos ------------------------------- */
+
+function EsquemaDialog({
+  valor, onFechar, onSalvo,
+}: {
+  valor: { id: string | null; nome: string; notas: string };
+  onFechar: () => void;
+  onSalvo: (id: string) => void;
+}) {
+  const [nome, setNome] = useState(valor.nome);
+  const [notas, setNotas] = useState(valor.notas);
+
+  const m = useMutation({
+    mutationFn: () => saveDiagrama({ id: valor.id, nome, notas: notas || null }),
+    onSuccess: (id) => { toast.success("Esquema salvo."); onSalvo(id); onFechar(); },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onFechar()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{valor.id ? "Renomear esquema" : "Novo esquema"}</DialogTitle>
+          <DialogDescription>Uma prancha por estrutura: a do fundo, a de uma família, a de uma operação.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <Label htmlFor="esq-nome">Nome</Label>
+            <Input id="esq-nome" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Estrutura do fundo" />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="esq-notas">Observações</Label>
+            <Textarea id="esq-notas" value={notas} onChange={(e) => setNotas(e.target.value)} rows={3} />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onFechar}>Cancelar</Button>
+          <Button onClick={() => m.mutate()} disabled={!nome.trim() || m.isPending}>Salvar</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const LARGURAS = [
+  { valor: 150, rotulo: "Estreita" },
+  { valor: 190, rotulo: "Padrão" },
+  { valor: 260, rotulo: "Larga" },
+];
+
+function CaixaDialog({
+  valor, diagramaId, proximaPosicao, onFechar, onSalvo,
+}: {
+  valor: DiagramaNo | "nova";
+  diagramaId: string;
+  proximaPosicao: XY;
+  onFechar: () => void;
+  onSalvo: () => void;
+}) {
+  const edicao = valor === "nova" ? null : valor;
+  const [rotulo, setRotulo] = useState(edicao?.rotulo ?? "");
+  const [subtitulo, setSubtitulo] = useState(edicao?.subtitulo ?? "");
+  const [tipo, setTipo] = useState<NoTipo>(edicao?.tipo ?? "holding");
+  const [largura, setLargura] = useState(edicao?.largura ?? NO_LARGURA);
+
+  const m = useMutation({
+    mutationFn: () =>
+      saveDiagramaNo({
+        id: edicao?.id ?? null,
+        diagrama_id: diagramaId,
+        rotulo, subtitulo: subtitulo || null, tipo, largura, notas: null,
+        x: edicao?.x ?? proximaPosicao.x,
+        y: edicao?.y ?? proximaPosicao.y,
+      }),
+    onSuccess: () => { toast.success("Caixa salva."); onSalvo(); onFechar(); },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onFechar()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{edicao ? "Editar caixa" : "Nova caixa"}</DialogTitle>
+          <DialogDescription>Texto livre: a caixa pode ser uma SPE da carteira, uma holding fora do sistema ou um veículo que ainda vai existir.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <Label htmlFor="cx-rotulo">Nome</Label>
+            <Input id="cx-rotulo" value={rotulo} onChange={(e) => setRotulo(e.target.value)} placeholder="Holding Participações Ltda." />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="cx-sub">Subtítulo</Label>
+            <Input id="cx-sub" value={subtitulo} onChange={(e) => setSubtitulo(e.target.value)} placeholder="CNPJ, sigla, observação curta" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label>Tipo</Label>
+              <Select value={tipo} onValueChange={(v) => setTipo(v as NoTipo)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {NO_TIPOS.map((t) => <SelectItem key={t} value={t}>{NO_TIPO_LABELS[t]}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label>Largura</Label>
+              <Select value={String(largura)} onValueChange={(v) => setLargura(Number(v))}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {LARGURAS.map((l) => <SelectItem key={l.valor} value={String(l.valor)}>{l.rotulo}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onFechar}>Cancelar</Button>
+          <Button onClick={() => m.mutate()} disabled={!rotulo.trim() || m.isPending}>Salvar</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function LigacaoDialog({
+  valor, diagramaId, onFechar, onSalvo, onExcluir,
+}: {
+  valor: { de: DiagramaNo; para: DiagramaNo; aresta: DiagramaAresta | null };
+  diagramaId: string;
+  onFechar: () => void;
+  onSalvo: () => void;
+  onExcluir: (id: string) => void;
+}) {
+  const existente = valor.aresta;
+  const [pct, setPct] = useState(valor.aresta?.pct == null ? "" : String(valor.aresta.pct));
+  const [rotulo, setRotulo] = useState(valor.aresta?.rotulo ?? "");
+  const [estilo, setEstilo] = useState<ArestaEstilo>(valor.aresta?.estilo ?? "solida");
+
+  const m = useMutation({
+    mutationFn: () =>
+      saveDiagramaAresta({
+        id: valor.aresta?.id ?? null,
+        diagrama_id: diagramaId,
+        de_id: valor.de.id,
+        para_id: valor.para.id,
+        // Vazio é vazio: ligação sem percentual é caso legítimo, não zero.
+        pct: pct.trim() === "" ? null : Number(pct.replace(",", ".")),
+        rotulo: rotulo || null,
+        estilo,
+      }),
+    onSuccess: () => { toast.success("Ligação salva."); onSalvo(); onFechar(); },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onFechar()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Ligação</DialogTitle>
+          <DialogDescription>{`${valor.de.rotulo} detém ${valor.para.rotulo}`}</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label htmlFor="lg-pct">Participação (%)</Label>
+              <Input id="lg-pct" className="tnum" value={pct} onChange={(e) => setPct(e.target.value)} placeholder="opcional" inputMode="decimal" />
+            </div>
+            <div className="space-y-1">
+              <Label>Traço</Label>
+              <Select value={estilo} onValueChange={(v) => setEstilo(v as ArestaEstilo)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="solida">Sólido</SelectItem>
+                  <SelectItem value="tracejada">Tracejado</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="lg-rotulo">Rótulo</Label>
+            <Input id="lg-rotulo" value={rotulo} onChange={(e) => setRotulo(e.target.value)} placeholder="usufruto, gestão, controle…" />
+          </div>
+        </div>
+        <DialogFooter className="sm:justify-between">
+          {existente ? (
+            <Button variant="ghost" className="text-destructive" onClick={() => onExcluir(existente.id)}>
+              <Trash2 className="size-4" /> Remover ligação
+            </Button>
+          ) : <span />}
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={onFechar}>Cancelar</Button>
+            <Button onClick={() => m.mutate()} disabled={m.isPending}>Salvar</Button>
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

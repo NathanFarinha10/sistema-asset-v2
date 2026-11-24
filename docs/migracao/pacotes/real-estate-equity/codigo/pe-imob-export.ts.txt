@@ -1,0 +1,169 @@
+/**
+ * Exportação do book para Excel — desenho das abas, sem download.
+ *
+ * Puro de propósito: o que pode errar aqui é o mapeamento das colunas, e é isso
+ * que o teste cobre. O download em si é uma linha na tela.
+ *
+ * A planilha leva os **dois cenários** de financiamento, e não só o que está na
+ * tela: em colunas vizinhas eles se comparam, que é o que o analista faz no
+ * Excel. O cenário aberto na tela vai registrado no cabeçalho, para o arquivo
+ * dizer de onde veio.
+ */
+
+import { formatBRL } from "@/lib/currency";
+import type { Aba, TipoColuna } from "@/lib/export-xlsx";
+import {
+  CENARIO_LABELS, TIPOLOGIA_LABELS, EMP_STATUS_LABELS,
+  type BookResult, type BookItemResult, type FluxoConsolidadoLinha, type CenarioFin,
+  type ObraConsolidada, type LinhaTempoProjeto,
+} from "@/lib/pe-imob-types";
+
+/** `AAAA-MM` vira o dia 1º, para a célula ser data de verdade no Excel. */
+const primeiroDia = (ym: string | null): string | null => (ym ? `${ym}-01` : null);
+
+const mesBr = (ym: string): string => `${ym.slice(5, 7)}/${ym.slice(0, 4)}`;
+
+interface LinhaResumo {
+  indicador: string;
+  antes: number | string | null;
+  apos: number | string | null;
+  tipo: TipoColuna;
+}
+
+/**
+ * Célula do resumo.
+ *
+ * O resumo empilha indicadores de tipos diferentes — moeda, data, percentual —
+ * na mesma coluna, e o formato do Excel é por coluna. Então aqui, e só aqui, o
+ * valor sai como texto já formatado. As abas Projetos e Fluxo mensal levam os
+ * mesmos números crus, somáveis.
+ */
+function celulaResumo(l: LinhaResumo, lado: "antes" | "apos"): string | null {
+  const v = l[lado];
+  if (v == null) return null;
+  if (l.tipo === "data") return typeof v === "string" ? mesBr(v.slice(0, 7)) : null;
+  if (typeof v !== "number") return String(v);
+  if (l.tipo === "percentual") return `${v.toFixed(1)}%`;
+  return formatBRL(v);
+}
+
+type LinhaObra = ObraConsolidada["pontos"][number];
+
+export function abasDoBook(
+  nome: string,
+  result: BookResult,
+  cenario: CenarioFin,
+  agora: Date = new Date(),
+): Aba<LinhaResumo | BookItemResult | FluxoConsolidadoLinha | LinhaObra | LinhaTempoProjeto>[] {
+  const r = result.resumo;
+
+  const resumo: LinhaResumo[] = [
+    { indicador: "Resultado projetado", antes: r.total_antes, apos: r.total_apos, tipo: "moeda" },
+    { indicador: "Capital exigido (pior mês)", antes: r.exposicao_maxima_antes, apos: r.exposicao_maxima_apos, tipo: "moeda" },
+    { indicador: "Mês do capital exigido", antes: primeiroDia(r.mes_exposicao_maxima_antes), apos: primeiroDia(r.mes_exposicao_maxima_apos), tipo: "data" },
+    { indicador: "Payback", antes: primeiroDia(r.mes_virada_antes), apos: primeiroDia(r.mes_virada_apos), tipo: "data" },
+    { indicador: "TIR (a.a.)", antes: r.tir_antes * 100, apos: r.tir_apos * 100, tipo: "percentual" },
+    // Cada um só existe de um lado: o custo da dívida é do cenário com
+    // financiamento, e o capital poupado é o que o outro cenário deixa de exigir.
+    { indicador: "Custo do financiamento", antes: null, apos: r.custo_financiamento, tipo: "moeda" },
+    { indicador: "Poupado pelo financiamento", antes: r.alavancagem_poupou, apos: null, tipo: "moeda" },
+    { indicador: "VGV alocado", antes: result.total_vgv_alocado, apos: result.total_vgv_alocado, tipo: "moeda" },
+    { indicador: "Unidades alocadas", antes: result.total_unidades_alocadas, apos: result.total_unidades_alocadas, tipo: "inteiro" },
+  ];
+
+  return [
+    {
+      nome: "Resumo",
+      cabecalho: [
+        ["Book", nome],
+        ["Cenário em tela", CENARIO_LABELS[cenario]],
+        ["Projetos", result.items.length],
+        ["Horizonte", r.inicio && r.fim ? `${mesBr(r.inicio)} a ${mesBr(r.fim)}` : "—"],
+        ["Meses", r.meses],
+        ["Exportado em", agora.toLocaleString("pt-BR")],
+      ],
+      linhas: resumo,
+      colunas: [
+        { titulo: "Indicador", valor: (l) => (l as LinhaResumo).indicador, largura: 30 },
+        { titulo: CENARIO_LABELS.antes, valor: (l) => celulaResumo(l as LinhaResumo, "antes"), largura: 22 },
+        { titulo: CENARIO_LABELS.apos, valor: (l) => celulaResumo(l as LinhaResumo, "apos"), largura: 22 },
+      ],
+    },
+    {
+      nome: "Projetos",
+      linhas: result.items,
+      colunas: [
+        { titulo: "Empreendimento", valor: (l) => (l as BookItemResult).name, largura: 30 },
+        { titulo: "Tipologia", valor: (l) => TIPOLOGIA_LABELS[(l as BookItemResult).tipologia] },
+        { titulo: "Status", valor: (l) => EMP_STATUS_LABELS[(l as BookItemResult).status] },
+        { titulo: "Cidade", valor: (l) => (l as BookItemResult).cidade },
+        { titulo: "UF", valor: (l) => (l as BookItemResult).estado, largura: 8 },
+        { titulo: "Alocação (%)", valor: (l) => (l as BookItemResult).stake_pct, tipo: "percentual" },
+        { titulo: "Unidades alocadas", valor: (l) => (l as BookItemResult).unidades_alocadas, tipo: "inteiro", largura: 16 },
+        { titulo: "VGV alocado", valor: (l) => (l as BookItemResult).vgv_alocado, tipo: "moeda", largura: 18 },
+        { titulo: "Ticket médio", valor: (l) => (l as BookItemResult).ticket_medio, tipo: "moeda", largura: 16 },
+        { titulo: "Início", valor: (l) => primeiroDia((l as BookItemResult).inicio), tipo: "data" },
+        { titulo: "Fim", valor: (l) => primeiroDia((l as BookItemResult).fim), tipo: "data" },
+        { titulo: "Capital exigido — sem fin.", valor: (l) => (l as BookItemResult).antes.invest_projetado, tipo: "moeda", largura: 24 },
+        { titulo: "Resultado — sem fin.", valor: (l) => (l as BookItemResult).antes.lucro_projetado, tipo: "moeda", largura: 22 },
+        { titulo: "TIR — sem fin. (a.a.)", valor: (l) => (l as BookItemResult).antes.irr * 100, tipo: "percentual", largura: 20 },
+        { titulo: "Payback — sem fin.", valor: (l) => primeiroDia((l as BookItemResult).antes.payback), tipo: "data", largura: 18 },
+        { titulo: "Capital exigido — com fin.", valor: (l) => (l as BookItemResult).apos.invest_projetado, tipo: "moeda", largura: 24 },
+        { titulo: "Resultado — com fin.", valor: (l) => (l as BookItemResult).apos.lucro_projetado, tipo: "moeda", largura: 22 },
+        { titulo: "TIR — com fin. (a.a.)", valor: (l) => (l as BookItemResult).apos.irr * 100, tipo: "percentual", largura: 20 },
+        { titulo: "Payback — com fin.", valor: (l) => primeiroDia((l as BookItemResult).apos.payback), tipo: "data", largura: 18 },
+        { titulo: "Fonte", valor: (l) => ((l as BookItemResult).fonte === "planilha" ? "Planilha importada" : "Premissas de cadastro"), largura: 22 },
+      ],
+    },
+    {
+      nome: "Fluxo mensal",
+      linhas: result.fluxo_mensal,
+      colunas: [
+        { titulo: "Mês", valor: (l) => primeiroDia((l as FluxoConsolidadoLinha).ref_month), tipo: "data", largura: 12 },
+        { titulo: "Caixa do mês — sem fin.", valor: (l) => (l as FluxoConsolidadoLinha).antes_fin, tipo: "moeda", largura: 24 },
+        { titulo: "Acumulado — sem fin.", valor: (l) => (l as FluxoConsolidadoLinha).acum_antes, tipo: "moeda", largura: 22 },
+        { titulo: "Caixa do mês — com fin.", valor: (l) => (l as FluxoConsolidadoLinha).apos_fin, tipo: "moeda", largura: 24 },
+        { titulo: "Acumulado — com fin.", valor: (l) => (l as FluxoConsolidadoLinha).acum_apos, tipo: "moeda", largura: 22 },
+      ],
+    },
+    {
+      nome: "Curva de obra",
+      cabecalho: [
+        ["Obra alocada ao book", result.obra.total],
+        ["Janela", result.obra.inicio && result.obra.fim ? `${mesBr(result.obra.inicio)} a ${mesBr(result.obra.fim)}` : "—"],
+        ["Executado até hoje", result.obra.hoje_pct == null ? "—" : `${result.obra.hoje_pct.toFixed(1)}%`],
+        ["Pico mensal", result.obra.pico ? `${formatBRL(result.obra.pico.valor)} em ${mesBr(result.obra.pico.ref_month)}` : "—"],
+      ],
+      linhas: result.obra.pontos,
+      colunas: [
+        { titulo: "Mês", valor: (l) => primeiroDia((l as LinhaObra).ref_month), tipo: "data", largura: 12 },
+        { titulo: "Obra no mês", valor: (l) => (l as LinhaObra).obra_mes, tipo: "moeda", largura: 18 },
+        { titulo: "Obra acumulada", valor: (l) => (l as LinhaObra).obra_acum, tipo: "moeda", largura: 20 },
+        { titulo: "Executado (%)", valor: (l) => (l as LinhaObra).obra_pct, tipo: "percentual", largura: 16 },
+      ],
+    },
+    {
+      nome: "Linha do tempo",
+      linhas: result.linha_do_tempo,
+      colunas: [
+        { titulo: "Empreendimento", valor: (l) => (l as LinhaTempoProjeto).name, largura: 30 },
+        { titulo: "Alocação (%)", valor: (l) => (l as LinhaTempoProjeto).stake_pct, tipo: "percentual" },
+        { titulo: "Status", valor: (l) => EMP_STATUS_LABELS[(l as LinhaTempoProjeto).status] },
+        { titulo: "Início do fluxo", valor: (l) => primeiroDia((l as LinhaTempoProjeto).inicio), tipo: "data", largura: 16 },
+        { titulo: "Lançamento", valor: (l) => primeiroDia((l as LinhaTempoProjeto).lancamento), tipo: "data", largura: 14 },
+        { titulo: "Início da obra", valor: (l) => primeiroDia((l as LinhaTempoProjeto).obra_inicio), tipo: "data", largura: 16 },
+        { titulo: "Fim da obra (custo)", valor: (l) => primeiroDia((l as LinhaTempoProjeto).obra_fim), tipo: "data", largura: 18 },
+        { titulo: "Fim de obra (marco)", valor: (l) => primeiroDia((l as LinhaTempoProjeto).fim_obra), tipo: "data", largura: 18 },
+        { titulo: "Entrega", valor: (l) => primeiroDia((l as LinhaTempoProjeto).entrega), tipo: "data", largura: 14 },
+        { titulo: "Obra alocada", valor: (l) => ((l as LinhaTempoProjeto).obra_total * (l as LinhaTempoProjeto).stake_pct) / 100, tipo: "moeda", largura: 18 },
+        { titulo: "Executado (%)", valor: (l) => (l as LinhaTempoProjeto).obra_pct_hoje, tipo: "percentual", largura: 16 },
+        { titulo: "Início do financiamento", valor: (l) => primeiroDia((l as LinhaTempoProjeto).fin_inicio), tipo: "data", largura: 22 },
+        { titulo: "Desligamento", valor: (l) => primeiroDia((l as LinhaTempoProjeto).desligamento), tipo: "data", largura: 16 },
+        { titulo: "Meses de financiamento", valor: (l) => (l as LinhaTempoProjeto).fin_meses, tipo: "inteiro", largura: 22 },
+        { titulo: "Liberado", valor: (l) => (l as LinhaTempoProjeto).fin_liberado, tipo: "moeda", largura: 18 },
+        { titulo: "Amortizado", valor: (l) => (l as LinhaTempoProjeto).fin_amortizado, tipo: "moeda", largura: 18 },
+        { titulo: "Fim do fluxo", valor: (l) => primeiroDia((l as LinhaTempoProjeto).fim), tipo: "data", largura: 14 },
+      ],
+    },
+  ];
+}

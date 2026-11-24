@@ -1,0 +1,574 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ResponsiveContainer, ComposedChart, Line, Bar, Cell, XAxis, YAxis, Tooltip, CartesianGrid, Legend, ReferenceLine,
+} from "recharts";
+import { ArrowLeft, Save, Trash2, Download } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { toast } from "sonner";
+import { formatBRL } from "@/lib/currency";
+import { BRAND, DELTA_COLORS } from "@/lib/chart-colors";
+import { baixarXlsx, nomeDeArquivo } from "@/lib/export-xlsx";
+import {
+  fetchBook, updateBook, simulateBook, fetchEmpreendimentos, mesesEntre, abasDoBook,
+  TIPOLOGIA_LABELS, EMP_STATUS_LABELS, CENARIO_LABELS,
+  type BookAllocation, type CenarioFin, type ObraConsolidada, type LinhaTempoProjeto,
+} from "@/lib/pe-imob";
+
+const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
+const compact = (v: number) => new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 }).format(v);
+/** `AAAA-MM` como mm/aaaa — o mês de referência não tem dia para converter. */
+const mMes = (ym: string) => `${ym.slice(5, 7)}/${ym.slice(0, 4)}`;
+
+export function BookView({ id, onBack }: { id: string; onBack: () => void }) {
+  const qc = useQueryClient();
+  const { data: book } = useQuery({ queryKey: ["pe-imob", "book", id], queryFn: () => fetchBook(id) });
+  const { data: emps = [] } = useQuery({ queryKey: ["pe-imob", "list"], queryFn: fetchEmpreendimentos });
+  const [name, setName] = useState("");
+  const [allocations, setAllocations] = useState<BookAllocation[] | null>(null);
+  // A lista precisa ser estável entre renders: ela é chave de query e
+  // dependência de `useMemo`, e um array novo a cada render refazia a simulação
+  // do book — que lê a projeção de todos os projetos — sem nada ter mudado.
+  const allocs = useMemo(() => allocations ?? book?.allocations ?? [], [allocations, book?.allocations]);
+  const nameVal = name || book?.name || "";
+  const [cenario, setCenario] = useState<CenarioFin>("apos");
+
+  const { data: result } = useQuery({ queryKey: ["pe-imob", "sim", allocs], queryFn: () => simulateBook(allocs), enabled: allocs.length > 0 });
+
+  const save = useMutation({ mutationFn: () => updateBook(id, nameVal, allocs), onSuccess: () => { toast.success("Book salvo."); qc.invalidateQueries({ queryKey: ["pe-imob"] }); }, onError: () => toast.error("Erro ao salvar.") });
+
+  const available = useMemo(() => emps.filter((e) => !allocs.some((a) => a.empreendimento_id === e.id)), [emps, allocs]);
+
+  function addAlloc(empId: string) { setAllocations([...(allocs), { empreendimento_id: empId, stake_pct: 100 }]); }
+  function updateAlloc(i: number, stake: number) { setAllocations(allocs.map((a, idx) => (idx === i ? { ...a, stake_pct: stake } : a))); }
+  function removeAlloc(i: number) { setAllocations(allocs.filter((_, idx) => idx !== i)); }
+  const empName = (empId: string) => emps.find((e) => e.id === empId)?.name ?? empId;
+
+  /**
+   * O consolidado no cenário escolhido.
+   *
+   * `ProjecaoResumo` guarda os dois lados em campos separados (`*_antes` e
+   * `*_apos`); aqui eles viram um só conjunto, para a tela não repetir a mesma
+   * escolha em cada linha.
+   */
+  const r = result?.resumo;
+  const c = {
+    total: (cenario === "antes" ? r?.total_antes : r?.total_apos) ?? 0,
+    tir: (cenario === "antes" ? r?.tir_antes : r?.tir_apos) ?? 0,
+    exposicao_maxima: (cenario === "antes" ? r?.exposicao_maxima_antes : r?.exposicao_maxima_apos) ?? 0,
+    mes_exposicao_maxima: (cenario === "antes" ? r?.mes_exposicao_maxima_antes : r?.mes_exposicao_maxima_apos) ?? null,
+    payback: (cenario === "antes" ? r?.mes_virada_antes : r?.mes_virada_apos) ?? null,
+  };
+  const linhas = (result?.fluxo_mensal ?? []).map((l) => ({
+    ref_month: l.ref_month,
+    mes: cenario === "antes" ? l.antes_fin : l.apos_fin,
+    acum: cenario === "antes" ? l.acum_antes : l.acum_apos,
+  }));
+
+  if (!book) return <div className="p-10 text-center text-sm text-muted-foreground">Carregando…</div>;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div className="flex items-center gap-3">
+          <button onClick={onBack} className="text-muted-foreground hover:text-primary"><ArrowLeft className="size-5" /></button>
+          <Input value={nameVal} onChange={(e) => setName(e.target.value)} className="w-72 font-semibold text-primary" />
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!result || allocs.length === 0}
+            onClick={() => {
+              if (!result) return;
+              baixarXlsx(
+                nomeDeArquivo("book", nameVal, new Date().toISOString().slice(0, 10)),
+                abasDoBook(nameVal, result, cenario),
+              );
+              toast.success("Planilha gerada.");
+            }}
+          >
+            <Download className="size-3.5" /> Exportar Excel
+          </Button>
+          <Button size="sm" onClick={() => save.mutate()} disabled={save.isPending}><Save className="size-3.5" /> {save.isPending ? "Salvando..." : "Salvar"}</Button>
+        </div>
+      </div>
+
+      <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5">
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-sm font-semibold text-primary">Composição do book</h3>
+          <Select value="" onValueChange={addAlloc}>
+            <SelectTrigger className="w-64 h-8"><SelectValue placeholder="+ Adicionar empreendimento" /></SelectTrigger>
+            <SelectContent>{available.map((e) => <SelectItem key={e.id} value={e.id}>{e.name}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+        {allocs.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Selecione empreendimentos e defina a participação alocada neste book.</p>
+        ) : (
+          <div className="space-y-2">
+            {allocs.map((a, i) => (
+              <div key={a.empreendimento_id} className="grid grid-cols-[1fr_140px_auto] gap-2 items-center">
+                <span className="text-sm text-foreground">{empName(a.empreendimento_id)}</span>
+                <div className="flex items-center gap-2"><Input type="number" value={a.stake_pct} onChange={(e) => updateAlloc(i, Number(e.target.value) || 0)} /><span className="text-xs text-muted-foreground">% aloc.</span></div>
+                <button onClick={() => removeAlloc(i)} className="text-muted-foreground hover:text-destructive"><Trash2 className="size-4" /></button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {result && allocs.length > 0 && (
+        <>
+          {/* Os dois cenários da planilha são excludentes: o projeto é tocado
+              com capital próprio OU com o SFH. A tela inteira segue a escolha,
+              em vez de misturar as duas leituras nos mesmos cartões. */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <ToggleGroup
+              type="single"
+              size="sm"
+              variant="outline"
+              value={cenario}
+              onValueChange={(v) => v && setCenario(v as CenarioFin)}
+            >
+              <ToggleGroupItem value="antes" className="text-xs px-3">{CENARIO_LABELS.antes}</ToggleGroupItem>
+              <ToggleGroupItem value="apos" className="text-xs px-3">{CENARIO_LABELS.apos}</ToggleGroupItem>
+            </ToggleGroup>
+            <p className="text-[11px] text-muted-foreground">
+              {cenario === "antes"
+                ? "O projeto por si: capital próprio cobrindo a obra inteira."
+                : "O mesmo projeto com o financiamento à produção: menos capital próprio, e o custo da dívida no resultado."}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <Kpi
+              label="VGV alocado"
+              value={formatBRL(result.total_vgv_alocado)}
+              hint={result.total_unidades_alocadas > 0 ? `${result.total_unidades_alocadas} unidades` : undefined}
+            />
+            <Kpi
+              label="Capital exigido"
+              value={formatBRL(c.exposicao_maxima)}
+              hint={c.mes_exposicao_maxima ? `pior mês: ${mMes(c.mes_exposicao_maxima)}` : undefined}
+            />
+            <Kpi label="Resultado projetado" value={formatBRL(c.total)} tone={c.total >= 0 ? "pos" : "neg"} />
+            <Kpi
+              label="Payback do book"
+              value={c.payback ? mMes(c.payback) : "—"}
+              hint={
+                c.payback
+                  ? `${mesesEntre(result.resumo.inicio, c.payback) ?? 0} meses do início`
+                  : "não volta ao positivo no horizonte"
+              }
+            />
+          </div>
+
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <Kpi label="TIR do book" value={c.tir ? pct(c.tir) : "—"} hint="do fluxo consolidado" />
+            <Kpi
+              label="Horizonte"
+              value={`${result.resumo.meses} meses`}
+              hint={result.resumo.inicio && result.resumo.fim ? `${mMes(result.resumo.inicio)} a ${mMes(result.resumo.fim)}` : undefined}
+            />
+            <Kpi label="Projetos" value={String(result.items.length)} hint={`${result.items.filter((i) => i.fonte === "planilha").length} com fluxo importado`} />
+            {cenario === "apos" ? (
+              <Kpi
+                label="Custo do financiamento"
+                value={formatBRL(result.resumo.custo_financiamento)}
+                tone={result.resumo.custo_financiamento > 0 ? "neg" : undefined}
+                hint="juros e encargos que o cenário sem dívida não tem"
+              />
+            ) : (
+              <Kpi
+                label="Poupado pelo financiamento"
+                value={formatBRL(result.resumo.alavancagem_poupou)}
+                tone={result.resumo.alavancagem_poupou > 0 ? "pos" : undefined}
+                hint="capital próprio a menos no pior mês, no outro cenário"
+              />
+            )}
+          </div>
+
+          <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+            <div className="px-5 py-3 border-b border-border mono-label">Empreendimentos do book</div>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Empreendimento</TableHead>
+                    <TableHead>Tipologia</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Local</TableHead>
+                    <TableHead>Horizonte</TableHead>
+                    <TableHead className="text-right">Aloc.</TableHead>
+                    <TableHead className="text-right">Unidades</TableHead>
+                    <TableHead className="text-right">VGV aloc.</TableHead>
+                    <TableHead className="text-right">Ticket médio</TableHead>
+                    <TableHead className="text-right">Capital exigido</TableHead>
+                    <TableHead className="text-right">Resultado</TableHead>
+                    <TableHead className="text-right">TIR</TableHead>
+                    <TableHead className="text-right">Payback</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {result.items.map((it) => {
+                    const ic = it[cenario];
+                    return (
+                      <TableRow key={it.empreendimento_id}>
+                        <TableCell className="text-sm font-medium text-primary">
+                          {it.name}
+                          {it.fonte === "premissas" && (
+                            <span className="block text-[10px] text-[var(--color-overdue)]">sem fluxo importado</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-sm">{TIPOLOGIA_LABELS[it.tipologia]}</TableCell>
+                        <TableCell className="text-sm">{EMP_STATUS_LABELS[it.status]}</TableCell>
+                        <TableCell className="text-sm">{[it.cidade, it.estado].filter(Boolean).join("/") || "—"}</TableCell>
+                        <TableCell className="text-xs tnum text-muted-foreground">
+                          {it.inicio && it.fim ? `${mMes(it.inicio)} a ${mMes(it.fim)}` : "—"}
+                        </TableCell>
+                        <TableCell className="text-right text-sm tnum">{it.stake_pct.toFixed(0)}%</TableCell>
+                        <TableCell className="text-right text-sm tnum">{it.unidades_alocadas ?? "—"}</TableCell>
+                        <TableCell className="text-right text-sm tnum">{formatBRL(it.vgv_alocado)}</TableCell>
+                        <TableCell className="text-right text-sm tnum">{it.ticket_medio == null ? "—" : formatBRL(it.ticket_medio)}</TableCell>
+                        <TableCell className="text-right text-sm tnum">{formatBRL(ic.invest_projetado)}</TableCell>
+                        <TableCell className={`text-right text-sm tnum ${ic.lucro_projetado >= 0 ? "text-success" : "text-destructive"}`}>{formatBRL(ic.lucro_projetado)}</TableCell>
+                        <TableCell className="text-right text-sm tnum">{ic.irr ? pct(ic.irr) : "—"}</TableCell>
+                        <TableCell className="text-right text-sm tnum">{ic.payback ? mMes(ic.payback) : "—"}</TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+
+          <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5">
+            <h3 className="text-sm font-semibold text-primary">Caixa consolidado do book · {CENARIO_LABELS[cenario].toLowerCase()}</h3>
+            <p className="text-[11px] text-muted-foreground mt-0.5 mb-4">
+              Soma das projeções dos projetos, na parte alocada. Abaixo de zero é capital exposto — o cruzamento
+              da linha com o eixo é o payback do book.
+            </p>
+            <ResponsiveContainer width="100%" height={280}>
+              <ComposedChart data={linhas} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={BRAND.muted} strokeOpacity={0.3} vertical={false} />
+                <XAxis dataKey="ref_month" tickFormatter={mMes} tick={{ fontSize: 10 }} minTickGap={28} />
+                <YAxis tickFormatter={compact} tick={{ fontSize: 10 }} width={52} />
+                <Tooltip formatter={(v: number, n: string) => [formatBRL(v), n]} labelFormatter={(l) => mMes(l as string)} />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <ReferenceLine y={0} stroke={BRAND.chumbo} strokeWidth={1} />
+                <Bar dataKey="mes" name="Caixa do mês" barSize={3}>
+                  {linhas.map((p, i) => (
+                    <Cell key={i} fill={p.mes >= 0 ? DELTA_COLORS.positivo : DELTA_COLORS.negativo} fillOpacity={0.35} />
+                  ))}
+                </Bar>
+                <Line type="monotone" dataKey="acum" name="Caixa acumulado" stroke={BRAND.highpar} strokeWidth={2} dot={false} />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+
+          <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+            <div className="px-5 py-3 border-b border-border flex items-baseline justify-between">
+              <span className="mono-label">Fluxo consolidado mês a mês · {CENARIO_LABELS[cenario].toLowerCase()}</span>
+              <span className="text-[11px] text-muted-foreground">{linhas.length} meses · soma de todos os projetos do book</span>
+            </div>
+            <div className="max-h-[420px] overflow-y-auto">
+              <Table>
+                <TableHeader className="sticky top-0 bg-surface z-10">
+                  <TableRow>
+                    <TableHead>Mês</TableHead>
+                    <TableHead className="text-right">Caixa do mês</TableHead>
+                    <TableHead className="text-right">Caixa acumulado</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {linhas.map((l) => (
+                    <TableRow key={l.ref_month}>
+                      <TableCell className="text-sm tnum">{mMes(l.ref_month)}</TableCell>
+                      <TableCell className={`text-right text-sm tnum ${l.mes >= 0 ? "text-success" : "text-destructive"}`}>{formatBRL(l.mes)}</TableCell>
+                      <TableCell className={`text-right text-sm tnum ${l.acum >= 0 ? "" : "text-[var(--color-overdue)]"}`}>{formatBRL(l.acum)}</TableCell>
+                    </TableRow>
+                  ))}
+                  {linhas.length === 0 && (
+                    <TableRow><TableCell colSpan={3} className="p-8 text-center text-sm text-muted-foreground">Nenhum projeto do book tem fluxo importado.</TableCell></TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+
+          <ObraConsolidadaCard obra={result.obra} />
+          <LinhaDoTempoCard projetos={result.linha_do_tempo} />
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Curva de obra do book: a obra de cada projeto, na fatia alocada.
+ *
+ * É a leitura que o caixa consolidado não dá — quando a carteira tem obra para
+ * pagar, e quanto dela já passou. Dois projetos que se sobrepõem no calendário
+ * somam no mesmo mês, e é justamente o pico dessa soma que dimensiona o
+ * capital de obra da carteira.
+ */
+function ObraConsolidadaCard({ obra }: { obra: ObraConsolidada }) {
+  if (obra.pontos.length === 0) {
+    return (
+      <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5">
+        <h3 className="text-sm font-semibold text-primary">Curva de obra do book</h3>
+        <p className="mt-1 text-[11px] text-muted-foreground">
+          Nenhum projeto do book tem custo de obra lançado na planilha de fluxo.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5 space-y-4">
+      <div>
+        <h3 className="text-sm font-semibold text-primary">Curva de obra do book</h3>
+        <p className="text-[11px] text-muted-foreground mt-0.5">
+          Obra de cada projeto na fatia alocada, somada mês a mês. Mede a linha de obra da planilha — taxa de obra
+          e pós-obra ficam de fora.
+          {obra.projetos_custo_cheio.length > 0 &&
+            ` Exceção: ${obra.projetos_custo_cheio.join(", ")} não tem as parcelas lançadas e entra pelo custo cheio.`}
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-3 border-y border-border py-3">
+        <Medida label="Obra alocada" value={formatBRL(obra.total)} />
+        <Medida label="Executado" value={obra.hoje_pct == null ? "—" : `${obra.hoje_pct.toFixed(1)}%`} hint="até o mês corrente" />
+        <Medida
+          label="Janela de obra"
+          value={obra.inicio && obra.fim ? `${mMes(obra.inicio)} – ${mMes(obra.fim)}` : "—"}
+          hint={obra.inicio && obra.fim ? `${(mesesEntre(obra.inicio, obra.fim) ?? 0) + 1} meses` : undefined}
+        />
+        <Medida label="Pico mensal" value={obra.pico ? formatBRL(obra.pico.valor) : "—"} hint={obra.pico ? mMes(obra.pico.ref_month) : undefined} />
+      </div>
+
+      <ResponsiveContainer width="100%" height={280}>
+        <ComposedChart data={obra.pontos} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke={BRAND.muted} strokeOpacity={0.3} vertical={false} />
+          <XAxis dataKey="ref_month" tickFormatter={mMes} tick={{ fontSize: 10 }} minTickGap={28} />
+          <YAxis yAxisId="r$" tickFormatter={compact} tick={{ fontSize: 10 }} width={52} />
+          <YAxis yAxisId="pct" orientation="right" domain={[0, 100]} tickFormatter={(v: number) => `${v.toFixed(0)}%`} tick={{ fontSize: 10 }} width={44} />
+          <Tooltip
+            labelFormatter={(l) => mMes(l as string)}
+            formatter={(v: number, n: string) => (n === "Executado acum." ? `${v.toFixed(1)}%` : formatBRL(v))}
+          />
+          <Legend wrapperStyle={{ fontSize: 11 }} />
+          <Bar yAxisId="r$" dataKey="obra_mes" name="Obra no mês" fill={BRAND.investment} radius={[2, 2, 0, 0]} />
+          <Line yAxisId="pct" type="monotone" dataKey="obra_pct" name="Executado acum." stroke={BRAND.highpar} strokeWidth={2} dot={false} />
+        </ComposedChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+/* ----------------------------- linha do tempo ----------------------------- */
+
+const mesIndice = (ym: string) => Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7)) - 1;
+
+/** Uma faixa da linha do tempo: início, fim e o que ela representa. */
+function Faixa({
+  de, ate, esquerda, largura, className, titulo,
+}: { de: string; ate: string; esquerda: number; largura: number; className: string; titulo: string }) {
+  return (
+    <div
+      className={`absolute rounded-sm ${className}`}
+      style={{ left: `${esquerda}%`, width: `${Math.max(largura, 0.4)}%` }}
+      title={`${titulo}: ${mMes(de)} – ${mMes(ate)}`}
+    />
+  );
+}
+
+/**
+ * Linha do tempo do book.
+ *
+ * Um projeto por linha, na mesma escala de meses: é assim que se vê que a obra
+ * de um começa quando a do outro acaba — ou que três entregam no mesmo
+ * semestre. As datas são as da planilha de fluxo, não do cadastro.
+ */
+function LinhaDoTempoCard({ projetos }: { projetos: LinhaTempoProjeto[] }) {
+  const hoje = new Date().toISOString().slice(0, 7);
+
+  const janela = useMemo(() => {
+    const meses = projetos.flatMap((p) => [p.inicio, p.fim, p.obra_inicio, p.obra_fim, p.fin_fim].filter(Boolean) as string[]);
+    if (meses.length === 0) return null;
+    const de = meses.reduce((a, b) => (a < b ? a : b));
+    const ate = meses.reduce((a, b) => (a > b ? a : b));
+    const total = mesIndice(ate) - mesIndice(de) + 1;
+    return { de, ate, total };
+  }, [projetos]);
+
+  if (!janela || projetos.length === 0) {
+    return (
+      <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5">
+        <h3 className="text-sm font-semibold text-primary">Linha do tempo do book</h3>
+        <p className="mt-1 text-[11px] text-muted-foreground">
+          Nenhum projeto do book tem planilha de fluxo importada — as datas saem dela.
+        </p>
+      </div>
+    );
+  }
+
+  const posicao = (ym: string) => ((mesIndice(ym) - mesIndice(janela.de)) / janela.total) * 100;
+  const faixa = (de: string, ate: string) => ({ esquerda: posicao(de), largura: ((mesIndice(ate) - mesIndice(de) + 1) / janela.total) * 100 });
+
+  // Uma marca de ano a cada dois, senão 17 anos viram um borrão de rótulos.
+  const anoInicial = Number(janela.de.slice(0, 4));
+  const anoFinal = Number(janela.ate.slice(0, 4));
+  const passo = anoFinal - anoInicial > 12 ? 2 : 1;
+  const anos: number[] = [];
+  for (let a = anoInicial; a <= anoFinal; a += passo) anos.push(a);
+
+  const marca = (ym: string | null, className: string, titulo: string) =>
+    ym == null ? null : (
+      <div
+        className={`absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rotate-45 border border-surface ${className}`}
+        style={{ left: `${posicao(ym)}%` }}
+        title={`${titulo}: ${mMes(ym)}`}
+      />
+    );
+
+  return (
+    <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5 space-y-3">
+      <div className="flex items-start justify-between gap-3 flex-wrap">
+        <div>
+          <h3 className="text-sm font-semibold text-primary">Linha do tempo do book</h3>
+          <p className="text-[11px] text-muted-foreground mt-0.5">
+            Da planilha de fluxo de cada projeto: obra, marcos e o financiamento à produção, da primeira liberação
+            ao desligamento.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 text-[10px] text-muted-foreground">
+          <span className="flex items-center gap-1"><span className="inline-block h-2 w-4 rounded-sm bg-muted" /> projeto</span>
+          <span className="flex items-center gap-1"><span className="inline-block h-2 w-4 rounded-sm bg-primary/70" /> obra</span>
+          <span className="flex items-center gap-1"><span className="inline-block h-1.5 w-4 rounded-sm bg-cta/70" /> financiamento</span>
+          <span className="flex items-center gap-1"><span className="inline-block size-2 rotate-45 bg-accent" /> lançamento</span>
+          <span className="flex items-center gap-1"><span className="inline-block size-2 rotate-45 bg-success" /> entrega</span>
+          <span className="flex items-center gap-1"><span className="inline-block size-2 rotate-45 bg-cta" /> desligamento</span>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto">
+        <div className="min-w-[680px]">
+          {/* régua */}
+          <div className="flex items-end gap-3 pb-1">
+            <div className="w-44 shrink-0" />
+            <div className="relative h-4 flex-1 border-b border-border">
+              {anos.map((a) => (
+                <span key={a} className="absolute -translate-x-1/2 text-[10px] tnum text-muted-foreground" style={{ left: `${posicao(`${a}-01`)}%` }}>
+                  {a}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            {projetos.map((p) => {
+              const base = p.inicio && p.fim ? faixa(p.inicio, p.fim) : null;
+              const obra = p.obra_inicio && p.obra_fim ? faixa(p.obra_inicio, p.obra_fim) : null;
+              const fin = p.fin_inicio && p.fin_fim ? faixa(p.fin_inicio, p.fin_fim) : null;
+              return (
+                <div key={p.empreendimento_id} className="flex items-center gap-3">
+                  <div className="w-44 shrink-0 truncate">
+                    <span className="text-xs font-medium">{p.name}</span>
+                    {p.stake_pct !== 100 && <span className="ml-1 text-[10px] tnum text-muted-foreground">{p.stake_pct}%</span>}
+                  </div>
+                  <div className="relative h-7 flex-1">
+                    {/* hoje atravessa todas as linhas, para comparar em que ponto cada projeto está */}
+                    {hoje >= janela.de && hoje <= janela.ate && (
+                      <div className="absolute inset-y-0 w-px bg-foreground/30" style={{ left: `${posicao(hoje)}%` }} />
+                    )}
+                    {base && <div className="absolute inset-y-[9px] rounded-sm bg-muted" style={{ left: `${base.esquerda}%`, width: `${base.largura}%` }} />}
+                    {obra && (
+                      <Faixa
+                        de={p.obra_inicio as string} ate={p.obra_fim as string}
+                        esquerda={obra.esquerda} largura={obra.largura}
+                        className="inset-y-[5px] bg-primary/70" titulo={`Obra (${formatBRL((p.obra_total * p.stake_pct) / 100)})`}
+                      />
+                    )}
+                    {fin && (
+                      <Faixa
+                        de={p.fin_inicio as string} ate={p.fin_fim as string}
+                        esquerda={fin.esquerda} largura={fin.largura}
+                        className="bottom-0.5 h-1 bg-cta/70" titulo={`Financiamento — ${p.fin_meses} meses`}
+                      />
+                    )}
+                    {marca(p.lancamento, "bg-accent", "Lançamento")}
+                    {marca(p.entrega, "bg-success", "Entrega")}
+                    {marca(p.desligamento, "bg-cta", "Desligamento do financiamento")}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Empreendimento</TableHead>
+              <TableHead>Lançamento</TableHead>
+              <TableHead>Obra</TableHead>
+              <TableHead className="text-right">Executado</TableHead>
+              {/* Fim de obra e entrega são marcos diferentes, e há projeto que
+                  só lança um dos dois: uma coluna cobrindo as duas mentiria. */}
+              <TableHead>Fim de obra</TableHead>
+              <TableHead>Entrega</TableHead>
+              <TableHead className="text-right">Financiamento</TableHead>
+              <TableHead>Desligamento</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {projetos.map((p) => (
+              <TableRow key={p.empreendimento_id}>
+                <TableCell className="text-sm">{p.name}</TableCell>
+                <TableCell className="text-sm tnum">{p.lancamento ? mMes(p.lancamento) : "—"}</TableCell>
+                <TableCell className="text-sm tnum">
+                  {p.obra_inicio && p.obra_fim ? `${mMes(p.obra_inicio)} – ${mMes(p.obra_fim)}` : "—"}
+                </TableCell>
+                <TableCell className="text-right text-sm tnum">{p.obra_pct_hoje == null ? "—" : `${p.obra_pct_hoje.toFixed(0)}%`}</TableCell>
+                <TableCell className="text-sm tnum">{p.fim_obra ? mMes(p.fim_obra) : "—"}</TableCell>
+                <TableCell className="text-sm tnum">{p.entrega ? mMes(p.entrega) : "—"}</TableCell>
+                <TableCell className="text-right text-sm tnum">{p.fin_meses ? `${p.fin_meses} meses` : "—"}</TableCell>
+                <TableCell className="text-sm tnum">{p.desligamento ? mMes(p.desligamento) : "—"}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  );
+}
+
+/** Número dentro de um cartão que já existe — sem a moldura do `Kpi`. */
+function Medida({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <div>
+      <div className="mono-label">{label}</div>
+      <div className="text-base font-semibold text-primary tnum">{value}</div>
+      {hint ? <div className="text-[11px] text-muted-foreground">{hint}</div> : null}
+    </div>
+  );
+}
+
+function Kpi({ label, value, tone, hint }: { label: string; value: string; tone?: "pos" | "neg"; hint?: string }) {
+  return (
+    <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-4">
+      <div className="mono-label">{label}</div>
+      <div className={`text-lg font-semibold mt-1 tabular-nums ${tone === "pos" ? "text-success" : tone === "neg" ? "text-destructive" : "text-primary"}`}>{value}</div>
+      {hint ? <div className="text-[11px] text-muted-foreground mt-0.5">{hint}</div> : null}
+    </div>
+  );
+}

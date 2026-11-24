@@ -1,0 +1,134 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { computeProjecao } from "@/lib/pe-imob-helpers";
+import type { ProjecaoRow } from "@/lib/pe-imob-types";
+
+const perto = (a: number, b: number, tol = 1e-6) =>
+  assert.ok(Math.abs(a - b) <= tol, `esperado ~${b}, veio ${a}`);
+
+const mes = (ref: string, antes: number | null, apos: number | null): ProjecaoRow => ({
+  ref_month: ref, antes_fin: antes, apos_fin: apos,
+});
+
+describe("curva de caixa projetada", () => {
+  test("acumula na ordem do calendário, não na ordem de entrada", () => {
+    const { pontos } = computeProjecao([
+      mes("2025-03", 300, 300),
+      mes("2025-01", -100, -100),
+      mes("2025-02", -50, -50),
+    ]);
+    assert.deepEqual(pontos.map((p) => p.ref_month), ["2025-01", "2025-02", "2025-03"]);
+    assert.deepEqual(pontos.map((p) => p.acum_antes), [-100, -150, 150]);
+  });
+
+  test("exposição máxima é o pior ponto da curva acumulada", () => {
+    const { resumo } = computeProjecao([
+      mes("2025-01", -100, -100),
+      mes("2025-02", -400, -150),
+      mes("2025-03", 900, 900),
+    ]);
+    perto(resumo.exposicao_maxima_antes, 500); // -100 → -500 → +400
+    perto(resumo.exposicao_maxima_apos, 250);
+    assert.equal(resumo.mes_exposicao_maxima_antes, "2025-02");
+    // O financiamento adiou R$ 250 de capital próprio no pior mês.
+    perto(resumo.alavancagem_poupou, 250);
+  });
+
+  test("projeto que nunca fica negativo não tem exposição nem payback", () => {
+    const { resumo } = computeProjecao([mes("2025-01", 100, 100), mes("2025-02", 50, 50)]);
+    perto(resumo.exposicao_maxima_antes, 0);
+    assert.equal(resumo.mes_exposicao_maxima_antes, null);
+    assert.equal(resumo.mes_virada_antes, null, "sem capital exigido não há o que pagar de volta");
+  });
+
+  test("virada é o mês em que o acumulado volta ao positivo", () => {
+    const { resumo } = computeProjecao([
+      mes("2025-01", -100, -100),
+      mes("2025-02", -100, -100),
+      mes("2025-03", 50, 50),
+      mes("2025-04", 200, 200),
+    ]);
+    assert.equal(resumo.mes_virada_antes, "2025-04"); // em 03 ainda estava em -150
+  });
+
+  test("o financiamento custa resultado e poupa capital próprio", () => {
+    // O SFH cobre 700 do desembolso da obra e é devolvido depois da receita,
+    // com 80 de juros. Os dois efeitos aparecem juntos: o resultado do projeto
+    // cai exatamente o custo da dívida, e o capital próprio exigido despenca.
+    const { resumo } = computeProjecao([
+      mes("2025-01", -1000, -300),
+      mes("2025-02", 0, 0),
+      mes("2025-03", 1500, 1500),
+      mes("2025-04", 0, -780),
+    ]);
+    perto(resumo.total_antes, 500);
+    perto(resumo.total_apos, 420);
+    perto(resumo.custo_financiamento, 80);
+    perto(resumo.exposicao_maxima_antes, 1000);
+    perto(resumo.exposicao_maxima_apos, 300);
+    perto(resumo.alavancagem_poupou, 700);
+  });
+
+  test("sem financiamento nenhum, as duas óticas coincidem", () => {
+    const { resumo } = computeProjecao([mes("2025-01", -1000, -1000), mes("2025-02", 1500, 1500)]);
+    perto(resumo.custo_financiamento, 0);
+    perto(resumo.alavancagem_poupou, 0);
+    perto(resumo.total_antes, resumo.total_apos);
+  });
+
+  test("meses pulados não comprimem a TIR", () => {
+    // Mesmo fluxo, uma vez com o mês vazio explícito e outra sem a linha.
+    const comLacuna = computeProjecao([mes("2025-01", -1000, -1000), mes("2026-01", 1200, 1200)]);
+    const densa = computeProjecao([
+      mes("2025-01", -1000, -1000),
+      ...Array.from({ length: 11 }, (_, i) => mes(`2025-${String(i + 2).padStart(2, "0")}`, 0, 0)),
+      mes("2026-01", 1200, 1200),
+    ]);
+    perto(comLacuna.resumo.tir_antes, densa.resumo.tir_antes, 1e-6);
+    // 20% em doze meses.
+    perto(comLacuna.resumo.tir_antes, 0.2, 1e-3);
+  });
+
+  test("fluxo com várias trocas de sinal ainda tem TIR", () => {
+    // Formato real de incorporação, que foi o que expôs o problema no Uniq:
+    // obra (saída), vendas (entrada), repasse (entrada) e uma cauda longa de
+    // despesas no fim. O VPL fica negativo nas DUAS pontas da faixa e positivo
+    // no meio — bisseccionar direto entre piso e teto não achava a raiz.
+    const linhas: ProjecaoRow[] = [];
+    const põe = (n: number, v: number) => {
+      for (let i = 0; i < n; i++) {
+        const t = linhas.length;
+        linhas.push(mes(`20${21 + Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, "0")}`, v, v));
+      }
+    };
+    põe(24, -1_000_000); // obra
+    põe(18, 2_000_000);  // vendas e repasse
+    põe(36, -50_000);    // cauda de despesas
+
+    const { resumo } = computeProjecao(linhas);
+    assert.ok(resumo.tir_antes > 0, `esperava TIR positiva, veio ${resumo.tir_antes}`);
+    assert.ok(resumo.tir_antes < 5, `TIR de ${(resumo.tir_antes * 100).toFixed(0)}% não é plausível`);
+  });
+
+  test("sem troca de sinal não inventa TIR", () => {
+    const { resumo } = computeProjecao([mes("2025-01", 100, 100), mes("2025-02", 100, 100)]);
+    perto(resumo.tir_antes, 0);
+  });
+
+  test("lista vazia não quebra", () => {
+    const { pontos, resumo } = computeProjecao([]);
+    assert.equal(pontos.length, 0);
+    assert.equal(resumo.meses, 0);
+    assert.equal(resumo.inicio, null);
+    assert.ok(Number.isFinite(resumo.tir_antes));
+  });
+
+  test("mês sem nenhum dos dois lados é descartado", () => {
+    const { resumo } = computeProjecao([
+      mes("2025-01", -100, -100),
+      mes("2025-02", null, null),
+      mes("2025-03", 100, 100),
+    ]);
+    assert.equal(resumo.meses, 2);
+  });
+});

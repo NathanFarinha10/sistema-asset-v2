@@ -1,0 +1,359 @@
+﻿// Trechos de prisma/schema.prisma (commit 71a611b). Numeração = a do arquivo.
+
+// ===== Empreendimento e filhos (fluxo, projeção, valuation, sócio, aporte, realizado) (linhas 493-676) =====
+model Empreendimento {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  cnpj        String?
+  cidade      String?
+  estado      String?
+  endereco    String?
+  tipologia   String   @default("residencial") // residencial | comercial | loteamento | misto | outro
+  status      String   @default("estudo") // estudo | lancamento | obras | entregue | encerrado
+  vgv         Decimal  @default(0) @db.Decimal(18, 2)
+  custoTotal  Decimal  @default(0) @map("custo_total") @db.Decimal(18, 2)
+  /// Unidades do empreendimento. Vem da planilha-base e é o denominador do
+  /// ticket médio — sem ela, VGV de projetos de portes diferentes não se compara.
+  unidades    Int?
+  permutaPct  Decimal? @map("permuta_pct") @db.Decimal(9, 4)
+  startDate   DateTime? @map("start_date") @db.Date
+  notes       String?
+  projection  Json
+  waterfall   Json? // WaterfallConfig (LP/GP, preferred, catch-up, promote)
+  debt        Json? // DebtConfig (financiamento à produção)
+  createdBy   String?  @map("created_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  socios     EmpreendimentoSocio[]
+  aportes    EmpreendimentoAporte[]
+  realizados EmpreendimentoRealizado[]
+  valuations EmpreendimentoValuation[]
+  fluxos     EmpreendimentoFluxo[]
+  projecoes  EmpreendimentoProjecao[]
+
+  @@map("empreendimentos")
+}
+
+/**
+ * Fluxo mensal lançado pelo analista (implantação manual, via módulo planilha).
+ * Uma linha por mês, com as rubricas da SPE. O fluxo de caixa é derivado das
+ * rubricas — não é digitado — para não haver dois números para a mesma coisa.
+ */
+model EmpreendimentoFluxo {
+  id               String   @id @default(uuid()) @db.Uuid
+  empreendimentoId String   @map("empreendimento_id") @db.Uuid
+  refMonth         String   @map("ref_month") // "YYYY-MM"
+  /// Marco do mês na planilha: "Lançamento", "Fim Obra", "Entrega"…
+  evento           String?
+  // vendas
+  vgvBruto            Decimal? @map("vgv_bruto") @db.Decimal(18, 2)
+  vgvDistratado       Decimal? @map("vgv_distratado") @db.Decimal(18, 2)
+  unidadesVendidas    Decimal? @map("unidades_vendidas") @db.Decimal(12, 2)
+  unidadesDistratadas Decimal? @map("unidades_distratadas") @db.Decimal(12, 2)
+  // receita
+  receitaUnidades     Decimal? @map("receita_unidades") @db.Decimal(18, 2)
+  outrasReceitas      Decimal? @map("outras_receitas") @db.Decimal(18, 2)
+  inadimplencia       Decimal? @db.Decimal(18, 2)
+  estoque             Decimal? @db.Decimal(18, 2)
+  devolucoesDistratos Decimal? @map("devolucoes_distratos") @db.Decimal(18, 2)
+  // custos
+  impostos         Decimal? @db.Decimal(18, 2)
+  /// Custo de obra do mês. É ele que entra no total de gastos — as três
+  /// parcelas abaixo são detalhe, e nos projetos legados vêm vazias.
+  custoObra        Decimal? @map("custo_obra") @db.Decimal(18, 2)
+  obra             Decimal? @db.Decimal(18, 2)
+  taxaObra         Decimal? @map("taxa_obra") @db.Decimal(18, 2)
+  posObra          Decimal? @map("pos_obra") @db.Decimal(18, 2)
+  terreno          Decimal? @db.Decimal(18, 2)
+  /// Mesma lógica do custo de obra: o total manda, as parcelas são detalhe.
+  taxaGestao          Decimal? @map("taxa_gestao") @db.Decimal(18, 2)
+  taxaGestaoInvestida Decimal? @map("taxa_gestao_investida") @db.Decimal(18, 2)
+  taxaGestaoSocio     Decimal? @map("taxa_gestao_socio") @db.Decimal(18, 2)
+  incorporacao     Decimal? @db.Decimal(18, 2)
+  marketing        Decimal? @db.Decimal(18, 2)
+  comercial        Decimal? @db.Decimal(18, 2)
+  outrasDespesas   Decimal? @map("outras_despesas") @db.Decimal(18, 2)
+  // financiamento
+  liberacaoFin        Decimal? @map("liberacao_fin") @db.Decimal(18, 2)
+  amortizacaoFin      Decimal? @map("amortizacao_fin") @db.Decimal(18, 2)
+  despesasFinanceiras Decimal? @map("despesas_financeiras") @db.Decimal(18, 2)
+  // acompanhamento físico
+  evolucaoObraPct  Decimal? @map("evolucao_obra_pct") @db.Decimal(9, 4)
+  source           String   @default("manual") // manual | importado
+  updatedBy        String?  @map("updated_by") @db.Uuid
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  empreendimento Empreendimento @relation(fields: [empreendimentoId], references: [id], onDelete: Cascade)
+
+  @@unique([empreendimentoId, refMonth])
+  @@index([empreendimentoId])
+  @@map("empreendimento_fluxos")
+}
+
+/**
+ * Fluxo de caixa PROJETADO do empreendimento, importado da planilha de fluxos.
+ *
+ * Fica separado de `EmpreendimentoFluxo` de propósito. Aquela tabela é a grade
+ * que o analista edita, rubrica a rubrica; esta é a saída do modelo da planilha,
+ * que não se digita. Além disso 4,6% dos meses projetados (a cauda financeira,
+ * de 2028 a 2035) não têm rubrica nenhuma preenchida — juntar as duas obrigaria
+ * a criar linhas vazias na grade só para pendurar um número de projeção.
+ *
+ * `antesFin` é o fluxo do empreendimento sem financiamento; `aposFin` é o
+ * mesmo fluxo depois de liberação, amortização e despesas do SFH. Conferido em
+ * 35 de 35 projetos: aposFin == antesFin + liberação + amortização + despesas.
+ */
+model EmpreendimentoProjecao {
+  id               String   @id @default(uuid()) @db.Uuid
+  empreendimentoId String   @map("empreendimento_id") @db.Uuid
+  refMonth         String   @map("ref_month") // "YYYY-MM"
+  antesFin         Decimal? @map("antes_fin") @db.Decimal(18, 2)
+  aposFin          Decimal? @map("apos_fin") @db.Decimal(18, 2)
+  source           String   @default("planilha")
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  empreendimento Empreendimento @relation(fields: [empreendimentoId], references: [id], onDelete: Cascade)
+
+  @@unique([empreendimentoId, refMonth])
+  @@index([empreendimentoId])
+  @@map("empreendimento_projecoes")
+}
+
+/** Marcação periódica (laudo/avaliação) da posição da gestora no empreendimento. */
+model EmpreendimentoValuation {
+  id               String   @id @default(uuid()) @db.Uuid
+  empreendimentoId String   @map("empreendimento_id") @db.Uuid
+  refDate          DateTime @map("ref_date") @db.Date
+  method           String   @default("laudo") // laudo | dcf | custo | multiplo | analista
+  fairValue        Decimal  @map("fair_value") @db.Decimal(18, 2) // valor justo da posição da gestora (NAV)
+  note             String?
+  createdBy        String?  @map("created_by") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  empreendimento Empreendimento @relation(fields: [empreendimentoId], references: [id], onDelete: Cascade)
+
+  @@unique([empreendimentoId, refDate])
+  @@index([empreendimentoId])
+  @@map("empreendimento_valuations")
+}
+
+model EmpreendimentoSocio {
+  id                     String   @id @default(uuid()) @db.Uuid
+  empreendimentoId       String   @map("empreendimento_id") @db.Uuid
+  name                   String
+  kind                   String   @default("investidor") // fundo | spe | investidor | incorporador | permutante
+  participationPct       Decimal  @map("participation_pct") @db.Decimal(9, 4)
+  isGestora              Boolean  @default(false) @map("is_gestora")
+  holdingEmpreendimentoId String? @map("holding_empreendimento_id") @db.Uuid
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  empreendimento Empreendimento @relation(fields: [empreendimentoId], references: [id], onDelete: Cascade)
+
+  @@index([empreendimentoId])
+  @@map("empreendimento_socios")
+}
+
+model EmpreendimentoAporte {
+  id               String   @id @default(uuid()) @db.Uuid
+  empreendimentoId String   @map("empreendimento_id") @db.Uuid
+  date             DateTime @db.Date
+  value            Decimal  @db.Decimal(18, 2)
+  kind             String   @default("aporte") // aporte | distribuicao
+  notes            String?
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  empreendimento Empreendimento @relation(fields: [empreendimentoId], references: [id], onDelete: Cascade)
+
+  @@index([empreendimentoId])
+  @@map("empreendimento_aportes")
+}
+
+model EmpreendimentoRealizado {
+  id               String   @id @default(uuid()) @db.Uuid
+  empreendimentoId String   @map("empreendimento_id") @db.Uuid
+  refDate          DateTime @map("ref_date") @db.Date
+  obraPct          Decimal? @map("obra_pct") @db.Decimal(9, 4)
+  vendasPct        Decimal? @map("vendas_pct") @db.Decimal(9, 4)
+  custoAcum        Decimal? @map("custo_acum") @db.Decimal(18, 2)
+  receitaAcum      Decimal? @map("receita_acum") @db.Decimal(18, 2)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  empreendimento Empreendimento @relation(fields: [empreendimentoId], references: [id], onDelete: Cascade)
+
+  @@unique([empreendimentoId, refDate])
+  @@index([empreendimentoId])
+  @@map("empreendimento_realizados")
+}
+
+// ===== Organograma: ImobDiagrama, nós e arestas (linhas 678-751) =====
+/// Uma prancha do esquema societário — o desenho livre da estrutura.
+///
+/// É documentação visual, não cadastro: nada aqui alimenta métrica, quadro
+/// societário ou projeto. Por isso são várias pranchas, e não uma verdade só —
+/// o esquema do fundo, o de uma família e o de uma operação específica não
+/// precisam caber no mesmo desenho.
+model ImobDiagrama {
+  id    String  @id @default(uuid()) @db.Uuid
+  nome  String
+  notas String?
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  nos     ImobDiagramaNo[]
+  arestas ImobDiagramaAresta[]
+
+  @@map("imob_diagramas")
+}
+
+/// Uma caixa do desenho. O rótulo é texto livre: a caixa pode ser uma SPE da
+/// carteira, uma holding que não está em sistema nenhum ou um veículo que
+/// ainda vai existir.
+model ImobDiagramaNo {
+  id         String       @id @default(uuid()) @db.Uuid
+  diagramaId String       @map("diagrama_id") @db.Uuid
+  diagrama   ImobDiagrama @relation(fields: [diagramaId], references: [id], onDelete: Cascade)
+
+  rotulo    String
+  subtitulo String?
+  /// holding | spe | fundo | investidor | incorporador | permutante | outro
+  tipo String @default("outro")
+
+  /// Onde o usuário largou a caixa, na grade da prancha.
+  x       Float
+  y       Float
+  largura Float @default(190)
+
+  notas String?
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  saem   ImobDiagramaAresta[] @relation("de")
+  chegam ImobDiagramaAresta[] @relation("para")
+
+  @@index([diagramaId])
+  @@map("imob_diagrama_nos")
+}
+
+/// Uma ligação entre duas caixas. O percentual é opcional: há braço de
+/// estrutura que não tem participação, e forçar um número inventaria dado.
+model ImobDiagramaAresta {
+  id         String       @id @default(uuid()) @db.Uuid
+  diagramaId String       @map("diagrama_id") @db.Uuid
+  diagrama   ImobDiagrama @relation(fields: [diagramaId], references: [id], onDelete: Cascade)
+
+  deId   String         @map("de_id") @db.Uuid
+  paraId String         @map("para_id") @db.Uuid
+  de     ImobDiagramaNo @relation("de", fields: [deId], references: [id], onDelete: Cascade)
+  para   ImobDiagramaNo @relation("para", fields: [paraId], references: [id], onDelete: Cascade)
+
+  pct    Decimal? @db.Decimal(9, 4)
+  rotulo String?
+  /// solida | tracejada
+  estilo String @default("solida")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  /// Uma ligação por par e sentido: duas linhas iguais só poluem o desenho.
+  @@unique([deId, paraId])
+  @@index([diagramaId])
+  @@index([paraId])
+  @@map("imob_diagrama_arestas")
+}
+
+// ===== ImobBook (linhas 753-763) =====
+model ImobBook {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  allocations Json
+  notes       String?
+  createdBy   String?  @map("created_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("imob_books")
+}
+
+// ===== RealEstateProject (viabilidade órfã) (linhas 765-776) =====
+model RealEstateProject {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  projectType String   @map("project_type") // desenvolvimento | renda
+  status      String   @default("estudo") // estudo | aprovado | em_andamento | encerrado
+  assumptions Json
+  createdBy   String?  @map("created_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("real_estate_projects")
+}
+
+// ===== Asset e AssetIdentifier (linhas 1957-1993) =====
+model Asset {
+  id         String   @id @default(uuid()) @db.Uuid
+  name       String
+  categoria  String // cri | cra | debenture | … (ATIVO_CATEGORIAS)
+  mesa       String // credito_privado | real_estate | renda_fixa | renda_variavel
+  segment    String? // segmento da carteira na última sincronização
+  issuerName String?  @map("issuer_name")
+  issuerCnpj String?  @map("issuer_cnpj")
+  origem     String   @default("carteira") // carteira | manual
+  notes      String?
+  createdBy  String?  @map("created_by")
+  updatedBy  String?  @map("updated_by")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  identifiers AssetIdentifier[]
+
+  @@index([categoria])
+  @@index([mesa])
+  @@map("assets")
+}
+
+/// Cada forma pela qual um ativo aparece nas carteiras. `chave` é o `assetIdKey`
+/// da posição — o mesmo que correções, negociações e fichas já usam.
+model AssetIdentifier {
+  id        String   @id @default(uuid()) @db.Uuid
+  assetId   String   @map("asset_id") @db.Uuid
+  kind      String // chave | isin | codigo
+  value     String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@unique([kind, value])
+  @@index([assetId])
+  @@map("asset_identifiers")
+}
+
+// ===== RolePermission e UserPermission (linhas 57-83) =====
+model RolePermission {
+  role       String
+  capability String
+  allowed    Boolean
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy  String?  @map("updated_by") @db.Uuid
+
+  @@id([role, capability])
+  @@map("role_permissions")
+}
+
+/**
+ * Exceção individual, aplicada sobre o que o papel do usuário já concede.
+ * Ausência de linha = herda do papel.
+ */
+model UserPermission {
+  userId     String   @map("user_id") @db.Uuid
+  capability String
+  allowed    Boolean
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy  String?  @map("updated_by") @db.Uuid
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, capability])
+  @@map("user_permissions")
+}
+

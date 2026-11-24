@@ -1,0 +1,130 @@
+// Importa as marcações de valor (laudo) dos empreendimentos, da aba "Valuation".
+//
+// Uso:
+//   node --env-file=.env scripts/import-pe-valuations.mjs "planilha.xlsx"            (simulação)
+//   node --env-file=.env scripts/import-pe-valuations.mjs "planilha.xlsx" --aplicar  (grava)
+//
+// Importa o "Valor Ativo RSM" em 100% do projeto — a mesma base dos aportes e
+// distribuições já carregados (conferido: no Uniq, retorno menos aporte dá
+// exatamente a margem do projeto). As colunas em %HDI ficam de fora justamente
+// para não misturar bases.
+
+import { readFileSync } from "node:fs";
+import * as XLSX from "xlsx";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "@prisma/client";
+
+const COL = {
+  codigo: 1,      // B
+  projeto: 3,     // D
+  hdiPct: 6,      // G
+  rsm100: 13,     // N  Valor Ativo RSM (100% do projeto)
+  rsmHdi: 18,     // S  Valor Ativos RSM (%HDI)
+};
+
+/** Data do laudo: fica no cabeçalho da aba (linha 1, coluna T). */
+const LINHA_DATA = 0;
+const COL_DATA = 19;
+
+const n = (v) => (typeof v === "number" && Number.isFinite(v) && Math.abs(v) > 1e-6 ? v : null);
+
+async function main() {
+  const caminho = process.argv[2];
+  const aplicar = process.argv.includes("--aplicar");
+  if (!caminho) {
+    console.error('Uso: node --env-file=.env scripts/import-pe-valuations.mjs "planilha.xlsx" [--aplicar]');
+    process.exit(1);
+  }
+
+  const wb = XLSX.read(readFileSync(caminho), { cellDates: true });
+  const m = XLSX.utils.sheet_to_json(wb.Sheets["Valuation"], { header: 1, raw: true, defval: null, blankrows: false });
+
+  const cabData = m[LINHA_DATA]?.[COL_DATA];
+  const dataLaudo = cabData instanceof Date ? cabData.toISOString().slice(0, 10) : null;
+  if (!dataLaudo) {
+    console.error("Não encontrei a data do laudo no cabeçalho da aba Valuation.");
+    process.exit(1);
+  }
+
+  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
+  const emps = await prisma.empreendimento.findMany({ select: { id: true, name: true } });
+  const idPorNome = new Map(emps.map((e) => [e.name.toLowerCase(), e.id]));
+
+  const brl = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+
+  const importar = [];
+  const semValor = [];
+  const negativos = [];
+  const semEmpreendimento = [];
+  const duplicados = [];
+  const inconsistentes = [];
+  const vistos = new Set();
+
+  for (const l of m.slice(2)) {
+    const cod = l?.[COL.codigo] == null ? "" : String(l[COL.codigo]).trim();
+    const projeto = l?.[COL.projeto] == null ? "" : String(l[COL.projeto]).trim();
+    if (!cod || !projeto) continue;
+
+    const nome = projeto.replace(/_/g, " ");
+    const valor = n(l[COL.rsm100]);
+    const rotulo = `${cod} (${nome})`;
+
+    // A planilha traz o mesmo projeto sob veículos diferentes (ex.: Uniq em 4.1
+    // e 6.1). A marcação é do ativo, não do veículo: vale uma só.
+    if (vistos.has(nome.toLowerCase())) { duplicados.push(rotulo); continue; }
+
+    const id = idPorNome.get(nome.toLowerCase());
+    if (!id) { semEmpreendimento.push(rotulo); continue; }
+    if (valor == null) { semValor.push(rotulo); continue; }
+    if (valor < 0) { negativos.push(`${rotulo} ${brl(valor)}`); continue; }
+
+    // Sinaliza quando a coluna em %HDI não é coerente com o valor em 100%.
+    const hdi = n(l[COL.hdiPct]);
+    const share = n(l[COL.rsmHdi]);
+    if (share != null && hdi != null && share > valor * 1.01) {
+      inconsistentes.push(`${rotulo}: 100% = ${brl(valor)} mas %HDI (${(hdi * 100).toFixed(1)}%) = ${brl(share)}`);
+    }
+
+    vistos.add(nome.toLowerCase());
+    importar.push({ id, nome, cod, valor });
+  }
+
+  console.log(`\nData do laudo: ${dataLaudo}`);
+  console.log(`A importar: ${importar.length} marcações, somando ${brl(importar.reduce((s, i) => s + i.valor, 0))}`);
+  if (semValor.length) console.log(`\nSem valor de laudo (${semValor.length}): ${semValor.join(", ")}`);
+  if (negativos.length) console.log(`\nValor negativo, descartados (${negativos.length}): ${negativos.join(" · ")}`);
+  if (duplicados.length) console.log(`\nProjeto repetido sob outro veículo (${duplicados.length}): ${duplicados.join(", ")}`);
+  if (semEmpreendimento.length) console.log(`\nSem empreendimento no sistema (${semEmpreendimento.length}): ${semEmpreendimento.join(", ")}`);
+  if (inconsistentes.length) {
+    console.log(`\nATENÇÃO — a coluna em %HDI não fecha com a de 100% (${inconsistentes.length}):`);
+    for (const i of inconsistentes) console.log(`  ${i}`);
+    console.log("  (importamos a de 100%, então isto não afeta a carga — mas vale conferir na planilha)");
+  }
+
+  if (!aplicar) {
+    console.log("\n--- SIMULAÇÃO: nada foi gravado. Rode com --aplicar para valer. ---\n");
+    await prisma.$disconnect();
+    return;
+  }
+
+  const refDate = new Date(`${dataLaudo}T00:00:00.000Z`);
+  for (const i of importar) {
+    await prisma.empreendimentoValuation.upsert({
+      where: { empreendimentoId_refDate: { empreendimentoId: i.id, refDate } },
+      create: {
+        empreendimentoId: i.id, refDate, method: "laudo", fairValue: i.valor,
+        note: `Valor Ativo RSM (100% do projeto) — importado da planilha, código ${i.cod}`,
+      },
+      update: { method: "laudo", fairValue: i.valor },
+    });
+  }
+
+  const total = await prisma.empreendimentoValuation.count();
+  console.log(`\nGravado. Marcações no sistema agora: ${total}\n`);
+  await prisma.$disconnect();
+}
+
+main().catch((e) => {
+  console.error("Falhou:", e.message);
+  process.exit(1);
+});

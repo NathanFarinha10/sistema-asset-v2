@@ -1,0 +1,256 @@
+"use client";
+
+/**
+ * Simulação de valuation por DCF.
+ *
+ * Não pede um fluxo novo: desconta o que o projeto já tem — a projeção
+ * importada, do mês de hoje em diante. É o mesmo fluxo da aba Projeção e do
+ * book, então o valor justo que sai daqui conversa com o resto da tela em vez
+ * de ser uma terceira versão do projeto.
+ */
+
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ResponsiveContainer, ComposedChart, Bar, Line, Cell, XAxis, YAxis, Tooltip, CartesianGrid, Legend, ReferenceLine,
+} from "recharts";
+import { toast } from "sonner";
+import { Calculator } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatBRL } from "@/lib/currency";
+import { errorMessage } from "@/lib/errors";
+import { BRAND, DELTA_COLORS } from "@/lib/chart-colors";
+import {
+  fetchProjecao, addValuation, descontarFluxo, sensibilidadeDcf, CENARIO_LABELS,
+  type CenarioFin,
+} from "@/lib/pe-imob";
+
+const compact = (v: number) => new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 }).format(v);
+const mMes = (ym: string) => `${ym.slice(5, 7)}/${ym.slice(0, 4)}`;
+const pct1 = (v: number) => `${v.toFixed(1)}%`;
+
+export function DcfSimulador({
+  empreendimentoId, nomeDoProjeto, onSalvou,
+}: {
+  empreendimentoId: string;
+  nomeDoProjeto: string;
+  onSalvou: () => void;
+}) {
+  const qc = useQueryClient();
+  const { data: projecao, isLoading } = useQuery({
+    queryKey: ["pe-imob", "projecao", empreendimentoId],
+    queryFn: () => fetchProjecao(empreendimentoId),
+  });
+
+  const [taxa, setTaxa] = useState("15");
+  const [g, setG] = useState("0");
+  const [cenario, setCenario] = useState<CenarioFin>("apos");
+  const [dataBase, setDataBase] = useState(() => new Date().toISOString().slice(0, 10));
+  const [participacao, setParticipacao] = useState("100");
+
+  const taxaNum = Number(taxa.replace(",", ".")) || 0;
+  const gNum = Number(g.replace(",", ".")) || 0;
+  const stake = Math.max(0, Math.min(100, Number(participacao.replace(",", ".")) || 0)) / 100;
+
+  const pontos = useMemo(
+    () =>
+      (projecao?.pontos ?? []).map((p) => ({
+        ref_month: p.ref_month,
+        fluxo: cenario === "antes" ? p.antes_fin : p.apos_fin,
+      })),
+    [projecao, cenario],
+  );
+
+  const dcf = useMemo(
+    () => descontarFluxo(pontos, dataBase, taxaNum, { perpetuidade_g_pct: gNum }),
+    [pontos, dataBase, taxaNum, gNum],
+  );
+  const sens = useMemo(
+    () => sensibilidadeDcf(pontos, dataBase, taxaNum, [-2, -1, 0, 1, 2], { perpetuidade_g_pct: gNum }),
+    [pontos, dataBase, taxaNum, gNum],
+  );
+
+  const valorDaPosicao = dcf.vp * stake;
+
+  const marcar = useMutation({
+    mutationFn: () =>
+      addValuation({
+        empreendimento_id: empreendimentoId,
+        ref_date: dataBase,
+        method: "dcf",
+        fair_value: Math.max(0, Math.round(valorDaPosicao * 100) / 100),
+        note:
+          `DCF sobre a projeção ${CENARIO_LABELS[cenario].toLowerCase()} · desconto ${pct1(taxaNum)} a.a.` +
+          `${gNum ? ` · perpetuidade g ${pct1(gNum)}` : ""}` +
+          `${stake < 1 ? ` · ${pct1(stake * 100)} do projeto` : ""}` +
+          ` · ${dcf.meses.length} meses de ${dcf.primeiro_mes ? mMes(dcf.primeiro_mes) : "—"} a ${dcf.ultimo_mes ? mMes(dcf.ultimo_mes) : "—"}`,
+      }),
+    onSuccess: () => {
+      toast.success("Marcação de DCF registrada.");
+      qc.invalidateQueries({ queryKey: ["pe-imob"] });
+      onSalvou();
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  if (isLoading) return <div className="p-6 text-center text-sm text-muted-foreground">Carregando a projeção…</div>;
+
+  if (!projecao?.pontos.length) {
+    return (
+      <div className="rounded-lg border border-border p-6 text-center">
+        <p className="text-sm text-muted-foreground">
+          {nomeDoProjeto} ainda não tem fluxo importado — o DCF desconta a projeção, não premissas de cadastro.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="space-y-1.5">
+          <Label htmlFor="dcf-data">Data-base</Label>
+          <Input id="dcf-data" type="date" value={dataBase} onChange={(e) => setDataBase(e.target.value)} className="tnum" />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="dcf-taxa">Desconto (% a.a.)</Label>
+          <Input id="dcf-taxa" value={taxa} onChange={(e) => setTaxa(e.target.value)} className="tnum" />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="dcf-g">Perpetuidade g (% a.a.)</Label>
+          <Input id="dcf-g" value={g} onChange={(e) => setG(e.target.value)} className="tnum" />
+          <p className="text-[10px] text-muted-foreground">0 em incorporação: o fluxo termina.</p>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="dcf-stake">Participação (%)</Label>
+          <Input id="dcf-stake" value={participacao} onChange={(e) => setParticipacao(e.target.value)} className="tnum" />
+        </div>
+        <div className="space-y-1.5">
+          <Label>Cenário</Label>
+          <div className="flex gap-1">
+            {(["antes", "apos"] as CenarioFin[]).map((c) => (
+              <Button
+                key={c}
+                type="button"
+                size="sm"
+                variant={cenario === c ? "default" : "outline"}
+                onClick={() => setCenario(c)}
+                className="text-[11px] px-2 flex-1"
+              >
+                {c === "antes" ? "Sem fin." : "Com fin."}
+              </Button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Cartao
+          rotulo="Valor presente do projeto"
+          valor={formatBRL(dcf.vp)}
+          nota={`${dcf.meses.length} meses · ${dcf.primeiro_mes ? mMes(dcf.primeiro_mes) : "—"} a ${dcf.ultimo_mes ? mMes(dcf.ultimo_mes) : "—"}`}
+        />
+        <Cartao
+          rotulo="Valor da posição"
+          valor={formatBRL(valorDaPosicao)}
+          nota={stake < 1 ? `${pct1(stake * 100)} do projeto` : "projeto inteiro"}
+          destaque
+        />
+        <Cartao rotulo="Fluxo nominal restante" valor={formatBRL(dcf.nominal)} nota="sem desconto" />
+        <Cartao
+          rotulo="Efeito do desconto"
+          valor={formatBRL(dcf.vp - dcf.nominal)}
+          nota={dcf.vp_perpetuidade ? `inclui ${formatBRL(dcf.vp_perpetuidade)} de perpetuidade` : "o que o tempo tira do valor"}
+        />
+      </div>
+
+      <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5">
+        <h4 className="text-sm font-semibold text-primary">Fluxo descontado, mês a mês</h4>
+        <p className="text-[11px] text-muted-foreground mt-0.5 mb-4">
+          As barras são o fluxo do projeto; a linha é o mesmo fluxo trazido a valor presente. A distância entre as
+          duas é o custo do tempo.
+        </p>
+        <ResponsiveContainer width="100%" height={260}>
+          <ComposedChart data={dcf.meses} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke={BRAND.muted} strokeOpacity={0.3} vertical={false} />
+            <XAxis dataKey="ref_month" tickFormatter={mMes} tick={{ fontSize: 10 }} minTickGap={28} />
+            <YAxis tickFormatter={compact} tick={{ fontSize: 10 }} width={52} />
+            <Tooltip formatter={(v: number, n: string) => [formatBRL(v), n]} labelFormatter={(l) => mMes(l as string)} />
+            <Legend wrapperStyle={{ fontSize: 11 }} />
+            <ReferenceLine y={0} stroke={BRAND.chumbo} strokeWidth={1} />
+            <Bar dataKey="fluxo" name="Fluxo do mês" barSize={3}>
+              {dcf.meses.map((p, i) => (
+                <Cell key={i} fill={p.fluxo >= 0 ? DELTA_COLORS.positivo : DELTA_COLORS.negativo} fillOpacity={0.3} />
+              ))}
+            </Bar>
+            <Line type="monotone" dataKey="vp" name="Valor presente" stroke={BRAND.highpar} strokeWidth={2} dot={false} />
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+          <div className="px-5 py-3 border-b border-border mono-label">Sensibilidade à taxa de desconto</div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Desconto (a.a.)</TableHead>
+                <TableHead className="text-right">Valor do projeto</TableHead>
+                <TableHead className="text-right">Valor da posição</TableHead>
+                <TableHead className="text-right">vs. base</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {sens.map((s) => {
+                const dif = dcf.vp === 0 ? 0 : (s.vp / dcf.vp - 1) * 100;
+                const base = Math.abs(s.taxa - taxaNum) < 1e-9;
+                return (
+                  <TableRow key={s.taxa} className={base ? "bg-muted/40" : undefined}>
+                    <TableCell className="text-sm tnum">{pct1(s.taxa)}{base ? " · base" : ""}</TableCell>
+                    <TableCell className="text-right text-sm tnum">{formatBRL(s.vp)}</TableCell>
+                    <TableCell className="text-right text-sm tnum">{formatBRL(s.vp * stake)}</TableCell>
+                    <TableCell className={`text-right text-sm tnum ${dif >= 0 ? "text-success" : "text-[var(--color-overdue)]"}`}>
+                      {base ? "—" : `${dif >= 0 ? "+" : ""}${dif.toFixed(1)}%`}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
+
+        <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5 flex flex-col justify-between gap-3">
+          <div>
+            <h4 className="text-sm font-semibold text-primary">Marcar o NAV por este DCF</h4>
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Grava uma marcação com método <strong>Fluxo descontado (DCF)</strong> em {dataBase.split("-").reverse().join("/")},
+              no valor da posição, com as premissas na observação. A marcação passa a valer sobre a estimativa do
+              modelo nas métricas do portfólio.
+            </p>
+          </div>
+          <Button onClick={() => marcar.mutate()} disabled={marcar.isPending || valorDaPosicao <= 0}>
+            <Calculator className="size-3.5" /> {marcar.isPending ? "Registrando…" : `Marcar ${formatBRL(valorDaPosicao)}`}
+          </Button>
+          {valorDaPosicao <= 0 && (
+            <p className="text-[11px] text-[var(--color-overdue)]">
+              O valor presente está negativo ou zerado: o que falta do projeto é desembolso. Não há NAV a marcar.
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Cartao({ rotulo, valor, nota, destaque }: { rotulo: string; valor: string; nota?: string; destaque?: boolean }) {
+  return (
+    <div className={`rounded-lg border p-3 ${destaque ? "border-cta/40 bg-cta/5" : "border-border bg-card"}`}>
+      <p className="text-[11px] text-muted-foreground">{rotulo}</p>
+      <p className="tnum font-semibold text-primary mt-0.5">{valor}</p>
+      {nota && <p className="text-[10px] text-muted-foreground mt-0.5">{nota}</p>}
+    </div>
+  );
+}

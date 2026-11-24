@@ -10,6 +10,7 @@ import { INSTRUMENT_CATEGORIES, QUALITY_ISSUES, type IssueFilter } from '../type
 export const RECORD_TABS = [
   { id: 'resumo', label: 'Resumo' },
   { id: 'caracteristicas', label: 'Características' },
+  { id: 'participacao', label: 'Participação' },
   { id: 'documentos', label: 'Documentos' },
   { id: 'identificadores', label: 'Identificadores' },
   { id: 'historico', label: 'Histórico' },

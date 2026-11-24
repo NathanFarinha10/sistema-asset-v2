@@ -14,7 +14,7 @@ const keysOf = (category: string) =>
 describe('catálogo da ficha por tipo', () => {
   it('começa pela família de crédito', () => {
     expect(PROFILE_CATEGORIES.sort()).toEqual(
-      ['ccb', 'cci', 'cra', 'cri', 'debenture', 'imovel', 'nota_comercial'].sort(),
+      ['ccb', 'cci', 'cra', 'cri', 'debenture', 'imovel', 'nota_comercial', 'participacao'].sort(),
     );
     expect(hasProfile('acao')).toBe(false);
     expect(profileGroups('acao')).toEqual([]);
@@ -64,6 +64,38 @@ describe('catálogo da ficha por tipo', () => {
     expect(hasProfile('imovel')).toBe(true);
     const ok = checkProfilePatch('imovel', { cartorio: ' 1ª Circunscrição ', indisponivel: true });
     expect(ok).toEqual({ ok: true, values: { cartorio: '1ª Circunscrição', indisponivel: true } });
+  });
+
+  it('a participação societária tem ficha própria e só cadastral (pacote real-estate-equity)', () => {
+    expect(profileGroups('participacao').map((g) => g.label)).toEqual([
+      'Identificação',
+      'Localização',
+      'Participação informada pela fonte',
+    ]);
+    expect(keysOf('participacao')).toEqual(
+      expect.arrayContaining([
+        'natureza',
+        'spe_nome',
+        'spe_cnpj',
+        'participacao_efetiva_informada',
+      ]),
+    );
+    // VGV, custo, fluxo e valor são do motor e da carteira, nunca campo digitado.
+    expect(keysOf('participacao')).not.toEqual(expect.arrayContaining(['vgv']));
+    const ok = checkProfilePatch('participacao', {
+      natureza: 'empreendimento',
+      spe_cnpj: '12.345.678/0001-95',
+      participacao_efetiva_informada: 87.04,
+    });
+    expect(ok).toEqual({
+      ok: true,
+      values: {
+        natureza: 'empreendimento',
+        spe_cnpj: '12345678000195',
+        participacao_efetiva_informada: 87.04,
+      },
+    });
+    expect(checkProfilePatch('participacao', { natureza: 'fundo' })).toMatchObject({ ok: false });
   });
 
   it('nenhuma chave se repete dentro de um tipo', () => {

@@ -1,0 +1,140 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  caminhoAresta, limitesDiagrama, arranjarEmArvore, participacaoEfetiva,
+  motivoParaNaoLigar, encaixarNaGrade, NO_ALTURA, NO_LARGURA,
+  type DiagramaNo, type DiagramaAresta,
+} from "../lib/pe-imob-diagrama";
+
+const no = (id: string, x: number, y: number, largura = NO_LARGURA): DiagramaNo => ({
+  id, rotulo: id, subtitulo: null, tipo: "outro", x, y, largura,
+});
+const aresta = (id: string, de: string, para: string, pct: number | null = null): DiagramaAresta => ({
+  id, de_id: de, para_id: para, pct, rotulo: null, estilo: "solida",
+});
+
+/* ------------------------------- geometria ------------------------------- */
+
+test("caixa abaixo: a linha sai por baixo e entra por cima", () => {
+  const { d, rotulo } = caminhoAresta(no("a", 0, 0), no("b", 0, 300));
+  const pontos = d.match(/-?\d+(\.\d+)?/g)!.map(Number);
+  assert.equal(pontos[1], NO_ALTURA, "sai na base da caixa de cima");
+  assert.equal(pontos[pontos.length - 1], 300, "encosta no topo da caixa de baixo");
+  assert.equal(rotulo.y, (NO_ALTURA + 300) / 2);
+});
+
+test("caixa acima: a linha sobe, e não atravessa as duas", () => {
+  const { d } = caminhoAresta(no("a", 0, 300), no("b", 0, 0));
+  const pontos = d.match(/-?\d+(\.\d+)?/g)!.map(Number);
+  assert.equal(pontos[1], 300, "sai pelo topo");
+  assert.equal(pontos[pontos.length - 1], NO_ALTURA, "entra pela base da de cima");
+});
+
+test("caixas lado a lado viram cotovelo horizontal", () => {
+  // Mesma faixa de altura: o cotovelo vertical passaria por dentro das caixas.
+  const { d } = caminhoAresta(no("a", 0, 100), no("b", 400, 110));
+  const pontos = d.match(/-?\d+(\.\d+)?/g)!.map(Number);
+  assert.equal(pontos[0], NO_LARGURA, "sai pela direita");
+  assert.equal(pontos[1], 100 + NO_ALTURA / 2, "na meia-altura");
+  assert.equal(pontos[pontos.length - 2], 400, "entra pela esquerda da outra");
+});
+
+test("limites cobrem a caixa inteira, não só o canto dela", () => {
+  const { largura, altura } = limitesDiagrama([no("a", 0, 0), no("b", 500, 240, 300)]);
+  assert.equal(largura, 800);
+  assert.equal(altura, 240 + NO_ALTURA);
+});
+
+test("a grade arredonda para o passo, para o desenho alinhar", () => {
+  assert.equal(encaixarNaGrade(103), 100);
+  assert.equal(encaixarNaGrade(-97), -100);
+});
+
+/* -------------------------------- arranjo -------------------------------- */
+
+test("arrumar empilha por nível e centra o pai sobre os filhos", () => {
+  const nos = [no("raiz", 900, 900), no("f1", 10, 10), no("f2", 400, 10)];
+  const arestas = [aresta("1", "raiz", "f1"), aresta("2", "raiz", "f2")];
+  const pos = new Map(arranjarEmArvore(nos, arestas).map((p) => [p.id, p]));
+
+  assert.equal(pos.size, 3);
+  assert.ok(pos.get("f1")!.y > pos.get("raiz")!.y, "filho fica abaixo do pai");
+  assert.equal(pos.get("f1")!.y, pos.get("f2")!.y, "irmãos na mesma linha");
+  const meio = (pos.get("f1")!.x + pos.get("f2")!.x) / 2;
+  assert.ok(Math.abs(pos.get("raiz")!.x - meio) <= 10, "o pai fica centrado sobre os filhos");
+});
+
+test("arrumar respeita a ordem esquerda-direita que já estava na tela", () => {
+  const nos = [no("raiz", 0, 0), no("direita", 900, 500), no("esquerda", 100, 500)];
+  const arestas = [aresta("1", "raiz", "direita"), aresta("2", "raiz", "esquerda")];
+  const pos = new Map(arranjarEmArvore(nos, arestas).map((p) => [p.id, p]));
+  assert.ok(pos.get("esquerda")!.x < pos.get("direita")!.x);
+});
+
+test("caixa solta não some do desenho ao arrumar", () => {
+  const nos = [no("raiz", 0, 0), no("filho", 0, 0), no("solta", 0, 0)];
+  const pos = arranjarEmArvore(nos, [aresta("1", "raiz", "filho")]);
+  assert.equal(pos.length, 3);
+  assert.equal(new Set(pos.map((p) => `${p.x}:${p.y}`)).size, 3, "cada caixa num lugar");
+});
+
+test("ciclo fechado não trava o arranjo nem duplica caixa", () => {
+  const nos = [no("a", 0, 0), no("b", 0, 0)];
+  const pos = arranjarEmArvore(nos, [aresta("1", "a", "b"), aresta("2", "b", "a")]);
+  assert.equal(pos.length, 2);
+  assert.notEqual(pos[0].y, pos[1].y, "um pendura no outro, sem voltar");
+});
+
+/* --------------------------- participação efetiva --------------------------- */
+
+test("participação efetiva multiplica o caminho inteiro", () => {
+  const arestas = [aresta("1", "fundo", "holding", 50), aresta("2", "holding", "spe", 40)];
+  const r = participacaoEfetiva(arestas, "fundo", "spe");
+  assert.equal(r.pct, 20);
+  assert.equal(r.caminhos, 1);
+});
+
+test("dois caminhos até o mesmo alvo somam", () => {
+  const arestas = [
+    aresta("1", "fundo", "h1", 50), aresta("2", "h1", "spe", 40),
+    aresta("3", "fundo", "h2", 50), aresta("4", "h2", "spe", 40),
+  ];
+  assert.equal(participacaoEfetiva(arestas, "fundo", "spe").pct, 40);
+  assert.equal(participacaoEfetiva(arestas, "fundo", "spe").caminhos, 2);
+});
+
+test("ligação sem percentual não vira zero silencioso", () => {
+  // O caminho existe, mas não dá para quantificá-lo: a tela precisa saber
+  // disso, senão mostra 30% como se fosse a participação inteira.
+  const arestas = [
+    aresta("1", "fundo", "h1", 60), aresta("2", "h1", "spe", 50),
+    aresta("3", "fundo", "h2", null), aresta("4", "h2", "spe", 100),
+  ];
+  const r = participacaoEfetiva(arestas, "fundo", "spe");
+  assert.equal(r.pct, 30);
+  assert.equal(r.caminhos, 1);
+  assert.equal(r.sem_percentual, 1);
+});
+
+test("ciclo não trava a participação efetiva nem conta duas vezes", () => {
+  const arestas = [
+    aresta("1", "a", "b", 50), aresta("2", "b", "c", 50), aresta("3", "c", "a", 10),
+  ];
+  assert.equal(participacaoEfetiva(arestas, "a", "c").pct, 25);
+});
+
+test("a caixa detém 100% dela mesma", () => {
+  assert.equal(participacaoEfetiva([], "a", "a").pct, 100);
+});
+
+/* --------------------------------- travas --------------------------------- */
+
+test("só duas travas: laço e ligação repetida", () => {
+  const arestas = [aresta("1", "a", "b", 50)];
+  assert.ok(motivoParaNaoLigar(arestas, "a", "a"));
+  assert.ok(motivoParaNaoLigar(arestas, "a", "b"));
+  assert.equal(motivoParaNaoLigar(arestas, "b", "a"), null, "o sentido contrário é outra ligação");
+  assert.equal(motivoParaNaoLigar(arestas, "a", "b", "1"), null, "editar a própria ligação é permitido");
+  // Estrutura cruzada e soma diferente de 100% são desenho legítimo aqui.
+  assert.equal(motivoParaNaoLigar(arestas, "c", "b"), null);
+});

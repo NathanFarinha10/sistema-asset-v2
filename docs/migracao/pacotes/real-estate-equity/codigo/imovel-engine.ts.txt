@@ -1,0 +1,183 @@
+/**
+ * Motor de viabilidade de equity imobiliário (puro).
+ * - Desenvolvimento: terreno + curva de obra + curva de vendas (VGV) → TIR, VPL,
+ *   margem, exposição máxima de caixa, payback.
+ * - Renda: aquisição + aluguel (NOI) + saída por cap rate → TIR, VPL, DY, cap rate.
+ */
+
+import type { RealEstateAssumptions, ProjectType, CurveType, ProjectResult, ProjectMonth } from "@/lib/imovel-types";
+
+function curveWeights(n: number, type: CurveType): number[] {
+  if (n <= 0) return [];
+  if (type === "linear") return new Array(n).fill(1 / n);
+  // s_curve: parabólica (mais pesada no meio), normalizada.
+  const raw = Array.from({ length: n }, (_, i) => (i + 1) * (n - i));
+  const total = raw.reduce((s, x) => s + x, 0) || 1;
+  return raw.map((x) => x / total);
+}
+
+function npv(rate: number, cf: number[]): number {
+  let v = 0;
+  for (let i = 0; i < cf.length; i++) v += cf[i] / Math.pow(1 + rate, i + 1);
+  return v;
+}
+function irrMonthly(cf: number[]): number {
+  let lo = -0.9999, hi = 1.0, flo = npv(lo, cf), fhi = npv(hi, cf);
+  if (flo * fhi > 0) { hi = 10; fhi = npv(hi, cf); if (flo * fhi > 0) return NaN; }
+  for (let i = 0; i < 200; i++) { const mid = (lo + hi) / 2; const fm = npv(mid, cf); if (Math.abs(fm) < 1e-6) return mid; if (flo * fm < 0) hi = mid; else { lo = mid; flo = fm; } }
+  return (lo + hi) / 2;
+}
+const annualize = (r: number): number => (Number.isFinite(r) ? Math.pow(1 + r, 12) - 1 : 0);
+const monthlyDisc = (annualPct: number): number => Math.pow(1 + annualPct / 100, 1 / 12) - 1;
+
+function addMonths(iso: string, n: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+export function defaultAssumptions(type: ProjectType): RealEstateAssumptions {
+  return {
+    type,
+    start_date: new Date().toISOString().slice(0, 10),
+    discount_rate_annual: 15,
+    land_cost: 10_000_000,
+    land_month: 1,
+    construction_cost: 40_000_000,
+    construction_start: 2,
+    construction_months: 24,
+    construction_curve: "s_curve",
+    vgv: 90_000_000,
+    sales_start: 1,
+    sales_months: 30,
+    sales_curve: "s_curve",
+    commission_pct: 4,
+    marketing_pct: 2,
+    tax_pct: 4,
+    other_costs_pct: 3,
+    down_payment_pct: 20,
+    installments_months: 36,
+    acquisition_cost: 50_000_000,
+    monthly_rent: 400_000,
+    occupancy_pct: 95,
+    rent_growth_annual: 5,
+    opex_pct: 8,
+    hold_months: 120,
+    exit_cap_rate: 8,
+  };
+}
+
+function runDevelopment(a: RealEstateAssumptions): ProjectResult {
+  const horizon = Math.max(
+    a.land_month,
+    a.construction_start + a.construction_months - 1,
+    a.sales_start + a.sales_months - 1 + a.installments_months,
+    1,
+  );
+  const constrW = curveWeights(a.construction_months, a.construction_curve);
+  const salesW = curveWeights(a.sales_months, a.sales_curve);
+
+  const constructionByMonth = new Array(horizon + 1).fill(0);
+  for (let j = 0; j < a.construction_months; j++) constructionByMonth[a.construction_start + j] = a.construction_cost * constrW[j];
+
+  const salesByMonth = new Array(horizon + 1).fill(0);
+  const receiptsByMonth = new Array(horizon + 1).fill(0);
+  for (let j = 0; j < a.sales_months; j++) {
+    const k = a.sales_start + j;
+    const sold = a.vgv * salesW[j];
+    salesByMonth[k] = sold;
+    const dp = sold * (a.down_payment_pct / 100);
+    const balance = sold - dp;
+    receiptsByMonth[k] += dp;
+    if (a.installments_months > 0) {
+      const per = balance / a.installments_months;
+      for (let p = 1; p <= a.installments_months; p++) if (k + p <= horizon) receiptsByMonth[k + p] += per;
+    } else {
+      receiptsByMonth[k] += balance;
+    }
+  }
+
+  const months: ProjectMonth[] = [];
+  const cf: number[] = [];
+  let cumulative = 0;
+  for (let m = 1; m <= horizon; m++) {
+    const land = m === a.land_month ? a.land_cost : 0;
+    const construction = constructionByMonth[m];
+    const sales_value = salesByMonth[m];
+    const receipts = receiptsByMonth[m];
+    const selling_costs = sales_value * ((a.commission_pct + a.marketing_pct + a.other_costs_pct) / 100);
+    const taxes = receipts * (a.tax_pct / 100);
+    const outflow = land + construction + selling_costs + taxes;
+    const inflow = receipts;
+    const net_cf = inflow - outflow;
+    cumulative += net_cf;
+    cf.push(net_cf);
+    months.push({ month: m, date: addMonths(a.start_date, m - 1), land, construction, sales_value, receipts, selling_costs, taxes, noi: 0, exit_value: 0, inflow, outflow, net_cf, cumulative_cf: cumulative });
+  }
+
+  const totalReceipts = receiptsByMonth.reduce((s, x) => s + x, 0);
+  const totalSelling = months.reduce((s, x) => s + x.selling_costs, 0);
+  const totalTaxes = months.reduce((s, x) => s + x.taxes, 0);
+  const custo_total = a.land_cost + a.construction_cost + totalSelling + totalTaxes;
+  const lucro = totalReceipts - custo_total;
+  const exposicao_maxima = -Math.min(0, ...months.map((m) => m.cumulative_cf));
+  let payback: number | null = null;
+  for (const m of months) if (m.cumulative_cf >= 0 && m.month > a.land_month) { payback = m.month; break; }
+
+  return {
+    months,
+    summary: {
+      type: "desenvolvimento",
+      tir_aa: annualize(irrMonthly(cf)),
+      vpl: npv(monthlyDisc(a.discount_rate_annual), cf),
+      vgv: a.vgv, custo_total, lucro, margem: a.vgv ? lucro / a.vgv : 0, exposicao_maxima, payback_month: payback,
+      noi_ano1: 0, cap_rate_entrada: 0, dividend_yield: 0, valor_saida: 0,
+    },
+  };
+}
+
+function runRenda(a: RealEstateAssumptions): ProjectResult {
+  const horizon = Math.max(a.hold_months, 1);
+  const months: ProjectMonth[] = [];
+  const cf: number[] = [];
+  let cumulative = 0;
+  let noi_ano1 = 0;
+  let lastNoi = 0;
+
+  // Estimativa do NOI anualizado na saída (para valuation por cap rate).
+  const rentAt = (m: number) => a.monthly_rent * (a.occupancy_pct / 100) * Math.pow(1 + a.rent_growth_annual / 100, (m - 1) / 12);
+  const noiAt = (m: number) => rentAt(m) * (1 - a.opex_pct / 100);
+  const exitNoiAnnual = noiAt(horizon) * 12;
+  const valor_saida = a.exit_cap_rate > 0 ? exitNoiAnnual / (a.exit_cap_rate / 100) : 0;
+
+  for (let m = 1; m <= horizon; m++) {
+    const noi = noiAt(m);
+    lastNoi = noi;
+    if (m <= 12) noi_ano1 += noi;
+    const exit_value = m === horizon ? valor_saida : 0;
+    const outflow = m === 1 ? a.acquisition_cost : 0;
+    const inflow = noi + exit_value;
+    const net_cf = inflow - outflow;
+    cumulative += net_cf;
+    cf.push(net_cf);
+    months.push({ month: m, date: addMonths(a.start_date, m - 1), land: 0, construction: 0, sales_value: 0, receipts: 0, selling_costs: 0, taxes: 0, noi, exit_value, inflow, outflow, net_cf, cumulative_cf: cumulative });
+  }
+  void lastNoi;
+
+  const cap_rate_entrada = a.acquisition_cost ? (a.monthly_rent * 12 * (a.occupancy_pct / 100) * (1 - a.opex_pct / 100)) / a.acquisition_cost : 0;
+
+  return {
+    months,
+    summary: {
+      type: "renda",
+      tir_aa: annualize(irrMonthly(cf)),
+      vpl: npv(monthlyDisc(a.discount_rate_annual), cf),
+      vgv: 0, custo_total: a.acquisition_cost, lucro: 0, margem: 0, exposicao_maxima: a.acquisition_cost, payback_month: null,
+      noi_ano1, cap_rate_entrada, dividend_yield: a.acquisition_cost ? noi_ano1 / a.acquisition_cost : 0, valor_saida,
+    },
+  };
+}
+
+export function runRealEstateProjection(a: RealEstateAssumptions): ProjectResult {
+  return a.type === "renda" ? runRenda(a) : runDevelopment(a);
+}

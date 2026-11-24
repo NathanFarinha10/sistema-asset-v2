@@ -1,0 +1,116 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import {
+  ResponsiveContainer, ComposedChart, Line, Bar, Cell, XAxis, YAxis,
+  Tooltip, CartesianGrid, Legend, ReferenceLine,
+} from "recharts";
+import { LineChart as LineChartIcon } from "lucide-react";
+import { formatBRL } from "@/lib/currency";
+import { BRAND, DELTA_COLORS } from "@/lib/chart-colors";
+import { fetchProjecao } from "@/lib/pe-imob";
+
+const compact = (v: number) => new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 }).format(v);
+const mfmt = (s: string) => (s ? new Date(`${s}-01T00:00:00`).toLocaleDateString("pt-BR", { month: "2-digit", year: "2-digit" }) : "");
+const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
+
+export function ProjecaoTab({ empreendimentoId }: { empreendimentoId: string }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ["pe-imob", "projecao", empreendimentoId],
+    queryFn: () => fetchProjecao(empreendimentoId),
+  });
+
+  if (isLoading) return <div className="p-10 text-center text-sm text-muted-foreground">Carregando projeção…</div>;
+
+  const r = data?.resumo;
+  const pontos = data?.pontos ?? [];
+
+  if (!r || !pontos.length) {
+    return (
+      <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-10 text-center">
+        <p className="text-sm text-muted-foreground">
+          Nenhuma projeção importada para este empreendimento.
+        </p>
+        <p className="text-[11px] text-muted-foreground mt-2">
+          A projeção vem da planilha de fluxos, pelo importador — não é lançada por aqui.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Kpi label="Resultado do projeto" value={formatBRL(r.total_antes)} hint="antes do custo da dívida" />
+        <Kpi label="Custo do financiamento" value={formatBRL(r.custo_financiamento)} tone={r.custo_financiamento > 0 ? "neg" : undefined} hint="juros e encargos" />
+        <Kpi label="Resultado após financiamento" value={formatBRL(r.total_apos)} tone={r.total_apos >= 0 ? "pos" : "neg"} />
+        <Kpi label="Horizonte" value={`${r.meses} meses`} hint={r.inicio && r.fim ? `${mfmt(r.inicio)} → ${mfmt(r.fim)}` : undefined} />
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Kpi label="Capital exigido (sem fin.)" value={formatBRL(r.exposicao_maxima_antes)} hint={r.mes_exposicao_maxima_antes ? `pior mês: ${mfmt(r.mes_exposicao_maxima_antes)}` : undefined} />
+        <Kpi label="Capital exigido (com fin.)" value={formatBRL(r.exposicao_maxima_apos)} hint={r.mes_exposicao_maxima_apos ? `pior mês: ${mfmt(r.mes_exposicao_maxima_apos)}` : undefined} />
+        <Kpi
+          label="Poupado pelo financiamento"
+          value={formatBRL(r.alavancagem_poupou)}
+          tone={r.alavancagem_poupou > 0 ? "pos" : undefined}
+          hint="capital próprio a menos no pior mês"
+        />
+        <Kpi label="Payback (sem fin.)" value={r.mes_virada_antes ? mfmt(r.mes_virada_antes) : "—"} hint="acumulado volta ao positivo" />
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Kpi label="TIR do projeto (sem fin.)" value={r.tir_antes ? pct(r.tir_antes) : "—"} />
+        <Kpi
+          label="TIR do projeto (com fin.)"
+          value={r.tir_apos ? pct(r.tir_apos) : "—"}
+          tone={r.tir_apos > r.tir_antes ? "pos" : undefined}
+          hint={r.tir_apos > r.tir_antes ? "acima da não alavancada: o mesmo ganho sobre menos capital" : undefined}
+        />
+      </div>
+
+      <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5">
+        <h3 className="text-sm font-semibold text-primary flex items-center gap-2">
+          <LineChartIcon className="size-4 text-cta" /> Caixa acumulado projetado
+        </h3>
+        <p className="text-[11px] text-muted-foreground mt-0.5 mb-4">
+          As barras são o caixa de cada mês depois do financiamento; as linhas, o acumulado nas duas
+          óticas. Durante a obra a linha cheia corre acima da tracejada: é o financiamento adiando
+          capital próprio. No fim ela termina abaixo, e essa diferença é o custo da dívida.
+        </p>
+        <ResponsiveContainer width="100%" height={320}>
+          <ComposedChart data={pontos} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#E3E4E7" vertical={false} />
+            <XAxis dataKey="ref_month" tickFormatter={mfmt} tick={{ fontSize: 10 }} minTickGap={28} />
+            <YAxis tickFormatter={compact} tick={{ fontSize: 10 }} width={52} />
+            <Tooltip
+              formatter={(v: number, n: string) => [formatBRL(v), n]}
+              labelFormatter={(l) => mfmt(l as string)}
+            />
+            <Legend wrapperStyle={{ fontSize: 11 }} />
+            <ReferenceLine y={0} stroke={BRAND.chumbo} strokeWidth={1} />
+            <Bar dataKey="apos_fin" name="Caixa do mês" barSize={3}>
+              {pontos.map((p, i) => (
+                <Cell key={i} fill={p.apos_fin >= 0 ? DELTA_COLORS.positivo : DELTA_COLORS.negativo} fillOpacity={0.35} />
+              ))}
+            </Bar>
+            <Line type="monotone" dataKey="acum_antes" name="Acumulado sem financiamento" stroke={BRAND.muted} strokeWidth={2} strokeDasharray="4 3" dot={false} />
+            <Line type="monotone" dataKey="acum_apos" name="Acumulado após financiamento" stroke={BRAND.highpar} strokeWidth={2} dot={false} />
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+function Kpi({ label, value, tone, hint }: { label: string; value: string; tone?: "pos" | "neg"; hint?: string }) {
+  return (
+    <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-4">
+      <div className="mono-label">{label}</div>
+      <div className={`text-lg font-semibold mt-1 tabular-nums ${tone === "pos" ? "text-success" : tone === "neg" ? "text-destructive" : "text-primary"}`}>
+        {value}
+      </div>
+      {hint ? <div className="text-[11px] text-muted-foreground mt-0.5">{hint}</div> : null}
+    </div>
+  );
+}

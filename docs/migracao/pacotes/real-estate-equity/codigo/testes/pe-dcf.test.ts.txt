@@ -1,0 +1,79 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { descontarFluxo, sensibilidadeDcf } from "@/lib/pe-imob-helpers";
+
+const perto = (a: number, b: number, tol = 1e-6) =>
+  assert.ok(Math.abs(a - b) <= tol, `esperado ~${b}, veio ${a}`);
+
+const m = (ref_month: string, fluxo: number) => ({ ref_month, fluxo });
+
+describe("DCF do projeto", () => {
+  test("o fluxo do próprio mês não é descontado", () => {
+    const r = descontarFluxo([m("2026-09", 1000)], "2026-09-23", 12);
+    assert.equal(r.meses[0].t, 0);
+    perto(r.meses[0].fator, 1);
+    perto(r.vp, 1000);
+  });
+
+  test("a taxa anual é convertida por equivalência composta, não dividida por doze", () => {
+    // 12% a.a. em doze meses tem de descontar exatamente 12% — dividir por doze
+    // daria 1% ao mês e 12,68% no ano, inflando o desconto do fluxo longo.
+    const r = descontarFluxo([m("2027-09", 1000)], "2026-09-01", 12);
+    assert.equal(r.meses[0].t, 12);
+    perto(r.vp, 1000 / 1.12, 1e-9);
+  });
+
+  test("fluxo passado não entra: ele já virou caixa", () => {
+    // Somar o que já foi distribuído ao valor da posição contaria duas vezes.
+    const r = descontarFluxo([m("2026-01", 5000), m("2026-09", 1000), m("2027-09", 1000)], "2026-09-01", 12);
+    assert.equal(r.meses.length, 2);
+    assert.equal(r.primeiro_mes, "2026-09");
+    perto(r.nominal, 2000);
+  });
+
+  test("desconto zero devolve o nominal", () => {
+    const r = descontarFluxo([m("2026-09", 500), m("2028-09", 500)], "2026-09-01", 0);
+    perto(r.vp, r.nominal);
+    perto(r.vp, 1000);
+  });
+
+  test("fluxo negativo à frente reduz o valor da posição", () => {
+    // Aporte que ainda falta é valor a menos hoje, não a mais.
+    const r = descontarFluxo([m("2026-10", -1000), m("2027-10", 3000)], "2026-09-01", 15);
+    assert.ok(r.vp < 2000, `esperava menos que o nominal de 2000, veio ${r.vp}`);
+    assert.ok(r.vp > 0);
+  });
+
+  test("sem fluxo futuro, o valor é zero e nada quebra", () => {
+    const r = descontarFluxo([m("2020-01", 9999)], "2026-09-01", 12);
+    perto(r.vp, 0);
+    assert.equal(r.meses.length, 0);
+    assert.equal(r.primeiro_mes, null);
+    assert.equal(r.vp_perpetuidade, 0);
+  });
+
+  test("perpetuidade só entra quando pedida, e exige taxa acima do crescimento", () => {
+    const semG = descontarFluxo([m("2026-09", 100), m("2026-10", 100)], "2026-09-01", 12);
+    perto(semG.vp_perpetuidade, 0);
+
+    const comG = descontarFluxo([m("2026-09", 100), m("2026-10", 100)], "2026-09-01", 12, { perpetuidade_g_pct: 4 });
+    assert.ok(comG.vp_perpetuidade > 0, "a perpetuidade tem de somar valor");
+    assert.ok(comG.vp > semG.vp);
+
+    // g acima da taxa daria valor terminal negativo — não se usa.
+    const impossivel = descontarFluxo([m("2026-09", 100)], "2026-09-01", 4, { perpetuidade_g_pct: 12 });
+    perto(impossivel.vp_perpetuidade, 0);
+  });
+
+  test("a sensibilidade cai conforme a taxa sobe", () => {
+    const linhas = sensibilidadeDcf(
+      [m("2027-09", 1000), m("2028-09", 1000)],
+      "2026-09-01",
+      12,
+    );
+    assert.deepEqual(linhas.map((l) => l.taxa), [10, 11, 12, 13, 14]);
+    for (let i = 1; i < linhas.length; i++) {
+      assert.ok(linhas[i].vp < linhas[i - 1].vp, "VP tem de cair quando a taxa sobe");
+    }
+  });
+});

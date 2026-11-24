@@ -1,0 +1,132 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { runCapitalControl } from "@/lib/capital-control";
+
+const perto = (a: number, b: number, tol = 0.01) =>
+  assert.ok(Math.abs(a - b) <= tol, `esperado ~${b}, veio ${a}`);
+
+describe("controle automático de aportes e retorno", () => {
+  test("chama capital só o suficiente para o caixa não ficar negativo", () => {
+    const r = runCapitalControl([
+      { date: "2024-01", net: -100 },
+      { date: "2024-02", net: -50 },
+      { date: "2024-03", net: 300 },
+    ]);
+    perto(r.total_called, 150, 0.01);
+    assert.equal(r.first_call_at, "2024-01");
+  });
+
+  test("não devolve caixa de que o projeto ainda vai precisar", () => {
+    // Caixa após o aporte em fev = 200. Mar/abr consomem 80, então o máximo
+    // sustentável a devolver é 120 (os 100 chamados + 20 de lucro), e não 200.
+    const r = runCapitalControl([
+      { date: "2024-01", net: -100 },
+      { date: "2024-02", net: 200 },
+      { date: "2024-03", net: -40 },
+      { date: "2024-04", net: -40 },
+    ]);
+    perto(r.total_called, 100, 0.01);
+    perto(r.total_returned, 120, 0.01);
+    // O lucro devolvido bate com o que o projeto realmente gerou (−100+200−40−40).
+    perto(r.total_returned - r.total_called, 20, 0.01);
+    const ultimo = r.rows[r.rows.length - 1];
+    perto(ultimo.after_investment, 0, 0.01);
+  });
+
+  test("caixa sempre não-negativo após os aportes", () => {
+    const r = runCapitalControl([
+      { date: "2024-01", net: -500 },
+      { date: "2024-02", net: 100 },
+      { date: "2024-03", net: -300 },
+      { date: "2024-04", net: 900 },
+    ]);
+    for (const row of r.rows) {
+      assert.ok(row.after_investment >= -0.01, `${row.date}: caixa ficou ${row.after_investment}`);
+    }
+  });
+
+  test("chamado − devolvido é o capital líquido investido", () => {
+    const r = runCapitalControl([
+      { date: "2024-01", net: -200 },
+      { date: "2024-06", net: 350 },
+    ]);
+    perto(r.net_invested, r.total_called - r.total_returned, 0.01);
+  });
+
+  test("exposição de pico é registrada com o mês", () => {
+    const r = runCapitalControl([
+      { date: "2024-01", net: -100 },
+      { date: "2024-02", net: -200 },
+      { date: "2024-03", net: 400 },
+    ]);
+    perto(r.peak_exposure, 300, 0.01);
+    assert.equal(r.peak_exposure_at, "2024-02");
+  });
+
+  test("payback marca quando o cash-on-cash acumulado vira positivo", () => {
+    const r = runCapitalControl([
+      { date: "2024-01", net: -100 },
+      { date: "2024-02", net: 60 },
+      { date: "2024-03", net: 80 },
+    ]);
+    assert.ok(r.payback_at != null, "houve payback");
+    assert.ok(r.payback_at! >= "2024-02");
+  });
+
+  test("projeto que só consome caixa não devolve nada", () => {
+    const r = runCapitalControl([
+      { date: "2024-01", net: -100 },
+      { date: "2024-02", net: -100 },
+    ]);
+    perto(r.total_returned, 0);
+    perto(r.total_called, 200, 0.01);
+    assert.equal(r.payback_at, null);
+    assert.equal(r.first_return_at, null);
+  });
+
+  test("fluxo vazio não é aplicável", () => {
+    const r = runCapitalControl([]);
+    assert.equal(r.applicable, false);
+    perto(r.total_called, 0);
+  });
+
+  test("TIR respeita o calendário mesmo com meses ausentes no fluxo", () => {
+    // Regressão: antes o fluxo era passado à TIR como "uma posição = um mês",
+    // então jan/24 → jan/25 era lido como dois meses seguidos e 30% no período
+    // virava 30% AO MÊS — TIR de 2.229% a.a.
+    const r = runCapitalControl([
+      { date: "2024-01", net: -1000 },
+      { date: "2025-01", net: 1300 },
+    ]);
+    perto(r.irr, 0.3, 0.005);
+  });
+
+  test("fluxo denso e fluxo esparso equivalentes dão a mesma TIR", () => {
+    const esparso = runCapitalControl([
+      { date: "2024-01", net: -1000 },
+      { date: "2024-07", net: 1150 },
+    ]);
+    // O mesmo fluxo, com os meses vazios explicitados.
+    const denso = runCapitalControl([
+      { date: "2024-01", net: -1000 },
+      { date: "2024-02", net: 0 },
+      { date: "2024-03", net: 0 },
+      { date: "2024-04", net: 0 },
+      { date: "2024-05", net: 0 },
+      { date: "2024-06", net: 0 },
+      { date: "2024-07", net: 1150 },
+    ]);
+    perto(esparso.irr, denso.irr, 0.0001);
+  });
+
+  test("cash-on-cash acumulado da última linha fecha com chamado e devolvido", () => {
+    const r = runCapitalControl([
+      { date: "2024-01", net: -300 },
+      { date: "2024-05", net: 500 },
+      { date: "2024-09", net: -100 },
+      { date: "2024-12", net: 200 },
+    ]);
+    const ultima = r.rows[r.rows.length - 1];
+    perto(ultima.cash_on_cash_cum, r.total_returned - r.total_called, 0.05);
+  });
+});

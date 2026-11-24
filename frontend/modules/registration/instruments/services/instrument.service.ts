@@ -15,6 +15,11 @@ import {
   type ProspectDraft,
 } from '../schemas/lineDraft.schemas';
 import {
+  ownershipResponseSchema,
+  type InstrumentOwnership,
+  type OwnershipPayload,
+} from '../schemas/ownership.schemas';
+import {
   documentsResponseSchema,
   profileResponseSchema,
   type InstrumentDocument,
@@ -205,6 +210,28 @@ export async function withdrawInstrumentDocument(documentId: string, motivo: str
     { motivo },
     'Não foi possível retirar o documento.'
   );
+}
+
+/* ------------------------------------ quadro societário ------------------------------------ */
+
+/** Quem detém o instrumento, o que ele detém e o histórico das trocas. */
+export async function getInstrumentOwnership(id: string): Promise<InstrumentOwnership> {
+  const body = await apiFetch<unknown>(`${BASE}/${id}/ownership`, {
+    fallbackError: 'Não foi possível carregar o quadro societário.',
+  });
+  return ownershipResponseSchema.parse(body);
+}
+
+/** Troca o quadro societário: a lista substitui a que valia, e a anterior fica no histórico. */
+export async function updateInstrumentOwnership(
+  id: string,
+  payload: OwnershipPayload
+): Promise<void> {
+  await apiFetch<unknown>(`${BASE}/${id}/ownership`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+    fallbackError: 'Não foi possível salvar o quadro societário.',
+  });
 }
 
 /** Encerra um cadastro criado à mão que ninguém usa; o histórico fica. */

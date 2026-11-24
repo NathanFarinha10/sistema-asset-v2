@@ -1,0 +1,390 @@
+/**
+ * Motor de waterfall (cascata de distribuição) de PE — puro.
+ *
+ * Dois modelos, escolhidos por `model`:
+ *
+ * `european` — whole-deal internacional: o equity do veículo (LP + co-investimento
+ * do GP) recebe retorno de capital + preferred, depois catch-up do GP e promote por
+ * faixas de TIR. As faixas são resolvidas por saldos acumulados (exato, sem
+ * root-finding): cada hurdle mantém um saldo que capitaliza à taxa da faixa e é
+ * abatido pelas distribuições — a faixa é atingida quando zera.
+ *
+ * `indexed_balance` — padrão de SCP/SPE brasileira: o saldo do investidor é
+ * corrigido mês a mês por um índice (IPCA/INCC/IGP-M) mais juros a.a. Enquanto o
+ * saldo corrigido estiver negativo, tudo que entra abate o saldo; quando cruza
+ * zero, o excedente é dividido com o gestor pela taxa de performance. Gatilhos
+ * sucessivos ("Retorno Alvo I, II, ...") operam em cascata — o fluxo líquido de
+ * um gatilho alimenta o seguinte.
+ */
+
+export type WaterfallModel = "european" | "indexed_balance";
+
+export interface WaterfallTier {
+  up_to_irr: number | null; // teto da faixa em % a.a. (null = faixa final, sem teto)
+  promote_pct: number; // promote do GP nessa faixa (%)
+}
+
+/** Um gatilho do modelo indexado: saldo corrigido por índice + juros, com performance acima do alvo. */
+export interface IndexedTier {
+  label: string; // ex.: "Retorno Alvo I"
+  index_code: string | null; // "IPCA" | "INCC" | "IGPM" | null (só juros)
+  interest_rate_pct: number; // juros a.a. sobre o saldo devedor
+  performance_pct: number; // % ao gestor sobre o excedente acima do alvo
+  /**
+   * Índice projetado (% a.a.) para os meses sem dado realizado. O histórico do
+   * índice cobre só até o último mês publicado; a projeção do empreendimento vai
+   * além disso, então o futuro precisa de uma premissa explícita.
+   */
+  projected_index_pct: number;
+}
+
+export interface WaterfallConfig {
+  enabled: boolean;
+  model: WaterfallModel;
+  lp_capital_pct: number; // % do equity aportado pelos LPs
+  gp_capital_pct: number; // % de co-investimento do GP (lp + gp = 100)
+  // --- modelo europeu ---
+  preferred_return_pct: number; // preferred return (hurdle) em % a.a.
+  catch_up: boolean;
+  catch_up_pct: number; // % do catch-up (100 = catch-up cheio)
+  tiers: WaterfallTier[]; // faixas de promote acima do preferred
+  // --- modelo indexado ---
+  indexed_tiers: IndexedTier[]; // gatilhos sequenciais
+}
+
+export function defaultWaterfall(): WaterfallConfig {
+  return {
+    enabled: false,
+    model: "european",
+    lp_capital_pct: 80,
+    gp_capital_pct: 20,
+    preferred_return_pct: 8,
+    catch_up: true,
+    catch_up_pct: 100,
+    tiers: [{ up_to_irr: null, promote_pct: 20 }],
+    indexed_tiers: [
+      { label: "Retorno Alvo I", index_code: "IPCA", interest_rate_pct: 12, performance_pct: 20, projected_index_pct: 4.5 },
+    ],
+  };
+}
+
+export interface WaterfallParty {
+  capital: number;
+  distributions: number;
+  profit: number;
+  irr: number; // fração a.a.
+  moic: number;
+}
+
+/** Resultado de um gatilho do modelo indexado. */
+export interface IndexedTierResult {
+  label: string;
+  index_code: string | null;
+  interest_rate_pct: number;
+  performance_pct: number;
+  hurdle_reached_at: string | null; // mês em que o saldo corrigido cruzou zero
+  correction_total: number; // correção monetária acumulada no saldo
+  interest_total: number; // juros acumulados no saldo
+  final_balance: number; // saldo corrigido ao fim
+  performance: number; // performance paga ao gestor neste gatilho
+  months_actual_index: number; // meses corrigidos com índice realizado
+  months_projected_index: number; // meses corrigidos com a premissa projetada
+}
+
+export interface WaterfallResult {
+  applicable: boolean;
+  model: WaterfallModel;
+  total_contributions: number;
+  total_distributions: number;
+  deal_irr: number; // TIR bruta do equity do veículo (fração a.a.)
+  deal_moic: number;
+  lp: WaterfallParty;
+  gp: WaterfallParty; // inclui co-investimento + promote
+  promote_total: number; // carried interest total do GP
+  months: number;
+  indexed_tiers: IndexedTierResult[]; // detalhe por gatilho (modelo indexado)
+}
+
+const TINY = 1e-6;
+
+// ---- TIR mensal → anual ----
+function npv(rate: number, cf: number[]): number {
+  let v = 0;
+  for (let i = 0; i < cf.length; i++) v += cf[i] / Math.pow(1 + rate, i + 1);
+  return v;
+}
+function irrMonthly(cf: number[]): number {
+  if (cf.every((x) => x >= 0) || cf.every((x) => x <= 0)) return NaN;
+  let lo = -0.9999, hi = 1.0, flo = npv(lo, cf), fhi = npv(hi, cf);
+  if (flo * fhi > 0) { hi = 10; fhi = npv(hi, cf); if (flo * fhi > 0) return NaN; }
+  for (let i = 0; i < 200; i++) {
+    const mid = (lo + hi) / 2, fm = npv(mid, cf);
+    if (Math.abs(fm) < 1e-7) return mid;
+    if (flo * fm < 0) hi = mid; else { lo = mid; flo = fm; }
+  }
+  return (lo + hi) / 2;
+}
+const annualize = (r: number): number => (Number.isFinite(r) ? Math.pow(1 + r, 12) - 1 : 0);
+const monthIdx = (d: string, base: string): number => {
+  const [y, m] = d.split("-").map(Number);
+  const [y0, m0] = base.split("-").map(Number);
+  return (y - y0) * 12 + (m - m0);
+};
+
+function party(flows: number[], capital: number): WaterfallParty {
+  const distributions = flows.reduce((s, f) => s + Math.max(0, f), 0);
+  return {
+    capital,
+    distributions,
+    profit: distributions - capital,
+    irr: annualize(irrMonthly(flows)),
+    moic: capital > 0 ? distributions / capital : 0,
+  };
+}
+
+const emptyResult = (model: WaterfallModel): WaterfallResult => ({
+  applicable: false, model, total_contributions: 0, total_distributions: 0, deal_irr: 0, deal_moic: 0,
+  lp: { capital: 0, distributions: 0, profit: 0, irr: 0, moic: 0 },
+  gp: { capital: 0, distributions: 0, profit: 0, irr: 0, moic: 0 },
+  promote_total: 0, months: 0, indexed_tiers: [],
+});
+
+/** Séries mensais dos índices de correção: código → (YYYY-MM → variação % do mês). */
+export type IndexSeries = Record<string, Record<string, number>>;
+
+/**
+ * Roda a cascata sobre o fluxo de equity do veículo (negativo = aporte,
+ * positivo = distribuição), no modelo configurado.
+ */
+export function runWaterfall(
+  equityCf: { date: string; net: number }[],
+  cfg: WaterfallConfig,
+  indexSeries: IndexSeries = {},
+): WaterfallResult {
+  const model = cfg.model ?? "european";
+  // Cascata desligada não produz números. Antes o `enabled` era ignorado aqui e
+  // cada caller precisava se defender passando um fluxo vazio — um descuido
+  // bastava para a tela mostrar promote de uma waterfall inativa.
+  if (!cfg.enabled) return emptyResult(model);
+  if (model === "indexed_balance") return runIndexedWaterfall(equityCf, cfg, indexSeries);
+  return runEuropeanWaterfall(equityCf, cfg);
+}
+
+/**
+ * Modelo brasileiro de saldo corrigido. Cada gatilho mantém um saldo do
+ * investidor corrigido por índice + juros; enquanto negativo, o fluxo abate o
+ * saldo; ao cruzar zero, o excedente é dividido com o gestor. O fluxo líquido de
+ * performance alimenta o gatilho seguinte.
+ */
+export function runIndexedWaterfall(
+  equityCf: { date: string; net: number }[],
+  cfg: WaterfallConfig,
+  indexSeries: IndexSeries = {},
+): WaterfallResult {
+  const flows = equityCf.filter((f) => Math.abs(f.net) > TINY).sort((a, b) => a.date.localeCompare(b.date));
+  if (flows.length === 0) return emptyResult("indexed_balance");
+
+  const base = flows[0].date.slice(0, 7);
+  const horizon = Math.max(...flows.map((f) => monthIdx(f.date.slice(0, 7), base)));
+  const dense = new Array(horizon + 1).fill(0);
+  for (const f of flows) dense[monthIdx(f.date.slice(0, 7), base)] += f.net;
+  const monthAt = (i: number): string => {
+    const [y0, m0] = base.split("-").map(Number);
+    const t = (m0 - 1) + i;
+    return `${y0 + Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, "0")}`;
+  };
+
+  const tiers = (cfg.indexed_tiers ?? []).filter((t) => t.performance_pct > 0 || t.interest_rate_pct > 0);
+  const lpW = cfg.lp_capital_pct / 100;
+  const gpW = cfg.gp_capital_pct / 100;
+
+  // Estado por gatilho
+  const state = tiers.map((t) => ({
+    tier: t, balance: 0, correction: 0, interest: 0, performance: 0,
+    reachedAt: null as string | null,
+    monthlyInterest: Math.pow(1 + t.interest_rate_pct / 100, 1 / 12) - 1,
+    // Premissa para meses sem índice publicado (a projeção vai além do histórico).
+    monthlyProjected: Math.pow(1 + (t.projected_index_pct ?? 0) / 100, 1 / 12) - 1,
+    monthsActual: 0, monthsProjected: 0,
+  }));
+
+  const investorFlows = new Array(horizon + 1).fill(0); // fluxo líquido aos investidores
+  const promoteFlows = new Array(horizon + 1).fill(0); // performance ao gestor
+  let totalContrib = 0;
+
+  for (let i = 0; i <= horizon; i++) {
+    const month = monthAt(i);
+    let flow = dense[i];
+    if (flow < -TINY) totalContrib += -flow;
+
+    // cascata: cada gatilho consome o fluxo remanescente
+    for (const s of state) {
+      // Índice realizado quando publicado; premissa projetada para o futuro.
+      let idxPct = 0;
+      if (s.tier.index_code) {
+        const actual = indexSeries[s.tier.index_code]?.[month];
+        if (actual != null) { idxPct = actual / 100; if (s.balance < 0) s.monthsActual++; }
+        else { idxPct = s.monthlyProjected; if (s.balance < 0) s.monthsProjected++; }
+      }
+      // Correção e juros incidem sobre o saldo devedor (negativo = capital ainda não devolvido).
+      const corr = s.balance < 0 ? s.balance * idxPct : 0;
+      const juros = s.balance < 0 ? s.balance * s.monthlyInterest : 0;
+      s.correction += corr;
+      s.interest += juros;
+
+      const movement = flow + corr + juros; // BU da planilha
+      const prev = s.balance;
+      const next = prev + movement;
+
+      // Excedente sujeito a performance: só a parte acima de zero do saldo corrigido.
+      const excess = Math.max(0, Math.min(movement, next));
+      const perf = excess * (s.tier.performance_pct / 100);
+      s.performance += perf;
+      s.balance = next - perf; // a performance sai do saldo do investidor
+      if (s.reachedAt == null && next > TINY) s.reachedAt = month;
+
+      promoteFlows[i] += perf;
+      flow -= perf; // o gatilho seguinte opera sobre o fluxo já líquido
+    }
+
+    investorFlows[i] += flow;
+  }
+
+  const lpFlows = investorFlows.map((v) => v * lpW);
+  const gpFlows = investorFlows.map((v, i) => v * gpW + promoteFlows[i]);
+  const totalDist = lpFlows.reduce((s, f) => s + Math.max(0, f), 0) + gpFlows.reduce((s, f) => s + Math.max(0, f), 0);
+  const promote_total = promoteFlows.reduce((s, v) => s + v, 0);
+
+  return {
+    applicable: true,
+    model: "indexed_balance",
+    total_contributions: totalContrib,
+    total_distributions: totalDist,
+    deal_irr: annualize(irrMonthly(dense)),
+    deal_moic: totalContrib > 0 ? totalDist / totalContrib : 0,
+    lp: party(lpFlows, totalContrib * lpW),
+    gp: party(gpFlows, totalContrib * gpW),
+    promote_total,
+    months: horizon,
+    indexed_tiers: state.map((s) => ({
+      label: s.tier.label, index_code: s.tier.index_code,
+      interest_rate_pct: s.tier.interest_rate_pct, performance_pct: s.tier.performance_pct,
+      hurdle_reached_at: s.reachedAt, correction_total: s.correction, interest_total: s.interest,
+      final_balance: s.balance, performance: s.performance,
+      months_actual_index: s.monthsActual, months_projected_index: s.monthsProjected,
+    })),
+  };
+}
+
+/** Modelo europeu: retorno de capital → preferred → catch-up → promote por faixas de TIR. */
+export function runEuropeanWaterfall(equityCf: { date: string; net: number }[], cfg: WaterfallConfig): WaterfallResult {
+  const flows = equityCf.filter((f) => Math.abs(f.net) > TINY).sort((a, b) => a.date.localeCompare(b.date));
+  const empty = emptyResult("european");
+  if (flows.length === 0) return empty;
+
+  const base = flows[0].date;
+  const horizon = Math.max(...flows.map((f) => monthIdx(f.date, base)));
+  const dense = new Array(horizon + 1).fill(0);
+  for (const f of flows) dense[monthIdx(f.date, base)] += f.net;
+
+  const lpW = cfg.lp_capital_pct / 100;
+  const gpW = cfg.gp_capital_pct / 100;
+
+  // hurdles finitos em ordem: [pref, tiers finitos...]; promote da faixa i (acima do hurdle i).
+  const finiteTiers = cfg.tiers.filter((t) => t.up_to_irr != null);
+  const hurdleRates = [cfg.preferred_return_pct, ...finiteTiers.map((t) => t.up_to_irr as number)];
+  const monthlyRate = hurdleRates.map((h) => Math.pow(1 + h / 100, 1 / 12) - 1);
+  const balances = hurdleRates.map(() => 0); // capitaliza a cada mês, abate distribuição a investidores
+  const promoteForBand = (bandsMet: number): number => {
+    // bandsMet = quantos hurdles finitos (incl. pref) já foram atingidos
+    if (bandsMet === 0) return 0; // abaixo do preferred
+    const tier = cfg.tiers[bandsMet - 1] ?? cfg.tiers[cfg.tiers.length - 1];
+    return (tier?.promote_pct ?? 0) / 100;
+  };
+
+  const lpFlows = new Array(horizon + 1).fill(0);
+  const gpFlows = new Array(horizon + 1).fill(0);
+  let totalContrib = 0;
+  let investorDist = 0; // distribuições totais aos investidores (LP+GP pró-rata)
+  let promoteTotal = 0;
+  let catchUpArmed = false, catchUpDone = false, catchUpTarget = 0;
+
+  const metCount = () => balances.filter((b) => b <= TINY).length;
+
+  for (let m = 0; m <= horizon; m++) {
+    for (let k = 0; k < balances.length; k++) balances[k] *= 1 + monthlyRate[k];
+
+    const x = dense[m];
+    if (x < -TINY) {
+      const amt = -x;
+      for (let k = 0; k < balances.length; k++) balances[k] += amt;
+      lpFlows[m] -= amt * lpW;
+      gpFlows[m] -= amt * gpW;
+      totalContrib += amt;
+      continue;
+    }
+    if (x <= TINY) continue;
+
+    let remaining = x;
+    let guard = 0;
+    while (remaining > TINY && guard++ < 100) {
+      const met = metCount();
+
+      // catch-up: dispara assim que o preferred é atingido
+      if (met >= 1 && cfg.catch_up && !catchUpDone) {
+        if (!catchUpArmed) {
+          const prefProfit = Math.max(0, investorDist - totalContrib);
+          const p1 = promoteForBand(1); // promote da 1ª faixa acima do pref
+          catchUpTarget = p1 < 1 ? (p1 / (1 - p1)) * prefProfit : 0;
+          catchUpArmed = true;
+        }
+        const need = catchUpTarget - promoteTotal;
+        if (need > TINY && cfg.catch_up_pct > 0) {
+          const cuRate = cfg.catch_up_pct / 100;
+          const fill = Math.min(remaining, need / cuRate);
+          const gpCarry = cuRate * fill;
+          const investors = (1 - cuRate) * fill;
+          for (let k = 0; k < balances.length; k++) balances[k] -= investors;
+          lpFlows[m] += lpW * investors;
+          gpFlows[m] += gpW * investors + gpCarry;
+          investorDist += investors;
+          promoteTotal += gpCarry;
+          remaining -= fill;
+          continue;
+        }
+        catchUpDone = true;
+      }
+
+      const promote = promoteForBand(met);
+      // teto da faixa atual = saldo do próximo hurdle não atingido (se houver)
+      const nextBal = met < balances.length ? balances[met] : Infinity;
+      // para atingir o próximo hurdle, investidores precisam receber `nextBal`
+      const tierTotal = nextBal === Infinity ? Infinity : (promote < 1 ? nextBal / (1 - promote) : Infinity);
+      const fill = Math.min(remaining, tierTotal);
+      const investors = (1 - promote) * fill;
+      const gpCarry = promote * fill;
+      for (let k = 0; k < balances.length; k++) balances[k] -= investors;
+      lpFlows[m] += lpW * investors;
+      gpFlows[m] += gpW * investors + gpCarry;
+      investorDist += investors;
+      promoteTotal += gpCarry;
+      remaining -= fill;
+    }
+  }
+
+  const totalDist = lpFlows.reduce((s, f) => s + Math.max(0, f), 0) + gpFlows.reduce((s, f) => s + Math.max(0, f), 0);
+  const dealCf = dense.slice();
+  return {
+    applicable: true,
+    model: "european",
+    total_contributions: totalContrib,
+    total_distributions: totalDist,
+    deal_irr: annualize(irrMonthly(dealCf.map((v) => v))),
+    deal_moic: totalContrib > 0 ? totalDist / totalContrib : 0,
+    lp: party(lpFlows, totalContrib * lpW),
+    gp: party(gpFlows, totalContrib * gpW),
+    promote_total: promoteTotal,
+    months: horizon,
+    indexed_tiers: [],
+  };
+}

@@ -1,0 +1,301 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useSyncOnChange } from "@/hooks/use-reset-on-open";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Save, Plus, Table2, Wand2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { toast } from "sonner";
+import { formatBRL } from "@/lib/currency";
+import { SpreadsheetGrid, GridHelp, type GridColumn, type GridRow } from "./spreadsheet-grid";
+import {
+  fetchFluxos, saveFluxos, fluxoNetCf, fluxoDivergenciaParcelas, computeFluxoSerie,
+  type FluxoRow, type FluxoSerieLinha,
+} from "@/lib/pe-imob";
+import { runCapitalControl } from "@/lib/capital-control";
+import { errorMessage } from "@/lib/errors";
+
+const mfmt = (m: string) => {
+  const meses = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  return `${meses[Number(m.slice(5, 7)) - 1]}/${m.slice(2, 4)}`;
+};
+const addMonths = (m: string, n: number) => {
+  const [y, mo] = m.split("-").map(Number);
+  const t = (mo - 1) + n;
+  return `${y + Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, "0")}`;
+};
+const emptyRow = (ref: string): FluxoRow => ({
+  id: null, ref_month: ref, evento: null,
+  unidades_vendidas: null, vgv_bruto: null, unidades_distratadas: null, vgv_distratado: null,
+  receita_unidades: null, inadimplencia: null, estoque: null, devolucoes_distratos: null, outras_receitas: null,
+  impostos: null, taxa_obra: null, pos_obra: null, obra: null, custo_obra: null, terreno: null,
+  taxa_gestao_investida: null, taxa_gestao_socio: null, taxa_gestao: null,
+  incorporacao: null, marketing: null, comercial: null, outras_despesas: null,
+  liberacao_fin: null, amortizacao_fin: null, despesas_financeiras: null, evolucao_obra_pct: null,
+});
+
+/**
+ * O modelo de colunas é FIXO e espelha a planilha, na mesma ordem e com os
+ * mesmos blocos. O analista ajusta só o intervalo de meses; as colunas não se
+ * escolhem, para que qualquer empreendimento seja lido do mesmo jeito.
+ *
+ * As colunas marcadas com ƒ são calculadas pelas fórmulas da planilha, que
+ * vivem em `lib/pe-imob-types.ts`. Os acumulados dependem da série inteira, e
+ * por isso vêm de `computeFluxoSerie` por um índice de mês em vez de sair da
+ * própria linha.
+ */
+function buildColumns(serie: Map<string, FluxoSerieLinha>): GridColumn[] {
+  const daSerie = (campo: keyof FluxoSerieLinha) => (r: GridRow) =>
+    (serie.get(String(r.ref_month))?.[campo] as number) ?? 0;
+
+  return [
+    { key: "evento", label: "Evento", type: "text", align: "left", width: 116, group: "" },
+
+    { key: "unidades_vendidas", label: "Vel. vendas", group: "Vendas" },
+    { key: "vgv_bruto", label: "VGV bruto", group: "Vendas" },
+    { key: "unidades_distratadas", label: "Distratos", group: "Vendas" },
+    { key: "vgv_distratado", label: "VGV distratado", group: "Vendas" },
+    { key: "_vendas_liq", label: "Vel. líquida", compute: daSerie("vendas_liquidas"), group: "Vendas" },
+    { key: "_vgv_liq", label: "VGV líquido", compute: daSerie("vgv_liquido"), group: "Vendas" },
+
+    { key: "receita_unidades", label: "Receita unidades", group: "Receita" },
+    { key: "inadimplencia", label: "Inadimplência", group: "Receita" },
+    { key: "estoque", label: "Estoque", group: "Receita" },
+    { key: "devolucoes_distratos", label: "Devol. distratos", group: "Receita" },
+    { key: "outras_receitas", label: "Outras receitas", group: "Receita" },
+    { key: "_receita", label: "Receita", compute: daSerie("receita"), width: 118, group: "Receita" },
+
+    { key: "impostos", label: "Impostos", group: "Custos" },
+    { key: "taxa_obra", label: "Taxa de obra", group: "Custos" },
+    { key: "pos_obra", label: "Pós obra", group: "Custos" },
+    { key: "obra", label: "Obra", group: "Custos" },
+    { key: "custo_obra", label: "Custo de obra", width: 118, group: "Custos" },
+    { key: "terreno", label: "Terreno", group: "Custos" },
+    { key: "taxa_gestao_investida", label: "Gestão investida", group: "Custos" },
+    { key: "taxa_gestao_socio", label: "Gestão sócio", group: "Custos" },
+    { key: "taxa_gestao", label: "Taxa de gestão", width: 118, group: "Custos" },
+    { key: "incorporacao", label: "Incorporação", group: "Custos" },
+    { key: "marketing", label: "Marketing", group: "Custos" },
+    { key: "comercial", label: "Comercial", group: "Custos" },
+    { key: "outras_despesas", label: "Outras despesas", group: "Custos" },
+    { key: "_gastos", label: "Total de gastos", compute: daSerie("total_gastos"), width: 122, group: "Custos" },
+
+    { key: "_antes", label: "Fluxo antes fin.", compute: daSerie("antes_fin"), width: 126, group: "Antes do financiamento" },
+    { key: "_acum_antes", label: "Acumulado antes", compute: daSerie("acum_antes_fin"), width: 132, group: "Antes do financiamento" },
+    // A fórmula é a da planilha (custo de obra acumulado / total), e o custo
+    // inclui taxa de obra e pós-obra. Não é a evolução física: essa é a curva
+    // de obra, na aba "Obra & vendas", e chamar as duas do mesmo nome fazia
+    // parecer que uma das duas estava errada.
+    { key: "_evolucao", label: "% do custo de obra", type: "percent", compute: daSerie("evolucao_obra_pct"), width: 128, group: "Antes do financiamento" },
+
+    { key: "liberacao_fin", label: "Liberação SFH", group: "Financiamento" },
+    { key: "amortizacao_fin", label: "Amortização SFH", group: "Financiamento" },
+    { key: "despesas_financeiras", label: "Desp. financeiras", group: "Financiamento" },
+    { key: "_saldo", label: "Saldo mensal", compute: daSerie("saldo_mensal"), width: 122, group: "Financiamento" },
+    { key: "_acum_apos", label: "Acumulado após", compute: daSerie("acum_apos_fin"), width: 132, group: "Financiamento" },
+  ];
+}
+
+export function FluxoTab({ empreendimentoId }: { empreendimentoId: string }) {
+  const qc = useQueryClient();
+  // Sem `= []` aqui: `useSyncOnChange` compara por identidade, e um literal
+  // novo a cada render fazia o hook ressincronizar para sempre — "Too many
+  // re-renders", o painel caía no error boundary e voltava no render seguinte.
+  // O `data` cru é estável (undefined enquanto carrega); o padrão vai no uso.
+  const { data: saved, isLoading } = useQuery({ queryKey: ["pe-imob", "fluxo", empreendimentoId], queryFn: () => fetchFluxos(empreendimentoId) });
+  // Semeado com o que já está em cache, e não com []: trocar de aba desmonta
+  // este componente, e no remonte o `useSyncOnChange` vê o mesmo dado de antes
+  // — nada mudou, logo ele não dispara. Sem semear, a grade voltava vazia.
+  const [rows, setRows] = useState<FluxoRow[]>(saved ?? []);
+  const [dirty, setDirty] = useState(false);
+
+  // range para gerar meses em branco
+  const [from, setFrom] = useState("");
+  const [months, setMonths] = useState(24);
+
+  useSyncOnChange(saved, (v) => { setRows(v ?? []); setDirty(false); });
+
+  const save = useMutation({
+    mutationFn: () => saveFluxos(empreendimentoId, rows),
+    onSuccess: () => { toast.success("Fluxo salvo."); setDirty(false); qc.invalidateQueries({ queryKey: ["pe-imob"] }); },
+    onError: (e) => toast.error(errorMessage(e) || "Erro ao salvar."),
+  });
+
+  /**
+   * Gera o intervalo pedido **sem apagar nada**: mês que já existe volta com os
+   * valores que tinha, e mês lançado fora do intervalo continua na grade.
+   */
+  const generate = () => {
+    if (!from) { toast.error("Informe o mês inicial."); return; }
+    const existing = new Map(rows.map((r) => [r.ref_month, r]));
+    const out: FluxoRow[] = [];
+    for (let i = 0; i < Math.max(1, months); i++) {
+      const ref = addMonths(from, i);
+      out.push(existing.get(ref) ?? emptyRow(ref));
+    }
+    // mantém meses já lançados fora do range
+    for (const r of rows) if (!out.some((x) => x.ref_month === r.ref_month)) out.push(r);
+    out.sort((a, b) => a.ref_month.localeCompare(b.ref_month));
+    const novos = out.length - rows.length;
+    setRows(out);
+    setDirty(true);
+    toast.success(novos > 0 ? `${novos} mês(es) em branco adicionado(s).` : "Nenhum mês novo: o intervalo já estava na grade.");
+  };
+
+  /**
+   * Emenda meses no fim da grade, sem mexer no intervalo.
+   *
+   * É o caso comum quando a obra atrasa ou o repasse se estende: o analista
+   * quer mais três linhas, não redefinir o começo da planilha.
+   */
+  const appendMonths = (n: number) => {
+    const ultimo = rows.length ? rows[rows.length - 1].ref_month : null;
+    const base = ultimo ?? from ?? "";
+    const inicio = base || new Date().toISOString().slice(0, 7);
+    const existentes = new Set(rows.map((r) => r.ref_month));
+    const novos: FluxoRow[] = [];
+    for (let i = 0; i < n; i++) {
+      const ref = addMonths(inicio, ultimo ? i + 1 : i);
+      if (!existentes.has(ref)) novos.push(emptyRow(ref));
+    }
+    if (novos.length === 0) return;
+    setRows([...rows, ...novos].sort((a, b) => a.ref_month.localeCompare(b.ref_month)));
+    setDirty(true);
+    toast.success(`${novos.length} mês(es) adicionado(s) no fim.`);
+  };
+
+  // A série alimenta as colunas calculadas; o índice por mês é o que a grade
+  // consulta, já que acumulado não sai de uma linha isolada.
+  const serie = useMemo(() => new Map(computeFluxoSerie(rows).map((l) => [l.ref_month, l])), [rows]);
+  const columns = useMemo(() => buildColumns(serie), [serie]);
+
+  const totals = useMemo(() => {
+    const net = rows.map((r) => fluxoNetCf(r));
+    const cc = runCapitalControl(rows.map((r, i) => ({ date: r.ref_month, net: net[i] })));
+    const ult = rows.length ? serie.get(rows[rows.length - 1].ref_month) : undefined;
+    return {
+      receita: rows.reduce((s, r) => s + (serie.get(r.ref_month)?.receita ?? 0), 0),
+      gastos: rows.reduce((s, r) => s + (serie.get(r.ref_month)?.total_gastos ?? 0), 0),
+      antes: ult?.acum_antes_fin ?? 0,
+      net: net.reduce((s, v) => s + v, 0),
+      cc,
+    };
+  }, [rows, serie]);
+
+  /**
+   * Parcela lançada que não soma o total é erro de digitação, e o analista
+   * precisa ver onde. A grade não recusa o valor — o total continua mandando,
+   * como na planilha —, só avisa.
+   */
+  const divergencias = useMemo(() => {
+    const out: { ref: string; qual: string; dif: number }[] = [];
+    for (const r of rows) {
+      for (const [total, rotulo] of [["custo_obra", "custo de obra"], ["taxa_gestao", "taxa de gestão"]] as const) {
+        const dif = fluxoDivergenciaParcelas(r, total);
+        if (dif != null) out.push({ ref: r.ref_month, qual: rotulo, dif });
+      }
+    }
+    return out;
+  }, [rows]);
+
+  if (isLoading) return <div className="p-10 text-center text-sm text-muted-foreground">Carregando fluxo…</div>;
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-5 space-y-4">
+        <div className="flex items-start justify-between gap-3 flex-wrap">
+          <div>
+            <h3 className="text-sm font-semibold text-primary flex items-center gap-2"><Table2 className="size-4 text-cta" /> Fluxo mensal (planilha)</h3>
+            <p className="text-[11px] text-muted-foreground mt-0.5 max-w-3xl">
+              Mesmas colunas e mesma ordem da planilha modelo. Cole direto do Excel: selecione o bloco lá,
+              copie, clique na primeira célula aqui e cole. As saídas podem ser digitadas com ou sem sinal —
+              o sistema sempre as trata como saída de caixa. As colunas marcadas com <span className="font-semibold">ƒ</span> são
+              calculadas pelas fórmulas da planilha e não se digitam.
+            </p>
+          </div>
+          <Button size="sm" onClick={() => save.mutate()} disabled={save.isPending || !dirty}>
+            <Save className="size-3.5" /> {save.isPending ? "Salvando..." : dirty ? "Salvar fluxo" : "Salvo"}
+          </Button>
+        </div>
+
+        <div className="flex items-end gap-2 flex-wrap">
+          <div>
+            <Label className="mono-label">Mês inicial</Label>
+            <Input type="month" className="mt-1 h-8 w-40" value={from} onChange={(e) => setFrom(e.target.value)} />
+          </div>
+          <div>
+            <Label className="mono-label">Qtd. de meses</Label>
+            <Input type="number" min={1} className="mt-1 h-8 w-28" value={months} onChange={(e) => setMonths(Number(e.target.value) || 1)} />
+          </div>
+          <Button size="sm" variant="outline" onClick={generate} className="gap-1.5"><Plus className="size-3.5" /> Gerar intervalo</Button>
+
+          <div className="flex items-end gap-1 pl-2 ml-1 border-l border-border">
+            <span className="mono-label pb-2 pr-1">Emendar no fim</span>
+            {[1, 6, 12].map((n) => (
+              <Button key={n} size="sm" variant="ghost" className="h-8 px-2 tnum" onClick={() => appendMonths(n)}>
+                +{n}
+              </Button>
+            ))}
+          </div>
+
+          {rows.length > 0 && (
+            <span className="text-[11px] text-muted-foreground pb-2">
+              {rows.length} mês(es) na grade · gerar não apaga lançamento nenhum
+            </span>
+          )}
+        </div>
+
+        {rows.length === 0 ? (
+          <div className="border border-dashed border-border rounded-lg p-8 text-center">
+            <Wand2 className="size-6 text-muted-foreground mx-auto mb-2" />
+            <p className="text-sm text-muted-foreground">Gere os meses acima para começar a lançar — ou cole um bloco vindo do Excel depois de gerar.</p>
+          </div>
+        ) : (
+          <>
+            <SpreadsheetGrid
+              columns={columns}
+              rows={rows as unknown as GridRow[]}
+              onChange={(next) => { setRows(next as unknown as FluxoRow[]); setDirty(true); }}
+              rowHeader={(r) => mfmt(String(r.ref_month))}
+              rowHeaderLabel="Mês"
+            />
+            {divergencias.length > 0 && (
+              <div className="rounded-lg border border-[--color-overdue] bg-[--color-overdue]/5 px-3 py-2">
+                <p className="text-[11px] text-primary font-medium">
+                  {divergencias.length === 1 ? "Uma parcela não soma o total:" : `${divergencias.length} parcelas não somam o total:`}
+                </p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  {divergencias.slice(0, 4).map((d) => `${mfmt(d.ref)} (${d.qual}, ${formatBRL(d.dif)})`).join(" · ")}
+                  {divergencias.length > 4 ? ` · e mais ${divergencias.length - 4}` : ""}
+                  {" — o total continua valendo; confira o detalhe."}
+                </p>
+              </div>
+            )}
+            <GridHelp />
+          </>
+        )}
+      </div>
+
+      {rows.length > 0 && (
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+          <Stat label="Receita" value={formatBRL(totals.receita)} />
+          <Stat label="Total de gastos" value={formatBRL(totals.gastos)} tone="neg" />
+          <Stat label="Fluxo antes do financ." value={formatBRL(totals.antes)} tone={totals.antes >= 0 ? "pos" : "neg"} />
+          <Stat label="Fluxo após o financ." value={formatBRL(totals.net)} tone={totals.net >= 0 ? "pos" : "neg"} />
+          <Stat label="Exposição máxima" value={formatBRL(totals.cc.peak_exposure)} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Stat({ label, value, tone }: { label: string; value: string; tone?: "pos" | "neg" }) {
+  return (
+    <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] p-3">
+      <div className="mono-label">{label}</div>
+      <div className={`text-base font-semibold mt-0.5 tabular-nums ${tone === "neg" ? "text-destructive" : tone === "pos" ? "text-success" : "text-primary"}`}>{value}</div>
+    </div>
+  );
+}

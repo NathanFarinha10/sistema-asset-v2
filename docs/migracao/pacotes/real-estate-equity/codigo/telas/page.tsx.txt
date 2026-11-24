@@ -1,0 +1,7 @@
+"use client";
+
+import { PeImobPanel } from "@/components/pe-imob-panel";
+
+export default function RealEstateEquityPage() {
+  return <PeImobPanel />;
+}

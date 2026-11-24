@@ -1,0 +1,285 @@
+/**
+ * Testes de CARACTERIZAÇÃO do Real Estate Equity (pacote de migração).
+ *
+ * Travam o que o código faz HOJE nos dois motores que não tinham teste nenhum:
+ * o de viabilidade por premissas (`imovel-engine`) e o de dívida (`imob-debt`),
+ * mais a ponte de NAV, que mora num arquivo "use server" e por isso aparece aqui
+ * como TRANSCRIÇÃO (`buildNavBridge`, lib/pe-imob-actions.ts, linhas 73-87).
+ *
+ * Os testes marcados DEFEITO descrevem comportamento atual que a plataforma nova
+ * NÃO deve repetir.
+ */
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { defaultAssumptions, runRealEstateProjection } from "@/lib/imovel-engine";
+import { defaultDebt, runDebtSchedule, type DebtConfig } from "@/lib/imob-debt";
+import type { RealEstateAssumptions } from "@/lib/imovel-types";
+
+const perto = (a: number, b: number, tol = 0.01) => assert.ok(Math.abs(a - b) <= tol, `esperado ~${b}, veio ${a}`);
+const soma = (xs: number[]) => xs.reduce((s, x) => s + x, 0);
+
+const dev = (over: Partial<RealEstateAssumptions> = {}): RealEstateAssumptions => ({ ...defaultAssumptions("desenvolvimento"), start_date: "2026-01-01", ...over });
+const renda = (over: Partial<RealEstateAssumptions> = {}): RealEstateAssumptions => ({ ...defaultAssumptions("renda"), start_date: "2026-01-01", ...over });
+
+describe("equity — motor de premissas: desenvolvimento", () => {
+  test("o padrão é o do 'Edifício Highpar': VGV 90 mi, terreno 10 mi, obra 40 mi, desconto 15% a.a.", () => {
+    const a = defaultAssumptions("desenvolvimento");
+    assert.equal(a.vgv, 90_000_000);
+    assert.equal(a.land_cost, 10_000_000);
+    assert.equal(a.construction_cost, 40_000_000);
+    assert.equal(a.discount_rate_annual, 15);
+    assert.equal(a.sales_months, 30);
+    assert.equal(a.installments_months, 36);
+  });
+
+  test("o horizonte é o maior entre terreno, fim de obra e fim do parcelamento da última venda", () => {
+    const r = runRealEstateProjection(dev());
+    // vendas: início 1 + 30 − 1 = mês 30; última parcela 36 meses depois = 66
+    assert.equal(r.months.length, 66);
+    assert.equal(r.months[0].date, "2026-01-01");
+    assert.equal(r.months[65].date, "2031-06-01");
+  });
+
+  test("a obra gasta exatamente o custo, e a curva S pesa mais no meio que nas pontas", () => {
+    const r = runRealEstateProjection(dev());
+    perto(soma(r.months.map((m) => m.construction)), 40_000_000, 0.5);
+    const obra = r.months.map((m) => m.construction).filter((v) => v > 0);
+    assert.equal(obra.length, 24);
+    assert.ok(obra[11] > obra[0] && obra[11] > obra[23], "o meio da obra custa mais que as pontas");
+  });
+
+  test("curva linear gasta igual todo mês", () => {
+    const r = runRealEstateProjection(dev({ construction_curve: "linear" }));
+    const obra = r.months.map((m) => m.construction).filter((v) => v > 0);
+    perto(obra[0], 40_000_000 / 24, 0.5);
+    perto(obra[23], 40_000_000 / 24, 0.5);
+  });
+
+  test("o caixa recebido soma o VGV: entrada na venda e o saldo parcelado nos meses seguintes", () => {
+    const r = runRealEstateProjection(dev());
+    perto(soma(r.months.map((m) => m.receipts)), 90_000_000, 1);
+    perto(soma(r.months.map((m) => m.sales_value)), 90_000_000, 1);
+  });
+
+  test("custo de venda incide sobre a venda; imposto, sobre o que se recebe", () => {
+    const r = runRealEstateProjection(dev());
+    perto(soma(r.months.map((m) => m.selling_costs)), 90_000_000 * 0.09, 1); // comissão 4 + marketing 2 + outros 3
+    perto(soma(r.months.map((m) => m.taxes)), 90_000_000 * 0.04, 1);
+  });
+
+  test("resumo: custo total = terreno + obra + custos de venda + impostos; lucro = recebido − custo total", () => {
+    const s = runRealEstateProjection(dev()).summary;
+    perto(s.custo_total, 10_000_000 + 40_000_000 + 8_100_000 + 3_600_000, 1);
+    perto(s.lucro, 90_000_000 - s.custo_total, 1);
+    perto(s.margem, s.lucro / 90_000_000, 1e-9);
+  });
+
+  test("exposição máxima é o pior ponto do caixa acumulado, e nunca negativa", () => {
+    const r = runRealEstateProjection(dev());
+    const pior = Math.min(0, ...r.months.map((m) => m.cumulative_cf));
+    perto(r.summary.exposicao_maxima, -pior, 0.01);
+    assert.ok(r.summary.exposicao_maxima >= 0);
+  });
+
+  test("payback é o primeiro mês, depois do terreno, em que o acumulado não é negativo", () => {
+    const r = runRealEstateProjection(dev());
+    const m = r.summary.payback_month as number;
+    assert.ok(m > 1);
+    assert.ok(r.months[m - 1].cumulative_cf >= 0);
+    assert.ok(r.months.slice(1, m - 1).every((x) => x.cumulative_cf < 0));
+  });
+
+  test("a TIR é anualizada pela equivalência composta, e o VPL desconta a taxa efetiva mensal", () => {
+    const r = runRealEstateProjection(dev());
+    assert.ok(Number.isFinite(r.summary.tir_aa) && r.summary.tir_aa > 0);
+    const i = Math.pow(1.15, 1 / 12) - 1;
+    const vpl = r.months.reduce((s, m, k) => s + m.net_cf / Math.pow(1 + i, k + 1), 0);
+    perto(r.summary.vpl, vpl, 1);
+  });
+
+  test("à vista (parcelas 0), todo o recebimento cai no mês da venda", () => {
+    const r = runRealEstateProjection(dev({ installments_months: 0, down_payment_pct: 20 }));
+    r.months.forEach((m) => perto(m.receipts, m.sales_value, 0.01));
+  });
+
+  test("DEFEITO: premissa vazia estoura ('Invalid array length'), em vez de dizer qual campo falta", () => {
+    assert.throws(() => runRealEstateProjection({} as RealEstateAssumptions), RangeError);
+  });
+
+  test("DEFEITO: as premissas dos 29 projetos reais são um molde só (comissão 4%, marketing 2%, entrada 20% …); o motor roda sobre um palpite", () => {
+    const a = dev();
+    assert.deepEqual(
+      [a.commission_pct, a.marketing_pct, a.tax_pct, a.other_costs_pct, a.down_payment_pct, a.installments_months],
+      [4, 2, 4, 3, 20, 36],
+    );
+  });
+});
+
+describe("equity — motor de premissas: renda", () => {
+  test("NOI do mês = aluguel × ocupação × (1 + reajuste)^((m−1)/12) × (1 − opex)", () => {
+    const r = runRealEstateProjection(renda());
+    perto(r.months[0].noi, 400_000 * 0.95 * 0.92, 0.01);
+    perto(r.months[12].noi, 400_000 * 0.95 * Math.pow(1.05, 1) * 0.92, 0.01);
+  });
+
+  test("valor de saída = NOI anualizado do último mês ÷ cap rate de saída, e cai só no último mês", () => {
+    const r = runRealEstateProjection(renda());
+    const noiFim = r.months[119].noi;
+    perto(r.summary.valor_saida, (noiFim * 12) / 0.08, 1);
+    assert.equal(r.months[119].exit_value, r.summary.valor_saida);
+    assert.ok(r.months.slice(0, 119).every((m) => m.exit_value === 0));
+  });
+
+  test("a aquisição sai inteira no mês 1; cap rate de entrada e dividend yield saem do NOI do ano 1", () => {
+    const r = runRealEstateProjection(renda());
+    assert.equal(r.months[0].outflow, 50_000_000);
+    perto(r.summary.cap_rate_entrada, (400_000 * 12 * 0.95 * 0.92) / 50_000_000, 1e-9);
+    perto(r.summary.dividend_yield, r.summary.noi_ano1 / 50_000_000, 1e-9);
+  });
+
+  test("renda não calcula payback; a exposição é o preço de aquisição, não o pior mês", () => {
+    const s = runRealEstateProjection(renda()).summary;
+    assert.equal(s.payback_month, null);
+    assert.equal(s.exposicao_maxima, 50_000_000);
+  });
+});
+
+describe("equity — dívida de projeto (imob-debt)", () => {
+  const meses = () => runRealEstateProjection(dev()).months;
+  const ativa = (over: Partial<DebtConfig> = {}): DebtConfig => ({ ...defaultDebt(), enabled: true, ...over });
+
+  test("desligada: não é aplicável e o fluxo alavancado é o próprio fluxo", () => {
+    const m = meses();
+    const r = runDebtSchedule(m, 90_000_000, defaultDebt());
+    assert.equal(r.applicable, false);
+    assert.equal(r.levered_irr, r.unlevered_irr);
+    assert.deepEqual(r.levered_net.map((x) => x.net), m.map((x) => x.net_cf));
+  });
+
+  test("dimensionada por LTC: financia 60% do custo de obra e libera junto com a obra", () => {
+    const m = meses();
+    const r = runDebtSchedule(m, 90_000_000, ativa());
+    perto(r.financed_amount, 0.6 * 40_000_000, 1);
+    perto(r.ltc_effective, 60, 1e-6);
+    perto(soma(r.schedule.map((x) => x.draw)), r.financed_amount, 1);
+    assert.ok(r.schedule.every((x, i) => (m[i].construction === 0 ? x.draw === 0 : x.draw > 0 || r.schedule.slice(0, i).reduce((s, y) => s + y.draw, 0) >= r.financed_amount - 1)));
+  });
+
+  test("dimensionada por valor fixo", () => {
+    const r = runDebtSchedule(meses(), 90_000_000, ativa({ sizing: "amount", amount: 10_000_000 }));
+    perto(r.financed_amount, 10_000_000, 1);
+  });
+
+  test("na carência os juros capitalizam; depois são pagos em caixa", () => {
+    const r = runDebtSchedule(meses(), 90_000_000, ativa({ grace_months: 6 }));
+    const primeiro = r.schedule.findIndex((x) => x.draw > 0);
+    for (let k = 0; k < 6; k++) assert.equal(r.schedule[primeiro + k].interest_paid, 0, `mês ${k} da carência`);
+    assert.ok(r.schedule[primeiro + 6].interest_paid > 0);
+    assert.ok(r.schedule[primeiro + 5].balance > r.schedule[primeiro + 5].draw, "o saldo cresce com os juros capitalizados");
+  });
+
+  test("varredura de vendas: amortiza sweep% do que entra, limitado ao saldo", () => {
+    const m = meses();
+    const r = runDebtSchedule(m, 90_000_000, ativa({ amort_mode: "sales_sweep", sweep_pct: 80 }));
+    r.schedule.forEach((x, i) => {
+      if (x.amortization > 0) assert.ok(x.amortization <= 0.8 * m[i].receipts + 0.01);
+    });
+    assert.ok(r.schedule[r.schedule.length - 1].balance < 1, "a dívida quita até o fim do horizonte");
+  });
+
+  test("bullet: quita tudo no último mês", () => {
+    const r = runDebtSchedule(meses(), 90_000_000, ativa({ amort_mode: "bullet" }));
+    const ult = r.schedule[r.schedule.length - 1];
+    assert.ok(ult.amortization > 0);
+    assert.ok(r.schedule.slice(0, -1).every((x) => x.amortization === 0));
+    assert.ok(ult.balance < 1e-6);
+  });
+
+  test("a taxa de estruturação sai do equity no mês da primeira liberação", () => {
+    const m = meses();
+    const r = runDebtSchedule(m, 90_000_000, ativa({ fee_pct: 1 }));
+    const i = r.schedule.findIndex((x) => x.draw > 0);
+    perto(r.levered_net[i].net, m[i].net_cf + r.schedule[i].draw - r.schedule[i].interest_paid - r.schedule[i].amortization - r.fee, 0.01);
+    perto(r.fee, 0.01 * r.financed_amount, 0.01);
+  });
+
+  test("conservação: o fluxo alavancado soma o não alavancado + liberações − juros pagos − amortização − taxa", () => {
+    const m = meses();
+    const r = runDebtSchedule(m, 90_000_000, ativa());
+    const esperado =
+      soma(m.map((x) => x.net_cf)) + soma(r.schedule.map((x) => x.draw)) - soma(r.schedule.map((x) => x.interest_paid)) -
+      soma(r.schedule.map((x) => x.amortization)) - r.fee;
+    perto(soma(r.levered_net.map((x) => x.net)), esperado, 0.5);
+  });
+
+  test("covenants: LTV de pico contra o máximo e DSCR mínimo contra o piso", () => {
+    const r = runDebtSchedule(meses(), 90_000_000, ativa({ max_ltv_pct: 1, min_dscr: 1000 }));
+    assert.equal(r.covenant_ltv_ok, false);
+    assert.equal(r.covenant_dscr_ok, false);
+    const folgado = runDebtSchedule(meses(), 90_000_000, ativa({ max_ltv_pct: 100, min_dscr: 0 }));
+    assert.equal(folgado.covenant_ltv_ok, true);
+    assert.equal(folgado.covenant_dscr_ok, true);
+  });
+
+  test("o DSCR do mês é (recebido − custo de venda − imposto) ÷ serviço da dívida; a obra não entra, e mês sem serviço não tem DSCR", () => {
+    const m = meses();
+    const r = runDebtSchedule(m, 90_000_000, ativa({ grace_months: 6 }));
+    let esperado: number | null = null;
+    r.schedule.forEach((x, i) => {
+      const servico = x.interest_paid + x.amortization;
+      if (servico > 1e-6) {
+        const d = (m[i].receipts - m[i].selling_costs - m[i].taxes) / servico;
+        esperado = esperado == null ? d : Math.min(esperado, d);
+      }
+    });
+    assert.notEqual(esperado, null);
+    perto(r.min_dscr as number, esperado as number, 1e-9);
+  });
+});
+
+/**
+ * Transcrição de `buildNavBridge` (lib/pe-imob-actions.ts, 73-87): decompõe a
+ * variação do NAV entre marcações. Valorização do período = NAV − NAV anterior −
+ * aportes + distribuições do período.
+ */
+function ponteDeNav(
+  aportes: { date: string; value: number; kind: "aporte" | "distribuicao" }[],
+  valuations: { ref_date: string; fair_value: number }[],
+) {
+  let prevNav = 0, prevDate = "0000-00";
+  return valuations.map((v) => {
+    const ap = aportes.filter((a) => a.kind === "aporte" && a.date > prevDate && a.date <= v.ref_date).reduce((s, a) => s + a.value, 0);
+    const di = aportes.filter((a) => a.kind === "distribuicao" && a.date > prevDate && a.date <= v.ref_date).reduce((s, a) => s + a.value, 0);
+    const appreciation = v.fair_value - prevNav - ap + di;
+    prevNav = v.fair_value; prevDate = v.ref_date;
+    return { ref_date: v.ref_date, nav: v.fair_value, aportes: ap, distribuicoes: di, appreciation };
+  });
+}
+
+describe("equity — ponte de NAV (transcrição de buildNavBridge)", () => {
+  test("a primeira marcação parte de NAV zero: valorização = NAV − aportes + distribuições", () => {
+    const p = ponteDeNav(
+      [{ date: "2024-01-01", value: 1_000, kind: "aporte" }, { date: "2024-06-01", value: 100, kind: "distribuicao" }],
+      [{ ref_date: "2024-12-01", fair_value: 1_500 }],
+    );
+    assert.equal(p[0].appreciation, 1_500 - 1_000 + 100);
+  });
+
+  test("a marcação seguinte parte do NAV anterior e só vê o que veio depois da data anterior", () => {
+    const p = ponteDeNav(
+      [{ date: "2024-01-01", value: 1_000, kind: "aporte" }, { date: "2025-02-01", value: 300, kind: "aporte" }],
+      [{ ref_date: "2024-12-01", fair_value: 1_200 }, { ref_date: "2025-12-01", fair_value: 1_700 }],
+    );
+    assert.equal(p[1].aportes, 300);
+    assert.equal(p[1].appreciation, 1_700 - 1_200 - 300);
+  });
+
+  test("DEFEITO: a data comparada é texto — aporte lançado exatamente na data da marcação anterior cai no período dela, não no seguinte", () => {
+    const p = ponteDeNav(
+      [{ date: "2024-12-01", value: 500, kind: "aporte" }],
+      [{ ref_date: "2024-12-01", fair_value: 600 }, { ref_date: "2025-12-01", fair_value: 700 }],
+    );
+    assert.equal(p[0].aportes, 500);
+    assert.equal(p[1].aportes, 0);
+  });
+});

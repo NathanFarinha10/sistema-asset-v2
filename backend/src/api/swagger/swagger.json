@@ -4217,6 +4217,287 @@
         }
       }
     },
+    "/registration/instruments/{id}/ownership": {
+      "get": {
+        "summary": "Quadro societário do instrumento e o que ele detém",
+        "description": "Quem detém o instrumento e quanto (sócios diretos, com percentual opcional), a soma e o que falta para 100%, o que o próprio instrumento detém (a cadeia para baixo, com o percentual direto e o efetivo de cada nível) e o histórico das trocas do quadro. O percentual efetivo é o produto dos percentuais ao longo do caminho; fica nulo onde um degrau não tem percentual (ausente nunca vale zero). Lê na data de `data` e como se sabia em `conhecido`.",
+        "tags": ["Cadastro › Instrumentos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do instrumento"
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Vigente em (AAAA-MM-DD). Ausente = hoje."
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como sabíamos em (AAAA-MM-DD). Ausente = agora."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Quadro, cadeia e histórico",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "quadro": {
+                      "type": "object",
+                      "properties": {
+                        "socios": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "instrumento_id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "nullable": true
+                              },
+                              "nome": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "categoria": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "percentual": {
+                                "type": "number",
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "soma": {
+                          "type": "number"
+                        },
+                        "sem_percentual": {
+                          "type": "integer"
+                        },
+                        "falta_para_100": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "vigente_desde": {
+                          "type": "string",
+                          "format": "date",
+                          "nullable": true
+                        },
+                        "fonte": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "observacao": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      }
+                    },
+                    "detem": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "historico": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Instrumento não encontrado (INSTRUMENT_NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Trocar o quadro societário do instrumento",
+        "description": "Substitui o quadro societário que valia pela lista enviada; o anterior fica no histórico (nada se apaga). Pede a capacidade `editar_cadastro`. **Campos obrigatórios:** `socios` (lista, pode ser vazia; cada sócio traz `instrumento_id` ou `nome`, nunca os dois, e `percentual`, que pode ser nulo e então vale \"não informado\", nunca zero), `vigente_desde` (AAAA-MM-DD ou nulo, que é agora) e `motivo` (texto ou nulo). **Campos opcionais:** nenhum. Recusa: sócio sem identidade ou com as duas (SOCIO_SEM_IDENTIDADE, SOCIO_AMBIGUO), sócio de si mesmo, sócio repetido, percentual fora de 0 a 100, soma acima de 100% (SOMA_ACIMA_DE_100), ciclo na cadeia (CICLO_NA_PARTICIPACAO), sócio que não é instrumento vigente (SOCIO_NAO_ENCONTRADO) e quadro igual ao que vale (SEM_MUDANCA).",
+        "tags": ["Cadastro › Instrumentos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do instrumento"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["socios", "vigente_desde", "motivo"],
+                "properties": {
+                  "socios": {
+                    "type": "array",
+                    "maxItems": 60,
+                    "items": {
+                      "type": "object",
+                      "required": ["instrumento_id", "nome", "percentual"],
+                      "properties": {
+                        "instrumento_id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "nullable": true
+                        },
+                        "nome": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "nullable": true
+                        },
+                        "percentual": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 100,
+                          "nullable": true
+                        }
+                      }
+                    }
+                  },
+                  "vigente_desde": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Quadro trocado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "soma": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Quadro recusado pelas regras, ou corpo inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Falta a capacidade editar_cadastro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Instrumento não encontrado (INSTRUMENT_NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/registration/instruments/{id}/profile": {
       "get": {
         "summary": "Ficha por tipo do instrumento",

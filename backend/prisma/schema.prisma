@@ -167,8 +167,35 @@ model Instrument {
   documents         InstrumentDocument[]
   prospects         AssetProspect[]
   realEstateEvents  RealEstateEvent[]
+  ownerships        InstrumentOwnership[]
 
   @@map("instruments")
+}
+
+/// O quadro societário do instrumento: quem o detém e quanto, em cada vigência (grafo de
+/// participação da arquitetura-alvo; pacote real-estate-equity, seções 3.2 e 3.3). Cada linha é
+/// o quadro inteiro numa vigência: trocar a lista substitui, e a anterior fica no histórico
+/// (ADR 0004). Sócio é outro instrumento do cadastro ou, se é de fora, só um nome; o percentual
+/// é opcional e ausente nunca vale zero. Regras em `registration/instruments/utils/ownership.ts`.
+model InstrumentOwnership {
+  id           String     @id @default(uuid())
+  /// O instrumento detido.
+  instrumentId String     @map("instrument_id")
+  instrument   Instrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+  /// Os sócios diretos: `[{ instrumentId | null, name | null, pct | null }]`.
+  holders      Json
+  /// De onde veio o quadro: `manual` ou a carga que o trouxe (`sistema_anterior`).
+  source       String
+  /// Por que mudou, quando mudou (diluição, venda de participação, correção da fonte).
+  note         String?
+  validFrom    DateTime   @map("valid_from")
+  validTo      DateTime?  @map("valid_to")
+  knownFrom    DateTime   @map("known_from")
+  knownTo      DateTime?  @map("known_to")
+  recordedBy   String?    @map("recorded_by")
+
+  @@index([instrumentId, knownTo, validFrom])
+  @@map("instrument_ownerships")
 }
 
 /// A ficha por tipo do instrumento (pedido do usuário de 16/11/2026): os campos próprios de

@@ -113,3 +113,39 @@ preenchido (pacote cadastro-mestre, `credito-monitor-types` e `fichas.json`).
   - o enquadramento.
 
   Quando passarem a ler, a ficha é a fonte declarada desses campos.
+
+## Adendo de 24/11/2026: o quadro societário e a cadeia de participação
+
+**Contexto.** O pacote do Real Estate Equity mostrou que o sistema anterior não liga o
+empreendimento a nada que a carteira enxergue: nenhum dos 29 casa com uma posição, e a SPE e a
+sócia só existem como texto livre. A arquitetura-alvo já previa o grafo de participação (fundo,
+classe, ativo, SPE, empreendimento, unidade, com percentual opcional e vigência).
+
+**Decisão** (escolhas do usuário):
+
+- **Um cadastro por empreendimento.** O empreendimento é um instrumento de participação (mesa
+  Real Estate, molde ativo real e privado) com a SPE na ficha (nome e CNPJ). A holding também é um
+  instrumento de participação. Não há cadastro separado para a SPE.
+- **O quadro societário é um fato com vigência**, na tabela `instrument_ownerships`: a lista dos
+  sócios diretos do instrumento, trocada por inteiro (a lista substitui, a anterior fica no
+  histórico). O sócio é outro instrumento do cadastro ou, se é de fora (um parceiro que não é
+  ativo da gestora), só um nome. O percentual é opcional.
+- **Percentual ausente nunca vale zero.** A fatia da HDI em cada holding não existe nos dados do
+  sistema anterior (varia até dentro da mesma holding). O vínculo é gravado sem percentual, e a
+  participação efetiva fica "incompleta" até alguém informá-lo. O look-through da planilha entra na
+  ficha como valor informado, nunca como cálculo.
+- **Regras na gravação** (`utils/ownership.ts`, puras e com teste): sócio com instrumento ou
+  nome, nunca os dois; sem sócio repetido nem de si mesmo; percentual de 0 (exclusivo) a 100; soma
+  até 100%; e sem ciclo na cadeia. Quadro que a fonte entrega errado (Life: 100,1%) vira pendência
+  na carga, não dado gravado.
+- **A posição do fundo não passa por aqui.** Quanto o fundo tem do papel vem da carteira; o quadro
+  liga o papel aos donos dele.
+
+**Consequências.**
+
+- A ficha do instrumento de participação ganha a aba Participação e a ficha própria (natureza, SPE,
+  cidade, participação informada).
+- O grafo inteiro cabe em memória (um quadro por empreendimento, holding ou SPE). Se o volume
+  crescer ou a consulta por sócio ficar lenta, a lista de sócios vira tabela própria sem mudar o
+  contrato da API.
+- A unidade (imóvel da aba Imóveis) ainda não se liga ao empreendimento por esta cadeia.

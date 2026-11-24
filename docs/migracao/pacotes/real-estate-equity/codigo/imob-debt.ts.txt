@@ -1,0 +1,174 @@
+/**
+ * Motor de dívida de projeto imobiliário (financiamento à produção) — puro.
+ *
+ * Modela liberação acompanhando a obra, carência com capitalização de juros,
+ * amortização (sweep de recebíveis, SAC ou bullet) e produz o fluxo de equity
+ * ALAVANCADO (para TIR alavancada), além de LTC/LTV, DSCR e covenants.
+ */
+
+import type { ProjectMonth } from "@/lib/imovel-types";
+
+export type AmortMode = "sales_sweep" | "sac" | "bullet";
+
+export interface DebtConfig {
+  enabled: boolean;
+  sizing: "amount" | "ltc"; // dimensionar por valor fixo ou % do custo de obra
+  amount: number; // valor financiado (sizing = amount)
+  ltc_pct: number; // % do custo de construção (sizing = ltc)
+  interest_rate_pct: number; // custo nominal a.a. (%)
+  index_label: string; // rótulo do indexador (ex.: "CDI + 3%")
+  fee_pct: number; // taxa de estruturação (% do valor financiado)
+  grace_months: number; // carência (juros capitalizam, sem amortização)
+  amort_mode: AmortMode;
+  sweep_pct: number; // % dos recebíveis que amortiza (sales_sweep)
+  amort_months: number; // prazo de amortização após a carência (sac)
+  max_ltv_pct: number; // covenant de LTV
+  min_dscr: number; // covenant de cobertura do serviço da dívida
+}
+
+export function defaultDebt(): DebtConfig {
+  return {
+    enabled: false, sizing: "ltc", amount: 0, ltc_pct: 60, interest_rate_pct: 12, index_label: "CDI + 3%",
+    fee_pct: 1, grace_months: 6, amort_mode: "sales_sweep", sweep_pct: 80, amort_months: 24,
+    max_ltv_pct: 65, min_dscr: 1.2,
+  };
+}
+
+export interface DebtScheduleRow {
+  date: string;
+  draw: number; // liberação (+)
+  interest: number; // juros do mês
+  interest_paid: number; // juros pagos em caixa (0 na carência)
+  amortization: number; // amortização de principal
+  balance: number; // saldo devedor ao fim do mês
+  ltv: number; // saldo / VGV
+}
+
+export interface DebtResult {
+  applicable: boolean;
+  financed_amount: number;
+  ltc_effective: number; // % do custo de obra financiado
+  fee: number;
+  total_interest: number;
+  peak_balance: number;
+  peak_ltv: number; // %
+  min_dscr: number | null;
+  covenant_ltv_ok: boolean;
+  covenant_dscr_ok: boolean;
+  unlevered_irr: number; // TIR do equity sem dívida (fração a.a.)
+  levered_irr: number; // TIR do equity alavancado (fração a.a.)
+  schedule: DebtScheduleRow[];
+  levered_net: { date: string; net: number }[]; // fluxo de equity alavancado (100% do deal)
+}
+
+// ---- TIR ----
+function npv(rate: number, cf: number[]): number { let v = 0; for (let i = 0; i < cf.length; i++) v += cf[i] / Math.pow(1 + rate, i + 1); return v; }
+function irrMonthly(cf: number[]): number {
+  if (cf.every((x) => x >= 0) || cf.every((x) => x <= 0)) return NaN;
+  let lo = -0.9999, hi = 1.0, flo = npv(lo, cf), fhi = npv(hi, cf);
+  if (flo * fhi > 0) { hi = 10; fhi = npv(hi, cf); if (flo * fhi > 0) return NaN; }
+  for (let i = 0; i < 200; i++) { const mid = (lo + hi) / 2, fm = npv(mid, cf); if (Math.abs(fm) < 1e-7) return mid; if (flo * fm < 0) hi = mid; else { lo = mid; flo = fm; } }
+  return (lo + hi) / 2;
+}
+const annualize = (r: number): number => (Number.isFinite(r) ? Math.pow(1 + r, 12) - 1 : 0);
+
+export function runDebtSchedule(months: ProjectMonth[], vgv: number, cfg: DebtConfig): DebtResult {
+  const unleveredNet = months.map((m) => m.net_cf);
+  const unlevered_irr = annualize(irrMonthly(unleveredNet));
+  const empty: DebtResult = {
+    applicable: false, financed_amount: 0, ltc_effective: 0, fee: 0, total_interest: 0, peak_balance: 0,
+    peak_ltv: 0, min_dscr: null, covenant_ltv_ok: true, covenant_dscr_ok: true,
+    unlevered_irr, levered_irr: unlevered_irr, schedule: [], levered_net: months.map((m) => ({ date: m.date, net: m.net_cf })),
+  };
+  if (!cfg.enabled || months.length === 0) return empty;
+
+  const totalConstruction = months.reduce((s, m) => s + m.construction, 0);
+  const financed = cfg.sizing === "amount" ? cfg.amount : (cfg.ltc_pct / 100) * totalConstruction;
+  if (financed <= 0) return empty;
+  const drawRatio = totalConstruction > 0 ? Math.min(1, financed / totalConstruction) : 0;
+  const monthlyRate = Math.pow(1 + cfg.interest_rate_pct / 100, 1 / 12) - 1;
+  const fee = (cfg.fee_pct / 100) * financed;
+
+  let balance = 0;
+  let drawnTotal = 0;
+  let firstDrawIdx = -1;
+  let graceEndBalance = 0;
+  const schedule: DebtScheduleRow[] = [];
+  const levered_net: { date: string; net: number }[] = [];
+  let total_interest = 0;
+  let peak_balance = 0;
+  let minDscr: number | null = null;
+
+  for (let i = 0; i < months.length; i++) {
+    const m = months[i];
+    // liberação proporcional à obra, até o limite financiado
+    let draw = 0;
+    if (drawnTotal < financed - 1e-6 && m.construction > 0) {
+      draw = Math.min(m.construction * drawRatio, financed - drawnTotal);
+      drawnTotal += draw;
+      if (firstDrawIdx < 0) firstDrawIdx = i;
+    }
+    balance += draw;
+
+    // juros do mês
+    const interest = balance * monthlyRate;
+    total_interest += interest;
+
+    const monthsSinceFirstDraw = firstDrawIdx >= 0 ? i - firstDrawIdx : -1;
+    const inGrace = monthsSinceFirstDraw >= 0 && monthsSinceFirstDraw < cfg.grace_months;
+
+    let interest_paid = 0;
+    let amortization = 0;
+    if (firstDrawIdx >= 0) {
+      if (inGrace) {
+        balance += interest; // capitaliza na carência
+        if (monthsSinceFirstDraw === cfg.grace_months - 1) graceEndBalance = balance;
+      } else {
+        interest_paid = interest;
+        // amortização
+        if (cfg.amort_mode === "sales_sweep") {
+          amortization = Math.min(balance, (cfg.sweep_pct / 100) * m.receipts);
+        } else if (cfg.amort_mode === "sac") {
+          const base = graceEndBalance || balance;
+          amortization = Math.min(balance, base / Math.max(1, cfg.amort_months));
+        } else {
+          // bullet: quita no último mês do horizonte
+          if (i === months.length - 1) amortization = balance;
+        }
+        balance -= amortization;
+      }
+    }
+
+    // DSCR do mês: caixa das vendas (líquido de custos comerciais e tributos) ÷
+    // serviço da dívida. A obra é bancada pela liberação/equity, não pela
+    // operação, então não entra aqui — é a cobertura pelos repasses.
+    const debtService = interest_paid + amortization;
+    if (debtService > 1e-6) {
+      const salesCash = m.receipts - m.selling_costs - m.taxes;
+      const dscr = salesCash / debtService;
+      minDscr = minDscr == null ? dscr : Math.min(minDscr, dscr);
+    }
+
+    peak_balance = Math.max(peak_balance, balance);
+    const ltv = vgv > 0 ? balance / vgv : 0;
+    schedule.push({ date: m.date, draw, interest, interest_paid, amortization, balance, ltv });
+
+    // fluxo de equity alavancado = não alavancado + liberação − serviço da dívida − fee (no 1º saque)
+    let leveredNet = m.net_cf + draw - interest_paid - amortization;
+    if (i === firstDrawIdx) leveredNet -= fee;
+    levered_net.push({ date: m.date, net: leveredNet });
+  }
+
+  const peak_ltv = (peak_balance / (vgv || 1)) * 100;
+  return {
+    applicable: true,
+    financed_amount: financed,
+    ltc_effective: totalConstruction > 0 ? (financed / totalConstruction) * 100 : 0,
+    fee, total_interest, peak_balance, peak_ltv, min_dscr: minDscr,
+    covenant_ltv_ok: peak_ltv <= cfg.max_ltv_pct + 1e-6,
+    covenant_dscr_ok: minDscr == null || minDscr >= cfg.min_dscr - 1e-6,
+    unlevered_irr,
+    levered_irr: annualize(irrMonthly(levered_net.map((x) => x.net))),
+    schedule, levered_net,
+  };
+}

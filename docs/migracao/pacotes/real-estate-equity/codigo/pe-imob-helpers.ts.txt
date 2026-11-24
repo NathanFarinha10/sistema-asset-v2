@@ -1,0 +1,906 @@
+/** Cálculos do monitoramento de PE imobiliário (puro). */
+
+import { runRealEstateProjection } from "@/lib/imovel-engine";
+import {
+  fluxoAntesFin, fluxoSaldoMensal, fluxoReceita, fluxoTotalGastos,
+  fluxoVendasLiquidas, fluxoVgvLiquido,
+} from "@/lib/pe-imob-types";
+import type {
+  EmpreendimentoRow, AporteRow, EmpMetrics, ExposurePoint,
+  ProjecaoRow, ProjecaoView, ProjecaoPonto, FluxoRow,
+  CurvaObra, CurvaObraPonto, MarcoObra, MarcoObraPonto, ObraConsolidada, LinhaTempoProjeto,
+} from "@/lib/pe-imob-types";
+
+// ---- IRR ----
+function npv(rate: number, cf: number[]): number {
+  let v = 0;
+  for (let i = 0; i < cf.length; i++) v += cf[i] / Math.pow(1 + rate, i + 1);
+  return v;
+}
+/**
+ * TIR mensal: varredura da faixa útil e bisseção no cruzamento encontrado.
+ *
+ * O teto de 100% ao mês não é conservadorismo: acima disso a TIR deixa de ser
+ * informação e vira artefato de denominador minúsculo — uma safra com pouco
+ * capital chamado e NAV cheio. Antes, quando a raiz ficava acima do teto, a
+ * bisseção convergia para o próprio teto e a tela reportava 409.500% a.a.
+ * (`(1+1)^12 − 1`), com toda a aparência de um número calculado.
+ *
+ * Devolve NaN quando não há TIR utilizável; `annualize` transforma isso em 0.
+ * Não reportar é melhor do que reportar um número que não quer dizer nada.
+ */
+function irrMonthly(entrada: number[]): number {
+  // Meses vazios no começo não mudam a raiz — o VPL inteiro só fica dividido
+  // por (1+r)^k —, mas arruínam a aritmética: com 230 deles, (1+r)^231 no pé
+  // da faixa estoura para 0 ou Infinity e o VPL vira NaN. Fora antes de tudo.
+  //
+  // "Vazio" é relativo ao tamanho do próprio fluxo: um centésimo de centavo
+  // perdido numa linha-modelo de planilha não pode ancorar a série 19 anos
+  // antes do primeiro aporte de verdade.
+  const escala = Math.max(...entrada.map((x) => Math.abs(x)), 0);
+  const ruido = escala * 1e-9;
+  let ini = 0;
+  while (ini < entrada.length && Math.abs(entrada[ini]) <= ruido) ini++;
+  const cf = entrada.slice(ini);
+
+  // Sem troca de sinal no fluxo não existe TIR.
+  if (cf.every((x) => x >= 0) || cf.every((x) => x <= 0)) return NaN;
+
+  // Piso de −50% ao mês (≈ −99,98% a.a.), não −99,99%. Perto de −100% o fator
+  // (1+r)^n vira zero por underflow — 0,0001^110 não existe em ponto flutuante —
+  // e o VPL degenera em Infinity − Infinity = NaN. O sintoma era safra perdedora
+  // aparecendo com TIR 0,0% em vez de negativa.
+  const PISO = -0.5;
+  const TETO = 1.0; // 100% ao mês
+  const PASSO = 0.001;
+
+  // Não dá para bisseccionar direto entre PISO e TETO: o fluxo de uma
+  // incorporação troca de sinal várias vezes (obra, vendas, repasse, cauda de
+  // despesas), então o VPL não é monótono e pode ser negativo nas DUAS pontas
+  // com a raiz no meio — foi o que aconteceu no Uniq, com seis trocas de sinal.
+  //
+  // Então varremos a faixa atrás do cruzamento certo. "Certo" é o cruzamento
+  // DESCENDENTE: num investimento, o VPL cai conforme a taxa sobe, e é essa a
+  // raiz que significa retorno. Os cruzamentos ascendentes aparecem ao
+  // descontar a cauda de despesas a taxas perto de −100% e não querem dizer nada.
+  let lo = NaN, hi = NaN, flo = NaN;
+  let anterior = npv(PISO, cf);
+  for (let r = PISO + PASSO; r <= TETO + 1e-12; r += PASSO) {
+    const atual = npv(r, cf);
+    if (Number.isFinite(anterior) && Number.isFinite(atual) && anterior >= 0 && atual < 0) {
+      lo = r - PASSO; hi = r; flo = anterior;
+      break;
+    }
+    anterior = atual;
+  }
+  if (Number.isNaN(lo)) return NaN; // nenhuma raiz utilizável na faixa
+
+  // Bisseção até a FAIXA ficar estreita, e não até o VPL ficar "pequeno".
+  // O VPL é medido em reais: sua escala depende do tamanho e da duração do
+  // fluxo. Meses vazios no começo dividem o VPL inteiro por (1+r)^n sem mudar
+  // a raiz — mas encolhem tanto o valor que um teste de |vpl| < 1e-6 aceitava
+  // o primeiro chute como se fosse resposta.
+  for (let i = 0; i < 200 && hi - lo > 1e-10; i++) {
+    const mid = (lo + hi) / 2;
+    const fm = npv(mid, cf);
+    if (fm === 0) return mid;
+    if (flo * fm < 0) hi = mid;
+    else { lo = mid; flo = fm; }
+  }
+  return (lo + hi) / 2;
+}
+const annualize = (r: number): number => (Number.isFinite(r) ? Math.pow(1 + r, 12) - 1 : 0);
+const monthIndex = (d: string, base: string): number => {
+  const [y, m] = d.split("-").map(Number);
+  const [y0, m0] = base.split("-").map(Number);
+  return (y - y0) * 12 + (m - m0);
+};
+
+/**
+ * Curva de exposição de caixa realizada, na convenção de caixa.
+ *
+ * Aporte é saída e entra negativo; distribuição é entrada e entra positiva. O
+ * acumulado segue o mesmo sinal: **exposição é negativa** — o capital saiu — e
+ * sobe em direção ao zero conforme volta. Antes o acumulado era positivo
+ * enquanto o ponto era negativo, então a mesma tela mostrava o mesmo fato com
+ * dois sinais, e o gráfico do book desenhava exposição como se fosse retorno.
+ */
+export function computeExposure(aportes: AporteRow[]): ExposurePoint[] {
+  const sorted = [...aportes].sort((a, b) => a.date.localeCompare(b.date));
+  let acc = 0;
+  return sorted.map((a) => {
+    const aporte = a.kind === "aporte" ? -a.value : 0;
+    const distribuicao = a.kind === "distribuicao" ? a.value : 0;
+    acc += aporte + distribuicao;
+    return { date: a.date, aporte, distribuicao, acumulado: acc };
+  });
+}
+
+/** IRR realizada: aportes (−), distribuições (+) e NAV atual (+) mark-to-model. */
+export function realizedIrr(aportes: AporteRow[], terminalNav: number): number {
+  if (aportes.length === 0) return 0;
+  const flows = aportes.map((a) => ({ date: a.date, cf: a.kind === "aporte" ? -a.value : a.value }));
+  const today = new Date().toISOString().slice(0, 10);
+  flows.push({ date: today, cf: terminalNav });
+  const base = flows.reduce((min, f) => (f.date < min ? f.date : min), flows[0].date);
+  const maxIdx = Math.max(...flows.map((f) => monthIndex(f.date, base)));
+  const cf = new Array(maxIdx + 1).fill(0);
+  for (const f of flows) cf[monthIndex(f.date, base)] += f.cf;
+  return annualize(irrMonthly(cf));
+}
+
+/**
+ * Números do projeto.
+ *
+ * A projeção importada da planilha manda quando existe: é o fluxo que a área
+ * mantém, mês a mês, com as datas reais do projeto. O motor de premissas fica
+ * como reserva para o empreendimento recém-cadastrado, que ainda não tem
+ * planilha — e `fonte` diz na tela qual dos dois respondeu, porque os dois dão
+ * números diferentes e a diferença importa.
+ */
+export function computeEmpMetrics(
+  emp: EmpreendimentoRow,
+  aportes: AporteRow[],
+  projecao: ProjecaoView | null,
+  navOverride?: number | null,
+  hoje: string = new Date().toISOString().slice(0, 10),
+): EmpMetrics {
+  const daPlanilha = projecao != null && projecao.pontos.length > 0;
+  const motor = daPlanilha ? null : runRealEstateProjection(emp.projection);
+  const r = projecao?.resumo ?? null;
+
+  const projected_profit = daPlanilha ? (r as NonNullable<typeof r>).total_apos : (motor as NonNullable<typeof motor>).summary.lucro;
+  const projected_irr = daPlanilha ? (r as NonNullable<typeof r>).tir_apos : (motor as NonNullable<typeof motor>).summary.tir_aa;
+  const exposicao_maxima = daPlanilha
+    ? (r as NonNullable<typeof r>).exposicao_maxima_apos
+    : (motor as NonNullable<typeof motor>).summary.exposicao_maxima;
+
+  const total_aportado = aportes.filter((a) => a.kind === "aporte").reduce((s, a) => s + a.value, 0);
+  const total_distribuido = aportes.filter((a) => a.kind === "distribuicao").reduce((s, a) => s + a.value, 0);
+  const net_investido = total_aportado - total_distribuido;
+
+  const exposicao_futura = daPlanilha
+    ? capitalAindaExigido((projecao as ProjecaoView).pontos, hoje)
+    : Math.max(0, exposicao_maxima - net_investido);
+  // NAV efetivo: marcação formal (laudo) quando houver, senão estimativa do modelo.
+  const valor_atual_estimado = navOverride != null ? navOverride : net_investido + projected_profit;
+
+  return {
+    total_aportado,
+    total_distribuido,
+    net_investido,
+    projected_profit,
+    projected_irr,
+    realized_irr: realizedIrr(aportes, valor_atual_estimado),
+    exposicao_maxima,
+    exposicao_futura,
+    payback: r?.mes_virada_apos ?? null,
+    payback_meses: mesesEntre(r?.inicio ?? null, r?.mes_virada_apos ?? null),
+    valor_atual_estimado,
+    fonte: daPlanilha ? "planilha" : "premissas",
+  };
+}
+
+/** TIR agregada (a.a.) de um conjunto de fluxos datados (aportes −, distribuições +). */
+function pooledIrr(flows: { date: string; cf: number }[]): number {
+  const valid = flows.filter((f) => Math.abs(f.cf) > 1e-6);
+  if (valid.length < 2) return 0;
+  const base = valid.reduce((min, f) => (f.date < min ? f.date : min), valid[0].date);
+  const maxIdx = Math.max(...valid.map((f) => monthIndex(f.date, base)));
+  const cf = new Array(maxIdx + 1).fill(0);
+  for (const f of valid) cf[monthIndex(f.date, base)] += f.cf;
+  return annualize(irrMonthly(cf));
+}
+
+/**
+ * Métricas institucionais de PE a partir dos aportes/distribuições dos deals + NAV.
+ * TVPI = DPI + RVPI; MOIC = TVPI; TIR agregada com o NAV como valor terminal.
+ */
+export function computePortfolioMetrics(
+  deals: { aportes: AporteRow[]; nav: number; vintage: number }[],
+): { pe: PeMetricsLite; jCurve: JCurveLite[]; byVintage: VintageLite[] } {
+  const today = new Date().toISOString().slice(0, 10);
+  const allFlows: { date: string; cf: number }[] = [];
+  let paid_in = 0, distributions = 0, nav = 0;
+  const byDate = new Map<string, { contrib: number; dist: number }>();
+
+  for (const d of deals) {
+    nav += d.nav;
+    for (const a of d.aportes) {
+      const bucket = byDate.get(a.date) ?? { contrib: 0, dist: 0 };
+      if (a.kind === "aporte") { paid_in += a.value; bucket.contrib += a.value; allFlows.push({ date: a.date, cf: -a.value }); }
+      else { distributions += a.value; bucket.dist += a.value; allFlows.push({ date: a.date, cf: a.value }); }
+      byDate.set(a.date, bucket);
+    }
+  }
+  if (nav > 0) allFlows.push({ date: today, cf: nav });
+
+  const dpi = paid_in ? distributions / paid_in : 0;
+  const rvpi = paid_in ? nav / paid_in : 0;
+  const tvpi = dpi + rvpi;
+  const pe: PeMetricsLite = { paid_in, distributions, nav, dpi, rvpi, tvpi, moic: tvpi, pooled_irr: pooledIrr(allFlows) };
+
+  // J-curve acumulada
+  const dates = [...byDate.keys()].sort();
+  let cc = 0, cd = 0;
+  const jCurve: JCurveLite[] = dates.map((date) => {
+    const b = byDate.get(date)!;
+    cc += b.contrib; cd += b.dist;
+    return { date, cumulative_contrib: cc, cumulative_dist: cd, cumulative_net: cd - cc };
+  });
+  if (nav > 0 && jCurve.length) jCurve.push({ date: today, cumulative_contrib: cc, cumulative_dist: cd + nav, cumulative_net: cd + nav - cc });
+
+  // por safra
+  const cohorts = new Map<number, { count: number; paid_in: number; distributions: number; nav: number; flows: { date: string; cf: number }[] }>();
+  for (const d of deals) {
+    const c = cohorts.get(d.vintage) ?? { count: 0, paid_in: 0, distributions: 0, nav: 0, flows: [] };
+    c.count += 1; c.nav += d.nav;
+    for (const a of d.aportes) {
+      if (a.kind === "aporte") { c.paid_in += a.value; c.flows.push({ date: a.date, cf: -a.value }); }
+      else { c.distributions += a.value; c.flows.push({ date: a.date, cf: a.value }); }
+    }
+    if (d.nav > 0) c.flows.push({ date: today, cf: d.nav });
+    cohorts.set(d.vintage, c);
+  }
+  const byVintage: VintageLite[] = [...cohorts.entries()].sort((a, b) => a[0] - b[0]).map(([vintage, c]) => ({
+    vintage, count: c.count, paid_in: c.paid_in, distributions: c.distributions, nav: c.nav,
+    tvpi: c.paid_in ? (c.distributions + c.nav) / c.paid_in : 0,
+    dpi: c.paid_in ? c.distributions / c.paid_in : 0,
+    irr: pooledIrr(c.flows),
+  }));
+
+  return { pe, jCurve, byVintage };
+}
+
+interface PeMetricsLite { paid_in: number; distributions: number; nav: number; dpi: number; rvpi: number; tvpi: number; moic: number; pooled_irr: number }
+interface JCurveLite { date: string; cumulative_contrib: number; cumulative_dist: number; cumulative_net: number }
+interface VintageLite { vintage: number; count: number; paid_in: number; distributions: number; nav: number; tvpi: number; dpi: number; irr: number }
+
+/**
+ * Colunas da grade que dependem da série inteira, não de uma linha só.
+ *
+ * São os dois acumulados (AS e BA na planilha) e a % de evolução de obra, que
+ * lá é `SOMA($Y$6:Y_atual)/$Y$513` — o custo de obra acumulado até o mês sobre
+ * o custo de obra total do projeto. Guardávamos a evolução como campo digitado;
+ * ela é derivada, e passa a ser calculada.
+ */
+export function computeFluxoSerie(rows: FluxoRow[]): FluxoSerieLinha[] {
+  const ordenado = [...rows].sort((a, b) => a.ref_month.localeCompare(b.ref_month));
+  // A evolução usa o custo em módulo: o que interessa é quanto de obra já foi
+  // feito, e um estorno pontual não faz a obra andar para trás.
+  const obraTotal = ordenado.reduce((s, r) => s + Math.abs(Number(r.custo_obra ?? 0)), 0);
+
+  let acumAntes = 0, acumApos = 0, obraAcum = 0;
+  return ordenado.map((r) => {
+    const antes = fluxoAntesFin(r);
+    const saldo = fluxoSaldoMensal(r);
+    acumAntes += antes;
+    acumApos += saldo;
+    obraAcum += Math.abs(Number(r.custo_obra ?? 0));
+    return {
+      ref_month: r.ref_month,
+      vendas_liquidas: fluxoVendasLiquidas(r),
+      vgv_liquido: fluxoVgvLiquido(r),
+      receita: fluxoReceita(r),
+      total_gastos: fluxoTotalGastos(r),
+      antes_fin: antes,
+      acum_antes_fin: acumAntes,
+      saldo_mensal: saldo,
+      acum_apos_fin: acumApos,
+      evolucao_obra_pct: obraTotal > 0 ? obraAcum / obraTotal : 0,
+    };
+  });
+}
+
+export interface FluxoSerieLinha {
+  ref_month: string;
+  vendas_liquidas: number;
+  vgv_liquido: number;
+  receita: number;
+  total_gastos: number;
+  antes_fin: number;
+  acum_antes_fin: number;
+  saldo_mensal: number;
+  acum_apos_fin: number;
+  evolucao_obra_pct: number;
+}
+
+/* ------------------------------ curva de obra ------------------------------ */
+
+const semAcento = (s: string) =>
+  s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLocaleLowerCase("pt-BR").trim();
+
+/** Classifica o marco da planilha. Texto livre: o que não se reconhece é "outro". */
+function tipoDoMarco(evento: string): MarcoObra {
+  const e = semAcento(evento);
+  if (e.includes("fim obra") || e.includes("fim de obra")) return "fim_obra";
+  if (e.includes("inicio obra") || e.includes("inicio de obra") || e.includes("inicio das obras")) return "inicio_obra";
+  if (e.includes("entrega") || e.includes("habite-se") || e.includes("habite se")) return "entrega";
+  if (e.includes("lancamento")) return "lancamento";
+  return "outro";
+}
+
+/**
+ * Curva de obra do empreendimento, lida da planilha de fluxo.
+ *
+ * **A curva física é a linha de obra, não o custo de obra cheio.** `custo_obra`
+ * soma obra + taxa de obra + pós-obra, e a assistência técnica se arrasta anos
+ * depois das chaves: no Santuá a obra termina em 06/2028 e o custo só zera em
+ * 11/2032. Medir a evolução pelo custo cheio faz a curva chegar a 100% quatro
+ * anos depois de o prédio estar pronto. Nos cinco projetos legados em que as
+ * parcelas vêm vazias (Duo, Liv Marista, Natto, Orby, Talk Marista) não há como
+ * separar, e aí a base é o custo cheio — a tela diz qual das duas usou.
+ *
+ * Valores entram em módulo: estorno de custo não faz a obra andar para trás.
+ * Os marcos vêm da coluna de evento, na **primeira** ocorrência de cada um —
+ * há projeto que repete "Obra" em cada um dos 24 meses de obra.
+ */
+export function curvaDeObra(rows: FluxoRow[], hojeMes?: string): CurvaObra {
+  const ordenado = [...rows].sort((a, b) => a.ref_month.localeCompare(b.ref_month));
+  const mod = (v: number | null | undefined) => Math.abs(Number(v ?? 0));
+
+  const temParcelas = ordenado.some((r) => mod(r.obra) > 0 || mod(r.taxa_obra) > 0 || mod(r.pos_obra) > 0);
+  const base: CurvaObra["base"] = temParcelas ? "obra" : "custo_obra";
+  const daObra = (r: FluxoRow) => (temParcelas ? mod(r.obra) : mod(r.custo_obra));
+
+  const total = ordenado.reduce((s, r) => s + daObra(r), 0);
+  let acum = 0;
+  const pontos: CurvaObraPonto[] = ordenado.map((r) => {
+    const obraMes = daObra(r);
+    acum += obraMes;
+    return {
+      ref_month: r.ref_month,
+      obra_mes: obraMes,
+      obra_acum: acum,
+      obra_pct: total > 0 ? (acum / total) * 100 : 0,
+      pos_obra_mes: temParcelas ? mod(r.pos_obra) : 0,
+      taxa_obra_mes: temParcelas ? mod(r.taxa_obra) : 0,
+    };
+  });
+
+  const comObra = pontos.filter((p) => p.obra_mes > 0);
+  const inicio = comObra[0]?.ref_month ?? null;
+  const fim = comObra[comObra.length - 1]?.ref_month ?? null;
+  const pico = comObra.reduce<{ ref_month: string; valor: number } | null>(
+    (m, p) => (m == null || p.obra_mes > m.valor ? { ref_month: p.ref_month, valor: p.obra_mes } : m),
+    null,
+  );
+  const comPos = pontos.filter((p) => p.pos_obra_mes > 0);
+
+  const vistos = new Set<string>();
+  const marcos: MarcoObraPonto[] = [];
+  for (const r of ordenado) {
+    if (!r.evento) continue;
+    const chave = semAcento(r.evento);
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
+    marcos.push({ ref_month: r.ref_month, rotulo: r.evento, tipo: tipoDoMarco(r.evento) });
+  }
+
+  const mes = hojeMes ?? new Date().toISOString().slice(0, 7);
+  // O ponto de hoje é o último mês já decorrido: a curva do mês corrente ainda
+  // está acontecendo, e o mês seguinte é promessa.
+  const ateHoje = pontos.filter((p) => p.ref_month <= mes);
+  const hoje = ateHoje.length === 0
+    ? null
+    : {
+        ref_month: mes,
+        pct: ateHoje[ateHoje.length - 1].obra_pct,
+        fase: (inicio && mes < inicio ? "pre" : fim && mes > fim ? "pos" : "obra") as "pre" | "obra" | "pos",
+      };
+
+  return {
+    pontos,
+    base,
+    total,
+    pos_obra_total: pontos.reduce((s, p) => s + p.pos_obra_mes, 0),
+    taxa_obra_total: pontos.reduce((s, p) => s + p.taxa_obra_mes, 0),
+    inicio,
+    fim,
+    duracao_meses: inicio && fim ? (mesesEntre(inicio, fim) ?? 0) + 1 : 0,
+    pico,
+    marcos,
+    hoje,
+    pos_obra_fim: comPos[comPos.length - 1]?.ref_month ?? null,
+  };
+}
+
+/**
+ * Soma as curvas de obra de vários projetos, cada uma na fatia alocada.
+ *
+ * O book compra uma parte do projeto, e é essa parte que pesa no caixa dele —
+ * a mesma convenção do VGV alocado e do capital exigido. O percentual do
+ * consolidado é sobre o total do book: dizer "40%" quando cada projeto está em
+ * um ponto diferente da própria obra é justamente o que a soma responde, porque
+ * o que se quer saber é quanto de obra a carteira ainda tem pela frente.
+ */
+export function consolidarCurvasObra(
+  series: { curva: CurvaObra; stake_pct: number; nome: string }[],
+  hojeMes?: string,
+): ObraConsolidada {
+  const porMes = new Map<string, number>();
+  for (const s of series) {
+    const peso = s.stake_pct / 100;
+    for (const p of s.curva.pontos) {
+      if (p.obra_mes === 0) continue;
+      porMes.set(p.ref_month, (porMes.get(p.ref_month) ?? 0) + p.obra_mes * peso);
+    }
+  }
+
+  const meses = [...porMes.keys()].sort();
+  const total = [...porMes.values()].reduce((s, v) => s + v, 0);
+  let acum = 0;
+  const pontos = meses.map((ref_month) => {
+    const obra_mes = porMes.get(ref_month) as number;
+    acum += obra_mes;
+    return { ref_month, obra_mes, obra_acum: acum, obra_pct: total > 0 ? (acum / total) * 100 : 0 };
+  });
+
+  const pico = pontos.reduce<{ ref_month: string; valor: number } | null>(
+    (m, p) => (m == null || p.obra_mes > m.valor ? { ref_month: p.ref_month, valor: p.obra_mes } : m),
+    null,
+  );
+  const mes = hojeMes ?? new Date().toISOString().slice(0, 7);
+  const ateHoje = pontos.filter((p) => p.ref_month <= mes);
+
+  return {
+    pontos,
+    total,
+    inicio: pontos[0]?.ref_month ?? null,
+    fim: pontos[pontos.length - 1]?.ref_month ?? null,
+    pico,
+    hoje_pct: ateHoje.length ? ateHoje[ateHoje.length - 1].obra_pct : pontos.length ? 0 : null,
+    projetos_custo_cheio: series.filter((s) => s.curva.base === "custo_obra").map((s) => s.nome),
+  };
+}
+
+/**
+ * Linha do tempo de um projeto: obra, marcos e financiamento.
+ *
+ * O financiamento à produção é lido do fluxo, não de cadastro: começa na
+ * primeira liberação e termina na última amortização — o **desligamento**. É a
+ * data que interessa ao book, porque enquanto o financiamento corre o caixa do
+ * projeto está comprometido com o banco, e depois dela o que sobra é do
+ * investidor.
+ */
+export function linhaDoTempoProjeto(
+  base: { empreendimento_id: string; name: string; stake_pct: number; status: LinhaTempoProjeto["status"] },
+  fluxos: FluxoRow[],
+  hojeMes?: string,
+): LinhaTempoProjeto {
+  const curva = curvaDeObra(fluxos, hojeMes);
+  const ordenado = [...fluxos].sort((a, b) => a.ref_month.localeCompare(b.ref_month));
+  const mod = (v: number | null | undefined) => Math.abs(Number(v ?? 0));
+
+  const comMovimento = ordenado.filter(
+    (r) => mod(r.custo_obra) > 0 || mod(r.terreno) > 0 || mod(r.receita_unidades) > 0 || mod(r.liberacao_fin) > 0,
+  );
+  const liberacoes = ordenado.filter((r) => mod(r.liberacao_fin) > 0);
+  const amortizacoes = ordenado.filter((r) => mod(r.amortizacao_fin) > 0);
+  const finInicio = liberacoes[0]?.ref_month ?? null;
+  const finFim = amortizacoes[amortizacoes.length - 1]?.ref_month ?? liberacoes[liberacoes.length - 1]?.ref_month ?? null;
+
+  const primeiro = (tipo: MarcoObra) => curva.marcos.find((m) => m.tipo === tipo)?.ref_month ?? null;
+
+  return {
+    ...base,
+    inicio: comMovimento[0]?.ref_month ?? ordenado[0]?.ref_month ?? null,
+    fim: comMovimento[comMovimento.length - 1]?.ref_month ?? ordenado[ordenado.length - 1]?.ref_month ?? null,
+    obra_inicio: curva.inicio,
+    obra_fim: curva.fim,
+    obra_total: curva.total,
+    obra_pct_hoje: curva.hoje?.pct ?? null,
+    lancamento: primeiro("lancamento"),
+    entrega: primeiro("entrega"),
+    fim_obra: primeiro("fim_obra"),
+    fin_inicio: finInicio,
+    fin_fim: finFim,
+    fin_meses: finInicio && finFim ? (mesesEntre(finInicio, finFim) ?? 0) + 1 : 0,
+    fin_liberado: ordenado.reduce((s, r) => s + mod(r.liberacao_fin), 0),
+    fin_amortizado: ordenado.reduce((s, r) => s + mod(r.amortizacao_fin), 0),
+    // Sem amortização lançada não há desligamento a mostrar: a última liberação
+    // diz quando o banco parou de soltar dinheiro, não quando a dívida acabou.
+    desligamento: amortizacoes[amortizacoes.length - 1]?.ref_month ?? null,
+  };
+}
+
+/**
+ * Lê a curva de caixa projetada do empreendimento nas duas óticas.
+ *
+ * "Antes" é o empreendimento por si; "após" é o mesmo projeto depois do
+ * financiamento à produção. A comparação entre as duas é a leitura que
+ * interessa, e ela tem dois lados:
+ *
+ * - o financiamento **custa**: juros e encargos saem do resultado, então
+ *   `total_apos` é menor que `total_antes` (`custo_financiamento` é a conta);
+ * - o financiamento **poupa capital próprio**: a exposição máxima cai, às vezes
+ *   muito (`alavancagem_poupou` é a diferença no pior mês).
+ *
+ * É por isso que a TIR alavancada pode ser maior que a não alavancada mesmo com
+ * lucro absoluto menor — o mesmo retorno sobre uma base de capital menor.
+ */
+export function computeProjecao(rows: ProjecaoRow[]): ProjecaoView {
+  const ordenado = [...rows]
+    .filter((r) => r.antes_fin != null || r.apos_fin != null)
+    .sort((a, b) => a.ref_month.localeCompare(b.ref_month));
+
+  const pontos: ProjecaoView["pontos"] = [];
+  let acumAntes = 0, acumApos = 0;
+  // A exposição parte de zero: um projeto que nunca fica negativo não exige
+  // capital, e o mínimo da curva tem de refletir isso em vez de pegar o
+  // primeiro mês só por ser o primeiro.
+  let minAntes = 0, minApos = 0;
+  let mesMinAntes: string | null = null, mesMinApos: string | null = null;
+  let viradaAntes: string | null = null, viradaApos: string | null = null;
+
+  for (const r of ordenado) {
+    const antes = r.antes_fin ?? 0;
+    const apos = r.apos_fin ?? 0;
+    acumAntes += antes;
+    acumApos += apos;
+
+    if (acumAntes < minAntes) {
+      minAntes = acumAntes; mesMinAntes = r.ref_month;
+      // A curva afundou de novo: o que parecia payback não era. Numa
+      // incorporação isso é a regra, não a exceção — o caixa volta ao positivo
+      // no fim das vendas da primeira torre e mergulha na obra da segunda.
+      viradaAntes = null;
+    }
+    if (acumApos < minApos) { minApos = acumApos; mesMinApos = r.ref_month; viradaApos = null; }
+    // Payback é a volta ao positivo QUE FICOU: o primeiro mês, a partir do pior
+    // ponto da curva, em que o acumulado não é mais negativo.
+    if (viradaAntes == null && mesMinAntes != null && acumAntes >= 0) viradaAntes = r.ref_month;
+    if (viradaApos == null && mesMinApos != null && acumApos >= 0) viradaApos = r.ref_month;
+
+    pontos.push({ ref_month: r.ref_month, antes_fin: antes, apos_fin: apos, acum_antes: acumAntes, acum_apos: acumApos });
+  }
+
+  const tir = (sel: (p: ProjecaoPontoLite) => number): number =>
+    pontos.length ? annualize(irrMonthly(densificar(pontos.map((p) => ({ ref: p.ref_month, v: sel(p) }))))) : 0;
+
+  return {
+    pontos,
+    resumo: {
+      meses: pontos.length,
+      inicio: pontos[0]?.ref_month ?? null,
+      fim: pontos[pontos.length - 1]?.ref_month ?? null,
+      total_antes: acumAntes,
+      total_apos: acumApos,
+      custo_financiamento: acumAntes - acumApos,
+      exposicao_maxima_antes: Math.abs(minAntes),
+      exposicao_maxima_apos: Math.abs(minApos),
+      mes_exposicao_maxima_antes: mesMinAntes,
+      mes_exposicao_maxima_apos: mesMinApos,
+      mes_virada_antes: viradaAntes,
+      mes_virada_apos: viradaApos,
+      tir_antes: tir((p) => p.antes_fin),
+      tir_apos: tir((p) => p.apos_fin),
+      alavancagem_poupou: Math.abs(minAntes) - Math.abs(minApos),
+    },
+  };
+}
+
+interface ProjecaoPontoLite { antes_fin: number; apos_fin: number }
+
+/**
+ * Preenche os meses ausentes com zero.
+ *
+ * `irrMonthly` conta uma posição por mês; a planilha pode pular meses sem
+ * movimento, e sem densificar a TIR sairia comprimida no tempo.
+ */
+function densificar(serie: { ref: string; v: number }[]): number[] {
+  if (!serie.length) return [];
+  const base = serie[0].ref;
+  const cf = new Array(monthIndex(serie[serie.length - 1].ref, base) + 1).fill(0);
+  for (const p of serie) cf[monthIndex(p.ref, base)] += p.v;
+  return cf;
+}
+
+/**
+ * Agrega fluxos de vários empreendimentos por data (curva consolidada).
+ *
+ * Convenção de caixa: o que sai entra negativo e o acumulado fica **negativo**
+ * enquanto há capital exposto, subindo para o positivo quando ele volta. É a
+ * mesma leitura da curva de um projeto e da curva J — três gráficos da mesma
+ * tela lidos do mesmo jeito.
+ */
+export function aggregateExposureByDate(series: { date: string; net: number }[][]): { date: string; acumulado: number }[] {
+  const byDate = new Map<string, number>();
+  for (const s of series) for (const p of s) byDate.set(p.date, (byDate.get(p.date) ?? 0) + p.net);
+  const dates = [...byDate.keys()].sort();
+  let acc = 0;
+  return dates.map((d) => { acc += byDate.get(d) ?? 0; return { date: d, acumulado: acc }; });
+}
+
+/**
+ * Uma projeção alocada a um book ou à carteira consolidada.
+ *
+ * `stake_pct` é quanto do projeto entra: 100 é o projeto inteiro. A alocação
+ * multiplica o fluxo mês a mês, e não o resultado final, porque é o fluxo que
+ * responde quando o capital sai e quando volta.
+ */
+export interface SerieAlocada {
+  empreendimento_id: string;
+  stake_pct: number;
+  rows: ProjecaoRow[];
+}
+
+/**
+ * Soma as projeções mês a mês e devolve a curva consolidada.
+ *
+ * Passa pelo mesmo `computeProjecao` de um projeto só — de propósito: a
+ * exposição máxima, o payback e a TIR do book saem da mesma conta que os do
+ * projeto, então um book de um projeto só reporta exatamente o que ele reporta.
+ */
+export function consolidarProjecao(series: SerieAlocada[]): ProjecaoView {
+  const porMes = new Map<string, { antes: number; apos: number }>();
+  for (const s of series) {
+    const k = s.stake_pct / 100;
+    for (const r of s.rows) {
+      const acc = porMes.get(r.ref_month) ?? { antes: 0, apos: 0 };
+      acc.antes += (r.antes_fin ?? 0) * k;
+      acc.apos += (r.apos_fin ?? 0) * k;
+      porMes.set(r.ref_month, acc);
+    }
+  }
+  const linhas: ProjecaoRow[] = [...porMes.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([ref_month, v]) => ({ ref_month, antes_fin: v.antes, apos_fin: v.apos }));
+  return computeProjecao(linhas);
+}
+
+/**
+ * Capital que o projeto ainda pode exigir, contado de hoje em diante.
+ *
+ * É a distância entre o caixa acumulado de hoje e o pior ponto que ainda está
+ * pela frente. O que já foi aportado não conta de novo — e um projeto que já
+ * passou do fundo do poço devolve zero, porque daqui para a frente ele só
+ * recebe.
+ */
+export function capitalAindaExigido(pontos: ProjecaoPonto[], hoje: string): number {
+  const mesAtual = hoje.slice(0, 7);
+  const futuros = pontos.filter((p) => p.ref_month >= mesAtual);
+  if (!futuros.length) return 0;
+  const anterior = pontos.filter((p) => p.ref_month < mesAtual);
+  const base = anterior.length ? anterior[anterior.length - 1].acum_apos : 0;
+  const pior = Math.min(...futuros.map((p) => p.acum_apos));
+  return Math.max(0, base - pior);
+}
+
+/**
+ * Ticket médio: VGV por unidade.
+ *
+ * É o que torna projetos de portes diferentes comparáveis — R$ 620 milhões de
+ * VGV não dizem nada sem saber se são 1.131 apartamentos ou 52. Nulo quando
+ * falta uma das pontas: dividir por zero unidades daria infinito, e devolver
+ * zero fingiria um ticket que ninguém apurou.
+ */
+export function ticketMedio(vgv: number | null | undefined, unidades: number | null | undefined): number | null {
+  if (vgv == null || unidades == null || unidades <= 0 || vgv <= 0) return null;
+  return vgv / unidades;
+}
+
+/** Meses entre dois `AAAA-MM`. Nulo quando falta uma das pontas. */
+export function mesesEntre(de: string | null, ate: string | null): number | null {
+  if (!de || !ate) return null;
+  return monthIndex(`${ate}-01`, `${de}-01`);
+}
+
+/* --------------------------------------------------------------------- DCF */
+
+export interface DcfMes {
+  ref_month: string;
+  /** Meses à frente da data-base; 0 é o próprio mês. */
+  t: number;
+  fluxo: number;
+  fator: number;
+  vp: number;
+}
+
+export interface DcfResultado {
+  /** Valor presente do fluxo que ainda está por vir. */
+  vp: number;
+  /** Soma nominal dos mesmos fluxos, para a tela mostrar o que o desconto tirou. */
+  nominal: number;
+  meses: DcfMes[];
+  primeiro_mes: string | null;
+  ultimo_mes: string | null;
+  /** Parte do VP que vem da perpetuidade — quando ela é usada. */
+  vp_perpetuidade: number;
+}
+
+/**
+ * Valor presente do fluxo que falta.
+ *
+ * O DCF aqui não inventa projeção: desconta o fluxo que o projeto já tem, da
+ * data-base para a frente. Fluxo passado não entra — ele já virou caixa, e
+ * somá-lo ao valor da posição contaria duas vezes o que já foi distribuído.
+ *
+ * A taxa entra ao ano e é convertida para o mês pela equivalência composta
+ * (`(1+i)^(1/12)−1`), não dividida por doze: a projeção é mensal, e dividir
+ * superestimaria o desconto de um fluxo longo em vários pontos percentuais.
+ *
+ * `perpetuidade_g` só faz sentido em projeto de renda, que não termina. Numa
+ * incorporação o fluxo tem fim, e o padrão é não usar perpetuidade nenhuma.
+ */
+export function descontarFluxo(
+  pontos: { ref_month: string; fluxo: number }[],
+  dataBase: string,
+  taxaAnualPct: number,
+  opcoes: { perpetuidade_g_pct?: number | null } = {},
+): DcfResultado {
+  const mesBase = dataBase.slice(0, 7);
+  const futuros = [...pontos]
+    .filter((p) => p.ref_month >= mesBase)
+    .sort((a, b) => a.ref_month.localeCompare(b.ref_month));
+
+  const i = taxaAnualPct / 100;
+  // Taxa efetiva mensal. Abaixo de −100% a.a. não há desconto que faça sentido.
+  const im = i <= -1 ? 0 : Math.pow(1 + i, 1 / 12) - 1;
+
+  let vp = 0;
+  let nominal = 0;
+  const meses: DcfMes[] = futuros.map((p, idx) => {
+    const t = mesesEntre(mesBase, p.ref_month) ?? idx;
+    const fator = 1 / Math.pow(1 + im, t);
+    const valor = p.fluxo * fator;
+    vp += valor;
+    nominal += p.fluxo;
+    return { ref_month: p.ref_month, t, fluxo: p.fluxo, fator, vp: valor };
+  });
+
+  // Perpetuidade de Gordon sobre o último fluxo, trazida do último mês.
+  let vp_perpetuidade = 0;
+  const g = (opcoes.perpetuidade_g_pct ?? 0) / 100;
+  const ultimo = meses[meses.length - 1];
+  if (g !== 0 && ultimo && i > g) {
+    const gm = Math.pow(1 + g, 1 / 12) - 1;
+    const valorTerminal = (ultimo.fluxo * (1 + gm)) / (im - gm);
+    vp_perpetuidade = valorTerminal / Math.pow(1 + im, ultimo.t);
+    vp += vp_perpetuidade;
+  }
+
+  return {
+    vp,
+    nominal,
+    meses,
+    primeiro_mes: meses[0]?.ref_month ?? null,
+    ultimo_mes: ultimo?.ref_month ?? null,
+    vp_perpetuidade,
+  };
+}
+
+/**
+ * O mesmo DCF a taxas vizinhas.
+ *
+ * Um valor justo sem a sensibilidade esconde o que ele tem de frágil: em fluxo
+ * longo, um ponto percentual na taxa move o valor mais do que boa parte das
+ * premissas operacionais.
+ */
+export function sensibilidadeDcf(
+  pontos: { ref_month: string; fluxo: number }[],
+  dataBase: string,
+  taxaAnualPct: number,
+  passos: number[] = [-2, -1, 0, 1, 2],
+  opcoes: { perpetuidade_g_pct?: number | null } = {},
+): { taxa: number; vp: number }[] {
+  return passos.map((d) => {
+    const taxa = taxaAnualPct + d;
+    return { taxa, vp: descontarFluxo(pontos, dataBase, taxa, opcoes).vp };
+  });
+}
+
+/* ------------------------------------------------------------------ insights */
+
+export interface InsightPortfolio {
+  id: string;
+  texto: string;
+  tom: "neutro" | "bom" | "atencao";
+}
+
+/** O que a carteira precisa dizer sobre um projeto para o texto sair. */
+export interface ProjetoParaInsight {
+  nome: string;
+  encerrado: boolean;
+  irr: number;
+  exposicao_maxima: number;
+  payback: string | null;
+  fonte: "planilha" | "premissas";
+}
+
+const pctTexto = (v: number) => `${(v * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
+const brlCurto = (v: number) =>
+  v >= 1e6
+    ? `R$ ${(v / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mi`
+    : `R$ ${Math.round(v).toLocaleString("pt-BR")}`;
+const mesTexto = (ym: string) => `${ym.slice(5, 7)}/${ym.slice(0, 4)}`;
+
+/**
+ * Leituras da carteira em texto.
+ *
+ * Cada uma sai de um número que já está na tela — a frase existe para dizer o
+ * que ele significa, não para acrescentar cálculo escondido. Insight sem base
+ * não é gerado: melhor a lista curta do que uma frase que o usuário precise
+ * conferir.
+ */
+export function insightsPortfolio(entrada: {
+  projetos: ProjetoParaInsight[];
+  moic: number;
+  tir_agregada: number;
+  distribuido: number;
+  aportado: number;
+  consolidado: ProjecaoView["resumo"];
+  hoje: string;
+}): InsightPortfolio[] {
+  const { projetos, consolidado, hoje } = entrada;
+  const out: InsightPortfolio[] = [];
+  const mesAtual = hoje.slice(0, 7);
+
+  const encerrados = projetos.filter((p) => p.encerrado);
+  if (encerrados.length) {
+    const capital = encerrados.reduce((s, p) => s + p.exposicao_maxima, 0);
+    const tir = capital > 0 ? encerrados.reduce((s, p) => s + p.irr * p.exposicao_maxima, 0) / capital : 0;
+    out.push({
+      id: "entregues",
+      texto: `${encerrados.length} projeto(s) entregue(s) ou encerrado(s), com TIR média de ${pctTexto(tir)} ponderada pelo capital exigido.`,
+      tom: tir > 0 ? "bom" : "atencao",
+    });
+  }
+
+  if (entrada.aportado > 0) {
+    out.push({
+      id: "devolucao",
+      texto: `De ${brlCurto(entrada.aportado)} aportados, ${brlCurto(entrada.distribuido)} já voltaram — ${pctTexto(entrada.distribuido / entrada.aportado)} do capital chamado.`,
+      tom: entrada.distribuido >= entrada.aportado ? "bom" : "neutro",
+    });
+  }
+
+  if (consolidado.exposicao_maxima_apos > 0 && consolidado.mes_exposicao_maxima_apos) {
+    const pico = consolidado.mes_exposicao_maxima_apos;
+    out.push({
+      id: "pico",
+      texto: `O capital exigido pela carteira chega ao máximo de ${brlCurto(consolidado.exposicao_maxima_apos)} em ${mesTexto(pico)}.`,
+      tom: pico >= mesAtual ? "atencao" : "neutro",
+    });
+  }
+
+  if (consolidado.meses > 0) {
+    out.push(
+      consolidado.mes_virada_apos
+        ? {
+            id: "payback",
+            texto: `A carteira consolidada devolve o capital em ${mesTexto(consolidado.mes_virada_apos)}${
+              consolidado.mes_virada_apos <= mesAtual ? " — já atingido" : ""
+            }.`,
+            tom: consolidado.mes_virada_apos <= mesAtual ? "bom" : "neutro",
+          }
+        : {
+            id: "payback",
+            texto: "A curva consolidada não volta ao positivo dentro do horizonte projetado.",
+            tom: "atencao",
+          },
+    );
+  }
+
+  const semPlanilha = projetos.filter((p) => p.fonte === "premissas");
+  if (semPlanilha.length) {
+    out.push({
+      id: "sem-planilha",
+      texto: `${semPlanilha.length} projeto(s) ainda sem fluxo importado: os números deles vêm das premissas de cadastro, não da planilha.`,
+      tom: "atencao",
+    });
+  }
+
+  const capitalTotal = projetos.reduce((s, p) => s + p.exposicao_maxima, 0);
+  if (capitalTotal > 0 && projetos.length >= 4) {
+    const top3 = [...projetos].sort((a, b) => b.exposicao_maxima - a.exposicao_maxima).slice(0, 3);
+    const parte = top3.reduce((s, p) => s + p.exposicao_maxima, 0) / capitalTotal;
+    out.push({
+      id: "concentracao",
+      texto: `Os três maiores (${top3.map((p) => p.nome).join(", ")}) concentram ${pctTexto(parte)} do capital exigido.`,
+      tom: parte > 0.6 ? "atencao" : "neutro",
+    });
+  }
+
+  return out;
+}

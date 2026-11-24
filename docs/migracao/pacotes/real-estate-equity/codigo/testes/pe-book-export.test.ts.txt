@@ -1,0 +1,198 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import * as XLSX from "xlsx";
+import { montarWorkbook } from "@/lib/export-xlsx";
+import { abasDoBook } from "@/lib/pe-imob-export";
+import { consolidarProjecao, consolidarCurvasObra, curvaDeObra, linhaDoTempoProjeto } from "@/lib/pe-imob-helpers";
+import type { BookResult, BookItemResult, FluxoRow } from "@/lib/pe-imob-types";
+
+const linhaFluxo = (over: Partial<FluxoRow> & { ref_month: string }): FluxoRow => ({
+  id: null, evento: null,
+  unidades_vendidas: null, vgv_bruto: null, unidades_distratadas: null, vgv_distratado: null,
+  receita_unidades: null, inadimplencia: null, estoque: null, devolucoes_distratos: null, outras_receitas: null,
+  impostos: null, taxa_obra: null, pos_obra: null, obra: null, custo_obra: null, terreno: null,
+  taxa_gestao_investida: null, taxa_gestao_socio: null, taxa_gestao: null,
+  incorporacao: null, marketing: null, comercial: null, outras_despesas: null,
+  liberacao_fin: null, amortizacao_fin: null, despesas_financeiras: null, evolucao_obra_pct: null,
+  ...over,
+});
+
+const fluxoDeTeste: FluxoRow[] = [
+  linhaFluxo({ ref_month: "2025-01", evento: "Lançamento", terreno: -500 }),
+  linhaFluxo({ ref_month: "2025-02", evento: "Início Obra", obra: -600, liberacao_fin: 400 }),
+  linhaFluxo({ ref_month: "2025-03", obra: -400, amortizacao_fin: -400 }),
+  linhaFluxo({ ref_month: "2025-04", evento: "Entrega", receita_unidades: 2000 }),
+];
+
+const perto = (a: number, b: number, tol = 1e-6) =>
+  assert.ok(Math.abs(a - b) <= tol, `esperado ~${b}, veio ${a}`);
+
+/** Um book de dois projetos, com e sem financiamento diferentes entre si. */
+function bookDeTeste(): BookResult {
+  const consolidado = consolidarProjecao([
+    {
+      empreendimento_id: "a",
+      stake_pct: 100,
+      rows: [
+        { ref_month: "2025-01", antes_fin: -1000, apos_fin: -300 },
+        { ref_month: "2025-02", antes_fin: 1500, apos_fin: 1500 },
+        { ref_month: "2025-03", antes_fin: 0, apos_fin: -780 },
+      ],
+    },
+    {
+      empreendimento_id: "b",
+      stake_pct: 50,
+      rows: [
+        { ref_month: "2025-02", antes_fin: -400, apos_fin: -400 },
+        { ref_month: "2025-04", antes_fin: 900, apos_fin: 900 },
+      ],
+    },
+  ]);
+
+  const item = (id: string, nome: string): BookItemResult => ({
+    empreendimento_id: id, name: nome, tipologia: "residencial", status: "obras",
+    cidade: "Goiânia", estado: "GO", stake_pct: id === "b" ? 50 : 100,
+    vgv_alocado: 1_000_000, unidades_alocadas: id === "b" ? 20 : 40, ticket_medio: 25_000,
+    inicio: "2025-01", fim: "2025-04", fonte: "planilha",
+    antes: { invest_projetado: 1000, lucro_projetado: 500, irr: 0.22, payback: "2025-02" },
+    apos: { invest_projetado: 300, lucro_projetado: 420, irr: 0.25, payback: "2025-02" },
+  });
+
+  return {
+    total_vgv_alocado: 2_000_000,
+    total_unidades_alocadas: 60,
+    resumo: consolidado.resumo,
+    fluxo_mensal: consolidado.pontos.map((p) => ({
+      ref_month: p.ref_month, antes_fin: p.antes_fin, apos_fin: p.apos_fin,
+      acum_antes: p.acum_antes, acum_apos: p.acum_apos,
+    })),
+    items: [item("a", "Projeto A"), item("b", "Projeto B")],
+    obra: consolidarCurvasObra(
+      [
+        { curva: curvaDeObra(fluxoDeTeste, "2025-03"), stake_pct: 100, nome: "Projeto A" },
+        { curva: curvaDeObra(fluxoDeTeste, "2025-03"), stake_pct: 50, nome: "Projeto B" },
+      ],
+      "2025-03",
+    ),
+    linha_do_tempo: [
+      linhaDoTempoProjeto({ empreendimento_id: "a", name: "Projeto A", stake_pct: 100, status: "obras" }, fluxoDeTeste, "2025-03"),
+      linhaDoTempoProjeto({ empreendimento_id: "b", name: "Projeto B", stake_pct: 50, status: "obras" }, fluxoDeTeste, "2025-03"),
+    ],
+  };
+}
+
+const matriz = (ws: XLSX.WorkSheet) =>
+  XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, raw: true, defval: null });
+
+const book = bookDeTeste();
+const wb = montarWorkbook(abasDoBook("Palme Book", book, "apos", new Date("2026-09-23T12:00:00Z")));
+
+describe("exportação do book para Excel", () => {
+  test("são cinco abas: resumo, projetos, fluxo, curva de obra e linha do tempo", () => {
+    assert.deepEqual(wb.SheetNames, ["Resumo", "Projetos", "Fluxo mensal", "Curva de obra", "Linha do tempo"]);
+  });
+
+  test("a curva de obra sai alocada, e não pela obra cheia dos projetos", () => {
+    // 1.000 de obra em dois projetos, um a 100% e outro a 50% = 1.500.
+    const m = matriz(wb.Sheets["Curva de obra"]);
+    const total = m.find((l) => l[0] === "Obra alocada ao book");
+    perto(total?.[1] as number, 1500);
+  });
+
+  test("a linha do tempo leva as datas de obra, entrega e financiamento", () => {
+    const m = matriz(wb.Sheets["Linha do tempo"]);
+    const cab = m.find((l) => l[0] === "Empreendimento") as unknown[];
+    const linha = m.find((l) => l[0] === "Projeto B") as unknown[];
+    const valor = (titulo: string) => linha[cab.indexOf(titulo)];
+    // Data de verdade na célula, como no resto da planilha.
+    const mesDe = (titulo: string) => (valor(titulo) as Date).toISOString().slice(0, 7);
+    assert.equal(mesDe("Início da obra"), "2025-02");
+    assert.equal(mesDe("Entrega"), "2025-04");
+    assert.equal(mesDe("Desligamento"), "2025-03");
+    assert.equal(valor("Meses de financiamento"), 2);
+    // A obra da linha do tempo acompanha a fatia: metade dos 1.000.
+    perto(valor("Obra alocada") as number, 500);
+  });
+
+  test("o cabeçalho registra o cenário aberto na tela", () => {
+    // O arquivo leva os dois cenários; quem abrir depois precisa saber de qual
+    // deles a tela partiu.
+    const m = matriz(wb.Sheets["Resumo"]);
+    const linha = m.find((l) => l[0] === "Cenário em tela");
+    assert.deepEqual(linha?.slice(0, 2), ["Cenário em tela", "Com financiamento"]);
+  });
+
+  test("os dois cenários saem lado a lado, e não só o da tela", () => {
+    const m = matriz(wb.Sheets["Resumo"]);
+    const cab = m.find((l) => l[0] === "Indicador");
+    assert.deepEqual(cab?.slice(0, 3), ["Indicador", "Sem financiamento", "Com financiamento"]);
+    const capital = m.find((l) => l[0] === "Capital exigido (pior mês)");
+    assert.notEqual(capital?.[1], capital?.[2], "os dois cenários não podem sair iguais neste book");
+  });
+
+  test("custo e economia do financiamento aparecem só no lado a que pertencem", () => {
+    const m = matriz(wb.Sheets["Resumo"]);
+    const custo = m.find((l) => l[0] === "Custo do financiamento");
+    const poupado = m.find((l) => l[0] === "Poupado pelo financiamento");
+    assert.equal(custo?.[1], null, "não existe custo de dívida no cenário sem dívida");
+    assert.ok(custo?.[2], "o custo pertence ao cenário com financiamento");
+    assert.ok(poupado?.[1], "o capital poupado é a leitura do cenário sem dívida");
+    assert.equal(poupado?.[2], null);
+  });
+
+  test("cada projeto leva os dois cenários na mesma linha", () => {
+    const m = matriz(wb.Sheets["Projetos"]);
+    const cab = m[0] as string[];
+    const linha = m.find((l) => l[0] === "Projeto A") as unknown[];
+    const col = (titulo: string) => linha[cab.indexOf(titulo)];
+    perto(col("Capital exigido — sem fin.") as number, 1000);
+    perto(col("Capital exigido — com fin.") as number, 300);
+    perto(col("Resultado — sem fin.") as number, 500);
+    perto(col("Resultado — com fin.") as number, 420);
+    // TIR sai em pontos percentuais: a célula é número, o "%" é formato.
+    perto(col("TIR — sem fin. (a.a.)") as number, 22);
+    assert.equal(typeof col("TIR — com fin. (a.a.)"), "number");
+  });
+
+  test("o fluxo mensal sai somável, com os dois acumulados", () => {
+    const m = matriz(wb.Sheets["Fluxo mensal"]);
+    const cab = m[0] as string[];
+    const dados = m.slice(1);
+    assert.equal(dados.length, book.fluxo_mensal.length);
+
+    const iAntes = cab.indexOf("Caixa do mês — sem fin.");
+    const iApos = cab.indexOf("Caixa do mês — com fin.");
+    const iAcumApos = cab.indexOf("Acumulado — com fin.");
+
+    for (const l of dados) assert.equal(typeof l[iApos], "number", "senão a coluna não soma no Excel");
+
+    // A soma do mês a mês tem de bater com o resultado do resumo — é a mesma
+    // curva vista de dois jeitos.
+    const somaAntes = dados.reduce((s, l) => s + Number(l[iAntes] ?? 0), 0);
+    const somaApos = dados.reduce((s, l) => s + Number(l[iApos] ?? 0), 0);
+    perto(somaAntes, book.resumo.total_antes, 1e-6);
+    perto(somaApos, book.resumo.total_apos, 1e-6);
+    // E o último acumulado é o resultado final.
+    perto(Number(dados[dados.length - 1][iAcumApos]), book.resumo.total_apos, 1e-6);
+  });
+
+  test("mês vira data de verdade, não texto", () => {
+    // Em texto o Excel não ordena nem agrupa por período.
+    const m = matriz(wb.Sheets["Fluxo mensal"]);
+    assert.ok(m[1][0] instanceof Date, `esperava Date, veio ${typeof m[1][0]}`);
+  });
+
+  test("book sem projeto não quebra a exportação", () => {
+    const vazio: BookResult = {
+      total_vgv_alocado: 0,
+      total_unidades_alocadas: 0,
+      resumo: consolidarProjecao([]).resumo,
+      fluxo_mensal: [],
+      items: [],
+      obra: consolidarCurvasObra([]),
+      linha_do_tempo: [],
+    };
+    const wbVazio = montarWorkbook(abasDoBook("Vazio", vazio, "antes"));
+    assert.deepEqual(wbVazio.SheetNames, ["Resumo", "Projetos", "Fluxo mensal", "Curva de obra", "Linha do tempo"]);
+  });
+});

@@ -1,0 +1,156 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { runWaterfall, defaultWaterfall, type WaterfallConfig, type IndexSeries } from "@/lib/waterfall";
+
+/** Tolerância em reais para comparações monetárias. */
+const perto = (a: number, b: number, tol = 0.01, msg?: string) =>
+  assert.ok(Math.abs(a - b) <= tol, msg ?? `esperado ~${b}, veio ${a} (dif ${(a - b).toFixed(4)})`);
+
+const cfg = (over: Partial<WaterfallConfig> = {}): WaterfallConfig => ({ ...defaultWaterfall(), enabled: true, ...over });
+
+describe("waterfall europeu", () => {
+  test("sem lucro, não há promote e o LP recebe só o capital de volta", () => {
+    const r = runWaterfall([{ date: "2024-01", net: -1000 }, { date: "2026-01", net: 1000 }], cfg());
+    perto(r.promote_total, 0);
+    perto(r.lp.profit, 0);
+    perto(r.total_contributions, 1000);
+    perto(r.total_distributions, 1000);
+  });
+
+  test("promote é 20% do lucro quando o retorno supera o preferred", () => {
+    // 1000 investido, 3000 devolvido em 5 anos: TIR muito acima do pref de 8%,
+    // então a faixa final (promote 20%) captura a maior parte do excedente.
+    const r = runWaterfall(
+      [{ date: "2020-01", net: -1000 }, { date: "2025-01", net: 3000 }],
+      cfg({ preferred_return_pct: 8, catch_up: true, catch_up_pct: 100, tiers: [{ up_to_irr: null, promote_pct: 20 }] }),
+    );
+    const lucro = r.total_distributions - r.total_contributions;
+    perto(r.promote_total, lucro * 0.2, 1, "com catch-up cheio o GP fica com 20% do lucro total");
+  });
+
+  test("capital e distribuições fecham com o fluxo informado", () => {
+    const r = runWaterfall(
+      [
+        { date: "2020-01", net: -500 },
+        { date: "2020-07", net: -500 },
+        { date: "2023-01", net: 600 },
+        { date: "2025-01", net: 1800 },
+      ],
+      cfg(),
+    );
+    perto(r.total_contributions, 1000);
+    perto(r.total_distributions, 2400);
+    // Nada some na cascata: o que entrou para os sócios é o que saiu do veículo.
+    perto(r.lp.distributions + r.gp.distributions, r.total_distributions, 0.05);
+  });
+
+  test("split de capital respeita lp_capital_pct / gp_capital_pct", () => {
+    const r = runWaterfall([{ date: "2020-01", net: -1000 }, { date: "2025-01", net: 2000 }], cfg({ lp_capital_pct: 70, gp_capital_pct: 30 }));
+    perto(r.lp.capital, 700);
+    perto(r.gp.capital, 300);
+  });
+
+  test("desabilitado não é aplicável", () => {
+    const r = runWaterfall([{ date: "2020-01", net: -1000 }, { date: "2025-01", net: 2000 }], cfg({ enabled: false }));
+    assert.equal(r.applicable, false);
+  });
+
+  test("sem distribuição alguma o promote é zero", () => {
+    const r = runWaterfall([{ date: "2020-01", net: -1000 }], cfg());
+    perto(r.promote_total, 0);
+    perto(r.total_distributions, 0);
+  });
+});
+
+describe("waterfall indexada (padrão SCP/SPE)", () => {
+  const indexado = (over: Partial<WaterfallConfig["indexed_tiers"][0]> = {}) =>
+    cfg({
+      model: "indexed_balance",
+      indexed_tiers: [
+        { label: "Retorno Alvo I", index_code: null, interest_rate_pct: 12, performance_pct: 20, projected_index_pct: 0, ...over },
+      ],
+    });
+
+  test("saldo corrigido a 12% a.a. exige 112 para zerar em 12 meses", () => {
+    // Aporte de 100 em jan/2024, devolução em jan/2025. Sem índice, só juros.
+    const r = runWaterfall([{ date: "2024-01", net: -100 }, { date: "2025-01", net: 112 }], indexado());
+    const t = r.indexed_tiers[0];
+    perto(t.final_balance, 0, 0.5, "112 zera exatamente o saldo alvo");
+    perto(t.performance, 0, 0.5, "sem excedente, não há performance");
+  });
+
+  test("excedente acima do alvo é dividido pela taxa de performance", () => {
+    const r = runWaterfall([{ date: "2024-01", net: -100 }, { date: "2025-01", net: 212 }], indexado());
+    const t = r.indexed_tiers[0];
+    // 212 − 112 de alvo = 100 de excedente; 20% vão para o gestor.
+    perto(t.performance, 20, 0.5);
+  });
+
+  test("alvo não atingido não gera performance", () => {
+    const r = runWaterfall([{ date: "2024-01", net: -100 }, { date: "2025-01", net: 50 }], indexado());
+    perto(r.indexed_tiers[0].performance, 0);
+    assert.equal(r.indexed_tiers[0].hurdle_reached_at, null);
+  });
+
+  test("índice projetado eleva o alvo e reduz a performance", () => {
+    const fluxo = [{ date: "2024-01", net: -100 }, { date: "2025-01", net: 212 }];
+    // A premissa só incide quando o gatilho tem índice; sem `index_code` é só juros.
+    const sem = runWaterfall(fluxo, indexado({ index_code: "IPCA", projected_index_pct: 0 }));
+    const com = runWaterfall(fluxo, indexado({ index_code: "IPCA", projected_index_pct: 8 }));
+    assert.ok(
+      com.indexed_tiers[0].performance < sem.indexed_tiers[0].performance,
+      "corrigir o saldo por um índice maior deixa menos excedente para dividir",
+    );
+  });
+
+  test("sem index_code a premissa projetada é ignorada (só juros)", () => {
+    const fluxo = [{ date: "2024-01", net: -100 }, { date: "2025-01", net: 212 }];
+    const a = runWaterfall(fluxo, indexado({ index_code: null, projected_index_pct: 0 }));
+    const b = runWaterfall(fluxo, indexado({ index_code: null, projected_index_pct: 30 }));
+    perto(a.indexed_tiers[0].performance, b.indexed_tiers[0].performance, 0.001);
+    perto(a.indexed_tiers[0].correction_total, 0);
+  });
+
+  test("usa o índice realizado quando existe e a premissa quando não existe", () => {
+    const series: IndexSeries = { IPCA: { "2024-02": 0.5, "2024-03": 0.4 } };
+    const r = runWaterfall(
+      [{ date: "2024-01", net: -100 }, { date: "2025-01", net: 200 }],
+      indexado({ index_code: "IPCA", projected_index_pct: 6 }),
+      series,
+    );
+    const t = r.indexed_tiers[0];
+    assert.equal(t.months_actual_index, 2, "dois meses têm índice publicado");
+    assert.ok(t.months_projected_index > 0, "o restante do horizonte usa a premissa");
+    assert.equal(t.months_actual_index + t.months_projected_index, 12);
+  });
+
+  test("gatilhos sucessivos operam em cascata", () => {
+    const r = runWaterfall(
+      [{ date: "2024-01", net: -100 }, { date: "2025-01", net: 300 }],
+      cfg({
+        model: "indexed_balance",
+        indexed_tiers: [
+          { label: "Alvo I", index_code: null, interest_rate_pct: 12, performance_pct: 20, projected_index_pct: 0 },
+          { label: "Alvo II", index_code: null, interest_rate_pct: 20, performance_pct: 30, projected_index_pct: 0 },
+        ],
+      }),
+    );
+    assert.equal(r.indexed_tiers.length, 2);
+    assert.ok(r.indexed_tiers[0].performance > 0, "o primeiro gatilho foi atingido");
+    // O promote total é a soma dos gatilhos — nada é contado duas vezes.
+    perto(r.promote_total, r.indexed_tiers.reduce((s, t) => s + t.performance, 0), 0.01);
+  });
+
+  test("correção e juros acumulados são reportados separadamente e com sinal negativo", () => {
+    const r = runWaterfall(
+      [{ date: "2024-01", net: -100 }, { date: "2025-01", net: 300 }],
+      indexado({ index_code: "IPCA", projected_index_pct: 6 }),
+    );
+    const t = r.indexed_tiers[0];
+    // Convenção: correção e juros são acumulados NEGATIVOS porque aprofundam o
+    // saldo devedor do investidor (que já é negativo enquanto há capital a devolver).
+    assert.ok(t.interest_total < 0, "juros de 12% a.a. sobre saldo devedor");
+    assert.ok(t.correction_total < 0, "correção pelo índice projetado de 6%");
+    assert.ok(Math.abs(t.interest_total) > Math.abs(t.correction_total), "12% de juros pesa mais que 6% de índice");
+  });
+});

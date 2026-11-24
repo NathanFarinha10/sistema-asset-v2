@@ -1,0 +1,111 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import {
+  fluxoReceita, fluxoTotalGastos, fluxoAntesFin, fluxoSaldoMensal,
+  fluxoVendasLiquidas, fluxoVgvLiquido, fluxoDivergenciaParcelas,
+} from "@/lib/pe-imob-types";
+import { computeFluxoSerie } from "@/lib/pe-imob-helpers";
+import type { FluxoRow } from "@/lib/pe-imob-types";
+
+const perto = (a: number, b: number, tol = 0.005) =>
+  assert.ok(Math.abs(a - b) <= tol, `esperado ~${b}, veio ${a}`);
+
+const linha = (over: Partial<FluxoRow> & { ref_month: string }): FluxoRow => ({
+  id: null, evento: null,
+  unidades_vendidas: null, vgv_bruto: null, unidades_distratadas: null, vgv_distratado: null,
+  receita_unidades: null, inadimplencia: null, estoque: null, devolucoes_distratos: null, outras_receitas: null,
+  impostos: null, taxa_obra: null, pos_obra: null, obra: null, custo_obra: null, terreno: null,
+  taxa_gestao_investida: null, taxa_gestao_socio: null, taxa_gestao: null,
+  incorporacao: null, marketing: null, comercial: null, outras_despesas: null,
+  liberacao_fin: null, amortizacao_fin: null, despesas_financeiras: null, evolucao_obra_pct: null,
+  ...over,
+});
+
+describe("fórmulas da grade de fluxo", () => {
+  // Os números vêm da linha 277 da aba 4.1 (Uniq), agosto de 2026 — a mesma
+  // linha de onde as fórmulas foram lidas.
+  const uniq = linha({
+    ref_month: "2026-08",
+    unidades_vendidas: 1, vgv_bruto: 1_471_274,
+    receita_unidades: 698_919, estoque: 24_276,
+    impostos: -58_143, taxa_obra: -221_146, pos_obra: -42_349, obra: -2_778_865,
+    custo_obra: -3_042_359, terreno: -366_376,
+    taxa_gestao_investida: -50_000, taxa_gestao_socio: -150_000, taxa_gestao: -200_000,
+    incorporacao: -99_434, marketing: -27_760, comercial: -6_811,
+    liberacao_fin: 2_746_998, amortizacao_fin: 0, despesas_financeiras: -418_153,
+  });
+
+  test("reproduz a linha real da planilha", () => {
+    // Tolerância de R$ 2: as entradas acima foram copiadas já arredondadas ao
+    // real, então o acumulado do arredondamento aparece no total.
+    const real = (a: number, b: number) => perto(a, b, 2);
+    real(fluxoReceita(uniq), 723_195);        // R
+    real(fluxoTotalGastos(uniq), -3_800_884); // AP
+    real(fluxoAntesFin(uniq), -3_077_689);    // AR
+    real(fluxoSaldoMensal(uniq), -748_844);   // AZ
+  });
+
+  test("o total de gastos usa o total de obra, não as parcelas", () => {
+    // Projeto legado: parcelas vazias, custo cheio. Somar parcelas zeraria o custo.
+    const legado = linha({ ref_month: "2025-01", custo_obra: -56_012_401 });
+    perto(fluxoTotalGastos(legado), -56_012_401);
+  });
+
+  test("custo positivo é estorno, não saída", () => {
+    // Regressão: normalizar todo custo para negativo tornava o estorno
+    // impossível e errava o total pelo dobro. Aparece de verdade na planilha —
+    // crédito de imposto no Uniq em 10/2026, devolução de taxa de gestão em
+    // 02/2027 — e é valor legítimo, não erro de digitação.
+    const credito = linha({ ref_month: "2026-10", impostos: 3_047, custo_obra: -1_877_749 });
+    perto(fluxoTotalGastos(credito), -1_874_702);
+  });
+
+  test("distratos entram com o próprio sinal", () => {
+    const r = linha({ ref_month: "2025-01", unidades_vendidas: 10, unidades_distratadas: -3, vgv_bruto: 1000, vgv_distratado: -250 });
+    perto(fluxoVendasLiquidas(r), 7);
+    perto(fluxoVgvLiquido(r), 750);
+  });
+
+  test("parcela que não soma o total é sinalizada", () => {
+    const certo = linha({ ref_month: "2025-01", custo_obra: -100, taxa_obra: -30, pos_obra: -20, obra: -50 });
+    assert.equal(fluxoDivergenciaParcelas(certo, "custo_obra"), null);
+
+    const errado = linha({ ref_month: "2025-01", custo_obra: -100, taxa_obra: -30, obra: -50 });
+    perto(fluxoDivergenciaParcelas(errado, "custo_obra") ?? 0, 20);
+
+    const semDetalhe = linha({ ref_month: "2025-01", custo_obra: -100 });
+    assert.equal(fluxoDivergenciaParcelas(semDetalhe, "custo_obra"), null, "sem parcela lançada não há o que conferir");
+  });
+});
+
+describe("colunas acumuladas da grade", () => {
+  const serie = [
+    linha({ ref_month: "2025-02", custo_obra: -400, liberacao_fin: 300 }),
+    linha({ ref_month: "2025-01", custo_obra: -600, liberacao_fin: 500 }),
+    linha({ ref_month: "2025-03", receita_unidades: 2000, amortizacao_fin: -800 }),
+  ];
+
+  test("acumula em ordem de calendário, não de entrada", () => {
+    const s = computeFluxoSerie(serie);
+    assert.deepEqual(s.map((x) => x.ref_month), ["2025-01", "2025-02", "2025-03"]);
+    assert.deepEqual(s.map((x) => x.acum_antes_fin), [-600, -1000, 1000]);
+    assert.deepEqual(s.map((x) => x.acum_apos_fin), [-100, -200, 1000]);
+  });
+
+  test("evolução de obra é o custo acumulado sobre o custo total", () => {
+    const s = computeFluxoSerie(serie);
+    perto(s[0].evolucao_obra_pct, 0.6); // 600 de 1000
+    perto(s[1].evolucao_obra_pct, 1.0); // 1000 de 1000
+    perto(s[2].evolucao_obra_pct, 1.0); // sem obra no mês, segue cheia
+  });
+
+  test("projeto sem custo de obra não divide por zero", () => {
+    const s = computeFluxoSerie([linha({ ref_month: "2025-01", receita_unidades: 100 })]);
+    perto(s[0].evolucao_obra_pct, 0);
+    assert.ok(Number.isFinite(s[0].evolucao_obra_pct));
+  });
+
+  test("série vazia devolve série vazia", () => {
+    assert.deepEqual(computeFluxoSerie([]), []);
+  });
+});

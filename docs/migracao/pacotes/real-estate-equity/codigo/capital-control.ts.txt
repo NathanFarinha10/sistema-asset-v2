@@ -1,0 +1,183 @@
+/**
+ * Controle automático de aportes e retorno de capital — puro.
+ *
+ * Espelha a mecânica da planilha de fluxos: o caixa da SPE nunca pode ficar
+ * negativo, então o sistema calcula sozinho quanto o investidor precisa aportar
+ * em cada mês ("Necessidade de Investimento") e quanto pode ser devolvido
+ * ("Retorno"). A devolução usa o menor saldo projetado dali até o fim, para não
+ * devolver hoje um caixa de que o projeto vai precisar amanhã.
+ */
+
+export interface CapitalControlRow {
+  date: string;
+  net_cf: number; // fluxo do mês (já após financiamento)
+  cumulative_cf: number; // fluxo acumulado
+  capital_call: number; // aporte necessário no mês (negativo = saída do investidor)
+  after_investment: number; // caixa do projeto após o aporte
+  cash_surplus: number; // sobra de caixa disponível
+  distribution: number; // devolução ao investidor (positivo)
+  cash_on_cash: number; // capital_call + distribution
+  cash_on_cash_cum: number;
+}
+
+export interface CapitalControlResult {
+  applicable: boolean;
+  rows: CapitalControlRow[];
+  total_called: number; // capital chamado (positivo)
+  total_returned: number; // capital devolvido (positivo)
+  net_invested: number; // chamado − devolvido
+  peak_exposure: number; // maior exposição de caixa do investidor
+  peak_exposure_at: string | null;
+  first_call_at: string | null;
+  first_return_at: string | null;
+  payback_at: string | null; // mês em que o cash-on-cash acumulado vira positivo
+  irr: number; // TIR do fluxo cash-on-cash (fração a.a.)
+}
+
+const TINY = 1e-6;
+
+function npv(rate: number, cf: number[]): number {
+  let v = 0;
+  for (let i = 0; i < cf.length; i++) v += cf[i] / Math.pow(1 + rate, i + 1);
+  return v;
+}
+function irrMonthly(cf: number[]): number {
+  if (cf.every((x) => x >= 0) || cf.every((x) => x <= 0)) return NaN;
+  let lo = -0.9999, hi = 1.0, flo = npv(lo, cf), fhi = npv(hi, cf);
+  if (flo * fhi > 0) { hi = 10; fhi = npv(hi, cf); if (flo * fhi > 0) return NaN; }
+  for (let i = 0; i < 200; i++) {
+    const mid = (lo + hi) / 2, fm = npv(mid, cf);
+    if (Math.abs(fm) < 1e-7) return mid;
+    if (flo * fm < 0) hi = mid; else { lo = mid; flo = fm; }
+  }
+  return (lo + hi) / 2;
+}
+const annualize = (r: number): number => (Number.isFinite(r) ? Math.pow(1 + r, 12) - 1 : 0);
+
+/** Distância em meses entre duas competências "YYYY-MM". */
+const monthIdx = (d: string, base: string): number => {
+  const [y, m] = d.slice(0, 7).split("-").map(Number);
+  const [by, bm] = base.slice(0, 7).split("-").map(Number);
+  return (y - by) * 12 + (m - bm);
+};
+
+/**
+ * Espalha o fluxo num vetor mensal contínuo antes da TIR.
+ *
+ * `irrMonthly` assume um mês por posição. Sem densificar, um fluxo com lacunas
+ * (jan/24 e jan/25, por exemplo) seria lido como dois meses seguidos: 30% em
+ * doze meses viraria 30% ao mês, ou 2.229% a.a.
+ */
+function densifyMonthly(rows: { date: string; value: number }[]): number[] {
+  if (rows.length === 0) return [];
+  const base = rows[0].date;
+  const span = Math.max(...rows.map((r) => monthIdx(r.date, base)));
+  const dense = new Array(span + 1).fill(0);
+  for (const r of rows) dense[monthIdx(r.date, base)] += r.value;
+  return dense;
+}
+
+/**
+ * Deriva aportes e devoluções a partir do fluxo de caixa do projeto.
+ * `netCf` deve ser o fluxo mensal já líquido de financiamento.
+ */
+export function runCapitalControl(netCf: { date: string; net: number }[]): CapitalControlResult {
+  const flows = [...netCf].sort((a, b) => a.date.localeCompare(b.date));
+  const empty: CapitalControlResult = {
+    applicable: false, rows: [], total_called: 0, total_returned: 0, net_invested: 0,
+    peak_exposure: 0, peak_exposure_at: null, first_call_at: null, first_return_at: null,
+    payback_at: null, irr: 0,
+  };
+  if (flows.length === 0) return empty;
+
+  const n = flows.length;
+
+  // 1ª passada: aportes que mantêm o caixa do projeto em zero.
+  const calls = new Array(n).fill(0); // negativo = aporte do investidor
+  let cumCf = 0;
+  let calledCum = 0; // soma dos aportes (negativa)
+  const cumulative: number[] = [];
+  for (let i = 0; i < n; i++) {
+    cumCf += flows[i].net;
+    cumulative.push(cumCf);
+    // Caixa disponível = fluxo acumulado − aportes já feitos (aportes são negativos).
+    const available = cumCf - calledCum;
+    if (available < -TINY) {
+      calls[i] = available; // aporta exatamente o que falta
+      calledCum += calls[i];
+    }
+  }
+
+  // Caixa do projeto após os aportes, mês a mês.
+  const afterInvestment = new Array(n).fill(0);
+  let cash = 0;
+  for (let i = 0; i < n; i++) {
+    cash += flows[i].net - calls[i];
+    afterInvestment[i] = cash;
+  }
+
+  // Mínimo futuro do caixa (a partir de cada mês) — teto do que dá para devolver.
+  const minAhead = new Array(n).fill(0);
+  let running = Infinity;
+  for (let i = n - 1; i >= 0; i--) {
+    running = Math.min(running, afterInvestment[i]);
+    minAhead[i] = running;
+  }
+
+  // 2ª passada: devolve o excedente sustentável.
+  const distributions = new Array(n).fill(0);
+  let returnedCum = 0;
+  for (let i = 0; i < n; i++) {
+    const canReturn = Math.max(0, minAhead[i]) - returnedCum;
+    if (canReturn > TINY) {
+      distributions[i] = canReturn;
+      returnedCum += canReturn;
+    }
+  }
+
+  // Monta as linhas e os agregados.
+  const rows: CapitalControlRow[] = [];
+  let coc = 0, surplusPrev = 0;
+  let peak = 0, peakAt: string | null = null;
+  let firstCall: string | null = null, firstReturn: string | null = null, payback: string | null = null;
+  for (let i = 0; i < n; i++) {
+    const cash_on_cash = calls[i] + distributions[i];
+    coc += cash_on_cash;
+    const cash_surplus = flows[i].net - calls[i] + surplusPrev - distributions[i];
+    surplusPrev = cash_surplus;
+
+    if (calls[i] < -TINY && !firstCall) firstCall = flows[i].date;
+    if (distributions[i] > TINY && !firstReturn) firstReturn = flows[i].date;
+    if (coc < peak) { peak = coc; peakAt = flows[i].date; }
+    if (payback == null && coc > TINY) payback = flows[i].date;
+
+    rows.push({
+      date: flows[i].date, net_cf: flows[i].net, cumulative_cf: cumulative[i],
+      capital_call: calls[i], after_investment: afterInvestment[i] - returnedAt(distributions, i),
+      cash_surplus, distribution: distributions[i], cash_on_cash, cash_on_cash_cum: coc,
+    });
+  }
+
+  const total_called = -calls.reduce((s, v) => s + v, 0);
+  const total_returned = distributions.reduce((s, v) => s + v, 0);
+  return {
+    applicable: true,
+    rows,
+    total_called,
+    total_returned,
+    net_invested: total_called - total_returned,
+    peak_exposure: -peak,
+    peak_exposure_at: peakAt,
+    first_call_at: firstCall,
+    first_return_at: firstReturn,
+    payback_at: payback,
+    irr: annualize(irrMonthly(densifyMonthly(rows.map((r) => ({ date: r.date, value: r.cash_on_cash }))))),
+  };
+}
+
+/** Soma das devoluções até o índice `i` (inclusive). */
+function returnedAt(distributions: number[], i: number): number {
+  let s = 0;
+  for (let k = 0; k <= i; k++) s += distributions[k];
+  return s;
+}

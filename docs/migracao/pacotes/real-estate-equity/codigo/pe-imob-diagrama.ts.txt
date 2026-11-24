@@ -1,0 +1,296 @@
+/**
+ * Esquema societário — geometria e cálculo puros.
+ *
+ * Aqui o organograma é um **desenho livre**, não uma leitura do cadastro: a
+ * caixa existe porque alguém a criou, fica onde alguém a largou, e não altera
+ * nada fora deste quadro. Isso é proposital — a estrutura real tem holding de
+ * família, veículo de permutante e empresa que não aparece em projeto nenhum,
+ * e um organograma gerado a partir do quadro societário nunca conseguiria
+ * desenhá-las.
+ *
+ * O módulo cuida de três coisas, todas puras: onde a linha passa entre duas
+ * caixas, como arrumar o desenho quando ele vira bagunça, e quanto uma caixa
+ * detém de outra atravessando os níveis.
+ */
+
+export const NO_TIPOS = ["holding", "spe", "fundo", "investidor", "incorporador", "permutante", "outro"] as const;
+export type NoTipo = (typeof NO_TIPOS)[number];
+
+export const NO_TIPO_LABELS: Record<NoTipo, string> = {
+  holding: "Holding",
+  spe: "SPE",
+  fundo: "Fundo",
+  investidor: "Investidor",
+  incorporador: "Incorporador",
+  permutante: "Permutante",
+  outro: "Outro",
+};
+
+export const ARESTA_ESTILOS = ["solida", "tracejada"] as const;
+export type ArestaEstilo = (typeof ARESTA_ESTILOS)[number];
+
+/** Dimensões da caixa. A altura é fixa para a linha saber onde encostar. */
+export const NO_LARGURA = 190;
+export const NO_ALTURA = 64;
+/** Passo da grade: a caixa encaixa nela ao ser solta, para o desenho alinhar. */
+export const GRADE = 10;
+const GAP_X = 36;
+const GAP_Y = 90;
+
+export interface DiagramaNo {
+  id: string;
+  rotulo: string;
+  subtitulo: string | null;
+  tipo: NoTipo;
+  x: number;
+  y: number;
+  largura: number;
+}
+
+export interface DiagramaAresta {
+  id: string;
+  de_id: string;
+  para_id: string;
+  /** Percentual da participação. Nulo quando a ligação é só estrutural. */
+  pct: number | null;
+  /** Texto livre no lugar (ou além) do percentual: "usufruto", "gestão"… */
+  rotulo: string | null;
+  estilo: ArestaEstilo;
+}
+
+export interface DiagramaRow {
+  id: string;
+  nome: string;
+  notas: string | null;
+  nos: DiagramaNo[];
+  arestas: DiagramaAresta[];
+  updated_at: string;
+}
+
+export interface Posicao {
+  id: string;
+  x: number;
+  y: number;
+}
+
+/** Encaixa uma coordenada na grade. */
+export function encaixarNaGrade(v: number, grade = GRADE): number {
+  return Math.round(v / grade) * grade;
+}
+
+/* ------------------------------- geometria ------------------------------- */
+
+type Caixa = Pick<DiagramaNo, "x" | "y" | "largura">;
+
+const centroX = (c: Caixa) => c.x + c.largura / 2;
+
+/**
+ * Caminho da linha entre duas caixas, em cotovelo.
+ *
+ * Quando há espaço vertical, a linha sai por baixo e entra por cima — é o
+ * desenho que todo mundo lê como "detém". Se as caixas estão na mesma faixa de
+ * altura, ela vira de lado; forçar o cotovelo vertical faria a linha passar
+ * por dentro das duas.
+ */
+export function caminhoAresta(de: Caixa, para: Caixa): { d: string; rotulo: { x: number; y: number } } {
+  const folga = 24;
+  const abaixo = para.y - (de.y + NO_ALTURA) >= folga;
+  const acima = de.y - (para.y + NO_ALTURA) >= folga;
+
+  if (abaixo || acima) {
+    const x1 = centroX(de);
+    const x2 = centroX(para);
+    const y1 = abaixo ? de.y + NO_ALTURA : de.y;
+    const y2 = abaixo ? para.y : para.y + NO_ALTURA;
+    const ym = (y1 + y2) / 2;
+    return {
+      d: `M ${x1} ${y1} L ${x1} ${ym} L ${x2} ${ym} L ${x2} ${y2}`,
+      rotulo: { x: (x1 + x2) / 2, y: ym },
+    };
+  }
+
+  const direita = centroX(para) >= centroX(de);
+  const x1 = direita ? de.x + de.largura : de.x;
+  const x2 = direita ? para.x : para.x + para.largura;
+  const y1 = de.y + NO_ALTURA / 2;
+  const y2 = para.y + NO_ALTURA / 2;
+  const xm = (x1 + x2) / 2;
+  return {
+    d: `M ${x1} ${y1} L ${xm} ${y1} L ${xm} ${y2} L ${x2} ${y2}`,
+    rotulo: { x: xm, y: (y1 + y2) / 2 },
+  };
+}
+
+/** Área ocupada pelo desenho, para a tela dimensionar a prancha. */
+export function limitesDiagrama(nos: DiagramaNo[]): { largura: number; altura: number } {
+  let largura = 0;
+  let altura = 0;
+  for (const n of nos) {
+    largura = Math.max(largura, n.x + n.largura);
+    altura = Math.max(altura, n.y + NO_ALTURA);
+  }
+  return { largura, altura };
+}
+
+/* -------------------------------- arranjo -------------------------------- */
+
+/**
+ * Reposiciona as caixas em árvore.
+ *
+ * É um botão, nunca automático: o desenho é do usuário, e mexer nele sozinho
+ * desfaria o trabalho dele. Cada caixa é pendurada no **primeiro** dono que a
+ * alcança — participação cruzada continua desenhada, só não duplica a caixa —
+ * e o pai fica centrado sobre os filhos. O que sobra (ciclo fechado, caixa
+ * solta) vai para uma faixa abaixo, em vez de sumir.
+ */
+export function arranjarEmArvore(nos: DiagramaNo[], arestas: DiagramaAresta[]): Posicao[] {
+  if (nos.length === 0) return [];
+  const porId = new Map(nos.map((n) => [n.id, n]));
+  const validas = arestas.filter((a) => porId.has(a.de_id) && porId.has(a.para_id) && a.de_id !== a.para_id);
+
+  const filhosDe = new Map<string, string[]>();
+  const grauEntrada = new Map<string, number>();
+  for (const n of nos) grauEntrada.set(n.id, 0);
+  for (const a of validas) {
+    const lista = filhosDe.get(a.de_id) ?? [];
+    lista.push(a.para_id);
+    filhosDe.set(a.de_id, lista);
+    grauEntrada.set(a.para_id, (grauEntrada.get(a.para_id) ?? 0) + 1);
+  }
+
+  // Ordem de esquerda para direita: a que o usuário já deixou na tela.
+  const ordemAtual = new Map(
+    [...nos].sort((a, b) => a.x - b.x || a.rotulo.localeCompare(b.rotulo)).map((n, i) => [n.id, i] as const),
+  );
+  const porOrdem = (a: string, b: string) => (ordemAtual.get(a) ?? 0) - (ordemAtual.get(b) ?? 0);
+
+  const raizes = nos
+    .filter((n) => (grauEntrada.get(n.id) ?? 0) === 0)
+    .map((n) => n.id)
+    .sort(porOrdem);
+
+  const pos = new Map<string, Posicao>();
+  let cursor = 0;
+
+  const colocar = (id: string, nivel: number, caminho: Set<string>): number => {
+    const no = porId.get(id) as DiagramaNo;
+    const largura = no.largura || NO_LARGURA;
+    const y = nivel * (NO_ALTURA + GAP_Y);
+    const filhos = (filhosDe.get(id) ?? [])
+      .filter((f) => !pos.has(f) && !caminho.has(f))
+      .sort(porOrdem);
+
+    if (filhos.length === 0) {
+      const x = cursor;
+      cursor += largura + GAP_X;
+      pos.set(id, { id, x, y });
+      return x + largura / 2;
+    }
+
+    // Reserva o lugar antes de descer: um filho que aponte de volta para cá
+    // tem de encontrar a caixa já colocada, senão a recursão gira.
+    pos.set(id, { id, x: cursor, y });
+    const adiante = new Set(caminho).add(id);
+    const centros = filhos.map((f) => colocar(f, nivel + 1, adiante));
+    const meio = (centros[0] + centros[centros.length - 1]) / 2;
+    const x = meio - largura / 2;
+    pos.set(id, { id, x, y });
+    return meio;
+  };
+
+  for (const r of raizes) if (!pos.has(r)) colocar(r, 0, new Set());
+  // Ciclo fechado não tem raiz: o primeiro nó ainda não colocado vira topo.
+  for (const n of [...nos].sort((a, b) => porOrdem(a.id, b.id))) {
+    if (!pos.has(n.id)) colocar(n.id, 0, new Set());
+  }
+
+  const minX = Math.min(...[...pos.values()].map((p) => p.x));
+  return [...pos.values()].map((p) => ({
+    id: p.id,
+    x: encaixarNaGrade(p.x - minX + 40),
+    y: encaixarNaGrade(p.y + 40),
+  }));
+}
+
+/* --------------------------- participação efetiva --------------------------- */
+
+export interface EfetivaResultado {
+  pct: number;
+  /** Quantos caminhos distintos chegaram ao alvo. */
+  caminhos: number;
+  /** Caminhos abandonados por faltar percentual em alguma ligação. */
+  sem_percentual: number;
+}
+
+/**
+ * Participação efetiva de uma caixa em outra, atravessando os níveis.
+ *
+ * Soma todos os caminhos: quem detém 50% de duas holdings que têm 40% cada da
+ * mesma SPE detém 40% dela. Ligação sem percentual não vira zero silencioso —
+ * o caminho é abandonado e contado à parte, para a tela poder dizer que a
+ * resposta está incompleta. Ciclo não trava nem conta duas vezes.
+ */
+export function participacaoEfetiva(
+  arestas: DiagramaAresta[],
+  deId: string,
+  paraId: string,
+): EfetivaResultado {
+  if (deId === paraId) return { pct: 100, caminhos: 1, sem_percentual: 0 };
+
+  const saemDe = new Map<string, DiagramaAresta[]>();
+  for (const a of arestas) {
+    const lista = saemDe.get(a.de_id) ?? [];
+    lista.push(a);
+    saemDe.set(a.de_id, lista);
+  }
+
+  let pct = 0;
+  let caminhos = 0;
+  let semPct = 0;
+
+  const alcanca = (de: string, alvo: string, caminho: Set<string>): boolean => {
+    if (de === alvo) return true;
+    if (caminho.has(de)) return false;
+    const adiante = new Set(caminho).add(de);
+    return (saemDe.get(de) ?? []).some((a) => alcanca(a.para_id, alvo, adiante));
+  };
+
+  const desce = (atual: string, fator: number, caminho: Set<string>) => {
+    if (caminho.has(atual)) return;
+    const adiante = new Set(caminho).add(atual);
+    for (const a of saemDe.get(atual) ?? []) {
+      if (a.pct == null) {
+        if (alcanca(a.para_id, paraId, adiante)) semPct += 1;
+        continue;
+      }
+      const parte = (fator * a.pct) / 100;
+      if (a.para_id === paraId) {
+        pct += parte;
+        caminhos += 1;
+      } else {
+        desce(a.para_id, parte, adiante);
+      }
+    }
+  };
+
+  desce(deId, 100, new Set());
+  return { pct, caminhos, sem_percentual: semPct };
+}
+
+/**
+ * Por que esta ligação não pode existir — ou `null` quando pode.
+ *
+ * Só duas travas: caixa consigo mesma e ligação repetida. Estrutura cruzada,
+ * participação que não soma 100% e braço solto são desenho legítimo aqui.
+ */
+export function motivoParaNaoLigar(
+  arestas: DiagramaAresta[],
+  deId: string,
+  paraId: string,
+  ignorarId?: string,
+): string | null {
+  if (deId === paraId) return "Uma caixa não pode se ligar a ela mesma.";
+  const repetida = arestas.some((a) => a.id !== ignorarId && a.de_id === deId && a.para_id === paraId);
+  if (repetida) return "Essas duas caixas já estão ligadas nesse sentido.";
+  return null;
+}

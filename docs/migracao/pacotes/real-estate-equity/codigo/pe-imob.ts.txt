@@ -1,0 +1,20 @@
+/** Barrel público do monitoramento de PE imobiliário. */
+export * from "@/lib/pe-imob-types";
+export * from "@/lib/pe-imob-actions";
+// A grade precisa das colunas que dependem da série inteira (acumulados,
+// evolução de obra). São cálculo puro, então a tela pode chamá-las direto.
+export {
+  computeFluxoSerie, mesesEntre, ticketMedio, descontarFluxo, sensibilidadeDcf,
+  curvaDeObra, consolidarCurvasObra, linhaDoTempoProjeto,
+  type FluxoSerieLinha, type InsightPortfolio, type DcfResultado, type DcfMes,
+} from "@/lib/pe-imob-helpers";
+// O desenho das abas do Excel é puro e roda no browser, com os dados que já
+// estão na tela — não há por que voltar ao servidor para montar o arquivo.
+export { abasDoBook } from "@/lib/pe-imob-export";
+// A geometria do esquema societário é pura e roda a cada quadro do arrasto —
+// ida ao servidor para saber onde a linha passa seria absurda. Os tipos e
+// rótulos saem por `pe-imob-types`, que já os reexporta.
+export {
+  caminhoAresta, limitesDiagrama, arranjarEmArvore, participacaoEfetiva,
+  motivoParaNaoLigar, encaixarNaGrade,
+} from "@/lib/pe-imob-diagrama";

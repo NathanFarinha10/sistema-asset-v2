@@ -7,6 +7,7 @@ import {
   validateRequest,
 } from '../../../api/middlewares';
 
+import { getOwnership, updateOwnership } from './controllers/instrumentOwnershipController';
 import {
   getDocumentFile,
   getProfile,
@@ -51,6 +52,7 @@ import {
   prospectDraftQuerySchema,
   reasonBodySchema,
   updateInstrumentBodySchema,
+  updateOwnershipBodySchema,
   updateProfileBodySchema,
   withdrawDocumentBodySchema,
 } from './schemas/instrumentSchemas';
@@ -158,6 +160,18 @@ instrumentRouter.patch(
   ...canEdit,
   validateRequest({ params: instrumentIdParamsSchema, body: updateProfileBodySchema }),
   updateProfile,
+);
+instrumentRouter.get(
+  '/:id/ownership',
+  authenticate,
+  validateRequest({ params: instrumentIdParamsSchema, query: instrumentDetailQuerySchema }),
+  getOwnership,
+);
+instrumentRouter.put(
+  '/:id/ownership',
+  ...canEdit,
+  validateRequest({ params: instrumentIdParamsSchema, body: updateOwnershipBodySchema }),
+  updateOwnership,
 );
 instrumentRouter.get(
   '/:id/documents',

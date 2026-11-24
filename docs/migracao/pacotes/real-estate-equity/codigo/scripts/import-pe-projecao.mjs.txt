@@ -1,0 +1,154 @@
+// Importa o fluxo de caixa PROJETADO de cada empreendimento, nas duas óticas:
+// antes e após o financiamento à produção.
+//
+// Uso:
+//   node --env-file=.env scripts/import-pe-projecao.mjs "planilha.xlsx"            (simulação)
+//   node --env-file=.env scripts/import-pe-projecao.mjs "planilha.xlsx" --aplicar  (grava)
+//
+// Colunas, conferidas nas abas de projeto:
+//   AR (43) Fluxo Antes Financiamento      → antes_fin
+//   AZ (51) Saldo Mensal                   → apos_fin  (já com o SFH dentro)
+//
+// A relação entre elas foi validada em 35 de 35 projetos, exata ao real:
+//   Saldo Mensal == Fluxo Antes Financiamento
+//                   + Liberação SFH + Amortização SFH + Despesas Financeiras
+//
+// Os acumulados da planilha (AS e BA) NÃO são importados: são soma corrente das
+// mensais, e o sistema refaz essa conta em `computeProjecao`. Guardar os dois
+// seria guardar a mesma informação duas vezes, com risco de divergirem.
+
+import { readFileSync } from "node:fs";
+import * as XLSX from "xlsx";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "@prisma/client";
+
+const COL = { data: 1, antes: 43, saldo: 51, acumAntes: 44, acumApos: 52, libFin: 47, amortFin: 48, despFin: 49 };
+
+const n = (v) => (typeof v === "number" && Number.isFinite(v) && Math.abs(v) > 1e-9 ? v : null);
+const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+const mes = (v) => (v instanceof Date && v.getFullYear() > 1990 ? v.toISOString().slice(0, 7) : null);
+
+/** Lê a projeção de uma aba e confere a coerência interna das colunas. */
+function lerAba(ws) {
+  const m = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, blankrows: false });
+  const linhas = [];
+  let maxDifSaldo = 0;
+  let somaApos = 0;
+  let maxDifAcum = 0;
+
+  for (const l of m) {
+    const ref = mes(l?.[COL.data]);
+    if (!ref) continue; // descarta cabeçalhos e as linhas de total (512/513)
+
+    const antes = n(l[COL.antes]);
+    const apos = n(l[COL.saldo]);
+
+    // O saldo mensal tem de ser o fluxo antes do financiamento mais o SFH.
+    const fin = num(l[COL.libFin]) + num(l[COL.amortFin]) + num(l[COL.despFin]);
+    maxDifSaldo = Math.max(maxDifSaldo, Math.abs(num(l[COL.saldo]) - (num(l[COL.antes]) + fin)));
+
+    // E o acumulado da planilha tem de bater com a nossa soma corrente.
+    somaApos += num(l[COL.saldo]);
+    maxDifAcum = Math.max(maxDifAcum, Math.abs(num(l[COL.acumApos]) - somaApos));
+
+    if (antes != null || apos != null) linhas.push({ ref_month: ref, antes_fin: antes, apos_fin: apos });
+  }
+  return { linhas, maxDifSaldo, maxDifAcum };
+}
+
+async function main() {
+  const caminho = process.argv[2];
+  const aplicar = process.argv.includes("--aplicar");
+  if (!caminho) {
+    console.error('Uso: node --env-file=.env scripts/import-pe-projecao.mjs "planilha.xlsx" [--aplicar]');
+    process.exit(1);
+  }
+
+  const wb = XLSX.read(readFileSync(caminho), { cellDates: true });
+  const res = XLSX.utils.sheet_to_json(wb.Sheets["Resumo"], { header: 1, raw: true, defval: null, blankrows: false });
+  const nomePorCodigo = new Map();
+  for (const l of res.slice(2)) {
+    const cod = l?.[1] == null ? "" : String(l[1]).trim();
+    const proj = l?.[3] == null ? "" : String(l[3]).trim();
+    if (cod && proj) nomePorCodigo.set(cod, proj.replace(/_/g, " "));
+  }
+
+  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
+  const emps = await prisma.empreendimento.findMany({ select: { id: true, name: true } });
+  const idPorNome = new Map(emps.map((e) => [e.name.toLowerCase(), e.id]));
+
+  const brl = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+  const plano = [];
+  const semEmpreendimento = [];
+  const incoerentes = [];
+  const TOL = 1; // um real
+
+  for (const [cod, nome] of nomePorCodigo) {
+    const ws = wb.Sheets[cod];
+    if (!ws) continue;
+    const id = idPorNome.get(nome.toLowerCase());
+    if (!id) { semEmpreendimento.push(`${cod} (${nome})`); continue; }
+
+    const { linhas, maxDifSaldo, maxDifAcum } = lerAba(ws);
+    if (!linhas.length) continue;
+    if (maxDifSaldo > TOL || maxDifAcum > TOL) {
+      incoerentes.push(`${cod} (${nome}): saldo ${brl(maxDifSaldo)} · acumulado ${brl(maxDifAcum)}`);
+    }
+
+    const totAntes = linhas.reduce((s, x) => s + (x.antes_fin ?? 0), 0);
+    const totApos = linhas.reduce((s, x) => s + (x.apos_fin ?? 0), 0);
+    plano.push({ cod, nome, id, linhas, totAntes, totApos });
+  }
+
+  console.log(`\nProjetos com projeção: ${plano.length}`);
+  console.log(`Meses de projeção:     ${plano.reduce((s, p) => s + p.linhas.length, 0)}`);
+  if (semEmpreendimento.length) {
+    console.log(`\nSem empreendimento no sistema (${semEmpreendimento.length}): ${semEmpreendimento.join(", ")}`);
+  }
+  if (incoerentes.length) {
+    console.log(`\nATENÇÃO — colunas não fecham entre si (${incoerentes.length}):`);
+    for (const i of incoerentes) console.log(`  ${i}`);
+  } else {
+    console.log("\nConferência: em todos os projetos o saldo mensal bate com antes + SFH,");
+    console.log("e o acumulado da planilha bate com a soma corrente das mensais.");
+  }
+
+  console.log("\nCÓDIGO   PROJETO                 MESES     ANTES DO FIN.      APÓS O FIN.");
+  console.log("─".repeat(78));
+  for (const p of plano.slice(0, 12)) {
+    console.log(
+      p.cod.padEnd(9) + p.nome.slice(0, 22).padEnd(24) + String(p.linhas.length).padStart(5) +
+        brl(p.totAntes).padStart(18) + brl(p.totApos).padStart(17),
+    );
+  }
+  if (plano.length > 12) console.log(`  ... e mais ${plano.length - 12} projetos`);
+
+  if (!aplicar) {
+    console.log("\n--- SIMULAÇÃO: nada foi gravado. Rode com --aplicar para valer. ---\n");
+    await prisma.$disconnect();
+    return;
+  }
+
+  for (const p of plano) {
+    // A planilha é a fonte: refaz a projeção do empreendimento.
+    await prisma.empreendimentoProjecao.deleteMany({ where: { empreendimentoId: p.id } });
+    await prisma.empreendimentoProjecao.createMany({
+      data: p.linhas.map((l) => ({
+        empreendimentoId: p.id,
+        refMonth: l.ref_month,
+        antesFin: l.antes_fin,
+        aposFin: l.apos_fin,
+        source: "planilha",
+      })),
+    });
+  }
+
+  const total = await prisma.empreendimentoProjecao.count();
+  console.log(`\nGravado. Meses de projeção no sistema: ${total}\n`);
+  await prisma.$disconnect();
+}
+
+main().catch((e) => {
+  console.error("Falhou:", e.message);
+  process.exit(1);
+});

@@ -1,0 +1,303 @@
+// Importa os empreendimentos de PE imobiliário a partir da planilha de fluxos.
+//
+// Uso:
+//   node --env-file=.env scripts/import-pe-imob.mjs "planilha.xlsx"            (simulação)
+//   node --env-file=.env scripts/import-pe-imob.mjs "planilha.xlsx" --aplicar  (grava)
+//   ...adicione --todos para incluir também os marcados "Considerar? = Não".
+//
+// Lê duas abas:
+//   "Resumo"                        -> dados do projeto (VGV, custo, área, datas, status)
+//   "(1) Cadastro de Viabilidades"  -> SPE, participação efetiva da HDI e cap table
+//
+// Idempotente: casa por nome do projeto, atualizando em vez de duplicar.
+
+import { readFileSync } from "node:fs";
+import * as XLSX from "xlsx";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "@prisma/client";
+
+/**
+ * Os valores monetários da planilha estão em MILHARES.
+ *
+ * Conferido em 29 de 29 projetos: `Custo de Obra` × 1.000 bate exatamente com
+ * `Área Construída` × `Custo m² Construído`. Sem esta conversão o portfólio
+ * inteiro entraria mil vezes menor.
+ */
+const MIL = 1000;
+
+const TIPOLOGIA = {
+  "Landbank": "outro",
+  "Loteamento": "loteamento",
+  "Residencial Horizontal": "residencial",
+  "Residencial Vertical": "residencial",
+  "Multifamily": "residencial",
+};
+
+const STATUS = {
+  "Prospecção": "estudo",
+  "Legalização": "estudo",
+  "Lançamento": "lancamento",
+  "Obra": "obras",
+  "Entregue": "entregue",
+};
+
+/**
+ * Premissas de projeção do empreendimento.
+ *
+ * O campo `projection` alimenta o motor de viabilidade, e ele NÃO aceita objeto
+ * vazio — sem prazos válidos estoura em "Invalid array length" ao montar o
+ * vetor de meses. Aqui as premissas saem da própria planilha (VGV, custo de
+ * obra e o calendário de lançamento/obra/entrega); o que ela não informa fica
+ * com um padrão explícito, para o analista ajustar na tela.
+ */
+function premissas({ vgv, custo, inicio, entrega, lancamento }) {
+  const meses = (de, ate) => {
+    if (!de || !ate) return null;
+    const a = new Date(`${de}T00:00:00Z`);
+    const b = new Date(`${ate}T00:00:00Z`);
+    const n = (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth());
+    return n > 0 && n <= 240 ? n : null;
+  };
+
+  const obraMeses = meses(inicio, entrega) ?? 24;
+  const vendaMeses = meses(lancamento, entrega) ?? 36;
+
+  return {
+    type: "desenvolvimento",
+    start_date: inicio ?? lancamento ?? new Date().toISOString().slice(0, 10),
+    discount_rate_annual: 15,
+    // A planilha não separa terreno de obra: todo o custo entra como obra.
+    land_cost: 0,
+    land_month: 1,
+    construction_cost: custo,
+    construction_start: 1,
+    construction_months: obraMeses,
+    construction_curve: "s_curve",
+    vgv,
+    sales_start: 1,
+    sales_months: vendaMeses,
+    sales_curve: "s_curve",
+    commission_pct: 4,
+    marketing_pct: 2,
+    tax_pct: 4,
+    other_costs_pct: 3,
+    down_payment_pct: 20,
+    installments_months: 36,
+    // Campos do modelo de renda — não usados em desenvolvimento, mas o tipo os exige.
+    acquisition_cost: 0,
+    monthly_rent: 0,
+    occupancy_pct: 95,
+    rent_growth_annual: 5,
+    opex_pct: 8,
+    hold_months: 120,
+    exit_cap_rate: 8,
+  };
+}
+
+const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const txt = (v) => {
+  const s = v == null ? "" : String(v).replace(/\s+/g, " ").trim();
+  return s && s !== "0" ? s : null;
+};
+/** O Excel guarda data vazia como 30/12/1899; qualquer coisa antes de 1990 é lixo. */
+const data = (v) => (v instanceof Date && v.getFullYear() > 1990 ? v.toISOString().slice(0, 10) : null);
+
+/** "Goiânia - GO" -> { cidade, estado } */
+function cidadeUf(v) {
+  const s = txt(v);
+  if (!s) return { cidade: null, estado: null };
+  const m = s.match(/^(.*?)\s*-\s*([A-Z]{2})$/);
+  return m ? { cidade: m[1].trim(), estado: m[2] } : { cidade: s, estado: null };
+}
+
+function lerPlanilha(caminho) {
+  const wb = XLSX.read(readFileSync(caminho), { cellDates: true });
+  const linhas = (aba) =>
+    XLSX.utils.sheet_to_json(wb.Sheets[aba], { header: 1, raw: true, defval: null, blankrows: false });
+
+  // ---- Resumo: uma linha por projeto, cabeçalho na linha 2 ----
+  const resumo = linhas("Resumo")
+    .slice(2)
+    .filter((l) => l && txt(l[1]));
+
+  // ---- Cadastro: SPE, %HDI efetivo e cap table ----
+  const cad = linhas("(1) Cadastro de Viabilidades");
+  const cabCad = cad[3] ?? [];
+  const colunasSocio = [];
+  for (let c = 11; c <= 31; c++) {
+    const nome = txt(cabCad[c]);
+    if (nome) colunasSocio.push({ c, nome });
+  }
+  const porCodigo = new Map();
+  for (const l of cad.slice(4)) {
+    const cod = txt(l?.[1]);
+    if (!cod) continue;
+    porCodigo.set(cod, {
+      spe: txt(l[3]),
+      hdiPct: num(l[7]),
+      capTable: colunasSocio
+        .filter((s) => typeof l[s.c] === "number" && Math.abs(l[s.c]) > 1e-9)
+        .map((s) => ({ nome: s.nome, pct: l[s.c] * 100 })),
+    });
+  }
+
+  return { resumo, porCodigo };
+}
+
+function montar(l, extra) {
+  const codigo = txt(l[1]);
+  const projeto = txt(l[3]) ?? codigo;
+  const { cidade, estado } = cidadeUf(l[6]);
+  const modalidade = txt(l[13]);
+  const statusPlanilha = txt(l[14]);
+
+  const vgv = (num(l[15]) ?? 0) * MIL;
+  const custo = Math.abs(num(l[25]) ?? 0) * MIL;
+  const vgvVendido = (num(l[18]) ?? 0) * MIL;
+  // Coluna Q. Vai para campo próprio: em observação ela não soma nem vira
+  // ticket médio, que é para o que o número serve.
+  const unidades = num(l[16]) != null ? Math.round(num(l[16])) : null;
+
+  const capTable = extra?.capTable ?? [];
+  const notas = [
+    `Código na planilha: ${codigo}`,
+    `Sócia: ${txt(l[2]) ?? "—"}`,
+    extra?.spe ? `SPE: ${extra.spe}` : null,
+    modalidade ? `Modalidade: ${modalidade}` : null,
+    num(l[21]) ? `Área construída: ${num(l[21]).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} m²` : null,
+    num(l[22]) ? `Área privativa: ${num(l[22]).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} m²` : null,
+    // AE = Margem em R$ (milhares) · AF = Margem % · AG = TIR a.a.
+    num(l[30]) ? `Margem: ${(num(l[30]) * MIL).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 })}` : null,
+    num(l[31]) != null ? `Margem sobre VGV: ${(num(l[31]) * 100).toFixed(1)}%` : null,
+    num(l[32]) != null ? `TIR (a.a.): ${(num(l[32]) * 100).toFixed(1)}%` : null,
+    String(txt(l[4])).toLowerCase() === "não" ? "Marcado como “Considerar? = Não” na planilha." : null,
+    capTable.length
+      ? `Quadro societário direto: ${capTable.map((s) => `${s.nome} ${s.pct.toFixed(1)}%`).join(" · ")}`
+      : null,
+  ].filter(Boolean);
+
+  return {
+    codigo,
+    considerar: String(txt(l[4])).toLowerCase() === "sim",
+    empreendimento: {
+      name: projeto.replace(/_/g, " "),
+      cidade,
+      estado,
+      tipologia: TIPOLOGIA[modalidade] ?? "outro",
+      status: STATUS[statusPlanilha] ?? "estudo",
+      vgv,
+      custoTotal: custo,
+      unidades,
+      // O Prisma espera Date, não a string ISO.
+      startDate: (() => {
+        const d = data(l[9]) ?? data(l[7]); // início de obra; senão, lançamento
+        return d ? new Date(`${d}T00:00:00.000Z`) : null;
+      })(),
+      notes: notas.join("\n"),
+      projection: premissas({
+        vgv,
+        custo,
+        inicio: data(l[9]),      // início de obra
+        entrega: data(l[11]),    // entrega
+        lancamento: data(l[7]),  // lançamento
+      }),
+    },
+    // A participação da HDI vem look-through da planilha (coluna %HDI); o
+    // quadro societário direto fica nas observações, porque misturar os dois
+    // faria a soma passar de 100%.
+    hdiPct: extra?.hdiPct != null ? extra.hdiPct * 100 : null,
+    realizado: {
+      refDate: data(l[5]),
+      obraPct: num(l[26]) != null ? num(l[26]) * 100 : null,
+      vendasPct: num(l[17]) != null ? num(l[17]) * 100 : null,
+      receitaAcum: vgvVendido || null,
+    },
+  };
+}
+
+async function main() {
+  const caminho = process.argv[2];
+  const aplicar = process.argv.includes("--aplicar");
+  const todos = process.argv.includes("--todos");
+  if (!caminho) {
+    console.error('Uso: node --env-file=.env scripts/import-pe-imob.mjs "planilha.xlsx" [--aplicar] [--todos]');
+    process.exit(1);
+  }
+
+  const { resumo, porCodigo } = lerPlanilha(caminho);
+  const itens = resumo.map((l) => montar(l, porCodigo.get(txt(l[1]))));
+  const selecionados = todos ? itens : itens.filter((i) => i.considerar);
+
+  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
+  const existentes = await prisma.empreendimento.findMany({ select: { id: true, name: true } });
+  const porNome = new Map(existentes.map((e) => [e.name.toLowerCase(), e.id]));
+
+  const criar = selecionados.filter((i) => !porNome.has(i.empreendimento.name.toLowerCase()));
+  const atualizar = selecionados.filter((i) => porNome.has(i.empreendimento.name.toLowerCase()));
+
+  const brl = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+  const soma = (f) => selecionados.reduce((s, i) => s + f(i), 0);
+
+  console.log(`\nProjetos na planilha: ${itens.length}`);
+  console.log(`Selecionados:         ${selecionados.length}${todos ? " (todos)" : ' (só "Considerar? = Sim")'}`);
+  console.log(`  criar:     ${criar.length}`);
+  console.log(`  atualizar: ${atualizar.length}`);
+
+  console.log("\nTotais (já convertidos de milhares para reais):");
+  console.log(`  VGV:            ${brl(soma((i) => i.empreendimento.vgv))}`);
+  console.log(`  Custo de obra:  ${brl(soma((i) => i.empreendimento.custoTotal))}`);
+  console.log(`  VGV vendido:    ${brl(soma((i) => i.realizado.receitaAcum ?? 0))}`);
+  console.log(`  Unidades:       ${soma((i) => i.empreendimento.unidades ?? 0).toLocaleString("pt-BR")}` +
+    ` (${selecionados.filter((i) => i.empreendimento.unidades != null).length} de ${selecionados.length} projetos)`);
+
+  const porStatus = {};
+  for (const i of selecionados) porStatus[i.empreendimento.status] = (porStatus[i.empreendimento.status] ?? 0) + 1;
+  console.log("\nPor status:");
+  for (const [k, v] of Object.entries(porStatus)) console.log(`  ${String(v).padStart(3)}  ${k}`);
+
+  const comStake = selecionados.filter((i) => i.hdiPct != null && i.hdiPct > 0).length;
+  console.log(`\nCom participação HDI informada: ${comStake} de ${selecionados.length}`);
+
+  if (!aplicar) {
+    console.log("\n--- SIMULAÇÃO: nada foi gravado. Rode com --aplicar para valer. ---\n");
+    await prisma.$disconnect();
+    return;
+  }
+
+  for (const i of selecionados) {
+    const id = porNome.get(i.empreendimento.name.toLowerCase());
+    const emp = id
+      ? await prisma.empreendimento.update({ where: { id }, data: i.empreendimento })
+      : await prisma.empreendimento.create({ data: i.empreendimento });
+
+    // Sócio e realizado são recriados a cada carga, para a planilha ser a fonte.
+    await prisma.empreendimentoSocio.deleteMany({ where: { empreendimentoId: emp.id, name: "HDI" } });
+    if (i.hdiPct != null && i.hdiPct > 0) {
+      await prisma.empreendimentoSocio.create({
+        data: { empreendimentoId: emp.id, name: "HDI", kind: "fundo", participationPct: i.hdiPct, isGestora: true },
+      });
+    }
+    if (i.realizado.refDate && (i.realizado.obraPct != null || i.realizado.vendasPct != null)) {
+      await prisma.empreendimentoRealizado.upsert({
+        where: { empreendimentoId_refDate: { empreendimentoId: emp.id, refDate: new Date(`${i.realizado.refDate}T00:00:00.000Z`) } },
+        create: {
+          empreendimentoId: emp.id,
+          refDate: new Date(`${i.realizado.refDate}T00:00:00.000Z`),
+          obraPct: i.realizado.obraPct,
+          vendasPct: i.realizado.vendasPct,
+          receitaAcum: i.realizado.receitaAcum,
+        },
+        update: { obraPct: i.realizado.obraPct, vendasPct: i.realizado.vendasPct, receitaAcum: i.realizado.receitaAcum },
+      });
+    }
+  }
+
+  const total = await prisma.empreendimento.count();
+  console.log(`\nGravado. Empreendimentos no sistema agora: ${total}\n`);
+  await prisma.$disconnect();
+}
+
+main().catch((e) => {
+  console.error("Falhou:", e.message);
+  process.exit(1);
+});

@@ -269,10 +269,67 @@ const REAL_ESTATE_GROUPS: ProfileGroup[] = [
   },
 ];
 
-/** As categorias com grupos próprios, fora da base de crédito. */
-const CUSTOM_GROUPS: Record<string, ProfileGroup[]> = { imovel: REAL_ESTATE_GROUPS };
+/**
+ * A ficha da participação societária (pacote real-estate-equity): o empreendimento de private
+ * equity imobiliário, a holding e a SPE. Só o cadastral: quem detém quanto é o quadro societário
+ * (`ownership.ts`), e VGV, custo, fluxo, obra e valor são do motor de projeção e da carteira,
+ * nunca campo digitado.
+ */
+const PARTICIPATION_GROUPS: ProfileGroup[] = [
+  {
+    id: 'identificacao',
+    label: 'Identificação',
+    fields: [
+      {
+        key: 'natureza',
+        label: 'Natureza',
+        type: 'enum',
+        options: opts([
+          ['empreendimento', 'Empreendimento'],
+          ['holding', 'Holding'],
+          ['spe', 'SPE'],
+          ['incorporadora', 'Incorporadora'],
+          ['outra', 'Outra'],
+        ]),
+      },
+      {
+        key: 'spe_nome',
+        label: 'SPE do empreendimento',
+        type: 'text',
+        hint: 'Ex.: RP013 Cons. Inc. Ltda',
+      },
+      { key: 'spe_cnpj', label: 'CNPJ da SPE', type: 'cnpj' },
+    ],
+  },
+  {
+    id: 'localizacao',
+    label: 'Localização',
+    fields: [
+      { key: 'cidade', label: 'Cidade', type: 'text' },
+      { key: 'uf', label: 'UF', type: 'text' },
+    ],
+  },
+  {
+    id: 'participacao_informada',
+    label: 'Participação informada pela fonte',
+    fields: [
+      {
+        key: 'participacao_efetiva_informada',
+        label: 'Participação efetiva da HDI (%)',
+        type: 'percent',
+        hint: 'Look-through que a planilha traz, não calculado; o quadro societário traz os percentuais diretos',
+      },
+    ],
+  },
+];
 
-/** As categorias que já têm ficha própria (a família de crédito e o imóvel). */
+/** As categorias com grupos próprios, fora da base de crédito. */
+const CUSTOM_GROUPS: Record<string, ProfileGroup[]> = {
+  imovel: REAL_ESTATE_GROUPS,
+  participacao: PARTICIPATION_GROUPS,
+};
+
+/** As categorias que já têm ficha própria (a família de crédito, o imóvel e a participação). */
 export const PROFILE_CATEGORIES = [...Object.keys(EXTRAS), ...Object.keys(CUSTOM_GROUPS)];
 
 export function hasProfile(category: string): boolean {

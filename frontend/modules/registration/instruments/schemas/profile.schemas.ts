@@ -118,4 +118,5 @@ export const PROFILE_CATEGORIES = [
   'cci',
   'nota_comercial',
   'imovel',
+  'participacao',
 ];

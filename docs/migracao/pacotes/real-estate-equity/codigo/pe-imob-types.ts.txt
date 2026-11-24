@@ -1,0 +1,801 @@
+import { z } from "zod";
+import { zUuid, zText, zTextOpt, zMoney, zMoneyOpt, zPct, zPctOpt, zIsoDate, zRefMonth, zCnpj, zNumOpt, zBatch } from "@/lib/validation";
+import type { RealEstateAssumptions } from "@/lib/imovel-types";
+import type { WaterfallConfig, WaterfallResult } from "@/lib/waterfall";
+import type { DebtConfig, DebtResult } from "@/lib/imob-debt";
+
+export type { WaterfallConfig, WaterfallResult, WaterfallTier, WaterfallParty, WaterfallModel, IndexedTier, IndexedTierResult, IndexSeries } from "@/lib/waterfall";
+export { defaultWaterfall } from "@/lib/waterfall";
+
+/** Modelos de waterfall disponíveis, com rótulo e explicação para o analista. */
+export const WATERFALL_MODEL_LABELS: Record<import("@/lib/waterfall").WaterfallModel, string> = {
+  european: "Europeu (preferred + catch-up + promote)",
+  indexed_balance: "Saldo corrigido (IPCA/INCC + juros)",
+};
+export const WATERFALL_MODEL_HINTS: Record<import("@/lib/waterfall").WaterfallModel, string> = {
+  european: "Padrão internacional: devolve capital, paga o preferred return, faz o catch-up do gestor e divide o excedente por faixas de TIR.",
+  indexed_balance: "Padrão de SCP/SPE brasileira: o saldo do investidor é corrigido por índice + juros; ao virar positivo, o excedente é dividido. Gatilhos sucessivos operam em cascata.",
+};
+
+/** Índices de correção suportados nos gatilhos indexados. */
+export const CORRECTION_INDEXES = ["IPCA", "INCC", "IGPM"] as const;
+export type { DebtConfig, DebtResult, DebtScheduleRow, AmortMode } from "@/lib/imob-debt";
+export { defaultDebt } from "@/lib/imob-debt";
+export type { CapitalControlResult, CapitalControlRow } from "@/lib/capital-control";
+
+import { NO_TIPOS, ARESTA_ESTILOS } from "@/lib/pe-imob-diagrama";
+export type {
+  NoTipo, ArestaEstilo, DiagramaNo, DiagramaAresta, DiagramaRow, Posicao, EfetivaResultado,
+} from "@/lib/pe-imob-diagrama";
+export { NO_TIPOS, NO_TIPO_LABELS, ARESTA_ESTILOS, NO_LARGURA, NO_ALTURA, GRADE } from "@/lib/pe-imob-diagrama";
+
+export type Tipologia = "residencial" | "comercial" | "loteamento" | "misto" | "outro";
+export type EmpStatus = "estudo" | "lancamento" | "obras" | "entregue" | "encerrado";
+export type SocioKind = "fundo" | "spe" | "investidor" | "incorporador" | "permutante";
+export type AporteKind = "aporte" | "distribuicao";
+
+export const TIPOLOGIA_LABELS: Record<Tipologia, string> = {
+  residencial: "Residencial", comercial: "Comercial", loteamento: "Loteamento", misto: "Misto", outro: "Outro",
+};
+export const EMP_STATUS_LABELS: Record<EmpStatus, string> = {
+  estudo: "Em estudo", lancamento: "Lançamento", obras: "Em obras", entregue: "Entregue", encerrado: "Encerrado",
+};
+export const SOCIO_KIND_LABELS: Record<SocioKind, string> = {
+  fundo: "Fundo", spe: "SPE / Holding", investidor: "Investidor", incorporador: "Incorporador", permutante: "Permutante",
+};
+
+/**
+ * Uma linha do quadro societário.
+ *
+ * Não há mais marca de "gestora": o projeto é olhado inteiro, e a participação
+ * de cada sócio é o que permitirá, depois, recortar fluxo e rentabilidade por
+ * sócio. A coluna `is_gestora` continua no banco com o que foi cadastrado, mas
+ * não entra em cálculo nenhum.
+ */
+export interface SocioRow {
+  id: string;
+  empreendimento_id: string;
+  name: string;
+  kind: SocioKind;
+  participation_pct: number;
+  holding_empreendimento_id: string | null;
+  created_at: string;
+}
+export interface SocioInput {
+  empreendimento_id: string;
+  name: string;
+  kind: SocioKind;
+  participation_pct: number;
+  holding_empreendimento_id?: string | null;
+}
+
+export interface AporteRow {
+  id: string;
+  empreendimento_id: string;
+  date: string;
+  value: number;
+  kind: AporteKind;
+  notes: string | null;
+  created_at: string;
+}
+export interface AporteInput {
+  empreendimento_id: string;
+  date: string;
+  value: number;
+  kind: AporteKind;
+  notes?: string | null;
+}
+
+export interface RealizadoRow {
+  id: string;
+  empreendimento_id: string;
+  ref_date: string;
+  obra_pct: number | null;
+  vendas_pct: number | null;
+  custo_acum: number | null;
+  receita_acum: number | null;
+}
+export interface RealizadoInput {
+  empreendimento_id: string;
+  ref_date: string;
+  obra_pct?: number | null;
+  vendas_pct?: number | null;
+  custo_acum?: number | null;
+  receita_acum?: number | null;
+}
+
+export interface EmpreendimentoRow {
+  id: string;
+  name: string;
+  cnpj: string | null;
+  cidade: string | null;
+  estado: string | null;
+  endereco: string | null;
+  tipologia: Tipologia;
+  status: EmpStatus;
+  vgv: number;
+  custo_total: number;
+  /** Unidades do empreendimento, da planilha-base. */
+  unidades: number | null;
+  permuta_pct: number | null;
+  start_date: string | null;
+  notes: string | null;
+  projection: RealEstateAssumptions;
+  waterfall: WaterfallConfig;
+  debt: DebtConfig;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EmpreendimentoInput {
+  name: string;
+  cnpj?: string | null;
+  cidade?: string | null;
+  estado?: string | null;
+  endereco?: string | null;
+  tipologia: Tipologia;
+  status: EmpStatus;
+  vgv: number;
+  custo_total: number;
+  unidades?: number | null;
+  permuta_pct?: number | null;
+  start_date?: string | null;
+  notes?: string | null;
+  projection: RealEstateAssumptions;
+}
+
+/**
+ * Números do projeto — do projeto inteiro, e não da fatia de ninguém.
+ *
+ * O módulo tinha uma "participação efetiva da gestora" multiplicando cada
+ * métrica. Ela dizia mais sobre como o quadro societário foi cadastrado do que
+ * sobre o empreendimento: participações de 0,04% transformavam um lucro de R$ 15
+ * milhões em R$ 6 mil na tela. A visão por sócio volta como recorte explícito,
+ * sobre o fluxo do projeto — não embutida em toda métrica.
+ */
+export interface EmpMetrics {
+  total_aportado: number;
+  total_distribuido: number;
+  net_investido: number; // aportado − distribuído
+  /** Resultado projetado do projeto, depois do custo do financiamento. */
+  projected_profit: number;
+  /** TIR projetada do projeto (após financiamento). */
+  projected_irr: number;
+  realized_irr: number; // fração (aportes/distribuições + NAV atual)
+  /** Pior ponto da curva projetada: o capital que o projeto chega a exigir. */
+  exposicao_maxima: number;
+  /** Do que já foi aportado até o pior mês à frente — o que ainda pode sair. */
+  exposicao_futura: number;
+  /** Mês em que o caixa acumulado volta ao positivo para valer (payback). */
+  payback: string | null;
+  /** Meses entre o início da projeção e o payback. */
+  payback_meses: number | null;
+  valor_atual_estimado: number; // NAV estimado da posição
+  /** De onde vieram os números projetados. */
+  fonte: "planilha" | "premissas";
+}
+
+export interface ExposurePoint {
+  date: string;
+  aporte: number; // saída de caixa (negativo)
+  distribuicao: number; // entrada (positivo)
+  /** Caixa acumulado: negativo enquanto há capital exposto. */
+  acumulado: number;
+}
+
+// ----------------------------- fluxo mensal lançado (módulo planilha) -----------------------------
+
+/** Uma linha mensal do fluxo da SPE, lançada pelo analista. */
+export interface FluxoRow {
+  id: string | null; // null = linha ainda não salva
+  ref_month: string; // YYYY-MM
+  evento: string | null;
+  // vendas
+  unidades_vendidas: number | null;
+  vgv_bruto: number | null;
+  unidades_distratadas: number | null;
+  vgv_distratado: number | null;
+  // receita
+  receita_unidades: number | null;
+  inadimplencia: number | null;
+  estoque: number | null;
+  devolucoes_distratos: number | null;
+  outras_receitas: number | null;
+  // custos
+  impostos: number | null;
+  taxa_obra: number | null;
+  pos_obra: number | null;
+  obra: number | null;
+  custo_obra: number | null;
+  terreno: number | null;
+  taxa_gestao_investida: number | null;
+  taxa_gestao_socio: number | null;
+  taxa_gestao: number | null;
+  incorporacao: number | null;
+  marketing: number | null;
+  comercial: number | null;
+  outras_despesas: number | null;
+  // financiamento
+  liberacao_fin: number | null;
+  amortizacao_fin: number | null;
+  despesas_financeiras: number | null;
+  evolucao_obra_pct: number | null;
+}
+
+/**
+ * As fórmulas abaixo são as da planilha modelo, lidas dela e conferidas linha a
+ * linha nos 35 projetos — sete delas com diferença exatamente zero em ~5.500
+ * meses. Elas existem aqui, e não no componente, porque são regra de negócio.
+ *
+ * Convenção de sinal: cada rubrica entra com o sinal que tem, como na planilha.
+ * Custo é lançado negativo — mas positivo é valor válido, e significa estorno:
+ * crédito de imposto, devolução de taxa de gestão, acerto de custo de obra.
+ * Normalizar tudo para negativo tornava o estorno impossível de representar e
+ * errava o total pelo dobro do valor estornado.
+ */
+
+/** Rubricas de receita — somadas com o próprio sinal. */
+export const FLUXO_RECEITAS = [
+  "receita_unidades", "inadimplencia", "estoque", "devolucoes_distratos", "outras_receitas",
+] as const;
+
+/**
+ * Rubricas que compõem o total de gastos.
+ *
+ * Repare que entram `custo_obra` e `taxa_gestao`, e NÃO suas parcelas. É o que
+ * a planilha faz, e não é detalhe: nos projetos legados as parcelas vêm
+ * zeradas e só o total está preenchido — somar parcelas zeraria R$ 292 milhões
+ * de custo de obra em cinco projetos.
+ */
+export const FLUXO_GASTOS = [
+  "impostos", "custo_obra", "terreno", "taxa_gestao",
+  "incorporacao", "marketing", "comercial", "outras_despesas",
+] as const;
+
+/** Parcelas que detalham um total, sem entrar na soma. */
+export const FLUXO_PARCELAS = {
+  custo_obra: ["taxa_obra", "pos_obra", "obra"],
+  taxa_gestao: ["taxa_gestao_investida", "taxa_gestao_socio"],
+} as const;
+
+const val = (r: Partial<FluxoRow>, k: string): number =>
+  Number((r as Record<string, number | null | undefined>)[k] ?? 0);
+
+/** Vel. de vendas líquidas (J) = brutas + distratos, que já vêm negativos. */
+export const fluxoVendasLiquidas = (r: Partial<FluxoRow>): number =>
+  val(r, "unidades_vendidas") + val(r, "unidades_distratadas");
+
+/** VGV líquido (K) = bruto + distratado. */
+export const fluxoVgvLiquido = (r: Partial<FluxoRow>): number =>
+  val(r, "vgv_bruto") + val(r, "vgv_distratado");
+
+/** Receita (R) = soma das rubricas de receita. */
+export const fluxoReceita = (r: Partial<FluxoRow>): number =>
+  FLUXO_RECEITAS.reduce((s, k) => s + val(r, k), 0);
+
+/** Total de gastos (AP) = soma das rubricas de custo, com o sinal de cada uma. */
+export const fluxoTotalGastos = (r: Partial<FluxoRow>): number =>
+  FLUXO_GASTOS.reduce((s, k) => s + val(r, k), 0);
+
+/** Fluxo antes do financiamento (AR) = receita + total de gastos. */
+export const fluxoAntesFin = (r: Partial<FluxoRow>): number =>
+  fluxoReceita(r) + fluxoTotalGastos(r);
+
+/** Saldo mensal (AZ) = fluxo antes do financiamento + o SFH do mês. */
+export const fluxoSaldoMensal = (r: Partial<FluxoRow>): number =>
+  fluxoAntesFin(r) + val(r, "liberacao_fin") + val(r, "amortizacao_fin") + val(r, "despesas_financeiras");
+
+/**
+ * Fluxo de caixa do mês. É o saldo mensal — mantido com o nome antigo porque
+ * é o que o resto do sistema (exposição, capital control) já consome.
+ */
+export const fluxoNetCf = (r: Partial<FluxoRow>): number => fluxoSaldoMensal(r);
+
+/**
+ * Uma parcela preenchida que não soma o total é erro de lançamento, não regra:
+ * devolve a diferença quando há o que conferir, e null quando não há.
+ */
+export function fluxoDivergenciaParcelas(r: Partial<FluxoRow>, total: keyof typeof FLUXO_PARCELAS): number | null {
+  const parcelas = FLUXO_PARCELAS[total] as readonly string[];
+  const alguma = parcelas.some((k) => (r as Record<string, unknown>)[k] != null);
+  if (!alguma) return null; // sem detalhe lançado, não há o que conferir
+  const dif = parcelas.reduce((s, k) => s + val(r, k), 0) - val(r, total);
+  return Math.abs(dif) < 0.005 ? null : dif;
+}
+
+// ----------------------------- fluxo projetado (planilha) -----------------------------
+
+/**
+ * Um mês do fluxo de caixa projetado do empreendimento.
+ *
+ * Vem da planilha de fluxos, não do analista. `antes_fin` é o fluxo do
+ * empreendimento sem financiamento; `apos_fin` é o mesmo fluxo depois de
+ * liberação, amortização e despesas do SFH.
+ */
+export interface ProjecaoRow {
+  ref_month: string; // YYYY-MM
+  antes_fin: number | null;
+  apos_fin: number | null;
+}
+
+/** Um ponto da curva projetada: o mês e os dois acumulados. */
+export interface ProjecaoPonto {
+  ref_month: string;
+  antes_fin: number;
+  apos_fin: number;
+  acum_antes: number;
+  acum_apos: number;
+}
+
+/** Leitura da curva projetada, nas duas óticas. */
+export interface ProjecaoResumo {
+  meses: number;
+  inicio: string | null;
+  fim: string | null;
+  /** Resultado do empreendimento ao fim da projeção. */
+  total_antes: number;
+  total_apos: number;
+  /** Quanto o financiamento consumiu do resultado: juros, taxas e encargos. */
+  custo_financiamento: number;
+  /** Pior ponto da curva acumulada — o capital que o projeto chega a exigir. */
+  exposicao_maxima_antes: number;
+  exposicao_maxima_apos: number;
+  mes_exposicao_maxima_antes: string | null;
+  mes_exposicao_maxima_apos: string | null;
+  /** Mês em que o acumulado passa de negativo para positivo (payback). */
+  mes_virada_antes: string | null;
+  mes_virada_apos: string | null;
+  /** TIR anual dos dois fluxos. Zero quando não há troca de sinal. */
+  tir_antes: number;
+  tir_apos: number;
+  /** Quanto o financiamento poupou de capital próprio no pior mês. */
+  alavancagem_poupou: number;
+}
+
+export interface ProjecaoView {
+  pontos: ProjecaoPonto[];
+  resumo: ProjecaoResumo;
+}
+
+export type ValuationMethod = "laudo" | "dcf" | "custo" | "multiplo" | "analista";
+export const VALUATION_METHOD_LABELS: Record<ValuationMethod, string> = {
+  laudo: "Laudo de avaliação", dcf: "Fluxo descontado (DCF)", custo: "Custo", multiplo: "Múltiplo", analista: "Estimativa do analista",
+};
+
+export interface ValuationRow {
+  id: string;
+  empreendimento_id: string;
+  ref_date: string;
+  method: ValuationMethod;
+  fair_value: number; // valor justo da posição da gestora (NAV)
+  note: string | null;
+  created_at: string;
+}
+export interface ValuationInput {
+  empreendimento_id: string;
+  ref_date: string;
+  method: ValuationMethod;
+  fair_value: number;
+  note?: string | null;
+}
+
+/** Ponte de NAV (bridge): decompõe a variação do valor entre marcações. */
+export interface NavBridgePeriod {
+  ref_date: string;
+  method: ValuationMethod;
+  nav: number;
+  aportes: number;
+  distribuicoes: number;
+  appreciation: number; // valorização do período (Δnav − aportes + distribuições)
+}
+export interface NavBridge {
+  net_invested: number; // aportado − distribuído
+  appreciation: number; // nav − net_invested (ganho não realizado total)
+  nav: number; // NAV efetivo (marcação mais recente, senão modelo)
+  is_appraised: boolean; // NAV vem de marcação formal?
+  last_valuation_date: string | null;
+  realized: number; // distribuições recebidas
+  periods: NavBridgePeriod[];
+}
+
+export interface EmpreendimentoDetail extends EmpreendimentoRow {
+  socios: SocioRow[];
+  aportes: AporteRow[];
+  realizados: RealizadoRow[];
+  valuations: ValuationRow[];
+  nav_bridge: NavBridge;
+  metrics: EmpMetrics;
+  exposure: ExposurePoint[];
+  projected_cf: { date: string; net: number; cumulative: number }[]; // fluxo da gestora projetado
+  waterfall_projected: WaterfallResult; // cascata sobre o fluxo projetado do veículo
+  waterfall_realized: WaterfallResult | null; // cascata sobre aportes/distribuições realizados + NAV
+  debt_result: DebtResult; // cronograma e métricas do financiamento à produção
+  capital_control: import("@/lib/capital-control").CapitalControlResult; // aportes/devoluções derivados do fluxo
+}
+
+export interface Bucket {
+  key: string;
+  label: string;
+  value: number;
+  pct: number;
+}
+/** Métricas institucionais de PE (visão da gestora). */
+export interface PeMetrics {
+  paid_in: number; // capital aportado (PIC)
+  distributions: number; // distribuições recebidas
+  nav: number; // valor atual estimado (não realizado)
+  dpi: number; // distribuições / PIC (realizado)
+  rvpi: number; // NAV / PIC (não realizado)
+  tvpi: number; // (distribuições + NAV) / PIC (valor total)
+  moic: number; // = tvpi (múltiplo do capital)
+  pooled_irr: number; // TIR agregada (fração a.a.)
+}
+
+export interface JCurvePoint {
+  date: string;
+  cumulative_contrib: number; // aportes acumulados (positivo)
+  cumulative_dist: number; // distribuições acumuladas
+  cumulative_net: number; // distribuições − aportes (a curva J), + NAV no fim
+}
+
+export interface VintageCohort {
+  vintage: number; // ano-safra
+  count: number;
+  paid_in: number;
+  distributions: number;
+  nav: number;
+  tvpi: number;
+  dpi: number;
+  irr: number;
+}
+
+/** Uma linha do track record: o que o projeto prometeu e o que ele deu. */
+export interface TrackRecordRow {
+  id: string;
+  name: string;
+  status: EmpStatus;
+  encerrado: boolean;
+  vgv: number;
+  unidades: number | null;
+  /** VGV por unidade. Nulo quando o projeto não tem unidades cadastradas. */
+  ticket_medio: number | null;
+  capital_exigido: number;
+  resultado: number;
+  irr: number;
+  payback: string | null;
+  payback_meses: number | null;
+  fonte: "planilha" | "premissas";
+}
+
+/**
+ * O que o dashboard mostra.
+ *
+ * A lista encolheu de propósito: TIR e MOIC respondem "o dinheiro rendeu?", e o
+ * resto da tela é track record e leitura. Oito KPIs lado a lado não eram oito
+ * respostas — eram oito números sem pergunta.
+ */
+export interface ImobDashboard {
+  count: number;
+  encerrados: number;
+  total_vgv: number;
+  /** Unidades somadas dos projetos que as têm cadastradas. */
+  total_unidades: number;
+  pe: PeMetrics;
+  j_curve: JCurvePoint[];
+  by_vintage: VintageCohort[];
+  /** Curva consolidada de todos os projetos, na convenção de caixa. */
+  exposure_curve: { date: string; acumulado: number }[];
+  /** Leitura da curva consolidada: pico de capital, payback, TIR, horizonte. */
+  consolidado: ProjecaoResumo;
+  track_record: TrackRecordRow[];
+  insights: import("@/lib/pe-imob-helpers").InsightPortfolio[];
+}
+
+export interface BookAllocation {
+  empreendimento_id: string;
+  stake_pct: number; // participação alocada neste book (% do empreendimento)
+}
+export interface BookRow {
+  id: string;
+  name: string;
+  allocations: BookAllocation[];
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+/**
+ * Cenários de financiamento.
+ *
+ * A planilha traz os dois, e eles são excludentes: ou o projeto é tocado com
+ * capital próprio, ou com o SFH. Ler um número "médio" dos dois não descreveria
+ * projeto nenhum, então a tela alterna entre eles em vez de misturar.
+ */
+export type CenarioFin = "antes" | "apos";
+export const CENARIO_LABELS: Record<CenarioFin, string> = {
+  antes: "Sem financiamento",
+  apos: "Com financiamento",
+};
+
+/** O que muda em um projeto do book conforme o cenário. */
+export interface BookItemCenario {
+  /** Capital exigido: pior ponto da curva do projeto, na parte alocada. */
+  invest_projetado: number;
+  lucro_projetado: number;
+  irr: number;
+  payback: string | null;
+}
+
+export interface BookItemResult {
+  empreendimento_id: string;
+  name: string;
+  tipologia: Tipologia;
+  status: EmpStatus;
+  cidade: string | null;
+  estado: string | null;
+  stake_pct: number;
+  vgv_alocado: number;
+  /** Unidades na parte alocada: 50% de um projeto de 100 unidades são 50. */
+  unidades_alocadas: number | null;
+  ticket_medio: number | null;
+  inicio: string | null;
+  fim: string | null;
+  fonte: "planilha" | "premissas";
+  antes: BookItemCenario;
+  apos: BookItemCenario;
+}
+
+/** Uma linha do fluxo consolidado do book, mês a mês, nos dois cenários. */
+export interface FluxoConsolidadoLinha {
+  ref_month: string;
+  antes_fin: number;
+  apos_fin: number;
+  acum_antes: number;
+  acum_apos: number;
+}
+
+export interface BookResult {
+  total_vgv_alocado: number;
+  total_unidades_alocadas: number;
+  /**
+   * Leitura do consolidado nos dois cenários — pico de capital, payback, TIR,
+   * resultado e horizonte. O resultado do book é o total da curva: somar o
+   * resultado de cada projeto dá o mesmo número, e ter os dois convidaria a
+   * divergência.
+   */
+  resumo: ProjecaoResumo;
+  fluxo_mensal: FluxoConsolidadoLinha[];
+  items: BookItemResult[];
+  /** Curva de obra do book: a obra de cada projeto, na fatia alocada. */
+  obra: ObraConsolidada;
+  linha_do_tempo: LinhaTempoProjeto[];
+}
+
+/* ----------------------------- curva de obra ----------------------------- */
+
+export type MarcoObra = "lancamento" | "inicio_obra" | "fim_obra" | "entrega" | "outro";
+
+export interface MarcoObraPonto {
+  ref_month: string;
+  rotulo: string;
+  tipo: MarcoObra;
+}
+
+export interface CurvaObraPonto {
+  ref_month: string;
+  /** Obra do mês, em módulo. */
+  obra_mes: number;
+  obra_acum: number;
+  /** Acumulado sobre o total, 0..100. */
+  obra_pct: number;
+  /** Assistência técnica e pós-obra do mês — fora da curva física. */
+  pos_obra_mes: number;
+  taxa_obra_mes: number;
+}
+
+export interface CurvaObra {
+  pontos: CurvaObraPonto[];
+  /** De onde saiu a curva: a linha de obra, ou o custo cheio nos legados. */
+  base: "obra" | "custo_obra";
+  total: number;
+  pos_obra_total: number;
+  taxa_obra_total: number;
+  inicio: string | null;
+  fim: string | null;
+  duracao_meses: number;
+  pico: { ref_month: string; valor: number } | null;
+  marcos: MarcoObraPonto[];
+  /** Onde o projeto está no mês de referência. */
+  hoje: { ref_month: string; pct: number; fase: "pre" | "obra" | "pos" } | null;
+  /** Último mês com pós-obra — a assistência técnica se estende muito além. */
+  pos_obra_fim: string | null;
+}
+
+export interface ObraConsolidada {
+  pontos: { ref_month: string; obra_mes: number; obra_acum: number; obra_pct: number }[];
+  total: number;
+  inicio: string | null;
+  fim: string | null;
+  pico: { ref_month: string; valor: number } | null;
+  /** Quanto da obra do book já foi executado até o mês de referência. */
+  hoje_pct: number | null;
+  /** Projetos cuja curva saiu do custo cheio, por falta das parcelas. */
+  projetos_custo_cheio: string[];
+}
+
+/** A linha do tempo de um projeto dentro do book. */
+export interface LinhaTempoProjeto {
+  empreendimento_id: string;
+  name: string;
+  stake_pct: number;
+  status: EmpStatus;
+  /** Janela do fluxo inteiro — o projeto começa a gastar e termina de receber. */
+  inicio: string | null;
+  fim: string | null;
+  obra_inicio: string | null;
+  obra_fim: string | null;
+  obra_total: number;
+  obra_pct_hoje: number | null;
+  lancamento: string | null;
+  entrega: string | null;
+  fim_obra: string | null;
+  /** Financiamento à produção: da primeira liberação à última amortização. */
+  fin_inicio: string | null;
+  fin_fim: string | null;
+  fin_meses: number;
+  fin_liberado: number;
+  fin_amortizado: number;
+  /** Mês em que o financiamento é quitado — o desligamento. */
+  desligamento: string | null;
+}
+
+// ------------------------------------------------------------------ validação
+
+const zTipologia = z.enum(["residencial", "comercial", "loteamento", "misto", "outro"]);
+const zEmpStatus = z.enum(["estudo", "lancamento", "obras", "entregue", "encerrado"]);
+const zSocioKind = z.enum(["fundo", "spe", "investidor", "incorporador", "permutante"]);
+const zAporteKind = z.enum(["aporte", "distribuicao"]);
+const zValuationMethod = z.enum(["laudo", "dcf", "custo", "multiplo", "analista"]);
+
+export const empreendimentoInputSchema = z.object({
+  name: zText(200),
+  cnpj: zCnpj.nullish().transform((v) => v ?? null),
+  cidade: zTextOpt(120),
+  estado: z.string().trim().length(2, "UF deve ter 2 letras").nullish().transform((v) => v ?? null),
+  endereco: zTextOpt(300),
+  tipologia: zTipologia,
+  status: zEmpStatus,
+  vgv: zMoney.min(0, "VGV não pode ser negativo"),
+  custo_total: zMoney.min(0, "custo não pode ser negativo"),
+  // Empreendimento de 20 mil unidades é erro de digitação, não lançamento.
+  unidades: z.number().int("unidades é um número inteiro").min(0).max(20000, "número de unidades fora de uma faixa plausível").nullish().transform((v) => v ?? null),
+  permuta_pct: zPctOpt,
+  start_date: zIsoDate.nullish().transform((v) => v ?? null),
+  notes: zTextOpt(),
+  // A projeção é um bloco extenso de premissas validado pelo motor de viabilidade;
+  // aqui garantimos apenas que veio um objeto, não uma string ou array.
+  projection: z.record(z.string(), z.unknown()),
+});
+
+export const socioInputSchema = z.object({
+  empreendimento_id: zUuid,
+  name: zText(200),
+  kind: zSocioKind,
+  participation_pct: zPct.min(0, "participação não pode ser negativa").max(100, "participação não pode passar de 100%"),
+  holding_empreendimento_id: zUuid.nullish().transform((v) => v ?? null),
+});
+
+/* ------------------------- esquema societário ------------------------- */
+
+const zNoTipo = z.enum(NO_TIPOS);
+const zArestaEstilo = z.enum(ARESTA_ESTILOS);
+/** A prancha é grande, mas não infinita: coordenada fora disso é erro. */
+const zCoord = z.number().finite().min(-20000).max(20000);
+
+export const diagramaInputSchema = z.object({
+  id: zUuid.nullish().transform((v) => v ?? null),
+  nome: zText(120),
+  notas: zTextOpt(2000),
+});
+export type DiagramaInput = z.infer<typeof diagramaInputSchema>;
+
+export const diagramaNoInputSchema = z.object({
+  id: zUuid.nullish().transform((v) => v ?? null),
+  diagrama_id: zUuid,
+  rotulo: zText(160),
+  subtitulo: zTextOpt(160),
+  tipo: zNoTipo,
+  x: zCoord,
+  y: zCoord,
+  largura: z.number().min(120).max(420),
+  notas: zTextOpt(2000),
+});
+export type DiagramaNoInput = z.infer<typeof diagramaNoInputSchema>;
+
+/** Arrastar move várias caixas; gravar uma a uma seriam N idas ao banco. */
+export const posicoesSchema = z.object({
+  diagrama_id: zUuid,
+  posicoes: z.array(z.object({ id: zUuid, x: zCoord, y: zCoord })).max(500),
+});
+export type PosicoesInput = z.infer<typeof posicoesSchema>;
+
+export const diagramaArestaInputSchema = z
+  .object({
+    id: zUuid.nullish().transform((v) => v ?? null),
+    diagrama_id: zUuid,
+    de_id: zUuid,
+    para_id: zUuid,
+    // Sem percentual é caso legítimo: a ligação pode ser só estrutural.
+    pct: zPct.min(0, "participação não pode ser negativa").max(100, "participação não pode passar de 100%").nullish().transform((v) => v ?? null),
+    rotulo: zTextOpt(80),
+    estilo: zArestaEstilo,
+  })
+  .refine((a) => a.de_id !== a.para_id, { message: "uma caixa não pode se ligar a ela mesma" });
+export type DiagramaArestaInput = z.infer<typeof diagramaArestaInputSchema>;
+
+export const aporteInputSchema = z.object({
+  empreendimento_id: zUuid,
+  date: zIsoDate,
+  value: zMoney,
+  kind: zAporteKind,
+  notes: zTextOpt(),
+});
+
+export const realizadoInputSchema = z.object({
+  empreendimento_id: zUuid,
+  ref_date: zIsoDate,
+  obra_pct: zPctOpt,
+  vendas_pct: zPctOpt,
+  custo_acum: zMoneyOpt,
+  receita_acum: zMoneyOpt,
+});
+
+export const valuationInputSchema = z.object({
+  empreendimento_id: zUuid,
+  ref_date: zIsoDate,
+  method: zValuationMethod,
+  fair_value: zMoney.min(0, "valor justo não pode ser negativo"),
+  note: zTextOpt(),
+});
+
+/** Uma linha da grade do módulo planilha. Todas as rubricas são opcionais. */
+export const fluxoRowSchema = z.object({
+  id: zUuid.nullable(),
+  ref_month: zRefMonth,
+  evento: zTextOpt(120),
+  unidades_vendidas: zNumOpt,
+  vgv_bruto: zMoneyOpt,
+  unidades_distratadas: zNumOpt,
+  vgv_distratado: zMoneyOpt,
+  receita_unidades: zMoneyOpt,
+  inadimplencia: zMoneyOpt,
+  estoque: zMoneyOpt,
+  devolucoes_distratos: zMoneyOpt,
+  outras_receitas: zMoneyOpt,
+  impostos: zMoneyOpt,
+  taxa_obra: zMoneyOpt,
+  pos_obra: zMoneyOpt,
+  obra: zMoneyOpt,
+  custo_obra: zMoneyOpt,
+  terreno: zMoneyOpt,
+  taxa_gestao_investida: zMoneyOpt,
+  taxa_gestao_socio: zMoneyOpt,
+  taxa_gestao: zMoneyOpt,
+  incorporacao: zMoneyOpt,
+  marketing: zMoneyOpt,
+  comercial: zMoneyOpt,
+  outras_despesas: zMoneyOpt,
+  liberacao_fin: zMoneyOpt,
+  amortizacao_fin: zMoneyOpt,
+  despesas_financeiras: zMoneyOpt,
+  evolucao_obra_pct: zPctOpt,
+});
+
+/** A grade envia a planilha inteira de uma vez — daí o limite de linhas. */
+export const fluxoBatchSchema = zBatch(fluxoRowSchema, 600);
+
+export const bookAllocationSchema = z.object({
+  empreendimento_id: zUuid,
+  stake_pct: zPct.min(0, "participação não pode ser negativa").max(100, "participação não pode passar de 100%"),
+});
+
+export const bookAllocationsSchema = zBatch(bookAllocationSchema, 200);

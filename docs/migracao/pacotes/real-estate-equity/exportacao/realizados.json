@@ -1,0 +1,292 @@
+[
+  {
+    "id": "880049b8-af20-4062-af71-2fa112920d75",
+    "empreendimento": "Wish Faber",
+    "empreendimento_id": "00dd526a-5737-4a39-815c-ac6231b30ded",
+    "ref_date": "2026-07-01",
+    "obra_pct": 100,
+    "vendas_pct": 100,
+    "custo_acum": null,
+    "receita_acum": 39448134.72
+  },
+  {
+    "id": "ee402840-51e6-4f00-9cf1-83d1fb001e1f",
+    "empreendimento": "Uniq",
+    "empreendimento_id": "0d70ea63-9546-4c8d-a3ab-6f73a1273d65",
+    "ref_date": "2026-06-01",
+    "obra_pct": 76.6815,
+    "vendas_pct": 81.0811,
+    "custo_acum": null,
+    "receita_acum": 59464604.11
+  },
+  {
+    "id": "831fa282-1a64-44ae-97a7-3a0fe22a6d22",
+    "empreendimento": "Linea",
+    "empreendimento_id": "0e8e3e77-7d36-47de-a502-a35e4c4b35fa",
+    "ref_date": "2026-06-01",
+    "obra_pct": 99.9262,
+    "vendas_pct": 74.2647,
+    "custo_acum": null,
+    "receita_acum": 37942796.69
+  },
+  {
+    "id": "1c155074-eac0-4809-8dc6-480c9f546f07",
+    "empreendimento": "Natto",
+    "empreendimento_id": "13315363-5001-423b-9b2d-101efb1fbe53",
+    "ref_date": "2026-06-01",
+    "obra_pct": 97.9522,
+    "vendas_pct": 74.7126,
+    "custo_acum": null,
+    "receita_acum": 61642612.46
+  },
+  {
+    "id": "e31080ba-3b0a-45ea-82ed-6b2e0bf85f5a",
+    "empreendimento": "Wish Morumbi",
+    "empreendimento_id": "1bfb73f4-8281-4c15-b06a-c88053ee1734",
+    "ref_date": "2026-07-01",
+    "obra_pct": 100,
+    "vendas_pct": 98.4496,
+    "custo_acum": null,
+    "receita_acum": 54720115.96
+  },
+  {
+    "id": "6fb3e5a5-6530-43c8-8607-ba47e39516e8",
+    "empreendimento": "Talk Marista",
+    "empreendimento_id": "21e10661-f0bc-4bfd-b59c-64075094ff55",
+    "ref_date": "2026-06-01",
+    "obra_pct": 100,
+    "vendas_pct": 100,
+    "custo_acum": null,
+    "receita_acum": 86784603.17
+  },
+  {
+    "id": "a0f436d3-639d-47e0-a244-186edf8bed5d",
+    "empreendimento": "Liv Marista",
+    "empreendimento_id": "256289c7-32b0-45fc-adbc-e0745feb6c1a",
+    "ref_date": "2026-06-01",
+    "obra_pct": 98.9293,
+    "vendas_pct": 94.1176,
+    "custo_acum": null,
+    "receita_acum": 74944616.71
+  },
+  {
+    "id": "4ec526fc-f6dd-48d3-9ba0-180bcdac8ef4",
+    "empreendimento": "Tempus",
+    "empreendimento_id": "267d9d24-7d40-4b39-b21a-a2762d90f951",
+    "ref_date": "2026-07-01",
+    "obra_pct": 100,
+    "vendas_pct": 82.243,
+    "custo_acum": null,
+    "receita_acum": null
+  },
+  {
+    "id": "d4a65cad-3af8-4444-8c3b-1c7136c26446",
+    "empreendimento": "Santuá",
+    "empreendimento_id": "2a49b7db-85de-480d-9d29-7df6a2a30193",
+    "ref_date": "2026-07-01",
+    "obra_pct": 31.2817,
+    "vendas_pct": 82.1705,
+    "custo_acum": null,
+    "receita_acum": 68979909.24
+  },
+  {
+    "id": "fa3fc859-ae14-4f36-aa56-2a9011636848",
+    "empreendimento": "Ladeira",
+    "empreendimento_id": "3981e8d5-7b6d-4617-903d-dbcb95ca28e2",
+    "ref_date": "2025-10-01",
+    "obra_pct": 0,
+    "vendas_pct": 0,
+    "custo_acum": null,
+    "receita_acum": 7000000
+  },
+  {
+    "id": "52fb2ac5-8d79-4802-8ef5-d5f0b2a88974",
+    "empreendimento": "Aparecida Centro",
+    "empreendimento_id": "408d8e5c-5a43-42d7-a19b-de2b3defd364",
+    "ref_date": "2026-06-01",
+    "obra_pct": 2.4349,
+    "vendas_pct": 0,
+    "custo_acum": null,
+    "receita_acum": null
+  },
+  {
+    "id": "101e4059-9271-4587-8926-b89eda8535e1",
+    "empreendimento": "Life",
+    "empreendimento_id": "4b65f171-f09e-4b13-9f69-2193179b3215",
+    "ref_date": "2026-07-01",
+    "obra_pct": 99.9315,
+    "vendas_pct": 88.8889,
+    "custo_acum": null,
+    "receita_acum": 27732556.16
+  },
+  {
+    "id": "cc4b621b-531f-4317-bd5d-eabb0c11f488",
+    "empreendimento": "Horizonte",
+    "empreendimento_id": "5384453f-1ef3-436c-ada3-e8a92c473428",
+    "ref_date": "2026-06-01",
+    "obra_pct": 100,
+    "vendas_pct": 100,
+    "custo_acum": null,
+    "receita_acum": 189042635.64
+  },
+  {
+    "id": "d7ac08a0-b96d-4e23-9298-f90bee54b93b",
+    "empreendimento": "Baldani",
+    "empreendimento_id": "549ca20c-f36c-405f-80c9-a0fe75f1c03e",
+    "ref_date": "2025-10-01",
+    "obra_pct": 0,
+    "vendas_pct": 0,
+    "custo_acum": null,
+    "receita_acum": 600000
+  },
+  {
+    "id": "8d1197e8-334e-4094-a084-045cce818627",
+    "empreendimento": "Jd América 3",
+    "empreendimento_id": "578ba7f0-7600-4874-85b5-cb5d6d4bcd6a",
+    "ref_date": "2026-06-01",
+    "obra_pct": 0,
+    "vendas_pct": 0,
+    "custo_acum": null,
+    "receita_acum": null
+  },
+  {
+    "id": "726f76be-b11d-4685-a879-e15dce92c127",
+    "empreendimento": "Duo",
+    "empreendimento_id": "5d25bd01-4e06-42c0-811d-08f5bdd531c9",
+    "ref_date": "2026-06-01",
+    "obra_pct": 99.5417,
+    "vendas_pct": 96.4286,
+    "custo_acum": null,
+    "receita_acum": 62171125.5
+  },
+  {
+    "id": "79bed07b-98c0-46c9-9ae2-3913df2200f4",
+    "empreendimento": "BGreat",
+    "empreendimento_id": "789bc351-366f-4d66-8f4a-d67417488df0",
+    "ref_date": "2026-07-01",
+    "obra_pct": 100,
+    "vendas_pct": 66.6667,
+    "custo_acum": null,
+    "receita_acum": 101091057.79
+  },
+  {
+    "id": "e1b5370b-db1c-4c95-a803-b9e9b7acefb0",
+    "empreendimento": "Acacias",
+    "empreendimento_id": "7cac7075-5a40-4cf3-8076-2d17cadd7902",
+    "ref_date": "2026-06-01",
+    "obra_pct": 0,
+    "vendas_pct": 0,
+    "custo_acum": null,
+    "receita_acum": null
+  },
+  {
+    "id": "a535fdad-d291-4e17-a965-3fcd16f6ae79",
+    "empreendimento": "Senda",
+    "empreendimento_id": "7e63a7e3-f80a-4e82-82da-d2df576e4756",
+    "ref_date": "2026-07-01",
+    "obra_pct": 4.0605,
+    "vendas_pct": 75.1773,
+    "custo_acum": null,
+    "receita_acum": 91895633.87
+  },
+  {
+    "id": "adc4854e-1a69-4e70-a8db-e50fa3fa435f",
+    "empreendimento": "Jd Gramado",
+    "empreendimento_id": "862a10dd-f607-4942-a571-69fa79ac5608",
+    "ref_date": "2025-09-01",
+    "obra_pct": 0.453,
+    "vendas_pct": 0,
+    "custo_acum": null,
+    "receita_acum": null
+  },
+  {
+    "id": "70f4943d-6062-4939-88fc-8874d45b7610",
+    "empreendimento": "Cidade Verde",
+    "empreendimento_id": "9d6f8200-0730-4050-85b6-8b54049a58ad",
+    "ref_date": "2026-06-01",
+    "obra_pct": 70.7311,
+    "vendas_pct": 91.3151,
+    "custo_acum": null,
+    "receita_acum": 56792720.75
+  },
+  {
+    "id": "47702e0e-d55e-4412-a4f5-15dc18431cc8",
+    "empreendimento": "SPE Retiro",
+    "empreendimento_id": "be99dbbc-615b-424d-b6f7-4339ab0e19e7",
+    "ref_date": "2026-06-01",
+    "obra_pct": 0,
+    "vendas_pct": null,
+    "custo_acum": null,
+    "receita_acum": null
+  },
+  {
+    "id": "5051b1c6-e90d-498d-b126-92f35b658015",
+    "empreendimento": "Jardã",
+    "empreendimento_id": "cfd272f8-6bb3-4fb5-9997-47924a8597e1",
+    "ref_date": "2026-07-01",
+    "obra_pct": 96.2138,
+    "vendas_pct": 66.4671,
+    "custo_acum": null,
+    "receita_acum": 51066993.97
+  },
+  {
+    "id": "ca32e000-0bf1-404c-adcc-b92f72a2851e",
+    "empreendimento": "Alto da Gloria",
+    "empreendimento_id": "d545a064-9fc6-4809-bed9-1ca658b534ea",
+    "ref_date": "2026-01-01",
+    "obra_pct": 0,
+    "vendas_pct": null,
+    "custo_acum": null,
+    "receita_acum": null
+  },
+  {
+    "id": "e855bc0e-02ac-4702-9102-399b27aeb66b",
+    "empreendimento": "RP015 - Santuá 2",
+    "empreendimento_id": "d7fdd0d1-4869-421b-9d3a-85cf6c79abd5",
+    "ref_date": "2026-02-01",
+    "obra_pct": 0.268,
+    "vendas_pct": 4.9833,
+    "custo_acum": null,
+    "receita_acum": null
+  },
+  {
+    "id": "4a9c04cf-d397-4941-915c-9c2bef028b91",
+    "empreendimento": "Orby",
+    "empreendimento_id": "e41d9fb1-6425-4ab0-a683-9e009591b816",
+    "ref_date": "2026-07-01",
+    "obra_pct": 82.8363,
+    "vendas_pct": 91.3907,
+    "custo_acum": null,
+    "receita_acum": 102227126.42
+  },
+  {
+    "id": "2bd92492-945c-4284-a15a-c62d139ec8e2",
+    "empreendimento": "Tordilhos",
+    "empreendimento_id": "e8e776ad-97c2-4f57-a2a7-88b205fcf958",
+    "ref_date": "2025-04-01",
+    "obra_pct": 0.6271,
+    "vendas_pct": 0,
+    "custo_acum": null,
+    "receita_acum": null
+  },
+  {
+    "id": "0c7a888a-bdf2-463b-ac32-80ddebba3cfa",
+    "empreendimento": "Jd da Luz",
+    "empreendimento_id": "ed2ce467-c22b-4f36-ab1a-cb4dffd98667",
+    "ref_date": "2026-07-01",
+    "obra_pct": 0.9962,
+    "vendas_pct": 17.3913,
+    "custo_acum": null,
+    "receita_acum": 20674568.93
+  },
+  {
+    "id": "3ddcd833-198d-474a-aedc-716e29ca479c",
+    "empreendimento": "Nova Suíca",
+    "empreendimento_id": "fd7b7d7f-dcf2-45e9-b64f-2d4f03d969b9",
+    "ref_date": "2026-04-01",
+    "obra_pct": 0,
+    "vendas_pct": 0,
+    "custo_acum": null,
+    "receita_acum": null
+  }
+]

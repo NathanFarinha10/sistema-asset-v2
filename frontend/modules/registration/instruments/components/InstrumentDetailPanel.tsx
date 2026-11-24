@@ -28,6 +28,7 @@ import { RECORD_TABS, type RecordTab } from '../utils/catalogQuery';
 
 import { InstrumentDocumentsSection } from './InstrumentDocumentsSection';
 import { InstrumentFormModal } from './InstrumentFormModal';
+import { InstrumentOwnershipSection } from './InstrumentOwnershipSection';
 import { InstrumentProfileSection } from './InstrumentProfileSection';
 import {
   HistorySection,
@@ -47,6 +48,14 @@ const loadDetail = (key: string) => {
   return getInstrument(id, new URLSearchParams(query));
 };
 const loadRecord = (key: string) => getInstrumentRecord(key.split('#')[0]);
+
+/** Só a participação societária (holding, SPE, empreendimento) tem quadro societário. */
+const hasOwnership = (category: string) => category === 'participacao';
+
+/** A aba que o instrumento não tem cai no resumo; a aba sem conteúdo não aparece. */
+const showsTab = (tab: RecordTab, category: string) =>
+  (tab !== 'caracteristicas' || PROFILE_CATEGORIES.includes(category)) &&
+  (tab !== 'participacao' || hasOwnership(category));
 
 /** Os identificadores mais fortes primeiro: é por eles que a pessoa reconhece o papel. */
 const KIND_ORDER = ['isin', 'cetip', 'ticker', 'selic_vencimento', 'matricula', 'rotulo_fonte'];
@@ -136,6 +145,15 @@ function DetailBody({
   if (tab === 'caracteristicas' && PROFILE_CATEGORIES.includes(instrument.categoria)) {
     return (
       <InstrumentProfileSection
+        instrumentId={instrument.id}
+        instrumentName={instrument.nome}
+        canEdit={canEdit}
+      />
+    );
+  }
+  if (tab === 'participacao' && hasOwnership(instrument.categoria)) {
+    return (
+      <InstrumentOwnershipSection
         instrumentId={instrument.id}
         instrumentName={instrument.nome}
         canEdit={canEdit}
@@ -323,20 +341,16 @@ export function InstrumentDetailPanel({
             <DetailSummary instrument={instrument} />
             <Tabs
               label="Ficha do instrumento"
-              activeId={
-                tab === 'caracteristicas' && !PROFILE_CATEGORIES.includes(instrument.categoria)
-                  ? 'resumo'
-                  : tab
-              }
-              // A aba sem conteúdo não aparece: só a família de crédito tem ficha própria.
-              items={RECORD_TABS.filter(
-                (item) =>
-                  item.id !== 'caracteristicas' || PROFILE_CATEGORIES.includes(instrument.categoria)
-              ).map((item) => ({
-                id: item.id,
-                label: item.label,
-                href: tabHref(item.id),
-              }))}
+              activeId={showsTab(tab, instrument.categoria) ? tab : 'resumo'}
+              // A aba sem conteúdo não aparece: só a família de crédito, o imóvel e a participação
+              // têm ficha própria, e só a participação tem quadro societário.
+              items={RECORD_TABS.filter((item) => showsTab(item.id, instrument.categoria)).map(
+                (item) => ({
+                  id: item.id,
+                  label: item.label,
+                  href: tabHref(item.id),
+                })
+              )}
             />
             <DetailBody
               instrument={instrument}
