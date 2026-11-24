@@ -168,6 +168,11 @@ model Instrument {
   prospects         AssetProspect[]
   realEstateEvents  RealEstateEvent[]
   ownerships        InstrumentOwnership[]
+  equityFlowRows    EquityFlowRow[]
+  equityMovements   EquityCapitalMovement[]
+  equityValuations  EquityValuation[]
+  equityMeasures    EquityMeasurement[]
+  equityFacts       EquityProjectFacts[]
 
   @@map("instruments")
 }
@@ -392,10 +397,10 @@ model InstrumentUnionMember {
 /// A identidade do fundo. Imutável.
 model Fund {
   dailyPortfolioReviews DailyPortfolioReview[]
-  id        String   @id @default(uuid())
-  cnpj      String   @unique @db.VarChar(14)
-  createdBy String?  @map("created_by")
-  createdAt DateTime @default(now()) @map("created_at")
+  id                    String                 @id @default(uuid())
+  cnpj                  String                 @unique @db.VarChar(14)
+  createdBy             String?                @map("created_by")
+  createdAt             DateTime               @default(now()) @map("created_at")
 
   versions             FundVersion[]
   identifiers          FundIdentifier[]
@@ -590,13 +595,13 @@ model FundIdentifier {
 /// A identidade da classe, dentro do fundo. Imutável.
 model FundClass {
   dailyPortfolioReviews DailyPortfolioReview[]
-  id        String   @id @default(uuid())
-  fundId    String   @map("fund_id")
-  fund      Fund     @relation(fields: [fundId], references: [id], onDelete: Cascade)
+  id                    String                 @id @default(uuid())
+  fundId                String                 @map("fund_id")
+  fund                  Fund                   @relation(fields: [fundId], references: [id], onDelete: Cascade)
   /// Chave da classe no sistema anterior (ISIN, vazio ou `MEMORIA-…`).
-  legacyKey String?  @map("legacy_key")
-  createdBy String?  @map("created_by")
-  createdAt DateTime @default(now()) @map("created_at")
+  legacyKey             String?                @map("legacy_key")
+  createdBy             String?                @map("created_by")
+  createdAt             DateTime               @default(now()) @map("created_at")
 
   versions             FundClassVersion[]
   identifiers          FundClassIdentifier[]
@@ -817,22 +822,22 @@ enum IngestionRunStatus {
 /// outra execução sobre o mesmo arquivo.
 model IngestionRun {
   dailyPortfolioReview DailyPortfolioReview?
-  id            String             @id @default(uuid())
-  fileId        String             @map("file_id")
-  file          IngestionFile      @relation(fields: [fileId], references: [id], onDelete: Restrict)
+  id                   String                @id @default(uuid())
+  fileId               String                @map("file_id")
+  file                 IngestionFile         @relation(fields: [fileId], references: [id], onDelete: Restrict)
   /// Leiaute que o leitor declara (`arquivoposicao_4_01`).
-  layout        String
-  parserVersion String             @map("parser_version")
-  status        IngestionRunStatus
+  layout               String
+  parserVersion        String                @map("parser_version")
+  status               IngestionRunStatus
   /// Comentário de quem gerou o arquivo (ex.: "Gerado pelo Sinqia - Versao 10.6.3").
-  generator     String?
+  generator            String?
   /// Achados do arquivo inteiro (os de cada `<fundo>` ficam na carteira).
-  findings      Json
+  findings             Json
   /// `envio` ou `reprocessamento`.
-  trigger       String
-  requestedBy   String?            @map("requested_by")
-  startedAt     DateTime           @default(now()) @map("started_at")
-  finishedAt    DateTime?          @map("finished_at")
+  trigger              String
+  requestedBy          String?               @map("requested_by")
+  startedAt            DateTime              @default(now()) @map("started_at")
+  finishedAt           DateTime?             @map("finished_at")
 
   positions AdminPosition[]
 
@@ -847,69 +852,69 @@ model IngestionRun {
 /// mesmo dia.
 model AdminPosition {
   dailyPortfolioPublication DailyPortfolioReview?
-  id                String       @id @default(uuid())
-  runId             String       @map("run_id")
-  run               IngestionRun @relation(fields: [runId], references: [id], onDelete: Restrict)
+  id                        String                @id @default(uuid())
+  runId                     String                @map("run_id")
+  run                       IngestionRun          @relation(fields: [runId], references: [id], onDelete: Restrict)
   /// Posição do `<fundo>` no arquivo (a partir de 1).
-  fundIndex         Int          @map("fund_index")
+  fundIndex                 Int                   @map("fund_index")
   /// CNPJ e ISIN do header, como vieram.
-  fundCnpj          String       @map("fund_cnpj") @db.VarChar(14)
-  headerIsin        String?      @map("header_isin")
-  positionDate      DateTime     @map("position_date") @db.Date
+  fundCnpj                  String                @map("fund_cnpj") @db.VarChar(14)
+  headerIsin                String?               @map("header_isin")
+  positionDate              DateTime              @map("position_date") @db.Date
   /// Fundo e classe do cadastro; nulos enquanto o casamento estiver pendente.
-  fundId            String?      @map("fund_id")
-  fund              Fund?        @relation(fields: [fundId], references: [id], onDelete: SetNull)
-  classId           String?      @map("class_id")
-  fundClass         FundClass?   @relation(fields: [classId], references: [id], onDelete: SetNull)
+  fundId                    String?               @map("fund_id")
+  fund                      Fund?                 @relation(fields: [fundId], references: [id], onDelete: SetNull)
+  classId                   String?               @map("class_id")
+  fundClass                 FundClass?            @relation(fields: [classId], references: [id], onDelete: SetNull)
   /// `isin`, `decisao` ou o motivo da pendência (`isin_de_preenchimento`, `isin_sem_classe`, `sem_isin`, `fundo_sem_cadastro`).
-  classMatch        String       @map("class_match")
+  classMatch                String                @map("class_match")
   /// `publicada` ou `pendente` (achado de erro ou classe sem casamento).
-  status            String
-  fileFundName      String?      @map("file_fund_name")
-  fundTypeCode      String?      @map("fund_type_code")
-  administratorCnpj String?      @map("administrator_cnpj")
-  administratorName String?      @map("administrator_name")
-  managerCnpj       String?      @map("manager_cnpj")
-  managerName       String?      @map("manager_name")
-  custodianCnpj     String?      @map("custodian_cnpj")
-  custodianName     String?      @map("custodian_name")
-  anbimaCode        String?      @map("anbima_code")
-  quotaValue        Decimal      @map("quota_value") @db.Decimal(30, 10)
-  quotaCount        Decimal      @map("quota_count") @db.Decimal(30, 10)
-  netAssets         Decimal      @map("net_assets") @db.Decimal(30, 10)
-  totalAssets       Decimal      @map("total_assets") @db.Decimal(30, 10)
-  receivables       Decimal?     @db.Decimal(30, 10)
-  payables          Decimal?     @db.Decimal(30, 10)
+  status                    String
+  fileFundName              String?               @map("file_fund_name")
+  fundTypeCode              String?               @map("fund_type_code")
+  administratorCnpj         String?               @map("administrator_cnpj")
+  administratorName         String?               @map("administrator_name")
+  managerCnpj               String?               @map("manager_cnpj")
+  managerName               String?               @map("manager_name")
+  custodianCnpj             String?               @map("custodian_cnpj")
+  custodianName             String?               @map("custodian_name")
+  anbimaCode                String?               @map("anbima_code")
+  quotaValue                Decimal               @map("quota_value") @db.Decimal(30, 10)
+  quotaCount                Decimal               @map("quota_count") @db.Decimal(30, 10)
+  netAssets                 Decimal               @map("net_assets") @db.Decimal(30, 10)
+  totalAssets               Decimal               @map("total_assets") @db.Decimal(30, 10)
+  receivables               Decimal?              @db.Decimal(30, 10)
+  payables                  Decimal?              @db.Decimal(30, 10)
   /// Cotas a emitir e a resgatar: entram na identidade do PL (Armadilha 7).
-  quotasToIssue     Decimal?     @map("quotas_to_issue") @db.Decimal(30, 10)
-  quotasToRedeem    Decimal?     @map("quotas_to_redeem") @db.Decimal(30, 10)
+  quotasToIssue             Decimal?              @map("quotas_to_issue") @db.Decimal(30, 10)
+  quotasToRedeem            Decimal?              @map("quotas_to_redeem") @db.Decimal(30, 10)
   /// O header em texto, como veio.
-  header            Json
+  header                    Json
   /// `<despesas>`, `<outrasdespesas>` e `<corretagem>`, como vieram.
-  expenses          Json?
-  otherExpenses     Json         @map("other_expenses")
-  brokerage         Json
+  expenses                  Json?
+  otherExpenses             Json                  @map("other_expenses")
+  brokerage                 Json
   /// Nenhuma conferência de erro falhou (§13). O dia entra mesmo sem conciliar.
-  reconciled        Boolean
+  reconciled                Boolean
   /// As cinco conferências, com esperado, obtido, diferença e severidade.
-  checks            Json
+  checks                    Json
   /// Achados deste `<fundo>`.
-  findings          Json
+  findings                  Json
   /// Fonte da carteira: `xml_anbima` ou `memoria_de_calculo`. Cada fonte é uma série: a
   /// versão nova fecha só a anterior da mesma fonte, classe e dia.
-  source            String       @default("xml_anbima")
+  source                    String                @default("xml_anbima")
   /// Reconstrução do sistema anterior (pacote carteiras-reconstrucao): nunca se confunde
   /// com um arquivo relido.
-  reconstruction    Boolean      @default(false)
+  reconstruction            Boolean               @default(false)
   /// Id da carteira no sistema anterior; carregar duas vezes não duplica.
-  legacyId          String?      @unique @map("legacy_id")
+  legacyId                  String?               @unique @map("legacy_id")
   /// O que o sistema anterior sabia: quem importou e quando, validação, arquivo, borda.
-  legacyMeta        Json?        @map("legacy_meta")
-  validFrom         DateTime     @map("valid_from")
-  validTo           DateTime?    @map("valid_to")
-  knownFrom         DateTime     @map("known_from")
-  knownTo           DateTime?    @map("known_to")
-  recordedBy        String?      @map("recorded_by")
+  legacyMeta                Json?                 @map("legacy_meta")
+  validFrom                 DateTime              @map("valid_from")
+  validTo                   DateTime?             @map("valid_to")
+  knownFrom                 DateTime              @map("known_from")
+  knownTo                   DateTime?             @map("known_to")
+  recordedBy                String?               @map("recorded_by")
 
   lines      AdminPositionLine[]
   provisions AdminPositionProvision[]
@@ -926,25 +931,25 @@ model AdminPosition {
 
 /// Uma versão do XML recebido para Gestão Diária, mantida fora das posições publicadas.
 model DailyPortfolioReview {
-  id                  String   @id @default(uuid())
-  fundId              String   @map("fund_id")
-  classId             String   @map("class_id")
-  positionDate        DateTime @map("position_date") @db.Date
-  runId               String   @unique @map("run_id")
+  id                  String         @id @default(uuid())
+  fundId              String         @map("fund_id")
+  classId             String         @map("class_id")
+  positionDate        DateTime       @map("position_date") @db.Date
+  runId               String         @unique @map("run_id")
   input               Json
-  receivedAt          DateTime @default(now()) @map("received_at")
-  receivedBy          String   @map("received_by")
-  publishedPositionId String?  @unique @map("published_position_id")
-  publishedAt         DateTime? @map("published_at")
-  publishedBy         String?   @map("published_by")
+  receivedAt          DateTime       @default(now()) @map("received_at")
+  receivedBy          String         @map("received_by")
+  publishedPositionId String?        @unique @map("published_position_id")
+  publishedAt         DateTime?      @map("published_at")
+  publishedBy         String?        @map("published_by")
   /// Anulação (regra de dado 5: corrigir não apaga). O upload e a carteira em revisão ficam
   /// guardados, mas deixam de valer para o dia; a versão publicada só é anulada com aprovação.
-  voidedAt            DateTime? @map("voided_at")
-  voidedBy            String?   @map("voided_by")
-  voidReason          String?   @map("void_reason")
-  fund                Fund      @relation(fields: [fundId], references: [id], onDelete: Restrict)
-  fundClass           FundClass @relation(fields: [classId], references: [id], onDelete: Restrict)
-  run               IngestionRun @relation(fields: [runId], references: [id], onDelete: Restrict)
+  voidedAt            DateTime?      @map("voided_at")
+  voidedBy            String?        @map("voided_by")
+  voidReason          String?        @map("void_reason")
+  fund                Fund           @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  fundClass           FundClass      @relation(fields: [classId], references: [id], onDelete: Restrict)
+  run                 IngestionRun   @relation(fields: [runId], references: [id], onDelete: Restrict)
   publishedPosition   AdminPosition? @relation(fields: [publishedPositionId], references: [id], onDelete: Restrict)
 
   @@index([classId, positionDate, receivedAt])
@@ -3267,4 +3272,148 @@ model RealEstateEvent {
   @@index([instrumentId, recordedAt])
   @@index([proposalId])
   @@map("real_estate_events")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// investment · Real Estate Equity (pacote real-estate-equity, etapa 3). Os dados que a planilha
+// "Fluxos de Caixa HDI" traz de cada empreendimento. O empreendimento é o instrumento de
+// participação do cadastro. Só se acrescenta: o lote de importação guarda os arquivos brutos pelo
+// hash (ADR 0007), e cada linha diz quando o sistema soube dela (`known_from`/`known_to`, ADR 0004).
+// Reimportar fecha o conhecimento do que mudou e abre o novo; nunca apaga (o sistema anterior
+// apagava e recriava o fluxo e os aportes a cada carga). O tempo de validade é a própria data da
+// linha (o mês do fluxo, a data do aporte, a data do laudo).
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Um lote de importação: de onde veio o dado, quais arquivos (com hash), o que entrou e o que a
+/// conferência achou.
+model EquityImportBatch {
+  id            String   @id @default(uuid())
+  /// `exportacao_sistema_anterior` ou, quando a planilha for lida direto, `planilha_fluxos`.
+  source        String
+  /// A data de referência do arquivo (a data em que o sistema anterior foi lido).
+  referenceDate DateTime @map("reference_date") @db.Date
+  /// Os arquivos de origem: `[{ name, sha256, size }]`. O bruto fica no armazenamento pelo hash.
+  files         Json
+  /// O que entrou: contagens por tabela e por projeto.
+  counts        Json
+  /// O que a conferência achou (pendências do lote), `[{ code, projectCode, message }]`.
+  findings      Json
+  importedAt    DateTime @default(now()) @map("imported_at")
+  importedBy    String?  @map("imported_by")
+
+  flowRows   EquityFlowRow[]
+  movements  EquityCapitalMovement[]
+  valuations EquityValuation[]
+  measures   EquityMeasurement[]
+  facts      EquityProjectFacts[]
+
+  @@map("equity_import_batches")
+}
+
+/// Uma linha mensal do fluxo do empreendimento, por rubrica (`values`: `{ rubrica: valor }`).
+/// A projeção (antes e após o financiamento) NÃO é gravada: deriva destas rubricas.
+model EquityFlowRow {
+  id           String            @id @default(uuid())
+  instrumentId String            @map("instrument_id")
+  instrument   Instrument        @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+  batchId      String            @map("batch_id")
+  batch        EquityImportBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  /// `AAAA-MM`.
+  month        String
+  /// O marco do mês, em texto livre da planilha.
+  event        String?
+  values       Json
+  knownFrom    DateTime          @map("known_from")
+  knownTo      DateTime?         @map("known_to")
+
+  @@index([instrumentId, knownTo, month])
+  @@index([batchId])
+  @@map("equity_flow_rows")
+}
+
+/// Um aporte ou uma distribuição. `origin` diz de onde vem: `modelado_planilha` é capital
+/// MODELADO (as colunas "Necessidade de Investimento" e "Retorno" da planilha, cortadas na
+/// data-base do projeto, a 100% do projeto), não caixa; `extrato` será o caixa real do veículo.
+model EquityCapitalMovement {
+  id           String            @id @default(uuid())
+  instrumentId String            @map("instrument_id")
+  instrument   Instrument        @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+  batchId      String            @map("batch_id")
+  batch        EquityImportBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  date         DateTime          @db.Date
+  /// `aporte` ou `distribuicao`.
+  kind         String
+  value        Decimal           @db.Decimal(18, 2)
+  origin       String            @default("modelado_planilha")
+  note         String?
+  knownFrom    DateTime          @map("known_from")
+  knownTo      DateTime?         @map("known_to")
+
+  @@index([instrumentId, knownTo, date])
+  @@index([batchId])
+  @@map("equity_capital_movements")
+}
+
+/// Uma marcação do valor do ativo (laudo, DCF, custo…). `basis` diz sobre o que é o valor:
+/// `projeto_100` é o valor do projeto inteiro, NÃO a fatia do fundo. Corrigir uma marcação não
+/// sobrescreve: fecha o conhecimento da antiga (o sistema anterior fazia upsert por data).
+model EquityValuation {
+  id            String            @id @default(uuid())
+  instrumentId  String            @map("instrument_id")
+  instrument    Instrument        @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+  batchId       String            @map("batch_id")
+  batch         EquityImportBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  valuationDate DateTime          @map("valuation_date") @db.Date
+  /// `laudo`, `dcf`, `custo`, `multiplo` ou `analista`.
+  method        String
+  value         Decimal           @db.Decimal(18, 2)
+  basis         String            @default("projeto_100")
+  note          String?
+  knownFrom     DateTime          @map("known_from")
+  knownTo       DateTime?         @map("known_to")
+
+  @@index([instrumentId, knownTo, valuationDate])
+  @@index([batchId])
+  @@map("equity_valuations")
+}
+
+/// Uma medição de obra e vendas do empreendimento, datada (o sistema anterior guardava um ponto
+/// só por projeto).
+model EquityMeasurement {
+  id                 String            @id @default(uuid())
+  instrumentId       String            @map("instrument_id")
+  instrument         Instrument        @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+  batchId            String            @map("batch_id")
+  batch              EquityImportBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  measuredOn         DateTime          @map("measured_on") @db.Date
+  /// Avanço físico da obra e das vendas, em % (0 a 100); nulo é "não medido".
+  constructionPct    Decimal?          @map("construction_pct") @db.Decimal(7, 4)
+  salesPct           Decimal?          @map("sales_pct") @db.Decimal(7, 4)
+  accumulatedRevenue Decimal?          @map("accumulated_revenue") @db.Decimal(18, 2)
+  accumulatedCost    Decimal?          @map("accumulated_cost") @db.Decimal(18, 2)
+  knownFrom          DateTime          @map("known_from")
+  knownTo            DateTime?         @map("known_to")
+
+  @@index([instrumentId, knownTo, measuredOn])
+  @@index([batchId])
+  @@map("equity_measurements")
+}
+
+/// Os dados do projeto que a planilha traz (VGV, custo total, unidades, fase, início, cidade),
+/// com a data-base de cada um. São dado de fonte, com vigência, e não ficha digitada.
+model EquityProjectFacts {
+  id           String            @id @default(uuid())
+  instrumentId String            @map("instrument_id")
+  instrument   Instrument        @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+  batchId      String            @map("batch_id")
+  batch        EquityImportBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  /// `{ vgv, totalCost, units, phase, startDate, city, state, ... }`, validado no código.
+  facts        Json
+  validFrom    DateTime          @map("valid_from") @db.Date
+  knownFrom    DateTime          @map("known_from")
+  knownTo      DateTime?         @map("known_to")
+
+  @@index([instrumentId, knownTo, validFrom])
+  @@index([batchId])
+  @@map("equity_project_facts")
 }

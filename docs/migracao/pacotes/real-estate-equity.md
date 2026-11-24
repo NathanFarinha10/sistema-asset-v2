@@ -511,3 +511,86 @@ Os resultados dos casos 11 a 15 estão detalhados em `aceitacao.json` (`casos`, 
 6. A pendência "Sem identificador" aparece nos novos cadastros porque o código da planilha é rótulo de fonte, não código de mercado. É a regra do cadastro de instrumentos, que vale para qualquer participação sem ISIN.
 
 **O que fica para as próximas etapas:** os motores (uma TIR só, projeção, consolidação, curva de obra, DCF, controle de capital e waterfall) com os 128 testes portados; a ingestão da planilha de fluxos (arquivo bruto com hash, sem apagar a importação anterior); e as telas de dashboard, empreendimentos, books e organograma.
+
+---
+
+## Implantação, etapa 2: os motores de cálculo (24/11/2026)
+
+**O que entrou** (`backend/src/modules/investment/real-estate-equity/`, só funções puras, sem rota e sem banco; versão `1.0.0` por arquivo):
+
+| Motor                                                                                               | Arquivo                                             | Testes                                                                                |
+| --------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Uma TIR só (varredura da faixa, bisseção, vetor denso, teto de reporte)                             | `utils/irr.ts`                                      | coberta pelos testes dos demais motores (meses pulados, várias trocas de sinal, teto) |
+| Fórmulas das rubricas (receita, gastos, antes e após financiamento) e projeção derivada             | `utils/cashFlow.ts`                                 | 12                                                                                    |
+| Curva de caixa, capital exigido, payback, consolidação do book, capital ainda exigido, ticket médio | `utils/projection.ts`                               | 22                                                                                    |
+| Curva de obra, marcos, consolidado do book, linha do tempo e financiamento                          | `utils/constructionCurve.ts`                        | 19                                                                                    |
+| DCF e sensibilidade                                                                                 | `utils/dcf.ts`                                      | 8                                                                                     |
+| Exposição de caixa e métricas do projeto                                                            | `utils/exposure.ts`                                 | 11                                                                                    |
+| MOIC, DPI, RVPI, TIR agregada, curva J e safras                                                     | `utils/portfolioMetrics.ts`                         | 12                                                                                    |
+| Controle de capital                                                                                 | `utils/capitalControl.ts`                           | 12                                                                                    |
+| Waterfall (europeu e saldo corrigido)                                                               | `utils/waterfall.ts`                                | 15                                                                                    |
+| **Aceitação** com os dados reais (Santuá, Uniq, Santuá 2, Palme Book, DCF, rubricas × projeção)     | `tests/unit/acceptance.test.ts` + `tests/fixtures/` | 16                                                                                    |
+
+Nove métricas novas no catálogo (`shared/domain/metrics.ts`): resultado projetado, capital exigido, TIR do projeto, payback, valor presente (DCF), evolução da obra, MOIC (TVPI), DPI e TIR agregada, todas com selo "estimado".
+
+**Resultado:** os 16 números de aceitação do pacote fecham ao centavo, e as TIRs dentro do arredondamento do pacote, **com a TIR única** (Santuá 8,63%, Uniq 18,51%, Santuá 2 39,39%, Palme Book 15,51%, controle de capital de Santuá 8,3%). O consolidado do Palme Book dá R$ 52,6 mi de capital, e a soma dos piores meses, R$ 79,6 mi.
+
+**Divergências em relação ao sistema anterior (decisões)**
+
+1. **Nulo, nunca zero.** TIR sem troca de sinal, sem fluxo ou fora de escala é `null`, não 0; razão sobre capital zero (DPI, TVPI) também. Zero seria um valor de verdade.
+2. **Teto de reporte da TIR: 1.000% a.a.** O sistema anterior mostrava 16.781,8% na safra de 2026 (R$ 144.872,50 de capital chamado): o teto de 100% ao mês protege contra 409.500%, não contra isto. O teto é o valor da constante `IRR_REPORT_CEILING` (armadilha 8). O múltiplo (TVPI) segue visível: é conta, não TIR. **Isto muda o caso 19 do pacote** (a TIR da safra 2026 deixa de aparecer): decisão confirmada pelo usuário em 24/11/2026.
+3. **Uma só TIR.** As quatro implementações ingênuas (premissas, dívida, waterfall, controle de capital) sumiram (armadilha 10).
+4. **Sem relógio.** `realizedIrr`, `curvaDeObra`, `capitalAindaExigido` e o portfólio recebem a data de referência por parâmetro.
+5. **Sem motor de premissas.** `imovel-engine` não veio: roda sobre um molde único e dava respostas muito diferentes da planilha (Santuá: R$ 15,3 mi contra R$ 10,7 mi antes do financiamento). Sem projeção, `projectMetrics` devolve tudo nulo e `source: 'none'`. Os 17 testes de caracterização dele não foram portados. Se o Equity passar a avaliar empreendimento novo sem planilha, ele volta por um pacote próprio, com premissas por projeto.
+6. **Sem o motor de dívida** (`imob-debt`): a dívida real está nas rubricas de liberação, amortização e despesas financeiras do fluxo, e é lida de lá (`projectTimeline`). Os 10 testes de caracterização dele também ficaram de fora.
+7. **Aportes e distribuições seguem sendo capital modelado.** As funções servem a qualquer movimento; o que decide se é caixa é a origem do dado, e isso é da etapa 3 (a decisão pendente da seção 9, item 3).
+8. **O waterfall e o controle de capital entram como regra testada, sem dado.** Nenhum dos 29 projetos tem contrato configurado.
+9. **Insights em texto** (`insightsPortfolio`) e a **ponte de NAV** (`buildNavBridge`, em arquivo `"use server"`) ficam para o dashboard (etapa 4), porque são apresentação e orquestração.
+10. **Nomes em inglês** no código (`beforeFinancing`, `peakExposure`, `breakevenMonth`); o contrato externo, em português `snake_case`, será convertido no controller.
+11. **Conjunto-ouro corrigido.** A linha "Santuá, lucro" trazia os dois números trocados (R$ 15,3 mi como se fosse a planilha); a planilha dá R$ 4.955.377,56 depois do financiamento e R$ 10.683.234,68 antes, e R$ 15,3 mi é o motor de premissas.
+
+**O que a aceitação ainda não cobre** (precisa dos fluxos por rubrica dos quatro projetos do Palme Book, que só entram na etapa 3): a obra do book (R$ 246.517.042,73 alocados, pico de R$ 7.937.233,14 em 10/2026) e os 36,4% executados; e os números do dashboard (TIR agregada de 13,5%, MOIC de 1,33x, capital consolidado de R$ 261,3 mi), que dependem dos aportes e das marcações importados.
+
+---
+
+## Implantação, etapa 3: a ingestão dos dados do Equity (24/11/2026)
+
+**Decisões do usuário:** o valor da participação mostra os dois números lado a lado, cada um com o selo da origem (a carteira é o que entra no PL e na cota; o do Equity alimenta MOIC e TIR); os aportes e as distribuições entram como **capital modelado** (projeção), com o realizado vazio até haver extrato real do veículo; migration criada e aplicada.
+
+**O que entrou**
+
+| O quê                                                                                                                                                                                           | Onde                                                                      | Como                                                                                                      |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Seis tabelas `equity_*` (lote de importação, fluxo por rubrica, aportes e distribuições, marcações, medições, dados do projeto), só de acréscimo, com "soubemos em" (`known_from` e `known_to`) | migration `20261124134912_equity_data_ingestion`                          | o tempo de validade é a própria data da linha; reimportar fecha o conhecimento do que mudou e abre o novo |
+| Planejador puro da importação, com as regras de dado como validações                                                                                                                            | `utils/legacyImport.ts`                                                   | 26 testes                                                                                                 |
+| Leitura da pasta `exportacao/` do pacote, validada com Zod                                                                                                                                      | `utils/legacyExportReader.ts`                                             | usada pela carga e pelos testes                                                                           |
+| Importação: bruto pelo hash, casamento pelo código da planilha, lote numa transação, diferença por projeto e tabela                                                                             | `services/equityImportService.ts`, `repositories/equityDataRepository.ts` | reimportar os mesmos arquivos não faz nada                                                                |
+| Carga e conferência                                                                                                                                                                             | `npm run investment:load-legacy-equity-data -- <exportacao> [--aplicar]`  | simula por padrão                                                                                         |
+| Dashboard puro (TIR agregada, MOIC, carteira, consolidado, track record, safras)                                                                                                                | `utils/dashboard.ts`, `services/equityReadService.ts`                     | 15 testes de aceitação sobre os 29 projetos reais                                                         |
+| Leitura do que o banco sabe                                                                                                                                                                     | `npm run investment:show-equity-dashboard -- <data>`                      | só leitura                                                                                                |
+
+**Regras de dado que viraram validação da ingestão** (cada uma com teste e o arquivo que a provocou):
+
+- só mês `AAAA-MM` entra (as linhas 512 e 513 da aba são totais);
+- a linha-modelo de 2004, com um centésimo de centavo, é descartada (16 projetos);
+- mês repetido é pendência, e não soma;
+- movimento depois da data do arquivo é projeção, não movimento (as distribuições projetadas até 2045);
+- o capital entra como `modelado_planilha`;
+- a marcação é a 100% do projeto, e uma marcação repetida não sobrescreve;
+- ticket médio abaixo de R$ 1.000 por unidade acusa o VGV em milhares;
+- as rubricas têm de reproduzir a projeção da planilha (diferença acima de R$ 0,05 é pendência).
+
+**Resultado no banco local:** 29 projetos, 4.651 meses de fluxo, 1.008 movimentos modelados, 26 marcações, 29 medições e 29 fichas de dados do projeto. A conferência: as rubricas reproduzem a projeção da planilha nos 29 projetos, com diferença máxima de R$ 0,03. O que o banco devolve bate com o pacote: **TIR agregada 13,50%, MOIC 1,33x, DPI 0,49x, RVPI 0,85x, capital consolidado de R$ 261.260.744,53 em 09/2029, payback 02/2032, TIR 15,83%**, e as nove safras. A safra de 2026 deixa de mostrar 16.781,8% (decisão sobre o teto da TIR).
+
+**Reimportar é bitemporal, e foi provado ao vivo:** mudar um aporte no arquivo fechou o conhecimento só das 22 linhas de movimento de Santuá e abriu as novas; voltar ao arquivo original fez o inverso; nada foi apagado (1.052 linhas de movimento, 1.008 abertas), e os mesmos arquivos de novo não fizeram nada. Só o último lote conta para dizer "já importado".
+
+**Divergências (decisões)**
+
+1. **A projeção não é gravada.** As rubricas são a fonte e a projeção deriva delas (4.666 de 4.666 meses, diferença máxima de R$ 0,03). Por isso os totais derivados diferem da coluna da planilha em alguns reais em bilhões (a planilha arredonda cada coluna ao centavo, e a diferença se acumula): o resultado consolidado dá R$ 1.088.021.511,80 contra R$ 1.088.021.507,20 do pacote. Aportado, distribuído, VGV e unidades batem ao centavo.
+2. **16 linhas a menos no fluxo** (4.651 contra 4.667): é a linha-modelo de 2004 de cada projeto, que o sistema anterior guardava e cortava na conta.
+3. **Mês em branco fica**, mas não conta como movimento no consolidado (o horizonte segue 358 meses, de 01/2016 a 12/2045).
+4. **A fase do projeto** (`estudo`, `lancamento`, `obras`, `entregue`) é dado da planilha, com a data da carga, e não vira campo digitado nem estado derivado. O track record usa "entregue" como o sistema anterior; os seis entregues com payback projetado no futuro continuam sendo a pendência 10 da seção 9.
+5. **Lido da exportação, não da planilha.** A carga lê os CSV e JSON que o sistema anterior gerou (`fluxos.csv`, `projecoes.csv`, `aportes.csv`, `valuations.json`, `realizados.json`, `empreendimentos.json`). Ler o `.xlsx` de 113 abas direto é uma etapa à parte e precisa do arquivo ("Fluxos de Caixa HDI - 02.2026.xlsx"): o pacote descreve as colunas (AR, AZ, BJ, BM, as linhas 512 e 513), mas não dá para testar o leitor sem ele.
+6. **Fora desta etapa:** books (alocações sobre fluxos de 100%, entram com a tela), organograma, as abas "Dividas", "DGA", "Tx Obra", "Tx Gestão", "IPCA" e "Investidores Book01" da planilha, e a ponte de NAV.
+
+**Pendências para o usuário:** a planilha `.xlsx` mais nova (qual é a oficial e quem a mantém: pergunta 9 da seção 9) e a decisão de qual valor da participação é o oficial na tela (a carteira entra no PL e na cota; o do Equity, no MOIC e na TIR agregada).

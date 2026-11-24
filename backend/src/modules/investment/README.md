@@ -241,6 +241,40 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
   plano (`shared/events/background`, uma tarefa por vez). O `closing` mostra, por fundo, se cada
   controle está em dia com a carteira mais recente.
 
+- `real-estate-equity`: os motores do Real Estate Equity (pacote
+  `docs/migracao/pacotes/real-estate-equity.md`, etapa 2), só funções puras e sem rota ainda; a
+  ingestão da planilha de fluxos e as telas vêm nas próximas etapas. Cada arquivo de `utils/`
+  declara a sua versão (`1.0.0`):
+  - `irr.ts`: **uma TIR só** (no lugar das cinco do sistema anterior), com varredura da faixa e
+    bisseção; nula, nunca zero, onde não há TIR, e não se reporta acima de 1.000% a.a.;
+  - `cashFlow.ts`: as fórmulas das rubricas da planilha (receita, gastos, antes e após o
+    financiamento) e a projeção derivada delas;
+  - `projection.ts`: a curva de caixa, o capital exigido (pior ponto), o payback que ficou, a
+    consolidação do book (soma o fluxo mês a mês, nunca as métricas) e o capital ainda exigido;
+  - `constructionCurve.ts`: a curva de obra (a linha de obra, não o custo cheio), os marcos, o
+    consolidado do book e a linha do tempo com o financiamento;
+  - `dcf.ts`: o valor presente do fluxo que falta e a sensibilidade;
+  - `exposure.ts` e `portfolioMetrics.ts`: a exposição de caixa, as métricas do projeto, o
+    MOIC, o DPI, o RVPI, a TIR agregada, a curva J e as safras;
+  - `capitalControl.ts` e `waterfall.ts`: o controle de capital (modelado sobre o fluxo, não
+    caixa) e a cascata de distribuição, europeia e de saldo corrigido;
+  - nenhuma função lê o relógio: a data de referência é parâmetro. O motor de premissas e o de
+    dívida do sistema anterior não vieram (ver "Divergências" do pacote);
+  - 16 testes de aceitação conferem os números reais do pacote (Santuá, Uniq, Santuá 2, o Palme
+    Book e o DCF) sobre `tests/fixtures/`.
+  - **Ingestão (etapa 3):** seis tabelas `equity_*`, só de acréscimo e com "soubemos em" (lote de
+    importação com o arquivo bruto pelo hash, fluxo por rubrica, aportes e distribuições
+    modelados, marcações a 100% do projeto, medições e dados do projeto). `utils/legacyImport.ts`
+    planeja a importação e aplica as regras de dado como validações; `services/equityImportService.ts`
+    grava o lote numa transação, e reimportar os mesmos arquivos não faz nada. O dashboard
+    (`utils/dashboard.ts`, `services/equityReadService.ts`) lê o que o sistema sabe. A carga e a
+    conferência:
+
+    ```bash
+    npm run investment:load-legacy-equity-data -- <exportacao> [--aplicar]
+    npm run investment:show-equity-dashboard -- 2026-11-24
+    ```
+
 - `liabilities`: Operação › Backoffice › Passivo (`/investment/liabilities`; pacote
   `docs/migracao/pacotes/cotistas.md`). O motor é `utils/liabilities.ts`, versão `1.0.0`:
   - as movimentações do cotista (aplicação, resgate, come-cotas) são lançadas por papel de
