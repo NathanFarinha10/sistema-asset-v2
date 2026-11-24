@@ -176,6 +176,9 @@ model Instrument {
   creditFacts       CreditContractFact[]
   creditCorrections CreditFieldCorrection[]
   creditExecutions  CreditExecutionEvent[]
+  creditAnalysis    CreditAnalysisEntry[]
+  creditCollaterals CreditCollateral[]
+  creditTransfers   CreditCollateralTransfer[]
 
   @@map("instruments")
 }
@@ -3677,4 +3680,95 @@ model CreditAssessmentRun {
   @@index([referenceDate, createdAt])
   @@index([inputsHash])
   @@map("credit_assessment_runs")
+}
+
+/// Uma decisão de análise sobre uma CCI, que a servicer não manda: DSCR, nota qualitativa de um
+/// critério, rating do comitê, elegibilidade manual, default declarado e em recuperação. Só se
+/// acrescenta (ADR 0004): a decisão nova fecha o conhecimento da anterior da mesma `kind` e `key`, e
+/// limpar uma decisão abre uma linha `cleared` (quem limpou e por quê ficam). As que mudam o que se
+/// publica (rating do comitê, elegibilidade, default, recuperação) passam pelo segundo olho e levam
+/// quem aprovou e o pedido.
+model CreditAnalysisEntry {
+  id                String     @id @default(uuid())
+  instrumentId      String     @map("instrument_id")
+  instrument        Instrument @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+  /// `CREDIT_ANALYSIS_KINDS`: dscr, qualitative, committee_rating, manual_eligibility,
+  /// declared_default, in_recovery.
+  kind              String
+  /// Na nota qualitativa, o id do critério; nas demais, vazio.
+  key               String     @default("")
+  /// O valor decidido (número, texto, booleano ou `{ score, justification }`); `{}` quando limpa.
+  value             Json
+  cleared           Boolean    @default(false)
+  reason            String
+  /// `sistema_anterior` ou `manual`.
+  source            String
+  validFrom         DateTime   @map("valid_from") @db.Date
+  knownFrom         DateTime   @map("known_from")
+  knownTo           DateTime?  @map("known_to")
+  recordedBy        String?    @map("recorded_by")
+  approvedBy        String?    @map("approved_by")
+  approvalRequestId String?    @map("approval_request_id")
+
+  @@index([instrumentId, knownTo, kind])
+  @@map("credit_analysis_entries")
+}
+
+/// Os parâmetros do colateral retido e os dados do imóvel que a servicer não manda, de uma CCI. Em
+/// parte das operações a casa retém recebíveis como reforço de garantia e devolve conforme o LTV volta
+/// ao alvo. O valor retido hoje é `initial_retained` menos os repasses (`credit_collateral_transfers`):
+/// nunca se grava o resultado, para ele não divergir do extrato. Bitemporal (ADR 0004).
+model CreditCollateral {
+  id              String     @id @default(uuid())
+  instrumentId    String     @map("instrument_id")
+  instrument      Instrument @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+  /// A marca explícita de que o contrato tem retenção (pode estar com tudo devolvido); nulo =
+  /// deduzir pelo valor e pelos repasses.
+  hasRetention    Boolean?   @map("has_retention")
+  /// O colateral retido antes de qualquer repasse.
+  initialRetained Decimal    @default(0) @map("initial_retained") @db.Decimal(18, 2)
+  /// O LTV-alvo, em pontos (70 = 70%).
+  targetLtv       Decimal?   @map("target_ltv") @db.Decimal(6, 2)
+  /// A janela de reavaliação, em meses.
+  reviewMonths    Int?       @map("review_months")
+  nextReview      DateTime?  @map("next_review") @db.Date
+  /// O valor de liquidação forçada do laudo (o de mercado vem da servicer).
+  forcedSaleValue Decimal?   @map("forced_sale_value") @db.Decimal(18, 2)
+  appraisalDate   DateTime?  @map("appraisal_date") @db.Date
+  state           String?
+  location        String?
+  typology        String?
+  areaM2          Decimal?   @map("area_m2") @db.Decimal(12, 2)
+  /// O link da pasta do ativo (só http e https).
+  folderUrl       String?    @map("folder_url")
+  reason          String?
+  /// `sistema_anterior` ou `manual`.
+  source          String
+  validFrom       DateTime   @map("valid_from") @db.Date
+  knownFrom       DateTime   @map("known_from")
+  knownTo         DateTime?  @map("known_to")
+  recordedBy      String?    @map("recorded_by")
+
+  @@index([instrumentId, knownTo])
+  @@map("credit_collaterals")
+}
+
+/// Um repasse (devolução) de colateral retido. Só se acrescenta: o erro é corrigido por estorno e
+/// lançamento certo. O saldo de cada linha nasce do cálculo, ordenado por data.
+model CreditCollateralTransfer {
+  id           String                    @id @default(uuid())
+  instrumentId String                    @map("instrument_id")
+  instrument   Instrument                @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+  occurredOn   DateTime                  @map("occurred_on") @db.Date
+  amount       Decimal                   @db.Decimal(18, 2)
+  note         String?
+  /// No estorno, o repasse que ele anula. Um repasse é anulado uma vez só.
+  reversesId   String?                   @unique @map("reverses_id")
+  reverses     CreditCollateralTransfer? @relation("CreditTransferReversal", fields: [reversesId], references: [id], onDelete: Restrict)
+  reversedBy   CreditCollateralTransfer? @relation("CreditTransferReversal")
+  recordedAt   DateTime                  @default(now()) @map("recorded_at")
+  recordedBy   String?                   @map("recorded_by")
+
+  @@index([instrumentId, occurredOn])
+  @@map("credit_collateral_transfers")
 }

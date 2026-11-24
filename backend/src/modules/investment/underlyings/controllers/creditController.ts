@@ -1,5 +1,10 @@
 import type { RequestHandler } from 'express';
 
+import { env } from '@shared/config/env';
+import { pendingApprovalKeys } from '@shared/database/approvalRequests';
+import { hasCapability } from '@shared/domain/capabilities';
+
+import { ANALYSIS_REQUEST } from '../services/creditDecisionService';
 import type { CreditAssessment, CreditAssessmentItem } from '../utils/creditAssessment';
 import type { DelinquencyPoint } from '../utils/creditSeries';
 import { stageLabel, type ExecutionStatus, type ExecutionStep } from '../utils/execution';
@@ -17,7 +22,7 @@ import { creditAssessmentService } from '../services/creditAssessmentService';
 import { creditReadService, type AssessmentMeta } from '../services/creditReadService';
 
 /**
- * Operação › Lastros: leitura das CCIs e o motor de crédito (pacote gestao-de-ccis). O contrato
+ * Operação › Monitoramento › CCIs: leitura das CCIs e o motor de crédito (pacote gestao-de-ccis). O contrato
  * externo é em português `snake_case`; a conversão dos motores (em inglês) é feita aqui.
  */
 
@@ -137,12 +142,57 @@ const totalsOf = (t: CreditTotals) => ({
   em_execucao: t.inExecution,
 });
 
-const detailOf = (c: CreditDetail) => ({
+/** O documento do devedor é dado pessoal: só quem gerencia crédito o vê (o resto do `details` é aberto). */
+const canSeePersonalData = (req: Parameters<RequestHandler>[0]) =>
+  env.authDisabled || hasCapability(req.auth?.permissions ?? [], 'gerir_credito');
+
+const publicDetails = (details: Record<string, unknown>, personal: boolean) =>
+  personal
+    ? details
+    : Object.fromEntries(Object.entries(details).filter(([key]) => key !== 'debtorDocument'));
+
+const collateralOf = (c: CreditDetail['collateral']) => ({
+  tem_retencao: c.hasRetention,
+  colateral_inicial: c.initial,
+  colateral_retido: c.retained,
+  ltv_alvo: c.targetLtv,
+  janela_meses: c.reviewMonths,
+  proxima_reavaliacao: c.nextReview,
+  necessario: c.required,
+  excedente: c.releasable,
+  ltv_do_imovel: c.propertyLtv,
+  ltv_com_colateral: c.effectiveLtv,
+  ltv_venda_forcada: c.forcedSaleLtv,
+  desagio_venda_forcada: c.forcedSaleDiscount,
+  repasses: c.lines.map((l) => ({
+    id: l.id,
+    data: l.date,
+    valor: l.amount,
+    nota: l.note,
+    saldo: l.balance,
+  })),
+});
+
+const propertyOf = (p: CreditDetail['collateral']['property']) => ({
+  valor_venda_forcada: p.forcedSaleValue,
+  data_laudo: p.appraisalDate,
+  uf: p.state,
+  localizacao: p.location,
+  tipologia: p.typology,
+  area_m2: p.areaM2,
+  pasta_url: p.folderUrl,
+});
+
+const detailOf = (c: CreditDetail, personal: boolean) => ({
   ...summaryOf(c),
   valor_emissao: c.issuedAmount,
   finalidade: c.purpose,
   behavior: c.behavior,
-  detalhes: c.details,
+  detalhes: publicDetails(c.details, personal),
+  documento_devedor:
+    personal && typeof c.details.debtorDocument === 'string' ? c.details.debtorDocument : null,
+  colateral: collateralOf(c.collateral),
+  imovel: propertyOf(c.collateral.property),
   fluxo_execucao: c.flow.map(stepOf),
   marcos_execucao: c.markers.map((m) => ({
     id: m.id,
@@ -232,10 +282,40 @@ export const listCredits: RequestHandler = async (req, res, next) => {
 export const getCredit: RequestHandler = async (req, res, next) => {
   try {
     const { id } = req.params as unknown as CreditParams;
-    const { credit, history, corrections, assessment, unconfirmed, pendencies } =
+    const { credit, history, corrections, assessment, unconfirmed, pendencies, analysisHistory } =
       await creditReadService.detail(id, knownAt(req.query as CreditQuery));
+    const open = await pendingApprovalKeys(ANALYSIS_REQUEST);
+    const prefix = `credito:${id}:`;
     res.json({
-      lastro: { ...detailOf(credit), confirmada_no_arquivo_mais_recente: !unconfirmed },
+      lastro: {
+        ...detailOf(credit, canSeePersonalData(req)),
+        confirmada_no_arquivo_mais_recente: !unconfirmed,
+      },
+      decisoes: {
+        vigentes: credit.decisions
+          .filter((d) => !d.cleared)
+          .map((d) => ({ tipo: d.kind, criterio: d.key || null, valor: d.value })),
+        historico: analysisHistory.map((d) => ({
+          id: d.id,
+          tipo: d.kind,
+          criterio: d.key || null,
+          valor: d.cleared ? null : d.value,
+          limpa: d.cleared,
+          motivo: d.reason,
+          fonte: d.source,
+          valida_desde: d.validFrom,
+          registrada_em: d.knownFrom,
+          substituida_em: d.knownTo,
+          registrada_por: d.recordedBy,
+          aprovada_por: d.approvedBy,
+        })),
+        pedidos_abertos: [...open.entries()]
+          .filter(([key]) => key.startsWith(prefix))
+          .map(([key, pedidoId]) => {
+            const [kind, ...rest] = key.slice(prefix.length).split(':');
+            return { tipo: kind, criterio: rest.join(':') || null, pedido_id: pedidoId };
+          }),
+      },
       avaliacao: assessment
         ? { execucao: metaOf(assessment.run), ...assessmentOf(assessment.item) }
         : null,

@@ -18,6 +18,18 @@ import {
   runAssessment,
 } from './controllers/creditController';
 import {
+  getMethodologyHistory,
+  postAnalysis,
+  postCorrection,
+  postCorrectionRelease,
+  postMethodologyProposal,
+  postStage,
+  postStageReversal,
+  postTransfer,
+  postTransferReversal,
+  putCollateral,
+} from './controllers/decisionController';
+import {
   getServicerTemplate,
   listServicerBatches,
   postServicerFile,
@@ -32,6 +44,19 @@ import {
   simulationBodySchema,
 } from './schemas/creditSchemas';
 import {
+  analysisBodySchema,
+  collateralBodySchema,
+  correctionBodySchema,
+  creditEventParamsSchema,
+  creditFieldParamsSchema,
+  creditIdParamsSchema,
+  creditTransferParamsSchema,
+  methodologyProposalBodySchema,
+  reasonBodySchema,
+  stageBodySchema,
+  transferBodySchema,
+} from './schemas/decisionSchemas';
+import {
   servicerBatchParamsSchema,
   servicerListQuerySchema,
   servicerUploadBodySchema,
@@ -44,12 +69,14 @@ const upload = uploadSingleFile('arquivo', {
 });
 
 /**
- * Operação › Lastros: as CCIs (pacote gestao-de-ccis). Os fatos entram pela carga do sistema anterior
+ * Operação › Monitoramento › CCIs (pacote gestao-de-ccis). Os fatos entram pela carga do sistema anterior
  * e pelo arquivo mensal da servicer (`/servicer-files`: prévia, envio, reprocessamento e histórico,
  * que pedem `enviar_arquivo`). O motor de crédito (rating, provisão e indicadores, versão da
  * metodologia gravada) roda por `POST /assessments`, que pede `gerir_credito`; a tela lê a execução
- * gravada e não refaz a conta (ADR 0008). A metodologia é lida aqui e muda por versão nova (Gestão ›
- * Metodologias, etapa seguinte).
+ * gravada e não refaz a conta (ADR 0008). A metodologia é lida aqui e muda por versão nova: a
+ * proposta (`/methodology/proposals`) passa pelo segundo olho. O analista decide sobre a CCI
+ * (`/:id/analysis`, `/execution`, `/corrections`, `/collateral`), sempre com motivo, e as decisões
+ * que mudam o que se publica também passam pelo segundo olho.
  */
 export const underlyingsRouter = Router();
 
@@ -123,6 +150,74 @@ underlyingsRouter.post(
   canSend,
   validateRequest({ params: servicerBatchParamsSchema }),
   reprocessServicerBatch,
+);
+
+/* A metodologia nova, o que o analista decide e o que muda um número: tudo pede `gerir_credito`. */
+const canManage = requireCapability('gerir_credito');
+underlyingsRouter.get('/methodology/versions', authenticate, getMethodologyHistory);
+underlyingsRouter.post(
+  '/methodology/proposals',
+  authenticate,
+  canManage,
+  validateRequest({ body: methodologyProposalBodySchema }),
+  postMethodologyProposal,
+);
+
+underlyingsRouter.post(
+  '/:id/analysis',
+  authenticate,
+  canManage,
+  validateRequest({ params: creditIdParamsSchema, body: analysisBodySchema }),
+  postAnalysis,
+);
+underlyingsRouter.post(
+  '/:id/execution',
+  authenticate,
+  canManage,
+  validateRequest({ params: creditIdParamsSchema, body: stageBodySchema }),
+  postStage,
+);
+underlyingsRouter.post(
+  '/:id/execution/:eventoId/reversal',
+  authenticate,
+  canManage,
+  validateRequest({ params: creditEventParamsSchema, body: reasonBodySchema }),
+  postStageReversal,
+);
+underlyingsRouter.post(
+  '/:id/corrections',
+  authenticate,
+  canManage,
+  validateRequest({ params: creditIdParamsSchema, body: correctionBodySchema }),
+  postCorrection,
+);
+underlyingsRouter.post(
+  '/:id/corrections/:campo/release',
+  authenticate,
+  canManage,
+  validateRequest({ params: creditFieldParamsSchema }),
+  postCorrectionRelease,
+);
+underlyingsRouter.put(
+  '/:id/collateral',
+  authenticate,
+  canManage,
+  validateRequest({ params: creditIdParamsSchema, body: collateralBodySchema }),
+  putCollateral,
+);
+underlyingsRouter.post(
+  '/:id/collateral/transfers',
+  authenticate,
+  canManage,
+  validateRequest({ params: creditIdParamsSchema, body: transferBodySchema }),
+  postTransfer,
+);
+underlyingsRouter.post(
+  '/:id/collateral/transfers/:repasseId/reversal',
+  authenticate,
+  canManage,
+  validateRequest({ params: creditTransferParamsSchema, body: reasonBodySchema }),
+  postTransferReversal,
 );
 
 underlyingsRouter.get(

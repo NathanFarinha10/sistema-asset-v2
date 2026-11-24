@@ -1,3 +1,12 @@
+import { foldAnalysis, type AnalysisEntry } from './creditAnalysis';
+import {
+  describeCollateral,
+  forcedSaleDiscount,
+  forcedSaleLtv,
+  type CollateralTerms,
+  type CollateralView,
+  type Transfer,
+} from './creditCollateral';
 import { applyCorrections, type CreditFactFields } from './effectiveFact';
 import {
   currentStage,
@@ -14,7 +23,8 @@ import type { CreditCorrectableField } from './legacyCreditLoad';
  * A CCI como a tela a lê: o fato da servicer com as correções do analista por cima, o veículo, os
  * códigos e a situação da execução 9.514. Função pura sobre o que o repositório devolve: a tela
  * lê resultado e nunca refaz conta (ADR 0008). Rating, provisão e LTV não estão aqui: nascem do
- * motor (etapa seguinte).
+ * motor. O colateral (necessário, excedente, LTV do imóvel e do laudo) é controle do analista, não
+ * métrica do motor, e vem de `creditCollateral`.
  */
 
 export interface CreditSource {
@@ -42,6 +52,22 @@ export interface CreditSource {
     note: string | null;
     reversesId: string | null;
   }[];
+  /** As decisões de análise vigentes. */
+  analysis: AnalysisEntry[];
+  /** Os parâmetros do colateral e os dados do imóvel que a servicer não manda. */
+  collateral: (CollateralTerms & PropertyData) | null;
+  transfers: Transfer[];
+}
+
+/** Os dados do imóvel que vêm do laudo e da pasta do ativo, não da servicer. */
+export interface PropertyData {
+  forcedSaleValue: number | null;
+  appraisalDate: string | null;
+  state: string | null;
+  location: string | null;
+  typology: string | null;
+  areaM2: number | null;
+  folderUrl: string | null;
 }
 
 export interface VehicleSource {
@@ -124,9 +150,10 @@ function effective(source: CreditSource, vehicles: ReadonlyMap<string, VehicleSo
 
 /**
  * A exposição que os motores leem: o valor que vale (a servicer com a correção do analista por
- * cima). A análise (DSCR, notas qualitativas, rating do comitê, elegibilidade manual, default
- * declarado, recuperação) ainda não tem onde morar e vai vazia: nenhuma CCI da base real tem. O
- * colateral retido também não foi carregado (parâmetros do colateral, etapa seguinte).
+ * cima), as decisões de análise vigentes (DSCR, notas qualitativas, rating do comitê, elegibilidade
+ * manual, default declarado, recuperação) e o colateral retido (inicial menos repasses). Sem
+ * decisão e sem colateral a exposição é a mesma de antes, e as execuções gravadas continuam
+ * valendo pelo hash.
  */
 export function exposureOf(
   source: CreditSource,
@@ -135,6 +162,11 @@ export function exposureOf(
   const { values, vehicle } = effective(source, vehicles);
   const label = source.identifiers.find((i) => i.kind === 'rotulo_fonte')?.value;
   const cetip = source.identifiers.find((i) => i.kind === 'cetip')?.value;
+  const analysis = foldAnalysis(source.analysis);
+  const collateral = describeCollateral(source.collateral, source.transfers, {
+    balance: values.balance,
+    collateralValue: values.collateralValue,
+  });
   return {
     id: source.instrumentId,
     code: label ?? cetip ?? source.name,
@@ -142,19 +174,19 @@ export function exposureOf(
     vehicle: vehicle?.name ?? null,
     balance: values.balance,
     collateralValue: values.collateralValue,
-    retainedCollateral: null,
+    retainedCollateral: collateral.retained > 0 ? collateral.retained : null,
     overdueAmount: values.overdueAmount,
     daysPastDue: values.daysPastDue,
     rate: values.rate,
     duration: values.duration,
     indexer: values.indexer,
     dataBase: source.fact.dataBase,
-    dscr: null,
-    qualitative: {},
-    declaredDefault: false,
-    inRecovery: false,
-    manualRating: null,
-    manualEligible: null,
+    dscr: analysis.dscr,
+    qualitative: analysis.qualitative,
+    declaredDefault: analysis.declaredDefault,
+    inRecovery: analysis.inRecovery,
+    manualRating: analysis.manualRating,
+    manualEligible: analysis.manualEligible,
   };
 }
 
@@ -204,6 +236,14 @@ export interface CreditDetail extends CreditSummary {
   details: Record<string, unknown>;
   flow: ExecutionStep[];
   markers: { id: string; stage: string; date: string | null; note: string | null }[];
+  /** O colateral e o imóvel como o controle do analista os conta (não é métrica do motor). */
+  collateral: CollateralView & {
+    property: PropertyData;
+    forcedSaleLtv: number | null;
+    forcedSaleDiscount: number | null;
+  };
+  /** As decisões de análise que valem hoje. */
+  decisions: AnalysisEntry[];
 }
 
 export function detailOfCredit(
@@ -212,8 +252,28 @@ export function detailOfCredit(
   today: string,
 ): CreditDetail {
   const markers = markersOf(source);
+  const summary = summarizeCredit(source, vehicles, today);
+  const property: PropertyData = {
+    forcedSaleValue: source.collateral?.forcedSaleValue ?? null,
+    appraisalDate: source.collateral?.appraisalDate ?? null,
+    state: source.collateral?.state ?? null,
+    location: source.collateral?.location ?? null,
+    typology: source.collateral?.typology ?? null,
+    areaM2: source.collateral?.areaM2 ?? null,
+    folderUrl: source.collateral?.folderUrl ?? null,
+  };
   return {
-    ...summarizeCredit(source, vehicles, today),
+    ...summary,
+    collateral: {
+      ...describeCollateral(source.collateral, source.transfers, {
+        balance: summary.balance,
+        collateralValue: summary.collateralValue,
+      }),
+      property,
+      forcedSaleLtv: forcedSaleLtv(summary.balance, property.forcedSaleValue),
+      forcedSaleDiscount: forcedSaleDiscount(summary.collateralValue, property.forcedSaleValue),
+    },
+    decisions: source.analysis,
     identifiers: source.identifiers,
     issuedAmount: source.fact.issuedAmount,
     purpose: source.fact.purpose,

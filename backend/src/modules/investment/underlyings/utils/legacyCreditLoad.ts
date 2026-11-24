@@ -11,16 +11,18 @@ import { CREDIT_EXECUTION_STAGE_KEYS, daysBetween } from './execution';
  * - **Entra:** o cadastro da CCI (instrumento `cci`, mesa de crédito), com o código da servicer
  *   como rótulo da fonte e o CETIP quando o código tem essa forma; o fato da servicer na data-base
  *   da CCI; as três correções que o analista fixou (`manual_keys`), agora com vigência; a etapa de
- *   execução; o veículo e o vínculo dele com o fundo.
+ *   execução; o veículo e o vínculo dele com o fundo; a análise que o analista fixou (DSCR, notas
+ *   dos critérios, rating do comitê, elegibilidade, default e recuperação); o colateral retido, os
+ *   repasses e os dados do imóvel; e o documento do mutuário que viajava no texto livre `obs`
+ *   (dado pessoal: vai para o fato da CCI e só quem gerencia crédito o vê).
  * - **Não entra:** rating, provisão, LTV e indicadores (derivados: o motor recalcula, etapa 2);
- *   o documento do mutuário que viajava no texto livre `obs` (dado pessoal: fica fora até haver
- *   cadastro protegido); as séries de acompanhamento, que eram constantes no código.
+ *   as séries de acompanhamento, que eram constantes no código.
  * - **O que não fecha vira pendência com dono** (regra de dado 7): código sem CETIP, CCI sem
  *   garantia, parcelas pagas acima do total, etapa de execução sem marco datado, veículo sem fundo,
  *   data-base defasada e todo campo preenchido que a carga ainda não leva (nada some em silêncio).
  */
 
-export const CREDIT_LOAD_VERSION = '1.0.0';
+export const CREDIT_LOAD_VERSION = '1.1.0';
 
 /** Passou disto, a data-base está velha para um arquivo mensal da servicer (mês mais folga). */
 export const STALE_DATA_BASE_DAYS = 45;
@@ -100,10 +102,50 @@ export interface LegacyCci {
   /** O `atualizado_em` da CCI: a data-base do saldo e do atraso. */
   dataBase: string | null;
   manualKeys: string[];
-  /** O texto livre da servicer; o documento do mutuário nunca sai dele para o plano. */
+  /** O texto livre da servicer, de onde saem a referência, a emissão, a amortização e o documento. */
   notes: string | null;
+  /** O que o analista decidiu no sistema anterior (a servicer não manda). */
+  analysis: LegacyAnalysis;
+  /** O colateral retido e os dados do imóvel; nulo quando nada foi preenchido. */
+  collateral: LegacyCollateral | null;
   /** Os campos preenchidos que esta carga ainda não leva, por nome. */
   unsupported: Record<string, unknown>;
+}
+
+export interface LegacyAnalysis {
+  dscr: number | null;
+  /** O rating do comitê (`rating_manual`). */
+  committeeRating: string | null;
+  manualEligible: boolean | null;
+  declaredDefault: boolean;
+  inRecovery: boolean;
+  /** Nota por critério qualitativo (`criterios`). */
+  criteria: Record<string, { score: number; justification: string | null }>;
+  /** `data_analise`: desde quando a análise vale (`AAAA-MM-DD`). */
+  decidedOn: string | null;
+}
+
+export interface LegacyCollateral {
+  hasRetention: boolean | null;
+  /** O colateral retido que o sistema anterior gravou (`col_valor`), já com os repasses abatidos. */
+  retained: number | null;
+  targetLtv: number | null;
+  reviewMonths: number | null;
+  nextReview: string | null;
+  forcedSaleValue: number | null;
+  appraisalDate: string | null;
+  state: string | null;
+  location: string | null;
+  typology: string | null;
+  areaM2: number | null;
+  folderUrl: string | null;
+}
+
+export interface LegacyTransfer {
+  code: string;
+  date: string;
+  amount: number;
+  note: string | null;
 }
 
 export interface LegacyVehicle {
@@ -126,6 +168,8 @@ export interface LegacyCreditExport {
   ccis: LegacyCci[];
   vehicles: LegacyVehicle[];
   markers: LegacyExecutionMarker[];
+  /** Os repasses de colateral lançados (`repasses.json`, opcional). */
+  transfers: LegacyTransfer[];
 }
 
 /** O instrumento que o cadastro já tem. */
@@ -170,6 +214,8 @@ export interface PlannedFact {
     servicerRef?: string;
     issuanceId?: string;
     assignor?: string;
+    /** O documento do mutuário (CPF/CNPJ, às vezes já mascarado): dado pessoal, vê quem gerencia crédito. */
+    debtorDocument?: string;
     /** Os campos que o arquivo da servicer trouxe em branco e herdaram o valor do fato anterior. */
     carriedFields?: string[];
   };
@@ -201,6 +247,40 @@ export interface PlannedContract {
   fact: PlannedFact;
   corrections: PlannedCorrection[];
   executions: PlannedExecution[];
+  analysis: PlannedAnalysis[];
+  collateral: PlannedCollateral | null;
+  transfers: PlannedTransfer[];
+}
+
+/** Uma decisão de análise fixada no sistema anterior, como entra em `credit_analysis_entries`. */
+export interface PlannedAnalysis {
+  kind: string;
+  key: string;
+  value: unknown;
+  /** Desde quando vale (`AAAA-MM-DD`). */
+  validFrom: string;
+  reason: string;
+}
+
+export interface PlannedCollateral {
+  hasRetention: boolean | null;
+  initialRetained: number;
+  targetLtv: number | null;
+  reviewMonths: number | null;
+  nextReview: string | null;
+  forcedSaleValue: number | null;
+  appraisalDate: string | null;
+  state: string | null;
+  location: string | null;
+  typology: string | null;
+  areaM2: number | null;
+  folderUrl: string | null;
+}
+
+export interface PlannedTransfer {
+  date: string;
+  amount: number;
+  note: string | null;
 }
 
 export interface PlannedVehicle {
@@ -232,6 +312,9 @@ export interface CreditLoadPlan {
     corrections: number;
     executions: number;
     executionsWithoutDate: number;
+    analysis: number;
+    collaterals: number;
+    transfers: number;
     /** Soma do saldo devedor, em reais com centavos. */
     totalBalance: number;
     skipped: number;
@@ -279,13 +362,14 @@ export function issuedMonthOf(raw: string | null | undefined): string | null {
 
 /**
  * Lê do texto livre da servicer o que é dado estruturado (referência, id da emissão, amortização,
- * cedente). O documento do mutuário (`CPF/CNPJ …`) é descartado aqui: é dado pessoal.
+ * cedente e o documento do mutuário, `CPF/CNPJ …`, que é dado pessoal e só quem gerencia crédito vê).
  */
 export function parseServicerNotes(notes: string | null | undefined): {
   servicerRef?: string;
   issuanceId?: string;
   amortization?: string;
   assignor?: string;
+  debtorDocument?: string;
 } {
   const result: ReturnType<typeof parseServicerNotes> = {};
   const parts = (notes ?? '')
@@ -296,9 +380,11 @@ export function parseServicerNotes(notes: string | null | undefined): {
     const ref = /^Servicer ref\.\s*(.+)$/i.exec(part);
     const issuance = /^emissor\s+(\S+)$/i.exec(part);
     const amortization = /^amort\.\s*(\S+)$/i.exec(part);
+    const document = /^CPF\/CNPJ\s+(\S+)$/i.exec(part);
     if (ref) result.servicerRef = ref[1];
     else if (issuance) result.issuanceId = issuance[1];
     else if (amortization) result.amortization = amortization[1].toUpperCase();
+    else if (document) result.debtorDocument = document[1];
     else if (!/^CPF\/CNPJ\b/i.test(part) && !result.assignor) result.assignor = part;
   }
   return result;
@@ -375,6 +461,75 @@ function correctionsOf(cci: LegacyCci, fact: PlannedFact) {
   return { corrections, ignored };
 }
 
+const LEGACY_ANALYSIS_REASON =
+  'Fixado pelo analista no sistema anterior; o autor e o motivo não foram guardados.';
+
+/**
+ * As decisões de análise do sistema anterior. Só entra o que foi preenchido: DSCR e nota vazios não
+ * viram zero (regra de dado 3), `false` de default e recuperação é o padrão e não é decisão, e
+ * `elegivel_manual` nulo é "sem decisão" (diferente de `false`, que é uma decisão).
+ */
+export function plannedAnalysis(analysis: LegacyAnalysis, dataBase: string): PlannedAnalysis[] {
+  const validFrom = analysis.decidedOn ?? dataBase;
+  const entry = (kind: string, value: unknown, key = ''): PlannedAnalysis => ({
+    kind,
+    key,
+    value,
+    validFrom,
+    reason: LEGACY_ANALYSIS_REASON,
+  });
+  const list: PlannedAnalysis[] = [];
+  if (analysis.dscr !== null) list.push(entry('dscr', analysis.dscr));
+  for (const [id, criterion] of Object.entries(analysis.criteria).sort(([a], [b]) =>
+    a.localeCompare(b),
+  )) {
+    list.push(
+      entry(
+        'qualitative',
+        {
+          score: criterion.score,
+          ...(criterion.justification ? { justification: criterion.justification } : {}),
+        },
+        id,
+      ),
+    );
+  }
+  if (analysis.committeeRating) list.push(entry('committee_rating', analysis.committeeRating));
+  if (analysis.manualEligible !== null)
+    list.push(entry('manual_eligibility', analysis.manualEligible));
+  if (analysis.declaredDefault) list.push(entry('declared_default', true));
+  if (analysis.inRecovery) list.push(entry('in_recovery', true));
+  return list;
+}
+
+/**
+ * O colateral e o imóvel do sistema anterior. O `col_valor` de lá é o que sobrou DEPOIS dos
+ * repasses, e aqui o retido nunca é gravado (é o inicial menos o extrato): o inicial é o que sobrou
+ * mais os repasses lançados.
+ */
+export function plannedCollateral(
+  collateral: LegacyCollateral | null,
+  transfers: readonly { amount: number }[],
+): PlannedCollateral | null {
+  if (!collateral && transfers.length === 0) return null;
+  const transferred = transfers.reduce((sum, t) => sum + t.amount, 0);
+  const c = collateral;
+  return {
+    hasRetention: c?.hasRetention ?? null,
+    initialRetained: money((c?.retained ?? 0) + transferred) as number,
+    targetLtv: c?.targetLtv ?? null,
+    reviewMonths: c?.reviewMonths ?? null,
+    nextReview: c?.nextReview ?? null,
+    forcedSaleValue: c?.forcedSaleValue ?? null,
+    appraisalDate: c?.appraisalDate ?? null,
+    state: c?.state ?? null,
+    location: c?.location ?? null,
+    typology: c?.typology ?? null,
+    areaM2: c?.areaM2 ?? null,
+    folderUrl: c?.folderUrl ?? null,
+  };
+}
+
 /* --------------------------------------------- plano --------------------------------------------- */
 
 export function planCreditLoad(
@@ -446,6 +601,7 @@ export function planCreditLoad(
         ...(notes.servicerRef ? { servicerRef: notes.servicerRef } : {}),
         ...(notes.issuanceId ? { issuanceId: notes.issuanceId } : {}),
         ...(notes.assignor ? { assignor: notes.assignor } : {}),
+        ...(notes.debtorDocument ? { debtorDocument: notes.debtorDocument } : {}),
       },
     };
 
@@ -514,6 +670,18 @@ export function planCreditLoad(
     const age = daysBetween(cci.dataBase, input.referenceDate);
     if (age !== null && age > STALE_DATA_BASE_DAYS) staleBases.push(cci.dataBase);
 
+    const transfers = input.transfers
+      .filter((transfer) => transfer.code === cci.code)
+      .map((transfer) => ({ date: transfer.date, amount: transfer.amount, note: transfer.note }));
+    const collateral = plannedCollateral(cci.collateral, transfers);
+    if (transfers.length > 0 && !cci.collateral) {
+      findings.push({
+        code: 'repasses_sem_colateral',
+        contractCode: cci.code,
+        message: `${cci.code} tem ${transfers.length} repasses e nenhum colateral retido gravado: o inicial foi tomado como a soma dos repasses.`,
+      });
+    }
+
     contracts.push({
       code: cci.code,
       name: instrumentName(cci.code),
@@ -524,6 +692,9 @@ export function planCreditLoad(
       fact,
       corrections,
       executions,
+      analysis: plannedAnalysis(cci.analysis, cci.dataBase),
+      collateral,
+      transfers,
     });
   }
 
@@ -589,6 +760,9 @@ export function planCreditLoad(
         (sum, c) => sum + c.executions.filter((e) => e.date === null).length,
         0,
       ),
+      analysis: contracts.reduce((sum, c) => sum + c.analysis.length, 0),
+      collaterals: contracts.filter((c) => c.collateral !== null).length,
+      transfers: contracts.reduce((sum, c) => sum + c.transfers.length, 0),
       totalBalance: money(contracts.reduce((sum, c) => sum + c.fact.balance, 0)) as number,
       skipped,
       ignoredProtectedKeys,

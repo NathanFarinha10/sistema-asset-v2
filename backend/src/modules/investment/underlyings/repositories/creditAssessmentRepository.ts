@@ -85,6 +85,33 @@ export async function createMethodologyVersion(input: {
   });
 }
 
+/** As versões da metodologia (vigente e encerradas), da mais nova para a mais antiga. */
+export async function methodologyHistory() {
+  const rows = await prisma.creditMethodologyVersion.findMany({
+    orderBy: { validFrom: 'desc' },
+    select: {
+      id: true,
+      label: true,
+      description: true,
+      source: true,
+      originId: true,
+      validFrom: true,
+      validTo: true,
+      recordedBy: true,
+    },
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    label: row.label,
+    description: row.description,
+    source: row.source,
+    originId: row.originId,
+    validFrom: row.validFrom.toISOString(),
+    validTo: row.validTo ? row.validTo.toISOString() : null,
+    recordedBy: row.recordedBy,
+  }));
+}
+
 export interface RunRow {
   id: string;
   methodologyVersionId: string;
@@ -118,16 +145,6 @@ const toRun = (row: RunWithVersion): RunRow => ({
 });
 
 const withVersion = { methodologyVersion: { select: { label: true } } } as const;
-
-/** A execução que já existe para estas entradas, esta versão e estes motores. */
-export async function findRunByHash(hash: string): Promise<RunRow | null> {
-  const row = await prisma.creditAssessmentRun.findFirst({
-    where: { inputsHash: hash },
-    orderBy: { createdAt: 'desc' },
-    include: withVersion,
-  });
-  return row ? toRun(row) : null;
-}
 
 export async function createRun(input: {
   methodologyVersionId: string;

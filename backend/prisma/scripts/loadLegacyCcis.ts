@@ -66,7 +66,8 @@ async function main(): Promise<void> {
     `Data de referência ${plan.referenceDate}: ${c.contracts} CCIs (${c.toCreate} a criar, ` +
       `${c.alreadyInRegistry} já no cadastro), saldo devedor R$ ${c.totalBalance.toFixed(2)}, ` +
       `${c.vehicles} veículos (${c.vehiclesWithFund} com fundo), ${c.corrections} correções, ` +
-      `${c.executions} etapas de execução (${c.executionsWithoutDate} sem data).`,
+      `${c.executions} etapas de execução (${c.executionsWithoutDate} sem data), ` +
+      `${c.analysis} decisões de análise, ${c.collaterals} colaterais, ${c.transfers} repasses.`,
   );
   const byCode = new Map<string, number>();
   for (const finding of plan.findings)
@@ -127,8 +128,10 @@ async function main(): Promise<void> {
   console.log(
     `Lote ${outcome.batchId}: ${outcome.contracts} CCIs. Fatos: abriu ${outcome.facts.opened}, ` +
       `fechou ${outcome.facts.closed}; correções: abriu ${outcome.corrections.opened}, fechou ` +
-      `${outcome.corrections.closed}; etapas: ${outcome.executions.opened}; veículos: abriu ` +
-      `${outcome.vehicles.opened}.`,
+      `${outcome.corrections.closed}; etapas: ${outcome.executions.opened}; análise: abriu ` +
+      `${outcome.analysis.opened}, fechou ${outcome.analysis.closed}; colateral: abriu ` +
+      `${outcome.collaterals.opened}, fechou ${outcome.collaterals.closed}; repasses: ` +
+      `${outcome.transfers.opened}; veículos: abriu ${outcome.vehicles.opened}.`,
   );
   for (const finding of outcome.findings.filter((f) =>
     ['cci_sem_cadastro', 'fundo_nao_encontrado'].includes(f.code),

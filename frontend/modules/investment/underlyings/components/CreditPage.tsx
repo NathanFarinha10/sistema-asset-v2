@@ -12,11 +12,10 @@ import { StatusSeal } from '@/shared/components/ui/StatusSeal';
 import { SubTabs, Tabs } from '@/shared/components/ui/Tabs';
 import { IDENTIFIER_KIND_LABELS, vocabularyLabel } from '@/shared/config/instruments';
 import { entityHref, findEntity, tabsForEntity } from '@/shared/config/navigation';
-import { useRemote } from '@/shared/lib/useRemote';
 import { formatCurrency, formatDate, formatMillions, formatNumber } from '@/shared/utils/format';
 
+import { useCreditDetail } from '../hooks/useCreditDetail';
 import type { CreditDetail } from '../schemas/credit.schemas';
-import { getCredit } from '../services/credit.service';
 import {
   attentionOf,
   CREDIT_SUB_TAB_LABELS,
@@ -34,9 +33,17 @@ import {
   type CreditTab,
 } from '../utils/creditView';
 
+import { CorrectionButton, ReleaseButton, ReverseStageButton } from './CreditActions';
+import { CollateralPanel } from './CreditCollateral';
+import { DecisionsPanel } from './CreditDecisions';
 import { ExecutionPanel, PddPanel, ProvisionSimulator } from './CreditRisk';
 
-const loadCredit = (key: string) => getCredit(key, new URLSearchParams());
+interface Editable {
+  /** Quem tem `gerir_credito` escreve; os outros só leem. */
+  canManage: boolean;
+  /** Depois de uma escrita a ficha recarrega, já com o motor reexecutado. */
+  onChanged: () => void;
+}
 
 const ratingLabel = (detail: CreditDetail) => detail.avaliacao?.rating.publicado ?? '—';
 
@@ -73,6 +80,7 @@ function Panorama({ detail }: { detail: CreditDetail }) {
         <FactList
           items={[
             ['Devedor', credit.devedor],
+            ['Documento do devedor', credit.documento_devedor],
             ['Veículo', credit.veiculo?.nome],
             ['Taxa', credit.taxa !== null ? `${formatNumber(credit.taxa, 2)}% a.a.` : null],
             ['Indexador', credit.indexador],
@@ -102,8 +110,16 @@ function Panorama({ detail }: { detail: CreditDetail }) {
   );
 }
 
-function Portfolio({ detail, sub }: { detail: CreditDetail; sub: string }) {
+function Portfolio({
+  detail,
+  sub,
+  canManage,
+  onChanged,
+}: { detail: CreditDetail; sub: string } & Editable) {
   const credit = detail.lastro;
+  if (sub === 'extrato-do-colateral') {
+    return <CollateralPanel detail={detail} canManage={canManage} onChanged={onChanged} />;
+  }
   if (sub !== 'quem-carrega') return null;
   return (
     <div className="flex flex-col gap-4">
@@ -158,13 +174,16 @@ function Portfolio({ detail, sub }: { detail: CreditDetail; sub: string }) {
   );
 }
 
-function Analysis({ detail }: { detail: CreditDetail }) {
+function Analysis({ detail, canManage, onChanged }: { detail: CreditDetail } & Editable) {
   const assessment = detail.avaliacao;
   if (!assessment) {
     return (
-      <EmptyState title="Sem execução do motor para esta CCI">
-        O rating é resultado do motor de crédito. Rode o motor para ele aparecer.
-      </EmptyState>
+      <div className="flex flex-col gap-6">
+        <EmptyState title="Sem execução do motor para esta CCI">
+          O rating é resultado do motor de crédito. Rode o motor para ele aparecer.
+        </EmptyState>
+        <DecisionsPanel detail={detail} canManage={canManage} onChanged={onChanged} />
+      </div>
     );
   }
   const rating = assessment.rating;
@@ -271,13 +290,14 @@ function Analysis({ detail }: { detail: CreditDetail }) {
       <p className="text-caption text-ink-mute">
         Metodologia {assessment.execucao.metodologia}. A nota de cada pilar é a média ponderada dos
         critérios que têm nota; a nota composta, a dos pilares que têm nota, com o peso
-        redistribuído. Laudo, fotos e o DSCR entram quando existirem.
+        redistribuído.
       </p>
+      <DecisionsPanel detail={detail} canManage={canManage} onChanged={onChanged} />
     </div>
   );
 }
 
-function Governance({ detail }: { detail: CreditDetail }) {
+function Governance({ detail, canManage, onChanged }: { detail: CreditDetail } & Editable) {
   return (
     <div className="flex flex-col gap-6">
       <PanelSection title="Pendências abertas">
@@ -322,6 +342,11 @@ function Governance({ detail }: { detail: CreditDetail }) {
         </p>
       </PanelSection>
       <PanelSection title="Correções do analista">
+        {canManage ? (
+          <div className="flex justify-end">
+            <CorrectionButton creditId={detail.lastro.id} onChanged={onChanged} />
+          </div>
+        ) : null}
         <DataTable
           caption="Correções do analista sobre a servicer"
           rows={detail.correcoes}
@@ -347,6 +372,21 @@ function Governance({ detail }: { detail: CreditDetail }) {
               ),
             },
             { key: 'motivo', header: 'Motivo', render: (row) => row.motivo },
+            ...(canManage
+              ? [
+                  {
+                    key: 'acao',
+                    header: 'Ação',
+                    render: (row: (typeof detail.correcoes)[number]) => (
+                      <ReleaseButton
+                        creditId={detail.lastro.id}
+                        field={row.campo}
+                        onChanged={onChanged}
+                      />
+                    ),
+                  },
+                ]
+              : []),
           ]}
         />
         <p className="text-caption text-ink-mute">
@@ -364,6 +404,22 @@ function Governance({ detail }: { detail: CreditDetail }) {
             { key: 'etapa', header: 'Etapa', render: (row) => row.etapa_rotulo },
             { key: 'data', header: 'Data', numeric: true, render: (row) => formatDate(row.data) },
             { key: 'nota', header: 'Nota', render: (row) => row.nota },
+            ...(canManage
+              ? [
+                  {
+                    key: 'acao',
+                    header: 'Ação',
+                    render: (row: (typeof detail.lastro.marcos_execucao)[number]) => (
+                      <ReverseStageButton
+                        creditId={detail.lastro.id}
+                        eventId={row.id}
+                        label={row.etapa_rotulo}
+                        onChanged={onChanged}
+                      />
+                    ),
+                  },
+                ]
+              : []),
           ]}
         />
       </PanelSection>
@@ -477,13 +533,24 @@ function Registry({ detail }: { detail: CreditDetail }) {
  * A página do lastro de crédito (CCI): caminho, números-chave e as abas com conteúdo (Panorama,
  * Carteira › Quem carrega, Análise, Risco, Governança e Cadastro). A aba sem conteúdo não aparece.
  */
-export function CreditPage({ id, tab, subTab }: { id: string; tab: string; subTab?: string }) {
-  const remote = useRemote(id, loadCredit);
-  if (remote?.status === 'loading') return <LoadingSkeleton variant="page" rows={6} />;
-  if (remote?.status === 'error') {
+export function CreditPage({
+  id,
+  tab,
+  subTab,
+  canManage = false,
+}: {
+  id: string;
+  tab: string;
+  subTab?: string;
+  /** `gerir_credito`: decidir, registrar etapa, corrigir campo e mexer no colateral. */
+  canManage?: boolean;
+}) {
+  const { state: remote, reload } = useCreditDetail(id);
+  if (remote.status === 'loading') return <LoadingSkeleton variant="page" rows={6} />;
+  if (remote.status === 'error') {
     return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
   }
-  if (remote?.status !== 'ready' || !isCreditTab(tab)) return null;
+  if (!isCreditTab(tab)) return null;
 
   const detail = remote.data;
   const credit = detail.lastro;
@@ -553,13 +620,12 @@ export function CreditPage({ id, tab, subTab }: { id: string; tab: string; subTa
       <EntityHeader
         path={[
           { label: 'Operação', href: '/operacao' },
-          { label: 'Lastros', href: '/operacao/lastros' },
+          { label: 'CCIs', href: '/operacao/ccis' },
           { label: code },
         ]}
         name={code}
         seals={
           <>
-            <Pill>Lastro</Pill>
             <Pill>CCI</Pill>
             {credit.veiculo ? <Pill>{credit.veiculo.nome}</Pill> : null}
             {!credit.confirmada_no_arquivo_mais_recente ? <StatusSeal status="break" /> : null}
@@ -587,14 +653,22 @@ export function CreditPage({ id, tab, subTab }: { id: string; tab: string; subTa
         {active?.question ? <p className="text-body-lg text-ink-mute">{active.question}</p> : null}
       </div>
       {tab === 'panorama' ? <Panorama detail={detail} /> : null}
-      {tab === 'carteira' && activeSub ? <Portfolio detail={detail} sub={activeSub} /> : null}
-      {tab === 'analise' ? <Analysis detail={detail} /> : null}
+      {tab === 'carteira' && activeSub ? (
+        <Portfolio detail={detail} sub={activeSub} canManage={canManage} onChanged={reload} />
+      ) : null}
+      {tab === 'analise' ? (
+        <Analysis detail={detail} canManage={canManage} onChanged={reload} />
+      ) : null}
       {tab === 'risco' && activeSub === 'inadimplencia-e-pdd' ? <PddPanel detail={detail} /> : null}
       {tab === 'risco' && activeSub === 'simulador-de-pdd' ? (
         <ProvisionSimulator detail={detail} />
       ) : null}
-      {tab === 'risco' && activeSub === 'execucao-9514' ? <ExecutionPanel detail={detail} /> : null}
-      {tab === 'governanca' ? <Governance detail={detail} /> : null}
+      {tab === 'risco' && activeSub === 'execucao-9514' ? (
+        <ExecutionPanel detail={detail} canManage={canManage} onChanged={reload} />
+      ) : null}
+      {tab === 'governanca' ? (
+        <Governance detail={detail} canManage={canManage} onChanged={reload} />
+      ) : null}
       {tab === 'cadastro' ? <Registry detail={detail} /> : null}
     </div>
   );

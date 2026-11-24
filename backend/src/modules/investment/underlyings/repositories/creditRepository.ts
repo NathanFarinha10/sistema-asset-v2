@@ -211,6 +211,9 @@ export interface ContractOutcome {
   facts: { opened: number; closed: number };
   corrections: { opened: number; closed: number };
   executions: { opened: number };
+  analysis: { opened: number; closed: number };
+  collaterals: { opened: number; closed: number };
+  transfers: { opened: number };
 }
 
 const factCanonical = (fact: {
@@ -256,6 +259,9 @@ export async function applyContract(
     facts: { opened: 0, closed: 0 },
     corrections: { opened: 0, closed: 0 },
     executions: { opened: 0 },
+    analysis: { opened: 0, closed: 0 },
+    collaterals: { opened: 0, closed: 0 },
+    transfers: { opened: 0 },
   };
   const { fact } = contract;
 
@@ -424,6 +430,128 @@ export async function applyContract(
     }
   }
 
+  // A análise que o analista fixou no sistema anterior. Só toca as decisões desta fonte: as
+  // lançadas à mão (`manual`) nunca são fechadas por uma carga.
+  {
+    const open = await tx.creditAnalysisEntry.findMany({
+      where: { instrumentId, knownTo: null, source },
+      orderBy: [{ kind: 'asc' }, { key: 'asc' }],
+    });
+    const canonical = (list: { kind: string; key: string; value: unknown }[]) =>
+      list
+        .map((e) => [e.kind, e.key, e.value])
+        .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+    if (!same(canonical(open), canonical(contract.analysis))) {
+      for (const entry of open) {
+        await tx.creditAnalysisEntry.update({ where: { id: entry.id }, data: { knownTo: now } });
+        outcome.analysis.closed += 1;
+      }
+      for (const entry of contract.analysis) {
+        // Uma decisão manual aberta do mesmo tipo e critério vale mais que a da carga.
+        const manual = await tx.creditAnalysisEntry.findFirst({
+          where: { instrumentId, kind: entry.kind, key: entry.key, knownTo: null },
+          select: { id: true },
+        });
+        if (manual) continue;
+        await tx.creditAnalysisEntry.create({
+          data: {
+            instrumentId,
+            kind: entry.kind,
+            key: entry.key,
+            value: toJson(entry.value),
+            reason: entry.reason,
+            source,
+            validFrom: day(entry.validFrom),
+            knownFrom: now,
+          },
+        });
+        outcome.analysis.opened += 1;
+      }
+    }
+  }
+
+  // O colateral e o imóvel. A linha lançada à mão não é tocada pela carga.
+  if (contract.collateral) {
+    const open = await tx.creditCollateral.findFirst({
+      where: { instrumentId, knownTo: null },
+      orderBy: { knownFrom: 'desc' },
+    });
+    if (!open || open.source === source) {
+      const next = contract.collateral;
+      const previous = open
+        ? {
+            hasRetention: open.hasRetention,
+            initialRetained: open.initialRetained.toNumber(),
+            targetLtv: dec(open.targetLtv),
+            reviewMonths: open.reviewMonths,
+            nextReview: isoDay(open.nextReview),
+            forcedSaleValue: dec(open.forcedSaleValue),
+            appraisalDate: isoDay(open.appraisalDate),
+            state: open.state,
+            location: open.location,
+            typology: open.typology,
+            areaM2: dec(open.areaM2),
+            folderUrl: open.folderUrl,
+          }
+        : null;
+      if (!previous || !same(previous, next)) {
+        if (open) {
+          await tx.creditCollateral.update({ where: { id: open.id }, data: { knownTo: now } });
+          outcome.collaterals.closed += 1;
+        }
+        await tx.creditCollateral.create({
+          data: {
+            instrumentId,
+            hasRetention: next.hasRetention,
+            initialRetained: next.initialRetained,
+            targetLtv: next.targetLtv,
+            reviewMonths: next.reviewMonths,
+            nextReview: next.nextReview ? day(next.nextReview) : null,
+            forcedSaleValue: next.forcedSaleValue,
+            appraisalDate: next.appraisalDate ? day(next.appraisalDate) : null,
+            state: next.state,
+            location: next.location,
+            typology: next.typology,
+            areaM2: next.areaM2,
+            folderUrl: next.folderUrl,
+            reason: 'Carga do sistema anterior.',
+            source,
+            validFrom: day(fact.dataBase),
+            knownFrom: now,
+          },
+        });
+        outcome.collaterals.opened += 1;
+      }
+    }
+  }
+
+  // Os repasses do sistema anterior: a carga só acrescenta o que ainda não existe (mesma data e
+  // mesmo valor) e nunca estorna, porque o extrato mistura os da carga e os lançados à mão.
+  if (contract.transfers.length > 0) {
+    const existing = await tx.creditCollateralTransfer.findMany({
+      where: { instrumentId, reversesId: null },
+      select: { id: true, occurredOn: true, amount: true, reversedBy: { select: { id: true } } },
+    });
+    const keys = new Set(
+      existing
+        .filter((e) => e.reversedBy === null)
+        .map((e) => `${isoDay(e.occurredOn)}|${e.amount.toNumber()}`),
+    );
+    for (const t of contract.transfers) {
+      if (keys.has(`${t.date}|${t.amount}`)) continue;
+      await tx.creditCollateralTransfer.create({
+        data: {
+          instrumentId,
+          occurredOn: day(t.date),
+          amount: t.amount,
+          note: t.note,
+          recordedAt: now,
+        },
+      });
+      outcome.transfers.opened += 1;
+    }
+  }
+
   return outcome;
 }
 
@@ -475,6 +603,50 @@ export interface CreditRow {
     reversesId: string | null;
     recordedAt: string;
   }[];
+  /** As decisões de análise vigentes em `knownAt` (uma por tipo e critério). */
+  analysis: {
+    id: string;
+    kind: string;
+    key: string;
+    value: unknown;
+    cleared: boolean;
+    reason: string;
+    source: string;
+    validFrom: string;
+    knownFrom: string;
+    recordedBy: string | null;
+    approvedBy: string | null;
+  }[];
+  /** Os parâmetros do colateral e os dados do imóvel vigentes, quando alguém os fixou. */
+  collateral: CollateralRow | null;
+  transfers: {
+    id: string;
+    date: string;
+    amount: number;
+    note: string | null;
+    reversesId: string | null;
+  }[];
+}
+
+export interface CollateralRow {
+  id: string;
+  hasRetention: boolean | null;
+  initialRetained: number;
+  targetLtv: number | null;
+  reviewMonths: number | null;
+  nextReview: string | null;
+  forcedSaleValue: number | null;
+  appraisalDate: string | null;
+  state: string | null;
+  location: string | null;
+  typology: string | null;
+  areaM2: number | null;
+  folderUrl: string | null;
+  reason: string | null;
+  source: string;
+  validFrom: string;
+  knownFrom: string;
+  recordedBy: string | null;
 }
 
 export interface VehicleRow {
@@ -518,9 +690,13 @@ function toRow(instrument: {
   creditFacts: Prisma.CreditContractFactGetPayload<object>[];
   creditCorrections: Prisma.CreditFieldCorrectionGetPayload<object>[];
   creditExecutions: Prisma.CreditExecutionEventGetPayload<object>[];
+  creditAnalysis: Prisma.CreditAnalysisEntryGetPayload<object>[];
+  creditCollaterals: Prisma.CreditCollateralGetPayload<object>[];
+  creditTransfers: Prisma.CreditCollateralTransferGetPayload<object>[];
 }): CreditRow | null {
   const fact = instrument.creditFacts[0];
   if (!fact) return null;
+  const collateral = instrument.creditCollaterals[0];
   return {
     instrumentId: instrument.id,
     name: instrument.versions[0]?.name ?? instrument.id,
@@ -567,6 +743,50 @@ function toRow(instrument: {
       reversesId: e.reversesId,
       recordedAt: e.recordedAt.toISOString(),
     })),
+    analysis: instrument.creditAnalysis.map((a) => ({
+      id: a.id,
+      kind: a.kind,
+      key: a.key,
+      value: a.value,
+      cleared: a.cleared,
+      reason: a.reason,
+      source: a.source,
+      validFrom: isoDay(a.validFrom) as string,
+      knownFrom: a.knownFrom.toISOString(),
+      recordedBy: a.recordedBy,
+      approvedBy: a.approvedBy,
+    })),
+    collateral: collateral ? toCollateralRow(collateral) : null,
+    transfers: instrument.creditTransfers.map((t) => ({
+      id: t.id,
+      date: isoDay(t.occurredOn) as string,
+      amount: t.amount.toNumber(),
+      note: t.note,
+      reversesId: t.reversesId,
+    })),
+  };
+}
+
+export function toCollateralRow(c: Prisma.CreditCollateralGetPayload<object>): CollateralRow {
+  return {
+    id: c.id,
+    hasRetention: c.hasRetention,
+    initialRetained: c.initialRetained.toNumber(),
+    targetLtv: dec(c.targetLtv),
+    reviewMonths: c.reviewMonths,
+    nextReview: isoDay(c.nextReview),
+    forcedSaleValue: dec(c.forcedSaleValue),
+    appraisalDate: isoDay(c.appraisalDate),
+    state: c.state,
+    location: c.location,
+    typology: c.typology,
+    areaM2: dec(c.areaM2),
+    folderUrl: c.folderUrl,
+    reason: c.reason,
+    source: c.source,
+    validFrom: isoDay(c.validFrom) as string,
+    knownFrom: c.knownFrom.toISOString(),
+    recordedBy: c.recordedBy,
   };
 }
 
@@ -594,6 +814,19 @@ const rowInclude = (knownAt: Date) =>
     creditExecutions: {
       where: { recordedAt: { lte: knownAt } },
       orderBy: { recordedAt: 'asc' as const },
+    },
+    creditAnalysis: {
+      where: knownWhere(knownAt),
+      orderBy: { knownFrom: 'asc' as const },
+    },
+    creditCollaterals: {
+      where: knownWhere(knownAt),
+      orderBy: { knownFrom: 'desc' as const },
+      take: 1,
+    },
+    creditTransfers: {
+      where: { recordedAt: { lte: knownAt } },
+      orderBy: { occurredOn: 'asc' as const },
     },
   }) satisfies Prisma.InstrumentInclude;
 

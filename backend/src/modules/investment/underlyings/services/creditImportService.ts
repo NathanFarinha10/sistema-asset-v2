@@ -33,6 +33,9 @@ export type CreditImportOutcome =
       facts: { opened: number; closed: number };
       corrections: { opened: number; closed: number };
       executions: { opened: number };
+      analysis: { opened: number; closed: number };
+      collaterals: { opened: number; closed: number };
+      transfers: { opened: number };
       vehicles: { opened: number; closed: number };
     };
 
@@ -125,6 +128,9 @@ export const creditImportService = {
         facts: { opened: 0, closed: 0 },
         corrections: { opened: 0, closed: 0 },
         executions: { opened: 0 },
+        analysis: { opened: 0, closed: 0 },
+        collaterals: { opened: 0, closed: 0 },
+        transfers: { opened: 0 },
       };
       for (const contract of importable) {
         const vehicleName = contract.fact.vehicle?.toLowerCase();
@@ -142,6 +148,11 @@ export const creditImportService = {
         total.corrections.opened += outcome.corrections.opened;
         total.corrections.closed += outcome.corrections.closed;
         total.executions.opened += outcome.executions.opened;
+        total.analysis.opened += outcome.analysis.opened;
+        total.analysis.closed += outcome.analysis.closed;
+        total.collaterals.opened += outcome.collaterals.opened;
+        total.collaterals.closed += outcome.collaterals.closed;
+        total.transfers.opened += outcome.transfers.opened;
       }
 
       return {

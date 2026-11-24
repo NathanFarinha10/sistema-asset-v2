@@ -1,9 +1,12 @@
 import { z } from 'zod';
 
 import type {
+  LegacyAnalysis,
   LegacyCci,
+  LegacyCollateral,
   LegacyCreditExport,
   LegacyExecutionMarker,
+  LegacyTransfer,
   LegacyVehicle,
 } from './legacyCreditLoad';
 
@@ -17,7 +20,7 @@ import type {
 /** Os arquivos da exportação que entram no lote (cada um é guardado bruto pelo hash). */
 export const CREDIT_EXPORT_FILES = {
   required: ['ccis.json', 'veiculos.json'],
-  optional: ['execucao.json'],
+  optional: ['execucao.json', 'repasses.json'],
 } as const;
 
 /** O número do export: já vem como número, mas "1.234,56" e vazio também valem. */
@@ -48,6 +51,12 @@ const text = z
 /** A data do export, `AAAA-MM-DD` (o horário, se vier, não faz parte do dia). */
 const day = text.transform((value) => (value ? value.slice(0, 10) : null));
 
+/** Sim, não ou em branco: em branco é "sem decisão", diferente de não. */
+const flag = z
+  .union([z.boolean(), z.null()])
+  .optional()
+  .transform((value) => value ?? null);
+
 const cciRow = z
   .object({
     id: z.string(),
@@ -75,32 +84,34 @@ const cciRow = z
     atualizado_em: day,
     manual_keys: z.array(z.string()).nullish(),
     obs: text,
+    // A análise que o analista fixou e o colateral e o imóvel que a servicer não manda.
+    dscr: numeric,
+    rating_manual: text,
+    elegivel_manual: flag,
+    default_declarado: flag,
+    em_recuperacao: flag,
+    criterios: z.record(z.string(), z.unknown()).nullish(),
+    data_analise: day,
+    estado: text,
+    localizacao: text,
+    tipologia: text,
+    area: numeric,
+    data_laudo: day,
+    venda_forcada: numeric,
+    pasta: text,
+    col_tem: flag,
+    col_valor: numeric,
+    col_ltv_alvo: numeric,
+    col_meses: numeric,
+    col_proxima: day,
+    extras: z.record(z.string(), z.unknown()).nullish(),
   })
   .passthrough();
 
 type CciRow = z.infer<typeof cciRow>;
 
-/** Campos preenchidos que a carga ainda não leva. `false` e vazio contam como ausência. */
-const UNSUPPORTED_FIELDS = [
-  'dscr',
-  'rating_manual',
-  'elegivel_manual',
-  'default_declarado',
-  'em_recuperacao',
-  'criterios',
-  'estado',
-  'localizacao',
-  'tipologia',
-  'area',
-  'data_laudo',
-  'venda_forcada',
-  'pasta',
-  'col_tem',
-  'col_valor',
-  'col_ltv_alvo',
-  'col_meses',
-  'col_proxima',
-] as const;
+/** Campos preenchidos que a carga ainda não leva (nenhum hoje; o aviso fica para o que vier). */
+const UNSUPPORTED_FIELDS: readonly string[] = [];
 
 const filled = (value: unknown): boolean => {
   if (value === null || value === undefined || value === false || value === '') return false;
@@ -112,11 +123,62 @@ const filled = (value: unknown): boolean => {
 const integer = (value: number | null): number | null =>
   value === null ? null : Math.round(value);
 
+/** O número que o painel guardou nos `extras` (JSON livre), ou nulo. */
+const extraNumber = (extras: CciRow['extras'], key: string): number | null => {
+  const value = extras?.[key];
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+};
+
+/**
+ * As notas por critério do sistema anterior: um número, ou `{ score | nota, justification |
+ * justificativa }`. O que não se lê vai para `unsupported` (aparece como pendência), nunca sai como
+ * nota inventada.
+ */
+function criteriaOf(raw: CciRow['criterios']): {
+  criteria: LegacyAnalysis['criteria'];
+  unreadable: string[];
+} {
+  const criteria: LegacyAnalysis['criteria'] = {};
+  const unreadable: string[] = [];
+  for (const [id, value] of Object.entries(raw ?? {})) {
+    const object = value && typeof value === 'object' ? (value as Record<string, unknown>) : null;
+    const score = typeof value === 'number' ? value : (object?.score ?? object?.nota);
+    if (typeof score !== 'number' || !Number.isFinite(score)) {
+      unreadable.push(id);
+      continue;
+    }
+    const justification = object?.justification ?? object?.justificativa;
+    criteria[id] = {
+      score,
+      justification:
+        typeof justification === 'string' && justification.trim() ? justification.trim() : null,
+    };
+  }
+  return { criteria, unreadable };
+}
+
 function toLegacyCci(row: CciRow): LegacyCci {
   const unsupported: Record<string, unknown> = {};
   for (const field of UNSUPPORTED_FIELDS) {
     if (filled(row[field])) unsupported[field] = row[field];
   }
+  const { criteria, unreadable } = criteriaOf(row.criterios);
+  if (unreadable.length > 0) unsupported.criterios = unreadable;
+  const collateral: LegacyCollateral = {
+    hasRetention:
+      row.col_tem ?? (typeof row.extras?.colTem === 'boolean' ? row.extras.colTem : null),
+    retained: row.col_valor,
+    targetLtv: row.col_ltv_alvo ?? extraNumber(row.extras, 'colLtv'),
+    reviewMonths: integer(row.col_meses ?? extraNumber(row.extras, 'colMeses')),
+    nextReview: row.col_proxima,
+    forcedSaleValue: row.venda_forcada,
+    appraisalDate: row.data_laudo,
+    state: row.estado,
+    location: row.localizacao,
+    typology: row.tipologia,
+    areaM2: row.area,
+    folderUrl: row.pasta,
+  };
   return {
     legacyId: row.id,
     code: row.codigo,
@@ -143,6 +205,16 @@ function toLegacyCci(row: CciRow): LegacyCci {
     dataBase: row.atualizado_em,
     manualKeys: row.manual_keys ?? [],
     notes: row.obs,
+    analysis: {
+      dscr: row.dscr,
+      committeeRating: row.rating_manual,
+      manualEligible: row.elegivel_manual,
+      declaredDefault: row.default_declarado === true,
+      inRecovery: row.em_recuperacao === true,
+      criteria,
+      decidedOn: row.data_analise,
+    },
+    collateral: Object.values(collateral).some((value) => value !== null) ? collateral : null,
     unsupported,
   };
 }
@@ -157,6 +229,13 @@ const markerRow = z.object({
   cci: z.string(),
   status: z.string(),
   data: z.string(),
+  nota: text,
+});
+
+const transferRow = z.object({
+  cci: z.string(),
+  data: z.string(),
+  valor: z.number().positive(),
   nota: text,
 });
 
@@ -194,5 +273,18 @@ export function parseLegacyCreditExport(
         }))
     : [];
 
-  return { referenceDate, ccis, vehicles, markers };
+  const transfersText = read('repasses.json');
+  const transfers: LegacyTransfer[] = transfersText
+    ? z
+        .array(transferRow)
+        .parse(JSON.parse(transfersText))
+        .map((row) => ({
+          code: row.cci,
+          date: row.data.slice(0, 10),
+          amount: row.valor,
+          note: row.nota,
+        }))
+    : [];
+
+  return { referenceDate, ccis, vehicles, markers, transfers };
 }

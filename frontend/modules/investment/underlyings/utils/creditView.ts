@@ -2,6 +2,56 @@ import { EMPTY_VALUE, formatNumber } from '@/shared/utils/format';
 
 import type { CreditRow } from '../schemas/credit.schemas';
 
+/** As etapas da execução 9.514 que o analista registra, na ordem do rito e depois as fora dele. */
+export const EXECUTION_STAGE_OPTIONS = [
+  { id: 'docs', label: 'Solicitação de docs' },
+  { id: 'notificacao', label: 'Notificação' },
+  { id: 'consolidacao', label: 'Consolidação' },
+  { id: 'leiloeiro', label: 'Contratação de leiloeiro' },
+  { id: 'leilao1', label: '1º leilão' },
+  { id: 'leilao2', label: '2º leilão' },
+  { id: 'estoque', label: 'Estoque' },
+  { id: 'judicial', label: 'Processo judicial' },
+  { id: 'negociacao', label: 'Negociação extrajudicial' },
+] as const;
+
+/** As decisões de análise, na ordem da tela, e as que pedem o segundo olho. */
+export const ANALYSIS_KIND_LABELS: Record<string, string> = {
+  dscr: 'DSCR',
+  qualitative: 'Nota qualitativa',
+  committee_rating: 'Rating do comitê',
+  manual_eligibility: 'Elegibilidade manual',
+  declared_default: 'Default declarado',
+  in_recovery: 'Em recuperação',
+};
+
+export const APPROVAL_REQUIRED_KINDS: readonly string[] = [
+  'committee_rating',
+  'manual_eligibility',
+  'declared_default',
+  'in_recovery',
+];
+
+/** O valor de uma decisão em texto curto; vazio é "sem decisão". */
+export function formatDecision(
+  value: number | string | boolean | { score: number; justification?: string } | null | undefined
+): string {
+  if (value === null || value === undefined) return 'Sem decisão';
+  if (typeof value === 'boolean') return value ? 'Sim' : 'Não';
+  if (typeof value === 'object') return formatNumber(value.score, 0);
+  if (typeof value === 'number') return formatNumber(value, 2);
+  return value;
+}
+
+/** "1.234,56" e "1234.56" viram número; vazio ou lixo viram nulo (nunca zero). */
+export function parseDecimal(text: string): number | null {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  const normalized = trimmed.includes(',') ? trimmed.replace(/\./g, '').replace(',', '.') : trimmed;
+  const value = Number(normalized);
+  return Number.isFinite(value) ? value : null;
+}
+
 /** As abas do lastro que já têm conteúdo (a aba sem conteúdo não aparece). */
 export const CREDIT_TABS = [
   'panorama',
@@ -17,11 +67,12 @@ export const isCreditTab = (tab: string): tab is CreditTab =>
 
 /** As sub-abas, na ordem do `navegacao.json`; só entram as que têm conteúdo. */
 const SUB_TABS: Partial<Record<CreditTab, readonly string[]>> = {
-  carteira: ['quem-carrega'],
+  carteira: ['extrato-do-colateral', 'quem-carrega'],
   risco: ['inadimplencia-e-pdd', 'simulador-de-pdd', 'execucao-9514'],
 };
 
 export const CREDIT_SUB_TAB_LABELS: Record<string, string> = {
+  'extrato-do-colateral': 'Extrato do colateral',
   'quem-carrega': 'Quem carrega',
   'inadimplencia-e-pdd': 'Inadimplência e PDD',
   'simulador-de-pdd': 'Simulador de PDD',
@@ -68,6 +119,22 @@ export const CORRECTED_FIELD_LABELS: Record<string, string> = {
 };
 
 export const fieldLabel = (field: string): string => CORRECTED_FIELD_LABELS[field] ?? field;
+
+/** Como cada campo corrigível é digitado: número, data ou texto. */
+export const CORRECTED_FIELD_KINDS: Record<string, 'number' | 'date' | 'text'> = {
+  balance: 'number',
+  collateralValue: 'number',
+  overdueAmount: 'number',
+  daysPastDue: 'number',
+  paidInstallments: 'number',
+  totalInstallments: 'number',
+  rate: 'number',
+  duration: 'number',
+  maturity: 'date',
+  indexer: 'text',
+  debtorName: 'text',
+  vehicle: 'text',
+};
 
 export const FACT_SOURCE_LABELS: Record<string, string> = {
   sistema_anterior: 'Sistema anterior',

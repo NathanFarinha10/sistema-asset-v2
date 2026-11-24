@@ -124,7 +124,7 @@ export function HubShell({
       }))
     : [];
 
-  // As visões da página (Fundos · Gestoras; Ativos · Emissores · Lastros…), no topo do conteúdo.
+  // As visões da página (Fundos · Gestoras; Ativos · Emissores…), no topo do conteúdo.
   const views = activePage ? pageViews(activePage) : [];
 
   // O Painel de Desenvolvimento fica fora das seis seções: a faixa dele só aparece para quem

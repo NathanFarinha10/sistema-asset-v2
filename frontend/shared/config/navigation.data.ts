@@ -424,15 +424,6 @@ export const NAVIGATION_DATA: NavigationData = {
               entity: 'emissor',
               parent: 'ativos',
             },
-            {
-              id: 'lastros',
-              label: 'Lastros',
-              route: '/operacao/lastros',
-              question: 'O que está por trás dos ativos (CCI, CCB, imóvel, unidade)?',
-              actions: [],
-              entity: 'lastro',
-              parent: 'ativos',
-            },
           ],
         },
         {
@@ -506,6 +497,21 @@ export const NAVIGATION_DATA: NavigationData = {
                 'A cadeia de participação desenhada do quadro societário do Cadastro, com a participação direta e a efetiva de cada degrau',
               actions: [],
               parent: 'equity',
+            },
+            {
+              id: 'ccis',
+              label: 'CCIs',
+              route: '/operacao/ccis',
+              question: 'Como estão as CCIs que os fundos carregam e o que precisa de atenção?',
+              content:
+                'Saldo, provisão, LTV, rating do motor e etapa da execução 9.514 por CCI; cada CCI abre com Panorama, Carteira, Análise, Risco, Governança e Cadastro',
+              actions: [
+                'Registrar análise',
+                'Registrar etapa',
+                'Corrigir campo',
+                'Registrar repasse',
+              ],
+              entity: 'lastro',
             },
           ],
         },
@@ -627,8 +633,8 @@ export const NAVIGATION_DATA: NavigationData = {
     },
     {
       id: 'lastro',
-      label: 'Lastro',
-      route: '/operacao/lastros/:id/:aba',
+      label: 'CCI',
+      route: '/operacao/ccis/:id/:aba',
       shortRoute: '/l/:id',
       tabs: ['panorama', 'carteira', 'analise', 'resultados', 'risco', 'governanca', 'cadastro'],
       subTabs: {

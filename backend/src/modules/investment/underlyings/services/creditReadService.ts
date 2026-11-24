@@ -1,6 +1,7 @@
 import { AppError } from '@shared/errors';
 
 import * as assessments from '../repositories/creditAssessmentRepository';
+import * as decisions from '../repositories/creditDecisionRepository';
 import * as repository from '../repositories/creditRepository';
 import { absentInstrumentIds, openPendenciesOf } from '../repositories/servicerRepository';
 import type { CreditAssessmentItem } from '../utils/creditAssessment';
@@ -91,13 +92,15 @@ export const creditReadService = {
     assessment: CreditAssessmentView | null;
     unconfirmed: boolean;
     pendencies: Awaited<ReturnType<typeof openPendenciesOf>>;
+    analysisHistory: Awaited<ReturnType<typeof decisions.analysisHistory>>;
   }> {
-    const [row, vehicles, latest, absent, pendencies] = await Promise.all([
+    const [row, vehicles, latest, absent, pendencies, analysisHistory] = await Promise.all([
       repository.creditById(id, knownAt),
       repository.vehiclesAt(knownAt),
       latestAssessments(),
       absentInstrumentIds(),
       openPendenciesOf(id),
+      decisions.analysisHistory(id),
     ]);
     if (!row) {
       throw new AppError('Lastro de crédito não encontrado.', 404, {
@@ -117,6 +120,7 @@ export const creditReadService = {
       assessment: latest.meta && item ? { run: latest.meta, item } : null,
       unconfirmed: absent.has(id),
       pendencies,
+      analysisHistory,
     };
   },
 

@@ -16,6 +16,8 @@ import type { CreditDetail, SimulationGroup } from '../schemas/credit.schemas';
 import { getMethodology, simulateProvision } from '../services/credit.service';
 import { formatPoints, STEP_STATE_LABELS } from '../utils/creditView';
 
+import { StageButton } from './CreditActions';
+
 const loadMethodology = () => getMethodology();
 const loadSimulation = (key: string) =>
   simulateProvision(JSON.parse(key) as Record<string, string>);
@@ -153,22 +155,39 @@ export function PddPanel({ detail }: { detail: CreditDetail }) {
 }
 
 /** O fluxo da execução 9.514: as etapas, onde a CCI está e há quanto tempo. */
-export function ExecutionPanel({ detail }: { detail: CreditDetail }) {
+export function ExecutionPanel({
+  detail,
+  canManage = false,
+  onChanged = () => undefined,
+}: {
+  detail: CreditDetail;
+  canManage?: boolean;
+  onChanged?: () => void;
+}) {
   const credit = detail.lastro;
   const steps = credit.fluxo_execucao;
   const status = credit.execucao;
+  const action = canManage ? (
+    <div className="flex justify-end">
+      <StageButton creditId={credit.id} current={status.etapa} onChanged={onChanged} />
+    </div>
+  ) : null;
 
   if (steps.length === 0) {
     return (
-      <EmptyState title={status.fora_do_fluxo ? 'Situação fora do fluxo' : 'Fora de execução'}>
-        {status.fora_do_fluxo
-          ? `A situação "${status.fora_do_fluxo}" não é uma etapa da execução.`
-          : 'Esta CCI não está em nenhuma etapa da execução da garantia (Lei 9.514/97).'}
-      </EmptyState>
+      <div className="flex flex-col gap-4">
+        {action}
+        <EmptyState title={status.fora_do_fluxo ? 'Situação fora do fluxo' : 'Fora de execução'}>
+          {status.fora_do_fluxo
+            ? `A situação "${status.fora_do_fluxo}" não é uma etapa da execução.`
+            : 'Esta CCI não está em nenhuma etapa da execução da garantia (Lei 9.514/97).'}
+        </EmptyState>
+      </div>
     );
   }
   return (
     <div className="flex flex-col gap-4">
+      {action}
       <p className="rounded-md bg-canvas-cream px-4 py-3 text-body-md text-ink">
         {status.etapa_rotulo}
         {status.dias_na_etapa !== null

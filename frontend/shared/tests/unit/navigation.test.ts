@@ -169,7 +169,7 @@ describe('faixa da seção', () => {
       Fundos: ['Fundos', 'Risco'],
       Backoffice: ['Nova Carteira', 'Trading'],
       Ativos: ['Ativos'],
-      Monitoramento: ['Imóveis', 'Real Estate Equity'],
+      Monitoramento: ['Imóveis', 'Real Estate Equity', 'CCIs'],
     });
     expect(Object.keys(band())).toEqual([
       'Gestoras',
@@ -222,14 +222,17 @@ describe('faixa da seção', () => {
     }
   });
 
+  it('CCIs é uma aba de Monitoramento, ao lado de Imóveis e Real Estate Equity (24/11/2026)', () => {
+    const ccis = findPageByPath('/operacao/ccis')!.page;
+    expect(bandPageId(ccis)).toBe('ccis');
+    expect(pageViews(ccis)).toEqual([]);
+    expect(entityHref({ entityType: 'lastro', id: 'c1' })).toBe('/operacao/ccis/c1/panorama');
+  });
+
   it('a visão acende a mãe na faixa e mostra a troca de visão', () => {
-    const lastros = findPageByPath('/operacao/lastros')!.page;
-    expect(bandPageId(lastros)).toBe('ativos');
-    expect(pageViews(lastros).map((page) => page.label)).toEqual([
-      'Ativos',
-      'Emissores',
-      'Lastros',
-    ]);
+    const emissores = findPageByPath('/operacao/emissores')!.page;
+    expect(bandPageId(emissores)).toBe('ativos');
+    expect(pageViews(emissores).map((page) => page.label)).toEqual(['Ativos', 'Emissores']);
     expect(pageViews(findPageByPath('/operacao/trading/esteira')!.page).map((p) => p.id)).toEqual([
       'esteira',
       'ideias',

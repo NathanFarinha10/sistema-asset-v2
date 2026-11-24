@@ -359,14 +359,6 @@
               "entidade": "emissor",
               "dentroDe": "ativos",
               "pergunta": "Quanto devemos a cada emissor e grupo, somando todos os fundos?"
-            },
-            {
-              "id": "lastros",
-              "label": "Lastros",
-              "rota": "/operacao/lastros",
-              "entidade": "lastro",
-              "dentroDe": "ativos",
-              "pergunta": "O que está por trás dos ativos (CCI, CCB, imóvel, unidade)?"
             }
           ]
         },
@@ -436,6 +428,15 @@
               "dentroDe": "equity",
               "pergunta": "Por que holdings a casa chega a cada empreendimento?",
               "conteudo": "A cadeia de participação desenhada do quadro societário do Cadastro, com a participação direta e a efetiva de cada degrau"
+            },
+            {
+              "id": "ccis",
+              "label": "CCIs",
+              "rota": "/operacao/ccis",
+              "entidade": "lastro",
+              "pergunta": "Como estão as CCIs que os fundos carregam e o que precisa de atenção?",
+              "conteudo": "Saldo, provisão, LTV, rating do motor e etapa da execução 9.514 por CCI; cada CCI abre com Panorama, Carteira, Análise, Risco, Governança e Cadastro",
+              "acoes": ["Registrar análise", "Registrar etapa", "Corrigir campo", "Registrar repasse"]
             }
           ]
         }
@@ -592,8 +593,8 @@
     },
     {
       "id": "lastro",
-      "label": "Lastro",
-      "rota": "/operacao/lastros/:id/:aba",
+      "label": "CCI",
+      "rota": "/operacao/ccis/:id/:aba",
       "rotaCurta": "/l/:id",
       "abas": [
         "panorama",

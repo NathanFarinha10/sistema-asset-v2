@@ -335,12 +335,105 @@ describe('o que não fecha vira pendência com dono (regra de dado 7)', () => {
     expect(finding.message).toMatch(/dscr, rating_manual/);
   });
 
-  it('na carteira real só duas CCIs têm o que a carga não leva: LTV-alvo e janela do colateral', () => {
-    // Análise (DSCR, critérios, rating do comitê) e ficha do imóvel estão vazias nas 28. As duas
-    // CCIs com parâmetro de colateral entram com ele na etapa do colateral, não em silêncio agora.
-    const pending = findings(result, 'campo_nao_carregado');
-    expect(pending.map((f) => f.contractCode)).toEqual(['CCI-HB-503176', 'CCI-HB-503180']);
-    for (const finding of pending) expect(finding.message).toMatch(/col_ltv_alvo, col_meses/);
+  it('na carteira real nada fica sem carregar: as duas CCIs com colateral entram com o parâmetro', () => {
+    // Análise (DSCR, critérios, rating do comitê) e ficha do imóvel estão vazias nas 28; as duas
+    // CCIs com LTV-alvo e janela do colateral entram com eles.
+    expect(findings(result, 'campo_nao_carregado')).toEqual([]);
+    const withCollateral = result.contracts.filter((c) => c.collateral !== null);
+    expect(withCollateral.map((c) => c.code)).toEqual(['CCI-HB-503176', 'CCI-HB-503180']);
+    for (const contract of withCollateral) {
+      expect(contract.collateral).toMatchObject({
+        hasRetention: false,
+        initialRetained: 0,
+        targetLtv: 70,
+        reviewMonths: 3,
+      });
+    }
+    expect(result.counts).toMatchObject({ analysis: 0, collaterals: 2, transfers: 0 });
+  });
+
+  it('a análise do sistema anterior entra só com o que foi preenchido', () => {
+    const base = exportOf();
+    const ccis = base.ccis.map((c, i) =>
+      i === 0
+        ? {
+            ...c,
+            analysis: {
+              dscr: 1.3,
+              committeeRating: 'BB',
+              manualEligible: false,
+              declaredDefault: true,
+              inRecovery: false,
+              criteria: { garantia_tipo: { score: 80, justification: 'Imóvel residencial' } },
+              decidedOn: '2026-06-30',
+            },
+          }
+        : c,
+    );
+    const contract = planCreditLoad({ ...base, ccis }, []).contracts[0];
+    expect(contract.analysis.map((a) => [a.kind, a.key, a.value])).toEqual([
+      ['dscr', '', 1.3],
+      ['qualitative', 'garantia_tipo', { score: 80, justification: 'Imóvel residencial' }],
+      ['committee_rating', '', 'BB'],
+      ['manual_eligibility', '', false],
+      ['declared_default', '', true],
+    ]);
+    expect(new Set(contract.analysis.map((a) => a.validFrom))).toEqual(new Set(['2026-06-30']));
+  });
+
+  it('elegibilidade em branco é "sem decisão"; não nasce como "não elegível"', () => {
+    const contract = plan().contracts[0];
+    expect(contract.analysis).toEqual([]);
+  });
+
+  it('o colateral retido é o que sobrou mais os repasses lançados', () => {
+    const base = exportOf();
+    const code = base.ccis[0].code;
+    const ccis = base.ccis.map((c, i) =>
+      i === 0
+        ? {
+            ...c,
+            collateral: {
+              hasRetention: true,
+              retained: 200_000,
+              targetLtv: 65,
+              reviewMonths: 6,
+              nextReview: null,
+              forcedSaleValue: 900_000,
+              appraisalDate: '2026-05-10',
+              state: 'SP',
+              location: 'Campinas',
+              typology: 'Home Equity',
+              areaM2: 120,
+              folderUrl: null,
+            },
+          }
+        : c,
+    );
+    const contract = planCreditLoad(
+      {
+        ...base,
+        ccis,
+        transfers: [
+          { code, date: '2026-08-01', amount: 50_000, note: null },
+          { code, date: '2026-09-01', amount: 25_000, note: 'segundo repasse' },
+        ],
+      },
+      [],
+    ).contracts[0];
+    expect(contract.collateral?.initialRetained).toBe(275_000);
+    expect(contract.collateral?.forcedSaleValue).toBe(900_000);
+    expect(contract.transfers).toHaveLength(2);
+  });
+
+  it('repasse sem colateral gravado vira aviso, não valor inventado', () => {
+    const base = exportOf();
+    const code = base.ccis[0].code;
+    const result2 = planCreditLoad(
+      { ...base, transfers: [{ code, date: '2026-08-01', amount: 10_000, note: null }] },
+      [],
+    );
+    expect(findings(result2, 'repasses_sem_colateral')).toHaveLength(1);
   });
 
   it('CCI que não está ativa não entra e avisa', () => {
@@ -375,7 +468,7 @@ describe('campos lidos da servicer', () => {
     expect(issuedMonthOf('')).toBeNull();
   });
 
-  it('o texto livre da servicer vira campos, e o documento do mutuário é descartado', () => {
+  it('o texto livre da servicer vira campos, e o documento do mutuário vai para o seu campo', () => {
     const parsed = parseServicerNotes(
       'Servicer ref. 06/2026 · emissor 20220531-1755 · amort. PRICE · BLUE CREDITO IMOBILIARIO - FIDC · CPF/CNPJ 123.456.789-00',
     );
@@ -384,15 +477,31 @@ describe('campos lidos da servicer', () => {
       issuanceId: '20220531-1755',
       amortization: 'PRICE',
       assignor: 'BLUE CREDITO IMOBILIARIO - FIDC',
+      debtorDocument: '123.456.789-00',
     });
-    expect(JSON.stringify(parsed)).not.toMatch(/123\.456|CPF/);
     expect(parseServicerNotes(null)).toEqual({});
   });
 
-  it('nenhum fato da carga carrega documento de pessoa', () => {
-    const json = JSON.stringify(plan());
-    expect(json).not.toMatch(/\d{3}\.\d{3}\.\d{3}-\d{2}/);
-    expect(json).not.toMatch(/CPF\/CNPJ/);
+  it('o documento já mascarado pela servicer entra como veio, sem completar', () => {
+    const parsed = parseServicerNotes('Servicer ref. 06/2026 · CPF/CNPJ ***.***.***-34');
+    expect(parsed.debtorDocument).toBe('***.***.***-34');
+  });
+
+  it('o documento do mutuário vai para o fato, nunca para o cedente nem para o nome', () => {
+    const base = exportOf();
+    const ccis = base.ccis.map((c, i) =>
+      i === 0
+        ? {
+            ...c,
+            notes:
+              'Servicer ref. 06/2026 · emissor 1 · amort. PRICE · FIDC X · CPF/CNPJ 12.345.678/0001-90',
+          }
+        : c,
+    );
+    const contract = planCreditLoad({ ...base, ccis }, []).contracts[0];
+    expect(contract.fact.details.debtorDocument).toBe('12.345.678/0001-90');
+    expect(contract.fact.details.assignor).toBe('FIDC X');
+    expect(contract.name).not.toMatch(/\d{2}\.\d{3}/);
   });
 
   it('a emissão e a amortização saem do texto: a maioria das CCIs tem as duas', () => {

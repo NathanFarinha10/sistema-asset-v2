@@ -288,7 +288,7 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
     npm run investment:load-legacy-equity-books -- <exportacao> [--aplicar]
     ```
 
-- `underlyings`: Operação › Lastros, as CCIs (`/investment/underlyings`; pacote
+- `underlyings`: Operação › Monitoramento › CCIs (`/investment/underlyings`; pacote
   `docs/migracao/pacotes/gestao-de-ccis.md`, etapa 1). A CCI é um instrumento do cadastro (categoria
   `cci`, mesa de crédito); o que a servicer diz dela é **fato datado pela data-base**, nunca o
   último estado regravado, e só se acrescenta (ADR 0004). Seis tabelas `credit_*`: lote de
@@ -299,7 +299,8 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
   - `utils/legacyCreditLoad.ts` planeja a carga (função pura) e aplica as regras de dado: o que não
     fecha vira pendência com dono (sem CETIP, sem garantia, parcelas pagas acima do total, etapa
     sem marco datado, veículo sem fundo, data-base defasada, campo preenchido que a carga ainda
-    não leva). O documento do mutuário, que viajava no texto livre `obs`, não entra;
+    não leva). O documento do mutuário, que viajava no texto livre `obs`, entra no fato da CCI
+    (`details.debtorDocument`) e a API só o devolve a quem tem `gerir_credito`;
   - `utils/execution.ts`: o fluxo da execução 9.514, portado com os testes do sistema anterior. Os
     prazos são metas da mesa, não prazos legais; sem marco datado, os dias na etapa são nulos;
   - `utils/effectiveFact.ts`: o valor que vale é o da servicer com a correção do analista por
@@ -329,7 +330,8 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
       padrão de fábrica sai do arquivo do pacote (`defaultMethodology.json`), sem redigitar;
     - `utils/creditAssessment.ts` roda tudo sobre a carteira, e
       `services/creditAssessmentService.ts` grava a execução (entradas, versão e saída, com o hash
-      que a identifica). Rodar de novo sobre o mesmo dado devolve a que já existe. A tela lê a
+      que a identifica). Rodar de novo sobre o mesmo dado devolve a mais recente, se ela já é essa;
+      se o dado voltou a um estado anterior, grava uma nova, porque a tela lê a última. A tela lê a
       execução e não refaz a conta;
     - `utils/portfolioMatch.ts` avisa quando a mesma exposição aparece na carteira do
       administrador e nos fatos da servicer. Aviso, não dedução;
@@ -365,6 +367,24 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
     npm run investment:ingest-servicer -- <arquivo.csv>                 # simula
     npm run investment:ingest-servicer -- <arquivo.csv> --aplicar [--criar-cadastro] [--incluir-cetip]
     ```
+
+  - **Escritas do analista (etapa 4, parte 2):** três tabelas (`credit_analysis_entries`,
+    `credit_collaterals`, `credit_collateral_transfers`), todas só de acréscimo (ADR 0004), e as
+    rotas `/investment/underlyings/:id/analysis`, `/execution`, `/corrections`, `/collateral` e
+    `/methodology/proposals` (todas pedem `gerir_credito`, com motivo):
+    - `utils/creditAnalysis.ts` valida a decisão contra a metodologia vigente (a nota qualitativa é
+      uma âncora do critério; o rating do comitê, da escala) e dobra as vigentes na exposição que o
+      motor lê. Sem decisão, a exposição é a de antes e o hash não muda;
+    - `utils/creditCollateral.ts`: o colateral retido é **o inicial menos os repasses e nunca é
+      gravado**; necessário, excedente e os LTVs do imóvel e da venda forçada são controle do
+      analista, não métrica do motor (o LTV do motor soma o retido à garantia, uma definição só);
+    - `services/creditDecisionService.ts`: DSCR e nota qualitativa entram na hora; rating do comitê,
+      elegibilidade manual, default declarado e em recuperação abrem um pedido de aprovação
+      (`credito_decisao_analise`) e **quem pede não aprova**; a metodologia nova também
+      (`credito_metodologia`, só os parâmetros de `utils/creditMethodologyChange.ts`). Depois de
+      toda escrita o motor reexecuta;
+    - a carga do legado (`CREDIT_LOAD_VERSION` 1.1.0) leva a análise, o colateral, os repasses
+      (`repasses.json`, opcional) e o laudo, e nunca fecha o que foi lançado à mão.
 
 - `liabilities`: Operação › Backoffice › Passivo (`/investment/liabilities`; pacote
   `docs/migracao/pacotes/cotistas.md`). O motor é `utils/liabilities.ts`, versão `1.0.0`:

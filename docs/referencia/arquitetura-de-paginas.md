@@ -57,12 +57,12 @@ flowchart LR
   A[Atividades · 6] --- A1[Minhas Tarefas · Filas por Área · Pendências de Dados · Aprovações · Agenda · Solicitações]
   C[Cadastro · 4] --- C1[Instrumentos · Emissores e Grupos · Pessoas · Fundos e Classes]
   O[Oportunidades · 4] --- O1[Investment Solutions · Fundos Discricionários · Novos Ativos · Relações com Investidores]
-  P[Operação · 7 na faixa] --- P1[Gestoras 1 · Fundos 2 · Backoffice 2 · Ativos 1 · Monitoramento 1]
+  P[Operação · 9 na faixa] --- P1[Gestoras 1 · Fundos 2 · Backoffice 2 · Ativos 1 · Monitoramento 3]
   P1 --> E[Entidades, sete abas cada: Gestora · Fundo · Classe · Ativo · Lastro · Emissor · Portfólio · Cotista]
   G[Gestão · 7] --- G1[Usuários e Acessos · Metodologias · Catálogo de Métricas · Relatórios · Auditoria · Configurações · Organização]
 ```
 
-Operação concentra metade das páginas porque é onde a gestora trabalha. A faixa mostra 16 páginas, com até cinco por grupo. As **visões** de uma página da faixa (`dentroDe` no `navegacao.json`) acendem a página-mãe e são trocadas por pílulas no topo do conteúdo (Fundos · Gestoras; Ativos · Emissores · Lastros; Esteira · Ideias · Simulador; Imóveis · Estoque · Propostas; Real Estate Equity · Empreendimentos · Books · Organograma).
+Operação concentra metade das páginas porque é onde a gestora trabalha. A faixa mostra 16 páginas, com até cinco por grupo. As **visões** de uma página da faixa (`dentroDe` no `navegacao.json`) acendem a página-mãe e são trocadas por pílulas no topo do conteúdo (Fundos · Gestoras; Ativos · Emissores; Esteira · Ideias · Simulador; Imóveis · Estoque · Propostas; Real Estate Equity · Empreendimentos · Books · Organograma).
 
 ## Página de entidade
 
@@ -233,11 +233,11 @@ Em uso desde 16/11/2026 (pacote oportunidades):
 
 ## Operação
 
-A maior seção: 27 páginas em cinco grupos, 10 delas na faixa e as demais como visões, mais as páginas de entidade. A faixa não tem seletor de mesa nem data: a data de referência fica dentro das páginas em que ela muda o que se vê (Fundos, Gestoras, Ativos e a página do fundo). Abre em **Gestoras**.
+A maior seção: 27 páginas em cinco grupos, 9 delas na faixa e as demais como visões, mais as páginas de entidade. A faixa não tem seletor de mesa nem data: a data de referência fica dentro das páginas em que ela muda o que se vê (Fundos, Gestoras, Ativos e a página do fundo). Abre em **Gestoras**.
 
 A faixa é de dois níveis (reorganização de 17/11/2026): Gestoras · Fundos · Backoffice · Ativos · Monitoramento em cima e as páginas do grupo ativo embaixo. Página que é visão de outra não ocupa lugar na faixa; a troca de visão fica no topo do conteúdo.
 
-Reorganização de 23/11/2026, sem mudar rotas: **Gestoras** (a página Gestoras, que era visão de Fundos); **Fundos** (Fundos e Risco, e Risco reúne como subabas Enquadramento, Liquidez e Performance, as páginas do antigo Controle); **Backoffice** em terceiro (Nova Carteira, a antiga Gestão Diária, e Trading, que reúne como subabas Esteira, Ideias, Simulador, Boletas e Rateio e Comitê); **Ativos** (com Emissores e Lastros como visões); **Monitoramento** (Imóveis, e desde 24/11/2026 Real Estate Equity; a Visão das Mesas e as cinco mesas saíram). Os grupos Controle, Trading e Mesas deixaram de existir, e Portfólios, Cotistas, Fechamento do Dia, Eventos, Preços e Passivo saíram do mapa por ora (as telas de Eventos, Preços e Passivo foram removidas; os módulos e as regras continuam).
+Reorganização de 23/11/2026, sem mudar rotas: **Gestoras** (a página Gestoras, que era visão de Fundos); **Fundos** (Fundos e Risco, e Risco reúne como subabas Enquadramento, Liquidez e Performance, as páginas do antigo Controle); **Backoffice** em terceiro (Nova Carteira, a antiga Gestão Diária, e Trading, que reúne como subabas Esteira, Ideias, Simulador, Boletas e Rateio e Comitê); **Ativos** (com Emissores como visão); **Monitoramento** (Imóveis, e desde 24/11/2026 Real Estate Equity e CCIs, que era a visão Lastros de Ativos; a Visão das Mesas e as cinco mesas saíram). Os grupos Controle, Trading e Mesas deixaram de existir, e Portfólios, Cotistas, Fechamento do Dia, Eventos, Preços e Passivo saíram do mapa por ora (as telas de Eventos, Preços e Passivo foram removidas; os módulos e as regras continuam).
 
 ### Nova Carteira (em Backoffice)
 
@@ -247,28 +247,31 @@ validação do consolidado, aprovação e publicação. A aprovação acontece e
 Aprovações**. **Histórico de arquivos** abre `/operacao/backoffice/ingestao` para consulta.
 As posições publicadas ficam em **Fundos → Carteira**, por classe e data.
 
-As listas que levam às páginas de entidade. Todas são listas-grade com agrupamento, totais e colunas escolhidas, e todas obedecem à mesa e à data. Na faixa ficam Fundos, Ativos, Portfólios e Cotistas; Gestoras é visão de Fundos, e Emissores e Lastros são visões de Ativos. As páginas de entidade das sete continuam iguais.
+As listas que levam às páginas de entidade. Todas são listas-grade com agrupamento, totais e colunas escolhidas, e todas obedecem à mesa e à data. Na faixa ficam Fundos, Ativos, Portfólios e Cotistas; Gestoras é visão de Fundos e Emissores é visão de Ativos; a CCI tem página própria em Monitoramento (abaixo). As páginas de entidade das sete continuam iguais.
 
-| Página     | Rota da lista          | Rota da entidade                                                                     | Pergunta da lista                                               |
-| ---------- | ---------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
-| Gestoras   | `/operacao/gestoras`   | `/operacao/gestoras/:id/<aba>`                                                       | Quanto cada gestora da casa administra?                         |
-| Fundos     | `/operacao/fundos`     | `/operacao/fundos/:id/<aba>`; classe em `/operacao/fundos/:id/classes/:classe/<aba>` | Como está cada fundo hoje (PL, cota, retorno, estado do dia)?   |
-| Ativos     | `/operacao/ativos`     | `/operacao/ativos/:id/<aba>`                                                         | O que os fundos têm, por mesa, categoria e emissor?             |
-| Lastros    | `/operacao/lastros`    | `/operacao/lastros/:id/<aba>`                                                        | O que está por trás dos ativos (CCI, CCB, imóvel, unidade)?     |
-| Emissores  | `/operacao/emissores`  | `/operacao/emissores/:id/<aba>`                                                      | Quanto devemos a cada emissor e grupo, somando todos os fundos? |
-| Portfólios | `/operacao/portfolios` | `/operacao/portfolios/:id/<aba>`                                                     | Como vão as teses e os books?                                   |
-| Cotistas   | `/operacao/cotistas`   | `/operacao/cotistas/:id/<aba>`                                                       | Quem investe em quê, e quanto?                                  |
+| Página     | Rota da lista          | Rota da entidade                                                                     | Pergunta da lista                                                     |
+| ---------- | ---------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| Gestoras   | `/operacao/gestoras`   | `/operacao/gestoras/:id/<aba>`                                                       | Quanto cada gestora da casa administra?                               |
+| Fundos     | `/operacao/fundos`     | `/operacao/fundos/:id/<aba>`; classe em `/operacao/fundos/:id/classes/:classe/<aba>` | Como está cada fundo hoje (PL, cota, retorno, estado do dia)?         |
+| Ativos     | `/operacao/ativos`     | `/operacao/ativos/:id/<aba>`                                                         | O que os fundos têm, por mesa, categoria e emissor?                   |
+| CCIs       | `/operacao/ccis`       | `/operacao/ccis/:id/<aba>`                                                           | Como estão as CCIs que os fundos carregam e o que precisa de atenção? |
+| Emissores  | `/operacao/emissores`  | `/operacao/emissores/:id/<aba>`                                                      | Quanto devemos a cada emissor e grupo, somando todos os fundos?       |
+| Portfólios | `/operacao/portfolios` | `/operacao/portfolios/:id/<aba>`                                                     | Como vão as teses e os books?                                         |
+| Cotistas   | `/operacao/cotistas`   | `/operacao/cotistas/:id/<aba>`                                                       | Quem investe em quê, e quanto?                                        |
 
-### Lastros: a CCI (17/11 a 24/11/2026)
+### CCIs: aba de Monitoramento (17/11 a 24/11/2026)
 
-A lista **Lastros** (`/operacao/lastros`) é a das CCIs que os fundos carregam, e a página do lastro usa o esqueleto de sete abas. Ela lê o resultado do motor de crédito e **não refaz conta** (ADR 0008); onde a aba ainda não tem conteúdo, ela **não aparece**:
+**CCIs é uma aba de Operação › Monitoramento**, ao lado de Imóveis e Real Estate Equity (decisão de 24/11/2026; saiu de Ativos, onde era a visão Lastros). A lista (`/operacao/ccis`) é a das CCIs que os fundos carregam, e a página da CCI (`/operacao/ccis/:id/<aba>`, atalho `/l/:id`) usa o esqueleto de abas. Ela lê o resultado do motor de crédito e **não refaz conta** (ADR 0008); onde a aba ainda não tem conteúdo, ela **não aparece**:
 
 - **Lista:** números-chave (saldo, provisão, LTV da carteira e só das CCIs com garantia, saldo acima de 90 dias, valor vencido, elegíveis, concentração, execução 9.514), a faixa "A olhar" (CCI sem confirmar, sem garantia, rating preliminar), a série mensal de inadimplência, busca, filtro por veículo e a tabela com rating (com a marca de **preliminar**), nota, provisão e etapa.
-- **Panorama:** saldo, atraso, LTV, rating e etapa, o que olhar e as condições da CCI. **Carteira › Quem carrega:** o veículo e o fundo da plataforma.
-- **Análise:** o rating (calculado, publicado, do comitê), a cobertura, os tetos e a nota por pilar e critério; o critério sem nota aparece como "sem nota", nunca zero.
-- **Risco:** **Inadimplência e PDD** (a faixa, o arrasto, o líquido e a régua), **Simulador de PDD** (move o devedor de faixa, sem gravar) e **Execução 9.514** (as etapas, os dias e a meta da mesa).
-- **Governança:** pendências abertas na fila da mesa de crédito, correções do analista e marcos da execução. **Cadastro:** identificadores, dados da servicer e o histórico dos fatos.
-- **Ainda sem conteúdo (não aparecem):** Resultados, Carteira › Unidades e Extrato do colateral, e o que depende de lançar a análise (DSCR, critérios qualitativos, rating do comitê), o laudo e as fotos.
+- **Panorama:** saldo, atraso, LTV, rating e etapa, o que olhar e as condições da CCI (com o documento do devedor, só para quem tem `gerir_credito`).
+- **Carteira:** **Extrato do colateral** (o colateral retido, o necessário para o LTV-alvo, o excedente liberável, o extrato de repasses com estorno, os parâmetros e os dados do imóvel e do laudo) e **Quem carrega** (o veículo e o fundo da plataforma).
+- **Análise:** o rating (calculado, publicado, do comitê), a cobertura, os tetos e a nota por pilar e critério (o critério sem nota aparece como "sem nota", nunca zero) e as **decisões do analista**: DSCR, nota de cada critério qualitativo, rating do comitê, elegibilidade manual, default declarado e em recuperação, com o histórico (autor, aprovador, motivo).
+- **Risco:** **Inadimplência e PDD**, **Simulador de PDD** (move o devedor de faixa, sem gravar) e **Execução 9.514** (as etapas, os dias e a meta da mesa; registrar a etapa).
+- **Governança:** pendências abertas na fila da mesa de crédito, correções do analista (fixar e soltar) e marcos da execução (estornar). **Cadastro:** identificadores, dados da servicer e o histórico dos fatos.
+- **Quem escreve e como:** só o papel com `gerir_credito` vê os botões. DSCR, nota qualitativa, etapa, correção, colateral e repasse **entram na hora** (com motivo, autor e data) e o motor reexecuta; as decisões que mudam o que se publica (**rating do comitê, elegibilidade manual, default declarado e em recuperação**) abrem um pedido em Atividades › Aprovações, e **quem pede não aprova**. Tudo só se acrescenta: o erro se corrige por estorno ou por nova decisão.
+- **Gestão › Metodologias:** a metodologia de crédito vigente (cobertura mínima, elegibilidade, arrasto, régua de provisão), as versões e a **proposta de versão nova**, que também passa pelo segundo olho. Pesos, pilares, curvas e tetos mudam por revisão da metodologia, não por este caminho.
+- **Ainda sem conteúdo (não aparecem):** Resultados, Carteira › Unidades, as fotos, a lâmina em PDF e a ligação com a Prospecção de ativos.
 
 ### Monitoramento: Imóveis e Real Estate Equity
 
@@ -435,7 +438,7 @@ Nenhuma função de hoje fica sem lugar. A coluna da direita diz a página nova,
 | Trading › Esteira, Pré-Trading, Comitê                                                                                                                                                                                                                                                 | Operação › Trading › Esteira, Simulador e Comitê                                                                                                                                                          |
 | Trading › Conferência da carteira (operações fora da esteira)                                                                                                                                                                                                                          | Operação › Backoffice › Reconciliação: operação que o administrador trouxe e o livro não conhece é um tipo de quebra                                                                                      |
 | Private Credit                                                                                                                                                                                                                                                                         | Operação › Ativos com a mesa de crédito; ficha na página do ativo (aba Análise)                                                                                                                           |
-| CCIs › Visão geral, Carteira, Arquivadas                                                                                                                                                                                                                                               | Operação › Lastros, filtrado em CCI; Panorama da mesa de crédito                                                                                                                                          |
+| CCIs › Visão geral, Carteira, Arquivadas                                                                                                                                                                                                                                               | Operação › Monitoramento › CCIs; Panorama da mesa de crédito                                                                                                                                              |
 | CCIs › ficha (critérios, análise, rating, PDD, simulador, colateral, fotos)                                                                                                                                                                                                            | Página do lastro: Análise, Risco (com sub-aba Execução 9.514), Carteira (extrato do colateral)                                                                                                            |
 | CCIs › Prospecção                                                                                                                                                                                                                                                                      | Oportunidades › Prospecção de ativos                                                                                                                                                                      |
 | CCIs › Veículos                                                                                                                                                                                                                                                                        | Ligações do lastro (aba Carteira, "quem carrega")                                                                                                                                                         |

@@ -40,6 +40,10 @@ import {
 } from '@modules/investment/reconciliation/routes';
 import { tradingRouter } from '@modules/investment/trading/routes';
 import { underlyingsRouter } from '@modules/investment/underlyings/routes';
+import {
+  analysisDecisionExecutor,
+  methodologyExecutor,
+} from '@modules/investment/underlyings/services/creditDecisionService';
 import { authRouter } from '@modules/management/auth/routes';
 import { metricsCatalogRouter } from '@modules/management/metrics-catalog/routes';
 import { panelRouter } from '@modules/management/panels/routes';
@@ -90,6 +94,8 @@ registerApprovalExecutor(breachExceptionExecutor);
 registerApprovalExecutor(proposalApprovalExecutor);
 registerApprovalExecutor(saleExecutor);
 registerApprovalExecutor(saleReversalExecutor);
+registerApprovalExecutor(analysisDecisionExecutor);
+registerApprovalExecutor(methodologyExecutor);
 
 export const app = express();
 

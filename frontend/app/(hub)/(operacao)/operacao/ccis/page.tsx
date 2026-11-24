@@ -6,9 +6,9 @@ import { PageHeader } from '@/shared/components/ui/PageHeader';
 import { LoadingSkeleton } from '@/shared/components/ui/States';
 import { findPageByPath } from '@/shared/config/navigation';
 
-const ROUTE = '/operacao/lastros';
+const ROUTE = '/operacao/ccis';
 
-/** Operação › Ativos › Lastros: as CCIs que os fundos carregam, com rating e provisão do motor. */
+/** Operação › Monitoramento › CCIs: as CCIs que os fundos carregam, com rating e provisão do motor. */
 export default function Page() {
   const located = findPageByPath(ROUTE);
   if (!located) notFound();

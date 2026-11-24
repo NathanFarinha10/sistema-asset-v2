@@ -9628,7 +9628,7 @@
       "get": {
         "summary": "Lastros de crédito (CCIs)",
         "description": "As CCIs com o que a fonte diz delas na última data-base conhecida (saldo devedor, garantia, valor vencido, dias de atraso, parcelas, taxa, indexador, vencimento), o veículo que as carrega e o fundo da plataforma a que ele corresponde, a etapa da execução 9.514 e os campos em que a correção do analista vale sobre a fonte. Cada lastro traz a `avaliacao` da última execução do motor (rating com a cobertura e a marca de preliminar, e a provisão com o arrasto), ou nula se ainda não houve execução. Os totais são contagem e soma. Só leitura.",
-        "tags": ["Operação › Lastros"],
+        "tags": ["Operação › Monitoramento › CCIs"],
         "security": [
           {
             "cookieAuth": []
@@ -9684,7 +9684,7 @@
       "get": {
         "summary": "Metodologia de crédito vigente",
         "description": "A versão da metodologia de rating e provisão que vale (e era conhecida) na data: pilares e critérios com pesos, bandas de rating com o spread, curvas de nota, tetos, cortes de elegibilidade, cobertura mínima (abaixo dela o rating é preliminar), a régua de provisão por faixa de atraso e as réguas por veículo. Sem versão gravada responde METODOLOGIA_NAO_CADASTRADA (409): o motor nunca usa o padrão do código em silêncio. Só leitura.",
-        "tags": ["Operação › Lastros"],
+        "tags": ["Operação › Monitoramento › CCIs"],
         "security": [{ "cookieAuth": [] }],
         "parameters": [
           {
@@ -9719,7 +9719,7 @@
       "get": {
         "summary": "Última execução do motor de crédito",
         "description": "A execução mais recente, como foi gravada: a versão da metodologia, a versão de cada motor, o hash das entradas, o resumo da carteira (indicadores, provisão com o efeito do arrasto, percentual efetivo por faixa, concentração, distribuição de rating e quantos ratings são preliminares) e o rating (com a nota de cada pilar e critério) e a provisão de cada CCI. A tela lê isto e não refaz a conta. Sem execução, execucao vem nula. Só leitura.",
-        "tags": ["Operação › Lastros"],
+        "tags": ["Operação › Monitoramento › CCIs"],
         "security": [{ "cookieAuth": [] }],
         "responses": {
           "200": {
@@ -9741,7 +9741,7 @@
       "get": {
         "summary": "Execuções do motor de crédito",
         "description": "O histórico das execuções, da mais recente para a mais antiga, com a versão da metodologia, a dos motores e o resumo de cada uma. Só leitura.",
-        "tags": ["Operação › Lastros"],
+        "tags": ["Operação › Monitoramento › CCIs"],
         "security": [{ "cookieAuth": [] }],
         "parameters": [
           {
@@ -9770,7 +9770,7 @@
       "post": {
         "summary": "Rodar o motor de crédito",
         "description": "Roda o motor de rating, provisão e indicadores sobre as CCIs que o sistema conhece, com a metodologia vigente, e grava a execução (entradas, versão e saída; ADR 0008). As mesmas entradas, a mesma versão e os mesmos motores devolvem a execução que já existe (ja_existia: true, 200); caso contrário grava uma nova (201). Pede a capacidade gerir_credito. **Campos obrigatórios:** nenhum. **Campos opcionais:** data_referencia (AAAA-MM-DD, padrão hoje).",
-        "tags": ["Operação › Lastros"],
+        "tags": ["Operação › Monitoramento › CCIs"],
         "security": [{ "cookieAuth": [] }],
         "requestBody": {
           "required": false,
@@ -9815,7 +9815,7 @@
       "post": {
         "summary": "Simular a provisão movendo devedores de faixa",
         "description": "Simula a provisão da carteira de CCIs movendo cada devedor (o grupo devedor + veículo que a provisão enxerga) para uma faixa da régua. Opera por faixa, não por dia solto, e sobre o saldo consolidado do grupo. Não grava nada: o estado é de quem chama. Devolve, por grupo, a provisão atual, a simulada e as faixas que a régua do veículo oferece; faixa que não existe é ignorada. Sem metodologia gravada responde `METODOLOGIA_NAO_CADASTRADA` (409). **Campos obrigatórios:** nenhum. **Campos opcionais:** `cenarios` (objeto: chave do grupo → id da faixa).",
-        "tags": ["Operação › Lastros"],
+        "tags": ["Operação › Monitoramento › CCIs"],
         "security": [
           {
             "cookieAuth": []
@@ -9887,7 +9887,7 @@
       "get": {
         "summary": "Série mensal de inadimplência por faixa",
         "description": "Mês a mês, por veículo e da carteira: o percentual do saldo com atraso acima de 30, 60 e 90 dias e o valor vencido, derivados dos fatos da servicer de cada data-base (com a correção do analista por cima). Mês sem fato não aparece, e a CCI com duas data-bases no mesmo mês conta uma vez, pela mais recente. As séries de recebimento e de rastro dependem do que foi pago no mês, que o arquivo da servicer não traz. Só leitura.",
-        "tags": ["Operação › Lastros"],
+        "tags": ["Operação › Monitoramento › CCIs"],
         "security": [
           {
             "cookieAuth": []
@@ -9943,7 +9943,7 @@
       "get": {
         "summary": "Modelo do arquivo da servicer",
         "description": "Um CSV de exemplo com as colunas que a ingestão entende. Só leitura.",
-        "tags": ["Operação › Lastros"],
+        "tags": ["Operação › Monitoramento › CCIs"],
         "security": [
           {
             "cookieAuth": []
@@ -9977,7 +9977,7 @@
       "get": {
         "summary": "Lotes do arquivo da servicer",
         "description": "O histórico dos arquivos ingeridos, do mais recente para o mais antigo: o arquivo (nome, hash, mapeamento confirmado), os totais e os achados de cada lote. Só leitura.",
-        "tags": ["Operação › Lastros"],
+        "tags": ["Operação › Monitoramento › CCIs"],
         "security": [
           {
             "cookieAuth": []
@@ -10033,7 +10033,7 @@
       "post": {
         "summary": "Enviar o arquivo mensal da servicer",
         "description": "Guarda o arquivo bruto pelo hash e grava o lote numa transação: o fato de cada CCI na data-base, os veículos novos e as pendências na fila da mesa de crédito (CCI sem cadastro, CCI que sumiu do arquivo, CETIP novo, servicer que discorda de uma correção do analista). Uma regra só para o campo em branco: nunca apaga o preenchido, herda o do fato anterior e fica marcado como herdado. O mapeamento das colunas precisa ter sido confirmado (peça a prévia). Reenviar o mesmo arquivo não muda nada (`situacao: sem_mudanca`, 200); um envio novo responde 201. Pede a capacidade `enviar_arquivo`. **Campos obrigatórios:** `arquivo`, `mapeamento`. **Campos opcionais:** `data_base` (AAAA-MM-DD), `veiculo_padrao`.",
-        "tags": ["Operação › Lastros"],
+        "tags": ["Operação › Monitoramento › CCIs"],
         "security": [
           {
             "cookieAuth": []
@@ -10158,7 +10158,7 @@
       "post": {
         "summary": "Prévia do arquivo da servicer",
         "description": "Lê o arquivo e mostra o que a ingestão faria, sem gravar nada: as colunas, o mapeamento (o enviado, o lembrado do último envio com o mesmo leiaute ou o sugerido pelo nome das colunas), as CCIs casadas, as sem cadastro, as ausentes do arquivo, os campos herdados, as pendências e os achados. Pede a capacidade `enviar_arquivo`. **Campos obrigatórios:** `arquivo`. **Campos opcionais:** `mapeamento`, `data_base`, `veiculo_padrao`.",
-        "tags": ["Operação › Lastros"],
+        "tags": ["Operação › Monitoramento › CCIs"],
         "security": [
           {
             "cookieAuth": []
@@ -10263,7 +10263,7 @@
       "post": {
         "summary": "Reprocessar um lote da servicer",
         "description": "Roda de novo sobre o arquivo bruto do lote, com o mapeamento e as opções que valeram nele: serve para quando uma CCI do arquivo ganhou cadastro depois do envio. O bruto é imutável. Pede a capacidade `enviar_arquivo`. **Campos obrigatórios:** nenhum. **Campos opcionais:** nenhum.",
-        "tags": ["Operação › Lastros"],
+        "tags": ["Operação › Monitoramento › CCIs"],
         "security": [
           {
             "cookieAuth": []
@@ -10345,11 +10345,1119 @@
         }
       }
     },
+    "/investment/underlyings/methodology/versions": {
+      "get": {
+        "summary": "Versões da metodologia de crédito",
+        "description": "Todas as versões da metodologia (vigente e encerradas), da mais nova para a mais antiga, com origem, vigência e quem registrou. Só leitura.",
+        "tags": ["Operação › Monitoramento › CCIs"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Versões",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/underlyings/methodology/proposals": {
+      "post": {
+        "summary": "Propor uma versão nova da metodologia de crédito",
+        "description": "Aplica os parâmetros informados à versão vigente (cobertura mínima, elegibilidade, arrasto e percentual por faixa da régua), valida pelas invariantes do motor e abre um pedido de aprovação: a versão só passa a valer quando outra pessoa aprova (quem pede não aprova). Nada muda até lá. **Campos obrigatórios:** `versao`, `motivo`. **Campos opcionais:** `descricao`, `cobertura_minima` (0 a 1), `atraso_maximo_dias`, `ltv_maximo`, `arrasto_por_veiculo`, `percentuais_da_regua` (id da faixa → percentual). Sem nenhum parâmetro novo responde `SEM_MUDANCA` (409); rótulo repetido, `VERSAO_JA_EXISTE` (409); pedido já aberto, `PEDIDO_JA_ABERTO` (409).",
+        "tags": ["Operação › Monitoramento › CCIs"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["versao", "motivo"],
+                "properties": {
+                  "versao": {
+                    "type": "string"
+                  },
+                  "descricao": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 5,
+                    "description": "Por que (mín. 5 caracteres)."
+                  },
+                  "cobertura_minima": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "atraso_maximo_dias": {
+                    "type": "integer"
+                  },
+                  "ltv_maximo": {
+                    "type": "number"
+                  },
+                  "arrasto_por_veiculo": {
+                    "type": "boolean"
+                  },
+                  "percentuais_da_regua": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Pedido aberto (`pedido_id`, `mudancas`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem a capacidade gerir_credito (SEM_PERMISSAO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Sem mudança, versão repetida ou pedido já aberto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/underlyings/{id}/analysis": {
+      "post": {
+        "summary": "Registrar uma decisão de análise de uma CCI",
+        "description": "DSCR, nota qualitativa de um critério, rating do comitê, elegibilidade manual, default declarado e em recuperação: o que a servicer não manda. DSCR e nota qualitativa entram na hora (201) e o motor reexecuta; as que mudam o que se publica (rating do comitê, elegibilidade, default, recuperação) abrem um pedido de aprovação (202, `aplicada: false`) e só valem quando outra pessoa aprova. `valor: null` limpa a decisão. Só se acrescenta: a anterior fica no histórico com autor, data e motivo. **Campos obrigatórios:** `tipo`, `valor`, `motivo`. **Campos opcionais:** `criterio` (obrigatório na nota qualitativa; valor `{ nota, justificativa }`). Valor inválido para a metodologia vigente: `DECISAO_INVALIDA` (422); mesma decisão: `SEM_MUDANCA` (409).",
+        "tags": ["Operação › Monitoramento › CCIs"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "O instrumento (CCI) do cadastro."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["tipo", "valor", "motivo"],
+                "properties": {
+                  "tipo": {
+                    "type": "string",
+                    "enum": [
+                      "dscr",
+                      "qualitative",
+                      "committee_rating",
+                      "manual_eligibility",
+                      "declared_default",
+                      "in_recovery"
+                    ]
+                  },
+                  "criterio": {
+                    "type": "string"
+                  },
+                  "valor": {
+                    "description": "Número (DSCR), texto (rating), booleano ou { nota, justificativa }; null limpa."
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 5,
+                    "description": "Por que (mín. 5 caracteres)."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Decisão registrada (`aplicada: true`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Pedido aberto (`aplicada: false`, `pedido_id`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem a capacidade gerir_credito (SEM_PERMISSAO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "CCI não encontrada (LASTRO_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Sem mudança ou pedido já aberto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Decisão inválida (DECISAO_INVALIDA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/underlyings/{id}/execution": {
+      "post": {
+        "summary": "Registrar a etapa da execução 9.514 de uma CCI",
+        "description": "Registra a entrada da CCI numa etapa (docs, notificacao, consolidacao, leiloeiro, leilao1, leilao2, estoque, judicial, negociacao). A etapa atual é o último marco; só se acrescenta. A data não pode ser futura nem anterior ao último marco datado. **Campos obrigatórios:** `etapa`, `data`. **Campos opcionais:** `nota`.",
+        "tags": ["Operação › Monitoramento › CCIs"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "O instrumento (CCI) do cadastro."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["etapa", "data"],
+                "properties": {
+                  "etapa": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "nota": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Marco registrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem a capacidade gerir_credito (SEM_PERMISSAO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "CCI não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A CCI já está nessa etapa (ETAPA_JA_REGISTRADA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Etapa, data futura ou anterior ao último marco",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/underlyings/{id}/execution/{eventoId}/reversal": {
+      "post": {
+        "summary": "Estornar um marco da execução",
+        "description": "O marco deixa de valer (o anterior volta a ser a etapa atual) e continua no histórico, marcado como estornado. Um marco é estornado uma vez só. **Campos obrigatórios:** `motivo`.",
+        "tags": ["Operação › Monitoramento › CCIs"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "O instrumento (CCI) do cadastro."
+          },
+          {
+            "name": "eventoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "O marco a estornar."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 5,
+                    "description": "Por que (mín. 5 caracteres)."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Estorno registrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem a capacidade gerir_credito (SEM_PERMISSAO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Marco não encontrado (MARCO_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Marco já estornado (MARCO_JA_ESTORNADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/underlyings/{id}/corrections": {
+      "post": {
+        "summary": "Corrigir um campo da servicer",
+        "description": "Fixa o valor de um campo (balance, collateralValue, overdueAmount, daysPastDue, paidInstallments, totalInstallments, rate, indexer, duration, maturity, debtorName, vehicle) com motivo. A correção vale sobre a servicer até ser solta; a anterior do campo é fechada. O motor reexecuta. **Campos obrigatórios:** `campo`, `valor`, `motivo`.",
+        "tags": ["Operação › Monitoramento › CCIs"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "O instrumento (CCI) do cadastro."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["campo", "valor", "motivo"],
+                "properties": {
+                  "campo": {
+                    "type": "string"
+                  },
+                  "valor": {
+                    "description": "Número ou texto, conforme o campo."
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 5,
+                    "description": "Por que (mín. 5 caracteres)."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Correção registrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem a capacidade gerir_credito (SEM_PERMISSAO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "CCI não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Campo já fixado nesse valor (SEM_MUDANCA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Valor inválido para o campo (VALOR_INVALIDO, VEICULO_DESCONHECIDO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/underlyings/{id}/corrections/{campo}/release": {
+      "post": {
+        "summary": "Soltar a correção de um campo",
+        "description": "Fecha o conhecimento da correção aberta do campo: o valor da servicer volta a valer, e a linha fica no histórico. O motor reexecuta. Sem corpo.",
+        "tags": ["Operação › Monitoramento › CCIs"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "O instrumento (CCI) do cadastro."
+          },
+          {
+            "name": "campo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "O campo corrigido."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correção solta (`liberadas`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem a capacidade gerir_credito (SEM_PERMISSAO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "CCI não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "O campo não tem correção aberta (SEM_CORRECAO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/underlyings/{id}/collateral": {
+      "put": {
+        "summary": "Gravar os parâmetros do colateral e os dados do imóvel",
+        "description": "Merge parcial: o que não vem não muda, `null` limpa. A linha anterior é fechada e a nova abre (bitemporal). O colateral retido hoje é o inicial menos os repasses e entra no LTV do motor. **Campos obrigatórios:** nenhum. **Campos opcionais:** `tem_retencao`, `colateral_inicial`, `ltv_alvo`, `janela_meses`, `proxima_reavaliacao`, `valor_venda_forcada`, `data_laudo`, `uf`, `localizacao`, `tipologia` (Home Equity ou Financiamento), `area_m2`, `pasta_url` (só http ou https), `motivo`.",
+        "tags": ["Operação › Monitoramento › CCIs"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "O instrumento (CCI) do cadastro."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tem_retencao": {
+                    "type": "boolean",
+                    "nullable": true
+                  },
+                  "colateral_inicial": {
+                    "type": "number"
+                  },
+                  "ltv_alvo": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "janela_meses": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "proxima_reavaliacao": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "valor_venda_forcada": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "data_laudo": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "uf": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "localizacao": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "tipologia": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "area_m2": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "pasta_url": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "motivo": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Gravado (`alterado` diz se mudou algo)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem a capacidade gerir_credito (SEM_PERMISSAO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "CCI não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Link ou tipologia inválidos (LINK_INVALIDO, TIPOLOGIA_INVALIDA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/underlyings/{id}/collateral/transfers": {
+      "post": {
+        "summary": "Registrar um repasse de colateral",
+        "description": "Devolução de colateral retido. Não pode ser futuro nem maior que o retido. Agenda a próxima reavaliação (data do repasse mais a janela). O motor reexecuta. **Campos obrigatórios:** `data`, `valor`. **Campos opcionais:** `nota`.",
+        "tags": ["Operação › Monitoramento › CCIs"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "O instrumento (CCI) do cadastro."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["data", "valor"],
+                "properties": {
+                  "data": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "valor": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "nota": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Repasse registrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem a capacidade gerir_credito (SEM_PERMISSAO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "CCI não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Repasse maior que o retido ou data futura (REPASSE_MAIOR_QUE_RETIDO, DATA_FUTURA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/underlyings/{id}/collateral/transfers/{repasseId}/reversal": {
+      "post": {
+        "summary": "Estornar um repasse de colateral",
+        "description": "O repasse deixa de valer (o colateral retido volta) e continua no histórico, marcado como estornado. Um repasse é estornado uma vez só. **Campos obrigatórios:** `motivo`.",
+        "tags": ["Operação › Monitoramento › CCIs"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "O instrumento (CCI) do cadastro."
+          },
+          {
+            "name": "repasseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "O repasse a estornar."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 5,
+                    "description": "Por que (mín. 5 caracteres)."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Estorno registrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem a capacidade gerir_credito (SEM_PERMISSAO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Repasse não encontrado (REPASSE_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Repasse já estornado (REPASSE_JA_ESTORNADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/investment/underlyings/{id}": {
       "get": {
         "summary": "Ficha de um lastro de crédito (CCI)",
-        "description": "O fato da fonte com as correções por cima, o fluxo e os marcos da execução 9.514 (dias na etapa só quando o marco tem data), os detalhes que a fonte traz (referência, id da emissão, cedente), as correções do analista (campo, valor, motivo, fonte) o histórico dos fatos por data-base e por conhecimento (o que o sistema sabia em cada momento) a `avaliacao` da última execução do motor (rating, nota por pilar e critério, tetos, provisão, LTV), como cada fonte chama a CCI (`identificadores`) e as pendências abertas dela na fila da mesa de crédito. Só leitura.",
-        "tags": ["Operação › Lastros"],
+        "description": "O fato da fonte com as correções por cima, o fluxo e os marcos da execução 9.514 (dias na etapa só quando o marco tem data), os detalhes que a fonte traz (referência, id da emissão, cedente), as correções do analista (campo, valor, motivo, fonte) o histórico dos fatos por data-base e por conhecimento (o que o sistema sabia em cada momento) a `avaliacao` da última execução do motor (rating, nota por pilar e critério, tetos, provisão, LTV), como cada fonte chama a CCI (`identificadores`) e as pendências abertas dela na fila da mesa de crédito. Traz também as decisões de análise (`decisoes`: vigentes, histórico com autor e aprovador e os pedidos que aguardam o segundo olho), o colateral retido com o extrato de repasses (`lastro.colateral`) e os dados do imóvel e do laudo (`lastro.imovel`). O documento do devedor (`lastro.documento_devedor`, dado pessoal) só vem para quem tem `gerir_credito`. Só leitura.",
+        "tags": ["Operação › Monitoramento › CCIs"],
         "security": [
           {
             "cookieAuth": []
@@ -23164,7 +24272,7 @@
   },
   "tags": [
     {
-      "name": "Operação › Lastros",
+      "name": "Operação › Monitoramento › CCIs",
       "description": "As CCIs como lastro de crédito: fatos datados da fonte (saldo, atraso, garantia), correções do analista com vigência e a execução 9.514 por marcos. Só leitura; rating e provisão vêm do motor de crédito."
     },
     {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   detailOfCredit,
+  exposureOf,
   summarizeCredit,
   totalsOf,
   type CreditSource,
@@ -47,6 +48,9 @@ const source = (patch: Partial<CreditSource> = {}): CreditSource => ({
   },
   corrections: [],
   executions: [],
+  analysis: [],
+  collateral: null,
+  transfers: [],
   ...patch,
 });
 
@@ -116,6 +120,81 @@ describe('a CCI como a tela lê', () => {
     expect(detail.flow.find((step) => step.state === 'current')?.key).toBe('notificacao');
     expect(detail.execution.days).toBe(23);
     expect(detail.behavior).toEqual([0, 0, 1]);
+  });
+});
+
+describe('a exposição que o motor lê', () => {
+  it('sem decisão e sem colateral é a mesma de antes: nada de análise, colateral nulo', () => {
+    const exposure = exposureOf(source(), vehicles);
+    expect(exposure).toMatchObject({
+      retainedCollateral: null,
+      dscr: null,
+      qualitative: {},
+      declaredDefault: false,
+      inRecovery: false,
+      manualRating: null,
+      manualEligible: null,
+    });
+  });
+
+  it('as decisões vigentes e o colateral retido (inicial menos repasses) entram na exposição', () => {
+    const exposure = exposureOf(
+      source({
+        analysis: [
+          { kind: 'dscr', key: '', value: 1.4, cleared: false },
+          { kind: 'committee_rating', key: '', value: 'BB', cleared: false },
+          { kind: 'declared_default', key: '', value: true, cleared: false },
+        ],
+        collateral: {
+          hasRetention: true,
+          initialRetained: 300,
+          targetLtv: 70,
+          reviewMonths: 3,
+          nextReview: null,
+          forcedSaleValue: null,
+          appraisalDate: null,
+          state: null,
+          location: null,
+          typology: null,
+          areaM2: null,
+          folderUrl: null,
+        },
+        transfers: [{ id: 't', date: '2026-10-01', amount: 100, note: null, reversesId: null }],
+      }),
+      vehicles,
+    );
+    expect(exposure.dscr).toBe(1.4);
+    expect(exposure.manualRating).toBe('BB');
+    expect(exposure.declaredDefault).toBe(true);
+    expect(exposure.retainedCollateral).toBe(200);
+  });
+
+  it('o detalhe traz o colateral e o LTV do laudo como controle do analista', () => {
+    const detail = detailOfCredit(
+      source({
+        collateral: {
+          hasRetention: true,
+          initialRetained: 500,
+          targetLtv: 50,
+          reviewMonths: 6,
+          nextReview: '2027-01-15',
+          forcedSaleValue: 1600,
+          appraisalDate: '2026-06-01',
+          state: 'SP',
+          location: 'Campinas',
+          typology: 'Home Equity',
+          areaM2: 120,
+          folderUrl: 'https://drive.example.com/x',
+        },
+      }),
+      vehicles,
+      TODAY,
+    );
+    expect(detail.collateral.retained).toBe(500);
+    expect(detail.collateral.targetLtv).toBe(50);
+    expect(detail.collateral.property.state).toBe('SP');
+    expect(detail.collateral.forcedSaleLtv).toBe(62.5);
+    expect(detail.collateral.forcedSaleDiscount).toBeCloseTo(20, 10);
   });
 });
 

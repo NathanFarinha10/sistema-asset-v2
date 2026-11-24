@@ -2,15 +2,19 @@ import { describe, expect, it } from 'vitest';
 
 import type { CreditRow } from '../../schemas/credit.schemas';
 import {
+  APPROVAL_REQUIRED_KINDS,
   attentionOf,
   creditSubTabs,
   defaultCreditSubTab,
+  EXECUTION_STAGE_OPTIONS,
   fieldLabel,
   filterCredits,
+  formatDecision,
   formatIssuedMonth,
   formatPoints,
   isCreditSubTab,
   isCreditTab,
+  parseDecimal,
   pendencyLabel,
   vehiclesOf,
 } from '../../utils/creditView';
@@ -57,13 +61,14 @@ describe('abas do lastro', () => {
     expect(isCreditTab('resultados')).toBe(false);
   });
 
-  it('o risco tem as três sub-abas na ordem do mapa, e a carteira, só "quem carrega"', () => {
+  it('o risco tem as três sub-abas na ordem do mapa, e a carteira, o extrato do colateral e "quem carrega"', () => {
     expect(creditSubTabs('risco')).toEqual([
       'inadimplencia-e-pdd',
       'simulador-de-pdd',
       'execucao-9514',
     ]);
-    expect(creditSubTabs('carteira')).toEqual(['quem-carrega']);
+    expect(creditSubTabs('carteira')).toEqual(['extrato-do-colateral', 'quem-carrega']);
+    expect(defaultCreditSubTab('carteira')).toBe('extrato-do-colateral');
     expect(creditSubTabs('panorama')).toEqual([]);
     expect(defaultCreditSubTab('risco')).toBe('inadimplencia-e-pdd');
   });
@@ -72,6 +77,47 @@ describe('abas do lastro', () => {
     expect(isCreditSubTab('risco', 'quem-carrega')).toBe(false);
     expect(isCreditSubTab('carteira', 'quem-carrega')).toBe(true);
     expect(isCreditSubTab('risco', undefined)).toBe(false);
+  });
+});
+
+describe('entrada do analista', () => {
+  it('lê número em pt-BR e en; vazio e lixo viram nulo, nunca zero', () => {
+    expect(parseDecimal('1.234,56')).toBe(1234.56);
+    expect(parseDecimal('1,35')).toBe(1.35);
+    expect(parseDecimal('1234.5')).toBe(1234.5);
+    expect(parseDecimal('')).toBeNull();
+    expect(parseDecimal('  ')).toBeNull();
+    expect(parseDecimal('abc')).toBeNull();
+  });
+
+  it('a decisão em texto curto: sem decisão, sim/não, número e nota qualitativa', () => {
+    expect(formatDecision(null)).toBe('Sem decisão');
+    expect(formatDecision(undefined)).toBe('Sem decisão');
+    expect(formatDecision(true)).toBe('Sim');
+    expect(formatDecision(false)).toBe('Não');
+    expect(formatDecision(1.35)).toBe('1,35');
+    expect(formatDecision('BB')).toBe('BB');
+    expect(formatDecision({ score: 80 })).toBe('80');
+  });
+
+  it('as decisões que mudam o que se publica são as mesmas do backend', () => {
+    expect(APPROVAL_REQUIRED_KINDS).toEqual([
+      'committee_rating',
+      'manual_eligibility',
+      'declared_default',
+      'in_recovery',
+    ]);
+    expect(EXECUTION_STAGE_OPTIONS.map((s) => s.id)).toEqual([
+      'docs',
+      'notificacao',
+      'consolidacao',
+      'leiloeiro',
+      'leilao1',
+      'leilao2',
+      'estoque',
+      'judicial',
+      'negociacao',
+    ]);
   });
 });
 

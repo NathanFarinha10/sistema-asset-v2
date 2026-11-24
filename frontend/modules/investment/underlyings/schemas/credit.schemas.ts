@@ -111,13 +111,88 @@ export const creditListSchema = z.object({
 export type CreditList = z.infer<typeof creditListSchema>;
 export type CreditRow = CreditList['lastros'][number];
 
+const collateralSchema = z.object({
+  tem_retencao: z.boolean(),
+  colateral_inicial: z.number(),
+  colateral_retido: z.number(),
+  ltv_alvo: z.number(),
+  janela_meses: z.number(),
+  proxima_reavaliacao: z.string().nullable(),
+  necessario: z.number().nullable(),
+  excedente: z.number().nullable(),
+  ltv_do_imovel: z.number().nullable(),
+  ltv_com_colateral: z.number().nullable(),
+  ltv_venda_forcada: z.number().nullable(),
+  desagio_venda_forcada: z.number().nullable(),
+  repasses: z.array(
+    z.object({
+      id: z.string(),
+      data: z.string(),
+      valor: z.number(),
+      nota: z.string().nullable(),
+      saldo: z.number(),
+    })
+  ),
+});
+export type CreditCollateral = z.infer<typeof collateralSchema>;
+
+const propertySchema = z.object({
+  valor_venda_forcada: z.number().nullable(),
+  data_laudo: z.string().nullable(),
+  uf: z.string().nullable(),
+  localizacao: z.string().nullable(),
+  tipologia: z.string().nullable(),
+  area_m2: z.number().nullable(),
+  pasta_url: z.string().nullable(),
+});
+export type CreditProperty = z.infer<typeof propertySchema>;
+
+/** Uma decisão de análise na lista vigente e no histórico (o valor depende do tipo). */
+const decisionValue = z.union([
+  z.number(),
+  z.string(),
+  z.boolean(),
+  z.object({ score: z.number(), justification: z.string().optional() }),
+  z.null(),
+]);
+
+const decisionsSchema = z.object({
+  vigentes: z.array(
+    z.object({ tipo: z.string(), criterio: z.string().nullable(), valor: decisionValue })
+  ),
+  historico: z.array(
+    z.object({
+      id: z.string(),
+      tipo: z.string(),
+      criterio: z.string().nullable(),
+      valor: decisionValue,
+      limpa: z.boolean(),
+      motivo: z.string(),
+      fonte: z.string(),
+      valida_desde: z.string(),
+      registrada_em: z.string(),
+      substituida_em: z.string().nullable(),
+      registrada_por: z.string().nullable(),
+      aprovada_por: z.string().nullable(),
+    })
+  ),
+  pedidos_abertos: z.array(
+    z.object({ tipo: z.string(), criterio: z.string().nullable(), pedido_id: z.string() })
+  ),
+});
+export type CreditDecisions = z.infer<typeof decisionsSchema>;
+
 export const creditDetailSchema = z.object({
+  decisoes: decisionsSchema,
   lastro: z.object({
     ...creditFields,
     valor_emissao: z.number().nullable(),
     finalidade: z.string().nullable(),
     behavior: z.array(z.number()).nullable(),
     detalhes: z.record(z.string(), z.unknown()),
+    documento_devedor: z.string().nullable(),
+    colateral: collateralSchema,
+    imovel: propertySchema,
     fluxo_execucao: z.array(
       z.object({
         etapa: z.string(),
@@ -236,9 +311,32 @@ export type LatestAssessment = z.infer<typeof latestAssessmentSchema>;
 
 /** A metodologia vigente: o que a tela mostra de régua e de escala. */
 export const methodologySchema = z.object({
+  id: z.string(),
   versao: z.string(),
+  descricao: z.string().nullable(),
+  fonte: z.string(),
+  vigente_desde: z.string(),
   cobertura_minima: z.number(),
   elegibilidade: z.object({ atraso_maximo_dias: z.number(), ltv_maximo: z.number() }),
+  arrasto_por_veiculo: z.boolean(),
+  pilares: z.array(
+    z.object({
+      id: z.string(),
+      nome: z.string(),
+      peso: z.number(),
+      criterios: z.array(
+        z.object({
+          id: z.string(),
+          nome: z.string(),
+          peso: z.number(),
+          tipo: z.string(),
+          descricao: z.string().nullable(),
+          niveis: z.array(z.object({ nota: z.number(), descricao: z.string() })),
+        })
+      ),
+    })
+  ),
+  bandas: z.array(z.object({ rating: z.string(), rotulo: z.string(), grau: z.string() })),
   regua_de_provisao: z.array(
     z.object({
       id: z.string(),
@@ -257,6 +355,37 @@ export const methodologySchema = z.object({
   ),
 });
 export type Methodology = z.infer<typeof methodologySchema>;
+
+/** As versões da metodologia, da mais nova para a mais antiga. */
+export const methodologyVersionsSchema = z.object({
+  versoes: z.array(
+    z.object({
+      id: z.string(),
+      versao: z.string(),
+      descricao: z.string().nullable(),
+      fonte: z.string(),
+      origem_id: z.string().nullable(),
+      vigente_desde: z.string(),
+      encerrada_em: z.string().nullable(),
+      registrada_por: z.string().nullable(),
+    })
+  ),
+});
+export type MethodologyVersions = z.infer<typeof methodologyVersionsSchema>;
+
+/** O que a escrita do analista devolve: aplicada na hora, ou aguardando o segundo olho. */
+export const decisionResultSchema = z.object({
+  aplicada: z.boolean(),
+  id: z.string().optional(),
+  pedido_id: z.string().optional(),
+});
+export type DecisionResult = z.infer<typeof decisionResultSchema>;
+
+export const proposalResultSchema = z.object({
+  pedido_id: z.string(),
+  mudancas: z.array(z.string()),
+});
+export type ProposalResult = z.infer<typeof proposalResultSchema>;
 
 const seriesPoint = z.object({
   mes: z.string(),

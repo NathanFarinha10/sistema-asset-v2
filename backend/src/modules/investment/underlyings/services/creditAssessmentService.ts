@@ -89,7 +89,9 @@ export const creditAssessmentService = {
 
   /**
    * Roda o motor sobre as CCIs que o sistema conhece em `knownAt` e grava a execução. As mesmas
-   * entradas, a mesma versão e os mesmos motores devolvem a execução que já existe.
+   * entradas, a mesma versão e os mesmos motores devolvem a execução mais recente, se ela já é essa;
+   * se o dado voltou a um estado anterior (um estorno, uma decisão removida), grava uma execução
+   * nova, porque a tela lê a última.
    */
   async run(
     by: string | null,
@@ -122,8 +124,10 @@ export const creditAssessmentService = {
       )
       .digest('hex');
 
-    const existing = await assessments.findRunByHash(hash);
-    if (existing) return { run: existing, existed: true };
+    // Só reaproveita a execução se ela é a mais recente: a tela lê a última, e voltar a um estado
+    // anterior (um estorno, uma decisão removida) precisa de uma execução nova para valer.
+    const latest = await assessments.latestRun();
+    if (latest && latest.inputsHash === hash) return { run: latest, existed: true };
 
     const assessment = runCreditAssessment(exposures, methodology.configuration);
     const run = await assessments.createRun({
