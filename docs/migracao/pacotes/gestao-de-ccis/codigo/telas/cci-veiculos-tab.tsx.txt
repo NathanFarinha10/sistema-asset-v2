@@ -1,0 +1,119 @@
+"use client";
+
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { formatBRL } from "@/lib/currency";
+import { errorMessage } from "@/lib/errors";
+import { fetchCurrentUser, can } from "@/lib/usuarios";
+import { fetchCciVeiculos, setVeiculoFundo } from "@/lib/cci";
+import { fetchFundList } from "@/lib/carteiras";
+
+const fmtCnpj = (c: string | null) =>
+  c && /^\d{14}$/.test(c)
+    ? `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5, 8)}/${c.slice(8, 12)}-${c.slice(12)}`
+    : (c ?? "—");
+
+/**
+ * Vínculo entre o veículo das CCIs e o fundo do sistema.
+ *
+ * É o que faz os dois lados conversarem: sem CNPJ, a carteira de CCIs é uma
+ * ilha; com ele, o saldo e a provisão de cada cédula sabem a que fundo pertencem.
+ * Nem todo veículo é fundo — há empresa na lista —, e deixar sem vínculo é uma
+ * resposta legítima, não uma pendência.
+ */
+export function CciVeiculosTab() {
+  const qc = useQueryClient();
+  const { data: veiculos, isLoading } = useQuery({ queryKey: ["cci-veiculos"], queryFn: fetchCciVeiculos });
+  const { data: fundos } = useQuery({ queryKey: ["fund-list"], queryFn: fetchFundList });
+  const { data: me } = useQuery({ queryKey: ["me"], queryFn: fetchCurrentUser });
+  const podeEditar = can(me?.role, "manage_cci");
+
+  const vincular = useMutation({
+    mutationFn: (v: { id: string; fund_cnpj: string | null }) => setVeiculoFundo(v),
+    onSuccess: () => {
+      toast.success("Vínculo atualizado.");
+      qc.invalidateQueries({ queryKey: ["cci-veiculos"] });
+      qc.invalidateQueries({ queryKey: ["cci-carteira"] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        Aponte cada veículo para o fundo correspondente no sistema. Os fundos da lista são os que já têm carteira
+        importada por XML.
+      </p>
+
+      <div className="rounded-lg border border-border overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Veículo</TableHead>
+              <TableHead className="text-right">CCIs</TableHead>
+              <TableHead className="text-right">Saldo</TableHead>
+              <TableHead>Fundo vinculado</TableHead>
+              <TableHead>CNPJ</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {isLoading && (
+              <TableRow>
+                <TableCell colSpan={5} className="text-center text-muted-foreground py-10">
+                  Carregando…
+                </TableCell>
+              </TableRow>
+            )}
+            {!isLoading && (veiculos ?? []).length === 0 && (
+              <TableRow>
+                <TableCell colSpan={5} className="text-center text-muted-foreground py-10">
+                  Os veículos aparecem aqui depois da primeira importação.
+                </TableCell>
+              </TableRow>
+            )}
+            {(veiculos ?? []).map((v) => (
+              <TableRow key={v.id}>
+                <TableCell className="font-medium">{v.nome}</TableCell>
+                <TableCell className="text-right tnum">{v.n}</TableCell>
+                <TableCell className="text-right tnum">{formatBRL(v.saldo)}</TableCell>
+                <TableCell>
+                  <Select
+                    value={v.fund_cnpj ?? "nenhum"}
+                    disabled={!podeEditar || vincular.isPending}
+                    onValueChange={(cnpj) =>
+                      vincular.mutate({ id: v.id, fund_cnpj: cnpj === "nenhum" ? null : cnpj })
+                    }
+                  >
+                    <SelectTrigger className="w-[320px]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="nenhum">Não é fundo do sistema</SelectItem>
+                      {(fundos ?? []).map((f) => (
+                        <SelectItem key={f.fund_cnpj} value={f.fund_cnpj}>
+                          {f.fund_name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </TableCell>
+                <TableCell className="tnum">
+                  {v.fund_cnpj ? (
+                    fmtCnpj(v.fund_cnpj)
+                  ) : (
+                    <Badge variant="outline" className="text-muted-foreground">
+                      sem vínculo
+                    </Badge>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  );
+}

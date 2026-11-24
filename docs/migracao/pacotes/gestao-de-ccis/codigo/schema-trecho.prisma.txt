@@ -1,0 +1,253 @@
+﻿// Trechos de prisma/schema.prisma (commit 71a611b).
+
+// ===== CciConfiguracao, CciVeiculo, CciAtivo, CciRepasse, CciFoto, CciStatusEtapa (linhas 1232-1451) =====
+/**
+ * Uma versão da metodologia de rating e provisão das CCIs.
+ *
+ * Cada edição cria uma LINHA NOVA em vez de alterar a anterior. É o que torna a
+ * trilha completa e a restauração trivial: voltar atrás é reativar a versão
+ * antiga, não desfazer um update. Também permite manter configurações paralelas
+ * (um cenário conservador ao lado do oficial) — só uma fica `ativa`.
+ *
+ * O `payload` guarda a `ConfiguracaoCci` inteira: pilares, pesos, bandas,
+ * spreads, régua e réguas por veículo. Guardar o conjunto junto é o que garante
+ * que uma versão seja reproduzível — pesos de uma época com bandas de outra
+ * dariam um rating que nunca existiu.
+ */
+model CciConfiguracao {
+  id        String   @id @default(uuid()) @db.Uuid
+  nome      String
+  descricao String?
+  payload   Json
+  ativa     Boolean  @default(false)
+  /// Versão de onde esta foi derivada — reconstrói a linhagem das alterações.
+  origemId   String?  @map("origem_id") @db.Uuid
+  criadoPor  String?  @map("criado_por") @db.Uuid
+  criadoNome String?  @map("criado_nome")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([ativa])
+  @@map("cci_configuracoes")
+}
+
+/**
+ * Veículo das CCIs e o fundo do sistema a que corresponde.
+ *
+ * O painel de origem tratava veículo como texto livre. Aqui ele vira cadastro
+ * para poder apontar um CNPJ — e nem todo veículo é fundo: "HIGH REALTY LTDA"
+ * é empresa, e fica sem vínculo em vez de apontar para algo errado.
+ */
+model CciVeiculo {
+  id       String  @id @default(uuid()) @db.Uuid
+  nome     String  @unique
+  fundCnpj String? @map("fund_cnpj")
+  notas    String?
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  ccis CciAtivo[]
+
+  @@map("cci_veiculos")
+}
+
+/**
+ * Uma CCI da carteira.
+ *
+ * `manualKeys` lista os campos que o analista editou à mão; a importação do
+ * arquivo do servicer não os sobrescreve. Sem isso, cada importação apagaria o
+ * trabalho de análise — que é justamente o que o servicer não manda.
+ */
+model CciAtivo {
+  id     String @id @default(uuid()) @db.Uuid
+  codigo String @unique
+
+  devedor   String?
+  veiculoId String?     @map("veiculo_id") @db.Uuid
+  veiculo   CciVeiculo? @relation(fields: [veiculoId], references: [id], onDelete: SetNull)
+  /// Nome do veículo como veio da origem, para não perder o dado se o cadastro sumir.
+  veiculoNome String? @map("veiculo_nome")
+
+  saldoDevedor      Decimal? @map("saldo_devedor") @db.Decimal(18, 2)
+  valorGarantia     Decimal? @map("valor_garantia") @db.Decimal(18, 2)
+  valorInadimplente Decimal? @map("valor_inadimplente") @db.Decimal(18, 2)
+  diasAtraso        Int?     @map("dias_atraso")
+  parcelasPagas     Int?     @map("parcelas_pagas")
+  parcelasTotal     Int?     @map("parcelas_total")
+  taxa              Decimal? @db.Decimal(9, 4)
+  indexador         String?
+  duration          Decimal? @db.Decimal(9, 4)
+  vencimento        DateTime? @db.Date
+  emissao           String?
+  finalidade        String?
+  /// Behavior 30/60/90 do servicer.
+  behav Int[] @default([])
+  /// Cobertura do serviço da dívida. O servicer não manda; é apuração do analista.
+  dscr Decimal? @db.Decimal(9, 4)
+
+  statusManual    String? @map("status_manual")
+  statusDetalhe   String? @map("status_detalhe")
+  ratingManual    String? @map("rating_manual")
+  elegivelManual  String? @map("elegivel_manual") // sim | nao
+  defaultDeclarado Boolean @default(false) @map("default_declarado")
+  emRecuperacao    Boolean @default(false) @map("em_recuperacao")
+
+  /// Estado do registro: `ativa` | `arquivada` | `prospeccao`.
+  ///
+  /// Um campo só, e não dois booleanos: "arquivada" e "em prospecção" se
+  /// excluem, e como flags separadas nada impediria as duas ligadas ao mesmo
+  /// tempo. Só `ativa` entra nos cálculos da carteira.
+  situacao String @default("ativa")
+  /// Por que saiu da carteira: quitado | cedido | arrematado | estoque.
+  arquivadoMotivo String?   @map("arquivado_motivo")
+  arquivadoEm     DateTime? @map("arquivado_em") @db.Date
+  /// Data da análise, para os registros em prospecção.
+  dataAnalise DateTime? @map("data_analise") @db.Date
+
+  /// Código na instituição financeira, quando difere do código da servicer.
+  codigoIf     String?  @map("codigo_if")
+  valorEmissao Decimal? @map("valor_emissao") @db.Decimal(18, 2)
+
+  // ---- imóvel: nada disso vem da servicer, é classificação da casa ----
+  estado      String? // UF
+  localizacao String?
+  tipologia   String?
+  area        Decimal?  @db.Decimal(12, 2)
+  dataLaudo   DateTime? @map("data_laudo") @db.Date
+  /// Valor de liquidação forçada do laudo: o que o imóvel faz numa venda rápida.
+  /// Vem do painel de origem e é o denominador conservador do LTV.
+  vendaForcada Decimal? @map("venda_forcada") @db.Decimal(18, 2)
+  /// Link da pasta do ativo (Drive, SharePoint, rede). Só http/https.
+  pasta String?
+
+  // ---- colateral retido ----
+  /// `null` deixa deduzir pelo valor/histórico; explícito vence a dedução,
+  /// porque um contrato pode ter retenção e estar com o colateral já zerado.
+  colTem     Boolean?  @map("col_tem")
+  colValor   Decimal?  @map("col_valor") @db.Decimal(18, 2)
+  colLtvAlvo Decimal?  @map("col_ltv_alvo") @db.Decimal(6, 2)
+  colMeses   Int?      @map("col_meses")
+  colProxima DateTime? @map("col_proxima") @db.Date
+
+  repasses CciRepasse[]
+  fotos    CciFoto[]
+  etapas   CciStatusEtapa[]
+
+  /// Notas qualitativas por id de critério: { [criterio]: { v, just } }.
+  criterios Json @default("{}")
+  /// Campos do painel de origem sem equivalente aqui (laudo, tipologia, área,
+  /// localização). Preservados como vieram para não descartar trabalho de
+  /// análise só porque ainda não têm tela — virar coluna é decisão posterior.
+  extras Json @default("{}")
+  /// Campos protegidos da sobrescrita na importação.
+  manualKeys String[] @default([]) @map("manual_keys")
+
+  obs          String?
+  atualizadoEm DateTime? @map("atualizado_em") @db.Date
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([veiculoId])
+  @@index([diasAtraso])
+  @@index([situacao])
+  @@map("cci_ativos")
+}
+
+/**
+ * Devolução de colateral retido.
+ *
+ * `saldo` guarda o que sobrou DEPOIS deste repasse, e não é redundante: os
+ * repasses são lançados fora de ordem com frequência, e recalcular a cada
+ * leitura faria o extrato mudar conforme a ordem de digitação. O recálculo
+ * acontece uma vez, na gravação, ordenando por data.
+ */
+model CciRepasse {
+  id    String   @id @default(uuid()) @db.Uuid
+  cciId String   @map("cci_id") @db.Uuid
+  cci   CciAtivo @relation(fields: [cciId], references: [id], onDelete: Cascade)
+
+  data  DateTime @db.Date
+  valor Decimal  @db.Decimal(18, 2)
+  saldo Decimal  @db.Decimal(18, 2)
+  nota  String?
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([cciId, data])
+  @@map("cci_repasses")
+}
+
+/// Foto da garantia.
+///
+/// Tabela própria, e não uma coluna `Json` no ativo: a imagem chega como data
+/// URL de algumas centenas de KB, e numa coluna do `CciAtivo` ela viajaria em
+/// toda leitura da carteira — que carrega as 28 CCIs para calcular o arrasto da
+/// provisão. Aqui só é lida quem abre a ficha.
+model CciFoto {
+  id    String   @id @default(uuid()) @db.Uuid
+  cciId String   @map("cci_id") @db.Uuid
+  cci   CciAtivo @relation(fields: [cciId], references: [id], onDelete: Cascade)
+
+  /// Nome do arquivo de origem, só para legenda e `alt`.
+  nome String
+  /// `data:image/...;base64,...` — a mesma forma que o painel de origem guarda.
+  data  String
+  ordem Int    @default(0)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([cciId, ordem])
+  @@map("cci_fotos")
+}
+
+/// Marco do fluxo de execução: em que etapa o ativo entrou e quando.
+///
+/// A data é o que permite medir o SLA — sem o marco, `statusManual` diz onde o
+/// ativo está e não há como dizer há quanto tempo. Por isso o histórico é
+/// tabela, e não um campo "desde" que a próxima mudança sobrescreveria.
+model CciStatusEtapa {
+  id    String   @id @default(uuid()) @db.Uuid
+  cciId String   @map("cci_id") @db.Uuid
+  cci   CciAtivo @relation(fields: [cciId], references: [id], onDelete: Cascade)
+
+  /// Chave da etapa (`docs`, `notificacao`, … `judicial`, `negociacao`).
+  status String
+  data   DateTime @db.Date
+  nota   String?
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([cciId, data])
+  @@map("cci_status_hist")
+}
+
+// ===== RolePermission e UserPermission (linhas 57-83) =====
+model RolePermission {
+  role       String
+  capability String
+  allowed    Boolean
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy  String?  @map("updated_by") @db.Uuid
+
+  @@id([role, capability])
+  @@map("role_permissions")
+}
+
+/**
+ * Exceção individual, aplicada sobre o que o papel do usuário já concede.
+ * Ausência de linha = herda do papel.
+ */
+model UserPermission {
+  userId     String   @map("user_id") @db.Uuid
+  capability String
+  allowed    Boolean
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy  String?  @map("updated_by") @db.Uuid
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, capability])
+  @@map("user_permissions")
+}
+

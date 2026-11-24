@@ -1,0 +1,283 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import {
+  normalizaCabecalho, numeroPlanilha, dataPlanilha, lerCsv, tabular,
+  sugerirMapeamento, faltamObrigatorios, diagnosticar, converterLinhas, modeloCsv,
+  CAMPOS_IMPORTACAO,
+} from "@/lib/cci-planilha";
+
+const perto = (a: number, b: number, tol = 1e-9) =>
+  assert.ok(Math.abs(a - b) <= tol, `esperado ~${b}, veio ${a}`);
+
+describe("normalização de cabeçalho", () => {
+  test("tira acento, espaço e pontuação", () => {
+    assert.equal(normalizaCabecalho("Mutuário"), "mutuario");
+    assert.equal(normalizaCabecalho("  DIAS  DE  ATRASO "), "diasdeatraso");
+  });
+
+  test("a letra de uma unidade sobrevive — e é por isso que o casamento usa inclusão", () => {
+    // "(R$)" perde o cifrão mas mantém o "r": o cabeçalho normalizado não fica
+    // idêntico à pista. Exigir igualdade em toda parte deixaria essa coluna
+    // sem mapeamento; a segunda passada, por inclusão, é que a resolve.
+    assert.equal(normalizaCabecalho("Saldo Devedor (R$)"), "saldodevedorr");
+    assert.ok(normalizaCabecalho("Saldo Devedor (R$)").includes("saldodevedor"));
+  });
+});
+
+describe("número da planilha", () => {
+  test("formato brasileiro com decimais", () => {
+    perto(numeroPlanilha("1.234.567,89")!, 1234567.89);
+    perto(numeroPlanilha("R$ 2.854.021,31")!, 2854021.31);
+    perto(numeroPlanilha("19,43%")!, 19.43);
+  });
+
+  test("milhar brasileiro sem decimais não vira fração", () => {
+    // "1.495" é mil quatrocentos e noventa e cinco dias de atraso, não 1,495.
+    perto(numeroPlanilha("1.495")!, 1495);
+    perto(numeroPlanilha("2.201")!, 2201);
+  });
+
+  test("formato americano", () => {
+    perto(numeroPlanilha("1,234,567.89")!, 1234567.89);
+    perto(numeroPlanilha("1234.56")!, 1234.56);
+  });
+
+  test("número puro passa direto", () => {
+    perto(numeroPlanilha(2854021.31)!, 2854021.31);
+    perto(numeroPlanilha(0)!, 0);
+  });
+
+  test("vazio e lixo viram nulo", () => {
+    assert.equal(numeroPlanilha(""), null);
+    assert.equal(numeroPlanilha("-"), null);
+    assert.equal(numeroPlanilha("n/d"), null);
+    assert.equal(numeroPlanilha(null), null);
+  });
+});
+
+describe("data da planilha", () => {
+  test("ISO e brasileiro", () => {
+    assert.equal(dataPlanilha("2026-07-31"), "2026-07-31");
+    assert.equal(dataPlanilha("31/07/2026"), "2026-07-31");
+    assert.equal(dataPlanilha("31/07/26"), "2026-07-31");
+  });
+
+  test("serial do Excel", () => {
+    // 45000 é 15/06/2023.
+    assert.equal(dataPlanilha(45000), "2023-03-15");
+  });
+
+  test("número fora da faixa de datas não é lido como data", () => {
+    // Um saldo de 1.500.000 na coluna errada não pode virar uma data.
+    assert.equal(dataPlanilha(1500000), null);
+    assert.equal(dataPlanilha(12), null);
+  });
+
+  test("texto que não é data vira nulo", () => {
+    assert.equal(dataPlanilha("mai/22"), null);
+    assert.equal(dataPlanilha(""), null);
+  });
+});
+
+describe("leitura de CSV", () => {
+  test("detecta ponto e vírgula, que é o que o Excel brasileiro gera", () => {
+    const r = lerCsv("a;b;c\n1;2;3");
+    assert.deepEqual(r, [["a", "b", "c"], ["1", "2", "3"]]);
+  });
+
+  test("com vírgula decimal, o separador continua sendo o ponto e vírgula", () => {
+    // Tomar a vírgula como separador partiria "1234,56" em duas colunas.
+    const r = lerCsv("saldo;taxa\n1234,56;13,5");
+    assert.deepEqual(r[1], ["1234,56", "13,5"]);
+  });
+
+  test("respeita aspas e aspas escapadas", () => {
+    const r = lerCsv('nome;obs\n"Silva; Cia";"disse ""ok"""');
+    assert.deepEqual(r[1], ["Silva; Cia", 'disse "ok"']);
+  });
+
+  test("ignora linha em branco e aceita CRLF", () => {
+    const r = lerCsv("a;b\r\n1;2\r\n\r\n3;4\r\n");
+    assert.equal(r.length, 3);
+  });
+
+  test("tira o BOM", () => {
+    assert.equal(lerCsv("﻿a;b\n1;2")[0][0], "a");
+  });
+});
+
+describe("tabulação", () => {
+  test("o cabeçalho é a primeira linha com 2+ células", () => {
+    // Planilha de servicer abre com título e data-base em linhas soltas.
+    const m = [["Relatório de carteira"], [""], ["codigo", "saldo"], ["CCI-1", "100"]];
+    const t = tabular(m);
+    assert.deepEqual(t.cabecalhos, ["codigo", "saldo"]);
+    assert.equal(t.linhas.length, 1);
+    assert.equal(t.linhas[0].codigo, "CCI-1");
+  });
+
+  test("cabeçalho repetido ganha sufixo em vez de sobrescrever", () => {
+    const t = tabular([["valor", "valor"], ["1", "2"]]);
+    assert.deepEqual(t.cabecalhos, ["valor", "valor (2)"]);
+    assert.equal(t.linhas[0]["valor"], "1");
+    assert.equal(t.linhas[0]["valor (2)"], "2");
+  });
+
+  test("coluna sem nome recebe um", () => {
+    assert.deepEqual(tabular([["a", "", "c"], ["1", "2", "3"]]).cabecalhos, ["a", "coluna_2", "c"]);
+  });
+
+  test("linha com uma célula só não é cabeçalho", () => {
+    // É o que faz o título solto no topo da planilha ser pulado. Aceitá-lo
+    // traria "Relatório de carteira" como nome de coluna.
+    const t = tabular([["Relatório de carteira"], ["codigo", "saldo"], ["A", "1"]]);
+    assert.deepEqual(t.cabecalhos, ["codigo", "saldo"]);
+  });
+});
+
+describe("sugestão de mapeamento", () => {
+  test("casa os cabeçalhos do arquivo padrão da servicer", () => {
+    const cab = [
+      "codigo_servicer", "veiculo", "mutuario", "saldo_devedor", "valor_inadimplente",
+      "dias_atraso", "parcelas_pagas", "parcelas_total", "behavior_30", "behavior_60",
+      "behavior_90", "taxa", "indexador", "duration", "vencimento", "emissao",
+      "valor_emissao", "data_base",
+    ];
+    const m = sugerirMapeamento(cab);
+    assert.equal(m.codigo, "codigo_servicer");
+    assert.equal(m.devedor, "mutuario");
+    assert.equal(m.saldo_devedor, "saldo_devedor");
+    assert.equal(m.dias_atraso, "dias_atraso");
+    assert.equal(m.behav30, "behavior_30");
+    assert.equal(m.data_base, "data_base");
+    assert.deepEqual(faltamObrigatorios(m), []);
+  });
+
+  test("'devedor' não rouba a coluna 'saldo devedor'", () => {
+    // É o motivo de a primeira passada exigir cabeçalho idêntico: por inclusão,
+    // "devedor" casaria com "Saldo Devedor" e o nome do sacado viraria o saldo.
+    const m = sugerirMapeamento(["Saldo Devedor", "Devedor", "Código"]);
+    assert.equal(m.saldo_devedor, "Saldo Devedor");
+    assert.equal(m.devedor, "Devedor");
+  });
+
+  test("uma coluna alimenta um campo só", () => {
+    const m = sugerirMapeamento(["codigo", "saldo"]);
+    const usados = Object.values(m);
+    assert.equal(new Set(usados).size, usados.length);
+  });
+
+  test("acusa o que falta quando o obrigatório não aparece", () => {
+    const m = sugerirMapeamento(["coluna estranha", "outra"]);
+    assert.ok(faltamObrigatorios(m).length > 0);
+  });
+
+  test("aceita cabeçalho com acento e maiúscula", () => {
+    const m = sugerirMapeamento(["Código Servicer", "Saldo Devedor (R$)", "Mutuário"]);
+    assert.equal(m.codigo, "Código Servicer");
+    assert.equal(m.saldo_devedor, "Saldo Devedor (R$)");
+    assert.equal(m.devedor, "Mutuário");
+  });
+});
+
+describe("diagnóstico antes de aplicar", () => {
+  const map = { codigo: "cod", saldo_devedor: "sd", veiculo: "ve" };
+  const linhas = [
+    { cod: "A-1", sd: "1.000,00", ve: "FIDC X" },
+    { cod: "A-2", sd: "2.000,00", ve: "FIDC X" },
+    { cod: "", sd: "9.999,00", ve: "FIDC X" },
+  ];
+
+  test("separa o que entra do que atualiza", () => {
+    const d = diagnosticar(linhas, map, [{ codigo: "A-1" }]);
+    assert.equal(d.total, 2);
+    assert.equal(d.atualizadas, 1);
+    assert.equal(d.novas, 1);
+    assert.equal(d.sem_codigo, 1);
+  });
+
+  test("aponta quem está na carteira e não veio no arquivo", () => {
+    // Pode ter sido quitado — ou a planilha veio cortada, e aplicar sem olhar
+    // apagaria a posição.
+    const d = diagnosticar(linhas, map, [{ codigo: "A-1" }, { codigo: "SUMIU-9" }]);
+    assert.deepEqual(d.ausentes, ["SUMIU-9"]);
+  });
+
+  test("acusa código repetido no próprio arquivo", () => {
+    const d = diagnosticar([...linhas, { cod: "A-1", sd: "5", ve: "X" }], map, []);
+    assert.deepEqual(d.duplicadas, ["A-1"]);
+  });
+
+  test("consolida por veículo, do maior saldo para o menor", () => {
+    const d = diagnosticar(
+      [{ cod: "A", sd: "10", ve: "Pequeno" }, { cod: "B", sd: "100", ve: "Grande" }],
+      map, [],
+    );
+    assert.deepEqual(d.por_veiculo.map((v) => v.veiculo), ["Grande", "Pequeno"]);
+    perto(d.por_veiculo[0].saldo, 100);
+  });
+});
+
+describe("conversão das linhas", () => {
+  const map = {
+    codigo: "cod", saldo_devedor: "sd", dias_atraso: "dias",
+    behav30: "b30", behav60: "b60", behav90: "b90", taxa: "tx", data_base: "db",
+  };
+
+  test("aplica o mapeamento e converte os tipos", () => {
+    const [c] = converterLinhas(
+      [{ cod: "A-1", sd: "1.234,56", dias: "1.495", tx: "13,50", db: "31/07/2026" }],
+      map,
+    );
+    assert.equal(c.codigo, "A-1");
+    perto(c.saldo_devedor!, 1234.56);
+    assert.equal(c.dias_atraso, 1495);
+    perto(c.taxa!, 13.5);
+    assert.equal(c.atualizado_em, "2026-07-31");
+  });
+
+  test("behavior vira trio quando ao menos uma coluna veio", () => {
+    const [c] = converterLinhas([{ cod: "A", sd: "1", b30: "2", b60: "", b90: "1" }], map);
+    assert.deepEqual(c.behav, [2, 0, 1]);
+  });
+
+  test("sem nenhuma coluna de behavior, o trio é nulo e não [0,0,0]", () => {
+    // Três zeros diriam que o histórico foi apurado e está limpo.
+    const [c] = converterLinhas([{ cod: "A", sd: "1" }], map);
+    assert.equal(c.behav, null);
+  });
+
+  test("linha sem código é descartada", () => {
+    assert.equal(converterLinhas([{ cod: "", sd: "1" }], map).length, 0);
+  });
+
+  test("veículo padrão preenche quem veio sem", () => {
+    const [c] = converterLinhas([{ cod: "A", sd: "1" }], map, { veiculoPadrao: "FIDC X" });
+    assert.equal(c.veiculo, "FIDC X");
+  });
+
+  test("a data-base da linha vence a informada na importação", () => {
+    const [c] = converterLinhas([{ cod: "A", sd: "1", db: "30/06/2026" }], map, { dataBase: "2026-07-31" });
+    assert.equal(c.atualizado_em, "2026-06-30");
+  });
+});
+
+describe("modelo CSV", () => {
+  test("traz todas as colunas que a importação entende", () => {
+    const linhas = modeloCsv().trim().split("\n");
+    assert.deepEqual(linhas[0].split(";"), CAMPOS_IMPORTACAO.map((c) => c.k));
+    assert.equal(linhas.length, 2, "cabeçalho e uma linha de exemplo");
+  });
+
+  test("o modelo é lido de volta pelo próprio mapeamento", () => {
+    // Se o modelo que entregamos não passasse na nossa detecção, ele estaria
+    // ensinando um formato que o sistema recusa.
+    const { cabecalhos, linhas } = tabular(lerCsv(modeloCsv()));
+    const m = sugerirMapeamento(cabecalhos);
+    assert.deepEqual(faltamObrigatorios(m), []);
+    const [c] = converterLinhas(linhas, m);
+    assert.equal(c.codigo, "CCI-EXEMPLO-001");
+    perto(c.saldo_devedor!, 1234567.89);
+    assert.equal(c.atualizado_em, "2026-07-31");
+  });
+});

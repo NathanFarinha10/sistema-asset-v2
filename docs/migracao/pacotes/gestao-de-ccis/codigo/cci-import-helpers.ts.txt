@@ -1,0 +1,226 @@
+/**
+ * Conversão do arquivo do painel de CCIs para o formato do sistema.
+ *
+ * Cálculo puro, sem banco: é o que os testes cobrem. A conversão é explícita
+ * campo a campo de propósito — um mapeamento automático de camelCase para
+ * snake_case pareceria mais limpo e silenciaria justamente o caso em que a
+ * origem muda um nome e o dado passa a chegar vazio sem ninguém notar.
+ */
+
+import type { BaseImportada, CciImportada } from "@/lib/cci-schemas";
+import { STATUS_EXEC_KEYS } from "@/lib/cci-execucao";
+
+/**
+ * Campos do painel que continuam sem coluna própria aqui.
+ *
+ * A lista encolheu de novo: liquidez forçada e fotos ganharam lugar, e o que
+ * sobra é a lista crua de repasses — que vira linha em `cci_repasses`, mas só
+ * quando o ativo ainda não tem extrato. Guardá-la preserva a evidência do que o
+ * arquivo trazia quando a importação decidiu não recriar o extrato.
+ */
+export const CAMPOS_EXTRAS = ["colRepasses"] as const;
+
+/**
+ * Nome dos campos protegidos, do painel para cá.
+ *
+ * O painel já tinha o conceito de `manualKeys`; só os nomes mudam. O que não
+ * está aqui (os campos de laudo) mantém o nome de origem, porque é assim que
+ * ele é encontrado dentro de `extras`.
+ */
+const CHAVE_PROTEGIDA: Record<string, string> = {
+  veiculo: "veiculo",
+  saldoDevedor: "saldo_devedor",
+  valorGarantia: "valor_garantia",
+  diasAtraso: "dias_atraso",
+  ratingManual: "rating_manual",
+  dscr: "dscr",
+};
+
+const texto = (v: unknown): string | null => {
+  if (v === null || v === undefined) return null;
+  const s = String(v).trim();
+  return s === "" ? null : s;
+};
+
+/**
+ * Número tolerante ao formato brasileiro.
+ *
+ * O painel grava número de verdade, mas o arquivo passa por planilha no meio do
+ * caminho com alguma frequência, e aí "1.234,56" chega como texto. Tratar aqui
+ * é mais barato que descobrir depois que um saldo virou nulo.
+ */
+export function numero(v: unknown): number | null {
+  if (v === null || v === undefined || v === "") return null;
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  let s = String(v).trim().replace(/[R$\s%]/g, "");
+  if (s === "" || s === "-") return null;
+  // "1.234,56" (pt-BR) vs "1234.56": a vírgula decide quem é o separador decimal.
+  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+const inteiro = (v: unknown): number | null => {
+  const n = numero(v);
+  return n == null ? null : Math.round(n);
+};
+
+/** `behav` só vale se vierem as três janelas; meio conjunto não é dado. */
+function behavior(v: unknown): [number, number, number] | null {
+  if (!Array.isArray(v) || v.length !== 3) return null;
+  const n = v.map(inteiro);
+  return n.every((x): x is number => x != null && x >= 0) ? [n[0], n[1], n[2]] : null;
+}
+
+/**
+ * `dd/mm/aaaa`, `aaaa-mm-dd` e `aaaa-mm` para ISO. O resto vira nulo.
+ *
+ * O mês sozinho vem da data da avaliação: o painel a guarda como `aaaa-mm`
+ * porque um laudo vale pelo mês, não pelo dia. Recusá-la por não ter dia
+ * jogaria fora a data do laudo inteira — e é dela que sai a janela de
+ * reavaliação do colateral. Entra no dia 1º, que é o começo do mês de
+ * referência.
+ */
+export function dataIso(v: unknown): string | null {
+  const s = texto(v);
+  if (!s) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  if (/^\d{4}-(0[1-9]|1[0-2])$/.test(s)) return `${s}-01`;
+  const br = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (br) return `${br[3]}-${br[2]}-${br[1]}`;
+  return null;
+}
+
+/**
+ * Marcos do fluxo de execução, como o painel os grava: `{ status, data }`.
+ *
+ * Etapa desconhecida é descartada aqui, e não recusada na validação: um nome de
+ * etapa que o painel criou depois faria a importação inteira falhar por causa de
+ * uma linha de histórico.
+ */
+function marcos(v: unknown): { status: string; data: string }[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .map((m) => {
+      const r = (m ?? {}) as Registro;
+      return { status: texto(r.status) ?? "", data: dataIso(r.data) ?? "" };
+    })
+    .filter((m) => m.data !== "" && STATUS_EXEC_KEYS.includes(m.status));
+}
+
+/**
+ * Fotos da garantia como o painel as grava: `{ name, data }`, com `data` sendo
+ * uma data URL. Só imagem passa — o valor vai para o `src` de um `<img>`.
+ */
+function fotos(v: unknown): { nome: string | null; data: string }[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .map((f) => {
+      const r = (f ?? {}) as Registro;
+      return { nome: texto(r.name) ?? texto(r.nome), data: String(r.data ?? "") };
+    })
+    .filter((f) => /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(f.data));
+}
+
+type Registro = Record<string, unknown>;
+
+function converterCci(c: Registro): CciImportada {
+  const extras: Record<string, unknown> = {};
+  for (const k of CAMPOS_EXTRAS) {
+    if (c[k] !== null && c[k] !== undefined && c[k] !== "") extras[k] = c[k];
+  }
+
+  const manual = Array.isArray(c.manualKeys)
+    ? (c.manualKeys as unknown[]).map((k) => CHAVE_PROTEGIDA[String(k)] ?? String(k))
+    : [];
+
+  return {
+    codigo: String(c.codigo ?? "").trim(),
+    devedor: texto(c.devedor),
+    veiculo: texto(c.veiculo),
+    saldo_devedor: numero(c.saldoDevedor),
+    valor_garantia: numero(c.valorGarantia),
+    valor_inadimplente: numero(c.valorInadimplente),
+    dias_atraso: inteiro(c.diasAtraso),
+    parcelas_pagas: inteiro(c.parcelasPagas),
+    parcelas_total: inteiro(c.parcelasTotal),
+    taxa: numero(c.taxa),
+    indexador: texto(c.indexador),
+    duration: numero(c.duration),
+    vencimento: dataIso(c.vencimento),
+    emissao: texto(c.emissao),
+    finalidade: texto(c.finalidade),
+    behav: behavior(c.behav),
+    // O painel não apura DSCR: o campo existe no motor e fica vazio até o
+    // analista preenchê-lo. Vazio não é zero — o critério sai da nota.
+    dscr: numero(c.dscr),
+    rating_manual: texto(c.ratingManual) as CciImportada["rating_manual"],
+    status_manual: texto(c.statusManual),
+    status_detalhe: texto(c.statusDetalhe),
+    status_hist: marcos(c.statusHist),
+    default_declarado: c.statusManual === "default" || c.defaultDeclarado === true,
+    em_recuperacao: c.statusManual === "recuperacao" || c.emRecuperacao === true,
+    obs: texto(c.obs),
+    criterios: (c.criterios as CciImportada["criterios"]) ?? null,
+    manual_keys: manual,
+    extras,
+    // A data-base é a referência da servicer, por CCI. Usar a data do export no
+    // lugar dela diria que a carteira foi apurada no dia em que alguém clicou
+    // em exportar — e o painel mostra essa data como data-base.
+    atualizado_em: dataIso(c.atualizadoEm),
+
+    // Campos que hoje têm coluna própria.
+    codigo_if: texto(c.codigoIF),
+    valor_emissao: numero(c.valorEmissao),
+    estado: texto(c.estado),
+    localizacao: texto(c.localizacao),
+    tipologia: texto(c.tipologia),
+    area: numero(c.area),
+    data_laudo: dataIso(c.dataLaudo),
+    venda_forcada: numero(c.vendaForcada),
+    pasta: texto(c.pasta),
+    fotos: fotos(c.fotos),
+    col_tem: typeof c.colTem === "boolean" ? c.colTem : null,
+    col_valor: numero(c.colValor),
+    col_ltv_alvo: numero(c.colLtv),
+    col_meses: inteiro(c.colMeses),
+    col_proxima: dataIso(c.colProxima),
+    // Os repasses vêm como lista dentro do ativo e viram linhas próprias.
+    repasses: Array.isArray(c.colRepasses)
+      ? (c.colRepasses as Registro[])
+          .map((r) => ({ data: dataIso(r.data), valor: numero(r.valor) }))
+          .filter((r): r is { data: string; valor: number } => !!r.data && r.valor != null)
+      : [],
+  };
+}
+
+/**
+ * Converte o export do painel.
+ *
+ * Linhas marcadas como `exemplo` ficam de fora: são dados de demonstração do
+ * painel e entrariam somando saldo e provisão como se fossem carteira.
+ */
+export function converterBase(json: unknown): BaseImportada {
+  const raiz = (json ?? {}) as Registro;
+  const carteira = Array.isArray(raiz.carteira) ? (raiz.carteira as Registro[]) : [];
+
+  const ccis = carteira
+    .filter((c) => c.exemplo !== true)
+    .filter((c) => texto(c.codigo) != null)
+    .map(converterCci);
+
+  const reguasOrigem = (raiz.reguas ?? {}) as Record<string, Registro>;
+  const reguas_por_veiculo: BaseImportada["configuracao_veiculos"] = {};
+  for (const [veiculo, r] of Object.entries(reguasOrigem)) {
+    reguas_por_veiculo[veiculo] = {
+      sem_pdd: r.semPdd === true,
+      pcts: (r.pcts as Record<string, number> | undefined) ?? undefined,
+    };
+  }
+
+  return {
+    data: dataIso(String(raiz.exportadoEm ?? "").slice(0, 10)),
+    ccis,
+    configuracao_veiculos: reguas_por_veiculo,
+  };
+}

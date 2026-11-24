@@ -1,0 +1,682 @@
+"use server";
+
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { assertCapability } from "@/lib/usuarios-actions";
+import { logAudit } from "@/lib/audit";
+import { AppError, ERROR_CODES } from "@/lib/errors";
+import { parseOrThrow, zUuid } from "@/lib/validation";
+import {
+  zFichaCci, zArquivarCci, zColateralCci, zRepassesCci, zNovaCci, zPlanilhaAplicada, zFotosCci,
+  zExecucaoCci, zDadosCci, zRenomearCci,
+} from "@/lib/cci-schemas";
+import { recalcularRepasses, motivoLabel, type Repasse } from "@/lib/cci-colateral";
+import { etapaLabel } from "@/lib/cci-execucao";
+import { avaliarCci } from "@/lib/cci-rating";
+import { pddDe, elegivel } from "@/lib/cci-pdd";
+import { fetchConfiguracaoAtiva } from "@/lib/cci-actions";
+import { camposAlterados, CAMPOS_BASICOS, CAMPO_BASICO_LABELS } from "@/lib/cci-types";
+import type { CciRow, NotaCriterio, CampoBasico, DadosBasicosCci } from "@/lib/cci-types";
+import type { CciFicha, CciListaSimples } from "@/lib/cci-view-types";
+
+type AtivoComVeiculo = Prisma.CciAtivoGetPayload<{ include: { veiculo: true; repasses: true } }>;
+
+const dec = (v: Prisma.Decimal | null): number | null => (v == null ? null : v.toNumber());
+const dia = (d: Date | null): string | null => (d ? d.toISOString().slice(0, 10) : null);
+const emData = (iso: string | null | undefined): Date | null =>
+  iso ? new Date(`${iso}T00:00:00Z`) : null;
+
+function toRow(a: AtivoComVeiculo): CciRow {
+  return {
+    id: a.id, codigo: a.codigo, devedor: a.devedor,
+    veiculo: a.veiculo?.nome ?? a.veiculoNome,
+    fund_cnpj: a.veiculo?.fundCnpj ?? null,
+    saldo_devedor: dec(a.saldoDevedor), valor_garantia: dec(a.valorGarantia),
+    valor_inadimplente: dec(a.valorInadimplente), dias_atraso: a.diasAtraso,
+    parcelas_pagas: a.parcelasPagas, parcelas_total: a.parcelasTotal,
+    taxa: dec(a.taxa), indexador: a.indexador, duration: dec(a.duration),
+    vencimento: dia(a.vencimento), emissao: a.emissao, finalidade: a.finalidade,
+    behav: a.behav.length === 3 ? [a.behav[0], a.behav[1], a.behav[2]] : null,
+    dscr: dec(a.dscr),
+    status_manual: a.statusManual, status_detalhe: a.statusDetalhe,
+    rating_manual: a.ratingManual,
+    elegivel_manual: a.elegivelManual === "sim" || a.elegivelManual === "nao" ? a.elegivelManual : null,
+    default_declarado: a.defaultDeclarado, em_recuperacao: a.emRecuperacao,
+    situacao: a.situacao, arquivado_motivo: a.arquivadoMotivo,
+    arquivado_em: dia(a.arquivadoEm), data_analise: dia(a.dataAnalise),
+    codigo_if: a.codigoIf, valor_emissao: dec(a.valorEmissao),
+    estado: a.estado, localizacao: a.localizacao, tipologia: a.tipologia,
+    area: dec(a.area), data_laudo: dia(a.dataLaudo), venda_forcada: dec(a.vendaForcada),
+    pasta: a.pasta,
+    col_tem: a.colTem, col_valor: dec(a.colValor), col_ltv_alvo: dec(a.colLtvAlvo),
+    col_meses: a.colMeses, col_proxima: dia(a.colProxima),
+    criterios: (a.criterios as Record<string, NotaCriterio> | null) ?? {},
+    manual_keys: a.manualKeys,
+    extras: (a.extras as Record<string, unknown> | null) ?? {},
+    obs: a.obs, atualizado_em: dia(a.atualizadoEm),
+  };
+}
+
+/* ============================== ficha ============================== */
+
+/** A ficha completa de uma CCI: dados, rating, provisão e extrato de colateral. */
+export async function fetchCciFicha(id: string): Promise<CciFicha> {
+  const cciId = parseOrThrow(zUuid, id, "CCI");
+
+  const [ativo, { cfg, nome }] = await Promise.all([
+    prisma.cciAtivo.findUnique({
+      where: { id: cciId },
+      include: {
+        veiculo: true,
+        repasses: { orderBy: { data: "asc" } },
+        // As fotos só são lidas aqui, e nunca na carteira: são data URLs de
+        // algumas centenas de KB cada.
+        fotos: { orderBy: [{ ordem: "asc" }, { createdAt: "asc" }] },
+        etapas: { orderBy: [{ data: "asc" }, { createdAt: "asc" }] },
+      },
+    }),
+    fetchConfiguracaoAtiva(),
+  ]);
+  if (!ativo) throw new AppError(ERROR_CODES.NOT_FOUND, "CCI não encontrada.");
+
+  // O arrasto olha a carteira ativa inteira, e não só esta CCI: a faixa de
+  // provisão dela depende do pior atraso do devedor.
+  const carteira = (
+    await prisma.cciAtivo.findMany({
+      where: { situacao: "ativa" },
+      include: { veiculo: true, repasses: true },
+    })
+  ).map(toRow);
+
+  const cci = toRow(ativo);
+
+  return {
+    cci,
+    rating: avaliarCci(cci, cfg),
+    pdd: pddDe(cci, carteira, cfg),
+    elegivel: elegivel(cci),
+    repasses: ativo.repasses.map((r) => ({
+      id: r.id, data: dia(r.data) as string, valor: r.valor.toNumber(),
+      saldo: r.saldo.toNumber(), nota: r.nota,
+    })),
+    fotos: ativo.fotos.map((f) => ({ id: f.id, nome: f.nome, data: f.data })),
+    execucao: ativo.etapas.map((e) => ({
+      id: e.id, status: e.status, data: dia(e.data) as string, nota: e.nota,
+    })),
+    configuracao: cfg,
+    configuracao_nome: nome,
+  };
+}
+
+/** Ficha, imóvel e classificação — tudo que não vem da servicer. */
+export async function updateCciFicha(entrada: unknown): Promise<void> {
+  await assertCapability("manage_cci");
+  const i = parseOrThrow(zFichaCci, entrada, "CCI");
+
+  const antes = await prisma.cciAtivo.findUnique({ where: { id: i.id }, select: { codigo: true } });
+  if (!antes) throw new AppError(ERROR_CODES.NOT_FOUND, "CCI não encontrada.");
+
+  await prisma.cciAtivo.update({
+    where: { id: i.id },
+    data: {
+      codigoIf: i.codigo_if, finalidade: i.finalidade, valorEmissao: i.valor_emissao,
+      estado: i.estado, localizacao: i.localizacao, tipologia: i.tipologia,
+      area: i.area, dataLaudo: emData(i.data_laudo), pasta: i.pasta,
+      valorGarantia: i.valor_garantia, vendaForcada: i.venda_forcada,
+    },
+  });
+  await logAudit("cci_ativo", i.id, `Atualizou a ficha da CCI ${antes.codigo}`);
+}
+
+/**
+ * Regrava as fotos da garantia.
+ *
+ * Substitui a lista inteira em vez de acrescentar: a tela manda o que ficou
+ * depois de anexar e remover, e é essa lista que define a ordem. A imagem chega
+ * como data URL já reduzida pelo navegador — o mesmo formato do painel de
+ * origem, o que deixa o arquivo exportado de lá entrar sem conversão.
+ */
+export async function saveCciFotos(entrada: unknown): Promise<void> {
+  await assertCapability("manage_cci");
+  const i = parseOrThrow(zFotosCci, entrada, "Fotos");
+
+  const a = await prisma.cciAtivo.findUnique({ where: { id: i.id }, select: { codigo: true } });
+  if (!a) throw new AppError(ERROR_CODES.NOT_FOUND, "CCI não encontrada.");
+
+  await prisma.$transaction([
+    prisma.cciFoto.deleteMany({ where: { cciId: i.id } }),
+    prisma.cciFoto.createMany({
+      data: i.fotos.map((f, ordem) => ({
+        cciId: i.id,
+        nome: f.nome ?? "foto da garantia",
+        data: f.data,
+        ordem,
+      })),
+    }),
+  ]);
+
+  await logAudit("cci_ativo", i.id, `Atualizou as fotos da CCI ${a.codigo} (${i.fotos.length} no total)`);
+}
+
+/* ============================== dados básicos ============================== */
+
+/** Veículo pelo nome, criando o cadastro quando ele ainda não existe. */
+async function veiculoPorNome(
+  tx: Prisma.TransactionClient,
+  nome: string | null,
+): Promise<{ veiculoId: string | null; veiculoNome: string | null }> {
+  if (!nome) return { veiculoId: null, veiculoNome: null };
+  const existente = await tx.cciVeiculo.findUnique({ where: { nome } });
+  const v = existente ?? (await tx.cciVeiculo.create({ data: { nome } }));
+  return { veiculoId: v.id, veiculoNome: v.nome };
+}
+
+/**
+ * Corrige os dados que vêm da servicer.
+ *
+ * O arquivo continua sendo a fonte — mas ele atrasa, vem com devedor grafado de
+ * outro jeito e às vezes com parcela trocada, e até aqui só restava esperar a
+ * próxima carga. Agora a tela corrige, e **cada campo alterado fica fixado**
+ * (`manualKeys`): a importação seguinte passa por ele sem sobrescrever.
+ *
+ * Só o que mudou é fixado — abrir a ficha e salvar sem tocar em nada não pode
+ * congelar o ativo inteiro contra o arquivo.
+ */
+export async function updateCciDados(entrada: unknown): Promise<CampoBasico[]> {
+  await assertCapability("manage_cci");
+  const i = parseOrThrow(zDadosCci, entrada, "Dados da CCI");
+
+  const atual = await prisma.cciAtivo.findUnique({
+    where: { id: i.id },
+    include: { veiculo: true },
+  });
+  if (!atual) throw new AppError(ERROR_CODES.NOT_FOUND, "CCI não encontrada.");
+
+  const antes: DadosBasicosCci = {
+    devedor: atual.devedor,
+    veiculo: atual.veiculo?.nome ?? atual.veiculoNome,
+    saldo_devedor: dec(atual.saldoDevedor),
+    valor_garantia: dec(atual.valorGarantia),
+    valor_inadimplente: dec(atual.valorInadimplente),
+    dias_atraso: atual.diasAtraso,
+    parcelas_pagas: atual.parcelasPagas,
+    parcelas_total: atual.parcelasTotal,
+    taxa: dec(atual.taxa),
+    indexador: atual.indexador,
+    duration: dec(atual.duration),
+    vencimento: dia(atual.vencimento),
+    emissao: atual.emissao,
+    finalidade: atual.finalidade,
+    behav: atual.behav.length === 3 ? [atual.behav[0], atual.behav[1], atual.behav[2]] : null,
+  };
+  const depois: DadosBasicosCci = { ...i };
+  const alterados = camposAlterados(antes, depois);
+
+  await prisma.$transaction(async (tx) => {
+    const { veiculoId, veiculoNome } = await veiculoPorNome(tx, i.veiculo);
+    await tx.cciAtivo.update({
+      where: { id: i.id },
+      data: {
+        devedor: i.devedor, veiculoId, veiculoNome,
+        saldoDevedor: i.saldo_devedor, valorGarantia: i.valor_garantia,
+        valorInadimplente: i.valor_inadimplente, diasAtraso: i.dias_atraso,
+        parcelasPagas: i.parcelas_pagas, parcelasTotal: i.parcelas_total,
+        taxa: i.taxa, indexador: i.indexador, duration: i.duration,
+        vencimento: emData(i.vencimento), emissao: i.emissao, finalidade: i.finalidade,
+        behav: i.behav ?? [],
+        manualKeys: [...new Set([...atual.manualKeys, ...alterados])],
+      },
+    });
+  });
+
+  await logAudit(
+    "cci_ativo",
+    i.id,
+    alterados.length
+      ? `Corrigiu ${alterados.map((k) => CAMPO_BASICO_LABELS[k]).join(", ")} da CCI ${atual.codigo}`
+      : `Salvou os dados da CCI ${atual.codigo} sem alteração`,
+  );
+  return alterados;
+}
+
+/**
+ * Devolve os dados básicos ao arquivo.
+ *
+ * Tira a proteção dos campos da servicer e deixa a próxima importação mandar de
+ * novo. A análise (DSCR, rating do comitê, critérios) continua protegida — ela
+ * nunca foi do arquivo.
+ */
+export async function liberarCciDados(id: unknown): Promise<void> {
+  await assertCapability("manage_cci");
+  const cciId = parseOrThrow(zUuid, id, "CCI");
+
+  const a = await prisma.cciAtivo.findUnique({ where: { id: cciId }, select: { codigo: true, manualKeys: true } });
+  if (!a) throw new AppError(ERROR_CODES.NOT_FOUND, "CCI não encontrada.");
+
+  const basicos = new Set<string>(CAMPOS_BASICOS);
+  await prisma.cciAtivo.update({
+    where: { id: cciId },
+    data: { manualKeys: a.manualKeys.filter((k) => !basicos.has(k)) },
+  });
+  await logAudit("cci_ativo", cciId, `Devolveu os dados da CCI ${a.codigo} ao arquivo da servicer`);
+}
+
+/**
+ * Troca o código do ativo.
+ *
+ * Operação à parte porque o código é a chave pela qual a planilha mensal
+ * encontra a CCI: mudá-lo sem querer faz a próxima importação criar um ativo
+ * novo em vez de atualizar este.
+ */
+export async function renameCci(entrada: unknown): Promise<void> {
+  await assertCapability("manage_cci");
+  const i = parseOrThrow(zRenomearCci, entrada, "Código da CCI");
+
+  const a = await prisma.cciAtivo.findUnique({ where: { id: i.id }, select: { codigo: true } });
+  if (!a) throw new AppError(ERROR_CODES.NOT_FOUND, "CCI não encontrada.");
+  if (a.codigo === i.codigo) return;
+
+  const jaExiste = await prisma.cciAtivo.findUnique({ where: { codigo: i.codigo }, select: { id: true } });
+  if (jaExiste) throw new AppError(ERROR_CODES.CONFLICT, `Já existe uma CCI com o código ${i.codigo}.`);
+
+  await prisma.cciAtivo.update({ where: { id: i.id }, data: { codigo: i.codigo } });
+  await logAudit("cci_ativo", i.id, `Renomeou a CCI ${a.codigo} para ${i.codigo}`);
+}
+
+/* ============================== execução ============================== */
+
+/**
+ * Move o ativo no fluxo de execução.
+ *
+ * A mudança de etapa carimba a data, e é esse marco que alimenta o SLA —
+ * gravar só o `statusManual` diria onde o ativo está sem dizer desde quando. A
+ * data é informável para retroagir: quem registra costuma fazê-lo dias depois
+ * do fato, e a data de hoje inflaria o prazo da etapa anterior.
+ *
+ * Repetir a etapa com outra data corrige o marco em vez de criar um segundo:
+ * duas entradas na mesma etapa no mesmo período seriam lidas como ida e volta.
+ */
+export async function setCciExecucao(entrada: unknown): Promise<void> {
+  await assertCapability("manage_cci");
+  const i = parseOrThrow(zExecucaoCci, entrada, "Execução");
+
+  const a = await prisma.cciAtivo.findUnique({
+    where: { id: i.id },
+    select: { codigo: true, statusManual: true },
+  });
+  if (!a) throw new AppError(ERROR_CODES.NOT_FOUND, "CCI não encontrada.");
+
+  const anterior = a.statusManual ?? null;
+  const hoje = new Date().toISOString().slice(0, 10);
+  const data = emData(i.data ?? hoje) as Date;
+
+  const ultimo = await prisma.cciStatusEtapa.findFirst({
+    where: { cciId: i.id },
+    orderBy: [{ data: "desc" }, { createdAt: "desc" }],
+  });
+
+  await prisma.$transaction(async (tx) => {
+    if (i.status && i.status !== anterior) {
+      await tx.cciStatusEtapa.create({ data: { cciId: i.id, status: i.status, data } });
+    } else if (i.status && i.data) {
+      if (ultimo?.status === i.status) {
+        await tx.cciStatusEtapa.update({ where: { id: ultimo.id }, data: { data } });
+      } else {
+        await tx.cciStatusEtapa.create({ data: { cciId: i.id, status: i.status, data } });
+      }
+    }
+    await tx.cciAtivo.update({
+      where: { id: i.id },
+      data: { statusManual: i.status, statusDetalhe: i.detalhe },
+    });
+  });
+
+  await logAudit(
+    "cci_ativo",
+    i.id,
+    i.status
+      ? `Moveu a CCI ${a.codigo} para a etapa ${etapaLabel(i.status)} em ${i.data ?? hoje}`
+      : `Tirou a CCI ${a.codigo} do fluxo de execução`,
+  );
+}
+
+/** Apaga um marco do histórico — para o registro lançado por engano. */
+export async function deleteCciMarcoExec(id: unknown): Promise<void> {
+  await assertCapability("manage_cci");
+  const marcoId = parseOrThrow(zUuid, id, "Marco");
+
+  const m = await prisma.cciStatusEtapa.findUnique({
+    where: { id: marcoId },
+    include: { cci: { select: { codigo: true } } },
+  });
+  if (!m) throw new AppError(ERROR_CODES.NOT_FOUND, "Marco não encontrado.");
+
+  await prisma.cciStatusEtapa.delete({ where: { id: marcoId } });
+  await logAudit(
+    "cci_ativo",
+    m.cciId,
+    `Removeu o marco ${etapaLabel(m.status)} de ${dia(m.data)} da CCI ${m.cci.codigo}`,
+  );
+}
+
+/* ============================== arquivamento ============================== */
+
+/** Ativos fora da carteira, com o motivo da saída. */
+export async function fetchCciArquivadas(): Promise<CciListaSimples[]> {
+  const rows = await prisma.cciAtivo.findMany({
+    where: { situacao: "arquivada" },
+    include: { veiculo: true },
+    orderBy: [{ arquivadoEm: "desc" }, { codigo: "asc" }],
+  });
+  return rows.map((a) => ({
+    id: a.id, codigo: a.codigo, devedor: a.devedor,
+    veiculo: a.veiculo?.nome ?? a.veiculoNome,
+    saldo_devedor: dec(a.saldoDevedor),
+    motivo: a.arquivadoMotivo, motivo_label: motivoLabel(a.arquivadoMotivo),
+    data: dia(a.arquivadoEm),
+  }));
+}
+
+/**
+ * Tira o ativo da carteira sem apagar nada.
+ *
+ * Arquivar é o caminho para quitado, cedido, arrematado e estoque — os quatro
+ * fins normais de uma CCI. Excluir perderia o histórico de um contrato que
+ * existiu e foi pago.
+ */
+export async function setCciArquivada(entrada: unknown): Promise<void> {
+  await assertCapability("manage_cci");
+  const i = parseOrThrow(zArquivarCci, entrada, "CCI");
+
+  const a = await prisma.cciAtivo.findUnique({ where: { id: i.id }, select: { codigo: true } });
+  if (!a) throw new AppError(ERROR_CODES.NOT_FOUND, "CCI não encontrada.");
+
+  await prisma.cciAtivo.update({
+    where: { id: i.id },
+    data: {
+      situacao: "arquivada",
+      arquivadoMotivo: i.motivo,
+      arquivadoEm: emData(i.data) ?? new Date(),
+    },
+  });
+  await logAudit("cci_ativo", i.id, `Arquivou a CCI ${a.codigo} (${motivoLabel(i.motivo)})`);
+}
+
+/** Devolve o ativo à carteira, limpando o motivo. */
+export async function setCciAtiva(id: unknown): Promise<void> {
+  await assertCapability("manage_cci");
+  const cciId = parseOrThrow(zUuid, id, "CCI");
+
+  const a = await prisma.cciAtivo.findUnique({ where: { id: cciId }, select: { codigo: true } });
+  if (!a) throw new AppError(ERROR_CODES.NOT_FOUND, "CCI não encontrada.");
+
+  await prisma.cciAtivo.update({
+    where: { id: cciId },
+    data: { situacao: "ativa", arquivadoMotivo: null, arquivadoEm: null },
+  });
+  await logAudit("cci_ativo", cciId, `Devolveu a CCI ${a.codigo} à carteira`);
+}
+
+/* ============================== colateral ============================== */
+
+/** Parâmetros da retenção de colateral. */
+export async function updateCciColateral(entrada: unknown): Promise<void> {
+  await assertCapability("manage_cci");
+  const i = parseOrThrow(zColateralCci, entrada, "Colateral");
+
+  const a = await prisma.cciAtivo.findUnique({ where: { id: i.id }, select: { codigo: true } });
+  if (!a) throw new AppError(ERROR_CODES.NOT_FOUND, "CCI não encontrada.");
+
+  await prisma.cciAtivo.update({
+    where: { id: i.id },
+    data: {
+      colTem: i.tem, colValor: i.valor, colLtvAlvo: i.ltv_alvo,
+      colMeses: i.meses, colProxima: emData(i.proxima),
+    },
+  });
+  await logAudit("cci_ativo", i.id, `Atualizou o colateral da CCI ${a.codigo}`);
+}
+
+/**
+ * Regrava o extrato de repasses inteiro.
+ *
+ * Substitui em vez de acrescentar porque o saldo de cada linha depende de todas
+ * as anteriores: editar um lançamento antigo muda todas as linhas abaixo dele, e
+ * um `update` isolado deixaria o extrato inconsistente. O recálculo e a gravação
+ * ficam na mesma transação pelo mesmo motivo.
+ */
+export async function saveCciRepasses(entrada: unknown): Promise<Repasse[]> {
+  await assertCapability("manage_cci");
+  const i = parseOrThrow(zRepassesCci, entrada, "Repasses");
+
+  const a = await prisma.cciAtivo.findUnique({ where: { id: i.id }, select: { codigo: true } });
+  if (!a) throw new AppError(ERROR_CODES.NOT_FOUND, "CCI não encontrada.");
+
+  const { repasses, colateral_final } = recalcularRepasses(i.colateral_inicial, i.lancamentos);
+
+  await prisma.$transaction([
+    prisma.cciRepasse.deleteMany({ where: { cciId: i.id } }),
+    prisma.cciRepasse.createMany({
+      data: repasses.map((r) => ({
+        cciId: i.id,
+        data: new Date(`${r.data}T00:00:00Z`),
+        valor: r.valor,
+        saldo: r.saldo,
+        nota: r.nota ?? null,
+      })),
+    }),
+    prisma.cciAtivo.update({ where: { id: i.id }, data: { colValor: colateral_final } }),
+  ]);
+
+  await logAudit(
+    "cci_ativo",
+    i.id,
+    `Regravou ${repasses.length} repasse(s) da CCI ${a.codigo}; colateral restante ${colateral_final.toFixed(2)}`,
+  );
+  return repasses;
+}
+
+/* ============================== prospecção ============================== */
+
+/** Análises de ativos que ainda não entraram na carteira. */
+export async function fetchCciProspeccao(): Promise<CciListaSimples[]> {
+  const rows = await prisma.cciAtivo.findMany({
+    where: { situacao: "prospeccao" },
+    include: { veiculo: true },
+    orderBy: [{ dataAnalise: "desc" }, { codigo: "asc" }],
+  });
+  return rows.map((a) => ({
+    id: a.id, codigo: a.codigo, devedor: a.devedor,
+    veiculo: a.veiculo?.nome ?? a.veiculoNome,
+    saldo_devedor: dec(a.saldoDevedor),
+    motivo: null, motivo_label: a.ratingManual ?? "—",
+    data: dia(a.dataAnalise),
+  }));
+}
+
+/**
+ * Cria uma CCI à mão.
+ *
+ * `situacao` decide se ela nasce como posição da carteira ou como análise de
+ * prospecção — o motor de rating e a régua de provisão são os mesmos, e é isso
+ * que torna a nota da análise comparável com a da carteira; o que muda é que a
+ * prospecção não entra em nenhum total até ser promovida.
+ *
+ * O que for digitado aqui **não** é marcado como fixo: quando a CCI aparecer no
+ * arquivo da servicer, o saldo e o atraso de lá são melhores que os daqui. Para
+ * fixar um valor contra o arquivo, corrija-o na ficha depois de criada.
+ */
+export async function createCci(entrada: unknown): Promise<string> {
+  await assertCapability("manage_cci");
+  const i = parseOrThrow(zNovaCci, entrada, "Nova CCI");
+
+  const jaExiste = await prisma.cciAtivo.findUnique({ where: { codigo: i.codigo }, select: { id: true } });
+  if (jaExiste) {
+    throw new AppError(ERROR_CODES.CONFLICT, `Já existe uma CCI com o código ${i.codigo}.`);
+  }
+
+  const criada = await prisma.$transaction(async (tx) => {
+    const { veiculoId, veiculoNome } = await veiculoPorNome(tx, i.veiculo);
+    return tx.cciAtivo.create({
+      data: {
+        codigo: i.codigo,
+        situacao: i.situacao,
+        dataAnalise: i.situacao === "prospeccao" ? emData(i.data_analise) ?? new Date() : null,
+        devedor: i.devedor, veiculoId, veiculoNome,
+        saldoDevedor: i.saldo_devedor, valorGarantia: i.valor_garantia,
+        valorInadimplente: i.valor_inadimplente,
+        parcelasPagas: i.parcelas_pagas, parcelasTotal: i.parcelas_total,
+        taxa: i.taxa, indexador: i.indexador, duration: i.duration,
+        vencimento: emData(i.vencimento), emissao: i.emissao, finalidade: i.finalidade,
+        behav: i.behav ?? [],
+        diasAtraso: i.dias_atraso, dscr: i.dscr,
+        estado: i.estado, localizacao: i.localizacao,
+        criterios: (i.criterios ?? {}) as unknown as Prisma.InputJsonValue,
+        obs: i.obs,
+      },
+    });
+  });
+
+  await logAudit(
+    "cci_ativo",
+    criada.id,
+    i.situacao === "ativa" ? `Criou a CCI ${i.codigo} na carteira` : `Criou a análise de prospecção ${i.codigo}`,
+  );
+  return criada.id;
+}
+
+/** Promove a análise a posição da carteira. */
+export async function setCciEmCarteira(id: unknown): Promise<void> {
+  await assertCapability("manage_cci");
+  const cciId = parseOrThrow(zUuid, id, "CCI");
+
+  const a = await prisma.cciAtivo.findUnique({
+    where: { id: cciId },
+    select: { codigo: true, situacao: true },
+  });
+  if (!a) throw new AppError(ERROR_CODES.NOT_FOUND, "CCI não encontrada.");
+  if (a.situacao !== "prospeccao") {
+    throw new AppError(ERROR_CODES.CONFLICT, "Só uma análise em prospecção pode virar posição.");
+  }
+
+  await prisma.cciAtivo.update({
+    where: { id: cciId },
+    data: { situacao: "ativa", dataAnalise: null },
+  });
+  await logAudit("cci_ativo", cciId, `Promoveu ${a.codigo} de prospecção para a carteira`);
+}
+
+/** Descarta uma análise. Só vale para prospecção — posição se arquiva. */
+export async function deleteCciProspeccao(id: unknown): Promise<void> {
+  await assertCapability("manage_cci");
+  const cciId = parseOrThrow(zUuid, id, "CCI");
+
+  const a = await prisma.cciAtivo.findUnique({
+    where: { id: cciId },
+    select: { codigo: true, situacao: true },
+  });
+  if (!a) throw new AppError(ERROR_CODES.NOT_FOUND, "CCI não encontrada.");
+  if (a.situacao !== "prospeccao") {
+    throw new AppError(
+      ERROR_CODES.CONFLICT,
+      "Esta CCI está na carteira. Arquive-a em vez de excluir, para não perder o histórico.",
+    );
+  }
+
+  await prisma.cciAtivo.delete({ where: { id: cciId } });
+  await logAudit("cci_ativo", cciId, `Excluiu a análise de prospecção ${a.codigo}`);
+}
+
+/* ============================== planilha ============================== */
+
+/** Códigos já na base, para o diagnóstico da planilha saber o que é novo. */
+export async function fetchCciCodigos(): Promise<{ codigo: string }[]> {
+  return prisma.cciAtivo.findMany({
+    where: { situacao: "ativa" },
+    select: { codigo: true },
+    orderBy: { codigo: "asc" },
+  });
+}
+
+/**
+ * Aplica a planilha da servicer já mapeada e conferida.
+ *
+ * A tela faz a leitura e o mapeamento; aqui chega o resultado validado. Os
+ * campos protegidos por `manualKeys` continuam intocados, como na importação do
+ * JSON — o arquivo manda no que é da servicer, o analista no que é dele.
+ */
+export async function importarPlanilhaCcis(entrada: unknown): Promise<{
+  criadas: number;
+  atualizadas: number;
+  veiculos_novos: string[];
+  preservados: number;
+}> {
+  await assertCapability("manage_cci");
+  const base = parseOrThrow(zPlanilhaAplicada, entrada, "Planilha");
+
+  const out = { criadas: 0, atualizadas: 0, veiculos_novos: [] as string[], preservados: 0 };
+
+  await prisma.$transaction(async (tx) => {
+    const nomes = [...new Set(base.ccis.map((c) => c.veiculo).filter((v): v is string => !!v))];
+    const existentes = await tx.cciVeiculo.findMany({ where: { nome: { in: nomes } } });
+    const porNome = new Map(existentes.map((v) => [v.nome, v]));
+
+    for (const nome of nomes) {
+      if (porNome.has(nome)) continue;
+      porNome.set(nome, await tx.cciVeiculo.create({ data: { nome } }));
+      out.veiculos_novos.push(nome);
+    }
+
+    for (const c of base.ccis) {
+      const atual = await tx.cciAtivo.findUnique({ where: { codigo: c.codigo } });
+      const protegidos = new Set(atual?.manualKeys ?? []);
+      out.preservados += protegidos.size;
+
+      const daServicer: Record<string, unknown> = {
+        devedor: c.devedor,
+        veiculoId: c.veiculo ? porNome.get(c.veiculo)?.id ?? null : null,
+        veiculoNome: c.veiculo,
+        saldoDevedor: c.saldo_devedor,
+        valorGarantia: c.valor_garantia,
+        valorInadimplente: c.valor_inadimplente,
+        diasAtraso: c.dias_atraso,
+        parcelasPagas: c.parcelas_pagas,
+        parcelasTotal: c.parcelas_total,
+        taxa: c.taxa,
+        indexador: c.indexador,
+        duration: c.duration,
+        vencimento: emData(c.vencimento),
+        emissao: c.emissao,
+        valorEmissao: c.valor_emissao,
+        codigoIf: c.codigo_if,
+        behav: c.behav ?? [],
+        atualizadoEm: emData(c.atualizado_em),
+      };
+
+      const CAMPO_DE_COLUNA: Record<string, string> = {
+        veiculoId: "veiculo", veiculoNome: "veiculo",
+        saldoDevedor: "saldo_devedor", valorGarantia: "valor_garantia",
+        valorInadimplente: "valor_inadimplente", diasAtraso: "dias_atraso",
+        parcelasPagas: "parcelas_pagas", parcelasTotal: "parcelas_total",
+      };
+      const gravavel = Object.fromEntries(
+        Object.entries(daServicer).filter(([k, v]) => v !== null && !protegidos.has(CAMPO_DE_COLUNA[k] ?? k)),
+      );
+
+      if (atual) {
+        await tx.cciAtivo.update({ where: { id: atual.id }, data: gravavel });
+        out.atualizadas++;
+      } else {
+        await tx.cciAtivo.create({ data: { codigo: c.codigo, ...gravavel } });
+        out.criadas++;
+      }
+    }
+  }, { timeout: 60_000 });
+
+  await logAudit(
+    "cci_importacao",
+    "planilha",
+    `Importou a planilha da servicer: ${out.criadas} nova(s), ${out.atualizadas} atualizada(s)`,
+  );
+  return out;
+}

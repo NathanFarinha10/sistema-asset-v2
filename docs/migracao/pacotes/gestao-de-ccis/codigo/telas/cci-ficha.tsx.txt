@@ -1,0 +1,1048 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { ArrowLeft, Archive, ExternalLink, FileDown, Lock, Plus, Trash2, Undo2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
+} from "@/components/ui/dialog";
+import { Topbar, PAGE_PADDING } from "@/components/topbar";
+import { formatBRL } from "@/lib/currency";
+import { errorMessage } from "@/lib/errors";
+import { fetchCurrentUser, can } from "@/lib/usuarios";
+import {
+  fetchCciFicha, updateCciFicha, updateCciColateral, saveCciRepasses,
+  setCciArquivada, setCciAtiva, setCciEmCarteira,
+  updateCciDados, liberarCciDados, renameCci, fetchCciVeiculos,
+  colateralDe, somaMeses, urlPasta, ltvForcado, desagioForcado, TIPOLOGIAS, INDEXADORES,
+  CAMPOS_BASICOS, MOTIVOS_ARQUIVAMENTO, motivoLabel, numero,
+  type CciFicha,
+} from "@/lib/cci";
+import { generateCciLaminaPdf } from "@/lib/cci-lamina-pdf";
+import { CciFotosEditor, FotosDaGarantia } from "@/components/cci/cci-fotos";
+import { CciExecucaoTab, ExecucaoFluxo, ExecucaoResumo } from "@/components/cci/cci-execucao";
+
+const UFS = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
+
+const pct = (n: number | null, casas = 1) =>
+  n == null ? "—" : `${n.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas })}%`;
+
+const dataBr = (s: string | null) => (s ? new Date(`${s}T00:00:00`).toLocaleDateString("pt-BR") : "—");
+
+/** O laudo vale pelo mês: mostrar o dia sugere uma precisão que ele não tem. */
+const mesBr = (s: string | null) =>
+  s ? new Date(`${s}T00:00:00`).toLocaleDateString("pt-BR", { month: "2-digit", year: "numeric" }) : "—";
+
+const areaBr = (n: number | null) =>
+  n == null ? "—" : `${n.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} m²`;
+
+/**
+ * Leitura do campo numérico.
+ *
+ * Usa o mesmo `numero` da importação, que decide pelo separador: só trata o
+ * ponto como milhar quando existe uma vírgula decimal. A versão anterior
+ * apagava todo ponto — e o campo chega preenchido com o número cru do banco
+ * ("6639488.99"), então salvar a ficha sem tocar na garantia a multiplicava
+ * por cem.
+ */
+const numOuNulo = (s: string): number | null => numero(s);
+
+export function CciFichaPanel({ id }: { id: string }) {
+  const { data, isLoading } = useQuery({ queryKey: ["cci-ficha", id], queryFn: () => fetchCciFicha(id) });
+  const { data: me } = useQuery({ queryKey: ["me"], queryFn: fetchCurrentUser });
+  const podeEditar = can(me?.role, "manage_cci");
+
+  if (isLoading) return <div className={PAGE_PADDING}>Carregando…</div>;
+  if (!data) return <div className={PAGE_PADDING}>CCI não encontrada.</div>;
+
+  const { cci, rating } = data;
+  const situacao = cci.situacao;
+
+  return (
+    <div className={`${PAGE_PADDING} animate-entrance`}>
+      <div>
+        <Link
+          href="/monitoring/ccis"
+          className="text-sm text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5"
+        >
+          <ArrowLeft className="h-4 w-4" /> Voltar às CCIs
+        </Link>
+      </div>
+
+      <Topbar
+        title={cci.codigo}
+        subtitle={`${cci.devedor ?? "sem devedor"} · ${cci.veiculo ?? "sem veículo"}`}
+        actions={
+          <div className="flex items-center gap-2">
+            {/* Documento gerado, não impressão da tela: vira arquivo, sai no
+                padrão da casa e não depende do diálogo do navegador. */}
+            <Button variant="outline" onClick={() => generateCciLaminaPdf(data)}>
+              <FileDown className="h-4 w-4" /> Lâmina PDF
+            </Button>
+            {podeEditar && situacao === "ativa" && <ArquivarDialog ficha={data} />}
+            {podeEditar && situacao === "arquivada" && <Desarquivar id={cci.id} codigo={cci.codigo} />}
+            {podeEditar && situacao === "prospeccao" && <Promover id={cci.id} codigo={cci.codigo} />}
+          </div>
+        }
+      />
+
+      {situacao !== "ativa" && (
+        <div className="rounded-lg border border-border bg-muted/40 p-3 text-sm">
+          {situacao === "arquivada" ? (
+            <>
+              Arquivada em {dataBr(cci.arquivado_em)} · {motivoLabel(cci.arquivado_motivo)}. Não entra em nenhum
+              cálculo da carteira.
+            </>
+          ) : (
+            <>
+              Análise de prospecção de {dataBr(cci.data_analise)}. Usa a mesma metodologia da carteira, mas não entra
+              nos totais até virar posição.
+            </>
+          )}
+        </div>
+      )}
+
+      <div>
+        <Tabs defaultValue="resumo">
+          <TabsList>
+            <TabsTrigger value="resumo">Resumo</TabsTrigger>
+            <TabsTrigger value="dados">Dados do ativo</TabsTrigger>
+            <TabsTrigger value="ficha">Imóvel e laudo</TabsTrigger>
+            <TabsTrigger value="colateral">Colateral</TabsTrigger>
+            <TabsTrigger value="execucao">Execução</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="resumo" className="mt-6 space-y-4">
+            <Operacao ficha={data} />
+
+            <CenarioAtual ficha={data} />
+
+            <div className="rounded-lg border border-border p-4">
+              <div className="flex items-baseline justify-between">
+                <p className="text-sm font-medium">
+                  Rating {rating.manual ?? rating.rating ?? "sem nota"}
+                  {rating.manual && rating.manual !== rating.rating && (
+                    <span className="text-muted-foreground font-normal"> · calculado {rating.rating ?? "—"}</span>
+                  )}
+                </p>
+                <span className="text-sm tnum">
+                  {rating.score == null ? "—" : rating.score.toFixed(1)}
+                  <span className="text-muted-foreground text-xs"> · cobertura {pct(rating.cobertura * 100, 0)}</span>
+                </span>
+              </div>
+              <div className="mt-3 space-y-1.5">
+                {rating.pilares.map((p) => (
+                  <div key={p.id} className="flex items-center gap-3">
+                    <span className="text-xs w-56 shrink-0 truncate">{p.nome}</span>
+                    <div className="flex-1 h-1.5 rounded bg-muted overflow-hidden">
+                      <div
+                        className="h-full bg-[var(--color-cta)]"
+                        style={{ width: `${Math.max(0, Math.min(100, p.score ?? 0))}%` }}
+                      />
+                    </div>
+                    <span className="text-xs tnum w-12 text-right">
+                      {p.score == null ? "—" : p.score.toFixed(0)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              {rating.tetos.length > 0 && (
+                <ul className="mt-3 space-y-1">
+                  {rating.tetos.map((t) => (
+                    <li key={t.motivo} className="text-xs text-muted-foreground flex gap-2">
+                      <Badge variant="outline" className="shrink-0">{t.rating}</Badge>
+                      {t.motivo}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {/* A execução aparece aqui resumida e tem aba própria: o fluxo
+                inteiro no resumo empurraria o rating para fora da tela. */}
+            <div className="rounded-lg border border-border p-4 space-y-3">
+              <p className="text-xs text-muted-foreground">Execução</p>
+              <ExecucaoResumo ficha={data} />
+              <ExecucaoFluxo ficha={data} />
+              {cci.status_detalhe && <p className="text-sm whitespace-pre-wrap">{cci.status_detalhe}</p>}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="dados" className="mt-6">
+            <DadosForm ficha={data} podeEditar={podeEditar} />
+          </TabsContent>
+
+          <TabsContent value="ficha" className="mt-6">
+            <FichaForm ficha={data} podeEditar={podeEditar} />
+          </TabsContent>
+
+          <TabsContent value="colateral" className="mt-6">
+            <ColateralTab ficha={data} podeEditar={podeEditar} />
+          </TabsContent>
+
+          <TabsContent value="execucao" className="mt-6">
+            <CciExecucaoTab ficha={data} podeEditar={podeEditar} />
+          </TabsContent>
+        </Tabs>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Cartão de número.
+ *
+ * `alerta` marca o dado que exige leitura, não erro: atraso, inadimplência e
+ * LTV estourado usam `--color-overdue`, e não `destructive`, que nesta casa é
+ * só falha e exclusão.
+ */
+function Campo({
+  rotulo, valor, nota, alerta,
+}: {
+  rotulo: string; valor: string; nota?: string; alerta?: boolean;
+}) {
+  return (
+    <div className="rounded-lg border border-border bg-card p-3">
+      <p className="text-[11px] text-muted-foreground">{rotulo}</p>
+      <p className={`tnum font-medium mt-0.5${alerta ? " text-[var(--color-overdue)]" : ""}`}>{valor}</p>
+      {nota && <p className="text-[10px] text-muted-foreground mt-0.5">{nota}</p>}
+    </div>
+  );
+}
+
+/* ============================== cenário atual ============================== */
+
+/**
+ * O retrato da operação hoje, na mesma leitura do painel de origem.
+ *
+ * Vem depois da ficha porque responde outra pergunta: a ficha diz o que o ativo
+ * é, o cenário diz como ele está. Os dois juntos num bloco só obrigariam a
+ * procurar o número de risco no meio de endereço e tipologia.
+ */
+function CenarioAtual({ ficha }: { ficha: CciFicha }) {
+  const { cci: c, pdd } = ficha;
+  const col = colateralDe(c, ficha.repasses);
+  const sd = c.saldo_devedor;
+  const vi = c.valor_inadimplente;
+  const pctInadimplente = sd != null && sd > 0 && vi != null ? (vi / sd) * 100 : null;
+  const bh = c.behav;
+
+  return (
+    <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
+      <Campo
+        rotulo="LTV"
+        valor={pct(col.ltv_efetivo)}
+        nota={col.tem && col.ltv_imovel != null ? `${pct(col.ltv_imovel)} só com o imóvel` : undefined}
+        alerta={col.ltv_efetivo != null && col.ltv_efetivo > 100}
+      />
+      {col.tem ? (
+        <>
+          <Campo rotulo="Garantia total" valor={formatBRL((c.valor_garantia ?? 0) + col.valor)} />
+          <Campo rotulo="Imóvel" valor={c.valor_garantia == null ? "—" : formatBRL(c.valor_garantia)} nota="laudo" />
+          <Campo rotulo="Colateral retido" valor={formatBRL(col.valor)} />
+        </>
+      ) : (
+        <Campo rotulo="Garantia" valor={c.valor_garantia == null ? "—" : formatBRL(c.valor_garantia)} nota="laudo" />
+      )}
+      <Campo rotulo="Saldo devedor" valor={formatBRL(sd ?? 0)} />
+      <Campo rotulo="Saldo líquido" valor={formatBRL(pdd.liquido)} nota="marcação: saldo − provisão" />
+      <Campo rotulo="Provisão" valor={formatBRL(pdd.valor)} nota={`${pct(pdd.pct, 2)} do saldo`} />
+      <Campo
+        rotulo="Faixa da provisão"
+        valor={pdd.faixa.curto}
+        nota={pdd.arrastado ? `arrastada para ${pdd.dias} dias pelo devedor` : pdd.faixa.label}
+      />
+      <Campo
+        rotulo="% do saldo inadimplente"
+        valor={pct(pctInadimplente)}
+        alerta={pctInadimplente != null && pctInadimplente > 10}
+      />
+      <Campo
+        rotulo="Valor inadimplente"
+        valor={vi == null ? "—" : formatBRL(vi)}
+        nota="parcela vencida e não paga"
+        alerta={vi != null && vi > 0}
+      />
+      <Campo
+        rotulo="Dias de atraso"
+        valor={c.dias_atraso == null ? "—" : `${c.dias_atraso} dias`}
+        alerta={c.dias_atraso != null && c.dias_atraso >= 90}
+      />
+      <Campo
+        rotulo="Behavior"
+        valor={bh == null ? "—" : `${bh[0]} / ${bh[1]} / ${bh[2]}`}
+        // Conta parcelas PAGAS por faixa de atraso no pagamento. Inadimplida não
+        // entra: ela está em "dias de atraso", e somá-la aqui contaria a mesma
+        // parcela duas vezes.
+        nota="pagas com 30–59 / 60–89 / 90+ dias"
+      />
+      <Campo
+        rotulo="Parcelas pagas"
+        valor={
+          c.parcelas_pagas == null || c.parcelas_total == null
+            ? "—"
+            : `${c.parcelas_pagas} de ${c.parcelas_total}`
+        }
+      />
+      <Campo rotulo="Duration" valor={c.duration == null ? "—" : `${c.duration} anos`} />
+    </div>
+  );
+}
+
+/* ============================== operação ============================== */
+
+function Item({ rotulo, valor, nota }: { rotulo: string; valor: React.ReactNode; nota?: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-[11px] text-muted-foreground">{rotulo}</dt>
+      <dd className="tnum text-sm font-medium truncate">{valor}</dd>
+      {nota && <p className="text-[10px] text-muted-foreground">{nota}</p>}
+    </div>
+  );
+}
+
+/**
+ * A ficha da operação em leitura, na mesma ordem do painel de origem.
+ *
+ * É o quadro que o analista conhece: foto da garantia à esquerda, identificação
+ * e laudo à direita. Mostrar tudo junto — inclusive o que está vazio — é o que
+ * deixa visível o que falta preencher; esconder campo nulo faria a ficha
+ * parecer completa quando não está.
+ */
+function Operacao({ ficha }: { ficha: CciFicha }) {
+  const c = ficha.cci;
+  const link = urlPasta(c.pasta);
+  const ltvF = ltvForcado(c);
+  const desagio = desagioForcado(c);
+
+  return (
+    <div className="rounded-lg border border-border bg-card p-4">
+      <div className="flex flex-col gap-4 lg:flex-row">
+        <div className="lg:w-72 shrink-0">
+          <FotosDaGarantia fotos={ficha.fotos} />
+        </div>
+
+        <dl className="flex-1 grid gap-x-6 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          <Item rotulo="Mutuário" valor={c.devedor ?? "—"} />
+          <Item rotulo="Código servicer" valor={c.codigo} />
+          <Item rotulo="Código IF" valor={c.codigo_if ?? "—"} />
+          <Item rotulo="Veículo" valor={c.veiculo ?? "—"} />
+          <Item rotulo="Finalidade" valor={c.finalidade ?? "—"} />
+          <Item rotulo="Valor de emissão" valor={c.valor_emissao == null ? "—" : formatBRL(c.valor_emissao)} />
+          <Item rotulo="Data de emissão" valor={c.emissao ?? "—"} />
+          <Item rotulo="Vencimento" valor={dataBr(c.vencimento)} />
+          <Item rotulo="Taxa" valor={c.taxa == null ? "—" : `${pct(c.taxa, 2)} a.a.`} nota={c.indexador ?? undefined} />
+          <Item rotulo="Tipologia" valor={c.tipologia ?? "—"} />
+          <Item
+            rotulo="Valor de mercado"
+            valor={c.valor_garantia == null ? "—" : formatBRL(c.valor_garantia)}
+            nota="laudo"
+          />
+          <Item
+            rotulo="Liquidez forçada"
+            valor={c.venda_forcada == null ? "—" : formatBRL(c.venda_forcada)}
+            nota={
+              ltvF != null
+                ? `LTV ${pct(ltvF)}${desagio != null ? ` · deságio de ${pct(desagio, 0)}` : ""}`
+                : undefined
+            }
+          />
+          <Item rotulo="Área" valor={areaBr(c.area)} />
+          <Item rotulo="Estado" valor={c.estado ?? "—"} />
+          <Item rotulo="Cidade" valor={c.localizacao ?? "—"} />
+          <Item rotulo="Data da avaliação" valor={mesBr(c.data_laudo)} />
+          <Item
+            rotulo="Pasta do ativo"
+            valor={
+              link ? (
+                <a
+                  href={link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-cta inline-flex items-center gap-1"
+                >
+                  abrir pasta <ExternalLink className="h-3 w-3" />
+                </a>
+              ) : (
+                "—"
+              )
+            }
+          />
+        </dl>
+      </div>
+    </div>
+  );
+}
+
+/* ============================== dados do ativo ============================== */
+
+const emTexto = (v: number | null | undefined): string => (v == null ? "" : String(v));
+
+/**
+ * Dados que vêm da servicer, agora corrigíveis.
+ *
+ * Cada campo alterado fica **fixado**: a próxima importação passa por ele sem
+ * sobrescrever. É o mesmo mecanismo (`manualKeys`) que o painel de origem usa, e
+ * é o que permite corrigir um devedor grafado errado sem perder a correção na
+ * carga seguinte. O cadeado ao lado do rótulo mostra o que está fixo.
+ */
+function DadosForm({ ficha, podeEditar }: { ficha: CciFicha; podeEditar: boolean }) {
+  const qc = useQueryClient();
+  const c = ficha.cci;
+  const { data: veiculos = [] } = useQuery({ queryKey: ["cci-veiculos"], queryFn: fetchCciVeiculos });
+
+  const [f, setF] = useState({
+    devedor: c.devedor ?? "",
+    veiculo: c.veiculo ?? "",
+    saldo_devedor: emTexto(c.saldo_devedor),
+    valor_garantia: emTexto(c.valor_garantia),
+    valor_inadimplente: emTexto(c.valor_inadimplente),
+    dias_atraso: emTexto(c.dias_atraso),
+    parcelas_pagas: emTexto(c.parcelas_pagas),
+    parcelas_total: emTexto(c.parcelas_total),
+    taxa: emTexto(c.taxa),
+    indexador: c.indexador ?? "",
+    duration: emTexto(c.duration),
+    vencimento: c.vencimento ?? "",
+    emissao: c.emissao ?? "",
+    finalidade: c.finalidade ?? "",
+    behav0: emTexto(c.behav?.[0]),
+    behav1: emTexto(c.behav?.[1]),
+    behav2: emTexto(c.behav?.[2]),
+  });
+  const [codigo, setCodigo] = useState(c.codigo);
+
+  const fixos = new Set(c.manual_keys);
+  const inteiro = (s: string): number | null => {
+    const n = numero(s);
+    return n == null ? null : Math.round(n);
+  };
+
+  const salvar = useMutation({
+    mutationFn: () => {
+      const b = [inteiro(f.behav0), inteiro(f.behav1), inteiro(f.behav2)];
+      return updateCciDados({
+        id: c.id,
+        devedor: f.devedor || null,
+        veiculo: f.veiculo || null,
+        saldo_devedor: numero(f.saldo_devedor),
+        valor_garantia: numero(f.valor_garantia),
+        valor_inadimplente: numero(f.valor_inadimplente),
+        dias_atraso: inteiro(f.dias_atraso),
+        parcelas_pagas: inteiro(f.parcelas_pagas),
+        parcelas_total: inteiro(f.parcelas_total),
+        taxa: numero(f.taxa),
+        indexador: f.indexador || null,
+        duration: numero(f.duration),
+        vencimento: f.vencimento || null,
+        emissao: f.emissao || null,
+        finalidade: f.finalidade || null,
+        // Behavior é um trio: meio preenchido não é dado.
+        behav: b.every((x) => x != null) ? b : null,
+      });
+    },
+    onSuccess: (alterados) => {
+      toast.success(
+        alterados.length
+          ? `Dados salvos. ${alterados.length} campo(s) fixado(s) contra a próxima importação.`
+          : "Nada mudou.",
+      );
+      qc.invalidateQueries({ queryKey: ["cci-ficha", c.id] });
+      qc.invalidateQueries({ queryKey: ["cci-carteira"] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  const liberar = useMutation({
+    mutationFn: () => liberarCciDados(c.id),
+    onSuccess: () => {
+      toast.success("Dados devolvidos ao arquivo da servicer.");
+      qc.invalidateQueries({ queryKey: ["cci-ficha", c.id] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  const renomear = useMutation({
+    mutationFn: () => renameCci({ id: c.id, codigo }),
+    onSuccess: () => {
+      toast.success("Código alterado.");
+      qc.invalidateQueries({ queryKey: ["cci-ficha", c.id] });
+      qc.invalidateQueries({ queryKey: ["cci-carteira"] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  const fixadosBasicos = CAMPOS_BASICOS.filter((k) => fixos.has(k));
+
+  return (
+    <div className="space-y-4 max-w-4xl">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-xs text-muted-foreground max-w-2xl">
+          O arquivo da servicer é a fonte destes campos. O que você corrigir aqui fica fixado e a próxima
+          importação não sobrescreve — só o que mudar, não a ficha inteira.
+        </p>
+        {fixadosBasicos.length > 0 && podeEditar && (
+          <Button variant="ghost" size="sm" onClick={() => liberar.mutate()} disabled={liberar.isPending}>
+            <Undo2 className="h-3.5 w-3.5" /> Devolver ao arquivo ({fixadosBasicos.length})
+          </Button>
+        )}
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Campo3 rotulo="Devedor" fixo={fixos.has("devedor")}>
+          <Input value={f.devedor} disabled={!podeEditar} onChange={(e) => setF({ ...f, devedor: e.target.value })} />
+        </Campo3>
+        <Campo3 rotulo="Veículo" fixo={fixos.has("veiculo")}>
+          <Select
+            value={f.veiculo || "nenhum"}
+            onValueChange={(v) => setF({ ...f, veiculo: v === "nenhum" ? "" : v })}
+            disabled={!podeEditar}
+          >
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="nenhum">Sem veículo</SelectItem>
+              {/* O valor gravado entra na lista mesmo que o veículo tenha sido
+                  removido do cadastro, para não sumir ao abrir a ficha. */}
+              {[...new Set([...veiculos.map((v) => v.nome), ...(f.veiculo ? [f.veiculo] : [])])].map((n) => (
+                <SelectItem key={n} value={n}>{n}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Campo3>
+        <Campo3 rotulo="Finalidade" fixo={fixos.has("finalidade")}>
+          <Input value={f.finalidade} disabled={!podeEditar} onChange={(e) => setF({ ...f, finalidade: e.target.value })} />
+        </Campo3>
+
+        <Campo3 rotulo="Saldo devedor (R$)" fixo={fixos.has("saldo_devedor")}>
+          <Input value={f.saldo_devedor} disabled={!podeEditar} onChange={(e) => setF({ ...f, saldo_devedor: e.target.value })} className="tnum" />
+        </Campo3>
+        <Campo3 rotulo="Valor de mercado (R$)" fixo={fixos.has("valor_garantia")}>
+          <Input value={f.valor_garantia} disabled={!podeEditar} onChange={(e) => setF({ ...f, valor_garantia: e.target.value })} className="tnum" />
+        </Campo3>
+        <Campo3 rotulo="Valor inadimplente (R$)" fixo={fixos.has("valor_inadimplente")}>
+          <Input value={f.valor_inadimplente} disabled={!podeEditar} onChange={(e) => setF({ ...f, valor_inadimplente: e.target.value })} className="tnum" />
+        </Campo3>
+
+        <Campo3 rotulo="Dias de atraso" fixo={fixos.has("dias_atraso")}>
+          <Input value={f.dias_atraso} disabled={!podeEditar} onChange={(e) => setF({ ...f, dias_atraso: e.target.value })} className="tnum" />
+        </Campo3>
+        <Campo3 rotulo="Parcelas pagas" fixo={fixos.has("parcelas_pagas")}>
+          <Input value={f.parcelas_pagas} disabled={!podeEditar} onChange={(e) => setF({ ...f, parcelas_pagas: e.target.value })} className="tnum" />
+        </Campo3>
+        <Campo3 rotulo="Parcelas totais" fixo={fixos.has("parcelas_total")}>
+          <Input value={f.parcelas_total} disabled={!podeEditar} onChange={(e) => setF({ ...f, parcelas_total: e.target.value })} className="tnum" />
+        </Campo3>
+
+        <Campo3 rotulo="Taxa (% a.a.)" fixo={fixos.has("taxa")}>
+          <Input value={f.taxa} disabled={!podeEditar} onChange={(e) => setF({ ...f, taxa: e.target.value })} className="tnum" />
+        </Campo3>
+        <Campo3 rotulo="Indexador" fixo={fixos.has("indexador")}>
+          <Select
+            value={f.indexador || "nenhum"}
+            onValueChange={(v) => setF({ ...f, indexador: v === "nenhum" ? "" : v })}
+            disabled={!podeEditar}
+          >
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="nenhum">Não informado</SelectItem>
+              {[...new Set([...INDEXADORES, ...(f.indexador ? [f.indexador] : [])])].map((n) => (
+                <SelectItem key={n} value={n}>{n}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Campo3>
+        <Campo3 rotulo="Duration (anos)" fixo={fixos.has("duration")}>
+          <Input value={f.duration} disabled={!podeEditar} onChange={(e) => setF({ ...f, duration: e.target.value })} className="tnum" />
+        </Campo3>
+
+        <Campo3 rotulo="Emissão" fixo={fixos.has("emissao")}>
+          <Input value={f.emissao} disabled={!podeEditar} onChange={(e) => setF({ ...f, emissao: e.target.value })} placeholder="mai/22" />
+        </Campo3>
+        <Campo3 rotulo="Vencimento" fixo={fixos.has("vencimento")}>
+          <Input type="date" value={f.vencimento} disabled={!podeEditar} onChange={(e) => setF({ ...f, vencimento: e.target.value })} className="tnum" />
+        </Campo3>
+        <Campo3 rotulo="Behavior (30–59 / 60–89 / 90+)" fixo={fixos.has("behav")}>
+          <div className="flex items-center gap-1.5">
+            {(["behav0", "behav1", "behav2"] as const).map((k) => (
+              <Input
+                key={k}
+                value={f[k]}
+                disabled={!podeEditar}
+                onChange={(e) => setF({ ...f, [k]: e.target.value })}
+                className="tnum text-center"
+              />
+            ))}
+          </div>
+        </Campo3>
+      </div>
+
+      {podeEditar && (
+        <Button onClick={() => salvar.mutate()} disabled={salvar.isPending}>
+          {salvar.isPending ? "Salvando…" : "Salvar dados"}
+        </Button>
+      )}
+
+      <div className="rounded-lg border border-border p-3 space-y-1.5">
+        <Label htmlFor="cod">Código na servicer</Label>
+        <div className="flex flex-wrap items-center gap-2">
+          <Input id="cod" value={codigo} disabled={!podeEditar} onChange={(e) => setCodigo(e.target.value)} className="tnum w-56" />
+          {podeEditar && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!codigo.trim() || codigo === c.codigo || renomear.isPending}
+              onClick={() => renomear.mutate()}
+            >
+              Alterar código
+            </Button>
+          )}
+        </div>
+        <p className="text-[11px] text-muted-foreground">
+          É por ele que a planilha mensal encontra o ativo: trocá-lo faz a próxima importação criar um registro
+          novo em vez de atualizar este.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/** Campo do formulário com o marcador de "fixado contra a importação". */
+function Campo3({ rotulo, fixo, children }: { rotulo: string; fixo: boolean; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <Label className="flex items-center gap-1.5">
+        {rotulo}
+        {fixo && (
+          <span className="inline-flex items-center gap-1 text-[10px] text-cta font-normal" title="Fixado: a importação não sobrescreve">
+            <Lock className="h-3 w-3" /> fixo
+          </span>
+        )}
+      </Label>
+      {children}
+    </div>
+  );
+}
+
+/* ============================== ficha e imóvel ============================== */
+
+function FichaForm({ ficha, podeEditar }: { ficha: CciFicha; podeEditar: boolean }) {
+  const qc = useQueryClient();
+  const c = ficha.cci;
+  const [f, setF] = useState({
+    codigo_if: c.codigo_if ?? "",
+    finalidade: c.finalidade ?? "",
+    valor_garantia: c.valor_garantia?.toString() ?? "",
+    valor_emissao: c.valor_emissao?.toString() ?? "",
+    estado: c.estado ?? "",
+    localizacao: c.localizacao ?? "",
+    tipologia: c.tipologia ?? "",
+    area: c.area?.toString() ?? "",
+    data_laudo: c.data_laudo ?? "",
+    venda_forcada: c.venda_forcada?.toString() ?? "",
+    pasta: c.pasta ?? "",
+  });
+
+  const salvar = useMutation({
+    mutationFn: () =>
+      updateCciFicha({
+        id: c.id,
+        codigo_if: f.codigo_if || null,
+        finalidade: f.finalidade || null,
+        valor_garantia: numOuNulo(f.valor_garantia),
+        valor_emissao: numOuNulo(f.valor_emissao),
+        estado: f.estado || null,
+        localizacao: f.localizacao || null,
+        tipologia: f.tipologia || null,
+        area: numOuNulo(f.area),
+        data_laudo: f.data_laudo || null,
+        venda_forcada: numOuNulo(f.venda_forcada),
+        pasta: f.pasta || null,
+      }),
+    onSuccess: () => {
+      toast.success("Ficha salva.");
+      qc.invalidateQueries({ queryKey: ["cci-ficha", c.id] });
+      qc.invalidateQueries({ queryKey: ["cci-carteira"] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  const link = urlPasta(f.pasta);
+
+  return (
+    <div className="space-y-4 max-w-3xl">
+      <p className="text-xs text-muted-foreground">
+        Nada aqui vem da servicer — é classificação da casa, e alimenta a distribuição por região e o LTV.
+      </p>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Texto id="codigo_if" rotulo="Código IF" valor={f.codigo_if} disabled={!podeEditar} onChange={(v) => setF({ ...f, codigo_if: v })} />
+        <Texto id="finalidade" rotulo="Finalidade" valor={f.finalidade} disabled={!podeEditar} onChange={(v) => setF({ ...f, finalidade: v })} />
+        <Texto id="garantia" rotulo="Valor da garantia (laudo)" valor={f.valor_garantia} disabled={!podeEditar} onChange={(v) => setF({ ...f, valor_garantia: v })} />
+        <Texto id="emissao" rotulo="Valor de emissão" valor={f.valor_emissao} disabled={!podeEditar} onChange={(v) => setF({ ...f, valor_emissao: v })} />
+        <div className="space-y-1.5">
+          <Label htmlFor="uf">UF do imóvel</Label>
+          <Select value={f.estado || "nenhum"} onValueChange={(v) => setF({ ...f, estado: v === "nenhum" ? "" : v })} disabled={!podeEditar}>
+            <SelectTrigger id="uf"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="nenhum">Não informada</SelectItem>
+              {UFS.map((uf) => <SelectItem key={uf} value={uf}>{uf}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <Texto id="cidade" rotulo="Cidade" valor={f.localizacao} disabled={!podeEditar} onChange={(v) => setF({ ...f, localizacao: v })} />
+        <div className="space-y-1.5">
+          <Label htmlFor="tipologia">Tipologia</Label>
+          <Select
+            value={f.tipologia || "nenhuma"}
+            onValueChange={(v) => setF({ ...f, tipologia: v === "nenhuma" ? "" : v })}
+            disabled={!podeEditar}
+          >
+            <SelectTrigger id="tipologia"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="nenhuma">Não informada</SelectItem>
+              {/* O valor já gravado entra na lista mesmo fora do padrão, para
+                  uma classificação antiga não sumir ao abrir a ficha. */}
+              {[...new Set([...TIPOLOGIAS, ...(f.tipologia ? [f.tipologia] : [])])].map((t) => (
+                <SelectItem key={t} value={t}>{t}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <Texto id="area" rotulo="Área (m²)" valor={f.area} disabled={!podeEditar} onChange={(v) => setF({ ...f, area: v })} />
+        <Texto
+          id="forcada"
+          rotulo="Liquidez forçada (R$)"
+          valor={f.venda_forcada}
+          disabled={!podeEditar}
+          onChange={(v) => setF({ ...f, venda_forcada: v })}
+        />
+        <div className="space-y-1.5">
+          <Label htmlFor="laudo">Data do laudo</Label>
+          <Input id="laudo" type="date" value={f.data_laudo} disabled={!podeEditar} onChange={(e) => setF({ ...f, data_laudo: e.target.value })} className="tnum" />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="pasta">Pasta do ativo</Label>
+          <Input id="pasta" value={f.pasta} disabled={!podeEditar} onChange={(e) => setF({ ...f, pasta: e.target.value })} placeholder="drive.google.com/…" />
+          {f.pasta.trim() !== "" && !link && (
+            <p className="text-[11px] text-destructive">Só endereços http e https são aceitos.</p>
+          )}
+          {link && (
+            <a href={link} target="_blank" rel="noopener noreferrer" className="text-[11px] text-cta inline-flex items-center gap-1">
+              abrir <ExternalLink className="h-3 w-3" />
+            </a>
+          )}
+        </div>
+      </div>
+
+      {podeEditar && (
+        <Button onClick={() => salvar.mutate()} disabled={salvar.isPending}>
+          {salvar.isPending ? "Salvando…" : "Salvar ficha"}
+        </Button>
+      )}
+
+      <div className="space-y-2 pt-2">
+        <h3 className="text-sm font-medium">Fotos da garantia</h3>
+        <p className="text-xs text-muted-foreground">
+          As mesmas fotos do painel de origem: entram na importação e podem ser anexadas aqui.
+        </p>
+        <CciFotosEditor cciId={c.id} fotos={ficha.fotos} podeEditar={podeEditar} />
+      </div>
+    </div>
+  );
+}
+
+function Texto({
+  id, rotulo, valor, disabled, onChange,
+}: {
+  id: string; rotulo: string; valor: string; disabled: boolean; onChange: (v: string) => void;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{rotulo}</Label>
+      <Input id={id} value={valor} disabled={disabled} onChange={(e) => onChange(e.target.value)} />
+    </div>
+  );
+}
+
+/* ============================== colateral ============================== */
+
+function ColateralTab({ ficha, podeEditar }: { ficha: CciFicha; podeEditar: boolean }) {
+  const qc = useQueryClient();
+  const c = ficha.cci;
+  const col = colateralDe(c, ficha.repasses);
+
+  const [f, setF] = useState({
+    tem: col.tem,
+    valor: c.col_valor?.toString() ?? "",
+    ltv_alvo: c.col_ltv_alvo?.toString() ?? "",
+    meses: c.col_meses?.toString() ?? "",
+    proxima: c.col_proxima ?? "",
+  });
+  const [novo, setNovo] = useState({ data: "", valor: "" });
+
+  const salvarCol = useMutation({
+    mutationFn: () =>
+      updateCciColateral({
+        id: c.id,
+        tem: f.tem,
+        valor: numOuNulo(f.valor),
+        ltv_alvo: numOuNulo(f.ltv_alvo),
+        meses: f.meses.trim() === "" ? null : Math.round(Number(f.meses)),
+        proxima: f.proxima || null,
+      }),
+    onSuccess: () => {
+      toast.success("Colateral salvo.");
+      qc.invalidateQueries({ queryKey: ["cci-ficha", c.id] });
+      qc.invalidateQueries({ queryKey: ["cci-carteira"] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  const salvarRepasses = useMutation({
+    mutationFn: (lancamentos: { data: string; valor: number; nota: string | null }[]) =>
+      saveCciRepasses({
+        id: c.id,
+        // O extrato é recalculado do zero: o colateral de partida é o que havia
+        // antes do primeiro repasse, não o saldo de hoje.
+        colateral_inicial: col.valor + ficha.repasses.reduce((s, r) => s + r.valor, 0),
+        lancamentos,
+      }),
+    onSuccess: () => {
+      toast.success("Extrato atualizado.");
+      setNovo({ data: "", valor: "" });
+      qc.invalidateQueries({ queryKey: ["cci-ficha", c.id] });
+      qc.invalidateQueries({ queryKey: ["cci-carteira"] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  const atuais = ficha.repasses.map((r) => ({ data: r.data, valor: r.valor, nota: r.nota }));
+
+  return (
+    <div className="space-y-6 max-w-4xl">
+      <p className="text-xs text-muted-foreground">
+        Recebíveis retidos como reforço de garantia, devolvidos conforme o LTV volta ao alvo. Controle interno — não
+        vem no relatório da servicer.
+      </p>
+
+      <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
+        <Campo rotulo="Retido hoje" valor={formatBRL(col.valor)} />
+        <Campo rotulo="Necessário" valor={formatBRL(col.necessario)} nota={`para LTV de ${pct(col.ltv_alvo, 0)}`} />
+        <Campo
+          rotulo="Excedente liberável"
+          valor={formatBRL(col.excedente)}
+          nota={col.excedente > 0 ? "pode ser devolvido" : "nada a devolver"}
+        />
+        <Campo
+          rotulo="LTV"
+          valor={pct(col.ltv_efetivo)}
+          nota={col.ltv_imovel != null ? `${pct(col.ltv_imovel)} só com o imóvel` : undefined}
+        />
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Texto id="col-valor" rotulo="Colateral retido" valor={f.valor} disabled={!podeEditar} onChange={(v) => setF({ ...f, valor: v })} />
+        <Texto id="col-ltv" rotulo="LTV-alvo (%)" valor={f.ltv_alvo} disabled={!podeEditar} onChange={(v) => setF({ ...f, ltv_alvo: v })} />
+        <Texto id="col-meses" rotulo="Janela (meses)" valor={f.meses} disabled={!podeEditar} onChange={(v) => setF({ ...f, meses: v })} />
+        <div className="space-y-1.5">
+          <Label htmlFor="col-prox">Próxima reavaliação</Label>
+          <Input id="col-prox" type="date" value={f.proxima} disabled={!podeEditar} onChange={(e) => setF({ ...f, proxima: e.target.value })} className="tnum" />
+          {f.proxima === "" && c.data_laudo && (
+            <button
+              type="button"
+              className="text-[11px] text-cta"
+              onClick={() => setF({ ...f, proxima: somaMeses(c.data_laudo as string, col.meses) ?? "" })}
+            >
+              usar laudo + {col.meses} meses
+            </button>
+          )}
+        </div>
+      </div>
+
+      {podeEditar && (
+        <Button onClick={() => salvarCol.mutate()} disabled={salvarCol.isPending}>
+          {salvarCol.isPending ? "Salvando…" : "Salvar colateral"}
+        </Button>
+      )}
+
+      <div className="space-y-3">
+        <h3 className="text-sm font-medium">Extrato de repasses</h3>
+        <div className="rounded-lg border border-border overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Data</TableHead>
+                <TableHead className="text-right">Devolvido</TableHead>
+                <TableHead className="text-right">Retido após</TableHead>
+                <TableHead className="w-10" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {ficha.repasses.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={4} className="text-center text-muted-foreground py-6">
+                    Nenhum repasse lançado.
+                  </TableCell>
+                </TableRow>
+              )}
+              {ficha.repasses.map((r, i) => (
+                <TableRow key={r.id}>
+                  <TableCell className="tnum">{dataBr(r.data)}</TableCell>
+                  <TableCell className="text-right tnum">{formatBRL(r.valor)}</TableCell>
+                  <TableCell className="text-right tnum">{formatBRL(r.saldo)}</TableCell>
+                  <TableCell>
+                    {podeEditar && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => salvarRepasses.mutate(atuais.filter((_, j) => j !== i))}
+                        disabled={salvarRepasses.isPending}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+
+        {podeEditar && (
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="rep-data">Data</Label>
+              <Input id="rep-data" type="date" value={novo.data} onChange={(e) => setNovo({ ...novo, data: e.target.value })} className="w-40 tnum" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="rep-valor">Valor devolvido</Label>
+              <Input id="rep-valor" value={novo.valor} onChange={(e) => setNovo({ ...novo, valor: e.target.value })} className="w-40 tnum" placeholder="0,00" />
+            </div>
+            <Button
+              variant="outline"
+              disabled={!novo.data || numOuNulo(novo.valor) == null || salvarRepasses.isPending}
+              onClick={() =>
+                salvarRepasses.mutate([
+                  ...atuais,
+                  { data: novo.data, valor: numOuNulo(novo.valor) as number, nota: null },
+                ])
+              }
+            >
+              <Plus className="h-4 w-4" /> Lançar
+            </Button>
+            <p className="text-[11px] text-muted-foreground basis-full">
+              A ordem de digitação não importa: o extrato é reordenado por data e os saldos recalculados.
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ============================== situação ============================== */
+
+function ArquivarDialog({ ficha }: { ficha: CciFicha }) {
+  const qc = useQueryClient();
+  const [aberto, setAberto] = useState(false);
+  const [motivo, setMotivo] = useState<string>("");
+  const [data, setData] = useState(new Date().toISOString().slice(0, 10));
+
+  const arquivar = useMutation({
+    mutationFn: () => setCciArquivada({ id: ficha.cci.id, motivo, data }),
+    onSuccess: () => {
+      toast.success("CCI arquivada.");
+      setAberto(false);
+      qc.invalidateQueries({ queryKey: ["cci-ficha", ficha.cci.id] });
+      qc.invalidateQueries({ queryKey: ["cci-carteira"] });
+      qc.invalidateQueries({ queryKey: ["cci-arquivadas"] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  return (
+    <Dialog open={aberto} onOpenChange={setAberto}>
+      <DialogTrigger asChild>
+        <Button variant="outline"><Archive className="h-4 w-4" /> Arquivar</Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Arquivar {ficha.cci.codigo}</DialogTitle>
+          <DialogDescription>
+            Sai da carteira e deixa de entrar em qualquer cálculo, sem perder o histórico. Dá para desarquivar depois.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="motivo">Motivo</Label>
+            <Select value={motivo} onValueChange={setMotivo}>
+              <SelectTrigger id="motivo"><SelectValue placeholder="Escolha o motivo" /></SelectTrigger>
+              <SelectContent>
+                {MOTIVOS_ARQUIVAMENTO.map((m) => (
+                  <SelectItem key={m.id} value={m.id}>{m.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="arq-data">Data</Label>
+            <Input id="arq-data" type="date" value={data} onChange={(e) => setData(e.target.value)} className="tnum" />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setAberto(false)}>Cancelar</Button>
+          <Button onClick={() => arquivar.mutate()} disabled={!motivo || arquivar.isPending}>
+            {arquivar.isPending ? "Arquivando…" : "Arquivar"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Desarquivar({ id, codigo }: { id: string; codigo: string }) {
+  const qc = useQueryClient();
+  const m = useMutation({
+    mutationFn: () => setCciAtiva(id),
+    onSuccess: () => {
+      toast.success(`${codigo} voltou à carteira.`);
+      qc.invalidateQueries({ queryKey: ["cci-ficha", id] });
+      qc.invalidateQueries({ queryKey: ["cci-carteira"] });
+      qc.invalidateQueries({ queryKey: ["cci-arquivadas"] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  return (
+    <Button variant="outline" onClick={() => m.mutate()} disabled={m.isPending}>
+      <Undo2 className="h-4 w-4" /> Devolver à carteira
+    </Button>
+  );
+}
+
+function Promover({ id, codigo }: { id: string; codigo: string }) {
+  const qc = useQueryClient();
+  const m = useMutation({
+    mutationFn: () => setCciEmCarteira(id),
+    onSuccess: () => {
+      toast.success(`${codigo} entrou na carteira.`);
+      qc.invalidateQueries({ queryKey: ["cci-ficha", id] });
+      qc.invalidateQueries({ queryKey: ["cci-carteira"] });
+      qc.invalidateQueries({ queryKey: ["cci-prospeccao"] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  return (
+    <Button onClick={() => m.mutate()} disabled={m.isPending}>
+      Promover à carteira
+    </Button>
+  );
+}

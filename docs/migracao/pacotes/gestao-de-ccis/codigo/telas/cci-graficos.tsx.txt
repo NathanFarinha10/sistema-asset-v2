@@ -1,0 +1,508 @@
+"use client";
+
+/**
+ * Gráficos das CCIs.
+ *
+ * SVG escrito à mão, como no painel de origem, em vez de recharts: são quatro
+ * formas específicas (barra com linha de média, barra 100% empilhada, linha de
+ * três séries e rosca) e nenhuma delas é o caso comum que a biblioteca resolve
+ * bem. Escrever o path dá controle sobre o eixo e mantém a página leve.
+ *
+ * As cores vêm de `lib/chart-colors.ts` — SVG exige valor concreto, e é por isso
+ * que a paleta é centralizada lá em vez de espalhada por componente.
+ */
+
+import { useCallback, useEffect, useState } from "react";
+import { CHART_SERIES, seriesColor } from "@/lib/chart-colors";
+import type { PontoMes, PontoRastro, PontoFaixa, FatiaCategoria } from "@/lib/cci-series-types";
+import type { PontoEmissao } from "@/lib/cci-colateral";
+
+/**
+ * Largura real do contêiner, para desenhar o SVG em 1:1.
+ *
+ * Com `viewBox` fixo e `width: 100%`, o navegador escala tudo — inclusive o
+ * texto: um gráfico de 700 unidades num painel de 1400px dobrava a fonte de 10
+ * para 20px e a altura de 220 para 440. Medindo a largura e desenhando nela, a
+ * fonte vale o que está escrito e a altura é a que foi pedida, em qualquer tela.
+ */
+function useLarguraDoPainel<T extends HTMLElement>(minimo: number) {
+  const [no, setNo] = useState<T | null>(null);
+  const [largura, setLargura] = useState(0);
+
+  // A medição acontece no ref de callback, no instante em que o nó entra no
+  // DOM — não num efeito, que aqui seria `setState` em cascata. Usa
+  // `getBoundingClientRect` em vez de ResizeObserver de propósito: o observer só
+  // entrega medições enquanto a página pinta, e numa aba em segundo plano (ou
+  // num painel embutido) ele não dispara — o gráfico ficaria preso na largura
+  // mínima. O que muda a largura destes painéis é a janela, e isso o `resize`
+  // cobre.
+  const ref = useCallback((node: T | null) => {
+    setNo(node);
+    if (node) setLargura(node.getBoundingClientRect().width);
+  }, []);
+
+  useEffect(() => {
+    if (!no) return;
+    const remedir = () => setLargura(no.getBoundingClientRect().width);
+    window.addEventListener("resize", remedir);
+    return () => window.removeEventListener("resize", remedir);
+  }, [no]);
+
+  // Abaixo do mínimo o gráfico fica ilegível; aí ele transborda e o painel rola
+  // na horizontal, como já fazia.
+  return { ref, largura: Math.max(minimo, Math.round(largura)) };
+}
+
+const fmtMi = (n: number): string => {
+  const a = Math.abs(n);
+  if (a >= 1e9) return `${(n / 1e9).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} bi`;
+  if (a >= 1e6) return `${(n / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mi`;
+  if (a >= 1e3) return `${(n / 1e3).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} mil`;
+  return n.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
+};
+
+const pctTxt = (n: number, casas = 1) =>
+  `${n.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas })}%`;
+
+/**
+ * Topo "redondo" do eixo.
+ *
+ * Um eixo terminando em 1.234.567 obriga a ler o número para saber a escala.
+ * Arredondar para cima até 1, 2, 2.5 ou 5 vezes uma potência de dez dá uma
+ * régua que se lê de relance.
+ */
+function topoBonito(max: number): number {
+  if (max <= 0) return 1;
+  const pot = 10 ** Math.floor(Math.log10(max));
+  for (const passo of [1, 2, 2.5, 5, 10]) {
+    if (max <= passo * pot) return passo * pot;
+  }
+  return 10 * pot;
+}
+
+/**
+ * De quantos em quantos pontos desenhar o rótulo do eixo.
+ *
+ * Quinze meses cabem num painel de largura cheia e viram borrão num de meia —
+ * a conta é o espaço disponível, não um número fixo de pontos.
+ */
+function saltoDeRotulos(plotW: number, n: number, larguraDoRotulo = 42): number {
+  const cabem = Math.max(1, Math.floor(plotW / larguraDoRotulo));
+  return Math.max(1, Math.ceil(n / cabem));
+}
+
+function SemDados({ altura = 200 }: { altura?: number }) {
+  return (
+    <div
+      className="flex items-center justify-center text-xs text-muted-foreground"
+      style={{ height: altura }}
+    >
+      Sem série histórica para os veículos deste filtro.
+    </div>
+  );
+}
+
+export function Painel({
+  titulo, sub, extra, children,
+}: {
+  titulo: string; sub?: string; extra?: React.ReactNode; children: React.ReactNode;
+}) {
+  return (
+    <section className="rounded-lg border border-border bg-card p-4">
+      <h3 className="text-sm font-medium flex items-baseline gap-2 flex-wrap">
+        {titulo}
+        {sub && <span className="text-[11px] text-muted-foreground font-normal">{sub}</span>}
+        {extra && <span className="ml-auto">{extra}</span>}
+      </h3>
+      <div className="mt-3 overflow-x-auto">{children}</div>
+    </section>
+  );
+}
+
+/* ===================== barras mensais com linha de média ===================== */
+
+export function BarrasMensais({ pontos, media }: { pontos: PontoMes[]; media: number | null }) {
+  const { ref, largura: W } = useLarguraDoPainel<HTMLDivElement>(560);
+  if (!pontos.length) return <SemDados altura={220} />;
+
+  const H = 240, padL = 52, padR = 12, padT = 16, padB = 30;
+  const topo = topoBonito(Math.max(...pontos.map((p) => p.valor), 1));
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const larg = (plotW / pontos.length) * 0.68;
+  const passo = plotW / pontos.length;
+  const salto = saltoDeRotulos(plotW, pontos.length);
+
+  const y = (v: number) => padT + plotH - (v / topo) * plotH;
+
+  return (
+    <div ref={ref}>
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block" role="img">
+        {[0, 0.25, 0.5, 0.75, 1].map((f) => (
+          <g key={f}>
+            <line x1={padL} x2={W - padR} y1={y(topo * f)} y2={y(topo * f)} stroke="var(--color-border)" strokeWidth={1} />
+            <text x={padL - 8} y={y(topo * f) + 4} textAnchor="end" className="fill-muted-foreground" fontSize={11}>
+              {fmtMi(topo * f)}
+            </text>
+          </g>
+        ))}
+
+        {pontos.map((p, i) => (
+          <g key={p.ym}>
+            <rect
+              x={padL + i * passo + (passo - larg) / 2}
+              y={y(p.valor)}
+              width={larg}
+              height={Math.max(0, padT + plotH - y(p.valor))}
+              fill={CHART_SERIES[0]}
+              rx={2}
+            >
+              <title>{`${p.label}: ${fmtMi(p.valor)}`}</title>
+            </rect>
+            {i % salto === 0 && (
+              <text
+                x={padL + i * passo + passo / 2}
+                y={H - 10}
+                textAnchor="middle"
+                className="fill-muted-foreground"
+                fontSize={11}
+              >
+                {p.label}
+              </text>
+            )}
+          </g>
+        ))}
+
+        {media != null && (
+          <line
+            x1={padL} x2={W - padR} y1={y(media)} y2={y(media)}
+            stroke={CHART_SERIES[1]} strokeWidth={1.5} strokeDasharray="5 3"
+          />
+        )}
+      </svg>
+    </div>
+  );
+}
+
+export const LegendaMedia = ({ meses }: { meses: number }) => (
+  <span className="text-[11px] text-muted-foreground inline-flex items-center gap-1.5">
+    <span className="inline-block w-4 border-t-2 border-dashed" style={{ borderColor: CHART_SERIES[1] }} />
+    média {meses}m
+  </span>
+);
+
+/* ===================== rastro: 100% empilhado ===================== */
+
+/**
+ * Recebido × inadimplente por mês de vencimento, normalizado a 100%.
+ *
+ * A escala relativa é o ponto: em valor absoluto um mês de vencimento grande
+ * dominaria o gráfico e esconderia que a fatia inadimplente dele é pequena.
+ */
+export function RastroEmpilhado({ pontos }: { pontos: PontoRastro[] }) {
+  const { ref, largura: W } = useLarguraDoPainel<HTMLDivElement>(420);
+  if (!pontos.length) return <SemDados altura={220} />;
+
+  const H = 220, padT = 16, padB = 30, padL = 42, padR = 12;
+  const plotH = H - padT - padB, plotW = W - padL - padR;
+  const passo = plotW / pontos.length;
+  const larg = passo * 0.68;
+  const salto = saltoDeRotulos(plotW, pontos.length);
+
+  return (
+    <div ref={ref}>
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block" role="img">
+        {[0, 0.5, 1].map((f) => (
+          <g key={f}>
+            <line
+              x1={padL} x2={W - padR}
+              y1={padT + plotH * f} y2={padT + plotH * f}
+              stroke="var(--color-border)" strokeWidth={1}
+            />
+            <text x={padL - 8} y={padT + plotH * f + 4} textAnchor="end" className="fill-muted-foreground" fontSize={11}>
+              {pctTxt((1 - f) * 100, 0)}
+            </text>
+          </g>
+        ))}
+
+        {pontos.map((p, i) => {
+          const total = p.recebido + p.inadimplente || 1;
+          const hInad = (p.inadimplente / total) * plotH;
+          const hRec = plotH - hInad;
+          const x = padL + i * passo + (passo - larg) / 2;
+          return (
+            <g key={p.ym}>
+              <rect x={x} y={padT + hInad} width={larg} height={hRec} fill={CHART_SERIES[0]}>
+                <title>{`${p.label} · recebido ${fmtMi(p.recebido)}`}</title>
+              </rect>
+              <rect x={x} y={padT} width={larg} height={hInad} fill="var(--color-overdue)">
+                <title>{`${p.label} · inadimplente ${fmtMi(p.inadimplente)} (${pctTxt(p.pct)})`}</title>
+              </rect>
+              {i % salto === 0 && (
+                <text
+                  x={padL + i * passo + passo / 2}
+                  y={H - 10}
+                  textAnchor="middle"
+                  className="fill-muted-foreground"
+                  fontSize={10}
+                >
+                  {p.label}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
+/* ===================== inadimplência por faixa ===================== */
+
+const FAIXAS = [
+  { chave: "p30" as const, nome: "> 30 dias", cor: "#D89A2E" },
+  { chave: "p60" as const, nome: "> 60 dias", cor: "#C06A22" },
+  { chave: "p90" as const, nome: "> 90 dias", cor: "var(--color-destructive)" },
+];
+
+export function LinhasFaixa({ pontos }: { pontos: PontoFaixa[] }) {
+  const { ref, largura: W } = useLarguraDoPainel<HTMLDivElement>(420);
+  if (!pontos.length) return <SemDados altura={240} />;
+
+  const H = 240, padL = 42, padR = 12, padT = 16, padB = 40;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const topo = topoBonito(Math.max(0.01, ...pontos.flatMap((p) => [p.p30, p.p60, p.p90])));
+
+  const x = (i: number) => padL + (i / Math.max(1, pontos.length - 1)) * plotW;
+  const y = (v: number) => padT + plotH - (v / topo) * plotH;
+
+  const salto = saltoDeRotulos(plotW, pontos.length);
+
+  return (
+    <div ref={ref}>
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block" role="img">
+        {[0, 0.25, 0.5, 0.75, 1].map((f) => (
+          <g key={f}>
+            <line x1={padL} x2={W - padR} y1={y(topo * f)} y2={y(topo * f)} stroke="var(--color-border)" strokeWidth={1} />
+            <text x={padL - 8} y={y(topo * f) + 4} textAnchor="end" className="fill-muted-foreground" fontSize={11}>
+              {pctTxt(topo * f, 0)}
+            </text>
+          </g>
+        ))}
+
+        {FAIXAS.map((f) => (
+          <polyline
+            key={f.chave}
+            points={pontos.map((p, i) => `${x(i)},${y(p[f.chave])}`).join(" ")}
+            fill="none"
+            stroke={f.cor}
+            strokeWidth={1.8}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+        ))}
+
+        {pontos.map((p, i) =>
+          i % salto === 0 ? (
+            <text key={p.ym} x={x(i)} y={H - 22} textAnchor="middle" className="fill-muted-foreground" fontSize={10}>
+              {p.label}
+            </text>
+          ) : null,
+        )}
+
+        {FAIXAS.map((f, i) => (
+          <g key={f.chave} transform={`translate(${padL + i * 110}, ${H - 6})`}>
+            <line x1={0} x2={16} y1={-4} y2={-4} stroke={f.cor} strokeWidth={2} />
+            <text x={21} y={0} className="fill-muted-foreground" fontSize={11}>
+              {f.nome}
+            </text>
+          </g>
+        ))}
+      </svg>
+    </div>
+  );
+}
+
+/* ===================== emissão: ticket × taxa ===================== */
+
+/**
+ * Volume emitido por safra, em barras, com a taxa média em linha.
+ *
+ * Dois eixos porque as grandezas não se comparam: reais de um lado, percentual
+ * do outro. Forçar a taxa na escala do volume a achataria contra o eixo, e é
+ * justamente a variação dela entre safras que interessa.
+ */
+export function ComboEmissao({ pontos }: { pontos: PontoEmissao[] }) {
+  const { ref, largura: W } = useLarguraDoPainel<HTMLDivElement>(620);
+  if (!pontos.length) {
+    return <SemDados altura={220} />;
+  }
+
+  const H = 240, padL = 56, padR = 52, padT = 22, padB = 34;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+
+  const topoTicket = topoBonito(Math.max(...pontos.map((p) => p.ticket), 1));
+  const comTaxa = pontos.filter((p) => p.taxa != null);
+  const topoTaxa = topoBonito(Math.max(...comTaxa.map((p) => p.taxa as number), 1));
+
+  const passo = plotW / pontos.length;
+  const larg = passo * 0.6;
+  const yT = (v: number) => padT + plotH - (v / topoTicket) * plotH;
+  const yX = (v: number) => padT + plotH - (v / topoTaxa) * plotH;
+  const cx = (i: number) => padL + i * passo + passo / 2;
+
+  const salto = saltoDeRotulos(plotW, pontos.length);
+
+  return (
+    <div ref={ref}>
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block" role="img">
+        {[0, 0.5, 1].map((f) => (
+          <g key={f}>
+            <line x1={padL} x2={W - padR} y1={yT(topoTicket * f)} y2={yT(topoTicket * f)} stroke="var(--color-border)" />
+            <text x={padL - 8} y={yT(topoTicket * f) + 4} textAnchor="end" className="fill-muted-foreground" fontSize={11}>
+              {fmtMi(topoTicket * f)}
+            </text>
+            <text x={W - padR + 8} y={yX(topoTaxa * f) + 4} className="fill-muted-foreground" fontSize={11}>
+              {pctTxt(topoTaxa * f, 0)}
+            </text>
+          </g>
+        ))}
+
+        {pontos.map((p, i) => (
+          <rect
+            key={p.ym}
+            x={cx(i) - larg / 2}
+            y={yT(p.ticket)}
+            width={larg}
+            height={Math.max(0, padT + plotH - yT(p.ticket))}
+            fill={CHART_SERIES[0]}
+            rx={2}
+          >
+            <title>{`${p.label}: ${fmtMi(p.ticket)} em ${p.n} operação(ões)`}</title>
+          </rect>
+        ))}
+
+        <polyline
+          points={comTaxa.map((p) => `${cx(pontos.indexOf(p))},${yX(p.taxa as number)}`).join(" ")}
+          fill="none"
+          stroke={CHART_SERIES[1]}
+          strokeWidth={1.8}
+          strokeLinejoin="round"
+        />
+        {comTaxa.map((p) => (
+          <circle key={p.ym} cx={cx(pontos.indexOf(p))} cy={yX(p.taxa as number)} r={2.5} fill={CHART_SERIES[1]}>
+            <title>{`${p.label}: taxa média ${pctTxt(p.taxa as number, 2)}`}</title>
+          </circle>
+        ))}
+
+        {pontos.map((p, i) =>
+          i % salto === 0 ? (
+            <text key={p.ym} x={cx(i)} y={H - 16} textAnchor="middle" className="fill-muted-foreground" fontSize={10}>
+              {p.label}
+            </text>
+          ) : null,
+        )}
+
+        <g transform={`translate(${padL}, ${H - 3})`}>
+          <rect width={9} height={9} y={-8} rx={2} fill={CHART_SERIES[0]} />
+          <text x={14} y={0} className="fill-muted-foreground" fontSize={11}>volume emitido</text>
+          <line x1={112} x2={128} y1={-4} y2={-4} stroke={CHART_SERIES[1]} strokeWidth={2} />
+          <text x={133} y={0} className="fill-muted-foreground" fontSize={11}>taxa média</text>
+        </g>
+      </svg>
+    </div>
+  );
+}
+
+/* ===================== rosca de distribuição ===================== */
+
+/** Ponto na circunferência — o SVG precisa de coordenada, não de ângulo. */
+function ponto(cx: number, cy: number, r: number, grau: number): [number, number] {
+  const rad = ((grau - 90) * Math.PI) / 180;
+  return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+}
+
+/**
+ * Esta é a única que continua escalando com `w-full`: a coluna da grade é mais
+ * estreita que o desenho (≈220px contra 260), então o SVG encolhe para caber —
+ * e encolher é o comportamento certo aqui. Nos gráficos largos era o contrário:
+ * o painel era maior que o desenho e tudo crescia junto, inclusive a fonte.
+ */
+export function Rosca({ fatias }: { fatias: FatiaCategoria[] }) {
+  const total = fatias.reduce((s, f) => s + f.valor, 0);
+  if (total <= 0) {
+    return <div className="h-[150px] flex items-center justify-center text-xs text-muted-foreground">Sem dados</div>;
+  }
+
+  const W = 260, H = 150, cx = 74, cy = H / 2, rExt = 58, rInt = 36;
+  const xLegenda = 148;
+
+  // Os ângulos saem prontos antes do render. Acumular dentro do `map` seria
+  // mutar durante a renderização, que o React Compiler acusa — e com razão: o
+  // resultado passaria a depender de quantas vezes o componente rodou.
+  const arcos = fatias.reduce<{ fatia: FatiaCategoria; ini: number; fim: number }[]>((acc, f) => {
+    const ini = acc.length ? acc[acc.length - 1].fim : 0;
+    acc.push({ fatia: f, ini, fim: ini + (f.valor / total) * 360 });
+    return acc;
+  }, []);
+
+  return (
+    <div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img">
+        {arcos.map(({ fatia: f, ini, fim }, i) => {
+          const frac = f.valor / total;
+          const cor = f.label === "Não informado" ? "var(--color-muted-foreground)" : seriesColor(i);
+
+          // Uma fatia de 100% não pode ser um arco: início e fim coincidem e o
+          // path fica vazio. Nesse caso o anel inteiro é um par de círculos.
+          if (frac >= 0.9999) {
+            return (
+              <g key={f.label}>
+                <circle cx={cx} cy={cy} r={(rExt + rInt) / 2} fill="none" stroke={cor} strokeWidth={rExt - rInt}>
+                  <title>{`${f.label}: ${fmtMi(f.valor)} (100%)`}</title>
+                </circle>
+              </g>
+            );
+          }
+
+          const [x1, y1] = ponto(cx, cy, rExt, ini);
+          const [x2, y2] = ponto(cx, cy, rExt, fim);
+          const [x3, y3] = ponto(cx, cy, rInt, fim);
+          const [x4, y4] = ponto(cx, cy, rInt, ini);
+          const grande = fim - ini > 180 ? 1 : 0;
+
+          return (
+            <path
+              key={f.label}
+              d={`M ${x1} ${y1} A ${rExt} ${rExt} 0 ${grande} 1 ${x2} ${y2} L ${x3} ${y3} A ${rInt} ${rInt} 0 ${grande} 0 ${x4} ${y4} Z`}
+              fill={cor}
+            >
+              <title>{`${f.label}: ${fmtMi(f.valor)} (${pctTxt(f.pct)})`}</title>
+            </path>
+          );
+        })}
+
+        <text x={cx} y={cy - 2} textAnchor="middle" className="fill-foreground" fontSize={14} fontWeight={600}>
+          {fmtMi(total)}
+        </text>
+        <text x={cx} y={cy + 12} textAnchor="middle" className="fill-muted-foreground" fontSize={10}>
+          saldo
+        </text>
+
+        {fatias.slice(0, 5).map((f, i) => (
+          <g key={f.label} transform={`translate(${xLegenda}, ${18 + i * 24})`}>
+            <rect
+              width={9} height={9} rx={2}
+              fill={f.label === "Não informado" ? "var(--color-muted-foreground)" : seriesColor(i)}
+            />
+            <text x={14} y={9} className="fill-muted-foreground" fontSize={11}>
+              {f.label.length > 16 ? `${f.label.slice(0, 15)}…` : f.label}
+            </text>
+            <text x={14} y={20} className="fill-foreground" fontSize={10}>
+              {pctTxt(f.pct, 0)}
+            </text>
+          </g>
+        ))}
+      </svg>
+    </div>
+  );
+}

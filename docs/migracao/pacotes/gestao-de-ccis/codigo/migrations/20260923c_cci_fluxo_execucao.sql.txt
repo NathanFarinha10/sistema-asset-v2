@@ -1,0 +1,21 @@
+-- Histórico do fluxo de execução da garantia. `cci_ativos.status_manual` diz em
+-- que etapa o ativo está; sem o marco de entrada não há como dizer há quanto
+-- tempo, que é o que mede o SLA de cada fase.
+
+-- CreateTable
+CREATE TABLE "cci_status_hist" (
+    "id" UUID NOT NULL,
+    "cci_id" UUID NOT NULL,
+    "status" TEXT NOT NULL,
+    "data" DATE NOT NULL,
+    "nota" TEXT,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "cci_status_hist_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateIndex
+CREATE INDEX "cci_status_hist_cci_id_data_idx" ON "cci_status_hist"("cci_id", "data");
+
+-- AddForeignKey
+ALTER TABLE "cci_status_hist" ADD CONSTRAINT "cci_status_hist_cci_id_fkey" FOREIGN KEY ("cci_id") REFERENCES "cci_ativos"("id") ON DELETE CASCADE ON UPDATE CASCADE;

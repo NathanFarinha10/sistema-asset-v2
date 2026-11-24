@@ -1,0 +1,42 @@
+[
+  {
+    "id": "04e57cd8-84c3-42a3-a1fb-e113113f1a3d",
+    "nome": "FIDC HIGH BRAVE",
+    "fund_cnpj": "66940344000199",
+    "fund_nome_na_carteira": "FIDC HIGH",
+    "notas": null,
+    "ccis_ativas": 13,
+    "ccis_total": 13,
+    "saldo_ativas": 6760399.84
+  },
+  {
+    "id": "150be959-cb63-475d-bbed-f7a83e620e88",
+    "nome": "FIDC REAL ESTATE RELATED",
+    "fund_cnpj": null,
+    "fund_nome_na_carteira": null,
+    "notas": null,
+    "ccis_ativas": 8,
+    "ccis_total": 8,
+    "saldo_ativas": 11939920.42
+  },
+  {
+    "id": "c6abad1b-a391-491b-abde-617234cd9282",
+    "nome": "FIM B2C WAREHOUSE",
+    "fund_cnpj": null,
+    "fund_nome_na_carteira": null,
+    "notas": null,
+    "ccis_ativas": 5,
+    "ccis_total": 5,
+    "saldo_ativas": 3269733.76
+  },
+  {
+    "id": "018acda8-aaf3-4658-b0dd-93d378301c16",
+    "nome": "HIGH REALTY LTDA",
+    "fund_cnpj": null,
+    "fund_nome_na_carteira": null,
+    "notas": null,
+    "ccis_ativas": 2,
+    "ccis_total": 2,
+    "saldo_ativas": 204098.71
+  }
+]

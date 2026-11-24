@@ -1,0 +1,327 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Plus, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
+} from "@/components/ui/dialog";
+import { formatBRL } from "@/lib/currency";
+import { errorMessage } from "@/lib/errors";
+import { fetchCurrentUser, can } from "@/lib/usuarios";
+import {
+  fetchCciArquivadas, setCciAtiva, fetchCciProspeccao, createCci, deleteCciProspeccao,
+  fetchCciVeiculos, INDEXADORES, numero,
+} from "@/lib/cci";
+
+const dataBr = (s: string | null) => (s ? new Date(`${s}T00:00:00`).toLocaleDateString("pt-BR") : "—");
+
+/** Mesmo `numero` da importação: o ponto só é milhar quando há vírgula decimal. */
+const numOuNulo = (s: string): number | null => numero(s);
+
+/* ============================== arquivadas ============================== */
+
+/**
+ * Ativos que saíram da carteira.
+ *
+ * Arquivar em vez de excluir: um contrato quitado é história que se consulta, e
+ * apagá-lo tiraria do sistema a única prova de que ele existiu.
+ */
+export function CciArquivadasTab() {
+  const qc = useQueryClient();
+  const { data, isLoading } = useQuery({ queryKey: ["cci-arquivadas"], queryFn: fetchCciArquivadas });
+  const { data: me } = useQuery({ queryKey: ["me"], queryFn: fetchCurrentUser });
+  const podeEditar = can(me?.role, "manage_cci");
+
+  const devolver = useMutation({
+    mutationFn: (id: string) => setCciAtiva(id),
+    onSuccess: () => {
+      toast.success("CCI devolvida à carteira.");
+      qc.invalidateQueries({ queryKey: ["cci-arquivadas"] });
+      qc.invalidateQueries({ queryKey: ["cci-carteira"] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        Ativos tirados da carteira sem perder o histórico. Não entram em nenhum cálculo do painel.
+      </p>
+
+      <div className="rounded-lg border border-border overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Código</TableHead>
+              <TableHead>Devedor</TableHead>
+              <TableHead className="text-right">Saldo na saída</TableHead>
+              <TableHead>Motivo</TableHead>
+              <TableHead>Data</TableHead>
+              <TableHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {isLoading && (
+              <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-10">Carregando…</TableCell></TableRow>
+            )}
+            {!isLoading && (data ?? []).length === 0 && (
+              <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-10">Nenhum ativo arquivado.</TableCell></TableRow>
+            )}
+            {(data ?? []).map((a) => (
+              <TableRow key={a.id}>
+                <TableCell className="font-medium tnum">
+                  <Link href={`/monitoring/ccis/${a.id}`} className="hover:underline">{a.codigo}</Link>
+                  <span className="block text-[11px] text-muted-foreground font-normal">{a.veiculo ?? "sem veículo"}</span>
+                </TableCell>
+                <TableCell className="max-w-[220px] truncate">{a.devedor ?? "—"}</TableCell>
+                <TableCell className="text-right tnum">{formatBRL(a.saldo_devedor ?? 0)}</TableCell>
+                <TableCell><Badge variant="outline">{a.motivo_label}</Badge></TableCell>
+                <TableCell className="tnum">{dataBr(a.data)}</TableCell>
+                <TableCell className="text-right">
+                  {podeEditar && (
+                    <Button variant="ghost" size="sm" onClick={() => devolver.mutate(a.id)} disabled={devolver.isPending}>
+                      Devolver
+                    </Button>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  );
+}
+
+/* ============================== prospecção ============================== */
+
+/**
+ * Análises de ativos que ainda não entraram na carteira.
+ *
+ * Usam a mesma metodologia da posição, e é isso que torna a nota comparável: um
+ * rating de prospecção calculado por outro caminho não diria nada sobre onde o
+ * ativo cairia dentro da carteira.
+ */
+export function CciProspeccaoTab() {
+  const qc = useQueryClient();
+  const { data, isLoading } = useQuery({ queryKey: ["cci-prospeccao"], queryFn: fetchCciProspeccao });
+  const { data: me } = useQuery({ queryKey: ["me"], queryFn: fetchCurrentUser });
+  const podeEditar = can(me?.role, "manage_cci");
+
+  const excluir = useMutation({
+    mutationFn: (id: string) => deleteCciProspeccao(id),
+    onSuccess: () => {
+      toast.success("Análise excluída.");
+      qc.invalidateQueries({ queryKey: ["cci-prospeccao"] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="text-sm text-muted-foreground max-w-2xl">
+          Ativos em avaliação, com a mesma metodologia da carteira. Não entram em nenhum total até serem promovidos a
+          posição.
+        </p>
+        {podeEditar && <NovaCci situacao="prospeccao" />}
+      </div>
+
+      <div className="rounded-lg border border-border overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Código</TableHead>
+              <TableHead>Devedor</TableHead>
+              <TableHead className="text-right">Saldo</TableHead>
+              <TableHead>Rating manual</TableHead>
+              <TableHead>Análise</TableHead>
+              <TableHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {isLoading && (
+              <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-10">Carregando…</TableCell></TableRow>
+            )}
+            {!isLoading && (data ?? []).length === 0 && (
+              <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-10">Nenhuma análise em andamento.</TableCell></TableRow>
+            )}
+            {(data ?? []).map((a) => (
+              <TableRow key={a.id}>
+                <TableCell className="font-medium tnum">
+                  <Link href={`/monitoring/ccis/${a.id}`} className="hover:underline">{a.codigo}</Link>
+                  <span className="block text-[11px] text-muted-foreground font-normal">{a.veiculo ?? "sem veículo"}</span>
+                </TableCell>
+                <TableCell className="max-w-[220px] truncate">{a.devedor ?? "—"}</TableCell>
+                <TableCell className="text-right tnum">{formatBRL(a.saldo_devedor ?? 0)}</TableCell>
+                <TableCell>{a.motivo_label}</TableCell>
+                <TableCell className="tnum">{dataBr(a.data)}</TableCell>
+                <TableCell className="text-right">
+                  {podeEditar && (
+                    <Button variant="ghost" size="sm" onClick={() => excluir.mutate(a.id)} disabled={excluir.isPending}>
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  );
+}
+
+const VAZIO = {
+  codigo: "", devedor: "", veiculo: "", saldo_devedor: "", valor_garantia: "",
+  valor_inadimplente: "", dias_atraso: "", parcelas_pagas: "", parcelas_total: "",
+  taxa: "", indexador: "", duration: "", emissao: "", vencimento: "", finalidade: "", obs: "",
+};
+
+/**
+ * Cadastro manual de uma CCI.
+ *
+ * A mesma tela cria posição de carteira e análise de prospecção: o cadastro é o
+ * mesmo e a metodologia que avalia as duas também — o que muda é se o ativo
+ * entra nos totais. Serve para a cédula que ainda não veio no arquivo da
+ * servicer e para a operação em estudo.
+ */
+export function NovaCci({ situacao }: { situacao: "ativa" | "prospeccao" }) {
+  const qc = useQueryClient();
+  const [aberto, setAberto] = useState(false);
+  const [f, setF] = useState(VAZIO);
+  const { data: veiculos = [] } = useQuery({ queryKey: ["cci-veiculos"], queryFn: fetchCciVeiculos });
+
+  const naCarteira = situacao === "ativa";
+  const inteiro = (s: string): number | null => {
+    const n = numOuNulo(s);
+    return n == null ? null : Math.round(n);
+  };
+
+  const criar = useMutation({
+    mutationFn: () =>
+      createCci({
+        codigo: f.codigo,
+        situacao,
+        data_analise: new Date().toISOString().slice(0, 10),
+        devedor: f.devedor || null,
+        veiculo: f.veiculo || null,
+        saldo_devedor: numOuNulo(f.saldo_devedor),
+        valor_garantia: numOuNulo(f.valor_garantia),
+        valor_inadimplente: numOuNulo(f.valor_inadimplente),
+        dias_atraso: inteiro(f.dias_atraso) ?? 0,
+        parcelas_pagas: inteiro(f.parcelas_pagas),
+        parcelas_total: inteiro(f.parcelas_total),
+        taxa: numOuNulo(f.taxa),
+        indexador: f.indexador || null,
+        duration: numOuNulo(f.duration),
+        emissao: f.emissao || null,
+        vencimento: f.vencimento || null,
+        finalidade: f.finalidade || null,
+        obs: f.obs || null,
+      }),
+    onSuccess: () => {
+      toast.success(naCarteira ? "CCI criada na carteira." : "Análise criada. Preencha os critérios na ficha.");
+      setAberto(false);
+      setF(VAZIO);
+      qc.invalidateQueries({ queryKey: ["cci-carteira"] });
+      qc.invalidateQueries({ queryKey: ["cci-prospeccao"] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  const campo = (id: keyof typeof VAZIO, rotulo: string, tipo = "text") => (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{rotulo}</Label>
+      <Input
+        id={id}
+        type={tipo}
+        value={f[id]}
+        onChange={(e) => setF({ ...f, [id]: e.target.value })}
+        className={tipo === "text" ? undefined : "tnum"}
+      />
+    </div>
+  );
+
+  return (
+    <Dialog open={aberto} onOpenChange={setAberto}>
+      <DialogTrigger asChild>
+        <Button variant={naCarteira ? "outline" : "default"}>
+          <Plus className="h-4 w-4" /> {naCarteira ? "Nova CCI" : "Nova análise"}
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{naCarteira ? "Nova CCI na carteira" : "Nova análise de prospecção"}</DialogTitle>
+          <DialogDescription>
+            {naCarteira
+              ? "Para a cédula que ainda não veio no arquivo da servicer. Quando ela chegar pelo arquivo, os dados de lá atualizam este registro — o código é o que faz a ligação."
+              : "Os dados mínimos para o rating. Os critérios qualitativos entram depois, na ficha."}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          {campo("codigo", "Código na servicer *")}
+          {campo("devedor", "Devedor")}
+          <div className="space-y-1.5">
+            <Label htmlFor="veic">Veículo</Label>
+            <Select value={f.veiculo || "nenhum"} onValueChange={(v) => setF({ ...f, veiculo: v === "nenhum" ? "" : v })}>
+              <SelectTrigger id="veic"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="nenhum">Sem veículo</SelectItem>
+                {veiculos.map((v) => <SelectItem key={v.id} value={v.nome}>{v.nome}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {campo("finalidade", "Finalidade")}
+          {campo("saldo_devedor", "Saldo devedor (R$)", "tel")}
+          {campo("valor_garantia", "Valor de mercado (R$)", "tel")}
+
+          {campo("valor_inadimplente", "Valor inadimplente (R$)", "tel")}
+          {campo("dias_atraso", "Dias de atraso", "tel")}
+          {campo("duration", "Duration (anos)", "tel")}
+
+          {campo("parcelas_pagas", "Parcelas pagas", "tel")}
+          {campo("parcelas_total", "Parcelas totais", "tel")}
+          {campo("taxa", "Taxa (% a.a.)", "tel")}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="idx">Indexador</Label>
+            <Select value={f.indexador || "nenhum"} onValueChange={(v) => setF({ ...f, indexador: v === "nenhum" ? "" : v })}>
+              <SelectTrigger id="idx"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="nenhum">Não informado</SelectItem>
+                {INDEXADORES.map((n) => <SelectItem key={n} value={n}>{n}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          {campo("emissao", "Emissão (mm/aaaa)")}
+          {campo("vencimento", "Vencimento", "date")}
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="obs-nova">Observações</Label>
+          <Textarea id="obs-nova" rows={3} value={f.obs} onChange={(e) => setF({ ...f, obs: e.target.value })} />
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setAberto(false)}>Cancelar</Button>
+          <Button onClick={() => criar.mutate()} disabled={!f.codigo.trim() || criar.isPending}>
+            {criar.isPending ? "Criando…" : naCarteira ? "Criar CCI" : "Criar análise"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

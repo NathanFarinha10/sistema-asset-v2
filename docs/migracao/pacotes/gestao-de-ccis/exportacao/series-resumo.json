@@ -1,0 +1,57 @@
+{
+  "origem": "constantes em lib/cci-series-padrao.ts, extraídas do painel v45; não há tabela de série no banco",
+  "recebimentos": {
+    "FIDC HIGH BRAVE": {
+      "de": "2024-03",
+      "ate": "2026-06",
+      "meses": 28
+    },
+    "FIDC REAL ESTATE RELATED": {
+      "de": "2022-01",
+      "ate": "2026-06",
+      "meses": 49
+    },
+    "FIM B2C WAREHOUSE": {
+      "de": "2019-10",
+      "ate": "2026-06",
+      "meses": 81
+    }
+  },
+  "rastro": {
+    "FIDC HIGH BRAVE": {
+      "de": "2024-03",
+      "ate": "2026-06",
+      "meses": 28
+    },
+    "FIDC REAL ESTATE RELATED": {
+      "de": "2024-01",
+      "ate": "2026-06",
+      "meses": 30
+    },
+    "FIM B2C WAREHOUSE": {
+      "de": "2024-01",
+      "ate": "2026-06",
+      "meses": 30
+    }
+  },
+  "faixa": {
+    "FIDC HIGH BRAVE": {
+      "de": "2024-11",
+      "ate": "2026-06",
+      "meses": 20
+    },
+    "FIDC REAL ESTATE RELATED": {
+      "de": "2024-11",
+      "ate": "2026-06",
+      "meses": 20
+    },
+    "FIM B2C WAREHOUSE": {
+      "de": "2024-11",
+      "ate": "2026-06",
+      "meses": 20
+    }
+  },
+  "veiculos_da_carteira_sem_serie": [
+    "HIGH REALTY LTDA"
+  ]
+}

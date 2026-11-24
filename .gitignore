@@ -5,3 +5,6 @@ node_modules/
 *.log
 .DS_Store
 .vscode/
+
+# Exportações de pacotes de migração com nome real de devedor (LGPD); ficam só na máquina
+docs/migracao/pacotes/**/exportacao/privado/

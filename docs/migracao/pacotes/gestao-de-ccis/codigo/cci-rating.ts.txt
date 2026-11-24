@@ -1,0 +1,199 @@
+/**
+ * Motor de rating das CCIs — cálculo puro.
+ *
+ * Portado do painel de origem preservando as curvas e os tetos. As três
+ * decisões que não são óbvias estão comentadas onde acontecem: como um critério
+ * sem nota afeta o resultado, por que o teto é teto e não desconto, e por que o
+ * rating manual não apaga o calculado.
+ */
+
+import type {
+  BandaRating, CciRow, ConfiguracaoCci, MetodologiaCci, NotaPilar, MotivoTeto, RatingCci,
+} from "@/lib/cci-types";
+
+const num = (v: unknown): number | null => {
+  if (v === null || v === undefined || v === "") return null;
+  const n = typeof v === "number" ? v : Number(String(v).replace(",", "."));
+  return Number.isFinite(n) ? n : null;
+};
+
+/**
+ * Interpola linearmente entre âncoras, achatando fora das pontas.
+ *
+ * As curvas não são lineares de propósito: LTV de 0 a 40% quase não muda a
+ * nota, de 60 a 80% despenca. É a calibragem do original.
+ */
+export function interp(x: number, pontos: [number, number][]): number {
+  if (x <= pontos[0][0]) return pontos[0][1];
+  const ultimo = pontos[pontos.length - 1];
+  if (x >= ultimo[0]) return ultimo[1];
+  for (let i = 1; i < pontos.length; i++) {
+    const [x1, y1] = pontos[i - 1];
+    const [x2, y2] = pontos[i];
+    if (x <= x2) return y1 + ((x - x1) / (x2 - x1)) * (y2 - y1);
+  }
+  return ultimo[1];
+}
+
+export const CURVA_LTV: [number, number][] = [[0, 100], [40, 92], [50, 86], [60, 74], [70, 60], [80, 44], [90, 28], [100, 14], [130, 0]];
+export const CURVA_DSCR: [number, number][] = [[0.7, 0], [0.9, 10], [1.0, 25], [1.05, 40], [1.15, 58], [1.25, 72], [1.35, 82], [1.5, 92], [2.0, 100]];
+export const CURVA_DIAS: [number, number][] = [[0, 100], [5, 88], [15, 68], [30, 45], [60, 25], [90, 8], [180, 0]];
+
+export const scoreLtv = (ltv: number | null): number | null => (ltv == null ? null : interp(ltv, CURVA_LTV));
+export const scoreDscr = (d: number | null): number | null => (d == null ? null : interp(d, CURVA_DSCR));
+export const scoreDias = (d: number | null): number | null => (d == null ? null : interp(d, CURVA_DIAS));
+
+/** LTV em %, do saldo devedor sobre a garantia. Sem garantia não há LTV. */
+export function ltvDe(cci: Pick<CciRow, "saldo_devedor" | "valor_garantia">): number | null {
+  const sd = num(cci.saldo_devedor);
+  const g = num(cci.valor_garantia);
+  if (sd == null || g == null || g <= 0) return null;
+  return (sd / g) * 100;
+}
+
+/** Nota de um critério: automática nos quantitativos, âncora nos qualitativos. */
+export function notaCriterio(cci: CciRow, criterioId: string, tipo: string): number | null {
+  switch (tipo) {
+    case "quant_ltv": return scoreLtv(ltvDe(cci));
+    case "quant_dscr": return scoreDscr(num(cci.dscr));
+    case "quant_dias": return scoreDias(num(cci.dias_atraso));
+    default: {
+      const n = cci.criterios?.[criterioId];
+      return n && num(n.v) != null ? (num(n.v) as number) : null;
+    }
+  }
+}
+
+/**
+ * Nota composta 0–100.
+ *
+ * Critério sem nota NÃO conta como zero: ele sai da conta, e o peso é
+ * redistribuído entre os que têm nota. Zerar puniria a CCI por falta de
+ * informação, que é coisa diferente de risco. `cobertura` diz quanto do peso
+ * total foi efetivamente avaliado — uma nota com 30% de cobertura merece menos
+ * confiança que a mesma nota com 100%.
+ */
+export function compor(cci: CciRow, metodologia: MetodologiaCci): { score: number | null; cobertura: number; pilares: NotaPilar[] } {
+  const pilares: NotaPilar[] = [];
+  let somaPonderada = 0;
+  let pesoComNota = 0;
+
+  for (const p of metodologia.pilares) {
+    const criterios = p.criterios.map((c) => ({
+      id: c.id, nome: c.nome, peso: c.peso, score: notaCriterio(cci, c.id, c.tipo),
+    }));
+
+    const comNota = criterios.filter((c) => c.score != null);
+    const pesoInterno = comNota.reduce((s, c) => s + c.peso, 0);
+    const scorePilar = pesoInterno > 0
+      ? comNota.reduce((s, c) => s + (c.score as number) * c.peso, 0) / pesoInterno
+      : null;
+
+    if (scorePilar != null) {
+      somaPonderada += scorePilar * p.peso;
+      pesoComNota += p.peso;
+    }
+    pilares.push({ id: p.id, nome: p.nome, peso: p.peso, score: scorePilar, criterios });
+  }
+
+  const pesoTotal = metodologia.pilares.reduce((s, p) => s + p.peso, 0) || 1;
+  return {
+    score: pesoComNota > 0 ? somaPonderada / pesoComNota : null,
+    cobertura: pesoComNota / pesoTotal,
+    pilares,
+  };
+}
+
+export function bandaDaNota(score: number, metodologia: MetodologiaCci): BandaRating {
+  for (const b of metodologia.bandas) if (score >= b.min) return b;
+  return metodologia.bandas[metodologia.bandas.length - 1];
+}
+
+/**
+ * Posição na escala de rating, em que MAIOR é melhor.
+ *
+ * `bandas` está ordenada da melhor para a pior (AAA primeiro), então o índice
+ * cru diz o contrário do que se espera e invertê-lo aqui é o que evita o erro:
+ * comparar sem inverter faz o teto escolher o rating mais ALTO entre os
+ * candidatos, que é exatamente o oposto de limitar.
+ */
+const posicao = (rating: string, metodologia: MetodologiaCci): number => {
+  const i = metodologia.bandas.findIndex((b) => b.rating === rating);
+  return i < 0 ? -1 : metodologia.bandas.length - 1 - i;
+};
+
+/**
+ * Tetos: situações que limitam o rating por cima, independentemente da nota.
+ *
+ * São TETO e não desconto: uma CCI com 120 dias de atraso não pode ser A- por
+ * mais que o colateral compense. A nota continua existindo e visível — o que
+ * muda é o rating publicado, e o motivo fica registrado.
+ */
+export function calcularTetos(cci: CciRow, metodologia: MetodologiaCci): { teto: string | null; forcado: string | null; motivos: MotivoTeto[] } {
+  const motivos: MotivoTeto[] = [];
+  let teto: string | null = null;
+  let forcado: string | null = null;
+
+  const limitar = (r: string, motivo: string) => {
+    motivos.push({ rating: r, motivo });
+    if (teto == null || posicao(r, metodologia) < posicao(teto, metodologia)) teto = r;
+  };
+
+  const dias = num(cci.dias_atraso);
+  const ltv = ltvDe(cci);
+  const dscr = num(cci.dscr);
+
+  if (cci.default_declarado) {
+    forcado = "D";
+    motivos.push({ rating: "D", motivo: "Default declarado — nota forçada para D" });
+  } else if (dias != null && dias >= 180) limitar("CC", "Atraso ≥ 180 dias");
+  else if (dias != null && dias >= 90) limitar("CCC", "Atraso ≥ 90 dias");
+
+  if (cci.em_recuperacao) limitar("CC", "Devedor em recuperação judicial/extrajudicial");
+  if (ltv != null && ltv > 100) limitar("BB+", "LTV acima de 100% (subcolateralização)");
+  if (dscr != null && dscr < 0.9) limitar("B+", "DSCR abaixo de 0,9x");
+  else if (dscr != null && dscr < 1.0) limitar("BB+", "DSCR abaixo de 1,0x");
+
+  return { teto, forcado, motivos };
+}
+
+/**
+ * Rating final da CCI.
+ *
+ * O rating manual do analista prevalece na exibição, mas não apaga o calculado:
+ * os dois ficam no retorno. Sobrescrever silenciosamente esconderia justamente
+ * a divergência entre o que o modelo diz e o que o comitê decidiu.
+ */
+export function avaliarCci(cci: CciRow, cfg: ConfiguracaoCci): RatingCci {
+  const { metodologia } = cfg;
+  const { score, cobertura, pilares } = compor(cci, metodologia);
+  const banda = score == null ? null : bandaDaNota(score, metodologia);
+  const { teto, forcado, motivos } = calcularTetos(cci, metodologia);
+
+  let rating: string | null = banda?.rating ?? null;
+  if (teto != null && rating != null && posicao(teto, metodologia) < posicao(rating, metodologia)) rating = teto;
+  if (teto != null && rating == null) rating = teto;
+  if (forcado != null) rating = forcado;
+
+  const bandaFinal = rating ? metodologia.bandas.find((b) => b.rating === rating) ?? null : null;
+  const manual = cci.rating_manual || null;
+  const publicado = manual ?? rating;
+
+  return {
+    score,
+    banda,
+    rating,
+    grau: bandaFinal?.grau ?? null,
+    cobertura,
+    pilares,
+    tetos: motivos,
+    manual,
+    spread_bps: publicado ? metodologia.spreads[publicado] ?? null : null,
+  };
+}
+
+/** Taxa indicativa: NTN-B de referência mais o spread do rating, em % a.a. */
+export function taxaIndicativa(spreadBps: number | null, ntnb: number | null): number | null {
+  if (spreadBps == null || ntnb == null) return null;
+  return ntnb + spreadBps / 100;
+}

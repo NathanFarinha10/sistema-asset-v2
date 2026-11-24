@@ -1,0 +1,254 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import {
+  COL_LTV_PADRAO, COL_MESES_PADRAO, colValor, colLtvAlvo, colMeses, temColateral,
+  colNecessario, colExcedente, ltvImovel, ltvEfetivo, ltvForcado, desagioForcado,
+  somaMeses, recalcularRepasses,
+  emissaoParaYm, serieEmissao, motivoLabel, urlPasta, MOTIVOS_ARQUIVAMENTO,
+} from "@/lib/cci-colateral";
+import type { CciRow } from "@/lib/cci-types";
+
+const perto = (a: number, b: number, tol = 1e-6) =>
+  assert.ok(Math.abs(a - b) <= tol, `esperado ~${b}, veio ${a}`);
+
+const cci = (over: Partial<CciRow> & { id: string }): CciRow => ({
+  codigo: over.id, devedor: null, veiculo: null, fund_cnpj: null,
+  saldo_devedor: null, valor_garantia: null, valor_inadimplente: null,
+  dias_atraso: null, parcelas_pagas: null, parcelas_total: null,
+  taxa: null, indexador: null, duration: null, vencimento: null,
+  emissao: null, finalidade: null, behav: null, dscr: null,
+  status_manual: null, status_detalhe: null, rating_manual: null,
+  elegivel_manual: null, default_declarado: false, em_recuperacao: false,
+  situacao: "ativa", arquivado_motivo: null, arquivado_em: null, data_analise: null,
+  codigo_if: null, valor_emissao: null,
+  estado: null, localizacao: null, tipologia: null, area: null, data_laudo: null,
+  venda_forcada: null, pasta: null,
+  col_tem: null, col_valor: null, col_ltv_alvo: null, col_meses: null, col_proxima: null,
+  criterios: {}, manual_keys: [], extras: {}, obs: null, atualizado_em: null,
+  ...over,
+});
+
+/* ===================== colateral ===================== */
+
+describe("colateral retido", () => {
+  test("sem configuração, vale o alvo e a janela padrão da casa", () => {
+    const a = cci({ id: "a" });
+    assert.equal(colLtvAlvo(a), COL_LTV_PADRAO);
+    assert.equal(colMeses(a), COL_MESES_PADRAO);
+    assert.equal(colValor(a), 0);
+  });
+
+  test("valores do contrato prevalecem sobre o padrão", () => {
+    const a = cci({ id: "a", col_ltv_alvo: 60, col_meses: 6, col_valor: 100_000 });
+    assert.equal(colLtvAlvo(a), 60);
+    assert.equal(colMeses(a), 6);
+    perto(colValor(a), 100_000);
+  });
+
+  test("zero ou negativo cai no padrão, em vez de virar alvo de 0%", () => {
+    // Alvo zero faria `saldo / 0` e o colateral necessário seria infinito.
+    assert.equal(colLtvAlvo(cci({ id: "a", col_ltv_alvo: 0 })), COL_LTV_PADRAO);
+    assert.equal(colValor(cci({ id: "b", col_valor: -5 })), 0);
+  });
+
+  test("a marca explícita vence a dedução, nos dois sentidos", () => {
+    // Um contrato pode ter retenção e estar com o colateral já todo devolvido.
+    assert.equal(temColateral(cci({ id: "a", col_tem: true, col_valor: 0 }), []), true);
+    assert.equal(temColateral(cci({ id: "b", col_tem: false, col_valor: 999 }), []), false);
+  });
+
+  test("sem a marca, deduz pelo valor ou pelo histórico", () => {
+    assert.equal(temColateral(cci({ id: "a", col_valor: 10 }), []), true);
+    assert.equal(
+      temColateral(cci({ id: "b" }), [{ data: "2026-01-01", valor: 10, saldo: 0 }]),
+      true,
+    );
+    assert.equal(temColateral(cci({ id: "c" }), []), false);
+  });
+
+  test("o necessário é o que o imóvel não cobre para o LTV ficar no alvo", () => {
+    // Saldo 700k, alvo 70% → precisa de 1 mi de garantia. O imóvel dá 800k,
+    // então 200k de colateral têm de ficar retidos.
+    const a = cci({ id: "a", saldo_devedor: 700_000, valor_garantia: 800_000, col_ltv_alvo: 70 });
+    perto(colNecessario(a), 200_000);
+  });
+
+  test("imóvel suficiente dispensa retenção", () => {
+    const a = cci({ id: "a", saldo_devedor: 700_000, valor_garantia: 2_000_000, col_ltv_alvo: 70 });
+    perto(colNecessario(a), 0);
+  });
+
+  test("o excedente é o retido além do necessário", () => {
+    const a = cci({ id: "a", saldo_devedor: 700_000, valor_garantia: 800_000, col_ltv_alvo: 70, col_valor: 350_000 });
+    perto(colExcedente(a), 150_000);
+  });
+
+  test("retido a menos não vira excedente negativo", () => {
+    const a = cci({ id: "a", saldo_devedor: 700_000, valor_garantia: 800_000, col_ltv_alvo: 70, col_valor: 50_000 });
+    perto(colExcedente(a), 0);
+  });
+
+  test("sem laudo não há o que exigir — e zero não significa 'devolva tudo'", () => {
+    perto(colNecessario(cci({ id: "a", saldo_devedor: 700_000 })), 0);
+  });
+
+  test("LTV do imóvel e LTV efetivo diferem pelo colateral", () => {
+    const a = cci({ id: "a", saldo_devedor: 700_000, valor_garantia: 1_000_000, col_valor: 400_000 });
+    perto(ltvImovel(a)!, 70);
+    perto(ltvEfetivo(a)!, 50);
+  });
+
+  test("sem garantia nenhuma não há LTV", () => {
+    assert.equal(ltvImovel(cci({ id: "a", saldo_devedor: 100 })), null);
+    assert.equal(ltvEfetivo(cci({ id: "b", saldo_devedor: 100 })), null);
+  });
+
+  test("o LTV na liquidez forçada usa o valor de venda rápida, não o de mercado", () => {
+    // O laudo dá os dois números, e quem executa a garantia recebe o segundo.
+    const a = cci({ id: "a", saldo_devedor: 700_000, valor_garantia: 1_000_000, venda_forcada: 700_000 });
+    perto(ltvImovel(a)!, 70);
+    perto(ltvForcado(a)!, 100);
+    perto(desagioForcado(a)!, 30);
+  });
+
+  test("laudo sem valor forçado não vira LTV pelo valor de mercado", () => {
+    // Um fallback faria a mesma coluna significar coisas diferentes por linha.
+    const a = cci({ id: "a", saldo_devedor: 700_000, valor_garantia: 1_000_000 });
+    assert.equal(ltvForcado(a), null);
+    assert.equal(desagioForcado(a), null);
+  });
+});
+
+/* ===================== janela de reavaliação ===================== */
+
+describe("soma de meses", () => {
+  test("caso comum", () => {
+    assert.equal(somaMeses("2026-01-15", 3), "2026-04-15");
+  });
+
+  test("não estoura o fim do mês", () => {
+    // 31/01 + 1 mês é 28/02, não 03/03: a janela não pode pular de mês.
+    assert.equal(somaMeses("2026-01-31", 1), "2026-02-28");
+    assert.equal(somaMeses("2024-01-31", 1), "2024-02-29", "ano bissexto");
+  });
+
+  test("atravessa o ano", () => {
+    assert.equal(somaMeses("2026-11-10", 3), "2027-02-10");
+  });
+
+  test("data inválida devolve nulo", () => {
+    assert.equal(somaMeses("mai/22", 3), null);
+    assert.equal(somaMeses("", 3), null);
+  });
+});
+
+/* ===================== repasses ===================== */
+
+describe("extrato de repasses", () => {
+  test("o saldo cai a cada devolução", () => {
+    const r = recalcularRepasses(300_000, [
+      { data: "2026-01-10", valor: 100_000 },
+      { data: "2026-04-10", valor: 50_000 },
+    ]);
+    assert.deepEqual(r.repasses.map((x) => x.saldo), [200_000, 150_000]);
+    perto(r.colateral_final, 150_000);
+  });
+
+  test("lançamentos fora de ordem são ordenados pela data", () => {
+    // Sem ordenar, o saldo de cada linha dependeria da ordem de digitação.
+    const r = recalcularRepasses(300_000, [
+      { data: "2026-04-10", valor: 50_000 },
+      { data: "2026-01-10", valor: 100_000 },
+    ]);
+    assert.deepEqual(r.repasses.map((x) => x.data), ["2026-01-10", "2026-04-10"]);
+    assert.deepEqual(r.repasses.map((x) => x.saldo), [200_000, 150_000]);
+  });
+
+  test("devolver mais que o retido para em zero, não em negativo", () => {
+    const r = recalcularRepasses(100_000, [{ data: "2026-01-10", valor: 250_000 }]);
+    perto(r.repasses[0].saldo, 0);
+    perto(r.colateral_final, 0);
+  });
+
+  test("sem lançamentos, o colateral não muda", () => {
+    const r = recalcularRepasses(300_000, []);
+    assert.equal(r.repasses.length, 0);
+    perto(r.colateral_final, 300_000);
+  });
+});
+
+/* ===================== emissão ===================== */
+
+describe("safra de emissão", () => {
+  test("lê os formatos que aparecem na base", () => {
+    assert.equal(emissaoParaYm("2022-05"), "2022-05");
+    assert.equal(emissaoParaYm("2022-05-31"), "2022-05");
+    assert.equal(emissaoParaYm("mai/22"), "2022-05");
+    assert.equal(emissaoParaYm("MAI/2022"), "2022-05");
+    assert.equal(emissaoParaYm("5/22"), "2022-05");
+    assert.equal(emissaoParaYm("dez/24"), "2024-12");
+  });
+
+  test("o que não é mês vira nulo em vez de uma safra inventada", () => {
+    assert.equal(emissaoParaYm("qualquer coisa"), null);
+    assert.equal(emissaoParaYm("13/22"), null, "mês 13 não existe");
+    assert.equal(emissaoParaYm(null), null);
+  });
+
+  test("agrupa volume e taxa por safra", () => {
+    const lista = [
+      cci({ id: "1", emissao: "mai/22", valor_emissao: 1_000_000, taxa: 10 }),
+      cci({ id: "2", emissao: "mai/22", valor_emissao: 3_000_000, taxa: 20 }),
+      cci({ id: "3", emissao: "jun/22", valor_emissao: 500_000, taxa: 15 }),
+    ];
+    const pts = serieEmissao(lista, (ym) => ym);
+    assert.deepEqual(pts.map((p) => p.ym), ["2022-05", "2022-06"]);
+    perto(pts[0].ticket, 4_000_000);
+    // Média SIMPLES: a pergunta é a que preço a mesa originou, e ponderar
+    // deixaria a operação de 3 mi responder pela safra inteira.
+    perto(pts[0].taxa!, 15);
+    assert.equal(pts[0].n, 2);
+  });
+
+  test("safra sem taxa informada não vira taxa zero", () => {
+    const pts = serieEmissao([cci({ id: "1", emissao: "mai/22", valor_emissao: 100 })], (y) => y);
+    assert.equal(pts[0].taxa, null);
+  });
+
+  test("ativo sem emissão fica de fora", () => {
+    assert.equal(serieEmissao([cci({ id: "1", valor_emissao: 100 })], (y) => y).length, 0);
+  });
+});
+
+/* ===================== arquivamento e pasta ===================== */
+
+describe("arquivamento", () => {
+  test("os quatro motivos do painel de origem", () => {
+    assert.deepEqual(
+      MOTIVOS_ARQUIVAMENTO.map((m) => m.id),
+      ["quitado", "cedido", "arrematado", "estoque"],
+    );
+    assert.equal(motivoLabel("cedido"), "Cedido");
+    assert.equal(motivoLabel(null), "—");
+    assert.equal(motivoLabel("inventado"), "—");
+  });
+});
+
+describe("link da pasta", () => {
+  test("aceita http e https, e completa o esquema quando falta", () => {
+    assert.equal(urlPasta("https://drive.google.com/x"), "https://drive.google.com/x");
+    assert.equal(urlPasta("drive.google.com/x"), "https://drive.google.com/x");
+  });
+
+  test("recusa outros esquemas", () => {
+    // Um valor colado de fora não pode virar um `javascript:` que executa.
+    assert.equal(urlPasta("javascript:alert(1)"), null);
+    assert.equal(urlPasta("data:text/html,<script>"), null);
+    assert.equal(urlPasta("file:///c:/segredo"), null);
+  });
+
+  test("vazio é nulo", () => {
+    assert.equal(urlPasta(""), null);
+    assert.equal(urlPasta(null), null);
+  });
+});

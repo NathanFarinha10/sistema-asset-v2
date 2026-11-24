@@ -1,0 +1,252 @@
+/**
+ * Testes de CARACTERIZAÇÃO do módulo de CCIs (pacote de migração).
+ *
+ * Travam o que o código faz HOJE e que os 209 testes existentes não cobrem:
+ *  - a metodologia e a régua de fábrica contra as invariantes do schema;
+ *  - a carteira REAL de 28 CCIs (fixture com o devedor anonimizado), ponta a
+ *    ponta: rating, provisão, arrasto, indicadores — os números de aceitação;
+ *  - a regra de merge da importação (`importarBaseCcis` e `importarPlanilhaCcis`),
+ *    que mora em action e por isso aparece aqui como TRANSCRIÇÃO.
+ *
+ * Os testes marcados DEFEITO descrevem comportamento atual que a plataforma nova
+ * NÃO deve repetir.
+ */
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { METODOLOGIA_PADRAO, REGUA_PDD_PADRAO } from "@/lib/cci-metodologia-padrao";
+import { zNovaConfiguracao } from "@/lib/cci-schemas";
+import { avaliarCci } from "@/lib/cci-rating";
+import { pddDe, pddCarteira, elegivel, faixaDe } from "@/lib/cci-pdd";
+import { kpisDe, concentracao, gruposDevedor } from "@/lib/cci-indicadores";
+import type { CciRow, ConfiguracaoCci } from "@/lib/cci-types";
+
+const perto = (a: number | null, b: number, tol = 0.01) => assert.ok(a != null && Math.abs(a - b) <= tol, `esperado ~${b}, veio ${a}`);
+
+interface Linha {
+  codigo: string; veiculo: string; devedor: string; saldo: number; garantia: number | null; dias: number; inad: number;
+  rating: string; score: number; pdd_pct: number; pdd: number; arrastado: boolean; ltv: number | null; elegivel: boolean;
+}
+const FIXTURE: Linha[] = JSON.parse(
+  readFileSync(join(process.cwd(), "docs/plataforma/pacotes/gestao-de-ccis/exportacao/exemplo/fixture-28-ccis.json"), "utf8"),
+);
+
+const row = (l: Linha, i: number): CciRow => ({
+  id: `id-${i}`, codigo: l.codigo, devedor: l.devedor, veiculo: l.veiculo, fund_cnpj: null,
+  saldo_devedor: l.saldo, valor_garantia: l.garantia, valor_inadimplente: l.inad, dias_atraso: l.dias,
+  parcelas_pagas: null, parcelas_total: null, taxa: null, indexador: null, duration: null, vencimento: null, emissao: null,
+  finalidade: null, behav: null, dscr: null, status_manual: null, status_detalhe: null, rating_manual: null, elegivel_manual: null,
+  default_declarado: false, em_recuperacao: false, situacao: "ativa", arquivado_motivo: null, arquivado_em: null, data_analise: null,
+  codigo_if: null, valor_emissao: null, estado: null, localizacao: null, tipologia: null, area: null, data_laudo: null,
+  venda_forcada: null, pasta: null, col_tem: null, col_valor: null, col_ltv_alvo: null, col_meses: null, col_proxima: null,
+  criterios: {}, manual_keys: [], extras: {}, obs: null, atualizado_em: "2026-07-31",
+});
+
+/** A configuração em uso em produção: o padrão de fábrica + a régua de HIGH REALTY sem PDD. */
+const CFG: ConfiguracaoCci = {
+  metodologia: METODOLOGIA_PADRAO,
+  regua: REGUA_PDD_PADRAO,
+  arrasto_por_veiculo: true,
+  reguas_por_veiculo: { "HIGH REALTY LTDA": { sem_pdd: true } },
+};
+const CARTEIRA = FIXTURE.map(row);
+const porCodigo = (c: string) => CARTEIRA.find((r) => r.codigo === c) as CciRow;
+
+describe("CCIs — a configuração de fábrica contra o schema", () => {
+  const entrada = { nome: "teste", payload: { metodologia: METODOLOGIA_PADRAO, regua: REGUA_PDD_PADRAO, arrasto_por_veiculo: true, reguas_por_veiculo: {} }, ativar: false };
+
+  test("a metodologia e a régua de fábrica passam nas invariantes que o schema exige", () => {
+    assert.ok(zNovaConfiguracao.safeParse(entrada).success);
+  });
+  test("pesos de pilares que não somam 100% são recusados", () => {
+    const m = structuredClone(METODOLOGIA_PADRAO);
+    m.pilares[0].peso = 0.5;
+    assert.equal(zNovaConfiguracao.safeParse({ ...entrada, payload: { ...entrada.payload, metodologia: m } }).success, false);
+  });
+  test("pesos de critérios que não somam 100% dentro do pilar são recusados", () => {
+    const m = structuredClone(METODOLOGIA_PADRAO);
+    m.pilares[0].criterios[0].peso = 0.1;
+    assert.equal(zNovaConfiguracao.safeParse({ ...entrada, payload: { ...entrada.payload, metodologia: m } }).success, false);
+  });
+  test("bandas fora de ordem decrescente são recusadas", () => {
+    const m = structuredClone(METODOLOGIA_PADRAO);
+    [m.bandas[0], m.bandas[1]] = [m.bandas[1], m.bandas[0]];
+    assert.equal(zNovaConfiguracao.safeParse({ ...entrada, payload: { ...entrada.payload, metodologia: m } }).success, false);
+  });
+  test("banda sem spread (nem nulo) é recusada", () => {
+    const m = structuredClone(METODOLOGIA_PADRAO);
+    delete (m.spreads as Record<string, unknown>)["AAA"];
+    assert.equal(zNovaConfiguracao.safeParse({ ...entrada, payload: { ...entrada.payload, metodologia: m } }).success, false);
+  });
+  test("régua com buraco entre faixas é recusada", () => {
+    const r = structuredClone(REGUA_PDD_PADRAO);
+    r[2].min = 20; // a anterior termina em 15 e esta passa a começar em 20
+    assert.equal(zNovaConfiguracao.safeParse({ ...entrada, payload: { ...entrada.payload, regua: r } }).success, false);
+  });
+  test("régua cuja última faixa tem teto é recusada: tem de cobrir qualquer atraso", () => {
+    const r = structuredClone(REGUA_PDD_PADRAO);
+    r[r.length - 1].max = 999;
+    assert.equal(zNovaConfiguracao.safeParse({ ...entrada, payload: { ...entrada.payload, regua: r } }).success, false);
+  });
+  test("a régua de fábrica tem 15 faixas e salta de 62,25% para 94,96% entre 240 e 270 dias", () => {
+    assert.equal(REGUA_PDD_PADRAO.length, 15);
+    assert.equal(faixaDe(240, REGUA_PDD_PADRAO).pct, 62.25);
+    assert.equal(faixaDe(241, REGUA_PDD_PADRAO).pct, 94.96);
+  });
+  test("em dia cai na faixa de perda esperada (0,14%); 1 dia já é 2,17%; acima de 360 é 100%", () => {
+    assert.equal(faixaDe(0, REGUA_PDD_PADRAO).pct, 0.14);
+    assert.equal(faixaDe(1, REGUA_PDD_PADRAO).pct, 2.17);
+    assert.equal(faixaDe(9999, REGUA_PDD_PADRAO).pct, 100);
+  });
+});
+
+describe("CCIs — a carteira real de 28 (números de aceitação)", () => {
+  test("cada CCI reproduz o rating, a nota, a faixa, a provisão e o LTV gravados na exportação", () => {
+    CARTEIRA.forEach((c, i) => {
+      const l = FIXTURE[i];
+      const r = avaliarCci(c, CFG);
+      const p = pddDe(c, CARTEIRA, CFG);
+      assert.equal(r.rating, l.rating, `${l.codigo} rating`);
+      perto(r.score, l.score, 0.01);
+      assert.equal(p.pct, l.pdd_pct, `${l.codigo} % da régua`);
+      perto(p.valor, l.pdd, 0.01);
+      assert.equal(p.arrastado, l.arrastado, `${l.codigo} arrasto`);
+      assert.equal(elegivel(c), l.elegivel, `${l.codigo} elegível`);
+    });
+  });
+
+  test("totais: saldo R$ 22.174.152,73; garantia R$ 40.132.462,82; LTV 55,25%", () => {
+    const k = kpisDe(CARTEIRA, CARTEIRA, CFG);
+    perto(k.saldo, 22_174_152.73);
+    perto(k.garantia, 40_132_462.82);
+    perto(k.ltv, 55.25, 0.01);
+  });
+
+  test("provisão R$ 10.701.743,05 (48,26%); sem o arrasto seria R$ 10.636.654,90; o arrasto custa R$ 65.088,14 e alcança 7 CCIs", () => {
+    const r = pddCarteira(CARTEIRA, CARTEIRA, CFG);
+    perto(r.provisao, 10_701_743.05);
+    perto(r.pct, 48.2622, 0.001);
+    perto(r.provisao_sem_arrasto, 10_636_654.9);
+    perto(r.efeito_arrasto, 65_088.14);
+    assert.equal(r.arrastadas, 7);
+  });
+
+  test("atraso e inadimplência: 88,02% do saldo com atraso; 53,61% com mais de 90 dias; 18 CCIs e R$ 4.630.498,52 vencidos e não pagos", () => {
+    const k = kpisDe(CARTEIRA, CARTEIRA, CFG);
+    perto(k.pct_atraso, 88.02, 0.01);
+    perto(k.inad_90, 53.61, 0.01);
+    assert.equal(k.inad_n, 18);
+    perto(k.inad_valor, 4_630_498.52);
+    perto(k.pct_inadimplente, 20.8824, 0.001);
+  });
+
+  test("elegibilidade: 16 CCIs e R$ 10.287.581,96 elegíveis", () => {
+    const k = kpisDe(CARTEIRA, CARTEIRA, CFG);
+    assert.equal(k.elegiveis_n, 16);
+    perto(k.elegiveis_valor, 10_287_581.96);
+  });
+
+  test("19 devedores; os cinco maiores concentram 56,98% do saldo", () => {
+    assert.equal(gruposDevedor(CARTEIRA, CFG).length, 19);
+    perto(concentracao(CARTEIRA, CFG, 5), 56.98, 0.01);
+  });
+
+  test("o devedor de 10 CCIs em dia ou com 21 dias provisiona todas pela faixa de 16 a 30 dias (4,71%)", () => {
+    const mendes = CARTEIRA.filter((c) => c.devedor === porCodigo("CCI-HB-503181").devedor);
+    assert.equal(mendes.length, 10);
+    for (const c of mendes) assert.equal(pddDe(c, CARTEIRA, CFG).pct, 4.71);
+    assert.equal(mendes.filter((c) => (c.dias_atraso ?? 0) === 0).length, 7);
+  });
+
+  test("HIGH REALTY é sem PDD: as duas CCIs (1.495 e 1.439 dias) têm provisão zero e rating D", () => {
+    for (const cod of ["22C00048306", "22E01056901"]) {
+      const c = porCodigo(cod);
+      assert.equal(pddDe(c, CARTEIRA, CFG).valor, 0);
+      assert.equal(avaliarCci(c, CFG).rating, "D");
+    }
+  });
+
+  test("DEFEITO: a faixa de 'acima de 360 dias' sai com 0% em por_faixa, porque guarda a faixa da primeira CCI (a sem PDD) — a provisão da faixa, no entanto, é de 97,4% do saldo", () => {
+    const r = pddCarteira(CARTEIRA, CARTEIRA, CFG);
+    const f = r.por_faixa.find((x) => x.faixa.id === "f360p");
+    assert.ok(f);
+    assert.equal(f.n, 9);
+    assert.equal(f.faixa.pct, 0);
+    perto(f.provisao / f.saldo, 0.9743, 0.001);
+  });
+
+  test("DEFEITO: a nota usa só LTV e atraso — nenhuma CCI tem DSCR nem critério qualitativo —, e ainda assim AAA e AA+ são publicados, com cobertura de 60%", () => {
+    const aaa = avaliarCci(porCodigo("CCI-HB-503193"), CFG);
+    assert.equal(aaa.rating, "AAA");
+    perto(aaa.cobertura, 0.6, 1e-9);
+    const sem = avaliarCci(porCodigo("22C00048306"), CFG);
+    perto(sem.cobertura, 0.3, 1e-9); // sem garantia: só o pilar de inadimplência
+  });
+
+  test("DEFEITO: rating D por nota baixa, sem default declarado (LTV 138,8% e 2.232 dias dão nota 0)", () => {
+    const c = porCodigo("CCI-WH-335002");
+    const r = avaliarCci(c, CFG);
+    assert.equal(c.default_declarado, false);
+    assert.equal(r.rating, "D");
+    assert.equal(r.score, 0);
+  });
+
+  test("casos nominais: AAA (LTV 23%), CC por teto de atraso (598 dias, LTV 43%), CCC por 97 dias", () => {
+    assert.equal(avaliarCci(porCodigo("CCI-HB-503193"), CFG).rating, "AAA");
+    const cc = avaliarCci(porCodigo("CCI-HB-503176"), CFG);
+    assert.equal(cc.rating, "CC");
+    assert.ok(cc.tetos.some((t) => t.motivo.includes("180")));
+    const ccc = avaliarCci(porCodigo("CCI-WH-546863"), CFG);
+    assert.equal(ccc.rating, "CCC");
+    assert.equal(pddDe(porCodigo("CCI-WH-546863"), CARTEIRA, CFG).pct, 28.56);
+  });
+});
+
+/**
+ * Transcrição da regra de merge de `importarBaseCcis` e `importarPlanilhaCcis`
+ * (lib/cci-actions.ts 440-510; lib/cci-ativo-actions.ts 630-670).
+ */
+const CAMPO_DE_COLUNA: Record<string, string> = {
+  veiculoId: "veiculo", veiculoNome: "veiculo", saldoDevedor: "saldo_devedor", valorGarantia: "valor_garantia",
+  valorInadimplente: "valor_inadimplente", diasAtraso: "dias_atraso", parcelasPagas: "parcelas_pagas", parcelasTotal: "parcelas_total",
+};
+/** JSON do painel: o que não está protegido é regravado, INCLUSIVE com nulo. */
+const mergeJson = (doServicer: Record<string, unknown>, protegidos: Set<string>) =>
+  Object.fromEntries(Object.entries(doServicer).filter(([k]) => !protegidos.has(CAMPO_DE_COLUNA[k] ?? k)));
+/** Planilha da servicer: nulo nunca sobrescreve. */
+const mergePlanilha = (daServicer: Record<string, unknown>, protegidos: Set<string>) =>
+  Object.fromEntries(Object.entries(daServicer).filter(([k, v]) => v !== null && !protegidos.has(CAMPO_DE_COLUNA[k] ?? k)));
+/** Ficha do imóvel e colateral: o arquivo só completa o que está vazio. */
+const completa = <T,>(novo: T | null, atual: unknown): T | undefined =>
+  novo == null || (novo as unknown) === "" || (atual != null && atual !== "") ? undefined : novo;
+
+describe("CCIs — a regra de merge da importação (transcrição)", () => {
+  const arquivo = { saldoDevedor: 100, diasAtraso: null, taxa: 12, veiculoNome: "FIDC X" };
+
+  test("protegido não é regravado, e a proteção é lida pelo nome do domínio, não pelo da coluna", () => {
+    const m = mergeJson(arquivo, new Set(["saldo_devedor"]));
+    assert.equal("saldoDevedor" in m, false);
+    assert.equal(m.taxa, 12);
+  });
+  test("DEFEITO: no JSON do painel, o campo em branco no arquivo APAGA o valor que o banco tinha (dias de atraso vira nulo)", () => {
+    const m = mergeJson(arquivo, new Set());
+    assert.equal("diasAtraso" in m, true);
+    assert.equal(m.diasAtraso, null);
+  });
+  test("na planilha da servicer, o campo em branco preserva o valor — as duas importações discordam", () => {
+    const m = mergePlanilha(arquivo, new Set());
+    assert.equal("diasAtraso" in m, false);
+  });
+  test("o arquivo só completa a ficha do imóvel: o que já está preenchido fica, o vazio do arquivo não apaga", () => {
+    assert.equal(completa("Apartamento", null), "Apartamento");
+    assert.equal(completa("Casa", "Apartamento"), undefined);
+    assert.equal(completa(null, "Apartamento"), undefined);
+    assert.equal(completa("", null), undefined);
+  });
+  // Não há teste para este ponto, que é só leitura de código: em `importarBaseCcis`
+  // `statusManual`, `statusDetalhe`, `defaultDeclarado` e `emRecuperacao` aparecem
+  // apenas no ramo `create`. Uma CCI existente nunca recebe a etapa de execução do
+  // arquivo — a etapa é do analista (setCciExecucao), o que é o desejado, mas fica
+  // dito aqui porque o painel de origem as exporta.
+});

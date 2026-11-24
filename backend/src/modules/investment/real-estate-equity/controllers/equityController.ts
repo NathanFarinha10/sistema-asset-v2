@@ -18,7 +18,7 @@ import { equityBookService } from '../services/equityBookService';
 import { equityReadService } from '../services/equityReadService';
 
 /**
- * Operação › Mesas › Real Estate (Equity): leitura do dashboard, dos empreendimentos, do
+ * Operação › Monitoramento › Real Estate Equity: leitura do dashboard, dos empreendimentos, do
  * organograma e dos books; e a escrita dos books. O contrato externo é em português `snake_case`; a
  * conversão dos motores (em inglês) é feita aqui.
  */

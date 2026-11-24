@@ -1,0 +1,212 @@
+"use client";
+
+/**
+ * Fotos da garantia.
+ *
+ * O painel de origem guarda a imagem como data URL reduzida no próprio
+ * navegador, e o arquivo exportado vem assim. Manter o mesmo formato faz a
+ * importação entrar sem conversão — e evita depender de um bucket que este
+ * sistema ainda não tem.
+ *
+ * As imagens passam por `next/image` com `unoptimized`: data URL não tem o que
+ * otimizar no servidor, e é o que dispensa a tag `img` crua.
+ */
+
+import { useRef, useState } from "react";
+import Image from "next/image";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { ImagePlus, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { errorMessage } from "@/lib/errors";
+import { saveCciFotos, type FotoCci } from "@/lib/cci";
+
+/** Teto por imagem depois de reduzida, igual ao do schema da action. */
+const FOTO_MAX = 2_000_000;
+const MAX_FOTOS = 12;
+
+/**
+ * Reduz a imagem antes de enviar.
+ *
+ * 1100px no maior lado e JPEG a 72% é a mesma redução do painel de origem: o
+ * suficiente para conferir a garantia na tela, e pequeno o bastante para a foto
+ * caber no banco junto do resto do ativo. Se o canvas falhar, a imagem não
+ * entra — mandar o arquivo original de 8 MB estouraria o limite da action.
+ */
+function reduzir(file: File): Promise<{ nome: string; data: string } | null> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new window.Image();
+    img.onload = () => {
+      try {
+        const max = 1100;
+        const escala = Math.min(1, max / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * escala));
+        const h = Math.max(1, Math.round(img.height * escala));
+        const cv = document.createElement("canvas");
+        cv.width = w;
+        cv.height = h;
+        const ctx = cv.getContext("2d");
+        if (!ctx) return resolve(null);
+        ctx.drawImage(img, 0, 0, w, h);
+        const data = cv.toDataURL("image/jpeg", 0.72);
+        resolve(data.length <= FOTO_MAX ? { nome: file.name, data } : null);
+      } catch {
+        resolve(null);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(null);
+    };
+    img.src = url;
+  });
+}
+
+function Miniatura({ foto, classe }: { foto: FotoCci; classe: string }) {
+  return (
+    <div className={`relative overflow-hidden rounded-lg border border-border ${classe}`}>
+      <Image src={foto.data} alt={foto.nome} fill unoptimized sizes="160px" className="object-cover" />
+    </div>
+  );
+}
+
+/** Galeria de leitura — usada no resumo e na lâmina impressa. */
+export function FotosDaGarantia({ fotos, classe = "h-24 w-32" }: { fotos: FotoCci[]; classe?: string }) {
+  const [aberta, setAberta] = useState<FotoCci | null>(null);
+
+  if (fotos.length === 0) {
+    return <p className="text-xs text-muted-foreground">Nenhuma foto anexada.</p>;
+  }
+
+  return (
+    <>
+      <div className="flex flex-wrap gap-2">
+        {fotos.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            onClick={() => setAberta(f)}
+            title={f.nome}
+            className="rounded-lg hover:opacity-90 transition-opacity"
+          >
+            <Miniatura foto={f} classe={classe} />
+          </button>
+        ))}
+      </div>
+
+      <Dialog open={!!aberta} onOpenChange={(o) => !o && setAberta(null)}>
+        <DialogContent className="sm:max-w-3xl">
+          <DialogTitle className="text-sm font-normal text-muted-foreground">{aberta?.nome}</DialogTitle>
+          {aberta && (
+            <Image
+              src={aberta.data}
+              alt={aberta.nome}
+              width={1100}
+              height={825}
+              unoptimized
+              className="w-full h-auto rounded-lg"
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+/** Galeria editável: anexa, remove e grava a lista inteira. */
+export function CciFotosEditor({
+  cciId, fotos, podeEditar,
+}: {
+  cciId: string;
+  fotos: FotoCci[];
+  podeEditar: boolean;
+}) {
+  const qc = useQueryClient();
+  const input = useRef<HTMLInputElement>(null);
+  const [erro, setErro] = useState("");
+
+  const gravar = useMutation({
+    mutationFn: (lista: { nome: string; data: string }[]) => saveCciFotos({ id: cciId, fotos: lista }),
+    onSuccess: () => {
+      toast.success("Fotos atualizadas.");
+      qc.invalidateQueries({ queryKey: ["cci-ficha", cciId] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  const atuais = fotos.map((f) => ({ nome: f.nome, data: f.data }));
+
+  async function anexar(arquivos: File[]) {
+    const espaco = MAX_FOTOS - fotos.length;
+    if (espaco <= 0) {
+      setErro(`Já são ${MAX_FOTOS} fotos neste ativo. Remova alguma antes de anexar outra.`);
+      return;
+    }
+    const lidas = await Promise.all(arquivos.slice(0, espaco).map(reduzir));
+    const ok = lidas.filter((f): f is { nome: string; data: string } => f != null);
+    if (!ok.length) {
+      setErro("Não foi possível ler a imagem.");
+      return;
+    }
+    setErro(
+      ok.length < arquivos.length
+        ? "Alguma imagem não pôde ser lida ou ficou grande demais depois de reduzida."
+        : "",
+    );
+    gravar.mutate([...atuais, ...ok]);
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        {fotos.map((f, i) => (
+          <div key={f.id} className="relative">
+            <Miniatura foto={f} classe="h-28 w-40" />
+            {podeEditar && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="absolute top-1 right-1 h-6 w-6 p-0 bg-card/80"
+                disabled={gravar.isPending}
+                onClick={() => gravar.mutate(atuais.filter((_, j) => j !== i))}
+                title="Remover foto"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            )}
+          </div>
+        ))}
+        {fotos.length === 0 && <p className="text-xs text-muted-foreground">Nenhuma foto anexada.</p>}
+      </div>
+
+      {podeEditar && (
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={input}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            onChange={(e) => {
+              const arquivos = Array.from(e.target.files ?? []);
+              e.target.value = "";
+              if (arquivos.length) void anexar(arquivos);
+            }}
+          />
+          <Button variant="outline" disabled={gravar.isPending} onClick={() => input.current?.click()}>
+            <ImagePlus className="h-4 w-4" /> {gravar.isPending ? "Enviando…" : "Adicionar fotos"}
+          </Button>
+          <span className="text-[11px] text-muted-foreground">
+            Até {MAX_FOTOS} por ativo. A imagem é reduzida no navegador antes de subir.
+          </span>
+        </div>
+      )}
+
+      {erro && <p className="text-[11px] text-destructive">{erro}</p>}
+    </div>
+  );
+}

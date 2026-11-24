@@ -1,0 +1,390 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { formatBRL } from "@/lib/currency";
+import { errorMessage } from "@/lib/errors";
+import { fetchCurrentUser, can } from "@/lib/usuarios";
+import {
+  fetchConfiguracaoAtiva, updateCciAnalise, ltvDe, situacaoExec,
+  type CciVisao, type NotaCriterio, type CriterioCci,
+} from "@/lib/cci";
+
+const pct = (n: number | null, casas = 1) =>
+  n == null ? "—" : `${n.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas })}%`;
+
+const hojeIso = () => new Date().toISOString().slice(0, 10);
+
+type Formulario = {
+  dscr: string;
+  rating_manual: string;
+  elegivel_manual: string;
+  default_declarado: boolean;
+  em_recuperacao: boolean;
+  obs: string;
+  criterios: Record<string, NotaCriterio>;
+};
+
+const doItem = (i: CciVisao): Formulario => ({
+  dscr: i.cci.dscr != null ? String(i.cci.dscr) : "",
+  rating_manual: i.cci.rating_manual ?? "",
+  elegivel_manual: i.cci.elegivel_manual ?? "",
+  default_declarado: i.cci.default_declarado,
+  em_recuperacao: i.cci.em_recuperacao,
+  obs: i.cci.obs ?? "",
+  criterios: i.cci.criterios,
+});
+
+/**
+ * Painel lateral da CCI.
+ *
+ * O `Sheet` fica sempre montado e é controlado por `open`. Montá-lo só quando
+ * há CCI selecionada faz o próprio clique que o abre ser lido como "clique fora"
+ * pela camada de dispensa do Radix, e ele fecha no mesmo instante em que abre.
+ *
+ * O conteúdo leva `key` com o id: trocar de CCI monta um formulário novo em vez
+ * de reaproveitar o estado da anterior.
+ */
+export function CciDetalhe({ item, onClose }: { item: CciVisao | null; onClose: () => void }) {
+  return (
+    <Sheet open={!!item} onOpenChange={(aberto) => !aberto && onClose()}>
+      <SheetContent className="w-full sm:max-w-2xl overflow-y-auto">
+        {item && <Conteudo key={item.cci.id} item={item} />}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function Conteudo({ item }: { item: CciVisao }) {
+  const qc = useQueryClient();
+  const { data: me } = useQuery({ queryKey: ["me"], queryFn: fetchCurrentUser });
+  const { data: cfg } = useQuery({ queryKey: ["cci-config"], queryFn: fetchConfiguracaoAtiva });
+  const podeEditar = can(me?.role, "manage_cci");
+
+  const [form, setForm] = useState<Formulario>(() => doItem(item));
+
+  const salvar = useMutation({
+    mutationFn: () =>
+      updateCciAnalise({
+        id: item.cci.id,
+        dscr: form.dscr.trim() === "" ? null : Number(form.dscr.replace(",", ".")),
+        rating_manual: form.rating_manual || null,
+        elegivel_manual: form.elegivel_manual || null,
+        default_declarado: form.default_declarado,
+        em_recuperacao: form.em_recuperacao,
+        obs: form.obs || null,
+        criterios: form.criterios,
+      }),
+    onSuccess: () => {
+      toast.success("Análise salva.");
+      qc.invalidateQueries({ queryKey: ["cci-carteira"] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  const { cci, rating, pdd } = item;
+
+  return (
+    <>
+      <SheetHeader>
+        <SheetTitle>{cci.codigo}</SheetTitle>
+        <SheetDescription>
+          {cci.devedor ?? "sem devedor"} · {cci.veiculo ?? "sem veículo"}
+        </SheetDescription>
+      </SheetHeader>
+
+      <div className="px-4 pb-8 space-y-6">
+          {item.alertas.length > 0 && (
+            <div className="rounded-lg border border-[var(--color-overdue)]/40 bg-[var(--color-overdue)]/5 p-3">
+              <p className="text-xs font-medium text-[var(--color-overdue)]">Atenção ao dado</p>
+              <ul className="list-disc pl-4 mt-1 space-y-0.5 text-xs text-muted-foreground">
+                {item.alertas.map((a) => (
+                  <li key={a}>{a}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <Campo rotulo="Saldo devedor" valor={formatBRL(cci.saldo_devedor ?? 0)} />
+            <Campo rotulo="Garantia" valor={cci.valor_garantia == null ? "—" : formatBRL(cci.valor_garantia)} />
+            <Campo rotulo="LTV" valor={pct(ltvDe(cci))} />
+            <Campo rotulo="Atraso" valor={cci.dias_atraso == null ? "—" : `${cci.dias_atraso} dias`} />
+            <Campo
+              rotulo="Behavior"
+              valor={cci.behav == null ? "—" : `${cci.behav[0]} / ${cci.behav[1]} / ${cci.behav[2]}`}
+              nota="parcelas pagas com 30–59 / 60–89 / 90+ dias"
+            />
+            <Campo
+              rotulo="Provisão"
+              valor={`${formatBRL(pdd.valor)} (${pct(pdd.pct, 2)})`}
+              nota={pdd.arrastado ? `arrastada para ${pdd.dias} dias pelo devedor` : undefined}
+            />
+            <Campo
+              rotulo="Rating"
+              valor={rating.manual ?? rating.rating ?? "sem nota"}
+              nota={rating.score != null ? `nota ${rating.score.toFixed(1)} · cobertura ${pct(rating.cobertura * 100, 0)}` : undefined}
+            />
+          </div>
+
+          {rating.tetos.length > 0 && (
+            <div className="rounded-lg border border-border p-3">
+              <p className="text-xs font-medium">Tetos aplicados</p>
+              <ul className="mt-1 space-y-1">
+                {rating.tetos.map((t) => (
+                  <li key={t.motivo} className="text-xs text-muted-foreground flex gap-2">
+                    <Badge variant="outline" className="shrink-0">
+                      {t.rating}
+                    </Badge>
+                    {t.motivo}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <Tabs defaultValue="criterios">
+            <TabsList>
+              <TabsTrigger value="criterios">Critérios</TabsTrigger>
+              <TabsTrigger value="analise">Análise</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="criterios" className="space-y-5 mt-4">
+              {(cfg?.cfg.metodologia.pilares ?? []).map((p) => {
+                const nota = rating.pilares.find((x) => x.id === p.id);
+                return (
+                  <div key={p.id} className="space-y-2">
+                    <div className="flex items-baseline justify-between">
+                      <p className="text-sm font-medium">
+                        {p.nome} <span className="text-muted-foreground">· peso {pct(p.peso * 100, 0)}</span>
+                      </p>
+                      <span className="text-sm tnum">{nota?.score == null ? "—" : nota.score.toFixed(1)}</span>
+                    </div>
+                    {p.criterios.map((c) => (
+                      <CriterioLinha
+                        key={c.id}
+                        criterio={c}
+                        nota={form.criterios[c.id]}
+                        calculado={nota?.criterios.find((x) => x.id === c.id)?.score ?? null}
+                        podeEditar={podeEditar}
+                        onChange={(n) =>
+                          setForm((f) => {
+                            const criterios = { ...f.criterios };
+                            if (n == null) delete criterios[c.id];
+                            else criterios[c.id] = n;
+                            return { ...f, criterios };
+                          })
+                        }
+                      />
+                    ))}
+                  </div>
+                );
+              })}
+            </TabsContent>
+
+            <TabsContent value="analise" className="space-y-4 mt-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="dscr">DSCR</Label>
+                  <Input
+                    id="dscr"
+                    value={form.dscr}
+                    disabled={!podeEditar}
+                    onChange={(e) => setForm((f) => ({ ...f, dscr: e.target.value }))}
+                    placeholder="ex.: 1,25"
+                    className="tnum"
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    O servicer não envia. Em branco, o critério fica fora da nota em vez de valer zero.
+                  </p>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="rating-manual">Rating do comitê</Label>
+                  <Select
+                    value={form.rating_manual || "auto"}
+                    onValueChange={(v) => setForm((f) => ({ ...f, rating_manual: v === "auto" ? "" : v }))}
+                    disabled={!podeEditar}
+                  >
+                    <SelectTrigger id="rating-manual">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="auto">Usar o calculado</SelectItem>
+                      {(cfg?.cfg.metodologia.bandas ?? []).map((b) => (
+                        <SelectItem key={b.rating} value={b.rating}>
+                          {b.rating}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-[11px] text-muted-foreground">
+                    Prevalece na exibição, mas não apaga o calculado — a divergência fica visível.
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="elegivel">Elegibilidade</Label>
+                <Select
+                  value={form.elegivel_manual || "auto"}
+                  onValueChange={(v) => setForm((f) => ({ ...f, elegivel_manual: v === "auto" ? "" : v }))}
+                  disabled={!podeEditar}
+                >
+                  <SelectTrigger id="elegivel">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">Pela regra (atraso ≤ 90 dias e LTV ≤ 100%)</SelectItem>
+                    <SelectItem value="sim">Elegível por decisão</SelectItem>
+                    <SelectItem value="nao">Inelegível por decisão</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2 rounded-lg border border-border p-3">
+                <Chave
+                  id="default"
+                  rotulo="Default declarado"
+                  descricao="Força o rating para D, independentemente da nota."
+                  valor={form.default_declarado}
+                  disabled={!podeEditar}
+                  onChange={(v) => setForm((f) => ({ ...f, default_declarado: v }))}
+                />
+                <Chave
+                  id="recuperacao"
+                  rotulo="Devedor em recuperação"
+                  descricao="Limita o rating a CC."
+                  valor={form.em_recuperacao}
+                  disabled={!podeEditar}
+                  onChange={(v) => setForm((f) => ({ ...f, em_recuperacao: v }))}
+                />
+              </div>
+
+              {/* Situação e comentário pertencem ao fluxo de execução, que
+                  carimba a data da mudança — editá-los aqui deixaria o ativo
+                  numa etapa sem marco, e sem SLA. */}
+              <div className="rounded-lg border border-border p-3 space-y-1">
+                <p className="text-xs text-muted-foreground">Situação</p>
+                <p className="text-sm">
+                  {situacaoExec(cci.status_manual, [], hojeIso()).etapa_label}
+                </p>
+                {cci.status_detalhe && (
+                  <p className="text-xs text-muted-foreground whitespace-pre-wrap">{cci.status_detalhe}</p>
+                )}
+                <Link href={`/monitoring/ccis/${cci.id}`} className="text-[11px] text-cta inline-block">
+                  abrir a ficha para mover no fluxo de execução
+                </Link>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="obs">Observações</Label>
+                <Textarea
+                  id="obs"
+                  value={form.obs}
+                  disabled={!podeEditar}
+                  onChange={(e) => setForm((f) => ({ ...f, obs: e.target.value }))}
+                  rows={3}
+                />
+              </div>
+            </TabsContent>
+          </Tabs>
+
+        {podeEditar && (
+          <Button onClick={() => salvar.mutate()} disabled={salvar.isPending} className="w-full">
+            {salvar.isPending ? "Salvando…" : "Salvar análise"}
+          </Button>
+        )}
+      </div>
+    </>
+  );
+}
+
+function Campo({ rotulo, valor, nota }: { rotulo: string; valor: string; nota?: string }) {
+  return (
+    <div>
+      <p className="text-xs text-muted-foreground">{rotulo}</p>
+      <p className="tnum font-medium">{valor}</p>
+      {nota && <p className="text-[11px] text-muted-foreground">{nota}</p>}
+    </div>
+  );
+}
+
+function Chave({
+  id, rotulo, descricao, valor, disabled, onChange,
+}: {
+  id: string; rotulo: string; descricao: string; valor: boolean; disabled: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <div>
+        <Label htmlFor={id}>{rotulo}</Label>
+        <p className="text-[11px] text-muted-foreground">{descricao}</p>
+      </div>
+      <Switch id={id} checked={valor} disabled={disabled} onCheckedChange={onChange} />
+    </div>
+  );
+}
+
+/**
+ * Um critério da metodologia.
+ *
+ * Nos quantitativos a nota é calculada e só se mostra. Nos qualitativos o
+ * analista escolhe uma âncora — as âncoras são texto de situação, não números
+ * soltos, para a mesma nota significar a mesma coisa entre analistas.
+ */
+function CriterioLinha({
+  criterio, nota, calculado, podeEditar, onChange,
+}: {
+  criterio: CriterioCci;
+  nota: NotaCriterio | undefined;
+  calculado: number | null;
+  podeEditar: boolean;
+  onChange: (n: NotaCriterio | null) => void;
+}) {
+  const automatico = criterio.tipo !== "qual";
+
+  return (
+    <div className="flex items-center gap-3 pl-3 border-l-2 border-border py-1">
+      <div className="flex-1 min-w-0">
+        <p className="text-xs truncate">
+          {criterio.nome} <span className="text-muted-foreground">· {pct(criterio.peso * 100, 0)}</span>
+        </p>
+      </div>
+      {automatico ? (
+        <span className="text-xs tnum w-[72px] text-right shrink-0">
+          {calculado == null ? <span className="text-muted-foreground">sem dado</span> : calculado.toFixed(0)}
+        </span>
+      ) : (
+        <Select
+          value={nota ? String(nota.v) : "vazio"}
+          disabled={!podeEditar}
+          onValueChange={(v) => onChange(v === "vazio" ? null : { v: Number(v), just: nota?.just })}
+        >
+          <SelectTrigger className="w-[300px] shrink-0 h-8 text-xs">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="vazio">Sem avaliação (fica fora da nota)</SelectItem>
+            {(criterio.niveis ?? []).map((n) => (
+              <SelectItem key={n.v} value={String(n.v)}>
+                {n.v} — {n.r}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+    </div>
+  );
+}

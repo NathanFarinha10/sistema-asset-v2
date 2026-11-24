@@ -1,0 +1,95 @@
+/**
+ * Tipos que só existem para atravessar a fronteira server action → tela.
+ *
+ * Ficam fora de `cci-types.ts` porque lá moram as regras do domínio, e estes são
+ * formato de entrega: já trazem rating e provisão calculados para a tela não ter
+ * de recalcular nada.
+ */
+
+import type { CciRow, ConfiguracaoCci, RatingCci, PddCci, FotoCci } from "@/lib/cci-types";
+import type { PddCarteira } from "@/lib/cci-pdd";
+import type { MarcoExec } from "@/lib/cci-execucao";
+import type { CruzamentoCci } from "@/lib/cci-indicadores";
+
+/** Uma CCI com tudo o que a tela precisa mostrar sobre ela. */
+export type CciVisao = {
+  cci: CciRow;
+  rating: RatingCci;
+  pdd: PddCci;
+  elegivel: boolean;
+  /** Inconsistências do dado que não impedem o cálculo. */
+  alertas: string[];
+};
+
+export type ConfiguracaoRow = {
+  id: string;
+  nome: string;
+  descricao: string | null;
+  ativa: boolean;
+  origem_id: string | null;
+  criado_nome: string | null;
+  created_at: string;
+  payload: ConfiguracaoCci;
+};
+
+export type CciCarteira = {
+  itens: CciVisao[];
+  resumo: PddCarteira;
+  configuracao: ConfiguracaoCci;
+  /** Nome da versão de metodologia em uso, para a tela deixar claro o que gerou os números. */
+  configuracao_nome: string;
+  /**
+   * Cédulas que também aparecem na carteira XML de um fundo — mesma exposição
+   * em dois cadastros. Vazio enquanto as duas bases não se encontrarem.
+   */
+  cruzamento: CruzamentoCci[];
+};
+
+export type VeiculoRow = {
+  id: string;
+  nome: string;
+  fund_cnpj: string | null;
+  fund_nome: string | null;
+  /** Quantas CCIs pendem deste veículo. */
+  n: number;
+  saldo: number;
+};
+
+/** A ficha completa de uma CCI, com o extrato de colateral. */
+export type CciFicha = {
+  cci: CciRow;
+  rating: RatingCci;
+  pdd: PddCci;
+  elegivel: boolean;
+  repasses: { id: string; data: string; valor: number; saldo: number; nota: string | null }[];
+  /** Fotos da garantia. Só a ficha as carrega — ver `FotoCci`. */
+  fotos: FotoCci[];
+  /** Marcos do fluxo de execução, do mais antigo ao mais recente. */
+  execucao: MarcoExec[];
+  configuracao: ConfiguracaoCci;
+  configuracao_nome: string;
+};
+
+/** Linha das listas de arquivadas e de prospecção. */
+export type CciListaSimples = {
+  id: string;
+  codigo: string;
+  devedor: string | null;
+  veiculo: string | null;
+  saldo_devedor: number | null;
+  motivo: string | null;
+  /** Motivo do arquivamento, ou o rating, conforme a lista. */
+  motivo_label: string;
+  data: string | null;
+};
+
+export type ResultadoImportacao = {
+  criadas: number;
+  atualizadas: number;
+  veiculos_novos: string[];
+  /** Campos preservados por estarem marcados como edição manual. */
+  preservados: number;
+  /** CCIs que ganharam ficha do imóvel, laudo, colateral ou fotos do arquivo. */
+  detalhes: number;
+  alertas: string[];
+};

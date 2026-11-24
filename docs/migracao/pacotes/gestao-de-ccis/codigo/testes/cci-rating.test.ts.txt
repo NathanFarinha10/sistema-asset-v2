@@ -1,0 +1,258 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import {
+  interp, scoreLtv, scoreDscr, scoreDias, ltvDe, compor, bandaDaNota,
+  calcularTetos, avaliarCci, taxaIndicativa,
+} from "@/lib/cci-rating";
+import { METODOLOGIA_PADRAO, REGUA_PDD_PADRAO } from "@/lib/cci-metodologia-padrao";
+import type { CciRow, ConfiguracaoCci } from "@/lib/cci-types";
+
+const perto = (a: number, b: number, tol = 1e-6) =>
+  assert.ok(Math.abs(a - b) <= tol, `esperado ~${b}, veio ${a}`);
+
+const cfg: ConfiguracaoCci = {
+  metodologia: METODOLOGIA_PADRAO,
+  regua: REGUA_PDD_PADRAO,
+  arrasto_por_veiculo: true,
+  reguas_por_veiculo: {},
+};
+
+const cci = (over: Partial<CciRow> & { id: string }): CciRow => ({
+  codigo: over.id, devedor: null, veiculo: null, fund_cnpj: null,
+  saldo_devedor: null, valor_garantia: null, valor_inadimplente: null,
+  dias_atraso: null, parcelas_pagas: null, parcelas_total: null,
+  taxa: null, indexador: null, duration: null, vencimento: null,
+  emissao: null, finalidade: null, behav: null, dscr: null,
+  status_manual: null, status_detalhe: null, rating_manual: null,
+  elegivel_manual: null, default_declarado: false, em_recuperacao: false,
+  situacao: "ativa", arquivado_motivo: null, arquivado_em: null, data_analise: null,
+  codigo_if: null, valor_emissao: null,
+  estado: null, localizacao: null, tipologia: null, area: null, data_laudo: null,
+  venda_forcada: null, pasta: null,
+  col_tem: null, col_valor: null, col_ltv_alvo: null, col_meses: null, col_proxima: null,
+  criterios: {}, manual_keys: [], extras: {}, obs: null, atualizado_em: null,
+  ...over,
+});
+
+/* ===================== a metodologia em si ===================== */
+
+describe("metodologia extraída do painel de origem", () => {
+  test("os pesos dos pilares somam 1", () => {
+    perto(METODOLOGIA_PADRAO.pilares.reduce((s, p) => s + p.peso, 0), 1, 1e-9);
+  });
+
+  test("dentro de cada pilar, os critérios somam 1", () => {
+    for (const p of METODOLOGIA_PADRAO.pilares) {
+      perto(p.criterios.reduce((s, c) => s + c.peso, 0), 1, 1e-9);
+    }
+  });
+
+  test("os pesos são exatamente os do original", () => {
+    // Trava os quatro números que governam todo o rating da carteira.
+    const pesos = Object.fromEntries(METODOLOGIA_PADRAO.pilares.map((p) => [p.id, p.peso]));
+    assert.deepEqual(pesos, { colateral: 0.30, fluxo: 0.25, credito: 0.30, estrutura: 0.15 });
+  });
+
+  test("as 20 bandas vão de AAA a D, em ordem decrescente de corte", () => {
+    const b = METODOLOGIA_PADRAO.bandas;
+    assert.equal(b.length, 20);
+    assert.equal(b[0].rating, "AAA");
+    assert.equal(b[b.length - 1].rating, "D");
+    for (let i = 1; i < b.length; i++) {
+      assert.ok(b[i].min < b[i - 1].min, `banda ${b[i].rating} não é menor que ${b[i - 1].rating}`);
+    }
+  });
+
+  test("BBB- é o piso do grau de investimento", () => {
+    const bbbMenos = METODOLOGIA_PADRAO.bandas.find((b) => b.rating === "BBB-");
+    const bbMais = METODOLOGIA_PADRAO.bandas.find((b) => b.rating === "BB+");
+    assert.equal(bbbMenos?.grau, "Grau de investimento");
+    assert.equal(bbMais?.grau, "Grau especulativo");
+    assert.equal(bbbMenos?.min, 58);
+  });
+
+  test("todo rating tem spread, e o spread cresce conforme o risco", () => {
+    const ratings = METODOLOGIA_PADRAO.bandas.map((b) => b.rating);
+    for (const r of ratings) assert.ok(r in METODOLOGIA_PADRAO.spreads, `${r} sem spread`);
+    // D não tem taxa indicativa: não se precifica o que está inadimplente.
+    assert.equal(METODOLOGIA_PADRAO.spreads["D"], null);
+    const comSpread = ratings.filter((r) => METODOLOGIA_PADRAO.spreads[r] != null);
+    for (let i = 1; i < comSpread.length; i++) {
+      const ant = METODOLOGIA_PADRAO.spreads[comSpread[i - 1]] as number;
+      const atual = METODOLOGIA_PADRAO.spreads[comSpread[i]] as number;
+      assert.ok(atual > ant, `spread de ${comSpread[i]} não é maior que o de ${comSpread[i - 1]}`);
+    }
+  });
+});
+
+/* ===================== curvas ===================== */
+
+describe("curvas de nota", () => {
+  test("interpola entre âncoras e achata fora das pontas", () => {
+    perto(interp(45, [[40, 92], [50, 86]]), 89);
+    perto(interp(-10, [[0, 100], [40, 92]]), 100);
+    perto(interp(999, [[0, 100], [40, 92]]), 92);
+  });
+
+  test("LTV nas âncoras do original", () => {
+    perto(scoreLtv(0)!, 100);
+    perto(scoreLtv(70)!, 60);
+    perto(scoreLtv(100)!, 14);
+    perto(scoreLtv(130)!, 0);
+    perto(scoreLtv(200)!, 0, 0);
+  });
+
+  test("DSCR nas âncoras do original", () => {
+    perto(scoreDscr(0.7)!, 0);
+    perto(scoreDscr(1.0)!, 25);
+    perto(scoreDscr(1.25)!, 72);
+    perto(scoreDscr(2.0)!, 100);
+  });
+
+  test("atraso nas âncoras do original", () => {
+    perto(scoreDias(0)!, 100);
+    perto(scoreDias(30)!, 45);
+    perto(scoreDias(90)!, 8);
+    perto(scoreDias(180)!, 0);
+    perto(scoreDias(600)!, 0, 0);
+  });
+
+  test("sem dado não vira zero", () => {
+    // Zero é a pior nota possível; ausência de dado é outra coisa.
+    assert.equal(scoreLtv(null), null);
+    assert.equal(scoreDscr(null), null);
+    assert.equal(scoreDias(null), null);
+  });
+});
+
+describe("LTV", () => {
+  test("saldo sobre garantia, em porcento", () => {
+    perto(ltvDe({ saldo_devedor: 700, valor_garantia: 1000 })!, 70);
+  });
+  test("sem garantia não há LTV", () => {
+    assert.equal(ltvDe({ saldo_devedor: 700, valor_garantia: null }), null);
+    assert.equal(ltvDe({ saldo_devedor: 700, valor_garantia: 0 }), null);
+  });
+});
+
+/* ===================== composição ===================== */
+
+describe("nota composta", () => {
+  test("critério sem nota sai da conta em vez de valer zero", () => {
+    // Só LTV preenchido: a nota é a do LTV, não diluída pelos vazios.
+    const a = cci({ id: "a", saldo_devedor: 700, valor_garantia: 1000 });
+    const r = compor(a, METODOLOGIA_PADRAO);
+    perto(r.score!, 60, 1e-9);
+    assert.ok(r.cobertura < 1, "cobertura deveria acusar que falta informação");
+  });
+
+  test("cobertura mede quanto do peso foi avaliado", () => {
+    const a = cci({ id: "a", saldo_devedor: 700, valor_garantia: 1000 });
+    // Só o pilar colateral teve nota: 30% do peso total.
+    perto(compor(a, METODOLOGIA_PADRAO).cobertura, 0.30, 1e-9);
+  });
+
+  test("sem nenhuma nota, o score é nulo", () => {
+    const r = compor(cci({ id: "vazia" }), METODOLOGIA_PADRAO);
+    assert.equal(r.score, null);
+    perto(r.cobertura, 0);
+  });
+
+  test("banda pela nota", () => {
+    assert.equal(bandaDaNota(95, METODOLOGIA_PADRAO).rating, "AAA");
+    assert.equal(bandaDaNota(58, METODOLOGIA_PADRAO).rating, "BBB-");
+    assert.equal(bandaDaNota(57.9, METODOLOGIA_PADRAO).rating, "BB+");
+    assert.equal(bandaDaNota(0, METODOLOGIA_PADRAO).rating, "D");
+  });
+});
+
+/* ===================== tetos ===================== */
+
+describe("tetos", () => {
+  test("atraso de 90 dias limita a CCC; 180, a CC", () => {
+    assert.equal(calcularTetos(cci({ id: "a", dias_atraso: 90 }), METODOLOGIA_PADRAO).teto, "CCC");
+    assert.equal(calcularTetos(cci({ id: "b", dias_atraso: 180 }), METODOLOGIA_PADRAO).teto, "CC");
+  });
+
+  test("LTV acima de 100% limita a BB+", () => {
+    const t = calcularTetos(cci({ id: "a", saldo_devedor: 1100, valor_garantia: 1000 }), METODOLOGIA_PADRAO);
+    assert.equal(t.teto, "BB+");
+  });
+
+  test("default declarado força D, e não é apenas teto", () => {
+    const t = calcularTetos(cci({ id: "a", default_declarado: true, dias_atraso: 0 }), METODOLOGIA_PADRAO);
+    assert.equal(t.forcado, "D");
+  });
+
+  test("entre vários tetos vale o mais severo", () => {
+    const t = calcularTetos(
+      cci({ id: "a", dias_atraso: 200, saldo_devedor: 1100, valor_garantia: 1000 }),
+      METODOLOGIA_PADRAO,
+    );
+    assert.equal(t.teto, "CC", "atraso ≥180 é mais severo que LTV>100");
+    assert.equal(t.motivos.length, 2, "os dois motivos ficam registrados");
+  });
+
+  test("o teto é teto: colateral perfeito não compra rating com 120 dias de atraso", () => {
+    const a = cci({
+      id: "a", dias_atraso: 120, saldo_devedor: 100, valor_garantia: 1000,
+      criterios: { garantia_tipo: { v: 100 }, colateral_qual: { v: 100 } },
+    });
+    const r = avaliarCci(a, cfg);
+    const colateral = r.pilares.find((p) => p.id === "colateral")!;
+    // LTV de 10% dá 98 na curva (não 100: ela só chega a 100 com LTV zero).
+    assert.ok(colateral.score! > 98, `colateral quase perfeito, veio ${colateral.score?.toFixed(1)}`);
+    assert.equal(r.rating, "CCC", "e mesmo assim o rating publicado respeita o teto");
+  });
+});
+
+/* ===================== rating final ===================== */
+
+describe("rating final", () => {
+  test("sem teto, o rating é o da banda", () => {
+    const a = cci({ id: "a", saldo_devedor: 300, valor_garantia: 1000, dias_atraso: 0 });
+    const r = avaliarCci(a, cfg);
+    assert.equal(r.rating, r.banda!.rating);
+  });
+
+  test("o rating manual prevalece sem apagar o calculado", () => {
+    const a = cci({ id: "a", saldo_devedor: 300, valor_garantia: 1000, rating_manual: "B" });
+    const r = avaliarCci(a, cfg);
+    assert.equal(r.manual, "B");
+    assert.ok(r.rating != null && r.rating !== "B", "o calculado continua disponível para comparação");
+    assert.equal(r.spread_bps, METODOLOGIA_PADRAO.spreads["B"], "o spread segue o rating publicado");
+  });
+
+  test("CCI sem nenhum dado não recebe rating inventado", () => {
+    const r = avaliarCci(cci({ id: "vazia" }), cfg);
+    assert.equal(r.score, null);
+    assert.equal(r.rating, null);
+  });
+
+  test("o teto limita por cima, nunca melhora um rating pior", () => {
+    // 600 dias zeram a nota de inadimplência, e a composta cai para D. O teto
+    // de atraso é CC — melhor que D —, então não se aplica: teto é limite
+    // superior, e usá-lo aqui promoveria um crédito quebrado.
+    const r = avaliarCci(cci({ id: "a", dias_atraso: 600 }), cfg);
+    assert.equal(r.banda!.rating, "D");
+    assert.equal(r.rating, "D");
+    assert.ok(r.tetos.some((t) => t.rating === "CC"), "o motivo do teto continua registrado");
+  });
+
+  test("com colateral bom, o teto de atraso morde", () => {
+    const a = cci({ id: "a", dias_atraso: 200, saldo_devedor: 200, valor_garantia: 1000 });
+    const r = avaliarCci(a, cfg);
+    assert.ok(r.banda!.rating !== "CC", `sem teto seria ${r.banda!.rating}`);
+    assert.equal(r.rating, "CC");
+  });
+});
+
+describe("taxa indicativa", () => {
+  test("NTN-B mais o spread, em pontos percentuais", () => {
+    perto(taxaIndicativa(370, 7.2)!, 10.9, 1e-9);
+  });
+  test("sem spread ou sem NTN-B não há taxa", () => {
+    assert.equal(taxaIndicativa(null, 7.2), null);
+    assert.equal(taxaIndicativa(370, null), null);
+  });
+});

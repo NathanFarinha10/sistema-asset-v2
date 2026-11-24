@@ -1,0 +1,279 @@
+/**
+ * Exportação do módulo de CCIs para a plataforma nova (pacote de migração
+ * "Gestão de CCIs"). SÓ LEITURA.
+ *
+ *   npx tsx --env-file=.env scripts/exportar-ccis-plataforma.ts <pasta> [--fotos]
+ *
+ * Grava, na pasta:
+ *   ccis.json             as CCIs como estão no banco + o que a tela calcula de cada uma
+ *   veiculos.json         veículos, vínculo com fundo e saldo
+ *   configuracoes.json    as versões da metodologia e o quanto cada uma difere do padrão de fábrica
+ *   repasses.json         extrato de colateral
+ *   execucao.json         marcos do fluxo de execução
+ *   fotos.json            metadados das fotos (hash, tipo, bytes); --fotos grava os arquivos
+ *   series-resumo.json    as séries de acompanhamento (hoje, constantes do código)
+ *   auditoria.json        o que a trilha registra do módulo
+ *   permissoes.json       manage_cci e edit_cci_metodologia
+ *   aceitacao.json        totais, provisão por faixa, arrasto, ratings, simulação, cruzamento
+ *
+ * Nada aqui escreve no banco.
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { join } from "node:path";
+import { prisma } from "@/lib/prisma";
+import { METODOLOGIA_PADRAO, REGUA_PDD_PADRAO } from "@/lib/cci-metodologia-padrao";
+import { avaliarCci, ltvDe } from "@/lib/cci-rating";
+import { pddCarteira, pddDe, elegivel, piorAtrasoDoGrupo } from "@/lib/cci-pdd";
+import {
+  colateralDe, desagioForcado, ltvForcado, ltvImovel, ltvEfetivo,
+} from "@/lib/cci-colateral";
+import {
+  concentracao, cruzarCcisComCarteira, dataBaseDe, garantiaTotalDe, gruposDevedor, kpisDe, porCategoria, regiaoDe, simularPdd,
+  amortizacaoDe,
+  // (todos exportados por lib/cci-indicadores.ts)
+} from "@/lib/cci-indicadores";
+import { situacaoExec } from "@/lib/cci-execucao";
+import { vigentesPorClasse } from "@/lib/carteiras-helpers";
+import { RECEBIMENTOS_PADRAO, RASTRO_PADRAO, INADFAIXA_PADRAO } from "@/lib/cci-series-padrao";
+import { PERMISSIONS } from "@/lib/usuarios-types";
+import type { CciRow, ConfiguracaoCci, NotaCriterio } from "@/lib/cci-types";
+
+const dia = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
+const dec = (v: { toNumber(): number } | null | undefined) => (v == null ? null : v.toNumber());
+const r2 = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 100) / 100);
+const r4 = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 1e4) / 1e4);
+const json = (pasta: string, nome: string, v: unknown) => writeFileSync(join(pasta, nome), JSON.stringify(v, null, 2), "utf8");
+const HOJE = new Date().toISOString().slice(0, 10);
+
+type Ativo = Awaited<ReturnType<typeof carregar>>[number];
+const carregar = () => prisma.cciAtivo.findMany({ include: { veiculo: true }, orderBy: { codigo: "asc" } });
+
+/** O mesmo mapeamento de `toRow` (lib/cci-ativo-actions.ts). */
+function paraRow(a: Ativo): CciRow {
+  return {
+    id: a.id, codigo: a.codigo, devedor: a.devedor, veiculo: a.veiculo?.nome ?? a.veiculoNome, fund_cnpj: a.veiculo?.fundCnpj ?? null,
+    saldo_devedor: dec(a.saldoDevedor), valor_garantia: dec(a.valorGarantia), valor_inadimplente: dec(a.valorInadimplente),
+    dias_atraso: a.diasAtraso, parcelas_pagas: a.parcelasPagas, parcelas_total: a.parcelasTotal, taxa: dec(a.taxa), indexador: a.indexador,
+    duration: dec(a.duration), vencimento: dia(a.vencimento), emissao: a.emissao, finalidade: a.finalidade,
+    behav: a.behav.length === 3 ? [a.behav[0], a.behav[1], a.behav[2]] : null, dscr: dec(a.dscr),
+    status_manual: a.statusManual, status_detalhe: a.statusDetalhe, rating_manual: a.ratingManual,
+    elegivel_manual: a.elegivelManual === "sim" || a.elegivelManual === "nao" ? a.elegivelManual : null,
+    default_declarado: a.defaultDeclarado, em_recuperacao: a.emRecuperacao, situacao: a.situacao, arquivado_motivo: a.arquivadoMotivo,
+    arquivado_em: dia(a.arquivadoEm), data_analise: dia(a.dataAnalise), codigo_if: a.codigoIf, valor_emissao: dec(a.valorEmissao),
+    estado: a.estado, localizacao: a.localizacao, tipologia: a.tipologia, area: dec(a.area), data_laudo: dia(a.dataLaudo),
+    venda_forcada: dec(a.vendaForcada), pasta: a.pasta, col_tem: a.colTem, col_valor: dec(a.colValor), col_ltv_alvo: dec(a.colLtvAlvo),
+    col_meses: a.colMeses, col_proxima: dia(a.colProxima), criterios: (a.criterios as Record<string, NotaCriterio> | null) ?? {},
+    manual_keys: a.manualKeys, extras: (a.extras as Record<string, unknown> | null) ?? {}, obs: a.obs, atualizado_em: dia(a.atualizadoEm),
+  };
+}
+
+/** Os mesmos alertas de `alertasDe` (lib/cci-actions.ts). */
+function alertasDe(c: CciRow): string[] {
+  const out: string[] = [];
+  if (c.parcelas_pagas != null && c.parcelas_total != null && c.parcelas_pagas > c.parcelas_total) out.push("parcelas pagas maior que o total");
+  if (c.saldo_devedor == null) out.push("sem saldo devedor");
+  if (c.valor_garantia == null) out.push("sem valor de garantia");
+  if (!c.devedor) out.push("sem devedor");
+  return out;
+}
+
+async function main() {
+  const [pasta, ...flags] = process.argv.slice(2);
+  if (!pasta) throw new Error("Informe a pasta de saída.");
+  mkdirSync(pasta, { recursive: true });
+  const comFotos = flags.includes("--fotos");
+
+  const todos = await carregar();
+  const [configs, repassesDb, etapasDb, fotosDb, veiculosDb] = await Promise.all([
+    prisma.cciConfiguracao.findMany({ orderBy: { createdAt: "asc" } }),
+    prisma.cciRepasse.findMany({ orderBy: [{ cciId: "asc" }, { data: "asc" }] }),
+    prisma.cciStatusEtapa.findMany({ orderBy: [{ cciId: "asc" }, { data: "asc" }] }),
+    prisma.cciFoto.findMany({ orderBy: [{ cciId: "asc" }, { ordem: "asc" }] }),
+    prisma.cciVeiculo.findMany({ include: { ccis: { select: { saldoDevedor: true, situacao: true } } }, orderBy: { nome: "asc" } }),
+  ]);
+
+  const ativa = configs.filter((c) => c.ativa).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+  const cfg: ConfiguracaoCci = ativa
+    ? (ativa.payload as unknown as ConfiguracaoCci)
+    : { metodologia: METODOLOGIA_PADRAO, regua: REGUA_PDD_PADRAO, arrasto_por_veiculo: true, reguas_por_veiculo: {} };
+
+  const rows = todos.map(paraRow);
+  const carteira = rows.filter((r) => r.situacao === "ativa");
+  const porId = new Map(todos.map((a) => [a.id, a]));
+  const etapasPor = new Map<string, typeof etapasDb>();
+  for (const e of etapasDb) etapasPor.set(e.cciId, [...(etapasPor.get(e.cciId) ?? []), e]);
+  const repPor = new Map<string, typeof repassesDb>();
+  for (const e of repassesDb) repPor.set(e.cciId, [...(repPor.get(e.cciId) ?? []), e]);
+  const fotosPor = new Map<string, number>();
+  for (const f of fotosDb) fotosPor.set(f.cciId, (fotosPor.get(f.cciId) ?? 0) + 1);
+
+  // ---------------- CCIs ----------------
+  // A observação da servicer traz o CPF/CNPJ do mutuário; CPF é dado pessoal e sai mascarado.
+  const mascararCpf = (s: string | null) => (s == null ? null : s.replace(/\b(\d{3})\.(\d{3})\.(\d{3})-(\d{2})\b/g, "***.***.***-$4"));
+  const ccis = rows.map((c0) => {
+    const c = { ...c0, obs: mascararCpf(c0.obs) };
+    const rating = avaliarCci(c, cfg);
+    const pdd = pddDe(c, carteira, cfg);
+    const col = colateralDe(c, (repPor.get(c.id) ?? []).map((r) => ({ data: dia(r.data) as string, valor: r.valor.toNumber(), saldo: r.saldo.toNumber() })));
+    const exec = situacaoExec(c.status_manual, (etapasPor.get(c.id) ?? []).map((e) => ({ status: e.status, data: dia(e.data) as string })), HOJE);
+    const a = porId.get(c.id) as Ativo;
+    return {
+      ...c,
+      criado_em: a.createdAt.toISOString(), atualizado_no_sistema_em: a.updatedAt.toISOString(),
+      fotos: fotosPor.get(c.id) ?? 0, repasses: repPor.get(c.id)?.length ?? 0, marcos_execucao: etapasPor.get(c.id)?.length ?? 0,
+      calculados: {
+        ltv_imovel: r2(ltvDe(c)), ltv_forcado: r2(ltvForcado(c)), desagio_forcado: r2(desagioForcado(c)), ltv_efetivo: r2(ltvEfetivo(c)),
+        ltv_imovel_do_modulo_colateral: r2(ltvImovel(c)), garantia_total: r2(garantiaTotalDe(c)),
+        regiao: regiaoDe(c), amortizacao_da_obs: amortizacaoDe(c), elegivel: elegivel(c), alertas: alertasDe(c),
+        colateral: { ...col, ltv_alvo: col.ltv_alvo, necessario: r2(col.necessario), excedente: r2(col.excedente) },
+        rating: {
+          score: r2(rating.score), cobertura: r4(rating.cobertura), banda: rating.banda?.rating ?? null, rating_calculado: rating.rating,
+          rating_manual: rating.manual, grau: rating.grau, spread_bps: rating.spread_bps,
+          tetos: rating.tetos,
+          pilares: rating.pilares.map((p) => ({ id: p.id, score: r2(p.score), criterios: p.criterios.map((k) => ({ id: k.id, score: r2(k.score) })) })),
+        },
+        pdd: {
+          faixa: pdd.faixa.id, pct: pdd.pct, dias_usados: pdd.dias, dias_proprio: pdd.dias_proprio, valor: r2(pdd.valor), liquido: r2(pdd.liquido),
+          arrastado: pdd.arrastado, efeito_do_arrasto: r2(pdd.efeito), pior_atraso_do_grupo: piorAtrasoDoGrupo(c, carteira, cfg),
+        },
+        execucao: exec,
+      },
+    };
+  });
+  json(pasta, "ccis.json", ccis);
+
+  // ---------------- veículos ----------------
+  const fundos = await prisma.portfolioSnapshot.findMany({ distinct: ["fundCnpj"], select: { fundCnpj: true, fundName: true } });
+  const nomeFundo = new Map(fundos.map((f) => [f.fundCnpj, f.fundName]));
+  json(pasta, "veiculos.json", veiculosDb.map((v) => ({
+    id: v.id, nome: v.nome, fund_cnpj: v.fundCnpj, fund_nome_na_carteira: v.fundCnpj ? nomeFundo.get(v.fundCnpj) ?? null : null,
+    notas: v.notas, ccis_ativas: v.ccis.filter((c) => c.situacao === "ativa").length, ccis_total: v.ccis.length,
+    saldo_ativas: r2(v.ccis.filter((c) => c.situacao === "ativa").reduce((s, c) => s + (c.saldoDevedor?.toNumber() ?? 0), 0)),
+  })));
+
+  // ---------------- configurações ----------------
+  // O JSONB do Postgres reordena as chaves; comparar o texto cru acusaria diferença onde não há.
+  const canonico = (v: unknown): unknown =>
+    Array.isArray(v) ? v.map(canonico)
+      : v && typeof v === "object" ? Object.fromEntries(Object.keys(v as object).sort().map((k) => [k, canonico((v as Record<string, unknown>)[k])]))
+        : v;
+  const igual = (a: unknown, b: unknown) => JSON.stringify(canonico(a)) === JSON.stringify(canonico(b));
+  json(pasta, "configuracoes.json", configs.map((c) => {
+    const p = c.payload as unknown as ConfiguracaoCci;
+    return {
+      id: c.id, nome: c.nome, descricao: c.descricao, ativa: c.ativa, origem_id: c.origemId, criado_por: c.criadoPor, criado_nome: c.criadoNome, created_at: c.createdAt.toISOString(),
+      diferenca_do_padrao_de_fabrica: {
+        pilares: !igual(p.metodologia?.pilares, METODOLOGIA_PADRAO.pilares), bandas: !igual(p.metodologia?.bandas, METODOLOGIA_PADRAO.bandas),
+        spreads: !igual(p.metodologia?.spreads, METODOLOGIA_PADRAO.spreads), regua: !igual(p.regua, REGUA_PDD_PADRAO),
+        arrasto_por_veiculo: p.arrasto_por_veiculo, reguas_por_veiculo: p.reguas_por_veiculo,
+      },
+      payload: p,
+    };
+  }));
+
+  json(pasta, "repasses.json", repassesDb.map((r) => ({ id: r.id, cci: porId.get(r.cciId)?.codigo, data: dia(r.data), valor: r.valor.toNumber(), saldo: r.saldo.toNumber(), nota: r.nota })));
+  json(pasta, "execucao.json", etapasDb.map((e) => ({ id: e.id, cci: porId.get(e.cciId)?.codigo, status: e.status, data: dia(e.data), nota: e.nota, created_at: e.createdAt.toISOString() })));
+  json(pasta, "fotos.json", fotosDb.map((f) => {
+    const m = /^data:([^;]+);base64,([\s\S]*)$/.exec(f.data);
+    const bytes = m ? Buffer.from(m[2], "base64") : Buffer.alloc(0);
+    if (comFotos && m) {
+      const dir = join(pasta, "fotos", porId.get(f.cciId)?.codigo ?? f.cciId);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, `${f.ordem}-${f.id.slice(0, 8)}.${m[1].split("/")[1] ?? "bin"}`), bytes);
+    }
+    return { id: f.id, cci: porId.get(f.cciId)?.codigo, nome: f.nome, ordem: f.ordem, mime: m?.[1] ?? null, bytes: bytes.length, sha256: bytes.length ? createHash("sha256").update(bytes).digest("hex") : null, created_at: f.createdAt.toISOString() };
+  }));
+
+  // ---------------- séries (constantes do código) ----------------
+  const meses = (o: Record<string, unknown>) => Object.keys(o).sort();
+  json(pasta, "series-resumo.json", {
+    origem: "constantes em lib/cci-series-padrao.ts, extraídas do painel v45; não há tabela de série no banco",
+    recebimentos: Object.fromEntries(Object.entries(RECEBIMENTOS_PADRAO).map(([v, s]) => [v, { de: meses(s)[0], ate: meses(s).at(-1), meses: meses(s).length }])),
+    rastro: Object.fromEntries(Object.entries(RASTRO_PADRAO).map(([v, s]) => [v, { de: meses(s)[0], ate: meses(s).at(-1), meses: meses(s).length }])),
+    faixa: Object.fromEntries(Object.entries(INADFAIXA_PADRAO).map(([v, s]) => [v, { de: meses(s)[0], ate: meses(s).at(-1), meses: meses(s).length }])),
+    veiculos_da_carteira_sem_serie: [...new Set(carteira.map((c) => c.veiculo).filter((v): v is string => !!v))].filter((v) => !(v in RECEBIMENTOS_PADRAO)),
+  });
+
+  // ---------------- trilha e permissões ----------------
+  const trilha = await prisma.auditLog.findMany({ where: { OR: [{ action: { startsWith: "cci_" } }] }, orderBy: { createdAt: "asc" } });
+  json(pasta, "auditoria.json", trilha.map((t) => ({ created_at: t.createdAt.toISOString(), user_name: t.userName, action: t.action, entity: t.entity, detail: t.detail })));
+  const [rp, up, usuarios] = await Promise.all([
+    prisma.rolePermission.findMany({ where: { capability: { in: ["manage_cci", "edit_cci_metodologia"] } } }),
+    prisma.userPermission.findMany({ where: { capability: { in: ["manage_cci", "edit_cci_metodologia"] } } }),
+    prisma.user.groupBy({ by: ["role"], _count: true }),
+  ]);
+  json(pasta, "permissoes.json", {
+    manage_cci: PERMISSIONS.manage_cci, edit_cci_metodologia: PERMISSIONS.edit_cci_metodologia, admin: "sempre tem tudo",
+    excecoes_por_papel: rp, excecoes_por_usuario: up.length, usuarios_por_papel: usuarios.map((u) => ({ papel: u.role, n: u._count })),
+  });
+
+  // ---------------- aceitação ----------------
+  const kpis = kpisDe(carteira, carteira, cfg);
+  const resumo = pddCarteira(carteira, carteira, cfg);
+  const grupos = gruposDevedor(carteira, cfg);
+  const db = dataBaseDe(carteira);
+  const snaps = await prisma.portfolioSnapshot.findMany({ select: { id: true, fundCnpj: true, fundName: true, classKey: true, positionDate: true } });
+  const vigentes = vigentesPorClasse(snaps.map((s) => ({ id: s.id, fund_cnpj: s.fundCnpj, fund_name: s.fundName, class_key: s.classKey, class_label: s.classKey, position_date: dia(s.positionDate) as string })));
+  const mapaVig = new Map(vigentes.map((s) => [s.id, s]));
+  const posicoes = await prisma.portfolioPosition.findMany({ where: { assetClass: "titprivado", snapshotId: { in: [...mapaVig.keys()] } }, select: { snapshotId: true, code: true, isin: true, description: true, marketValue: true } });
+  const cruz = cruzarCcisComCarteira(
+    carteira.map((c) => ({ id: c.id, codigo: c.codigo, codigo_if: c.codigo_if, saldo_devedor: c.saldo_devedor })),
+    posicoes.map((p) => ({ code: p.code, isin: p.isin, description: p.description, value: Number(p.marketValue), fundo: mapaVig.get(p.snapshotId)?.fund_name ?? "—" })),
+  );
+
+  // Simulação de exemplo: o maior devedor, movido para cada faixa da régua.
+  const maior = grupos[0];
+  const simulacoes = cfg.regua.map((f) => {
+    const s = simularPdd(carteira, cfg, { [maior.chave]: f.id });
+    return { faixa: f.id, pct: f.pct, pdd_simulada: r2(s.pdd_simulada), delta: r2(s.delta) };
+  });
+
+  json(pasta, "aceitacao.json", {
+    gerado_em: new Date().toISOString(), data_de_referencia: HOJE,
+    configuracao_ativa: ativa ? { id: ativa.id, nome: ativa.nome, criada_em: ativa.createdAt.toISOString() } : "padrão de fábrica (nenhuma versão no banco)",
+    contagens: {
+      cci_ativos: todos.length, por_situacao: Object.fromEntries([...new Set(todos.map((a) => a.situacao))].map((s) => [s, todos.filter((a) => a.situacao === s).length])),
+      veiculos: veiculosDb.length, configuracoes: configs.length, repasses: repassesDb.length, marcos_execucao: etapasDb.length, fotos: fotosDb.length,
+      com_dscr: carteira.filter((c) => c.dscr != null).length, com_rating_manual: carteira.filter((c) => c.rating_manual).length,
+      com_criterios_qualitativos: carteira.filter((c) => Object.keys(c.criterios).length > 0).length,
+      com_manual_keys: carteira.filter((c) => c.manual_keys.length > 0).length, em_execucao: carteira.filter((c) => c.status_manual).length,
+      default_declarado: carteira.filter((c) => c.default_declarado).length, em_recuperacao: carteira.filter((c) => c.em_recuperacao).length,
+      com_garantia: carteira.filter((c) => c.valor_garantia != null).length, com_venda_forcada: carteira.filter((c) => c.venda_forcada != null).length,
+      com_data_laudo: carteira.filter((c) => c.data_laudo != null).length, com_colateral_marcado: carteira.filter((c) => c.col_tem != null).length,
+      com_colateral_valor: carteira.filter((c) => (c.col_valor ?? 0) > 0).length, com_obs: carteira.filter((c) => c.obs).length,
+    },
+    totais: {
+      saldo: r2(kpis.saldo), garantia_total: r2(kpis.garantia), garantia_do_laudo: r2(carteira.reduce((s, c) => s + (c.valor_garantia ?? 0), 0)),
+      ltv_carteira: r2(kpis.ltv), pdd: r2(kpis.pdd), pdd_pct: r4(kpis.pdd_pct), saldo_liquido: r2(kpis.saldo_liquido),
+      pct_atraso: r2(kpis.pct_atraso), inad_90: r2(kpis.inad_90), inadimplentes_n: kpis.inad_n, inad_valor: r2(kpis.inad_valor), pct_inadimplente: r4(kpis.pct_inadimplente),
+      duration_media: r4(kpis.duration_media), taxa_media: r4(kpis.taxa_media),
+      elegiveis_n: kpis.elegiveis_n, elegiveis_valor: r2(kpis.elegiveis_valor), inelegiveis_valor: r2(kpis.inelegiveis_valor),
+      data_base: db, concentracao_top5: r2(concentracao(carteira, cfg, 5)), devedores_distintos: grupos.length,
+    },
+    provisao: {
+      saldo: r2(resumo.saldo), provisao: r2(resumo.provisao), sem_arrasto: r2(resumo.provisao_sem_arrasto), efeito_do_arrasto: r2(resumo.efeito_arrasto),
+      pct: r4(resumo.pct), arrastadas: resumo.arrastadas,
+      por_faixa: resumo.por_faixa.map((f) => ({ faixa: f.faixa.id, label: f.faixa.label, pct: f.faixa.pct, n: f.n, saldo: r2(f.saldo), provisao: r2(f.provisao) })),
+    },
+    ratings: {
+      distribuicao: Object.fromEntries([...new Set(ccis.map((c) => c.calculados.rating.rating_calculado ?? "sem nota"))].sort().map((r) => [r, ccis.filter((c) => c.situacao === "ativa" && (c.calculados.rating.rating_calculado ?? "sem nota") === r).length])),
+      cobertura_media: r4(ccis.reduce((s, c) => s + (c.calculados.rating.cobertura ?? 0), 0) / Math.max(1, ccis.length)),
+      com_teto: ccis.filter((c) => c.calculados.rating.tetos.length > 0).map((c) => ({ codigo: c.codigo, tetos: c.calculados.rating.tetos })),
+    },
+    distribuicoes: {
+      por_veiculo: porCategoria(carteira, (c) => c.veiculo).map((x) => ({ ...x, valor: r2(x.valor), pct: r2(x.pct) })),
+      por_regiao: porCategoria(carteira, regiaoDe).map((x) => ({ ...x, valor: r2(x.valor), pct: r2(x.pct) })),
+      por_indexador: porCategoria(carteira, (c) => c.indexador).map((x) => ({ ...x, valor: r2(x.valor), pct: r2(x.pct) })),
+      por_tipologia: porCategoria(carteira, (c) => c.tipologia).map((x) => ({ ...x, valor: r2(x.valor), pct: r2(x.pct) })),
+    },
+    maiores_devedores: grupos.slice(0, 8).map((g) => ({ devedor: g.devedor, veiculo: g.veiculo, ccis: g.n, saldo: r2(g.saldo), pior_atraso: g.dias })),
+    simulacao_do_maior_devedor: { devedor: maior.devedor, veiculo: maior.veiculo, saldo: r2(maior.saldo), dias_atuais: maior.dias, cenarios: simulacoes },
+    cruzamento_com_carteira_xml: { fundos_com_carteira_vigente: new Set(vigentes.map((v) => v.fund_cnpj)).size, posicoes_titprivado_lidas: posicoes.length, casos: cruz },
+    veiculos_com_vinculo: veiculosDb.filter((v) => v.fundCnpj).map((v) => ({ nome: v.nome, fund_cnpj: v.fundCnpj, fundo_tem_carteira: nomeFundo.has(v.fundCnpj as string) })),
+  });
+
+  console.log(JSON.stringify({ ccis: todos.length, ativas: carteira.length, veiculos: veiculosDb.length, configs: configs.length, repasses: repassesDb.length, etapas: etapasDb.length, fotos: fotosDb.length, trilha: trilha.length }));
+}
+
+main().then(() => process.exit(0)).catch((e) => { console.error(e); process.exit(1); });

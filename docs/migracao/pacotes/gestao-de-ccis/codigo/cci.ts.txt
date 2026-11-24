@@ -1,0 +1,49 @@
+/**
+ * Contrato público das CCIs. A tela importa daqui, nunca dos arquivos internos.
+ */
+
+export * from "@/lib/cci-types";
+export * from "@/lib/cci-view-types";
+export * from "@/lib/cci-schemas";
+export * from "@/lib/cci-rating";
+export * from "@/lib/cci-pdd";
+export * from "@/lib/cci-import-helpers";
+export * from "@/lib/cci-series-types";
+export * from "@/lib/cci-indicadores";
+export * from "@/lib/cci-colateral";
+export * from "@/lib/cci-execucao";
+export * from "@/lib/cci-planilha";
+export {
+  fetchCciFicha,
+  updateCciFicha,
+  saveCciFotos,
+  setCciExecucao,
+  deleteCciMarcoExec,
+  fetchCciArquivadas,
+  setCciArquivada,
+  setCciAtiva,
+  updateCciColateral,
+  saveCciRepasses,
+  fetchCciProspeccao,
+  createCci,
+  updateCciDados,
+  liberarCciDados,
+  renameCci,
+  setCciEmCarteira,
+  deleteCciProspeccao,
+  fetchCciCodigos,
+  importarPlanilhaCcis,
+} from "@/lib/cci-ativo-actions";
+export { METODOLOGIA_PADRAO, REGUA_PDD_PADRAO } from "@/lib/cci-metodologia-padrao";
+export {
+  fetchConfiguracaoAtiva,
+  fetchConfiguracoes,
+  saveConfiguracao,
+  setConfiguracaoAtiva,
+  resetMetodologiaPadrao,
+  fetchCciCarteira,
+  fetchCciVeiculos,
+  setVeiculoFundo,
+  updateCciAnalise,
+  importarBaseCcis,
+} from "@/lib/cci-actions";

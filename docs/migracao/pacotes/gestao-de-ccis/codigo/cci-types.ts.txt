@@ -1,0 +1,297 @@
+/**
+ * Tipos do rating e da provisão das CCIs.
+ *
+ * A metodologia é DADO, não constante: ela é versionada no banco, editável por
+ * tela e restaurável. `METODOLOGIA_PADRAO` é só o ponto de partida de fábrica.
+ */
+
+// ----------------------------- metodologia -----------------------------
+
+export type TipoCriterio = "quant_ltv" | "quant_dscr" | "quant_dias" | "qual";
+
+/** Uma âncora qualitativa: a nota e a situação que a justifica. */
+export interface NivelCriterio {
+  v: number;
+  r: string;
+}
+
+export interface CriterioCci {
+  id: string;
+  nome: string;
+  peso: number;
+  tipo: TipoCriterio;
+  desc?: string;
+  niveis?: NivelCriterio[];
+}
+
+export interface PilarCci {
+  id: string;
+  nome: string;
+  peso: number;
+  criterios: CriterioCci[];
+}
+
+export interface BandaRating {
+  min: number;
+  rating: string;
+  label: string;
+  grau: string;
+}
+
+export interface MetodologiaCci {
+  versao: string;
+  atualizado: string;
+  pilares: PilarCci[];
+  bandas: BandaRating[];
+  /** Spread em bps por rating. `null` = sem taxa indicativa (default). */
+  spreads: Record<string, number | null>;
+}
+
+/**
+ * Faixa da régua de provisão.
+ *
+ * `min` nulo é "sem piso" (a faixa de perda esperada, com atraso ≤ 0) e `max`
+ * nulo é "sem teto" (acima de 360 dias). Vieram de `-Infinity`/`Infinity`, que
+ * JSON não representa.
+ */
+export interface FaixaPdd {
+  id: string;
+  min: number | null;
+  max: number | null;
+  label: string;
+  curto: string;
+  pct: number;
+}
+
+/** Régua de um veículo: pode zerar a provisão ou sobrescrever percentuais. */
+export interface ReguaVeiculo {
+  sem_pdd?: boolean;
+  /** id da faixa -> percentual que substitui o padrão. */
+  pcts?: Record<string, number>;
+}
+
+/**
+ * Configuração completa em uso.
+ *
+ * `arrasto_por_veiculo` decide se o pior atraso de um devedor contamina as
+ * outras CCIs dele dentro do mesmo veículo (true) ou em toda a carteira
+ * (false). No sistema de origem é `true`, e isso é material: as oito CCIs de um
+ * mesmo devedor provisionam pela pior delas.
+ */
+export interface ConfiguracaoCci {
+  metodologia: MetodologiaCci;
+  regua: FaixaPdd[];
+  arrasto_por_veiculo: boolean;
+  reguas_por_veiculo: Record<string, ReguaVeiculo>;
+}
+
+// ----------------------------- dados básicos -----------------------------
+
+/**
+ * Campos do ativo que o arquivo da servicer preenche e o analista pode corrigir.
+ *
+ * A chave é o nome com que a importação protege o campo (`manualKeys`) — o mesmo
+ * vocabulário do painel de origem. Editar um deles aqui fixa o valor: a próxima
+ * importação passa por ele sem sobrescrever, até alguém devolvê-lo ao arquivo.
+ */
+export const CAMPOS_BASICOS = [
+  "devedor", "veiculo", "saldo_devedor", "valor_garantia", "valor_inadimplente",
+  "dias_atraso", "parcelas_pagas", "parcelas_total", "taxa", "indexador",
+  "duration", "vencimento", "emissao", "finalidade", "behav",
+] as const;
+
+export type CampoBasico = (typeof CAMPOS_BASICOS)[number];
+
+export const CAMPO_BASICO_LABELS: Record<CampoBasico, string> = {
+  devedor: "Devedor", veiculo: "Veículo", saldo_devedor: "Saldo devedor",
+  valor_garantia: "Valor de mercado", valor_inadimplente: "Valor inadimplente",
+  dias_atraso: "Dias de atraso", parcelas_pagas: "Parcelas pagas",
+  parcelas_total: "Parcelas totais", taxa: "Taxa", indexador: "Indexador",
+  duration: "Duration", vencimento: "Vencimento", emissao: "Emissão",
+  finalidade: "Finalidade", behav: "Behavior",
+};
+
+/** Dados básicos de um ativo, como a tela os edita. */
+export interface DadosBasicosCci {
+  devedor: string | null;
+  veiculo: string | null;
+  saldo_devedor: number | null;
+  valor_garantia: number | null;
+  valor_inadimplente: number | null;
+  dias_atraso: number | null;
+  parcelas_pagas: number | null;
+  parcelas_total: number | null;
+  taxa: number | null;
+  indexador: string | null;
+  duration: number | null;
+  vencimento: string | null;
+  emissao: string | null;
+  finalidade: string | null;
+  behav: [number, number, number] | null;
+}
+
+const mesmoValor = (a: unknown, b: unknown): boolean => {
+  if (Array.isArray(a) || Array.isArray(b)) return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  // Vazio e nulo são a mesma ausência: um campo que ficou em branco não conta
+  // como alteração só porque o formulário devolveu "" onde o banco tinha null.
+  const na = a === "" ? null : a;
+  const nb = b === "" ? null : b;
+  return na === nb;
+};
+
+/**
+ * O que mudou entre o que estava gravado e o que o analista salvou.
+ *
+ * Só o que mudou é fixado. Abrir o formulário e salvar sem tocar em nada não
+ * pode congelar a carteira inteira contra a próxima importação — foi a diferença
+ * entre "o analista corrigiu isto" e "o analista abriu a tela".
+ */
+export function camposAlterados(antes: DadosBasicosCci, depois: DadosBasicosCci): CampoBasico[] {
+  return CAMPOS_BASICOS.filter((k) => !mesmoValor(antes[k], depois[k]));
+}
+
+// ----------------------------- o ativo -----------------------------
+
+/** Nota qualitativa que o analista escolheu para um critério, com a razão. */
+export interface NotaCriterio {
+  v: number;
+  just?: string;
+}
+
+/**
+ * Foto da garantia.
+ *
+ * `data` é uma data URL, como no painel de origem. Fica fora de `CciRow` de
+ * propósito: a carteira inteira é lida a cada cálculo de arrasto, e algumas
+ * centenas de KB por ativo nessa leitura custariam caro para nada — a foto só
+ * interessa a quem abre a ficha.
+ */
+export interface FotoCci {
+  id: string;
+  nome: string;
+  data: string;
+}
+
+export interface CciRow {
+  id: string;
+  codigo: string;
+  devedor: string | null;
+  veiculo: string | null;
+  /** CNPJ do fundo, quando o veículo corresponde a um fundo do sistema. */
+  fund_cnpj: string | null;
+
+  saldo_devedor: number | null;
+  valor_garantia: number | null;
+  valor_inadimplente: number | null;
+  dias_atraso: number | null;
+  parcelas_pagas: number | null;
+  parcelas_total: number | null;
+  taxa: number | null;
+  indexador: string | null;
+  duration: number | null;
+  vencimento: string | null;
+  emissao: string | null;
+  finalidade: string | null;
+
+  /** Behavior 30/60/90 — quantidade de ocorrências em cada janela. */
+  behav: [number, number, number] | null;
+
+  /** DSCR, quando apurado. O motor usa, mas o servicer não manda. */
+  dscr: number | null;
+
+  status_manual: string | null;
+  status_detalhe: string | null;
+  rating_manual: string | null;
+  elegivel_manual: "sim" | "nao" | null;
+  default_declarado: boolean;
+  em_recuperacao: boolean;
+
+  /** `ativa` | `arquivada` | `prospeccao`. Só `ativa` entra nos cálculos. */
+  situacao: string;
+  arquivado_motivo: string | null;
+  arquivado_em: string | null;
+  data_analise: string | null;
+
+  codigo_if: string | null;
+  valor_emissao: number | null;
+
+  // imóvel — classificação da casa, não vem da servicer
+  estado: string | null;
+  localizacao: string | null;
+  tipologia: string | null;
+  area: number | null;
+  data_laudo: string | null;
+  /** Valor de liquidação forçada do laudo, quando o laudo traz os dois valores. */
+  venda_forcada: number | null;
+  pasta: string | null;
+
+  // colateral retido
+  col_tem: boolean | null;
+  col_valor: number | null;
+  col_ltv_alvo: number | null;
+  col_meses: number | null;
+  col_proxima: string | null;
+
+  /** Notas qualitativas por id de critério. */
+  criterios: Record<string, NotaCriterio>;
+
+  /** Campos que o analista editou à mão e a importação não deve sobrescrever. */
+  manual_keys: string[];
+
+  /**
+   * Campos do painel de origem sem coluna própria aqui: laudo do colateral
+   * (`colValor`, `colLtv`), UF (`estado`), tipologia, área. São lidos por quem
+   * precisa deles — a garantia total soma `colValor`, a distribuição por região
+   * lê `estado` — e preservados na importação para não perder análise.
+   */
+  extras: Record<string, unknown>;
+
+  obs: string | null;
+  atualizado_em: string | null;
+}
+
+// ----------------------------- resultados -----------------------------
+
+export interface NotaPilar {
+  id: string;
+  nome: string;
+  peso: number;
+  score: number | null;
+  criterios: { id: string; nome: string; peso: number; score: number | null }[];
+}
+
+export interface MotivoTeto {
+  rating: string;
+  motivo: string;
+}
+
+export interface RatingCci {
+  /** Nota composta 0–100, ou nulo se nada pôde ser avaliado. */
+  score: number | null;
+  /** Rating pela nota, antes dos tetos. */
+  banda: BandaRating | null;
+  /** Rating final, já com teto e default aplicados. */
+  rating: string | null;
+  grau: string | null;
+  /** Cobertura: quanto do peso total tinha nota. */
+  cobertura: number;
+  pilares: NotaPilar[];
+  tetos: MotivoTeto[];
+  /** Rating fixado à mão pelo analista, quando houver. */
+  manual: string | null;
+  spread_bps: number | null;
+}
+
+export interface PddCci {
+  faixa: FaixaPdd;
+  pct: number;
+  /** Dias usados no cálculo — o pior do grupo, quando há arrasto. */
+  dias: number;
+  /** Dias da própria CCI, para comparar com o arrastado. */
+  dias_proprio: number;
+  valor: number;
+  liquido: number;
+  arrastado: boolean;
+  /** Quanto o arrasto custou a mais em provisão. */
+  efeito: number;
+}

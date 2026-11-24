@@ -1,0 +1,164 @@
+/**
+ * Provisão para devedores duvidosos das CCIs — cálculo puro.
+ *
+ * Duas coisas aqui não são óbvias e mudam muito o número:
+ *
+ * 1. **Arrasto.** O pior atraso de um devedor contamina as outras CCIs dele.
+ *    Na carteira atual isso pesa: oito CCIs do mesmo devedor num veículo, com
+ *    atrasos de 0 e 21 dias, provisionam todas pela faixa de 21.
+ *
+ * 2. **Régua por veículo.** Um veículo pode zerar a provisão (`sem_pdd`) ou
+ *    sobrescrever percentuais. Zerar não é isenção de risco — é dizer que a
+ *    provisão daquele veículo é apurada fora deste modelo.
+ */
+
+import type { CciRow, ConfiguracaoCci, FaixaPdd, PddCci } from "@/lib/cci-types";
+
+const num = (v: unknown): number => {
+  if (v === null || v === undefined || v === "") return 0;
+  const n = typeof v === "number" ? v : Number(String(v).replace(",", "."));
+  return Number.isFinite(n) ? n : 0;
+};
+
+/** Chave de comparação de nomes: sem acento, sem caixa, sem espaço duplo. */
+export function normalizar(s: string | null | undefined): string {
+  return (s ?? "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toUpperCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Chave do grupo de arrasto.
+ *
+ * Sem nome de devedor a CCI não arrasta nem é arrastada — a chave vira única.
+ * Agrupar todos os "sem nome" faria uma provisionar pela pior de outra que não
+ * tem relação nenhuma com ela.
+ */
+export function chaveArrasto(cci: CciRow, porVeiculo: boolean): string {
+  const dev = normalizar(cci.devedor);
+  // `normalizar` deixa o nome em caixa alta sem espaço duplo, então nenhum
+  // devedor real produz uma chave em minúsculas com dois-pontos: não colide.
+  if (!dev) return `sem-devedor:${cci.id}`;
+  return porVeiculo ? `${dev}@${normalizar(cci.veiculo)}` : dev;
+}
+
+/** Régua efetiva do veículo: o padrão, com as sobrescritas dele aplicadas. */
+export function reguaDoVeiculo(veiculo: string | null, cfg: ConfiguracaoCci): FaixaPdd[] {
+  const c = cfg.reguas_por_veiculo?.[veiculo ?? ""];
+  if (!c) return cfg.regua;
+  if (c.sem_pdd) return cfg.regua.map((f) => ({ ...f, pct: 0 }));
+  if (!c.pcts) return cfg.regua;
+  return cfg.regua.map((f) => (c.pcts![f.id] != null ? { ...f, pct: c.pcts![f.id] } : f));
+}
+
+/** Faixa em que um atraso cai. `min`/`max` nulos são "sem piso"/"sem teto". */
+export function faixaDe(dias: number, regua: FaixaPdd[]): FaixaPdd {
+  for (const f of regua) {
+    const acimaDoPiso = f.min == null || dias >= f.min;
+    const abaixoDoTeto = f.max == null || dias <= f.max;
+    if (acimaDoPiso && abaixoDoTeto) return f;
+  }
+  return regua[regua.length - 1];
+}
+
+/** Pior atraso do grupo de arrasto a que a CCI pertence. */
+export function piorAtrasoDoGrupo(cci: CciRow, carteira: CciRow[], cfg: ConfiguracaoCci): number {
+  const chave = chaveArrasto(cci, cfg.arrasto_por_veiculo);
+  let pior = num(cci.dias_atraso);
+  for (const outra of carteira) {
+    if (outra.id === cci.id) continue;
+    if (chaveArrasto(outra, cfg.arrasto_por_veiculo) !== chave) continue;
+    const d = num(outra.dias_atraso);
+    if (d > pior) pior = d;
+  }
+  return pior;
+}
+
+/** Provisão de uma CCI, já com arrasto e régua do veículo. */
+export function pddDe(cci: CciRow, carteira: CciRow[], cfg: ConfiguracaoCci): PddCci {
+  const regua = reguaDoVeiculo(cci.veiculo, cfg);
+  const sd = num(cci.saldo_devedor);
+  const proprio = num(cci.dias_atraso);
+  const dias = piorAtrasoDoGrupo(cci, carteira, cfg);
+
+  const faixa = faixaDe(dias, regua);
+  const faixaPropria = faixaDe(proprio, regua);
+  const valor = (sd * faixa.pct) / 100;
+  const valorProprio = (sd * faixaPropria.pct) / 100;
+
+  return {
+    faixa,
+    pct: faixa.pct,
+    dias,
+    dias_proprio: proprio,
+    valor,
+    liquido: sd - valor,
+    arrastado: faixa.pct > faixaPropria.pct,
+    efeito: valor - valorProprio,
+  };
+}
+
+export interface PddCarteira {
+  saldo: number;
+  provisao: number;
+  /** Provisão que haveria sem o arrasto — a diferença é o que ele custa. */
+  provisao_sem_arrasto: number;
+  efeito_arrasto: number;
+  pct: number;
+  liquido: number;
+  /** Quantas CCIs foram arrastadas por outra do mesmo devedor. */
+  arrastadas: number;
+  por_faixa: { faixa: FaixaPdd; n: number; saldo: number; provisao: number }[];
+}
+
+/** Agregação da régua sobre um conjunto de CCIs. */
+export function pddCarteira(lista: CciRow[], carteira: CciRow[], cfg: ConfiguracaoCci): PddCarteira {
+  let saldo = 0, provisao = 0, semArrasto = 0, arrastadas = 0;
+  const faixas = new Map<string, { faixa: FaixaPdd; n: number; saldo: number; provisao: number }>();
+
+  for (const cci of lista) {
+    const p = pddDe(cci, carteira, cfg);
+    const sd = num(cci.saldo_devedor);
+    saldo += sd;
+    provisao += p.valor;
+    semArrasto += p.valor - p.efeito;
+    if (p.arrastado) arrastadas++;
+
+    const acc = faixas.get(p.faixa.id) ?? { faixa: p.faixa, n: 0, saldo: 0, provisao: 0 };
+    acc.n += 1;
+    acc.saldo += sd;
+    acc.provisao += p.valor;
+    faixas.set(p.faixa.id, acc);
+  }
+
+  return {
+    saldo,
+    provisao,
+    provisao_sem_arrasto: semArrasto,
+    efeito_arrasto: provisao - semArrasto,
+    pct: saldo > 0 ? (provisao / saldo) * 100 : 0,
+    liquido: saldo - provisao,
+    arrastadas,
+    por_faixa: cfg.regua.map((f) => faixas.get(f.id)).filter((x): x is NonNullable<typeof x> => !!x),
+  };
+}
+
+/**
+ * Elegibilidade do ativo para o fundo.
+ *
+ * A decisão do analista prevalece sobre a regra — mas fica explícita como
+ * decisão, não como se o ativo tivesse passado no critério.
+ */
+export function elegivel(cci: CciRow): boolean {
+  if (cci.elegivel_manual === "sim") return true;
+  if (cci.elegivel_manual === "nao") return false;
+  const dias = num(cci.dias_atraso);
+  if (dias > 90) return false;
+  const sd = num(cci.saldo_devedor);
+  const g = num(cci.valor_garantia);
+  if (g > 0 && (sd / g) * 100 > 100) return false;
+  return true;
+}

@@ -1,0 +1,282 @@
+"use client";
+
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Download, FileSpreadsheet } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
+} from "@/components/ui/dialog";
+import { formatBRL } from "@/lib/currency";
+import { errorMessage } from "@/lib/errors";
+import { fetchCurrentUser, can } from "@/lib/usuarios";
+import {
+  lerCsv, tabular, sugerirMapeamento, faltamObrigatorios, diagnosticar, converterLinhas,
+  modeloCsv, CAMPOS_IMPORTACAO, fetchCciCodigos, importarPlanilhaCcis,
+  type Mapeamento, type LinhaPlanilha, type DiagnosticoPlanilha,
+} from "@/lib/cci";
+
+type Etapa = "arquivo" | "mapear" | "conferir" | "pronto";
+
+/**
+ * Importação da planilha da servicer.
+ *
+ * Três etapas de propósito: ler, mapear e conferir. O mapeamento é sugerido mas
+ * nunca aplicado direto — os cabeçalhos mudam de mês para mês, e adivinhar em
+ * silêncio é como um saldo vai parar na coluna de garantia sem ninguém ver.
+ */
+export function CciPlanilhaDialog() {
+  const qc = useQueryClient();
+  const { data: me } = useQuery({ queryKey: ["me"], queryFn: fetchCurrentUser });
+  const { data: codigos } = useQuery({ queryKey: ["cci-codigos"], queryFn: fetchCciCodigos });
+
+  const [aberto, setAberto] = useState(false);
+  const [etapa, setEtapa] = useState<Etapa>("arquivo");
+  const [cabecalhos, setCabecalhos] = useState<string[]>([]);
+  const [linhas, setLinhas] = useState<LinhaPlanilha[]>([]);
+  const [map, setMap] = useState<Mapeamento>({});
+  const [diag, setDiag] = useState<DiagnosticoPlanilha | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+
+  const reiniciar = () => {
+    setEtapa("arquivo");
+    setCabecalhos([]); setLinhas([]); setMap({}); setDiag(null); setErro(null);
+  };
+
+  const ler = useMutation({
+    mutationFn: async (arquivo: File) => {
+      const ext = arquivo.name.toLowerCase().split(".").pop();
+      let matriz: string[][];
+
+      if (ext === "xlsx" || ext === "xls") {
+        // O xlsx só é carregado quando de fato há uma planilha binária: é a
+        // maior dependência da tela e a maioria dos arquivos vem em CSV.
+        const XLSX = await import("xlsx");
+        const wb = XLSX.read(await arquivo.arrayBuffer(), { type: "array" });
+        const aba = wb.Sheets[wb.SheetNames[0]];
+        matriz = XLSX.utils.sheet_to_json<string[]>(aba, { header: 1, raw: true, defval: "" });
+      } else {
+        matriz = lerCsv(await arquivo.text());
+      }
+
+      const t = tabular(matriz);
+      if (!t.cabecalhos.length) throw new Error("Não encontrei uma linha de cabeçalho na planilha.");
+      return t;
+    },
+    onSuccess: (t) => {
+      setCabecalhos(t.cabecalhos);
+      setLinhas(t.linhas);
+      setMap(sugerirMapeamento(t.cabecalhos));
+      setErro(null);
+      setEtapa("mapear");
+    },
+    onError: (e) => setErro(errorMessage(e)),
+  });
+
+  const conferir = () => {
+    setDiag(diagnosticar(linhas, map, codigos ?? []));
+    setEtapa("conferir");
+  };
+
+  const aplicar = useMutation({
+    mutationFn: () => importarPlanilhaCcis({ ccis: converterLinhas(linhas, map) }),
+    onSuccess: (r) => {
+      toast.success(`${r.criadas} nova(s), ${r.atualizadas} atualizada(s).`);
+      setEtapa("pronto");
+      for (const k of ["cci-carteira", "cci-veiculos", "cci-codigos", "cci-arquivadas"]) {
+        qc.invalidateQueries({ queryKey: [k] });
+      }
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  const baixarModelo = () => {
+    const url = URL.createObjectURL(new Blob([modeloCsv()], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "modelo-ccis.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  if (!can(me?.role, "manage_cci")) return null;
+  const faltam = faltamObrigatorios(map);
+
+  return (
+    <Dialog open={aberto} onOpenChange={(o) => { setAberto(o); if (!o) reiniciar(); }}>
+      <DialogTrigger asChild>
+        <Button variant="outline"><FileSpreadsheet className="h-4 w-4" /> Planilha da servicer</Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Importar planilha da servicer</DialogTitle>
+          <DialogDescription>
+            CSV ou XLSX. As colunas são reconhecidas automaticamente e você confere antes de aplicar.
+          </DialogDescription>
+        </DialogHeader>
+
+        {etapa === "arquivo" && (
+          <div className="space-y-4">
+            <input
+              type="file"
+              accept=".csv,.txt,.xlsx,.xls"
+              disabled={ler.isPending}
+              className="text-sm file:mr-3 file:rounded-md file:border file:border-border file:bg-background file:px-3 file:py-1.5 file:text-sm"
+              onChange={(e) => { const f = e.target.files?.[0]; if (f) ler.mutate(f); }}
+            />
+            {ler.isPending && <p className="text-sm text-muted-foreground">Lendo…</p>}
+            {erro && <p className="text-sm text-destructive">{erro}</p>}
+            <Button variant="ghost" size="sm" onClick={baixarModelo}>
+              <Download className="h-4 w-4" /> Baixar modelo CSV
+            </Button>
+          </div>
+        )}
+
+        {etapa === "mapear" && (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              {linhas.length} linha(s) lida(s). Confira o que cada campo vai buscar.
+            </p>
+            {faltam.length > 0 && (
+              <p className="text-sm text-destructive">Falta mapear: {faltam.join(", ")}.</p>
+            )}
+            <div className="rounded-lg border border-border max-h-[42vh] overflow-y-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Campo</TableHead>
+                    <TableHead>Coluna da planilha</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {CAMPOS_IMPORTACAO.map((c) => (
+                    <TableRow key={c.k}>
+                      <TableCell className="text-sm">
+                        {c.label}
+                        {c.obrigatorio && <span className="text-destructive"> *</span>}
+                      </TableCell>
+                      <TableCell>
+                        <Select
+                          value={map[c.k] ?? "nenhuma"}
+                          onValueChange={(v) => {
+                            const novo = { ...map };
+                            if (v === "nenhuma") delete novo[c.k];
+                            else novo[c.k] = v;
+                            setMap(novo);
+                          }}
+                        >
+                          <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="nenhuma">— não importar —</SelectItem>
+                            {cabecalhos.map((h) => <SelectItem key={h} value={h}>{h}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+        )}
+
+        {etapa === "conferir" && diag && (
+          <div className="space-y-4 text-sm">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <Numero label="Novas" valor={String(diag.novas)} />
+              <Numero label="Atualizadas" valor={String(diag.atualizadas)} />
+              <Numero label="Sem código" valor={String(diag.sem_codigo)} alerta={diag.sem_codigo > 0} />
+              <Numero label="Data-base" valor={diag.data_base ?? "—"} />
+            </div>
+
+            {diag.duplicadas.length > 0 && (
+              <Aviso titulo="Código repetido no arquivo">
+                {diag.duplicadas.join(", ")}. A última linha de cada um prevalece.
+              </Aviso>
+            )}
+
+            {diag.ausentes.length > 0 && (
+              <Aviso titulo={`${diag.ausentes.length} ativo(s) da carteira não vieram no arquivo`}>
+                {diag.ausentes.slice(0, 12).join(", ")}
+                {diag.ausentes.length > 12 && ` e mais ${diag.ausentes.length - 12}`}. Eles ficam como estão — se
+                foram quitados, arquive-os; se a planilha veio cortada, corrija a origem antes de aplicar.
+              </Aviso>
+            )}
+
+            <div className="rounded-lg border border-border overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Veículo</TableHead>
+                    <TableHead className="text-right">Linhas</TableHead>
+                    <TableHead className="text-right">Saldo</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {diag.por_veiculo.map((v) => (
+                    <TableRow key={v.veiculo}>
+                      <TableCell>{v.veiculo}</TableCell>
+                      <TableCell className="text-right tnum">{v.n}</TableCell>
+                      <TableCell className="text-right tnum">{formatBRL(v.saldo)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+
+            <p className="text-xs text-muted-foreground">
+              O que você editou aqui — DSCR, rating do comitê, colateral, ficha do imóvel — não é sobrescrito.
+            </p>
+          </div>
+        )}
+
+        {etapa === "pronto" && (
+          <p className="text-sm">Planilha aplicada. Os números da carteira já refletem a nova posição.</p>
+        )}
+
+        <DialogFooter>
+          {etapa === "mapear" && (
+            <>
+              <Button variant="outline" onClick={reiniciar}>Trocar arquivo</Button>
+              <Button onClick={conferir} disabled={faltam.length > 0}>Conferir</Button>
+            </>
+          )}
+          {etapa === "conferir" && (
+            <>
+              <Button variant="outline" onClick={() => setEtapa("mapear")}>Voltar ao mapeamento</Button>
+              <Button onClick={() => aplicar.mutate()} disabled={aplicar.isPending}>
+                {aplicar.isPending ? "Aplicando…" : `Aplicar ${diag?.total ?? 0} linha(s)`}
+              </Button>
+            </>
+          )}
+          {(etapa === "arquivo" || etapa === "pronto") && (
+            <Button variant="outline" onClick={() => setAberto(false)}>Fechar</Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Numero({ label, valor, alerta }: { label: string; valor: string; alerta?: boolean }) {
+  return (
+    <div className={`rounded-lg border p-3 ${alerta ? "border-[var(--color-overdue)]/40 bg-[var(--color-overdue)]/5" : "border-border"}`}>
+      <p className="text-[11px] text-muted-foreground">{label}</p>
+      <p className="tnum font-semibold">{valor}</p>
+    </div>
+  );
+}
+
+function Aviso({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-lg border border-[var(--color-overdue)]/40 bg-[var(--color-overdue)]/5 p-3">
+      <p className="text-xs font-medium text-[var(--color-overdue)]">{titulo}</p>
+      <p className="text-xs text-muted-foreground mt-1">{children}</p>
+    </div>
+  );
+}

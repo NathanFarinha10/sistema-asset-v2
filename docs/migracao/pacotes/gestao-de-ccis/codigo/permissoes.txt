@@ -1,0 +1,12 @@
+﻿// Permissões do módulo (commit 71a611b).
+
+// usuarios-types.ts linha 68: | "manage_cci"
+// usuarios-types.ts linha 69: | "edit_cci_metodologia"
+// usuarios-types.ts linha 100: manage_cci: "Gerenciar CCIs",
+// usuarios-types.ts linha 101: edit_cci_metodologia: "Alterar a metodologia de rating das CCIs",
+// usuarios-types.ts linha 132: manage_cci: "Importar a base, vincular veículos a fundos e lançar a análise de cada CCI.",
+// usuarios-types.ts linha 133: edit_cci_metodologia:
+// usuarios-types.ts linha 157: { label: "CCIs", capabilities: ["manage_cci", "edit_cci_metodologia"] },
+// usuarios-types.ts linha 217: manage_cci: ["gestor", "analista"],
+// usuarios-types.ts linha 218: // Deliberadamente mais restrita que `manage_cci`: mudar peso ou banda
+// usuarios-types.ts linha 220: edit_cci_metodologia: ["gestor"],

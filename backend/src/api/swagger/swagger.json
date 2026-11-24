@@ -9624,11 +9624,143 @@
         }
       }
     },
+    "/investment/underlyings": {
+      "get": {
+        "summary": "Lastros de crédito (CCIs)",
+        "description": "As CCIs com o que a fonte diz delas na última data-base conhecida (saldo devedor, garantia, valor vencido, dias de atraso, parcelas, taxa, indexador, vencimento), o veículo que as carrega e o fundo da plataforma a que ele corresponde, a etapa da execução 9.514 e os campos em que a correção do analista vale sobre a fonte. Os totais são contagem e soma; rating, provisão e LTV não estão aqui (vêm do motor de crédito). Só leitura.",
+        "tags": ["Operação › Lastros"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como sabíamos em (AAAA-MM-DD). Ausente = agora."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Totais e lista de lastros",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/underlyings/{id}": {
+      "get": {
+        "summary": "Ficha de um lastro de crédito (CCI)",
+        "description": "O fato da fonte com as correções por cima, o fluxo e os marcos da execução 9.514 (dias na etapa só quando o marco tem data), os detalhes que a fonte traz (referência, id da emissão, cedente), as correções do analista (campo, valor, motivo, fonte) e o histórico dos fatos por data-base e por conhecimento (o que o sistema sabia em cada momento). Só leitura.",
+        "tags": ["Operação › Lastros"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "O instrumento (CCI) do cadastro."
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como sabíamos em (AAAA-MM-DD). Ausente = agora."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ficha do lastro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Lastro de crédito não encontrado (LASTRO_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/investment/real-estate-equity/dashboard": {
       "get": {
         "summary": "Dashboard do Real Estate Equity",
         "description": "TIR agregada, MOIC (TVPI), DPI, RVPI, a carteira (VGV, unidades), a curva J, as safras, o caixa consolidado projetado (soma dos fluxos mês a mês), o track record por projeto e, ao lado, o que a carteira do administrador conta do topo da cadeia (`participacao_na_carteira`: a última carteira de cada classe, exposição própria). Os números de capital (aportes, distribuições, controle de capital) são MODELADOS pela planilha, não caixa; o NAV é a 100% do projeto, não a fatia do fundo. A TIR que passa de 1.000% a.a. não se reporta (vem nula).",
-        "tags": ["Operação › Mesas › Real Estate (Equity)"],
+        "tags": ["Operação › Monitoramento › Real Estate Equity"],
         "security": [
           {
             "cookieAuth": []
@@ -9704,7 +9836,7 @@
       "get": {
         "summary": "Organograma da cadeia de participação",
         "description": "A cadeia desenhada a partir do quadro societário do Cadastro (não uma prancha livre): as raízes (quem detém e não é detido) e, para baixo, cada degrau com o percentual direto, o efetivo (nulo onde algum degrau não tem percentual), os outros sócios e o que falta para 100%.",
-        "tags": ["Operação › Mesas › Real Estate (Equity)"],
+        "tags": ["Operação › Monitoramento › Real Estate Equity"],
         "security": [
           {
             "cookieAuth": []
@@ -9780,7 +9912,7 @@
       "get": {
         "summary": "Empreendimentos com dado no Equity",
         "description": "Os empreendimentos que têm fluxo importado, com o id do instrumento: é o que dá para alocar num book.",
-        "tags": ["Operação › Mesas › Real Estate (Equity)"],
+        "tags": ["Operação › Monitoramento › Real Estate Equity"],
         "security": [
           {
             "cookieAuth": []
@@ -9835,7 +9967,7 @@
       "get": {
         "summary": "Um empreendimento",
         "description": "Dados do projeto, métricas (resultado, TIR, capital exigido, payback, NAV), projeção de caixa antes e após o financiamento, curva de obra e marcos, linha do tempo, grade por rubrica, capital modelado com o controle de capital, marcações e ponte do NAV, DCF (taxa em `taxa`, padrão 15% a.a.), medições e quadro societário. Os números de capital (aportes, distribuições, controle de capital) são MODELADOS pela planilha, não caixa; o NAV é a 100% do projeto, não a fatia do fundo.",
-        "tags": ["Operação › Mesas › Real Estate (Equity)"],
+        "tags": ["Operação › Monitoramento › Real Estate Equity"],
         "security": [
           {
             "cookieAuth": []
@@ -9932,7 +10064,7 @@
       "get": {
         "summary": "Books",
         "description": "Os books vigentes (cenários de alocação sobre fluxos).",
-        "tags": ["Operação › Mesas › Real Estate (Equity)"],
+        "tags": ["Operação › Monitoramento › Real Estate Equity"],
         "security": [
           {
             "cookieAuth": []
@@ -10006,7 +10138,7 @@
       "post": {
         "summary": "Criar um book",
         "description": "Cria um book: um cenário de alocação, não uma posição (sem valor, caixa nem aporte). Pede a capacidade `gerir_books_equity`. **Campos obrigatórios:** `nome`. **Campos opcionais:** `observacoes`, `alocacoes` (lista de `empreendimento_id` e `fatia`, de 0 exclusivo a 100; o empreendimento precisa ter fluxo importado e não se repete).",
-        "tags": ["Operação › Mesas › Real Estate (Equity)"],
+        "tags": ["Operação › Monitoramento › Real Estate Equity"],
         "security": [
           {
             "cookieAuth": []
@@ -10112,7 +10244,7 @@
       "get": {
         "summary": "Um book e o que ele dá",
         "description": "O book, as alocações, o resultado do cenário (consolidado nos dois cenários de financiamento, soma dos fluxos mês a mês, obra no calendário e linha do tempo) e o histórico das versões. Os números de capital (aportes, distribuições, controle de capital) são MODELADOS pela planilha, não caixa; o NAV é a 100% do projeto, não a fatia do fundo.",
-        "tags": ["Operação › Mesas › Real Estate (Equity)"],
+        "tags": ["Operação › Monitoramento › Real Estate Equity"],
         "security": [
           {
             "cookieAuth": []
@@ -10196,7 +10328,7 @@
       "patch": {
         "summary": "Editar um book",
         "description": "Edita o nome, as observações e/ou a lista de alocações a partir de uma data; a lista substitui a que valia e a anterior fica no histórico (nada se apaga). Pede a capacidade `gerir_books_equity`. **Campos obrigatórios:** ao menos um entre `nome`, `observacoes` e `alocacoes`. **Campos opcionais:** `vigente_desde` (AAAA-MM-DD, padrão agora).",
-        "tags": ["Operação › Mesas › Real Estate (Equity)"],
+        "tags": ["Operação › Monitoramento › Real Estate Equity"],
         "security": [
           {
             "cookieAuth": []
@@ -10297,7 +10429,7 @@
       "post": {
         "summary": "Encerrar um book",
         "description": "Fecha a vigência do book; o histórico fica (o sistema anterior excluía). Pede a capacidade `gerir_books_equity`. **Campos obrigatórios:** nenhum. **Campos opcionais:** nenhum.",
-        "tags": ["Operação › Mesas › Real Estate (Equity)"],
+        "tags": ["Operação › Monitoramento › Real Estate Equity"],
         "security": [
           {
             "cookieAuth": []
@@ -22366,6 +22498,10 @@
     }
   },
   "tags": [
+    {
+      "name": "Operação › Lastros",
+      "description": "As CCIs como lastro de crédito: fatos datados da fonte (saldo, atraso, garantia), correções do analista com vigência e a execução 9.514 por marcos. Só leitura; rating e provisão vêm do motor de crédito."
+    },
     {
       "name": "Operação › Backoffice › Ingestão",
       "description": "Arquivos do administrador pelo pipeline com bruto imutável (ADR 0007): prévia, envio, reprocessamento e a carteira do administrador (ABOR), que é conferência e não posição oficial."

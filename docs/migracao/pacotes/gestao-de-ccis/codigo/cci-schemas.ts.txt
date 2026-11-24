@@ -1,0 +1,405 @@
+/**
+ * Validação da borda das CCIs.
+ *
+ * O caso incomum aqui é a metodologia: ela é dado editável, então o schema tem
+ * de garantir na entrada as invariantes que o motor de cálculo assume — pesos
+ * que somam 1, bandas em ordem decrescente, régua sem buraco. Sem isso, uma
+ * edição de tela produziria um rating que o motor calcula sem reclamar e que
+ * não significa nada.
+ */
+
+import { z } from "zod";
+import { zUuid, zText, zTextOpt, zNumOpt, zMoney, zMoneyOpt, zPctOpt, zIsoDate, zCnpj } from "@/lib/validation";
+import { STATUS_EXEC_KEYS } from "@/lib/cci-execucao";
+
+export const zCciId = zUuid;
+export const zVeiculoId = zUuid;
+export const zConfiguracaoId = zUuid;
+
+const RATINGS = [
+  "AAA", "AA+", "AA", "AA-", "A+", "A", "A-", "BBB+", "BBB", "BBB-",
+  "BB+", "BB", "BB-", "B+", "B", "B-", "CCC", "CC", "C", "D",
+] as const;
+
+export const zRating = z.enum(RATINGS);
+
+/* ============================== vínculo ============================== */
+
+export const zVinculoFundo = z.object({
+  id: zVeiculoId,
+  fund_cnpj: zCnpj.nullish().transform((v) => v ?? null),
+});
+
+/* ============================== análise ============================== */
+
+const zNotaCriterio = z.object({
+  v: z.number().min(0, "a nota vai de 0 a 100").max(100, "a nota vai de 0 a 100"),
+  just: zTextOpt(600),
+});
+
+export const zAnaliseCci = z.object({
+  id: zCciId,
+  // DSCR abaixo de zero não existe; acima de 50x é erro de digitação, não fato.
+  dscr: zNumOpt.refine((v) => v == null || (v >= 0 && v <= 50), "DSCR fora de uma faixa plausível"),
+  rating_manual: zRating.nullish().transform((v) => v ?? null),
+  elegivel_manual: z.enum(["sim", "nao"]).nullish().transform((v) => v ?? null),
+  // Situação e comentário não entram aqui: quem manda neles é o fluxo de
+  // execução (`zExecucaoCci`), que carimba a data da mudança. Dois donos do
+  // mesmo campo deixariam o ativo numa etapa sem marco — e sem SLA.
+  default_declarado: z.boolean().default(false),
+  em_recuperacao: z.boolean().default(false),
+  obs: zTextOpt(4000),
+  criterios: z.record(z.string(), zNotaCriterio).default({}),
+});
+
+/* ============================ metodologia ============================ */
+
+const soma1 = (itens: { peso: number }[]) =>
+  Math.abs(itens.reduce((s, i) => s + i.peso, 0) - 1) < 1e-6;
+
+const zCriterio = z.object({
+  id: zText(60),
+  nome: zText(160),
+  peso: z.number().min(0).max(1),
+  tipo: z.enum(["quant_ltv", "quant_dscr", "quant_dias", "qual"]),
+  desc: zTextOpt(600),
+  niveis: z.array(z.object({ v: z.number().min(0).max(100), r: zText(300) })).optional(),
+});
+
+const zPilar = z
+  .object({
+    id: zText(60),
+    nome: zText(160),
+    peso: z.number().min(0).max(1),
+    criterios: z.array(zCriterio).min(1, "um pilar precisa de ao menos um critério"),
+  })
+  .refine((p) => soma1(p.criterios), {
+    message: "os pesos dos critérios do pilar precisam somar 100%",
+  });
+
+const zBanda = z.object({
+  min: z.number().min(0).max(100),
+  rating: zRating,
+  label: zText(120),
+  grau: zText(60),
+});
+
+const zMetodologia = z
+  .object({
+    versao: zText(40),
+    atualizado: zText(40),
+    pilares: z.array(zPilar).min(1),
+    bandas: z.array(zBanda).min(2),
+    spreads: z.record(z.string(), z.number().nullable()),
+  })
+  .refine((m) => soma1(m.pilares), { message: "os pesos dos pilares precisam somar 100%" })
+  .refine(
+    (m) => m.bandas.every((b, i) => i === 0 || b.min < m.bandas[i - 1].min),
+    { message: "as bandas precisam estar em ordem decrescente de nota mínima" },
+  )
+  .refine(
+    (m) => m.bandas.every((b) => b.rating in m.spreads),
+    { message: "toda banda precisa ter um spread definido, ainda que nulo" },
+  );
+
+const zFaixa = z.object({
+  id: zText(40),
+  min: z.number().nullable(),
+  max: z.number().nullable(),
+  label: zText(120),
+  curto: zText(40),
+  pct: z.number().min(0, "o percentual vai de 0 a 100").max(100, "o percentual vai de 0 a 100"),
+});
+
+const zRegua = z
+  .array(zFaixa)
+  .min(1)
+  .refine(
+    (r) => r.every((f, i) => i === 0 || (f.min != null && r[i - 1].max != null && f.min === (r[i - 1].max as number) + 1)),
+    { message: "a régua não pode ter buraco nem sobreposição entre faixas" },
+  )
+  .refine((r) => r[r.length - 1].max === null, {
+    message: "a última faixa precisa ser aberta, para cobrir qualquer atraso",
+  });
+
+export const zConfiguracao = z.object({
+  metodologia: zMetodologia,
+  regua: zRegua,
+  arrasto_por_veiculo: z.boolean(),
+  reguas_por_veiculo: z.record(
+    z.string(),
+    z.object({
+      sem_pdd: z.boolean().optional(),
+      pcts: z.record(z.string(), z.number().min(0).max(100)).optional(),
+    }),
+  ),
+});
+
+export const zNovaConfiguracao = z.object({
+  nome: zText(120),
+  descricao: zTextOpt(400),
+  payload: zConfiguracao,
+  origem_id: zUuid.nullish().transform((v) => v ?? null),
+  ativar: z.boolean().default(false),
+});
+
+/* ============================== execução ============================== */
+
+const zEtapaExec = z.enum(STATUS_EXEC_KEYS);
+
+/**
+ * Mudança de etapa no fluxo de execução.
+ *
+ * `status` nulo é "sem execução" — o ativo sai do fluxo. A data é opcional e o
+ * padrão é hoje; informá-la existe para retroagir a mudança que aconteceu antes
+ * de alguém registrá-la, que é o caso comum.
+ */
+export const zExecucaoCci = z.object({
+  id: zCciId,
+  status: zEtapaExec.nullish().transform((v) => v ?? null),
+  data: zIsoDate.nullish().transform((v) => v ?? null),
+  detalhe: zTextOpt(2000),
+});
+
+/* =============================== fotos =============================== */
+
+/** Uma foto por vez; a tela já comprime antes de enviar. */
+const FOTO_MAX = 2_000_000;
+/** Teto do conjunto, para uma ficha não virar um payload de dezenas de MB. */
+const FOTOS_MAX_TOTAL = 12_000_000;
+
+/**
+ * Foto da garantia como data URL.
+ *
+ * Só `data:image/...` passa: o valor é injetado em `src` de um `<img>`, e um
+ * `data:text/html` ali seria script executando no domínio da aplicação.
+ */
+const zFotoCci = z.object({
+  nome: zTextOpt(200),
+  data: z
+    .string()
+    .max(FOTO_MAX, "imagem grande demais — reduza antes de anexar")
+    .regex(/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/, "formato de imagem não aceito"),
+});
+
+export const zFotosCci = z.object({
+  id: zCciId,
+  fotos: z
+    .array(zFotoCci)
+    .max(12, "no máximo 12 fotos por ativo")
+    .refine(
+      (fs) => fs.reduce((s, f) => s + f.data.length, 0) <= FOTOS_MAX_TOTAL,
+      "as fotos somam mais do que cabe em um ativo — remova alguma antes de anexar outra",
+    ),
+});
+
+/* ============================= importação ============================= */
+
+const zCciImportada = z.object({
+  codigo: zText(60),
+  devedor: zTextOpt(200),
+  veiculo: zTextOpt(200),
+  saldo_devedor: zMoneyOpt,
+  valor_garantia: zMoneyOpt,
+  valor_inadimplente: zMoneyOpt,
+  dias_atraso: z.number().int().nullish().transform((v) => v ?? null),
+  parcelas_pagas: z.number().int().min(0).nullish().transform((v) => v ?? null),
+  parcelas_total: z.number().int().min(0).nullish().transform((v) => v ?? null),
+  taxa: zNumOpt,
+  indexador: zTextOpt(40),
+  duration: zNumOpt,
+  vencimento: zIsoDate.nullish().transform((v) => v ?? null),
+  emissao: zTextOpt(80),
+  finalidade: zTextOpt(200),
+  behav: z.array(z.number().int().min(0)).length(3).nullish().transform((v) => v ?? null),
+  dscr: zNumOpt,
+  rating_manual: zRating.nullish().transform((v) => v ?? null),
+  status_manual: zTextOpt(80),
+  status_detalhe: zTextOpt(2000),
+  /** Marcos do fluxo de execução, na ordem em que o painel os gravou. */
+  status_hist: z.array(z.object({ status: zEtapaExec, data: zIsoDate })).max(200).default([]),
+  default_declarado: z.boolean().optional(),
+  em_recuperacao: z.boolean().optional(),
+  obs: zTextOpt(4000),
+  criterios: z.record(z.string(), zNotaCriterio).nullish().transform((v) => v ?? null),
+  /** Data-base da servicer para esta CCI. */
+  atualizado_em: zIsoDate.nullish().transform((v) => v ?? null),
+  /** Campos que o analista fixou no painel de origem. */
+  manual_keys: z.array(z.string().max(60)).default([]),
+  /** Campos da origem sem equivalente aqui, preservados como vieram. */
+  extras: z.record(z.string(), z.unknown()).default({}),
+
+  codigo_if: zTextOpt(60),
+  valor_emissao: zMoneyOpt,
+  estado: z.string().trim().length(2).toUpperCase().nullish().transform((v) => v ?? null),
+  localizacao: zTextOpt(200),
+  tipologia: zTextOpt(80),
+  area: zNumOpt,
+  data_laudo: zIsoDate.nullish().transform((v) => v ?? null),
+  venda_forcada: zMoneyOpt,
+  pasta: zTextOpt(600),
+  fotos: z.array(zFotoCci).max(12).default([]),
+  col_tem: z.boolean().nullish().transform((v) => v ?? null),
+  col_valor: zMoneyOpt,
+  col_ltv_alvo: zPctOpt,
+  col_meses: z.number().int().min(0).max(120).nullish().transform((v) => v ?? null),
+  col_proxima: zIsoDate.nullish().transform((v) => v ?? null),
+  repasses: z.array(z.object({ data: zIsoDate, valor: zMoney })).default([]),
+});
+
+export const zReguaVeiculo = z.object({
+  sem_pdd: z.boolean().optional(),
+  pcts: z.record(z.string(), z.number().min(0).max(100)).optional(),
+});
+
+/**
+ * O arquivo do painel traz a carteira e as réguas por veículo — não a
+ * metodologia, que vive no HTML dele. Por isso a importação nunca substitui a
+ * metodologia vigente; ver `importarBaseCcis`.
+ */
+export const zBaseImportada = z.object({
+  data: zIsoDate.nullish().transform((v) => v ?? null),
+  ccis: z.array(zCciImportada).min(1, "o arquivo não tem nenhuma CCI").max(5000),
+  configuracao_veiculos: z.record(z.string(), zReguaVeiculo).default({}),
+});
+
+export type CciImportada = z.infer<typeof zCciImportada>;
+export type BaseImportada = z.infer<typeof zBaseImportada>;
+
+/* ====================== ficha, arquivo e colateral ====================== */
+
+const zUf = z.string().trim().length(2, "a UF tem duas letras").toUpperCase();
+
+export const zFichaCci = z.object({
+  id: zCciId,
+  codigo_if: zTextOpt(60),
+  finalidade: zTextOpt(200),
+  valor_garantia: zMoneyOpt,
+  valor_emissao: zMoneyOpt,
+  estado: zUf.nullish().transform((v) => v ?? null),
+  localizacao: zTextOpt(200),
+  tipologia: zTextOpt(80),
+  area: zNumOpt.refine((v) => v == null || (v > 0 && v < 1e6), "área fora de uma faixa plausível"),
+  data_laudo: zIsoDate.nullish().transform((v) => v ?? null),
+  venda_forcada: zMoneyOpt.refine((v) => v == null || v >= 0, "a liquidação forçada não é negativa"),
+  pasta: zTextOpt(600),
+});
+
+export const zArquivarCci = z.object({
+  id: zCciId,
+  motivo: z.enum(["quitado", "cedido", "arrematado", "estoque"]),
+  data: zIsoDate.nullish().transform((v) => v ?? null),
+});
+
+export const zColateralCci = z.object({
+  id: zCciId,
+  tem: z.boolean().nullish().transform((v) => v ?? null),
+  valor: zMoneyOpt,
+  // Alvo zero faria `saldo / 0`: o colateral necessário viraria infinito.
+  ltv_alvo: zPctOpt.refine((v) => v == null || (v > 0 && v <= 200), "o LTV-alvo vai de 0 a 200%"),
+  meses: z.number().int().min(1).max(120).nullish().transform((v) => v ?? null),
+  proxima: zIsoDate.nullish().transform((v) => v ?? null),
+});
+
+export const zRepassesCci = z.object({
+  id: zCciId,
+  /** Colateral antes do primeiro repasse da lista. */
+  colateral_inicial: zMoney.min(0, "o colateral não pode ser negativo"),
+  lancamentos: z
+    .array(
+      z.object({
+        data: zIsoDate,
+        valor: zMoney.min(0, "um repasse devolve valor, não retém"),
+        nota: zTextOpt(300),
+      }),
+    )
+    .max(500),
+});
+
+/* ======================== dados básicos do ativo ======================== */
+
+/** Parcelas pagas e totais: inteiro, não negativo e dentro do plausível. */
+const zParcelas = z.number().int().min(0).max(600).nullish().transform((v) => v ?? null);
+const zBehav = z
+  .array(z.number().int().min(0).max(999))
+  .length(3, "behavior tem três faixas: 30–59, 60–89 e 90+")
+  .nullish()
+  .transform((v) => (v ? ([v[0], v[1], v[2]] as [number, number, number]) : null));
+
+/**
+ * Os campos que o arquivo da servicer traz e a tela passa a poder corrigir.
+ *
+ * Não inclui o código: ele é a chave pela qual a planilha mensal encontra o
+ * ativo, e trocá-lo é outra operação (`renameCci`), com verificação de duplicata.
+ */
+const camposBasicos = {
+  devedor: zTextOpt(200),
+  veiculo: zTextOpt(200),
+  saldo_devedor: zMoneyOpt,
+  valor_garantia: zMoneyOpt,
+  valor_inadimplente: zMoneyOpt,
+  // Atraso negativo é adiantamento e não existe na régua de provisão.
+  dias_atraso: z.number().int().min(0).max(20000).nullish().transform((v) => v ?? null),
+  parcelas_pagas: zParcelas,
+  parcelas_total: zParcelas,
+  // Acima de 100% a.a. em crédito imobiliário é erro de digitação, não taxa.
+  taxa: zNumOpt.refine((v) => v == null || (v >= 0 && v <= 100), "taxa fora de uma faixa plausível"),
+  indexador: zTextOpt(40),
+  duration: zNumOpt.refine((v) => v == null || (v >= 0 && v <= 60), "duration fora de uma faixa plausível"),
+  vencimento: zIsoDate.nullish().transform((v) => v ?? null),
+  emissao: zTextOpt(80),
+  finalidade: zTextOpt(200),
+  behav: zBehav,
+} as const;
+
+export const zDadosCci = z.object({ id: zCciId, ...camposBasicos });
+
+export const zRenomearCci = z.object({ id: zCciId, codigo: zText(60) });
+
+/* ============================== prospecção e criação manual ============================== */
+
+/**
+ * CCI criada à mão.
+ *
+ * `situacao` decide se ela nasce como posição da carteira ou como análise de
+ * prospecção — o resto é o mesmo cadastro, porque a metodologia que avalia as
+ * duas é a mesma.
+ */
+export const zNovaCci = z.object({
+  codigo: zText(60),
+  situacao: z.enum(["ativa", "prospeccao"]).default("prospeccao"),
+  data_analise: zIsoDate.nullish().transform((v) => v ?? null),
+  ...camposBasicos,
+  dscr: zNumOpt.refine((v) => v == null || (v >= 0 && v <= 50), "DSCR fora de uma faixa plausível"),
+  estado: zUf.nullish().transform((v) => v ?? null),
+  localizacao: zTextOpt(200),
+  criterios: z.record(z.string(), zNotaCriterio).default({}),
+  obs: zTextOpt(4000),
+});
+
+/* ============================== planilha ============================== */
+
+const zCciDaPlanilha = z.object({
+  codigo: zText(60),
+  codigo_if: zTextOpt(60),
+  devedor: zTextOpt(200),
+  veiculo: zTextOpt(200),
+  saldo_devedor: zMoneyOpt,
+  valor_garantia: zMoneyOpt,
+  valor_inadimplente: zMoneyOpt,
+  dias_atraso: z.number().int().nullish().transform((v) => v ?? null),
+  parcelas_pagas: z.number().int().min(0).nullish().transform((v) => v ?? null),
+  parcelas_total: z.number().int().min(0).nullish().transform((v) => v ?? null),
+  behav: z.array(z.number().int().min(0)).length(3).nullish().transform((v) => v ?? null),
+  taxa: zNumOpt,
+  indexador: zTextOpt(40),
+  duration: zNumOpt,
+  vencimento: zIsoDate.nullish().transform((v) => v ?? null),
+  emissao: zTextOpt(80),
+  valor_emissao: zMoneyOpt,
+  atualizado_em: zIsoDate.nullish().transform((v) => v ?? null),
+});
+
+export const zPlanilhaAplicada = z.object({
+  ccis: z.array(zCciDaPlanilha).min(1, "a planilha não tem nenhuma linha válida").max(5000),
+});

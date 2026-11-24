@@ -1,0 +1,40 @@
+-- AlterTable
+ALTER TABLE "cci_ativos" ADD COLUMN     "area" DECIMAL(12,2),
+ADD COLUMN     "arquivado_em" DATE,
+ADD COLUMN     "arquivado_motivo" TEXT,
+ADD COLUMN     "codigo_if" TEXT,
+ADD COLUMN     "col_ltv_alvo" DECIMAL(6,2),
+ADD COLUMN     "col_meses" INTEGER,
+ADD COLUMN     "col_proxima" DATE,
+ADD COLUMN     "col_tem" BOOLEAN,
+ADD COLUMN     "col_valor" DECIMAL(18,2),
+ADD COLUMN     "data_analise" DATE,
+ADD COLUMN     "data_laudo" DATE,
+ADD COLUMN     "estado" TEXT,
+ADD COLUMN     "localizacao" TEXT,
+ADD COLUMN     "pasta" TEXT,
+ADD COLUMN     "situacao" TEXT NOT NULL DEFAULT 'ativa',
+ADD COLUMN     "tipologia" TEXT,
+ADD COLUMN     "valor_emissao" DECIMAL(18,2);
+
+-- CreateTable
+CREATE TABLE "cci_repasses" (
+    "id" UUID NOT NULL,
+    "cci_id" UUID NOT NULL,
+    "data" DATE NOT NULL,
+    "valor" DECIMAL(18,2) NOT NULL,
+    "saldo" DECIMAL(18,2) NOT NULL,
+    "nota" TEXT,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "cci_repasses_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateIndex
+CREATE INDEX "cci_repasses_cci_id_data_idx" ON "cci_repasses"("cci_id", "data");
+
+-- CreateIndex
+CREATE INDEX "cci_ativos_situacao_idx" ON "cci_ativos"("situacao");
+
+-- AddForeignKey
+ALTER TABLE "cci_repasses" ADD CONSTRAINT "cci_repasses_cci_id_fkey" FOREIGN KEY ("cci_id") REFERENCES "cci_ativos"("id") ON DELETE CASCADE ON UPDATE CASCADE;

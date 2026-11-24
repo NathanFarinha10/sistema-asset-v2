@@ -711,7 +711,7 @@ export const METRICS: Metric[] = [
     owner: 'Gestor da mesa de real estate',
     engine: 'investment/real-estate-equity › projection 1.0.0',
     seal: 'estimado',
-    screens: ['Operação › Mesas › Real Estate (empreendimentos)'],
+    screens: ['Operação › Monitoramento › Real Estate Equity (empreendimentos)'],
     notes: [
       'Santuá: R$ 4.955.377,56 depois do financiamento e R$ 10.683.234,68 antes (pacote real-estate-equity, caso 11).',
       'É projeção da planilha, não resultado realizado, e a 100% do projeto, não na fatia do fundo.',
@@ -728,7 +728,7 @@ export const METRICS: Metric[] = [
     owner: 'Gestor da mesa de real estate',
     engine: 'investment/real-estate-equity › projection 1.0.0',
     seal: 'estimado',
-    screens: ['Operação › Mesas › Real Estate (empreendimentos)'],
+    screens: ['Operação › Monitoramento › Real Estate Equity (empreendimentos)'],
     notes: [
       'Palme Book com financiamento: R$ 52.634.322,92 em 03/2028; somando os piores meses dos quatro projetos seriam R$ 79.562.217,11.',
       'O financiamento poupa capital próprio: o pior mês cai (Santuá, de R$ 50,1 mi para R$ 26,1 mi).',
@@ -745,7 +745,7 @@ export const METRICS: Metric[] = [
     owner: 'Gestor da mesa de real estate',
     engine: 'investment/real-estate-equity › irr 1.0.0',
     seal: 'estimado',
-    screens: ['Operação › Mesas › Real Estate (empreendimentos)'],
+    screens: ['Operação › Monitoramento › Real Estate Equity (empreendimentos)'],
     notes: [
       'Uma TIR só: o sistema anterior tinha cinco implementações que divergiam.',
       'Santuá: 8,63% depois do financiamento e 12,54% antes (caso 11). A TIR alavancada pode superar a não alavancada mesmo com lucro menor: o mesmo retorno sobre menos capital.',
@@ -762,7 +762,7 @@ export const METRICS: Metric[] = [
     owner: 'Gestor da mesa de real estate',
     engine: 'investment/real-estate-equity › projection 1.0.0',
     seal: 'estimado',
-    screens: ['Operação › Mesas › Real Estate (empreendimentos)'],
+    screens: ['Operação › Monitoramento › Real Estate Equity (empreendimentos)'],
     notes: ['A unidade é o mês (AAAA-MM). Santuá: 06/2029 depois do financiamento (caso 11).'],
   },
   {
@@ -776,7 +776,7 @@ export const METRICS: Metric[] = [
     owner: 'Gestor da mesa de real estate',
     engine: 'investment/real-estate-equity › dcf 1.0.0',
     seal: 'estimado',
-    screens: ['Operação › Mesas › Real Estate (empreendimentos)'],
+    screens: ['Operação › Monitoramento › Real Estate Equity (empreendimentos)'],
     notes: [
       'Santuá a 15% a.a., data-base 24/11/2026: R$ 18.432.517,62 sobre R$ 24.431.362,08 nominais (caso 12).',
       'A 100% do projeto, não na fatia do fundo. Um laudo antigo e um DCF de hoje divergem muito (Santuá: R$ 3,35 mi contra R$ 18,4 mi): a marcação precisa de data e validade.',
@@ -793,7 +793,7 @@ export const METRICS: Metric[] = [
     owner: 'Gestor da mesa de real estate',
     engine: 'investment/real-estate-equity › constructionCurve 1.0.0',
     seal: 'estimado',
-    screens: ['Operação › Mesas › Real Estate (empreendimentos)'],
+    screens: ['Operação › Monitoramento › Real Estate Equity (empreendimentos)'],
     notes: [
       'Santuá: 52,52% em 11/2026 pela curva financeira; a medição física lançada diz 31,28% em 07/2026. As duas medem coisas diferentes e não são comparáveis sem dizer qual é qual (caso 16).',
     ],
@@ -808,7 +808,7 @@ export const METRICS: Metric[] = [
     owner: 'Gestor da mesa de real estate',
     engine: 'investment/real-estate-equity › portfolioMetrics 1.0.0',
     seal: 'estimado',
-    screens: ['Operação › Mesas › Real Estate (dashboard)'],
+    screens: ['Operação › Monitoramento › Real Estate Equity (dashboard)'],
     notes: [
       'Hoje os aportes e as distribuições são capital MODELADO pela planilha (necessidade de investimento e retorno), não caixa: o múltiplo mede o modelo contra o modelo até haver extrato real do veículo.',
       'Sem capital aportado não há múltiplo: o valor fica vazio, nunca zero.',
@@ -824,7 +824,7 @@ export const METRICS: Metric[] = [
     owner: 'Gestor da mesa de real estate',
     engine: 'investment/real-estate-equity › portfolioMetrics 1.0.0',
     seal: 'estimado',
-    screens: ['Operação › Mesas › Real Estate (dashboard)'],
+    screens: ['Operação › Monitoramento › Real Estate Equity (dashboard)'],
     notes: ['Mesma ressalva do MOIC: capital modelado, não caixa.'],
   },
   {
@@ -839,7 +839,7 @@ export const METRICS: Metric[] = [
     owner: 'Gestor da mesa de real estate',
     engine: 'investment/real-estate-equity › portfolioMetrics 1.0.0',
     seal: 'estimado',
-    screens: ['Operação › Mesas › Real Estate (dashboard)'],
+    screens: ['Operação › Monitoramento › Real Estate Equity (dashboard)'],
     notes: [
       'O sistema anterior mostrava 16.782% na safra de 2026 (R$ 144.872,50 de capital chamado): aqui o valor não é reportado.',
       'Mistura marcações de 100% do projeto com capital modelado: não é o retorno da fatia do fundo.',

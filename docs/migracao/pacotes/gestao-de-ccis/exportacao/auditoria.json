@@ -1,0 +1,93 @@
+[
+  {
+    "created_at": "2026-09-01T19:11:25.971Z",
+    "user_name": null,
+    "action": "cci_veiculo",
+    "entity": "04e57cd8-84c3-42a3-a1fb-e113113f1a3d",
+    "detail": "Vinculou o veículo FIDC HIGH BRAVE ao fundo 66940344000199"
+  },
+  {
+    "created_at": "2026-09-22T20:33:43.164Z",
+    "user_name": null,
+    "action": "cci_ativo",
+    "entity": "929bf10f-60a5-44f9-84a9-38837e91b34c",
+    "detail": "Atualizou a ficha da CCI CCI-HB-503176"
+  },
+  {
+    "created_at": "2026-09-22T20:34:46.040Z",
+    "user_name": null,
+    "action": "cci_ativo",
+    "entity": "929bf10f-60a5-44f9-84a9-38837e91b34c",
+    "detail": "Atualizou as fotos da CCI CCI-HB-503176 (1 no total)"
+  },
+  {
+    "created_at": "2026-09-22T20:35:24.339Z",
+    "user_name": null,
+    "action": "cci_ativo",
+    "entity": "929bf10f-60a5-44f9-84a9-38837e91b34c",
+    "detail": "Atualizou a ficha da CCI CCI-HB-503176"
+  },
+  {
+    "created_at": "2026-09-22T20:36:19.764Z",
+    "user_name": null,
+    "action": "cci_importacao",
+    "entity": "base",
+    "detail": "Importou a base de CCIs: 1 nova(s), 0 atualizada(s)"
+  },
+  {
+    "created_at": "2026-09-22T20:36:50.293Z",
+    "user_name": null,
+    "action": "cci_importacao",
+    "entity": "base",
+    "detail": "Importou a base de CCIs: 0 nova(s), 1 atualizada(s)"
+  },
+  {
+    "created_at": "2026-09-22T20:43:39.706Z",
+    "user_name": null,
+    "action": "cci_ativo",
+    "entity": "c0855c3e-39dc-4f7d-adaf-e11e9deb0d18",
+    "detail": "Atualizou as fotos da CCI CCI-HB-503181 (1 no total)"
+  },
+  {
+    "created_at": "2026-09-22T21:04:24.614Z",
+    "user_name": null,
+    "action": "cci_ativo",
+    "entity": "929bf10f-60a5-44f9-84a9-38837e91b34c",
+    "detail": "Moveu a CCI CCI-HB-503176 para a etapa Processo judicial em 2026-06-01"
+  },
+  {
+    "created_at": "2026-09-22T21:05:08.527Z",
+    "user_name": null,
+    "action": "cci_ativo",
+    "entity": "b4f7caf2-15ed-47f5-97f3-accbfe1029dc",
+    "detail": "Moveu a CCI CCI-HB-503192 para a etapa Notificação em 2026-05-01"
+  },
+  {
+    "created_at": "2026-09-22T21:05:51.675Z",
+    "user_name": null,
+    "action": "cci_ativo",
+    "entity": "b4f7caf2-15ed-47f5-97f3-accbfe1029dc",
+    "detail": "Moveu a CCI CCI-HB-503192 para a etapa Consolidação em 2026-09-15"
+  },
+  {
+    "created_at": "2026-09-23T17:46:07.345Z",
+    "user_name": null,
+    "action": "cci_ativo",
+    "entity": "62acfe27-4db5-48ec-8cef-e854d7a64e93",
+    "detail": "Criou a CCI CCI-TESTE-MANUAL na carteira"
+  },
+  {
+    "created_at": "2026-09-23T18:52:06.006Z",
+    "user_name": null,
+    "action": "cci_ativo",
+    "entity": "62acfe27-4db5-48ec-8cef-e854d7a64e93",
+    "detail": "Corrigiu Devedor, Dias de atraso da CCI CCI-TESTE-MANUAL"
+  },
+  {
+    "created_at": "2026-09-23T18:52:42.664Z",
+    "user_name": null,
+    "action": "cci_ativo",
+    "entity": "62acfe27-4db5-48ec-8cef-e854d7a64e93",
+    "detail": "Devolveu os dados da CCI CCI-TESTE-MANUAL ao arquivo da servicer"
+  }
+]

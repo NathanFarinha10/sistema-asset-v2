@@ -1,0 +1,483 @@
+/**
+ * Indicadores, séries e simulação da carteira de CCIs — cálculo puro.
+ *
+ * Portado do painel de origem. As três decisões que não são óbvias estão
+ * comentadas onde acontecem: o que conta como inadimplente, por que a garantia
+ * soma o colateral retido, e por que a simulação opera por faixa da régua e não
+ * por dia solto.
+ */
+
+import type { CciRow, ConfiguracaoCci, FaixaPdd } from "@/lib/cci-types";
+import type {
+  SeriesPorVeiculo, RastroPorVeiculo, FaixaPorVeiculo,
+  PontoMes, PontoRastro, PontoFaixa, FatiaCategoria,
+} from "@/lib/cci-series-types";
+import { REGIAO_POR_UF } from "@/lib/cci-series-padrao";
+import { ltvDe } from "@/lib/cci-rating";
+import { pddDe, faixaDe, reguaDoVeiculo, chaveArrasto, elegivel } from "@/lib/cci-pdd";
+
+export const SEM_INFO = "Não informado";
+
+/* ------------------- cruzamento com a carteira do XML ------------------- */
+
+/** Uma cédula e a posição da carteira que falam do mesmo papel. */
+export interface CruzamentoCci {
+  cci_id: string;
+  codigo: string;
+  /** Identificador que casou (código da servicer ou IF). */
+  casou_por: string;
+  fundo: string;
+  saldo_servicer: number;
+  valor_carteira: number;
+}
+
+const soAlfa = (s: string | null | undefined) => (s ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+/**
+ * Onde as duas bases de crédito falam do mesmo ativo.
+ *
+ * A CCI tem dois cadastros possíveis: o painel da servicer (`cci_ativos`, com
+ * rating, PDD e execução) e a carteira XML do fundo que a detém (uma posição
+ * `titprivado`). São **fontes independentes**, sem chave comum — hoje nenhuma
+ * das 28 cédulas casa com posição nenhuma, porque os FIDCs que as detêm ainda
+ * não têm carteira importada.
+ *
+ * No dia em que tiverem, a mesma exposição passa a existir nos dois lugares. O
+ * cruzamento existe para **dizer isso em voz alta** antes que alguém some as
+ * duas leituras: é aviso, não dedução — nada aqui apaga ou ajusta valor.
+ */
+export function cruzarCcisComCarteira(
+  ccis: { id: string; codigo: string; codigo_if: string | null; saldo_devedor: number | null }[],
+  posicoes: { code: string | null; isin: string | null; description: string; value: number; fundo: string }[],
+): CruzamentoCci[] {
+  const porChave = new Map<string, (typeof posicoes)[number]>();
+  for (const p of posicoes) {
+    for (const bruto of [p.code, p.isin, p.description]) {
+      const chave = soAlfa(bruto);
+      // Chave curta demais casaria por acidente ("1", "CRI").
+      if (chave.length >= 6 && !porChave.has(chave)) porChave.set(chave, p);
+    }
+  }
+
+  const out: CruzamentoCci[] = [];
+  for (const c of ccis) {
+    for (const bruto of [c.codigo, c.codigo_if]) {
+      const chave = soAlfa(bruto);
+      const p = chave.length >= 6 ? porChave.get(chave) : undefined;
+      if (!p) continue;
+      out.push({
+        cci_id: c.id,
+        codigo: c.codigo,
+        casou_por: bruto as string,
+        fundo: p.fundo,
+        saldo_servicer: c.saldo_devedor ?? 0,
+        valor_carteira: p.value,
+      });
+      break; // uma cédula casa uma vez; o primeiro identificador basta
+    }
+  }
+  return out;
+}
+
+const n = (v: number | null | undefined): number => (v == null || !Number.isFinite(v) ? 0 : v);
+const tem = (v: number | null | undefined): v is number => v != null && Number.isFinite(v);
+
+/* ============================== meses ============================== */
+
+const MESES = ["", "Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+
+/** "2026-06" vira "Jun/26". */
+export function mesLabel(ym: string): string {
+  const [ano, mes] = String(ym).split("-");
+  return `${MESES[parseInt(mes, 10)] ?? mes}/${String(ano).slice(2)}`;
+}
+
+/** "AAAA-MM" para um índice absoluto de mês, para poder somar e subtrair. */
+export const ymParaIndice = (ym: string): number => {
+  const [a, m] = ym.split("-").map(Number);
+  return a * 12 + (m - 1);
+};
+
+export const indiceParaYm = (i: number): string =>
+  `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`;
+
+/* ============================== indicadores ============================== */
+
+export interface KpisCci {
+  n: number;
+  saldo: number;
+  garantia: number;
+  /** LTV da carteira: saldo sobre garantia total, em %. */
+  ltv: number | null;
+  /** Provisão e derivados, da régua. */
+  pdd: number;
+  pdd_pct: number;
+  saldo_liquido: number;
+  /** % do saldo em contratos com qualquer atraso. */
+  pct_atraso: number | null;
+  /** % do saldo em contratos com mais de 90 dias. */
+  inad_90: number | null;
+  /** Contratos e valor efetivamente vencidos e não pagos. */
+  inad_n: number;
+  inad_valor: number;
+  pct_inadimplente: number | null;
+  /** Médias ponderadas pelo saldo devedor. */
+  duration_media: number | null;
+  taxa_media: number | null;
+  elegiveis_n: number;
+  elegiveis_valor: number;
+  inelegiveis_valor: number;
+}
+
+/**
+ * Os indicadores da carteira.
+ *
+ * `pct_atraso` e `pct_inadimplente` medem coisas diferentes e as duas importam:
+ * a primeira é o saldo dos contratos que têm algum atraso — o contrato inteiro;
+ * a segunda é só a parcela vencida e não paga que a servicer reporta. Um
+ * contrato de R$ 1 mi com R$ 5 mil vencidos entra inteiro na primeira e só com
+ * os R$ 5 mil na segunda.
+ */
+export function kpisDe(lista: CciRow[], carteira: CciRow[], cfg: ConfiguracaoCci): KpisCci {
+  let saldo = 0, saldoComAtraso = 0, saldo90 = 0, garantia = 0;
+  let durNum = 0, durDen = 0, txNum = 0, txDen = 0;
+  let inadN = 0, inadValor = 0, elegN = 0, elegValor = 0;
+  let pdd = 0;
+
+  for (const a of lista) {
+    const sd = n(a.saldo_devedor);
+    saldo += sd;
+
+    const dias = n(a.dias_atraso);
+    if (dias > 0) saldoComAtraso += sd;
+    if (dias > 90) saldo90 += sd;
+
+    // Inadimplente é o valor vencido e não pago que a servicer reporta — não o
+    // saldo do contrato. São grandezas distintas e o painel mostra as duas.
+    const vi = n(a.valor_inadimplente);
+    if (vi > 0) {
+      inadN++;
+      inadValor += vi;
+    }
+
+    garantia += garantiaTotalDe(a);
+
+    if (tem(a.duration)) { durNum += a.duration * sd; durDen += sd; }
+    if (tem(a.taxa)) { txNum += a.taxa * sd; txDen += sd; }
+
+    if (elegivel(a)) { elegN++; elegValor += sd; }
+
+    pdd += pddDe(a, carteira, cfg).valor;
+  }
+
+  return {
+    n: lista.length,
+    saldo,
+    garantia,
+    ltv: garantia > 0 ? (saldo / garantia) * 100 : null,
+    pdd,
+    pdd_pct: saldo > 0 ? (pdd / saldo) * 100 : 0,
+    saldo_liquido: saldo - pdd,
+    pct_atraso: saldo > 0 ? (saldoComAtraso / saldo) * 100 : null,
+    inad_90: saldo > 0 ? (saldo90 / saldo) * 100 : null,
+    inad_n: inadN,
+    inad_valor: inadValor,
+    pct_inadimplente: saldo > 0 ? (inadValor / saldo) * 100 : null,
+    duration_media: durDen > 0 ? durNum / durDen : null,
+    taxa_media: txDen > 0 ? txNum / txDen : null,
+    elegiveis_n: elegN,
+    elegiveis_valor: elegValor,
+    inelegiveis_valor: saldo - elegValor,
+  };
+}
+
+/**
+ * Garantia total: o laudo do imóvel mais o colateral retido.
+ *
+ * O colateral retido (recebíveis segurados até o LTV voltar ao alvo) é garantia
+ * de fato, e ignorá-lo faria o LTV da carteira parecer pior do que é.
+ */
+export function garantiaTotalDe(a: CciRow): number {
+  const laudo = n(a.valor_garantia);
+  // A coluna manda; `extras` é a reserva para o que foi importado antes de ela
+  // existir, e some sozinha na próxima gravação do ativo.
+  const retido = a.col_valor ?? (typeof a.extras.colValor === "number" ? a.extras.colValor : 0);
+  return laudo + n(retido);
+}
+
+/* ============================== distribuição ============================== */
+
+/**
+ * Saldo agrupado por uma categoria qualquer.
+ *
+ * "Não informado" vai sempre para o fim: ele costuma ser grande e, ordenado
+ * junto, encabeçaria a legenda como se fosse a principal categoria da carteira.
+ */
+export function porCategoria(lista: CciRow[], chave: (a: CciRow) => string | null): FatiaCategoria[] {
+  const m = new Map<string, number>();
+  for (const a of lista) {
+    const bruto = chave(a);
+    const k = bruto == null || bruto === "" || bruto === "—" ? SEM_INFO : bruto;
+    m.set(k, (m.get(k) ?? 0) + n(a.saldo_devedor));
+  }
+  const total = [...m.values()].reduce((s, v) => s + v, 0);
+
+  return [...m.entries()]
+    .sort((x, y) => {
+      if (x[0] === SEM_INFO) return 1;
+      if (y[0] === SEM_INFO) return -1;
+      return y[1] - x[1];
+    })
+    .map(([label, valor]) => ({ label, valor, pct: total > 0 ? (valor / total) * 100 : 0 }));
+}
+
+/** Região pela UF do imóvel. UF desconhecida cai em "Não informado". */
+export function regiaoDe(a: CciRow): string | null {
+  const uf = String(a.estado ?? a.extras.estado ?? "").trim().toUpperCase();
+  return REGIAO_POR_UF[uf] ?? null;
+}
+
+/** O tipo de amortização vem no texto de observações da servicer. */
+export function amortizacaoDe(a: CciRow): string | null {
+  const m = /amort\.\s*([A-Za-zÇç]+)/.exec(a.obs ?? "");
+  return m ? m[1].toUpperCase() : null;
+}
+
+/* ============================== séries ============================== */
+
+/** Os veículos presentes na lista — é por eles que as séries são somadas. */
+const veiculosDe = (lista: CciRow[]): string[] =>
+  [...new Set(lista.map((a) => (a.veiculo ?? "").trim()).filter(Boolean))];
+
+/**
+ * Recebimentos mês a mês.
+ *
+ * Os meses saem CONTÍGUOS, inclusive os de valor zero: pular um mês sem
+ * recebimento encostaria dois meses distantes no gráfico e a série pareceria
+ * contínua quando não é.
+ */
+export function serieRecebimentos(lista: CciRow[], fonte: SeriesPorVeiculo, meses = 15): PontoMes[] {
+  const soma = new Map<string, number>();
+  for (const v of veiculosDe(lista)) {
+    const s = fonte[v];
+    if (!s) continue;
+    for (const [ym, valor] of Object.entries(s)) soma.set(ym, (soma.get(ym) ?? 0) + valor);
+  }
+
+  const chaves = [...soma.keys()].sort();
+  if (!chaves.length) return [];
+
+  const ultimo = ymParaIndice(chaves[chaves.length - 1]);
+  const out: PontoMes[] = [];
+  for (let t = ultimo - meses + 1; t <= ultimo; t++) {
+    const ym = indiceParaYm(t);
+    out.push({ ym, label: mesLabel(ym), valor: soma.get(ym) ?? 0 });
+  }
+  return out;
+}
+
+/** Média dos últimos `meses` pontos — a linha de referência do gráfico. */
+export function mediaMovel(pts: PontoMes[], meses = 12): number | null {
+  if (!pts.length) return null;
+  const janela = pts.slice(-Math.min(meses, pts.length));
+  return janela.reduce((s, p) => s + p.valor, 0) / janela.length;
+}
+
+/** Rastro: recebido × inadimplente por mês de vencimento. */
+export function serieRastro(lista: CciRow[], fonte: RastroPorVeiculo, meses = 15): PontoRastro[] {
+  const soma = new Map<string, [number, number]>();
+  for (const v of veiculosDe(lista)) {
+    const s = fonte[v];
+    if (!s) continue;
+    for (const [ym, [rec, inad]] of Object.entries(s)) {
+      const acc = soma.get(ym) ?? [0, 0];
+      soma.set(ym, [acc[0] + rec, acc[1] + inad]);
+    }
+  }
+
+  return [...soma.keys()]
+    .sort()
+    .slice(-meses)
+    .map((ym) => {
+      const [recebido, inadimplente] = soma.get(ym) as [number, number];
+      const total = recebido + inadimplente;
+      return { ym, label: mesLabel(ym), recebido, inadimplente, pct: total > 0 ? (inadimplente / total) * 100 : 0 };
+    });
+}
+
+/** Inadimplência por faixa: % do saldo com atraso acima de 30, 60 e 90 dias. */
+export function serieFaixa(lista: CciRow[], fonte: FaixaPorVeiculo): PontoFaixa[] {
+  const soma = new Map<string, [number, number, number, number]>();
+  for (const v of veiculosDe(lista)) {
+    const s = fonte[v];
+    if (!s) continue;
+    for (const [ym, t] of Object.entries(s)) {
+      const acc = soma.get(ym) ?? [0, 0, 0, 0];
+      soma.set(ym, [acc[0] + t[0], acc[1] + t[1], acc[2] + t[2], acc[3] + t[3]]);
+    }
+  }
+
+  return [...soma.keys()].sort().map((ym) => {
+    const [o30, o60, o90, base] = soma.get(ym) as [number, number, number, number];
+    return {
+      ym,
+      label: mesLabel(ym),
+      p30: base ? (o30 / base) * 100 : 0,
+      p60: base ? (o60 / base) * 100 : 0,
+      p90: base ? (o90 / base) * 100 : 0,
+    };
+  });
+}
+
+/* ============================== simulador ============================== */
+
+export interface GrupoDevedor {
+  chave: string;
+  devedor: string;
+  veiculo: string;
+  /** Quantas CCIs o devedor tem neste grupo. */
+  n: number;
+  saldo: number;
+  /** Pior atraso do grupo — é ele que define a faixa de todas. */
+  dias: number;
+}
+
+/**
+ * Devedores agrupados como a provisão os enxerga.
+ *
+ * A faixa é definida pelo pior atraso do devedor e vale para todas as CCIs
+ * dele, então simular sobre o saldo consolidado do grupo é o cálculo correto —
+ * simular CCI a CCI daria um número que a régua nunca produziria.
+ */
+export function gruposDevedor(lista: CciRow[], cfg: ConfiguracaoCci): GrupoDevedor[] {
+  const m = new Map<string, GrupoDevedor>();
+  for (const a of lista) {
+    const chave = chaveArrasto(a, cfg.arrasto_por_veiculo);
+    const g = m.get(chave) ?? {
+      chave,
+      devedor: a.devedor ?? SEM_INFO,
+      veiculo: a.veiculo ?? "",
+      n: 0,
+      saldo: 0,
+      dias: 0,
+    };
+    g.n++;
+    g.saldo += n(a.saldo_devedor);
+    g.dias = Math.max(g.dias, n(a.dias_atraso));
+    m.set(chave, g);
+  }
+  return [...m.values()].sort((x, y) => y.saldo - x.saldo);
+}
+
+export interface Cenario {
+  faixa: FaixaPdd;
+  pct: number;
+  saldo: number;
+  pdd: number;
+  /** Saldo já provisionado — o valor pelo qual a carteira fica marcada. */
+  precificado: number;
+}
+
+export const cenarioDaFaixa = (saldo: number, faixa: FaixaPdd): Cenario => ({
+  faixa,
+  pct: faixa.pct,
+  saldo,
+  pdd: (saldo * faixa.pct) / 100,
+  precificado: saldo - (saldo * faixa.pct) / 100,
+});
+
+export interface LinhaSimulacao {
+  grupo: GrupoDevedor;
+  atual: Cenario;
+  /** Nulo quando o devedor ficou em "manter". */
+  simulado: Cenario | null;
+  /** Quanto a provisão do grupo muda no cenário. */
+  delta: number;
+}
+
+export interface ResultadoSimulacao {
+  linhas: LinhaSimulacao[];
+  pdd_atual: number;
+  pdd_simulada: number;
+  delta: number;
+  /** Quantos devedores estão com cenário aplicado. */
+  n_simulados: number;
+  saldo: number;
+}
+
+/**
+ * Simula a provisão movendo devedores de faixa.
+ *
+ * A simulação opera por FAIXA da régua, não por dia solto: a provisão é uma
+ * função em degraus, e escolher "91 a 120 dias" garante que o que está
+ * selecionado é exatamente o que está sendo calculado — com um dia solto, dois
+ * valores diferentes cairiam no mesmo degrau sem o usuário perceber.
+ */
+export function simularPdd(
+  lista: CciRow[],
+  cfg: ConfiguracaoCci,
+  simulacoes: Record<string, string>,
+): ResultadoSimulacao {
+  const grupos = gruposDevedor(lista, cfg);
+  let pddAtual = 0, pddSimulada = 0, nSimulados = 0, saldo = 0;
+
+  const linhas = grupos.map((g) => {
+    const regua = reguaDoVeiculo(g.veiculo, cfg);
+    const atual = cenarioDaFaixa(g.saldo, faixaDe(g.dias, regua));
+
+    const idFaixa = simulacoes[g.chave];
+    const faixa = idFaixa ? regua.find((f) => f.id === idFaixa) ?? null : null;
+    const simulado = faixa ? cenarioDaFaixa(g.saldo, faixa) : null;
+
+    const efetivo = simulado ?? atual;
+    pddAtual += atual.pdd;
+    pddSimulada += efetivo.pdd;
+    saldo += g.saldo;
+    if (simulado) nSimulados++;
+
+    return { grupo: g, atual, simulado, delta: efetivo.pdd - atual.pdd };
+  });
+
+  return {
+    linhas,
+    pdd_atual: pddAtual,
+    pdd_simulada: pddSimulada,
+    delta: pddSimulada - pddAtual,
+    n_simulados: nSimulados,
+    saldo,
+  };
+}
+
+/* ============================== escopo ============================== */
+
+/** Filtra a carteira pelo veículo em foco. `null` é a carteira toda. */
+export const noEscopo = (lista: CciRow[], veiculo: string | null): CciRow[] =>
+  veiculo == null ? lista : lista.filter((a) => a.veiculo === veiculo);
+
+/**
+ * Data-base do escopo, quando ela vale para todos os ativos dele.
+ *
+ * Com fechamentos diferentes a data volta nula: exibir um mês só, quando os
+ * ativos foram apurados em meses distintos, seria dizer que a carteira inteira
+ * está naquela data — e não está.
+ */
+export function dataBaseDe(lista: CciRow[]): { data: string | null; divergente: boolean } {
+  const datas = [...new Set(lista.map((a) => a.atualizado_em).filter((d): d is string => !!d))];
+  if (!datas.length) return { data: null, divergente: false };
+  const meses = [...new Set(datas.map((d) => d.slice(0, 7)))];
+  return meses.length === 1
+    ? { data: datas.sort().reverse()[0], divergente: false }
+    : { data: null, divergente: true };
+}
+
+/** Concentração: quanto os `n` maiores devedores representam do saldo. */
+export function concentracao(lista: CciRow[], cfg: ConfiguracaoCci, topN = 5): number | null {
+  const grupos = gruposDevedor(lista, cfg);
+  const total = grupos.reduce((s, g) => s + g.saldo, 0);
+  if (total <= 0) return null;
+  return (grupos.slice(0, topN).reduce((s, g) => s + g.saldo, 0) / total) * 100;
+}
+
+/** Extrai o LTV de cada CCI para o histograma de distribuição. */
+export const ltvsDe = (lista: CciRow[]): number[] =>
+  lista.map((a) => ltvDe(a)).filter((x): x is number => x != null);

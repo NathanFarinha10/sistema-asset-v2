@@ -1,0 +1,643 @@
+"use server";
+
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { assertCapability } from "@/lib/usuarios-actions";
+import { logAudit } from "@/lib/audit";
+import { AppError, ERROR_CODES } from "@/lib/errors";
+import { parseOrThrow } from "@/lib/validation";
+import { METODOLOGIA_PADRAO, REGUA_PDD_PADRAO } from "@/lib/cci-metodologia-padrao";
+import { avaliarCci } from "@/lib/cci-rating";
+import { pddDe, pddCarteira, elegivel } from "@/lib/cci-pdd";
+import { recalcularRepasses } from "@/lib/cci-colateral";
+import { cruzarCcisComCarteira, type CruzamentoCci } from "@/lib/cci-indicadores";
+import { vigentesPorClasse } from "@/lib/carteiras-helpers";
+import {
+  zConfiguracaoId, zVinculoFundo, zAnaliseCci, zNovaConfiguracao, zBaseImportada,
+} from "@/lib/cci-schemas";
+import type { CciRow, ConfiguracaoCci, NotaCriterio } from "@/lib/cci-types";
+import type {
+  CciVisao, ConfiguracaoRow, CciCarteira, VeiculoRow, ResultadoImportacao,
+} from "@/lib/cci-view-types";
+
+type AtivoComVeiculo = Prisma.CciAtivoGetPayload<{ include: { veiculo: true } }>;
+
+const dec = (v: Prisma.Decimal | null): number | null => (v == null ? null : v.toNumber());
+const dia = (d: Date | null): string | null => (d ? d.toISOString().slice(0, 10) : null);
+const emDia = (iso: string | null): Date | null => (iso ? new Date(`${iso}T00:00:00Z`) : null);
+
+function toRow(a: AtivoComVeiculo): CciRow {
+  return {
+    id: a.id,
+    codigo: a.codigo,
+    devedor: a.devedor,
+    veiculo: a.veiculo?.nome ?? a.veiculoNome,
+    fund_cnpj: a.veiculo?.fundCnpj ?? null,
+    saldo_devedor: dec(a.saldoDevedor),
+    valor_garantia: dec(a.valorGarantia),
+    valor_inadimplente: dec(a.valorInadimplente),
+    dias_atraso: a.diasAtraso,
+    parcelas_pagas: a.parcelasPagas,
+    parcelas_total: a.parcelasTotal,
+    taxa: dec(a.taxa),
+    indexador: a.indexador,
+    duration: dec(a.duration),
+    vencimento: dia(a.vencimento),
+    emissao: a.emissao,
+    finalidade: a.finalidade,
+    behav: a.behav.length === 3 ? [a.behav[0], a.behav[1], a.behav[2]] : null,
+    dscr: dec(a.dscr),
+    status_manual: a.statusManual,
+    status_detalhe: a.statusDetalhe,
+    rating_manual: a.ratingManual,
+    elegivel_manual: a.elegivelManual === "sim" || a.elegivelManual === "nao" ? a.elegivelManual : null,
+    default_declarado: a.defaultDeclarado,
+    em_recuperacao: a.emRecuperacao,
+    situacao: a.situacao,
+    arquivado_motivo: a.arquivadoMotivo,
+    arquivado_em: dia(a.arquivadoEm),
+    data_analise: dia(a.dataAnalise),
+    codigo_if: a.codigoIf,
+    valor_emissao: dec(a.valorEmissao),
+    estado: a.estado,
+    localizacao: a.localizacao,
+    tipologia: a.tipologia,
+    area: dec(a.area),
+    data_laudo: dia(a.dataLaudo),
+    venda_forcada: dec(a.vendaForcada),
+    pasta: a.pasta,
+    col_tem: a.colTem,
+    col_valor: dec(a.colValor),
+    col_ltv_alvo: dec(a.colLtvAlvo),
+    col_meses: a.colMeses,
+    col_proxima: dia(a.colProxima),
+    criterios: (a.criterios as Record<string, NotaCriterio> | null) ?? {},
+    manual_keys: a.manualKeys,
+    extras: (a.extras as Record<string, unknown> | null) ?? {},
+    obs: a.obs,
+    atualizado_em: dia(a.atualizadoEm),
+  };
+}
+
+function toConfigRow(c: Prisma.CciConfiguracaoGetPayload<object>): ConfiguracaoRow {
+  return {
+    id: c.id,
+    nome: c.nome,
+    descricao: c.descricao,
+    ativa: c.ativa,
+    origem_id: c.origemId,
+    criado_nome: c.criadoNome,
+    created_at: c.createdAt.toISOString(),
+    payload: c.payload as unknown as ConfiguracaoCci,
+  };
+}
+
+/** A configuração de fábrica, usada enquanto não há nenhuma versão no banco. */
+function configuracaoPadrao(): ConfiguracaoCci {
+  return {
+    metodologia: METODOLOGIA_PADRAO,
+    regua: REGUA_PDD_PADRAO,
+    arrasto_por_veiculo: true,
+    reguas_por_veiculo: {},
+  };
+}
+
+/* =========================== metodologia =========================== */
+
+/**
+ * Configuração em uso e o nome da versão.
+ *
+ * Sem nenhuma no banco devolve a de fábrica em vez de falhar: o sistema tem de
+ * calcular antes de alguém abrir a tela de metodologia pela primeira vez.
+ */
+export async function fetchConfiguracaoAtiva(): Promise<{ cfg: ConfiguracaoCci; nome: string }> {
+  const ativa = await prisma.cciConfiguracao.findFirst({
+    where: { ativa: true },
+    orderBy: { createdAt: "desc" },
+  });
+  return ativa
+    ? { cfg: ativa.payload as unknown as ConfiguracaoCci, nome: ativa.nome }
+    : { cfg: configuracaoPadrao(), nome: "Padrão de fábrica" };
+}
+
+/** Todas as versões, da mais recente para a mais antiga — é a trilha. */
+export async function fetchConfiguracoes(): Promise<ConfiguracaoRow[]> {
+  const rows = await prisma.cciConfiguracao.findMany({ orderBy: { createdAt: "desc" } });
+  return rows.map(toConfigRow);
+}
+
+/**
+ * Grava uma versão NOVA da metodologia.
+ *
+ * Nunca altera a anterior: é isso que faz a trilha ser completa e a restauração
+ * ser só reativar. `origem_id` registra de qual versão esta saiu.
+ */
+export async function saveConfiguracao(entrada: unknown): Promise<string> {
+  const me = await assertCapability("edit_cci_metodologia");
+  const input = parseOrThrow(zNovaConfiguracao, entrada, "Metodologia");
+
+  const criada = await prisma.$transaction(async (tx) => {
+    if (input.ativar) {
+      await tx.cciConfiguracao.updateMany({ where: { ativa: true }, data: { ativa: false } });
+    }
+    return tx.cciConfiguracao.create({
+      data: {
+        nome: input.nome,
+        descricao: input.descricao ?? null,
+        payload: input.payload as unknown as Prisma.InputJsonValue,
+        ativa: input.ativar,
+        origemId: input.origem_id ?? null,
+        criadoPor: me.id,
+        criadoNome: me.name ?? me.email,
+      },
+    });
+  });
+
+  await logAudit(
+    "cci_metodologia",
+    criada.id,
+    `Criou a versão de metodologia "${input.nome}"${input.ativar ? " e a ativou" : ""}`,
+  );
+  return criada.id;
+}
+
+/**
+ * Reativa uma versão anterior — é o "voltar atrás", sem apagar nada.
+ *
+ * O verbo do nome é inglês (`set`) não por estilo: `scripts/scan-guards.mjs`
+ * identifica action de escrita pelo prefixo, e um verbo em português passaria
+ * despercebido pela trava de RBAC.
+ */
+export async function setConfiguracaoAtiva(id: unknown): Promise<void> {
+  await assertCapability("edit_cci_metodologia");
+  const cfgId = parseOrThrow(zConfiguracaoId, id, "Metodologia");
+  const alvo = await prisma.cciConfiguracao.findUnique({ where: { id: cfgId }, select: { nome: true } });
+  if (!alvo) throw new AppError(ERROR_CODES.NOT_FOUND, "Versão de metodologia não encontrada.");
+
+  await prisma.$transaction([
+    prisma.cciConfiguracao.updateMany({ where: { ativa: true }, data: { ativa: false } }),
+    prisma.cciConfiguracao.update({ where: { id: cfgId }, data: { ativa: true } }),
+  ]);
+  await logAudit("cci_metodologia", cfgId, `Ativou a versão de metodologia "${alvo.nome}"`);
+}
+
+/** Recria a configuração de fábrica como versão nova. Nunca apaga o histórico. */
+export async function resetMetodologiaPadrao(): Promise<string> {
+  await assertCapability("edit_cci_metodologia");
+  return saveConfiguracao({
+    nome: `Padrão de fábrica (${new Date().toISOString().slice(0, 10)})`,
+    descricao: "Metodologia original do painel de CCIs, restaurada.",
+    payload: configuracaoPadrao(),
+    ativar: true,
+  });
+}
+
+/* ============================= carteira ============================= */
+
+/**
+ * Inconsistências do dado que não impedem o cálculo.
+ *
+ * Recusar a importação por causa delas seria pior: o resto da base está bom, e
+ * o analista precisa VER o problema para corrigi-lo na origem. Escondê-las
+ * deixaria um número errado passar sem aviso.
+ */
+function alertasDe(c: CciRow): string[] {
+  const out: string[] = [];
+  if (c.parcelas_pagas != null && c.parcelas_total != null && c.parcelas_pagas > c.parcelas_total) {
+    out.push(`Parcelas pagas (${c.parcelas_pagas}) maior que o total contratado (${c.parcelas_total})`);
+  }
+  if (c.saldo_devedor == null) out.push("Sem saldo devedor: não entra no total nem na provisão");
+  if (c.valor_garantia == null) out.push("Sem valor de garantia: não há LTV nem teto por subcolateralização");
+  if (!c.devedor) out.push("Sem devedor: esta CCI não entra em nenhum grupo de arrasto");
+
+  // O DSCR fica de fora de propósito. O servicer nunca o envia, então marcá-lo
+  // acusaria a carteira inteira e o aviso deixaria de significar alguma coisa —
+  // um alerta que aparece em toda linha é ruído, não informação. A ausência já
+  // é comunicada onde importa: na cobertura da nota e no campo em branco.
+  return out;
+}
+
+/**
+ * A carteira de CCIs com rating e provisão já calculados.
+ *
+ * Só a situação `ativa` entra. Arquivadas e em prospecção têm telas próprias e
+ * ficam fora de todo cálculo — um ativo quitado somando saldo seria uma
+ * carteira que não existe.
+ */
+export async function fetchCciCarteira(): Promise<CciCarteira> {
+  const [ativos, { cfg, nome }] = await Promise.all([
+    prisma.cciAtivo.findMany({
+      where: { situacao: "ativa" },
+      include: { veiculo: true },
+      orderBy: { codigo: "asc" },
+    }),
+    fetchConfiguracaoAtiva(),
+  ]);
+  const carteira = ativos.map(toRow);
+
+  const itens: CciVisao[] = carteira.map((c) => ({
+    cci: c,
+    rating: avaliarCci(c, cfg),
+    pdd: pddDe(c, carteira, cfg),
+    elegivel: elegivel(c),
+    alertas: alertasDe(c),
+  }));
+
+  return {
+    itens,
+    resumo: pddCarteira(carteira, carteira, cfg),
+    configuracao: cfg,
+    configuracao_nome: nome,
+    cruzamento: await cruzarComCarteiraXml(carteira),
+  };
+}
+
+/**
+ * Cédulas que também aparecem na carteira XML de algum fundo.
+ *
+ * Duas bases independentes para o mesmo papel: se alguém somar as duas, conta a
+ * exposição duas vezes. Hoje o cruzamento é vazio — os FIDCs que detêm as CCIs
+ * não têm carteira importada —, e é por isso que a tela só fala quando há o que
+ * falar.
+ */
+async function cruzarComCarteiraXml(carteira: CciRow[]): Promise<CruzamentoCci[]> {
+  const snaps = await prisma.portfolioSnapshot.findMany({
+    select: { id: true, fundCnpj: true, fundName: true, classKey: true, positionDate: true },
+  });
+  const vigentes = vigentesPorClasse(
+    snaps.map((s) => ({
+      id: s.id, fund_cnpj: s.fundCnpj, fund_name: s.fundName,
+      class_key: s.classKey, class_label: s.classKey,
+      position_date: s.positionDate.toISOString().slice(0, 10),
+    })),
+  );
+  const porId = new Map(vigentes.map((s) => [s.id, s]));
+  if (porId.size === 0) return [];
+
+  const posicoes = await prisma.portfolioPosition.findMany({
+    where: { assetClass: "titprivado", snapshotId: { in: [...porId.keys()] } },
+    select: { snapshotId: true, code: true, isin: true, description: true, marketValue: true },
+  });
+
+  return cruzarCcisComCarteira(
+    carteira.map((c) => ({ id: c.id, codigo: c.codigo, codigo_if: c.codigo_if, saldo_devedor: c.saldo_devedor })),
+    posicoes.map((p) => ({
+      code: p.code, isin: p.isin, description: p.description,
+      value: Number(p.marketValue), fundo: porId.get(p.snapshotId)?.fund_name ?? "—",
+    })),
+  );
+}
+
+/* ============================= veículos ============================= */
+
+export async function fetchCciVeiculos(): Promise<VeiculoRow[]> {
+  const veiculos = await prisma.cciVeiculo.findMany({
+    orderBy: { nome: "asc" },
+    include: { ccis: { select: { saldoDevedor: true } } },
+  });
+
+  // O nome do fundo vem da carteira importada, não de um cadastro à parte: é
+  // o XML que define quais fundos o sistema conhece.
+  const cnpjs = veiculos.map((v) => v.fundCnpj).filter((c): c is string => !!c);
+  const fundos = cnpjs.length
+    ? await prisma.portfolioSnapshot.findMany({
+        where: { fundCnpj: { in: cnpjs } },
+        distinct: ["fundCnpj"],
+        select: { fundCnpj: true, fundName: true },
+      })
+    : [];
+  const nomePorCnpj = new Map(fundos.map((f) => [f.fundCnpj, f.fundName]));
+
+  return veiculos.map((v) => ({
+    id: v.id,
+    nome: v.nome,
+    fund_cnpj: v.fundCnpj,
+    fund_nome: v.fundCnpj ? nomePorCnpj.get(v.fundCnpj) ?? null : null,
+    n: v.ccis.length,
+    saldo: v.ccis.reduce((s, c) => s + (c.saldoDevedor?.toNumber() ?? 0), 0),
+  }));
+}
+
+/**
+ * Liga (ou desliga) o veículo a um fundo do sistema.
+ *
+ * Nem todo veículo é fundo — há empresa na lista —, então desvincular é uma
+ * opção legítima e não um estado incompleto.
+ */
+export async function setVeiculoFundo(entrada: unknown): Promise<void> {
+  await assertCapability("manage_cci");
+  const { id, fund_cnpj } = parseOrThrow(zVinculoFundo, entrada, "Veículo");
+
+  if (fund_cnpj) {
+    const fundo = await prisma.portfolioSnapshot.findFirst({
+      where: { fundCnpj: fund_cnpj },
+      select: { fundCnpj: true },
+    });
+    if (!fundo) {
+      throw new AppError(ERROR_CODES.NOT_FOUND, "Não há fundo com carteira importada para este CNPJ.");
+    }
+  }
+
+  const v = await prisma.cciVeiculo.update({ where: { id }, data: { fundCnpj: fund_cnpj } });
+  await logAudit(
+    "cci_veiculo",
+    id,
+    fund_cnpj ? `Vinculou o veículo ${v.nome} ao fundo ${fund_cnpj}` : `Desvinculou o veículo ${v.nome}`,
+  );
+}
+
+/* =========================== análise da CCI =========================== */
+
+/**
+ * Salva o que é trabalho do analista, e só isso.
+ *
+ * Os campos do servicer (saldo, atraso, parcelas) ficam de fora: eles vêm da
+ * importação, e deixá-los editáveis pelos dois caminhos criaria divergência sem
+ * ninguém saber qual valeu.
+ */
+export async function updateCciAnalise(entrada: unknown): Promise<void> {
+  await assertCapability("manage_cci");
+  const input = parseOrThrow(zAnaliseCci, entrada, "CCI");
+
+  const antes = await prisma.cciAtivo.findUnique({
+    where: { id: input.id },
+    select: { codigo: true, manualKeys: true },
+  });
+  if (!antes) throw new AppError(ERROR_CODES.NOT_FOUND, "CCI não encontrada.");
+
+  // Marca como editado à mão só o que foi de fato preenchido, para a próxima
+  // importação não sobrescrever. Limpar o campo devolve o controle ao arquivo.
+  const chaves = new Set(antes.manualKeys);
+  if (input.dscr != null) chaves.add("dscr"); else chaves.delete("dscr");
+  if (input.rating_manual) chaves.add("rating_manual"); else chaves.delete("rating_manual");
+
+  await prisma.cciAtivo.update({
+    where: { id: input.id },
+    data: {
+      dscr: input.dscr,
+      ratingManual: input.rating_manual,
+      elegivelManual: input.elegivel_manual,
+      defaultDeclarado: input.default_declarado,
+      emRecuperacao: input.em_recuperacao,
+      obs: input.obs,
+      criterios: input.criterios as unknown as Prisma.InputJsonValue,
+      manualKeys: [...chaves],
+    },
+  });
+
+  await logAudit("cci_ativo", input.id, `Atualizou a análise da CCI ${antes.codigo}`);
+}
+
+/* ============================= importação ============================= */
+
+/**
+ * Da coluna do Prisma para o nome protegido em `manualKeys`.
+ *
+ * Os dois vocabulários existem porque `manualKeys` é do domínio (e veio assim
+ * do painel de origem) e a coluna é do banco. Traduzir aqui evita que uma
+ * proteção deixe de valer só porque os nomes não batem.
+ */
+const CAMPO_DE_COLUNA: Record<string, string> = {
+  veiculoId: "veiculo",
+  veiculoNome: "veiculo",
+  saldoDevedor: "saldo_devedor",
+  valorGarantia: "valor_garantia",
+  valorInadimplente: "valor_inadimplente",
+  diasAtraso: "dias_atraso",
+  parcelasPagas: "parcelas_pagas",
+  parcelasTotal: "parcelas_total",
+};
+
+/**
+ * Importa a base do painel de CCIs.
+ *
+ * Duas regras governam o merge: o arquivo manda nos dados do servicer, e o
+ * analista manda no que ele preencheu (`manualKeys`). Sem a segunda, cada
+ * importação apagaria a análise — que é justamente o que o arquivo não traz.
+ */
+export async function importarBaseCcis(entrada: unknown): Promise<ResultadoImportacao> {
+  await assertCapability("manage_cci");
+  const base = parseOrThrow(zBaseImportada, entrada, "Base de CCIs");
+
+  const out: ResultadoImportacao = {
+    criadas: 0, atualizadas: 0, veiculos_novos: [], preservados: 0, detalhes: 0, alertas: [],
+  };
+
+  await prisma.$transaction(async (tx) => {
+    // 1. Veículos: cria o que ainda não existe, preservando o vínculo já feito.
+    const nomes = [...new Set(base.ccis.map((c) => c.veiculo).filter((v): v is string => !!v))];
+    const existentes = await tx.cciVeiculo.findMany({ where: { nome: { in: nomes } } });
+    const porNome = new Map(existentes.map((v) => [v.nome, v]));
+
+    for (const nome of nomes) {
+      if (porNome.has(nome)) continue;
+      const criado = await tx.cciVeiculo.create({ data: { nome } });
+      porNome.set(nome, criado);
+      out.veiculos_novos.push(nome);
+    }
+
+    // 2. CCIs.
+    for (const c of base.ccis) {
+      const atual = await tx.cciAtivo.findUnique({ where: { codigo: c.codigo } });
+      const protegidos = new Set(atual?.manualKeys ?? []);
+
+      const doServicer = {
+        devedor: c.devedor,
+        veiculoId: c.veiculo ? porNome.get(c.veiculo)?.id ?? null : null,
+        veiculoNome: c.veiculo,
+        saldoDevedor: c.saldo_devedor,
+        valorGarantia: c.valor_garantia,
+        valorInadimplente: c.valor_inadimplente,
+        diasAtraso: c.dias_atraso,
+        parcelasPagas: c.parcelas_pagas,
+        parcelasTotal: c.parcelas_total,
+        taxa: c.taxa,
+        indexador: c.indexador,
+        duration: c.duration,
+        vencimento: c.vencimento ? new Date(`${c.vencimento}T00:00:00Z`) : null,
+        emissao: c.emissao,
+        finalidade: c.finalidade,
+        behav: c.behav ?? [],
+        // A data-base é a da servicer, por CCI. A do arquivo só entra como
+        // reserva: ela é quando alguém exportou, não quando a carteira foi
+        // apurada, e as duas costumam ser meses diferentes.
+        atualizadoEm: c.atualizado_em
+          ? new Date(`${c.atualizado_em}T00:00:00Z`)
+          : base.data
+            ? new Date(`${base.data}T00:00:00Z`)
+            : null,
+      };
+
+      // Campos do arquivo que o analista pode ter fixado nesta tela.
+      // `Unchecked` porque `doServicer` grava `veiculoId` direto, sem `connect`.
+      const daAnalise: Prisma.CciAtivoUncheckedUpdateInput = {};
+      if (!protegidos.has("dscr") && c.dscr != null) daAnalise.dscr = c.dscr;
+      if (!protegidos.has("rating_manual") && c.rating_manual) daAnalise.ratingManual = c.rating_manual;
+      if (!protegidos.has("criterios") && c.criterios && Object.keys(c.criterios).length) {
+        daAnalise.criterios = c.criterios as unknown as Prisma.InputJsonValue;
+      }
+
+      // Ficha do imóvel, laudo, emissão e colateral: o painel preenche, a
+      // servicer não manda, e até aqui a importação simplesmente descartava —
+      // é por isso que Código IF, tipologia, área e data do laudo chegavam
+      // vazios do outro lado.
+      //
+      // A regra é preencher o que está vazio, nunca sobrescrever: o arquivo
+      // exporta em branco tudo que ninguém preencheu no painel, e gravar esse
+      // branco apagaria a classificação feita nesta tela. Divergência entre os
+      // dois lados se resolve na ficha, que é onde o analista vê o que valeu.
+      //
+      // `undefined` é o que o Prisma entende por "não mexe neste campo" — daí a
+      // ausência do valor, e não um `null`, quando o arquivo vem vazio.
+      const completa = <T>(novo: T | null, atualValor: unknown): T | undefined =>
+        novo == null || novo === "" || (atualValor != null && atualValor !== "") ? undefined : novo;
+
+      const daCasa = {
+        codigoIf: completa(c.codigo_if, atual?.codigoIf),
+        valorEmissao: completa(c.valor_emissao, atual?.valorEmissao),
+        estado: completa(c.estado, atual?.estado),
+        localizacao: completa(c.localizacao, atual?.localizacao),
+        tipologia: completa(c.tipologia, atual?.tipologia),
+        area: completa(c.area, atual?.area),
+        dataLaudo: completa(emDia(c.data_laudo), atual?.dataLaudo),
+        vendaForcada: completa(c.venda_forcada, atual?.vendaForcada),
+        pasta: completa(c.pasta, atual?.pasta),
+        colTem: completa(c.col_tem, atual?.colTem),
+        colValor: completa(c.col_valor, atual?.colValor),
+        colLtvAlvo: completa(c.col_ltv_alvo, atual?.colLtvAlvo),
+        colMeses: completa(c.col_meses, atual?.colMeses),
+        colProxima: completa(emDia(c.col_proxima), atual?.colProxima),
+      };
+      let detalhe = Object.values(daCasa).some((v) => v !== undefined);
+
+      // O que estava protegido não é regravado — e o arquivo pode trazer
+      // proteções novas, marcadas no painel de origem.
+      const doArquivo = Object.fromEntries(
+        Object.entries(doServicer).filter(([k]) => !protegidos.has(CAMPO_DE_COLUNA[k] ?? k)),
+      );
+      out.preservados += [...protegidos].length;
+      const chaves = [...new Set([...protegidos, ...c.manual_keys])];
+
+      let cciId: string;
+      if (atual) {
+        await tx.cciAtivo.update({
+          where: { id: atual.id },
+          data: {
+            ...doArquivo, ...daAnalise, ...daCasa,
+            manualKeys: chaves,
+            extras: c.extras as Prisma.InputJsonValue,
+          },
+        });
+        cciId = atual.id;
+        out.atualizadas++;
+      } else {
+        const criada = await tx.cciAtivo.create({
+          data: {
+            codigo: c.codigo,
+            ...doServicer,
+            ...daCasa,
+            dscr: c.dscr,
+            ratingManual: c.rating_manual,
+            criterios: (c.criterios ?? {}) as unknown as Prisma.InputJsonValue,
+            extras: c.extras as Prisma.InputJsonValue,
+            manualKeys: c.manual_keys,
+            statusManual: c.status_manual,
+            statusDetalhe: c.status_detalhe,
+            defaultDeclarado: c.default_declarado ?? false,
+            emRecuperacao: c.em_recuperacao ?? false,
+            obs: c.obs,
+          },
+        });
+        cciId = criada.id;
+        out.criadas++;
+      }
+
+      // Extrato de colateral e fotos só são semeados quando o ativo ainda não
+      // tem os seus. Recriar a cada importação duplicaria o extrato — e o saldo
+      // de cada linha depende de todas as anteriores, então não há como
+      // "acrescentar só o que falta" sem refazer a conta inteira.
+      if (c.repasses.length && (await tx.cciRepasse.count({ where: { cciId } })) === 0) {
+        const devolvido = c.repasses.reduce((s, r) => s + r.valor, 0);
+        const { repasses, colateral_final } = recalcularRepasses((c.col_valor ?? 0) + devolvido, c.repasses);
+        await tx.cciRepasse.createMany({
+          data: repasses.map((r) => ({
+            cciId, data: new Date(`${r.data}T00:00:00Z`), valor: r.valor, saldo: r.saldo,
+          })),
+        });
+        await tx.cciAtivo.update({ where: { id: cciId }, data: { colValor: colateral_final } });
+      }
+
+      if (c.status_hist.length && (await tx.cciStatusEtapa.count({ where: { cciId } })) === 0) {
+        await tx.cciStatusEtapa.createMany({
+          data: c.status_hist.map((m) => ({
+            cciId, status: m.status, data: new Date(`${m.data}T00:00:00Z`),
+          })),
+        });
+        detalhe = true;
+      }
+
+      if (c.fotos.length && (await tx.cciFoto.count({ where: { cciId } })) === 0) {
+        await tx.cciFoto.createMany({
+          data: c.fotos.map((f, i) => ({
+            cciId, nome: f.nome ?? "foto da garantia", data: f.data, ordem: i,
+          })),
+        });
+        detalhe = true;
+      }
+
+      if (detalhe) out.detalhes++;
+
+      if (c.parcelas_pagas != null && c.parcelas_total != null && c.parcelas_pagas > c.parcelas_total) {
+        out.alertas.push(
+          `${c.codigo}: ${c.parcelas_pagas} parcelas pagas de ${c.parcelas_total} contratadas — importada assim mesmo, para o dado ser corrigido na origem.`,
+        );
+      }
+    }
+
+    // 3. Réguas por veículo que vieram no arquivo.
+    //
+    // A importação NUNCA reescreve a metodologia vigente: ela cria uma versão
+    // nova com as réguas mescladas e deixa a ativação para uma decisão humana.
+    // A exceção é a primeira importação, quando ainda não há versão nenhuma —
+    // aí ativar é o que reproduz os números do painel de origem, e não fazê-lo
+    // provisionaria um veículo que lá está isento.
+    const regras = Object.entries(base.configuracao_veiculos);
+    if (regras.length) {
+      const jaTem = await tx.cciConfiguracao.count();
+      const vigente = await tx.cciConfiguracao.findFirst({
+        where: { ativa: true },
+        orderBy: { createdAt: "desc" },
+      });
+      const partida = vigente ? (vigente.payload as unknown as ConfiguracaoCci) : configuracaoPadrao();
+      const mescladas = { ...partida.reguas_por_veiculo };
+      for (const [veiculo, r] of regras) mescladas[veiculo] = r;
+
+      const mudou = JSON.stringify(mescladas) !== JSON.stringify(partida.reguas_por_veiculo);
+      if (mudou || jaTem === 0) {
+        await tx.cciConfiguracao.create({
+          data: {
+            nome: `Réguas por veículo do painel${base.data ? ` (${base.data})` : ""}`,
+            descricao: `Metodologia vigente com as réguas por veículo do arquivo: ${regras
+              .map(([v]) => v)
+              .join(", ")}.`,
+            payload: { ...partida, reguas_por_veiculo: mescladas } as unknown as Prisma.InputJsonValue,
+            ativa: jaTem === 0,
+            origemId: vigente?.id ?? null,
+          },
+        });
+        out.alertas.push(
+          jaTem === 0
+            ? `Criada e ativada a primeira versão de metodologia, com as réguas de: ${regras.map(([v]) => v).join(", ")}.`
+            : `O arquivo traz réguas por veículo diferentes das vigentes. Uma versão nova foi criada, mas NÃO ativada — ative em Metodologia se quiser adotá-la.`,
+        );
+      }
+    }
+  }, { timeout: 60_000 });
+
+  await logAudit(
+    "cci_importacao",
+    "base",
+    `Importou a base de CCIs: ${out.criadas} nova(s), ${out.atualizadas} atualizada(s)`,
+  );
+  return out;
+}

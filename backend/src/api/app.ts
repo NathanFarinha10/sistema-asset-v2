@@ -39,6 +39,7 @@ import {
   reconciliationRouter,
 } from '@modules/investment/reconciliation/routes';
 import { tradingRouter } from '@modules/investment/trading/routes';
+import { underlyingsRouter } from '@modules/investment/underlyings/routes';
 import { authRouter } from '@modules/management/auth/routes';
 import { metricsCatalogRouter } from '@modules/management/metrics-catalog/routes';
 import { panelRouter } from '@modules/management/panels/routes';
@@ -134,6 +135,7 @@ app.use('/investment/funds', fundOverviewRouter);
 app.use('/investment/assets', assetRouter);
 app.use('/investment/real-estate', realEstateRouter);
 app.use('/investment/real-estate-equity', realEstateEquityRouter);
+app.use('/investment/underlyings', underlyingsRouter);
 app.use('/investment/trading', tradingRouter);
 app.use('/investment/closing', closingRouter);
 app.use('/investment/reconciliation', reconciliationRouter);

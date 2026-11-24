@@ -1,0 +1,165 @@
+import type { jsPDF } from "jspdf";
+import { formatBRL } from "@/lib/currency";
+import { criarPdf, nomePdf, type Tom } from "@/lib/pdf-kit";
+import { colateralDe, ltvForcado, motivoLabel } from "@/lib/cci-colateral";
+import { situacaoExec, etapaLabel } from "@/lib/cci-execucao";
+import type { CciFicha } from "@/lib/cci-view-types";
+
+const pct = (n: number | null, casas = 1) =>
+  n == null ? "—" : `${n.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas })}%`;
+const dataBr = (s: string | null) => (s ? new Date(`${s}T00:00:00`).toLocaleDateString("pt-BR") : "—");
+const area = (n: number | null) => (n == null ? "—" : `${n.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} m²`);
+
+/**
+ * Lâmina do ativo — o relatório de uma página, em PDF.
+ *
+ * Antes isto era `window.print()` da tela: saía com o cabeçalho do navegador,
+ * dependia do diálogo de impressão de cada um e não virava arquivo. Agora é
+ * documento gerado, no mesmo padrão do resto da casa.
+ */
+export function buildCciLaminaPdf(ficha: CciFicha): jsPDF {
+  const { cci, rating, pdd } = ficha;
+  const col = colateralDe(cci, ficha.repasses);
+  const exec = situacaoExec(cci.status_manual, ficha.execucao, new Date().toISOString().slice(0, 10));
+
+  const pdf = criarPdf({
+    titulo: "Lâmina do Ativo",
+    subtitulo: cci.codigo,
+    etiqueta: "Crédito imobiliário · CCI",
+    referencia: `Data-base ${dataBr(cci.atualizado_em)}`,
+    capa: "faixa",
+    confidencial: true,
+  });
+
+  pdf.campos([
+    { label: "Devedor", valor: cci.devedor ?? "—" },
+    { label: "Veículo", valor: cci.veiculo ?? "—" },
+    { label: "Código IF", valor: cci.codigo_if ?? "—" },
+    { label: "Situação", valor: cci.situacao === "ativa" ? "Ativa na carteira" : cci.situacao === "arquivada" ? "Arquivada" : "Prospecção" },
+  ], 2);
+
+  if (cci.situacao !== "ativa") {
+    pdf.nota(
+      cci.situacao === "arquivada"
+        ? `Ativo arquivado em ${dataBr(cci.arquivado_em)} — ${motivoLabel(cci.arquivado_motivo)}.`
+        : `Análise de prospecção de ${dataBr(cci.data_analise)} — não integra a carteira.`,
+      "atencao",
+    );
+  }
+
+  const tomAtraso: Tom = (cci.dias_atraso ?? 0) > 0 ? "atencao" : "pos";
+  pdf.kpis([
+    { label: "Saldo devedor", valor: formatBRL(cci.saldo_devedor ?? 0) },
+    { label: "Rating", valor: rating.manual ?? rating.rating ?? "sem nota", hint: rating.grau ?? undefined },
+    { label: "LTV (com colateral)", valor: pct(col.ltv_efetivo) },
+    { label: "Atraso", valor: cci.dias_atraso == null ? "—" : `${cci.dias_atraso} dias`, tom: tomAtraso },
+  ]);
+
+  pdf.secao("Posição");
+  pdf.campos([
+    { label: "Saldo devedor", valor: formatBRL(cci.saldo_devedor ?? 0) },
+    { label: "Garantia (laudo)", valor: cci.valor_garantia == null ? "—" : formatBRL(cci.valor_garantia) },
+    { label: "Colateral retido", valor: formatBRL(col.valor) },
+    { label: "LTV (imóvel)", valor: pct(col.ltv_imovel) },
+    { label: "LTV (com colateral)", valor: pct(col.ltv_efetivo) },
+    { label: "Valor de emissão", valor: cci.valor_emissao == null ? "—" : formatBRL(cci.valor_emissao) },
+  ], 2);
+
+  pdf.secao("Condições");
+  pdf.campos([
+    { label: "Taxa", valor: pct(cci.taxa, 2) },
+    { label: "Indexador", valor: cci.indexador ?? "—" },
+    { label: "Duration", valor: cci.duration == null ? "—" : `${cci.duration} anos` },
+    { label: "Emissão", valor: cci.emissao ?? "—" },
+    { label: "Vencimento", valor: dataBr(cci.vencimento) },
+    {
+      label: "Parcelas",
+      valor: cci.parcelas_pagas == null || cci.parcelas_total == null ? "—" : `${cci.parcelas_pagas} de ${cci.parcelas_total}`,
+    },
+  ], 2);
+
+  pdf.secao("Risco");
+  pdf.campos([
+    { label: "Rating publicado", valor: rating.manual ?? rating.rating ?? "sem nota" },
+    ...(rating.manual && rating.manual !== rating.rating
+      ? [{ label: "Rating calculado", valor: rating.rating ?? "—" }]
+      : []),
+    { label: "Nota composta", valor: rating.score == null ? "—" : rating.score.toFixed(1) },
+    { label: "Cobertura da nota", valor: pct(rating.cobertura * 100, 0) },
+    { label: "Grau", valor: rating.grau ?? "—" },
+    { label: "Elegível", valor: ficha.elegivel ? "Sim" : "Não", tom: ficha.elegivel ? "pos" : "atencao" },
+  ], 2);
+
+  pdf.secao("Inadimplência e provisão");
+  pdf.campos([
+    { label: "Atraso próprio", valor: cci.dias_atraso == null ? "—" : `${cci.dias_atraso} dias`, tom: tomAtraso },
+    { label: "Atraso da provisão", valor: pdd.arrastado ? `${pdd.dias} dias (arrasto do devedor)` : `${pdd.dias} dias` },
+    { label: "Faixa", valor: pdd.faixa.label },
+    { label: "Provisão", valor: `${formatBRL(pdd.valor)} (${pct(pdd.pct, 2)})` },
+    { label: "Saldo líquido", valor: formatBRL(pdd.liquido) },
+    { label: "Valor inadimplente", valor: cci.valor_inadimplente == null ? "—" : formatBRL(cci.valor_inadimplente) },
+    // Parcelas PAGAS por faixa de atraso no pagamento — não confundir com o
+    // atraso de hoje, que é a primeira linha.
+    { label: "Behavior (30–59 / 60–89 / 90+)", valor: cci.behav == null ? "—" : `${cci.behav[0]} / ${cci.behav[1]} / ${cci.behav[2]}` },
+  ], 2);
+
+  pdf.secao("Imóvel e colateral");
+  pdf.campos([
+    { label: "Localização", valor: [cci.localizacao, cci.estado].filter(Boolean).join("/") || "—" },
+    { label: "Tipologia", valor: cci.tipologia ?? "—" },
+    { label: "Área", valor: area(cci.area) },
+    { label: "Data do laudo", valor: dataBr(cci.data_laudo) },
+    { label: "Liquidez forçada", valor: cci.venda_forcada == null ? "—" : formatBRL(cci.venda_forcada) },
+    { label: "LTV na liquidez forçada", valor: pct(ltvForcado(cci)) },
+    { label: "Finalidade", valor: cci.finalidade ?? "—" },
+    { label: "Tem retenção", valor: col.tem ? "Sim" : "Não" },
+    { label: "LTV-alvo", valor: pct(col.ltv_alvo, 0) },
+    { label: "Necessário reter", valor: formatBRL(col.necessario) },
+    { label: "Excedente liberável", valor: formatBRL(col.excedente) },
+    { label: "Próxima reavaliação", valor: dataBr(col.proxima) },
+  ], 2);
+
+  if (rating.pilares.length) {
+    pdf.secao("Notas da metodologia");
+    pdf.tabela({
+      colunas: [
+        { titulo: "Pilar", valor: (p) => p.nome },
+        { titulo: "Nota", valor: (p) => (p.score == null ? "—" : p.score.toFixed(1)), largura: 70, alinhar: "direita", negrito: true },
+        { titulo: "Peso", valor: (p) => pct(p.peso * 100, 0), largura: 70, alinhar: "direita" },
+      ],
+      linhas: rating.pilares,
+    });
+    if (rating.tetos.length) {
+      pdf.lista(rating.tetos.map((t) => `Teto ${t.rating}: ${t.motivo}`));
+    }
+  }
+
+  if (exec.ciclo !== "nenhum") {
+    pdf.secao("Execução");
+    pdf.campos([
+      { label: "Ciclo", valor: exec.ciclo_label },
+      { label: "Etapa atual", valor: exec.etapa_label },
+      { label: "Na etapa há", valor: exec.dias == null ? "sem marco registrado" : `${exec.dias} dias` },
+      {
+        label: "Prazo-alvo",
+        valor: exec.sla == null ? "—" : exec.acima != null ? `${exec.sla}d · ${exec.acima}d acima` : `${exec.sla}d`,
+        tom: exec.acima != null ? "atencao" : "neutro",
+      },
+    ], 2);
+    if (ficha.execucao.length) {
+      pdf.nota(ficha.execucao.map((m) => `${dataBr(m.data)} ${etapaLabel(m.status)}`).join(" · "));
+    }
+  }
+
+  if (ficha.fotos.length) {
+    pdf.secao("Fotos da garantia");
+    pdf.imagens(ficha.fotos.slice(0, 6).map((f) => f.data), { altura: 104, porLinha: 3 });
+  }
+
+  return pdf.documento();
+}
+
+/** Gera e baixa a lâmina do ativo. */
+export function generateCciLaminaPdf(ficha: CciFicha) {
+  buildCciLaminaPdf(ficha).save(nomePdf("Lamina_CCI", ficha.cci.codigo));
+}

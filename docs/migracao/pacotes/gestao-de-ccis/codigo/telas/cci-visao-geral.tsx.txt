@@ -1,0 +1,376 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { formatBRL } from "@/lib/currency";
+import {
+  kpisDe, porCategoria, regiaoDe, amortizacaoDe, serieRecebimentos, serieRastro,
+  serieFaixa, mediaMovel, simularPdd, noEscopo, dataBaseDe, concentracao,
+  reguaDoVeiculo, serieEmissao, mesLabel,
+  type CciVisao, type ConfiguracaoCci, type CruzamentoCci,
+} from "@/lib/cci";
+import { RECEBIMENTOS_PADRAO, RASTRO_PADRAO, INADFAIXA_PADRAO } from "@/lib/cci-series-padrao";
+import {
+  Painel, BarrasMensais, LegendaMedia, RastroEmpilhado, LinhasFaixa, Rosca, ComboEmissao,
+} from "@/components/cci/cci-graficos";
+
+const pct = (n: number | null, casas = 1) =>
+  n == null ? "—" : `${n.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas })}%`;
+
+const brlCurto = (n: number) =>
+  n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+
+const anos = (n: number | null) => (n == null ? "—" : `${n.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} anos`);
+
+function Kpi({
+  label, valor, hint, alerta,
+}: {
+  label: string; valor: string; hint?: string; alerta?: boolean;
+}) {
+  return (
+    <div className={`rounded-lg border p-3 min-w-0 ${alerta ? "border-[var(--color-overdue)]/40 bg-[var(--color-overdue)]/5" : "border-border bg-card"}`}>
+      <p className="text-[11px] text-muted-foreground truncate">{label}</p>
+      <p className={`text-base font-semibold tnum tabular-nums mt-0.5 whitespace-nowrap ${alerta ? "text-[var(--color-overdue)]" : ""}`}>
+        {valor}
+      </p>
+      {hint && <p className="text-[10px] text-muted-foreground mt-0.5 truncate">{hint}</p>}
+    </div>
+  );
+}
+
+/**
+ * A visão geral da carteira de CCIs.
+ *
+ * O filtro por veículo governa a página inteira — indicadores, gráficos e
+ * simulador —, porque cada fundo tem administrador e régua próprios e misturá-los
+ * num número só responderia uma pergunta que ninguém faz.
+ */
+export function CciVisaoGeral({
+  itens, configuracao, cruzamento = [],
+}: {
+  itens: CciVisao[]; configuracao: ConfiguracaoCci; cruzamento?: CruzamentoCci[];
+}) {
+  const [veiculo, setVeiculo] = useState<string>("todos");
+  const [sims, setSims] = useState<Record<string, string>>({});
+
+  const carteira = useMemo(() => itens.map((i) => i.cci), [itens]);
+  const veiculos = useMemo(
+    () => [...new Set(carteira.map((c) => c.veiculo).filter((v): v is string => !!v))].sort(),
+    [carteira],
+  );
+
+  const lista = useMemo(
+    () => noEscopo(carteira, veiculo === "todos" ? null : veiculo),
+    [carteira, veiculo],
+  );
+
+  // Os indicadores são do escopo, mas o arrasto continua olhando a carteira
+  // inteira: o pior atraso de um devedor não deixa de existir porque a tela
+  // está filtrada.
+  const k = useMemo(() => kpisDe(lista, carteira, configuracao), [lista, carteira, configuracao]);
+  const db = useMemo(() => dataBaseDe(lista), [lista]);
+  const conc = useMemo(() => concentracao(lista, configuracao, 5), [lista, configuracao]);
+
+  const receb = useMemo(() => serieRecebimentos(lista, RECEBIMENTOS_PADRAO, 15), [lista]);
+  const rastro = useMemo(() => serieRastro(lista, RASTRO_PADRAO, 15), [lista]);
+  const faixa = useMemo(() => serieFaixa(lista, INADFAIXA_PADRAO), [lista]);
+  const media = useMemo(() => mediaMovel(receb, 12), [receb]);
+
+  const emissao = useMemo(() => serieEmissao(lista, mesLabel), [lista]);
+  const sim = useMemo(() => simularPdd(lista, configuracao, sims), [lista, configuracao, sims]);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-3">
+        <Select value={veiculo} onValueChange={setVeiculo}>
+          <SelectTrigger className="w-[300px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="todos">Carteira consolidada</SelectItem>
+            {veiculos.map((v) => (
+              <SelectItem key={v} value={v}>
+                {v}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        {db.data && (
+          <Badge variant="outline" className="tnum">
+            Data-base {new Date(`${db.data}T00:00:00`).toLocaleDateString("pt-BR")}
+          </Badge>
+        )}
+        {db.divergente && (
+          <span className="text-[11px] text-muted-foreground">
+            Fechamentos diferentes neste filtro — sem data-base única.
+          </span>
+        )}
+      </div>
+
+      {/* As duas bases de crédito se encontraram: quem somar as duas leituras
+          conta a mesma exposição duas vezes. Só aparece quando há caso. */}
+      {cruzamento.length > 0 && (
+        <div className="rounded-lg border border-[--color-overdue] bg-[--color-overdue]/5 px-3 py-2">
+          <p className="text-[11px] font-medium text-primary">
+            {cruzamento.length === 1
+              ? "1 cédula também está na carteira XML de um fundo"
+              : `${cruzamento.length} cédulas também estão na carteira XML de um fundo`}{" "}
+            — a mesma exposição em dois cadastros.
+          </p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            {cruzamento.slice(0, 4).map((c) => `${c.codigo} (${c.fundo})`).join(" · ")}
+            {cruzamento.length > 4 ? ` · e mais ${cruzamento.length - 4}` : ""}
+            {" — somar esta carteira à exposição de crédito privado contaria duas vezes."}
+          </p>
+        </div>
+      )}
+
+      {/* ---------------- Visão geral ---------------- */}
+      <section className="space-y-3">
+        <h2 className="text-sm font-medium text-muted-foreground">Visão geral</h2>
+        <div className="grid gap-3 grid-cols-2 md:grid-cols-4 xl:grid-cols-6">
+          <Kpi label="Ativos" valor={String(k.n)} />
+          <Kpi label="Saldo devedor" valor={brlCurto(k.saldo)} />
+          <Kpi label="Garantias" valor={k.garantia > 0 ? brlCurto(k.garantia) : "—"} />
+          <Kpi label="LTV da carteira" valor={pct(k.ltv)} alerta={(k.ltv ?? 0) > 80} />
+          <Kpi label="Duration média" valor={anos(k.duration_media)} hint="ponderada pelo saldo" />
+          <Kpi label="Taxa média" valor={pct(k.taxa_media, 2)} hint="ponderada pelo saldo" />
+        </div>
+        <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
+          <Kpi
+            label="Provisão"
+            valor={brlCurto(k.pdd)}
+            hint={`${pct(k.pdd_pct, 2)} do saldo`}
+            alerta={k.pdd_pct > 20}
+          />
+          <Kpi label="Saldo líquido" valor={brlCurto(k.saldo_liquido)} hint="já provisionado" />
+          <Kpi
+            label="Elegíveis"
+            valor={`${k.elegiveis_n} de ${k.n}`}
+            hint={k.inelegiveis_valor > 0 ? `${brlCurto(k.inelegiveis_valor)} inelegível` : "toda a carteira"}
+            alerta={k.elegiveis_n < k.n}
+          />
+          <Kpi
+            label="Concentração"
+            valor={pct(conc)}
+            hint="5 maiores devedores"
+            alerta={(conc ?? 0) > 60}
+          />
+        </div>
+      </section>
+
+      <Painel
+        titulo="Recebimentos"
+        sub="valor recebido em cada mês"
+        extra={receb.length ? <LegendaMedia meses={Math.min(12, receb.length)} /> : undefined}
+      >
+        <BarrasMensais pontos={receb} media={media} />
+      </Painel>
+
+      {/* ---------------- Inadimplência ---------------- */}
+      <section className="space-y-3">
+        <h2 className="text-sm font-medium text-muted-foreground">Inadimplência</h2>
+        <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
+          <Kpi
+            label="Ativos inadimplentes"
+            valor={`${k.inad_n} de ${k.n}`}
+            alerta={k.inad_n > 0}
+          />
+          <Kpi label="Valor inadimplente" valor={brlCurto(k.inad_valor)} alerta={k.inad_valor > 0} />
+          <Kpi
+            label="% do saldo inadimplente"
+            valor={pct(k.pct_inadimplente)}
+            hint="parcela vencida e não paga"
+            alerta={(k.pct_inadimplente ?? 0) > 10}
+          />
+          <Kpi
+            label="Saldo com atraso > 90d"
+            valor={pct(k.inad_90)}
+            hint={`${pct(k.pct_atraso)} com algum atraso`}
+            alerta={(k.inad_90 ?? 0) > 10}
+          />
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Painel titulo="Rastro de inadimplência" sub="recebido × inadimplente por mês de vencimento">
+            <RastroEmpilhado pontos={rastro} />
+          </Painel>
+          <Painel titulo="Inadimplência por faixa" sub="% do saldo com atraso acima de 30, 60 e 90 dias">
+            <LinhasFaixa pontos={faixa} />
+          </Painel>
+        </div>
+      </section>
+
+      {/* ---------------- Distribuição ---------------- */}
+      <section className="space-y-3">
+        <h2 className="text-sm font-medium text-muted-foreground">Distribuição</h2>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <Painel titulo="Correção">
+            <Rosca fatias={porCategoria(lista, (a) => a.indexador)} />
+          </Painel>
+          <Painel titulo="Amortização">
+            <Rosca fatias={porCategoria(lista, amortizacaoDe)} />
+          </Painel>
+          <Painel titulo="Finalidade">
+            <Rosca fatias={porCategoria(lista, (a) => a.finalidade)} />
+          </Painel>
+          <Painel titulo="Região">
+            <Rosca fatias={porCategoria(lista, regiaoDe)} />
+          </Painel>
+        </div>
+      </section>
+
+      <Painel titulo="Emissão · Ticket × Taxa" sub="volume emitido e taxa média por safra">
+        <ComboEmissao pontos={emissao} />
+      </Painel>
+
+      {/* ---------------- Simulador ---------------- */}
+      <Simulador
+        configuracao={configuracao}
+        sims={sims}
+        onChange={setSims}
+        resultado={sim}
+      />
+    </div>
+  );
+}
+
+/**
+ * Simulador de PDD por devedor.
+ *
+ * Responde "quanto a provisão sobe se estes devedores piorarem". Opera por faixa
+ * da régua e não por dia solto porque a provisão é uma função em degraus: com um
+ * dia solto, dois valores diferentes cairiam no mesmo degrau sem o usuário
+ * perceber que escolheu a mesma coisa duas vezes.
+ */
+function Simulador({
+  configuracao, sims, onChange, resultado,
+}: {
+  configuracao: ConfiguracaoCci;
+  sims: Record<string, string>;
+  onChange: (s: Record<string, string>) => void;
+  resultado: ReturnType<typeof simularPdd>;
+}) {
+  if (!resultado.linhas.length) {
+    return (
+      <section className="space-y-3">
+        <h2 className="text-sm font-medium text-muted-foreground">Simulador de provisão</h2>
+        <p className="text-sm text-muted-foreground">Nenhum devedor neste filtro.</p>
+      </section>
+    );
+  }
+
+  const { delta } = resultado;
+
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-medium text-muted-foreground">Simulador de provisão</h2>
+          <p className="text-[11px] text-muted-foreground">
+            Mova um devedor de faixa para ver o efeito na carteira. A faixa vale para todas as CCIs dele.
+          </p>
+        </div>
+        {resultado.n_simulados > 0 && (
+          <Button variant="ghost" size="sm" onClick={() => onChange({})}>
+            Limpar simulação
+          </Button>
+        )}
+      </div>
+
+      <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
+        <Kpi label="Provisão atual" valor={brlCurto(resultado.pdd_atual)} />
+        <Kpi
+          label="Provisão simulada"
+          valor={brlCurto(resultado.pdd_simulada)}
+          alerta={delta > 0}
+        />
+        <Kpi
+          label="Efeito"
+          valor={`${delta > 0 ? "+" : delta < 0 ? "−" : ""}${brlCurto(Math.abs(delta))}`}
+          hint={`${resultado.n_simulados} devedor(es) simulado(s)`}
+          alerta={delta > 0}
+        />
+        <Kpi
+          label="Saldo marcado"
+          valor={brlCurto(resultado.saldo - resultado.pdd_simulada)}
+          hint="líquido de provisão"
+        />
+      </div>
+
+      <div className="rounded-lg border border-border overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Devedor</TableHead>
+              <TableHead className="text-right">Saldo</TableHead>
+              <TableHead className="text-right">Atraso</TableHead>
+              <TableHead className="text-right">Provisão atual</TableHead>
+              <TableHead>Cenário</TableHead>
+              <TableHead className="text-right">Efeito</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {resultado.linhas.map((l) => {
+              const regua = reguaDoVeiculo(l.grupo.veiculo, configuracao);
+              return (
+                <TableRow key={l.grupo.chave} className={l.simulado ? "bg-[var(--color-overdue)]/5" : undefined}>
+                  <TableCell>
+                    <span className="font-medium">{l.grupo.devedor}</span>
+                    <span className="block text-[11px] text-muted-foreground">
+                      {l.grupo.n} CCI{l.grupo.n > 1 ? "s" : ""} · {l.grupo.veiculo || "sem veículo"}
+                    </span>
+                  </TableCell>
+                  <TableCell className="text-right tnum">{formatBRL(l.grupo.saldo)}</TableCell>
+                  <TableCell className="text-right tnum">{l.grupo.dias}</TableCell>
+                  <TableCell className="text-right tnum">
+                    {formatBRL(l.atual.pdd)}
+                    <span className="block text-[11px] text-muted-foreground">{pct(l.atual.pct, 2)}</span>
+                  </TableCell>
+                  <TableCell>
+                    <Select
+                      value={sims[l.grupo.chave] ?? "manter"}
+                      onValueChange={(v) => {
+                        const novo = { ...sims };
+                        if (v === "manter") delete novo[l.grupo.chave];
+                        else novo[l.grupo.chave] = v;
+                        onChange(novo);
+                      }}
+                    >
+                      <SelectTrigger className="w-[220px] h-8 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="manter">manter</SelectItem>
+                        {regua.map((f) => (
+                          <SelectItem key={f.id} value={f.id}>
+                            {f.id === "pe" ? "Em dia" : f.label} · {pct(f.pct, 2)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </TableCell>
+                  <TableCell className="text-right tnum">
+                    {!l.simulado ? (
+                      <span className="text-muted-foreground">—</span>
+                    ) : Math.abs(l.delta) < 0.005 ? (
+                      <span className="text-muted-foreground text-xs">sem efeito</span>
+                    ) : (
+                      <span className={l.delta > 0 ? "text-destructive font-medium" : "text-success font-medium"}>
+                        {l.delta > 0 ? "+" : "−"} {formatBRL(Math.abs(l.delta))}
+                      </span>
+                    )}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
+    </section>
+  );
+}

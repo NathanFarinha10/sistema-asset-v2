@@ -1,0 +1,447 @@
+"use client";
+
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Check, RotateCcw, Save } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
+} from "@/components/ui/dialog";
+import { useSyncOnChange } from "@/hooks/use-reset-on-open";
+import { errorMessage } from "@/lib/errors";
+import { fetchCurrentUser, can } from "@/lib/usuarios";
+import {
+  fetchConfiguracaoAtiva, fetchConfiguracoes, saveConfiguracao, setConfiguracaoAtiva,
+  resetMetodologiaPadrao, type ConfiguracaoCci,
+} from "@/lib/cci";
+
+const pct = (n: number, casas = 1) =>
+  `${(n * 100).toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas })}%`;
+
+const soma = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+
+/**
+ * Metodologia: edição, versões e restauração.
+ *
+ * Toda alteração vira uma versão nova em vez de sobrescrever a anterior. É o
+ * que permite comparar, voltar atrás e manter cenários alternativos ao lado do
+ * oficial — e é a razão de a tela pedir um nome antes de salvar.
+ */
+export function CciMetodologiaTab() {
+  const qc = useQueryClient();
+  const { data: ativa } = useQuery({ queryKey: ["cci-config"], queryFn: fetchConfiguracaoAtiva });
+  const { data: versoes } = useQuery({ queryKey: ["cci-configs"], queryFn: fetchConfiguracoes });
+  const { data: me } = useQuery({ queryKey: ["me"], queryFn: fetchCurrentUser });
+  const podeEditar = can(me?.role, "edit_cci_metodologia");
+
+  const [rascunho, setRascunho] = useState<ConfiguracaoCci | null>(null);
+  useSyncOnChange(ativa?.nome ?? null, () => setRascunho(ativa?.cfg ?? null));
+
+  const cfg = rascunho ?? ativa?.cfg ?? null;
+  const alterado = !!rascunho && !!ativa && JSON.stringify(rascunho) !== JSON.stringify(ativa.cfg);
+
+  const invalidar = () => {
+    qc.invalidateQueries({ queryKey: ["cci-config"] });
+    qc.invalidateQueries({ queryKey: ["cci-configs"] });
+    qc.invalidateQueries({ queryKey: ["cci-carteira"] });
+  };
+
+  const ativar = useMutation({
+    mutationFn: (id: string) => setConfiguracaoAtiva(id),
+    onSuccess: () => {
+      toast.success("Versão ativada. O rating e a provisão foram recalculados.");
+      setRascunho(null);
+      invalidar();
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  const restaurar = useMutation({
+    mutationFn: () => resetMetodologiaPadrao(),
+    onSuccess: () => {
+      toast.success("Metodologia de fábrica restaurada como versão nova.");
+      setRascunho(null);
+      invalidar();
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  if (!cfg) return <p className="text-sm text-muted-foreground">Carregando…</p>;
+
+  const somaPilares = soma(cfg.metodologia.pilares.map((p) => p.peso));
+  const pesosOk = Math.abs(somaPilares - 1) < 1e-6;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-sm font-medium">Em uso: {ativa?.nome}</p>
+          <p className="text-xs text-muted-foreground">
+            Alterar peso, banda ou régua muda o rating e a provisão de toda a carteira de uma vez.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {podeEditar && (
+            <Button variant="outline" onClick={() => restaurar.mutate()} disabled={restaurar.isPending}>
+              <RotateCcw className="h-4 w-4" /> Restaurar padrão
+            </Button>
+          )}
+          {podeEditar && alterado && (
+            <SalvarVersao
+              payload={cfg}
+              origemId={versoes?.find((v) => v.ativa)?.id ?? null}
+              onSalvo={() => {
+                setRascunho(null);
+                invalidar();
+              }}
+            />
+          )}
+        </div>
+      </div>
+
+      {alterado && (
+        <p className="rounded-lg border border-[var(--color-overdue)]/40 bg-[var(--color-overdue)]/5 p-3 text-xs text-muted-foreground">
+          Há alterações não salvas. Elas só passam a valer quando você salvar como versão nova e ativá-la — os números
+          da carteira ainda são os da versão em uso.
+        </p>
+      )}
+
+      <Tabs defaultValue="pesos">
+        <TabsList>
+          <TabsTrigger value="pesos">Pesos</TabsTrigger>
+          <TabsTrigger value="bandas">Bandas</TabsTrigger>
+          <TabsTrigger value="regua">Régua de PDD</TabsTrigger>
+          <TabsTrigger value="versoes">Versões</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="pesos" className="space-y-5 mt-6">
+          {!pesosOk && (
+            <p className="text-xs text-destructive">
+              Os pesos dos pilares somam {pct(somaPilares)}. Precisam somar 100% para a versão poder ser salva.
+            </p>
+          )}
+          {cfg.metodologia.pilares.map((p, pi) => {
+            const somaCrit = soma(p.criterios.map((c) => c.peso));
+            return (
+              <div key={p.id} className="rounded-lg border border-border p-4 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm font-medium">{p.nome}</p>
+                  <PesoInput
+                    valor={p.peso}
+                    disabled={!podeEditar}
+                    onChange={(v) =>
+                      setRascunho((r) => {
+                        const n = structuredClone(r ?? cfg);
+                        n.metodologia.pilares[pi].peso = v;
+                        return n;
+                      })
+                    }
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  {p.criterios.map((c, ci) => (
+                    <div key={c.id} className="flex items-center justify-between gap-3 pl-3 border-l-2 border-border">
+                      <span className="text-xs truncate">
+                        {c.nome}
+                        {c.tipo !== "qual" && (
+                          <Badge variant="outline" className="ml-2 text-[10px]">
+                            automático
+                          </Badge>
+                        )}
+                      </span>
+                      <PesoInput
+                        valor={c.peso}
+                        disabled={!podeEditar}
+                        onChange={(v) =>
+                          setRascunho((r) => {
+                            const n = structuredClone(r ?? cfg);
+                            n.metodologia.pilares[pi].criterios[ci].peso = v;
+                            return n;
+                          })
+                        }
+                      />
+                    </div>
+                  ))}
+                  <p
+                    className={
+                      Math.abs(somaCrit - 1) < 1e-6
+                        ? "text-[11px] text-muted-foreground pl-3"
+                        : "text-[11px] text-destructive pl-3"
+                    }
+                  >
+                    Soma dos critérios: {pct(somaCrit)}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+        </TabsContent>
+
+        <TabsContent value="bandas" className="mt-6">
+          <div className="rounded-lg border border-border overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Rating</TableHead>
+                  <TableHead className="text-right">Nota mínima</TableHead>
+                  <TableHead>Grau</TableHead>
+                  <TableHead className="text-right">Spread (bps)</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {cfg.metodologia.bandas.map((b) => (
+                  <TableRow key={b.rating}>
+                    <TableCell className="font-medium">{b.rating}</TableCell>
+                    <TableCell className="text-right tnum">{b.min}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{b.grau}</TableCell>
+                    <TableCell className="text-right tnum">
+                      {cfg.metodologia.spreads[b.rating] ?? "—"}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="regua" className="space-y-4 mt-6">
+          <div className="flex items-start justify-between gap-3 rounded-lg border border-border p-3">
+            <div>
+              <Label htmlFor="arrasto">Arrasto restrito ao veículo</Label>
+              <p className="text-[11px] text-muted-foreground max-w-xl">
+                Ligado, o pior atraso de um devedor contamina só as outras CCIs dele no mesmo veículo. Desligado,
+                contamina a carteira inteira. No painel de origem está ligado.
+              </p>
+            </div>
+            <Switch
+              id="arrasto"
+              checked={cfg.arrasto_por_veiculo}
+              disabled={!podeEditar}
+              onCheckedChange={(v) =>
+                setRascunho((r) => ({ ...structuredClone(r ?? cfg), arrasto_por_veiculo: v }))
+              }
+            />
+          </div>
+
+          <div className="rounded-lg border border-border overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Faixa de atraso</TableHead>
+                  <TableHead className="text-right">Provisão</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {cfg.regua.map((f, i) => (
+                  <TableRow key={f.id}>
+                    <TableCell>{f.label}</TableCell>
+                    <TableCell className="text-right">
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min={0}
+                        max={100}
+                        value={f.pct}
+                        disabled={!podeEditar}
+                        onChange={(e) =>
+                          setRascunho((r) => {
+                            const n = structuredClone(r ?? cfg);
+                            n.regua[i].pct = Number(e.target.value);
+                            return n;
+                          })
+                        }
+                        className="w-28 ml-auto text-right tnum"
+                      />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+
+          {Object.keys(cfg.reguas_por_veiculo).length > 0 && (
+            <div className="rounded-lg border border-border p-3">
+              <p className="text-xs font-medium">Réguas específicas por veículo</p>
+              <ul className="mt-1 space-y-1 text-xs text-muted-foreground">
+                {Object.entries(cfg.reguas_por_veiculo).map(([v, r]) => (
+                  <li key={v}>
+                    <span className="font-medium text-foreground">{v}</span>:{" "}
+                    {r.sem_pdd
+                      ? "sem provisão neste modelo — a provisão deste veículo é apurada fora daqui."
+                      : `percentuais próprios em ${Object.keys(r.pcts ?? {}).length} faixa(s).`}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="versoes" className="mt-6">
+          <div className="rounded-lg border border-border overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Versão</TableHead>
+                  <TableHead>Autor</TableHead>
+                  <TableHead>Criada em</TableHead>
+                  <TableHead className="text-right">Ação</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {(versoes ?? []).length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={4} className="text-center text-muted-foreground py-8">
+                      Ainda não há versão salva — a metodologia de fábrica está em uso.
+                    </TableCell>
+                  </TableRow>
+                )}
+                {(versoes ?? []).map((v) => (
+                  <TableRow key={v.id}>
+                    <TableCell>
+                      <span className="font-medium">{v.nome}</span>
+                      {v.ativa && (
+                        <Badge variant="outline" className="ml-2 bg-success/10 text-success border-success/30">
+                          em uso
+                        </Badge>
+                      )}
+                      {v.descricao && (
+                        <span className="block text-[11px] text-muted-foreground">{v.descricao}</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{v.criado_nome ?? "—"}</TableCell>
+                    <TableCell className="text-xs tnum text-muted-foreground">
+                      {new Date(v.created_at).toLocaleString("pt-BR")}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {v.ativa ? (
+                        <Check className="h-4 w-4 text-success inline" />
+                      ) : (
+                        podeEditar && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => ativar.mutate(v.id)}
+                            disabled={ativar.isPending}
+                          >
+                            Ativar
+                          </Button>
+                        )
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function PesoInput({
+  valor, disabled, onChange,
+}: {
+  valor: number; disabled: boolean; onChange: (v: number) => void;
+}) {
+  return (
+    <div className="flex items-center gap-1 shrink-0">
+      <Input
+        type="number"
+        step="1"
+        min={0}
+        max={100}
+        value={Math.round(valor * 1000) / 10}
+        disabled={disabled}
+        onChange={(e) => onChange(Number(e.target.value) / 100)}
+        className="w-20 text-right tnum h-8"
+      />
+      <span className="text-xs text-muted-foreground">%</span>
+    </div>
+  );
+}
+
+function SalvarVersao({
+  payload, origemId, onSalvo,
+}: {
+  payload: ConfiguracaoCci; origemId: string | null; onSalvo: () => void;
+}) {
+  const [aberto, setAberto] = useState(false);
+  const [nome, setNome] = useState("");
+  const [descricao, setDescricao] = useState("");
+  const [ativar, setAtivar] = useState(true);
+
+  const salvar = useMutation({
+    mutationFn: () => saveConfiguracao({ nome, descricao: descricao || null, payload, origem_id: origemId, ativar }),
+    onSuccess: () => {
+      toast.success(ativar ? "Versão salva e ativada." : "Versão salva, sem ativar.");
+      setAberto(false);
+      setNome("");
+      setDescricao("");
+      onSalvo();
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  return (
+    <Dialog open={aberto} onOpenChange={setAberto}>
+      <DialogTrigger asChild>
+        <Button>
+          <Save className="h-4 w-4" /> Salvar como versão
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Salvar metodologia</DialogTitle>
+          <DialogDescription>
+            A versão em uso não é alterada. Esta entra como versão nova, e você pode voltar a qualquer outra depois.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="nome-versao">Nome</Label>
+            <Input
+              id="nome-versao"
+              value={nome}
+              onChange={(e) => setNome(e.target.value)}
+              placeholder="ex.: Revisão do comitê de setembro"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="desc-versao">O que mudou</Label>
+            <Input
+              id="desc-versao"
+              value={descricao}
+              onChange={(e) => setDescricao(e.target.value)}
+              placeholder="ex.: peso de colateral de 30% para 35%"
+            />
+          </div>
+          <div className="flex items-start justify-between gap-3 rounded-lg border border-border p-3">
+            <div>
+              <Label htmlFor="ativar-versao">Ativar agora</Label>
+              <p className="text-[11px] text-muted-foreground">
+                Desligado, a versão fica guardada como cenário alternativo sem mexer nos números da carteira.
+              </p>
+            </div>
+            <Switch id="ativar-versao" checked={ativar} onCheckedChange={setAtivar} />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setAberto(false)}>
+            Cancelar
+          </Button>
+          <Button onClick={() => salvar.mutate()} disabled={!nome.trim() || salvar.isPending}>
+            {salvar.isPending ? "Salvando…" : "Salvar"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -1,0 +1,54 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { cruzarCcisComCarteira } from "@/lib/cci-indicadores";
+
+const cci = (codigo: string, codigo_if: string | null = null, saldo = 1000) => ({
+  id: `id-${codigo}`, codigo, codigo_if, saldo_devedor: saldo,
+});
+const pos = (code: string | null, description = "CRI qualquer", value = 900, fundo = "FIDC HIGH") => ({
+  code, isin: null, description, value, fundo,
+});
+
+describe("cruzamento entre a base da servicer e a carteira XML", () => {
+  test("hoje não casa nada — e é isso que a tela precisa dizer", () => {
+    // A base da servicer numera "CCI-HB-503176"; o XML traz "22G0893940".
+    const r = cruzarCcisComCarteira([cci("CCI-HB-503176")], [pos("22G0893940")]);
+    assert.deepEqual(r, []);
+  });
+
+  test("mesmo código nas duas bases é a mesma exposição, contada duas vezes", () => {
+    const r = cruzarCcisComCarteira([cci("22G0893940", null, 2_800_000)], [pos("22G0893940", "CRI YES", 4_713_059)]);
+    assert.equal(r.length, 1);
+    assert.equal(r[0].codigo, "22G0893940");
+    assert.equal(r[0].fundo, "FIDC HIGH");
+    assert.equal(r[0].saldo_servicer, 2_800_000);
+    assert.equal(r[0].valor_carteira, 4_713_059);
+  });
+
+  test("casa pelo código IF quando o da servicer não bate", () => {
+    const r = cruzarCcisComCarteira([cci("CCI-HB-503176", "22E01056901")], [pos("22E01056901")]);
+    assert.equal(r.length, 1);
+    assert.equal(r[0].casou_por, "22E01056901");
+  });
+
+  test("pontuação e caixa não impedem o encontro", () => {
+    const r = cruzarCcisComCarteira([cci("22g-089.3940")], [pos("22G0893940")]);
+    assert.equal(r.length, 1);
+  });
+
+  test("identificador curto não casa por acidente", () => {
+    // "CRI" na descrição de meia carteira casaria com qualquer coisa.
+    assert.deepEqual(cruzarCcisComCarteira([cci("CRI")], [pos(null, "CRI")]), []);
+  });
+
+  test("uma cédula casa uma vez, mesmo com os dois códigos batendo", () => {
+    const r = cruzarCcisComCarteira([cci("22G0893940", "22G0893940")], [pos("22G0893940")]);
+    assert.equal(r.length, 1);
+  });
+
+  test("a descrição da posição também serve de chave", () => {
+    // Há XML que repete o código na descrição e deixa `codativo` vazio.
+    const r = cruzarCcisComCarteira([cci("22G0893940")], [pos(null, "22G0893940")]);
+    assert.equal(r.length, 1);
+  });
+});

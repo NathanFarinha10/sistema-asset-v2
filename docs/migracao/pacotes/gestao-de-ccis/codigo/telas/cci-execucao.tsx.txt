@@ -1,0 +1,337 @@
+"use client";
+
+/**
+ * Quadro de execução da garantia.
+ *
+ * Mostra o rito da 9.514/97 etapa a etapa, com o prazo-alvo de cada fase e há
+ * quantos dias o ativo está na atual. O número só existe porque cada mudança de
+ * etapa grava um marco com data — por isso o editor pede a data junto, e o
+ * histórico fica visível e corrigível.
+ */
+
+import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { errorMessage } from "@/lib/errors";
+import {
+  setCciExecucao, deleteCciMarcoExec,
+  fluxoExec, situacaoExec, cicloDoStatus, etapasDoCiclo, etapaLabel,
+  ETAPAS_ORDINARIAS, ETAPAS_FORA, CICLOS,
+  type CciFicha, type CicloExec, type PassoExec,
+} from "@/lib/cci";
+
+const dataBr = (s: string | null) => (s ? new Date(`${s}T00:00:00`).toLocaleDateString("pt-BR") : "—");
+
+const hojeIso = () => new Date().toISOString().slice(0, 10);
+
+/** Linha de cabeçalho: ciclo, etapa e há quanto tempo, com o SLA ao lado. */
+export function ExecucaoResumo({ ficha }: { ficha: CciFicha }) {
+  const s = situacaoExec(ficha.cci.status_manual, ficha.execucao, hojeIso());
+
+  if (s.ciclo === "nenhum") {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {s.fora_do_fluxo
+          ? `Situação registrada como “${s.fora_do_fluxo}”, que não é uma etapa do fluxo.`
+          : "Ativo fora de execução — nenhum fluxo a acompanhar."}
+      </p>
+    );
+  }
+
+  return (
+    <p className="text-sm">
+      {s.ciclo === "ordinario" && (
+        <>
+          <span className="text-muted-foreground">{s.ciclo_label}</span>
+          <span className="text-muted-foreground mx-1.5">·</span>
+        </>
+      )}
+      <span className="font-medium">{s.etapa_label}</span>
+      {s.etapa === "estoque" ? (
+        <span className="text-muted-foreground"> — ciclo finalizado</span>
+      ) : s.dias == null ? (
+        <span className="text-muted-foreground"> — sem data de entrada registrada</span>
+      ) : (
+        <span className="text-muted-foreground tnum">
+          {" "}
+          há {s.dias} {s.dias === 1 ? "dia" : "dias"}
+          {s.acima != null ? (
+            <span className="text-[var(--color-overdue)] font-medium"> · {s.acima}d acima do SLA</span>
+          ) : s.sla != null ? (
+            ` · dentro do SLA de ${s.sla}d`
+          ) : (
+            ""
+          )}
+        </span>
+      )}
+    </p>
+  );
+}
+
+/** Um cartão do fluxo. */
+function Passo({ passo }: { passo: PassoExec }) {
+  const barra =
+    passo.sla != null && passo.dias != null
+      ? Math.max(4, Math.min(100, (passo.dias / passo.sla) * 100))
+      : null;
+
+  const borda =
+    passo.estado === "atual"
+      ? "border-[var(--color-cta)]"
+      : passo.estado === "feito"
+        ? "border-border bg-muted/40"
+        : "border-dashed border-border";
+
+  return (
+    <li className={`rounded-lg border ${borda} p-3 min-w-0`}>
+      <div className="flex items-baseline gap-1.5">
+        {passo.indice != null && (
+          <span className="text-[10px] text-muted-foreground tnum">{passo.indice + 1}</span>
+        )}
+        <span className="text-xs font-medium truncate">{passo.label}</span>
+      </div>
+
+      {passo.key === "estoque" ? (
+        <p className="text-[10px] text-muted-foreground mt-2">finalização do ciclo</p>
+      ) : (
+        <>
+          <p
+            className={`tnum text-lg mt-1${passo.estouro ? " text-[var(--color-overdue)]" : ""}`}
+          >
+            {passo.dias == null ? <span className="text-muted-foreground text-sm">—</span> : `${passo.dias}d`}
+          </p>
+          <div className="h-1 rounded bg-muted overflow-hidden">
+            {barra != null && (
+              <div
+                className={`h-full ${passo.estouro ? "bg-[var(--color-overdue)]" : "bg-[var(--color-cta)]"}`}
+                style={{ width: `${barra.toFixed(0)}%` }}
+              />
+            )}
+          </div>
+          <dl className="flex justify-between gap-2 mt-1.5 text-[10px] text-muted-foreground">
+            <div>
+              <dt className="inline">Desde </dt>
+              <dd className="inline tnum">{dataBr(passo.desde)}</dd>
+            </div>
+            <div>
+              <dt className="inline">SLA </dt>
+              <dd className="inline tnum">{passo.sla == null ? "—" : `${passo.sla}d`}</dd>
+            </div>
+          </dl>
+        </>
+      )}
+    </li>
+  );
+}
+
+/** O fluxo inteiro: sete etapas no rito ordinário, um cartão nos demais. */
+export function ExecucaoFluxo({ ficha }: { ficha: CciFicha }) {
+  const passos = fluxoExec(ficha.cci.status_manual, ficha.execucao, hojeIso());
+  if (passos.length === 0) return null;
+
+  return (
+    <ol className="grid gap-2 grid-cols-2 md:grid-cols-4 xl:grid-cols-7">
+      {passos.map((p) => (
+        <Passo key={p.key} passo={p} />
+      ))}
+    </ol>
+  );
+}
+
+export function CciExecucaoTab({ ficha, podeEditar }: { ficha: CciFicha; podeEditar: boolean }) {
+  const qc = useQueryClient();
+  const c = ficha.cci;
+  const cicloAtual = cicloDoStatus(c.status_manual);
+
+  const [ciclo, setCiclo] = useState<CicloExec>(cicloAtual);
+  const [status, setStatus] = useState<string>(c.status_manual ?? "");
+  const [data, setData] = useState(hojeIso());
+  const [detalhe, setDetalhe] = useState(c.status_detalhe ?? "");
+
+  const mover = useMutation({
+    mutationFn: () =>
+      setCciExecucao({
+        id: c.id,
+        status: ciclo === "nenhum" ? null : status || null,
+        data,
+        detalhe: detalhe || null,
+      }),
+    onSuccess: () => {
+      toast.success("Execução atualizada.");
+      qc.invalidateQueries({ queryKey: ["cci-ficha", c.id] });
+      qc.invalidateQueries({ queryKey: ["cci-carteira"] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  const apagar = useMutation({
+    mutationFn: (id: string) => deleteCciMarcoExec(id),
+    onSuccess: () => {
+      toast.success("Marco removido.");
+      qc.invalidateQueries({ queryKey: ["cci-ficha", c.id] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  // Trocar de ciclo troca o conjunto de etapas: manter a etapa antiga
+  // selecionada gravaria um status que não existe no ciclo escolhido.
+  const trocarCiclo = (novo: CicloExec) => {
+    setCiclo(novo);
+    const etapas = etapasDoCiclo(novo);
+    setStatus(etapas.some((e) => e.key === status) ? status : etapas[0]?.key ?? "");
+  };
+
+  const opcoes = etapasDoCiclo(ciclo);
+
+  return (
+    <div className="space-y-6">
+      <div className="rounded-lg border border-border p-4 space-y-3">
+        <ExecucaoResumo ficha={ficha} />
+        <ExecucaoFluxo ficha={ficha} />
+        {cicloAtual !== "nenhum" && ficha.execucao.length === 0 && (
+          <p className="text-[11px] text-muted-foreground">
+            O ativo já está em execução, mas nenhuma data de entrada foi registrada — os dias por etapa só
+            aparecem depois do primeiro marco. Registre abaixo a data em que ele entrou na etapa atual.
+          </p>
+        )}
+      </div>
+
+      {podeEditar && (
+        <div className="space-y-3 max-w-3xl">
+          <h3 className="text-sm font-medium">Mover no fluxo</h3>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="exec-ciclo">Ciclo</Label>
+              <Select value={ciclo} onValueChange={(v) => trocarCiclo(v as CicloExec)}>
+                <SelectTrigger id="exec-ciclo"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(CICLOS) as CicloExec[]).map((k) => (
+                    <SelectItem key={k} value={k}>{CICLOS[k]}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="exec-etapa">Etapa atual</Label>
+              <Select value={status} onValueChange={setStatus} disabled={ciclo === "nenhum"}>
+                <SelectTrigger id="exec-etapa">
+                  <SelectValue placeholder="Sem execução" />
+                </SelectTrigger>
+                <SelectContent>
+                  {opcoes.map((e) => (
+                    <SelectItem key={e.key} value={e.key}>
+                      {e.label}
+                      {e.sla != null ? ` · SLA ${e.sla}d` : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="exec-data">Data da mudança</Label>
+              <Input
+                id="exec-data"
+                type="date"
+                value={data}
+                onChange={(e) => setData(e.target.value)}
+                className="tnum"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Retroaja quando a mudança foi antes do registro.
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="exec-detalhe">Comentário</Label>
+            <Textarea
+              id="exec-detalhe"
+              value={detalhe}
+              onChange={(e) => setDetalhe(e.target.value)}
+              rows={3}
+              placeholder="O que aconteceu, o que está travando, próximo passo."
+            />
+          </div>
+
+          <Button onClick={() => mover.mutate()} disabled={mover.isPending}>
+            {mover.isPending ? "Salvando…" : "Salvar execução"}
+          </Button>
+        </div>
+      )}
+
+      <div className="space-y-3 max-w-3xl">
+        <h3 className="text-sm font-medium">Histórico</h3>
+        <div className="rounded-lg border border-border overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Entrou em</TableHead>
+                <TableHead>Etapa</TableHead>
+                <TableHead className="text-right">Durou</TableHead>
+                <TableHead className="w-10" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {ficha.execucao.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={4} className="text-center text-muted-foreground py-6">
+                    Nenhum marco registrado.
+                  </TableCell>
+                </TableRow>
+              )}
+              {ficha.execucao.map((m, i) => {
+                const proximo = ficha.execucao[i + 1];
+                const fim = proximo?.data ?? hojeIso();
+                const dias = Math.round(
+                  (Date.parse(`${fim}T00:00:00Z`) - Date.parse(`${m.data}T00:00:00Z`)) / 86_400_000,
+                );
+                return (
+                  <TableRow key={m.id ?? `${m.status}-${m.data}`}>
+                    <TableCell className="tnum">{dataBr(m.data)}</TableCell>
+                    <TableCell>
+                      {etapaLabel(m.status)}
+                      {!proximo && (
+                        <Badge variant="outline" className="ml-2">
+                          atual
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right tnum">
+                      {dias}d{!proximo && <span className="text-muted-foreground"> e contando</span>}
+                    </TableCell>
+                    <TableCell>
+                      {podeEditar && m.id && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => apagar.mutate(m.id as string)}
+                          disabled={apagar.isPending}
+                          title="Remover marco"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
+        <p className="text-[11px] text-muted-foreground">
+          O SLA de cada fase é prazo-alvo da mesa, não prazo legal: rito ordinário de{" "}
+          {ETAPAS_ORDINARIAS.filter((e) => e.sla != null).reduce((s, e) => s + (e.sla ?? 0), 0)} dias somados,
+          judicial {ETAPAS_FORA[0].sla}d e negociação {ETAPAS_FORA[1].sla}d.
+        </p>
+      </div>
+    </div>
+  );
+}

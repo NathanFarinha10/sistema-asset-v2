@@ -288,6 +288,31 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
     npm run investment:load-legacy-equity-books -- <exportacao> [--aplicar]
     ```
 
+- `underlyings`: Operação › Lastros, as CCIs (`/investment/underlyings`; pacote
+  `docs/migracao/pacotes/gestao-de-ccis.md`, etapa 1). A CCI é um instrumento do cadastro (categoria
+  `cci`, mesa de crédito); o que a servicer diz dela é **fato datado pela data-base**, nunca o
+  último estado regravado, e só se acrescenta (ADR 0004). Seis tabelas `credit_*`: lote de
+  importação (arquivo bruto pelo hash), veículo (com versões e o fundo da plataforma), fato da
+  servicer, correção do analista com vigência e motivo (no lugar do `manual_keys`) e o marco da
+  execução 9.514. Rating, provisão e indicadores não são gravados: nascem do motor de crédito
+  (etapa 2, ADR 0008).
+  - `utils/legacyCreditLoad.ts` planeja a carga (função pura) e aplica as regras de dado: o que não
+    fecha vira pendência com dono (sem CETIP, sem garantia, parcelas pagas acima do total, etapa
+    sem marco datado, veículo sem fundo, data-base defasada, campo preenchido que a carga ainda
+    não leva). O documento do mutuário, que viajava no texto livre `obs`, não entra;
+  - `utils/execution.ts`: o fluxo da execução 9.514, portado com os testes do sistema anterior. Os
+    prazos são metas da mesa, não prazos legais; sem marco datado, os dias na etapa são nulos;
+  - `utils/effectiveFact.ts`: o valor que vale é o da servicer com a correção do analista por
+    cima, num lugar só;
+  - a leitura (`GET /investment/underlyings` e `/:id`) devolve os totais (contagem e soma, sem
+    métrica derivada), o veículo, a etapa e os campos corrigidos. A carga e a conferência:
+
+    ```bash
+    npm run investment:load-legacy-ccis -- ../docs/migracao/pacotes/gestao-de-ccis/exportacao [--aplicar]
+    ```
+
+    O export real (`privado/ccis.json`, com nome de devedor) fica fora do git; os testes usam a
+    fixture anonimizada de `tests/fixtures/`.
 - `liabilities`: Operação › Backoffice › Passivo (`/investment/liabilities`; pacote
   `docs/migracao/pacotes/cotistas.md`). O motor é `utils/liabilities.ts`, versão `1.0.0`:
   - as movimentações do cotista (aplicação, resgate, come-cotas) são lançadas por papel de

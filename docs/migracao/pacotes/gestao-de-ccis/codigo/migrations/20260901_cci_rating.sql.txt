@@ -1,0 +1,82 @@
+-- CreateTable
+CREATE TABLE "cci_configuracoes" (
+    "id" UUID NOT NULL,
+    "nome" TEXT NOT NULL,
+    "descricao" TEXT,
+    "payload" JSONB NOT NULL,
+    "ativa" BOOLEAN NOT NULL DEFAULT false,
+    "origem_id" UUID,
+    "criado_por" UUID,
+    "criado_nome" TEXT,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "cci_configuracoes_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "cci_veiculos" (
+    "id" UUID NOT NULL,
+    "nome" TEXT NOT NULL,
+    "fund_cnpj" TEXT,
+    "notas" TEXT,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "cci_veiculos_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "cci_ativos" (
+    "id" UUID NOT NULL,
+    "codigo" TEXT NOT NULL,
+    "devedor" TEXT,
+    "veiculo_id" UUID,
+    "veiculo_nome" TEXT,
+    "saldo_devedor" DECIMAL(18,2),
+    "valor_garantia" DECIMAL(18,2),
+    "valor_inadimplente" DECIMAL(18,2),
+    "dias_atraso" INTEGER,
+    "parcelas_pagas" INTEGER,
+    "parcelas_total" INTEGER,
+    "taxa" DECIMAL(9,4),
+    "indexador" TEXT,
+    "duration" DECIMAL(9,4),
+    "vencimento" DATE,
+    "emissao" TEXT,
+    "finalidade" TEXT,
+    "behav" INTEGER[] DEFAULT ARRAY[]::INTEGER[],
+    "dscr" DECIMAL(9,4),
+    "status_manual" TEXT,
+    "status_detalhe" TEXT,
+    "rating_manual" TEXT,
+    "elegivel_manual" TEXT,
+    "default_declarado" BOOLEAN NOT NULL DEFAULT false,
+    "em_recuperacao" BOOLEAN NOT NULL DEFAULT false,
+    "criterios" JSONB NOT NULL DEFAULT '{}',
+    "extras" JSONB NOT NULL DEFAULT '{}',
+    "manual_keys" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "obs" TEXT,
+    "atualizado_em" DATE,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "cci_ativos_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateIndex
+CREATE INDEX "cci_configuracoes_ativa_idx" ON "cci_configuracoes"("ativa");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "cci_veiculos_nome_key" ON "cci_veiculos"("nome");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "cci_ativos_codigo_key" ON "cci_ativos"("codigo");
+
+-- CreateIndex
+CREATE INDEX "cci_ativos_veiculo_id_idx" ON "cci_ativos"("veiculo_id");
+
+-- CreateIndex
+CREATE INDEX "cci_ativos_dias_atraso_idx" ON "cci_ativos"("dias_atraso");
+
+-- AddForeignKey
+ALTER TABLE "cci_ativos" ADD CONSTRAINT "cci_ativos_veiculo_id_fkey" FOREIGN KEY ("veiculo_id") REFERENCES "cci_veiculos"("id") ON DELETE SET NULL ON UPDATE CASCADE;

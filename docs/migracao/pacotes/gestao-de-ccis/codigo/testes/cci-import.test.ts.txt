@@ -1,0 +1,252 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { converterBase, numero, dataIso, CAMPOS_EXTRAS } from "@/lib/cci-import-helpers";
+import { zBaseImportada } from "@/lib/cci-schemas";
+import { camposAlterados, CAMPOS_BASICOS, type DadosBasicosCci } from "@/lib/cci-types";
+
+describe("leitura de número", () => {
+  test("aceita número puro", () => {
+    assert.equal(numero(2854021.31), 2854021.31);
+    assert.equal(numero(0), 0);
+  });
+
+  test("aceita o formato brasileiro que vem quando o arquivo passa por planilha", () => {
+    assert.equal(numero("1.234,56"), 1234.56);
+    assert.equal(numero("R$ 2.854.021,31"), 2854021.31);
+    assert.equal(numero("19,43%"), 19.43);
+  });
+
+  test("aceita o formato com ponto decimal", () => {
+    assert.equal(numero("1234.56"), 1234.56);
+  });
+
+  test("vazio e lixo viram nulo, não zero", () => {
+    // Zero é um saldo; ausência de saldo é outra coisa. Confundir os dois
+    // faria uma CCI sem dado entrar na carteira valendo nada.
+    assert.equal(numero(""), null);
+    assert.equal(numero(null), null);
+    assert.equal(numero("-"), null);
+    assert.equal(numero("n/d"), null);
+    assert.equal(numero(NaN), null);
+  });
+});
+
+describe("leitura de data", () => {
+  test("ISO passa direto e dd/mm/aaaa é convertido", () => {
+    assert.equal(dataIso("2032-06-10"), "2032-06-10");
+    assert.equal(dataIso("10/06/2032"), "2032-06-10");
+  });
+  test("o mês sozinho entra no dia 1º", () => {
+    // A data da avaliação vem do painel como `aaaa-mm`: o laudo vale pelo mês.
+    // Recusá-la por não ter dia jogaria fora a data do laudo inteira.
+    assert.equal(dataIso("2025-03"), "2025-03-01");
+    assert.equal(dataIso("2025-13"), null);
+  });
+  test("o que não é data vira nulo", () => {
+    assert.equal(dataIso("mai/22"), null);
+    assert.equal(dataIso(""), null);
+  });
+});
+
+describe("conversão do arquivo do painel", () => {
+  const arquivo = {
+    exportadoEm: "2026-09-01T17:56:00.186Z",
+    reguas: { "HIGH REALTY LTDA": { semPdd: true } },
+    carteira: [
+      {
+        id: "cci_x", codigo: "CCI-HB-503176", devedor: "Careaga e Cia LTDA",
+        veiculo: "FIDC REAL ESTATE RELATED", saldoDevedor: 2854021.31,
+        valorGarantia: 6639488.99, valorInadimplente: 963018.8, diasAtraso: 598,
+        parcelasPagas: 31, parcelasTotal: 120, taxa: 19.43, indexador: "IPCA",
+        vencimento: "2032-06-10", behav: [11, 6, 10], duration: 3.03,
+        statusManual: "judicial", emissao: "mai/22", finalidade: "Home Equity",
+        manualKeys: ["veiculo", "colLtv"], colLtv: 70, colMeses: 3, tipologia: "",
+        atualizadoEm: "2026-07-31",
+        statusHist: [
+          { status: "docs", data: "01/07/2026" },
+          { status: "notificacao", data: "2026-07-10" },
+          { status: "etapa_que_nao_existe", data: "2026-08-01" },
+          { status: "consolidacao", data: "" },
+        ],
+        codigoIF: "26E1234567", estado: "SP", localizacao: "Campinas", area: "320,5",
+        dataLaudo: "2025-03", vendaForcada: "4.500.000,00", pasta: "drive.google.com/pasta",
+        fotos: [
+          { name: "fachada.jpg", data: "data:image/jpeg;base64,/9j/4AAQSkZJRg==" },
+          { name: "planta.pdf", data: "data:application/pdf;base64,JVBERi0=" },
+        ],
+      },
+      { id: "cci_demo", codigo: "CCI-DEMO", exemplo: true, saldoDevedor: 999_999_999 },
+      { id: "sem_codigo", codigo: "", saldoDevedor: 100 },
+    ],
+  };
+
+  const base = converterBase(arquivo);
+
+  test("linhas de exemplo ficam de fora", () => {
+    // Entrariam somando saldo e provisão como se fossem carteira de verdade.
+    assert.equal(base.ccis.length, 1);
+    assert.ok(!base.ccis.some((c) => c.codigo === "CCI-DEMO"));
+  });
+
+  test("linha sem código é descartada", () => {
+    assert.ok(!base.ccis.some((c) => c.codigo === ""));
+  });
+
+  test("os campos do servicer chegam inteiros", () => {
+    const c = base.ccis[0];
+    assert.equal(c.codigo, "CCI-HB-503176");
+    assert.equal(c.saldo_devedor, 2854021.31);
+    assert.equal(c.dias_atraso, 598);
+    assert.equal(c.vencimento, "2032-06-10");
+    assert.deepEqual(c.behav, [11, 6, 10]);
+    assert.equal(c.indexador, "IPCA");
+  });
+
+  test("o DSCR não é inventado: o painel não o apura", () => {
+    assert.equal(base.ccis[0].dscr, null);
+  });
+
+  test("os campos de laudo viram coluna, não ficam soltos em extras", () => {
+    // Ganharam tela e cálculo (LTV-alvo, colateral necessário), então saíram do
+    // JSON para colunas. `extras` guarda só o que ainda não tem uso.
+    const c = base.ccis[0];
+    assert.equal(c.col_ltv_alvo, 70);
+    assert.equal(c.col_meses, 3);
+    assert.ok(!("colLtv" in c.extras), "não pode ficar duplicado nos dois lugares");
+  });
+
+  test("extras guarda só o que continua sem coluna", () => {
+    assert.deepEqual([...CAMPOS_EXTRAS], ["colRepasses"]);
+    // Ganharam coluna: não podem ficar duplicados dentro de `extras`.
+    assert.ok(!("fotos" in base.ccis[0].extras));
+    assert.ok(!("vendaForcada" in base.ccis[0].extras));
+  });
+
+  test("a ficha do imóvel atravessa a conversão", () => {
+    // É o detalhe que o painel mostra em cada ativo e que a importação
+    // descartava: chegava tudo vazio do outro lado.
+    const c = base.ccis[0];
+    assert.equal(c.codigo_if, "26E1234567");
+    assert.equal(c.estado, "SP");
+    assert.equal(c.localizacao, "Campinas");
+    assert.equal(c.area, 320.5);
+    assert.equal(c.venda_forcada, 4_500_000);
+    assert.equal(c.pasta, "drive.google.com/pasta");
+  });
+
+  test("a data da avaliação vem como mês e entra no dia 1º", () => {
+    assert.equal(base.ccis[0].data_laudo, "2025-03-01");
+  });
+
+  test("o histórico de execução atravessa, e a etapa desconhecida é descartada", () => {
+    // Descartar a linha em vez de recusar o arquivo: um nome de etapa novo no
+    // painel faria a importação inteira falhar por causa de uma linha de
+    // histórico.
+    assert.deepEqual(base.ccis[0].status_hist, [
+      { status: "docs", data: "2026-07-01" },
+      { status: "notificacao", data: "2026-07-10" },
+    ]);
+  });
+
+  test("só imagem entra como foto da garantia", () => {
+    // A data URL vai para o `src` de um `<img>`: um `data:application/...` ali
+    // é anexo executável disfarçado de foto.
+    const fotos = base.ccis[0].fotos;
+    assert.equal(fotos.length, 1);
+    assert.equal(fotos[0].nome, "fachada.jpg");
+    assert.ok(fotos[0].data.startsWith("data:image/jpeg;base64,"));
+  });
+
+  test("as chaves protegidas do painel são traduzidas e mantidas", () => {
+    // `veiculo` tem nome equivalente aqui; `colLtv` não, e mantém o de origem
+    // porque é assim que ele é encontrado dentro de extras.
+    assert.deepEqual(base.ccis[0].manual_keys, ["veiculo", "colLtv"]);
+  });
+
+  test("status judicial não é lido como default declarado", () => {
+    // Judicial é cobrança em curso; default é decisão de comitê. Confundi-los
+    // forçaria o rating para D sem ninguém ter decidido isso.
+    assert.equal(base.ccis[0].default_declarado, false);
+    assert.equal(base.ccis[0].status_manual, "judicial");
+  });
+
+  test("a régua sem PDD do veículo atravessa a conversão", () => {
+    assert.equal(base.configuracao_veiculos["HIGH REALTY LTDA"].sem_pdd, true);
+  });
+
+  test("a data de referência do arquivo vem do exportadoEm", () => {
+    assert.equal(base.data, "2026-09-01");
+  });
+
+  test("mas a data-base de cada CCI é a da servicer, não a do export", () => {
+    // Usar a do export diria que a carteira foi apurada no dia em que alguém
+    // clicou em exportar — dois meses depois do fechamento, neste arquivo.
+    assert.equal(base.ccis[0].atualizado_em, "2026-07-31");
+    assert.notEqual(base.ccis[0].atualizado_em, base.data);
+  });
+
+  test("o resultado passa na validação de borda", () => {
+    // Se o conversor produzir algo que o schema recusa, o erro aparece aqui e
+    // não no meio de uma importação de 28 CCIs.
+    assert.doesNotThrow(() => zBaseImportada.parse(base));
+  });
+});
+
+describe("o que a correção manual fixa contra a importação", () => {
+  const base: DadosBasicosCci = {
+    devedor: "Careaga e Cia LTDA", veiculo: "FIDC REAL ESTATE RELATED",
+    saldo_devedor: 2_854_021.31, valor_garantia: 6_639_488.99, valor_inadimplente: 963_018.8,
+    dias_atraso: 598, parcelas_pagas: 31, parcelas_total: 120,
+    taxa: 19.43, indexador: "IPCA", duration: 3.03,
+    vencimento: "2032-06-10", emissao: "mai/22", finalidade: "Home Equity",
+    behav: [11, 6, 10],
+  };
+
+  test("salvar sem mudar nada não fixa campo nenhum", () => {
+    // Abrir a ficha e clicar em salvar não pode congelar o ativo inteiro contra
+    // o arquivo — a diferença entre "o analista corrigiu" e "o analista abriu".
+    assert.deepEqual(camposAlterados(base, { ...base }), []);
+  });
+
+  test("fixa só o que mudou", () => {
+    const depois = { ...base, devedor: "Careaga e Cia Ltda.", dias_atraso: 600 };
+    assert.deepEqual(camposAlterados(base, depois), ["devedor", "dias_atraso"]);
+  });
+
+  test("vazio e nulo são a mesma ausência", () => {
+    // O formulário devolve "" onde o banco tem null; isso não é correção.
+    const comNulos: DadosBasicosCci = { ...base, indexador: null, emissao: null };
+    const comVazios = { ...comNulos, indexador: "" as unknown as string, emissao: "" as unknown as string };
+    assert.deepEqual(camposAlterados(comNulos, comVazios), []);
+  });
+
+  test("behavior é comparado como trio, não como referência", () => {
+    assert.deepEqual(camposAlterados(base, { ...base, behav: [11, 6, 10] }), []);
+    assert.deepEqual(camposAlterados(base, { ...base, behav: [11, 6, 11] }), ["behav"]);
+    assert.deepEqual(camposAlterados(base, { ...base, behav: null }), ["behav"]);
+  });
+
+  test("toda chave fixável é uma que a importação reconhece", () => {
+    // `manualKeys` é vocabulário compartilhado com o painel de origem: uma chave
+    // que a importação não conheça protegeria nada.
+    const doArquivo = new Set([
+      "devedor", "veiculo", "saldo_devedor", "valor_garantia", "valor_inadimplente",
+      "dias_atraso", "parcelas_pagas", "parcelas_total", "taxa", "indexador",
+      "duration", "vencimento", "emissao", "finalidade", "behav",
+    ]);
+    for (const k of CAMPOS_BASICOS) assert.ok(doArquivo.has(k), `chave desconhecida: ${k}`);
+  });
+});
+
+describe("arquivo vazio ou fora do formato", () => {
+  test("não estoura, devolve carteira vazia", () => {
+    assert.equal(converterBase({}).ccis.length, 0);
+    assert.equal(converterBase(null).ccis.length, 0);
+    assert.equal(converterBase({ carteira: "nao é lista" }).ccis.length, 0);
+  });
+
+  test("mas o schema recusa importar nada", () => {
+    // Uma importação que "deu certo" e não trouxe nada é pior que um erro.
+    assert.throws(() => zBaseImportada.parse(converterBase({})));
+  });
+});

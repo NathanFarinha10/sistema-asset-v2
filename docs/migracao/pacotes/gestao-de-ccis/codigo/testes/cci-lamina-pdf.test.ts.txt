@@ -1,0 +1,32 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { buildCciLaminaPdf } from "@/lib/cci-lamina-pdf";
+import { fichaExemplo } from "./cci-lamina-fixture";
+import type { CciFicha } from "@/lib/cci-view-types";
+
+describe("lâmina da CCI em PDF", () => {
+  test("monta o documento sem baixar nada", () => {
+    const doc = buildCciLaminaPdf(fichaExemplo);
+    assert.ok(doc.getNumberOfPages() >= 1);
+  });
+
+  test("ativo arquivado e sem rating não quebra a lâmina", () => {
+    // O caso mais pobre de dados é o que mais aparece na prospecção.
+    const magro: CciFicha = {
+      ...fichaExemplo,
+      cci: {
+        ...fichaExemplo.cci,
+        situacao: "arquivada", arquivado_em: "2026-06-01", arquivado_motivo: "liquidada",
+        behav: null, dias_atraso: null,
+      },
+      rating: { ...fichaExemplo.rating, rating: null, manual: null, score: null, grau: null, pilares: [], tetos: [] },
+      repasses: [],
+    };
+    assert.doesNotThrow(() => buildCciLaminaPdf(magro));
+  });
+
+  test("foto ilegível não impede a lâmina de sair", () => {
+    const comFoto: CciFicha = { ...fichaExemplo, fotos: [{ id: "f1", nome: "frente", data: "data:image/png;base64,xxx" }] };
+    assert.doesNotThrow(() => buildCciLaminaPdf(comFoto));
+  });
+});

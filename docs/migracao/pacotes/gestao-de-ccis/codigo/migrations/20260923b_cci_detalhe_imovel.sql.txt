@@ -1,0 +1,53 @@
+-- Detalhe do imóvel que o painel de origem já tinha e aqui não tinha onde cair:
+-- o valor de liquidação forçada do laudo e as fotos da garantia.
+
+-- AlterTable
+ALTER TABLE "cci_ativos" ADD COLUMN "venda_forcada" DECIMAL(18,2);
+
+-- CreateTable
+CREATE TABLE "cci_fotos" (
+    "id" UUID NOT NULL,
+    "cci_id" UUID NOT NULL,
+    "nome" TEXT NOT NULL,
+    "data" TEXT NOT NULL,
+    "ordem" INTEGER NOT NULL DEFAULT 0,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "cci_fotos_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateIndex
+CREATE INDEX "cci_fotos_cci_id_ordem_idx" ON "cci_fotos"("cci_id", "ordem");
+
+-- AddForeignKey
+ALTER TABLE "cci_fotos" ADD CONSTRAINT "cci_fotos_cci_id_fkey" FOREIGN KEY ("cci_id") REFERENCES "cci_ativos"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Resgata o que a importação antiga deixou preso em `extras` por ainda não
+-- haver coluna. Só preenche o que está vazio: o que foi digitado aqui é mais
+-- recente que o arquivo que gerou o `extras`.
+UPDATE "cci_ativos"
+   SET "col_tem" = ("extras"->>'colTem')::boolean
+ WHERE "col_tem" IS NULL AND jsonb_typeof("extras"->'colTem') = 'boolean';
+
+UPDATE "cci_ativos"
+   SET "col_ltv_alvo" = ("extras"->>'colLtv')::numeric
+ WHERE "col_ltv_alvo" IS NULL AND jsonb_typeof("extras"->'colLtv') = 'number';
+
+UPDATE "cci_ativos"
+   SET "col_meses" = ("extras"->>'colMeses')::integer
+ WHERE "col_meses" IS NULL AND jsonb_typeof("extras"->'colMeses') = 'number';
+
+UPDATE "cci_ativos"
+   SET "venda_forcada" = ("extras"->>'vendaForcada')::numeric
+ WHERE "venda_forcada" IS NULL AND jsonb_typeof("extras"->'vendaForcada') = 'number';
+
+INSERT INTO "cci_fotos" ("id", "cci_id", "nome", "data", "ordem")
+SELECT gen_random_uuid(),
+       a."id",
+       COALESCE(NULLIF(f.item->>'name', ''), 'foto da garantia'),
+       f.item->>'data',
+       (f.ordem - 1)::integer
+  FROM "cci_ativos" a
+  CROSS JOIN LATERAL jsonb_array_elements(a."extras"->'fotos') WITH ORDINALITY AS f(item, ordem)
+ WHERE jsonb_typeof(a."extras"->'fotos') = 'array'
+   AND f.item->>'data' LIKE 'data:image/%';

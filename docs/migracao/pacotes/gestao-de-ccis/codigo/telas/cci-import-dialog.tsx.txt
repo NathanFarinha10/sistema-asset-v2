@@ -1,0 +1,124 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Upload } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
+} from "@/components/ui/dialog";
+import { errorMessage } from "@/lib/errors";
+import { fetchCurrentUser, can } from "@/lib/usuarios";
+import { importarBaseCcis, converterBase, type ResultadoImportacao } from "@/lib/cci";
+
+/**
+ * Importação do arquivo exportado pelo painel de CCIs.
+ *
+ * A conversão roda no navegador e o resultado validado é o que atravessa para o
+ * servidor. O relatório depois da importação é parte do fluxo, não enfeite: é
+ * onde aparecem as inconsistências que foram aceitas em vez de barradas.
+ */
+export function CciImportDialog() {
+  const qc = useQueryClient();
+  const { data: me } = useQuery({ queryKey: ["me"], queryFn: fetchCurrentUser });
+  const [aberto, setAberto] = useState(false);
+  const [resultado, setResultado] = useState<ResultadoImportacao | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+
+  const importar = useMutation({
+    mutationFn: async (arquivo: File) => {
+      const json = JSON.parse(await arquivo.text());
+      return importarBaseCcis(converterBase(json));
+    },
+    onSuccess: (r) => {
+      setResultado(r);
+      toast.success(`${r.criadas} CCI(s) nova(s), ${r.atualizadas} atualizada(s).`);
+      qc.invalidateQueries({ queryKey: ["cci-carteira"] });
+      qc.invalidateQueries({ queryKey: ["cci-veiculos"] });
+      qc.invalidateQueries({ queryKey: ["cci-config"] });
+      qc.invalidateQueries({ queryKey: ["cci-configs"] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  if (!can(me?.role, "manage_cci")) return null;
+
+  return (
+    <Dialog
+      open={aberto}
+      onOpenChange={(o) => {
+        setAberto(o);
+        if (!o) setResultado(null);
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button variant="outline">
+          <Upload className="h-4 w-4" /> Importar base
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Importar base de CCIs</DialogTitle>
+          <DialogDescription>
+            Arquivo JSON exportado pelo painel de crédito. O que você editou aqui — DSCR, rating do comitê, critérios —
+            é preservado; o arquivo manda nos dados do servicer. A ficha do imóvel (tipologia, área, laudo, fotos)
+            entra onde ainda estiver vazia, sem sobrescrever o que já foi preenchido aqui.
+          </DialogDescription>
+        </DialogHeader>
+
+        {resultado ? (
+          <div className="space-y-3 text-sm">
+            <ul className="space-y-1">
+              <li>
+                <span className="tnum font-medium">{resultado.criadas}</span> CCI(s) criada(s)
+              </li>
+              <li>
+                <span className="tnum font-medium">{resultado.atualizadas}</span> atualizada(s)
+              </li>
+              {resultado.detalhes > 0 && (
+                <li>
+                  <span className="tnum font-medium">{resultado.detalhes}</span> receberam ficha do imóvel, laudo,
+                  colateral ou fotos
+                </li>
+              )}
+              {resultado.veiculos_novos.length > 0 && (
+                <li className="text-muted-foreground text-xs">
+                  Veículos novos: {resultado.veiculos_novos.join(", ")}. Vincule-os a fundos na aba Veículos.
+                </li>
+              )}
+            </ul>
+            {resultado.alertas.length > 0 && (
+              <div className="rounded-lg border border-[var(--color-overdue)]/40 bg-[var(--color-overdue)]/5 p-3">
+                <p className="text-xs font-medium text-[var(--color-overdue)]">Aceito, mas confira</p>
+                <ul className="list-disc pl-4 mt-1 space-y-0.5 text-xs text-muted-foreground">
+                  {resultado.alertas.map((a) => (
+                    <li key={a}>{a}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        ) : (
+          <input
+            ref={input}
+            type="file"
+            accept="application/json,.json"
+            className="text-sm file:mr-3 file:rounded-md file:border file:border-border file:bg-background file:px-3 file:py-1.5 file:text-sm"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) importar.mutate(f);
+            }}
+            disabled={importar.isPending}
+          />
+        )}
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setAberto(false)}>
+            {resultado ? "Fechar" : "Cancelar"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

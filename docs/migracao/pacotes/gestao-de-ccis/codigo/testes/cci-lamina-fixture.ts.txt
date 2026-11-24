@@ -1,0 +1,45 @@
+/** Ficha de CCI de exemplo, compartilhada pelo teste e pela pré-visualização. */
+import type { CciFicha } from "@/lib/cci-view-types";
+import type { CciRow, RatingCci, PddCci } from "@/lib/cci-types";
+
+export const cciExemplo: CciRow = {
+  id: "1", codigo: "CCI-HB-503176", devedor: "Careaga e Cia LTDA", veiculo: "FIDC Real Estate Related",
+  fund_cnpj: null,
+  saldo_devedor: 2_854_000, valor_garantia: 5_200_000, valor_inadimplente: 120_000, dias_atraso: 47,
+  parcelas_pagas: 18, parcelas_total: 120, taxa: 13.86, indexador: "IPCA", duration: 3.37,
+  vencimento: "2032-05-10", emissao: "mai/22", finalidade: "Home Equity",
+  behav: [3, 1, 0], dscr: null,
+  status_manual: null, status_detalhe: null, rating_manual: null, elegivel_manual: null,
+  default_declarado: false, em_recuperacao: false,
+  situacao: "ativa", arquivado_motivo: null, arquivado_em: null, data_analise: null,
+  codigo_if: "22E01056901", valor_emissao: 3_100_000,
+  estado: "GO", localizacao: "Goiânia", tipologia: "Residencial", area: 184.5,
+  data_laudo: "2025-11-01", venda_forcada: 3_900_000, pasta: null,
+  col_tem: true, col_valor: 180_000, col_ltv_alvo: 60, col_meses: 24, col_proxima: "2027-11-01",
+  criterios: {}, manual_keys: [], extras: {}, obs: null, atualizado_em: "2026-07-31",
+};
+
+export const ratingExemplo: RatingCci = {
+  score: 62.4, banda: null, rating: "BBB", grau: "Grau de investimento", cobertura: 0.82,
+  pilares: [
+    { id: "credito", nome: "Crédito", peso: 0.4, score: 58, criterios: [] },
+    { id: "garantia", nome: "Garantia", peso: 0.35, score: 71, criterios: [] },
+    { id: "estrutura", nome: "Estrutura", peso: 0.25, score: 55, criterios: [] },
+  ],
+  tetos: [{ rating: "BBB", motivo: "atraso acima de 30 dias na data-base" }],
+  manual: null, spread_bps: null,
+};
+
+export const pddExemplo: PddCci = {
+  faixa: { label: "31 a 60 dias", pct: 10 } as PddCci["faixa"],
+  pct: 10, dias: 47, dias_proprio: 47, valor: 285_400, liquido: 2_568_600, arrastado: false, efeito: 0,
+};
+
+export const fichaExemplo: CciFicha = {
+  cci: cciExemplo, rating: ratingExemplo, pdd: pddExemplo, elegivel: true,
+  repasses: [{ id: "r1", data: "2026-05-10", valor: 20_000, saldo: 180_000, nota: null }],
+  fotos: [],
+  execucao: [],
+  configuracao: {} as CciFicha["configuracao"],
+  configuracao_nome: "Réguas por veículo do painel",
+};

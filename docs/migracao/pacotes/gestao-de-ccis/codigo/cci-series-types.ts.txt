@@ -1,0 +1,47 @@
+/**
+ * Séries de acompanhamento das CCIs.
+ *
+ * As chaves de mês são `AAAA-MM`. As tuplas são posicionais e vêm assim do
+ * painel de origem — os nomes estão aqui porque um `[number, number, number,
+ * number]` solto no código não diz qual posição é qual.
+ */
+
+/** { veículo: { "AAAA-MM": valor recebido } } */
+export type SeriesPorVeiculo = Record<string, Record<string, number>>;
+
+/** { veículo: { "AAAA-MM": [recebido, inadimplente] } } */
+export type RastroPorVeiculo = Record<string, Record<string, [number, number]>>;
+
+/** { veículo: { "AAAA-MM": [saldo>30, saldo>60, saldo>90, base] } } */
+export type FaixaPorVeiculo = Record<string, Record<string, [number, number, number, number]>>;
+
+export interface PontoMes {
+  /** "AAAA-MM" — a chave de ordenação. */
+  ym: string;
+  /** "Jun/26" — o rótulo do eixo. */
+  label: string;
+  valor: number;
+}
+
+export interface PontoRastro {
+  ym: string;
+  label: string;
+  recebido: number;
+  inadimplente: number;
+  /** Inadimplente sobre o total do mês, em %. */
+  pct: number;
+}
+
+export interface PontoFaixa {
+  ym: string;
+  label: string;
+  p30: number;
+  p60: number;
+  p90: number;
+}
+
+export interface FatiaCategoria {
+  label: string;
+  valor: number;
+  pct: number;
+}

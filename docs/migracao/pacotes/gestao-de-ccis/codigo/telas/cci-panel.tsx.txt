@@ -1,0 +1,338 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { AlertTriangle, Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Topbar, PAGE_PADDING } from "@/components/topbar";
+import { formatBRL } from "@/lib/currency";
+import { fetchCciCarteira, ltvDe, situacaoExec, type CciVisao } from "@/lib/cci";
+import { CciDetalhe } from "@/components/cci/cci-detalhe";
+import { CciVisaoGeral } from "@/components/cci/cci-visao-geral";
+import { CciMetodologiaTab } from "@/components/cci/cci-metodologia-tab";
+import { CciVeiculosTab } from "@/components/cci/cci-veiculos-tab";
+import { CciImportDialog } from "@/components/cci/cci-import-dialog";
+import { CciPlanilhaDialog } from "@/components/cci/cci-planilha-dialog";
+import { CciArquivadasTab, CciProspeccaoTab, NovaCci } from "@/components/cci/cci-listas";
+
+const pct = (n: number | null, casas = 1) =>
+  n == null ? "—" : `${n.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas })}%`;
+
+/**
+ * Cor do rating por grau, não por letra.
+ *
+ * Vinte letras com vinte cores viram ruído. O que a tela precisa comunicar é
+ * "passa ou não passa no grau de investimento", e o degradê dentro de cada
+ * grupo é detalhe que a própria letra já dá.
+ */
+function corDoRating(rating: string | null, grau: string | null): string {
+  if (!rating) return "bg-muted text-muted-foreground";
+  if (rating === "D") return "bg-destructive/10 text-destructive border-destructive/30";
+  if (grau === "Grau de investimento") return "bg-success/10 text-success border-success/30";
+  return "bg-[var(--color-overdue)]/10 text-[var(--color-overdue)] border-[var(--color-overdue)]/30";
+}
+
+/**
+ * Reais sem centavos, para os cartões de resumo.
+ *
+ * Num total de oito dígitos os centavos não decidem nada e são o que faz o
+ * número não caber — e não caber leva a quebrar a linha ou cortar com "…", que
+ * é como se lê um valor errado. A tabela abaixo mantém o centavo.
+ */
+const brlCurto = (n: number) =>
+  n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+
+function Numero({ label, valor, hint }: { label: string; valor: string; hint?: string }) {
+  return (
+    <div className="rounded-lg border border-border bg-card p-4 min-w-0">
+      <p className="text-xs text-muted-foreground truncate">{label}</p>
+      <p className="text-lg font-semibold tnum tabular-nums mt-1 whitespace-nowrap">{valor}</p>
+      {hint && <p className="text-[11px] text-muted-foreground mt-1 truncate">{hint}</p>}
+    </div>
+  );
+}
+
+export function CciPanel() {
+  const { data, isLoading } = useQuery({ queryKey: ["cci-carteira"], queryFn: fetchCciCarteira });
+  const [busca, setBusca] = useState("");
+  const [veiculo, setVeiculo] = useState("todos");
+  const [selecionada, setSelecionada] = useState<string | null>(null);
+
+  const veiculos = useMemo(
+    () => [...new Set((data?.itens ?? []).map((i) => i.cci.veiculo).filter((v): v is string => !!v))].sort(),
+    [data],
+  );
+
+  const filtradas = useMemo(() => {
+    const q = busca.trim().toLowerCase();
+    return (data?.itens ?? []).filter((i) => {
+      if (veiculo !== "todos" && i.cci.veiculo !== veiculo) return false;
+      if (!q) return true;
+      return [i.cci.codigo_if, i.cci.codigo, i.cci.devedor, i.cci.veiculo].some((v) => v?.toLowerCase().includes(q));
+    });
+  }, [data, busca, veiculo]);
+
+  const r = data?.resumo;
+  const comAlerta = (data?.itens ?? []).filter((i) => i.alertas.length).length;
+
+  return (
+    <div className={PAGE_PADDING + " animate-entrance"}>
+      <Topbar
+        title="CCIs"
+        subtitle={
+          data
+            ? `${data.itens.length} cédula(s) · metodologia "${data.configuracao_nome}"`
+            : "Rating, provisão e acompanhamento das cédulas de crédito imobiliário."
+        }
+        actions={
+          <>
+            <NovaCci situacao="ativa" />
+            <CciPlanilhaDialog />
+            <CciImportDialog />
+          </>
+        }
+      />
+
+      <Tabs defaultValue="visao">
+        <TabsList>
+          <TabsTrigger value="visao">Visão geral</TabsTrigger>
+          <TabsTrigger value="carteira">Carteira</TabsTrigger>
+          <TabsTrigger value="prospeccao">Prospecção</TabsTrigger>
+          <TabsTrigger value="arquivadas">Arquivadas</TabsTrigger>
+          <TabsTrigger value="veiculos">Veículos</TabsTrigger>
+          <TabsTrigger value="metodologia">Metodologia</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="visao" className="mt-6">
+          {data ? (
+            <CciVisaoGeral itens={data.itens} configuracao={data.configuracao} cruzamento={data.cruzamento} />
+          ) : (
+            <p className="text-sm text-muted-foreground">Carregando…</p>
+          )}
+        </TabsContent>
+
+        <TabsContent value="carteira" className="space-y-6 mt-6">
+          <div className="grid gap-3 grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
+            <Numero label="Saldo devedor" valor={r ? brlCurto(r.saldo) : "—"} />
+            <Numero
+              label="Provisão"
+              valor={r ? brlCurto(r.provisao) : "—"}
+              hint={r ? `${pct(r.pct, 2)} do saldo` : undefined}
+            />
+            <Numero label="Saldo líquido" valor={r ? brlCurto(r.liquido) : "—"} />
+            <Numero
+              label="Efeito do arrasto"
+              valor={r ? brlCurto(r.efeito_arrasto) : "—"}
+              hint={r ? `${r.arrastadas} CCI(s) pela pior do devedor` : undefined}
+            />
+            <Numero
+              label="Inconsistências"
+              valor={String(comAlerta)}
+              hint={comAlerta ? "veja o aviso na linha" : "nenhuma"}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative flex-1 min-w-[220px]">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+                placeholder="Buscar por código IF, código da servicer, devedor ou veículo"
+                className="pl-9"
+              />
+            </div>
+            <Select value={veiculo} onValueChange={setVeiculo}>
+              <SelectTrigger className="w-[280px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Todos os veículos</SelectItem>
+                {veiculos.map((v) => (
+                  <SelectItem key={v} value={v}>
+                    {v}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Um provider para a tabela toda: as dicas ficam nas células, mas
+              envolver cada uma criaria um contexto por linha sem necessidade. */}
+          <TooltipProvider>
+            <div className="rounded-lg border border-border overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Código IF</TableHead>
+                    <TableHead>Devedor</TableHead>
+                    <TableHead className="text-right">Saldo</TableHead>
+                    <TableHead className="text-right">LTV</TableHead>
+                    <TableHead className="text-right">Atraso</TableHead>
+                    <TableHead>Execução</TableHead>
+                    <TableHead>Rating</TableHead>
+                    <TableHead className="text-right">Nota</TableHead>
+                    <TableHead className="text-right">PDD</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {isLoading && (
+                    <TableRow>
+                      <TableCell colSpan={9} className="text-center text-muted-foreground py-10">
+                        Carregando…
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  {!isLoading && filtradas.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={9} className="text-center text-muted-foreground py-10">
+                        Nenhuma CCI. Importe o arquivo do painel para começar.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  {filtradas.map((i) => (
+                    <Linha key={i.cci.id} item={i} onAbrir={() => setSelecionada(i.cci.id)} />
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </TooltipProvider>
+        </TabsContent>
+
+        <TabsContent value="prospeccao" className="mt-6">
+          <CciProspeccaoTab />
+        </TabsContent>
+
+        <TabsContent value="arquivadas" className="mt-6">
+          <CciArquivadasTab />
+        </TabsContent>
+
+        <TabsContent value="veiculos" className="mt-6">
+          <CciVeiculosTab />
+        </TabsContent>
+
+        <TabsContent value="metodologia" className="mt-6">
+          <CciMetodologiaTab />
+        </TabsContent>
+      </Tabs>
+
+      <CciDetalhe
+        item={filtradas.find((i) => i.cci.id === selecionada) ?? null}
+        onClose={() => setSelecionada(null)}
+      />
+    </div>
+  );
+}
+
+function Linha({ item, onAbrir }: { item: CciVisao; onAbrir: () => void }) {
+  const { cci, rating, pdd } = item;
+  const ltv = ltvDe(cci);
+  // Sem o histórico (que só a ficha carrega), o resumo ainda diz ciclo e etapa;
+  // o "há quantos dias" fica para lá.
+  const exec = situacaoExec(cci.status_manual, [], new Date().toISOString().slice(0, 10));
+
+  return (
+    <TableRow className="cursor-pointer" onClick={onAbrir}>
+      <TableCell className="font-medium tnum">
+        <span className="flex items-baseline gap-1.5">
+          {/* O código abre a ficha completa; o resto da linha abre o painel
+              lateral, que é a leitura rápida sem sair da tabela.
+              O IF é a identificação principal — é por ele que a cédula é
+              conhecida fora da servicer. Sem IF cadastrado, o código da
+              servicer assume o lugar em vez de deixar a linha sem identidade. */}
+          <Link
+            href={`/monitoring/ccis/${cci.id}`}
+            className="hover:underline"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {cci.codigo_if ?? cci.codigo}
+          </Link>
+          <span className="text-[11px] text-muted-foreground font-normal">
+            {cci.codigo_if ? cci.codigo : "sem código IF"}
+          </span>
+          {item.alertas.length > 0 && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <AlertTriangle className="h-3.5 w-3.5 text-[var(--color-overdue)] shrink-0" />
+              </TooltipTrigger>
+              <TooltipContent className="max-w-xs">
+                <ul className="list-disc pl-4 space-y-0.5">
+                  {item.alertas.map((a) => (
+                    <li key={a}>{a}</li>
+                  ))}
+                </ul>
+              </TooltipContent>
+            </Tooltip>
+          )}
+        </span>
+        <span className="block text-[11px] text-muted-foreground font-normal">{cci.veiculo ?? "sem veículo"}</span>
+      </TableCell>
+      <TableCell className="max-w-[220px] truncate">{cci.devedor ?? "—"}</TableCell>
+      <TableCell className="text-right tnum">{formatBRL(cci.saldo_devedor ?? 0)}</TableCell>
+      <TableCell className="text-right tnum">{pct(ltv)}</TableCell>
+      <TableCell className="text-right tnum">
+        {cci.dias_atraso ?? "—"}
+        {pdd.arrastado && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="ml-1 text-[10px] text-[var(--color-overdue)]">↑{pdd.dias}</span>
+            </TooltipTrigger>
+            <TooltipContent>
+              Provisiona por {pdd.dias} dias: é o pior atraso do mesmo devedor neste veículo.
+            </TooltipContent>
+          </Tooltip>
+        )}
+      </TableCell>
+      {/* A etapa da execução, quando há: é o que separa o atraso que está sendo
+          cobrado do atraso que ninguém tocou. */}
+      <TableCell className="text-xs">
+        {exec.ciclo === "nenhum" ? (
+          <span className="text-muted-foreground">—</span>
+        ) : (
+          <>
+            {exec.etapa_label}
+            {exec.acima != null && (
+              <span className="block text-[10px] text-[var(--color-overdue)] tnum">
+                {exec.acima}d acima do SLA
+              </span>
+            )}
+          </>
+        )}
+      </TableCell>
+      <TableCell>
+        <Badge variant="outline" className={corDoRating(rating.manual ?? rating.rating, rating.grau)}>
+          {rating.manual ?? rating.rating ?? "sem nota"}
+        </Badge>
+        {rating.manual && rating.manual !== rating.rating && (
+          <span className="block text-[10px] text-muted-foreground mt-0.5">calculado: {rating.rating ?? "—"}</span>
+        )}
+      </TableCell>
+      <TableCell className="text-right tnum">
+        {rating.score == null ? (
+          "—"
+        ) : (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className={rating.cobertura < 0.6 ? "text-[var(--color-overdue)]" : undefined}>
+                {rating.score.toFixed(1)}
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>
+              Cobertura de {pct(rating.cobertura * 100, 0)}: quanto do peso da metodologia tinha informação.
+            </TooltipContent>
+          </Tooltip>
+        )}
+      </TableCell>
+      <TableCell className="text-right tnum">
+        {formatBRL(pdd.valor)}
+        <span className="block text-[11px] text-muted-foreground">{pct(pdd.pct, 2)}</span>
+      </TableCell>
+    </TableRow>
+  );
+}

@@ -1,0 +1,210 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import {
+  normalizar, chaveArrasto, reguaDoVeiculo, faixaDe, piorAtrasoDoGrupo,
+  pddDe, pddCarteira, elegivel,
+} from "@/lib/cci-pdd";
+import { METODOLOGIA_PADRAO, REGUA_PDD_PADRAO } from "@/lib/cci-metodologia-padrao";
+import type { CciRow, ConfiguracaoCci } from "@/lib/cci-types";
+
+const perto = (a: number, b: number, tol = 1e-6) =>
+  assert.ok(Math.abs(a - b) <= tol, `esperado ~${b}, veio ${a}`);
+
+const base: ConfiguracaoCci = {
+  metodologia: METODOLOGIA_PADRAO,
+  regua: REGUA_PDD_PADRAO,
+  arrasto_por_veiculo: true,
+  reguas_por_veiculo: {},
+};
+
+const cci = (over: Partial<CciRow> & { id: string }): CciRow => ({
+  codigo: over.id, devedor: null, veiculo: null, fund_cnpj: null,
+  saldo_devedor: null, valor_garantia: null, valor_inadimplente: null,
+  dias_atraso: null, parcelas_pagas: null, parcelas_total: null,
+  taxa: null, indexador: null, duration: null, vencimento: null,
+  emissao: null, finalidade: null, behav: null, dscr: null,
+  status_manual: null, status_detalhe: null, rating_manual: null,
+  elegivel_manual: null, default_declarado: false, em_recuperacao: false,
+  situacao: "ativa", arquivado_motivo: null, arquivado_em: null, data_analise: null,
+  codigo_if: null, valor_emissao: null,
+  estado: null, localizacao: null, tipologia: null, area: null, data_laudo: null,
+  venda_forcada: null, pasta: null,
+  col_tem: null, col_valor: null, col_ltv_alvo: null, col_meses: null, col_proxima: null,
+  criterios: {}, manual_keys: [], extras: {}, obs: null, atualizado_em: null,
+  ...over,
+});
+
+/* ===================== a régua ===================== */
+
+describe("régua de provisão", () => {
+  test("tem as 15 faixas do original, sem buraco entre elas", () => {
+    assert.equal(REGUA_PDD_PADRAO.length, 15);
+    for (let i = 1; i < REGUA_PDD_PADRAO.length; i++) {
+      assert.equal(REGUA_PDD_PADRAO[i].min, (REGUA_PDD_PADRAO[i - 1].max as number) + 1);
+    }
+  });
+
+  test("os percentuais são exatamente os calibrados", () => {
+    // Trava a curva inteira: ela é irregular de propósito, e um ajuste
+    // acidental num degrau mudaria a provisão da carteira sem alarde.
+    const pcts = REGUA_PDD_PADRAO.map((f) => f.pct);
+    assert.deepEqual(pcts, [
+      0.14, 2.17, 4.71, 4.98, 12.93, 28.56, 35.26, 50.32,
+      55.86, 62.25, 94.96, 95.34, 98.38, 100.00, 100.00,
+    ]);
+  });
+
+  test("a faixa de perda esperada cobre o crédito em dia", () => {
+    assert.equal(faixaDe(0, REGUA_PDD_PADRAO).id, "pe");
+    assert.equal(faixaDe(-5, REGUA_PDD_PADRAO).id, "pe");
+    perto(faixaDe(0, REGUA_PDD_PADRAO).pct, 0.14);
+  });
+
+  test("acima de 360 dias não tem teto", () => {
+    assert.equal(faixaDe(5000, REGUA_PDD_PADRAO).id, "f360p");
+    perto(faixaDe(5000, REGUA_PDD_PADRAO).pct, 100);
+  });
+
+  test("as bordas de cada faixa caem do lado certo", () => {
+    assert.equal(faixaDe(1, REGUA_PDD_PADRAO).id, "f15");
+    assert.equal(faixaDe(15, REGUA_PDD_PADRAO).id, "f15");
+    assert.equal(faixaDe(16, REGUA_PDD_PADRAO).id, "f30");
+    assert.equal(faixaDe(90, REGUA_PDD_PADRAO).id, "f90");
+    assert.equal(faixaDe(91, REGUA_PDD_PADRAO).id, "f120");
+  });
+});
+
+describe("régua por veículo", () => {
+  test("sem_pdd zera o veículo inteiro", () => {
+    const cfg = { ...base, reguas_por_veiculo: { "HIGH REALTY LTDA": { sem_pdd: true } } };
+    const r = reguaDoVeiculo("HIGH REALTY LTDA", cfg);
+    assert.ok(r.every((f) => f.pct === 0), "toda faixa zerada");
+    // e não contamina os outros veículos
+    assert.deepEqual(reguaDoVeiculo("FIDC HIGH BRAVE", cfg), REGUA_PDD_PADRAO);
+  });
+
+  test("sobrescrita troca só as faixas informadas", () => {
+    const cfg = { ...base, reguas_por_veiculo: { X: { pcts: { f90: 20 } } } };
+    const r = reguaDoVeiculo("X", cfg);
+    perto(r.find((f) => f.id === "f90")!.pct, 20);
+    perto(r.find((f) => f.id === "f60")!.pct, 4.98, 1e-9);
+  });
+});
+
+/* ===================== arrasto ===================== */
+
+describe("arrasto entre CCIs do mesmo devedor", () => {
+  test("o pior atraso do grupo manda", () => {
+    // O caso real da carteira: oito CCIs da MENDES no mesmo veículo, com
+    // atrasos de 0 e 21 dias. Todas provisionam pela faixa de 21.
+    const carteira = [
+      cci({ id: "1", devedor: "MENDES", veiculo: "FIDC HIGH BRAVE", dias_atraso: 0, saldo_devedor: 100_000 }),
+      cci({ id: "2", devedor: "MENDES", veiculo: "FIDC HIGH BRAVE", dias_atraso: 21, saldo_devedor: 100_000 }),
+    ];
+    const p = pddDe(carteira[0], carteira, base);
+    assert.equal(p.dias, 21, "usa o pior do grupo");
+    assert.equal(p.dias_proprio, 0, "mas registra o próprio, para dar para comparar");
+    assert.equal(p.faixa.id, "f30");
+    assert.ok(p.arrastado);
+    perto(p.efeito, 100_000 * (4.71 - 0.14) / 100, 1e-6);
+  });
+
+  test("com arrasto por veículo, devedor em veículos diferentes não contamina", () => {
+    const carteira = [
+      cci({ id: "1", devedor: "MENDES", veiculo: "FUNDO A", dias_atraso: 0, saldo_devedor: 100_000 }),
+      cci({ id: "2", devedor: "MENDES", veiculo: "FUNDO B", dias_atraso: 300, saldo_devedor: 100_000 }),
+    ];
+    assert.equal(pddDe(carteira[0], carteira, base).dias, 0);
+  });
+
+  test("sem arrasto por veículo, contamina a carteira toda", () => {
+    const cfg = { ...base, arrasto_por_veiculo: false };
+    const carteira = [
+      cci({ id: "1", devedor: "MENDES", veiculo: "FUNDO A", dias_atraso: 0, saldo_devedor: 100_000 }),
+      cci({ id: "2", devedor: "MENDES", veiculo: "FUNDO B", dias_atraso: 300, saldo_devedor: 100_000 }),
+    ];
+    assert.equal(pddDe(carteira[0], carteira, cfg).dias, 300);
+  });
+
+  test("CCI sem devedor não arrasta nem é arrastada", () => {
+    const carteira = [
+      cci({ id: "1", devedor: null, veiculo: "F", dias_atraso: 0, saldo_devedor: 100_000 }),
+      cci({ id: "2", devedor: null, veiculo: "F", dias_atraso: 900, saldo_devedor: 100_000 }),
+    ];
+    assert.equal(piorAtrasoDoGrupo(carteira[0], carteira, base), 0);
+    assert.notEqual(chaveArrasto(carteira[0], true), chaveArrasto(carteira[1], true));
+  });
+
+  test("o nome do devedor casa mesmo com acento e caixa diferentes", () => {
+    assert.equal(normalizar("José  da SILVA"), normalizar("jose da silva"));
+    const carteira = [
+      cci({ id: "1", devedor: "José da Silva", veiculo: "F", dias_atraso: 0, saldo_devedor: 1000 }),
+      cci({ id: "2", devedor: "JOSE DA SILVA", veiculo: "F", dias_atraso: 100, saldo_devedor: 1000 }),
+    ];
+    assert.equal(piorAtrasoDoGrupo(carteira[0], carteira, base), 100);
+  });
+});
+
+/* ===================== agregação ===================== */
+
+describe("provisão da carteira", () => {
+  const carteira = [
+    cci({ id: "1", devedor: "A", veiculo: "F", dias_atraso: 0, saldo_devedor: 1_000_000 }),
+    cci({ id: "2", devedor: "A", veiculo: "F", dias_atraso: 100, saldo_devedor: 1_000_000 }),
+    cci({ id: "3", devedor: "B", veiculo: "F", dias_atraso: 0, saldo_devedor: 1_000_000 }),
+  ];
+
+  test("soma saldo e provisão, e separa o efeito do arrasto", () => {
+    const r = pddCarteira(carteira, carteira, base);
+    perto(r.saldo, 3_000_000);
+    // 1 e 2 provisionam a 28.56% (faixa 91-120, arrasto); 3 a 0.14%.
+    perto(r.provisao, 1_000_000 * 0.2856 * 2 + 1_000_000 * 0.0014, 1e-6);
+    // sem arrasto, a 1 provisionaria a 0.14%
+    perto(r.efeito_arrasto, 1_000_000 * (0.2856 - 0.0014), 1e-6);
+    assert.equal(r.arrastadas, 1);
+  });
+
+  test("o percentual é sobre o saldo, e o líquido desconta a provisão", () => {
+    const r = pddCarteira(carteira, carteira, base);
+    perto(r.pct, (r.provisao / r.saldo) * 100, 1e-9);
+    perto(r.liquido, r.saldo - r.provisao, 1e-6);
+  });
+
+  test("carteira vazia não divide por zero", () => {
+    const r = pddCarteira([], [], base);
+    perto(r.saldo, 0);
+    perto(r.pct, 0);
+    assert.equal(r.por_faixa.length, 0);
+  });
+
+  test("as faixas saem na ordem da régua", () => {
+    const r = pddCarteira(carteira, carteira, base);
+    const ordem = r.por_faixa.map((f) => f.faixa.id);
+    const esperada = REGUA_PDD_PADRAO.filter((f) => ordem.includes(f.id)).map((f) => f.id);
+    assert.deepEqual(ordem, esperada);
+  });
+});
+
+/* ===================== elegibilidade ===================== */
+
+describe("elegibilidade", () => {
+  test("mais de 90 dias de atraso torna inelegível", () => {
+    assert.equal(elegivel(cci({ id: "a", dias_atraso: 91 })), false);
+    assert.equal(elegivel(cci({ id: "b", dias_atraso: 90 })), true);
+  });
+
+  test("LTV acima de 100% torna inelegível", () => {
+    assert.equal(elegivel(cci({ id: "a", saldo_devedor: 1100, valor_garantia: 1000 })), false);
+    assert.equal(elegivel(cci({ id: "b", saldo_devedor: 900, valor_garantia: 1000 })), true);
+  });
+
+  test("sem garantia informada, o LTV não reprova", () => {
+    // Ausência de laudo não é subcolateralização: são coisas diferentes.
+    assert.equal(elegivel(cci({ id: "a", saldo_devedor: 1000, valor_garantia: null })), true);
+  });
+
+  test("a decisão do analista prevalece nos dois sentidos", () => {
+    assert.equal(elegivel(cci({ id: "a", dias_atraso: 900, elegivel_manual: "sim" })), true);
+    assert.equal(elegivel(cci({ id: "b", dias_atraso: 0, elegivel_manual: "nao" })), false);
+  });
+});

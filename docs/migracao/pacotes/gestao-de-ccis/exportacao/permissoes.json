@@ -1,0 +1,18 @@
+{
+  "manage_cci": [
+    "gestor",
+    "analista"
+  ],
+  "edit_cci_metodologia": [
+    "gestor"
+  ],
+  "admin": "sempre tem tudo",
+  "excecoes_por_papel": [],
+  "excecoes_por_usuario": 0,
+  "usuarios_por_papel": [
+    {
+      "papel": "admin",
+      "n": 1
+    }
+  ]
+}

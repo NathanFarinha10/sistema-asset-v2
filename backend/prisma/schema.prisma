@@ -173,6 +173,9 @@ model Instrument {
   equityValuations  EquityValuation[]
   equityMeasures    EquityMeasurement[]
   equityFacts       EquityProjectFacts[]
+  creditFacts       CreditContractFact[]
+  creditCorrections CreditFieldCorrection[]
+  creditExecutions  CreditExecutionEvent[]
 
   @@map("instruments")
 }
@@ -439,6 +442,7 @@ model Fund {
   operationalMarks     OperationalFund[]
   captureTargets       CaptureTarget[]
   accounts             FundAccount[]
+  creditVehicles       CreditVehicleVersion[]
 
   @@map("funds")
 }
@@ -3449,4 +3453,173 @@ model EquityBookVersion {
 
   @@index([bookId, knownTo, validFrom])
   @@map("equity_book_versions")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// investment · lastros de crédito (CCI) · pacote `docs/migracao/pacotes/gestao-de-ccis.md`
+//
+// A CCI é um instrumento do cadastro (categoria `cci`, molde fluxo programado). O que a servicer
+// diz dela (saldo, atraso, garantia…) é FATO DATADO pela data-base de cada arquivo, nunca o último
+// estado sobrescrito (o sistema anterior regravava a linha a cada importação). O que o analista
+// corrige é uma correção com vigência e motivo, que vale sobre o fato até ser solta (no lugar do
+// `manual_keys` de strings). A execução 9.514 é uma sequência de eventos datados, só se acrescenta.
+// Rating, provisão e indicadores NÃO são gravados aqui: são resultado de motor versionado
+// (ADR 0008), etapa seguinte.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Um lote de importação de CCIs: de onde veio o dado, quais arquivos (com hash), o que entrou e o
+/// que a conferência achou (pendências do lote).
+model CreditImportBatch {
+  id            String   @id @default(uuid())
+  /// `exportacao_sistema_anterior` ou `servicer` (arquivo mensal da servicer).
+  source        String
+  /// A data em que o arquivo foi lido ou gerado.
+  referenceDate DateTime @map("reference_date") @db.Date
+  /// Os arquivos de origem: `[{ name, sha256, size }]`. O bruto fica no armazenamento pelo hash.
+  files         Json
+  /// O que entrou: contagens por tabela e a versão do planejador.
+  counts        Json
+  /// O que a conferência achou: `[{ code, contractCode, message }]`.
+  findings      Json
+  importedAt    DateTime @default(now()) @map("imported_at")
+  importedBy    String?  @map("imported_by")
+
+  facts CreditContractFact[]
+
+  @@map("credit_import_batches")
+}
+
+/// O veículo que carrega CCIs (um fundo ou uma empresa). Nem todo veículo é fundo: HIGH REALTY é
+/// empresa e fica sem vínculo. A identidade é imutável; o nome e o fundo vivem nas versões.
+model CreditVehicle {
+  id        String   @id @default(uuid())
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  versions CreditVehicleVersion[]
+  facts    CreditContractFact[]
+
+  @@map("credit_vehicles")
+}
+
+/// O que o veículo era em cada vigência: o nome e o fundo da plataforma que ele é (bitemporal,
+/// ADR 0004). Ligar ou trocar o fundo fecha o conhecimento da versão antiga.
+model CreditVehicleVersion {
+  id         String        @id @default(uuid())
+  vehicleId  String        @map("vehicle_id")
+  vehicle    CreditVehicle @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  name       String
+  /// O fundo do cadastro, quando o veículo é um fundo da casa.
+  fundId     String?       @map("fund_id")
+  fund       Fund?         @relation(fields: [fundId], references: [id], onDelete: SetNull)
+  notes      String?
+  /// `sistema_anterior`, `servicer` ou `manual`.
+  source     String
+  validFrom  DateTime      @map("valid_from")
+  validTo    DateTime?     @map("valid_to")
+  knownFrom  DateTime      @map("known_from")
+  knownTo    DateTime?     @map("known_to")
+  recordedBy String?       @map("recorded_by")
+
+  @@index([vehicleId, knownTo, validFrom])
+  @@index([name, knownTo])
+  @@index([fundId])
+  @@map("credit_vehicle_versions")
+}
+
+/// O que a fonte diz de uma CCI numa data-base. Uma linha por CCI e data-base; reimportar o mesmo
+/// arquivo não muda nada, e um arquivo corrigido fecha o conhecimento da linha e abre outra. Campo
+/// vazio é nulo ("não informado"), nunca zero (regra de dado 3).
+model CreditContractFact {
+  id                String            @id @default(uuid())
+  instrumentId      String            @map("instrument_id")
+  instrument        Instrument        @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+  batchId           String            @map("batch_id")
+  batch             CreditImportBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  vehicleId         String?           @map("vehicle_id")
+  vehicle           CreditVehicle?    @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  /// A data a que o saldo e o atraso se referem (o `atualizado_em` da CCI no sistema anterior).
+  dataBase          DateTime          @map("data_base") @db.Date
+  /// `sistema_anterior` ou `servicer`.
+  source            String
+  debtorName        String?           @map("debtor_name")
+  balance           Decimal           @db.Decimal(18, 2)
+  /// O valor de mercado da garantia (laudo). A garantia total soma o colateral retido.
+  collateralValue   Decimal?          @map("collateral_value") @db.Decimal(18, 2)
+  /// O valor vencido e não pago (parcelas em atraso), não o saldo do contrato.
+  overdueAmount     Decimal?          @map("overdue_amount") @db.Decimal(18, 2)
+  daysPastDue       Int?              @map("days_past_due")
+  paidInstallments  Int?              @map("paid_installments")
+  totalInstallments Int?              @map("total_installments")
+  /// Taxa % a.a.
+  rate              Decimal?          @db.Decimal(9, 4)
+  indexer           String?
+  /// Duration em anos.
+  duration          Decimal?          @db.Decimal(9, 4)
+  maturity          DateTime?         @db.Date
+  /// Mês de emissão, `AAAA-MM`.
+  issuedMonth       String?           @map("issued_month")
+  issuedAmount      Decimal?          @map("issued_amount") @db.Decimal(18, 2)
+  purpose           String?
+  /// Parcelas PAGAS por faixa de atraso (30–59, 60–89, 90+), `[n30, n60, n90]`.
+  behavior          Json?
+  /// Tipo de amortização (`PRICE`, `SAC`), antes escondido no texto livre `obs`.
+  amortization      String?
+  /// O resto que a servicer traz e ainda não tem coluna: `{ servicerRef, issuanceId, assignor }`.
+  details           Json
+  knownFrom         DateTime          @map("known_from")
+  knownTo           DateTime?         @map("known_to")
+
+  @@index([instrumentId, knownTo, dataBase])
+  @@index([batchId])
+  @@index([vehicleId])
+  @@map("credit_contract_facts")
+}
+
+/// Uma correção do analista sobre um campo da servicer, com vigência e motivo. Enquanto aberta,
+/// vale sobre o fato (no sistema anterior, o `manual_keys` protegia o campo da importação sem
+/// guardar quem, por quê ou o valor da servicer). Soltá-la fecha o conhecimento da linha.
+model CreditFieldCorrection {
+  id           String     @id @default(uuid())
+  instrumentId String     @map("instrument_id")
+  instrument   Instrument @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+  /// `CREDIT_CORRECTABLE_FIELDS` (balance, daysPastDue, vehicle…), validado no código.
+  field        String
+  /// O valor fixado (número, texto ou o nome do veículo).
+  value        Json
+  reason       String?
+  /// `sistema_anterior` ou `manual`.
+  source       String
+  validFrom    DateTime   @map("valid_from") @db.Date
+  knownFrom    DateTime   @map("known_from")
+  knownTo      DateTime?  @map("known_to")
+  recordedBy   String?    @map("recorded_by")
+
+  @@index([instrumentId, knownTo, field])
+  @@map("credit_field_corrections")
+}
+
+/// Um marco do fluxo de execução 9.514 de uma CCI: em que etapa entrou e quando. Só se acrescenta;
+/// a etapa atual é o último marco. A etapa sem data (carga do sistema anterior, que não guardou os
+/// marcos) fica com `occurred_on` nulo: o "dias na etapa" é desconhecido, não inventado.
+model CreditExecutionEvent {
+  id           String                @id @default(uuid())
+  instrumentId String                @map("instrument_id")
+  instrument   Instrument            @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+  /// `CREDIT_EXECUTION_STAGES`: docs, notificacao, consolidacao, leiloeiro, leilao1, leilao2,
+  /// estoque, judicial, negociacao.
+  stage        String
+  occurredOn   DateTime?             @map("occurred_on") @db.Date
+  note         String?
+  /// `sistema_anterior` ou `manual`.
+  source       String
+  /// No estorno, o marco que ele anula. Um marco é anulado uma vez só.
+  reversesId   String?               @unique @map("reverses_id")
+  reverses     CreditExecutionEvent? @relation("CreditExecutionReversal", fields: [reversesId], references: [id], onDelete: Restrict)
+  reversedBy   CreditExecutionEvent? @relation("CreditExecutionReversal")
+  recordedAt   DateTime              @default(now()) @map("recorded_at")
+  recordedBy   String?               @map("recorded_by")
+
+  @@index([instrumentId, recordedAt])
+  @@map("credit_execution_events")
 }

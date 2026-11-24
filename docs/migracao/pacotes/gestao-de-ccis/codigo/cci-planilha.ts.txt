@@ -1,0 +1,375 @@
+/**
+ * Leitura da planilha da servicer — cálculo puro, sem banco e sem DOM.
+ *
+ * O arquivo chega em CSV ou XLSX e os cabeçalhos mudam de mês para mês e de
+ * servicer para servicer. Por isso o mapeamento é sugerido automaticamente e
+ * depois CONFIRMADO na tela: adivinhar e aplicar direto é como um saldo vai
+ * parar na coluna de garantia sem ninguém perceber.
+ */
+
+/** Normaliza cabeçalho: sem acento, sem pontuação, minúsculo. */
+export const normalizaCabecalho = (s: unknown): string =>
+  String(s ?? "")
+    .toLowerCase()
+    .normalize("NFD")
+    // \p{Diacritic} em vez da faixa \u0300-\u036f: a faixa exige os
+    // combinantes literais no fonte, que são invisíveis no editor e somem num
+    // "salvar" que normalize o arquivo.
+    .replace(/\p{Diacritic}/gu, "")
+    .replace(/[^a-z0-9]/g, "");
+
+/**
+ * Número no formato brasileiro ou americano.
+ *
+ * A regra de desempate é a vírgula: se ela aparece com 1 a 4 casas no fim, é
+ * decimal e o ponto é milhar. "1.495" sem decimais é milhar brasileiro — um
+ * atraso de 1.495 dias, não de 1,495.
+ */
+export function numeroPlanilha(x: unknown): number | null {
+  if (x == null || x === "") return null;
+  if (typeof x === "number") return Number.isFinite(x) ? x : null;
+
+  let s = String(x).trim().replace(/[R$\s%]/g, "");
+  if (!s || s === "-") return null;
+
+  if (/,\d{1,4}$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
+  else s = s.replace(/,/g, "");
+
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Data em ISO, dd/mm/aaaa ou serial do Excel. */
+export function dataPlanilha(v: unknown): string | null {
+  const s = String(v ?? "").trim();
+  if (!s) return null;
+
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+
+  const br = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/.exec(s);
+  if (br) {
+    const ano = br[3].length === 2 ? `20${br[3]}` : br[3];
+    return `${ano}-${String(br[2]).padStart(2, "0")}-${String(br[1]).padStart(2, "0")}`;
+  }
+
+  // Serial do Excel: dias desde 30/12/1899. A faixa evita ler um valor
+  // qualquer como data — 45000 é 2023, 20000 é 1954.
+  const n = Number(s);
+  if (Number.isFinite(n) && n > 20000 && n < 80000) {
+    return new Date(Date.UTC(1899, 11, 30) + n * 86400000).toISOString().slice(0, 10);
+  }
+  return null;
+}
+
+/**
+ * CSV com detecção de separador e aspas.
+ *
+ * O separador sai da primeira linha: ponto e vírgula ganha do empate porque é o
+ * que o Excel brasileiro gera, e um arquivo com vírgula decimal quebraria se a
+ * vírgula fosse tomada como separador.
+ */
+export function lerCsv(texto: string): string[][] {
+  const t = String(texto ?? "").replace(/^﻿/, "");
+  const nl = t.indexOf("\n");
+  const primeira = nl >= 0 ? t.slice(0, nl) : t;
+  const conta = (c: string) => primeira.split(c).length - 1;
+
+  const sep =
+    conta(";") >= conta(",") && conta(";") >= conta("\t") ? ";" : conta("\t") > conta(",") ? "\t" : ",";
+
+  const linhas: string[][] = [];
+  let linha: string[] = [];
+  let celula = "";
+  let aspas = false;
+
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (aspas) {
+      if (c === '"') {
+        if (t[i + 1] === '"') { celula += '"'; i++; } else aspas = false;
+      } else celula += c;
+    } else if (c === '"') aspas = true;
+    else if (c === sep) { linha.push(celula); celula = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && t[i + 1] === "\n") i++;
+      linha.push(celula);
+      celula = "";
+      if (linha.some((v) => v.trim() !== "")) linhas.push(linha);
+      linha = [];
+    } else celula += c;
+  }
+  linha.push(celula);
+  if (linha.some((v) => v.trim() !== "")) linhas.push(linha);
+
+  return linhas;
+}
+
+export type LinhaPlanilha = Record<string, unknown>;
+
+/**
+ * Matriz em cabeçalho + objetos.
+ *
+ * O cabeçalho é a primeira linha com duas ou mais células preenchidas: planilhas
+ * de servicer costumam abrir com título e data-base em linhas soltas, e pegar a
+ * linha 1 cegamente traria "Relatório de carteira" como nome de coluna.
+ */
+export function tabular(matriz: string[][]): { cabecalhos: string[]; linhas: LinhaPlanilha[] } {
+  const iCab = matriz.findIndex((r) => r.filter((c) => String(c).trim() !== "").length >= 2);
+  if (iCab < 0) return { cabecalhos: [], linhas: [] };
+
+  const vistos = new Map<string, number>();
+  const cabecalhos = matriz[iCab].map((h, i) => {
+    let nome = String(h ?? "").trim() || `coluna_${i + 1}`;
+    const n = vistos.get(nome);
+    if (n) {
+      vistos.set(nome, n + 1);
+      nome = `${nome} (${n + 1})`;
+    } else vistos.set(nome, 1);
+    return nome;
+  });
+
+  const linhas = matriz.slice(iCab + 1).map((r) => {
+    const o: LinhaPlanilha = {};
+    cabecalhos.forEach((h, i) => { o[h] = r[i]; });
+    return o;
+  });
+
+  return { cabecalhos, linhas };
+}
+
+/* ============================== mapeamento ============================== */
+
+export interface CampoImportacao {
+  k: string;
+  label: string;
+  obrigatorio: boolean;
+  numerico: boolean;
+  /** Pistas de cabeçalho, da mais específica para a mais genérica. */
+  pistas: string[];
+}
+
+export const CAMPOS_IMPORTACAO: CampoImportacao[] = [
+  { k: "codigo", label: "Código servicer", obrigatorio: true, numerico: false, pistas: ["codigoservicer", "codigocci", "codigo", "contrato", "cci", "operacao", "ativo", "id"] },
+  { k: "codigo_if", label: "Código IF", obrigatorio: false, numerico: false, pistas: ["codigoif", "codigoinstituicao", "if"] },
+  { k: "devedor", label: "Devedor / sacado", obrigatorio: false, numerico: false, pistas: ["devedor", "sacado", "cedente", "cliente", "mutuario", "nome"] },
+  { k: "veiculo", label: "Veículo (fundo)", obrigatorio: false, numerico: false, pistas: ["veiculo", "fundo", "fidc", "fii", "carteira"] },
+  { k: "saldo_devedor", label: "Saldo devedor (R$)", obrigatorio: true, numerico: true, pistas: ["saldodevedor", "saldoatual", "saldo", "valorpresente", "pu"] },
+  { k: "valor_garantia", label: "Valor da garantia (R$)", obrigatorio: false, numerico: true, pistas: ["valorgarantia", "garantia", "avaliacao", "laudo", "imovel", "colateral"] },
+  { k: "valor_inadimplente", label: "Valor inadimplente (R$)", obrigatorio: false, numerico: true, pistas: ["valorinadimplente", "inadimplencia", "inadimplente", "vencido"] },
+  { k: "dias_atraso", label: "Dias de atraso", obrigatorio: false, numerico: true, pistas: ["diasatraso", "diasematraso", "atraso", "dias"] },
+  { k: "parcelas_pagas", label: "Parcelas pagas", obrigatorio: false, numerico: true, pistas: ["parcelaspagas", "pagas", "pmtpagas", "qtdepagas"] },
+  { k: "parcelas_total", label: "Parcelas totais", obrigatorio: false, numerico: true, pistas: ["parcelastotais", "parcelastotal", "totalparcelas", "qtdparcelas", "prazototal", "prazo", "parcelas"] },
+  { k: "behav30", label: "Behavior 30", obrigatorio: false, numerico: true, pistas: ["behavior30", "behav30"] },
+  { k: "behav60", label: "Behavior 60", obrigatorio: false, numerico: true, pistas: ["behavior60", "behav60"] },
+  { k: "behav90", label: "Behavior 90", obrigatorio: false, numerico: true, pistas: ["behavior90", "behav90"] },
+  { k: "taxa", label: "Taxa (% a.a.)", obrigatorio: false, numerico: true, pistas: ["taxaaa", "taxa", "juros"] },
+  { k: "indexador", label: "Indexador", obrigatorio: false, numerico: false, pistas: ["indexador", "indice", "correcao"] },
+  { k: "duration", label: "Duration (anos)", obrigatorio: false, numerico: true, pistas: ["duration", "duracao"] },
+  { k: "vencimento", label: "Vencimento", obrigatorio: false, numerico: false, pistas: ["vencimento", "datavencimento", "maturidade"] },
+  { k: "emissao", label: "Emissão", obrigatorio: false, numerico: false, pistas: ["emissao", "dataemissao", "safra"] },
+  { k: "valor_emissao", label: "Valor de emissão (R$)", obrigatorio: false, numerico: true, pistas: ["valoremissao", "valororiginal", "principal"] },
+  { k: "data_base", label: "Data-base", obrigatorio: false, numerico: false, pistas: ["database", "datareferencia", "referencia", "posicao"] },
+];
+
+export type Mapeamento = Record<string, string>;
+
+/**
+ * Sugere qual coluna alimenta cada campo.
+ *
+ * Duas passadas, e a ordem importa. A primeira exige cabeçalho IDÊNTICO à
+ * pista — sem isso "devedor" casaria com "saldo devedor" e o nome do sacado
+ * viraria o saldo. A segunda aceita inclusão, começando pelas pistas mais
+ * longas, que são as mais específicas.
+ */
+export function sugerirMapeamento(cabecalhos: string[]): Mapeamento {
+  const map: Mapeamento = {};
+  const norm = cabecalhos.map(normalizaCabecalho);
+  const usados = new Set<number>();
+
+  const reservar = (campo: string, i: number) => {
+    if (map[campo] || usados.has(i)) return;
+    map[campo] = cabecalhos[i];
+    usados.add(i);
+  };
+
+  for (const c of CAMPOS_IMPORTACAO) {
+    for (const pista of c.pistas) {
+      const i = norm.findIndex((h, idx) => !usados.has(idx) && h === pista);
+      if (i >= 0) { reservar(c.k, i); break; }
+    }
+  }
+
+  const pares = CAMPOS_IMPORTACAO.flatMap((c) => c.pistas.map((pista, ordem) => ({ c, pista, ordem })));
+  pares.sort((a, b) => b.pista.length - a.pista.length || a.ordem - b.ordem);
+
+  for (const p of pares) {
+    if (map[p.c.k]) continue;
+    const i = norm.findIndex((h, idx) => !usados.has(idx) && h.includes(p.pista));
+    if (i >= 0) reservar(p.c.k, i);
+  }
+
+  return map;
+}
+
+/** Campos obrigatórios que o mapeamento ainda não cobre. */
+export const faltamObrigatorios = (map: Mapeamento): string[] =>
+  CAMPOS_IMPORTACAO.filter((c) => c.obrigatorio && !map[c.k]).map((c) => c.label);
+
+/* ============================== diagnóstico ============================== */
+
+export interface DiagnosticoPlanilha {
+  total: number;
+  novas: number;
+  atualizadas: number;
+  sem_codigo: number;
+  duplicadas: string[];
+  por_veiculo: { veiculo: string; n: number; saldo: number }[];
+  data_base: string | null;
+  /** Códigos que existem na carteira e não vieram no arquivo. */
+  ausentes: string[];
+}
+
+/**
+ * O que aconteceria se a planilha fosse aplicada.
+ *
+ * Existe para a importação ser confirmada com o número na frente. `ausentes` é o
+ * que mais importa: um contrato que sumiu do arquivo pode ter sido quitado — ou
+ * a planilha pode ter vindo cortada, e aplicar sem olhar apagaria a posição.
+ */
+export function diagnosticar(
+  linhas: LinhaPlanilha[],
+  map: Mapeamento,
+  existentes: { codigo: string }[],
+): DiagnosticoPlanilha {
+  const naCarteira = new Set(existentes.map((a) => normalizaCabecalho(a.codigo)));
+  const vistos = new Set<string>();
+  const duplicadas: string[] = [];
+  const porVeiculo = new Map<string, { n: number; saldo: number }>();
+
+  let novas = 0, atualizadas = 0, semCodigo = 0, total = 0;
+  let dataBase: string | null = null;
+
+  for (const r of linhas) {
+    const codigo = String((map.codigo ? r[map.codigo] : "") ?? "").trim();
+    if (!codigo) { semCodigo++; continue; }
+    total++;
+
+    const chave = normalizaCabecalho(codigo);
+    if (vistos.has(chave)) duplicadas.push(codigo);
+    vistos.add(chave);
+
+    if (naCarteira.has(chave)) atualizadas++; else novas++;
+
+    const veiculo = String((map.veiculo ? r[map.veiculo] : "") ?? "").trim() || "sem veículo";
+    const saldo = map.saldo_devedor ? numeroPlanilha(r[map.saldo_devedor]) ?? 0 : 0;
+    const acc = porVeiculo.get(veiculo) ?? { n: 0, saldo: 0 };
+    acc.n++; acc.saldo += saldo;
+    porVeiculo.set(veiculo, acc);
+
+    if (!dataBase && map.data_base) dataBase = dataPlanilha(r[map.data_base]);
+  }
+
+  return {
+    total,
+    novas,
+    atualizadas,
+    sem_codigo: semCodigo,
+    duplicadas: [...new Set(duplicadas)],
+    por_veiculo: [...porVeiculo.entries()]
+      .map(([veiculo, v]) => ({ veiculo, ...v }))
+      .sort((a, b) => b.saldo - a.saldo),
+    data_base: dataBase,
+    ausentes: existentes.filter((a) => !vistos.has(normalizaCabecalho(a.codigo))).map((a) => a.codigo),
+  };
+}
+
+/* ============================== conversão ============================== */
+
+export interface CciDaPlanilha {
+  codigo: string;
+  codigo_if: string | null;
+  devedor: string | null;
+  veiculo: string | null;
+  saldo_devedor: number | null;
+  valor_garantia: number | null;
+  valor_inadimplente: number | null;
+  dias_atraso: number | null;
+  parcelas_pagas: number | null;
+  parcelas_total: number | null;
+  behav: [number, number, number] | null;
+  taxa: number | null;
+  indexador: string | null;
+  duration: number | null;
+  vencimento: string | null;
+  emissao: string | null;
+  valor_emissao: number | null;
+  atualizado_em: string | null;
+}
+
+const texto = (v: unknown): string | null => {
+  const s = String(v ?? "").trim();
+  return s === "" ? null : s;
+};
+
+const inteiro = (v: unknown): number | null => {
+  const n = numeroPlanilha(v);
+  return n == null ? null : Math.round(n);
+};
+
+/** Aplica o mapeamento, uma linha de planilha por vez. */
+export function converterLinhas(
+  linhas: LinhaPlanilha[],
+  map: Mapeamento,
+  opts: { veiculoPadrao?: string | null; dataBase?: string | null } = {},
+): CciDaPlanilha[] {
+  const v = (r: LinhaPlanilha, campo: string) => (map[campo] ? r[map[campo]] : undefined);
+
+  return linhas
+    .map((r): CciDaPlanilha | null => {
+      const codigo = texto(v(r, "codigo"));
+      if (!codigo) return null;
+
+      // Behavior vem em três colunas e vira o trio [30, 60, 90]. Só forma o
+      // trio se ao menos uma veio: três zeros inventados diriam que o
+      // histórico foi apurado e está limpo.
+      const b30 = inteiro(v(r, "behav30"));
+      const b60 = inteiro(v(r, "behav60"));
+      const b90 = inteiro(v(r, "behav90"));
+      const temBehav = b30 != null || b60 != null || b90 != null;
+
+      return {
+        codigo,
+        codigo_if: texto(v(r, "codigo_if")),
+        devedor: texto(v(r, "devedor")),
+        veiculo: texto(v(r, "veiculo")) ?? (opts.veiculoPadrao?.trim() || null),
+        saldo_devedor: numeroPlanilha(v(r, "saldo_devedor")),
+        valor_garantia: numeroPlanilha(v(r, "valor_garantia")),
+        valor_inadimplente: numeroPlanilha(v(r, "valor_inadimplente")),
+        dias_atraso: inteiro(v(r, "dias_atraso")),
+        parcelas_pagas: inteiro(v(r, "parcelas_pagas")),
+        parcelas_total: inteiro(v(r, "parcelas_total")),
+        behav: temBehav ? [b30 ?? 0, b60 ?? 0, b90 ?? 0] : null,
+        taxa: numeroPlanilha(v(r, "taxa")),
+        indexador: texto(v(r, "indexador")),
+        duration: numeroPlanilha(v(r, "duration")),
+        vencimento: dataPlanilha(v(r, "vencimento")),
+        emissao: texto(v(r, "emissao")),
+        valor_emissao: numeroPlanilha(v(r, "valor_emissao")),
+        atualizado_em: dataPlanilha(v(r, "data_base")) ?? opts.dataBase ?? null,
+      };
+    })
+    .filter((x): x is CciDaPlanilha => x !== null);
+}
+
+/** Modelo em CSV, com as colunas que a importação entende. */
+export function modeloCsv(): string {
+  const cols = CAMPOS_IMPORTACAO.map((c) => c.k);
+  const exemplo = [
+    "CCI-EXEMPLO-001", "IF-001", "Fulano de Tal LTDA", "FIDC HIGH BRAVE",
+    "1234567,89", "2500000,00", "0", "0", "12", "120",
+    "0", "0", "0", "13,50", "IPCA", "3,2", "2032-06-10", "mai/22", "1500000,00", "2026-07-31",
+  ];
+  return `${cols.join(";")}\n${exemplo.join(";")}\n`;
+}

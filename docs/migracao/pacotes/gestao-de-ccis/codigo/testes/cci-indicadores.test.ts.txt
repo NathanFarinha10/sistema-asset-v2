@@ -1,0 +1,327 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import {
+  kpisDe, garantiaTotalDe, porCategoria, regiaoDe, amortizacaoDe, SEM_INFO,
+  serieRecebimentos, serieRastro, serieFaixa, mediaMovel, mesLabel,
+  ymParaIndice, indiceParaYm, gruposDevedor, cenarioDaFaixa, simularPdd,
+  noEscopo, dataBaseDe, concentracao,
+} from "@/lib/cci-indicadores";
+import { METODOLOGIA_PADRAO, REGUA_PDD_PADRAO } from "@/lib/cci-metodologia-padrao";
+import {
+  RECEBIMENTOS_PADRAO, RASTRO_PADRAO, INADFAIXA_PADRAO, REGIAO_POR_UF,
+} from "@/lib/cci-series-padrao";
+import type { CciRow, ConfiguracaoCci } from "@/lib/cci-types";
+
+const perto = (a: number, b: number, tol = 1e-6) =>
+  assert.ok(Math.abs(a - b) <= tol, `esperado ~${b}, veio ${a}`);
+
+const cfg: ConfiguracaoCci = {
+  metodologia: METODOLOGIA_PADRAO,
+  regua: REGUA_PDD_PADRAO,
+  arrasto_por_veiculo: true,
+  reguas_por_veiculo: {},
+};
+
+const cci = (over: Partial<CciRow> & { id: string }): CciRow => ({
+  codigo: over.id, devedor: null, veiculo: null, fund_cnpj: null,
+  saldo_devedor: null, valor_garantia: null, valor_inadimplente: null,
+  dias_atraso: null, parcelas_pagas: null, parcelas_total: null,
+  taxa: null, indexador: null, duration: null, vencimento: null,
+  emissao: null, finalidade: null, behav: null, dscr: null,
+  status_manual: null, status_detalhe: null, rating_manual: null,
+  elegivel_manual: null, default_declarado: false, em_recuperacao: false,
+  situacao: "ativa", arquivado_motivo: null, arquivado_em: null, data_analise: null,
+  codigo_if: null, valor_emissao: null,
+  estado: null, localizacao: null, tipologia: null, area: null, data_laudo: null,
+  venda_forcada: null, pasta: null,
+  col_tem: null, col_valor: null, col_ltv_alvo: null, col_meses: null, col_proxima: null,
+  criterios: {}, manual_keys: [], extras: {}, obs: null, atualizado_em: null,
+  ...over,
+});
+
+/* ===================== indicadores ===================== */
+
+describe("indicadores da carteira", () => {
+  const lista = [
+    cci({ id: "1", saldo_devedor: 1_000_000, valor_garantia: 2_000_000, dias_atraso: 0, taxa: 10, duration: 2 }),
+    cci({ id: "2", saldo_devedor: 1_000_000, valor_garantia: 1_000_000, dias_atraso: 100, taxa: 20, duration: 4, valor_inadimplente: 50_000 }),
+  ];
+
+  test("saldo e garantia somam a carteira", () => {
+    const k = kpisDe(lista, lista, cfg);
+    perto(k.saldo, 2_000_000);
+    perto(k.garantia, 3_000_000);
+    perto(k.ltv!, (2 / 3) * 100);
+    assert.equal(k.n, 2);
+  });
+
+  test("atraso e inadimplência medem coisas diferentes", () => {
+    const k = kpisDe(lista, lista, cfg);
+    // O contrato 2 inteiro tem atraso: 50% do saldo.
+    perto(k.pct_atraso!, 50);
+    perto(k.inad_90!, 50);
+    // Mas só R$ 50 mil estão de fato vencidos: 2,5% do saldo.
+    perto(k.pct_inadimplente!, 2.5);
+    assert.equal(k.inad_n, 1);
+    perto(k.inad_valor, 50_000);
+  });
+
+  test("duration e taxa são médias PONDERADAS pelo saldo", () => {
+    const desiguais = [
+      cci({ id: "a", saldo_devedor: 3_000_000, taxa: 10, duration: 1 }),
+      cci({ id: "b", saldo_devedor: 1_000_000, taxa: 20, duration: 5 }),
+    ];
+    const k = kpisDe(desiguais, desiguais, cfg);
+    // Média simples daria 15% e 3 anos; ponderada dá 12,5% e 2.
+    perto(k.taxa_media!, 12.5);
+    perto(k.duration_media!, 2);
+  });
+
+  test("ativo sem taxa não entra na média em vez de entrar como zero", () => {
+    const l = [
+      cci({ id: "a", saldo_devedor: 1_000_000, taxa: 10 }),
+      cci({ id: "b", saldo_devedor: 1_000_000, taxa: null }),
+    ];
+    perto(kpisDe(l, l, cfg).taxa_media!, 10);
+  });
+
+  test("carteira vazia não divide por zero", () => {
+    const k = kpisDe([], [], cfg);
+    perto(k.saldo, 0);
+    assert.equal(k.ltv, null);
+    assert.equal(k.pct_atraso, null);
+    perto(k.pdd_pct, 0);
+  });
+
+  test("a garantia soma o colateral retido", () => {
+    // Ignorá-lo faria o LTV da carteira parecer pior do que é.
+    const a = cci({ id: "a", valor_garantia: 1_000_000, extras: { colValor: 200_000 } });
+    perto(garantiaTotalDe(a), 1_200_000);
+    perto(garantiaTotalDe(cci({ id: "b", valor_garantia: 1_000_000 })), 1_000_000);
+  });
+});
+
+/* ===================== distribuição ===================== */
+
+describe("distribuição por categoria", () => {
+  const lista = [
+    cci({ id: "1", saldo_devedor: 700, indexador: "IPCA" }),
+    cci({ id: "2", saldo_devedor: 200, indexador: "CDI" }),
+    cci({ id: "3", saldo_devedor: 100, indexador: null }),
+  ];
+
+  test("soma saldo por categoria e calcula o percentual", () => {
+    const f = porCategoria(lista, (a) => a.indexador);
+    assert.equal(f[0].label, "IPCA");
+    perto(f[0].valor, 700);
+    perto(f[0].pct, 70);
+  });
+
+  test("'Não informado' vai para o fim, mesmo sendo grande", () => {
+    // Ordenado por valor ele encabeçaria a legenda como se fosse a principal
+    // categoria da carteira, quando é justamente a ausência de classificação.
+    const grande = [
+      cci({ id: "1", saldo_devedor: 100, indexador: "IPCA" }),
+      cci({ id: "2", saldo_devedor: 900, indexador: null }),
+    ];
+    const f = porCategoria(grande, (a) => a.indexador);
+    assert.equal(f[f.length - 1].label, SEM_INFO);
+    perto(f[f.length - 1].valor, 900);
+  });
+
+  test("região vem da UF do imóvel", () => {
+    assert.equal(regiaoDe(cci({ id: "a", extras: { estado: "GO" } })), REGIAO_POR_UF["GO"]);
+    assert.equal(regiaoDe(cci({ id: "b", extras: { estado: "XX" } })), null);
+    assert.equal(regiaoDe(cci({ id: "c" })), null);
+  });
+
+  test("amortização é lida do texto de observações", () => {
+    assert.equal(amortizacaoDe(cci({ id: "a", obs: "Servicer ref. 06/2026 · amort. price mensal" })), "PRICE");
+    assert.equal(amortizacaoDe(cci({ id: "b", obs: "sem informação" })), null);
+  });
+});
+
+/* ===================== séries ===================== */
+
+describe("séries de acompanhamento", () => {
+  test("as constantes extraídas cobrem os três veículos com histórico", () => {
+    // HIGH REALTY não tem série: é empresa, não fundo. Sua ausência é correta.
+    for (const fonte of [RECEBIMENTOS_PADRAO, RASTRO_PADRAO, INADFAIXA_PADRAO]) {
+      assert.deepEqual(
+        Object.keys(fonte).sort(),
+        ["FIDC HIGH BRAVE", "FIDC REAL ESTATE RELATED", "FIM B2C WAREHOUSE"],
+      );
+    }
+  });
+
+  test("mês vira rótulo curto", () => {
+    assert.equal(mesLabel("2026-06"), "Jun/26");
+    assert.equal(mesLabel("2024-01"), "Jan/24");
+  });
+
+  test("o índice de mês vai e volta", () => {
+    assert.equal(indiceParaYm(ymParaIndice("2026-06")), "2026-06");
+    assert.equal(ymParaIndice("2026-01") - ymParaIndice("2025-12"), 1);
+  });
+
+  test("recebimentos saem em meses contíguos, com zero onde não houve", () => {
+    // Pular o mês vazio encostaria dois meses distantes e a série pareceria
+    // contínua quando não é.
+    const lista = [cci({ id: "a", veiculo: "V" })];
+    const fonte = { V: { "2026-01": 100, "2026-04": 400 } };
+    const pts = serieRecebimentos(lista, fonte, 4);
+    assert.deepEqual(pts.map((p) => p.ym), ["2026-01", "2026-02", "2026-03", "2026-04"]);
+    assert.deepEqual(pts.map((p) => p.valor), [100, 0, 0, 400]);
+  });
+
+  test("soma os veículos presentes na lista e ignora os ausentes", () => {
+    const lista = [cci({ id: "a", veiculo: "A" }), cci({ id: "b", veiculo: "B" })];
+    const fonte = { A: { "2026-01": 100 }, B: { "2026-01": 50 }, C: { "2026-01": 999 } };
+    perto(serieRecebimentos(lista, fonte, 1)[0].valor, 150);
+  });
+
+  test("veículo sem série não quebra o gráfico", () => {
+    const lista = [cci({ id: "a", veiculo: "HIGH REALTY LTDA" })];
+    assert.deepEqual(serieRecebimentos(lista, RECEBIMENTOS_PADRAO, 12), []);
+    assert.equal(mediaMovel([], 12), null);
+  });
+
+  test("a média móvel usa a janela disponível quando há menos meses", () => {
+    const pts = [
+      { ym: "2026-01", label: "Jan/26", valor: 100 },
+      { ym: "2026-02", label: "Fev/26", valor: 200 },
+    ];
+    perto(mediaMovel(pts, 12)!, 150);
+  });
+
+  test("rastro devolve o percentual de inadimplência do mês", () => {
+    const lista = [cci({ id: "a", veiculo: "V" })];
+    const fonte: Record<string, Record<string, [number, number]>> = {
+      V: { "2026-01": [75, 25] },
+    };
+    const pts = serieRastro(lista, fonte, 12);
+    perto(pts[0].pct, 25);
+    perto(pts[0].recebido, 75);
+  });
+
+  test("faixa devolve o percentual sobre a base de cada mês", () => {
+    const lista = [cci({ id: "a", veiculo: "V" })];
+    const fonte: Record<string, Record<string, [number, number, number, number]>> = {
+      V: { "2026-01": [30, 20, 10, 200] },
+    };
+    const p = serieFaixa(lista, fonte)[0];
+    perto(p.p30, 15);
+    perto(p.p60, 10);
+    perto(p.p90, 5);
+  });
+
+  test("mês com base zero não vira divisão por zero", () => {
+    const lista = [cci({ id: "a", veiculo: "V" })];
+    const fonte: Record<string, Record<string, [number, number, number, number]>> = {
+      V: { "2026-01": [0, 0, 0, 0] },
+    };
+    perto(serieFaixa(lista, fonte)[0].p30, 0);
+  });
+});
+
+/* ===================== simulador ===================== */
+
+describe("simulador de PDD", () => {
+  const lista = [
+    cci({ id: "1", devedor: "MENDES", veiculo: "F", dias_atraso: 0, saldo_devedor: 300_000 }),
+    cci({ id: "2", devedor: "MENDES", veiculo: "F", dias_atraso: 21, saldo_devedor: 200_000 }),
+    cci({ id: "3", devedor: "OUTRO", veiculo: "F", dias_atraso: 0, saldo_devedor: 500_000 }),
+  ];
+
+  test("agrupa por devedor e usa o pior atraso do grupo", () => {
+    const gs = gruposDevedor(lista, cfg);
+    const mendes = gs.find((g) => g.devedor === "MENDES")!;
+    assert.equal(mendes.n, 2);
+    perto(mendes.saldo, 500_000);
+    assert.equal(mendes.dias, 21, "o pior do grupo, não o de cada CCI");
+  });
+
+  test("os grupos saem do maior saldo para o menor", () => {
+    const gs = gruposDevedor(lista, cfg);
+    assert.deepEqual(gs.map((g) => g.saldo), [500_000, 500_000]);
+  });
+
+  test("sem cenário aplicado, a simulação é igual à provisão atual", () => {
+    const r = simularPdd(lista, cfg, {});
+    perto(r.delta, 0);
+    assert.equal(r.n_simulados, 0);
+    perto(r.pdd_simulada, r.pdd_atual);
+  });
+
+  test("mover um devedor de faixa muda só a provisão dele", () => {
+    const gs = gruposDevedor(lista, cfg);
+    const outro = gs.find((g) => g.devedor === "OUTRO")!;
+    const r = simularPdd(lista, cfg, { [outro.chave]: "f90" });
+
+    assert.equal(r.n_simulados, 1);
+    const linha = r.linhas.find((l) => l.grupo.devedor === "OUTRO")!;
+    // De "em dia" (0,14%) para a faixa de 61–90 dias (12,93%).
+    perto(linha.atual.pct, 0.14);
+    perto(linha.simulado!.pct, 12.93);
+    perto(linha.delta, 500_000 * (0.1293 - 0.0014), 1e-6);
+    perto(r.delta, linha.delta, 1e-6);
+
+    // O outro devedor não se move.
+    assert.equal(r.linhas.find((l) => l.grupo.devedor === "MENDES")!.simulado, null);
+  });
+
+  test("o cenário calcula sobre o saldo consolidado do grupo", () => {
+    // A faixa vale para todas as CCIs do devedor, então simular CCI a CCI daria
+    // um número que a régua nunca produziria.
+    const gs = gruposDevedor(lista, cfg);
+    const mendes = gs.find((g) => g.devedor === "MENDES")!;
+    const r = simularPdd(lista, cfg, { [mendes.chave]: "f360p" });
+    perto(r.linhas.find((l) => l.grupo.devedor === "MENDES")!.simulado!.pdd, 500_000);
+  });
+
+  test("o cenário devolve o valor precificado", () => {
+    const c = cenarioDaFaixa(1_000_000, REGUA_PDD_PADRAO.find((f) => f.id === "f90")!);
+    perto(c.pdd, 129_300);
+    perto(c.precificado, 870_700);
+  });
+
+  test("faixa inexistente é ignorada em vez de quebrar", () => {
+    const gs = gruposDevedor(lista, cfg);
+    const r = simularPdd(lista, cfg, { [gs[0].chave]: "faixa-que-nao-existe" });
+    assert.equal(r.n_simulados, 0);
+    perto(r.delta, 0);
+  });
+});
+
+/* ===================== escopo ===================== */
+
+describe("escopo", () => {
+  const lista = [
+    cci({ id: "1", veiculo: "A", atualizado_em: "2026-07-31" }),
+    cci({ id: "2", veiculo: "B", atualizado_em: "2026-07-31" }),
+  ];
+
+  test("filtra por veículo, e nulo é a carteira toda", () => {
+    assert.equal(noEscopo(lista, "A").length, 1);
+    assert.equal(noEscopo(lista, null).length, 2);
+  });
+
+  test("a data-base aparece quando vale para todo o escopo", () => {
+    assert.deepEqual(dataBaseDe(lista), { data: "2026-07-31", divergente: false });
+  });
+
+  test("com fechamentos diferentes a data some, em vez de mostrar um mês só", () => {
+    // Um mês único ali diria que a carteira inteira está naquela data.
+    const mistas = [lista[0], cci({ id: "3", atualizado_em: "2026-06-30" })];
+    assert.deepEqual(dataBaseDe(mistas), { data: null, divergente: true });
+  });
+
+  test("concentração mede o peso dos maiores devedores", () => {
+    const l = [
+      cci({ id: "1", devedor: "A", veiculo: "F", saldo_devedor: 800 }),
+      cci({ id: "2", devedor: "B", veiculo: "F", saldo_devedor: 200 }),
+    ];
+    perto(concentracao(l, cfg, 1)!, 80);
+    assert.equal(concentracao([], cfg, 5), null);
+  });
+});
