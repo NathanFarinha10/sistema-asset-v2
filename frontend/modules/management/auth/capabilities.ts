@@ -147,6 +147,15 @@ export const CAPABILITIES = {
     'Gestor de portfólio',
     'Analista de investimentos',
   ],
+  /** Crédito (lastros de CCI): rodar o motor de rating e provisão e gravar a execução. */
+  gerir_credito: [
+    'Administrador',
+    'Diretor de gestão',
+    'Gestor de portfólio',
+    'Analista de investimentos',
+    'Diretor de risco e compliance',
+    'Analista de risco e compliance',
+  ],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof CAPABILITIES;

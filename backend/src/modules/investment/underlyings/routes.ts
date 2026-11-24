@@ -1,14 +1,28 @@
 import { Router } from 'express';
 
-import { authenticate, validateRequest } from '../../../api/middlewares';
+import { authenticate, requireCapability, validateRequest } from '../../../api/middlewares';
 
-import { getCredit, listCredits } from './controllers/creditController';
-import { creditParamsSchema, creditQuerySchema } from './schemas/creditSchemas';
+import {
+  getCredit,
+  getLatestAssessment,
+  getMethodology,
+  listAssessments,
+  listCredits,
+  runAssessment,
+} from './controllers/creditController';
+import {
+  assessmentBodySchema,
+  creditParamsSchema,
+  creditQuerySchema,
+  runsQuerySchema,
+} from './schemas/creditSchemas';
 
 /**
- * Operação › Lastros: as CCIs (pacote gestao-de-ccis, etapa 1). Só leitura: o dado entra pela carga
- * do sistema anterior e, adiante, pela ingestão do arquivo da servicer. Rating, provisão e LTV vêm
- * do motor de crédito (etapa seguinte); aqui estão os fatos da servicer e as correções.
+ * Operação › Lastros: as CCIs (pacote gestao-de-ccis). Os fatos entram pela carga do sistema anterior
+ * e, adiante, pela ingestão do arquivo da servicer. O motor de crédito (rating, provisão e
+ * indicadores, versão da metodologia gravada) roda por `POST /assessments`, que pede `gerir_credito`;
+ * a tela lê a execução gravada e não refaz a conta (ADR 0008). A metodologia é lida aqui e muda por
+ * versão nova (Gestão › Metodologias, etapa seguinte).
  */
 export const underlyingsRouter = Router();
 
@@ -18,6 +32,28 @@ underlyingsRouter.get(
   validateRequest({ query: creditQuerySchema }),
   listCredits,
 );
+
+underlyingsRouter.get(
+  '/methodology',
+  authenticate,
+  validateRequest({ query: creditQuerySchema }),
+  getMethodology,
+);
+underlyingsRouter.get('/assessments/latest', authenticate, getLatestAssessment);
+underlyingsRouter.get(
+  '/assessments',
+  authenticate,
+  validateRequest({ query: runsQuerySchema }),
+  listAssessments,
+);
+underlyingsRouter.post(
+  '/assessments',
+  authenticate,
+  requireCapability('gerir_credito'),
+  validateRequest({ body: assessmentBodySchema }),
+  runAssessment,
+);
+
 underlyingsRouter.get(
   '/:id',
   authenticate,

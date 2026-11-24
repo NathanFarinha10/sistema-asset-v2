@@ -3623,3 +3623,58 @@ model CreditExecutionEvent {
   @@index([instrumentId, recordedAt])
   @@map("credit_execution_events")
 }
+
+/// Uma versão da metodologia de crédito: tudo que muda o resultado do rating e da provisão (pilares,
+/// pesos, bandas, spreads, curvas, tetos, elegibilidade, cobertura mínima e a régua de provisão com
+/// as réguas por veículo), guardado junto para a versão ser reproduzível. Só se acrescenta: uma
+/// versão nova fecha a vigência e o conhecimento da anterior (ADR 0004 e 0008). O conteúdo é
+/// validado por `creditConfigurationSchema` antes de gravar.
+model CreditMethodologyVersion {
+  id          String    @id @default(uuid())
+  /// O rótulo da versão (`1.0`, `1.1 — mínimo de cobertura 70%`).
+  label       String
+  description String?
+  /// A `CreditConfiguration` inteira.
+  payload     Json
+  /// A versão de onde esta foi derivada (a linhagem das mudanças).
+  originId    String?   @map("origin_id")
+  /// `fabrica`, `sistema_anterior` ou `manual`.
+  source      String
+  validFrom   DateTime  @map("valid_from")
+  validTo     DateTime? @map("valid_to")
+  knownFrom   DateTime  @map("known_from")
+  knownTo     DateTime? @map("known_to")
+  recordedBy  String?   @map("recorded_by")
+
+  runs CreditAssessmentRun[]
+
+  @@index([knownTo, validFrom])
+  @@map("credit_methodology_versions")
+}
+
+/// Uma execução do motor de crédito (ADR 0008): as entradas (as exposições de cada CCI), a versão
+/// da metodologia e a saída (rating e provisão de cada CCI e o resumo da carteira). A tela lê a
+/// execução gravada e nunca refaz a conta. O hash das entradas, da versão e dos motores identifica a
+/// execução: rodar de novo sobre o mesmo dado devolve a que já existe.
+model CreditAssessmentRun {
+  id                   String                   @id @default(uuid())
+  methodologyVersionId String                   @map("methodology_version_id")
+  methodologyVersion   CreditMethodologyVersion @relation(fields: [methodologyVersionId], references: [id], onDelete: Restrict)
+  /// A data dos números (a execução vale "em" esta data).
+  referenceDate        DateTime                 @map("reference_date") @db.Date
+  /// O que o sistema sabia: os fatos e as correções conhecidos até este instante.
+  knownAt              DateTime                 @map("known_at")
+  /// `{ rating, provision, indicators }`: a versão de cada motor.
+  engineVersions       Json                     @map("engine_versions")
+  /// SHA-256 das entradas, da versão da metodologia e dos motores.
+  inputsHash           String                   @map("inputs_hash") @db.Char(64)
+  inputs               Json
+  results              Json
+  summary              Json
+  createdAt            DateTime                 @default(now()) @map("created_at")
+  createdBy            String?                  @map("created_by")
+
+  @@index([referenceDate, createdAt])
+  @@index([inputsHash])
+  @@map("credit_assessment_runs")
+}

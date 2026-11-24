@@ -1,0 +1,605 @@
+{
+  "version": "1.0",
+  "updatedOn": "2026-07",
+  "pillars": [
+    {
+      "id": "colateral",
+      "name": "Colateral e garantias",
+      "weight": 0.3,
+      "criteria": [
+        {
+          "id": "ltv",
+          "name": "Loan-to-Value (LTV)",
+          "weight": 0.45,
+          "type": "ltv",
+          "description": "Saldo devedor ÷ valor da garantia. Quanto menor, maior a proteção."
+        },
+        {
+          "id": "garantia_tipo",
+          "name": "Tipo e perfeição da garantia",
+          "weight": 0.3,
+          "type": "qualitative",
+          "levels": [
+            {
+              "score": 100,
+              "description": "Alienação fiduciária de imóvel, registrada e perfeita"
+            },
+            {
+              "score": 80,
+              "description": "Alienação fiduciária em constituição / pendência registral menor"
+            },
+            {
+              "score": 60,
+              "description": "Hipoteca registrada"
+            },
+            {
+              "score": 50,
+              "description": "Cessão fiduciária de recebíveis com performance comprovada"
+            },
+            {
+              "score": 35,
+              "description": "Aval/fiança + garantia real parcial"
+            },
+            {
+              "score": 20,
+              "description": "Apenas aval/fiança de sócios"
+            },
+            {
+              "score": 0,
+              "description": "Quirografário / sem garantia efetiva"
+            }
+          ]
+        },
+        {
+          "id": "colateral_qual",
+          "name": "Qualidade e liquidez do colateral",
+          "weight": 0.25,
+          "type": "qualitative",
+          "levels": [
+            {
+              "score": 100,
+              "description": "Imóvel performado, localização prime, alta liquidez"
+            },
+            {
+              "score": 80,
+              "description": "Imóvel pronto, boa localização, liquidez razoável"
+            },
+            {
+              "score": 60,
+              "description": "Obra adiantada (>70%) / localização secundária"
+            },
+            {
+              "score": 40,
+              "description": "Obra inicial / terreno com projeto aprovado"
+            },
+            {
+              "score": 20,
+              "description": "Terreno bruto / baixa liquidez"
+            },
+            {
+              "score": 0,
+              "description": "Colateral de difícil execução ou em litígio"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fluxo",
+      "name": "Fluxo de caixa e cobertura",
+      "weight": 0.25,
+      "criteria": [
+        {
+          "id": "dscr",
+          "name": "Debt Service Coverage Ratio (DSCR)",
+          "weight": 0.45,
+          "type": "dscr",
+          "description": "Fluxo disponível ÷ serviço da dívida no período. ≥ 1,0x indica cobertura."
+        },
+        {
+          "id": "amortizacao",
+          "name": "Estrutura de amortização",
+          "weight": 0.3,
+          "type": "qualitative",
+          "levels": [
+            {
+              "score": 100,
+              "description": "SAC / amortização constante, prazo curto, forte cobertura"
+            },
+            {
+              "score": 80,
+              "description": "PRICE com amortização mensal consistente"
+            },
+            {
+              "score": 60,
+              "description": "Amortização com carência curta e fonte definida"
+            },
+            {
+              "score": 45,
+              "description": "Bullet com repagamento contratado (ex.: vendas compromissadas)"
+            },
+            {
+              "score": 25,
+              "description": "Bullet dependente de venda/refinanciamento especulativo"
+            },
+            {
+              "score": 10,
+              "description": "Fluxo irregular / dependente de evento incerto"
+            }
+          ]
+        },
+        {
+          "id": "indexacao",
+          "name": "Indexação e descasamento",
+          "weight": 0.25,
+          "type": "qualitative",
+          "levels": [
+            {
+              "score": 100,
+              "description": "Indexador casado com a fonte de receita, baixa volatilidade"
+            },
+            {
+              "score": 80,
+              "description": "IPCA/IGPM com repasse contratual à receita"
+            },
+            {
+              "score": 65,
+              "description": "CDI com spread confortável / hedge"
+            },
+            {
+              "score": 45,
+              "description": "IGPM sem repasse — exposição à volatilidade"
+            },
+            {
+              "score": 25,
+              "description": "Descasamento relevante entre indexador e fonte"
+            },
+            {
+              "score": 10,
+              "description": "Descasamento severo / exposição cambial não protegida"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "credito",
+      "name": "Qualidade de crédito do devedor",
+      "weight": 0.3,
+      "criteria": [
+        {
+          "id": "devedor",
+          "name": "Perfil e solidez do devedor/cedente",
+          "weight": 0.4,
+          "type": "qualitative",
+          "levels": [
+            {
+              "score": 100,
+              "description": "Grande corporação, grau de investimento externo, histórico sólido"
+            },
+            {
+              "score": 80,
+              "description": "Empresa consolidada, bem capitalizada, boa governança"
+            },
+            {
+              "score": 60,
+              "description": "Médio porte, alavancagem moderada, governança adequada"
+            },
+            {
+              "score": 45,
+              "description": "Incorporadora/empresa regional com track record"
+            },
+            {
+              "score": 30,
+              "description": "SPE / empresa recém-constituída, sem histórico próprio"
+            },
+            {
+              "score": 15,
+              "description": "Situação financeira fragilizada / alavancagem elevada"
+            },
+            {
+              "score": 0,
+              "description": "Devedor em distress / recuperação judicial ou extrajudicial"
+            }
+          ]
+        },
+        {
+          "id": "inadimplencia",
+          "name": "Histórico de pagamento / inadimplência",
+          "weight": 0.35,
+          "type": "days_past_due",
+          "description": "Dias de atraso corrente no serviço da dívida."
+        },
+        {
+          "id": "setor",
+          "name": "Risco setorial e de mercado",
+          "weight": 0.25,
+          "type": "qualitative",
+          "levels": [
+            {
+              "score": 100,
+              "description": "Setor resiliente, demanda comprovada, ciclo favorável"
+            },
+            {
+              "score": 75,
+              "description": "Setor estável, demanda consistente"
+            },
+            {
+              "score": 55,
+              "description": "Setor cíclico em momento neutro"
+            },
+            {
+              "score": 35,
+              "description": "Setor cíclico em desaceleração / sobreoferta local"
+            },
+            {
+              "score": 15,
+              "description": "Setor em stress / demanda deteriorada"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "estrutura",
+      "name": "Estrutura e proteções",
+      "weight": 0.15,
+      "criteria": [
+        {
+          "id": "subordinacao",
+          "name": "Subordinação / senioridade",
+          "weight": 0.35,
+          "type": "qualitative",
+          "levels": [
+            {
+              "score": 100,
+              "description": "Sênior com subordinação robusta (> 30%)"
+            },
+            {
+              "score": 80,
+              "description": "Sênior com subordinação relevante (15–30%)"
+            },
+            {
+              "score": 60,
+              "description": "Subordinação limitada (< 15%) ou série única com reforços"
+            },
+            {
+              "score": 40,
+              "description": "Série única sem subordinação"
+            },
+            {
+              "score": 20,
+              "description": "Cota subordinada / mezanino"
+            },
+            {
+              "score": 0,
+              "description": "Primeira perda / equity"
+            }
+          ]
+        },
+        {
+          "id": "reservas",
+          "name": "Fundos de reserva e liquidez",
+          "weight": 0.3,
+          "type": "qualitative",
+          "levels": [
+            {
+              "score": 100,
+              "description": "Fundos de reserva e de despesa completos (≥ 3 PMT) e recompostos"
+            },
+            {
+              "score": 75,
+              "description": "Fundo de reserva parcial (1–3 PMT)"
+            },
+            {
+              "score": 50,
+              "description": "Reserva mínima com mecanismo de recomposição"
+            },
+            {
+              "score": 25,
+              "description": "Sem reserva, porém com gatilhos de retenção de caixa"
+            },
+            {
+              "score": 0,
+              "description": "Ausência de reservas e de mecanismos de liquidez"
+            }
+          ]
+        },
+        {
+          "id": "juridico",
+          "name": "Robustez jurídica e documental",
+          "weight": 0.35,
+          "type": "qualitative",
+          "levels": [
+            {
+              "score": 100,
+              "description": "SPE segregada, documentação completa, sem contingências"
+            },
+            {
+              "score": 75,
+              "description": "Estrutura adequada, pendências documentais menores"
+            },
+            {
+              "score": 50,
+              "description": "Estrutura razoável, contingências mapeadas"
+            },
+            {
+              "score": 25,
+              "description": "Fragilidades relevantes / contingências materiais"
+            },
+            {
+              "score": 0,
+              "description": "Estrutura frágil / contingências não endereçadas"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "bands": [
+    {
+      "min": 93,
+      "rating": "AAA",
+      "label": "Qualidade de crédito máxima",
+      "grade": "Grau de investimento"
+    },
+    {
+      "min": 90,
+      "rating": "AA+",
+      "label": "Qualidade de crédito muito alta",
+      "grade": "Grau de investimento"
+    },
+    {
+      "min": 86,
+      "rating": "AA",
+      "label": "Qualidade de crédito muito alta",
+      "grade": "Grau de investimento"
+    },
+    {
+      "min": 82,
+      "rating": "AA-",
+      "label": "Qualidade de crédito muito alta",
+      "grade": "Grau de investimento"
+    },
+    {
+      "min": 78,
+      "rating": "A+",
+      "label": "Qualidade de crédito alta",
+      "grade": "Grau de investimento"
+    },
+    {
+      "min": 74,
+      "rating": "A",
+      "label": "Qualidade de crédito alta",
+      "grade": "Grau de investimento"
+    },
+    {
+      "min": 70,
+      "rating": "A-",
+      "label": "Qualidade de crédito alta",
+      "grade": "Grau de investimento"
+    },
+    {
+      "min": 66,
+      "rating": "BBB+",
+      "label": "Qualidade de crédito adequada",
+      "grade": "Grau de investimento"
+    },
+    {
+      "min": 62,
+      "rating": "BBB",
+      "label": "Qualidade de crédito adequada",
+      "grade": "Grau de investimento"
+    },
+    {
+      "min": 58,
+      "rating": "BBB-",
+      "label": "Adequada — piso do grau de investimento",
+      "grade": "Grau de investimento"
+    },
+    {
+      "min": 54,
+      "rating": "BB+",
+      "label": "Especulativo",
+      "grade": "Grau especulativo"
+    },
+    {
+      "min": 50,
+      "rating": "BB",
+      "label": "Especulativo",
+      "grade": "Grau especulativo"
+    },
+    {
+      "min": 46,
+      "rating": "BB-",
+      "label": "Especulativo",
+      "grade": "Grau especulativo"
+    },
+    {
+      "min": 42,
+      "rating": "B+",
+      "label": "Altamente especulativo",
+      "grade": "Grau especulativo"
+    },
+    {
+      "min": 38,
+      "rating": "B",
+      "label": "Altamente especulativo",
+      "grade": "Grau especulativo"
+    },
+    {
+      "min": 34,
+      "rating": "B-",
+      "label": "Altamente especulativo",
+      "grade": "Grau especulativo"
+    },
+    {
+      "min": 28,
+      "rating": "CCC",
+      "label": "Risco de crédito substancial",
+      "grade": "Grau especulativo"
+    },
+    {
+      "min": 22,
+      "rating": "CC",
+      "label": "Muito especulativo — próximo do default",
+      "grade": "Grau especulativo"
+    },
+    {
+      "min": 12,
+      "rating": "C",
+      "label": "Default iminente",
+      "grade": "Grau especulativo"
+    },
+    {
+      "min": 0,
+      "rating": "D",
+      "label": "Inadimplente (default)",
+      "grade": "Default"
+    }
+  ],
+  "spreads": {
+    "AAA": 120,
+    "AA+": 140,
+    "AA": 160,
+    "AA-": 185,
+    "A+": 210,
+    "A": 240,
+    "A-": 275,
+    "BBB+": 320,
+    "BBB": 370,
+    "BBB-": 430,
+    "BB+": 520,
+    "BB": 620,
+    "BB-": 740,
+    "B+": 900,
+    "B": 1100,
+    "B-": 1350,
+    "CCC": 1700,
+    "CC": 2200,
+    "C": 2800,
+    "D": null
+  },
+  "pddScale": [
+    {
+      "id": "pe",
+      "min": null,
+      "max": 0,
+      "label": "Perda esperada",
+      "short": "Em dia",
+      "pct": 0.14
+    },
+    {
+      "id": "f15",
+      "min": 1,
+      "max": 15,
+      "label": "1 a 15 dias",
+      "short": "1–15d",
+      "pct": 2.17
+    },
+    {
+      "id": "f30",
+      "min": 16,
+      "max": 30,
+      "label": "16 a 30 dias",
+      "short": "16–30d",
+      "pct": 4.71
+    },
+    {
+      "id": "f60",
+      "min": 31,
+      "max": 60,
+      "label": "31 a 60 dias",
+      "short": "31–60d",
+      "pct": 4.98
+    },
+    {
+      "id": "f90",
+      "min": 61,
+      "max": 90,
+      "label": "61 a 90 dias",
+      "short": "61–90d",
+      "pct": 12.93
+    },
+    {
+      "id": "f120",
+      "min": 91,
+      "max": 120,
+      "label": "91 a 120 dias",
+      "short": "91–120d",
+      "pct": 28.56
+    },
+    {
+      "id": "f150",
+      "min": 121,
+      "max": 150,
+      "label": "121 a 150 dias",
+      "short": "121–150d",
+      "pct": 35.26
+    },
+    {
+      "id": "f180",
+      "min": 151,
+      "max": 180,
+      "label": "151 a 180 dias",
+      "short": "151–180d",
+      "pct": 50.32
+    },
+    {
+      "id": "f210",
+      "min": 181,
+      "max": 210,
+      "label": "181 a 210 dias",
+      "short": "181–210d",
+      "pct": 55.86
+    },
+    {
+      "id": "f240",
+      "min": 211,
+      "max": 240,
+      "label": "211 a 240 dias",
+      "short": "211–240d",
+      "pct": 62.25
+    },
+    {
+      "id": "f270",
+      "min": 241,
+      "max": 270,
+      "label": "241 a 270 dias",
+      "short": "241–270d",
+      "pct": 94.96
+    },
+    {
+      "id": "f300",
+      "min": 271,
+      "max": 300,
+      "label": "271 a 300 dias",
+      "short": "271–300d",
+      "pct": 95.34
+    },
+    {
+      "id": "f330",
+      "min": 301,
+      "max": 330,
+      "label": "301 a 330 dias",
+      "short": "301–330d",
+      "pct": 98.38
+    },
+    {
+      "id": "f360",
+      "min": 331,
+      "max": 360,
+      "label": "331 a 360 dias",
+      "short": "331–360d",
+      "pct": 100
+    },
+    {
+      "id": "f360p",
+      "min": 361,
+      "max": null,
+      "label": "acima de 360 dias",
+      "short": "+360d",
+      "pct": 100
+    }
+  ]
+}

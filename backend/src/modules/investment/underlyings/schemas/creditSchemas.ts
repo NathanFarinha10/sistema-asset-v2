@@ -10,3 +10,19 @@ export type CreditQuery = z.output<typeof creditQuerySchema>;
 
 export const creditParamsSchema = z.object({ id: z.uuid('Informe um lastro válido') });
 export type CreditParams = z.output<typeof creditParamsSchema>;
+
+/** `POST /assessments`: a data dos números (padrão hoje). */
+export const assessmentBodySchema = z.object({
+  data_referencia: isoDay.optional(),
+});
+export type AssessmentBody = z.output<typeof assessmentBodySchema>;
+
+export const runsQuerySchema = z.object({
+  limite: z.coerce
+    .number({ message: 'O limite deve ser um número' })
+    .int()
+    .min(1)
+    .max(200)
+    .default(30),
+});
+export type RunsQuery = z.output<typeof runsQuerySchema>;

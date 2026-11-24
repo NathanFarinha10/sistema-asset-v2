@@ -474,4 +474,19 @@ Ficam pendentes as perguntas 2, 4, 5, 7 a 13 e 15. Nenhuma delas bloqueia a prim
 - **O que a conferência achou e não estava no pacote:** duas CCIs (`CCI-HB-503176` e `CCI-HB-503180`) têm LTV-alvo e janela de reavaliação do colateral preenchidos. A carga os deixa de fora, com aviso (`campo_nao_carregado`), até a etapa do colateral.
 - **Divergência:** o rótulo da servicer fica com a fonte `sistema_anterior`, porque foi assim que ele chegou. A fonte `servicer` entra com o leitor do arquivo mensal (etapa 3).
 
-Próximas: etapa 2 (motor de rating, PDD e indicadores, com a metodologia versionada), etapa 3 (ingestão do arquivo da servicer) e etapa 4 (páginas do Lastro).
+**Etapa 2 (24/11/2026): o motor de crédito.** Feita, com a migration `20261124183650_credit_methodology_and_runs` (duas tabelas: a metodologia versionada e as execuções do motor).
+
+- **Portado com os testes do pacote:** rating (29), provisão (20), indicadores e simulador (31) e cruzamento com a carteira (7), mais os da caracterização, agora sobre a fixture anonimizada. São 195 testes no módulo. **Não vieram:** as séries de acompanhamento (eram constantes no código; passam a ser fatos mensais da servicer, na ingestão) e a região por UF (todos os valores estão vazios).
+- **Os números de aceitação da seção 5 batem**, na fixture e no banco local: provisão de R$ 10.701.743,05 (48,26%), arrasto de R$ 65.088,14 em 7 CCIs, 16 elegíveis (R$ 10.287.581,96), 19 devedores com os 5 maiores em 56,98%, a distribuição de rating (AAA 2, AA+ 3, AA 4, A 2, BBB+ 3, BBB 1, BBB- 1, CCC 1, CC 3, C 1, D 7) e a cobertura média de 0,5786.
+- **A metodologia é dado versionado.** O que o sistema anterior deixava no código (as curvas de nota, os tetos e o corte de elegibilidade de 90 dias e 100% de LTV) agora é parâmetro da versão, e a versão 1.0 foi gravada com a régua de HIGH REALTY sem PDD, que estava em uso. O padrão de fábrica sai do arquivo do pacote por conversão, sem redigitar número.
+- **Decisões do usuário aplicadas:** a provisão entra como está (não olha a garantia); o rating é **preliminar** abaixo de 80% de cobertura (as 28 CCIs hoje: 26 a 60% e 2 a 30%).
+- **Correções em relação ao sistema anterior, com os testes que as travam:**
+  - o percentual por faixa é o **efetivo** (a faixa de mais de 360 dias mostra 97,4%, não o 0% da primeira CCI, que é de um veículo sem PDD);
+  - o LTV tem **uma definição só** (saldo ÷ garantia total); o da carteira e o só das CCIs com garantia (55,25% e 54,74%) saem lado a lado;
+  - rating D por nota baixa e **default declarado** são campos distintos no resultado;
+  - dentro de um grupo de tetos vale só a primeira regra que se aplica (200 dias registram o teto de 180 e não também o de 90), como no original.
+- **A execução do motor** guarda as entradas, a versão e a saída, com o hash que a identifica: rodar de novo sobre o mesmo dado devolve a que já existe. A tela lê a execução gravada.
+- **Ainda sem lugar para morar:** o DSCR, as notas qualitativas, o rating do comitê, a elegibilidade manual, o default declarado e a recuperação judicial. O motor os aceita como entrada, e hoje vão vazios (nenhuma CCI da base tem). Entram com a página do Lastro (aba Análise), como decisão com autor, data e motivo.
+- **Metodologia nova:** muda por versão nova, não por edição. A tela e a aprovação por outra pessoa ficam para a etapa 4 (Gestão › Metodologias). A capacidade `gerir_credito` (proposta, a confirmar) só roda o motor.
+
+Próximas: etapa 3 (ingestão do arquivo da servicer, com a fonte `servicer`, o CETIP e as séries mensais) e etapa 4 (páginas do Lastro, o colateral, a análise e a metodologia com aprovação).

@@ -313,6 +313,34 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
 
     O export real (`privado/ccis.json`, com nome de devedor) fica fora do git; os testes usam a
     fixture anonimizada de `tests/fixtures/`.
+
+  - **Motor de crédito (etapa 2):** funções puras e versionadas (`1.0.0`), portadas com os testes do
+    sistema anterior, mais duas tabelas, `credit_methodology_versions` e `credit_assessment_runs`:
+    - `utils/creditRating.ts`: a nota composta (critério sem nota sai da conta e não vale zero), a
+      cobertura, as bandas, os tetos e o rating do comitê, que não apaga o calculado. O rating
+      fica **preliminar** quando a cobertura é menor que o mínimo da metodologia (padrão 80%);
+    - `utils/creditProvision.ts`: a régua de 15 faixas, o arrasto por devedor e veículo, a régua
+      por veículo (HIGH REALTY sem PDD) e a elegibilidade. A provisão **não olha a garantia**
+      (versão 1.0; o comitê recalibra em versão nova);
+    - `utils/creditIndicators.ts`: os indicadores da carteira, o simulador por faixa, a
+      concentração e a data-base. As séries de acompanhamento não vêm (eram constantes no código);
+    - `utils/creditMethodology.ts`: a metodologia é dado versionado. As curvas, os tetos e os
+      cortes de elegibilidade, que o sistema anterior deixava no código, são parâmetros dela; o
+      padrão de fábrica sai do arquivo do pacote (`defaultMethodology.json`), sem redigitar;
+    - `utils/creditAssessment.ts` roda tudo sobre a carteira, e
+      `services/creditAssessmentService.ts` grava a execução (entradas, versão e saída, com o hash
+      que a identifica). Rodar de novo sobre o mesmo dado devolve a que já existe. A tela lê a
+      execução e não refaz a conta;
+    - `utils/portfolioMatch.ts` avisa quando a mesma exposição aparece na carteira do
+      administrador e nos fatos da servicer. Aviso, não dedução;
+    - a leitura traz a `avaliacao` de cada lastro (`/investment/underlyings`), a metodologia
+      (`/methodology`) e as execuções (`/assessments`). Rodar o motor pede `gerir_credito`.
+
+    ```bash
+    npm run investment:run-credit-assessment -- --semear     # grava a metodologia 1.0
+    npm run investment:run-credit-assessment -- --executar   # roda o motor e grava a execução
+    ```
+
 - `liabilities`: Operação › Backoffice › Passivo (`/investment/liabilities`; pacote
   `docs/migracao/pacotes/cotistas.md`). O motor é `utils/liabilities.ts`, versão `1.0.0`:
   - as movimentações do cotista (aplicação, resgate, come-cotas) são lançadas por papel de

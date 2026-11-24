@@ -1,0 +1,143 @@
+import { createHash } from 'node:crypto';
+
+import { AppError } from '@shared/errors';
+
+import * as assessments from '../repositories/creditAssessmentRepository';
+import * as repository from '../repositories/creditRepository';
+import { creditConfigurationSchema } from '../schemas/methodologySchemas';
+import { CREDIT_ENGINE_VERSIONS, runCreditAssessment } from '../utils/creditAssessment';
+import { DEFAULT_CONFIGURATION, type CreditConfiguration } from '../utils/creditMethodology';
+import { exposureOf } from '../utils/creditView';
+import { stableStringify } from '../utils/stableJson';
+
+/**
+ * A metodologia de crédito e a execução do motor (ADR 0008). A metodologia é uma versão gravada e
+ * validada (nunca o padrão do código usado em silêncio); a execução guarda as entradas, a versão e
+ * a saída, e rodar de novo sobre o mesmo dado devolve a que já existe. A tela lê a execução
+ * gravada e não refaz a conta.
+ */
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+/** A configuração que o sistema anterior tinha em uso: o padrão de fábrica e HIGH REALTY sem PDD. */
+const LEGACY_IN_USE: CreditConfiguration = {
+  ...DEFAULT_CONFIGURATION,
+  vehicleScales: { 'HIGH REALTY LTDA': { noProvision: true } },
+};
+
+export interface ActiveMethodology {
+  id: string;
+  label: string;
+  description: string | null;
+  source: string;
+  validFrom: string;
+  configuration: CreditConfiguration;
+}
+
+export const creditAssessmentService = {
+  /** A versão vigente; sem nenhuma gravada, recusa em vez de usar o padrão em silêncio. */
+  async methodology(knownAt: Date): Promise<ActiveMethodology> {
+    const row = await assessments.activeMethodology(knownAt);
+    if (!row) {
+      throw new AppError(
+        'Não há metodologia de crédito cadastrada. Grave a versão inicial antes de rodar o motor.',
+        409,
+        { code: 'METODOLOGIA_NAO_CADASTRADA' },
+      );
+    }
+    const parsed = creditConfigurationSchema.safeParse(row.payload);
+    if (!parsed.success) {
+      throw new AppError('A metodologia gravada não passa nas invariantes do motor.', 500, {
+        code: 'METODOLOGIA_INVALIDA',
+      });
+    }
+    return {
+      id: row.id,
+      label: row.label,
+      description: row.description,
+      source: row.source,
+      validFrom: row.validFrom,
+      configuration: parsed.data as CreditConfiguration,
+    };
+  },
+
+  /**
+   * Grava a versão inicial (1.0): o padrão de fábrica extraído do painel de origem, com a régua de
+   * HIGH REALTY sem PDD que estava em uso. Não faz nada se já há uma versão vigente.
+   */
+  async seedInitial(
+    by: string | null,
+    now = new Date(),
+  ): Promise<{ id: string; created: boolean }> {
+    const current = await assessments.activeMethodology(now);
+    if (current) return { id: current.id, created: false };
+    const parsed = creditConfigurationSchema.parse(LEGACY_IN_USE);
+    const id = await assessments.createMethodologyVersion({
+      label: parsed.methodology.version,
+      description:
+        'Padrão de fábrica do painel de origem (versão 1.0, 2026-07) com a régua de HIGH REALTY sem PDD, que estava em uso no sistema anterior. A provisão não olha a garantia; o rating é preliminar abaixo de 80% de cobertura.',
+      payload: parsed,
+      originId: null,
+      source: 'sistema_anterior',
+      recordedBy: by,
+      now,
+    });
+    return { id, created: true };
+  },
+
+  /**
+   * Roda o motor sobre as CCIs que o sistema conhece em `knownAt` e grava a execução. As mesmas
+   * entradas, a mesma versão e os mesmos motores devolvem a execução que já existe.
+   */
+  async run(
+    by: string | null,
+    options: { referenceDate?: string; knownAt?: Date } = {},
+    now = new Date(),
+  ) {
+    const knownAt = options.knownAt ?? now;
+    const methodology = await this.methodology(knownAt);
+    const [rows, vehicles] = await Promise.all([
+      repository.listCredits(knownAt),
+      repository.vehiclesAt(knownAt),
+    ]);
+    if (rows.length === 0) {
+      throw new AppError('Não há CCIs com dado da servicer para avaliar.', 409, {
+        code: 'SEM_LASTROS',
+      });
+    }
+
+    const exposures = rows
+      .map((row) => exposureOf(row, vehicles))
+      .sort((a, b) => a.id.localeCompare(b.id));
+    const hash = createHash('sha256')
+      .update(
+        stableStringify({
+          exposures,
+          methodology: methodology.id,
+          configuration: methodology.configuration,
+          engines: CREDIT_ENGINE_VERSIONS,
+        }),
+      )
+      .digest('hex');
+
+    const existing = await assessments.findRunByHash(hash);
+    if (existing) return { run: existing, existed: true };
+
+    const assessment = runCreditAssessment(exposures, methodology.configuration);
+    const run = await assessments.createRun({
+      methodologyVersionId: methodology.id,
+      referenceDate: options.referenceDate ?? today(),
+      knownAt,
+      engineVersions: { ...CREDIT_ENGINE_VERSIONS },
+      inputsHash: hash,
+      inputs: exposures,
+      assessment,
+      createdBy: by,
+      now,
+    });
+    return { run, existed: false };
+  },
+
+  latest: () => assessments.latestRun(),
+  list: (limit = 30) => assessments.listRuns(limit),
+};

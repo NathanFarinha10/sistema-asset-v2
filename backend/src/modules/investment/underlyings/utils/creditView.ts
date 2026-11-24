@@ -7,6 +7,7 @@ import {
   type ExecutionStatus,
   type ExecutionStep,
 } from './execution';
+import type { CreditExposure } from './creditTypes';
 import type { CreditCorrectableField } from './legacyCreditLoad';
 
 /**
@@ -119,6 +120,42 @@ function effective(source: CreditSource, vehicles: ReadonlyMap<string, VehicleSo
         ) ?? { id: '', name: String(values.vehicle), fundId: null, fundName: null })
       : vehicleOfFact;
   return { values, correctedFields, vehicle };
+}
+
+/**
+ * A exposição que os motores leem: o valor que vale (a servicer com a correção do analista por
+ * cima). A análise (DSCR, notas qualitativas, rating do comitê, elegibilidade manual, default
+ * declarado, recuperação) ainda não tem onde morar e vai vazia: nenhuma CCI da base real tem. O
+ * colateral retido também não foi carregado (parâmetros do colateral, etapa seguinte).
+ */
+export function exposureOf(
+  source: CreditSource,
+  vehicles: ReadonlyMap<string, VehicleSource>,
+): CreditExposure {
+  const { values, vehicle } = effective(source, vehicles);
+  const label = source.identifiers.find((i) => i.kind === 'rotulo_fonte')?.value;
+  const cetip = source.identifiers.find((i) => i.kind === 'cetip')?.value;
+  return {
+    id: source.instrumentId,
+    code: label ?? cetip ?? source.name,
+    debtor: values.debtorName,
+    vehicle: vehicle?.name ?? null,
+    balance: values.balance,
+    collateralValue: values.collateralValue,
+    retainedCollateral: null,
+    overdueAmount: values.overdueAmount,
+    daysPastDue: values.daysPastDue,
+    rate: values.rate,
+    duration: values.duration,
+    indexer: values.indexer,
+    dataBase: source.fact.dataBase,
+    dscr: null,
+    qualitative: {},
+    declaredDefault: false,
+    inRecovery: false,
+    manualRating: null,
+    manualEligible: null,
+  };
 }
 
 export function summarizeCredit(

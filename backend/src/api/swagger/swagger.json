@@ -9627,7 +9627,7 @@
     "/investment/underlyings": {
       "get": {
         "summary": "Lastros de crédito (CCIs)",
-        "description": "As CCIs com o que a fonte diz delas na última data-base conhecida (saldo devedor, garantia, valor vencido, dias de atraso, parcelas, taxa, indexador, vencimento), o veículo que as carrega e o fundo da plataforma a que ele corresponde, a etapa da execução 9.514 e os campos em que a correção do analista vale sobre a fonte. Os totais são contagem e soma; rating, provisão e LTV não estão aqui (vêm do motor de crédito). Só leitura.",
+        "description": "As CCIs com o que a fonte diz delas na última data-base conhecida (saldo devedor, garantia, valor vencido, dias de atraso, parcelas, taxa, indexador, vencimento), o veículo que as carrega e o fundo da plataforma a que ele corresponde, a etapa da execução 9.514 e os campos em que a correção do analista vale sobre a fonte. Cada lastro traz a `avaliacao` da última execução do motor (rating com a cobertura e a marca de preliminar, e a provisão com o arrasto), ou nula se ainda não houve execução. Os totais são contagem e soma. Só leitura.",
         "tags": ["Operação › Lastros"],
         "security": [
           {
@@ -9680,10 +9680,141 @@
         }
       }
     },
+    "/investment/underlyings/methodology": {
+      "get": {
+        "summary": "Metodologia de crédito vigente",
+        "description": "A versão da metodologia de rating e provisão que vale (e era conhecida) na data: pilares e critérios com pesos, bandas de rating com o spread, curvas de nota, tetos, cortes de elegibilidade, cobertura mínima (abaixo dela o rating é preliminar), a régua de provisão por faixa de atraso e as réguas por veículo. Sem versão gravada responde METODOLOGIA_NAO_CADASTRADA (409): o motor nunca usa o padrão do código em silêncio. Só leitura.",
+        "tags": ["Operação › Lastros"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date" },
+            "description": "Como sabíamos em (AAAA-MM-DD). Ausente = agora."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Metodologia",
+            "content": { "application/json": { "schema": { "type": "object" } } }
+          },
+          "400": {
+            "description": "Parâmetro ou corpo inválido (REQUEST_VALIDATION_ERROR)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "409": {
+            "description": "Sem metodologia cadastrada (METODOLOGIA_NAO_CADASTRADA)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          }
+        }
+      }
+    },
+    "/investment/underlyings/assessments/latest": {
+      "get": {
+        "summary": "Última execução do motor de crédito",
+        "description": "A execução mais recente, como foi gravada: a versão da metodologia, a versão de cada motor, o hash das entradas, o resumo da carteira (indicadores, provisão com o efeito do arrasto, percentual efetivo por faixa, concentração, distribuição de rating e quantos ratings são preliminares) e o rating e a provisão de cada CCI. A tela lê isto e não refaz a conta. Sem execução, execucao vem nula. Só leitura.",
+        "tags": ["Operação › Lastros"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Execução e resultados",
+            "content": { "application/json": { "schema": { "type": "object" } } }
+          },
+          "400": {
+            "description": "Parâmetro ou corpo inválido (REQUEST_VALIDATION_ERROR)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          }
+        }
+      }
+    },
+    "/investment/underlyings/assessments": {
+      "get": {
+        "summary": "Execuções do motor de crédito",
+        "description": "O histórico das execuções, da mais recente para a mais antiga, com a versão da metodologia, a dos motores e o resumo de cada uma. Só leitura.",
+        "tags": ["Operação › Lastros"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 200, "default": 30 },
+            "description": "Quantas execuções devolver."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Execuções",
+            "content": { "application/json": { "schema": { "type": "object" } } }
+          },
+          "400": {
+            "description": "Parâmetro ou corpo inválido (REQUEST_VALIDATION_ERROR)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          }
+        }
+      },
+      "post": {
+        "summary": "Rodar o motor de crédito",
+        "description": "Roda o motor de rating, provisão e indicadores sobre as CCIs que o sistema conhece, com a metodologia vigente, e grava a execução (entradas, versão e saída; ADR 0008). As mesmas entradas, a mesma versão e os mesmos motores devolvem a execução que já existe (ja_existia: true, 200); caso contrário grava uma nova (201). Pede a capacidade gerir_credito. **Campos obrigatórios:** nenhum. **Campos opcionais:** data_referencia (AAAA-MM-DD, padrão hoje).",
+        "tags": ["Operação › Lastros"],
+        "security": [{ "cookieAuth": [] }],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "data_referencia": { "type": "string", "format": "date" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Execução que já existia",
+            "content": { "application/json": { "schema": { "type": "object" } } }
+          },
+          "400": {
+            "description": "Parâmetro ou corpo inválido (REQUEST_VALIDATION_ERROR)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "201": {
+            "description": "Execução gravada",
+            "content": { "application/json": { "schema": { "type": "object" } } }
+          },
+          "403": {
+            "description": "Falta a capacidade gerir_credito",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "409": {
+            "description": "Sem metodologia cadastrada ou sem CCIs para avaliar (METODOLOGIA_NAO_CADASTRADA, SEM_LASTROS)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          }
+        }
+      }
+    },
     "/investment/underlyings/{id}": {
       "get": {
         "summary": "Ficha de um lastro de crédito (CCI)",
-        "description": "O fato da fonte com as correções por cima, o fluxo e os marcos da execução 9.514 (dias na etapa só quando o marco tem data), os detalhes que a fonte traz (referência, id da emissão, cedente), as correções do analista (campo, valor, motivo, fonte) e o histórico dos fatos por data-base e por conhecimento (o que o sistema sabia em cada momento). Só leitura.",
+        "description": "O fato da fonte com as correções por cima, o fluxo e os marcos da execução 9.514 (dias na etapa só quando o marco tem data), os detalhes que a fonte traz (referência, id da emissão, cedente), as correções do analista (campo, valor, motivo, fonte) o histórico dos fatos por data-base e por conhecimento (o que o sistema sabia em cada momento) e a `avaliacao` da última execução do motor (rating, tetos, provisão). Só leitura.",
         "tags": ["Operação › Lastros"],
         "security": [
           {

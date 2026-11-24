@@ -218,6 +218,20 @@ export const CAPABILITIES = {
     'Gestor de portfólio',
     'Analista de investimentos',
   ],
+  /**
+   * Crédito (lastros de CCI): rodar o motor de rating e provisão e gravar a execução; adiante,
+   * lançar a análise e o rating do comitê. No sistema anterior era `manage_cci` (gestor e
+   * analista); mudar a metodologia lá era `edit_cci_metodologia` (só gestor) e aqui vai por
+   * versão aprovada. Matriz proposta em 24/11/2026, a confirmar.
+   */
+  gerir_credito: [
+    'Administrador',
+    'Diretor de gestão',
+    'Gestor de portfólio',
+    'Analista de investimentos',
+    'Diretor de risco e compliance',
+    'Analista de risco e compliance',
+  ],
 } as const satisfies Record<string, readonly RoleName[]>;
 
 export type Capability = keyof typeof CAPABILITIES;
@@ -256,6 +270,7 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   analisar_novos_ativos: 'analisar ativos novos antes da esteira',
   gerir_imoveis: 'gerir o ciclo comercial dos imóveis e aprovar o que o outro pediu',
   gerir_books_equity: 'criar e editar os books do Real Estate Equity',
+  gerir_credito: 'rodar o motor de crédito e gravar a execução',
 };
 
 /** Algum dos papéis da pessoa tem a capacidade. */
