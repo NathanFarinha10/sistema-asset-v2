@@ -9811,6 +9811,468 @@
         }
       }
     },
+    "/investment/underlyings/series": {
+      "get": {
+        "summary": "Série mensal de inadimplência por faixa",
+        "description": "Mês a mês, por veículo e da carteira: o percentual do saldo com atraso acima de 30, 60 e 90 dias e o valor vencido, derivados dos fatos da servicer de cada data-base (com a correção do analista por cima). Mês sem fato não aparece, e a CCI com duas data-bases no mesmo mês conta uma vez, pela mais recente. As séries de recebimento e de rastro dependem do que foi pago no mês, que o arquivo da servicer não traz. Só leitura.",
+        "tags": ["Operação › Lastros"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como sabíamos em (AAAA-MM-DD). Ausente = agora."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Séries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/underlyings/servicer-files/template": {
+      "get": {
+        "summary": "Modelo do arquivo da servicer",
+        "description": "Um CSV de exemplo com as colunas que a ingestão entende. Só leitura.",
+        "tags": ["Operação › Lastros"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/underlyings/servicer-files": {
+      "get": {
+        "summary": "Lotes do arquivo da servicer",
+        "description": "O histórico dos arquivos ingeridos, do mais recente para o mais antigo: o arquivo (nome, hash, mapeamento confirmado), os totais e os achados de cada lote. Só leitura.",
+        "tags": ["Operação › Lastros"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 30
+            },
+            "description": "Quantos lotes devolver."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lotes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Enviar o arquivo mensal da servicer",
+        "description": "Guarda o arquivo bruto pelo hash e grava o lote numa transação: o fato de cada CCI na data-base, os veículos novos e as pendências na fila da mesa de crédito (CCI sem cadastro, CCI que sumiu do arquivo, CETIP novo, servicer que discorda de uma correção do analista). Uma regra só para o campo em branco: nunca apaga o preenchido, herda o do fato anterior e fica marcado como herdado. O mapeamento das colunas precisa ter sido confirmado (peça a prévia). Reenviar o mesmo arquivo não muda nada (`situacao: sem_mudanca`, 200); um envio novo responde 201. Pede a capacidade `enviar_arquivo`. **Campos obrigatórios:** `arquivo`, `mapeamento`. **Campos opcionais:** `data_base` (AAAA-MM-DD), `veiculo_padrao`.",
+        "tags": ["Operação › Lastros"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["arquivo"],
+                "properties": {
+                  "arquivo": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "CSV com ponto e vírgula (o Excel não é lido)."
+                  },
+                  "mapeamento": {
+                    "type": "string",
+                    "description": "JSON { campo: \"nome da coluna\" } com os campos codigo, codigo_if, devedor, veiculo, saldo_devedor, valor_garantia, valor_inadimplente, dias_atraso, parcelas_pagas, parcelas_total, behavior_30, behavior_60, behavior_90, taxa, indexador, duration, vencimento, emissao, valor_emissao e data_base."
+                  },
+                  "data_base": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "A data-base de quem não a traz no arquivo."
+                  },
+                  "veiculo_padrao": {
+                    "type": "string",
+                    "description": "O veículo de quem veio sem."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Nada mudou",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Lote gravado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Envio inválido (ARQUIVO_AUSENTE, REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Falta a capacidade enviar_arquivo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Arquivo grande demais (ARQUIVO_GRANDE_DEMAIS)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Planilha do Excel (FORMATO_NAO_SUPORTADO): salve como CSV",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Mapeamento não confirmado ou inválido, ou arquivo recusado (MAPEAMENTO_NAO_CONFIRMADO, MAPEAMENTO_INVALIDO, DATA_BASE_FUTURA, ARQUIVO_SEM_LINHAS)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/underlyings/servicer-files/preview": {
+      "post": {
+        "summary": "Prévia do arquivo da servicer",
+        "description": "Lê o arquivo e mostra o que a ingestão faria, sem gravar nada: as colunas, o mapeamento (o enviado, o lembrado do último envio com o mesmo leiaute ou o sugerido pelo nome das colunas), as CCIs casadas, as sem cadastro, as ausentes do arquivo, os campos herdados, as pendências e os achados. Pede a capacidade `enviar_arquivo`. **Campos obrigatórios:** `arquivo`. **Campos opcionais:** `mapeamento`, `data_base`, `veiculo_padrao`.",
+        "tags": ["Operação › Lastros"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["arquivo"],
+                "properties": {
+                  "arquivo": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "CSV com ponto e vírgula (o Excel não é lido)."
+                  },
+                  "mapeamento": {
+                    "type": "string",
+                    "description": "JSON { campo: \"nome da coluna\" } com os campos codigo, codigo_if, devedor, veiculo, saldo_devedor, valor_garantia, valor_inadimplente, dias_atraso, parcelas_pagas, parcelas_total, behavior_30, behavior_60, behavior_90, taxa, indexador, duration, vencimento, emissao, valor_emissao e data_base."
+                  },
+                  "data_base": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "A data-base de quem não a traz no arquivo."
+                  },
+                  "veiculo_padrao": {
+                    "type": "string",
+                    "description": "O veículo de quem veio sem."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Prévia",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Envio inválido (ARQUIVO_AUSENTE, REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Falta a capacidade enviar_arquivo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Planilha do Excel (FORMATO_NAO_SUPORTADO): salve como CSV",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Arquivo sem cabeçalho (ARQUIVO_SEM_CABECALHO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/underlyings/servicer-files/{id}/reprocess": {
+      "post": {
+        "summary": "Reprocessar um lote da servicer",
+        "description": "Roda de novo sobre o arquivo bruto do lote, com o mapeamento e as opções que valeram nele: serve para quando uma CCI do arquivo ganhou cadastro depois do envio. O bruto é imutável. Pede a capacidade `enviar_arquivo`. **Campos obrigatórios:** nenhum. **Campos opcionais:** nenhum.",
+        "tags": ["Operação › Lastros"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "O lote."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Nada mudou",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Lote gravado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Falta a capacidade enviar_arquivo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Lote ou arquivo bruto não encontrado (LOTE_NAO_ENCONTRADO, BRUTO_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Arquivo recusado (DATA_BASE_FUTURA, ARQUIVO_SEM_LINHAS)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/investment/underlyings/{id}": {
       "get": {
         "summary": "Ficha de um lastro de crédito (CCI)",

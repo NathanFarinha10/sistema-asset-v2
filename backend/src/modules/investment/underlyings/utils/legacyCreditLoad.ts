@@ -166,7 +166,13 @@ export interface PlannedFact {
   behavior: number[] | null;
   /** `PRICE`, `SAC`… lido do texto livre. */
   amortization: string | null;
-  details: { servicerRef?: string; issuanceId?: string; assignor?: string };
+  details: {
+    servicerRef?: string;
+    issuanceId?: string;
+    assignor?: string;
+    /** Os campos que o arquivo da servicer trouxe em branco e herdaram o valor do fato anterior. */
+    carriedFields?: string[];
+  };
 }
 
 export interface PlannedCorrection {

@@ -913,6 +913,24 @@ export const METRICS: Metric[] = [
     ],
   },
   {
+    id: 'credito_saldo_acima_de_dias_pct',
+    name: 'Saldo com atraso acima de 30, 60 e 90 dias',
+    definition:
+      'A parte do saldo que está em contratos com mais de 30, 60 e 90 dias de atraso, mês a mês.',
+    formula:
+      'Σ saldo dos contratos com dias de atraso > corte ÷ Σ saldo × 100, sobre o fato mais recente de cada CCI no mês, com a correção do analista por cima. 90 dias exatos não são "acima de 90".',
+    unit: 'pct',
+    source: 'Fatos mensais da servicer, por data-base',
+    owner: 'Mesa de crédito',
+    engine: 'investment/underlyings › creditSeries.delinquencySeries 1.0.0',
+    seal: 'gerencial',
+    screens: ['Operação › Lastros'],
+    notes: [
+      'Substitui a série de faixa que o sistema anterior lia de constantes digitadas no código (até 06/2026, sem fonte nem data).',
+      'Mês sem fato não aparece: a série não inventa ponto. As séries de recebimento e de rastro dependem do que foi pago no mês, que o arquivo da servicer não traz.',
+    ],
+  },
+  {
     id: 'credito_inadimplencia_pct',
     name: 'Inadimplência (valor vencido)',
     definition: 'A parte do saldo que é parcela vencida e não paga, como a servicer reporta.',

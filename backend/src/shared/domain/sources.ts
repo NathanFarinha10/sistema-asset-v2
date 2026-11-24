@@ -197,15 +197,22 @@ export const SOURCES: SourceContract[] = [
   {
     id: 'servicer',
     name: 'Servicer de crédito',
-    status: 'prevista',
-    brings: 'Saldo, atraso, parcelas e garantias do lastro.',
+    status: 'em_uso',
+    brings: 'Saldo, atraso, parcelas, garantia e behavior de cada CCI, por data-base.',
     cadence: 'Mensal',
-    role: 'Dados do lastro, com precedência sobre o digitado.',
+    role: 'Fatos do lastro por data-base, com precedência sobre o digitado, salvo a correção do analista.',
     ownerArea: 'mesa-credito',
-    entry: 'Ainda não há leitor.',
-    layout: 'A definir com o leitor.',
-    identifierKinds: [],
-    precedence: [],
+    entry:
+      'Envio em Operação › Lastros (POST /investment/underlyings/servicer-files) ou por `npm run investment:ingest-servicer`; o arquivo bruto é guardado pelo hash e o mapeamento confirmado, lembrado.',
+    layout:
+      'CSV (ponto e vírgula; o Excel não é lido): código da servicer, saldo devedor e data-base, mais veículo, devedor, garantia, valor vencido, dias de atraso, parcelas, behavior 30/60/90, taxa, indexador, duration, vencimento, emissão e CETIP. A coluna se acha pelo nome e o mapeamento é confirmado por quem envia.',
+    identifierKinds: ['rotulo_fonte', 'cetip'],
+    precedence: [
+      'Branco nunca apaga o preenchido: o campo em branco herda o do fato anterior e fica marcado como herdado (uma regra só, no lugar das duas do sistema anterior).',
+      'A correção do analista vale sobre a servicer até ser solta; se a servicer discorda, abre-se uma pendência.',
+      'CCI do cadastro que some do arquivo fica sem confirmar e vira pendência; nada é arquivado sozinho.',
+      'O CETIP que a servicer traz e o cadastro não tem vira pendência para o cadastro.',
+    ],
     health: 'nenhuma',
   },
 ];

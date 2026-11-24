@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express';
 
 import type { CreditAssessment, CreditAssessmentItem } from '../utils/creditAssessment';
+import type { DelinquencyPoint } from '../utils/creditSeries';
 import type { ExecutionStatus, ExecutionStep } from '../utils/execution';
 import type { CreditDetail, CreditSummary, CreditTotals } from '../utils/creditView';
 import type { RunRow } from '../repositories/creditAssessmentRepository';
@@ -203,6 +204,8 @@ export const listCredits: RequestHandler = async (req, res, next) => {
       lastros: items.map((item) => ({
         ...summaryOf(item),
         avaliacao: item.assessment ? assessmentOf(item.assessment) : null,
+        // Sem confirmar: a servicer deixou de trazer a CCI e o analista ainda não decidiu.
+        confirmada_no_arquivo_mais_recente: !item.unconfirmed,
       })),
     });
   } catch (error) {
@@ -213,12 +216,10 @@ export const listCredits: RequestHandler = async (req, res, next) => {
 export const getCredit: RequestHandler = async (req, res, next) => {
   try {
     const { id } = req.params as unknown as CreditParams;
-    const { credit, history, corrections, assessment } = await creditReadService.detail(
-      id,
-      knownAt(req.query as CreditQuery),
-    );
+    const { credit, history, corrections, assessment, unconfirmed } =
+      await creditReadService.detail(id, knownAt(req.query as CreditQuery));
     res.json({
-      lastro: detailOf(credit),
+      lastro: { ...detailOf(credit), confirmada_no_arquivo_mais_recente: !unconfirmed },
       avaliacao: assessment
         ? { execucao: metaOf(assessment.run), ...assessmentOf(assessment.item) }
         : null,
@@ -238,6 +239,30 @@ export const getCredit: RequestHandler = async (req, res, next) => {
         conhecido_ate: h.knownTo,
         lote_id: h.batchId,
       })),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const pointOf = (p: DelinquencyPoint) => ({
+  mes: p.month,
+  data_base: p.dataBase,
+  ccis: p.count,
+  saldo_devedor: p.balance,
+  acima_de_30_dias_pct: p.p30,
+  acima_de_60_dias_pct: p.p60,
+  acima_de_90_dias_pct: p.p90,
+  valor_inadimplente: p.overdueAmount,
+  valor_inadimplente_pct: p.pctOverdue,
+});
+
+export const getSeries: RequestHandler = async (req, res, next) => {
+  try {
+    const { all, vehicles } = await creditReadService.series(knownAt(req.query as CreditQuery));
+    res.json({
+      carteira: all.points.map(pointOf),
+      veiculos: vehicles.map((v) => ({ nome: v.vehicle, pontos: v.points.map(pointOf) })),
     });
   } catch (error) {
     next(error);

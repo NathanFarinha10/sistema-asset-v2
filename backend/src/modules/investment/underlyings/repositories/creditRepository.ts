@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 
 import { prisma } from '@shared/database/prisma';
 
+import type { SeriesFact } from '../utils/creditSeries';
 import type {
   CreditFinding,
   PlannedContract,
@@ -642,4 +643,53 @@ export async function factHistory(instrumentId: string) {
     knownTo: row.knownTo ? row.knownTo.toISOString() : null,
     batchId: row.batchId,
   }));
+}
+
+/** Os fatos de todas as CCIs, com a correção do analista por cima, para a série mensal. */
+export async function seriesFacts(knownAt: Date): Promise<SeriesFact[]> {
+  const known = knownWhere(knownAt);
+  const [facts, corrections, vehicleRows] = await Promise.all([
+    prisma.creditContractFact.findMany({
+      where: known,
+      select: {
+        instrumentId: true,
+        vehicleId: true,
+        dataBase: true,
+        balance: true,
+        daysPastDue: true,
+        overdueAmount: true,
+      },
+    }),
+    prisma.creditFieldCorrection.findMany({
+      where: { ...known, field: { in: ['balance', 'daysPastDue', 'overdueAmount', 'vehicle'] } },
+      select: { instrumentId: true, field: true, value: true, validFrom: true },
+      orderBy: { knownFrom: 'asc' },
+    }),
+    prisma.creditVehicleVersion.findMany({
+      where: { ...known, validTo: null },
+      select: { vehicleId: true, name: true },
+    }),
+  ]);
+  const vehicles = new Map(vehicleRows.map((v) => [v.vehicleId, v.name]));
+  return facts.map((fact): SeriesFact => {
+    const dataBase = isoDay(fact.dataBase) as string;
+    const row: SeriesFact = {
+      instrumentId: fact.instrumentId,
+      vehicle: fact.vehicleId ? (vehicles.get(fact.vehicleId) ?? null) : null,
+      dataBase,
+      balance: fact.balance.toNumber(),
+      daysPastDue: fact.daysPastDue,
+      overdueAmount: dec(fact.overdueAmount),
+    };
+    // A correção vale da data-base em que foi fixada em diante.
+    for (const c of corrections) {
+      if (c.instrumentId !== fact.instrumentId || isoDay(c.validFrom)! > dataBase) continue;
+      if (c.field === 'vehicle' && typeof c.value === 'string') row.vehicle = c.value;
+      else if (c.field === 'balance' && typeof c.value === 'number') row.balance = c.value;
+      else if (c.field === 'daysPastDue' && typeof c.value === 'number') row.daysPastDue = c.value;
+      else if (c.field === 'overdueAmount' && typeof c.value === 'number')
+        row.overdueAmount = c.value;
+    }
+    return row;
+  });
 }

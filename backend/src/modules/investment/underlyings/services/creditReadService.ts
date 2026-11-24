@@ -2,7 +2,9 @@ import { AppError } from '@shared/errors';
 
 import * as assessments from '../repositories/creditAssessmentRepository';
 import * as repository from '../repositories/creditRepository';
+import { absentInstrumentIds } from '../repositories/servicerRepository';
 import type { CreditAssessmentItem } from '../utils/creditAssessment';
+import { delinquencyByVehicle } from '../utils/creditSeries';
 import {
   detailOfCredit,
   summarizeCredit,
@@ -55,19 +57,24 @@ export const creditReadService = {
     knownAt: Date,
     now = today(),
   ): Promise<{
-    items: (CreditSummary & { assessment: CreditAssessmentItem | null })[];
+    items: (CreditSummary & {
+      assessment: CreditAssessmentItem | null;
+      unconfirmed: boolean;
+    })[];
     totals: CreditTotals;
     run: AssessmentMeta | null;
   }> {
-    const [rows, vehicles, latest] = await Promise.all([
+    const [rows, vehicles, latest, absent] = await Promise.all([
       repository.listCredits(knownAt),
       repository.vehiclesAt(knownAt),
       latestAssessments(),
+      absentInstrumentIds(),
     ]);
     const items = rows
       .map((row) => ({
         ...summarizeCredit(row, vehicles, now),
         assessment: latest.items.get(row.instrumentId) ?? null,
+        unconfirmed: absent.has(row.instrumentId),
       }))
       .sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name));
     return { items, totals: totalsOf(items), run: latest.meta };
@@ -82,11 +89,13 @@ export const creditReadService = {
     history: Awaited<ReturnType<typeof repository.factHistory>>;
     corrections: { field: string; value: string | number; reason: string | null; source: string }[];
     assessment: CreditAssessmentView | null;
+    unconfirmed: boolean;
   }> {
-    const [row, vehicles, latest] = await Promise.all([
+    const [row, vehicles, latest, absent] = await Promise.all([
       repository.creditById(id, knownAt),
       repository.vehiclesAt(knownAt),
       latestAssessments(),
+      absentInstrumentIds(),
     ]);
     if (!row) {
       throw new AppError('Lastro de crédito não encontrado.', 404, {
@@ -104,6 +113,12 @@ export const creditReadService = {
         source: c.source,
       })),
       assessment: latest.meta && item ? { run: latest.meta, item } : null,
+      unconfirmed: absent.has(id),
     };
+  },
+
+  /** A série mensal de inadimplência por faixa, por veículo e da carteira, a partir dos fatos. */
+  async series(knownAt: Date) {
+    return delinquencyByVehicle(await repository.seriesFacts(knownAt));
   },
 };

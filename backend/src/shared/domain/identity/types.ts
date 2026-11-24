@@ -28,6 +28,7 @@ export const DATA_SOURCES = [
   'memoria_de_calculo',
   'manual',
   'sistema_anterior',
+  'servicer',
 ] as const;
 export type DataSource = (typeof DATA_SOURCES)[number];
 

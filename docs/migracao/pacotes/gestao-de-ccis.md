@@ -489,4 +489,19 @@ Ficam pendentes as perguntas 2, 4, 5, 7 a 13 e 15. Nenhuma delas bloqueia a prim
 - **Ainda sem lugar para morar:** o DSCR, as notas qualitativas, o rating do comitê, a elegibilidade manual, o default declarado e a recuperação judicial. O motor os aceita como entrada, e hoje vão vazios (nenhuma CCI da base tem). Entram com a página do Lastro (aba Análise), como decisão com autor, data e motivo.
 - **Metodologia nova:** muda por versão nova, não por edição. A tela e a aprovação por outra pessoa ficam para a etapa 4 (Gestão › Metodologias). A capacidade `gerir_credito` (proposta, a confirmar) só roda o motor.
 
-Próximas: etapa 3 (ingestão do arquivo da servicer, com a fonte `servicer`, o CETIP e as séries mensais) e etapa 4 (páginas do Lastro, o colateral, a análise e a metodologia com aprovação).
+**Etapa 3 (24/11/2026): a ingestão do arquivo da servicer.** Feita, **sem migration nova**: o lote guarda o arquivo bruto pelo hash e o mapeamento confirmado nas tabelas da etapa 1, e as pendências vão para a fila de Atividades.
+
+- **Uma ingestão só**, no lugar das duas telas (JSON do painel e planilha) do sistema anterior. A fonte `servicer` entrou no catálogo, com o leitor, o leiaute e a precedência declarados.
+- **Uma regra só para o campo em branco** (a pergunta 3 da seção 8): o branco **nunca apaga** o preenchido. O fato novo parte do último fato conhecido e recebe só o que o arquivo trouxe; os campos herdados ficam listados no fato (`carriedFields`) e contados no lote. O zero é valor, não ausência: 0 dias de atraso no arquivo apaga os 30 de antes.
+- **Coluna se acha pelo nome** (regra de dado 4): o mapeamento é sugerido pelo cabeçalho, **confirmado por quem envia**, guardado no lote e lembrado para o mesmo leiaute (pela assinatura das colunas). A prévia mostra o plano antes de gravar. O leitor ignora título solto no topo, aceita `(R$)` no cabeçalho, número brasileiro e americano, data `dd/mm/aaaa` e serial do Excel, UTF-8 e Windows-1252.
+- **O que não fecha vira pendência com dono** (mesa de crédito, 5 dias úteis), na fila de Atividades, sem duplicar enquanto aberta e resolvida quando o arquivo a resolve:
+  - CCI do arquivo **sem cadastro**: espera o cadastro, e **reprocessar** o mesmo arquivo bruto a traz;
+  - CCI ativa que **some do arquivo**: fica sem confirmar (decisão de 24/11/2026), e nada é arquivado sozinho; a leitura devolve `confirmada_no_arquivo_mais_recente`;
+  - **CETIP novo**: o que a servicer traz e o cadastro não tem vira pendência para o cadastro (o módulo não escreve no cadastro de outro módulo); por script, `--incluir-cetip`;
+  - a **servicer discorda de uma correção** do analista: a correção continua valendo, e a divergência é pendência.
+- **Recusa do arquivo inteiro** (nada entra): sem linhas com código, ou data-base no futuro. Recusa da linha: sem saldo, sem data-base. Achado sem recusa: código repetido (vale a primeira linha), dias de atraso negativo, emissão ilegível, parcelas pagas acima do total, CETIP com forma inválida.
+- **Conferido contra o banco local:** um CSV de julho, no formato brasileiro, com título solto e cabeçalhos com `(R$)`, gerado dos 28 contratos reais, casa as 28 CCIs e não muda nada (0 fatos novos). O Excel (`.xlsx`) não é lido: o envio dele é recusado com a instrução de salvar como CSV.
+- **Série mensal de inadimplência por faixa** (acima de 30, 60 e 90 dias), derivada dos fatos de cada data-base e por veículo, no lugar das constantes do sistema anterior. **Não vieram** as séries de recebimento e de rastro: precisam do que foi pago em cada mês, que o arquivo da servicer não traz. O histórico digitado até 06/2026 não foi carregado, porque a pergunta 12 (se ele é o oficial) segue sem resposta.
+- **CETIP e `codigo_if`:** a ponte com a carteira dos fundos continua exigindo o CETIP. Quando a servicer o trouxer, a pendência chega ao cadastro; se o CETIP já for de outro cadastro (o XML tem 53 CCIs), a inclusão é recusada e a saída é a proposta de união do cadastro mestre (ADR 0005).
+
+Próxima: etapa 4 (páginas do Lastro, o colateral, a análise e a metodologia com aprovação).

@@ -41,6 +41,7 @@
     "investment:load-legacy-equity-books": "tsx prisma/scripts/loadLegacyEquityBooks.ts",
     "investment:load-legacy-ccis": "tsx prisma/scripts/loadLegacyCcis.ts",
     "investment:run-credit-assessment": "tsx prisma/scripts/runCreditAssessment.ts",
+    "investment:ingest-servicer": "tsx prisma/scripts/ingestServicerFile.ts",
     "prisma:studio": "prisma studio --browser none --port 5555",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

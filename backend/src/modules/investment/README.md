@@ -341,6 +341,28 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
     npm run investment:run-credit-assessment -- --executar   # roda o motor e grava a execução
     ```
 
+  - **Arquivo da servicer (etapa 3):** a ingestão mensal (`/investment/underlyings/servicer-files`:
+    prévia, envio, reprocessamento, histórico e modelo; pedem `enviar_arquivo`), sem tabela nova:
+    - `utils/servicerSheet.ts` lê o CSV (colunas pelo nome, mapeamento sugerido e confirmado por
+      quem envia, lembrado para o mesmo leiaute). O Excel não é lido: salve como CSV;
+    - `utils/servicerIngestion.ts` planeja a ingestão: casa cada linha com o cadastro pelo código
+      da servicer ou pelo CETIP e monta o fato da data-base. **Uma regra só para o branco: nunca
+      apaga o preenchido**, e o campo herdado fica marcado;
+    - o que não fecha vira **pendência com dono** na fila da mesa de crédito (CCI sem cadastro, CCI
+      que sumiu do arquivo, CETIP novo, servicer que discorda de uma correção do analista), e
+      fecha quando o arquivo a resolve. A CCI ausente fica "sem confirmar" e nada é arquivado
+      sozinho;
+    - `services/servicerIngestionService.ts` guarda o bruto pelo hash e grava o lote numa
+      transação; reenviar o mesmo arquivo não muda nada, e reprocessar roda sobre o mesmo bruto;
+    - `utils/creditSeries.ts` deriva a série mensal de inadimplência por faixa (`/series`), por
+      veículo, dos fatos de cada data-base. As séries de recebimento e de rastro esperam o que foi
+      pago no mês, que o arquivo não traz.
+
+    ```bash
+    npm run investment:ingest-servicer -- <arquivo.csv>                 # simula
+    npm run investment:ingest-servicer -- <arquivo.csv> --aplicar [--criar-cadastro] [--incluir-cetip]
+    ```
+
 - `liabilities`: Operação › Backoffice › Passivo (`/investment/liabilities`; pacote
   `docs/migracao/pacotes/cotistas.md`). O motor é `utils/liabilities.ts`, versão `1.0.0`:
   - as movimentações do cotista (aplicação, resgate, come-cotas) são lançadas por papel de
