@@ -1,4 +1,4 @@
-import { checkHolders, roundPct } from './ownership';
+import { checkHolders, roundPct } from '@shared/domain/ownership';
 import { foldName } from './realEstateLoad';
 
 /**

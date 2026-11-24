@@ -3417,3 +3417,36 @@ model EquityProjectFacts {
   @@index([batchId])
   @@map("equity_project_facts")
 }
+
+/// Um book do Real Estate Equity: um cenário de alocação sobre fluxos de empreendimentos (uma fatia
+/// de cada), como o Palme Book. NÃO é posição: não tem valor, nem caixa, nem aporte realizado.
+/// A identidade é imutável; o nome e as alocações vivem nas versões (bitemporal, ADR 0004).
+model EquityBook {
+  id        String   @id @default(uuid())
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  versions EquityBookVersion[]
+
+  @@map("equity_books")
+}
+
+/// O que o book era em cada vigência: o nome e as alocações (`[{ instrumentId, stakePct }]`).
+/// Trocar a lista fecha o conhecimento da versão antiga; encerrar o book fecha a vigência.
+model EquityBookVersion {
+  id          String     @id @default(uuid())
+  bookId      String     @map("book_id")
+  book        EquityBook @relation(fields: [bookId], references: [id], onDelete: Restrict)
+  name        String
+  notes       String?
+  /// `[{ instrumentId, stakePct }]`, validado no código (fatia de 0, exclusivo, a 100).
+  allocations Json
+  validFrom   DateTime   @map("valid_from")
+  validTo     DateTime?  @map("valid_to")
+  knownFrom   DateTime   @map("known_from")
+  knownTo     DateTime?  @map("known_to")
+  recordedBy  String?    @map("recorded_by")
+
+  @@index([bookId, knownTo, validFrom])
+  @@map("equity_book_versions")
+}

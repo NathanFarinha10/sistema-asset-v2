@@ -9624,6 +9624,744 @@
         }
       }
     },
+    "/investment/real-estate-equity/dashboard": {
+      "get": {
+        "summary": "Dashboard do Real Estate Equity",
+        "description": "TIR agregada, MOIC (TVPI), DPI, RVPI, a carteira (VGV, unidades), a curva J, as safras, o caixa consolidado projetado (soma dos fluxos mês a mês), o track record por projeto e, ao lado, o que a carteira do administrador conta do topo da cadeia (`participacao_na_carteira`: a última carteira de cada classe, exposição própria). Os números de capital (aportes, distribuições, controle de capital) são MODELADOS pela planilha, não caixa; o NAV é a 100% do projeto, não a fatia do fundo. A TIR que passa de 1.000% a.a. não se reporta (vem nula).",
+        "tags": ["Operação › Mesas › Real Estate (Equity)"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Números em (AAAA-MM-DD). Ausente = hoje."
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como sabíamos em (AAAA-MM-DD). Ausente = agora."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dashboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro ou corpo inválido, ou regra do book recusada (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/real-estate-equity/organogram": {
+      "get": {
+        "summary": "Organograma da cadeia de participação",
+        "description": "A cadeia desenhada a partir do quadro societário do Cadastro (não uma prancha livre): as raízes (quem detém e não é detido) e, para baixo, cada degrau com o percentual direto, o efetivo (nulo onde algum degrau não tem percentual), os outros sócios e o que falta para 100%.",
+        "tags": ["Operação › Mesas › Real Estate (Equity)"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Números em (AAAA-MM-DD). Ausente = hoje."
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como sabíamos em (AAAA-MM-DD). Ausente = agora."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Raízes e degraus sem percentual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro ou corpo inválido, ou regra do book recusada (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/real-estate-equity/projects": {
+      "get": {
+        "summary": "Empreendimentos com dado no Equity",
+        "description": "Os empreendimentos que têm fluxo importado, com o id do instrumento: é o que dá para alocar num book.",
+        "tags": ["Operação › Mesas › Real Estate (Equity)"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Empreendimentos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro ou corpo inválido, ou regra do book recusada (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/real-estate-equity/projects/{id}": {
+      "get": {
+        "summary": "Um empreendimento",
+        "description": "Dados do projeto, métricas (resultado, TIR, capital exigido, payback, NAV), projeção de caixa antes e após o financiamento, curva de obra e marcos, linha do tempo, grade por rubrica, capital modelado com o controle de capital, marcações e ponte do NAV, DCF (taxa em `taxa`, padrão 15% a.a.), medições e quadro societário. Os números de capital (aportes, distribuições, controle de capital) são MODELADOS pela planilha, não caixa; o NAV é a 100% do projeto, não a fatia do fundo.",
+        "tags": ["Operação › Mesas › Real Estate (Equity)"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do empreendimento (instrumento do cadastro)"
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Números em (AAAA-MM-DD). Ausente = hoje."
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como sabíamos em (AAAA-MM-DD). Ausente = agora."
+          },
+          {
+            "name": "taxa",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": -50,
+              "maximum": 100
+            },
+            "description": "Taxa de desconto do DCF, em % a.a. Padrão: 15."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Empreendimento",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro ou corpo inválido, ou regra do book recusada (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/real-estate-equity/books": {
+      "get": {
+        "summary": "Books",
+        "description": "Os books vigentes (cenários de alocação sobre fluxos).",
+        "tags": ["Operação › Mesas › Real Estate (Equity)"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Números em (AAAA-MM-DD). Ausente = hoje."
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como sabíamos em (AAAA-MM-DD). Ausente = agora."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Books",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro ou corpo inválido, ou regra do book recusada (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Criar um book",
+        "description": "Cria um book: um cenário de alocação, não uma posição (sem valor, caixa nem aporte). Pede a capacidade `gerir_books_equity`. **Campos obrigatórios:** `nome`. **Campos opcionais:** `observacoes`, `alocacoes` (lista de `empreendimento_id` e `fatia`, de 0 exclusivo a 100; o empreendimento precisa ter fluxo importado e não se repete).",
+        "tags": ["Operação › Mesas › Real Estate (Equity)"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["nome"],
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "observacoes": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "nullable": true
+                  },
+                  "alocacoes": {
+                    "type": "array",
+                    "maxItems": 60,
+                    "items": {
+                      "type": "object",
+                      "required": ["empreendimento_id", "fatia"],
+                      "properties": {
+                        "empreendimento_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "fatia": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 100
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Book criado (id)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro ou corpo inválido, ou regra do book recusada (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Falta a capacidade gerir_books_equity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/real-estate-equity/books/{id}": {
+      "get": {
+        "summary": "Um book e o que ele dá",
+        "description": "O book, as alocações, o resultado do cenário (consolidado nos dois cenários de financiamento, soma dos fluxos mês a mês, obra no calendário e linha do tempo) e o histórico das versões. Os números de capital (aportes, distribuições, controle de capital) são MODELADOS pela planilha, não caixa; o NAV é a 100% do projeto, não a fatia do fundo.",
+        "tags": ["Operação › Mesas › Real Estate (Equity)"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do book"
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Números em (AAAA-MM-DD). Ausente = hoje."
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como sabíamos em (AAAA-MM-DD). Ausente = agora."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Book",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro ou corpo inválido, ou regra do book recusada (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Editar um book",
+        "description": "Edita o nome, as observações e/ou a lista de alocações a partir de uma data; a lista substitui a que valia e a anterior fica no histórico (nada se apaga). Pede a capacidade `gerir_books_equity`. **Campos obrigatórios:** ao menos um entre `nome`, `observacoes` e `alocacoes`. **Campos opcionais:** `vigente_desde` (AAAA-MM-DD, padrão agora).",
+        "tags": ["Operação › Mesas › Real Estate (Equity)"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do book"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "observacoes": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "nullable": true
+                  },
+                  "alocacoes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "vigente_desde": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Book editado"
+          },
+          "400": {
+            "description": "Parâmetro ou corpo inválido, ou regra do book recusada (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Falta a capacidade gerir_books_equity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/real-estate-equity/books/{id}/end": {
+      "post": {
+        "summary": "Encerrar um book",
+        "description": "Fecha a vigência do book; o histórico fica (o sistema anterior excluía). Pede a capacidade `gerir_books_equity`. **Campos obrigatórios:** nenhum. **Campos opcionais:** nenhum.",
+        "tags": ["Operação › Mesas › Real Estate (Equity)"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do book"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Book encerrado"
+          },
+          "400": {
+            "description": "Parâmetro ou corpo inválido, ou regra do book recusada (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Falta a capacidade gerir_books_equity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/investment/real-estate": {
       "get": {
         "summary": "Imóveis pela carteira, com o estado comercial",

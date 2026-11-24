@@ -140,6 +140,13 @@ export const CAPABILITIES = {
     'Analista de investimentos',
     'Operações',
   ],
+  /** Criar, editar e encerrar os books do Real Estate Equity (cenários de alocação sobre fluxos). */
+  gerir_books_equity: [
+    'Administrador',
+    'Diretor de gestão',
+    'Gestor de portfólio',
+    'Analista de investimentos',
+  ],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof CAPABILITIES;

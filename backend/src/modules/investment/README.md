@@ -270,9 +270,22 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
     (`utils/dashboard.ts`, `services/equityReadService.ts`) lê o que o sistema sabe. A carga e a
     conferência:
 
-    ```bash
+    ````bash
     npm run investment:load-legacy-equity-data -- <exportacao> [--aplicar]
     npm run investment:show-equity-dashboard -- 2026-11-24
+    ```n
+    ````
+
+  - **Telas (etapa 4):** a leitura (`GET /investment/real-estate-equity/dashboard`, `/organogram`,
+    `/projects` e `/projects/:id`) e os books (`/books`, `POST`, `PATCH` e `/books/:id/end`, que
+    pedem `gerir_books_equity`). O book é um cenário de alocação sobre fluxos, bitemporal e só de
+    acréscimo (`equity_books` e `equity_book_versions`); `utils/book.ts` soma os fluxos mês a mês. O
+    dashboard mostra, ao lado do NAV do Equity, o que a carteira conta do topo da cadeia. O
+    organograma desenha a cadeia do quadro societário do Cadastro (`shared/domain/ownership`,
+    promovido para os dois módulos usarem). O Palme Book entra por:
+
+    ```bash
+    npm run investment:load-legacy-equity-books -- <exportacao> [--aplicar]
     ```
 
 - `liabilities`: Operação › Backoffice › Passivo (`/investment/liabilities`; pacote

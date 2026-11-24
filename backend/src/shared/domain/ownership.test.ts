@@ -8,7 +8,7 @@ import {
   summarize,
   type Holder,
   type OwnershipMap,
-} from '../../utils/ownership';
+} from './ownership';
 
 const inst = (instrumentId: string, pct: number | null): Holder => ({
   instrumentId,

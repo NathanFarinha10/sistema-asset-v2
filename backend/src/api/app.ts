@@ -8,6 +8,7 @@ import {
   saleExecutor,
   saleReversalExecutor,
 } from '@modules/investment/real-estate/routes';
+import { realEstateEquityRouter } from '@modules/investment/real-estate-equity/routes';
 import { closingRouter } from '@modules/investment/closing/routes';
 import { breachExceptionExecutor, complianceRouter } from '@modules/investment/compliance/routes';
 import { fundOverviewRouter } from '@modules/investment/funds/routes';
@@ -132,6 +133,7 @@ app.use('/investment/ledger', ledgerRouter);
 app.use('/investment/funds', fundOverviewRouter);
 app.use('/investment/assets', assetRouter);
 app.use('/investment/real-estate', realEstateRouter);
+app.use('/investment/real-estate-equity', realEstateEquityRouter);
 app.use('/investment/trading', tradingRouter);
 app.use('/investment/closing', closingRouter);
 app.use('/investment/reconciliation', reconciliationRouter);

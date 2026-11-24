@@ -149,10 +149,9 @@
               { "label": "Base da Servicer", "rota": "/operacao/mesas/credito/servicer" },
               { "label": "Colaterais", "rota": "/operacao/mesas/credito/colaterais" }
             ] },
-            { "id": "mesa-real-estate", "label": "Real Estate", "rota": "/operacao/mesas/real-estate", "mesa": "real-estate", "dentroDe": "mesas", "pergunta": "Como estão os imóveis e as incorporações?", "ferramentas": [
+            { "id": "mesa-real-estate", "label": "Real Estate", "rota": "/operacao/mesas/real-estate", "mesa": "real-estate", "dentroDe": "mesas", "pergunta": "Como estão os imóveis e as incorporações?", "detalhe": "/operacao/mesas/real-estate/empreendimentos/:id", "ferramentas": [
               { "label": "Empreendimentos", "rota": "/operacao/mesas/real-estate/empreendimentos" },
               { "label": "Books", "rota": "/operacao/mesas/real-estate/books" },
-              { "label": "Estoque e Comercial", "rota": "/operacao/mesas/real-estate/estoque" },
               { "label": "Organograma", "rota": "/operacao/mesas/real-estate/organograma" }
             ] },
             { "id": "mesa-renda-fixa", "label": "Renda Fixa e Caixa", "rota": "/operacao/mesas/renda-fixa", "mesa": "renda-fixa", "dentroDe": "mesas", "pergunta": "Como estão os títulos e o caixa?", "ferramentas": [

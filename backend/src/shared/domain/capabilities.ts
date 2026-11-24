@@ -208,6 +208,16 @@ export const CAPABILITIES = {
     'Analista de investimentos',
     'Operações',
   ],
+  /**
+   * Criar, editar e encerrar os books do Real Estate Equity (cenários de alocação sobre fluxos). O
+   * book não é posição: não move valor nem caixa. Proposta de 24/11/2026, a confirmar.
+   */
+  gerir_books_equity: [
+    'Administrador',
+    'Diretor de gestão',
+    'Gestor de portfólio',
+    'Analista de investimentos',
+  ],
 } as const satisfies Record<string, readonly RoleName[]>;
 
 export type Capability = keyof typeof CAPABILITIES;
@@ -245,6 +255,7 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   gerir_oportunidades: 'gerir oportunidades e fundos em estruturação',
   analisar_novos_ativos: 'analisar ativos novos antes da esteira',
   gerir_imoveis: 'gerir o ciclo comercial dos imóveis e aprovar o que o outro pediu',
+  gerir_books_equity: 'criar e editar os books do Real Estate Equity',
 };
 
 /** Algum dos papéis da pessoa tem a capacidade. */

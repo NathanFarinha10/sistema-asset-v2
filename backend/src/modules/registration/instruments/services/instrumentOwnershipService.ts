@@ -9,7 +9,7 @@ import {
   summarize,
   type Holder,
   type HoldingNode,
-} from '../utils/ownership';
+} from '@shared/domain/ownership';
 
 /**
  * O quadro societário (Cadastro › Instrumentos › Participação). Quem detém quanto do instrumento,

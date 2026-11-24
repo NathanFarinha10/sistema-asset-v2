@@ -53,7 +53,7 @@ export const equityImportService = {
       size: file.bytes.length,
     }));
 
-    const existing = await repository.findBatchWithFiles(IMPORT_SOURCE, files);
+    const existing = await repository.findBatchWithFiles(IMPORT_SOURCE, files, plan.version);
     if (existing) return { status: 'already_imported', batchId: existing.id };
 
     // O bruto fica guardado antes de qualquer gravação: se o lote falhar, o arquivo não se perde.
@@ -83,7 +83,11 @@ export const equityImportService = {
         source: IMPORT_SOURCE,
         referenceDate: plan.referenceDate,
         files,
-        counts: { ...plan.counts, importedProjects: importable.length },
+        counts: {
+          ...plan.counts,
+          importedProjects: importable.length,
+          planVersion: plan.version,
+        },
         findings,
         importedBy,
         now,

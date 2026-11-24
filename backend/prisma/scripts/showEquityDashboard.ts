@@ -18,7 +18,8 @@ const ratio = (v: number | null) => (v === null ? '—' : `${v.toFixed(2)}x`);
 async function main(): Promise<void> {
   const [asOf, knownAt] = process.argv.slice(2);
   if (!asOf) throw new Error('Uso: <data de referência AAAA-MM-DD> [conhecido em]');
-  const d = await equityReadService.dashboard(asOf, knownAt ? new Date(knownAt) : new Date());
+  const view = await equityReadService.dashboard(asOf, knownAt ? new Date(knownAt) : new Date());
+  const d = view.dashboard;
   const p = d.portfolio;
   console.log(
     `${d.count} projetos (${d.delivered} entregues), VGV ${brl(d.totalVgv)}, ${d.totalUnits} unidades em ${d.projectsWithUnits}.`,

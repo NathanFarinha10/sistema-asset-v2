@@ -1,4 +1,11 @@
-import { foldName } from './realEstateLoad';
+/** Sem acento, caixa nem espaço sobrando: a forma em que os nomes de sócio se comparam. */
+const foldName = (text: string): string =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
 
 /**
  * O quadro societário de um instrumento (pacote real-estate-equity, seções 3.2 e 3.3; grafo de

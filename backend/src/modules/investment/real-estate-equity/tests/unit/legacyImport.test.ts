@@ -70,6 +70,14 @@ describe('projetos', () => {
     expect(codes(planEquityImport(base()))).not.toContain('escala_suspeita');
   });
 
+  it('zero em VGV, custo ou unidades é ausência: grava nulo, nunca um zero que parece medida', () => {
+    // SPE Retiro e Nova Suíça vêm da planilha com VGV 0.
+    const plan = planEquityImport(
+      base({ projects: [project({ vgv: 0, totalCost: 0, units: 0 })] }),
+    );
+    expect(plan.projects[0].facts).toMatchObject({ vgv: null, totalCost: null, units: null });
+  });
+
   it('dado de projeto sem unidades não acusa escala nem inventa ticket', () => {
     const plan = planEquityImport(base({ projects: [project({ units: null })] }));
     expect(codes(plan)).not.toContain('escala_suspeita');

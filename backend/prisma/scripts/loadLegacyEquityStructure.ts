@@ -31,7 +31,7 @@ import {
   type LegacyStructureRow,
   type RegistryInstrument,
 } from '../../src/modules/registration/instruments/utils/equityStructureLoad';
-import type { Holder } from '../../src/modules/registration/instruments/utils/ownership';
+import type { Holder } from '../../src/shared/domain/ownership';
 
 const SOURCE = 'sistema_anterior';
 

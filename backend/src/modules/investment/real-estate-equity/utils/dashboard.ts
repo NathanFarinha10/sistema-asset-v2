@@ -27,7 +27,8 @@ export const DASHBOARD_METHOD_VERSION = '1.0.0';
 export interface EquityProject {
   id: string;
   name: string;
-  facts: ProjectFacts | null;
+  /** Os dados do projeto na planilha; a data de vigência (validFrom) é a data-base com que o sistema os conhece. */
+  facts: (ProjectFacts & { validFrom?: string }) | null;
   flowRows: readonly FlowRow[];
   movements: readonly (PlannedMovement & { origin?: string })[];
   valuations: readonly PlannedValuation[];

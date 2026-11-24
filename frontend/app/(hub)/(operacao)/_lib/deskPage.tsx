@@ -1,5 +1,8 @@
 import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
 
+import { RealEstateDeskShell } from '@/app/(hub)/(operacao)/_lib/realEstateDesk';
+import { EquityDashboard } from '@/modules/investment/real-estate-equity';
 import { DraftActions, DraftCard } from '@/shared/components/ui/DraftCard';
 import { PageHeader } from '@/shared/components/ui/PageHeader';
 import { Pill } from '@/shared/components/ui/Pill';
@@ -28,6 +31,23 @@ export async function renderDeskPage(params: Promise<{ mesa: string; sub?: strin
   const tab = DESK_TABS.find((item) => item.id === segment);
   const tool = page.tools?.find((item) => item.route === `${page.route}/${segment}`);
   if (!tab && !tool) notFound();
+
+  // A mesa de Real Estate tem conteúdo de verdade (pacote real-estate-equity): o Panorama é o
+  // dashboard do Equity, e as ferramentas têm página própria. Carteira e Risco seguem rascunho.
+  if (mesa === 'real-estate' && tab) {
+    return (
+      <RealEstateDeskShell active={tab.id}>
+        {tab.id === 'panorama' ? (
+          <Suspense>
+            <EquityDashboard />
+          </Suspense>
+        ) : (
+          <DraftCard title="O que esta aba vai mostrar" content={tab.content} />
+        )}
+      </RealEstateDeskShell>
+    );
+  }
+  if (mesa === 'real-estate') notFound();
 
   return (
     <div className="flex flex-col gap-6">

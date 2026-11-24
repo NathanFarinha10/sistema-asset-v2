@@ -178,7 +178,11 @@ export interface BatchFile {
  * último conta: reimportar arquivos de um lote antigo depois de outro mais novo é uma mudança (o
  * estado atual vem do mais novo) e precisa abrir um lote novo.
  */
-export async function findBatchWithFiles(source: string, files: readonly BatchFile[]) {
+export async function findBatchWithFiles(
+  source: string,
+  files: readonly BatchFile[],
+  planVersion: string,
+) {
   const key = (list: readonly { name: string; sha256: string }[]) =>
     JSON.stringify(
       list.map((f) => [f.name, f.sha256]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
@@ -186,9 +190,12 @@ export async function findBatchWithFiles(source: string, files: readonly BatchFi
   const latest = await prisma.equityImportBatch.findFirst({
     where: { source },
     orderBy: { importedAt: 'desc' },
-    select: { id: true, files: true, importedAt: true },
+    select: { id: true, files: true, counts: true, importedAt: true },
   });
   if (!latest) return null;
+  // Uma regra de ingestão nova muda o que se grava dos mesmos arquivos: a versão do planejador
+  // faz parte da identidade do lote.
+  if ((latest.counts as { planVersion?: string } | null)?.planVersion !== planVersion) return null;
   return key(latest.files as unknown as BatchFile[]) === key(files) ? latest : null;
 }
 

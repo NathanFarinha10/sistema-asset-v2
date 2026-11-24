@@ -21,13 +21,15 @@ import { emptyFlowRow, parcelDivergence, projectionFromFlow, type FlowRow } from
  *   `origin = modelado_planilha`, nunca como caixa.
  * - **A marcação é a 100% do projeto**, não a fatia do fundo, e não se sobrescreve (o sistema
  *   anterior fazia upsert por data).
+ * - **Zero em VGV, custo ou unidades é ausência**, não valor: a planilha traz 0 onde não há dado
+ *   (SPE Retiro e Nova Suíça sem VGV). O que se grava é nulo, e a tela mostra "—".
  * - **Escala em milhares.** Os valores da planilha vêm em milhares; sem multiplicar por mil o
  *   portfólio entra mil vezes menor. Ticket médio abaixo de R$ 1.000 por unidade acusa escala.
  * - **Conferência das rubricas:** o fluxo por rubrica tem de reproduzir a projeção da planilha
  *   (`antes_fin` e `apos_fin`) mês a mês. Diferença acima de R$ 0,05 vira pendência.
  */
 
-export const EQUITY_IMPORT_VERSION = '1.0.0';
+export const EQUITY_IMPORT_VERSION = '1.1.0';
 
 /** As colunas de `fluxos.csv` do sistema anterior e a rubrica que cada uma é. */
 export const LEGACY_FLOW_COLUMNS = {
@@ -210,6 +212,10 @@ export interface EquityImportPlan {
   };
 }
 
+/** Zero na planilha é "não há dado": o que se grava é nulo, nunca um zero que parece medida. */
+const positiveOrNull = (value: number | null): number | null =>
+  value !== null && value > 0 ? value : null;
+
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -287,9 +293,9 @@ export function planEquityImport(input: LegacyEquityExport): EquityImportPlan {
       name: project.name,
       facts: {
         phase: project.phase,
-        vgv: project.vgv,
-        totalCost: project.totalCost,
-        units: project.units,
+        vgv: positiveOrNull(project.vgv),
+        totalCost: positiveOrNull(project.totalCost),
+        units: positiveOrNull(project.units),
         startDate: project.startDate,
         city: project.city,
         state: project.state,

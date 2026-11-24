@@ -8,7 +8,7 @@ import {
 } from '@shared/database/bitemporal';
 import { prisma } from '@shared/database/prisma';
 
-import type { Holder } from '../utils/ownership';
+import type { Holder } from '@shared/domain/ownership';
 
 /**
  * O quadro societário dos instrumentos. Bitemporal (ADR 0004): trocar o quadro fecha o

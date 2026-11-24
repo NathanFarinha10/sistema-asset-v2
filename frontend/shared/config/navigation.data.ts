@@ -481,6 +481,7 @@ export const NAVIGATION_DATA: NavigationData = {
               actions: [],
               desk: 'real-estate',
               parent: 'mesas',
+              detailRoute: '/operacao/mesas/real-estate/empreendimentos/:id',
               tools: [
                 {
                   label: 'Empreendimentos',
@@ -489,10 +490,6 @@ export const NAVIGATION_DATA: NavigationData = {
                 {
                   label: 'Books',
                   route: '/operacao/mesas/real-estate/books',
-                },
-                {
-                  label: 'Estoque e Comercial',
-                  route: '/operacao/mesas/real-estate/estoque',
                 },
                 {
                   label: 'Organograma',

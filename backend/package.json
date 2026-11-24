@@ -38,6 +38,7 @@
     "registration:load-legacy-equity": "tsx prisma/scripts/loadLegacyEquityStructure.ts",
     "investment:load-legacy-equity-data": "tsx prisma/scripts/loadLegacyEquityData.ts",
     "investment:show-equity-dashboard": "tsx prisma/scripts/showEquityDashboard.ts",
+    "investment:load-legacy-equity-books": "tsx prisma/scripts/loadLegacyEquityBooks.ts",
     "prisma:studio": "prisma studio --browser none --port 5555",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
