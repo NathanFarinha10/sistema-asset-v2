@@ -17,12 +17,17 @@ export default async function Page() {
   const { page } = located;
   const { role } = await getHubContext();
   return (
-    <div className="flex flex-col gap-6">
-      {/* Sem a pergunta da página (pedido de 16/11/2026). */}
-      <PageHeader title={page.label} />
-      <Suspense fallback={<LoadingSkeleton variant="figures" />}>
-        <MarketOverview canCollect={canDo(role, 'coletar_mercado')} />
-      </Suspense>
-    </div>
+    // Sem a pergunta da página (pedido de 16/11/2026). O título e o botão "Coletar agora" ficam
+    // na mesma linha, dentro do MarketOverview; enquanto ele carrega, o título já aparece.
+    <Suspense
+      fallback={
+        <div className="flex flex-col gap-6">
+          <PageHeader title={page.label} />
+          <LoadingSkeleton variant="figures" />
+        </div>
+      }
+    >
+      <MarketOverview title={page.label} canCollect={canDo(role, 'coletar_mercado')} />
+    </Suspense>
   );
 }

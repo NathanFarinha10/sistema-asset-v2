@@ -614,4 +614,11 @@ Pedido do usuário: um quadro visualizador mensal para CDI, INCC, IPCA e IGP-M, 
 - **Mês em andamento:** só o último mês do CDI pode ser parcial (faltam dias úteis até o fim do mês). Ele sai com asterisco e uma nota ("CDI de 11/2026, até 25/11/2026: mês em andamento"), e o acumulado do ano também leva o asterisco. Os meses anteriores valem como completos, porque o calendário da plataforma e o da fonte podem divergir num feriado antigo e marcar mês fechado como aberto.
 - **Mês sem ponto:** a inflação do mês ainda não publicada, e os meses futuros do ano, ficam vazios ("—"), e não zero.
 - **Conferência:** os acumulados de CDI batem com os oficiais (2021, 4,42%; 2022, 12,39%; 2023, 13,04%; 2024, 10,88%), o IPCA de 2021 dá 10,06%, e os 12 últimos meses do IPCA compostos dão 4,628%, o mesmo número do card de séries.
-- **Catálogo:** nova métrica `variacao_mensal_indice` (selo oficial; dono Controller), listada em "Definições dos números".
+- **Catálogo:** nova métrica `variacao_mensal_indice` (selo oficial; dono Controller). A lista "Definições dos números" saiu da tela (ver o ajuste abaixo); as definições seguem no catálogo e na resposta do overview (`metricas`).
+
+### Mercado: ajustes finais da aba (26/11/2026)
+
+- **Título e botão na mesma linha:** o "Coletar agora" subiu para o cabeçalho da página (`PageHeader`, na ação), ao lado do título "Mercado", e a linha em branco acima dos cartões acabou. O cabeçalho vive no `MarketOverview`, então o botão e o título aparecem mesmo enquanto os números carregam.
+- **Sem selos nos cartões do topo:** saíram o Oficial dos cartões de série e o Estimado do juro real esperado. O selo continua no catálogo de métricas.
+- **Última coleta num menu suspenso discreto:** o cartão "Coleta" virou uma linha miúda no pé da página ("Última coleta 26/11/2026, 15:54"), que abre com o gatilho, o resultado das fontes, as revisões e o aviso de que não há agendador. Se a última coleta teve fonte com falha ou revisão, a linha fica em terracota e diz quantas fontes falharam, para não passar despercebida fechada.
+- **Definições dos números:** a lista saiu da aba.

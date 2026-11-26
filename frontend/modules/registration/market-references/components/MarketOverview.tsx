@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Button } from '@/shared/components/ui/Button';
 import { Card } from '@/shared/components/ui/Card';
 import { FiguresBand, type Figure } from '@/shared/components/ui/FiguresBand';
+import { PageHeader } from '@/shared/components/ui/PageHeader';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { parseUrlContext } from '@/shared/lib/urlContext';
 import { useRemote } from '@/shared/lib/useRemote';
@@ -41,7 +42,8 @@ const lastDate = (s: MarketSeries) =>
 
 /**
  * O cartão de cada série: só o rótulo e o valor (pedido do usuário de 16/11/2026: sem a linha
- * de data e variações). A série atrasada continua avisada acima dos cartões.
+ * de data e variações, e de 26/11/2026: sem o selo de estado). A série atrasada continua avisada
+ * na tabela de séries.
  */
 const tile = (s: MarketSeries | undefined): Figure | null => {
   if (!s) return null;
@@ -49,71 +51,80 @@ const tile = (s: MarketSeries | undefined): Figure | null => {
     return {
       label: `${s.nome} (ao ano)`,
       value: s.anualizada === null ? '—' : `${formatNumber(s.anualizada, 2)}%`,
-      status: 'official',
     };
   }
   if (s.tipo === 'inflacao_mensal') {
-    return {
-      label: `${s.nome} 12 meses`,
-      value: formatPercent(s.doze_meses, 2),
-      status: 'official',
-    };
+    return { label: `${s.nome} 12 meses`, value: formatPercent(s.doze_meses, 2) };
   }
-  return { label: s.nome, value: value(s), status: 'official' };
+  return { label: s.nome, value: value(s) };
 };
 
 /**
  * O juro real esperado: a Selic meta contra o IPCA que o Focus projeta para os próximos 12 meses.
- * É estimativa (depende do Focus), então leva o selo. Sem a Selic ou o Focus, o cartão some.
+ * Sem a Selic ou o Focus, o cartão some.
  */
 const realRateTile = (m: Market): Figure | null =>
   m.juro_real_esperado
     ? {
         label: 'Juro real esperado',
         value: `${formatNumber(m.juro_real_esperado.valor, 2)}% a.a.`,
-        status: 'estimated',
       }
     : null;
 
-function LastCollection({ m }: { m: Market }) {
+/**
+ * A última coleta, num menu suspenso discreto no pé da página. Fechado, é uma linha miúda; se a
+ * última coleta teve fonte com falha, a linha fica em terracota para não passar despercebida.
+ */
+function CollectionInfo({ m }: { m: Market }) {
   const last = m.coletas[0];
-  if (!last) return <p className="text-body-md text-ink-mute">Nenhuma coleta ainda.</p>;
+  if (!last) {
+    return <p className="text-caption text-ink-mute">Nenhuma coleta ainda.</p>;
+  }
   const failed = last.resultados.filter((r) => !r.ok);
   const revised = last.resultados.filter((r) => (r.revisions?.length ?? 0) > 0);
+  const when = new Date(last.iniciada_em).toLocaleString('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+    dateStyle: 'short',
+    timeStyle: 'short',
+  });
+  const alert = failed.length > 0 || revised.length > 0;
   return (
-    <div className="flex flex-col gap-2 text-body-md">
-      <p className="text-ink-secondary">
-        Última coleta{' '}
-        <span className="tnum">
-          {new Date(last.iniciada_em).toLocaleString('pt-BR', {
-            timeZone: 'America/Sao_Paulo',
-            dateStyle: 'short',
-            timeStyle: 'short',
-          })}
-        </span>{' '}
-        ({last.gatilho === 'script' ? 'script' : 'botão'}).{' '}
-        {failed.length === 0 ? 'Todas as fontes responderam.' : null}
-      </p>
-      {failed.map((r) => (
-        <p key={r.item} role="alert" className="text-overdue">
-          {r.item}: {r.error}
+    <details className="text-caption text-ink-mute">
+      <summary className={`w-fit cursor-pointer ${alert ? 'text-overdue' : ''}`}>
+        Última coleta <span className="tnum">{when}</span>
+        {failed.length > 0 ? ` · ${formatNumber(failed.length)} fonte(s) com falha` : ''}
+      </summary>
+      <div className="mt-2 flex flex-col gap-1">
+        <p>
+          Coleta por {last.gatilho === 'script' ? 'script' : 'botão'}.{' '}
+          {failed.length === 0 ? 'Todas as fontes responderam.' : null}
         </p>
-      ))}
-      {revised.map((r) => (
-        <p key={r.item} className="text-overdue">
-          {r.item}: a fonte revisou {formatNumber(r.revisions?.length ?? 0)} ponto(s); o guardado
-          não foi trocado.
+        {failed.map((r) => (
+          <p key={r.item} role="alert" className="text-overdue">
+            {r.item}: {r.error}
+          </p>
+        ))}
+        {revised.map((r) => (
+          <p key={r.item} className="text-overdue">
+            {r.item}: a fonte revisou {formatNumber(r.revisions?.length ?? 0)} ponto(s); o guardado
+            não foi trocado.
+          </p>
+        ))}
+        <p>
+          Sem agendador interno: rode <code>npm run market:collect</code> por cron ou use o botão.
+          Calendário macro ainda não tem fonte.
         </p>
-      ))}
-    </div>
+      </div>
+    </details>
   );
 }
 
 /**
  * Dashboard Geral › Mercado (pacote dashboard-geral, fase B): as séries do BCB, o Focus e a
- * curva da ANBIMA numa data. Os números vêm prontos da API.
+ * curva da ANBIMA numa data. O título e o botão "Coletar agora" ficam na mesma linha. Os números
+ * vêm prontos da API.
  */
-export function MarketOverview({ canCollect }: { canCollect: boolean }) {
+export function MarketOverview({ canCollect, title }: { canCollect: boolean; title: string }) {
   const params = useSearchParams();
   const context = parseUrlContext(params);
   const [version, setVersion] = useState(0);
@@ -140,27 +151,40 @@ export function MarketOverview({ canCollect }: { canCollect: boolean }) {
     }
   };
 
-  if (!remote || remote.status === 'loading') return <LoadingSkeleton variant="figures" />;
-  if (remote.status === 'error')
-    return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
-  const m = remote.data;
-  const byCode = new Map(m.series.map((s) => [s.codigo, s]));
-
   return (
     <section className="flex flex-col gap-6" aria-label="Mercado">
-      {canCollect ? (
-        <div className="flex justify-end">
-          <Button variant="secondary" disabled={collecting.busy} onClick={() => void collect()}>
-            {collecting.busy ? 'Coletando…' : 'Coletar agora'}
-          </Button>
-        </div>
-      ) : null}
+      <PageHeader
+        title={title}
+        actions={
+          canCollect ? (
+            <Button variant="secondary" disabled={collecting.busy} onClick={() => void collect()}>
+              {collecting.busy ? 'Coletando…' : 'Coletar agora'}
+            </Button>
+          ) : undefined
+        }
+      />
       {collecting.error ? (
         <p role="alert" className="text-body-md text-destructive">
           {collecting.error}
         </p>
       ) : null}
+      {!remote || remote.status === 'loading' ? (
+        <LoadingSkeleton variant="figures" />
+      ) : remote.status === 'error' ? (
+        <ErrorState code={remote.code}>{remote.message}</ErrorState>
+      ) : (
+        <MarketBody m={remote.data} />
+      )}
+    </section>
+  );
+}
 
+/** Tudo o que a aba mostra abaixo do título: cartões, gráficos, quadro mensal, curva e tabelas. */
+function MarketBody({ m }: { m: Market }) {
+  const byCode = new Map(m.series.map((s) => [s.codigo, s]));
+
+  return (
+    <>
       <FiguresBand
         figures={[
           tile(byCode.get('SELIC_META')),
@@ -276,24 +300,7 @@ export function MarketOverview({ canCollect }: { canCollect: boolean }) {
         </Card>
       </div>
 
-      <Card title="Coleta">
-        <LastCollection m={m} />
-        <p className="mt-2 text-caption text-ink-mute">
-          Sem agendador interno: rode <code>npm run market:collect</code> por cron ou use o botão.
-          Calendário macro ainda não tem fonte.
-        </p>
-      </Card>
-
-      <details className="text-body-md text-ink-secondary">
-        <summary className="cursor-pointer text-ink">Definições dos números (catálogo)</summary>
-        <ul className="mt-2 flex flex-col gap-1">
-          {m.metricas.map((d) => (
-            <li key={d.id}>
-              <span className="text-ink">{d.nome}:</span> {d.definicao}
-            </li>
-          ))}
-        </ul>
-      </details>
-    </section>
+      <CollectionInfo m={m} />
+    </>
   );
 }
