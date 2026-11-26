@@ -17875,7 +17875,7 @@
     "/registration/market/overview": {
       "get": {
         "summary": "O mercado numa data",
-        "description": "Cada série com o último ponto, a taxa anualizada (diária), a variação (nível; em pontos percentuais nas taxas), 12 meses e no ano, e se está atrasada; o Focus (pesquisa mais recente e a de uma semana antes); a curva ETTJ e, com `comparar`, a de outra data; as últimas coletas.",
+        "description": "Cada série com o último ponto, a taxa anualizada (diária), a variação (nível; em pontos percentuais nas taxas), 12 meses e no ano, e se está atrasada; o Focus (pesquisa mais recente e a de uma semana antes); a curva ETTJ da data; as últimas coletas.",
         "tags": ["Cadastro › Índices, curvas e calendários"],
         "security": [
           {
@@ -17892,21 +17892,78 @@
               "format": "date"
             },
             "description": "Data (padrão: hoje)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Mercado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
           },
+          "400": {
+            "description": "Parâmetro inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/market/history": {
+      "get": {
+        "summary": "Séries de juros e inflação para os gráficos",
+        "description": "Cada série numa janela de meses até a data, com a conta feita no servidor. `juros`: `selic_meta` (só os pontos em que a taxa muda, mais o primeiro e o último), `cdi_12m` (CDI acumulado em 12 meses, em %, só nas datas com os 12 meses cobertos pela série) e `selic_focus` (mediana do Focus para o fim de cada ano, até o ano seguinte). `inflacao`: `ipca_12m`, `igpm_12m` e `incc_12m` (acumulado de 12 meses fechados, em %, com a data do dia 1º do mês de referência; mês faltando na janela não gera ponto) e `ipca_focus` e `igpm_focus` (mediana do Focus para o ano, em dezembro). `pesquisa_focus` é a data da pesquisa usada.",
+        "tags": ["Cadastro › Índices, curvas e calendários"],
+        "security": [
           {
-            "name": "comparar",
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "data",
             "in": "query",
             "required": false,
             "schema": {
               "type": "string",
               "format": "date"
             },
-            "description": "Outra data para comparar"
+            "description": "Data final (padrão: hoje)"
+          },
+          {
+            "name": "meses",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "enum": [12, 36, 0],
+              "default": 12
+            },
+            "description": "Janela em meses até a data; 0 é todo o histórico guardado"
           }
         ],
         "responses": {
           "200": {
-            "description": "Mercado",
+            "description": "Histórico",
             "content": {
               "application/json": {
                 "schema": {

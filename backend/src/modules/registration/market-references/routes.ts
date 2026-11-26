@@ -2,7 +2,7 @@ import { Router } from 'express';
 
 import { authenticate, requireCapability, validateRequest } from '../../../api/middlewares';
 
-import { getOverview, postCollection } from './controllers/marketController';
+import { getHistory, getOverview, postCollection } from './controllers/marketController';
 import {
   getCalendar,
   getPoints,
@@ -13,7 +13,7 @@ import {
   postSeries,
   postWithdrawHoliday,
 } from './controllers/referenceController';
-import { overviewQuerySchema } from './schemas/marketSchemas';
+import { historyQuerySchema, overviewQuerySchema } from './schemas/marketSchemas';
 import {
   calendarQuerySchema,
   correctionBodySchema,
@@ -37,6 +37,12 @@ marketRouter.get(
   authenticate,
   validateRequest({ query: overviewQuerySchema }),
   getOverview,
+);
+marketRouter.get(
+  '/history',
+  authenticate,
+  validateRequest({ query: historyQuerySchema }),
+  getHistory,
 );
 marketRouter.post(
   '/collections',

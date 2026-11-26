@@ -3,7 +3,14 @@ import { dayInSaoPaulo, isBusinessDay } from '@shared/domain/calendar';
 import * as repository from '../repositories/marketRepository';
 import { BACKFILL_FROM, FOCUS_INDICATORS, MARKET_SERIES, type SeriesKind } from '../utils/catalog';
 import { focusTable } from '../utils/focus';
-import { isStale, summarize } from '../utils/indices';
+import {
+  changePoints,
+  focusYearEnd,
+  rollingDaily12m,
+  rollingMonthly12m,
+  windowStart,
+} from '../utils/history';
+import { isStale, summarize, type Quote } from '../utils/indices';
 import { newQuotes, parseEttj, parseFocus, parseSgs } from '../utils/sources';
 
 import { fetchEttj, fetchFocus, fetchSgs } from './sourceClient';
@@ -133,40 +140,71 @@ export const marketService = {
     return { id: collection.id, results };
   },
 
-  /** O mercado numa data (e, para comparar, noutra): séries, Focus, curvas e a última coleta. */
-  async overview(date: string, compare: string | null) {
+  /**
+   * As séries de juros e de inflação para os gráficos da aba Mercado, numa janela de `months`
+   * meses até a data (0 = desde o início da série), com a projeção do Focus de fim de ano. As
+   * contas são as de `utils/history`; a tela só desenha.
+   */
+  async history(date: string, months: number) {
+    const from = windowStart(date, months);
+    // Os acumulados de 12 meses precisam de mais um ano de pontos antes do início da janela.
+    const readFrom = `${Number(date.slice(0, 4)) - 8}-01-01`;
+    const [series, focusRows] = await Promise.all([
+      repository.seriesList(),
+      repository.focusAt(date),
+    ]);
+    const quotes = await repository.quotesBetween(readFrom, date);
+    const of = (code: string): Quote[] => {
+      const found = series.find((s) => s.code === code);
+      return found ? (quotes.get(found.id) ?? []) : [];
+    };
+    const focus = focusTable(focusRows, date, FOCUS_INDICATORS);
+    const line = (indicator: string) => focus.find((f) => f.indicator === indicator);
+    const lastYear = Number(date.slice(0, 4)) + 1;
+    return {
+      date,
+      months,
+      surveyDate: focus[0]?.surveyDate ?? null,
+      rates: {
+        selicTarget: changePoints(of('SELIC_META').filter((q) => q.date >= from)),
+        cdi12m: rollingDaily12m(of('CDI'), from),
+        selicFocus: focusYearEnd(line('Selic'), lastYear, false),
+      },
+      inflation: {
+        ipca12m: rollingMonthly12m(of('IPCA'), from),
+        igpm12m: rollingMonthly12m(of('IGPM'), from),
+        incc12m: rollingMonthly12m(of('INCC'), from),
+        ipcaFocus: focusYearEnd(line('IPCA'), lastYear, true),
+        igpmFocus: focusYearEnd(line('IGP-M'), lastYear, true),
+      },
+    };
+  },
+
+  /** O mercado numa data: séries, Focus, curva e a última coleta. */
+  async overview(date: string) {
     const series = await repository.seriesList();
-    const oldest = compare && compare < date ? compare : date;
-    const from = `${Number(oldest.slice(0, 4)) - 2}-01-01`;
-    const quotes = await repository.quotesBetween(
-      from,
-      date > (compare ?? '') ? date : (compare ?? date),
-    );
+    const from = `${Number(date.slice(0, 4)) - 2}-01-01`;
+    const quotes = await repository.quotesBetween(from, date);
     const summaries = series.map((s) => {
       const q = quotes.get(s.id) ?? [];
       const kind = s.kind as SeriesKind;
-      const ratePoints = s.category === 'juros';
-      const at = summarize(kind, q, date, ratePoints);
+      const at = summarize(kind, q, date, s.category === 'juros');
       return {
         series: s,
         at,
         stale: isStale(kind, at.last?.date ?? null, date),
-        compared: compare ? summarize(kind, q, compare, ratePoints) : null,
       };
     });
-    const [focusRows, curve, comparedCurve, collections] = await Promise.all([
+    const [focusRows, curve, collections] = await Promise.all([
       repository.focusAt(date),
       repository.curveAt(CURVE_SOURCE, date),
-      compare ? repository.curveAt(CURVE_SOURCE, compare) : Promise.resolve(null),
       repository.recentCollections(5),
     ]);
     return {
       date,
-      compare,
       summaries,
       focus: focusTable(focusRows, date, FOCUS_INDICATORS),
       curve,
-      comparedCurve,
       collections,
     };
   },

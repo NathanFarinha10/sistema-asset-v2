@@ -181,7 +181,7 @@ function MarketBody({ metric, params }: { metric: string; params: Record<string,
   const m = remote.data;
   if (metric === 'curva_ettj') {
     return m.curva ? (
-      <YieldCurveChart curve={m.curva} compared={null} />
+      <YieldCurveChart curve={m.curva} />
     ) : (
       <p className="text-body-md text-ink-mute">Sem curva guardada.</p>
     );

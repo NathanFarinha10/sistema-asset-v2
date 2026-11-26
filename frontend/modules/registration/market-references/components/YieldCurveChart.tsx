@@ -7,7 +7,7 @@ import { formatDate, formatNumber } from '@/shared/utils/format';
 import type { Curve } from '../schemas/market.schemas';
 import { CURVE_SERIES, curveGeometry, nearestVertex } from '../utils/curveChart';
 
-/** Duas séries comparadas: azul e dourado (DESIGN.md › Gráficos). */
+/** Duas séries: azul e dourado (DESIGN.md › Gráficos). */
 const COLORS = { prefixada: 'var(--color-primary)', real: 'var(--color-gold)' } as const;
 /**
  * A moldura em pixels de tela: a largura acompanha o cartão, para o texto do eixo e o rótulo
@@ -21,10 +21,10 @@ const HORIZONS = [10, 35] as const;
 const rate = (v: number | null) => (v === null ? '—' : `${formatNumber(v, 2)}%`);
 
 /**
- * A curva de juros (ETTJ ANBIMA): prefixada e real por prazo, com a data comparada em
- * tracejado. Rótulo direto no fim de cada linha, legenda, tooltip por vértice e a tabela.
+ * A curva de juros (ETTJ ANBIMA): prefixada e real por prazo. Rótulo direto no fim de cada
+ * linha, legenda, tooltip por vértice e a tabela.
  */
-export function YieldCurveChart({ curve, compared }: { curve: Curve; compared: Curve | null }) {
+export function YieldCurveChart({ curve }: { curve: Curve }) {
   const [horizon, setHorizon] = useState<(typeof HORIZONS)[number]>(10);
   const [hover, setHover] = useState<number | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -40,9 +40,8 @@ export function YieldCurveChart({ curve, compared }: { curve: Curve; compared: C
     return () => observer.disconnect();
   }, []);
   const FRAME = { ...BASE_FRAME, width };
-  const g = curveGeometry([curve, compared], horizon, FRAME);
+  const g = curveGeometry([curve], horizon, FRAME);
   const at = hover === null ? null : nearestVertex(curve, hover, horizon);
-  const atCompared = hover === null ? null : nearestVertex(compared, hover, horizon);
 
   const onMove = (event: React.PointerEvent<SVGRectElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -67,15 +66,6 @@ export function YieldCurveChart({ curve, compared }: { curve: Curve; compared: C
               {s.label}
             </li>
           ))}
-          {compared ? (
-            <li className="flex items-center gap-2">
-              <span
-                aria-hidden="true"
-                className="inline-block w-5 border-t-2 border-dashed border-ink-mute"
-              />
-              Tracejado: {formatDate(compared.data)}
-            </li>
-          ) : null}
         </ul>
         <div className="flex gap-1" role="group" aria-label="Horizonte">
           {HORIZONS.map((h) => (
@@ -100,7 +90,7 @@ export function YieldCurveChart({ curve, compared }: { curve: Curve; compared: C
           className="block max-w-full"
           fontSize={TICK_FONT}
           role="img"
-          aria-label={`Curva de juros de ${formatDate(curve.data)}${compared ? ` comparada com ${formatDate(compared.data)}` : ''}`}
+          aria-label={`Curva de juros de ${formatDate(curve.data)}`}
         >
           {g.yTicks.map((t) => (
             <g key={t}>
@@ -133,19 +123,6 @@ export function YieldCurveChart({ curve, compared }: { curve: Curve; compared: C
               {t}a
             </text>
           ))}
-          {compared
-            ? CURVE_SERIES.map((s) => (
-                <path
-                  key={`c-${s.key}`}
-                  d={g.path(compared, s.key)}
-                  fill="none"
-                  stroke={COLORS[s.key]}
-                  strokeWidth={2}
-                  strokeDasharray="5 4"
-                  opacity={0.7}
-                />
-              ))
-            : null}
           {CURVE_SERIES.map((s) => (
             <path
               key={s.key}
@@ -214,12 +191,6 @@ export function YieldCurveChart({ curve, compared }: { curve: Curve; compared: C
             <p className="tnum text-ink-secondary">
               Prefixada {rate(at.prefixada)} · Real {rate(at.real)} · Implícita {rate(at.implicita)}
             </p>
-            {atCompared ? (
-              <p className="tnum text-ink-mute">
-                Em {formatDate(compared?.data)}: {rate(atCompared.prefixada)} ·{' '}
-                {rate(atCompared.real)}
-              </p>
-            ) : null}
           </div>
         ) : null}
       </div>

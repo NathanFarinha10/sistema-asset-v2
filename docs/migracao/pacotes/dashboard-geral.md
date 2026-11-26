@@ -576,3 +576,15 @@ O usuário apontou que a plataforma tratava o crescimento do AUM como captação
 - **Descrições:** "Captação líquida por mês" ficou sem descrição; "Maiores variações de cota" passou a "Contra a carteira anterior."
 - **Quebras (BarList):** o valor não quebra mais; com um nome longo (por exemplo, o administrador BTG), o valor desce para a linha de baixo.
 - **Fundos e Carteiras:** uma linha por **fundo**, com as classes juntas (o PL é a soma delas; "N classes" aparece ao lado do nome). Ganhou a coluna "% do AUM". A soma e o % vêm da API (`fundos_no_aum`, motor `byFund`); `carteiras`, por classe, segue na API e no CSV exportado. A "Última Carteira" do fundo é a mais antiga entre as classes, e o fundo fica marcado como parado se alguma classe estiver parada.
+- **Fundos, maiúsculas:** o nome do fundo aparece em caixa alta nessa tabela, como na lista de fundos.
+
+### Mercado: comparação de datas sai e entram os gráficos de juros e inflação (26/11/2026)
+
+- **Saiu:** a comparação com outra data (campo, botão, valor nos cards e curva tracejada). A API perdeu o parâmetro `comparar` e os campos `comparado` e `curva_comparada`.
+- **Entrou:** a seção "Juros e inflação no tempo" (`GET /registration/market/history`), com o período em 12 meses, 3 anos ou tudo (desde 2021):
+  - **Juros:** a Selic meta em degraus, o CDI acumulado em 12 meses e a Selic de fim de ano projetada pelo Focus.
+  - **Inflação:** o IPCA acumulado em 12 meses, com a projeção do Focus para o ano; IGP-M e INCC se ligam por botão. O IGP-M também leva a projeção do Focus.
+- **Onde mora a conta:** `utils/history.ts` (puro, com testes): `changePoints`, `rollingDaily12m`, `rollingMonthly12m`, `focusYearEnd`. A tela só desenha. O acumulado é o mesmo do resumo de séries (produto de (1 + taxa) na janela), conferido contra `indexReturn` no teste, e o IPCA de 12 meses do último ponto bate com o card.
+- **O que não vira ponto:** o CDI em 12 meses só aparece a partir de 04/01/2022 (a série guardada começa em 04/01/2021, então antes disso a janela estaria pela metade), e um mês faltando na janela da inflação não gera acumulado de menos de 12 meses.
+- **Projeção do Focus:** a pesquisa mais recente até a data, um ponto por ano de fim de ano, até o ano seguinte (a inflação em 1º de dezembro, que é a data de referência dela; a Selic em 31 de dezembro). Aparece tracejada e na dica só perto do ponto.
+- **Componente:** `MultiLineChart` em `shared/components/ui` (várias séries no mesmo eixo, degrau, projeção, dica por série), com story e geometria testada em `chartScale`.

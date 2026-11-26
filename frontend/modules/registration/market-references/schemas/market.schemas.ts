@@ -23,7 +23,6 @@ export type Curve = NonNullable<z.infer<typeof curveSchema>>;
 export const marketResponseSchema = z.object({
   mercado: z.object({
     data: z.string(),
-    comparar: z.string().nullable(),
     versao: z.string(),
     series: z.array(
       z.object({
@@ -41,13 +40,6 @@ export const marketResponseSchema = z.object({
         doze_meses: z.number().nullable(),
         no_ano: z.number().nullable(),
         atrasada: z.boolean(),
-        comparado: z
-          .object({
-            ultimo: point,
-            anualizada: z.number().nullable(),
-            doze_meses: z.number().nullable(),
-          })
-          .nullable(),
       })
     ),
     focus: z.array(
@@ -62,7 +54,6 @@ export const marketResponseSchema = z.object({
       })
     ),
     curva: curveSchema,
-    curva_comparada: curveSchema,
     metricas: z.array(
       z.object({ id: z.string(), nome: z.string(), definicao: z.string(), selo: z.string() })
     ),
@@ -88,5 +79,30 @@ export const marketResponseSchema = z.object({
     ),
   }),
 });
+const historyPoints = z.array(z.object({ data: z.string(), valor: z.number() }));
+
+/** Resposta de `/registration/market/history`: as séries de juros e de inflação, prontas. */
+export const marketHistoryResponseSchema = z.object({
+  historico: z.object({
+    data: z.string(),
+    meses: z.number(),
+    pesquisa_focus: z.string().nullable(),
+    juros: z.object({
+      selic_meta: historyPoints,
+      cdi_12m: historyPoints,
+      selic_focus: historyPoints,
+    }),
+    inflacao: z.object({
+      ipca_12m: historyPoints,
+      igpm_12m: historyPoints,
+      incc_12m: historyPoints,
+      ipca_focus: historyPoints,
+      igpm_focus: historyPoints,
+    }),
+  }),
+});
+export type MarketHistory = z.infer<typeof marketHistoryResponseSchema>['historico'];
+export type HistoryPoint = MarketHistory['juros']['selic_meta'][number];
+
 export type MarketOverview = z.infer<typeof marketResponseSchema>['mercado'];
 export type MarketSeries = MarketOverview['series'][number];

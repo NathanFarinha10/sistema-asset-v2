@@ -113,6 +113,118 @@ export interface SeriesGeometry {
   xTicks: { x: number; label: string }[];
 }
 
+export interface LineInput {
+  points: { data: string; value: number }[];
+  /** Nível que muda em degraus (a Selic meta): o traço sobe na data da mudança. */
+  step?: boolean;
+}
+
+export interface MultiGeometry {
+  x: (iso: string) => number;
+  y: (value: number) => number;
+  yScale: Scale;
+  /** O primeiro e o último dia do eixo, como número de dias. */
+  firstDay: number;
+  lastDay: number;
+  /** O caminho de cada linha, na ordem da entrada. */
+  paths: string[];
+  /** A posição de cada ponto de cada linha. */
+  dots: { x: number; y: number }[][];
+  xTicks: { x: number; iso: string }[];
+}
+
+/**
+ * Escalas e caminhos de várias séries no mesmo eixo (puro): o eixo X vai do primeiro ao último dia
+ * de todas, e o Y cobre os valores de todas, com tiques redondos. A linha em degraus segue na
+ * horizontal até a data da mudança e sobe ali.
+ */
+export function multiSeriesGeometry(
+  lines: LineInput[],
+  frame: Frame,
+  options: { xTickCount?: number } = {}
+): MultiGeometry {
+  const all = lines.flatMap((line) => line.points);
+  const days = all.map((point) => dayNumber(point.data));
+  const firstDay = days.length ? Math.min(...days) : 0;
+  const lastDay = days.length ? Math.max(...days) : firstDay;
+  const span = Math.max(lastDay - firstDay, 1);
+  const values = all.map((point) => point.value);
+  const yScale = niceScale(
+    values.length ? Math.min(...values) : 0,
+    values.length ? Math.max(...values) : 1
+  );
+  const innerW = frame.width - frame.left - frame.right;
+  const innerH = frame.height - frame.top - frame.bottom;
+  const xOfDay = (day: number) => frame.left + ((day - firstDay) / span) * innerW;
+  const x = (iso: string) => xOfDay(dayNumber(iso));
+  const y = (value: number) =>
+    frame.top + (1 - (value - yScale.min) / (yScale.max - yScale.min || 1)) * innerH;
+
+  const paths = lines.map((line) =>
+    line.points
+      .map((point, i) => {
+        const px = x(point.data).toFixed(1);
+        const py = y(point.value).toFixed(1);
+        if (i === 0) return `M${px},${py}`;
+        return line.step ? `H${px} V${py}` : `L${px},${py}`;
+      })
+      .join(' ')
+  );
+  const dots = lines.map((line) =>
+    line.points.map((point) => ({ x: x(point.data), y: y(point.value) }))
+  );
+
+  const tickCount = options.xTickCount ?? 5;
+  const xTicks =
+    all.length === 0
+      ? []
+      : Array.from({ length: tickCount }, (_, i) => {
+          const day = firstDay + (span * i) / (tickCount - 1);
+          return { x: xOfDay(day), iso: isoFromDay(day) };
+        });
+
+  return { x, y, yScale, firstDay, lastDay, paths, dots, xTicks };
+}
+
+/**
+ * O valor de uma série numa data: o último ponto em ou antes dela. Nulo antes do primeiro ponto
+ * ou depois do último (a série não existe ali). Com `tolerance`, a data pode passar do último
+ * ponto por esse tanto de dias (a inflação mensal vale até o mês seguinte).
+ */
+export function valueAtDay(
+  points: { data: string; value: number }[],
+  day: number,
+  tolerance = 0
+): { data: string; value: number } | null {
+  let found: { data: string; value: number } | null = null;
+  for (const point of points) {
+    if (dayNumber(point.data) <= day) found = point;
+    else break;
+  }
+  if (!found) return null;
+  const last = points[points.length - 1];
+  if (last && found === last && day - dayNumber(last.data) > tolerance) return null;
+  return found;
+}
+
+/** O ponto mais perto de uma data, se estiver a no máximo `within` dias dela. */
+export function nearestWithin(
+  points: { data: string; value: number }[],
+  day: number,
+  within: number
+): { data: string; value: number } | null {
+  let best: { data: string; value: number } | null = null;
+  let bestDistance = Infinity;
+  for (const point of points) {
+    const distance = Math.abs(dayNumber(point.data) - day);
+    if (distance < bestDistance) {
+      best = point;
+      bestDistance = distance;
+    }
+  }
+  return best && bestDistance <= within ? best : null;
+}
+
 /**
  * Escalas e caminho de uma série no tempo (um valor por data). Com `fromZero`, a escala começa
  * no zero (o PL); sem ele, cobre só o intervalo dos valores (a cota).

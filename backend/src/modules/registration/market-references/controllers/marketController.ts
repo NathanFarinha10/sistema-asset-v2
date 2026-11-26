@@ -3,7 +3,7 @@ import type { RequestHandler } from 'express';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
 import { metric } from '@shared/domain/metrics';
 
-import type { OverviewQuery } from '../schemas/marketSchemas';
+import type { HistoryQuery, OverviewQuery } from '../schemas/marketSchemas';
 import { marketService } from '../services/marketService';
 import { FOCUS_UNITS, MARKET_ENGINE_VERSION } from '../utils/catalog';
 
@@ -21,18 +21,17 @@ const curveOut = (curve: Awaited<ReturnType<typeof marketService.overview>>['cur
       }
     : null;
 
-/** Dashboard Geral › Mercado: o que o mercado fez e espera, numa data (e noutra, para comparar). */
+/** Dashboard Geral › Mercado: o que o mercado fez e espera, numa data. */
 export const getOverview: RequestHandler = async (req, res, next) => {
   try {
     const query = req.query as unknown as OverviewQuery;
     const date = query.data ?? dayInSaoPaulo(new Date());
-    const o = await marketService.overview(date, query.comparar ?? null);
+    const o = await marketService.overview(date);
     res.json({
       mercado: {
         data: o.date,
-        comparar: o.compare,
         versao: MARKET_ENGINE_VERSION,
-        series: o.summaries.map(({ series: s, at, stale, compared }) => ({
+        series: o.summaries.map(({ series: s, at, stale }) => ({
           codigo: s.code,
           nome: s.name,
           tipo: s.kind,
@@ -47,15 +46,6 @@ export const getOverview: RequestHandler = async (req, res, next) => {
           doze_meses: at.twelveMonths,
           no_ano: at.yearToDate,
           atrasada: stale,
-          comparado: compared
-            ? {
-                ultimo: compared.last
-                  ? { data: compared.last.date, valor: compared.last.value }
-                  : null,
-                anualizada: compared.annualized,
-                doze_meses: compared.twelveMonths,
-              }
-            : null,
         })),
         focus: o.focus.map((f) => ({
           indicador: f.indicator,
@@ -65,7 +55,6 @@ export const getOverview: RequestHandler = async (req, res, next) => {
           anos: f.years.map((y) => ({ ano: y.year, mediana: y.median, anterior: y.previous })),
         })),
         curva: curveOut(o.curve),
-        curva_comparada: curveOut(o.comparedCurve),
         metricas: ['taxa_diaria_anualizada', 'acumulado_indice', 'focus_mediana', 'curva_ettj'].map(
           (id) => {
             const m = metric(id);
@@ -79,6 +68,42 @@ export const getOverview: RequestHandler = async (req, res, next) => {
           terminada_em: c.finishedAt?.toISOString() ?? null,
           resultados: c.results,
         })),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const points = (list: { data: string; valor: number }[]) =>
+  list.map((p) => ({ data: p.data, valor: p.valor }));
+
+/**
+ * Dashboard Geral › Mercado: as séries de juros e de inflação para os gráficos, numa janela de
+ * meses até a data, com as projeções do Focus de fim de ano.
+ */
+export const getHistory: RequestHandler = async (req, res, next) => {
+  try {
+    const query = req.query as unknown as HistoryQuery;
+    const date = query.data ?? dayInSaoPaulo(new Date());
+    const h = await marketService.history(date, query.meses);
+    res.json({
+      historico: {
+        data: h.date,
+        meses: h.months,
+        pesquisa_focus: h.surveyDate,
+        juros: {
+          selic_meta: points(h.rates.selicTarget),
+          cdi_12m: points(h.rates.cdi12m),
+          selic_focus: points(h.rates.selicFocus),
+        },
+        inflacao: {
+          ipca_12m: points(h.inflation.ipca12m),
+          igpm_12m: points(h.inflation.igpm12m),
+          incc_12m: points(h.inflation.incc12m),
+          ipca_focus: points(h.inflation.ipcaFocus),
+          igpm_focus: points(h.inflation.igpmFocus),
+        },
       },
     });
   } catch (error) {

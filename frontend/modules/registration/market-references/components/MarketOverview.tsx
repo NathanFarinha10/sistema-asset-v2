@@ -1,11 +1,10 @@
 'use client';
 
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
 import { Card } from '@/shared/components/ui/Card';
-import { DateInput, Field } from '@/shared/components/ui/Field';
 import { FiguresBand, type Figure } from '@/shared/components/ui/FiguresBand';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { parseUrlContext } from '@/shared/lib/urlContext';
@@ -15,6 +14,7 @@ import { formatDate, formatNumber, formatPercent } from '@/shared/utils/format';
 import type { MarketOverview as Market, MarketSeries } from '../schemas/market.schemas';
 import { collectMarket, getMarket } from '../services/market.service';
 
+import { MarketHistoryCharts } from './MarketHistoryCharts';
 import { YieldCurveChart } from './YieldCurveChart';
 
 const load = (key: string) => getMarket(new URLSearchParams(key.split('|')[0]));
@@ -40,19 +40,14 @@ const lastDate = (s: MarketSeries) =>
 
 /**
  * O cartão de cada série: só o rótulo e o valor (pedido do usuário de 16/11/2026: sem a linha
- * de data e variações). A série atrasada continua avisada acima dos cartões; com uma data de
- * comparação, o cartão mostra o valor dela.
+ * de data e variações). A série atrasada continua avisada acima dos cartões.
  */
-const tile = (s: MarketSeries | undefined, compare: string | null): Figure | null => {
+const tile = (s: MarketSeries | undefined): Figure | null => {
   if (!s) return null;
   if (s.tipo === 'taxa_diaria') {
     return {
       label: `${s.nome} (ao ano)`,
       value: s.anualizada === null ? '—' : `${formatNumber(s.anualizada, 2)}%`,
-      context:
-        compare && s.comparado?.anualizada != null
-          ? `em ${formatDate(compare)}: ${formatNumber(s.comparado.anualizada, 2)}%`
-          : undefined,
       status: 'official',
     };
   }
@@ -102,15 +97,11 @@ function LastCollection({ m }: { m: Market }) {
 
 /**
  * Dashboard Geral › Mercado (pacote dashboard-geral, fase B): as séries do BCB, o Focus e a
- * curva da ANBIMA numa data, com outra data para comparar. Os números vêm prontos da API.
+ * curva da ANBIMA numa data. Os números vêm prontos da API.
  */
 export function MarketOverview({ canCollect }: { canCollect: boolean }) {
-  const router = useRouter();
-  const pathname = usePathname();
   const params = useSearchParams();
   const context = parseUrlContext(params);
-  const compareParam = params.get('comparar');
-  const compare = compareParam && /^\d{4}-\d{2}-\d{2}$/.test(compareParam) ? compareParam : null;
   const [version, setVersion] = useState(0);
   const [collecting, setCollecting] = useState<{ busy: boolean; error: string | null }>({
     busy: false,
@@ -119,17 +110,7 @@ export function MarketOverview({ canCollect }: { canCollect: boolean }) {
 
   const query = new URLSearchParams();
   if (context.referenceDate) query.set('data', context.referenceDate);
-  if (compare) query.set('comparar', compare);
   const remote = useRemote(`${query.toString()}|${version}`, load);
-
-  const setCompare = (date: string) => {
-    const next = new URLSearchParams(params.toString());
-    if (date) next.set('comparar', date);
-    else next.delete('comparar');
-    router.replace(next.toString() ? `${pathname}?${next.toString()}` : pathname, {
-      scroll: false,
-    });
-  };
 
   const collect = async () => {
     setCollecting({ busy: true, error: null });
@@ -153,27 +134,13 @@ export function MarketOverview({ canCollect }: { canCollect: boolean }) {
 
   return (
     <section className="flex flex-col gap-6" aria-label="Mercado">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex items-end gap-2">
-          <Field label="Comparar com">
-            <DateInput
-              value={compare ?? ''}
-              max={m.data}
-              onChange={(e) => setCompare(e.target.value)}
-            />
-          </Field>
-          {compare ? (
-            <Button variant="ghost" onClick={() => setCompare('')}>
-              Tirar comparação
-            </Button>
-          ) : null}
-        </div>
-        {canCollect ? (
+      {canCollect ? (
+        <div className="flex justify-end">
           <Button variant="secondary" disabled={collecting.busy} onClick={() => void collect()}>
             {collecting.busy ? 'Coletando…' : 'Coletar agora'}
           </Button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
       {collecting.error ? (
         <p role="alert" className="text-body-md text-destructive">
           {collecting.error}
@@ -182,19 +149,21 @@ export function MarketOverview({ canCollect }: { canCollect: boolean }) {
 
       <FiguresBand
         figures={[
-          tile(byCode.get('SELIC_META'), compare),
-          tile(byCode.get('CDI'), compare),
-          tile(byCode.get('IPCA'), compare),
-          tile(byCode.get('USD'), compare),
+          tile(byCode.get('SELIC_META')),
+          tile(byCode.get('CDI')),
+          tile(byCode.get('IPCA')),
+          tile(byCode.get('USD')),
         ].filter((f): f is Figure => f !== null)}
       />
+
+      <MarketHistoryCharts date={m.data} />
 
       {m.curva ? (
         <Card
           title="Curva de juros (ETTJ ANBIMA)"
           description={`Prefixada e real (IPCA +) por prazo, em ${formatDate(m.curva.data)}. A inflação implícita está no tooltip e na tabela.`}
         >
-          <YieldCurveChart curve={m.curva} compared={m.curva_comparada} />
+          <YieldCurveChart curve={m.curva} />
         </Card>
       ) : (
         <Card title="Curva de juros (ETTJ ANBIMA)">

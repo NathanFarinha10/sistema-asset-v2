@@ -1,8 +1,75 @@
 import { describe, expect, it } from 'vitest';
 
-import { niceScale, sampleSeries, seriesGeometry } from '@/shared/utils/chartScale';
+import {
+  dayNumber,
+  multiSeriesGeometry,
+  nearestWithin,
+  niceScale,
+  sampleSeries,
+  seriesGeometry,
+  valueAtDay,
+} from '@/shared/utils/chartScale';
 
 const FRAME = { width: 200, height: 100, left: 0, right: 0, top: 0, bottom: 0 };
+
+describe('geometria de várias séries no mesmo eixo', () => {
+  const a = [
+    { data: '2026-01-01', value: 10 },
+    { data: '2026-01-11', value: 20 },
+  ];
+  const b = [
+    { data: '2026-01-06', value: 15 },
+    { data: '2026-01-21', value: 30 },
+  ];
+
+  it('o eixo X cobre o primeiro e o último dia de todas, e o Y os valores de todas', () => {
+    const g = multiSeriesGeometry([{ points: a }, { points: b }], FRAME);
+    expect(g.x('2026-01-01')).toBe(0);
+    expect(g.x('2026-01-21')).toBe(200);
+    expect(g.yScale.min).toBeLessThanOrEqual(10);
+    expect(g.yScale.max).toBeGreaterThanOrEqual(30);
+    expect(g.paths[0]?.startsWith('M0.0,')).toBe(true);
+    expect(g.dots[1]).toHaveLength(2);
+  });
+
+  it('a linha em degraus segue na horizontal e sobe na data da mudança', () => {
+    const g = multiSeriesGeometry(
+      [{ points: [...a, { data: '2026-01-21', value: 20 }], step: true }],
+      FRAME
+    );
+    expect(g.paths[0]).toMatch(/^M0\.0,[\d.]+ H100\.0 V[\d.]+ H200\.0 V[\d.]+$/);
+  });
+
+  it('sem pontos, não há eixo nem tiques', () => {
+    const g = multiSeriesGeometry([{ points: [] }], FRAME);
+    expect(g.xTicks).toEqual([]);
+    expect(g.paths).toEqual(['']);
+  });
+});
+
+describe('valor de uma série numa data', () => {
+  const monthly = [
+    { data: '2026-08-01', value: 4.1 },
+    { data: '2026-09-01', value: 4.3 },
+  ];
+
+  it('é o último ponto em ou antes da data, e nulo antes do primeiro', () => {
+    expect(valueAtDay(monthly, dayNumber('2026-08-20'))?.value).toBe(4.1);
+    expect(valueAtDay(monthly, dayNumber('2026-07-31'))).toBeNull();
+  });
+
+  it('depois do último ponto só vale dentro da tolerância', () => {
+    expect(valueAtDay(monthly, dayNumber('2026-12-01'))).toBeNull();
+    expect(valueAtDay(monthly, dayNumber('2026-09-25'), 45)?.value).toBe(4.3);
+  });
+
+  it('o ponto mais perto, só se estiver perto o bastante', () => {
+    const focus = [{ data: '2026-12-01', value: 5.1 }];
+    expect(nearestWithin(focus, dayNumber('2026-11-20'), 45)?.value).toBe(5.1);
+    expect(nearestWithin(focus, dayNumber('2026-06-01'), 45)).toBeNull();
+    expect(nearestWithin([], 100, 45)).toBeNull();
+  });
+});
 
 describe('geometria de uma série no tempo', () => {
   const points = [

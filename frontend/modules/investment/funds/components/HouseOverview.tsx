@@ -254,7 +254,7 @@ export function HouseOverview() {
             {h.fundos_no_aum.map((f) => (
               <tr key={f.fundo_id} className="border-b border-hairline/60">
                 <td className="py-1">
-                  {f.fundo_nome}
+                  {f.fundo_nome.toLocaleUpperCase('pt-BR')}
                   {f.classes > 1 ? (
                     <span className="text-caption text-ink-mute"> · {f.classes} classes</span>
                   ) : null}
