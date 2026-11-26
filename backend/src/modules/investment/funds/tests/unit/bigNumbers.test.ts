@@ -9,9 +9,7 @@ import {
   MANAGER_NOT_INFORMED,
   managementRevenue,
   managerOptions,
-  monthlyNetFlows,
   quotaEvents,
-  type FlowPoint,
 } from '../../utils/bigNumbers';
 
 // Portados de `receita-gestao.test.ts` (12) e `gestoras.test.ts` (10 dos 11; o do filtro está
@@ -89,128 +87,6 @@ describe('receita de gestão estimada', () => {
     const r = managementRevenue([{ netAssets: 100, feePct: null }]);
     expect(r.annual).toBe(0);
     expect(r.averageFeePct).toBeNull();
-  });
-});
-
-const pt = (
-  date: string,
-  quotaCount: number | null,
-  quotaValue: number | null,
-  over: Partial<FlowPoint> = {},
-): FlowPoint => ({
-  fundId: 'F',
-  classId: 'F|',
-  date,
-  source: 'xml_anbima',
-  quotaValue,
-  quotaCount,
-  ...over,
-});
-
-const month = (r: ReturnType<typeof monthlyNetFlows>, m: string) => r.find((x) => x.month === m);
-
-describe('captação líquida mensal', () => {
-  it('variação de quantidade × cota do dia, separando entrada e saída', () => {
-    const r = monthlyNetFlows(
-      [pt('2026-01-10', 1000, 10), pt('2026-01-20', 1100, 10), pt('2026-02-05', 1050, 12)],
-      '2026-01-01',
-      '2026-02-28',
-    );
-    expect(month(r, '2026-01')).toEqual({
-      month: '2026-01',
-      inflows: 1000,
-      outflows: 0,
-      net: 1000,
-    });
-    expect(month(r, '2026-02')).toEqual({
-      month: '2026-02',
-      inflows: 0,
-      outflows: -600,
-      net: -600,
-    });
-  });
-
-  it('rendimento e amortização não são captação: a quantidade fica parada', () => {
-    const r = monthlyNetFlows(
-      [pt('2026-01-10', 1000, 10), pt('2026-01-11', 1000, 8)],
-      '2026-01-01',
-      '2026-01-31',
-    );
-    expect(month(r, '2026-01')?.net).toBe(0);
-  });
-
-  it('a primeira carteira da classe é o começo da base, não emissão', () => {
-    const r = monthlyNetFlows([pt('2026-01-10', 1000, 10)], '2026-01-01', '2026-01-31');
-    expect(month(r, '2026-01')?.inflows).toBe(0);
-  });
-
-  it('grupamento não vira resgate', () => {
-    const r = monthlyNetFlows(
-      [pt('2026-01-10', 20_000, 5), pt('2026-01-11', 1_000, 100)],
-      '2026-01-01',
-      '2026-01-31',
-    );
-    expect(month(r, '2026-01')?.outflows).toBe(0);
-  });
-
-  it('troca de origem memória/XML não é fluxo', () => {
-    const r = monthlyNetFlows(
-      [
-        pt('2026-01-10', 58_633, 100, { source: 'memoria_de_calculo' }),
-        pt('2026-01-11', 58_851, 100),
-      ],
-      '2026-01-01',
-      '2026-01-31',
-    );
-    expect(month(r, '2026-01')?.inflows).toBe(0);
-  });
-
-  it('resgate total usa a cota da véspera', () => {
-    const r = monthlyNetFlows(
-      [pt('2026-01-10', 1000, 10), pt('2026-01-11', 0, null)],
-      '2026-01-01',
-      '2026-01-31',
-    );
-    expect(month(r, '2026-01')?.outflows).toBe(-10_000);
-  });
-
-  it('migração entre classes do mesmo fundo se anula (Mezanino I para Senior V)', () => {
-    const r = monthlyNetFlows(
-      [
-        pt('2026-07-09', 873_220, 119.02, { classId: 'F|MZ' }),
-        pt('2026-07-10', 329_697.17, 119.11, { classId: 'F|MZ' }),
-        pt('2026-07-10', 647_367.17, 100, { classId: 'F|SR5' }),
-      ],
-      '2026-07-01',
-      '2026-07-31',
-    );
-    const jul = month(r, '2026-07');
-    expect(Math.abs(jul?.net ?? 0)).toBeLessThan(0.01 * 64_736_717);
-    expect(jul?.outflows ?? 0).toBeGreaterThan(-1_000_000);
-  });
-
-  it('classe nova de um fundo existente é emissão; a de um fundo novo é começo da base', () => {
-    const r = monthlyNetFlows(
-      [
-        pt('2026-01-10', 1000, 10, { classId: 'F|A' }),
-        pt('2026-01-20', 500, 10, { classId: 'F|B' }),
-        pt('2026-01-20', 900, 10, { fundId: 'G', classId: 'G|' }),
-      ],
-      '2026-01-01',
-      '2026-01-31',
-    );
-    expect(month(r, '2026-01')?.inflows).toBe(5000);
-  });
-
-  it('devolve todos os meses da janela, inclusive os sem movimento, e ignora o que está fora', () => {
-    const r = monthlyNetFlows(
-      [pt('2025-12-30', 1000, 10), pt('2025-12-31', 2000, 10), pt('2026-03-02', 2100, 10)],
-      '2026-01-01',
-      '2026-03-31',
-    );
-    expect(r.map((m) => m.month)).toEqual(['2026-01', '2026-02', '2026-03']);
-    expect(month(r, '2026-01')?.inflows).toBe(0);
-    expect(month(r, '2026-03')?.inflows).toBe(1000);
   });
 });
 

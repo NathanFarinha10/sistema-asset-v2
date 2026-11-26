@@ -15,6 +15,7 @@ import { getFundRegistry } from '../services/funds.service';
 import { CLASS_KIND_LABELS } from '../utils/fundView';
 import { monthOf } from '../utils/portfolioTools';
 
+import { CapitalFlowsPanel } from '@/modules/investment/capital-flows';
 import { ClassStatement } from '@/modules/investment/ledger';
 
 import { DayPortfolioPanel } from './DayPortfolioPanel';
@@ -59,11 +60,14 @@ export function FundPortfolio({
   classId,
   query,
   sub,
+  canWriteCapital = false,
 }: {
   fund: FundDetail;
   classId: string | null;
   query: string;
   sub: string;
+  /** Lançar e anular captação do fundo (`gerir_passivo`). */
+  canWriteCapital?: boolean;
 }) {
   // A classe é a da página (barra de classes); a encerrada não entra na barra.
   const chosen = fund.classes.find((c) => c.id === classId) ?? null;
@@ -79,6 +83,11 @@ export function FundPortfolio({
     (pickedDate ? history.find((p) => p.data <= pickedDate) : null) ?? history[0] ?? null;
   const newest = history[0]?.data;
   const oldest = history[history.length - 1]?.data;
+
+  // A captação não depende de haver carteira: o fundo sem carteira ainda recebe lançamento.
+  if (!selected && sub === 'movimentacoes') {
+    return <CapitalFlowsPanel fundId={fund.id} classId={chosen.id} canManage={canWriteCapital} />;
+  }
 
   if (!selected) {
     return (
@@ -129,7 +138,8 @@ export function FundPortfolio({
           dateControl={dateControl}
         />
       ) : sub === 'movimentacoes' ? (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-6">
+          <CapitalFlowsPanel fundId={fund.id} classId={chosen.id} canManage={canWriteCapital} />
           <ToolHeader title="Movimentações" dateControl={dateControl} />
           <ClassStatement classId={chosen.id} month={monthOf(selected.data)} />
           <QuantityDifferencesPanel

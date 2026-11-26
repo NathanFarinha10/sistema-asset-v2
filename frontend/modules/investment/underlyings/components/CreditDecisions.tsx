@@ -22,7 +22,7 @@ import {
   sourceLabel,
 } from '../utils/creditView';
 
-import { ActionModal, requireReason } from './ActionModal';
+import { ActionModal, requireReason } from '@/shared/components/ui/ActionModal';
 
 const loadMethodology = () => getMethodology();
 

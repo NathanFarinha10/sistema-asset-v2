@@ -22,7 +22,7 @@ export const metricRefSchema = z.object({
   id: z.string(),
   nome: z.string(),
   definicao: z.string(),
-  selo: z.enum(['oficial', 'gerencial', 'estimado']),
+  selo: z.enum(['oficial', 'gerencial', 'estimado', 'manual']),
 });
 export type MetricRef = z.infer<typeof metricRefSchema>;
 
@@ -76,6 +76,11 @@ export const houseResponseSchema = z.object({
         entradas: z.number(),
         saidas: z.number(),
         liquida: z.number(),
+        fundos: z.number(),
+        fundos_com_lancamento: z.number(),
+        fundos_abertos: z.number(),
+        fundos_fechados: z.number(),
+        fundos_sem_condominio: z.number(),
       }),
       carteiras: z.array(
         z.object({

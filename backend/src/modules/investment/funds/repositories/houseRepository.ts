@@ -84,6 +84,8 @@ export interface FundRegistry {
   managementFeePct: number | null;
   /** O perfil configurado no Enquadramento (FII, FIAGRO, FIDC…); nulo se ninguém configurou. */
   profile: string | null;
+  /** `aberto` ou `fechado`, como a ficha registra; nulo se ainda não foi classificado. */
+  condominium: string | null;
 }
 
 /**
@@ -103,6 +105,7 @@ export async function registry(): Promise<Map<string, FundRegistry>> {
         administratorCnpj: true,
         administratorName: true,
         managementFee: true,
+        condominium: true,
       },
     }),
     prisma.complianceSetting.findMany({
@@ -123,9 +126,37 @@ export async function registry(): Promise<Map<string, FundRegistry>> {
         administratorName: r.administratorName,
         managementFeePct: num(r.managementFee),
         profile: profiles.get(r.fundId) ?? null,
+        condominium: r.condominium,
       },
     ]),
   );
+}
+
+export interface CapturedFlowRow {
+  fundId: string;
+  date: string;
+  kind: string;
+  amount: number;
+}
+
+/**
+ * A captação registrada entre duas datas (`fund_capital_flows`, lida da tabela sem importar o
+ * módulo dono), sem os lançamentos anulados.
+ */
+export async function capturedFlows(from: string, to: string): Promise<CapturedFlowRow[]> {
+  const rows = await prisma.fundCapitalFlow.findMany({
+    where: {
+      annulledAt: null,
+      flowDate: { gte: new Date(`${from}T00:00:00.000Z`), lte: new Date(`${to}T00:00:00.000Z`) },
+    },
+    select: { fundId: true, flowDate: true, kind: true, amount: true },
+  });
+  return rows.map((r) => ({
+    fundId: r.fundId,
+    date: iso(r.flowDate),
+    kind: r.kind,
+    amount: Number(r.amount.toString()),
+  }));
 }
 
 /** O nome de cada classe e, se encerrada no cadastro, desde quando. */

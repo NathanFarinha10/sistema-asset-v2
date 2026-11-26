@@ -29,6 +29,7 @@ const SEALS: Record<string, DataStatus> = {
   oficial: 'official',
   gerencial: 'managerial',
   estimado: 'estimated',
+  manual: 'manual',
 };
 
 const comparisonFigure = (label: string, c: Comparison) => ({
@@ -41,7 +42,6 @@ const comparisonFigure = (label: string, c: Comparison) => ({
     c.aum === null
       ? 'antes da primeira carteira'
       : `${signedPct(c.variacao_pct)} · era ${formatCurrency(c.aum)}`,
-  status: 'official' as const,
 });
 
 function Bars({ title, items, caption }: { title: string; items: Bucket[]; caption?: string }) {
@@ -72,7 +72,8 @@ function download(h: House) {
 
 /**
  * Dashboard Geral › Visão da gestora (pacote dashboard-geral): o AUM bruto numa data, as
- * variações, as quebras, a receita de gestão estimada, a captação e as carteiras que entraram.
+ * variações, as quebras, a receita de gestão estimada, a captação registrada nos fundos e as
+ * carteiras que entraram.
  * Os números vêm prontos dos motores; a tela só mostra.
  */
 export function HouseOverview() {
@@ -118,6 +119,7 @@ export function HouseOverview() {
   }
 
   const seal = (id: string) => SEALS[h.metricas.find((m) => m.id === id)?.selo ?? 'oficial'];
+  const capture = h.captacao_12_meses;
 
   return (
     <section className="flex flex-col gap-6" aria-label="Visão da gestora">
@@ -137,11 +139,6 @@ export function HouseOverview() {
           <Field label="Data">
             <DateInput value={h.data} onChange={(e) => setDate(e.target.value)} />
           </Field>
-          {h.janela.ate && h.janela.ate < h.data ? (
-            <p className="pb-2 text-caption text-ink-mute">
-              Última carteira: <span className="tnum">{formatDate(h.janela.ate)}</span>
-            </p>
-          ) : null}
           <Button variant="secondary" onClick={() => download(h)}>
             Exportar
           </Button>
@@ -153,8 +150,12 @@ export function HouseOverview() {
           {
             label: 'AUM bruto',
             value: formatMillions(h.aum_bruto),
-            context: `${formatCurrency(h.aum_bruto)} · ${formatNumber(h.fundos)} fundos · ${formatNumber(h.classes)} classes`,
-            status: seal('aum_bruto'),
+            context: formatCurrency(h.aum_bruto),
+          },
+          {
+            label: 'Fundos',
+            value: formatNumber(h.fundos),
+            context: `${formatNumber(h.classes)} classes`,
           },
           comparisonFigure('Em 30 dias', h.comparacao.dias_30),
           comparisonFigure('Year to Date', h.comparacao.fim_do_ano),
@@ -180,9 +181,13 @@ export function HouseOverview() {
             status: seal('receita_gestao_estimada'),
           },
           {
-            label: 'Captação líquida (12 meses)',
-            value: formatMillions(h.captacao_12_meses.liquida),
-            context: `entradas ${formatCurrency(h.captacao_12_meses.entradas)}; saídas ${formatCurrency(Math.abs(h.captacao_12_meses.saidas))}`,
+            label: 'Captação líquida registrada (12 meses)',
+            // Sem lançamento, o número é "sem registro", e não captação zero.
+            value: capture.fundos_com_lancamento === 0 ? '—' : formatMillions(capture.liquida),
+            context:
+              capture.fundos_com_lancamento === 0
+                ? 'Nenhum aporte ou resgate lançado nos fundos'
+                : `entradas ${formatCurrency(capture.entradas)}; saídas ${formatCurrency(Math.abs(capture.saidas))} · ${formatNumber(capture.fundos_com_lancamento)} de ${formatNumber(capture.fundos)} fundos com lançamento`,
             status: seal('captacao_liquida_estimada'),
           },
         ]}
@@ -197,7 +202,7 @@ export function HouseOverview() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card
           title="Captação líquida por mês"
-          description="Estimada pela variação de cotas das carteiras, até haver passivo."
+          description="O que foi lançado nos fundos (Carteira › Movimentações). Fundo fechado capta só em nova oferta; fundo aberto, em aplicação e resgate. Não se deduz do crescimento do PL."
         >
           <table className="w-full text-body-md">
             <caption className="sr-only">Captação líquida por mês</caption>
@@ -220,6 +225,12 @@ export function HouseOverview() {
               ))}
             </tbody>
           </table>
+          {capture.fundos_sem_condominio > 0 ? (
+            <p className="mt-3 text-caption text-ink-mute">
+              {formatNumber(capture.fundos_sem_condominio)} fundo(s) sem condomínio no Cadastro
+              (aberto ou fechado) ainda não aceitam lançamento de captação.
+            </p>
+          ) : null}
         </Card>
 
         <Card

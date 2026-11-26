@@ -33,6 +33,7 @@
     "investment:ingest-xml": "tsx prisma/scripts/ingestAnbimaFiles.ts",
     "task:sync-pendencies": "tsx prisma/scripts/syncPendencies.ts",
     "registration:load-legacy-funds": "tsx prisma/scripts/loadLegacyFunds.ts",
+    "registration:classify-condominium": "tsx prisma/scripts/classifyCondominium.ts",
     "registration:load-legacy": "tsx prisma/scripts/loadLegacyInstruments.ts",
     "registration:load-legacy-real-estate": "tsx prisma/scripts/loadLegacyRealEstateUnits.ts",
     "registration:load-legacy-equity": "tsx prisma/scripts/loadLegacyEquityStructure.ts",

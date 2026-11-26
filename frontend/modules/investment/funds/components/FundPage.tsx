@@ -53,6 +53,8 @@ export interface FundPageProps {
   canWriteLiquidity?: boolean;
   /** Pedir exceção a um rompimento (`gerir_enquadramento`). */
   canWriteCompliance?: boolean;
+  /** Lançar e anular aporte e resgate do fundo (`gerir_passivo`). */
+  canWriteCapital?: boolean;
 }
 
 /**
@@ -66,6 +68,7 @@ export function FundPage({
   subTab,
   canWriteLiquidity = false,
   canWriteCompliance = false,
+  canWriteCapital = false,
 }: FundPageProps) {
   const params = useSearchParams();
   const router = useRouter();
@@ -194,6 +197,7 @@ export function FundPage({
           classId={classId}
           query={contextQuery}
           sub={activeSub ?? 'posicao'}
+          canWriteCapital={canWriteCapital}
         />
       ) : null}
       {tab === 'cadastro' ? <FundRegistryTab fundId={fund.id} query={contextQuery} /> : null}

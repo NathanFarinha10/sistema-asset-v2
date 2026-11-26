@@ -19,7 +19,7 @@ import {
   parseDecimal,
 } from '../utils/creditView';
 
-import { ActionModal, requireReason } from './ActionModal';
+import { ActionModal, requireReason } from '@/shared/components/ui/ActionModal';
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 

@@ -32,6 +32,7 @@ export default async function Page({
         subTab={subTab}
         canWriteLiquidity={canDo(role, 'gerir_liquidez')}
         canWriteCompliance={canDo(role, 'gerir_enquadramento')}
+        canWriteCapital={canDo(role, 'gerir_passivo')}
       />
     </Suspense>
   );

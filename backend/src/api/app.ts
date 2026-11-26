@@ -24,6 +24,7 @@ import {
   dailyVoidExecutor,
   ingestionRouter,
 } from '@modules/investment/ingestion/routes';
+import { capitalFlowsRouter } from '@modules/investment/capital-flows/routes';
 import { liabilitiesRouter } from '@modules/investment/liabilities/routes';
 import {
   manualPriceAnnulmentExecutor,
@@ -151,6 +152,7 @@ app.use('/investment/compliance', complianceRouter);
 app.use('/investment/liquidity', liquidityRouter);
 app.use('/investment/risk', riskRouter);
 app.use('/investment/liabilities', liabilitiesRouter);
+app.use('/investment/capital-flows', capitalFlowsRouter);
 app.use('/investment/prices', priceRouter);
 app.use('/task/queues', queueRouter);
 app.use('/task/agenda', agendaRouter);

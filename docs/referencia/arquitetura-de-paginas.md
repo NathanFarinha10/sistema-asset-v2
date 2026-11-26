@@ -113,6 +113,8 @@ Na **Carteira do fundo** (17/11/2026), ao lado das carteiras recebidas pela clas
 - as provisões, com as novas em relação à carteira anterior marcadas;
 - o botão **Exportar Excel**, com as abas Ativos e Provisões. Número sai como número e data como data.
 
+Em **Carteira › Movimentações** (26/11/2026) fica a **captação registrada** do fundo: o dinheiro que entrou e saiu de fato, lançado à mão (aporte e resgate, por classe, com data, valor e, se souber, as cotas), com o botão de anular (motivo obrigatório; nada se apaga). O **condomínio** do Cadastro decide o que se lança: o fundo **fechado** capta só em nova oferta (aporte com a oferta identificada; sem resgate); o **aberto**, em aplicação e resgate; sem condomínio, o painel pede a classificação em Cadastro › Fundos. Lançar e anular pedem `gerir_passivo`. A captação do Dashboard soma estes lançamentos; fundo sem lançamento é "sem registro", e não captação zero.
+
 Na **Análise do fundo** (17/11/2026), a classe da página tem duas sub-abas:
 
 - **Composição:** crédito privado, PDD estimada (valor × % de provisão do XML; média sobre o crédito), maiores emissores, segmento e indexador, e, quando há, vendidos, opções e aluguel, com a exposição bruta sem caixa e sem aluguel.
@@ -137,7 +139,7 @@ Três páginas para acompanhar, sem operar. Abre em **Asset**, com a faixa atmos
 
 | Página    | Rota              | Pergunta                                                                               | Conteúdo principal                                                                                                                                     | Ações                                        |
 | --------- | ----------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
-| Asset     | `/inicio`         | Como está a casa hoje, e o que mudou desde ontem? (no topo, um resumo do dia em frase) | AUM total e por gestora, mesa e tipo de fundo; receita de gestão; captação líquida; maiores variações do dia; contadores de pendência que abrem a fila | Trocar gestora e data; exportar              |
+| Asset     | `/inicio`         | Como está a casa hoje, e o que mudou desde ontem? (no topo, um resumo do dia em frase) | AUM total, número de fundos e variações (sem selo de estado nos números do AUM); por gestora, mesa e tipo de fundo; receita de gestão; **captação líquida registrada** (a lançada nos fundos, nunca deduzida do PL); maiores variações do dia; contadores de pendência que abrem a fila | Trocar gestora e data; exportar              |
 | Mercado   | `/inicio/mercado` | O que o mercado fez e espera?                                                          | Curvas DI, pré e IPCA; CDI, Selic, IPCA, câmbio; Focus; calendário macro da semana                                                                     | Comparar duas datas                          |
 | Operações | `/inicio/dia`     | O dia fechou?                                                                          | Arquivos recebidos contra esperados, por fundo e hora; cota oficial contra gerencial; quebras abertas; eventos, liquidações e resgates do dia          | Abrir a pendência; cobrar o arquivo atrasado |
 

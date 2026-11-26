@@ -17609,7 +17609,7 @@
     "/investment/funds/house": {
       "get": {
         "summary": "Big Numbers da casa",
-        "description": "AUM bruto (soma do PL da carteira vigente de cada classe até a data, sem corte por idade, com a idade de cada classe), variações contra 30 dias, fim do ano e 12 meses, quebras por gestora, tipo e administrador, receita de gestão estimada, captação líquida estimada por mês e as maiores variações de cota. Sem `data`, usa a última data com carteira; data fora da base é presa nos limites.",
+        "description": "AUM bruto (soma do PL da carteira vigente de cada classe até a data, sem corte por idade, com a idade de cada classe), variações contra 30 dias, fim do ano e 12 meses, quebras por gestora, tipo e administrador, receita de gestão estimada, captação líquida registrada por mês (a lançada nos fundos em `/investment/capital-flows`, nunca deduzida do PL nem da variação de cotas; `captacao_12_meses` traz também quantos fundos têm lançamento e quantos estão sem condomínio) e as maiores variações de cota. Sem `data`, usa a última data com carteira; data fora da base é presa nos limites.",
         "tags": ["Dashboard"],
         "security": [
           {
@@ -24074,6 +24074,292 @@
         }
       }
     },
+    "/investment/capital-flows/funds/{fundoId}": {
+      "get": {
+        "summary": "Captação registrada de um fundo",
+        "description": "O fundo, o condomínio dele no Cadastro (`aberto`, `fechado` ou nulo), o que ele aceita lançar (`aceita`: o fechado só aporte em oferta, com a oferta obrigatória; o aberto, aporte e resgate; sem condomínio, nada), as classes (com a data de encerramento) e os lançamentos, vigentes e anulados, do mais novo para o mais antigo. Só leitura.",
+        "tags": ["Operação › Fundos › Captação registrada"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "fundoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "O fundo."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Captação do fundo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Fundo não encontrado (FUNDO_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/capital-flows/funds/{fundoId}/flows": {
+      "post": {
+        "summary": "Registrar um aporte ou resgate do fundo",
+        "description": "O dinheiro que entrou ou saiu do fundo de fato, por classe. O canal vem do condomínio do Cadastro, não do corpo: no fundo fechado só vale aporte com a oferta identificada (canal `oferta`); no aberto, aporte e resgate (canal `movimentacao`); sem condomínio, `CONDOMINIO_NAO_INFORMADO` (422). Resgate em fundo fechado: `FECHADO_SO_CAPTA_EM_OFERTA`; sem oferta: `OFERTA_OBRIGATORIA`. A data não pode ser futura (`DATA_FUTURA`) nem posterior ao encerramento da classe (`CLASSE_ENCERRADA`), e a classe é do fundo (`CLASSE_DE_OUTRO_FUNDO`). Pede `gerir_passivo`. A captação do dashboard soma estes lançamentos e nada mais. **Campos obrigatórios:** `classe_id`, `tipo` (aporte ou resgate), `data`, `valor`. **Campos opcionais:** `cotas`, `oferta` (obrigatória no fundo fechado), `nota`.",
+        "tags": ["Operação › Fundos › Captação registrada"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "fundoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "O fundo."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["classe_id", "tipo", "data", "valor"],
+                "properties": {
+                  "classe_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "tipo": {
+                    "type": "string",
+                    "enum": ["aporte", "resgate"]
+                  },
+                  "data": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "valor": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "cotas": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "oferta": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "nota": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Lançamento registrado (`id`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem a capacidade gerir_passivo (SEM_PERMISSAO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Fundo não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Regra do condomínio, data ou classe",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/capital-flows/flows/{id}/annul": {
+      "post": {
+        "summary": "Anular um lançamento de captação",
+        "description": "O lançamento continua no histórico, marcado como anulado, e sai da captação. Anula-se uma vez só (`LANCAMENTO_JA_ANULADO`, 409). Pede `gerir_passivo`. **Campos obrigatórios:** `motivo` (mín. 5 caracteres).",
+        "tags": ["Operação › Fundos › Captação registrada"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "O lançamento."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 5
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Lançamento anulado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem a capacidade gerir_passivo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Lançamento não encontrado (LANCAMENTO_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Já anulado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/investment/liabilities/overview": {
       "get": {
         "summary": "As classes e a concentração de cotistas",
@@ -24290,6 +24576,10 @@
     {
       "name": "Operação › Fundos",
       "description": "Como está cada fundo no dia: a última carteira de cada classe (do administrador ou da reconstrução), a última oficial e a cota gerencial do livro. Só leitura."
+    },
+    {
+      "name": "Operação › Fundos › Captação registrada",
+      "description": "O dinheiro que entrou e saiu de cada fundo, lançado à mão (aba Carteira › Movimentações). O condomínio decide o que se lança: o fechado capta só em nova oferta; o aberto, em aplicação e resgate. O dashboard soma estes lançamentos."
     },
     {
       "name": "Operação › Ativos",

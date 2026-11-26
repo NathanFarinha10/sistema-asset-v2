@@ -23,6 +23,7 @@ const SEALS: Record<string, DataStatus> = {
   oficial: 'official',
   gerencial: 'managerial',
   estimado: 'estimated',
+  manual: 'manual',
 };
 
 const loadHouse = (key: string) => getHouse(new URLSearchParams(key));
@@ -98,8 +99,16 @@ function HouseBody({ metric, params }: { metric: string; params: Record<string, 
   if (metric === 'captacao_liquida_estimada') {
     return (
       <Big
-        value={formatMillions(h.captacao_12_meses.liquida)}
-        context={`${who} · 12 meses até ${formatDate(h.data)}`}
+        value={
+          h.captacao_12_meses.fundos_com_lancamento === 0
+            ? '—'
+            : formatMillions(h.captacao_12_meses.liquida)
+        }
+        context={
+          h.captacao_12_meses.fundos_com_lancamento === 0
+            ? `${who} · sem aporte ou resgate lançado`
+            : `${who} · registrada, 12 meses até ${formatDate(h.data)}`
+        }
       />
     );
   }

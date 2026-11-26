@@ -439,6 +439,7 @@ model Fund {
   cashPolicies         FundCashPolicy[]
   riskRuns             RiskRun[]
   shareholderMovements ShareholderMovement[]
+  capitalFlows         FundCapitalFlow[]
   pretradeScenarios    PretradeScenario[]
   opportunities        Opportunity[]
   structuringFunds     StructuringFund[]
@@ -631,6 +632,7 @@ model FundClass {
   redemptions          FundRedemption[]
   personRoles          PersonRole[]
   shareholderMovements ShareholderMovement[]
+  capitalFlows         FundCapitalFlow[]
   captureTargets       CaptureTarget[]
   pretradeScenarios    PretradeScenario[]
 
@@ -2895,6 +2897,43 @@ model ShareholderMovement {
   @@index([personRoleId])
   @@index([fundId])
   @@map("shareholder_movements")
+}
+
+/// A captação registrada de um fundo (pedido do usuário de 26/11/2026): o dinheiro que entrou ou saiu
+/// de fato, por classe. A captação não se deduz do crescimento do PL nem da variação de cotas. No
+/// fundo **fechado**, só nova oferta capta (aporte, canal `oferta`, com a identificação da oferta); no
+/// **aberto**, valem aplicação e resgate (canal `movimentacao`). O canal vem do condomínio do fundo na
+/// data do lançamento. Só se acrescenta: o erro se anula, com motivo.
+model FundCapitalFlow {
+  id          String    @id @default(uuid())
+  fundId      String    @map("fund_id")
+  fund        Fund      @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  classId     String    @map("class_id")
+  fundClass   FundClass @relation(fields: [classId], references: [id], onDelete: Restrict)
+  /// `aporte` ou `resgate`.
+  kind        String
+  /// `oferta` (fundo fechado) ou `movimentacao` (fundo aberto).
+  channel     String
+  /// A identificação da oferta (por exemplo, "5ª emissão"); obrigatória no canal `oferta`.
+  offering    String?
+  /// O dia em que o dinheiro entrou ou saiu (a cotização, no fundo aberto).
+  flowDate    DateTime  @map("flow_date") @db.Date
+  /// Valor financeiro, sempre positivo; o sinal vem do tipo.
+  amount      Decimal   @db.Decimal(30, 2)
+  /// As cotas emitidas ou resgatadas, quando se sabe.
+  quotas      Decimal?  @db.Decimal(30, 10)
+  /// `manual` (lançada aqui) ou, depois, o arquivo do escriturador.
+  source      String
+  note        String?
+  createdBy   String?   @map("created_by")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  annulledAt  DateTime? @map("annulled_at")
+  annulledBy  String?   @map("annulled_by")
+  annulReason String?   @map("annul_reason")
+
+  @@index([fundId, flowDate])
+  @@index([classId, flowDate])
+  @@map("fund_capital_flows")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

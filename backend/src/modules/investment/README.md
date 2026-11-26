@@ -149,8 +149,19 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
     - gestora pelo CNPJ;
     - tipo e administrador;
     - receita de gestão estimada;
-    - captação líquida estimada;
     - eventos de cota.
+      A captação do dashboard **não é calculada aqui**: é a registrada nos fundos (capital-flows,
+      abaixo). A estimativa por variação de cotas saiu em 26/11/2026, porque captação não se deduz
+      do crescimento do PL.
+  - `capital-flows`, `/investment/capital-flows` (pedido do usuário de 26/11/2026): a **captação
+    registrada** de cada fundo, na aba Carteira › Movimentações. Tabela `fund_capital_flows`, só de
+    acréscimo (o erro se anula, com motivo). O condomínio do Cadastro decide o que se lança: o
+    fundo **fechado** capta só em nova oferta (aporte, com a oferta identificada; não há resgate);
+    o **aberto**, em aplicação e resgate; sem condomínio, nada se lança. As regras e a série mensal
+    são funções puras em `shared/domain/capitalFlows.ts`, que o dashboard também lê. Lançar e
+    anular pedem `gerir_passivo`. Fundo sem lançamento é "sem registro", e não captação zero. O
+    script `registration:classify-condominium` sugere o condomínio pelo perfil (FII, FIAGRO, FIDC e
+    FIP, fechado; multimercado, aberto) onde o Cadastro está vazio.
   - `assets`, `GET /investment/assets/desks`: a exposição própria por mesa.
   - `closing`, `GET /investment/closing/day`: o fechamento por classe já vista
     (`utils/closing.ts`), a cota oficial contra a gerencial e as liquidações do livro na data.

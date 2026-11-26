@@ -21,7 +21,7 @@ import {
 } from '../services/credit.service';
 import { formatPoints, parseDecimal, sourceLabel } from '../utils/creditView';
 
-import { ActionModal, requireReason } from './ActionModal';
+import { ActionModal, requireReason } from '@/shared/components/ui/ActionModal';
 
 const loadMethodology = () => getMethodology();
 const loadVersions = () => getMethodologyVersions();

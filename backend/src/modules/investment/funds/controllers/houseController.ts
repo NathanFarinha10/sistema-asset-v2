@@ -91,6 +91,12 @@ export const getHouse: RequestHandler = async (req, res, next) => {
           entradas: h.flowsTotal.inflows,
           saidas: h.flowsTotal.outflows,
           liquida: h.flowsTotal.net,
+          // Quanto do quadro tem captação lançada: o resto é "sem registro", e não "zero".
+          fundos: h.captureCoverage.funds,
+          fundos_com_lancamento: h.captureCoverage.withEntries,
+          fundos_abertos: h.captureCoverage.open,
+          fundos_fechados: h.captureCoverage.closed,
+          fundos_sem_condominio: h.captureCoverage.unclassified,
         },
         carteiras: h.classes.map((c) => ({
           fundo_id: c.fundId,

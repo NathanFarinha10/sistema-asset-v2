@@ -8,7 +8,7 @@
 export type MetricUnit = 'BRL' | 'pct' | 'pct_aa' | 'quantidade' | 'dias' | 'razao';
 
 /** O selo do dado que a tela mostra junto do número (DESIGN.md). */
-export type MetricSeal = 'oficial' | 'gerencial' | 'estimado';
+export type MetricSeal = 'oficial' | 'gerencial' | 'estimado' | 'manual';
 
 export interface Metric {
   id: string;
@@ -79,21 +79,22 @@ export const METRICS: Metric[] = [
     ],
   },
   {
+    // O id ficou o mesmo (painéis salvos o usam); a métrica deixou de ser estimada em 26/11/2026.
     id: 'captacao_liquida_estimada',
-    name: 'Captação líquida estimada',
-    definition: 'Quanto dinheiro entrou e saiu dos fundos, por mês.',
+    name: 'Captação líquida registrada',
+    definition: 'Quanto dinheiro entrou e saiu dos fundos, por mês, conforme o que foi lançado.',
     formula:
-      'Σ variação da quantidade de cotas × cota do dia, por classe, compensada por fundo e dia.',
+      'Σ aportes − Σ resgates lançados em Carteira › Movimentações do fundo, por mês, sem os lançamentos anulados.',
     unit: 'BRL',
-    source: 'Carteiras do administrador e memória de cálculo (quantidade e valor da cota)',
-    owner: 'Controller',
-    engine: 'investment/funds › bigNumbers.monthlyNetFlows 1.0.0',
-    seal: 'estimado',
-    screens: ['Dashboard Geral › Asset'],
+    source: 'Lançamentos de captação do fundo (manual, até haver o arquivo do escriturador)',
+    owner: 'Operações',
+    engine: 'shared/domain › capitalFlows.monthlyCapture 1.0.0',
+    seal: 'manual',
+    screens: ['Dashboard Geral › Asset', 'Fundos › Carteira › Movimentações'],
     notes: [
-      'É deduzida das carteiras porque ainda não há passivo; com o passivo, a variação de cotas vira conferência.',
-      'Fora: grupamento, troca de fonte, primeira carteira e migração entre classes do mesmo fundo.',
-      'Inclui o dinheiro de um fundo da casa aplicado em outro.',
+      'Captação não se deduz do crescimento do PL nem da variação de cotas: só vale o que foi lançado.',
+      'Fundo fechado capta só em nova oferta (aporte, com a oferta identificada); fundo aberto, em aplicação e resgate.',
+      'Fundo sem lançamento aparece como "sem registro", e não como captação zero; fundo sem condomínio no Cadastro não aceita lançamento.',
     ],
   },
   {

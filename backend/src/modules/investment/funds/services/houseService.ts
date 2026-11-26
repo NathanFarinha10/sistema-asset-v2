@@ -15,8 +15,8 @@ import {
   latestByClass,
   managementRevenue,
   managerOptions,
-  monthlyNetFlows,
 } from '../utils/bigNumbers';
+import { captureTotals, isCondominium, monthlyCapture } from '@shared/domain/capitalFlows';
 
 /**
  * Big Numbers da gestora (Dashboard Geral › Visão da gestora; pacote dashboard-geral). Os
@@ -143,9 +143,19 @@ export const houseService = {
     }
 
     const aum = vigentes.reduce((s, p) => s + p.netAssets, 0);
-    const flows = monthlyNetFlows(kept, twelveMonthsFrom(asOf), asOf);
     const windowDates = vigentes.map((v) => v.date).sort();
     const fundIds = [...new Set(vigentes.map((v) => v.fundId))];
+
+    // A captação é a registrada nos fundos (Carteira › Movimentações), nunca deduzida do PL nem da
+    // variação de cotas (pedido do usuário de 26/11/2026). Só entram os fundos do quadro.
+    const flowFrom = twelveMonthsFrom(asOf);
+    const inScope = new Set(fundIds);
+    const registered = (await repository.capturedFlows(flowFrom, asOf)).filter((f) =>
+      inScope.has(f.fundId),
+    );
+    const flows = monthlyCapture(registered, flowFrom, asOf);
+    const withEntries = new Set(registered.map((f) => f.fundId));
+    const condominiumOf = (fundId: string) => registry.get(fundId)?.condominium ?? null;
 
     return {
       asOf,
@@ -197,10 +207,13 @@ export const houseService = {
         })),
       ),
       flows,
-      flowsTotal: {
-        inflows: flows.reduce((s, f) => s + f.inflows, 0),
-        outflows: flows.reduce((s, f) => s + f.outflows, 0),
-        net: flows.reduce((s, f) => s + f.net, 0),
+      flowsTotal: captureTotals(flows),
+      captureCoverage: {
+        funds: fundIds.length,
+        withEntries: withEntries.size,
+        open: fundIds.filter((id) => condominiumOf(id) === 'aberto').length,
+        closed: fundIds.filter((id) => condominiumOf(id) === 'fechado').length,
+        unclassified: fundIds.filter((id) => !isCondominium(condominiumOf(id))).length,
       },
       classes: vigentes
         .map((v) => {

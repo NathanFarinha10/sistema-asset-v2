@@ -262,7 +262,7 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   gerir_liquidez: 'avaliar a liquidez e gerir os resgates programados',
   gerir_risco: 'avaliar o risco e gerir os cenários de stress',
   ver_passivo: 'ver os cotistas e as movimentações do passivo',
-  gerir_passivo: 'lançar e anular movimentação de cotista',
+  gerir_passivo: 'lançar e anular movimentação de cotista e captação do fundo',
   simular_operacao: 'salvar e arquivar cenários do simulador',
   informar_preco: 'informar ou anular preço manual',
   simular_produto: 'salvar e arquivar simulações de novos produtos',

@@ -1,8 +1,10 @@
 /**
- * Big Numbers da gestora (pacote dashboard-geral): AUM, quebras, receita de gestão estimada,
- * captação líquida e a gestora de cada fundo. Funções puras, portadas de `carteiras-helpers` do
- * sistema anterior com os testes; `quotaEvents` foi reescrita a partir da regra e dos testes do
- * pacote carteiras-reconstrucao, porque o código dela não veio.
+ * Big Numbers da gestora (pacote dashboard-geral): AUM, quebras, receita de gestão estimada e a
+ * gestora de cada fundo. Funções puras, portadas de `carteiras-helpers` do sistema anterior com os
+ * testes; `quotaEvents` foi reescrita a partir da regra e dos testes do pacote
+ * carteiras-reconstrucao, porque o código dela não veio. A captação não é calculada aqui: é a
+ * registrada nos fundos (`@shared/domain/capitalFlows`); a estimativa por variação de cotas saiu
+ * em 26/11/2026, porque captação não se deduz do crescimento do PL.
  */
 
 export const BIG_NUMBERS_VERSION = '1.0.0';
@@ -254,7 +256,7 @@ export function managerOptions(
   );
 }
 
-/* ------------------------------------ captação ------------------------------------ */
+/* ------------------------------------ eventos de cota ------------------------------------ */
 
 export interface QuotaPoint {
   date: string;
@@ -287,92 +289,4 @@ export function quotaEvents(points: QuotaPoint[]): { date: string; factor: numbe
     if (big && compensates) events.push({ date: after.date, factor });
   }
   return events;
-}
-
-export interface FlowPoint {
-  fundId: string;
-  classId: string;
-  date: string;
-  source: string;
-  quotaValue: number | null;
-  quotaCount: number | null;
-}
-
-export interface MonthlyFlow {
-  month: string;
-  inflows: number;
-  outflows: number;
-  net: number;
-}
-
-const nextMonth = (m: string): string => {
-  const [year, month] = m.split('-').map(Number);
-  return month === 12 ? `${year + 1}-01` : `${year}-${String(month + 1).padStart(2, '0')}`;
-};
-
-/**
- * Captação líquida por mês (regras 6 a 8): a variação da quantidade de cotas de cada classe
- * entre duas carteiras seguidas, valorizada pela cota do dia. É uma estimativa: sem o passivo,
- * a plataforma deduz o fluxo das carteiras.
- * - Fora: grupamento e desdobramento, troca de fonte (memória ↔ XML), a primeira carteira do
- *   fundo e variação abaixo de um milionésimo.
- * - Migração entre classes não é captação: o fluxo é compensado por fundo e dia; a classe que
- *   nasce num fundo existente entra como emissão.
- * - Resgate total usa a cota da véspera.
- */
-export function monthlyNetFlows(points: FlowPoint[], from: string, to: string): MonthlyFlow[] {
-  const months = new Map<string, MonthlyFlow>();
-  for (let m = from.slice(0, 7); m <= to.slice(0, 7); m = nextMonth(m)) {
-    months.set(m, { month: m, inflows: 0, outflows: 0, net: 0 });
-  }
-  const byClass = new Map<string, FlowPoint[]>();
-  const fundStart = new Map<string, string>();
-  for (const p of points) {
-    if (p.quotaCount == null) continue;
-    const series = byClass.get(p.classId) ?? [];
-    series.push(p);
-    byClass.set(p.classId, series);
-    const start = fundStart.get(p.fundId);
-    if (!start || p.date < start) fundStart.set(p.fundId, p.date);
-  }
-
-  const inside = (d: string) => d >= from && d <= to;
-  const byFundDay = new Map<string, number>();
-  const add = (fund: string, date: string, value: number) => {
-    const key = `${fund}|${date}`;
-    byFundDay.set(key, (byFundDay.get(key) ?? 0) + value);
-  };
-
-  for (const series of byClass.values()) {
-    series.sort((a, b) => a.date.localeCompare(b.date));
-    const first = series[0];
-    if (inside(first.date) && first.date > (fundStart.get(first.fundId) ?? first.date)) {
-      if (first.quotaValue != null && first.quotaValue > 0) {
-        add(first.fundId, first.date, (first.quotaCount ?? 0) * first.quotaValue);
-      }
-    }
-    const events = new Set(quotaEvents(series).map((e) => e.date));
-    for (let i = 1; i < series.length; i++) {
-      const before = series[i - 1];
-      const after = series[i];
-      if (!inside(after.date)) continue;
-      if (before.source !== after.source || events.has(after.date)) continue;
-      const countBefore = before.quotaCount ?? 0;
-      const delta = (after.quotaCount ?? 0) - countBefore;
-      if (Math.abs(delta) <= Math.abs(countBefore) * 1e-6) continue;
-      const quota =
-        after.quotaValue != null && after.quotaValue > 0 ? after.quotaValue : before.quotaValue;
-      if (quota == null || quota <= 0) continue;
-      add(after.fundId, after.date, delta * quota);
-    }
-  }
-
-  for (const [key, value] of byFundDay) {
-    const month = months.get(key.slice(key.lastIndexOf('|') + 1, key.lastIndexOf('|') + 8));
-    if (!month) continue;
-    if (value > 0) month.inflows += value;
-    else month.outflows += value;
-    month.net += value;
-  }
-  return [...months.values()];
 }
