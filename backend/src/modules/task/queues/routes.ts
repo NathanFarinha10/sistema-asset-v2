@@ -7,6 +7,7 @@ import {
   createItem,
   getItem,
   getSummary,
+  listDesks,
   listItems,
   listPeople,
   stopRecurrence,
@@ -55,6 +56,7 @@ queueRouter.post(
   actOnItem,
 );
 queueRouter.get('/people', authenticate, listPeople);
+queueRouter.get('/desks', authenticate, listDesks);
 queueRouter.post(
   '/recurrences/:id/stop',
   authenticate,

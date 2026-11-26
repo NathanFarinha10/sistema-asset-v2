@@ -24,7 +24,11 @@ const actorOf = (req: Request): QueueActor => ({
   areas: [],
 });
 
-const toItem = (row: QueueItemRow, now: Date) => ({
+/** O nome de hoje de cada mesa da organização, pelo slug (a etiqueta guarda só o slug). */
+const deskNamesOf = async (): Promise<Map<string, string>> =>
+  new Map((await queueService.desks()).map((desk) => [desk.slug, desk.name]));
+
+const toItem = (row: QueueItemRow, now: Date, deskNames: ReadonlyMap<string, string>) => ({
   id: row.id,
   origem: row.origin,
   tipo: row.kind,
@@ -32,6 +36,8 @@ const toItem = (row: QueueItemRow, now: Date) => ({
   descricao: row.description,
   area: row.areaSlug,
   area_nome: row.areaSlug ? areaLabel(row.areaSlug) : null,
+  /** As mesas da atividade, como etiqueta (não é fila). */
+  mesas: row.deskSlugs.map((slug) => ({ slug, nome: deskNames.get(slug) ?? slug })),
   responsavel: row.assignee ? { id: row.assignee.id, nome: row.assignee.name } : null,
   situacao: QUEUE_STATUS_LABELS[row.status],
   prioridade: PRIORITY_LABELS[row.priority],
@@ -89,6 +95,8 @@ const ACTION_FROM_PT = (body: ActionBody): QueueAction => {
       return { type: 'move', areaSlug: body.area ?? '', comment };
     case 'delegar':
       return { type: 'assign', assigneeId: body.pessoa_id ?? '', targetAreas: [], comment };
+    case 'etiquetar':
+      return { type: 'tag', deskSlugs: body.mesas ?? [], comment };
     case 'comentar':
       return { type: 'comment', comment };
   }
@@ -97,7 +105,7 @@ const ACTION_FROM_PT = (body: ActionBody): QueueAction => {
 const toDetail = async (id: string, now: Date) => {
   const item = await queueService.detail(id);
   return {
-    ...toItem(item, now),
+    ...toItem(item, now, await deskNamesOf()),
     referencia: item.sourceRef,
     eventos: item.events.map((event) => ({
       tipo: event.kind,
@@ -122,8 +130,9 @@ export const listItems: RequestHandler = async (req, res, next) => {
       fundId: query.fundo,
       userId: req.auth?.userId ?? '',
     });
+    const deskNames = await deskNamesOf();
     res.json({
-      itens: result.items.map((row) => toItem(row, now)),
+      itens: result.items.map((row) => toItem(row, now, deskNames)),
       hoje: result.today,
       limite: result.limit,
     });
@@ -136,6 +145,7 @@ export const getSummary: RequestHandler = async (_req, res, next) => {
   try {
     const now = new Date();
     const summary = await queueService.summary(now);
+    const deskNames = await deskNamesOf();
     res.json({
       filas: summary.map((area) => ({
         area: area.area,
@@ -146,7 +156,7 @@ export const getSummary: RequestHandler = async (_req, res, next) => {
         espera_max_dias: area.maxWaitDays,
         espera_media_dias:
           area.avgWaitDays === null ? null : Math.round(area.avgWaitDays * 10) / 10,
-        proximos: area.inQueue.slice(0, 5).map((state) => toItem(state.row, now)),
+        proximos: area.inQueue.slice(0, 5).map((state) => toItem(state.row, now, deskNames)),
       })),
     });
   } catch (error) {
@@ -171,6 +181,7 @@ export const createItem: RequestHandler = async (req, res, next) => {
         title: body.titulo,
         description: body.descricao ?? null,
         areaSlug: body.area ?? null,
+        deskSlugs: body.mesas ?? [],
         priority: PRIORITY_FROM_PT[body.prioridade],
         dueDate: body.prazo ?? null,
         fundId: body.fundo_id ?? null,
@@ -232,6 +243,16 @@ export const listPeople: RequestHandler = async (_req, res, next) => {
         areas: p.areas.map((slug) => ({ area: slug, nome: areaLabel(slug) })),
       })),
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** As mesas da organização que se pode usar como etiqueta, com o nome de hoje. */
+export const listDesks: RequestHandler = async (_req, res, next) => {
+  try {
+    const desks = await queueService.desks();
+    res.json({ mesas: desks.map((desk) => ({ slug: desk.slug, nome: desk.name })) });
   } catch (error) {
     next(error);
   }

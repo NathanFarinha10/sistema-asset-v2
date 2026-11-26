@@ -20,6 +20,8 @@ export interface QueueItemState {
   origin: QueueOrigin;
   status: QueueStatus;
   areaSlug: string | null;
+  /** As mesas da atividade, como etiqueta (não é fila). */
+  deskSlugs: readonly string[];
   assigneeId: string | null;
   priority: QueuePriority;
   /** Prazo, `AAAA-MM-DD`. */
@@ -153,13 +155,15 @@ export type QueueAction =
   | { type: 'cancel'; comment: string }
   | { type: 'reopen'; comment: string }
   | { type: 'move'; areaSlug: string; comment?: string }
+  /** Troca as etiquetas de mesa (a lista inteira); vazia tira todas. */
+  | { type: 'tag'; deskSlugs: readonly string[]; comment?: string }
   /** Delegar a uma pessoa; `targetAreas` são as áreas dela hoje. */
   | { type: 'assign'; assigneeId: string; targetAreas: readonly string[]; comment?: string }
   | { type: 'comment'; comment: string };
 
 export type QueuePatch = Partial<
   Pick<QueueItemState, 'status' | 'areaSlug' | 'assigneeId' | 'queuedAt' | 'claimedAt'>
-> & { closedAt?: Date | null };
+> & { closedAt?: Date | null; deskSlugs?: string[] };
 
 export interface QueueEventDraft {
   kind: QueueEventKind;
@@ -344,6 +348,31 @@ export function applyAction(
         ok: true,
         patch: { ...after, ...queueMilestones(item, after, now), status: 'OPEN' },
         event: event('area_alterada', item.areaSlug, action.areaSlug, action.comment),
+      };
+    }
+    case 'tag': {
+      if (!isOpen(item)) return refuse('ITEM_FECHADO', 'O item já está fechado.');
+      const creator = item.origin === 'pessoa' && item.createdBy === actor.userId;
+      if (!manager && !isAssignee && !creator && !canClaim(actor, item.areaSlug)) {
+        return refuse(
+          'SEM_PERMISSAO',
+          'Etiqueta quem está com o item, quem o criou, quem é da área, a gestão ou o administrador.',
+        );
+      }
+      const wanted = [...new Set(action.deskSlugs)];
+      const unchanged =
+        wanted.length === item.deskSlugs.length &&
+        wanted.every((slug) => item.deskSlugs.includes(slug));
+      if (unchanged) return refuse('SEM_MUDANCA', 'O item já tem essas etiquetas de mesa.');
+      return {
+        ok: true,
+        patch: { deskSlugs: wanted },
+        event: event(
+          'mesas_alteradas',
+          item.deskSlugs.join(',') || null,
+          wanted.join(',') || null,
+          action.comment,
+        ),
       };
     }
     case 'assign': {

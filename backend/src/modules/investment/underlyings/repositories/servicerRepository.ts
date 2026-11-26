@@ -6,6 +6,7 @@ import { closeWorkItemByKey, openWorkItem } from '@shared/database/workQueue';
 import type { PlannedFact } from '../utils/legacyCreditLoad';
 import {
   SERVICER_QUEUE_AREA,
+  SERVICER_QUEUE_DESKS,
   SERVICER_QUEUE_ORIGIN,
   type KnownCredit,
   type PendencyDraft,
@@ -349,6 +350,7 @@ export async function applyServicerPlan(input: {
           title: draft.title,
           description: draft.description,
           areaSlug: SERVICER_QUEUE_AREA,
+          deskSlugs: SERVICER_QUEUE_DESKS,
           priority: 'MEDIUM',
           dueDate: input.dueDate,
           subjectType: 'lastro',

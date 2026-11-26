@@ -1,10 +1,12 @@
 import { apiFetch } from '@/shared/lib/api';
 
 import {
+  desksResponseSchema,
   itemDetailResponseSchema,
   itemListResponseSchema,
   peopleResponseSchema,
   summaryResponseSchema,
+  type DeskTag,
   type ItemListResponse,
   type QueueItemDetail,
   type QueuePerson,
@@ -54,7 +56,14 @@ export async function getItem(id: string): Promise<QueueItemDetail> {
 
 export async function actOnItem(
   id: string,
-  action: { acao: QueueActionName; comentario?: string; area?: string; pessoa_id?: string }
+  action: {
+    acao: QueueActionName;
+    comentario?: string;
+    area?: string;
+    pessoa_id?: string;
+    /** Para `etiquetar`: a lista inteira de mesas; vazia tira todas. */
+    mesas?: string[];
+  }
 ): Promise<QueueItemDetail> {
   const body = await apiFetch<unknown>(`${BASE}/items/${id}/actions`, {
     method: 'POST',
@@ -68,6 +77,7 @@ export interface NewTaskPayload {
   titulo: string;
   descricao: string | null;
   area: string | null;
+  mesas: string[];
   prioridade: string;
   prazo: string | null;
   para_mim: boolean;
@@ -89,6 +99,14 @@ export async function listPeople(): Promise<QueuePerson[]> {
     fallbackError: 'Não foi possível carregar as pessoas.',
   });
   return peopleResponseSchema.parse(body).pessoas;
+}
+
+/** As mesas da organização que se pode usar como etiqueta, com o nome de hoje. */
+export async function listDesks(): Promise<DeskTag[]> {
+  const body = await apiFetch<unknown>(`${BASE}/desks`, {
+    fallbackError: 'Não foi possível carregar as mesas.',
+  });
+  return desksResponseSchema.parse(body).mesas;
 }
 
 export async function stopRecurrence(id: string): Promise<void> {

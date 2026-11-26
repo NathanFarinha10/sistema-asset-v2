@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Result, Stage, StageRecord } from '../../types/trading.types';
+import { isValidArea } from '@shared/domain/areas';
+
+import { STAGE_AREAS, type Result, type Stage, type StageRecord } from '../../types/trading.types';
 import {
   nextStage,
   operationSituation,
@@ -196,15 +198,22 @@ describe('esteira na fila de atividades', () => {
     const op = { side: 'venda' as const, assetLabel: 'RECD11', fundName: 'DAMA', amount: 100_000 };
     // Quarta, 04/11/2026: um dia útil depois é quinta; cinco dias úteis, a quarta seguinte.
     const pre = stageTask(op, 'pretrade', '2026-11-04', false);
-    expect(pre.area).toBe('risco-compliance');
+    // Divisão de 26/11/2026: o pré-trade é do Backoffice (o risco deixou de ser área).
+    expect(pre.area).toBe('backoffice');
     expect(pre.dueDate).toBe('2026-11-05');
     expect(pre.title).toBe('Esteira · Pré-trade · Venda RECD11 — DAMA');
-    expect(stageTask(op, 'analise', '2026-11-04', false).area).toBe('mesa-credito');
+    expect(stageTask(op, 'analise', '2026-11-04', false).area).toBe('analise');
     expect(stageTask(op, 'aprovacao', '2026-11-04', false).area).toBe('gestao');
-    expect(stageTask(op, 'ordem', '2026-11-04', false, 'mesa-real-estate').area).toBe(
-      'mesa-real-estate',
-    );
+    // A ordem é da Gestão; a mesa do ativo vira etiqueta da atividade, e não fila.
+    expect(stageTask(op, 'ordem', '2026-11-04', false).area).toBe('gestao');
+    expect(stageTask(op, 'conferencia', '2026-11-04', false).area).toBe('backoffice');
     expect(stageTask(op, 'conferencia', '2026-11-04', false).dueDate).toBe('2026-11-11');
+  });
+
+  it('toda etapa que abre atividade cai numa das quatro áreas de equipe', () => {
+    for (const stage of Object.keys(STAGE_AREAS)) {
+      expect(isValidArea(STAGE_AREAS[stage as keyof typeof STAGE_AREAS])).toBe(true);
+    }
   });
 
   it('o prazo de sexta pula o fim de semana (no sistema anterior caía no sábado)', () => {

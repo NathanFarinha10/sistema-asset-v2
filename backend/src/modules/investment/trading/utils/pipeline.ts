@@ -1,7 +1,6 @@
 import { addBusinessDays } from '@shared/domain/calendar';
 
 import {
-  FALLBACK_ORDER_AREA,
   RESULT_LABELS,
   SIDE_LABELS,
   STAGE_AREAS,
@@ -188,14 +187,13 @@ export interface StageTask {
 /**
  * A atividade que a etapa abre na fila da área. O título começa por "Esteira ·" para se
  * reconhecer no quadro; a aprovação que vai ao comitê sai com prioridade alta, porque é a que
- * mais trava. A ordem vai para a mesa do ativo (`orderArea`), ou para a gestão sem mesa.
+ * mais trava. A área vem da etapa (`STAGE_AREAS`); a mesa do ativo é etiqueta, não fila.
  */
 export function stageTask(
   operation: { side: Side; assetLabel: string; fundName: string; amount: number },
   stage: QueuedStage,
   today: string,
   committee: boolean,
-  orderArea: string | null = null,
 ): StageTask {
   const amount = operation.amount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const toCommittee = stage === 'aprovacao' && committee;
@@ -205,7 +203,7 @@ export function stageTask(
       toCommittee ? ' Acima da alçada: precisa da ata do comitê.' : ''
     } Registre a etapa em Operação › Trading › Esteira.`,
     priority: toCommittee ? 'HIGH' : 'MEDIUM',
-    area: stage === 'ordem' ? (orderArea ?? FALLBACK_ORDER_AREA) : STAGE_AREAS[stage],
+    area: STAGE_AREAS[stage],
     dueDate: addBusinessDays(today, STAGE_DUE_BUSINESS_DAYS[stage]),
   };
 }

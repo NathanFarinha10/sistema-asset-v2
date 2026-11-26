@@ -186,3 +186,32 @@ cadastrado em Gestão › Organização, com especialidade, e serve de taxonomia
 escopo de acesso. O que vivia na mesa de Real Estate virou a página Real Estate Equity, em
 Operação › Monitoramento (`/operacao/real-estate-equity`). Se uma mesa voltar a ter ferramentas
 próprias, elas entram como páginas de Monitoramento, pelo protocolo de migração.
+
+## Adendo de 26/11/2026: as filas de Atividades são quatro áreas de equipe, e a mesa é etiqueta
+
+A decisão deste ADR de que "as filas de Atividades passam a seguir o organograma" (cada área e cada
+mesa com a sua fila) **não foi adotada**. A decisão do usuário, nesta data:
+
+- **Quatro áreas de equipe, fixas, para todas as atividades:** Análise, Monitoramento, Gestão e
+  Backoffice (`shared/domain/areas.ts`). Cada atividade cai numa delas. Risco e compliance,
+  Comercial e as cinco filas de mesa deixam de existir como fila.
+- **A mesa é etiqueta, não fila.** A atividade guarda as mesas num campo próprio (`desk_slugs`, o
+  slug da mesa da organização, unidade do tipo `mesa`). A etiqueta não muda a fila nem o
+  responsável. Ela guiará um dashboard de visualização por mesa, que vem depois.
+- **De onde vem a etiqueta:** automática e editável. Vem do ativo ou do fundo da atividade (as
+  atividades da esteira levam a mesa do ativo; as pendências da servicer, a mesa de crédito) e
+  quem trabalha o item pode trocar ou tirar (`etiquetar`, com evento `mesas_alteradas` no
+  histórico). Quem cria uma tarefa à mão escolhe as mesas, se quiser. A mesa que não existe na
+  organização é recusada (`MESA_INVALIDA`).
+- **Para onde vai cada origem** (`docs/migracao/pacotes/filas-de-atividades.md`): Backoffice recebe
+  ingestão, cadastro, conciliação, liquidação, a conferência e o pré-trade da esteira, o
+  enquadramento e a agenda de auditoria, regulatório, operacional e financeiro; Análise, a etapa de
+  análise da esteira e os novos ativos; Monitoramento, o lastro de CCIs (carga da servicer) e a
+  agenda de análise e rating; Gestão, a aprovação e a ordem da esteira, os comitês e a agenda de
+  assembleia, contratual e outros. O pré-trade, o enquadramento e o regulatório, que eram de Risco e
+  compliance, foram para o Backoffice por decisão do usuário.
+- **A mesa continua sendo dado da organização** (nome e especialidade em Gestão › Organização),
+  taxonomia do instrumento e escopo de acesso. O que mudou é só o que ela é na fila.
+- **Dados já gravados** foram passados para a nova divisão por `npm run task:reclassify-areas`
+  (simula; `--aplicar` grava): item, recorrência, série da agenda e solicitação vão para a área
+  nova, a mesa antiga vira etiqueta, e cada item ganha o evento "área alterada". Nada se apaga.

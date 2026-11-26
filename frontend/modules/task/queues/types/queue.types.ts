@@ -37,6 +37,7 @@ export const EVENT_LABELS: Record<string, string> = {
   cancelado: 'Cancelado',
   reaberto: 'Reaberto',
   area_alterada: 'Mudou de área',
+  mesas_alteradas: 'Mesas alteradas',
   atribuido: 'Delegado',
   comentario: 'Comentário',
 };
@@ -72,6 +73,7 @@ export type QueueActionName =
   | 'cancelar'
   | 'reabrir'
   | 'delegar'
+  | 'etiquetar'
   | 'comentar';
 
 /** As ações que pedem comentário (o motivo fica no evento). */

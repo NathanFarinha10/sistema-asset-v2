@@ -1058,6 +1058,9 @@ model QueueItem {
   description   String?
   /// Área (catálogo `shared/domain/areas.ts`); nula = sem fila.
   areaSlug      String?         @map("area_slug")
+  /// As mesas da atividade, como etiqueta (o slug da mesa na organização, ADR 0012): não é
+  /// fila. Guia o dashboard por mesa, que virá depois.
+  deskSlugs     String[]        @default([]) @map("desk_slugs")
   assigneeId    String?         @map("assignee_id")
   assignee      User?           @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
   status        QueueItemStatus @default(OPEN)
@@ -2160,6 +2163,8 @@ model TaskRecurrence {
   title       String
   description String?
   areaSlug    String?   @map("area_slug")
+  /// As mesas (etiqueta) que cada ocorrência herda.
+  deskSlugs   String[]  @default([]) @map("desk_slugs")
   /// Sem área, a próxima ocorrência fica com esta pessoa.
   assigneeId  String?   @map("assignee_id")
   priority    String

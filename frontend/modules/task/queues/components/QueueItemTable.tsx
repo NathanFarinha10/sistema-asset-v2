@@ -1,6 +1,7 @@
 'use client';
 
 import { DataTable } from '@/shared/components/ui/DataTable';
+import { Pill } from '@/shared/components/ui/Pill';
 import { formatDate, formatNumber } from '@/shared/utils/format';
 
 import type { QueueItem } from '../schemas/queue.schemas';
@@ -48,6 +49,15 @@ export function QueueItemTable({
                 {label(ORIGIN_LABELS, row.origem)}
                 {row.assunto.rotulo ? ` · ${row.assunto.rotulo}` : ''}
               </span>
+              {row.mesas.length > 0 ? (
+                <span className="mt-1 flex flex-wrap gap-1" aria-label="Mesas">
+                  {row.mesas.map((desk) => (
+                    <Pill key={desk.slug} tone="tag">
+                      {desk.nome}
+                    </Pill>
+                  ))}
+                </span>
+              ) : null}
             </span>
           ),
         },

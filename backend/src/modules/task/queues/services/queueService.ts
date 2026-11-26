@@ -26,6 +26,22 @@ const areaOf = () => 'backoffice';
 const titleOf = (kind: string) =>
   kind in PENDENCY_KINDS ? PENDENCY_KINDS[kind as PendencyKind].label : kind;
 
+/**
+ * As etiquetas de mesa pedidas, sem repetir: todas precisam ser mesa cadastrada na organização.
+ * Pedir uma mesa que não existe é erro, e não descarte em silêncio (quem digita quer o efeito).
+ */
+async function validDeskSlugs(slugs: string[]): Promise<string[]> {
+  const wanted = [...new Set(slugs)];
+  const known = await repository.knownDeskSlugs(wanted);
+  const unknown = wanted.filter((slug) => !known.includes(slug));
+  if (unknown.length > 0) {
+    throw new AppError(`Mesa não cadastrada na organização: ${unknown.join(', ')}.`, 400, {
+      code: 'MESA_INVALIDA',
+    });
+  }
+  return wanted;
+}
+
 export type ItemView = 'abertos' | 'na_fila' | 'comigo' | 'fechados' | 'fechados_comigo' | 'todos';
 
 const STATUSES_OF: Record<ItemView, QueueStatus[] | undefined> = {
@@ -76,6 +92,7 @@ async function nextOfRecurrence(item: repository.QueueItemDetailRow) {
       title: recurrence.title,
       description: recurrence.description,
       areaSlug: recurrence.areaSlug,
+      deskSlugs: recurrence.deskSlugs,
       assigneeId,
       priority: recurrence.priority as QueuePriority,
       dueDate: next,
@@ -147,6 +164,8 @@ export const queueService = {
       title: string;
       description: string | null;
       areaSlug: string | null;
+      /** As mesas da atividade, como etiqueta. */
+      deskSlugs: string[];
       priority: QueuePriority;
       dueDate: string | null;
       fundId: string | null;
@@ -159,6 +178,7 @@ export const queueService = {
     if (input.areaSlug && !isValidArea(input.areaSlug)) {
       throw new AppError('Área inválida.', 400, { code: 'AREA_INVALIDA' });
     }
+    const deskSlugs = await validDeskSlugs(input.deskSlugs);
     const createdBy = (await repository.userExists(actor.userId)) ? actor.userId : null;
     if (input.mine && !createdBy) {
       throw new AppError('Seu usuário não está no cadastro de usuários; peça à Gestão.', 409, {
@@ -196,6 +216,7 @@ export const queueService = {
         title: input.title,
         description: input.description,
         areaSlug: input.areaSlug,
+        deskSlugs,
         assigneeId,
         priority: input.priority,
         dueDate: input.dueDate,
@@ -216,6 +237,9 @@ export const queueService = {
 
   /** As pessoas a quem se pode delegar, com as áreas de hoje. */
   people: () => repository.people(),
+
+  /** As mesas da organização que se pode usar como etiqueta, com o nome de hoje. */
+  desks: () => repository.deskCatalog(),
 
   /** Encerra a recorrência: a ocorrência aberta continua, e concluir não abre outra. */
   async stopRecurrence(id: string, actor: QueueActor, now: Date) {
@@ -240,6 +264,9 @@ export const queueService = {
     if (!item) throw new AppError('Item não encontrado.', 404, { code: 'ITEM_NAO_ENCONTRADO' });
     if (action.type === 'move' && !isValidArea(action.areaSlug)) {
       throw new AppError('Área inválida.', 400, { code: 'AREA_INVALIDA' });
+    }
+    if (action.type === 'tag') {
+      action = { ...action, deskSlugs: await validDeskSlugs([...action.deskSlugs]) };
     }
     if (action.type === 'assign') {
       if (!(await repository.userExists(action.assigneeId))) {

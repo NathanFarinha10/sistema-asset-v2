@@ -7,19 +7,15 @@ export const STATUS_LABELS: Record<UserStatus, string> = {
 };
 
 /**
- * As áreas de trabalho, cada uma com a sua fila em Atividades. Espelho de
- * `backend/src/shared/domain/areas.ts`; a API recusa área que não esteja lá.
+ * As áreas de equipe, cada uma com a sua fila em Atividades (divisão de 26/11/2026: as mesas
+ * viraram etiqueta). Espelho de `backend/src/shared/domain/areas.ts`; a API recusa área que não
+ * esteja lá.
  */
 export const WORK_AREAS = [
-  { slug: 'backoffice', label: 'Backoffice' },
-  { slug: 'mesa-credito', label: 'Mesa de crédito privado' },
-  { slug: 'mesa-real-estate', label: 'Mesa de real estate' },
-  { slug: 'mesa-renda-fixa', label: 'Mesa de renda fixa e caixa' },
-  { slug: 'mesa-renda-variavel', label: 'Mesa de renda variável e fundos' },
-  { slug: 'mesa-derivativos', label: 'Mesa de derivativos' },
-  { slug: 'risco-compliance', label: 'Risco e compliance' },
-  { slug: 'comercial', label: 'Comercial' },
+  { slug: 'analise', label: 'Análise' },
+  { slug: 'monitoramento', label: 'Monitoramento' },
   { slug: 'gestao', label: 'Gestão' },
+  { slug: 'backoffice', label: 'Backoffice' },
 ] as const;
 
 export const areaLabel = (slug: string) => WORK_AREAS.find((a) => a.slug === slug)?.label ?? slug;

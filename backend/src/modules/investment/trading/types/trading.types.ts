@@ -53,14 +53,17 @@ export const STAGE_DUE_BUSINESS_DAYS: Record<QueuedStage, number> = {
   conferencia: 5,
 };
 
-/** A fila (área de `shared/domain/areas.ts`) de cada etapa; a ordem vai para a mesa do ativo. */
-export const STAGE_AREAS: Record<Exclude<QueuedStage, 'ordem'>, string> = {
-  analise: 'mesa-credito',
-  pretrade: 'risco-compliance',
+/**
+ * A fila (área de `shared/domain/areas.ts`) de cada etapa (divisão de 26/11/2026). A mesa do
+ * ativo não é mais fila: acompanha cada atividade da operação como etiqueta.
+ */
+export const STAGE_AREAS: Record<QueuedStage, string> = {
+  analise: 'analise',
+  pretrade: 'backoffice',
   aprovacao: 'gestao',
+  ordem: 'gestao',
   conferencia: 'backoffice',
 };
-export const FALLBACK_ORDER_AREA = 'gestao';
 
 export const RESULTS = ['positivo', 'ressalvas', 'negativo'] as const;
 export type Result = (typeof RESULTS)[number];

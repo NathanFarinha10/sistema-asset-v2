@@ -65,6 +65,8 @@ export const QUEUE_EVENT_KINDS = [
   'cancelado',
   'reaberto',
   'area_alterada',
+  /** As etiquetas de mesa mudaram (a mesa não é fila). */
+  'mesas_alteradas',
   'atribuido',
   'comentario',
 ] as const;

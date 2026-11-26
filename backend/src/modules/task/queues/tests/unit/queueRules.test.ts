@@ -15,13 +15,14 @@ import {
 
 const NOW = new Date('2026-10-27T12:00:00.000Z');
 const BEFORE = new Date('2026-10-20T09:00:00.000Z');
-const AREAS = ['backoffice', 'mesa-credito', 'risco-compliance', 'gestao'];
+const AREAS = ['backoffice', 'analise', 'monitoramento', 'gestao'];
 
 const item = (over: Partial<QueueItemState> & { id?: string } = {}) => ({
   id: 'x',
   origin: 'pessoa' as const,
   status: 'OPEN' as const,
   areaSlug: 'backoffice',
+  deskSlugs: [] as string[],
   assigneeId: null,
   priority: 'MEDIUM' as const,
   dueDate: null,
@@ -37,20 +38,20 @@ const gestor: QueueActor = { userId: 'u-gestor', permissions: ['Diretor de gest�
 const outro: QueueActor = {
   userId: 'u-outro',
   permissions: ['Gestor de portfólio'],
-  areas: ['mesa-credito'],
+  areas: ['analise'],
 };
 
 describe('quem pode puxar (regra 4)', () => {
   it('quem é da área puxa; quem não é, não', () => {
     expect(canClaim(ana, 'backoffice')).toBe(true);
-    expect(canClaim(ana, 'mesa-credito')).toBe(false);
+    expect(canClaim(ana, 'analise')).toBe(false);
     expect(
       canClaim({ userId: 'u', permissions: ['Gestor de portfólio'], areas: [] }, 'backoffice'),
     ).toBe(false);
   });
 
   it('gestão e administrador puxam de qualquer fila', () => {
-    expect(canClaim(gestor, 'mesa-credito')).toBe(true);
+    expect(canClaim(gestor, 'analise')).toBe(true);
     expect(canClaim({ userId: 'u', permissions: ['Administrador'], areas: [] }, 'backoffice')).toBe(
       true,
     );
@@ -109,9 +110,9 @@ describe('marcos da fila (regra 7)', () => {
 
   it('mudar de área é entrar numa fila nova', () => {
     const before = { areaSlug: 'backoffice', assigneeId: null, queuedAt: BEFORE, claimedAt: null };
-    expect(
-      queueMilestones(before, { areaSlug: 'mesa-credito', assigneeId: null }, NOW).queuedAt,
-    ).toBe(NOW);
+    expect(queueMilestones(before, { areaSlug: 'analise', assigneeId: null }, NOW).queuedAt).toBe(
+      NOW,
+    );
   });
 
   it('sem área não há fila: os marcos somem', () => {
@@ -272,14 +273,14 @@ describe('máquina de estados', () => {
     expect(
       applyAction(
         item({ assigneeId: 'u-ana', status: 'IN_PROGRESS' }),
-        { type: 'move', areaSlug: 'mesa-credito' },
+        { type: 'move', areaSlug: 'analise' },
         ana,
         NOW,
       ),
     ).toMatchObject({
       ok: true,
-      patch: { areaSlug: 'mesa-credito', assigneeId: null, status: 'OPEN', queuedAt: NOW },
-      event: { kind: 'area_alterada', fromValue: 'backoffice', toValue: 'mesa-credito' },
+      patch: { areaSlug: 'analise', assigneeId: null, status: 'OPEN', queuedAt: NOW },
+      event: { kind: 'area_alterada', fromValue: 'backoffice', toValue: 'analise' },
     });
   });
 
@@ -349,7 +350,7 @@ describe('delegar (pacote atividades)', () => {
   });
 
   it('fora da área do item, só a gestão ou o administrador', () => {
-    const fora = { ...paraBia, targetAreas: ['mesa-credito'] };
+    const fora = { ...paraBia, targetAreas: ['analise'] };
     expect(applyAction(comAna, fora, ana, NOW)).toMatchObject({ ok: false, code: 'FORA_DA_AREA' });
     expect(applyAction(comAna, fora, gestor, NOW)).toMatchObject({ ok: true });
   });
@@ -383,6 +384,70 @@ describe('delegar (pacote atividades)', () => {
       ok: false,
       code: 'ITEM_FECHADO',
     });
+  });
+});
+
+describe('etiquetas de mesa (26/11/2026)', () => {
+  const tag = (deskSlugs: string[]) => ({ type: 'tag' as const, deskSlugs });
+  const withDesk = item({ areaSlug: 'monitoramento', deskSlugs: ['credito'], assigneeId: 'u-ana' });
+
+  it('troca as etiquetas, sem mudar a área nem o responsável, e registra o evento', () => {
+    const result = applyAction(withDesk, tag(['credito', 'real-estate']), ana, NOW);
+    expect(result).toMatchObject({
+      ok: true,
+      patch: { deskSlugs: ['credito', 'real-estate'] },
+      event: { kind: 'mesas_alteradas', fromValue: 'credito', toValue: 'credito,real-estate' },
+    });
+    // A mesa é só etiqueta: a fila e o responsável não mudam.
+    expect(result.ok && 'areaSlug' in result.patch).toBe(false);
+    expect(result.ok && 'assigneeId' in result.patch).toBe(false);
+  });
+
+  it('lista vazia tira todas, e o evento não carrega texto vazio', () => {
+    expect(applyAction(withDesk, tag([]), ana, NOW)).toMatchObject({
+      ok: true,
+      patch: { deskSlugs: [] },
+      event: { fromValue: 'credito', toValue: null },
+    });
+  });
+
+  it('a mesma lista, em qualquer ordem ou repetida, não é mudança', () => {
+    const two = item({ deskSlugs: ['credito', 'real-estate'] });
+    expect(applyAction(two, tag(['real-estate', 'credito', 'credito']), gestor, NOW)).toMatchObject(
+      {
+        ok: false,
+        code: 'SEM_MUDANCA',
+      },
+    );
+  });
+
+  it('quem etiqueta: o responsável, o criador, quem é da área, a gestão; os outros não', () => {
+    const open = item({ areaSlug: 'monitoramento', createdBy: 'u-criador' });
+    const fromArea: QueueActor = {
+      userId: 'u-m',
+      permissions: ['Operações'],
+      areas: ['monitoramento'],
+    };
+    expect(applyAction(open, tag(['credito']), fromArea, NOW).ok).toBe(true);
+    expect(applyAction(open, tag(['credito']), gestor, NOW).ok).toBe(true);
+    expect(
+      applyAction(open, tag(['credito']), { ...ana, userId: 'u-criador', areas: [] }, NOW).ok,
+    ).toBe(true);
+    expect(applyAction(open, tag(['credito']), ana, NOW)).toMatchObject({
+      ok: false,
+      code: 'SEM_PERMISSAO',
+    });
+  });
+
+  it('item fechado não se etiqueta', () => {
+    expect(applyAction(item({ status: 'RESOLVED' }), tag(['credito']), gestor, NOW)).toMatchObject({
+      ok: false,
+      code: 'ITEM_FECHADO',
+    });
+  });
+
+  it('a atividade da esteira aceita etiqueta: só resolver, cancelar e mover são bloqueados', () => {
+    expect(applyAction(item({ origin: 'esteira' }), tag(['credito']), gestor, NOW).ok).toBe(true);
   });
 });
 

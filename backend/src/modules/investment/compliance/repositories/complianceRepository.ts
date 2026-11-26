@@ -337,7 +337,8 @@ export async function applyRun(params: {
     kind: check.severity === 'bloqueante' ? 'rompimento_bloqueante' : 'rompimento_alerta',
     title: `Fora do limite: ${check.name}`,
     description: `${params.subjectLabel}, carteira de ${br(params.baseDate)}. Abra o rompimento em Operação › Controle › Enquadramento.`,
-    areaSlug: 'risco-compliance',
+    // O risco e o compliance deixaram de ser área (26/11/2026): o enquadramento é do Backoffice.
+    areaSlug: 'backoffice',
     priority: check.severity === 'bloqueante' ? ('HIGH' as const) : ('MEDIUM' as const),
     dueDate: params.dueDates[check.severity],
     subjectType: 'rompimento',

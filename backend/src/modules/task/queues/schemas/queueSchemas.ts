@@ -4,6 +4,10 @@ import { isValidArea } from '@shared/domain/areas';
 import { recurrenceRuleSchema } from '@shared/domain/recurrence';
 
 const area = z.string().refine(isValidArea, { message: 'Área inválida' });
+/** As mesas, como etiqueta: o slug da mesa na organização (a API confere se ela existe). */
+const deskSlugs = z
+  .array(z.string().trim().min(1).max(60), { message: 'Informe a lista de mesas' })
+  .max(10, 'No máximo 10 mesas');
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a data no formato AAAA-MM-DD');
 
 export const PRIORITY_FROM_PT = {
@@ -36,6 +40,8 @@ export const createItemBodySchema = z.object({
   titulo: z.string().trim().min(3, 'O título tem pelo menos 3 caracteres').max(200),
   descricao: z.string().trim().max(4000).nullable().optional(),
   area: area.nullable().optional(),
+  /** As mesas da atividade, como etiqueta (não é fila). */
+  mesas: deskSlugs.optional(),
   prioridade: z.enum(['urgente', 'alta', 'media', 'baixa']).default('media'),
   prazo: isoDay.nullable().optional(),
   fundo_id: z.uuid('Informe um id de fundo válido').nullable().optional(),
@@ -59,6 +65,7 @@ export const QUEUE_ACTIONS_PT = [
   'reabrir',
   'mover',
   'delegar',
+  'etiquetar',
   'comentar',
 ] as const;
 
@@ -68,6 +75,12 @@ export const actionBodySchema = z
     comentario: z.string().trim().max(4000).optional(),
     area: area.optional(),
     pessoa_id: z.uuid('Escolha a pessoa').optional(),
+    /** Para `etiquetar`: a lista inteira de mesas; vazia tira todas. */
+    mesas: deskSlugs.optional(),
+  })
+  .refine((body) => body.acao !== 'etiquetar' || body.mesas !== undefined, {
+    message: 'Informe as mesas (lista vazia tira todas)',
+    path: ['mesas'],
   })
   .refine((body) => body.acao !== 'mover' || !!body.area, {
     message: 'Informe a área de destino',

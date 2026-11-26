@@ -39,8 +39,8 @@ export const OBLIGATION_CATEGORY_LABELS: Record<ObligationCategory, string> = {
 export const DEFAULT_AREA_BY_CATEGORY: Record<ObligationCategory, string> = {
   auditoria: 'backoffice',
   assembleia: 'gestao',
-  regulatorio: 'risco-compliance',
-  analise: 'risco-compliance',
+  regulatorio: 'backoffice',
+  analise: 'monitoramento',
   contratual: 'gestao',
   operacional: 'backoffice',
   financeiro: 'backoffice',

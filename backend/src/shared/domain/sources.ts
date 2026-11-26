@@ -201,7 +201,8 @@ export const SOURCES: SourceContract[] = [
     brings: 'Saldo, atraso, parcelas, garantia e behavior de cada CCI, por data-base.',
     cadence: 'Mensal',
     role: 'Fatos do lastro por data-base, com precedência sobre o digitado, salvo a correção do analista.',
-    ownerArea: 'mesa-credito',
+    // Acompanhar o lastro é Monitoramento; a mesa de crédito é só a etiqueta (26/11/2026).
+    ownerArea: 'monitoramento',
     entry:
       'Envio em Operação › Lastros (POST /investment/underlyings/servicer-files) ou por `npm run investment:ingest-servicer`; o arquivo bruto é guardado pelo hash e o mapeamento confirmado, lembrado.',
     layout:

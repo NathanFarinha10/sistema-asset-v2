@@ -32,6 +32,7 @@
     "investment:plan-reconstruction": "tsx prisma/scripts/planLegacyReconstruction.ts",
     "investment:ingest-xml": "tsx prisma/scripts/ingestAnbimaFiles.ts",
     "task:sync-pendencies": "tsx prisma/scripts/syncPendencies.ts",
+    "task:reclassify-areas": "tsx prisma/scripts/reclassifyAreas.ts",
     "registration:load-legacy-funds": "tsx prisma/scripts/loadLegacyFunds.ts",
     "registration:classify-condominium": "tsx prisma/scripts/classifyCondominium.ts",
     "registration:load-legacy": "tsx prisma/scripts/loadLegacyInstruments.ts",

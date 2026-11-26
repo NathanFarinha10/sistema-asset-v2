@@ -10,11 +10,14 @@ import { RecurrenceFields, type RecurrenceValue } from '@/shared/components/ui/R
 import { newTaskSchema, type NewTaskForm } from '../schemas/queue.schemas';
 import { createTask } from '../services/queue.service';
 
+import { DeskTagPicker } from './DeskTagPicker';
+
 const EMPTY: NewTaskForm = {
   titulo: '',
   descricao: '',
   destino: 'comigo',
   area: '',
+  mesas: [],
   prioridade: 'media',
   prazo: '',
   repete: false,
@@ -62,6 +65,7 @@ export function NewTaskModal({ open, areas, onClose, onCreated }: NewTaskModalPr
         titulo: task.titulo,
         descricao: task.descricao || null,
         area: task.destino === 'area' ? task.area : null,
+        mesas: task.mesas,
         prioridade: task.prioridade,
         prazo: task.prazo || null,
         para_mim: task.destino === 'comigo',
@@ -152,6 +156,13 @@ export function NewTaskModal({ open, areas, onClose, onCreated }: NewTaskModalPr
               onChange={(event) => set({ prazo: event.target.value })}
             />
           </Field>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-body-md font-medium text-ink-secondary">Mesas (opcional)</span>
+          <DeskTagPicker value={form.mesas} onChange={(mesas) => set({ mesas })} />
+          <span className="text-caption text-ink-mute">
+            Etiqueta para o dashboard por mesa; não muda a fila da tarefa.
+          </span>
         </div>
         <label className="flex items-center gap-2 text-body-md text-ink">
           <input

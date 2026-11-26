@@ -24,6 +24,7 @@ export const CartoesEEtiquetas: StoryObj = {
           <Pill>Crédito privado</Pill>
           <Pill tone="gold">Destaque</Pill>
           <Pill tone="overdue">Atrasado</Pill>
+          <Pill tone="tag">Crédito</Pill>
           <ExampleBadge />
         </div>
       </Card>

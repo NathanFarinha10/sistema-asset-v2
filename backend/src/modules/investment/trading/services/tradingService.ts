@@ -1,7 +1,6 @@
 import type { Prisma } from '@prisma/client';
 
 import type { WorkItemDraft } from '@shared/database/workQueue';
-import { isValidArea } from '@shared/domain/areas';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
 import { AppError } from '@shared/errors';
 
@@ -64,12 +63,14 @@ export const toStageRecords = (events: repository.OperationRow['events']): Stage
 const label = (op: { side: string; assetLabel: string }, fundName: string) =>
   `${SIDE_LABELS[op.side as Side]} ${op.assetLabel} — ${fundName}`;
 
-/** A fila da ordem é a mesa do ativo (pelo cadastro), quando há uma área com esse nome. */
-async function orderAreaOf(instrumentId: string | null): Promise<string | null> {
-  if (!instrumentId) return null;
+/**
+ * A etiqueta de mesa das atividades da operação: a mesa do ativo, pelo cadastro. A mesa não é
+ * mais fila (divisão de 26/11/2026); a operação sem ativo no cadastro fica sem etiqueta.
+ */
+async function deskTagsOf(instrumentId: string | null): Promise<string[]> {
+  if (!instrumentId) return [];
   const info = await repository.instrumentInfo(instrumentId);
-  const area = info ? `mesa-${info.desk}` : null;
-  return area && isValidArea(area) ? area : null;
+  return info?.desk ? [info.desk] : [];
 }
 
 function workItem(
@@ -84,14 +85,13 @@ function workItem(
   fundName: string,
   stage: QueuedStage,
   today: string,
-  orderArea: string | null,
+  deskSlugs: string[],
 ): WorkItemDraft {
   const task = stageTask(
     { side: op.side, assetLabel: op.assetLabel, fundName, amount: op.amount },
     stage,
     today,
     op.requiresCommittee,
-    orderArea,
   );
   return {
     origin: repository.QUEUE_ORIGIN,
@@ -99,6 +99,7 @@ function workItem(
     title: task.title,
     description: task.description,
     areaSlug: task.area,
+    deskSlugs,
     priority: task.priority,
     dueDate: task.dueDate,
     subjectType: 'operacao',
@@ -173,7 +174,7 @@ export const tradingService = {
     const limit = await limitAt(info.fundId, today);
     const committee = requiresCommittee(input.amount, base?.netAssets ?? null, limit.pct);
     const first = nextStage(input.side, input.privateCredit, 'solicitacao') as QueuedStage;
-    const orderArea = await orderAreaOf(input.instrumentId);
+    const deskSlugs = await deskTagsOf(input.instrumentId);
 
     const id = await repository.createOperation(
       {
@@ -201,7 +202,7 @@ export const tradingService = {
           info.fundName,
           first,
           today,
-          orderArea,
+          deskSlugs,
         ),
       now,
     );
@@ -433,7 +434,7 @@ export const tradingService = {
           fundName,
           outcome.open,
           today,
-          outcome.open === 'ordem' ? await orderAreaOf(row.instrumentId) : null,
+          await deskTagsOf(row.instrumentId),
         )
       : null;
 

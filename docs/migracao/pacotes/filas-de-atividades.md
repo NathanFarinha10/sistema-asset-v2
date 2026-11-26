@@ -389,3 +389,26 @@ Pedido do usuário: deixar o painel do item mais bonito e simplificado. A API e 
   - "Delegar a" fica numa linha só, o seletor com o botão;
   - uma única ação principal à direita (Resolver, Puxar, Retomar ou Reabrir) e as demais como texto à esquerda (Comentar, Aguardar terceiro, Devolver à fila, Cancelar). Antes eram até cinco botões quebrando em duas linhas, com dois botões azuis.
 - **No `shared`:** o `SidePanel` ganhou o `subtitle` (etiquetas sob o título) e o `Pill` ganhou o tom `overdue` (terracota), ambos com story no Storybook.
+
+## Quatro áreas de equipe e mesa como etiqueta (26/11/2026)
+
+Pedido do usuário: manter, neste primeiro momento, as áreas de equipe **Análise, Monitoramento, Gestão e Backoffice** como as filas por área de **todas** as atividades, e deixar as mesas só como etiquetas, para guiar um dashboard de visualização posterior (ADR 0012, adendo de 26/11/2026).
+
+- **Áreas:** `shared/domain/areas.ts` passa a ter só as quatro, nesta ordem. Saem as cinco mesas, Risco e compliance e Comercial. A API recusa área fora delas.
+- **Para onde vai cada origem** (confirmado pelo usuário, com o ajuste de Risco abaixo):
+
+  | Área          | O que cai nela                                                                                                                                                                                  |
+  | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | Backoffice    | ingestão e pendências de dados; cadastro (cotas sem CNPJ, uniões a decidir); conciliação; liquidação e resgates; conferência da boleta e **pré-trade** da esteira; **enquadramento**; agenda de auditoria, **regulatório**, operacional e financeiro |
+  | Análise       | etapa de análise da esteira; novos ativos e ideias (Oportunidades)                                                                                                                              |
+  | Monitoramento | lastro de CCIs (carga da servicer, PDD, covenants); agenda de análise e rating                                                                                                                  |
+  | Gestão        | aprovação e ordem da esteira; comitês e atas; agenda de assembleia, contratual e outros                                                                                                         |
+
+- **Risco e compliance → Backoffice:** na primeira pergunta o mapa propunha o pré-trade, o enquadramento e o regulatório em Monitoramento; na segunda, sobre o destino do que era de Risco e compliance, o usuário escolheu o **Backoffice**. Vale a resposta específica.
+- **Mesa como etiqueta:** `QueueItem.deskSlugs` e `TaskRecurrence.deskSlugs` (migration `queue_desk_tags`, só acréscimo de coluna), com o slug da mesa da organização. Automática e editável:
+  - a esteira etiqueta cada atividade com a mesa do ativo (a ordem deixou de ir para a mesa: é da Gestão); as pendências da servicer levam a mesa de crédito;
+  - tarefa criada à mão aceita `mesas`; no painel do item, as mesas se ligam e desligam (`etiquetar`, evento `mesas_alteradas`); quem pode: o responsável, o criador, quem é da área, a gestão e o administrador;
+  - a mesa que não existe na organização é recusada (`MESA_INVALIDA`); repetir a mesma lista dá `SEM_MUDANCA`; a recorrência passa as mesas às próximas ocorrências.
+- **Telas:** as quatro filas em Atividades › Filas por área e no quadro de Operações; a etiqueta aparece nas listas e no cabeçalho do painel do item; o modal de nova tarefa traz as mesas.
+- **Dados já gravados:** `npm run task:reclassify-areas` (simula por padrão; `--aplicar` grava, idempotente). Aplicado no banco local: 24 itens (1 da análise da esteira para Análise, 4 da servicer para Monitoramento com a etiqueta de crédito, 19 de Risco e compliance para Backoffice) e 1 série da agenda; nenhuma pessoa estava vinculada às áreas antigas.
+- **Fica para o dashboard por mesa** (ainda não construído): o que ele responde (carga, espera, atraso por mesa), se um item com duas mesas conta nas duas, e o filtro por mesa nas listas.

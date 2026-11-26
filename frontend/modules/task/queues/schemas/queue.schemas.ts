@@ -2,6 +2,12 @@ import { z } from 'zod';
 
 /** Respostas de `/task/queues`, validadas na borda. */
 
+/** Uma mesa da organização, usada como etiqueta da atividade (não é fila). */
+export const deskTagSchema = z.object({ slug: z.string(), nome: z.string() });
+export type DeskTag = z.infer<typeof deskTagSchema>;
+
+export const desksResponseSchema = z.object({ mesas: z.array(deskTagSchema) });
+
 export const itemSchema = z.object({
   id: z.string(),
   origem: z.string(),
@@ -10,6 +16,8 @@ export const itemSchema = z.object({
   descricao: z.string().nullable(),
   area: z.string().nullable(),
   area_nome: z.string().nullable(),
+  /** As mesas da atividade, como etiqueta. */
+  mesas: z.array(deskTagSchema),
   responsavel: z.object({ id: z.string(), nome: z.string() }).nullable(),
   situacao: z.string(),
   prioridade: z.string(),
@@ -99,6 +107,8 @@ export const newTaskSchema = z
     descricao: z.string().trim().max(4000),
     destino: z.enum(['comigo', 'area']),
     area: z.string(),
+    /** As mesas da atividade, como etiqueta (opcional). */
+    mesas: z.array(z.string()),
     prioridade: z.enum(['urgente', 'alta', 'media', 'baixa']),
     prazo: z.string(),
     repete: z.boolean(),

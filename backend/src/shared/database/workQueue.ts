@@ -22,6 +22,11 @@ export interface WorkItemDraft {
   description: string;
   /** A fila da área; nula quando o item nasce com uma pessoa (`assigneeId`). */
   areaSlug: string | null;
+  /**
+   * As mesas da atividade, como etiqueta (o slug da mesa na organização). Não é fila. O slug que
+   * não é de uma mesa cadastrada é descartado ao abrir o item.
+   */
+  deskSlugs?: string[];
   /** Quem já é dono do item: nasce em andamento com ela, fora da fila. */
   assigneeId?: string | null;
   priority: QueuePriority;
@@ -38,6 +43,22 @@ export interface WorkItemDraft {
 }
 
 /**
+ * Das mesas pedidas, as que existem na organização (unidade do tipo `mesa`), sem repetir e na
+ * ordem pedida. A etiqueta que não aponta para uma mesa cadastrada não entra: o dashboard por
+ * mesa, que virá depois, lê estas etiquetas como chave da organização.
+ */
+export async function knownDeskSlugs(tx: Tx, slugs: string[]): Promise<string[]> {
+  const wanted = [...new Set(slugs)];
+  if (wanted.length === 0) return [];
+  const found = await tx.orgUnit.findMany({
+    where: { kind: 'mesa', slug: { in: wanted } },
+    select: { slug: true },
+  });
+  const known = new Set(found.map((unit) => unit.slug));
+  return wanted.filter((slug) => known.has(slug));
+}
+
+/**
  * Abre um item (com o evento "criado") e devolve o id; se já houver um aberto com a mesma chave,
  * devolve o dele e nada muda.
  */
@@ -51,6 +72,7 @@ export async function openWorkItem(
   if (existing) return existing.id;
   const assigneeId = draft.assigneeId ?? null;
   const status: QueueItemStatus = assigneeId ? 'IN_PROGRESS' : 'OPEN';
+  const deskSlugs = await knownDeskSlugs(tx, draft.deskSlugs ?? []);
   const created = await tx.queueItem.create({
     data: {
       origin: draft.origin,
@@ -58,6 +80,7 @@ export async function openWorkItem(
       title: draft.title,
       description: draft.description,
       areaSlug: draft.areaSlug,
+      deskSlugs,
       assigneeId,
       status,
       priority: draft.priority,

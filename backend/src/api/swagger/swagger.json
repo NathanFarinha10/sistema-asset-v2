@@ -113,11 +113,11 @@
           },
           "areas": {
             "type": "array",
-            "description": "Slugs das áreas de trabalho (filas de Atividades) vinculadas ao usuário.",
+            "description": "Slugs das áreas de trabalho (filas de Atividades) vinculadas ao usuário. São quatro: `analise`, `monitoramento`, `gestao` e `backoffice`.",
             "items": {
               "type": "string"
             },
-            "example": ["backoffice", "mesa-credito"]
+            "example": ["backoffice", "monitoramento"]
           }
         }
       },
@@ -7739,7 +7739,7 @@
     "/task/queues/items": {
       "get": {
         "summary": "Lista itens de fila",
-        "description": "Nas visões de itens abertos, na ordem da fila: prioridade, prazo (sem prazo por último) e chegada.",
+        "description": "Nas visões de itens abertos, na ordem da fila: prioridade, prazo (sem prazo por último) e chegada. Cada item traz `area` (uma das quatro áreas de equipe) e `mesas` (a lista de etiquetas de mesa, `{ slug, nome }`; a mesa não é fila). O mesmo vale para o resumo, o detalhe e a resposta das ações.",
         "tags": ["Atividades › Filas e pendências"],
         "security": [
           {
@@ -7921,7 +7921,7 @@
       },
       "post": {
         "summary": "Cria uma atividade",
-        "description": "Cria uma atividade de pessoa: fica com quem cria (`para_mim`) ou vai para a fila de uma área. Com `recorrencia`, o prazo é a primeira ocorrência e resolver abre a próxima pela regra (a de uma área volta para a fila).\n\n**Campos obrigatórios:** `titulo`.\n\n**Campos opcionais:** `descricao`, `area`, `prioridade`, `prazo` (obrigatório com recorrência), `fundo_id`, `para_mim` (sem área, é sempre verdadeiro), `recorrencia` (`regra`, `fim`).",
+        "description": "Cria uma atividade de pessoa: fica com quem cria (`para_mim`) ou vai para a fila de uma área. Com `recorrencia`, o prazo é a primeira ocorrência e resolver abre a próxima pela regra (a de uma área volta para a fila).\n\n**Campos obrigatórios:** `titulo`.\n\n**Campos opcionais:** `descricao`, `area` (uma das quatro áreas de equipe), `mesas` (as mesas da atividade, como etiqueta; cada uma tem de existir na organização, senão `MESA_INVALIDA`), `prioridade`, `prazo` (obrigatório com recorrência), `fundo_id`, `para_mim` (sem área, é sempre verdadeiro), `recorrencia` (`regra`, `fim`).",
         "tags": ["Atividades › Filas e pendências"],
         "security": [
           {
@@ -7947,7 +7947,16 @@
                   },
                   "area": {
                     "type": "string",
-                    "nullable": true
+                    "nullable": true,
+                    "enum": ["analise", "monitoramento", "gestao", "backoffice"]
+                  },
+                  "mesas": {
+                    "type": "array",
+                    "description": "As mesas da atividade, como etiqueta (slug da mesa na organização). Não é fila.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "example": ["credito"]
                   },
                   "prioridade": {
                     "type": "string",
@@ -8365,7 +8374,7 @@
     "/task/queues/items/{id}/actions": {
       "post": {
         "summary": "Age sobre um item",
-        "description": "Puxar, devolver, aguardar, retomar, resolver, cancelar, reabrir, mover de área, delegar a uma pessoa e comentar. Item da esteira e da agenda não se resolve nem se cancela aqui (`ITEM_DA_ESTEIRA`, `ITEM_DA_AGENDA`). Delegar fora da área do item é só da gestão ou do administrador.\n\n**Campos obrigatórios:** `acao`.\n\n**Campos opcionais:** `comentario` (obrigatório para aguardar, cancelar, reabrir e comentar), `area` (obrigatória para mover), `pessoa_id` (obrigatório para delegar).",
+        "description": "Puxar, devolver, aguardar, retomar, resolver, cancelar, reabrir, mover de área, delegar a uma pessoa, etiquetar com mesas e comentar. Item da esteira e da agenda não se resolve nem se cancela aqui (`ITEM_DA_ESTEIRA`, `ITEM_DA_AGENDA`). Delegar fora da área do item é só da gestão ou do administrador. `etiquetar` troca a lista inteira de mesas do item aberto (a mesa não é fila: a área e o responsável não mudam); pode quem está com o item, quem o criou, quem é da área, a gestão ou o administrador, e repetir a mesma lista dá `SEM_MUDANCA`.\n\n**Campos obrigatórios:** `acao`.\n\n**Campos opcionais:** `comentario` (obrigatório para aguardar, cancelar, reabrir e comentar), `area` (obrigatória para mover), `pessoa_id` (obrigatório para delegar), `mesas` (obrigatório para etiquetar; lista vazia tira todas).",
         "tags": ["Atividades › Filas e pendências"],
         "security": [
           {
@@ -8404,18 +8413,27 @@
                       "reabrir",
                       "mover",
                       "comentar",
-                      "delegar"
+                      "delegar",
+                      "etiquetar"
                     ]
                   },
                   "comentario": {
                     "type": "string"
                   },
                   "area": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": ["analise", "monitoramento", "gestao", "backoffice"]
                   },
                   "pessoa_id": {
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "mesas": {
+                    "type": "array",
+                    "description": "Para `etiquetar`: a lista inteira de mesas do item; vazia tira todas.",
+                    "items": {
+                      "type": "string"
+                    }
                   }
                 }
               }
@@ -19478,6 +19496,51 @@
           },
           "400": {
             "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      }
+    },
+    "/task/queues/desks": {
+      "get": {
+        "summary": "Mesas que se pode usar como etiqueta",
+        "description": "As mesas da organização (unidade do tipo `mesa`), com o nome de hoje. O `slug` é a chave guardada na etiqueta de cada atividade (`mesas`); a mesa não é fila.",
+        "tags": ["Atividades › Filas e pendências"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "mesas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "slug": {
+                            "type": "string",
+                            "example": "credito"
+                          },
+                          "nome": {
+                            "type": "string",
+                            "example": "Crédito"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "401": {
             "description": "Não autenticado"

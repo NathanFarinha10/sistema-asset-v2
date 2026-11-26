@@ -165,6 +165,8 @@ export interface ItemDraft {
   title: string;
   description: string | null;
   areaSlug: string | null;
+  /** As mesas da atividade, como etiqueta (já validadas). */
+  deskSlugs: string[];
   assigneeId: string | null;
   priority: QueuePriority;
   dueDate: string | null;
@@ -205,6 +207,7 @@ export async function createItem(
             title: data.title,
             description: data.description,
             areaSlug: data.areaSlug,
+            deskSlugs: data.deskSlugs,
             assigneeId: data.assigneeId,
             priority: data.priority,
             fundId: data.fundId,
@@ -295,6 +298,39 @@ export async function updateGuarded(params: {
     }
     throw error;
   }
+}
+
+/**
+ * As mesas da organização (unidade do tipo `mesa`), com o nome de hoje, para a etiqueta: o slug
+ * é a chave, e o nome vem da vigência atual.
+ */
+export async function deskCatalog(): Promise<{ slug: string; name: string }[]> {
+  const units = await prisma.orgUnit.findMany({
+    where: { kind: 'mesa' },
+    select: {
+      slug: true,
+      versions: {
+        where: { knownTo: null, validTo: null },
+        orderBy: { validFrom: 'desc' },
+        take: 1,
+        select: { name: true },
+      },
+    },
+  });
+  return units
+    .map((unit) => ({ slug: unit.slug, name: unit.versions[0]?.name ?? unit.slug }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+
+/** Das mesas pedidas, as que existem na organização. */
+export async function knownDeskSlugs(slugs: string[]): Promise<string[]> {
+  if (slugs.length === 0) return [];
+  const found = await prisma.orgUnit.findMany({
+    where: { kind: 'mesa', slug: { in: slugs } },
+    select: { slug: true },
+  });
+  const known = new Set(found.map((unit) => unit.slug));
+  return slugs.filter((slug) => known.has(slug));
 }
 
 /** As áreas de que a pessoa faz parte hoje. */
