@@ -2,10 +2,21 @@ import { apiFetch } from '@/shared/lib/api';
 
 import {
   marketHistoryResponseSchema,
+  marketMonthlyResponseSchema,
   marketResponseSchema,
   type MarketHistory,
+  type MarketMonthly,
   type MarketOverview,
 } from '../schemas/market.schemas';
+
+/** A variação mensal de CDI, INCC, IPCA e IGP-M, com o acumulado de cada ano. */
+export async function getMarketMonthly(query: URLSearchParams): Promise<MarketMonthly> {
+  const suffix = query.toString() ? `?${query.toString()}` : '';
+  const body = await apiFetch<unknown>(`/registration/market/monthly${suffix}`, {
+    fallbackError: 'Não foi possível carregar a variação mensal.',
+  });
+  return marketMonthlyResponseSchema.parse(body).mensal;
+}
 
 /** As séries de juros e de inflação dos gráficos, numa janela de meses (0 = todo o histórico). */
 export async function getMarketHistory(query: URLSearchParams): Promise<MarketHistory> {

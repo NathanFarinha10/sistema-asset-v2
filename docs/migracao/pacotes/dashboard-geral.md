@@ -601,3 +601,17 @@ A seção passou a se chamar "Séries no tempo" e ganhou dois cartões, mais um 
 - **O que o juro real esperado não é:** não é a taxa real de mercado (NTN-B, IPCA +), que sai da curva ETTJ real; e usa a Selic meta, e não o CDI, para ter um número por decisão do Copom. A subtração simples (Selic − IPCA) não serve: o teste trava a conta composta.
 - **Mudanças na API:** `GET /registration/market/history` traz `juro_real` (`esperado`, `realizado`) e `cambio` (`dolar`, `euro`, `dolar_focus`); `GET /registration/market/overview` traz `juro_real_esperado` e as duas métricas novas em `metricas`.
 - **Dica do gráfico:** o valor de cada série vale por alguns dias depois do último ponto (4 nas séries diárias, para o fim de semana; 31 nas mensais, para o mês seguinte), e o juro real realizado, que é mensal num gráfico de datas diárias, define o seu.
+
+### Mercado: quadro de variação mensal (26/11/2026)
+
+Pedido do usuário: um quadro visualizador mensal para CDI, INCC, IPCA e IGP-M, no fim das séries no tempo.
+
+- **O quadro:** um índice por vez (botões CDI, INCC, IPCA e IGP-M, nessa ordem), com um ano por linha (o mais recente primeiro), um mês por coluna e a coluna "No ano". Todo o histórico guardado (desde 2021). O menos tipográfico marca a variação negativa, sem cor (o retorno negativo é sinal, e não cor).
+- **A conta** (`utils/monthly.ts`, pura, com testes; rota `GET /registration/market/monthly`):
+  - **Inflação:** a variação do mês publicada pelo BCB, sem conta.
+  - **CDI:** o produto de (1 + taxa) dos dias do mês, − 1.
+  - **No ano:** o produto dos meses que existem, − 1; no ano corrente, o ano até agora.
+- **Mês em andamento:** só o último mês do CDI pode ser parcial (faltam dias úteis até o fim do mês). Ele sai com asterisco e uma nota ("CDI de 11/2026, até 25/11/2026: mês em andamento"), e o acumulado do ano também leva o asterisco. Os meses anteriores valem como completos, porque o calendário da plataforma e o da fonte podem divergir num feriado antigo e marcar mês fechado como aberto.
+- **Mês sem ponto:** a inflação do mês ainda não publicada, e os meses futuros do ano, ficam vazios ("—"), e não zero.
+- **Conferência:** os acumulados de CDI batem com os oficiais (2021, 4,42%; 2022, 12,39%; 2023, 13,04%; 2024, 10,88%), o IPCA de 2021 dá 10,06%, e os 12 últimos meses do IPCA compostos dão 4,628%, o mesmo número do card de séries.
+- **Catálogo:** nova métrica `variacao_mensal_indice` (selo oficial; dono Controller), listada em "Definições dos números".

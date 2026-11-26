@@ -201,6 +201,24 @@ export const METRICS: Metric[] = [
     notes: ['Guardado a cada coleta, com a data da pesquisa: o histórico é o que vale.'],
   },
   {
+    id: 'variacao_mensal_indice',
+    name: 'Variação mensal de índice (CDI, INCC, IPCA, IGP-M)',
+    definition: 'Quanto o índice variou em cada mês, e o acumulado de cada ano.',
+    formula:
+      'Inflação (IPCA, IGP-M, INCC): a variação do mês publicada pelo BCB. CDI: produto de (1 + taxa) dos dias do mês − 1. Ano: produto dos meses que existem − 1.',
+    unit: 'pct',
+    source: 'BCB SGS (12 CDI, 433 IPCA, 189 IGP-M, 192 INCC)',
+    owner: 'Controller',
+    engine: 'registration/market-references › monthly 1.0.0',
+    seal: 'oficial',
+    screens: ['Dashboard Geral › Mercado'],
+    notes: [
+      'O CDI do mês em andamento é parcial (até o último dia com taxa); o quadro o marca.',
+      'A inflação do mês só aparece depois de publicada. O mês sem ponto fica vazio, e não zero.',
+      'O acumulado do ano compõe só os meses que existem; no ano corrente é o ano até agora.',
+    ],
+  },
+  {
     id: 'juro_real_esperado',
     name: 'Juro real esperado',
     definition:

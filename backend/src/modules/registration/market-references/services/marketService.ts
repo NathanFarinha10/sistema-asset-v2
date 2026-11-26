@@ -15,6 +15,7 @@ import {
   windowStart,
 } from '../utils/history';
 import { isStale, summarize, type Quote } from '../utils/indices';
+import { monthlyFromDaily, monthlyInflation, yearsFromMonthly } from '../utils/monthly';
 import { newQuotes, parseEttj, parseFocus, parseSgs } from '../utils/sources';
 
 import { fetchEttj, fetchFocus, fetchSgs } from './sourceClient';
@@ -26,6 +27,14 @@ import { fetchEttj, fetchFocus, fetchSgs } from './sourceClient';
  */
 
 export const CURVE_SOURCE = 'anbima_ettj';
+/** Os índices do quadro mensal, na ordem em que aparecem; só o CDI vem diário. */
+const MONTHLY_INDICES = [
+  { code: 'CDI', label: 'CDI', daily: true },
+  { code: 'INCC', label: 'INCC', daily: false },
+  { code: 'IPCA', label: 'IPCA', daily: false },
+  { code: 'IGPM', label: 'IGP-M', daily: false },
+] as const;
+
 /** Antes disto não há Focus guardado: o histórico do juro real não pede mais para trás. */
 const FOCUS_EARLIEST = '2000-01-01';
 /** O Focus guardado começa aqui na primeira coleta. */
@@ -198,6 +207,26 @@ export const marketService = {
         usdFocus: focusYearEnd(line('Câmbio'), lastYear, false),
       },
     };
+  },
+
+  /**
+   * A variação mensal do CDI, do INCC, do IPCA e do IGP-M até a data, com o acumulado de cada ano
+   * (quadro mensal da aba Mercado). As contas são as de `utils/monthly`.
+   */
+  async monthly(date: string) {
+    const series = await repository.seriesList();
+    const quotes = await repository.quotesBetween(`${Number(date.slice(0, 4)) - 12}-01-01`, date);
+    const of = (code: string): Quote[] => {
+      const found = series.find((s) => s.code === code);
+      return found ? (quotes.get(found.id) ?? []) : [];
+    };
+    const indices = MONTHLY_INDICES.map((index) => {
+      const months = index.daily
+        ? monthlyFromDaily(of(index.code), isBusinessDay)
+        : monthlyInflation(of(index.code));
+      return { code: index.code, label: index.label, months, years: yearsFromMonthly(months) };
+    });
+    return { date, indices };
   },
 
   /** O mercado numa data: séries, Focus, curva e a última coleta. */

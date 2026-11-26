@@ -111,6 +111,37 @@ export const marketHistoryResponseSchema = z.object({
     cambio: z.object({ dolar: historyPoints, euro: historyPoints, dolar_focus: historyPoints }),
   }),
 });
+/** Resposta de `/registration/market/monthly`: a variação mensal de cada índice, pronta. */
+export const marketMonthlyResponseSchema = z.object({
+  mensal: z.object({
+    data: z.string(),
+    indices: z.array(
+      z.object({
+        codigo: z.string(),
+        nome: z.string(),
+        meses: z.array(
+          z.object({
+            mes: z.string(),
+            valor: z.number(),
+            parcial: z.boolean(),
+            ate: z.string().nullable(),
+          })
+        ),
+        anos: z.array(
+          z.object({
+            ano: z.number(),
+            valor: z.number(),
+            meses: z.number(),
+            parcial: z.boolean(),
+          })
+        ),
+      })
+    ),
+  }),
+});
+export type MarketMonthly = z.infer<typeof marketMonthlyResponseSchema>['mensal'];
+export type MonthlyIndex = MarketMonthly['indices'][number];
+
 export type MarketHistory = z.infer<typeof marketHistoryResponseSchema>['historico'];
 export type HistoryPoint = MarketHistory['juros']['selic_meta'][number];
 

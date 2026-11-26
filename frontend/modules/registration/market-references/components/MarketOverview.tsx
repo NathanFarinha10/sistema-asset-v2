@@ -15,6 +15,7 @@ import type { MarketOverview as Market, MarketSeries } from '../schemas/market.s
 import { collectMarket, getMarket } from '../services/market.service';
 
 import { MarketHistoryCharts } from './MarketHistoryCharts';
+import { MarketMonthlyTable } from './MarketMonthlyTable';
 import { YieldCurveChart } from './YieldCurveChart';
 
 const load = (key: string) => getMarket(new URLSearchParams(key.split('|')[0]));
@@ -171,6 +172,8 @@ export function MarketOverview({ canCollect }: { canCollect: boolean }) {
       />
 
       <MarketHistoryCharts date={m.data} />
+
+      <MarketMonthlyTable date={m.data} />
 
       {m.curva ? (
         <Card

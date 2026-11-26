@@ -2,7 +2,12 @@ import { Router } from 'express';
 
 import { authenticate, requireCapability, validateRequest } from '../../../api/middlewares';
 
-import { getHistory, getOverview, postCollection } from './controllers/marketController';
+import {
+  getHistory,
+  getMonthly,
+  getOverview,
+  postCollection,
+} from './controllers/marketController';
 import {
   getCalendar,
   getPoints,
@@ -43,6 +48,12 @@ marketRouter.get(
   authenticate,
   validateRequest({ query: historyQuerySchema }),
   getHistory,
+);
+marketRouter.get(
+  '/monthly',
+  authenticate,
+  validateRequest({ query: overviewQuerySchema }),
+  getMonthly,
 );
 marketRouter.post(
   '/collections',

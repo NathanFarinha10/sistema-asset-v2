@@ -89,6 +89,7 @@ const MARKET_METRICS = [
   'curva_ettj',
   'juro_real_esperado',
   'juro_real_realizado',
+  'variacao_mensal_indice',
 ];
 
 const points = (list: { data: string; valor: number }[]) =>
@@ -129,6 +130,41 @@ export const getHistory: RequestHandler = async (req, res, next) => {
           euro: points(h.fx.eur),
           dolar_focus: points(h.fx.usdFocus),
         },
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Dashboard Geral › Mercado › quadro mensal: a variação de cada mês do CDI, INCC, IPCA e IGP-M, e
+ * o acumulado de cada ano.
+ */
+export const getMonthly: RequestHandler = async (req, res, next) => {
+  try {
+    const query = req.query as unknown as OverviewQuery;
+    const date = query.data ?? dayInSaoPaulo(new Date());
+    const m = await marketService.monthly(date);
+    res.json({
+      mensal: {
+        data: m.date,
+        indices: m.indices.map((index) => ({
+          codigo: index.code,
+          nome: index.label,
+          meses: index.months.map((v) => ({
+            mes: v.month,
+            valor: v.value,
+            parcial: v.partial,
+            ate: v.lastDate,
+          })),
+          anos: index.years.map((y) => ({
+            ano: y.year,
+            valor: y.value,
+            meses: y.months,
+            parcial: y.partial,
+          })),
+        })),
       },
     });
   } catch (error) {

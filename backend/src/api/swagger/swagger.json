@@ -17995,6 +17995,62 @@
         }
       }
     },
+    "/registration/market/monthly": {
+      "get": {
+        "summary": "Variação mensal de CDI, INCC, IPCA e IGP-M",
+        "description": "Para cada índice (nesta ordem: CDI, INCC, IPCA, IGP-M), a variação de cada mês em % (`meses`) e o acumulado de cada ano (`anos`, compondo só os meses que existem). A inflação é a variação do mês publicada pelo BCB; o CDI é o produto de (1 + taxa) dos dias do mês. O CDI do mês em andamento vem com `parcial: true` e `ate` com o último dia com taxa; o ano com mês parcial também vem `parcial`. Mês sem ponto não aparece (não é zero).",
+        "tags": ["Cadastro › Índices, curvas e calendários"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Data final (padrão: hoje)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Quadro mensal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/registration/market/collections": {
       "post": {
         "summary": "Coleta agora",
