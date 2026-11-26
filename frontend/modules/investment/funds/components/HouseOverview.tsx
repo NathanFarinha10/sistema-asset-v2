@@ -1,6 +1,7 @@
 'use client';
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import type { ReactNode } from 'react';
 
 import { BarList } from '@/shared/components/ui/BarList';
 import { Button } from '@/shared/components/ui/Button';
@@ -68,7 +69,7 @@ function download(h: House) {
  * carteiras que entraram.
  * Os números vêm prontos dos motores; a tela só mostra.
  */
-export function HouseOverview() {
+export function HouseOverview({ composition }: { composition?: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -179,10 +180,13 @@ export function HouseOverview() {
         ]}
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      {/* As composições do AUM numa grade de 2 × 2: a quarta (a exposição por mesa) vem de outro
+          módulo e entra pelo `composition`, para o módulo dos fundos não importar o dos ativos. */}
+      <div className="grid gap-6 lg:grid-cols-2">
         <Bars title="Por gestora" items={h.por_gestora} />
         <Bars title="Por tipo de fundo (Anbima)" items={h.por_tipo} />
         <Bars title="Por administrador" items={h.por_administrador} />
+        {composition}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">

@@ -2,9 +2,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
 import { DeskExposureCard } from '@/modules/investment/assets';
-import { OpenOperationsCard } from '@/modules/investment/trading';
 import { HouseOverview, HouseSummary } from '@/modules/investment/funds';
-import { QueueCounters } from '@/modules/task/queues';
 import { AtmosphericBand } from '@/shared/components/ui/AtmosphericBand';
 import { LoadingSkeleton } from '@/shared/components/ui/States';
 import { findPageByPath } from '@/shared/config/navigation';
@@ -12,6 +10,7 @@ import { findPageByPath } from '@/shared/config/navigation';
 /**
  * Dashboard Geral › Visão da gestora (pacote dashboard-geral): composição dos contratos públicos
  * dos módulos (ADR 0006). Cada número vem do módulo que o calcula e está no catálogo de métricas.
+ * As filas e a esteira moram em Dashboard › Operações; aqui ficam só os números do AUM.
  */
 export default function Page() {
   const located = findPageByPath('/inicio');
@@ -28,15 +27,14 @@ export default function Page() {
         </Suspense>
       </AtmosphericBand>
       <Suspense fallback={<LoadingSkeleton variant="figures" />}>
-        <HouseOverview />
+        <HouseOverview
+          composition={
+            <Suspense fallback={<LoadingSkeleton variant="table" rows={4} />}>
+              <DeskExposureCard />
+            </Suspense>
+          }
+        />
       </Suspense>
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Suspense fallback={<LoadingSkeleton variant="table" rows={4} />}>
-          <DeskExposureCard />
-        </Suspense>
-        <QueueCounters />
-        <OpenOperationsCard />
-      </div>
     </div>
   );
 }

@@ -42,53 +42,82 @@ const clock = (ms: number) =>
 
 const days = (value: number | null) => (value === null ? '—' : `${formatNumber(value, 1)} d`);
 
-function AreaRow({ area, scale }: { area: QueueSummary; scale: number }) {
-  const total = area.na_fila + area.com_alguem;
+/**
+ * Filas por área numa tabela de colunas nomeadas: na fila, com alguém, atrasados e espera média
+ * (com a máxima embaixo). Sob o nome da área, uma barra fina compara o tamanho das filas. O
+ * atrasado é número em terracota, e não uma segunda barra; zero atrasado fica "—", para o olho
+ * achar só o que pede atenção.
+ */
+function AreasTable({ areas, scale }: { areas: QueueSummary[]; scale: number }) {
   return (
-    <li>
-      <Link
-        href={`/atividades/filas?area=${area.area}`}
-        className="flex flex-col gap-1 rounded-md px-2 py-2 hover:bg-canvas-soft focus-visible:outline-2 focus-visible:outline-primary md:grid md:grid-cols-[10rem_1fr_16rem] md:items-center md:gap-4"
-      >
-        <span className="text-body-md text-ink">{area.nome}</span>
-        <span
-          role="img"
-          aria-label={`${area.nome}: ${area.na_fila} na fila, ${area.com_alguem} com alguém, ${area.atrasados} atrasados`}
-          className="flex flex-col gap-1"
-        >
-          <span className="flex h-3 overflow-hidden rounded-full bg-canvas-soft">
-            <span
-              className="h-full bg-primary"
-              style={{ width: `${widthPercent(area.na_fila, scale)}%` }}
-            />
-            <span
-              className="h-full bg-primary-soft"
-              style={{ width: `${widthPercent(area.com_alguem, scale)}%` }}
-            />
-          </span>
-          {area.atrasados > 0 ? (
-            <span className="flex h-1.5 overflow-hidden rounded-full bg-canvas-soft">
+    <table className="w-full text-body-md">
+      <caption className="sr-only">
+        Filas por área: itens na fila, com alguém, atrasados e espera
+      </caption>
+      <thead>
+        <tr className="border-b border-hairline text-caption text-ink-mute">
+          <th scope="col" className="py-1 text-left font-normal">
+            Área
+          </th>
+          <th scope="col" className="py-1 pl-3 text-right font-normal">
+            Na fila
+          </th>
+          <th scope="col" className="py-1 pl-3 text-right font-normal">
+            Com alguém
+          </th>
+          <th scope="col" className="py-1 pl-3 text-right font-normal">
+            Atrasados
+          </th>
+          <th scope="col" className="py-1 pl-3 text-right font-normal">
+            Espera média
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {areas.map((area) => (
+          <tr key={area.area} className="border-b border-hairline/60 align-top">
+            <th scope="row" className="py-2 text-left font-normal">
+              <Link
+                href={`/atividades/filas?area=${area.area}`}
+                className="text-ink hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+              >
+                {area.nome}
+              </Link>
               <span
-                className="h-full bg-overdue"
-                style={{ width: `${widthPercent(area.atrasados, scale)}%` }}
-              />
-            </span>
-          ) : null}
-        </span>
-        <span className="tnum flex flex-col text-caption text-ink-secondary md:items-end">
-          <span>
-            {formatNumber(total)} abertos · {formatNumber(area.na_fila)} na fila ·{' '}
-            {formatNumber(area.com_alguem)} com alguém
-          </span>
-          <span className="text-ink-mute">
-            espera média {days(area.espera_media_dias)} · máx. {days(area.espera_max_dias)}
-            {area.atrasados > 0 ? (
-              <span className="text-overdue"> · {formatNumber(area.atrasados)} atrasados</span>
-            ) : null}
-          </span>
-        </span>
-      </Link>
-    </li>
+                role="img"
+                aria-label={`${area.nome}: ${area.na_fila} na fila e ${area.com_alguem} com alguém`}
+                className="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-canvas-soft"
+              >
+                <span
+                  className="h-full bg-primary"
+                  style={{ width: `${widthPercent(area.na_fila, scale)}%` }}
+                />
+                <span
+                  className="h-full bg-primary-soft"
+                  style={{ width: `${widthPercent(area.com_alguem, scale)}%` }}
+                />
+              </span>
+            </th>
+            <td className="tnum py-2 pl-3 text-right">{formatNumber(area.na_fila)}</td>
+            <td className="tnum py-2 pl-3 text-right">{formatNumber(area.com_alguem)}</td>
+            <td
+              className={cn(
+                'tnum py-2 pl-3 text-right',
+                area.atrasados > 0 ? 'text-overdue' : 'text-ink-mute'
+              )}
+            >
+              {area.atrasados > 0 ? formatNumber(area.atrasados) : '—'}
+            </td>
+            <td className="tnum py-2 pl-3 text-right">
+              {days(area.espera_media_dias)}
+              <span className="block text-caption text-ink-mute">
+                máx. {days(area.espera_max_dias)}
+              </span>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -173,7 +202,7 @@ function Board({ data, shownAt }: { data: TeamBoardData; shownAt: number }) {
       <div className="grid gap-6 xl:grid-cols-2">
         <Card
           title="Filas por área"
-          description="Na fila e com alguém; a barra fina em terracota é a parte atrasada."
+          description="Itens abertos de cada área; a barra compara o tamanho das filas."
           actions={
             <Link className="text-body-md text-primary underline" href="/atividades/filas">
               Abrir as filas
@@ -184,7 +213,10 @@ function Board({ data, shownAt }: { data: TeamBoardData; shownAt: number }) {
             <p className="text-body-md text-ink-mute">Nenhuma fila com item aberto.</p>
           ) : (
             <>
-              <ul className="mb-2 flex gap-4 text-caption text-ink-mute">
+              <ul
+                className="mb-3 flex gap-4 text-caption text-ink-mute"
+                aria-label="Legenda da barra"
+              >
                 <li className="flex items-center gap-1.5">
                   <span aria-hidden className="size-2.5 rounded-full bg-primary" />
                   Na fila
@@ -194,11 +226,7 @@ function Board({ data, shownAt }: { data: TeamBoardData; shownAt: number }) {
                   Com alguém
                 </li>
               </ul>
-              <ul className="flex flex-col">
-                {areas.map((area) => (
-                  <AreaRow key={area.area} area={area} scale={areaScale} />
-                ))}
-              </ul>
+              <AreasTable areas={areas} scale={areaScale} />
             </>
           )}
         </Card>

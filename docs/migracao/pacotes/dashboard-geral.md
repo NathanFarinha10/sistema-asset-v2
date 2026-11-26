@@ -622,3 +622,10 @@ Pedido do usuário: um quadro visualizador mensal para CDI, INCC, IPCA e IGP-M, 
 - **Sem selos nos cartões do topo:** saíram o Oficial dos cartões de série e o Estimado do juro real esperado. O selo continua no catálogo de métricas.
 - **Última coleta num menu suspenso discreto:** o cartão "Coleta" virou uma linha miúda no pé da página ("Última coleta 26/11/2026, 15:54"), que abre com o gatilho, o resultado das fontes, as revisões e o aviso de que não há agendador. Se a última coleta teve fonte com falha ou revisão, a linha fica em terracota e diz quantas fontes falharam, para não passar despercebida fechada.
 - **Definições dos números:** a lista saiu da aba.
+
+### Operações e Asset: data no título, sem duplicar e filas em tabela (26/11/2026)
+
+- **Operações, a data:** o seletor subiu para a linha do título, com o rótulo "Data" ao lado do campo, como o botão da aba Mercado. O texto "Última carteira no sistema: dd/mm" saiu. O cabeçalho vive no `DayOverview`, então título e data aparecem mesmo enquanto os números carregam.
+- **Asset sem duplicar:** saíram os cards "Filas por área" e "Esteira de operações", que já existem em Operações. Os componentes `QueueCounters` e `OpenOperationsCard` ficaram sem uso e foram apagados.
+- **Exposição por mesa (Ativos) numa grade 2 × 2:** com a saída dos dois cards ela ficaria sozinha numa linha. As quatro composições do AUM (gestora, tipo de fundo, administrador e exposição por mesa) agora formam uma grade de duas colunas. A exposição vem do módulo dos ativos e entra pelo `composition` do `HouseOverview`, para o módulo dos fundos não importar o dos ativos (ADR 0006).
+- **Filas por área (Operações) em tabela:** colunas nomeadas "Na fila", "Com alguém", "Atrasados" e "Espera média" (com a máxima embaixo). Sob o nome da área, uma barra fina compara o tamanho das filas. O atrasado é número em terracota, e não uma segunda barra; zero atrasado vira "—". Substitui as duas linhas de texto corrido ("108 abertos · 108 na fila · 0 com alguém · espera média…").

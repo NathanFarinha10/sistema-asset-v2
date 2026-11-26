@@ -10,16 +10,26 @@ import { findPageByPath } from '@/shared/config/navigation';
 
 const ROUTE = '/inicio/dia';
 
-/** Dashboard Geral › Operações: o dia fechou, o que vem aí e como está o trabalho da equipe. */
+/**
+ * Dashboard Geral › Operações: o dia fechou, o que vem aí e como está o trabalho da equipe. O
+ * título e o seletor de data ficam na mesma linha, dentro do DayOverview; enquanto ele carrega,
+ * o título já aparece.
+ */
 export default function Page() {
   const located = findPageByPath(ROUTE);
   if (!located) notFound();
   const { page } = located;
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={page.label} />
-      <Suspense fallback={<LoadingSkeleton variant="figures" />}>
-        <DayOverview />
+      <Suspense
+        fallback={
+          <div className="flex flex-col gap-6">
+            <PageHeader title={page.label} />
+            <LoadingSkeleton variant="figures" />
+          </div>
+        }
+      >
+        <DayOverview title={page.label} />
       </Suspense>
       <Suspense fallback={<LoadingSkeleton variant="table" rows={4} />}>
         <UpcomingEvents />

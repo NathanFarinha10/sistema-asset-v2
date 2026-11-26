@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Card } from '@/shared/components/ui/Card';
 import { DateInput, Field } from '@/shared/components/ui/Field';
 import { FiguresBand } from '@/shared/components/ui/FiguresBand';
+import { PageHeader } from '@/shared/components/ui/PageHeader';
 import { Pill } from '@/shared/components/ui/Pill';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { entityHref } from '@/shared/config/navigation';
@@ -13,6 +14,7 @@ import { parseUrlContext } from '@/shared/lib/urlContext';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
 
+import type { DayView } from '../schemas/closing.schemas';
 import { getDay } from '../services/closing.service';
 import { complianceLabel, complianceOf, type ComplianceState } from '../utils/compliance';
 
@@ -62,21 +64,16 @@ const time = (iso: string | null) =>
 
 /**
  * Dashboard Geral › Operações (pacote dashboard-geral): cada classe já vista chegou,
- * conciliou e fechou na data? Cota oficial contra gerencial e as liquidações do dia.
+ * conciliou e fechou na data? Cota oficial contra gerencial e as liquidações do dia. A data se
+ * escolhe pelo calendário, na linha do título; abre no dia de hoje (pedidos de 16/11 e 26/11/2026).
  */
-export function DayOverview() {
+export function DayOverview({ title }: { title: string }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const context = parseUrlContext(params);
   const remote = useRemote(context.referenceDate ?? '', load);
-
-  if (!remote || remote.status === 'loading') return <LoadingSkeleton variant="figures" />;
-  if (remote.status === 'error')
-    return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
-  const d = remote.data;
-
-  const compliance = (fundId: string) => complianceOf(d.controles, fundId);
+  const day = remote?.status === 'ready' ? remote.data.data : null;
 
   const goTo = (date: string) => {
     const next = new URLSearchParams(params.toString());
@@ -86,19 +83,34 @@ export function DayOverview() {
 
   return (
     <section className="flex flex-col gap-6" aria-label="Operações">
-      {/* A data se escolhe pelo calendário; abre no dia de hoje (pedido de 16/11/2026). */}
-      <div className="flex flex-wrap items-end gap-3">
-        <Field label="Data">
-          <DateInput value={d.data} onChange={(e) => e.target.value && goTo(e.target.value)} />
-        </Field>
-        {d.ultima_data_sistema && d.ultima_data_sistema < d.data ? (
-          <p className="pb-2 text-caption text-ink-mute">
-            Última carteira no sistema:{' '}
-            <span className="tnum">{formatDate(d.ultima_data_sistema)}</span>
-          </p>
-        ) : null}
-      </div>
+      <PageHeader
+        title={title}
+        actions={
+          <Field label="Data" className="flex-row items-center gap-3">
+            <DateInput
+              value={day ?? context.referenceDate ?? ''}
+              onChange={(e) => e.target.value && goTo(e.target.value)}
+            />
+          </Field>
+        }
+      />
+      {!remote || remote.status === 'loading' ? (
+        <LoadingSkeleton variant="figures" />
+      ) : remote.status === 'error' ? (
+        <ErrorState code={remote.code}>{remote.message}</ErrorState>
+      ) : (
+        <DayBody d={remote.data} />
+      )}
+    </section>
+  );
+}
 
+/** Tudo o que a aba mostra abaixo do título: os números do dia, as carteiras e as liquidações. */
+function DayBody({ d }: { d: DayView }) {
+  const compliance = (fundId: string) => complianceOf(d.controles, fundId);
+
+  return (
+    <>
       <FiguresBand
         figures={[
           {
@@ -210,6 +222,6 @@ export function DayOverview() {
           )}
         </Card>
       </div>
-    </section>
+    </>
   );
 }
