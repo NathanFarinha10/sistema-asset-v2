@@ -110,6 +110,17 @@ export const getHouse: RequestHandler = async (req, res, next) => {
           parada: c.stale,
           gestora: c.manager?.label ?? null,
         })),
+        // Um fundo por linha: as classes somadas, com a participação no AUM.
+        fundos_no_aum: h.funds.map((f) => ({
+          fundo_id: f.fundId,
+          fundo_nome: f.fundName,
+          gestora: f.manager?.label ?? null,
+          classes: f.classCount,
+          data: f.date,
+          parada: f.stale,
+          pl: f.netAssets,
+          pct_aum: f.pct,
+        })),
         parada_acima_de_dias_uteis: STALE_AFTER_BUSINESS_DAYS,
         maiores_variacoes: h.variations.map((v) => ({
           fundo_id: v.fundId,

@@ -23,9 +23,10 @@ export function BarList({ items, label }: BarListProps) {
     <ul className="flex flex-col gap-3" aria-label={label}>
       {items.map((item) => (
         <li key={item.key} className="flex flex-col gap-1">
-          <div className="flex items-baseline justify-between gap-3 text-body-md">
-            <span>{item.label}</span>
-            <span className="tnum text-ink-secondary">
+          {/* O valor nunca quebra: com um nome longo, ele desce para a linha de baixo. */}
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-body-md">
+            <span className="min-w-0">{item.label}</span>
+            <span className="tnum ml-auto whitespace-nowrap text-ink-secondary">
               {item.value} · {item.pct.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%
             </span>
           </div>

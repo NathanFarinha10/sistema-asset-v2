@@ -96,6 +96,18 @@ export const houseResponseSchema = z.object({
           gestora: z.string().nullable(),
         })
       ),
+      fundos_no_aum: z.array(
+        z.object({
+          fundo_id: z.string(),
+          fundo_nome: z.string(),
+          gestora: z.string().nullable(),
+          classes: z.number(),
+          data: z.string(),
+          parada: z.boolean(),
+          pl: z.number(),
+          pct_aum: z.number(),
+        })
+      ),
       parada_acima_de_dias_uteis: z.number(),
       maiores_variacoes: z.array(
         z.object({

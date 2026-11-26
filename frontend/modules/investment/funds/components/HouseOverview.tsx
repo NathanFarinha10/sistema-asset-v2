@@ -8,7 +8,6 @@ import { Card } from '@/shared/components/ui/Card';
 import { DateInput, Field, Select } from '@/shared/components/ui/Field';
 import { FiguresBand } from '@/shared/components/ui/FiguresBand';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
-import type { DataStatus } from '@/shared/components/ui/StatusSeal';
 import { parseUrlContext } from '@/shared/lib/urlContext';
 import { useRemote } from '@/shared/lib/useRemote';
 import {
@@ -24,13 +23,6 @@ import { getHouse } from '../services/funds.service';
 import { houseCsv, signedPct } from '../utils/houseView';
 
 const load = (key: string) => getHouse(new URLSearchParams(key));
-
-const SEALS: Record<string, DataStatus> = {
-  oficial: 'official',
-  gerencial: 'managerial',
-  estimado: 'estimated',
-  manual: 'manual',
-};
 
 const comparisonFigure = (label: string, c: Comparison) => ({
   label,
@@ -118,7 +110,6 @@ export function HouseOverview() {
     );
   }
 
-  const seal = (id: string) => SEALS[h.metricas.find((m) => m.id === id)?.selo ?? 'oficial'];
   const capture = h.captacao_12_meses;
 
   return (
@@ -168,8 +159,6 @@ export function HouseOverview() {
           {
             label: 'Receita de gestão estimada (ano)',
             value: formatMillions(h.receita_gestao.anual),
-            context: `cobre ${formatNumber(h.receita_gestao.cobertura_pct, 0)}% do AUM; ${formatCurrency(h.receita_gestao.aum_sem_taxa)} sem taxa no cadastro`,
-            status: seal('receita_gestao_estimada'),
           },
           {
             label: 'Taxa média',
@@ -177,8 +166,6 @@ export function HouseOverview() {
               h.receita_gestao.taxa_media_aa === null
                 ? '—'
                 : `${formatNumber(h.receita_gestao.taxa_media_aa, 2)}% a.a.`,
-            context: 'sobre o AUM com taxa',
-            status: seal('receita_gestao_estimada'),
           },
           {
             label: 'Captação líquida registrada (12 meses)',
@@ -186,9 +173,8 @@ export function HouseOverview() {
             value: capture.fundos_com_lancamento === 0 ? '—' : formatMillions(capture.liquida),
             context:
               capture.fundos_com_lancamento === 0
-                ? 'Nenhum aporte ou resgate lançado nos fundos'
+                ? undefined
                 : `entradas ${formatCurrency(capture.entradas)}; saídas ${formatCurrency(Math.abs(capture.saidas))} · ${formatNumber(capture.fundos_com_lancamento)} de ${formatNumber(capture.fundos)} fundos com lançamento`,
-            status: seal('captacao_liquida_estimada'),
           },
         ]}
       />
@@ -200,10 +186,7 @@ export function HouseOverview() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card
-          title="Captação líquida por mês"
-          description="O que foi lançado nos fundos (Carteira › Movimentações). Fundo fechado capta só em nova oferta; fundo aberto, em aplicação e resgate. Não se deduz do crescimento do PL."
-        >
+        <Card title="Captação líquida por mês">
           <table className="w-full text-body-md">
             <caption className="sr-only">Captação líquida por mês</caption>
             <thead>
@@ -233,10 +216,7 @@ export function HouseOverview() {
           ) : null}
         </Card>
 
-        <Card
-          title="Maiores variações de cota"
-          description="Contra a carteira anterior da mesma fonte. Cota divulgada, sem ajuste por evento."
-        >
+        <Card title="Maiores variações de cota" description="Contra a carteira anterior.">
           {h.maiores_variacoes.length === 0 ? (
             <p className="text-body-md text-ink-mute">Sem duas carteiras da mesma fonte.</p>
           ) : (
@@ -260,27 +240,31 @@ export function HouseOverview() {
 
       <Card title="Fundos e Carteiras">
         <table className="w-full text-body-md">
-          <caption className="sr-only">Fundos e carteiras somados no AUM</caption>
+          <caption className="sr-only">Fundos somados no AUM, com as classes juntas</caption>
           <thead>
             <tr className="border-b border-hairline text-left text-caption text-ink-mute">
-              <th className="py-1 font-normal">Fundo e classe</th>
+              <th className="py-1 font-normal">Fundo</th>
               <th className="py-1 font-normal">Gestora</th>
               <th className="py-1 text-right font-normal">Última Carteira</th>
               <th className="py-1 text-right font-normal">PL</th>
+              <th className="py-1 text-right font-normal">% do AUM</th>
             </tr>
           </thead>
           <tbody>
-            {h.carteiras.map((c) => (
-              <tr key={c.classe_id} className="border-b border-hairline/60">
+            {h.fundos_no_aum.map((f) => (
+              <tr key={f.fundo_id} className="border-b border-hairline/60">
                 <td className="py-1">
-                  {c.fundo_nome}
-                  {c.classe_nome && c.classe_nome !== 'Classe única' ? ` · ${c.classe_nome}` : ''}
+                  {f.fundo_nome}
+                  {f.classes > 1 ? (
+                    <span className="text-caption text-ink-mute"> · {f.classes} classes</span>
+                  ) : null}
                 </td>
-                <td className="py-1 text-ink-secondary">{c.gestora ?? '—'}</td>
-                <td className={`tnum py-1 text-right ${c.parada ? 'text-overdue' : ''}`}>
-                  {formatDate(c.data)}
+                <td className="py-1 text-ink-secondary">{f.gestora ?? '—'}</td>
+                <td className={`tnum py-1 text-right ${f.parada ? 'text-overdue' : ''}`}>
+                  {formatDate(f.data)}
                 </td>
-                <td className="tnum py-1 text-right">{formatCurrency(c.pl)}</td>
+                <td className="tnum py-1 text-right">{formatCurrency(f.pl)}</td>
+                <td className="tnum py-1 text-right">{formatNumber(f.pct_aum, 1)}%</td>
               </tr>
             ))}
           </tbody>

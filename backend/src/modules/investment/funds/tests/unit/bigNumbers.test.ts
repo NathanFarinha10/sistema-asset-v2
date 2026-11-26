@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   aumChange,
   bucketize,
+  byFund,
   fundManagers,
   grossAumAt,
   latestByClass,
@@ -58,6 +59,43 @@ describe('quebras', () => {
       ['b', 30, 1, 60],
       ['a', 20, 2, 40],
     ]);
+  });
+});
+
+describe('um fundo por linha', () => {
+  const line = (
+    fundId: string,
+    date: string,
+    netAssets: number,
+    stale = false,
+  ): Parameters<typeof byFund<string>>[0][number] => ({
+    fundId,
+    fundName: `Fundo ${fundId}`,
+    manager: 'Gestora',
+    date,
+    stale,
+    netAssets,
+  });
+
+  it('classes do mesmo fundo viram uma linha, com o PL somado e o % do AUM', () => {
+    const lines = byFund([
+      line('A', '2026-11-25', 100),
+      line('B', '2026-11-26', 600),
+      line('A', '2026-11-26', 300),
+    ]);
+    expect(lines.map((l) => l.fundId)).toEqual(['B', 'A']);
+    expect(lines[1]).toMatchObject({ netAssets: 400, classCount: 2, date: '2026-11-25' });
+    expect(lines[0].pct).toBeCloseTo(60);
+    expect(lines[1].pct).toBeCloseTo(40);
+  });
+
+  it('a classe parada deixa o fundo parado', () => {
+    const [fund] = byFund([line('A', '2026-11-26', 100), line('A', '2026-11-10', 50, true)]);
+    expect(fund).toMatchObject({ stale: true, date: '2026-11-10' });
+  });
+
+  it('sem classes não há linha nem divisão por zero', () => {
+    expect(byFund([])).toEqual([]);
   });
 });
 

@@ -82,6 +82,60 @@ export function bucketize(items: { key: string; label: string; value: number }[]
     .sort((a, b) => b.value - a.value);
 }
 
+export interface FundLine<M> {
+  fundId: string;
+  fundName: string;
+  manager: M | null;
+  /** Quantas classes do fundo entram no AUM. */
+  classCount: number;
+  /** A carteira mais antiga entre as classes: é a que atrasa o fundo. */
+  date: string;
+  stale: boolean;
+  netAssets: number;
+  /** A participação no AUM, de 0 a 100. */
+  pct: number;
+}
+
+/**
+ * Junta as classes de cada fundo numa linha só (classes diferentes são um mesmo fundo), com o PL
+ * somado e o % do AUM total. Ordena pelo PL, do maior para o menor.
+ */
+export function byFund<M>(
+  classes: {
+    fundId: string;
+    fundName: string;
+    manager: M | null;
+    date: string;
+    stale: boolean;
+    netAssets: number;
+  }[],
+): FundLine<M>[] {
+  const funds = new Map<string, Omit<FundLine<M>, 'pct'>>();
+  for (const c of classes) {
+    const current = funds.get(c.fundId);
+    if (!current) {
+      funds.set(c.fundId, {
+        fundId: c.fundId,
+        fundName: c.fundName,
+        manager: c.manager,
+        classCount: 1,
+        date: c.date,
+        stale: c.stale,
+        netAssets: c.netAssets,
+      });
+      continue;
+    }
+    current.classCount += 1;
+    current.netAssets += c.netAssets;
+    current.stale = current.stale || c.stale;
+    if (c.date < current.date) current.date = c.date;
+  }
+  const total = [...funds.values()].reduce((s, f) => s + f.netAssets, 0) || 1;
+  return [...funds.values()]
+    .map((f) => ({ ...f, pct: (f.netAssets / total) * 100 }))
+    .sort((a, b) => b.netAssets - a.netAssets);
+}
+
 /* --------------------------------- receita de gestão --------------------------------- */
 
 export interface ManagementRevenue {

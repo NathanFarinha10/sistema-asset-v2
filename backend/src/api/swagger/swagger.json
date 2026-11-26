@@ -17609,7 +17609,7 @@
     "/investment/funds/house": {
       "get": {
         "summary": "Big Numbers da casa",
-        "description": "AUM bruto (soma do PL da carteira vigente de cada classe até a data, sem corte por idade, com a idade de cada classe), variações contra 30 dias, fim do ano e 12 meses, quebras por gestora, tipo e administrador, receita de gestão estimada, captação líquida registrada por mês (a lançada nos fundos em `/investment/capital-flows`, nunca deduzida do PL nem da variação de cotas; `captacao_12_meses` traz também quantos fundos têm lançamento e quantos estão sem condomínio) e as maiores variações de cota. Sem `data`, usa a última data com carteira; data fora da base é presa nos limites.",
+        "description": "AUM bruto (soma do PL da carteira vigente de cada classe até a data, sem corte por idade, com a idade de cada classe), variações contra 30 dias, fim do ano e 12 meses, quebras por gestora, tipo e administrador, receita de gestão estimada, captação líquida registrada por mês (a lançada nos fundos em `/investment/capital-flows`, nunca deduzida do PL nem da variação de cotas; `captacao_12_meses` traz também quantos fundos têm lançamento e quantos estão sem condomínio) e as maiores variações de cota. `carteiras` traz uma linha por classe; `fundos_no_aum` traz uma linha por fundo, com as classes somadas (`classes`, `pl`), a carteira mais antiga entre elas (`data`) e a participação no AUM (`pct_aum`, em pontos). Sem `data`, usa a última data com carteira; data fora da base é presa nos limites.",
         "tags": ["Dashboard"],
         "security": [
           {

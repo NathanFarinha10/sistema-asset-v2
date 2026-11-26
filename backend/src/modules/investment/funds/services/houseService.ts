@@ -10,6 +10,7 @@ import * as repository from '../repositories/houseRepository';
 import {
   aumChange,
   bucketize,
+  byFund,
   fundManagers,
   grossAumAt,
   latestByClass,
@@ -157,6 +158,24 @@ export const houseService = {
     const withEntries = new Set(registered.map((f) => f.fundId));
     const condominiumOf = (fundId: string) => registry.get(fundId)?.condominium ?? null;
 
+    const classLines = vigentes
+      .map((v) => {
+        const age = businessDaysBetween(v.date, asOf);
+        return {
+          fundId: v.fundId,
+          fundName: fundName(v.fundId),
+          classId: v.classId,
+          className: classNames.get(v.classId)?.name ?? null,
+          date: v.date,
+          source: v.source,
+          netAssets: v.netAssets,
+          businessDaysOld: age,
+          stale: age > STALE_AFTER_BUSINESS_DAYS,
+          manager: managers.get(v.fundId) ?? null,
+        };
+      })
+      .sort((a, b) => b.netAssets - a.netAssets);
+
     return {
       asOf,
       minDate,
@@ -215,23 +234,8 @@ export const houseService = {
         closed: fundIds.filter((id) => condominiumOf(id) === 'fechado').length,
         unclassified: fundIds.filter((id) => !isCondominium(condominiumOf(id))).length,
       },
-      classes: vigentes
-        .map((v) => {
-          const age = businessDaysBetween(v.date, asOf);
-          return {
-            fundId: v.fundId,
-            fundName: fundName(v.fundId),
-            classId: v.classId,
-            className: classNames.get(v.classId)?.name ?? null,
-            date: v.date,
-            source: v.source,
-            netAssets: v.netAssets,
-            businessDaysOld: age,
-            stale: age > STALE_AFTER_BUSINESS_DAYS,
-            manager: managers.get(v.fundId) ?? null,
-          };
-        })
-        .sort((a, b) => b.netAssets - a.netAssets),
+      classes: classLines,
+      funds: byFund(classLines),
       variations: variations.map(({ v, previous, change }) => ({
         fundId: v.fundId,
         fundName: fundName(v.fundId),

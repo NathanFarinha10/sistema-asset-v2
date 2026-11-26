@@ -566,6 +566,13 @@ O usuário apontou que a plataforma tratava o crescimento do AUM como captação
 
 - **Onde se lança:** Fundos › Carteira › Movimentações (`/investment/capital-flows`). Aporte e resgate por classe, com data e valor; só de acréscimo, o erro se anula com motivo. Pede `gerir_passivo`.
 - **O condomínio decide:** o fundo **fechado** capta só em nova oferta (aporte com a oferta identificada; não há resgate); o **aberto**, em aplicação e resgate. Sem condomínio no Cadastro, nada se lança. Os 9 fundos que estavam sem condomínio receberam uma sugestão pelo perfil (FII, FIAGRO, FIDC e FIP, fechado; multimercado, aberto), a conferir em Cadastro › Fundos.
-- **No dashboard:** a captação líquida de 12 meses e a tabela mensal somam os lançamentos, com o selo **manual**. Sem nenhum lançamento aparece "—" (sem registro), e não captação zero; o card diz quantos fundos têm lançamento.
+- **No dashboard:** a captação líquida de 12 meses e a tabela mensal somam os lançamentos (o selo **manual** vale no catálogo, mas saiu dos cards do dashboard, ver o ajuste de 26/11/2026 abaixo). Sem nenhum lançamento aparece "—" (sem registro), e não captação zero; o card diz quantos fundos têm lançamento.
 - **Catálogo:** a métrica `captacao_liquida_estimada` virou "Captação líquida registrada" (o id ficou, porque painéis salvos o usam).
 - **Primeiros cards:** saíram os selos de estado do AUM e das variações, entrou o card com o número de fundos, e saiu o texto "Última carteira" do topo.
+
+### Ajustes de texto e de fundo por linha (26/11/2026)
+
+- **Cards de receita, taxa média e captação:** sem selo (Estimado/Manual) e sem as descrições de cobertura do AUM, "sobre o AUM com taxa" e "Nenhum aporte ou resgate lançado nos fundos". Sem lançamento, o valor continua "—".
+- **Descrições:** "Captação líquida por mês" ficou sem descrição; "Maiores variações de cota" passou a "Contra a carteira anterior."
+- **Quebras (BarList):** o valor não quebra mais; com um nome longo (por exemplo, o administrador BTG), o valor desce para a linha de baixo.
+- **Fundos e Carteiras:** uma linha por **fundo**, com as classes juntas (o PL é a soma delas; "N classes" aparece ao lado do nome). Ganhou a coluna "% do AUM". A soma e o % vêm da API (`fundos_no_aum`, motor `byFund`); `carteiras`, por classe, segue na API e no CSV exportado. A "Última Carteira" do fundo é a mais antiga entre as classes, e o fundo fica marcado como parado se alguma classe estiver parada.
