@@ -130,6 +130,20 @@ export async function focusAt(date: string) {
   }));
 }
 
+/** Todas as pesquisas do Focus de um indicador entre duas datas, para o histórico. */
+export async function focusHistory(indicator: string, from: string, to: string) {
+  const rows = await prisma.focusExpectation.findMany({
+    where: { indicator, surveyDate: { gte: day(from), lte: day(to) } },
+    orderBy: [{ surveyDate: 'asc' }, { referenceYear: 'asc' }],
+    select: { surveyDate: true, referenceYear: true, median: true },
+  });
+  return rows.map((r) => ({
+    surveyDate: iso(r.surveyDate),
+    referenceYear: r.referenceYear,
+    median: Number(r.median.toString()),
+  }));
+}
+
 export async function curveDates(source: string): Promise<string[]> {
   const rows = await prisma.yieldCurve.findMany({
     where: { source },

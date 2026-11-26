@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import type { MarketHistory } from '../../schemas/market.schemas';
-import { inflationSeries, parseHistoryMonths, ratesSeries } from '../../utils/historyView';
+import {
+  fxSeries,
+  inflationSeries,
+  parseHistoryMonths,
+  ratesSeries,
+  realRateSeries,
+} from '../../utils/historyView';
 
 const p = (data: string, valor: number) => ({ data, valor });
 
@@ -20,6 +26,15 @@ const history: MarketHistory = {
     incc_12m: [p('2026-10-01', 6.1)],
     ipca_focus: [p('2026-12-01', 5.11)],
     igpm_focus: [],
+  },
+  juro_real: {
+    esperado: [p('2026-11-06', 8.1), p('2026-11-13', 8.2)],
+    realizado: [p('2026-10-30', 9.2)],
+  },
+  cambio: {
+    dolar: [p('2026-11-25', 5.65), p('2026-11-26', 5.6518)],
+    euro: [p('2026-11-26', 6.23)],
+    dolar_focus: [p('2026-12-31', 5.4), p('2027-12-31', 5.45)],
   },
 };
 
@@ -45,6 +60,29 @@ describe('séries de juros', () => {
   it('série sem ponto no período não entra', () => {
     const series = ratesSeries({ ...history, juros: { ...history.juros, cdi_12m: [] } });
     expect(series.map((s) => s.key)).toEqual(['selic', 'selic-focus']);
+  });
+});
+
+describe('séries de câmbio e de juro real', () => {
+  it('o dólar sempre entra, com o Focus tracejado; o euro, só quando escolhido', () => {
+    expect(fxSeries(history, []).map((s) => s.key)).toEqual(['usd', 'usd-focus']);
+    expect(fxSeries(history, ['euro']).map((s) => s.key)).toEqual(['usd', 'usd-focus', 'eur']);
+    expect(fxSeries(history, [])[1]).toMatchObject({ projection: true });
+  });
+
+  it('o juro real realizado é mensal e vale até o mês seguinte na dica', () => {
+    const [expected, realized] = realRateSeries(history);
+    expect(expected).toMatchObject({ key: 'real-esperado', tone: 'primary' });
+    expect(expected?.reachDays).toBeUndefined();
+    expect(realized).toMatchObject({ key: 'real-realizado', tone: 'gold', reachDays: 31 });
+  });
+
+  it('a série sem ponto no período não entra', () => {
+    const empty = {
+      ...history,
+      juro_real: { esperado: [], realizado: history.juro_real.realizado },
+    };
+    expect(realRateSeries(empty).map((s) => s.key)).toEqual(['real-realizado']);
   });
 });
 

@@ -97,6 +97,55 @@ export function inflationSeries(h: MarketHistory, shown: InflationOptional[]): L
   return out.filter((s) => s.points.length > 0);
 }
 
+/**
+ * O juro real: o esperado a cada pesquisa do Focus e o realizado a cada mês. O realizado é mensal
+ * num gráfico de datas diárias, então vale até o mês seguinte na dica.
+ */
+export function realRateSeries(h: MarketHistory): LineSeries[] {
+  const series: LineSeries[] = [
+    {
+      key: 'real-esperado',
+      label: 'Esperado (Selic meta contra o IPCA do Focus)',
+      tone: 'primary',
+      points: toPoints(h.juro_real.esperado),
+    },
+    {
+      key: 'real-realizado',
+      label: 'Realizado (CDI contra o IPCA, 12 meses)',
+      tone: 'gold',
+      reachDays: 31,
+      points: toPoints(h.juro_real.realizado),
+    },
+  ];
+  return series.filter((s) => s.points.length > 0);
+}
+
+export const FX_OPTIONAL = [{ key: 'euro', label: 'Euro' }] as const;
+export type FxOptional = (typeof FX_OPTIONAL)[number]['key'];
+
+/** O dólar sempre entra, com o câmbio de fim de ano do Focus; o euro, quando escolhido. */
+export function fxSeries(h: MarketHistory, shown: FxOptional[]): LineSeries[] {
+  const series: LineSeries[] = [
+    { key: 'usd', label: 'Dólar (PTAX venda)', tone: 'primary', points: toPoints(h.cambio.dolar) },
+    {
+      key: 'usd-focus',
+      label: 'Dólar, projeção do Focus (fim do ano)',
+      tone: 'primary',
+      projection: true,
+      points: toPoints(h.cambio.dolar_focus),
+    },
+  ];
+  if (shown.includes('euro')) {
+    series.push({
+      key: 'eur',
+      label: 'Euro (PTAX venda)',
+      tone: 'gold',
+      points: toPoints(h.cambio.euro),
+    });
+  }
+  return series.filter((s) => s.points.length > 0);
+}
+
 /** O último ponto de uma série, para a frase de resumo acima do gráfico. */
 export const lastPoint = (points: HistoryPoint[]): HistoryPoint | null =>
   points[points.length - 1] ?? null;

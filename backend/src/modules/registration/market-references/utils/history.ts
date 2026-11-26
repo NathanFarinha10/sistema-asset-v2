@@ -1,4 +1,4 @@
-import type { Quote } from '@shared/domain/marketIndex';
+import { lastAtOrBefore, sortAsc, type Quote } from '@shared/domain/marketIndex';
 
 import type { FocusLine } from './focus';
 
@@ -99,6 +99,131 @@ export function focusYearEnd(
   return line.years
     .filter((y) => y.year <= lastYear)
     .map((y) => ({ data: `${y.year}-12-${monthly ? '01' : '31'}`, valor: y.median }));
+}
+
+/* ------------------------------------ juro real ------------------------------------ */
+
+/** A fração do ano já decorrida numa data (0 em 1º de janeiro, até quase 1 em 31 de dezembro). */
+function yearFraction(date: string): number {
+  const year = Number(date.slice(0, 4));
+  const start = Date.UTC(year, 0, 1);
+  const end = Date.UTC(year + 1, 0, 1);
+  const at = Date.UTC(year, Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)));
+  return (at - start) / (end - start);
+}
+
+/**
+ * O IPCA esperado para os 12 meses à frente (%), a partir das medianas do Focus para o ano da data
+ * e para o seguinte. O Focus projeta anos de calendário; os próximos 12 meses misturam os dois na
+ * proporção do que falta do ano, em composição: (1 + ano)^(1 − f) × (1 + ano seguinte)^f − 1.
+ */
+export function expectedInflation12m(date: string, thisYear: number, nextYear: number): number {
+  const f = yearFraction(date);
+  return ((1 + thisYear / 100) ** (1 - f) * (1 + nextYear / 100) ** f - 1) * 100;
+}
+
+/** O juro real (%) de uma taxa nominal e uma inflação, ambas em % ao ano: (1 + i) ÷ (1 + π) − 1. */
+export const realRate = (nominalPct: number, inflationPct: number): number =>
+  ((1 + nominalPct / 100) / (1 + inflationPct / 100) - 1) * 100;
+
+export interface ExpectedRealRate {
+  /** Juro real esperado, em % a.a. */
+  real: number;
+  /** O IPCA esperado para os 12 meses à frente, em %. */
+  inflation: number;
+}
+
+/**
+ * O juro real esperado numa data: a Selic meta contra o IPCA que o Focus projeta para os próximos
+ * 12 meses. Nulo sem a Selic meta ou sem a mediana de um dos dois anos.
+ */
+export function expectedRealRate(
+  date: string,
+  selicTarget: number | null,
+  ipcaThisYear: number | null,
+  ipcaNextYear: number | null,
+): ExpectedRealRate | null {
+  if (selicTarget === null || ipcaThisYear === null || ipcaNextYear === null) return null;
+  const inflation = expectedInflation12m(date, ipcaThisYear, ipcaNextYear);
+  return { real: realRate(selicTarget, inflation), inflation };
+}
+
+export interface FocusSurveyRow {
+  surveyDate: string;
+  referenceYear: number;
+  median: number;
+}
+
+/** As medianas de uma pesquisa por ano de referência: a entrada do juro real esperado. */
+export function surveyYears(rows: FocusSurveyRow[], surveyDate: string): Map<number, number> {
+  return new Map(
+    rows.filter((r) => r.surveyDate === surveyDate).map((r) => [r.referenceYear, r.median]),
+  );
+}
+
+/**
+ * O juro real esperado numa pesquisa do Focus: a Selic meta vigente no dia dela contra o IPCA
+ * esperado daquela pesquisa (ano corrente e seguinte). Traz também a Selic usada. É a conta de
+ * toda a tela: a série e o número do topo passam por aqui.
+ */
+export function expectedRealRateAt(
+  selicTarget: Quote[],
+  years: Map<number, number>,
+  surveyDate: string,
+): (ExpectedRealRate & { selic: number }) | null {
+  const selic = lastAtOrBefore(sortAsc(selicTarget), surveyDate)?.value ?? null;
+  const year = Number(surveyDate.slice(0, 4));
+  const rate = expectedRealRate(
+    surveyDate,
+    selic,
+    years.get(year) ?? null,
+    years.get(year + 1) ?? null,
+  );
+  return rate && selic !== null ? { ...rate, selic } : null;
+}
+
+/**
+ * O juro real esperado a cada pesquisa do Focus a partir de `from`: a Selic meta vigente no dia da
+ * pesquisa contra o IPCA esperado daquela pesquisa. A pesquisa sem o ano corrente e o seguinte, ou
+ * sem Selic meta até o dia, não gera ponto.
+ */
+export function expectedRealRateSeries(
+  selicTarget: Quote[],
+  ipcaSurveys: FocusSurveyRow[],
+  from: string,
+): HistoryPoint[] {
+  const selic = sortAsc(selicTarget);
+  const bySurvey = new Map<string, Map<number, number>>();
+  for (const row of ipcaSurveys) {
+    const years = bySurvey.get(row.surveyDate) ?? new Map<number, number>();
+    years.set(row.referenceYear, row.median);
+    bySurvey.set(row.surveyDate, years);
+  }
+  return [...bySurvey.keys()]
+    .filter((date) => date >= from)
+    .sort()
+    .flatMap((date) => {
+      const rate = expectedRealRateAt(selic, bySurvey.get(date) ?? new Map(), date);
+      return rate ? [{ data: date, valor: rate.real }] : [];
+    });
+}
+
+/**
+ * O juro real realizado a cada mês: o CDI acumulado em 12 meses (no último dia com CDI do mês)
+ * contra o IPCA acumulado em 12 meses do mesmo mês. A data é a do último CDI do mês. Mês sem um dos
+ * dois não gera ponto.
+ */
+export function realizedRealRate(cdi12m: HistoryPoint[], ipca12m: HistoryPoint[]): HistoryPoint[] {
+  const lastCdiOfMonth = new Map<string, HistoryPoint>();
+  for (const point of [...cdi12m].sort((a, b) => a.data.localeCompare(b.data))) {
+    lastCdiOfMonth.set(point.data.slice(0, 7), point);
+  }
+  return [...ipca12m]
+    .sort((a, b) => a.data.localeCompare(b.data))
+    .flatMap((ipca) => {
+      const cdi = lastCdiOfMonth.get(ipca.data.slice(0, 7));
+      return cdi ? [{ data: cdi.data, valor: realRate(cdi.valor, ipca.valor) }] : [];
+    });
 }
 
 /** O primeiro dia da janela: `months` meses antes da data; 0 = desde o início da série. */

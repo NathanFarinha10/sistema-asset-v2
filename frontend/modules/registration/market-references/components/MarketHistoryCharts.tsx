@@ -11,11 +11,15 @@ import { formatNumber } from '@/shared/utils/format';
 import { getMarketHistory } from '../services/market.service';
 import {
   DEFAULT_HISTORY_MONTHS,
+  FX_OPTIONAL,
+  fxSeries,
   HISTORY_PERIODS,
   INFLATION_OPTIONAL,
   inflationSeries,
   lastPoint,
   ratesSeries,
+  realRateSeries,
+  type FxOptional,
   type HistoryMonths,
   type InflationOptional,
 } from '../utils/historyView';
@@ -33,30 +37,65 @@ const tick = (value: number, decimals: number) => `${formatNumber(value, decimal
 const chip = (active: boolean) =>
   `cursor-pointer rounded-full border px-3 py-1 text-caption ${active ? 'border-primary text-primary' : 'border-hairline text-ink-secondary'}`;
 
+const reais = (value: number) => `R$ ${formatNumber(value, 4)}`;
+const reaisTick = (value: number, decimals: number) => `R$ ${formatNumber(value, decimals)}`;
+
+/** Os botões que ligam e desligam séries opcionais de um gráfico. */
+function SeriesToggles<K extends string>({
+  label,
+  options,
+  shown,
+  onToggle,
+}: {
+  label: string;
+  options: readonly { key: K; label: string }[];
+  shown: K[];
+  onToggle: (key: K) => void;
+}) {
+  return (
+    <div className="mb-3 flex flex-wrap gap-1" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button
+          key={o.key}
+          type="button"
+          aria-pressed={shown.includes(o.key)}
+          onClick={() => onToggle(o.key)}
+          className={chip(shown.includes(o.key))}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const toggled = <K extends string>(list: K[], key: K): K[] =>
+  list.includes(key) ? list.filter((k) => k !== key) : [...list, key];
+
 /**
- * Dashboard Geral › Mercado: os juros e a inflação no tempo. A Selic meta em degraus, o CDI e as
- * inflações acumulados em 12 meses e as projeções do Focus para o fim do ano. As contas vêm
- * prontas da API; aqui só se escolhe o período e o que aparece.
+ * Dashboard Geral › Mercado: os juros, a inflação, o câmbio e o juro real no tempo. A Selic meta
+ * em degraus, o CDI e as inflações acumulados em 12 meses, o dólar e o euro, o juro real esperado
+ * e o realizado, com as projeções do Focus para o fim do ano. As contas vêm prontas da API; aqui só
+ * se escolhe o período e o que aparece.
  */
 export function MarketHistoryCharts({ date }: { date: string }) {
   const [months, setMonths] = useState<HistoryMonths>(DEFAULT_HISTORY_MONTHS);
   const [shown, setShown] = useState<InflationOptional[]>(['igpm']);
+  const [fxShown, setFxShown] = useState<FxOptional[]>([]);
   const remote = useRemote(`${date}|${months}`, load);
-
-  const toggle = (key: InflationOptional) =>
-    setShown((current) =>
-      current.includes(key) ? current.filter((k) => k !== key) : [...current, key]
-    );
 
   const h = remote?.status === 'ready' ? remote.data : null;
   const selic = h ? lastPoint(h.juros.selic_meta) : null;
   const cdi = h ? lastPoint(h.juros.cdi_12m) : null;
   const ipca = h ? lastPoint(h.inflacao.ipca_12m) : null;
+  const usd = h ? lastPoint(h.cambio.dolar) : null;
+  const expectedReal = h ? lastPoint(h.juro_real.esperado) : null;
+  const realizedReal = h ? lastPoint(h.juro_real.realizado) : null;
 
   return (
-    <section className="flex flex-col gap-4" aria-label="Juros e inflação no tempo">
+    <section className="flex flex-col gap-4" aria-label="Séries no tempo">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-heading-md text-ink-heading">Juros e inflação no tempo</h2>
+        <h2 className="text-heading-md text-ink-heading">Séries no tempo</h2>
         <div className="flex gap-1" role="group" aria-label="Período">
           {HISTORY_PERIODS.map((p) => (
             <button
@@ -100,25 +139,52 @@ export function MarketHistoryCharts({ date }: { date: string }) {
               ipca ? `IPCA em 12 meses, ${percent(ipca.valor)}. Meses fechados.` : undefined
             }
           >
-            <div className="mb-3 flex flex-wrap gap-1" role="group" aria-label="Índices no gráfico">
-              {INFLATION_OPTIONAL.map((o) => (
-                <button
-                  key={o.key}
-                  type="button"
-                  aria-pressed={shown.includes(o.key)}
-                  onClick={() => toggle(o.key)}
-                  className={chip(shown.includes(o.key))}
-                >
-                  {o.label}
-                </button>
-              ))}
-            </div>
+            <SeriesToggles
+              label="Índices no gráfico"
+              options={INFLATION_OPTIONAL}
+              shown={shown}
+              onToggle={(key) => setShown((current) => toggled(current, key))}
+            />
             <MultiLineChart
               series={inflationSeries(h, shown)}
               label="Inflação acumulada em 12 meses e a projeção do Focus"
               formatTick={tick}
               formatValue={percent}
               monthly
+            />
+          </Card>
+
+          <Card
+            title="Câmbio"
+            description={usd ? `Dólar (PTAX venda) em ${reais(usd.valor)}.` : undefined}
+          >
+            <SeriesToggles
+              label="Moedas no gráfico"
+              options={FX_OPTIONAL}
+              shown={fxShown}
+              onToggle={(key) => setFxShown((current) => toggled(current, key))}
+            />
+            <MultiLineChart
+              series={fxSeries(h, fxShown)}
+              label="Dólar e euro em reais e o câmbio de fim de ano projetado pelo Focus"
+              formatTick={reaisTick}
+              formatValue={reais}
+            />
+          </Card>
+
+          <Card
+            title="Juro real"
+            description={
+              expectedReal
+                ? `Esperado em ${percent(expectedReal.valor)} a.a.${realizedReal ? `; realizado, ${percent(realizedReal.valor)}` : ''}.`
+                : undefined
+            }
+          >
+            <MultiLineChart
+              series={realRateSeries(h)}
+              label="Juro real esperado e realizado"
+              formatTick={tick}
+              formatValue={percent}
             />
           </Card>
         </div>

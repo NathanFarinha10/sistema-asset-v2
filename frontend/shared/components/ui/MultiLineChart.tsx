@@ -35,6 +35,12 @@ export interface LineSeries {
   step?: boolean;
   /** Projeção: tracejada, com um ponto em cada data (o Focus de fim de ano). */
   projection?: boolean;
+  /**
+   * Quantos dias depois do último ponto o valor ainda vale na dica. Padrão: 4 (fim de semana e
+   * feriado numa série diária) ou 31 (o mês seguinte, numa série mensal). Uma série mensal num
+   * gráfico diário define o seu.
+   */
+  reachDays?: number;
 }
 
 export interface MultiLineChartProps {
@@ -56,6 +62,8 @@ const FRAME: Frame = { width: 640, height: 280, left: 56, right: 16, top: 12, bo
 const PROJECTION_REACH_DAYS = 60;
 /** O valor mensal vale até este tanto de dias depois da data do mês (o mês seguinte). */
 const MONTH_REACH_DAYS = 31;
+/** O valor diário vale até este tanto de dias depois do último ponto (fim de semana, feriado). */
+const DAILY_REACH_DAYS = 4;
 
 const monthYear = (iso: string) => `${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
@@ -110,7 +118,11 @@ export function MultiLineChart({
       : drawn.flatMap((s) => {
           const hit = s.projection
             ? nearestWithin(s.points, hoverDay, PROJECTION_REACH_DAYS)
-            : valueAtDay(s.points, hoverDay, monthly ? MONTH_REACH_DAYS : 0);
+            : valueAtDay(
+                s.points,
+                hoverDay,
+                s.reachDays ?? (monthly ? MONTH_REACH_DAYS : DAILY_REACH_DAYS)
+              );
           return hit ? [{ series: s, point: hit }] : [];
         });
   const hoverX = hoverDay === null ? null : g.x(isoFromDay(hoverDay));

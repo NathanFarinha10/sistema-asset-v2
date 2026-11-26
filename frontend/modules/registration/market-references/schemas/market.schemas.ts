@@ -54,6 +54,14 @@ export const marketResponseSchema = z.object({
       })
     ),
     curva: curveSchema,
+    juro_real_esperado: z
+      .object({
+        valor: z.number(),
+        selic_meta: z.number(),
+        ipca_esperado: z.number(),
+        pesquisa: z.string(),
+      })
+      .nullable(),
     metricas: z.array(
       z.object({ id: z.string(), nome: z.string(), definicao: z.string(), selo: z.string() })
     ),
@@ -99,6 +107,8 @@ export const marketHistoryResponseSchema = z.object({
       ipca_focus: historyPoints,
       igpm_focus: historyPoints,
     }),
+    juro_real: z.object({ esperado: historyPoints, realizado: historyPoints }),
+    cambio: z.object({ dolar: historyPoints, euro: historyPoints, dolar_focus: historyPoints }),
   }),
 });
 export type MarketHistory = z.infer<typeof marketHistoryResponseSchema>['historico'];

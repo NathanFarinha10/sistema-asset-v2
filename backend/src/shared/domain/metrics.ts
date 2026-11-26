@@ -201,6 +201,39 @@ export const METRICS: Metric[] = [
     notes: ['Guardado a cada coleta, com a data da pesquisa: o histórico é o que vale.'],
   },
   {
+    id: 'juro_real_esperado',
+    name: 'Juro real esperado',
+    definition:
+      'O que a Selic meta paga acima da inflação que o mercado espera para os próximos 12 meses.',
+    formula:
+      '((1 + Selic meta ÷ 100) ÷ (1 + IPCA esperado ÷ 100) − 1) × 100. IPCA esperado = (1 + mediana do ano corrente)^(1 − f) × (1 + mediana do ano seguinte)^f − 1, com f = fração do ano já decorrida na data da pesquisa do Focus.',
+    unit: 'pct_aa',
+    source: 'BCB SGS 432 (Selic meta) e Focus (Olinda, IPCA anual)',
+    owner: 'Diretor de gestão',
+    engine: 'registration/market-references › history.expectedRealRate 1.0.0',
+    seal: 'estimado',
+    screens: ['Dashboard Geral › Mercado'],
+    notes: [
+      'É uma estimativa: depende da expectativa do Focus, que muda toda semana.',
+      'Não é a taxa real de mercado (NTN-B, IPCA +), que sai da curva ETTJ real.',
+      'Usa a Selic meta, e não o CDI, para ter um número por data de decisão do Copom.',
+    ],
+  },
+  {
+    id: 'juro_real_realizado',
+    name: 'Juro real realizado',
+    definition: 'O que o CDI rendeu acima da inflação nos 12 meses fechados até o mês.',
+    formula:
+      '((1 + CDI acumulado em 12 meses ÷ 100) ÷ (1 + IPCA acumulado em 12 meses ÷ 100) − 1) × 100, no último dia com CDI de cada mês.',
+    unit: 'pct',
+    source: 'BCB SGS 12 (CDI) e 433 (IPCA)',
+    owner: 'Controller',
+    engine: 'registration/market-references › history.realizedRealRate 1.0.0',
+    seal: 'oficial',
+    screens: ['Dashboard Geral › Mercado'],
+    notes: ['Só existe onde o CDI guardado cobre os 12 meses inteiros (a partir de 04/01/2022).'],
+  },
+  {
     id: 'curva_ettj',
     name: 'Curva de juros (ETTJ ANBIMA)',
     definition: 'As taxas prefixada, real (IPCA +) e a inflação implícita por prazo.',

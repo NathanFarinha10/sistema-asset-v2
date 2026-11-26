@@ -55,12 +55,18 @@ export const getOverview: RequestHandler = async (req, res, next) => {
           anos: f.years.map((y) => ({ ano: y.year, mediana: y.median, anterior: y.previous })),
         })),
         curva: curveOut(o.curve),
-        metricas: ['taxa_diaria_anualizada', 'acumulado_indice', 'focus_mediana', 'curva_ettj'].map(
-          (id) => {
-            const m = metric(id);
-            return { id: m.id, nome: m.name, definicao: m.definition, selo: m.seal };
-          },
-        ),
+        juro_real_esperado: o.expectedReal
+          ? {
+              valor: o.expectedReal.real,
+              selic_meta: o.expectedReal.selic,
+              ipca_esperado: o.expectedReal.inflation,
+              pesquisa: o.expectedReal.surveyDate,
+            }
+          : null,
+        metricas: MARKET_METRICS.map((id) => {
+          const m = metric(id);
+          return { id: m.id, nome: m.name, definicao: m.definition, selo: m.seal };
+        }),
         coletas: o.collections.map((c) => ({
           id: c.id,
           gatilho: c.trigger,
@@ -74,6 +80,16 @@ export const getOverview: RequestHandler = async (req, res, next) => {
     next(error);
   }
 };
+
+/** As métricas do catálogo que a aba Mercado mostra (ADR 0008). */
+const MARKET_METRICS = [
+  'taxa_diaria_anualizada',
+  'acumulado_indice',
+  'focus_mediana',
+  'curva_ettj',
+  'juro_real_esperado',
+  'juro_real_realizado',
+];
 
 const points = (list: { data: string; valor: number }[]) =>
   list.map((p) => ({ data: p.data, valor: p.valor }));
@@ -103,6 +119,15 @@ export const getHistory: RequestHandler = async (req, res, next) => {
           incc_12m: points(h.inflation.incc12m),
           ipca_focus: points(h.inflation.ipcaFocus),
           igpm_focus: points(h.inflation.igpmFocus),
+        },
+        juro_real: {
+          esperado: points(h.realRate.expected),
+          realizado: points(h.realRate.realized),
+        },
+        cambio: {
+          dolar: points(h.fx.usd),
+          euro: points(h.fx.eur),
+          dolar_focus: points(h.fx.usdFocus),
         },
       },
     });

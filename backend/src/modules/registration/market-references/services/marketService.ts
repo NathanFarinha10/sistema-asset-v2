@@ -5,9 +5,13 @@ import { BACKFILL_FROM, FOCUS_INDICATORS, MARKET_SERIES, type SeriesKind } from 
 import { focusTable } from '../utils/focus';
 import {
   changePoints,
+  expectedRealRateAt,
+  expectedRealRateSeries,
   focusYearEnd,
+  realizedRealRate,
   rollingDaily12m,
   rollingMonthly12m,
+  surveyYears,
   windowStart,
 } from '../utils/history';
 import { isStale, summarize, type Quote } from '../utils/indices';
@@ -22,6 +26,8 @@ import { fetchEttj, fetchFocus, fetchSgs } from './sourceClient';
  */
 
 export const CURVE_SOURCE = 'anbima_ettj';
+/** Antes disto não há Focus guardado: o histórico do juro real não pede mais para trás. */
+const FOCUS_EARLIEST = '2000-01-01';
 /** O Focus guardado começa aqui na primeira coleta. */
 const FOCUS_BACKFILL_FROM = '2025-01-01';
 /** A ANBIMA guarda só os últimos dias da ETTJ; a coleta tenta esses dias úteis para trás. */
@@ -149,33 +155,47 @@ export const marketService = {
     const from = windowStart(date, months);
     // Os acumulados de 12 meses precisam de mais um ano de pontos antes do início da janela.
     const readFrom = `${Number(date.slice(0, 4)) - 8}-01-01`;
-    const [series, focusRows] = await Promise.all([
+    const [series, focusRows, ipcaSurveys] = await Promise.all([
       repository.seriesList(),
       repository.focusAt(date),
+      repository.focusHistory('IPCA', from < FOCUS_EARLIEST ? FOCUS_EARLIEST : from, date),
     ]);
     const quotes = await repository.quotesBetween(readFrom, date);
     const of = (code: string): Quote[] => {
       const found = series.find((s) => s.code === code);
       return found ? (quotes.get(found.id) ?? []) : [];
     };
+    const inWindow = (list: Quote[]) =>
+      list.filter((q) => q.date >= from).map((q) => ({ data: q.date, valor: q.value }));
     const focus = focusTable(focusRows, date, FOCUS_INDICATORS);
     const line = (indicator: string) => focus.find((f) => f.indicator === indicator);
     const lastYear = Number(date.slice(0, 4)) + 1;
+    const cdi12m = rollingDaily12m(of('CDI'), from);
+    const ipca12m = rollingMonthly12m(of('IPCA'), from);
     return {
       date,
       months,
       surveyDate: focus[0]?.surveyDate ?? null,
       rates: {
         selicTarget: changePoints(of('SELIC_META').filter((q) => q.date >= from)),
-        cdi12m: rollingDaily12m(of('CDI'), from),
+        cdi12m,
         selicFocus: focusYearEnd(line('Selic'), lastYear, false),
       },
       inflation: {
-        ipca12m: rollingMonthly12m(of('IPCA'), from),
+        ipca12m,
         igpm12m: rollingMonthly12m(of('IGPM'), from),
         incc12m: rollingMonthly12m(of('INCC'), from),
         ipcaFocus: focusYearEnd(line('IPCA'), lastYear, true),
         igpmFocus: focusYearEnd(line('IGP-M'), lastYear, true),
+      },
+      realRate: {
+        expected: expectedRealRateSeries(of('SELIC_META'), ipcaSurveys, from),
+        realized: realizedRealRate(cdi12m, ipca12m),
+      },
+      fx: {
+        usd: inWindow(of('USD')),
+        eur: inWindow(of('EUR')),
+        usdFocus: focusYearEnd(line('Câmbio'), lastYear, false),
       },
     };
   },
@@ -200,12 +220,35 @@ export const marketService = {
       repository.curveAt(CURVE_SOURCE, date),
       repository.recentCollections(5),
     ]);
+    const focus = focusTable(focusRows, date, FOCUS_INDICATORS);
+
+    // O juro real esperado da pesquisa mais recente do IPCA, pela mesma conta da série do gráfico.
+    const ipcaSurvey = focus.find((f) => f.indicator === 'IPCA')?.surveyDate ?? null;
+    const selicId = series.find((s) => s.code === 'SELIC_META')?.id;
+    const expectedReal =
+      ipcaSurvey && selicId
+        ? expectedRealRateAt(
+            quotes.get(selicId) ?? [],
+            surveyYears(
+              focusRows
+                .filter((r) => r.indicator === 'IPCA')
+                .map((r) => ({
+                  surveyDate: r.surveyDate,
+                  referenceYear: r.referenceYear,
+                  median: r.median,
+                })),
+              ipcaSurvey,
+            ),
+            ipcaSurvey,
+          )
+        : null;
     return {
       date,
       summaries,
-      focus: focusTable(focusRows, date, FOCUS_INDICATORS),
+      focus,
       curve,
       collections,
+      expectedReal: expectedReal ? { ...expectedReal, surveyDate: ipcaSurvey } : null,
     };
   },
 };

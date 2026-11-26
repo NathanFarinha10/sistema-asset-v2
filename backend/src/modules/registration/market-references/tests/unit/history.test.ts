@@ -5,13 +5,20 @@ import { indexReturn, type Quote } from '@shared/domain/marketIndex';
 import type { FocusLine } from '../../utils/focus';
 import {
   changePoints,
+  expectedInflation12m,
+  expectedRealRate,
+  expectedRealRateSeries,
   focusYearEnd,
+  realizedRealRate,
+  realRate,
   rollingDaily12m,
   rollingMonthly12m,
   windowStart,
+  type FocusSurveyRow,
 } from '../../utils/history';
 
 const month = (ym: string, value: number): Quote => ({ date: `${ym}-01`, value });
+const p = (data: string, valor: number) => ({ data, valor });
 
 describe('Selic meta em degraus', () => {
   it('guarda o primeiro, cada mudança e o último ponto', () => {
@@ -110,6 +117,74 @@ describe('projeções do Focus como pontos de fim de ano', () => {
     ]);
     expect(focusYearEnd(line, 2026, true)).toEqual([{ data: '2026-12-01', valor: 13.75 }]);
     expect(focusYearEnd(undefined, 2027, true)).toEqual([]);
+  });
+});
+
+describe('juro real esperado', () => {
+  it('o IPCA dos 12 meses à frente mistura o ano corrente e o seguinte pelo que falta do ano', () => {
+    expect(expectedInflation12m('2026-01-01', 4, 5)).toBeCloseTo(4, 10);
+    // Pouco antes do fim do ano, quase tudo é o ano seguinte.
+    expect(expectedInflation12m('2026-12-31', 4, 5)).toBeCloseTo(5, 1);
+    const mid = expectedInflation12m('2026-07-02', 4, 5);
+    expect(mid).toBeGreaterThan(4.4);
+    expect(mid).toBeLessThan(4.6);
+    // Composição: (1,04)^(1 − f) × (1,05)^f − 1, f = 182 ÷ 365.
+    const f = 182 / 365;
+    expect(mid).toBeCloseTo((1.04 ** (1 - f) * 1.05 ** f - 1) * 100, 10);
+  });
+
+  it('o juro real é (1 + nominal) ÷ (1 + inflação) − 1, e não a subtração', () => {
+    expect(realRate(13.75, 5.11)).toBeCloseTo(8.22, 2);
+    expect(realRate(10, 10)).toBeCloseTo(0, 10);
+    expect(realRate(4, 5)).toBeLessThan(0);
+  });
+
+  it('sem a Selic meta ou sem um dos dois anos do Focus, não há juro real', () => {
+    expect(expectedRealRate('2026-11-13', null, 5, 4)).toBeNull();
+    expect(expectedRealRate('2026-11-13', 13.75, null, 4)).toBeNull();
+    expect(expectedRealRate('2026-11-13', 13.75, 5, null)).toBeNull();
+    const rate = expectedRealRate('2026-11-13', 13.75, 5.11, 5);
+    expect(rate?.real).toBeCloseTo(realRate(13.75, rate?.inflation ?? 0), 10);
+  });
+
+  it('a série usa a Selic meta vigente no dia da pesquisa e pula a pesquisa incompleta', () => {
+    const selic: Quote[] = [
+      { date: '2026-01-02', value: 15 },
+      { date: '2026-03-20', value: 14.5 },
+    ];
+    const surveys: FocusSurveyRow[] = [
+      // Antes da primeira Selic meta guardada: sem ponto.
+      { surveyDate: '2025-12-29', referenceYear: 2025, median: 4.5 },
+      { surveyDate: '2025-12-29', referenceYear: 2026, median: 4 },
+      { surveyDate: '2026-02-02', referenceYear: 2026, median: 4 },
+      { surveyDate: '2026-02-02', referenceYear: 2027, median: 4 },
+      { surveyDate: '2026-03-27', referenceYear: 2026, median: 4.2 },
+      { surveyDate: '2026-03-27', referenceYear: 2027, median: 4 },
+      // Sem o ano seguinte: sem ponto.
+      { surveyDate: '2026-04-03', referenceYear: 2026, median: 4.2 },
+    ];
+    const series = expectedRealRateSeries(selic, surveys, '2025-12-01');
+    expect(series.map((p) => p.data)).toEqual(['2026-02-02', '2026-03-27']);
+    expect(series[0]?.valor).toBeCloseTo(realRate(15, 4), 10);
+    expect(series[1]?.valor).toBeCloseTo(
+      realRate(14.5, expectedInflation12m('2026-03-27', 4.2, 4)),
+      10,
+    );
+    expect(expectedRealRateSeries(selic, surveys, '2026-03-01').map((p) => p.data)).toEqual([
+      '2026-03-27',
+    ]);
+  });
+});
+
+describe('juro real realizado', () => {
+  it('cruza o CDI de 12 meses do último dia do mês com o IPCA de 12 meses do mesmo mês', () => {
+    const cdi = [p('2026-08-28', 14), p('2026-08-31', 14.1), p('2026-09-30', 14.3)];
+    const ipca = [p('2026-08-01', 5), p('2026-09-01', 4.8), p('2026-10-01', 4.6)];
+    const series = realizedRealRate(cdi, ipca);
+    // Outubro não tem CDI: sem ponto.
+    expect(series.map((x) => x.data)).toEqual(['2026-08-31', '2026-09-30']);
+    expect(series[0]?.valor).toBeCloseTo(realRate(14.1, 5), 10);
+    expect(series[1]?.valor).toBeCloseTo(realRate(14.3, 4.8), 10);
   });
 });
 

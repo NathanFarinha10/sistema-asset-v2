@@ -588,3 +588,16 @@ O usuário apontou que a plataforma tratava o crescimento do AUM como captação
 - **O que não vira ponto:** o CDI em 12 meses só aparece a partir de 04/01/2022 (a série guardada começa em 04/01/2021, então antes disso a janela estaria pela metade), e um mês faltando na janela da inflação não gera acumulado de menos de 12 meses.
 - **Projeção do Focus:** a pesquisa mais recente até a data, um ponto por ano de fim de ano, até o ano seguinte (a inflação em 1º de dezembro, que é a data de referência dela; a Selic em 31 de dezembro). Aparece tracejada e na dica só perto do ponto.
 - **Componente:** `MultiLineChart` em `shared/components/ui` (várias séries no mesmo eixo, degrau, projeção, dica por série), com story e geometria testada em `chartScale`.
+
+### Mercado: câmbio e juro real (26/11/2026)
+
+A seção passou a se chamar "Séries no tempo" e ganhou dois cartões, mais um número no topo.
+
+- **Câmbio:** o dólar (PTAX venda) em linha, com o câmbio de fim de ano projetado pelo Focus tracejado; o euro liga por botão. Os pontos são os do SGS, sem conta.
+- **Juro real:** duas medidas, as duas no catálogo (ADR 0008):
+  - **Esperado** (`juro_real_esperado`, selo estimado): a cada pesquisa do Focus, ((1 + Selic meta) ÷ (1 + IPCA esperado) − 1). O Focus projeta anos de calendário, então o IPCA dos 12 meses à frente compõe a mediana do ano corrente e a do seguinte pela fração do ano já decorrida: (1 + ano)^(1 − f) × (1 + ano seguinte)^f − 1. A Selic é a meta vigente no dia da pesquisa.
+  - **Realizado** (`juro_real_realizado`, selo oficial): a cada mês, o CDI em 12 meses (no último dia com CDI do mês) contra o IPCA em 12 meses do mesmo mês. Começa em 01/2022, pelo mesmo motivo do CDI em 12 meses.
+- **Topo da aba:** cartão "Juro real esperado" com o selo Estimado, pela mesma função da série (`expectedRealRateAt`): o número do cartão e o último ponto do gráfico são o mesmo. Em 26/11/2026: 8,20% a.a., com Selic meta de 13,75% e IPCA esperado de 5,12% (pesquisa de 19/11).
+- **O que o juro real esperado não é:** não é a taxa real de mercado (NTN-B, IPCA +), que sai da curva ETTJ real; e usa a Selic meta, e não o CDI, para ter um número por decisão do Copom. A subtração simples (Selic − IPCA) não serve: o teste trava a conta composta.
+- **Mudanças na API:** `GET /registration/market/history` traz `juro_real` (`esperado`, `realizado`) e `cambio` (`dolar`, `euro`, `dolar_focus`); `GET /registration/market/overview` traz `juro_real_esperado` e as duas métricas novas em `metricas`.
+- **Dica do gráfico:** o valor de cada série vale por alguns dias depois do último ponto (4 nas séries diárias, para o fim de semana; 31 nas mensais, para o mês seguinte), e o juro real realizado, que é mensal num gráfico de datas diárias, define o seu.

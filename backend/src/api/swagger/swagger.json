@@ -17875,7 +17875,7 @@
     "/registration/market/overview": {
       "get": {
         "summary": "O mercado numa data",
-        "description": "Cada série com o último ponto, a taxa anualizada (diária), a variação (nível; em pontos percentuais nas taxas), 12 meses e no ano, e se está atrasada; o Focus (pesquisa mais recente e a de uma semana antes); a curva ETTJ da data; as últimas coletas.",
+        "description": "Cada série com o último ponto, a taxa anualizada (diária), a variação (nível; em pontos percentuais nas taxas), 12 meses e no ano, e se está atrasada; o Focus (pesquisa mais recente e a de uma semana antes); a curva ETTJ da data; `juro_real_esperado` (a Selic meta contra o IPCA que o Focus projeta para os próximos 12 meses, na pesquisa mais recente, com a Selic e o IPCA usados; nulo sem uma das entradas); as últimas coletas.",
         "tags": ["Cadastro › Índices, curvas e calendários"],
         "security": [
           {
@@ -17931,7 +17931,7 @@
     "/registration/market/history": {
       "get": {
         "summary": "Séries de juros e inflação para os gráficos",
-        "description": "Cada série numa janela de meses até a data, com a conta feita no servidor. `juros`: `selic_meta` (só os pontos em que a taxa muda, mais o primeiro e o último), `cdi_12m` (CDI acumulado em 12 meses, em %, só nas datas com os 12 meses cobertos pela série) e `selic_focus` (mediana do Focus para o fim de cada ano, até o ano seguinte). `inflacao`: `ipca_12m`, `igpm_12m` e `incc_12m` (acumulado de 12 meses fechados, em %, com a data do dia 1º do mês de referência; mês faltando na janela não gera ponto) e `ipca_focus` e `igpm_focus` (mediana do Focus para o ano, em dezembro). `pesquisa_focus` é a data da pesquisa usada.",
+        "description": "Cada série numa janela de meses até a data, com a conta feita no servidor. `juros`: `selic_meta` (só os pontos em que a taxa muda, mais o primeiro e o último), `cdi_12m` (CDI acumulado em 12 meses, em %, só nas datas com os 12 meses cobertos pela série) e `selic_focus` (mediana do Focus para o fim de cada ano, até o ano seguinte). `inflacao`: `ipca_12m`, `igpm_12m` e `incc_12m` (acumulado de 12 meses fechados, em %, com a data do dia 1º do mês de referência; mês faltando na janela não gera ponto) e `ipca_focus` e `igpm_focus` (mediana do Focus para o ano, em dezembro). `juro_real`: `esperado` (a cada pesquisa do Focus, a Selic meta do dia contra o IPCA esperado para os 12 meses à frente, em % a.a.; o IPCA esperado compõe a mediana do ano corrente e a do seguinte pela fração do ano decorrida) e `realizado` (a cada mês, o CDI em 12 meses contra o IPCA em 12 meses, em %, na data do último CDI do mês). `cambio`: `dolar` e `euro` (PTAX venda, diário, em R$) e `dolar_focus` (mediana do Focus para o câmbio de fim de ano, até o ano seguinte). `pesquisa_focus` é a data da pesquisa usada.",
         "tags": ["Cadastro › Índices, curvas e calendários"],
         "security": [
           {

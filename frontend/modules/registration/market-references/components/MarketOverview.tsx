@@ -61,6 +61,19 @@ const tile = (s: MarketSeries | undefined): Figure | null => {
   return { label: s.nome, value: value(s), status: 'official' };
 };
 
+/**
+ * O juro real esperado: a Selic meta contra o IPCA que o Focus projeta para os próximos 12 meses.
+ * É estimativa (depende do Focus), então leva o selo. Sem a Selic ou o Focus, o cartão some.
+ */
+const realRateTile = (m: Market): Figure | null =>
+  m.juro_real_esperado
+    ? {
+        label: 'Juro real esperado',
+        value: `${formatNumber(m.juro_real_esperado.valor, 2)}% a.a.`,
+        status: 'estimated',
+      }
+    : null;
+
 function LastCollection({ m }: { m: Market }) {
   const last = m.coletas[0];
   if (!last) return <p className="text-body-md text-ink-mute">Nenhuma coleta ainda.</p>;
@@ -152,6 +165,7 @@ export function MarketOverview({ canCollect }: { canCollect: boolean }) {
           tile(byCode.get('SELIC_META')),
           tile(byCode.get('CDI')),
           tile(byCode.get('IPCA')),
+          realRateTile(m),
           tile(byCode.get('USD')),
         ].filter((f): f is Figure => f !== null)}
       />
