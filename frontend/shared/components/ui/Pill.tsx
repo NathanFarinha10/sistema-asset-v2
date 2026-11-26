@@ -3,10 +3,11 @@ import type { ReactNode } from 'react';
 import { cn } from '@/shared/utils/cn';
 
 /**
- * Etiqueta. `neutral` para categoria e mesa; `gold` para destaque; `example` marca dado de
- * exemplo do rascunho, para nunca ser confundido com dado real.
+ * Etiqueta. `neutral` para categoria e mesa; `gold` para destaque; `overdue` (terracota) para
+ * atraso e quebra, nunca vermelho; `example` marca dado de exemplo do rascunho, para nunca ser
+ * confundido com dado real.
  */
-export type PillTone = 'neutral' | 'gold' | 'example';
+export type PillTone = 'neutral' | 'gold' | 'overdue' | 'example';
 
 export interface PillProps {
   tone?: PillTone;
@@ -17,6 +18,7 @@ export interface PillProps {
 const TONE_CLASSES: Record<PillTone, string> = {
   neutral: 'bg-primary-subdued text-primary',
   gold: 'bg-gold-subdued text-gold-ink',
+  overdue: 'bg-overdue-subdued text-overdue',
   example: 'border border-dashed border-gold bg-gold-subdued text-gold-ink',
 };
 

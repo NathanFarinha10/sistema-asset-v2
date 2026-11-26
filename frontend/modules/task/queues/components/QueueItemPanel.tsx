@@ -1,14 +1,16 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
 import { FactList, PanelSection } from '@/shared/components/ui/FactList';
 import { Field, Select, TextArea } from '@/shared/components/ui/Field';
+import { Pill } from '@/shared/components/ui/Pill';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
+import { cn } from '@/shared/utils/cn';
 import { formatDate } from '@/shared/utils/format';
 
 import type { QueueItemDetail } from '../schemas/queue.schemas';
@@ -95,56 +97,65 @@ function actionsFor(
   }
 }
 
+/**
+ * As etiquetas sob o título: a situação, a prioridade e o prazo. O prazo atrasado sai em
+ * terracota. É o que se lê primeiro, então não repete na ficha.
+ */
+function StatusTags({ item }: { item: QueueItemDetail }) {
+  return (
+    <>
+      <Pill>{label(STATUS_LABELS, item.situacao)}</Pill>
+      <Pill>Prioridade {label(PRIORITY_LABELS, item.prioridade).toLowerCase()}</Pill>
+      {item.prazo ? (
+        <Pill tone={item.atrasado ? 'overdue' : 'neutral'}>
+          <span className="tnum" title="Prazo contado em dias úteis">
+            {item.atrasado ? 'Atrasado · prazo ' : 'Prazo '}
+            {formatDate(item.prazo)}
+          </span>
+        </Pill>
+      ) : null}
+    </>
+  );
+}
+
 function Body({ item }: { item: QueueItemDetail }) {
   const details = Object.entries(item.detalhes);
+  // Só entra na ficha o que tem valor: linha com "—" é ruído.
+  const facts: [string, ReactNode][] = [
+    ['Origem', label(ORIGIN_LABELS, item.origem)],
+    ['Sobre', item.assunto.rotulo],
+    ['Área', item.area_nome],
+    ['Com', item.responsavel?.nome ?? null],
+    ['Repete', item.recorrencia ? repeatText(item.recorrencia) : null],
+    [
+      'Na fila desde',
+      item.na_fila_desde ? <span className="tnum">{instant(item.na_fila_desde)}</span> : null,
+    ],
+  ];
+  const known = facts.filter(([, value]) => value !== null && value !== undefined && value !== '');
+
   return (
-    <div className="flex flex-col gap-8">
-      <PanelSection title="O item">
-        <FactList
-          items={[
-            ['Origem', label(ORIGIN_LABELS, item.origem)],
-            ['Sobre', item.assunto.rotulo],
-            ['Área', item.area_nome],
-            ['Situação', label(STATUS_LABELS, item.situacao)],
-            ['Com', item.responsavel?.nome ?? null],
-            ['Prioridade', label(PRIORITY_LABELS, item.prioridade)],
-            [
-              'Prazo',
-              item.prazo ? (
-                <span key="p" className={item.atrasado ? 'tnum text-overdue' : 'tnum'}>
-                  {formatDate(item.prazo)}
-                  {item.atrasado ? ' · atrasado' : ''} (dias úteis)
-                </span>
-              ) : null,
-            ],
-            ['Repete', item.recorrencia ? repeatText(item.recorrencia) : null],
-            [
-              'Na fila desde',
-              item.na_fila_desde ? (
-                <span key="f" className="tnum">
-                  {instant(item.na_fila_desde)}
-                </span>
-              ) : null,
-            ],
-          ]}
-        />
-        {item.descricao ? (
-          <p className="mt-3 text-body-md whitespace-pre-line text-ink-secondary">
-            {item.descricao}
-          </p>
-        ) : null}
-        {item.onde_resolver ? (
-          <p className="mt-3 text-body-md">
-            <Link
-              className="text-primary underline-offset-2 hover:underline"
-              href={item.onde_resolver}
-            >
-              {/* O papel sem cadastro abre direto o Novo instrumento, preenchido com a linha. */}
-              {item.tipo === 'linha_sem_par' ? 'Cadastrar o instrumento' : 'Abrir onde se resolve'}
-            </Link>
-          </p>
-        ) : null}
-      </PanelSection>
+    <div className="flex flex-col gap-6">
+      {item.descricao ? (
+        <p className="text-body-lg whitespace-pre-line text-ink">{item.descricao}</p>
+      ) : null}
+      {item.onde_resolver ? (
+        <p className="text-body-md">
+          <Link
+            className="text-primary underline-offset-2 hover:underline"
+            href={item.onde_resolver}
+          >
+            {/* O papel sem cadastro abre direto o Novo instrumento, preenchido com a linha. */}
+            {item.tipo === 'linha_sem_par' ? 'Cadastrar o instrumento' : 'Abrir onde se resolve'}
+          </Link>
+        </p>
+      ) : null}
+
+      {known.length > 0 ? (
+        <div className="rounded-lg bg-canvas-soft px-4 py-3">
+          <FactList items={known} />
+        </div>
+      ) : null}
 
       {details.length > 0 ? (
         <PanelSection title="O que não fechou">
@@ -160,12 +171,16 @@ function Body({ item }: { item: QueueItemDetail }) {
       ) : null}
 
       <PanelSection title="Histórico">
-        <ol className="flex flex-col gap-3">
+        <ol className="ml-1 flex flex-col gap-4 border-l border-hairline pl-5">
           {item.eventos.map((event, i) => (
-            <li
-              key={`${event.em}|${i}`}
-              className="flex flex-col gap-0.5 border-l-2 border-hairline pl-3"
-            >
+            <li key={`${event.em}|${i}`} className="relative flex flex-col gap-0.5">
+              <span
+                aria-hidden
+                className={cn(
+                  'absolute top-1.5 -left-6 size-2 rounded-full',
+                  i === item.eventos.length - 1 ? 'bg-primary' : 'bg-hairline-input'
+                )}
+              />
               <span className="text-body-md text-ink">{label(EVENT_LABELS, event.tipo)}</span>
               <span className="text-caption text-ink-mute">
                 {event.por?.nome ?? 'Regra (sistema)'} ·{' '}
@@ -250,43 +265,49 @@ export function QueueItemPanel({ id, fallbackTitle, onClose, onChanged }: QueueI
     : [];
   const open = item ? OPEN_STATUSES.includes(item.situacao) : false;
   const recurrence = item?.recorrencia && !item.recorrencia.encerrada ? item.recorrencia : null;
+  // Uma só ação principal, à direita; as outras ficam como texto, à esquerda.
+  const primary = actions.find((action) => action.primary);
+  const others = actions.filter((action) => !action.primary);
 
   return (
     <SidePanel
       title={item?.titulo ?? fallbackTitle ?? 'Item'}
+      subtitle={item ? <StatusTags item={item} /> : undefined}
       open
       onClose={onClose}
       footer={
         item ? (
-          <div className="flex flex-col gap-3">
-            <Field
-              label="Comentário"
-              hint="Obrigatório para aguardar, cancelar e reabrir; vai para o histórico."
-            >
+          <div className="flex w-full flex-col gap-3">
+            <Field label="Comentário">
               <TextArea
                 rows={2}
+                placeholder="Obrigatório para aguardar, cancelar e reabrir"
                 value={comment}
                 onChange={(event) => setComment(event.target.value)}
               />
             </Field>
             {open && people?.status === 'ready' ? (
-              <div className="flex items-end gap-2">
-                <Field label="Delegar a" className="min-w-0 flex-1">
-                  <Select
-                    value={delegateTo}
-                    onChange={(event) => setDelegateTo(event.target.value)}
-                  >
-                    <option value="">Escolha a pessoa</option>
-                    {people.data
-                      .filter((person) => person.id !== item.responsavel?.id)
-                      .map((person) => (
-                        <option key={person.id} value={person.id}>
-                          {[person.nome, ...person.areas.map((a) => a.nome)].join(' · ')}
-                        </option>
-                      ))}
-                  </Select>
-                </Field>
-                <Button disabled={state.busy || !delegateTo} onClick={() => run('delegar')}>
+              <div className="flex items-center gap-2">
+                <Select
+                  aria-label="Delegar a"
+                  className="min-w-0 flex-1"
+                  value={delegateTo}
+                  onChange={(event) => setDelegateTo(event.target.value)}
+                >
+                  <option value="">Delegar a…</option>
+                  {people.data
+                    .filter((person) => person.id !== item.responsavel?.id)
+                    .map((person) => (
+                      <option key={person.id} value={person.id}>
+                        {[person.nome, ...person.areas.map((a) => a.nome)].join(' · ')}
+                      </option>
+                    ))}
+                </Select>
+                <Button
+                  variant="secondary"
+                  disabled={state.busy || !delegateTo}
+                  onClick={() => run('delegar')}
+                >
                   Delegar
                 </Button>
               </div>
@@ -296,29 +317,43 @@ export function QueueItemPanel({ id, fallbackTitle, onClose, onChanged }: QueueI
                 {state.error}
               </p>
             ) : null}
-            <div className="flex flex-wrap justify-end gap-2">
-              {recurrence ? (
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
+              <div className="flex flex-wrap items-center">
                 <Button
                   variant="ghost"
+                  size="sm"
                   disabled={state.busy}
-                  onClick={() => void stop(recurrence.id)}
+                  onClick={() => run('comentar')}
                 >
-                  Encerrar recorrência
+                  Comentar
+                </Button>
+                {others.map((action) => (
+                  <Button
+                    key={action.name}
+                    variant="ghost"
+                    size="sm"
+                    disabled={state.busy}
+                    onClick={() => run(action.name)}
+                  >
+                    {action.label}
+                  </Button>
+                ))}
+                {recurrence ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={state.busy}
+                    onClick={() => void stop(recurrence.id)}
+                  >
+                    Encerrar recorrência
+                  </Button>
+                ) : null}
+              </div>
+              {primary ? (
+                <Button variant="primary" disabled={state.busy} onClick={() => run(primary.name)}>
+                  {primary.label}
                 </Button>
               ) : null}
-              <Button variant="ghost" disabled={state.busy} onClick={() => run('comentar')}>
-                Comentar
-              </Button>
-              {actions.map((action) => (
-                <Button
-                  key={action.name}
-                  variant={action.primary ? 'primary' : 'secondary'}
-                  disabled={state.busy}
-                  onClick={() => run(action.name)}
-                >
-                  {action.label}
-                </Button>
-              ))}
             </div>
           </div>
         ) : null

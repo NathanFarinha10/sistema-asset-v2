@@ -23,6 +23,7 @@ export const CartoesEEtiquetas: StoryObj = {
         <div className="flex flex-wrap gap-2">
           <Pill>Crédito privado</Pill>
           <Pill tone="gold">Destaque</Pill>
+          <Pill tone="overdue">Atrasado</Pill>
           <ExampleBadge />
         </div>
       </Card>

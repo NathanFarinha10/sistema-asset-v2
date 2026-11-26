@@ -7,6 +7,8 @@ import { cn } from '@/shared/utils/cn';
 
 export interface SidePanelProps {
   title: string;
+  /** Etiquetas ou uma linha de contexto sob o título (situação, prazo). */
+  subtitle?: ReactNode;
   open: boolean;
   onClose: () => void;
   /** Passos do fluxo guiado, mostrados no topo. */
@@ -22,6 +24,7 @@ export interface SidePanelProps {
  */
 export function SidePanel({
   title,
+  subtitle,
   open,
   onClose,
   steps,
@@ -66,6 +69,9 @@ export function SidePanel({
               <X size={18} />
             </button>
           </div>
+          {subtitle ? (
+            <div className="mt-2 flex flex-wrap items-center gap-2">{subtitle}</div>
+          ) : null}
           {steps && steps.length > 0 ? (
             <ol className="mt-4 flex flex-wrap gap-x-4 gap-y-2" aria-label="Passos">
               {steps.map((step, index) => (

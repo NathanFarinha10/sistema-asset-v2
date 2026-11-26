@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
 import { Modal } from '@/shared/components/ui/Modal';
+import { Pill } from '@/shared/components/ui/Pill';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
 
 const meta: Meta<typeof Button> = {
@@ -74,6 +75,41 @@ export const ModalDeConfirmacao: StoryObj = {
         >
           <p className="text-body-md text-ink">Confirme o motivo do estorno antes de seguir.</p>
         </Modal>
+      </>
+    );
+  },
+};
+
+/** Um item aberto sobre a lista: etiquetas sob o título e uma só ação principal no rodapé. */
+export const PainelDeItem: StoryObj = {
+  name: 'SidePanel (item com etiquetas)',
+  render: () => {
+    const [open, setOpen] = useState(true);
+    return (
+      <>
+        <Button onClick={() => setOpen(true)}>Abrir item</Button>
+        <SidePanel
+          open={open}
+          onClose={() => setOpen(false)}
+          title="Cobrar o arquivo do administrador"
+          subtitle={
+            <>
+              <Pill>Em andamento</Pill>
+              <Pill>Prioridade alta</Pill>
+              <Pill tone="overdue">Atrasado · prazo 24/11/2026</Pill>
+            </>
+          }
+          footer={
+            <div className="flex w-full items-center justify-between gap-2">
+              <Button variant="ghost" size="sm">
+                Devolver à fila
+              </Button>
+              <Button variant="primary">Resolver</Button>
+            </div>
+          }
+        >
+          <p className="text-body-md text-ink-secondary">O arquivo de 24/11 não chegou até as 18h.</p>
+        </SidePanel>
       </>
     );
   },

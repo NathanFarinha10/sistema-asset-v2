@@ -375,3 +375,17 @@ a conversão das cargas e da ingestão, e a fila são um motor só).
 - **Escrita sem papel por área.** A permissão de cada ação é conferida pela máquina de
   estados (área, gestão, administrador). As rotas pedem só autenticação, como as da
   ingestão.
+
+## Painel do item, mais simples (26/11/2026)
+
+Pedido do usuário: deixar o painel do item mais bonito e simplificado. A API e as ações não mudaram; mudou só a tela (`QueueItemPanel`).
+
+- **Etiquetas sob o título:** a situação, a prioridade e o prazo saem como etiquetas no cabeçalho, e o prazo atrasado em terracota ("Atrasado · prazo 24/11/2026"). Deixam de ser linhas da ficha. O "(dias úteis)" virou a dica da etiqueta.
+- **Descrição primeiro:** o texto do item abre o corpo, e o link "Abrir onde se resolve" vem logo abaixo.
+- **Ficha só com o que existe:** a linha sem valor ("Sobre —", "Repete —") não aparece mais. Ficam Origem, Sobre, Área, Com, Repete e Na fila desde, quando houver, num bloco suave.
+- **Histórico em linha do tempo:** um ponto por evento, o mais recente destacado.
+- **Rodapé enxuto:**
+  - o comentário perde a dica longa (ela virou o texto de apoio do campo) e o erro "Escreva o motivo…" continua;
+  - "Delegar a" fica numa linha só, o seletor com o botão;
+  - uma única ação principal à direita (Resolver, Puxar, Retomar ou Reabrir) e as demais como texto à esquerda (Comentar, Aguardar terceiro, Devolver à fila, Cancelar). Antes eram até cinco botões quebrando em duas linhas, com dois botões azuis.
+- **No `shared`:** o `SidePanel` ganhou o `subtitle` (etiquetas sob o título) e o `Pill` ganhou o tom `overdue` (terracota), ambos com story no Storybook.
