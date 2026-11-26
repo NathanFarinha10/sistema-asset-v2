@@ -17,22 +17,20 @@ export interface SidebarProps {
   sections: SidebarSection[];
   activeId: string | null;
   onSearch: () => void;
-  /** Menu do usuário, no rodapé. */
-  userMenu: ReactNode;
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
   className?: string;
 }
 
 /**
- * A "casca escura" (DESIGN.md › Navegação): navy, item ativo com fundo azul e filete dourado,
- * busca no topo e o usuário no rodapé. 256px, recolhível para 64px.
+ * A "casca escura" (DESIGN.md › Navegação): navy, item ativo com fundo azul e filete dourado e
+ * busca no topo. 256px, recolhível para 64px (a casca a abre recolhida). O usuário não mora aqui:
+ * é o círculo no canto superior direito (`UserMenu`).
  */
 export function Sidebar({
   sections,
   activeId,
   onSearch,
-  userMenu,
   collapsed = false,
   onToggleCollapsed,
   className,
@@ -111,19 +109,19 @@ export function Sidebar({
         </ul>
       </nav>
 
-      <div className="flex flex-col gap-2 border-t border-sidebar-active pt-3">
-        {userMenu}
-        {onToggleCollapsed ? (
+      {onToggleCollapsed ? (
+        <div className="border-t border-sidebar-active pt-3">
           <button
             type="button"
             onClick={onToggleCollapsed}
             aria-label={collapsed ? 'Expandir barra lateral' : 'Recolher barra lateral'}
-            className="flex h-8 cursor-pointer items-center justify-center rounded-md text-sidebar-ink-mute hover:bg-sidebar-active/50 hover:text-sidebar-ink"
+            title={collapsed ? 'Expandir barra lateral' : 'Recolher barra lateral'}
+            className="flex h-8 w-full cursor-pointer items-center justify-center rounded-md text-sidebar-ink-mute hover:bg-sidebar-active/50 hover:text-sidebar-ink"
           >
             {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
           </button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </aside>
   );
 }

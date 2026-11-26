@@ -7,13 +7,10 @@ import {
   Contact,
   LayoutDashboard,
   Menu,
-  SquareTerminal,
   Target,
-  UserRound,
   Users2,
   type LucideIcon,
 } from 'lucide-react';
-import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 
@@ -22,8 +19,9 @@ import { Button } from '@/shared/components/ui/Button';
 import { CommandPalette } from '@/shared/components/ui/CommandPalette';
 import { SectionBand } from '@/shared/components/ui/SectionBand';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
-import { SubTabs } from '@/shared/components/ui/Tabs';
 import { Sidebar } from '@/shared/components/ui/Sidebar';
+import { SubTabs } from '@/shared/components/ui/Tabs';
+import { UserMenu } from '@/shared/components/ui/UserMenu';
 import {
   bandGroups,
   bandPageId,
@@ -38,7 +36,10 @@ import {
   SECTIONS,
 } from '@/shared/config/navigation';
 import { parseUrlContext, toSearchParams, withContext } from '@/shared/lib/urlContext';
+import { useSidebarCollapsed } from '@/shared/lib/useSidebarCollapsed';
 import type { SearchItem } from '@/shared/utils/search';
+
+import { searchRegistry } from '../_lib/registrySearch';
 
 // Os ícones do JSON, pelo nome do lucide.
 const SECTION_ICONS: Record<string, LucideIcon> = {
@@ -63,8 +64,9 @@ export interface HubShellProps {
 }
 
 /**
- * A casca de toda tela (arquitetura de páginas › A casca): barra lateral, faixa da seção com
- * só as páginas, conteúdo, busca Ctrl+K e o painel do fluxo guiado aberto por `?fluxo=`.
+ * A casca de toda tela (arquitetura de páginas › A casca): barra lateral (recolhida por padrão),
+ * faixa da seção com só as páginas e o círculo do usuário no canto superior direito, conteúdo,
+ * busca Ctrl+K (telas e dados do Cadastro) e o painel do fluxo guiado aberto por `?fluxo=`.
  */
 export function HubShell({
   visibleSectionIds,
@@ -78,7 +80,7 @@ export function HubShell({
   const searchParams = useSearchParams();
   const router = useRouter();
   const [searchOpen, setSearchOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, toggleCollapsed] = useSidebarCollapsed();
   // O menu do celular fica aberto só na página em que foi aberto: navegar o fecha.
   const [drawerPath, setDrawerPath] = useState<string | null>(null);
   const drawerOpen = drawerPath === pathname;
@@ -162,37 +164,23 @@ export function HubShell({
     </>
   );
 
-  const userMenu = (
-    <div className="flex flex-col gap-2">
-      <div className={collapsed ? 'flex flex-col items-center gap-1' : 'flex items-center gap-1'}>
-        <Link
-          href="/conta"
-          className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-body-md text-sidebar-ink hover:bg-sidebar-active/50"
-        >
-          <UserRound size={16} aria-hidden="true" />
-          {collapsed ? (
-            <span className="sr-only">Minha conta</span>
-          ) : (
-            <span className="flex min-w-0 flex-col leading-tight">
-              <span className="truncate">{user.name}</span>
-              <span className="truncate text-caption text-sidebar-ink-mute">{user.roleLabel}</span>
-            </span>
-          )}
-        </Link>
-        {/* Entrada discreta do Painel de Desenvolvimento (ADR 0009, adendo de 16/11/2026): o
-            ícone aparece para todos, mas só o papel Desenvolvimento passa do aviso. */}
-        <Link
-          href={DEV_PANEL_PREFIX}
-          aria-label={DEV_PANEL.label}
-          title={DEV_PANEL.label}
-          aria-current={isDevPanelPath(pathname) ? 'page' : undefined}
-          className="flex size-7 shrink-0 items-center justify-center rounded-md text-sidebar-ink-mute/50 hover:bg-sidebar-active/50 hover:text-sidebar-ink"
-        >
-          <SquareTerminal size={14} aria-hidden="true" />
-        </Link>
-      </div>
-      {showLogout ? <LogoutButton compact /> : null}
-    </div>
+  // O usuário é o círculo no canto superior direito (pedido de 26/11/2026). O Painel de
+  // Desenvolvimento vai no mesmo menu e só aparece para quem tem o papel (ADR 0009, adendo).
+  const controlsWithUser = (
+    <>
+      {controls}
+      <UserMenu
+        name={user.name}
+        roleLabel={user.roleLabel}
+        accountHref="/conta"
+        devPanel={
+          canSeeDevPanel
+            ? { href: DEV_PANEL_PREFIX, label: DEV_PANEL.label, active: isDevPanelPath(pathname) }
+            : undefined
+        }
+        logout={showLogout ? <LogoutButton menu /> : undefined}
+      />
+    </>
   );
 
   const sidebar = (
@@ -200,9 +188,19 @@ export function HubShell({
       sections={sections}
       activeId={section?.id ?? null}
       onSearch={() => setSearchOpen(true)}
-      userMenu={userMenu}
       collapsed={collapsed}
-      onToggleCollapsed={() => setCollapsed((value) => !value)}
+      onToggleCollapsed={toggleCollapsed}
+    />
+  );
+  // No celular o menu é uma gaveta: sempre aberto por inteiro, sem o botão de recolher.
+  const drawerSidebar = (
+    <Sidebar
+      sections={sections}
+      activeId={section?.id ?? null}
+      onSearch={() => {
+        setDrawerPath(null);
+        setSearchOpen(true);
+      }}
     />
   );
 
@@ -212,7 +210,7 @@ export function HubShell({
 
       {drawerOpen ? (
         <div className="fixed inset-0 z-40 flex lg:hidden">
-          {sidebar}
+          {drawerSidebar}
           <button
             type="button"
             aria-label="Fechar menu"
@@ -242,7 +240,7 @@ export function HubShell({
             sectionLabel={section.label}
             groups={groups}
             activePageId={activePage ? bandPageId(activePage) : null}
-            controls={controls}
+            controls={controlsWithUser}
           />
         ) : null}
         {devBand ? (
@@ -250,8 +248,15 @@ export function HubShell({
             sectionLabel={DEV_PANEL.label}
             groups={devBand.groups}
             activePageId={devBand.activePageId}
-            controls={controls}
+            controls={controlsWithUser}
           />
+        ) : null}
+        {/* Página sem faixa (a conta, o aviso do Painel de Desenvolvimento): o círculo fica no
+            mesmo canto, numa linha só dele. */}
+        {!section && !devBand ? (
+          <div className="flex items-center justify-end gap-4 border-b border-hairline bg-canvas px-8 py-2">
+            {controlsWithUser}
+          </div>
         ) : null}
 
         {/* `relative`: o que é absoluto dentro do conteúdo (as legendas `sr-only` das tabelas)
@@ -280,6 +285,7 @@ export function HubShell({
         open={searchOpen}
         onOpenChange={setSearchOpen}
         onSelect={openSearchItem}
+        onRemoteSearch={searchRegistry}
       />
 
       <SidePanel

@@ -5,7 +5,6 @@ import {
   Contact,
   LayoutDashboard,
   Target,
-  UserRound,
   Users2,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -16,13 +15,13 @@ import { Button } from '@/shared/components/ui/Button';
 import { CommandPalette } from '@/shared/components/ui/CommandPalette';
 import { ContextPanel } from '@/shared/components/ui/ContextPanel';
 import { EntityHeader } from '@/shared/components/ui/EntityHeader';
-import { MesaSelector } from '@/shared/components/ui/MesaSelector';
 import { PageHeader } from '@/shared/components/ui/PageHeader';
 import { Pill } from '@/shared/components/ui/Pill';
 import { ReferenceDatePicker } from '@/shared/components/ui/ReferenceDatePicker';
 import { SectionBand } from '@/shared/components/ui/SectionBand';
 import { Sidebar } from '@/shared/components/ui/Sidebar';
 import { StatusSeal } from '@/shared/components/ui/StatusSeal';
+import { UserMenu } from '@/shared/components/ui/UserMenu';
 
 const meta: Meta = { title: 'Componentes/Casca', parameters: { layout: 'fullscreen' } };
 export default meta;
@@ -36,35 +35,46 @@ const SECTIONS = [
   { id: 'gestao', label: 'Gestão', href: '#', icon: <Users2 size={18} /> },
 ];
 
-const MESAS = [
-  { id: 'credito', label: 'Crédito privado' },
-  { id: 'real-estate', label: 'Real estate' },
-];
-
-const userMenu = (
-  <div className="flex items-center gap-2 px-2 text-body-md">
-    <UserRound size={16} />
-    <span>Pessoa Exemplo</span>
-  </div>
-);
-
 export const BarraLateral: StoryObj = {
   name: 'Sidebar',
   render: () => {
-    const [collapsed, setCollapsed] = useState(false);
+    // Abre recolhida, como na casca (pedido de 26/11/2026).
+    const [collapsed, setCollapsed] = useState(true);
     return (
       <div className="h-[640px]">
         <Sidebar
           sections={SECTIONS}
           activeId="operacao"
           onSearch={() => undefined}
-          userMenu={userMenu}
           collapsed={collapsed}
           onToggleCollapsed={() => setCollapsed((value) => !value)}
         />
       </div>
     );
   },
+};
+
+export const UsuarioEmCirculo: StoryObj = {
+  name: 'UserMenu (círculo no canto superior direito)',
+  render: () => (
+    <div className="flex min-h-[320px] justify-end bg-canvas p-6">
+      <UserMenu
+        name="Pessoa Exemplo"
+        roleLabel="Administrador"
+        accountHref="#"
+        devPanel={{ href: '#', label: 'Painel de Desenvolvimento', active: false }}
+        logout={
+          <button
+            type="button"
+            role="menuitem"
+            className="flex h-9 w-full items-center gap-2 rounded-md px-3 text-left text-body-md text-ink hover:bg-canvas-soft"
+          >
+            Sair
+          </button>
+        }
+      />
+    </div>
+  ),
 };
 
 export const DataDaPagina: StoryObj = {
@@ -221,6 +231,10 @@ export const Busca: StoryObj = {
           open={open}
           onOpenChange={setOpen}
           onSelect={() => undefined}
+          // Os dados (fundos, ativos, pessoas) vêm da API depois de uma pausa na digitação.
+          onRemoteSearch={async (term) => [
+            { id: 'r1', label: `Fundo achado por “${term}”`, group: 'Fundos', href: '#', keywords: '00.000.000/0001-00' },
+          ]}
           items={[
             { id: 't1', label: 'Fundos', group: 'Telas', href: '#', keywords: 'Operação' },
             { id: 't2', label: 'Reconciliação', group: 'Telas', href: '#', keywords: 'Backoffice' },

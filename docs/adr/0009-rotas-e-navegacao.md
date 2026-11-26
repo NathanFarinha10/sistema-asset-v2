@@ -37,7 +37,7 @@ desenvolvimento, aberto por um ícone discreto.
 
 - **Fora das seis seções e da barra lateral:** o painel não é seção nem item da barra. Ele
   segue o precedente de `/conta`: rota fora da barra (`rotasForaDaBarra`), aberta por um ícone
-  discreto ao lado do nome do usuário, no rodapé da barra.
+  discreto ao lado do nome do usuário, no rodapé da barra (desde 26/11/2026, ver o adendo abaixo).
 - **Rota `/desenvolvimento`:** abre em `/desenvolvimento/classificacoes`. As outras páginas
   são `/desenvolvimento/mercado` e `/desenvolvimento/fontes`.
 - **Mapa:** o bloco `painelDesenvolvimento` do `navegacao.json` lista as páginas e gera o
@@ -64,3 +64,10 @@ desenvolvimento, aberto por um ícone discreto.
 - A faixa da seção deixa de ter o seletor de mesa e o seletor de data. Não se filtra a visualização por mesa, e ?mesa= não é mais lido.
 - A data de referência (`?data=`) continua na URL, mas o controle mora dentro das páginas em que a data muda o que se vê (Fundos, Gestoras, Ativos e a página do fundo), pelo componente `ContextDateControl`. Ele mostra os números oficiais do dia escolhido.
 - A visão retroativa ("como sabíamos em", `?conhecido=`) deixou de existir na tela: o parâmetro é ignorado. A bitemporalidade do dado (ADR 0004) segue no banco.
+
+## Adendo de 26/11/2026 — o usuário em círculo, barra recolhida e busca nos dados
+
+- **O usuário sai da barra lateral.** Vira um círculo com as iniciais no canto superior direito (na faixa da seção, ao lado das notificações; nas páginas sem faixa, numa linha só dele). O menu traz nome, papel, Minha conta, o Painel de Desenvolvimento e Sair.
+- **O Painel de Desenvolvimento só aparece no menu de quem tem o papel Desenvolvimento.** O ícone que aparecia para todos (adendo de 16/11/2026) deixou de existir. A rota `/desenvolvimento` continua mostrando "Você não tem permissão de acesso" a quem chegar sem o papel.
+- **A barra lateral abre recolhida** (ícones de 64px), para dar espaço ao conteúdo. Quem a expande tem a escolha lembrada no navegador (`localStorage`, só conveniência). No celular, o menu é uma gaveta sempre aberta por inteiro.
+- **A busca (Ctrl+K) acha os dados.** Além das telas e dos fluxos, consulta fundos, ativos, CCIs, emissores e pessoas pelo parâmetro `busca` das listas do Cadastro, depois de uma pausa na digitação e com 2 letras ou mais. A permissão é a da própria API. As "entidades de exemplo" saíram da busca. O instrumento abre a ficha do Cadastro, que existe para todos; a página de CCIs só existe para a que já tem dado da servicer.

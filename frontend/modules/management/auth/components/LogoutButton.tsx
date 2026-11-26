@@ -5,13 +5,34 @@ import { useRouter } from 'next/navigation';
 import { logout } from '../services/auth.service';
 import { clearSession } from '../utils/session';
 
-export function LogoutButton({ compact = false }: { compact?: boolean }) {
+export function LogoutButton({
+  compact = false,
+  menu = false,
+}: {
+  compact?: boolean;
+  /** Item de um menu claro (o menu do usuário), em vez do botão para fundo escuro. */
+  menu?: boolean;
+}) {
   const router = useRouter();
 
   async function handleLogout() {
     await logout();
     clearSession();
     router.push('/login');
+  }
+
+  if (menu) {
+    return (
+      <button
+        type="button"
+        role="menuitem"
+        onClick={handleLogout}
+        className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-md px-3 text-left text-body-md text-ink hover:bg-canvas-soft"
+      >
+        <LogoutIcon />
+        Sair
+      </button>
+    );
   }
 
   if (compact) {

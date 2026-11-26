@@ -20,7 +20,7 @@ A profundidade não vem do menu, e sim da **página de entidade**: gestora, fund
 
 Toda tela tem as mesmas cinco faixas, sempre no mesmo lugar:
 
-- **Barra lateral** com as seis seções e a busca.
+- **Barra lateral** com as seis seções e a busca, recolhida por padrão (ícones), e o **círculo do usuário** no canto superior direito.
 - **Cabeçalho** com as notificações.
 - **Faixa da seção** só com as páginas agrupadas. Não há seletor de mesa nem data na faixa (23/11/2026).
 - **Conteúdo.**
@@ -326,11 +326,11 @@ Sete páginas que configuram a plataforma e a própria gestora. Abre em **Usuár
 | Configurações        | `/gestao/configuracoes` | Como a plataforma está regulada?       | Calendários, SLAs das filas e das fontes, notificações, integrações                                                                                                                                                           | Editar (com aprovação quando muda número oficial) |
 | Organização          | `/gestao/organizacao`   | Como a casa está organizada?           | Organograma do grupo: gestoras, áreas, mesas, cargos e pessoas (uma pessoa pode estar em várias); o que é de cada mesa: fundos (vários por mesa e várias mesas por fundo), classes de ativo e exceções por posição (ADR 0012) | Editar estrutura; atribuir à mesa                 |
 
-A conta da própria pessoa (senha, preferências, tema, densidade das tabelas) fica em `/conta`, aberta pelo menu do usuário no rodapé da barra lateral, e não é uma página de seção.
+A conta da própria pessoa (senha, preferências, tema, densidade das tabelas) fica em `/conta`, aberta pelo menu do usuário (o círculo no canto superior direito), e não é uma página de seção.
 
 ## Painel de Desenvolvimento
 
-Fica fora das seis seções e da barra lateral (ADR 0009, adendo de 16/11/2026). Abre por um ícone discreto ao lado do nome do usuário, no rodapé da barra. O ícone aparece para todos, mas só quem tem o papel **Desenvolvimento** entra. Os demais veem "Você não tem permissão de acesso". Quem entra vê uma faixa própria com as três páginas, que também aparecem na busca. A rota `/desenvolvimento` abre em Classificações.
+Fica fora das seis seções e da barra lateral (ADR 0009, adendo de 16/11/2026). Abre pelo menu do círculo do usuário, no canto superior direito (desde 26/11/2026); a entrada só aparece para quem tem o papel **Desenvolvimento**. Quem chegar pela rota sem o papel vê "Você não tem permissão de acesso". Quem entra vê uma faixa própria com as três páginas, que também aparecem na busca. A rota `/desenvolvimento` abre em Classificações.
 
 As três páginas saíram do Cadastro e guardam as réguas e a ligação com as fontes, que quem mantém a plataforma ajusta.
 
@@ -369,7 +369,7 @@ Presentes em toda tela, sempre no mesmo lugar.
 
 | Elemento           | Onde fica                                                        | O que faz                                                                                                                                                               |
 | ------------------ | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Busca (Ctrl+K)     | Barra lateral, no topo                                           | Encontra fundo, ativo, lastro, emissor, pessoa e tela por nome, ISIN, CNPJ ou ticker; executa ações ("nova boleta", "quebras do HGAG11")                                |
+| Busca (Ctrl+K)     | Barra lateral, no topo                                           | Encontra tela e, nos dados do Cadastro, fundo, ativo, CCI, emissor e pessoa por nome, CNPJ ou identificador; executa ações ("nova boleta", "quebras do HGAG11")                                |
 | Data de referência | Dentro das páginas de carteira (Fundos, Gestoras, Ativos, fundo) | Define o dia em que tudo é lido. Fora de hoje, uma marca dourada avisa. Mostra os números oficiais do dia, sem visão retroativa ("como sabíamos em" saiu em 23/11/2026) |
 | Seletor de mesa    | Removido em 23/11/2026                                           | Não se filtra mais a visualização por mesa                                                                                                                              |
 | Proveniência       | Gaveta aberta ao clicar em qualquer número com o selo de estado  | Mostra de onde veio o número: fonte, arquivo, hora, regra, cálculo, quem corrigiu. Inclui atalho para a pendência, se houver                                            |

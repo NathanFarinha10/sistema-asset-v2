@@ -1,6 +1,5 @@
 import { Suspense } from 'react';
 
-import { EXAMPLE_ENTITIES, exampleEntityHref } from '@/modules/investment/examples';
 import {
   AUTH_DISABLED,
   canAccessDevPanel,
@@ -9,22 +8,15 @@ import {
   SessionGuard,
 } from '@/modules/management/auth';
 import { LoadingSkeleton } from '@/shared/components/ui/States';
-import {
-  allPages,
-  DEV_PANEL,
-  findEntity,
-  FLOWS,
-  SECTIONS,
-  type SectionId,
-} from '@/shared/config/navigation';
+import { allPages, DEV_PANEL, FLOWS, SECTIONS, type SectionId } from '@/shared/config/navigation';
 import type { SearchItem } from '@/shared/utils/search';
 
 import { HubShell } from './_components/HubShell';
 import { getHubContext } from './_lib/hubContext';
 
-// O que a busca Ctrl+K encontra: toda página, as entidades de
-// exemplo e os fluxos guiados (estrutura-inicial.md › Pronto quando). As páginas do Painel de
-// Desenvolvimento só entram para quem tem o papel.
+// O que a busca Ctrl+K encontra sem ir à API: toda página e os fluxos guiados. Os fundos, ativos,
+// emissores e pessoas vêm da API, na própria paleta (_lib/registrySearch). As páginas do Painel
+// de Desenvolvimento só entram para quem tem o papel.
 function buildSearchItems(visibleSectionIds: string[], withDevPanel: boolean): SearchItem[] {
   const pages = allPages()
     .filter(({ section }) => visibleSectionIds.includes(section.id))
@@ -35,13 +27,6 @@ function buildSearchItems(visibleSectionIds: string[], withDevPanel: boolean): S
       href: page.route,
       keywords: section.label,
     }));
-  const entities = EXAMPLE_ENTITIES.map((entity) => ({
-    id: `entity-${entity.type}-${entity.id}`,
-    label: entity.name,
-    group: 'Entidades (exemplo)',
-    href: exampleEntityHref(entity),
-    keywords: `${findEntity(entity.type)?.label ?? ''} exemplo`,
-  }));
   const flows = FLOWS.map((flow) => ({
     id: `flow-${flow.id}`,
     label: flow.label,
@@ -58,7 +43,7 @@ function buildSearchItems(visibleSectionIds: string[], withDevPanel: boolean): S
         keywords: DEV_PANEL.label,
       }))
     : [];
-  return [...pages, ...devPages, ...entities, ...flows];
+  return [...pages, ...devPages, ...flows];
 }
 
 export default async function HubLayout({ children }: { children: React.ReactNode }) {

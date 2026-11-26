@@ -18,11 +18,21 @@ export interface CommandPaletteProps {
   onOpenChange: (open: boolean) => void;
   onSelect: (item: SearchItem) => void;
   placeholder?: string;
+  /**
+   * Busca nos dados (fundos, ativos, pessoas…), chamada depois de uma pausa na digitação e com pelo
+   * menos 2 letras. Os resultados entram depois das telas. Sem ela, a busca é só local.
+   */
+  onRemoteSearch?: (query: string) => Promise<SearchItem[]>;
 }
+
+const NO_ITEMS: SearchItem[] = [];
+const REMOTE_MIN_LENGTH = 2;
+const REMOTE_DELAY_MS = 250;
 
 /**
  * Busca global (Ctrl+K): modal de nível 3, raio 16px, resultados agrupados
- * (DESIGN.md › Navegação). Setas navegam, Enter abre, Esc fecha.
+ * (DESIGN.md › Navegação). Setas navegam, Enter abre, Esc fecha. Acha telas na hora e, com
+ * `onRemoteSearch`, também os dados do Cadastro.
  */
 export function CommandPalette({
   items,
@@ -30,10 +40,32 @@ export function CommandPalette({
   onOpenChange,
   onSelect,
   placeholder = 'Buscar telas, fundos, ativos, pessoas…',
+  onRemoteSearch,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [highlighted, setHighlighted] = useState(0);
+  const [remote, setRemote] = useState<{ query: string; items: SearchItem[] } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const term = query.trim();
+
+  useEffect(() => {
+    if (!open || !onRemoteSearch || term.length < REMOTE_MIN_LENGTH) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      onRemoteSearch(term).then(
+        (found) => {
+          if (active) setRemote({ query: term, items: found });
+        },
+        () => {
+          if (active) setRemote({ query: term, items: [] });
+        }
+      );
+    }, REMOTE_DELAY_MS);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [open, term, onRemoteSearch]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -50,7 +82,14 @@ export function CommandPalette({
     if (open) inputRef.current?.focus();
   }, [open]);
 
-  const results = useMemo(() => searchItems(items, query), [items, query]);
+  // A resposta só vale para o que está digitado agora; a de uma digitação anterior some.
+  const remoteItems = remote?.query === term ? remote.items : NO_ITEMS;
+  const searching =
+    onRemoteSearch !== undefined && term.length >= REMOTE_MIN_LENGTH && remote?.query !== term;
+  const results = useMemo(
+    () => [...searchItems(items, query), ...remoteItems],
+    [items, query, remoteItems]
+  );
   const groups = useMemo(() => {
     const byGroup = new Map<string, SearchItem[]>();
     for (const item of results) byGroup.set(item.group, [...(byGroup.get(item.group) ?? []), item]);
@@ -126,9 +165,14 @@ export function CommandPalette({
           role="listbox"
           className="max-h-[50vh] overflow-y-auto py-2"
         >
-          {results.length === 0 ? (
+          {results.length === 0 && !searching ? (
             <p className="px-4 py-6 text-center text-body-md text-ink-mute">
               Nada encontrado para “{query}”.
+            </p>
+          ) : null}
+          {searching ? (
+            <p role="status" className="px-4 py-2 text-caption text-ink-mute">
+              Buscando fundos, ativos, emissores e pessoas…
             </p>
           ) : null}
           {groups.map(([group, groupItems]) => (

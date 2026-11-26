@@ -407,7 +407,7 @@ O `ss01` da Stripe não se aplica: o Manrope não tem conjunto estilístico equi
 
 ### Grade e contêiner
 
-- Barra lateral fixa de 256px (recolhível para 64px com ícones).
+- Barra lateral fixa de 256px, recolhível para 64px com ícones. **Abre recolhida** (26/11/2026), para dar espaço ao conteúdo; quem a expande tem a escolha lembrada no navegador.
 - Faixa da seção no topo de cada tela, com o nome da seção e as páginas em grupos.
 - Conteúdo fluido até 1600px; tabela larga rola dentro do próprio contêiner, nunca a página.
 - Página de entidade: cabeçalho, faixa de números-chave, abas e, em telas largas, um painel lateral de contexto de 320px.
@@ -480,7 +480,7 @@ Não entra atrás de tabela, de gráfico nem de formulário. O dado nunca disput
 - **`sidebar`**: navy 900 com as seis seções macro (Dashboard, Atividades, Cadastro, Oportunidades, Operação, Gestão), na ordem fixa.
 - **`sidebar-item-active`**: fundo `{colors.primary-hover}` e filete dourado de 3px à esquerda.
 - **`section-band`**: faixa no topo de cada tela. Nome da seção em `heading-md`; à direita ficam só as ações globais (notificações). Não há seletor de mesa nem data de referência na faixa: a data mora dentro das páginas de carteira. Seção sem grupos nomeados: as páginas numa linha, a ativa sublinhada em dourado. Seção com grupos nomeados (Operação): **dois níveis**, os grupos em cima (o ativo sublinhado em dourado) e, numa segunda linha sobre `canvas-soft`, só as páginas do grupo ativo, em pílulas (a ativa em `primary-subdued`). Página que é visão de outra não entra na faixa: a troca de visão fica em sub-abas no topo do conteúdo.
-- **Busca global** (Ctrl+K): modal de nível 3, raio 16px, resultados agrupados (telas, fundos, ativos, pessoas).
+- **`user-menu`** (26/11/2026): o usuário é um círculo de 32px com as iniciais, `sidebar` de fundo, no canto superior direito (na faixa da seção, ao lado das notificações). Abre um menu com nome, papel, Minha conta, o Painel de Desenvolvimento (só para quem tem o papel) e Sair. Não há usuário na barra lateral.`n- **Busca global** (Ctrl+K): modal de nível 3, raio 16px, resultados agrupados. Acha as telas na hora e, depois de uma pausa na digitação e com 2 letras ou mais, os dados reais do Cadastro: fundos, ativos, CCIs, emissores e pessoas, dentro da permissão de quem busca.
 
 ### Etiquetas e selos
 

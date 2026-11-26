@@ -74,7 +74,7 @@ frontend: app/ (casca de rota) → modules/<domínio>/<módulo>/ (components, se
 Criar um domínio novo exige um ADR. Criar um item na barra lateral fora das seis seções é
 proibido: página nova entra na faixa da seção (`docs/plano/navegacao.json`). Fora das seções
 existem só as rotas fora da barra: `/conta` e o **Painel de Desenvolvimento** (`/desenvolvimento`,
-só do papel Desenvolvimento, aberto por um ícone discreto no rodapé; ADR 0009, adendo).
+só do papel Desenvolvimento, aberto pelo menu do círculo do usuário, no canto superior direito; ADR 0009, adendo).
 
 ### Motores de cálculo (ADR 0008)
 
