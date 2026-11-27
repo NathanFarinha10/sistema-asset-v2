@@ -45,8 +45,10 @@ export const createItemBodySchema = z.object({
   prioridade: z.enum(['urgente', 'alta', 'media', 'baixa']).default('media'),
   prazo: isoDay.nullable().optional(),
   fundo_id: z.uuid('Informe um id de fundo válido').nullable().optional(),
-  /** Fica com quem cria (sem área, é sempre assim). */
+  /** Fica com quem cria (sem área nem usuário, é sempre assim). */
   para_mim: z.boolean().optional(),
+  /** Atribui direto a este usuário, sem fila; não vale junto de `area` nem de `para_mim`. */
+  responsavel_id: z.uuid('Escolha o usuário').nullable().optional(),
   /** Tarefa recorrente: o prazo é a primeira ocorrência. */
   recorrencia: z
     .object({ regra: recurrenceRuleSchema, fim: isoDay.nullable().optional() })

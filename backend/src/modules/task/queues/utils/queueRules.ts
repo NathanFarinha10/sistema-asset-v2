@@ -47,6 +47,37 @@ export const isManager = (actor: Pick<QueueActor, 'permissions'>): boolean =>
 export const isOpen = (item: Pick<QueueItemState, 'status'>): boolean =>
   OPEN_STATUSES.includes(item.status);
 
+/**
+ * Para onde vai a atividade que uma pessoa cria (as três atribuições da tela, 27/11/2026):
+ * - **para mim**: fica com quem cria (com ou sem fila de área);
+ * - **fila**: vai para a fila de uma área, sem responsável;
+ * - **usuário**: vai direto para um usuário escolhido, sem fila.
+ * O usuário escolhido não se mistura com a fila nem com "para mim": ou é de uma pessoa, ou é da
+ * fila. Devolve a recusa com código estável, ou nulo quando o destino vale.
+ */
+export function taskDestinationProblem(input: {
+  areaSlug: string | null;
+  mine: boolean;
+  assigneeId: string | null;
+}): { code: string; message: string } | null {
+  if (input.assigneeId) {
+    if (input.areaSlug || input.mine) {
+      return {
+        code: 'ATRIBUICAO_AMBIGUA',
+        message: 'Atribua a um usuário ou coloque na fila de uma área, não os dois.',
+      };
+    }
+    return null;
+  }
+  if (!input.areaSlug && !input.mine) {
+    return {
+      code: 'TAREFA_SEM_DONO',
+      message: 'Escolha uma área, um usuário ou fique com a tarefa.',
+    };
+  }
+  return null;
+}
+
 /** Na fila: aberto, com área, sem responsável (regra 1). */
 export const isInQueue = (item: Pick<QueueItemState, 'status' | 'areaSlug' | 'assigneeId'>) =>
   !!item.areaSlug && !item.assigneeId && isOpen(item);

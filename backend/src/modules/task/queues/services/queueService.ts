@@ -15,6 +15,7 @@ import {
   orderQueue,
   queueMilestones,
   queueSummary,
+  taskDestinationProblem,
   type QueueAction,
   type QueueActor,
 } from '../utils/queueRules';
@@ -170,6 +171,8 @@ export const queueService = {
       dueDate: string | null;
       fundId: string | null;
       mine: boolean;
+      /** Atribui direto a este usuário (sem fila). */
+      assigneeId: string | null;
       recurrence: { rule: RecurrenceRule; endsOn: string | null } | null;
     },
     actor: QueueActor,
@@ -178,16 +181,18 @@ export const queueService = {
     if (input.areaSlug && !isValidArea(input.areaSlug)) {
       throw new AppError('Área inválida.', 400, { code: 'AREA_INVALIDA' });
     }
+    const destination = taskDestinationProblem(input);
+    if (destination) throw new AppError(destination.message, 400, { code: destination.code });
+    if (input.assigneeId && !(await repository.userExists(input.assigneeId))) {
+      throw new AppError('O usuário escolhido não está no cadastro de usuários.', 400, {
+        code: 'PESSOA_INVALIDA',
+      });
+    }
     const deskSlugs = await validDeskSlugs(input.deskSlugs);
     const createdBy = (await repository.userExists(actor.userId)) ? actor.userId : null;
     if (input.mine && !createdBy) {
       throw new AppError('Seu usuário não está no cadastro de usuários; peça à Gestão.', 409, {
         code: 'USUARIO_SEM_CADASTRO',
-      });
-    }
-    if (!input.areaSlug && !input.mine) {
-      throw new AppError('Escolha uma área ou fique com a tarefa.', 400, {
-        code: 'TAREFA_SEM_DONO',
       });
     }
     if (input.recurrence) {
@@ -207,7 +212,7 @@ export const queueService = {
         });
       }
     }
-    const assigneeId = input.mine ? createdBy : null;
+    const assigneeId = input.assigneeId ?? (input.mine ? createdBy : null);
     const milestones = queueMilestones(null, { areaSlug: input.areaSlug, assigneeId }, now);
     return repository.createItem(
       {

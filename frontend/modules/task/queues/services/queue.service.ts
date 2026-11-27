@@ -81,6 +81,8 @@ export interface NewTaskPayload {
   prioridade: string;
   prazo: string | null;
   para_mim: boolean;
+  /** Atribui direto a este usuário, sem fila. */
+  responsavel_id: string | null;
   recorrencia: { regra: unknown; fim: string | null } | null;
 }
 

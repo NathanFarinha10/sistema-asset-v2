@@ -412,3 +412,11 @@ Pedido do usuário: manter, neste primeiro momento, as áreas de equipe **Análi
 - **Telas:** as quatro filas em Atividades › Filas por área e no quadro de Operações; a etiqueta aparece nas listas e no cabeçalho do painel do item; o modal de nova tarefa traz as mesas.
 - **Dados já gravados:** `npm run task:reclassify-areas` (simula por padrão; `--aplicar` grava, idempotente). Aplicado no banco local: 24 itens (1 da análise da esteira para Análise, 4 da servicer para Monitoramento com a etiqueta de crédito, 19 de Risco e compliance para Backoffice) e 1 série da agenda; nenhuma pessoa estava vinculada às áreas antigas.
 - **Fica para o dashboard por mesa** (ainda não construído): o que ele responde (carga, espera, atraso por mesa), se um item com duas mesas conta nas duas, e o filtro por mesa nas listas.
+
+## Atribuição da nova tarefa e coluna de origem (27/11/2026)
+
+Pedido do usuário para a lista e o formulário de Atividades › Minhas tarefas.
+
+- **Lista:** a "Origem" deixa de ser a linha de texto sob o título e vira **coluna própria**, entre "Item" e "Área". Sob o título fica só o assunto (por exemplo, a CCI ou o fundo), quando houver. A tabela é a mesma das filas e das pendências, então a coluna aparece nelas também.
+- **Formulário:** o campo "Para quem" passa a se chamar **"Atribuição"**, com três opções: **Para mim** (era "Fica comigo"), **Fila** (era "Vai para a fila de uma área"; escolhe-se a área) e **Usuário** (novo: atribui a tarefa direto a um usuário, sem fila; escolhe-se a pessoa na lista de usuários ativos).
+- **Regra (API):** `POST /task/queues/items` aceita `responsavel_id`. A tarefa nasce em andamento com essa pessoa e sem fila. O usuário não se mistura com a fila nem com "para mim" (`ATRIBUICAO_AMBIGUA`), tem de estar no cadastro (`PESSOA_INVALIDA`), e sem nenhum dos três destinos a tarefa não tem dono (`TAREFA_SEM_DONO`). A recorrência atribuída a um usuário continua com ele nas próximas ocorrências. A regra está em `taskDestinationProblem` (pura, com testes).

@@ -9,6 +9,7 @@ import {
   orderQueue,
   queueMilestones,
   queueSummary,
+  taskDestinationProblem,
   type QueueActor,
   type QueueItemState,
 } from '../../utils/queueRules';
@@ -383,6 +384,31 @@ describe('delegar (pacote atividades)', () => {
     expect(applyAction(item({ status: 'RESOLVED' }), paraBia, gestor, NOW)).toMatchObject({
       ok: false,
       code: 'ITEM_FECHADO',
+    });
+  });
+});
+
+describe('atribuição da tarefa criada à mão (27/11/2026)', () => {
+  const dest = (over: Partial<Parameters<typeof taskDestinationProblem>[0]> = {}) =>
+    taskDestinationProblem({ areaSlug: null, mine: false, assigneeId: null, ...over });
+
+  it('para mim, na fila de uma área e para um usuário valem', () => {
+    expect(dest({ mine: true })).toBeNull();
+    expect(dest({ areaSlug: 'analise' })).toBeNull();
+    expect(dest({ areaSlug: 'analise', mine: true })).toBeNull();
+    expect(dest({ assigneeId: 'u-bia' })).toBeNull();
+  });
+
+  it('sem destino nenhum, a tarefa não tem dono', () => {
+    expect(dest()).toMatchObject({ code: 'TAREFA_SEM_DONO' });
+  });
+
+  it('o usuário não se mistura com a fila nem com "para mim"', () => {
+    expect(dest({ assigneeId: 'u-bia', areaSlug: 'analise' })).toMatchObject({
+      code: 'ATRIBUICAO_AMBIGUA',
+    });
+    expect(dest({ assigneeId: 'u-bia', mine: true })).toMatchObject({
+      code: 'ATRIBUICAO_AMBIGUA',
     });
   });
 });

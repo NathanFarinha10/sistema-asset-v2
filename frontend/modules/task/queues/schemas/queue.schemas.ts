@@ -105,8 +105,11 @@ export const newTaskSchema = z
   .object({
     titulo: z.string().trim().min(3, 'O título tem pelo menos 3 letras').max(200),
     descricao: z.string().trim().max(4000),
-    destino: z.enum(['comigo', 'area']),
+    /** A atribuição: para mim, na fila de uma área ou direto para um usuário. */
+    destino: z.enum(['comigo', 'area', 'usuario']),
     area: z.string(),
+    /** O usuário que recebe a tarefa, quando a atribuição é `usuario`. */
+    usuario: z.string(),
     /** As mesas da atividade, como etiqueta (opcional). */
     mesas: z.array(z.string()),
     prioridade: z.enum(['urgente', 'alta', 'media', 'baixa']),
@@ -117,6 +120,10 @@ export const newTaskSchema = z
   .refine((t) => t.destino !== 'area' || t.area !== '', {
     message: 'Escolha a área',
     path: ['area'],
+  })
+  .refine((t) => t.destino !== 'usuario' || t.usuario !== '', {
+    message: 'Escolha o usuário',
+    path: ['usuario'],
   })
   .refine((t) => !t.repete || t.prazo !== '', {
     message: 'A tarefa recorrente precisa do prazo da primeira ocorrência',

@@ -7921,7 +7921,7 @@
       },
       "post": {
         "summary": "Cria uma atividade",
-        "description": "Cria uma atividade de pessoa: fica com quem cria (`para_mim`) ou vai para a fila de uma área. Com `recorrencia`, o prazo é a primeira ocorrência e resolver abre a próxima pela regra (a de uma área volta para a fila).\n\n**Campos obrigatórios:** `titulo`.\n\n**Campos opcionais:** `descricao`, `area` (uma das quatro áreas de equipe), `mesas` (as mesas da atividade, como etiqueta; cada uma tem de existir na organização, senão `MESA_INVALIDA`), `prioridade`, `prazo` (obrigatório com recorrência), `fundo_id`, `para_mim` (sem área, é sempre verdadeiro), `recorrencia` (`regra`, `fim`).",
+        "description": "Cria uma atividade de pessoa, com uma de três atribuições: fica com quem cria (`para_mim`), vai para a fila de uma área (`area`) ou vai direto para um usuário (`responsavel_id`, sem fila). O usuário não vale junto de `area` nem de `para_mim` (`ATRIBUICAO_AMBIGUA`), e tem de estar no cadastro (`PESSOA_INVALIDA`). Com `recorrencia`, o prazo é a primeira ocorrência e resolver abre a próxima pela regra (a de uma área volta para a fila).\n\n**Campos obrigatórios:** `titulo`.\n\n**Campos opcionais:** `descricao`, `area` (uma das quatro áreas de equipe), `mesas` (as mesas da atividade, como etiqueta; cada uma tem de existir na organização, senão `MESA_INVALIDA`), `prioridade`, `prazo` (obrigatório com recorrência), `fundo_id`, `para_mim` (sem área nem usuário, é sempre verdadeiro), `responsavel_id` (o usuário que recebe a tarefa), `recorrencia` (`regra`, `fim`).",
         "tags": ["Atividades › Filas e pendências"],
         "security": [
           {
@@ -7974,6 +7974,12 @@
                   },
                   "para_mim": {
                     "type": "boolean"
+                  },
+                  "responsavel_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true,
+                    "description": "Atribui direto a este usuário, sem fila."
                   },
                   "recorrencia": {
                     "type": "object",

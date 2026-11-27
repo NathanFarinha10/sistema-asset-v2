@@ -45,10 +45,9 @@ export function QueueItemTable({
           render: (row) => (
             <span className="flex flex-col">
               <span className="text-ink">{row.titulo}</span>
-              <span className="text-caption text-ink-mute">
-                {label(ORIGIN_LABELS, row.origem)}
-                {row.assunto.rotulo ? ` · ${row.assunto.rotulo}` : ''}
-              </span>
+              {row.assunto.rotulo ? (
+                <span className="text-caption text-ink-mute">{row.assunto.rotulo}</span>
+              ) : null}
               {row.mesas.length > 0 ? (
                 <span className="mt-1 flex flex-wrap gap-1" aria-label="Mesas">
                   {row.mesas.map((desk) => (
@@ -61,6 +60,8 @@ export function QueueItemTable({
             </span>
           ),
         },
+        // A origem é coluna própria (pedido de 27/11/2026), e não mais a linha sob o título.
+        { key: 'origem', header: 'Origem', render: (row) => label(ORIGIN_LABELS, row.origem) },
         ...(showArea
           ? [{ key: 'area', header: 'Área', render: (row: QueueItem) => row.area_nome ?? '—' }]
           : []),

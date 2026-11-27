@@ -11,7 +11,7 @@ import { cn } from '@/shared/utils/cn';
 import { formatDate, formatNumber } from '@/shared/utils/format';
 
 import type { QueueItem } from '../schemas/queue.schemas';
-import { getSummary, listItems } from '../services/queue.service';
+import { getSummary, listItems, listPeople } from '../services/queue.service';
 import { DUE_BUCKETS, label, ORIGIN_LABELS, PRIORITY_LABELS } from '../types/queue.types';
 import { parseQueueState, withQueueState } from '../utils/queueQuery';
 
@@ -24,6 +24,7 @@ const loadMine = (key: string) =>
     new URLSearchParams({ visao: key.startsWith('fechados') ? 'fechados_comigo' : 'comigo' })
   );
 const loadAreas = () => getSummary();
+const loadPeople = () => listPeople();
 
 type Layout = 'lista' | 'quadro';
 type Scope = 'comigo' | 'fechados';
@@ -110,6 +111,7 @@ export function MyTasks() {
   const [creating, setCreating] = useState(false);
   const items = useRemote(`${scope}#${version}`, loadMine);
   const areas = useRemote(creating ? 'areas' : null, loadAreas);
+  const people = useRemote(creating ? 'pessoas' : null, loadPeople);
 
   const go = (change: Parameters<typeof withQueueState>[1], mode?: Layout) => {
     const next = withQueueState(new URLSearchParams(params.toString()), change);
@@ -187,6 +189,9 @@ export function MyTasks() {
         open={creating}
         areas={
           areas?.status === 'ready' ? areas.data.map((a) => ({ area: a.area, nome: a.nome })) : []
+        }
+        people={
+          people?.status === 'ready' ? people.data.map((p) => ({ id: p.id, nome: p.nome })) : []
         }
         onClose={() => setCreating(false)}
         onCreated={(itemId) => {

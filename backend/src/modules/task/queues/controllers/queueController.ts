@@ -185,7 +185,9 @@ export const createItem: RequestHandler = async (req, res, next) => {
         priority: PRIORITY_FROM_PT[body.prioridade],
         dueDate: body.prazo ?? null,
         fundId: body.fundo_id ?? null,
-        mine: body.para_mim ?? !body.area,
+        // Sem área nem usuário, a tarefa é de quem cria; com usuário, é dele.
+        mine: body.para_mim ?? (!body.area && !body.responsavel_id),
+        assigneeId: body.responsavel_id ?? null,
         recurrence: body.recorrencia
           ? { rule: body.recorrencia.regra, endsOn: body.recorrencia.fim ?? null }
           : null,

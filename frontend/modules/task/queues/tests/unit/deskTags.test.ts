@@ -33,6 +33,7 @@ describe('formulário da nova tarefa', () => {
     descricao: '',
     destino: 'area' as const,
     area: 'monitoramento',
+    usuario: '',
     mesas: ['credito'],
     prioridade: 'media' as const,
     prazo: '',
@@ -52,5 +53,38 @@ describe('formulário da nova tarefa', () => {
 
   it('a tarefa pode não ter mesa nenhuma', () => {
     expect(newTaskSchema.safeParse({ ...base, mesas: [] }).success).toBe(true);
+  });
+});
+
+describe('atribuição da nova tarefa (27/11/2026)', () => {
+  const base = {
+    titulo: 'Conferir a servicer',
+    descricao: '',
+    destino: 'comigo' as const,
+    area: '',
+    usuario: '',
+    mesas: [],
+    prioridade: 'media' as const,
+    prazo: '',
+    repete: false,
+    fim: '',
+  };
+
+  it('para mim não pede área nem usuário', () => {
+    expect(newTaskSchema.safeParse(base).success).toBe(true);
+  });
+
+  it('para um usuário, pede o usuário', () => {
+    const result = newTaskSchema.safeParse({ ...base, destino: 'usuario' });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toBe('Escolha o usuário');
+    expect(newTaskSchema.safeParse({ ...base, destino: 'usuario', usuario: 'u-bia' }).success).toBe(
+      true
+    );
+  });
+
+  it('na fila, continua pedindo a área, e não o usuário', () => {
+    const result = newTaskSchema.safeParse({ ...base, destino: 'area' });
+    expect(result.error?.issues[0]?.message).toBe('Escolha a área');
   });
 });

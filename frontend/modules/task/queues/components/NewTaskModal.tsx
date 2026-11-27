@@ -17,6 +17,7 @@ const EMPTY: NewTaskForm = {
   descricao: '',
   destino: 'comigo',
   area: '',
+  usuario: '',
   mesas: [],
   prioridade: 'media',
   prazo: '',
@@ -32,18 +33,25 @@ const MONTHLY: RecurrenceValue = {
   ajuste: 'anterior',
 };
 
+/** A atribuição escolhida no seletor; valor desconhecido cai em "para mim". */
+const destinoOf = (value: string): NewTaskForm['destino'] =>
+  value === 'area' || value === 'usuario' ? value : 'comigo';
+
 export interface NewTaskModalProps {
   open: boolean;
   areas: { area: string; nome: string }[];
+  /** Os usuários a quem se pode atribuir a tarefa direto. */
+  people: { id: string; nome: string }[];
   onClose: () => void;
   onCreated: (id: string) => void;
 }
 
 /**
- * Nova tarefa: fica comigo ou vai para a fila de uma área. A recorrente nasce como a primeira
- * ocorrência; concluir abre a próxima pela regra (a de uma área volta para a fila).
+ * Nova tarefa, com a atribuição: para mim, na fila de uma área ou direto para um usuário. A
+ * recorrente nasce como a primeira ocorrência; concluir abre a próxima pela regra (a da fila volta
+ * para a fila; a do usuário, para ele).
  */
-export function NewTaskModal({ open, areas, onClose, onCreated }: NewTaskModalProps) {
+export function NewTaskModal({ open, areas, people, onClose, onCreated }: NewTaskModalProps) {
   const [form, setForm] = useState<NewTaskForm>(EMPTY);
   const [rule, setRule] = useState<RecurrenceValue>(MONTHLY);
   const [state, setState] = useState<{ busy: boolean; error: string | null }>({
@@ -69,6 +77,7 @@ export function NewTaskModal({ open, areas, onClose, onCreated }: NewTaskModalPr
         prioridade: task.prioridade,
         prazo: task.prazo || null,
         para_mim: task.destino === 'comigo',
+        responsavel_id: task.destino === 'usuario' ? task.usuario : null,
         recorrencia: task.repete ? { regra: rule, fim: task.fim || null } : null,
       });
       setForm(EMPTY);
@@ -114,15 +123,14 @@ export function NewTaskModal({ open, areas, onClose, onCreated }: NewTaskModalPr
           />
         </Field>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Para quem">
+          <Field label="Atribuição">
             <Select
               value={form.destino}
-              onChange={(event) =>
-                set({ destino: event.target.value === 'area' ? 'area' : 'comigo' })
-              }
+              onChange={(event) => set({ destino: destinoOf(event.target.value) })}
             >
-              <option value="comigo">Fica comigo</option>
-              <option value="area">Vai para a fila de uma área</option>
+              <option value="comigo">Para mim</option>
+              <option value="area">Fila</option>
+              <option value="usuario">Usuário</option>
             </Select>
           </Field>
           {form.destino === 'area' ? (
@@ -132,6 +140,21 @@ export function NewTaskModal({ open, areas, onClose, onCreated }: NewTaskModalPr
                 {areas.map((area) => (
                   <option key={area.area} value={area.area}>
                     {area.nome}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : null}
+          {form.destino === 'usuario' ? (
+            <Field label="Usuário">
+              <Select
+                value={form.usuario}
+                onChange={(event) => set({ usuario: event.target.value })}
+              >
+                <option value="">Escolha o usuário</option>
+                {people.map((person) => (
+                  <option key={person.id} value={person.id}>
+                    {person.nome}
                   </option>
                 ))}
               </Select>
