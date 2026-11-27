@@ -58,6 +58,36 @@ export const fundDocumentSchema = z.object({
 export type FundDocument = z.infer<typeof fundDocumentSchema>;
 export const fundDocumentsResponseSchema = z.object({ documentos: z.array(fundDocumentSchema) });
 
+export const extraProviderSchema = z.object({
+  id: z.string(),
+  cargo: z.string(),
+  cnpj: z.string(),
+  nome: z.string(),
+  desde: isoDay,
+  ate: isoDay.nullable(),
+  vigente: z.boolean(),
+});
+export type ExtraProvider = z.infer<typeof extraProviderSchema>;
+export const extraProvidersResponseSchema = z.object({
+  prestadores: z.array(extraProviderSchema),
+});
+
+/** O formulário de "Adicionar prestador": o cargo é digitado, o prestador se acha pelo CNPJ. */
+export const extraProviderFormSchema = z.object({
+  cargo: z
+    .string()
+    .trim()
+    .min(2, 'Digite o que o prestador faz no fundo')
+    .max(80, 'O cargo tem no máximo 80 caracteres'),
+  cnpj: z
+    .string()
+    .transform((v) => v.replace(/\D/g, ''))
+    .refine((v) => v.length === 14, 'O CNPJ tem 14 dígitos'),
+  nome: z.string().trim().min(2, 'Informe o nome do prestador').max(200),
+  desde: z.string(),
+});
+export type ExtraProviderForm = z.input<typeof extraProviderFormSchema>;
+
 export const createdSchema = z.object({ id: z.string() });
 
 /**

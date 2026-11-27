@@ -4,8 +4,10 @@ import {
   createdSchema,
   feeTypesResponseSchema,
   feesResponseSchema,
+  extraProvidersResponseSchema,
   fundDocumentsResponseSchema,
   usersResponseSchema,
+  type ExtraProvider,
   type FeeType,
   type FundDocument,
   type FundDocumentForm,
@@ -126,8 +128,6 @@ export interface FundPayload {
   };
   /** A ficha completa: só os campos que mudaram. */
   ficha?: FundSheetPayload;
-  /** Os grupos conferidos e mantidos (a gestora achada pelo nome, por exemplo). */
-  confirmar?: string[];
 }
 
 export async function createFund(
@@ -276,6 +276,32 @@ export async function addFee(fundId: string, payload: FeePayload): Promise<strin
 
 export async function endFee(feeId: string): Promise<void> {
   await send('POST', `/fees/${feeId}/end`, {}, 'Não foi possível encerrar a taxa.');
+}
+
+/* ------------------------------------ outros prestadores ------------------------------------ */
+
+export async function listExtraProviders(fundId: string): Promise<ExtraProvider[]> {
+  const body = await apiFetch<unknown>(`${BASE}/${fundId}/providers`, {
+    fallbackError: 'Não foi possível carregar os outros prestadores do fundo.',
+  });
+  return extraProvidersResponseSchema.parse(body).prestadores;
+}
+
+export async function addExtraProvider(
+  fundId: string,
+  payload: { cargo: string; cnpj: string; nome: string; desde?: string }
+): Promise<string> {
+  const body = await send<unknown>(
+    'POST',
+    `/${fundId}/providers`,
+    payload,
+    'Não foi possível adicionar o prestador.'
+  );
+  return createdSchema.parse(body).id;
+}
+
+export async function endExtraProvider(providerId: string): Promise<void> {
+  await send('POST', `/providers/${providerId}/end`, {}, 'Não foi possível encerrar o prestador.');
 }
 
 export async function listFundDocuments(fundId: string): Promise<FundDocument[]> {

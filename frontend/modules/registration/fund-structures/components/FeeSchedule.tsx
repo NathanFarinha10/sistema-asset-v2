@@ -3,7 +3,7 @@
 import { useState } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
-import { PanelSection } from '@/shared/components/ui/FactList';
+import { FactList, PanelSection } from '@/shared/components/ui/FactList';
 import { Pill } from '@/shared/components/ui/Pill';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
@@ -13,6 +13,7 @@ import type { FundDetail } from '../schemas/fund.schemas';
 import type { FundFee } from '../schemas/fundExtras.schemas';
 import { endFee, listFeeTypes, listFees } from '../services/fund.service';
 import { FEE_BASE_LABELS } from '../types/fund.types';
+import { feesOnlyInSheet } from '../utils/feeForm';
 
 import { FeeDialog } from './FeeDialog';
 import { FeeTypesDialog } from './FeeTypesDialog';
@@ -88,8 +89,9 @@ function FeeRow({
 /**
  * O cronograma de taxas do fundo (27/11/2026): cada taxa com tipo, taxa ao ano, base (cota
  * patrimonial ou a mercado), mínimo mensal e condição dos primeiros meses, com vigência. Os tipos de
- * taxa são um catálogo que a pessoa amplia. As taxas simples da ficha seguem à parte e são as que os
- * cálculos de receita leem por ora.
+ * taxa são um catálogo que a pessoa amplia. A taxa normal de gestão, administração e custódia do
+ * fundo é espelhada na ficha, de onde os cálculos de receita a leem por ora; só o que veio da carga
+ * inicial (ou da estruturação) e ainda não está no cronograma aparece à parte.
  */
 export function FeeSchedule({ fund, canEdit }: { fund: FundDetail; canEdit: boolean }) {
   const [version, setVersion] = useState(0);
@@ -104,6 +106,7 @@ export function FeeSchedule({ fund, canEdit }: { fund: FundDetail; canEdit: bool
   const past = rows.filter((f) => !f.vigente);
   const activeTypes = types?.status === 'ready' ? types.data.filter((t) => t.ativo) : [];
   const classes = fund.classes.filter((c) => !c.encerrada).map((c) => ({ id: c.id, nome: c.nome }));
+  const initialLoad = feesOnlyInSheet(fund.taxas, current);
 
   return (
     <>
@@ -131,6 +134,22 @@ export function FeeSchedule({ fund, canEdit }: { fund: FundDetail; canEdit: bool
           </div>
         ) : null}
       </PanelSection>
+      {fees?.status === 'ready' && initialLoad.length > 0 ? (
+        <PanelSection title="Taxas fora do cronograma">
+          <FactList
+            items={initialLoad.map(([name, value]) => [
+              name,
+              <span key={name} className="tnum">
+                {value}
+              </span>,
+            ])}
+          />
+          <p className="text-caption text-ink-mute">
+            Vieram da carga inicial ou da estruturação e ainda não estão no cronograma. Registre-as
+            em Nova taxa para ganharem base, mínimo e vigência.
+          </p>
+        </PanelSection>
+      ) : null}
       {past.length > 0 ? (
         <details className="text-caption text-ink-mute">
           <summary className="w-fit cursor-pointer">Encerradas ({past.length})</summary>

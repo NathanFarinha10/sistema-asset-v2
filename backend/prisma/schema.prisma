@@ -448,6 +448,7 @@ model Fund {
   accounts             FundAccount[]
   creditVehicles       CreditVehicleVersion[]
   fees                 FundFee[]
+  extraProviders       FundExtraProvider[]
 
   @@map("funds")
 }
@@ -535,6 +536,28 @@ model FundVersion {
   @@index([fundId, knownTo, validFrom])
   @@index([managerCnpj, knownTo])
   @@map("fund_versions")
+}
+
+/// Um prestador do fundo além dos seis fixos da ficha (gestora, administrador, custodiante, auditor,
+/// escriturador e distribuidor): consultor, assessor jurídico, agente fiduciário... O cargo é texto
+/// digitado, e o prestador se identifica pelo CNPJ. Encerra-se; não se apaga.
+model FundExtraProvider {
+  id        String    @id @default(uuid())
+  fundId    String    @map("fund_id")
+  fund      Fund      @relation(fields: [fundId], references: [id], onDelete: Cascade)
+  /// O que o prestador faz no fundo, como a pessoa digitou ("Assessor jurídico").
+  role      String
+  cnpj      String    @db.VarChar(14)
+  name      String
+  validFrom DateTime  @map("valid_from") @db.Date
+  validTo   DateTime? @map("valid_to") @db.Date
+  createdBy String?   @map("created_by")
+  createdAt DateTime  @default(now()) @map("created_at")
+  endedBy   String?   @map("ended_by")
+  endedAt   DateTime? @map("ended_at")
+
+  @@index([fundId, validTo])
+  @@map("fund_extra_providers")
 }
 
 /// Os tipos de taxa que um fundo pode ter (27/11/2026): os padrões (administração, gestão,

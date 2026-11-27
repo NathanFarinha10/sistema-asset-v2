@@ -9,7 +9,10 @@ import {
   groupOfDocumentType,
   type FundDocumentType,
 } from '../utils/fundDocuments';
-import { checkFee, checkNoOpenTwin, checkTypeName } from '../utils/fundFees';
+import { checkFee, checkNoOpenTwin, checkTypeName, fichaFeeField } from '../utils/fundFees';
+import { checkExtraProvider } from '../utils/fundProviders';
+
+import { fundWriteService } from './fundWriteService';
 
 export { ALLOWED_FILE_EXTENSIONS, MAX_FILE_BYTES } from '../utils/fundDocuments';
 
@@ -20,6 +23,27 @@ export { ALLOWED_FILE_EXTENSIONS, MAX_FILE_BYTES } from '../utils/fundDocuments'
 
 const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 const dayOf = (date: Date | null) => (date ? date.toISOString().slice(0, 10) : null);
+
+/**
+ * A taxa normal do fundo vai para o campo da ficha que o motor de receita lê (só a taxa normal:
+ * a condição dos primeiros meses e as taxas de classe ficam no cronograma). Se a ficha já tem o
+ * valor, não há o que registrar.
+ */
+async function mirrorToFicha(
+  fundId: string,
+  field: ReturnType<typeof fichaFeeField>,
+  rate: number | null,
+  by: string | null,
+  now: Date,
+) {
+  if (!field) return;
+  try {
+    await fundWriteService.update(fundId, { [field]: rate }, [], null, by, now);
+  } catch (error) {
+    const code = error instanceof AppError ? error.code : null;
+    if (code !== 'SEM_MUDANCA' && code !== 'CADASTRO_FORA_DE_VIGENCIA') throw error;
+  }
+}
 
 const fundNotFound = () => new AppError('Fundo não encontrado.', 404, { code: 'FUND_NOT_FOUND' });
 
@@ -106,7 +130,7 @@ export const fundExtrasService = {
     if (!check.ok) throw new AppError(check.message, 400, { code: check.code });
     const twin = checkNoOpenTwin(input.typeId, input.classId, await repository.openFeesOf(fundId));
     if (!twin.ok) throw new AppError(twin.message, 409, { code: twin.code });
-    return repository.createFee({
+    const id = await repository.createFee({
       fundId,
       classId: input.classId,
       typeId: input.typeId,
@@ -120,6 +144,10 @@ export const fundExtrasService = {
       validFrom,
       createdBy: by,
     });
+    if (validFrom <= dayInSaoPaulo(now)) {
+      await mirrorToFicha(fundId, fichaFeeField(type.code, input.classId), input.rate, by, now);
+    }
+    return id;
   },
 
   async endFee(feeId: string, until: string | null, by: string | null, now = new Date()) {
@@ -136,6 +164,58 @@ export const fundExtrasService = {
       });
     }
     await repository.endFee(feeId, end, by, now);
+    if (end <= dayInSaoPaulo(now)) {
+      const type = await repository.findFeeType(fee.typeId);
+      if (type) {
+        await mirrorToFicha(fee.fundId, fichaFeeField(type.code, fee.classId), null, by, now);
+      }
+    }
+  },
+
+  /* ------------------------------------ outros prestadores ------------------------------------ */
+
+  async extraProviders(fundId: string) {
+    if (!(await repository.fundExists(fundId))) throw fundNotFound();
+    return repository.extraProvidersOf(fundId);
+  },
+
+  async addExtraProvider(
+    fundId: string,
+    input: { role: string; cnpj: string; name: string; validFrom: string | null },
+    by: string | null,
+    now = new Date(),
+  ) {
+    if (!(await repository.fundExists(fundId))) throw fundNotFound();
+    const today = dayInSaoPaulo(now);
+    const validFrom = input.validFrom ?? today;
+    const open = (await repository.extraProvidersOf(fundId)).filter((p) => p.validTo === null);
+    const check = checkExtraProvider({ ...input, validFrom }, open, today);
+    if (!check.ok) throw new AppError(check.message, 400, { code: check.code });
+    return repository.createExtraProvider({
+      fundId,
+      role: check.role,
+      cnpj: input.cnpj,
+      name: input.name.trim(),
+      validFrom,
+      createdBy: by,
+    });
+  },
+
+  async endExtraProvider(id: string, until: string | null, by: string | null, now = new Date()) {
+    const provider = await repository.findExtraProvider(id);
+    if (!provider || provider.validTo) {
+      throw new AppError('Prestador não encontrado, ou já encerrado.', 404, {
+        code: 'PRESTADOR_NAO_ENCONTRADO',
+      });
+    }
+    const today = dayInSaoPaulo(now);
+    const end = until ?? today;
+    if (end > today || day(end).getTime() < provider.validFrom.getTime()) {
+      throw new AppError('O fim do prestador fica entre o começo dele e hoje.', 400, {
+        code: 'DATA_DE_ENCERRAMENTO_INVALIDA',
+      });
+    }
+    await repository.endExtraProvider(id, end, by, now);
   },
 
   /* ------------------------------------ documentos ------------------------------------ */

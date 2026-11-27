@@ -5385,6 +5385,12 @@
                             "nullable": true,
                             "example": "1353"
                           },
+                          "classe_anbima": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "O tipo do fundo na lista (a classe ANBIMA da ficha)",
+                            "example": "fii"
+                          },
                           "gestora": {
                             "type": "object",
                             "nullable": true,
@@ -5901,6 +5907,12 @@
                               "type": "string",
                               "nullable": true,
                               "example": "1353"
+                            },
+                            "classe_anbima": {
+                              "type": "string",
+                              "nullable": true,
+                              "description": "O tipo do fundo na lista (a classe ANBIMA da ficha)",
+                              "example": "fii"
                             },
                             "gestora": {
                               "type": "object",
@@ -22852,6 +22864,146 @@
           },
           "404": {
             "description": "Taxa não encontrada, ou já encerrada"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ate": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/funds/{id}/providers": {
+      "get": {
+        "summary": "Os outros prestadores do fundo",
+        "description": "Vigentes e encerrados: consultor, assessor jurídico, agente fiduciário... Os seis prestadores fixos (gestora, administrador, custodiante, auditor, escriturador, distribuidor) ficam na ficha, não aqui.",
+        "tags": ["Cadastro › Fundos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "404": {
+            "description": "Fundo não encontrado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      },
+      "post": {
+        "summary": "Adiciona um outro prestador ao fundo",
+        "description": "O cargo é texto livre; o prestador se identifica pelo CNPJ. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `cargo` (2 a 80 caracteres, que não seja um dos seis cargos fixos), `cnpj` (14 dígitos válidos), `nome`.\n\n**Campos opcionais:** `desde` (AAAA-MM-DD, não no futuro; padrão: hoje).",
+        "tags": ["Cadastro › Fundos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Criado"
+          },
+          "400": {
+            "description": "Cargo, CNPJ, nome ou data inválidos (`CARGO_JA_TEM_CAMPO`, `CNPJ_INVALIDO`...)"
+          },
+          "404": {
+            "description": "Fundo não encontrado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["cargo", "cnpj", "nome"],
+                "properties": {
+                  "cargo": {
+                    "type": "string"
+                  },
+                  "cnpj": {
+                    "type": "string"
+                  },
+                  "nome": {
+                    "type": "string"
+                  },
+                  "desde": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/funds/providers/{id}/end": {
+      "post": {
+        "summary": "Encerra um outro prestador",
+        "description": "Fecha a vigência; o registro fica. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `ate` (AAAA-MM-DD, entre o começo do prestador e hoje; padrão: hoje).",
+        "tags": ["Cadastro › Fundos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Encerrado"
+          },
+          "400": {
+            "description": "Data fora do intervalo"
+          },
+          "404": {
+            "description": "Prestador não encontrado, ou já encerrado"
           }
         },
         "parameters": [

@@ -22,6 +22,8 @@ const listItemSchema = z.object({
   cnpj: z.string(),
   nome: z.string(),
   tipo_anbima: z.string().nullable(),
+  /** O tipo do fundo na lista: a classe ANBIMA da ficha (`fii`, `multimercado`...). */
+  classe_anbima: z.string().nullable(),
   gestora: party,
   administrador: party,
   classes_ativas: z.number(),
@@ -156,6 +158,8 @@ export const fundFormSchema = z.object({
   cnpj: cnpjField.refine((v) => v.length === 14, 'O CNPJ tem 14 dígitos'),
   nome: z.string().trim().min(2, 'Dê um nome ao fundo'),
   tipo_anbima: z.string().trim(),
+  /** O tipo do fundo na lista (FII, Multimercado...): a classe ANBIMA da ficha; vazio = não informado. */
+  classe_anbima: z.string(),
   condominio: z.string(),
   /** Onde é listado; vazio = não informado. */
   listagem: z.string(),
@@ -168,9 +172,6 @@ export const fundFormSchema = z.object({
   auditor: providerForm,
   escriturador: providerForm,
   distribuidor: providerForm,
-  taxa_gestao: feeField,
-  taxa_administracao: feeField,
-  taxa_custodia: feeField,
   aplicacao_cotizacao: daysField,
   aplicacao_liquidacao: daysField,
   resgate_cotizacao: daysField,

@@ -1,6 +1,11 @@
 import type { RequestHandler } from 'express';
 
-import type { CreateFeeBody, EndFeeBody, FundDocumentBody } from '../schemas/fundExtrasSchemas';
+import type {
+  CreateFeeBody,
+  EndFeeBody,
+  ExtraProviderBody,
+  FundDocumentBody,
+} from '../schemas/fundExtrasSchemas';
 import { fundExtrasService } from '../services/fundExtrasService';
 import { describeSchedule } from '../utils/fundFees';
 
@@ -116,6 +121,54 @@ export const postFee: RequestHandler<{ id: string }> = async (req, res, next) =>
 export const postEndFee: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
     await fundExtrasService.endFee(req.params.id, (req.body as EndFeeBody).ate, actor(req));
+    res.status(204).end();
+  } catch (error) {
+    next(error);
+  }
+};
+
+/* ------------------------------------ outros prestadores ------------------------------------ */
+
+export const listExtraProviders: RequestHandler<{ id: string }> = async (req, res, next) => {
+  try {
+    const providers = await fundExtrasService.extraProviders(req.params.id);
+    res.json({
+      prestadores: providers.map((p) => ({
+        id: p.id,
+        cargo: p.role,
+        cnpj: p.cnpj,
+        nome: p.name,
+        desde: day(p.validFrom),
+        ate: day(p.validTo),
+        vigente: p.validTo === null,
+      })),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const postExtraProvider: RequestHandler<{ id: string }> = async (req, res, next) => {
+  try {
+    const b = req.body as ExtraProviderBody;
+    const id = await fundExtrasService.addExtraProvider(
+      req.params.id,
+      { role: b.cargo, cnpj: b.cnpj, name: b.nome, validFrom: b.desde },
+      actor(req),
+    );
+    res.status(201).json({ id });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const postEndExtraProvider: RequestHandler<{ id: string }> = async (req, res, next) => {
+  try {
+    await fundExtrasService.endExtraProvider(
+      req.params.id,
+      (req.body as EndFeeBody).ate,
+      actor(req),
+    );
     res.status(204).end();
   } catch (error) {
     next(error);

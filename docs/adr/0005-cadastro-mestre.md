@@ -163,10 +163,43 @@ campos novos na ficha.
 **Consequências.**
 
 - **As taxas simples da ficha** (gestão, administração e custódia, mais a performance, a máxima e a de
-  saída) **seguem como estão**, porque os cálculos de receita ainda leem delas. O cronograma novo guarda
-  o detalhe; **ligar os cálculos ao cronograma fica para depois**, e até lá os dois podem divergir.
+  saída) **seguem na ficha**, porque os cálculos de receita ainda leem delas. O cronograma novo guarda
+  o detalhe; **ligar os cálculos ao cronograma fica para depois** (ver o adendo de hoje, mais abaixo,
+  sobre o espelho).
 - A fonte do campo do gestor (usuário) aparece no histórico da versão; a aba Fontes, que mostrava a
   fonte de cada campo e o nome do fundo em cada fonte, saiu da tela. Os dados continuam na API.
+
+### Segundo adendo de 27/11/2026: tipo na lista, outros prestadores e formulário sem taxas
+
+**Contexto.** O usuário pediu uma coluna com o tipo do fundo, a opção de adicionar prestadores que não
+são os seis fixos, a saída do checkbox "Conferi a gestora" e a saída dos campos de taxa do formulário
+("as taxas já são cadastradas na aba Taxas").
+
+**Decisão.**
+
+- **Tipo na lista:** a coluna Tipo mostra a classe ANBIMA da ficha (`fund_versions.anbima_class`: FII,
+  Multimercado...), que passa a ter o campo "Tipo do fundo" no formulário. **Não se infere do código
+  ANBIMA** (1353, 331...): o mapeamento não é conhecido, e a regra de dado 2 proíbe tratar código como
+  identidade. Sem o campo preenchido, a célula fica vazia.
+- **Outros prestadores:** `fund_extra_providers` (fundo, cargo digitado de 2 a 80 caracteres, CNPJ, nome e
+  vigência). Os seis cargos fixos têm campo próprio e são recusados aqui (`CARGO_JA_TEM_CAMPO`); o CNPJ
+  confere os dígitos; o mesmo cargo com o mesmo CNPJ não se repete vigente. Encerra-se com data, nunca se
+  apaga. Fica fora de `fund_versions`: o conjunto é aberto e cada prestador tem vigência própria.
+- **Formulário:** sem o checkbox de conferência da gestora (a gestora se confirma editando-a) e sem os
+  campos de taxa. A taxa de gestão do fundo em estruturação segue indo na criação do fundo.
+- **Espelho taxa → ficha:** ao registrar ou encerrar, no cronograma, a taxa **do fundo todo** de gestão,
+  administração ou custódia, o valor normal (`taxa`) é gravado na versão do fundo (nulo, ao encerrar),
+  para os cálculos de receita, que leem dali, não ficarem desatualizados. **O que não se espelha:** a
+  condição dos primeiros meses, o mínimo mensal, a base e as taxas de classe. Se a ficha já tem o valor,
+  nada se grava (`SEM_MUDANCA` é ignorado).
+- **Migration** `fund_extra_providers`, só de acréscimo.
+
+**Consequências.**
+
+- O motor de receita ainda lê só a taxa simples: fundo com condição inicial ou mínimo mensal no
+  cronograma gera receita pela taxa normal até o motor ler o cronograma. **Ligar o motor ao cronograma
+  segue pendente.**
+- Taxa que só existe na ficha (carga, estruturação) aparece em "Taxas fora do cronograma", na aba Taxas.
 
 ## Adendo de 16/11/2026: ficha por tipo e documentos do instrumento
 

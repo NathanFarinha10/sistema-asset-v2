@@ -120,6 +120,45 @@ export async function fundExists(fundId: string) {
   return (await prisma.fund.count({ where: { id: fundId } })) > 0;
 }
 
+/* ------------------------------------ outros prestadores ------------------------------------ */
+
+export async function extraProvidersOf(fundId: string) {
+  return prisma.fundExtraProvider.findMany({
+    where: { fundId },
+    orderBy: [
+      { validTo: { sort: 'desc', nulls: 'first' } },
+      { role: 'asc' },
+      { validFrom: 'desc' },
+    ],
+  });
+}
+
+export async function findExtraProvider(id: string) {
+  return prisma.fundExtraProvider.findUnique({ where: { id } });
+}
+
+export async function createExtraProvider(data: {
+  fundId: string;
+  role: string;
+  cnpj: string;
+  name: string;
+  validFrom: string;
+  createdBy: string | null;
+}) {
+  const created = await prisma.fundExtraProvider.create({
+    data: { ...data, validFrom: toDate(data.validFrom) },
+    select: { id: true },
+  });
+  return created.id;
+}
+
+export async function endExtraProvider(id: string, until: string, by: string | null, now: Date) {
+  await prisma.fundExtraProvider.update({
+    where: { id },
+    data: { validTo: toDate(until), endedBy: by, endedAt: now },
+  });
+}
+
 /* ------------------------------------ documentos ------------------------------------ */
 
 export async function documentsOf(fundId: string) {

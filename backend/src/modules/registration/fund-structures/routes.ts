@@ -10,11 +10,14 @@ import {
 import { getFund, getFundDraft, listFundUsers, listFunds } from './controllers/fundController';
 import {
   getFundDocumentFile,
+  listExtraProviders,
   listFeeTypes,
   listFees,
   listFundDocuments,
   patchFeeType,
+  postEndExtraProvider,
   postEndFee,
+  postExtraProvider,
   postFee,
   postFeeType,
   postFundDocument,
@@ -61,6 +64,7 @@ import {
   createFeeTypeBodySchema,
   documentIdParamsSchema,
   endFeeBodySchema,
+  extraProviderBodySchema,
   feeIdParamsSchema,
   fundDocumentBodySchema,
   updateFeeTypeBodySchema,
@@ -116,6 +120,12 @@ fundRouter.post(
   ...canEdit,
   validateRequest({ params: feeIdParamsSchema, body: endFeeBodySchema }),
   postEndFee,
+);
+fundRouter.post(
+  '/providers/:id/end',
+  ...canEdit,
+  validateRequest({ params: feeIdParamsSchema, body: endFeeBodySchema }),
+  postEndExtraProvider,
 );
 fundRouter.get(
   '/documents/:id/file',
@@ -212,6 +222,18 @@ fundRouter.post(
   ...canEdit,
   validateRequest({ params: fundIdParamsSchema, body: createFeeBodySchema }),
   postFee,
+);
+fundRouter.get(
+  '/:id/providers',
+  authenticate,
+  validateRequest({ params: fundIdParamsSchema }),
+  listExtraProviders,
+);
+fundRouter.post(
+  '/:id/providers',
+  ...canEdit,
+  validateRequest({ params: fundIdParamsSchema, body: extraProviderBodySchema }),
+  postExtraProvider,
 );
 fundRouter.get(
   '/:id/documents',

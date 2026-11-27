@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Button } from '@/shared/components/ui/Button';
 import { Field, Select, TextInput } from '@/shared/components/ui/Field';
 import { Modal } from '@/shared/components/ui/Modal';
+import { ANBIMA_CLASS_LABELS } from '@/shared/config/fundSheet';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatCnpj } from '@/shared/utils/format';
 
@@ -22,25 +23,27 @@ export interface FundFormModalProps {
   initial?: FundForm;
   /** O fundo em estruturação de onde o novo fundo vem: ele passa a apontar para o fundo. */
   structuringId?: string;
+  /** A taxa de gestão (% ao ano) que o fundo em estruturação já tinha; vai junto na criação. */
+  draftFee?: number | null;
   onClose: () => void;
   onSaved: (id: string) => void;
 }
 
 /**
- * Novo fundo ou edição da ficha: identificação, prestadores, taxas e prazos. Na edição só vai
- * para a API o que mudou. A gestora que veio de um arquivo pode ser confirmada sem mudar: ela
- * deixa de ser palpite.
+ * Novo fundo ou edição da ficha: identificação, prestadores e prazos. Na edição só vai para a API
+ * o que mudou. As taxas não se digitam aqui: moram na aba Taxas (o cronograma), que é onde têm
+ * tipo, base e condição inicial.
  */
 export function FundFormModal({
   fund,
   initial,
   structuringId,
+  draftFee,
   onClose,
   onSaved,
 }: FundFormModalProps) {
   const [form, setForm] = useState<FundForm>(() => initial ?? toFundForm(fund));
   const [singleClass, setSingleClass] = useState(true);
-  const [confirmManager, setConfirmManager] = useState(false);
   const [state, setState] = useState<{ busy: boolean; error: string | null }>({
     busy: false,
     error: null,
@@ -48,8 +51,6 @@ export function FundFormModal({
   const set = (change: Partial<FundForm>) => setForm((current) => ({ ...current, ...change }));
   const usersRemote = useRemote('usuarios', loadUsers);
   const users = usersRemote?.status === 'ready' ? usersRemote.data : [];
-  const managerIsGuess =
-    Boolean(fund?.gestora?.cnpj) && fund?.fontes_dos_campos.manager?.fonte !== 'manual';
 
   const submit = async () => {
     const parsed = fundFormSchema.safeParse(form);
@@ -58,7 +59,6 @@ export function FundFormModal({
       return;
     }
     const payload = toFundPayload(parsed.data, fund);
-    if (fund && confirmManager && !payload.gestora) payload.confirmar = ['manager'];
     if (fund && Object.keys(payload).length === 0) {
       setState({ busy: false, error: 'Nada mudou.' });
       return;
@@ -72,7 +72,11 @@ export function FundFormModal({
         onSaved(
           await createFund(
             parsed.data.cnpj,
-            { ...payload, nome: parsed.data.nome },
+            {
+              ...payload,
+              nome: parsed.data.nome,
+              ...(draftFee == null ? {} : { taxas: { gestao: draftFee } }),
+            },
             singleClass,
             structuringId
           )
@@ -127,6 +131,19 @@ export function FundFormModal({
                 value={form.nome}
                 onChange={(event) => set({ nome: event.target.value })}
               />
+            </Field>
+            <Field label="Tipo do fundo" hint="Aparece na lista de fundos.">
+              <Select
+                value={form.classe_anbima}
+                onChange={(event) => set({ classe_anbima: event.target.value })}
+              >
+                <option value="">Não informado</option>
+                {Object.entries(ANBIMA_CLASS_LABELS).map(([value, name]) => (
+                  <option key={value} value={value}>
+                    {name}
+                  </option>
+                ))}
+              </Select>
             </Field>
             <Field label="Tipo ANBIMA" hint="O código do leiaute: 1353, 374, 348, 331.">
               <TextInput
@@ -217,46 +234,10 @@ export function FundFormModal({
               </Field>
             </div>
           ))}
-          {managerIsGuess ? (
-            <label className="flex items-center gap-2 text-body-md text-ink">
-              <input
-                type="checkbox"
-                checked={confirmManager}
-                onChange={(event) => setConfirmManager(event.target.checked)}
-              />
-              Conferi a gestora: é esta mesma.
-            </label>
-          ) : null}
-        </section>
-
-        <section className="flex flex-col gap-3" aria-label="Taxas">
-          <h3 className="text-heading-md text-ink-heading">Taxas, em % ao ano</h3>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <Field label="Gestão">
-              <TextInput
-                className="tnum"
-                inputMode="decimal"
-                value={form.taxa_gestao}
-                onChange={(event) => set({ taxa_gestao: event.target.value })}
-              />
-            </Field>
-            <Field label="Administração">
-              <TextInput
-                className="tnum"
-                inputMode="decimal"
-                value={form.taxa_administracao}
-                onChange={(event) => set({ taxa_administracao: event.target.value })}
-              />
-            </Field>
-            <Field label="Custódia">
-              <TextInput
-                className="tnum"
-                inputMode="decimal"
-                value={form.taxa_custodia}
-                onChange={(event) => set({ taxa_custodia: event.target.value })}
-              />
-            </Field>
-          </div>
+          <p className="text-body-sm text-ink-muted">
+            Consultor, assessor jurídico, agente fiduciário e outros prestadores se adicionam na
+            ficha do fundo, no Resumo, em Prestadores › Adicionar prestador.
+          </p>
         </section>
 
         <section className="flex flex-col gap-3" aria-label="Prazos">

@@ -18,6 +18,7 @@ export function toFundForm(fund?: FundDetail): FundForm {
     cnpj: fund?.cnpj ?? '',
     nome: fund?.nome ?? '',
     tipo_anbima: fund?.tipo_anbima ?? '',
+    classe_anbima: fund?.classe_anbima ?? '',
     condominio: fund?.condominio ?? '',
     listagem: fund?.listagem ?? '',
     gestor_usuario_id: fund?.gestor_usuario?.id ?? '',
@@ -28,9 +29,6 @@ export function toFundForm(fund?: FundDetail): FundForm {
     auditor: party(fund?.auditor ?? null),
     escriturador: party(fund?.escriturador ?? null),
     distribuidor: party(fund?.distribuidor ?? null),
-    taxa_gestao: text(fund?.taxas.gestao ?? null),
-    taxa_administracao: text(fund?.taxas.administracao ?? null),
-    taxa_custodia: text(fund?.taxas.custodia ?? null),
     aplicacao_cotizacao: text(fund?.prazos.aplicacao_cotizacao ?? null),
     aplicacao_liquidacao: text(fund?.prazos.aplicacao_liquidacao ?? null),
     resgate_cotizacao: text(fund?.prazos.resgate_cotizacao ?? null),
@@ -40,8 +38,9 @@ export function toFundForm(fund?: FundDetail): FundForm {
 }
 
 /**
- * O formulário do Novo fundo a partir do rascunho de um fundo em estruturação: nome, taxa de
- * gestão e prestadores; o resto (e o CNPJ) fica em branco para quem cadastra.
+ * O formulário do Novo fundo a partir do rascunho de um fundo em estruturação: nome e prestadores;
+ * o resto (e o CNPJ) fica em branco para quem cadastra. A taxa de gestão do rascunho não tem campo
+ * aqui: vai direto na criação do fundo (`draft.taxa_gestao`).
  */
 export function draftToFundForm(draft: FundDraft): FundForm {
   const empty = toFundForm();
@@ -50,7 +49,6 @@ export function draftToFundForm(draft: FundDraft): FundForm {
   return {
     ...empty,
     nome: draft.nome,
-    taxa_gestao: text(draft.taxa_gestao),
     administrador: provider(draft.prestadores.administrador),
     custodiante: provider(draft.prestadores.custodiante),
     auditor: provider(draft.prestadores.auditor),
@@ -91,11 +89,6 @@ export function toFundPayload(data: FundFormData, fund?: FundDetail): FundPayloa
     gestor_usuario_id: data.gestor_usuario_id || null,
     ticker: isListedVenue(data.listagem) ? data.ticker.toUpperCase() || null : null,
   };
-  const fees = {
-    gestao: number(data.taxa_gestao),
-    administracao: number(data.taxa_administracao),
-    custodia: number(data.taxa_custodia),
-  };
   const terms = {
     aplicacao_cotizacao: number(data.aplicacao_cotizacao),
     aplicacao_liquidacao: number(data.aplicacao_liquidacao),
@@ -126,9 +119,9 @@ export function toFundPayload(data: FundFormData, fund?: FundDetail): FundPayloa
     const value = provider(data[key]);
     if (!sameProvider(value, fund?.[key] ?? null)) payload[key] = value;
   }
-  const noFees = { gestao: null, administracao: null, custodia: null };
-  const changedFees = changedOnly(fees, fund?.taxas ?? noFees);
-  if (changedFees) payload.taxas = changedFees;
+  // O tipo do fundo é a classe ANBIMA, que mora na ficha.
+  const kind = data.classe_anbima || null;
+  if (kind !== (fund?.classe_anbima ?? null)) payload.ficha = { classe_anbima: kind };
   const noTerms = {
     aplicacao_cotizacao: null,
     aplicacao_liquidacao: null,

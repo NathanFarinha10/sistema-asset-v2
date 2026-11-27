@@ -7,6 +7,7 @@ import { Button } from '@/shared/components/ui/Button';
 
 import { DataTable } from '@/shared/components/ui/DataTable';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
+import { ANBIMA_CLASS_LABELS } from '@/shared/config/fundSheet';
 import { parseUrlContext, toSearchParams } from '@/shared/lib/urlContext';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatCnpj, formatCurrency, formatNumber } from '@/shared/utils/format';
@@ -35,7 +36,8 @@ export interface FundPl {
 }
 
 /**
- * Cadastro › Fundos: cada fundo com gestora, administrador, classes ativas e PL. São poucos: a lista
+ * Cadastro › Fundos: cada fundo com tipo (FII, Multimercado...), gestora, administrador, classes
+ * ativas e PL. São poucos: a lista
  * não tem busca, filtro nem coluna de pendência (pedidos de 27/11/2026), e o nome vai sempre em
  * maiúsculas. A linha abre o fundo num painel lateral com a estrutura de classes, taxas, contas,
  * documentos e histórico.
@@ -100,6 +102,14 @@ export function FundCatalog({ canEdit, pl }: FundCatalogProps) {
               onRowClick={(row) => go({ openId: row.id })}
               columns={[
                 { key: 'nome', header: 'Fundo', render: (row) => row.nome.toUpperCase() },
+                {
+                  key: 'tipo',
+                  header: 'Tipo',
+                  render: (row) =>
+                    row.classe_anbima
+                      ? (ANBIMA_CLASS_LABELS[row.classe_anbima] ?? row.classe_anbima)
+                      : null,
+                },
                 {
                   key: 'cnpj',
                   header: 'CNPJ',
@@ -170,6 +180,7 @@ export function FundCatalog({ canEdit, pl }: FundCatalogProps) {
           key={draft.data.estruturacao_id}
           initial={draftToFundForm(draft.data)}
           structuringId={draft.data.estruturacao_id}
+          draftFee={draft.data.taxa_gestao}
           onClose={() => go({ fromStructuring: null })}
           onSaved={(id) => {
             setVersion((v) => v + 1);

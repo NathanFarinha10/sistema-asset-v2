@@ -6,9 +6,21 @@ import {
   checkNoOpenTwin,
   checkTypeName,
   describeSchedule,
+  fichaFeeField,
   slugOf,
   type FeeDraft,
 } from '../../utils/fundFees';
+
+describe('fichaFeeField', () => {
+  it('a taxa normal do fundo tem campo na ficha; a de classe e os outros tipos, não', () => {
+    expect(fichaFeeField('gestao', null)).toBe('managementFee');
+    expect(fichaFeeField('administracao', null)).toBe('administrationFee');
+    expect(fichaFeeField('custodia', null)).toBe('custodyFee');
+    expect(fichaFeeField('gestao', 'classe-1')).toBeNull();
+    expect(fichaFeeField('performance', null)).toBeNull();
+    expect(fichaFeeField('taxa_de_exito', null)).toBeNull();
+  });
+});
 
 const draft = (over: Partial<FeeDraft> = {}): FeeDraft => ({
   rate: 1,

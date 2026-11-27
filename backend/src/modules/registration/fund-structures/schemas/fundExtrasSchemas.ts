@@ -56,6 +56,17 @@ export type CreateFeeBody = z.output<typeof createFeeBodySchema>;
 export const endFeeBodySchema = z.object({ ate: optionalDay });
 export type EndFeeBody = z.output<typeof endFeeBodySchema>;
 
+export const extraProviderBodySchema = z.object({
+  cargo: z.string().trim().min(2, 'Digite o que o prestador faz no fundo').max(80),
+  cnpj: z
+    .string()
+    .transform((v) => v.replace(/\D/g, ''))
+    .refine((v) => v.length === 14, 'O CNPJ tem 14 dígitos'),
+  nome: z.string().trim().min(2, 'Informe o nome do prestador').max(200),
+  desde: optionalDay,
+});
+export type ExtraProviderBody = z.output<typeof extraProviderBodySchema>;
+
 export const fundDocumentBodySchema = z.object({
   tipo: z.enum(FUND_DOCUMENT_TYPES, { message: 'Tipo de documento inválido' }),
   titulo: z.string().trim().min(1, 'Dê um título').max(200),

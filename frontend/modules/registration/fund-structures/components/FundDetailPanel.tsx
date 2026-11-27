@@ -10,7 +10,7 @@ import { Pill } from '@/shared/components/ui/Pill';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { Tabs } from '@/shared/components/ui/Tabs';
-import type { AccountView } from '@/shared/config/fundSheet';
+import { ANBIMA_CLASS_LABELS, type AccountView } from '@/shared/config/fundSheet';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatCnpj, formatDate, formatNumber } from '@/shared/utils/format';
 
@@ -29,6 +29,7 @@ import { formatFee, FUND_RECORD_TABS, type FundRecordTab } from '../utils/fundQu
 import type { SheetActions } from './SheetTabs';
 
 import { ClassDialog } from './ClassDialog';
+import { ExtraProviders } from './ExtraProviders';
 import { FeeSchedule } from './FeeSchedule';
 import { FundDocumentsTab } from './FundDocumentsTab';
 import { FundFormModal } from './FundFormModal';
@@ -260,11 +261,6 @@ function DetailBody({
   /** As ações de edição da ficha e das contas; ausente = só leitura. */
   edit?: SheetActions;
 }) {
-  const fees = [
-    ['Gestão', formatFee(fund.taxas.gestao)],
-    ['Administração', formatFee(fund.taxas.administracao)],
-    ['Custódia', formatFee(fund.taxas.custodia)],
-  ].filter(([, value]) => value !== null) as [string, string][];
   const { prazos } = fund;
   const hasTerms = [
     prazos.aplicacao_cotizacao,
@@ -297,20 +293,6 @@ function DetailBody({
     return (
       <div className="flex flex-col gap-8">
         <FeeSchedule fund={fund} canEdit={edit !== undefined} />
-        <PanelSection title="Taxas da ficha">
-          {fees.length > 0 ? (
-            <FactList
-              items={fees.map(([name, value]) => [
-                name,
-                <span key={name} className="tnum">
-                  {value}
-                </span>,
-              ])}
-            />
-          ) : (
-            <p className="text-body-md text-ink-mute">Nenhuma taxa cadastrada.</p>
-          )}
-        </PanelSection>
         <PanelSection title="Prazos">
           {hasTerms ? (
             <FactList
@@ -357,6 +339,12 @@ function DetailBody({
         <FactList
           items={[
             [
+              'Tipo do fundo',
+              fund.classe_anbima
+                ? (ANBIMA_CLASS_LABELS[fund.classe_anbima] ?? fund.classe_anbima)
+                : null,
+            ],
+            [
               'Tipo ANBIMA',
               fund.tipo_anbima ? (
                 <span key="t" className="tnum">
@@ -380,6 +368,11 @@ function DetailBody({
 
       <PanelSection title="Prestadores">
         <FactList items={PROVIDERS.map(({ key, label: name }) => [name, party(fund[key])])} />
+        <ExtraProviders
+          fundId={fund.id}
+          fundName={fund.nome.toUpperCase()}
+          canEdit={edit !== undefined}
+        />
       </PanelSection>
     </div>
   );

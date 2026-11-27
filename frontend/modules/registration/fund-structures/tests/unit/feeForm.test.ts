@@ -1,7 +1,31 @@
 import { describe, expect, it } from 'vitest';
 
 import { feeFormSchema, type FeeForm } from '../../schemas/fundExtras.schemas';
-import { EMPTY_FEE_FORM, toFeePayload } from '../../utils/feeForm';
+import { EMPTY_FEE_FORM, feesOnlyInSheet, toFeePayload } from '../../utils/feeForm';
+
+describe('taxas que só a ficha tem', () => {
+  const sheet = { gestao: 1.5, administracao: 0.2, custodia: null };
+
+  it('sem cronograma, aparecem as taxas da ficha que têm valor', () => {
+    expect(feesOnlyInSheet(sheet, [])).toEqual([
+      ['Gestão', '1,50% a.a.'],
+      ['Administração', '0,20% a.a.'],
+    ]);
+  });
+
+  it('a taxa do mesmo tipo já vigente no cronograma, do fundo todo, não se repete', () => {
+    const current = [{ tipo: { codigo: 'gestao' }, classe: null }];
+    expect(feesOnlyInSheet(sheet, current)).toEqual([['Administração', '0,20% a.a.']]);
+  });
+
+  it('a taxa de uma classe não cobre a do fundo', () => {
+    const current = [{ tipo: { codigo: 'gestao' }, classe: { id: 'c1' } }];
+    expect(feesOnlyInSheet(sheet, current).map(([name]) => name)).toEqual([
+      'Gestão',
+      'Administração',
+    ]);
+  });
+});
 
 const form = (over: Partial<FeeForm> = {}): FeeForm => ({
   ...EMPTY_FEE_FORM,

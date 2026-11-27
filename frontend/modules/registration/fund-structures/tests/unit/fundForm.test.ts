@@ -8,6 +8,7 @@ const fund: FundDetail = {
   cnpj: '08647754000140',
   nome: 'XEQUE-MATE FIMM',
   tipo_anbima: '331',
+  classe_anbima: null,
   gestora: { cnpj: '08647754000140', nome: 'HIGH GESTAO' },
   administrador: null,
   classes_ativas: 1,
@@ -57,9 +58,22 @@ describe('formulário do fundo', () => {
     expect(toFundPayload(parse(toFundForm(fund)), fund)).toEqual({});
   });
 
-  it('manda só a taxa que mudou, com a vírgula do teclado brasileiro', () => {
-    const form = { ...toFundForm(fund), taxa_gestao: '1,8', taxa_custodia: '0,05' };
-    expect(toFundPayload(parse(form), fund)).toEqual({ taxas: { gestao: 1.8, custodia: 0.05 } });
+  it('o formulário não tem campo de taxa: as taxas moram no cronograma da aba Taxas', () => {
+    expect(Object.keys(toFundForm(fund)).filter((key) => key.startsWith('taxa'))).toEqual([]);
+    const withFees: FundDetail = {
+      ...fund,
+      taxas: { gestao: 1.8, administracao: 0.2, custodia: 0 },
+    };
+    expect(toFundPayload(parse(toFundForm(withFees)), withFees)).toEqual({});
+  });
+
+  it('o tipo do fundo é a classe ANBIMA da ficha: escolher manda na ficha; tirar manda nulo', () => {
+    const chosen = { ...toFundForm(fund), classe_anbima: 'fii' };
+    expect(toFundPayload(parse(chosen), fund)).toEqual({ ficha: { classe_anbima: 'fii' } });
+    const typed: FundDetail = { ...fund, classe_anbima: 'fii' };
+    expect(toFundPayload(parse(toFundForm(typed)), typed)).toEqual({});
+    const cleared = { ...toFundForm(typed), classe_anbima: '' };
+    expect(toFundPayload(parse(cleared), typed)).toEqual({ ficha: { classe_anbima: null } });
   });
 
   it('apagar o prestador manda nulo; preencher manda o CNPJ só com os dígitos', () => {
@@ -114,10 +128,7 @@ describe('formulário do fundo', () => {
     });
   });
 
-  it('taxa fora de 0 a 100 e prazo com letra são recusados', () => {
-    expect(fundFormSchema.safeParse({ ...toFundForm(fund), taxa_gestao: '120' }).success).toBe(
-      false
-    );
+  it('prazo com letra é recusado', () => {
     expect(
       fundFormSchema.safeParse({ ...toFundForm(fund), resgate_cotizacao: 'D+30' }).success
     ).toBe(false);

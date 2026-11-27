@@ -21,6 +21,23 @@ export const BUILT_IN_FEE_TYPES = [
   { code: 'saida', name: 'Taxa de saída' },
 ] as const;
 
+/**
+ * A taxa normal do fundo (gestão, administração, custódia) também mora na ficha, de onde o motor
+ * de receita a lê. O cronograma é onde a pessoa cadastra; a ficha espelha. Devolve o campo da
+ * ficha que acompanha o tipo, ou `null` para os tipos sem espelho.
+ */
+export const FICHA_FEE_FIELDS = {
+  gestao: 'managementFee',
+  administracao: 'administrationFee',
+  custodia: 'custodyFee',
+} as const;
+export type FichaFeeField = (typeof FICHA_FEE_FIELDS)[keyof typeof FICHA_FEE_FIELDS];
+
+export function fichaFeeField(typeCode: string, classId: string | null): FichaFeeField | null {
+  if (classId !== null) return null;
+  return (FICHA_FEE_FIELDS as Record<string, FichaFeeField>)[typeCode] ?? null;
+}
+
 export const FEE_TYPE_NAME_MAX = 60;
 /** Por quantos meses, no máximo, vale a condição inicial. */
 export const INITIAL_MONTHS_MAX = 120;

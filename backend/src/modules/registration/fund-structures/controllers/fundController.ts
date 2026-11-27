@@ -74,6 +74,8 @@ const toListItem = (fund: FundSnapshot & { issues: FundIssue[] }, validAt: Date)
   cnpj: fund.cnpj,
   nome: fund.name,
   tipo_anbima: fund.anbimaTypeCode,
+  // O tipo do fundo na lista (FII, Multimercado...): a classe ANBIMA da ficha, sem inferir do código.
+  classe_anbima: fund.sheet.anbimaClass,
   gestora: fund.managerCnpj ? { cnpj: fund.managerCnpj, nome: fund.managerName } : null,
   administrador:
     fund.administratorName || fund.administratorCnpj
