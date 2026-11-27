@@ -1,8 +1,25 @@
 import { Router } from 'express';
 
-import { authenticate, requireCapability, validateRequest } from '../../../api/middlewares';
+import {
+  authenticate,
+  requireCapability,
+  uploadSingleFile,
+  validateRequest,
+} from '../../../api/middlewares';
 
-import { getFund, getFundDraft, listFunds } from './controllers/fundController';
+import { getFund, getFundDraft, listFundUsers, listFunds } from './controllers/fundController';
+import {
+  getFundDocumentFile,
+  listFeeTypes,
+  listFees,
+  listFundDocuments,
+  patchFeeType,
+  postEndFee,
+  postFee,
+  postFeeType,
+  postFundDocument,
+  postWithdrawFundDocument,
+} from './controllers/fundExtrasController';
 import {
   addClassLabel,
   addFundLabel,
@@ -39,6 +56,17 @@ import {
   updateClassBodySchema,
   updateFundBodySchema,
 } from './schemas/fundSchemas';
+import {
+  createFeeBodySchema,
+  createFeeTypeBodySchema,
+  documentIdParamsSchema,
+  endFeeBodySchema,
+  feeIdParamsSchema,
+  fundDocumentBodySchema,
+  updateFeeTypeBodySchema,
+  withdrawDocumentBodySchema,
+} from './schemas/fundExtrasSchemas';
+import { ALLOWED_FILE_EXTENSIONS, MAX_FILE_BYTES } from './services/fundExtrasService';
 
 /**
  * Cadastro › Fundos e classes. Todos os perfis leem; escrever pede `editar_cadastro`. Tudo vale
@@ -57,6 +85,49 @@ fundRouter.get(
   ...canEdit,
   validateRequest({ query: fundDraftQuerySchema }),
   getFundDraft,
+);
+
+// Antes de `/:id`: os usuários que se escolhe como gestor do fundo.
+fundRouter.get('/users', authenticate, listFundUsers);
+
+const upload = uploadSingleFile('arquivo', {
+  maxBytes: MAX_FILE_BYTES,
+  extensions: ALLOWED_FILE_EXTENSIONS,
+  optional: true,
+});
+
+// O catálogo de tipos de taxa, as taxas e os documentos do fundo (27/11/2026). Também antes de
+// `/:id`, para "fee-types", "fees" e "documents" não serem lidos como id.
+fundRouter.get('/fee-types', authenticate, listFeeTypes);
+fundRouter.post(
+  '/fee-types',
+  ...canEdit,
+  validateRequest({ body: createFeeTypeBodySchema }),
+  postFeeType,
+);
+fundRouter.patch(
+  '/fee-types/:id',
+  ...canEdit,
+  validateRequest({ params: feeIdParamsSchema, body: updateFeeTypeBodySchema }),
+  patchFeeType,
+);
+fundRouter.post(
+  '/fees/:id/end',
+  ...canEdit,
+  validateRequest({ params: feeIdParamsSchema, body: endFeeBodySchema }),
+  postEndFee,
+);
+fundRouter.get(
+  '/documents/:id/file',
+  ...canEdit,
+  validateRequest({ params: documentIdParamsSchema }),
+  getFundDocumentFile,
+);
+fundRouter.post(
+  '/documents/:id/withdraw',
+  ...canEdit,
+  validateRequest({ params: documentIdParamsSchema, body: withdrawDocumentBodySchema }),
+  postWithdrawFundDocument,
 );
 
 // Antes de `/:id`, para "classes" não ser lido como id de fundo.
@@ -128,6 +199,32 @@ fundRouter.post(
   ...canEdit,
   validateRequest({ params: fundIdParamsSchema, body: createClassBodySchema }),
   createClass,
+);
+
+fundRouter.get(
+  '/:id/fees',
+  authenticate,
+  validateRequest({ params: fundIdParamsSchema }),
+  listFees,
+);
+fundRouter.post(
+  '/:id/fees',
+  ...canEdit,
+  validateRequest({ params: fundIdParamsSchema, body: createFeeBodySchema }),
+  postFee,
+);
+fundRouter.get(
+  '/:id/documents',
+  authenticate,
+  validateRequest({ params: fundIdParamsSchema }),
+  listFundDocuments,
+);
+fundRouter.post(
+  '/:id/documents',
+  ...canEdit,
+  upload,
+  validateRequest({ params: fundIdParamsSchema, body: fundDocumentBodySchema }),
+  postFundDocument,
 );
 
 // As contas do fundo: a rota leva o fundo, e a conta só se mexe pelo fundo dono.

@@ -60,6 +60,10 @@ export const fundDetailResponseSchema = z.object({
     escriturador: party,
     distribuidor: party,
     listado: z.boolean().nullable(),
+    /** Onde é listado (`bolsa`, `balcao_organizado`, `balcao`, `nao_listado`). */
+    listagem: z.string().nullable(),
+    /** O gestor do fundo, que é um usuário do sistema. */
+    gestor_usuario: z.object({ id: z.string(), nome: z.string() }).nullable(),
     ticker: z.string().nullable(),
     condominio: z.string().nullable(),
     taxas: fees,
@@ -153,7 +157,10 @@ export const fundFormSchema = z.object({
   nome: z.string().trim().min(2, 'Dê um nome ao fundo'),
   tipo_anbima: z.string().trim(),
   condominio: z.string(),
-  listado: z.string(),
+  /** Onde é listado; vazio = não informado. */
+  listagem: z.string(),
+  /** O id do usuário que é o gestor; vazio = nenhum. */
+  gestor_usuario_id: z.string(),
   ticker: z.string().trim(),
   gestora: providerForm,
   administrador: providerForm,

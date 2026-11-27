@@ -133,6 +133,41 @@ texto no fundo (`manager_cnpj`, `manager_name`).
 - A busca global (Ctrl+K) passa a achar gestoras e deixa de achar pessoas.
 - A ficha da gestora é a aba Cadastro da página da gestora em Operação (arquitetura de páginas).
 
+## Adendo de 27/11/2026: Fundos com listagem, gestor, cronograma de taxas e documentos
+
+**Contexto.** O usuário reorganizou a página Fundos do Cadastro (antes, "Fundos e Classes") e pediu
+campos novos na ficha.
+
+**Decisão** (escolhas do usuário):
+
+- **Lista enxuta:** sai a busca, os filtros e a coluna de pendências; a coluna Classes mostra só as
+  ativas; entra a coluna PL, que vem da visão da casa (o Cadastro não soma posição, ADR 0008; a casca
+  junta os módulos). O nome do fundo é sempre em maiúsculas, na tela e na gravação.
+- **Ficha:** o card Classes conta só as ativas; "Nova classe" fica só na aba Classes; a aba Fontes
+  saiu e entrou Documentos.
+- **Listagem** (`fund_versions.listing_venue`): bolsa (B3), balcão organizado (CETIP), balcão ou não
+  listado. O `listed` antigo acompanha (verdadeiro em todos menos "não listado") e o fundo que só
+  tinha `listed` lê como bolsa ou não listado. Qualquer listagem, menos "não listado", aceita ticker.
+- **Gestor do fundo é um usuário** (`fund_versions.portfolio_manager_user_id`), escolhido entre os
+  usuários ativos. É um campo da versão, bitemporal, com fonte própria. A gestora (empresa, por CNPJ)
+  continua à parte.
+- **Cronograma de taxas:** `fund_fee_types` (catálogo: os padrões nascem na primeira leitura e a pessoa
+  cria outros, que renomeia e inativa) e `fund_fees` (por fundo ou classe: tipo, taxa % a.a., **base**
+  cota patrimonial ou a mercado, mínimo mensal, **condição dos primeiros meses** com duração, taxa e
+  mínimo próprios, e vigência). Há uma taxa vigente por tipo e escopo; para mudar, encerra-se a atual e
+  registra-se outra. Nada se apaga.
+- **Documentos do fundo** reaproveitam `fund_documents` (a mesma tabela dos documentos de fundo da
+  Agenda), com arquivo pelo hash (ADR 0007), validade e retirada com motivo.
+- **Migration** `fund_fees_listing_manager`, só de acréscimo.
+
+**Consequências.**
+
+- **As taxas simples da ficha** (gestão, administração e custódia, mais a performance, a máxima e a de
+  saída) **seguem como estão**, porque os cálculos de receita ainda leem delas. O cronograma novo guarda
+  o detalhe; **ligar os cálculos ao cronograma fica para depois**, e até lá os dois podem divergir.
+- A fonte do campo do gestor (usuário) aparece no histórico da versão; a aba Fontes, que mostrava a
+  fonte de cada campo e o nome do fundo em cada fonte, saiu da tela. Os dados continuam na API.
+
 ## Adendo de 16/11/2026: ficha por tipo e documentos do instrumento
 
 **Contexto.** O usuário pediu campos próprios para cada tipo de ativo (o CRI tem

@@ -447,6 +447,7 @@ model Fund {
   captureTargets       CaptureTarget[]
   accounts             FundAccount[]
   creditVehicles       CreditVehicleVersion[]
+  fees                 FundFee[]
 
   @@map("funds")
 }
@@ -467,7 +468,13 @@ model FundVersion {
   custodianCnpj             String?   @map("custodian_cnpj") @db.VarChar(14)
   custodianName             String?   @map("custodian_name")
   listed                    Boolean?
+  /// Onde o fundo é listado (27/11/2026): `bolsa` (B3), `balcao_organizado` (CETIP, balcão da B3),
+  /// `balcao` (não organizado) ou `nao_listado`. `listed` acompanha: verdadeiro em todos menos
+  /// `nao_listado`.
+  listingVenue              String?   @map("listing_venue")
   ticker                    String?
+  /// O gestor do fundo, que é um usuário do sistema (27/11/2026): o id do usuário.
+  portfolioManagerUserId    String?   @map("portfolio_manager_user_id")
   /// `aberto` ou `fechado`, como a ficha registra.
   condominium               String?
   /// Taxas em % ao ano.
@@ -528,6 +535,61 @@ model FundVersion {
   @@index([fundId, knownTo, validFrom])
   @@index([managerCnpj, knownTo])
   @@map("fund_versions")
+}
+
+/// Os tipos de taxa que um fundo pode ter (27/11/2026): os padrões (administração, gestão,
+/// custódia, performance, distribuição, escrituração...) e os que a pessoa cria. O tipo que sai de
+/// uso fica inativo; não se apaga.
+model FundFeeType {
+  id        String   @id @default(uuid())
+  /// Identificador estável: o dos padrões (`administracao`) ou o que nasce do nome (`consultoria`).
+  code      String   @unique
+  name      String
+  /// Padrão do sistema: não se renomeia nem se inativa.
+  builtIn   Boolean  @default(false) @map("built_in")
+  active    Boolean  @default(true)
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  fees FundFee[]
+
+  @@map("fund_fee_types")
+}
+
+/// Uma taxa do fundo ou de uma classe, com vigência: o tipo, a taxa em % ao ano, sobre o quê
+/// incide (cota patrimonial ou a mercado), o mínimo mensal e a condição dos primeiros meses. Muda-se
+/// encerrando e registrando outra; nada se apaga.
+model FundFee {
+  id                String      @id @default(uuid())
+  fundId            String      @map("fund_id")
+  fund              Fund        @relation(fields: [fundId], references: [id], onDelete: Cascade)
+  /// A classe a que a taxa se aplica; nula = do fundo todo.
+  classId           String?     @map("class_id")
+  fundClass         FundClass?  @relation(fields: [classId], references: [id], onDelete: SetNull)
+  typeId            String      @map("type_id")
+  type              FundFeeType @relation(fields: [typeId], references: [id], onDelete: Restrict)
+  /// % ao ano; nula quando a taxa é só um valor mínimo.
+  rate              Decimal?    @db.Decimal(9, 6)
+  /// `patrimonial` (valor da cota patrimonial, o PL) ou `mercado` (valor de mercado da cota).
+  base              String      @default("patrimonial")
+  /// Mínimo por mês, em reais.
+  minMonthly        Decimal?    @map("min_monthly") @db.Decimal(20, 2)
+  /// A condição dos primeiros meses (por exemplo, 0,5% nos primeiros 6 meses): por quantos meses
+  /// vale, e a taxa e o mínimo mensal desse período.
+  initialMonths     Int?        @map("initial_months")
+  initialRate       Decimal?    @map("initial_rate") @db.Decimal(9, 6)
+  initialMinMonthly Decimal?    @map("initial_min_monthly") @db.Decimal(20, 2)
+  notes             String?
+  validFrom         DateTime    @map("valid_from") @db.Date
+  validTo           DateTime?   @map("valid_to") @db.Date
+  createdBy         String?     @map("created_by")
+  createdAt         DateTime    @default(now()) @map("created_at")
+  endedBy           String?     @map("ended_by")
+  endedAt           DateTime?   @map("ended_at")
+
+  @@index([fundId, validTo])
+  @@index([typeId])
+  @@map("fund_fees")
 }
 
 /// A conta do fundo (pacote pagina-fundo, decisão 4): a identidade; o conteúdo tem vigência.
@@ -635,6 +697,7 @@ model FundClass {
   capitalFlows         FundCapitalFlow[]
   captureTargets       CaptureTarget[]
   pretradeScenarios    PretradeScenario[]
+  fees                 FundFee[]
 
   @@unique([fundId, legacyKey])
   @@map("fund_classes")

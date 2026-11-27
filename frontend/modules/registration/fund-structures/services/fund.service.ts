@@ -1,5 +1,17 @@
-import { apiFetch } from '@/shared/lib/api';
+import { apiFetch, apiFetchBlob } from '@/shared/lib/api';
 
+import {
+  createdSchema,
+  feeTypesResponseSchema,
+  feesResponseSchema,
+  fundDocumentsResponseSchema,
+  usersResponseSchema,
+  type FeeType,
+  type FundDocument,
+  type FundDocumentForm,
+  type FundFee,
+  type FundUser,
+} from '../schemas/fundExtras.schemas';
 import {
   fundDetailResponseSchema,
   fundDraftSchema,
@@ -98,6 +110,10 @@ export interface FundPayload {
   escriturador?: ProviderPayload;
   distribuidor?: ProviderPayload;
   listado?: boolean | null;
+  /** Onde é listado; vale mais que `listado`. */
+  listagem?: string | null;
+  /** O id do usuário que é o gestor do fundo. */
+  gestor_usuario_id?: string | null;
   ticker?: string | null;
   condominio?: string | null;
   taxas?: { gestao?: number | null; administracao?: number | null; custodia?: number | null };
@@ -190,6 +206,115 @@ export async function requestClassKind(
     `/classes/${classId}/kind`,
     { tipo, motivo },
     'Não foi possível pedir a mudança de tipo.'
+  );
+}
+
+/* ------------------------------------ gestor, taxas e documentos ------------------------------------ */
+
+/** Os usuários que se pode escolher como gestor do fundo. */
+export async function listFundUsers(): Promise<FundUser[]> {
+  const body = await apiFetch<unknown>(`${BASE}/users`, {
+    fallbackError: 'Não foi possível carregar os usuários.',
+  });
+  return usersResponseSchema.parse(body).usuarios;
+}
+
+export async function listFeeTypes(): Promise<FeeType[]> {
+  const body = await apiFetch<unknown>(`${BASE}/fee-types`, {
+    fallbackError: 'Não foi possível carregar os tipos de taxa.',
+  });
+  return feeTypesResponseSchema.parse(body).tipos;
+}
+
+export async function createFeeType(nome: string): Promise<string> {
+  const body = await send<unknown>(
+    'POST',
+    '/fee-types',
+    { nome },
+    'Não foi possível criar o tipo.'
+  );
+  return createdSchema.parse(body).id;
+}
+
+export async function updateFeeType(
+  id: string,
+  patch: { nome?: string; ativo?: boolean }
+): Promise<void> {
+  await send('PATCH', `/fee-types/${id}`, patch, 'Não foi possível salvar o tipo.');
+}
+
+export async function listFees(fundId: string): Promise<FundFee[]> {
+  const body = await apiFetch<unknown>(`${BASE}/${fundId}/fees`, {
+    fallbackError: 'Não foi possível carregar as taxas do fundo.',
+  });
+  return feesResponseSchema.parse(body).taxas;
+}
+
+/** O corpo da taxa: vazio é "sem valor" (nulo) e não vai o que não foi preenchido. */
+export interface FeePayload {
+  tipo_id: string;
+  classe_id?: string;
+  base: string;
+  taxa: number | null;
+  minimo_mensal: number | null;
+  inicial_meses: number | null;
+  inicial_taxa: number | null;
+  inicial_minimo_mensal: number | null;
+  desde?: string;
+  observacoes?: string;
+}
+
+export async function addFee(fundId: string, payload: FeePayload): Promise<string> {
+  const body = await send<unknown>(
+    'POST',
+    `/${fundId}/fees`,
+    payload,
+    'Não foi possível registrar a taxa.'
+  );
+  return createdSchema.parse(body).id;
+}
+
+export async function endFee(feeId: string): Promise<void> {
+  await send('POST', `/fees/${feeId}/end`, {}, 'Não foi possível encerrar a taxa.');
+}
+
+export async function listFundDocuments(fundId: string): Promise<FundDocument[]> {
+  const body = await apiFetch<unknown>(`${BASE}/${fundId}/documents`, {
+    fallbackError: 'Não foi possível carregar os documentos do fundo.',
+  });
+  return fundDocumentsResponseSchema.parse(body).documentos;
+}
+
+export async function addFundDocument(
+  fundId: string,
+  form: FundDocumentForm,
+  file: File
+): Promise<void> {
+  const data = new FormData();
+  data.set('tipo', form.tipo);
+  data.set('titulo', form.titulo);
+  data.set('data_ref', form.data_ref);
+  if (form.validade) data.set('validade', form.validade);
+  data.set('arquivo', file);
+  await apiFetch<unknown>(`${BASE}/${fundId}/documents`, {
+    method: 'POST',
+    body: data,
+    fallbackError: 'Não foi possível guardar o documento.',
+  });
+}
+
+export function downloadFundDocument(documentId: string): Promise<Blob> {
+  return apiFetchBlob(`${BASE}/documents/${documentId}/file`, {
+    fallbackError: 'Não foi possível baixar o arquivo.',
+  });
+}
+
+export async function withdrawFundDocument(documentId: string, motivo: string): Promise<void> {
+  await send(
+    'POST',
+    `/documents/${documentId}/withdraw`,
+    { motivo },
+    'Não foi possível retirar o documento.'
   );
 }
 

@@ -1,6 +1,6 @@
 import type { FundDetail, FundDraft, FundForm, FundFormData } from '../schemas/fund.schemas';
 import type { FundPayload, ProviderPayload } from '../services/fund.service';
-import { PROVIDERS } from '../types/fund.types';
+import { isListedVenue, PROVIDERS } from '../types/fund.types';
 
 /**
  * O formulário do fundo: como a ficha vira campos de texto e como os campos viram o corpo da
@@ -19,8 +19,8 @@ export function toFundForm(fund?: FundDetail): FundForm {
     nome: fund?.nome ?? '',
     tipo_anbima: fund?.tipo_anbima ?? '',
     condominio: fund?.condominio ?? '',
-    listado:
-      fund?.listado === null || fund?.listado === undefined ? '' : fund.listado ? 'sim' : 'nao',
+    listagem: fund?.listagem ?? '',
+    gestor_usuario_id: fund?.gestor_usuario?.id ?? '',
     ticker: fund?.ticker ?? '',
     gestora: party(fund?.gestora ?? null),
     administrador: party(fund?.administrador ?? null),
@@ -81,13 +81,15 @@ function changedOnly<T extends Record<string, unknown>>(
  * preenchido; com `fund`, vai só a diferença.
  */
 export function toFundPayload(data: FundFormData, fund?: FundDetail): FundPayload {
-  const listed = data.listado === '' ? null : data.listado === 'sim';
   const next = {
-    nome: data.nome,
+    // O nome do fundo é sempre em maiúsculas (pedido de 27/11/2026).
+    nome: data.nome.toUpperCase(),
     tipo_anbima: data.tipo_anbima || null,
     condominio: data.condominio || null,
-    listado: listed,
-    ticker: listed ? data.ticker.toUpperCase() || null : null,
+    listagem: data.listagem || null,
+    // O gestor é um usuário do sistema; vazio = nenhum.
+    gestor_usuario_id: data.gestor_usuario_id || null,
+    ticker: isListedVenue(data.listagem) ? data.ticker.toUpperCase() || null : null,
   };
   const fees = {
     gestao: number(data.taxa_gestao),
@@ -107,10 +109,18 @@ export function toFundPayload(data: FundFormData, fund?: FundDetail): FundPayloa
         nome: fund.nome,
         tipo_anbima: fund.tipo_anbima,
         condominio: fund.condominio,
-        listado: fund.listado,
+        listagem: fund.listagem,
+        gestor_usuario_id: fund.gestor_usuario?.id ?? null,
         ticker: fund.ticker,
       }
-    : { nome: '', tipo_anbima: null, condominio: null, listado: null, ticker: null };
+    : {
+        nome: '',
+        tipo_anbima: null,
+        condominio: null,
+        listagem: null,
+        gestor_usuario_id: null,
+        ticker: null,
+      };
   Object.assign(payload, changedOnly(next, before));
   for (const { key } of PROVIDERS) {
     const value = provider(data[key]);

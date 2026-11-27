@@ -5,12 +5,15 @@ import { useState } from 'react';
 import { Button } from '@/shared/components/ui/Button';
 import { Field, Select, TextInput } from '@/shared/components/ui/Field';
 import { Modal } from '@/shared/components/ui/Modal';
+import { useRemote } from '@/shared/lib/useRemote';
 import { formatCnpj } from '@/shared/utils/format';
 
 import { fundFormSchema, type FundDetail, type FundForm } from '../schemas/fund.schemas';
-import { createFund, updateFund } from '../services/fund.service';
-import { PROVIDERS } from '../types/fund.types';
+import { createFund, listFundUsers, updateFund } from '../services/fund.service';
+import { isListedVenue, LISTING_LABELS, LISTING_VENUES, PROVIDERS } from '../types/fund.types';
 import { toFundForm, toFundPayload } from '../utils/fundForm';
+
+const loadUsers = () => listFundUsers();
 
 export interface FundFormModalProps {
   /** O fundo em edição; ausente = novo fundo. */
@@ -43,6 +46,8 @@ export function FundFormModal({
     error: null,
   });
   const set = (change: Partial<FundForm>) => setForm((current) => ({ ...current, ...change }));
+  const usersRemote = useRemote('usuarios', loadUsers);
+  const users = usersRemote?.status === 'ready' ? usersRemote.data : [];
   const managerIsGuess =
     Boolean(fund?.gestora?.cnpj) && fund?.fontes_dos_campos.manager?.fonte !== 'manual';
 
@@ -140,17 +145,20 @@ export function FundFormModal({
                 <option value="fechado">Fechado</option>
               </Select>
             </Field>
-            <Field label="Listado em bolsa">
+            <Field label="Listagem" hint="Onde o fundo é listado.">
               <Select
-                value={form.listado}
-                onChange={(event) => set({ listado: event.target.value })}
+                value={form.listagem}
+                onChange={(event) => set({ listagem: event.target.value })}
               >
-                <option value="">Não informado</option>
-                <option value="sim">Sim</option>
-                <option value="nao">Não</option>
+                <option value="">Não informada</option>
+                {LISTING_VENUES.map((venue) => (
+                  <option key={venue} value={venue}>
+                    {LISTING_LABELS[venue]}
+                  </option>
+                ))}
               </Select>
             </Field>
-            {form.listado === 'sim' ? (
+            {isListedVenue(form.listagem) ? (
               <Field label="Ticker">
                 <TextInput
                   className="tnum"
@@ -159,6 +167,23 @@ export function FundFormModal({
                 />
               </Field>
             ) : null}
+            <Field label="Gestor (usuário)" hint="Quem, no sistema, é o gestor do fundo.">
+              <Select
+                value={form.gestor_usuario_id}
+                onChange={(event) => set({ gestor_usuario_id: event.target.value })}
+              >
+                <option value="">Nenhum</option>
+                {/* O gestor atual segue na lista mesmo se o usuário deixar de ser escolhível. */}
+                {fund?.gestor_usuario && !users.some((u) => u.id === fund.gestor_usuario?.id) ? (
+                  <option value={fund.gestor_usuario.id}>{fund.gestor_usuario.nome}</option>
+                ) : null}
+                {users.map((user) => (
+                  <option key={user.id} value={user.id}>
+                    {user.nome}
+                  </option>
+                ))}
+              </Select>
+            </Field>
           </div>
           {fund ? null : (
             <label className="flex items-center gap-2 text-body-md text-ink">

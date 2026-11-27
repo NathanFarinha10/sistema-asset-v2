@@ -7,6 +7,7 @@ import { structuringDraftSource } from '../repositories/structuringDraftReposito
 import type { FundDetailQuery, ListFundsQuery } from '../schemas/fundSchemas';
 import { fundService } from '../services/fundService';
 import { isClassClosed, type FundIssue } from '../utils/fundCatalog';
+import { venueOf } from '../utils/fundEdit';
 import { draftFromStructuring } from '../utils/structuringDraft';
 
 import {
@@ -96,6 +97,16 @@ export const listFunds: RequestHandler = async (req, res, next) => {
   }
 };
 
+/** Os usuários que se pode escolher como gestor do fundo (a lista do seletor da ficha). */
+export const listFundUsers: RequestHandler = async (_req, res, next) => {
+  try {
+    const users = await fundService.users();
+    res.json({ usuarios: users.map((u) => ({ id: u.id, nome: u.name })) });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getFund: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
     const query = req.query as unknown as FundDetailQuery;
@@ -122,6 +133,10 @@ export const getFund: RequestHandler<{ id: string }> = async (req, res, next) =>
           contagem: fund.termsDayCount,
         },
         listado: fund.listed,
+        listagem: venueOf(fund.listed, fund.listingVenue),
+        gestor_usuario: fund.portfolioManager
+          ? { id: fund.portfolioManager.id, nome: fund.portfolioManager.name }
+          : null,
         ticker: fund.ticker,
         condominio: fund.condominium,
         taxas: {

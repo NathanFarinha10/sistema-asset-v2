@@ -19,17 +19,18 @@ import { endFund, getFund, getFundHistory } from '../services/fund.service';
 import {
   CLASS_IDENTIFIER_LABELS,
   CLASS_KIND_LABELS,
-  FIELD_LABELS,
   FUND_ISSUE_LABELS,
   KIND_SOURCE_LABELS,
+  LISTING_LABELS,
   PROVIDERS,
-  SOURCE_LABELS,
 } from '../types/fund.types';
 import { formatFee, FUND_RECORD_TABS, type FundRecordTab } from '../utils/fundQuery';
 
 import type { SheetActions } from './SheetTabs';
 
 import { ClassDialog } from './ClassDialog';
+import { FeeSchedule } from './FeeSchedule';
+import { FundDocumentsTab } from './FundDocumentsTab';
 import { FundFormModal } from './FundFormModal';
 import { SheetTab, AccountsTab } from './SheetTabs';
 import { AccountModal, ClassSheetModal, FundSheetModal } from './SheetDialogs';
@@ -196,8 +197,8 @@ function HistorySection({ history }: { history: FundHistory }) {
 
 /** O topo da ficha: o que identifica o fundo num relance, em qualquer aba. */
 function DetailSummary({ fund }: { fund: FundDetail }) {
+  // Só as classes ativas: as encerradas aparecem na aba Classes, não no resumo (27/11/2026).
   const open = fund.classes.filter((c) => !c.encerrada).length;
-  const closed = fund.classes.length - open;
   const nameOf = (value: FundDetail['gestora']) =>
     value?.nome ?? (value?.cnpj ? formatCnpj(value.cnpj) : null);
   const facts: [string, ReactNode][] = [
@@ -211,7 +212,6 @@ function DetailSummary({ fund }: { fund: FundDetail }) {
       'Classes',
       <span key="cl" className="tnum">
         {open} {open === 1 ? 'ativa' : 'ativas'}
-        {closed > 0 ? <span className="text-ink-mute"> · {closed} encerrada(s)</span> : null}
       </span>,
     ],
     ['Gestora', nameOf(fund.gestora) ?? <span className="text-overdue">Sem gestora</span>],
@@ -240,7 +240,7 @@ function DetailSummary({ fund }: { fund: FundDetail }) {
 
 /**
  * A ficha em abas (pedido do usuário de 16/11/2026: a ficha corrida misturava tudo). O resumo diz
- * quem é o fundo e quem presta serviço; classes, taxas e prazos, fontes e histórico têm aba
+ * quem é o fundo e quem presta serviço; classes, taxas e prazos, documentos e histórico têm aba
  * própria.
  */
 function DetailBody({
@@ -248,12 +248,15 @@ function DetailBody({
   history,
   tab,
   onOpenClass,
+  onNewClass,
   edit,
 }: {
   fund: FundDetail;
   history: FundHistory | null;
   tab: FundRecordTab;
   onOpenClass?: (row: FundClass) => void;
+  /** "Nova classe" só aparece na aba Classes (27/11/2026). */
+  onNewClass?: () => void;
   /** As ações de edição da ficha e das contas; ausente = só leitura. */
   edit?: SheetActions;
 }) {
@@ -279,6 +282,13 @@ function DetailBody({
             Clique numa classe para editar, encerrar ou pedir a mudança de tipo.
           </p>
         ) : null}
+        {onNewClass ? (
+          <div>
+            <Button size="sm" onClick={onNewClass}>
+              Nova classe
+            </Button>
+          </div>
+        ) : null}
       </PanelSection>
     );
   }
@@ -286,7 +296,8 @@ function DetailBody({
   if (tab === 'taxas') {
     return (
       <div className="flex flex-col gap-8">
-        <PanelSection title="Taxas">
+        <FeeSchedule fund={fund} canEdit={edit !== undefined} />
+        <PanelSection title="Taxas da ficha">
           {fees.length > 0 ? (
             <FactList
               items={fees.map(([name, value]) => [
@@ -322,48 +333,13 @@ function DetailBody({
   if (tab === 'ficha') return <SheetTab fund={fund} edit={edit} />;
   if (tab === 'contas') return <AccountsTab fund={fund} edit={edit} />;
 
-  if (tab === 'fontes') {
+  if (tab === 'documentos') {
     return (
-      <div className="flex flex-col gap-8">
-        <PanelSection title="Como cada fonte chama o fundo">
-          {fund.nomes_por_fonte.length === 0 ? (
-            <p className="text-body-md text-ink-mute">Nenhuma fonte trouxe este fundo ainda.</p>
-          ) : (
-            <ul className="flex flex-col gap-1 text-body-md">
-              {fund.nomes_por_fonte.map((name) => (
-                <li
-                  key={`${name.fonte}|${name.nome}`}
-                  className="flex flex-wrap items-baseline gap-2"
-                >
-                  <span className="text-ink">{name.nome}</span>
-                  <span className="text-caption text-ink-mute">
-                    {label(SOURCE_LABELS, name.fonte)} ·{' '}
-                    <span className="tnum">
-                      {formatDate(name.visto_desde)} – {formatDate(name.visto_ate)}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </PanelSection>
-        <PanelSection title="De onde vem cada campo">
-          <FactList
-            items={Object.entries(fund.fontes_dos_campos).map(([field, source]) => [
-              label(FIELD_LABELS, field),
-              <span key={field}>
-                {label(SOURCE_LABELS, source.fonte)}
-                {source.em ? (
-                  <span className="tnum text-ink-mute">
-                    {' '}
-                    · {formatDate(source.em.slice(0, 10))}
-                  </span>
-                ) : null}
-              </span>,
-            ])}
-          />
-        </PanelSection>
-      </div>
+      <FundDocumentsTab
+        fundId={fund.id}
+        fundName={fund.nome.toUpperCase()}
+        canEdit={edit !== undefined}
+      />
     );
   }
 
@@ -388,9 +364,10 @@ function DetailBody({
                 </span>
               ) : null,
             ],
-            ['Listado', fund.listado === null ? null : fund.listado ? 'Sim' : 'Não'],
+            ['Listagem', fund.listagem ? label(LISTING_LABELS, fund.listagem) : null],
             ['Ticker', fund.ticker],
             ['Condomínio', fund.condominio],
+            ['Gestor (usuário)', fund.gestor_usuario?.nome ?? null],
             [
               'Vigente desde',
               <span key="v" className="tnum">
@@ -432,8 +409,8 @@ type Dialog =
 
 /**
  * O fundo aberto sobre a lista: um resumo fixo no topo e a ficha em abas (resumo, classes,
- * taxas e prazos, fontes e histórico). Editar vale na hora; o tipo de uma classe muda por
- * aprovação.
+ * taxas e prazos, ficha completa, contas, documentos e histórico). Editar vale na hora; o tipo de
+ * uma classe muda por aprovação.
  */
 export function FundDetailPanel({
   id,
@@ -483,7 +460,7 @@ export function FundDetailPanel({
   return (
     <>
       <SidePanel
-        title={fund?.nome ?? fallbackTitle ?? 'Fundo'}
+        title={(fund?.nome ?? fallbackTitle ?? 'Fundo').toUpperCase()}
         open
         onClose={onClose}
         footer={
@@ -503,7 +480,7 @@ export function FundDetailPanel({
                     {ending.confirm ? 'Confirmar: encerrar o fundo' : 'Encerrar fundo'}
                   </Button>
                 ) : null}
-                <Button onClick={() => setDialog({ kind: 'classe' })}>Nova classe</Button>
+                {/* "Nova classe" fica só na aba Classes (27/11/2026). */}
                 <Button variant="primary" onClick={() => setDialog({ kind: 'fundo' })}>
                   Editar
                 </Button>
@@ -535,6 +512,7 @@ export function FundDetailPanel({
               onOpenClass={
                 canEdit ? (fundClass) => setDialog({ kind: 'classe', fundClass }) : undefined
               }
+              onNewClass={canEdit ? () => setDialog({ kind: 'classe' }) : undefined}
               edit={
                 canEdit
                   ? {

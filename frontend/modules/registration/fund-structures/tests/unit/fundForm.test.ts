@@ -18,6 +18,8 @@ const fund: FundDetail = {
   escriturador: null,
   distribuidor: null,
   listado: null,
+  listagem: null,
+  gestor_usuario: null,
   ticker: null,
   condominio: null,
   taxas: { gestao: null, administracao: null, custodia: null },
@@ -72,11 +74,30 @@ describe('formulário do fundo', () => {
     });
   });
 
-  it('fundo não listado não manda ticker', () => {
-    const form = { ...toFundForm(fund), listado: 'nao', ticker: 'xqmt11' };
-    expect(toFundPayload(parse(form), fund)).toEqual({ listado: false });
-    const listed = { ...toFundForm(fund), listado: 'sim', ticker: 'xqmt11' };
-    expect(toFundPayload(parse(listed), fund)).toEqual({ listado: true, ticker: 'XQMT11' });
+  it('fundo não listado não manda ticker; qualquer listagem, inclusive CETIP, leva o ticker', () => {
+    const form = { ...toFundForm(fund), listagem: 'nao_listado', ticker: 'xqmt11' };
+    expect(toFundPayload(parse(form), fund)).toEqual({ listagem: 'nao_listado' });
+    const bolsa = { ...toFundForm(fund), listagem: 'bolsa', ticker: 'xqmt11' };
+    expect(toFundPayload(parse(bolsa), fund)).toEqual({ listagem: 'bolsa', ticker: 'XQMT11' });
+    const cetip = { ...toFundForm(fund), listagem: 'balcao_organizado', ticker: 'xqmt11' };
+    expect(toFundPayload(parse(cetip), fund)).toEqual({
+      listagem: 'balcao_organizado',
+      ticker: 'XQMT11',
+    });
+  });
+
+  it('o gestor é um usuário: escolher manda o id; tirar manda nulo', () => {
+    const chosen = { ...toFundForm(fund), gestor_usuario_id: 'u-1' };
+    expect(toFundPayload(parse(chosen), fund)).toEqual({ gestor_usuario_id: 'u-1' });
+    const withManager: FundDetail = { ...fund, gestor_usuario: { id: 'u-1', nome: 'Ana' } };
+    expect(toFundPayload(parse(toFundForm(withManager)), withManager)).toEqual({});
+    const cleared = { ...toFundForm(withManager), gestor_usuario_id: '' };
+    expect(toFundPayload(parse(cleared), withManager)).toEqual({ gestor_usuario_id: null });
+  });
+
+  it('o nome do fundo vai sempre em maiúsculas', () => {
+    const form = { ...toFundForm(fund), nome: 'Xeque-Mate Fimm II' };
+    expect(toFundPayload(parse(form), fund)).toEqual({ nome: 'XEQUE-MATE FIMM II' });
   });
 
   it('fundo novo manda o que foi preenchido', () => {
@@ -88,7 +109,7 @@ describe('formulário do fundo', () => {
       resgate_cotizacao: '30',
     };
     expect(toFundPayload(parse(form))).toEqual({
-      nome: 'Fundo Novo',
+      nome: 'FUNDO NOVO',
       prazos: { resgate_cotizacao: 30, contagem: 'uteis' },
     });
   });

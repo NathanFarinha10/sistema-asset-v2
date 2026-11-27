@@ -72,6 +72,65 @@ describe('editar fundo', () => {
     expect(r.changed).toEqual(['listed', 'ticker']);
   });
 
+  it('a listagem tem bolsa, CETIP (balcão organizado), balcão e não listado; o `listed` acompanha', () => {
+    const cetip = applyFundEdit(xeque, sources, { listingVenue: 'balcao_organizado' }, [], by);
+    expect(cetip).toMatchObject({ ok: true, changed: ['listed'] });
+    if (!cetip.ok) return;
+    expect(cetip.fields.listingVenue).toBe('balcao_organizado');
+    expect(cetip.fields.listed).toBe(true);
+
+    const none = applyFundEdit(
+      { ...xeque, listed: true, listingVenue: 'bolsa', ticker: 'XQMT11' },
+      sources,
+      { listingVenue: 'nao_listado' },
+      [],
+      by,
+    );
+    expect(none).toMatchObject({ ok: true });
+    if (!none.ok) return;
+    expect(none.fields.listed).toBe(false);
+    expect(none.fields.ticker).toBeNull();
+
+    expect(applyFundEdit(xeque, sources, { listingVenue: 'lua' }, [], by)).toMatchObject({
+      ok: false,
+      code: 'LISTAGEM_INVALIDA',
+    });
+  });
+
+  it('o fundo listado em balcão organizado pode ter ticker', () => {
+    const r = applyFundEdit(
+      xeque,
+      sources,
+      { listingVenue: 'balcao_organizado', ticker: 'XQMT11' },
+      [],
+      by,
+    );
+    expect(r).toMatchObject({ ok: true });
+  });
+
+  it('só o `listed` antigo continua valendo e vira bolsa ou não listado', () => {
+    const r = applyFundEdit(xeque, sources, { listed: true }, [], by);
+    expect(r).toMatchObject({ ok: true });
+    if (r.ok) expect(r.fields.listingVenue).toBe('bolsa');
+  });
+
+  it('o nome do fundo vai sempre em maiúsculas', () => {
+    const r = applyFundEdit(xeque, sources, { name: '  Xeque-Mate Fimm II ' }, [], by);
+    expect(r).toMatchObject({ ok: true, changed: ['name'] });
+    if (r.ok) expect(r.fields.name).toBe('XEQUE-MATE FIMM II');
+    // O mesmo nome, só em minúsculas, não conta como mudança.
+    expect(applyFundEdit(xeque, sources, { name: 'xeque-mate fimm' }, [], by)).toMatchObject({
+      ok: true,
+      changed: [],
+    });
+  });
+
+  it('o gestor é um usuário e conta como grupo próprio', () => {
+    const r = applyFundEdit(xeque, sources, { portfolioManagerUserId: 'user-1' }, [], by);
+    expect(r).toMatchObject({ ok: true, changed: ['portfolioManagerUserId'] });
+    if (r.ok) expect(r.fieldSources.portfolioManagerUserId).toMatchObject({ fonte: 'manual' });
+  });
+
   it('o prazo pede a contagem (dias úteis ou corridos)', () => {
     expect(applyFundEdit(xeque, sources, { redemptionQuotaDays: 30 }, [], by)).toMatchObject({
       ok: false,

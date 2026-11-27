@@ -24,13 +24,33 @@ export const fundService = {
     id: string,
     query: FundDetailQuery,
     now: Date,
-  ): Promise<FundCatalogItem & { validAt: Date; accounts: AccountSnapshot[] }> => {
+  ): Promise<
+    FundCatalogItem & {
+      validAt: Date;
+      accounts: AccountSnapshot[];
+      portfolioManager: { id: string; name: string } | null;
+    }
+  > => {
     const asOf = asOfFromDates(query.data, query.conhecido, now);
     const fund = await fundReadRepository.findAsOf(id, asOf);
     if (!fund) {
       throw new AppError('Fundo não encontrado nesta data', 404, { code: 'FUND_NOT_FOUND' });
     }
-    const accounts = await fundReadRepository.accounts(id, asOf);
-    return { ...fund, issues: fundIssues(fund), validAt: asOf.validAt, accounts };
+    const [accounts, portfolioManager] = await Promise.all([
+      fundReadRepository.accounts(id, asOf),
+      fund.portfolioManagerUserId
+        ? fundReadRepository.userById(fund.portfolioManagerUserId)
+        : Promise.resolve(null),
+    ]);
+    return {
+      ...fund,
+      issues: fundIssues(fund),
+      validAt: asOf.validAt,
+      accounts,
+      portfolioManager,
+    };
   },
+
+  /** Os usuários que se pode escolher como gestor do fundo. */
+  users: () => fundReadRepository.selectableUsers(),
 };

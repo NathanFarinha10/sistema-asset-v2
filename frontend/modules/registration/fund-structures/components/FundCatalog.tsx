@@ -6,16 +6,12 @@ import { useState } from 'react';
 import { Button } from '@/shared/components/ui/Button';
 
 import { DataTable } from '@/shared/components/ui/DataTable';
-import { FilterChips } from '@/shared/components/ui/FilterChips';
-import { PendencyTags } from '@/shared/components/ui/PendencyTags';
-import { SearchBox } from '@/shared/components/ui/SearchBox';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { parseUrlContext, toSearchParams } from '@/shared/lib/urlContext';
 import { useRemote } from '@/shared/lib/useRemote';
-import { formatCnpj, formatNumber } from '@/shared/utils/format';
+import { formatCnpj, formatCurrency, formatNumber } from '@/shared/utils/format';
 
 import { getFundDraft, listFunds } from '../services/fund.service';
-import { FUND_ISSUE_LABELS, type FundIssueFilter } from '../types/fund.types';
 import { draftToFundForm } from '../utils/fundForm';
 import {
   parseFundListState,
@@ -31,28 +27,27 @@ import { FundFormModal } from './FundFormModal';
 const loadList = (key: string) => listFunds(new URLSearchParams(key.split('#')[0]));
 const loadDraft = (structuringId: string) => getFundDraft(structuringId);
 
-const FILTERS: { id: FundIssueFilter; label: string }[] = [
-  { id: 'todos', label: 'Todos' },
-  { id: 'com_pendencia', label: 'Com pendência' },
-  { id: 'sem_gestora', label: FUND_ISSUE_LABELS.sem_gestora },
-  { id: 'tipo_de_classe_sugerido', label: FUND_ISSUE_LABELS.tipo_de_classe_sugerido },
-  { id: 'sem_tipo_anbima', label: FUND_ISSUE_LABELS.sem_tipo_anbima },
-];
-
-const issueLabel = (issue: string) =>
-  FUND_ISSUE_LABELS[issue as keyof typeof FUND_ISSUE_LABELS] ?? issue;
+/** O PL de cada fundo, pelo id (o da visão da casa; a casca junta, e a tela só mostra). */
+export interface FundPl {
+  /** Ainda carregando: a coluna mostra "…" em vez de vazio. */
+  loading: boolean;
+  byFundId: Readonly<Record<string, number>>;
+}
 
 /**
- * Cadastro › Fundos e classes: cada fundo com gestora, administrador e classes. A linha abre o
- * fundo num painel lateral com a estrutura de classes (inclusive as encerradas), taxas, o nome
- * em cada fonte e a fonte de cada campo.
+ * Cadastro › Fundos: cada fundo com gestora, administrador, classes ativas e PL. São poucos: a lista
+ * não tem busca, filtro nem coluna de pendência (pedidos de 27/11/2026), e o nome vai sempre em
+ * maiúsculas. A linha abre o fundo num painel lateral com a estrutura de classes, taxas, contas,
+ * documentos e histórico.
  */
 export interface FundCatalogProps {
   /** Criar e editar fundo e classe (`editar_cadastro`). */
   canEdit: boolean;
+  /** O PL de cada fundo, quando a casca o traz. */
+  pl?: FundPl;
 }
 
-export function FundCatalog({ canEdit }: FundCatalogProps) {
+export function FundCatalog({ canEdit, pl }: FundCatalogProps) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -60,7 +55,7 @@ export function FundCatalog({ canEdit }: FundCatalogProps) {
   const context = parseUrlContext(params);
   const [version, setVersion] = useState(0);
   const [creating, setCreating] = useState(false);
-  const apiQuery = toFundApiQuery(state, context).toString();
+  const apiQuery = toFundApiQuery(context).toString();
   const remote = useRemote([apiQuery, version].join('#'), loadList);
   const draft = useRemote(canEdit ? state.fromStructuring : null, loadDraft);
 
@@ -77,29 +72,13 @@ export function FundCatalog({ canEdit }: FundCatalogProps) {
 
   return (
     <section className="flex flex-col gap-4" aria-label="Fundos">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <SearchBox
-          key={state.search}
-          initial={state.search}
-          onSubmit={(search) => go({ search })}
-          hint="Nome, CNPJ, ISIN de classe ou nome em qualquer fonte"
-          placeholder="Ex.: FII HIGH, 41.778.415/0001-78"
-        />
-        {canEdit ? (
+      {canEdit ? (
+        <div className="flex justify-end">
           <Button variant="primary" onClick={() => setCreating(true)}>
             Novo fundo
           </Button>
-        ) : null}
-      </div>
-      <FilterChips<FundIssueFilter>
-        label="Filtrar por pendência"
-        value={state.issue}
-        onChange={(issue) => go({ issue })}
-        options={FILTERS.map((filter) => ({
-          ...filter,
-          count: filter.id === 'todos' ? null : (data?.pendencias[filter.id] ?? null),
-        }))}
-      />
+        </div>
+      ) : null}
 
       {remote?.status === 'loading' ? <LoadingSkeleton variant="table" rows={6} /> : null}
       {remote?.status === 'error' ? (
@@ -108,7 +87,9 @@ export function FundCatalog({ canEdit }: FundCatalogProps) {
 
       {data ? (
         data.fundos.length === 0 ? (
-          <EmptyState title="Nenhum fundo neste filtro">Mude a busca ou a pendência.</EmptyState>
+          <EmptyState title="Nenhum fundo cadastrado">
+            Os fundos entram pela carga ou pelo botão Novo fundo.
+          </EmptyState>
         ) : (
           <>
             <DataTable
@@ -118,7 +99,7 @@ export function FundCatalog({ canEdit }: FundCatalogProps) {
               selectedKey={state.openId ?? undefined}
               onRowClick={(row) => go({ openId: row.id })}
               columns={[
-                { key: 'nome', header: 'Fundo', render: (row) => row.nome },
+                { key: 'nome', header: 'Fundo', render: (row) => row.nome.toUpperCase() },
                 {
                   key: 'cnpj',
                   header: 'CNPJ',
@@ -135,15 +116,17 @@ export function FundCatalog({ canEdit }: FundCatalogProps) {
                   key: 'classes',
                   header: 'Classes',
                   numeric: true,
-                  render: (row) =>
-                    row.classes_encerradas > 0
-                      ? `${row.classes_ativas} (+${row.classes_encerradas} encerradas)`
-                      : String(row.classes_ativas),
+                  render: (row) => String(row.classes_ativas),
                 },
                 {
-                  key: 'pendencias',
-                  header: 'Pendências',
-                  render: (row) => <PendencyTags labels={row.pendencias.map(issueLabel)} />,
+                  key: 'pl',
+                  header: 'PL',
+                  numeric: true,
+                  render: (row) => {
+                    const value = pl?.byFundId[row.id];
+                    if (value !== undefined) return formatCurrency(value);
+                    return pl?.loading ? '…' : null;
+                  },
                 },
               ]}
             />
@@ -178,7 +161,7 @@ export function FundCatalog({ canEdit }: FundCatalogProps) {
           onSaved={(id) => {
             setCreating(false);
             setVersion((v) => v + 1);
-            go({ openId: id, issue: 'todos' });
+            go({ openId: id });
           }}
         />
       ) : null}
@@ -190,7 +173,7 @@ export function FundCatalog({ canEdit }: FundCatalogProps) {
           onClose={() => go({ fromStructuring: null })}
           onSaved={(id) => {
             setVersion((v) => v + 1);
-            go({ fromStructuring: null, openId: id, issue: 'todos' });
+            go({ fromStructuring: null, openId: id });
           }}
         />
       ) : null}

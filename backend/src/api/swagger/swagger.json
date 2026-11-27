@@ -5615,6 +5615,18 @@
                     "type": "boolean",
                     "nullable": true
                   },
+                  "listagem": {
+                    "type": "string",
+                    "nullable": true,
+                    "enum": ["bolsa", "balcao_organizado", "balcao", "nao_listado"],
+                    "description": "Onde o fundo é listado: bolsa (B3), balcão organizado (CETIP), balcão não organizado ou não listado. Vale mais que `listado`, que acompanha (verdadeiro em todos menos `nao_listado`). Só fundo listado tem `ticker`."
+                  },
+                  "gestor_usuario_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true,
+                    "description": "O gestor do fundo, que é um usuário do sistema (`GET /registration/funds/users`); `null` limpa."
+                  },
                   "ticker": {
                     "type": "string",
                     "nullable": true
@@ -5820,7 +5832,7 @@
     "/registration/funds/{id}": {
       "get": {
         "summary": "Detalha um fundo, com as classes",
-        "description": "O fundo vigente na data `data`, como o sistema sabia em `conhecido`: prestadores, taxas, fonte de cada campo, o nome em cada fonte e todas as classes que já teve até a data, com as encerradas marcadas. Traz também `ficha` (a ficha completa do fundo), `contas` (as vigentes na data, a principal primeiro) e, em cada classe, `ficha` (o que a classe tem de diferente) e `ficha_efetiva` (cada campo com `valor` e `origem`: classe ou fundo; pacote pagina-fundo, regra 4).",
+        "description": "O fundo vigente na data `data`, como o sistema sabia em `conhecido`: prestadores, taxas, fonte de cada campo, o nome em cada fonte e todas as classes que já teve até a data, com as encerradas marcadas. Traz também `ficha` (a ficha completa do fundo), `contas` (as vigentes na data, a principal primeiro) e, em cada classe, `ficha` (o que a classe tem de diferente) e `ficha_efetiva` (cada campo com `valor` e `origem`: classe ou fundo; pacote pagina-fundo, regra 4). Traz também `listagem` (onde é listado) e `gestor_usuario` (o gestor, um usuário do sistema). O nome do fundo vai sempre em maiúsculas.",
         "tags": ["Cadastro › Fundos e classes"],
         "security": [
           {
@@ -5963,6 +5975,19 @@
                             "listado": {
                               "type": "boolean",
                               "nullable": true
+                            },
+                            "listagem": {
+                              "type": "string",
+                              "nullable": true,
+                              "enum": ["bolsa", "balcao_organizado", "balcao", "nao_listado"]
+                            },
+                            "gestor_usuario": {
+                              "type": "object",
+                              "nullable": true,
+                              "properties": {
+                                "id": { "type": "string" },
+                                "nome": { "type": "string" }
+                              }
                             },
                             "ticker": {
                               "type": "string",
@@ -6281,6 +6306,18 @@
                   "listado": {
                     "type": "boolean",
                     "nullable": true
+                  },
+                  "listagem": {
+                    "type": "string",
+                    "nullable": true,
+                    "enum": ["bolsa", "balcao_organizado", "balcao", "nao_listado"],
+                    "description": "Onde o fundo é listado: bolsa (B3), balcão organizado (CETIP), balcão não organizado ou não listado. Vale mais que `listado`, que acompanha (verdadeiro em todos menos `nao_listado`). Só fundo listado tem `ticker`."
+                  },
+                  "gestor_usuario_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true,
+                    "description": "O gestor do fundo, que é um usuário do sistema (`GET /registration/funds/users`); `null` limpa."
                   },
                   "ticker": {
                     "type": "string",
@@ -22536,6 +22573,507 @@
                   "motivo": {
                     "type": "string",
                     "description": "Por que o documento sai (mínimo 5 caracteres)"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/funds/users": {
+      "get": {
+        "summary": "Os usuários que se pode escolher como gestor do fundo",
+        "description": "Usuários ativos, por nome: `usuarios[{ id, nome }]`.",
+        "tags": ["Cadastro › Fundos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      }
+    },
+    "/registration/funds/fee-types": {
+      "get": {
+        "summary": "O catálogo de tipos de taxa",
+        "description": "Os tipos padrão do sistema (administração, gestão, custódia, performance, distribuição, escrituração, controladoria, ingresso e saída) e os que a pessoa criou, com `padrao` e `ativo`. Os padrões nascem na primeira leitura.",
+        "tags": ["Cadastro › Fundos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      },
+      "post": {
+        "summary": "Cria um tipo de taxa",
+        "description": "O identificador nasce do nome (sem acento, minúsculo). Nome repetido é recusado (`TIPO_JA_EXISTE`). Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `nome` (2 a 60 caracteres).\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Fundos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Criado: `id`"
+          },
+          "400": {
+            "description": "Nome inválido"
+          },
+          "409": {
+            "description": "Já existe um tipo com este nome"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["nome"],
+                "properties": {
+                  "nome": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/funds/fee-types/{id}": {
+      "patch": {
+        "summary": "Renomeia ou inativa um tipo de taxa criado pela pessoa",
+        "description": "O tipo inativo deixa de aparecer ao registrar taxa nova; as taxas que já o usam continuam. Os tipos padrão do sistema não mudam (`TIPO_PADRAO`). Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `nome`, `ativo`.",
+        "tags": ["Cadastro › Fundos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Alterado"
+          },
+          "404": {
+            "description": "Tipo não encontrado"
+          },
+          "409": {
+            "description": "Tipo padrão do sistema"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": {
+                    "type": "string"
+                  },
+                  "ativo": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/funds/{id}/fees": {
+      "get": {
+        "summary": "O cronograma de taxas do fundo",
+        "description": "Cada taxa com o tipo, a classe (quando é de uma classe só), a taxa ao ano, a `base` (`patrimonial` ou `mercado`), o mínimo mensal, a condição dos primeiros meses, uma `descricao` em frase e a vigência (vigentes primeiro).",
+        "tags": ["Cadastro › Fundos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "404": {
+            "description": "Fundo não encontrado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      },
+      "post": {
+        "summary": "Registra uma taxa do fundo ou de uma classe",
+        "description": "Há uma taxa vigente por tipo e escopo (fundo ou classe): para mudar, encerre a atual antes (`TAXA_JA_VIGENTE`). Pede a taxa ao ano, o mínimo mensal, ou os dois. A condição dos primeiros meses pede a duração (1 a 120) e a taxa ou o mínimo desse período. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `tipo_id`, `base` (`patrimonial` ou `mercado`), e `taxa` ou `minimo_mensal`.\n\n**Campos opcionais:** `classe_id`, `inicial_meses`, `inicial_taxa`, `inicial_minimo_mensal`, `observacoes`, `desde` (AAAA-MM-DD; padrão: hoje).",
+        "tags": ["Cadastro › Fundos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Registrada: `id`"
+          },
+          "400": {
+            "description": "Taxa inválida"
+          },
+          "404": {
+            "description": "Fundo não encontrado"
+          },
+          "409": {
+            "description": "Já há taxa vigente deste tipo neste escopo"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["tipo_id", "base"],
+                "properties": {
+                  "tipo_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "classe_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "taxa": {
+                    "type": "number",
+                    "nullable": true,
+                    "description": "% ao ano, de 0 a 100"
+                  },
+                  "base": {
+                    "type": "string",
+                    "enum": ["patrimonial", "mercado"]
+                  },
+                  "minimo_mensal": {
+                    "type": "number",
+                    "nullable": true,
+                    "description": "Em reais"
+                  },
+                  "inicial_meses": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "inicial_taxa": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "inicial_minimo_mensal": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "observacoes": {
+                    "type": "string"
+                  },
+                  "desde": {
+                    "type": "string",
+                    "description": "AAAA-MM-DD"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/funds/fees/{id}/end": {
+      "post": {
+        "summary": "Encerra uma taxa",
+        "description": "Fecha a vigência; o registro fica. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `ate` (AAAA-MM-DD, não antes do começo da taxa; padrão: hoje).",
+        "tags": ["Cadastro › Fundos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Encerrada"
+          },
+          "400": {
+            "description": "Data antes do começo da taxa"
+          },
+          "404": {
+            "description": "Taxa não encontrada, ou já encerrada"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ate": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/funds/{id}/documents": {
+      "get": {
+        "summary": "Os documentos do fundo",
+        "description": "Vigentes e retirados, com a situação da validade (`vencido`, `a_vencer` em 30 dias, `vigente` ou `sem_validade`). É a aba Documentos da ficha.",
+        "tags": ["Cadastro › Fundos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "404": {
+            "description": "Fundo não encontrado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      },
+      "post": {
+        "summary": "Guarda um documento do fundo",
+        "description": "Regulamento, contratos, atas, comunicados, políticas, laudos. O arquivo fica pelo hash (ADR 0007), até 10 MB, em PDF, imagem, Word ou Excel; o grupo (comunicado ou gestão) sai do tipo. Usa a tabela `fund_documents`, a mesma dos documentos de fundo da Agenda. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `arquivo`, `tipo`, `titulo`, `data_ref`.\n\n**Campos opcionais:** `validade` (AAAA-MM-DD, não anterior a `data_ref`).",
+        "tags": ["Cadastro › Fundos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Guardado: `id`"
+          },
+          "400": {
+            "description": "Sem arquivo, formato não aceito ou validade anterior à data"
+          },
+          "404": {
+            "description": "Fundo não encontrado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["arquivo", "tipo", "titulo", "data_ref"],
+                "properties": {
+                  "arquivo": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "tipo": {
+                    "type": "string",
+                    "enum": [
+                      "fato_relevante",
+                      "comunicado_mercado",
+                      "convocacao",
+                      "ata_assembleia",
+                      "aviso_cotistas",
+                      "informe",
+                      "outro_comunicado",
+                      "regulamento",
+                      "contrato_administracao",
+                      "contrato_gestao",
+                      "contrato_custodia",
+                      "contrato_escrituracao",
+                      "contrato_distribuicao",
+                      "contrato_consultoria",
+                      "contrato_outro",
+                      "politica",
+                      "parecer_auditoria",
+                      "laudo",
+                      "outro_documento"
+                    ]
+                  },
+                  "titulo": {
+                    "type": "string"
+                  },
+                  "data_ref": {
+                    "type": "string",
+                    "description": "AAAA-MM-DD"
+                  },
+                  "validade": {
+                    "type": "string",
+                    "description": "AAAA-MM-DD"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/funds/documents/{id}/file": {
+      "get": {
+        "summary": "Baixa o arquivo de um documento do fundo",
+        "description": "Só do documento vigente. Requer `editar_cadastro`.",
+        "tags": ["Cadastro › Fundos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "O arquivo"
+          },
+          "404": {
+            "description": "Documento não encontrado, ou retirado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/registration/funds/documents/{id}/withdraw": {
+      "post": {
+        "summary": "Retira um documento do fundo",
+        "description": "O documento sai da lista de vigentes, com o motivo; o registro e o arquivo ficam. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Fundos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Retirado"
+          },
+          "404": {
+            "description": "Documento não encontrado"
+          },
+          "409": {
+            "description": "Já retirado"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "description": "Mínimo 5 caracteres"
                   }
                 }
               }

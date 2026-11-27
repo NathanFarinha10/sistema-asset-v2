@@ -5,7 +5,7 @@ import { cnpjDigits } from '@shared/domain/cnpj';
 import { CLASS_KINDS } from '../types/fundStructure.types';
 import { FUND_ISSUES } from '../utils/fundCatalog';
 import { ACCOUNT_KINDS, ACCOUNT_TYPES } from '../utils/fundAccount';
-import { FUND_SOURCE_GROUPS } from '../utils/fundEdit';
+import { FUND_SOURCE_GROUPS, LISTING_VENUES } from '../utils/fundEdit';
 import {
   ANBIMA_CLASSES,
   HURDLE_KINDS,
@@ -164,7 +164,12 @@ const fundFields = {
   auditor: provider,
   escriturador: provider,
   distribuidor: provider,
+  /** O antigo sim/não, ainda aceito; a `listagem` manda quando vem. */
   listado: z.boolean().nullable().optional(),
+  /** Onde é listado: bolsa (B3), balcão organizado (CETIP), balcão ou não listado. */
+  listagem: z.enum(LISTING_VENUES, { message: 'Listagem inválida' }).nullable().optional(),
+  /** O gestor do fundo, que é um usuário do sistema. */
+  gestor_usuario_id: z.uuid('Informe um usuário válido').nullable().optional(),
   ticker: clearableText(12),
   condominio: z.enum(['aberto', 'fechado']).nullable().optional(),
   taxas: z.object({ gestao: fee, administracao: fee, custodia: fee }).optional(),

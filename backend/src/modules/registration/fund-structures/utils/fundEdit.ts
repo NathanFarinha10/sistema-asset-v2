@@ -36,7 +36,11 @@ export interface FundFields {
   registrar: Provider;
   distributor: Provider;
   listed: boolean | null;
+  /** Onde é listado (`LISTING_VENUES`); `listed` acompanha (27/11/2026). */
+  listingVenue: string | null;
   ticker: string | null;
+  /** O gestor do fundo, um usuário do sistema: o id. */
+  portfolioManagerUserId: string | null;
   condominium: string | null;
   managementFee: number | null;
   administrationFee: number | null;
@@ -55,6 +59,21 @@ export type FundPatch = Partial<Omit<FundFields, 'name' | 'sheet'>> & {
   name?: string;
   sheet?: FundSheetPatch;
 };
+
+/**
+ * Onde o fundo é listado (27/11/2026): bolsa (B3), balcão organizado (CETIP, o balcão da B3), balcão
+ * não organizado ou não listado.
+ */
+export const LISTING_VENUES = ['bolsa', 'balcao_organizado', 'balcao', 'nao_listado'] as const;
+export type ListingVenue = (typeof LISTING_VENUES)[number];
+
+/** O `listed` que acompanha a listagem: nulo sem informação; verdadeiro em todos menos "não listado". */
+export const listedOf = (venue: string | null): boolean | null =>
+  venue === null ? null : venue !== 'nao_listado';
+
+/** A listagem que vale para quem só tem o `listed` antigo: listado vira bolsa. */
+export const venueOf = (listed: boolean | null, venue: string | null): string | null =>
+  venue ?? (listed === null ? null : listed ? 'bolsa' : 'nao_listado');
 
 export const PROVIDER_FIELDS = [
   'manager',
@@ -84,6 +103,7 @@ export const FUND_SOURCE_GROUPS = [
   ...PROVIDER_FIELDS,
   'listed',
   'ticker',
+  'portfolioManagerUserId',
   'condominium',
   'fees',
   'terms',
@@ -121,15 +141,43 @@ export function applyFundEdit(
   const fields: FundFields = { ...current };
   const changed = new Set<FundSourceGroup>();
 
-  if (patch.name !== undefined && patch.name !== current.name) {
-    fields.name = patch.name;
+  // O nome do fundo é sempre em maiúsculas (pedido de 27/11/2026).
+  const name = patch.name?.trim().toUpperCase();
+  if (name !== undefined && name !== current.name) {
+    fields.name = name;
     changed.add('name');
   }
-  for (const key of ['anbimaTypeCode', 'listed', 'ticker', 'condominium'] as const) {
+  for (const key of [
+    'anbimaTypeCode',
+    'listed',
+    'ticker',
+    'portfolioManagerUserId',
+    'condominium',
+  ] as const) {
     const value = patch[key];
     if (value === undefined || value === current[key]) continue;
     Object.assign(fields, { [key]: value });
     changed.add(key);
+  }
+  // A listagem manda: o `listed` antigo acompanha (e vale a listagem sozinha quando só ele veio).
+  if (patch.listingVenue !== undefined) {
+    if (
+      patch.listingVenue !== null &&
+      !(LISTING_VENUES as readonly string[]).includes(patch.listingVenue)
+    ) {
+      return refuse('LISTAGEM_INVALIDA', 'Listagem inválida.');
+    }
+    if (patch.listingVenue !== current.listingVenue) {
+      fields.listingVenue = patch.listingVenue;
+      changed.add('listed');
+    }
+    const listed = listedOf(fields.listingVenue);
+    if (listed !== fields.listed) {
+      fields.listed = listed;
+      changed.add('listed');
+    }
+  } else if (patch.listed !== undefined && patch.listed !== current.listed) {
+    fields.listingVenue = venueOf(patch.listed, null);
   }
   for (const key of PROVIDER_FIELDS) {
     const value = patch[key];
@@ -152,7 +200,7 @@ export function applyFundEdit(
 
   // Fundo não listado não tem ticker.
   if (fields.listed !== true && fields.ticker) {
-    if (patch.ticker) return refuse('TICKER_SEM_LISTAGEM', 'Só fundo listado em bolsa tem ticker.');
+    if (patch.ticker) return refuse('TICKER_SEM_LISTAGEM', 'Só fundo listado tem ticker.');
     fields.ticker = null;
     changed.add('ticker');
   }
@@ -214,7 +262,9 @@ export const emptyFund = (name: string): FundFields => ({
   registrar: NO_PROVIDER,
   distributor: NO_PROVIDER,
   listed: null,
+  listingVenue: null,
   ticker: null,
+  portfolioManagerUserId: null,
   condominium: null,
   managementFee: null,
   administrationFee: null,

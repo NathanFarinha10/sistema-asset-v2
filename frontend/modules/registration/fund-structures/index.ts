@@ -1,1 +1,1 @@
-export { FundCatalog } from './components/FundCatalog';
+export { FundCatalog, type FundPl } from './components/FundCatalog';

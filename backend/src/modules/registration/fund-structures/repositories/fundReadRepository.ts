@@ -54,7 +54,9 @@ export interface FundSnapshot {
   custodianCnpj: string | null;
   custodianName: string | null;
   listed: boolean | null;
+  listingVenue: string | null;
   ticker: string | null;
+  portfolioManagerUserId: string | null;
   condominium: string | null;
   managementFee: number | null;
   administrationFee: number | null;
@@ -163,7 +165,9 @@ async function snapshots(asOf: AsOf, fundIds?: string[]): Promise<FundSnapshot[]
     custodianCnpj: version.custodianCnpj,
     custodianName: version.custodianName,
     listed: version.listed,
+    listingVenue: version.listingVenue,
     ticker: version.ticker,
+    portfolioManagerUserId: version.portfolioManagerUserId,
     condominium: version.condominium,
     managementFee: decimal(version.managementFee),
     administrationFee: decimal(version.administrationFee),
@@ -216,8 +220,24 @@ async function accounts(fundId: string, asOf: AsOf): Promise<AccountSnapshot[]> 
   }));
 }
 
+/** O usuário do sistema que é o gestor do fundo. */
+async function userById(id: string) {
+  return prisma.user.findUnique({ where: { id }, select: { id: true, name: true } });
+}
+
+/** Os usuários que se pode escolher como gestor do fundo, por nome. */
+async function selectableUsers() {
+  return prisma.user.findMany({
+    where: { status: { name: 'ACTIVE' } },
+    select: { id: true, name: true },
+    orderBy: { name: 'asc' },
+  });
+}
+
 export const fundReadRepository = {
   accounts,
+  userById,
+  selectableUsers,
   listAsOf: (asOf: AsOf): Promise<FundSnapshot[]> => snapshots(asOf),
   findAsOf: async (id: string, asOf: AsOf): Promise<FundSnapshot | null> =>
     (await snapshots(asOf, [id]))[0] ?? null,
