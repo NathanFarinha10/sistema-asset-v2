@@ -125,29 +125,30 @@ export function MyTasks() {
   return (
     <section className="flex flex-col gap-4" aria-label="Minhas tarefas">
       <div className="flex flex-wrap items-center justify-between gap-3">
+        <FilterChips<Scope>
+          label="Mostrar"
+          value={scope}
+          onChange={(view) => go({ view, itemId: null })}
+          options={[
+            { id: 'comigo', label: 'Em Aberto', count: null },
+            { id: 'fechados', label: 'Finalizadas', count: null },
+          ]}
+        />
+        {/* À direita: como ver as tarefas e a ação principal da tela (pedido de 27/11/2026). */}
         <div className="flex flex-wrap items-center gap-4">
-          <FilterChips<Scope>
-            label="Mostrar"
-            value={scope}
-            onChange={(view) => go({ view, itemId: null })}
-            options={[
-              { id: 'comigo', label: 'Atribuídas', count: null },
-              { id: 'fechados', label: 'Finalizadas', count: null },
-            ]}
-          />
           <FilterChips<Layout>
             label="Formato"
             value={layout}
             onChange={(mode) => go({}, mode)}
             options={[
-              { id: 'lista', label: 'Lista', count: null },
-              { id: 'quadro', label: 'Quadro', count: null },
+              { id: 'lista', label: 'Ver em Lista', count: null },
+              { id: 'quadro', label: 'Ver em Quadro', count: null },
             ]}
           />
+          <Button variant="primary" onClick={() => setCreating(true)}>
+            Nova tarefa
+          </Button>
         </div>
-        <Button variant="primary" onClick={() => setCreating(true)}>
-          Nova tarefa
-        </Button>
       </div>
 
       {items?.status === 'loading' ? <LoadingSkeleton variant="table" rows={6} /> : null}
