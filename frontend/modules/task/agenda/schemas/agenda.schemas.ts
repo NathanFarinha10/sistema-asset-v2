@@ -121,11 +121,6 @@ export const templatesSchema = z.object({
 });
 export type ObligationTemplates = z.infer<typeof templatesSchema>;
 
-export const syncResultSchema = z.object({
-  ocorrencias_criadas: z.number(),
-  itens_abertos: z.number(),
-});
-
 /** O formulário da nova obrigação (a regra vai à parte, do componente de recorrência). */
 export const newObligationSchema = z
   .object({

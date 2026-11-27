@@ -1,7 +1,7 @@
 /**
  * Sincroniza a Agenda (pacote atividades): cria as ocorrências das obrigações até o horizonte e
- * abre na fila da área dona as que entraram na janela de antecedência. Idempotente; rode uma
- * vez por dia útil por cron externo, ou pelo botão em Atividades › Agenda.
+ * abre na fila da área dona as que entraram na janela de antecedência. Idempotente. O servidor
+ * já faz isso sozinho, ao subir e de hora em hora; o script é para rodar à mão.
  *
  * Uso (com o banco no ar):
  *   npm run agenda:sync

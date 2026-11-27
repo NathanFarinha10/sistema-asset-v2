@@ -8,31 +8,36 @@ import type { Alert } from '../schemas/alert.schemas';
 import { getAlerts } from '../services/alert.service';
 import {
   addRead,
+  CLEARED_STORAGE_KEY,
   parseReadIds,
   pruneRead,
   READ_STORAGE_KEY,
+  readIdsToClear,
   toNotifications,
 } from '../utils/readAlerts';
 
 /** De quanto em quanto tempo o sino confere se há alerta novo. */
 const REFRESH_MS = 60_000;
 
-const loadRead = (): string[] => {
+const loadIds = (key: string): string[] => {
   if (typeof window === 'undefined') return [];
   try {
-    return parseReadIds(window.localStorage.getItem(READ_STORAGE_KEY));
+    return parseReadIds(window.localStorage.getItem(key));
   } catch {
     return [];
   }
 };
 
-const saveRead = (ids: string[]) => {
+const saveIds = (key: string, ids: string[]) => {
   try {
-    window.localStorage.setItem(READ_STORAGE_KEY, JSON.stringify(ids));
+    window.localStorage.setItem(key, JSON.stringify(ids));
   } catch {
-    // Sem armazenamento (janela privada, por exemplo): o "lido" só vale até recarregar.
+    // Sem armazenamento (janela privada, por exemplo): vale só até recarregar.
   }
 };
+
+const loadRead = () => loadIds(READ_STORAGE_KEY);
+const loadCleared = () => loadIds(CLEARED_STORAGE_KEY);
 
 export interface AlertsState {
   items: NotificationItem[];
@@ -44,15 +49,19 @@ export interface AlertsState {
   /** Marca um alerta como lido (ao abri-lo). */
   markRead: (id: string) => void;
   markAllRead: () => void;
+  /** Esconde da lista os alertas já lidos. */
+  clearRead: () => void;
 }
 
 /**
  * Os alertas do sino: carrega ao entrar, a cada minuto, ao voltar para a aba e ao abrir o sino.
- * O que foi lido fica guardado no navegador; ao recarregar, o que já não é alerta sai do guardado.
+ * O que foi lido e o que foi limpo ficam guardados no navegador; ao recarregar, o que já não é
+ * alerta sai do guardado.
  */
 export function useAlerts(): AlertsState {
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [read, setRead] = useState<string[]>(loadRead);
+  const [cleared, setCleared] = useState<string[]>(loadCleared);
   const [status, setStatus] = useState<{ loading: boolean; error: string | null }>({
     loading: true,
     error: null,
@@ -63,14 +72,15 @@ export function useAlerts(): AlertsState {
       (next) => {
         setAlerts(next);
         setStatus({ loading: false, error: null });
-        setRead((current) => {
-          const kept = pruneRead(
-            current,
-            next.map((alert) => alert.id)
-          );
-          if (kept.length !== current.length) saveRead(kept);
-          return kept.length === current.length ? current : kept;
-        });
+        const currentIds = next.map((alert) => alert.id);
+        const prune = (key: string) => (current: string[]) => {
+          const kept = pruneRead(current, currentIds);
+          if (kept.length === current.length) return current;
+          saveIds(key, kept);
+          return kept;
+        };
+        setRead(prune(READ_STORAGE_KEY));
+        setCleared(prune(CLEARED_STORAGE_KEY));
       },
       (error: unknown) => {
         setStatus({
@@ -98,12 +108,22 @@ export function useAlerts(): AlertsState {
   const mark = useCallback((ids: string[]) => {
     setRead((current) => {
       const next = addRead(current, ids);
-      saveRead(next);
+      saveIds(READ_STORAGE_KEY, next);
       return next;
     });
   }, []);
 
-  const items = useMemo(() => toNotifications(alerts, read), [alerts, read]);
+  const clearRead = useCallback(() => {
+    const ids = readIdsToClear(alerts, read, cleared);
+    if (ids.length === 0) return;
+    setCleared((current) => {
+      const next = addRead(current, ids);
+      saveIds(CLEARED_STORAGE_KEY, next);
+      return next;
+    });
+  }, [alerts, read, cleared]);
+
+  const items = useMemo(() => toNotifications(alerts, read, cleared), [alerts, read, cleared]);
   const unreadCount = useMemo(() => items.filter((item) => !item.read).length, [items]);
 
   return {
@@ -114,5 +134,6 @@ export function useAlerts(): AlertsState {
     refresh,
     markRead: (id) => mark([id]),
     markAllRead: () => mark(alerts.map((alert) => alert.id)),
+    clearRead,
   };
 }

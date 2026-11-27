@@ -163,6 +163,7 @@ export function HubShell({
       }}
       onOpenItem={(item) => alerts.markRead(item.id)}
       onMarkAllRead={alerts.markAllRead}
+      onClearRead={alerts.clearRead}
     />
   );
 

@@ -5,7 +5,6 @@ import {
   agendaOptionsSchema,
   overviewSchema,
   seriesListSchema,
-  syncResultSchema,
   templatesSchema,
   type AgendaOptions,
   type AgendaOverview,
@@ -89,15 +88,6 @@ export async function closeOccurrence(
     body: JSON.stringify({ situacao, observacao }),
     fallbackError: 'Não foi possível fechar a ocorrência.',
   });
-}
-
-export async function syncAgenda(): Promise<{ created: number; opened: number }> {
-  const body = await apiFetch<unknown>(`${BASE}/sync`, {
-    method: 'POST',
-    fallbackError: 'Não foi possível sincronizar a agenda.',
-  });
-  const result = syncResultSchema.parse(body);
-  return { created: result.ocorrencias_criadas, opened: result.itens_abertos };
 }
 
 /** Guarda a evidência do vencimento (o documento ligado à ocorrência, com o arquivo, se houver). */

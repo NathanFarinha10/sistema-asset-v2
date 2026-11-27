@@ -1,3 +1,5 @@
+import { startAgendaScheduler } from '@modules/task/agenda/scheduler';
+
 import { app } from './app';
 import { env } from '@shared/config/env';
 import { loadExtraHolidays } from '@shared/database/calendarHolidays';
@@ -15,11 +17,16 @@ app.listen(env.port, () => {
     );
   }
 
-  // Os feriados lançados no Cadastro entram na contagem de dias úteis.
-  loadExtraHolidays().catch((error: unknown) => {
-    console.error(
-      'Feriados lançados não carregados:',
-      error instanceof Error ? error.message : error,
-    );
-  });
+  // Os feriados lançados no Cadastro entram na contagem de dias úteis. A Agenda só começa a
+  // sincronizar depois, porque a janela de antecedência conta dias úteis.
+  loadExtraHolidays()
+    .catch((error: unknown) => {
+      console.error(
+        'Feriados lançados não carregados:',
+        error instanceof Error ? error.message : error,
+      );
+    })
+    .finally(() => {
+      startAgendaScheduler();
+    });
 });

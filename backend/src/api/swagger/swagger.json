@@ -18914,7 +18914,7 @@
     "/task/agenda/sync": {
       "post": {
         "summary": "Sincroniza a agenda",
-        "description": "Cria os vencimentos que faltam e abre na fila os que entraram na janela. Idempotente; também roda por `npm run agenda:sync`. Requer `gerir_agenda`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "description": "Cria os vencimentos que faltam e abre na fila os que entraram na janela. Idempotente. O servidor já sincroniza sozinho, ao subir e de hora em hora; esta rota (e `npm run agenda:sync`) é para uso manual do administrador, e a tela não tem mais o botão. Requer `gerir_agenda`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
         "tags": ["Atividades › Agenda"],
         "security": [
           {

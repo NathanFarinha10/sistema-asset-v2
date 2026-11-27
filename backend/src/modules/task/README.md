@@ -41,7 +41,7 @@ Módulos previstos (ADR 0006). Cada um nasce pelo protocolo de migração (`docs
   são sugestão, a confirmar pelo compliance.
 
   ```bash
-  npm run agenda:sync          # cria vencimentos e abre atividades; rode uma vez por dia útil
+  npm run agenda:sync          # cria vencimentos e abre atividades; o servidor já faz isso sozinho (ao subir e de hora em hora)
   npm run agenda:load-legacy -- ../docs/migracao/pacotes/atividades/exportacao/atividades.json
   ```
 

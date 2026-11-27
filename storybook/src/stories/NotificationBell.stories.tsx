@@ -61,6 +61,7 @@ function Frame({ initial, error }: { initial: NotificationItem[]; error?: string
           setItems((list) => list.map((i) => (i.id === item.id ? { ...i, read: true } : i)))
         }
         onMarkAllRead={() => setItems((list) => list.map((i) => ({ ...i, read: true })))}
+        onClearRead={() => setItems((list) => list.filter((i) => !i.read))}
       />
     </div>
   );

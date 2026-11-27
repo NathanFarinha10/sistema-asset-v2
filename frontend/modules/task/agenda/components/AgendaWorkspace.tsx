@@ -15,7 +15,7 @@ import { cn } from '@/shared/utils/cn';
 import { formatDate, formatNumber } from '@/shared/utils/format';
 
 import type { AgendaOverview, Occurrence } from '../schemas/agenda.schemas';
-import { getAgendaOptions, getOverview, listSeries, syncAgenda } from '../services/agenda.service';
+import { getAgendaOptions, getOverview, listSeries } from '../services/agenda.service';
 import {
   monthLabel,
   monthRange,
@@ -248,11 +248,6 @@ export function AgendaWorkspace({ today, canManage }: AgendaWorkspaceProps) {
   const occurrenceId = params.get('ocorrencia');
   const [version, setVersion] = useState(0);
   const [dialog, setDialog] = useState<'obrigacao' | 'evidencia' | null>(null);
-  const [sync, setSync] = useState<{ busy: boolean; message: string | null; error: boolean }>({
-    busy: false,
-    message: null,
-    error: false,
-  });
 
   const range = monthRange(month);
   const byMonth = mode === 'lista' || mode === 'calendario';
@@ -270,24 +265,6 @@ export function AgendaWorkspace({ today, canManage }: AgendaWorkspaceProps) {
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   };
   const reload = () => setVersion((v) => v + 1);
-  const runSync = async () => {
-    setSync({ busy: true, message: null, error: false });
-    try {
-      const result = await syncAgenda();
-      setSync({
-        busy: false,
-        error: false,
-        message: `${formatNumber(result.created)} vencimento(s) criado(s) e ${formatNumber(result.opened)} atividade(s) aberta(s) na fila.`,
-      });
-      reload();
-    } catch (error) {
-      setSync({
-        busy: false,
-        error: true,
-        message: error instanceof Error ? error.message : 'A sincronização falhou.',
-      });
-    }
-  };
 
   const ready = options?.status === 'ready' ? options.data : null;
   const agenda = overview?.status === 'ready' ? overview.data : null;
@@ -322,24 +299,11 @@ export function AgendaWorkspace({ today, canManage }: AgendaWorkspaceProps) {
           </Field>
         </div>
         {canManage ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="ghost" disabled={sync.busy} onClick={() => void runSync()}>
-              {sync.busy ? 'Sincronizando…' : 'Sincronizar'}
-            </Button>
-            <Button variant="primary" disabled={!ready} onClick={() => setDialog('obrigacao')}>
-              Novo evento
-            </Button>
-          </div>
+          <Button variant="primary" disabled={!ready} onClick={() => setDialog('obrigacao')}>
+            Novo evento
+          </Button>
         ) : null}
       </div>
-      {sync.message ? (
-        <p
-          role={sync.error ? 'alert' : 'status'}
-          className={cn('text-body-md', sync.error ? 'text-destructive' : 'text-ink-secondary')}
-        >
-          {sync.message}
-        </p>
-      ) : null}
 
       {byMonth ? (
         <div className="flex items-center gap-2">

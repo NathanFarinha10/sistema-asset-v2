@@ -32,6 +32,8 @@ export interface NotificationBellProps {
   /** Escolheu um alerta: a tela marca como lido e navega. */
   onOpenItem: (item: NotificationItem) => void;
   onMarkAllRead: () => void;
+  /** Esconde da lista os alertas já lidos, para ela não ficar longa. */
+  onClearRead: () => void;
   className?: string;
 }
 
@@ -60,6 +62,7 @@ export function NotificationBell({
   onOpenChange,
   onOpenItem,
   onMarkAllRead,
+  onClearRead,
   className,
 }: NotificationBellProps) {
   const [open, setOpen] = useState(false);
@@ -130,11 +133,26 @@ export function NotificationBell({
           aria-label="Notificações"
           className="absolute top-full right-0 z-40 mt-2 flex max-h-[70vh] w-[min(24rem,calc(100vw-2rem))] flex-col rounded-lg border border-hairline bg-canvas shadow-level-3"
         >
-          <div className="flex items-center justify-between gap-2 border-b border-hairline px-4 py-2">
+          <div className="flex flex-col gap-1 border-b border-hairline px-4 py-2">
             <span className="text-body-md font-medium text-ink-heading">Notificações</span>
-            <Button size="sm" variant="ghost" disabled={unreadCount === 0} onClick={onMarkAllRead}>
-              Marcar todas como lidas
-            </Button>
+            <div className="-ml-3 flex flex-wrap items-center">
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={unreadCount === 0}
+                onClick={onMarkAllRead}
+              >
+                Marcar todas como lidas
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={!items.some((item) => item.read)}
+                onClick={onClearRead}
+              >
+                Limpar lidas
+              </Button>
+            </div>
           </div>
 
           <div className="overflow-y-auto">

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Alert } from '../../schemas/alert.schemas';
-import { addRead, parseReadIds, pruneRead, toNotifications } from '../../utils/readAlerts';
+import {
+  addRead,
+  parseReadIds,
+  pruneRead,
+  readIdsToClear,
+  toNotifications,
+} from '../../utils/readAlerts';
 
 const alert = (over: Partial<Alert> = {}): Alert => ({
   id: 'item:1:vence_hoje',
@@ -63,5 +69,37 @@ describe('alertas no sino', () => {
     const [novo] = toNotifications([alert({ id: 'item:1:atrasada' })], ['item:1:vence_hoje']);
     expect(lido.read).toBe(true);
     expect(novo.read).toBe(false);
+  });
+});
+
+describe('limpar os lidos', () => {
+  const a = alert({ id: 'a' });
+  const b = alert({ id: 'b' });
+  const c = alert({ id: 'c' });
+
+  it('escolhe só os lidos que ainda estão na lista e não foram limpos', () => {
+    expect(readIdsToClear([a, b, c], ['a', 'c', 'sumiu'])).toEqual(['a', 'c']);
+    expect(readIdsToClear([a, b, c], ['a', 'c'], ['a'])).toEqual(['c']);
+    expect(readIdsToClear([a, b, c], [])).toEqual([]);
+  });
+
+  it('o limpo sai da lista e da contagem', () => {
+    const items = toNotifications([a, b, c], ['a', 'b'], ['a']);
+    expect(items.map((i) => i.id)).toEqual(['b', 'c']);
+    expect(items.filter((i) => !i.read)).toHaveLength(1);
+  });
+
+  it('o alerta limpo que mudou de estado volta como novo', () => {
+    const items = toNotifications(
+      [alert({ id: 'item:1:atrasada' })],
+      ['item:1:vence_hoje'],
+      ['item:1:vence_hoje']
+    );
+    expect(items).toHaveLength(1);
+    expect(items[0].read).toBe(false);
+  });
+
+  it('o que se resolveu sai do guardado dos limpos', () => {
+    expect(pruneRead(['a', 'x'], ['a', 'b'])).toEqual(['a']);
   });
 });

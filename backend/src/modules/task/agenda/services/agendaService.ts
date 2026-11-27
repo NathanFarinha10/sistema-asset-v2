@@ -44,7 +44,8 @@ async function fundNames() {
 export const agendaService = {
   /**
    * Cria as ocorrências da regra até o horizonte e abre na fila as que entraram na janela.
-   * Idempotente: roda depois de cada escrita, pelo botão e pelo script `agenda:sync`.
+   * Idempotente: roda depois de cada escrita, sozinha de hora em hora (`scheduler.ts`) e, para uso
+   * manual, pela rota `/sync` e pelo script `agenda:sync`.
    */
   async sync(now = new Date()) {
     const today = dayInSaoPaulo(now);

@@ -35,8 +35,9 @@ import { ALLOWED_FILE_EXTENSIONS, MAX_FILE_BYTES } from './utils/governance';
 
 /**
  * Atividades › Agenda (pacote atividades): as obrigações do fundo, as ocorrências que a regra
- * cria, a evidência de cumprimento e os documentos. A sincronização também roda por
- * `npm run agenda:sync`.
+ * cria, a evidência de cumprimento e os documentos. A sincronização é automática (`scheduler.ts`:
+ * ao subir o servidor e de hora em hora); a rota `/sync` e `npm run agenda:sync` ficam para uso
+ * manual do administrador.
  */
 export const agendaRouter = Router();
 
