@@ -77,8 +77,9 @@ describe('o mapa', () => {
   // 48: entrou Imóveis em Monitoramento, com as visões Estoque e Propostas (23/11/2026).
   // 46: saiu a Visão das Mesas com as cinco mesas (rascunhos); entrou Real Estate Equity ao lado
   //     de Imóveis, com as visões Empreendimentos, Books e Organograma (24/11/2026).
-  it('tem 46 páginas e 8 tipos de entidade', () => {
-    expect(allPages()).toHaveLength(46);
+  // 45: saiu Pendências de Dados de Atividades: toda pendência já é tarefa nas filas (27/11/2026).
+  it('tem 45 páginas e 8 tipos de entidade', () => {
+    expect(allPages()).toHaveLength(45);
     expect(ENTITIES).toHaveLength(8);
   });
 

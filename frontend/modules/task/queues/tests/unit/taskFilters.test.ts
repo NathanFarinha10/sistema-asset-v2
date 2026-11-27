@@ -24,6 +24,7 @@ function item(over: Partial<QueueItem> & { codigo: number }): QueueItem {
     area: 'backoffice',
     area_nome: 'Backoffice',
     mesas: [],
+    qtd_documentos: 0,
     responsavel: null,
     situacao: 'em_andamento',
     prioridade: 'media',

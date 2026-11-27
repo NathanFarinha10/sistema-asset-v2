@@ -1,5 +1,7 @@
 'use client';
 
+import { Paperclip } from 'lucide-react';
+
 import { DataTable } from '@/shared/components/ui/DataTable';
 import { Pill } from '@/shared/components/ui/Pill';
 import { formatDate, formatNumber } from '@/shared/utils/format';
@@ -52,7 +54,20 @@ export function QueueItemTable({
           header: 'Item',
           render: (row) => (
             <span className="flex flex-col">
-              <span className="text-ink">{row.titulo}</span>
+              <span className="flex items-center gap-2 text-ink">
+                {row.titulo}
+                {row.qtd_documentos > 0 ? (
+                  <span
+                    className="tnum inline-flex items-center gap-1 text-caption text-ink-mute"
+                    title={`${row.qtd_documentos} documento(s) anexado(s)`}
+                  >
+                    <Paperclip size={12} aria-hidden />
+                    <span aria-label={`${row.qtd_documentos} documento(s) anexado(s)`}>
+                      {formatNumber(row.qtd_documentos)}
+                    </span>
+                  </span>
+                ) : null}
+              </span>
               {row.assunto.rotulo ? (
                 <span className="text-caption text-ink-mute">{row.assunto.rotulo}</span>
               ) : null}

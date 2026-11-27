@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   applyAction,
   canClaim,
+  canManageDocuments,
+  canWithdrawDocument,
   daysSince,
   dueBucket,
   isInQueue,
@@ -385,6 +387,46 @@ describe('delegar (pacote atividades)', () => {
       ok: false,
       code: 'ITEM_FECHADO',
     });
+  });
+});
+
+describe('documentos da tarefa (27/11/2026)', () => {
+  const doc = {
+    origin: 'cadastro' as const,
+    areaSlug: 'backoffice',
+    assigneeId: null as string | null,
+    createdBy: null as string | null,
+  };
+
+  it('anexa quem é da área, a gestão e o administrador', () => {
+    expect(canManageDocuments(doc, ana)).toBe(true);
+    expect(canManageDocuments(doc, gestor)).toBe(true);
+    expect(
+      canManageDocuments(doc, { userId: 'u', permissions: ['Administrador'], areas: [] }),
+    ).toBe(true);
+  });
+
+  it('anexa quem está com a tarefa e quem a criou, mesmo fora da área', () => {
+    const outraArea = { ...ana, areas: ['monitoramento'] };
+    expect(canManageDocuments({ ...doc, assigneeId: 'u-ana' }, outraArea)).toBe(true);
+    expect(canManageDocuments({ ...doc, origin: 'pessoa', createdBy: 'u-ana' }, outraArea)).toBe(
+      true,
+    );
+  });
+
+  it('quem não tem relação com a tarefa não anexa', () => {
+    expect(canManageDocuments(doc, outro)).toBe(false);
+    // O criador só vale para tarefa de pessoa: numa pendência de dado, não.
+    expect(canManageDocuments({ ...doc, createdBy: 'u-outro' }, { ...outro, areas: [] })).toBe(
+      false,
+    );
+  });
+
+  it('retira quem anexou o documento, além de quem pode anexar', () => {
+    expect(canWithdrawDocument(doc, outro, 'u-outro')).toBe(true);
+    expect(canWithdrawDocument(doc, outro, 'u-ana')).toBe(false);
+    expect(canWithdrawDocument(doc, outro, null)).toBe(false);
+    expect(canWithdrawDocument(doc, ana, 'u-outro')).toBe(true);
   });
 });
 

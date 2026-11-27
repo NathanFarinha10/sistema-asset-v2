@@ -67,10 +67,52 @@ export const QUEUE_EVENT_KINDS = [
   'area_alterada',
   /** As etiquetas de mesa mudaram (a mesa não é fila). */
   'mesas_alteradas',
+  /** Um documento foi anexado à tarefa (o nome do arquivo vai em `toValue`). */
+  'documento_anexado',
+  /** Um documento foi retirado da tarefa, com motivo (o nome do arquivo vai em `fromValue`). */
+  'documento_retirado',
   'atribuido',
   'comentario',
 ] as const;
 export type QueueEventKind = (typeof QUEUE_EVENT_KINDS)[number];
+
+/**
+ * Os documentos anexados a uma tarefa (27/11/2026): PDF, imagem, Word, Excel, PowerPoint, CSV e
+ * texto, até 20 MB cada. O formato se confere pela extensão (no envio) e pelo tipo do arquivo.
+ */
+export const QUEUE_DOCUMENT_EXTENSIONS = [
+  '.pdf',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.webp',
+  '.doc',
+  '.docx',
+  '.xls',
+  '.xlsx',
+  '.ppt',
+  '.pptx',
+  '.csv',
+  '.txt',
+];
+export const QUEUE_DOCUMENT_TYPES = [
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'text/csv',
+  'text/plain',
+  // Alguns navegadores mandam o CSV e o Excel antigo com estes tipos.
+  'application/csv',
+  'application/vnd.ms-excel.sheet.macroenabled.12',
+];
+export const QUEUE_DOCUMENT_MAX_BYTES = 20 * 1024 * 1024;
 
 /** Papéis que redistribuem (puxam e devolvem em qualquer fila, reabrem, cancelam). */
 export const QUEUE_MANAGER_PERMISSIONS = ['Administrador', 'Diretor de gestão'];

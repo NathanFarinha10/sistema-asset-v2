@@ -1,4 +1,4 @@
-import { apiFetch } from '@/shared/lib/api';
+import { apiFetch, apiFetchBlob } from '@/shared/lib/api';
 
 import {
   desksResponseSchema,
@@ -101,6 +101,38 @@ export async function listPeople(): Promise<QueuePerson[]> {
     fallbackError: 'Não foi possível carregar as pessoas.',
   });
   return peopleResponseSchema.parse(body).pessoas;
+}
+
+/** Anexa um documento à tarefa (multipart); devolve a tarefa com a lista de documentos. */
+export async function attachDocument(itemId: string, file: File): Promise<QueueItemDetail> {
+  const data = new FormData();
+  data.set('arquivo', file);
+  const body = await apiFetch<unknown>(`${BASE}/items/${itemId}/documents`, {
+    method: 'POST',
+    body: data,
+    fallbackError: 'Não foi possível anexar o documento.',
+  });
+  return itemDetailResponseSchema.parse(body).item;
+}
+
+/** O arquivo do documento vigente, para o navegador salvar. */
+export function downloadDocument(documentId: string): Promise<Blob> {
+  return apiFetchBlob(`${BASE}/documents/${documentId}/file`, {
+    fallbackError: 'Não foi possível baixar o arquivo.',
+  });
+}
+
+/** Retira o documento, com motivo (o arquivo continua guardado); devolve a tarefa. */
+export async function withdrawDocument(
+  documentId: string,
+  motivo: string
+): Promise<QueueItemDetail> {
+  const body = await apiFetch<unknown>(`${BASE}/documents/${documentId}/withdraw`, {
+    method: 'POST',
+    body: JSON.stringify({ motivo }),
+    fallbackError: 'Não foi possível retirar o documento.',
+  });
+  return itemDetailResponseSchema.parse(body).item;
 }
 
 /** As mesas da organização que se pode usar como etiqueta, com o nome de hoje. */

@@ -130,17 +130,9 @@ export const NAVIGATION_DATA: NavigationData = {
               label: 'Filas por Área',
               route: '/atividades/filas',
               question: 'O que está esperando alguém pegar?',
-              content: 'Uma coluna por área; espera máxima; SLA',
-              actions: ['Puxar', 'Redistribuir'],
-            },
-            {
-              id: 'pendencias',
-              label: 'Pendências de Dados',
-              route: '/atividades/pendencias',
-              question: 'O que não fechou no dado?',
               content:
-                'Exceções de ingestão, quebras, cadastros sem par, conflitos de fonte, preços faltando',
-              actions: ['Resolver', 'Reprocessar'],
+                'Uma fila por área de equipe (Análise, Monitoramento, Gestão e Backoffice), com as pendências de dados, a esteira e a agenda como tarefas; filtros; SLA',
+              actions: ['Puxar', 'Redistribuir'],
             },
             {
               id: 'aprovacoes',

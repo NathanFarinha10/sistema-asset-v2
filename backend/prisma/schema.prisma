@@ -1097,7 +1097,8 @@ model QueueItem {
   recurrenceId  String?         @map("recurrence_id")
   recurrence    TaskRecurrence? @relation(fields: [recurrenceId], references: [id], onDelete: SetNull)
 
-  events QueueItemEvent[]
+  events    QueueItemEvent[]
+  documents QueueItemDocument[]
 
   @@index([areaSlug, status])
   @@index([assigneeId, status])
@@ -1105,6 +1106,27 @@ model QueueItem {
   @@index([fundId])
   @@index([dedupeKey])
   @@map("queue_items")
+}
+
+/// Um documento anexado a uma tarefa (item de fila), de qualquer origem. O arquivo fica guardado
+/// por hash no armazenamento de objetos (ADR 0007). Retira-se com motivo, não se apaga: o arquivo e
+/// o registro continuam, e a retirada entra no histórico do item.
+model QueueItemDocument {
+  id             String    @id @default(uuid())
+  itemId         String    @map("item_id")
+  item           QueueItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  fileName       String    @map("file_name")
+  fileSha256     String    @map("file_sha256") @db.Char(64)
+  fileSize       Int       @map("file_size")
+  fileType       String    @map("file_type")
+  createdBy      String?   @map("created_by")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  withdrawnAt    DateTime? @map("withdrawn_at")
+  withdrawnBy    String?   @map("withdrawn_by")
+  withdrawReason String?   @map("withdraw_reason")
+
+  @@index([itemId, createdAt])
+  @@map("queue_item_documents")
 }
 
 /// Uma mudança no item. Só se acrescenta.

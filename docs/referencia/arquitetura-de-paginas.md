@@ -54,7 +54,7 @@ As seis seções na ordem da barra lateral. Nas seções pequenas, cada caixa é
 ```mermaid
 flowchart LR
   D[Dashboard · 3] --- D1[Asset · Mercado · Operações]
-  A[Atividades · 6] --- A1[Minhas Tarefas · Filas por Área · Pendências de Dados · Aprovações · Agenda · Solicitações]
+  A[Atividades · 5] --- A1[Minhas Tarefas · Filas por Área · Aprovações · Agenda · Solicitações]
   C[Cadastro · 4] --- C1[Instrumentos · Emissores e Grupos · Pessoas · Fundos e Classes]
   O[Oportunidades · 4] --- O1[Investment Solutions · Fundos Discricionários · Novos Ativos · Relações com Investidores]
   P[Operação · 9 na faixa] --- P1[Gestoras 1 · Fundos 2 · Backoffice 2 · Ativos 1 · Monitoramento 3]
@@ -150,8 +150,7 @@ Seis páginas, todas sobre o mesmo objeto: a **atividade**, que tem dono ou fila
 | Página              | Rota                       | Pergunta                                      | Conteúdo principal                                                                                                                       | Ações                                        |
 | ------------------- | -------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
 | Minhas Tarefas      | `/atividades`              | O que é meu, e até quando?                    | Tudo atribuído à pessoa: tarefas, etapas da esteira, aprovações, pendências; lista ou quadro                                             | Concluir, delegar, devolver à fila           |
-| Filas por Área      | `/atividades/filas`        | O que está esperando alguém pegar?            | Uma fila por área de equipe (Análise, Monitoramento, Gestão e Backoffice; toda atividade cai numa delas); a mesa é etiqueta da atividade, e não fila; espera máxima; SLA | Puxar; redistribuir (gestor); etiquetar com mesas |
-| Pendências de Dados | `/atividades/pendencias`   | O que não fechou no dado?                     | Exceções de ingestão, quebras de reconciliação, cadastros sem par, conflitos de fonte, preços faltando; agrupadas por tipo, fundo e dono | Resolver (abre o fluxo do tipo); reprocessar |
+| Filas por Área      | `/atividades/filas`        | O que está esperando alguém pegar?            | Uma fila por área de equipe (Análise, Monitoramento, Gestão e Backoffice; toda atividade cai numa delas); a mesa é etiqueta da atividade, e não fila; as pendências de dados (exceções de ingestão, quebras, cadastros sem par, conflitos de fonte) entram aqui como tarefas; SLA; cada tarefa leva documentos anexos | Puxar; redistribuir (gestor); etiquetar com mesas; anexar e retirar documento |
 | Aprovações          | `/atividades/aprovacoes`   | O que espera o meu segundo olho?              | Evento manual, preço manual, estorno, metodologia, operação dentro da alçada; com o antes, o depois e quem pediu                         | Aprovar, devolver com motivo                 |
 | Agenda              | `/atividades/agenda`       | O que vence ou acontece nos próximos dias?    | Obrigações regulatórias, assembleias, contratos a vencer, eventos de ativos, liquidações; calendário e lista                             | Nova obrigação; anexar evidência             |
 | Solicitações        | `/atividades/solicitacoes` | O que outras áreas e pessoas de fora pediram? | Pedidos internos e externos com triagem, responsável e prazo                                                                             | Nova solicitação; converter em tarefa        |

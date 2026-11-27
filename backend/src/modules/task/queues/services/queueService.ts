@@ -2,15 +2,23 @@ import { dayInSaoPaulo } from '@shared/domain/calendar';
 import { nextOccurrence, type RecurrenceRule } from '@shared/domain/recurrence';
 import { isValidArea, WORK_AREAS } from '@shared/domain/areas';
 import { AppError } from '@shared/errors';
+import { rawFileKey, rawFileStore, sha256Hex } from '@shared/storage/rawFileStore';
 
 import * as repository from '../repositories/queueRepository';
 import * as sources from '../repositories/sourcesRepository';
 import { PENDENCY_KINDS, type PendencyKind } from '../types/dataPendency.types';
-import type { QueueOrigin, QueuePriority, QueueStatus } from '../types/queue.types';
+import {
+  QUEUE_DOCUMENT_TYPES,
+  type QueueOrigin,
+  type QueuePriority,
+  type QueueStatus,
+} from '../types/queue.types';
 import { pendenciesFromIngestion } from '../utils/fromIngestion';
 import { pendenciesFromLoadReports, type LoadFinding } from '../utils/fromLoadReports';
 import {
   applyAction,
+  canManageDocuments,
+  canWithdrawDocument,
   isManager,
   orderQueue,
   queueMilestones,
@@ -153,7 +161,106 @@ export const queueService = {
   async detail(id: string) {
     const item = await repository.findItem(id);
     if (!item) throw new AppError('Item não encontrado.', 404, { code: 'ITEM_NAO_ENCONTRADO' });
-    return { ...item, dueDateIso: item.dueDate ? item.dueDate.toISOString().slice(0, 10) : null };
+    // Quem enviou e quem retirou cada documento, pelo nome.
+    const userIds = [
+      ...new Set(item.documents.flatMap((d) => [d.createdBy, d.withdrawnBy])),
+    ].filter((userId): userId is string => userId !== null);
+    return {
+      ...item,
+      dueDateIso: item.dueDate ? item.dueDate.toISOString().slice(0, 10) : null,
+      documentUsers: await repository.userNames(userIds),
+    };
+  },
+
+  /**
+   * Anexa um documento à tarefa (27/11/2026), de qualquer origem e em qualquer situação. O arquivo
+   * vai para o armazenamento por hash (ADR 0007) e o histórico do item registra o envio.
+   */
+  async addDocument(
+    itemId: string,
+    file: { bytes: Buffer; name: string; type: string } | null,
+    actor: QueueActor,
+    now = new Date(),
+  ) {
+    const item = await repository.findItem(itemId);
+    if (!item) throw new AppError('Item não encontrado.', 404, { code: 'ITEM_NAO_ENCONTRADO' });
+    const withAreas = { ...actor, areas: await repository.currentAreasOf(actor.userId) };
+    if (!canManageDocuments(toState(item), withAreas)) {
+      throw new AppError(
+        'Anexa documento quem está com a tarefa, quem a criou, quem é da área, a gestão ou o administrador.',
+        403,
+        { code: 'SEM_PERMISSAO' },
+      );
+    }
+    if (!file) {
+      throw new AppError('Anexe o arquivo do documento.', 400, { code: 'DOCUMENTO_VAZIO' });
+    }
+    if (!QUEUE_DOCUMENT_TYPES.includes(file.type)) {
+      throw new AppError(
+        'Formato não aceito: anexe PDF, imagem, Word, Excel, PowerPoint, CSV ou texto.',
+        400,
+        {
+          code: 'FORMATO_NAO_ACEITO',
+        },
+      );
+    }
+    const sha = sha256Hex(file.bytes);
+    await rawFileStore.put({
+      key: rawFileKey('tarefas', sha),
+      bytes: file.bytes,
+      contentType: file.type,
+    });
+    const createdBy = (await repository.userExists(actor.userId)) ? actor.userId : null;
+    await repository.createDocument({
+      itemId,
+      fileName: file.name,
+      fileSha256: sha,
+      fileSize: file.bytes.length,
+      fileType: file.type,
+      createdBy,
+      now,
+    });
+    return this.detail(itemId);
+  },
+
+  /** Os bytes do documento vigente; o retirado não se baixa mais (o registro continua). */
+  async documentFile(documentId: string) {
+    const doc = await repository.findDocument(documentId);
+    if (!doc || doc.withdrawnAt) {
+      throw new AppError('Documento não encontrado.', 404, { code: 'DOCUMENTO_NAO_ENCONTRADO' });
+    }
+    const bytes = await rawFileStore.get(rawFileKey('tarefas', doc.fileSha256));
+    return { bytes, name: doc.fileName, type: doc.fileType };
+  },
+
+  /** Retira o documento, com motivo: ele não se apaga, e o histórico do item registra a retirada. */
+  async withdrawDocument(documentId: string, reason: string, actor: QueueActor, now = new Date()) {
+    const doc = await repository.findDocument(documentId);
+    if (!doc) {
+      throw new AppError('Documento não encontrado.', 404, { code: 'DOCUMENTO_NAO_ENCONTRADO' });
+    }
+    if (doc.withdrawnAt) {
+      throw new AppError('O documento já foi retirado.', 409, { code: 'DOCUMENTO_RETIRADO' });
+    }
+    const withAreas = { ...actor, areas: await repository.currentAreasOf(actor.userId) };
+    const item = { ...doc.item, origin: doc.item.origin as QueueOrigin };
+    if (!canWithdrawDocument(item, withAreas, doc.createdBy)) {
+      throw new AppError(
+        'Retira o documento quem o anexou, quem está com a tarefa, quem a criou, quem é da área, a gestão ou o administrador.',
+        403,
+        { code: 'SEM_PERMISSAO' },
+      );
+    }
+    const by = (await repository.userExists(actor.userId)) ? actor.userId : null;
+    await repository.withdrawDocument({
+      id: doc.id,
+      itemId: doc.itemId,
+      fileName: doc.fileName,
+      by,
+      reason: reason.trim(),
+      now,
+    });
+    return this.detail(doc.itemId);
   },
 
   /**

@@ -7739,7 +7739,7 @@
     "/task/queues/items": {
       "get": {
         "summary": "Lista itens de fila",
-        "description": "Nas visões de itens abertos, na ordem da fila: prioridade, prazo (sem prazo por último) e chegada. Cada item traz `codigo` (o código sistêmico: número inteiro sequencial e único, dado na criação e nunca reaproveitado; a tela mostra só o número), `area` (uma das quatro áreas de equipe) e `mesas` (a lista de etiquetas de mesa, `{ slug, nome }`; a mesa não é fila). O mesmo vale para o resumo, o detalhe e a resposta das ações.",
+        "description": "Nas visões de itens abertos, na ordem da fila: prioridade, prazo (sem prazo por último) e chegada. Cada item traz `codigo` (o código sistêmico: número inteiro sequencial e único, dado na criação e nunca reaproveitado; a tela mostra só o número), `area` (uma das quatro áreas de equipe) `mesas` (a lista de etiquetas de mesa, `{ slug, nome }`; a mesa não é fila) e `qtd_documentos` (quantos documentos vigentes a tarefa tem; a lista completa vem no detalhe, em `documentos`). O mesmo vale para o resumo, o detalhe e a resposta das ações.",
         "tags": ["Atividades › Filas e pendências"],
         "security": [
           {
@@ -19505,6 +19505,161 @@
           },
           "401": {
             "description": "Não autenticado"
+          }
+        }
+      }
+    },
+    "/task/queues/items/{id}/documents": {
+      "post": {
+        "summary": "Anexa um documento à tarefa",
+        "description": "Anexa um arquivo (multipart, campo `arquivo`) a uma tarefa de qualquer origem e em qualquer situação. Aceita PDF, imagem (PNG, JPG, WEBP), Word, Excel, PowerPoint, CSV e texto, até 20 MB (`ARQUIVO_GRANDE_DEMAIS`, `FORMATO_NAO_ACEITO`, `DOCUMENTO_VAZIO`). O arquivo é guardado por hash (ADR 0007) e o histórico do item ganha o evento `documento_anexado`. Anexa quem está com a tarefa, quem a criou (tarefa de pessoa), quem é da área, a gestão e o administrador (`SEM_PERMISSAO`). Devolve a tarefa, com `documentos`.\n\n**Campos obrigatórios:** `arquivo`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Atividades › Filas e pendências"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["arquivo"],
+                "properties": {
+                  "arquivo": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "A tarefa, com os documentos (`documentos`: `id`, `arquivo`, `tamanho`, `tipo`, `enviado_por`, `enviado_em` e, se retirado, `retirado_em`, `retirado_por`, `motivo_retirada`)"
+          },
+          "400": {
+            "description": "Arquivo ausente ou formato não aceito"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Sem relação com a tarefa (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "Item não encontrado"
+          },
+          "413": {
+            "description": "O arquivo passa de 20 MB"
+          }
+        }
+      }
+    },
+    "/task/queues/documents/{docId}/file": {
+      "get": {
+        "summary": "Baixa o arquivo de um documento da tarefa",
+        "description": "O arquivo do documento vigente, como anexo. O documento retirado não se baixa mais (`DOCUMENTO_NAO_ENCONTRADO`), embora o registro e o arquivo continuem guardados.",
+        "tags": ["Atividades › Filas e pendências"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "O arquivo"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "404": {
+            "description": "Documento não encontrado ou retirado"
+          }
+        }
+      }
+    },
+    "/task/queues/documents/{docId}/withdraw": {
+      "post": {
+        "summary": "Retira um documento da tarefa",
+        "description": "Marca o documento como retirado, com o motivo; não apaga nada. O histórico do item ganha o evento `documento_retirado`. Retira quem anexou o documento e quem pode anexar à tarefa (`SEM_PERMISSAO`); retirar de novo dá `DOCUMENTO_RETIRADO`. Devolve a tarefa, com `documentos`.\n\n**Campos obrigatórios:** `motivo` (ao menos 5 caracteres).\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Atividades › Filas e pendências"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A tarefa, com os documentos"
+          },
+          "400": {
+            "description": "Motivo curto demais"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Sem permissão (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "Documento não encontrado"
+          },
+          "409": {
+            "description": "O documento já foi retirado (DOCUMENTO_RETIRADO)"
           }
         }
       }

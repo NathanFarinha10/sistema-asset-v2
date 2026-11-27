@@ -20,6 +20,8 @@ export const itemSchema = z.object({
   area_nome: z.string().nullable(),
   /** As mesas da atividade, como etiqueta. */
   mesas: z.array(deskTagSchema),
+  /** Quantos documentos vigentes (não retirados) a tarefa tem. */
+  qtd_documentos: z.number().int(),
   responsavel: z.object({ id: z.string(), nome: z.string() }).nullable(),
   situacao: z.string(),
   prioridade: z.string(),
@@ -74,9 +76,24 @@ export const summaryResponseSchema = z.object({
 });
 export type QueueSummary = z.infer<typeof summaryResponseSchema>['filas'][number];
 
+/** Um documento anexado à tarefa; o retirado continua na lista, marcado, com quem e por quê. */
+export const taskDocumentSchema = z.object({
+  id: z.string(),
+  arquivo: z.string(),
+  tamanho: z.number(),
+  tipo: z.string(),
+  enviado_por: z.string().nullable(),
+  enviado_em: z.string(),
+  retirado_em: z.string().nullable(),
+  retirado_por: z.string().nullable(),
+  motivo_retirada: z.string().nullable(),
+});
+export type TaskDocument = z.infer<typeof taskDocumentSchema>;
+
 export const itemDetailResponseSchema = z.object({
   item: itemSchema.extend({
     referencia: z.unknown().nullable(),
+    documentos: z.array(taskDocumentSchema),
     eventos: z.array(
       z.object({
         tipo: z.string(),

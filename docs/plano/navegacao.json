@@ -85,16 +85,8 @@
               "label": "Filas por Área",
               "rota": "/atividades/filas",
               "pergunta": "O que está esperando alguém pegar?",
-              "conteudo": "Uma coluna por área; espera máxima; SLA",
+              "conteudo": "Uma fila por área de equipe (Análise, Monitoramento, Gestão e Backoffice), com as pendências de dados, a esteira e a agenda como tarefas; filtros; SLA",
               "acoes": ["Puxar", "Redistribuir"]
-            },
-            {
-              "id": "pendencias",
-              "label": "Pendências de Dados",
-              "rota": "/atividades/pendencias",
-              "pergunta": "O que não fechou no dado?",
-              "conteudo": "Exceções de ingestão, quebras, cadastros sem par, conflitos de fonte, preços faltando",
-              "acoes": ["Resolver", "Reprocessar"]
             },
             {
               "id": "aprovacoes",

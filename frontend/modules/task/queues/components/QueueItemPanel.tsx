@@ -16,6 +16,7 @@ import { formatDate } from '@/shared/utils/format';
 import { taskCodeLabel } from '../utils/taskFilters';
 
 import { DeskTagPicker } from './DeskTagPicker';
+import { QueueItemDocuments } from './QueueItemDocuments';
 
 import type { QueueItemDetail } from '../schemas/queue.schemas';
 import { actOnItem, getItem, listPeople, stopRecurrence } from '../services/queue.service';
@@ -59,6 +60,13 @@ const instant = (iso: string) =>
     hour: '2-digit',
     minute: '2-digit',
   });
+
+/** O evento de documento guarda o nome do arquivo: ao anexar em `para`, ao retirar em `de`. */
+const documentName = (event: QueueItemDetail['eventos'][number]): string | null => {
+  if (event.tipo === 'documento_anexado') return event.para;
+  if (event.tipo === 'documento_retirado') return event.de;
+  return null;
+};
 
 const detailValue = (value: unknown): string => {
   if (value === null || value === undefined) return '—';
@@ -135,12 +143,15 @@ function Body({
   open,
   busy,
   onTag,
+  onDocumentsChanged,
 }: {
   item: QueueItemDetail;
   /** O item está aberto: as mesas se editam. */
   open: boolean;
   busy: boolean;
   onTag: (slugs: string[]) => void;
+  /** Anexou ou retirou um documento: a tarefa recarrega. */
+  onDocumentsChanged: () => void;
 }) {
   const details = Object.entries(item.detalhes);
   // Só entra na ficha o que tem valor: linha com "—" é ruído.
@@ -206,6 +217,12 @@ function Body({
         </PanelSection>
       ) : null}
 
+      <QueueItemDocuments
+        itemId={item.id}
+        documents={item.documentos}
+        onChanged={onDocumentsChanged}
+      />
+
       <PanelSection title="Histórico">
         <ol className="ml-1 flex flex-col gap-4 border-l border-hairline pl-5">
           {item.eventos.map((event, i) => (
@@ -217,7 +234,10 @@ function Body({
                   i === item.eventos.length - 1 ? 'bg-primary' : 'bg-hairline-input'
                 )}
               />
-              <span className="text-body-md text-ink">{label(EVENT_LABELS, event.tipo)}</span>
+              <span className="text-body-md text-ink">
+                {label(EVENT_LABELS, event.tipo)}
+                {documentName(event) ? `: ${documentName(event)}` : ''}
+              </span>
               <span className="text-caption text-ink-mute">
                 {event.por?.nome ?? 'Regra (sistema)'} ·{' '}
                 <span className="tnum">{instant(event.em)}</span>
@@ -413,7 +433,16 @@ export function QueueItemPanel({ id, fallbackTitle, onClose, onChanged }: QueueI
         <ErrorState code={remote.code}>{remote.message}</ErrorState>
       ) : null}
       {item ? (
-        <Body item={item} open={open} busy={state.busy} onTag={(slugs) => void tag(slugs)} />
+        <Body
+          item={item}
+          open={open}
+          busy={state.busy}
+          onTag={(slugs) => void tag(slugs)}
+          onDocumentsChanged={() => {
+            setVersion((v) => v + 1);
+            onChanged();
+          }}
+        />
       ) : null}
     </SidePanel>
   );

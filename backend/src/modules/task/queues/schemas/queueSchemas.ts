@@ -34,6 +34,15 @@ export const listItemsQuerySchema = z.object({
 export type ListItemsQuery = z.output<typeof listItemsQuerySchema>;
 
 export const itemIdParamsSchema = z.object({ id: z.uuid('Informe um id de item válido') });
+export const documentIdParamsSchema = z.object({
+  docId: z.uuid('Informe um id de documento válido'),
+});
+
+/** Retirar um documento pede o motivo: o arquivo continua guardado, e o histórico o registra. */
+export const withdrawDocumentBodySchema = z.object({
+  motivo: z.string().trim().min(5, 'Explique o motivo, com ao menos 5 caracteres').max(2000),
+});
+export type WithdrawDocumentBody = z.output<typeof withdrawDocumentBodySchema>;
 export const recurrenceIdParamsSchema = z.object({ id: z.uuid('Identificador inválido') });
 
 export const createItemBodySchema = z.object({

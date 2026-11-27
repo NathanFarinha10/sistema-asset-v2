@@ -78,6 +78,32 @@ export function taskDestinationProblem(input: {
   return null;
 }
 
+/**
+ * Quem anexa e quem retira documento de uma tarefa (27/11/2026): quem está com ela, quem a criou
+ * (tarefa de pessoa), quem é da área, a gestão e o administrador. Vale em tarefa aberta ou
+ * fechada: o comprovante chega depois da conclusão. Quem anexou o documento também o retira.
+ */
+export function canManageDocuments(
+  item: Pick<QueueItemState, 'origin' | 'areaSlug' | 'assigneeId' | 'createdBy'>,
+  actor: QueueActor,
+): boolean {
+  const creator = item.origin === 'pessoa' && item.createdBy === actor.userId;
+  return (
+    isManager(actor) ||
+    item.assigneeId === actor.userId ||
+    creator ||
+    canClaim(actor, item.areaSlug)
+  );
+}
+
+export function canWithdrawDocument(
+  item: Pick<QueueItemState, 'origin' | 'areaSlug' | 'assigneeId' | 'createdBy'>,
+  actor: QueueActor,
+  uploadedBy: string | null,
+): boolean {
+  return canManageDocuments(item, actor) || (uploadedBy !== null && uploadedBy === actor.userId);
+}
+
 /** Na fila: aberto, com área, sem responsável (regra 1). */
 export const isInQueue = (item: Pick<QueueItemState, 'status' | 'areaSlug' | 'assigneeId'>) =>
   !!item.areaSlug && !item.assigneeId && isOpen(item);

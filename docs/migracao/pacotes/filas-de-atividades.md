@@ -443,3 +443,17 @@ Pedido do usuário: mais possibilidades de filtro nas tarefas e um código sist�
 - **Quadros seletores de área redesenhados:** menos poluição, com uma hierarquia clara. Em cima, o nome da área e, só quando há, o **atraso em etiqueta terracota** ("120 atrasados"); no meio, o número que importa em tamanho de destaque, **quantos estão na fila** (cinza quando é zero); embaixo, uma linha só: "N com alguém · espera máx. X d". Saiu a espera média (o painel de Operações a mostra) e o texto "Fila vazia" (o zero cinza já diz). As quatro áreas continuam numa só linha.
 - **"Todos os abertos" virou "Em Aberto"**, como em Minhas Tarefas. As outras visões (Na fila, Atribuídas, Finalizadas) ficam como estavam.
 - **Mesmos filtros de Minhas Tarefas** na lista da área escolhida: busca e os filtros de prioridade, situação, prazo, origem e mesa. O filtro de **área não aparece**, porque a lista já é de uma área só. Os filtros de escolha ficam na URL e se mantêm ao trocar de área; "Limpar filtros" zera tudo. A lógica ficou no hook `useTaskFilters`, que as duas telas compartilham.
+
+### Texto dos quadros, Pendências de Dados fora e documentos nas tarefas (27/11/2026)
+
+- **Quadros de área:** a linha de baixo passa a dizer **"N Atribuídas em Aberto"** (antes "N com alguém") e perde a **espera máxima**, que é indicador de painel (Operações), não de seletor de fila. A API continua devolvendo `espera_max_dias` e `espera_media_dias` para esse painel.
+- **A aba Pendências de Dados foi excluída** (`/atividades/pendencias`, `PendencyCatalog`): toda pendência já vira tarefa numa fila de área, então a aba duplicava. Atividades passa a ter cinco páginas (Minhas Tarefas, Filas por Área, Aprovações, Agenda, Solicitações). Os links que apontavam para ela (listas de ativos, lastros, catálogo de instrumentos e o exemplo de proveniência) agora abrem Filas por Área. A API mantém o filtro `pendencias=true`; nenhuma tela o usa hoje.
+- **Documentos em toda tarefa:** qualquer tarefa, de qualquer origem e situação, aceita anexos. Seção **"Documentos"** no painel do item:
+  - **Anexar** (envio imediato), **Baixar** e **Retirar com motivo** (mínimo de 5 caracteres). Retirar não apaga: o documento sai da lista principal e fica em "Retirados", com quem retirou, quando e por quê (regra 5 do `AGENTS.md`).
+  - **Formatos:** PDF, imagem (PNG, JPG, WebP), Word, Excel, PowerPoint, CSV e texto; até **20 MB**. O formato é conferido pela extensão e pelo tipo declarado.
+  - **Guarda:** conteúdo endereçado pelo SHA-256 (`rawFileKey('tarefas', sha)`, ADR 0007), imutável; subir o mesmo arquivo de novo não duplica o conteúdo. Tabela `queue_item_documents` (migration `queue_item_documents`, só acréscimo), com a linha do documento ligada ao item.
+  - **Histórico:** cada anexo e cada retirada gera evento (`documento_anexado`, `documento_retirado`) na mesma transação, e o painel mostra o nome do arquivo.
+  - **Quem pode:** as regras puras `canManageDocuments` e `canWithdrawDocument` (em `queueRules.ts`, com testes) valem na API; a tela mostra a mensagem da recusa.
+  - **Lista:** a coluna do título mostra um clipe com a quantidade de documentos vigentes (`qtd_documentos`).
+  - **API:** `POST /task/queues/items/{id}/documents` (multipart, campo `arquivo`), `GET /task/queues/documents/{docId}/file` e `POST /task/queues/documents/{docId}/withdraw`; no Swagger.
+- **Pendente:** o formatador de tamanho e o salvamento de arquivo estavam repetidos em outros módulos; ficaram em `shared/utils/file.ts` e só as tarefas o usam por ora.

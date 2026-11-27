@@ -78,12 +78,10 @@ function AreaCard({
         </span>
         <span className="text-caption text-ink-mute">na fila</span>
       </span>
-      {/* Embaixo, o resto numa linha só. */}
+      {/* Embaixo, quantas já têm responsável. A espera é indicador de painel (Operações), e não deste
+          quadro (pedido de 27/11/2026). */}
       <span className="tnum text-caption text-ink-mute">
-        {formatNumber(area.com_alguem)} com alguém
-        {area.espera_max_dias === null
-          ? ''
-          : ` · espera máx. ${formatNumber(area.espera_max_dias)} d`}
+        {formatNumber(area.com_alguem)} Atribuídas em Aberto
       </span>
     </button>
   );

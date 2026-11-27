@@ -38,6 +38,8 @@ export const EVENT_LABELS: Record<string, string> = {
   reaberto: 'Reaberto',
   area_alterada: 'Mudou de área',
   mesas_alteradas: 'Mesas alteradas',
+  documento_anexado: 'Documento anexado',
+  documento_retirado: 'Documento retirado',
   atribuido: 'Delegado',
   comentario: 'Comentário',
 };

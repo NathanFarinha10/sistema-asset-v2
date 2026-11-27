@@ -10,6 +10,7 @@ import {
   type ActionBody,
   type CreateItemBody,
   type ListItemsQuery,
+  type WithdrawDocumentBody,
 } from '../schemas/queueSchemas';
 import { queueService } from '../services/queueService';
 import { PRIORITY_LABELS, QUEUE_STATUS_LABELS } from '../types/queue.types';
@@ -40,6 +41,8 @@ const toItem = (row: QueueItemRow, now: Date, deskNames: ReadonlyMap<string, str
   area_nome: row.areaSlug ? areaLabel(row.areaSlug) : null,
   /** As mesas da atividade, como etiqueta (não é fila). */
   mesas: row.deskSlugs.map((slug) => ({ slug, nome: deskNames.get(slug) ?? slug })),
+  /** Quantos documentos vigentes (não retirados) a tarefa tem. */
+  qtd_documentos: row._count.documents,
   responsavel: row.assignee ? { id: row.assignee.id, nome: row.assignee.name } : null,
   situacao: QUEUE_STATUS_LABELS[row.status],
   prioridade: PRIORITY_LABELS[row.priority],
@@ -109,6 +112,17 @@ const toDetail = async (id: string, now: Date) => {
   return {
     ...toItem(item, now, await deskNamesOf()),
     referencia: item.sourceRef,
+    documentos: item.documents.map((doc) => ({
+      id: doc.id,
+      arquivo: doc.fileName,
+      tamanho: doc.fileSize,
+      tipo: doc.fileType,
+      enviado_por: doc.createdBy ? (item.documentUsers.get(doc.createdBy) ?? null) : null,
+      enviado_em: doc.createdAt.toISOString(),
+      retirado_em: doc.withdrawnAt?.toISOString() ?? null,
+      retirado_por: doc.withdrawnBy ? (item.documentUsers.get(doc.withdrawnBy) ?? null) : null,
+      motivo_retirada: doc.withdrawReason,
+    })),
     eventos: item.events.map((event) => ({
       tipo: event.kind,
       de: event.fromValue,
@@ -247,6 +261,51 @@ export const listPeople: RequestHandler = async (_req, res, next) => {
         areas: p.areas.map((slug) => ({ area: slug, nome: areaLabel(slug) })),
       })),
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** Anexa um documento à tarefa (multipart, campo `arquivo`); devolve a tarefa com os documentos. */
+export const postDocument: RequestHandler<{ id: string }> = async (req, res, next) => {
+  try {
+    const file = req.file
+      ? { bytes: req.file.buffer, name: req.file.originalname, type: req.file.mimetype }
+      : null;
+    const now = new Date();
+    await queueService.addDocument(req.params.id, file, actorOf(req), now);
+    res.status(201).json({ item: await toDetail(req.params.id, now) });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** Baixa o arquivo do documento vigente. */
+export const getDocumentFile: RequestHandler<{ docId: string }> = async (req, res, next) => {
+  try {
+    const file = await queueService.documentFile(req.params.docId);
+    res.setHeader('Content-Type', file.type);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+    );
+    res.send(file.bytes);
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** Retira o documento, com motivo; devolve a tarefa com os documentos. */
+export const withdrawDocument: RequestHandler<{ docId: string }> = async (req, res, next) => {
+  try {
+    const now = new Date();
+    const item = await queueService.withdrawDocument(
+      req.params.docId,
+      (req.body as WithdrawDocumentBody).motivo,
+      actorOf(req),
+      now,
+    );
+    res.json({ item: await toDetail(item.id, now) });
   } catch (error) {
     next(error);
   }

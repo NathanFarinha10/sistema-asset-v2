@@ -182,7 +182,7 @@ export function InstrumentCatalog({ canEdit }: InstrumentCatalogProps) {
           {createdFrom.pendencyId ? (
             <Link
               className="text-primary underline-offset-2 hover:underline"
-              href={`/atividades/pendencias?visao=fechados&item=${createdFrom.pendencyId}`}
+              href={`/atividades/filas?area=backoffice&visao=fechados&item=${createdFrom.pendencyId}`}
             >
               Ver a pendência
             </Link>

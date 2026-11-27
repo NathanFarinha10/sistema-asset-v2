@@ -332,9 +332,10 @@ function Governance({ detail, canManage, onChanged }: { detail: CreditDetail } &
           ]}
         />
         <p className="text-caption text-ink-mute">
-          A fila de Atividades (mesa de crédito) é onde elas se resolvem.{' '}
+          A fila de Monitoramento, em Atividades, é onde elas se resolvem (a mesa de crédito é a
+          etiqueta).{' '}
           <Link
-            href="/atividades/pendencias"
+            href="/atividades/filas?area=monitoramento"
             className="text-primary underline-offset-2 hover:underline"
           >
             Ver pendências

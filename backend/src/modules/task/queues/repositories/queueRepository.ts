@@ -16,6 +16,8 @@ const itemInclude = {
   assignee: { select: { id: true, name: true } },
   fund: { select: { id: true, cnpj: true } },
   recurrence: { select: { id: true, rule: true, startsOn: true, endsOn: true, stoppedAt: true } },
+  /** Quantos documentos vigentes (não retirados) a tarefa tem, para a lista. */
+  _count: { select: { documents: { where: { withdrawnAt: null } } } },
 } satisfies Prisma.QueueItemInclude;
 
 export type QueueItemRow = Prisma.QueueItemGetPayload<{ include: typeof itemInclude }>;
@@ -154,6 +156,8 @@ export async function findItem(id: string) {
     include: {
       ...itemInclude,
       events: { orderBy: { at: 'asc' }, include: { actor: { select: { id: true, name: true } } } },
+      // Os documentos, do mais antigo ao mais novo; o retirado continua na lista, marcado.
+      documents: { orderBy: { createdAt: 'asc' } },
     },
   });
 }
@@ -331,6 +335,94 @@ export async function knownDeskSlugs(slugs: string[]): Promise<string[]> {
   });
   const known = new Set(found.map((unit) => unit.slug));
   return slugs.filter((slug) => known.has(slug));
+}
+
+/** Os nomes de quem enviou ou retirou documento, pelo id. */
+export async function userNames(ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const rows = await prisma.user.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, name: true },
+  });
+  return new Map(rows.map((row) => [row.id, row.name]));
+}
+
+/**
+ * Guarda o documento da tarefa e o evento "documento anexado" na mesma transação: o histórico do
+ * item nunca diz uma coisa e o arquivo outra.
+ */
+export async function createDocument(params: {
+  itemId: string;
+  fileName: string;
+  fileSha256: string;
+  fileSize: number;
+  fileType: string;
+  createdBy: string | null;
+  now: Date;
+}): Promise<string> {
+  return prisma.$transaction(async (tx) => {
+    const created = await tx.queueItemDocument.create({
+      data: {
+        itemId: params.itemId,
+        fileName: params.fileName,
+        fileSha256: params.fileSha256,
+        fileSize: params.fileSize,
+        fileType: params.fileType,
+        createdBy: params.createdBy,
+        createdAt: params.now,
+      },
+      select: { id: true },
+    });
+    await tx.queueItemEvent.create({
+      data: {
+        itemId: params.itemId,
+        kind: 'documento_anexado',
+        toValue: params.fileName,
+        actorId: params.createdBy,
+        at: params.now,
+      },
+    });
+    return created.id;
+  });
+}
+
+/** O documento com a tarefa a que pertence (a regra de quem pode olha a tarefa). */
+export async function findDocument(id: string) {
+  return prisma.queueItemDocument.findUnique({
+    where: { id },
+    include: {
+      item: {
+        select: { id: true, origin: true, areaSlug: true, assigneeId: true, createdBy: true },
+      },
+    },
+  });
+}
+
+/** Retira o documento (marca, não apaga) e registra o evento, na mesma transação. */
+export async function withdrawDocument(params: {
+  id: string;
+  itemId: string;
+  fileName: string;
+  by: string | null;
+  reason: string;
+  now: Date;
+}): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    await tx.queueItemDocument.update({
+      where: { id: params.id },
+      data: { withdrawnAt: params.now, withdrawnBy: params.by, withdrawReason: params.reason },
+    });
+    await tx.queueItemEvent.create({
+      data: {
+        itemId: params.itemId,
+        kind: 'documento_retirado',
+        fromValue: params.fileName,
+        comment: params.reason,
+        actorId: params.by,
+        at: params.now,
+      },
+    });
+  });
 }
 
 /** As áreas de que a pessoa faz parte hoje. */

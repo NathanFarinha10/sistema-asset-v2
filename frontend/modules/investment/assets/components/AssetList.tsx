@@ -142,7 +142,10 @@ export function AssetList() {
                 {formatNumber(data.sem_cadastro.carteiras)} carteira(s), somando{' '}
                 {formatCurrency(data.sem_cadastro.valor)}, ainda não têm instrumento no cadastro e
                 não aparecem aqui.{' '}
-                <Link href="/atividades/pendencias" className="underline underline-offset-2">
+                <Link
+                  href="/atividades/filas?area=backoffice"
+                  className="underline underline-offset-2"
+                >
                   Ver pendências de dados
                 </Link>
                 .

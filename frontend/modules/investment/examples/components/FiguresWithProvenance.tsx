@@ -31,7 +31,7 @@ export function FiguresWithProvenance({ figures, owner }: { figures: Figure[]; o
           ]}
           pendingLink={
             selected.status === 'break'
-              ? 'Quebra aberta (exemplo). A pendência abriria em Atividades › Pendências de dados.'
+              ? 'Quebra aberta (exemplo). A pendência abriria como tarefa em Atividades › Filas por área.'
               : undefined
           }
         />

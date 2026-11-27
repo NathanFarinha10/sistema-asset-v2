@@ -1,32 +1,43 @@
 import { Router } from 'express';
 
-import { authenticate, requireCapability, validateRequest } from '../../../api/middlewares';
+import {
+  authenticate,
+  requireCapability,
+  uploadSingleFile,
+  validateRequest,
+} from '../../../api/middlewares';
 
 import {
   actOnItem,
   createItem,
+  getDocumentFile,
   getItem,
   getSummary,
   listDesks,
   listItems,
   listPeople,
+  postDocument,
   stopRecurrence,
   syncIngestion,
+  withdrawDocument,
 } from './controllers/queueController';
 import { registerQueueListeners } from './listeners';
 import {
   actionBodySchema,
   createItemBodySchema,
+  documentIdParamsSchema,
   itemIdParamsSchema,
   listItemsQuerySchema,
   recurrenceIdParamsSchema,
+  withdrawDocumentBodySchema,
 } from './schemas/queueSchemas';
+import { QUEUE_DOCUMENT_EXTENSIONS, QUEUE_DOCUMENT_MAX_BYTES } from './types/queue.types';
 
 registerQueueListeners();
 
 /**
- * Atividades › Filas por área e Pendências de dados (pacote filas-de-atividades): os itens,
- * o resumo por área, o item com os eventos, as ações e a atividade de pessoa.
+ * Atividades › Minhas tarefas e Filas por área (pacote filas-de-atividades): os itens, o resumo
+ * por área, o item com os eventos, as ações, a atividade de pessoa e os documentos da tarefa.
  */
 export const queueRouter = Router();
 
@@ -54,6 +65,32 @@ queueRouter.post(
   authenticate,
   validateRequest({ params: itemIdParamsSchema, body: actionBodySchema }),
   actOnItem,
+);
+/**
+ * Documentos da tarefa (27/11/2026): anexar (multipart, campo `arquivo`), baixar e retirar com
+ * motivo. Quem pode está na regra `canManageDocuments`; baixar é de quem lê a fila.
+ */
+queueRouter.post(
+  '/items/:id/documents',
+  authenticate,
+  uploadSingleFile('arquivo', {
+    maxBytes: QUEUE_DOCUMENT_MAX_BYTES,
+    extensions: QUEUE_DOCUMENT_EXTENSIONS,
+  }),
+  validateRequest({ params: itemIdParamsSchema }),
+  postDocument,
+);
+queueRouter.get(
+  '/documents/:docId/file',
+  authenticate,
+  validateRequest({ params: documentIdParamsSchema }),
+  getDocumentFile,
+);
+queueRouter.post(
+  '/documents/:docId/withdraw',
+  authenticate,
+  validateRequest({ params: documentIdParamsSchema, body: withdrawDocumentBodySchema }),
+  withdrawDocument,
 );
 queueRouter.get('/people', authenticate, listPeople);
 queueRouter.get('/desks', authenticate, listDesks);

@@ -154,7 +154,7 @@ export function CreditList() {
                 <span className="tnum font-medium text-ink">{formatNumber(unconfirmed)}</span> CCIs
                 não vieram no arquivo mais recente da servicer e estão sem confirmar.{' '}
                 <Link
-                  href="/atividades/pendencias"
+                  href="/atividades/filas?area=monitoramento"
                   className="text-primary underline-offset-2 hover:underline"
                 >
                   Ver pendências
