@@ -174,7 +174,7 @@ A **ficha da gestora** (Cadastro › Gestoras, 27/11/2026) abre num painel com u
 - **Documentos:** contrato social, ato declaratório da CVM, adesão à ANBIMA, formulário de referência, políticas, código de ética, seguro e certidões, com validade; vencido e a vencer (30 dias) viram pendência. Retira-se com motivo, nunca se apaga.
 - **Histórico:** as versões da ficha, com desde quando valiam e quem registrou (bitemporal, ADR 0004).
 
-As pendências da lista são: sem código CVM, sem diretor de gestão, de compliance ou de risco, documento vencido e documento a vencer.
+As pendências aparecem em cada linha da lista: sem código CVM, sem diretor de gestão, de compliance ou de risco, documento vencido e documento a vencer. **A lista não tem busca nem filtro** (pedido do usuário de 27/11/2026: são sempre poucas gestoras); a API (`/registration/managers`) segue aceitando `busca`, `situacao` e `pendencia`, e a busca global (Ctrl+K) acha a gestora pelo nome.
 
 A ficha do instrumento abre num painel com um resumo fixo no topo (categoria, mesa, emissor e o identificador principal) e abas na URL (`?ficha=`):
 

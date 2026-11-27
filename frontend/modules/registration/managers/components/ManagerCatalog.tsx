@@ -1,13 +1,10 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
 import { DataTable } from '@/shared/components/ui/DataTable';
-import { FilterChips } from '@/shared/components/ui/FilterChips';
 import { PendencyTags } from '@/shared/components/ui/PendencyTags';
-import { SearchBox } from '@/shared/components/ui/SearchBox';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatCnpj, formatNumber } from '@/shared/utils/format';
@@ -16,15 +13,14 @@ import { listManagers } from '../services/manager.service';
 import { CATEGORY_LABELS, ISSUE_LABELS, STATUS_LABELS, label } from '../utils/managerLabels';
 import {
   parseManagerListState,
-  toManagerApiQuery,
   withManagerListState,
   type ManagerListState,
 } from '../utils/managerQuery';
 
 import { ManagerDetailPanel } from './ManagerDetailPanel';
 
-/** A chave leva a versão (`query#n`): escrever muda a versão e recarrega. */
-const loadList = (key: string) => listManagers(new URLSearchParams(key.split('#')[0]));
+/** A chave é a versão: escrever muda a versão e recarrega. São poucas gestoras: a lista vem inteira. */
+const loadList = () => listManagers(new URLSearchParams());
 
 export interface ManagerCatalogProps {
   /** Editar a ficha, os responsáveis e os documentos (`editar_cadastro`). */
@@ -33,8 +29,9 @@ export interface ManagerCatalogProps {
 
 /**
  * Cadastro › Gestoras: as gestoras dos fundos internos do grupo, com o que a CVM e a ANBIMA
- * pedem em cada ficha (código, categoria, responsáveis e documentos) e o que ainda falta. A
- * gestora nasce e se renomeia em Gestão › Organização; aqui vive o cadastro dela.
+ * pedem em cada ficha (código, categoria, responsáveis e documentos) e o que ainda falta. São
+ * sempre poucas: a lista não tem busca nem filtro (pedido de 27/11/2026). A gestora nasce e se
+ * renomeia em Gestão › Organização; aqui vive o cadastro dela.
  */
 export function ManagerCatalog({ canEdit }: ManagerCatalogProps) {
   const router = useRouter();
@@ -42,7 +39,7 @@ export function ManagerCatalog({ canEdit }: ManagerCatalogProps) {
   const params = useSearchParams();
   const state = parseManagerListState(params);
   const [version, setVersion] = useState(0);
-  const remote = useRemote(`${toManagerApiQuery(state).toString()}#${version}`, loadList);
+  const remote = useRemote(`lista#${version}`, loadList);
 
   const go = (change: Partial<ManagerListState>) => {
     const next = withManagerListState(new URLSearchParams(params.toString()), change);
@@ -53,68 +50,9 @@ export function ManagerCatalog({ canEdit }: ManagerCatalogProps) {
 
   const data = remote?.status === 'ready' ? remote.data : null;
   const open = data?.gestoras.find((row) => row.id === state.openId);
-  const filtered = state.search !== '' || state.status !== 'todas' || state.issue !== 'todos';
-  const counts = data?.contagem_pendencias ?? {};
 
   return (
     <section className="flex flex-col gap-4" aria-label="Gestoras">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <SearchBox
-          key={state.search}
-          initial={state.search}
-          onSubmit={(search) => go({ search })}
-          hint="Nome, razão social, CNPJ ou código CVM"
-          placeholder="Ex.: HIGH, 45.036.300"
-        />
-        <p className="text-caption text-ink-mute">
-          Para criar ou renomear uma gestora, use{' '}
-          <Link
-            href="/gestao/organizacao"
-            className="text-primary underline-offset-2 hover:underline"
-          >
-            Gestão › Organização
-          </Link>
-          .
-        </p>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        <FilterChips<ManagerListState['status']>
-          label="Filtrar por situação"
-          value={state.status}
-          onChange={(status) => go({ status })}
-          options={[
-            { id: 'todas', label: 'Todas' },
-            { id: 'ativa', label: STATUS_LABELS.ativa },
-            { id: 'suspensa', label: STATUS_LABELS.suspensa },
-            { id: 'encerrada', label: STATUS_LABELS.encerrada },
-          ]}
-        />
-        <FilterChips<ManagerListState['issue']>
-          label="Filtrar por pendência"
-          value={state.issue}
-          onChange={(issue) => go({ issue })}
-          options={[
-            { id: 'todos', label: 'Todas' },
-            { id: 'com_pendencia', label: 'Com pendência', count: data?.com_pendencia ?? null },
-            ...(
-              [
-                'sem_codigo_cvm',
-                'sem_diretor_gestao',
-                'sem_diretor_compliance',
-                'sem_diretor_risco',
-                'documento_vencido',
-                'documento_a_vencer',
-              ] as const
-            ).map((issue) => ({
-              id: issue,
-              label: ISSUE_LABELS[issue],
-              count: data ? (counts[issue] ?? 0) : null,
-            })),
-          ]}
-        />
-      </div>
-
       {remote?.status === 'loading' ? <LoadingSkeleton variant="table" rows={3} /> : null}
       {remote?.status === 'error' ? (
         <ErrorState code={remote.code}>{remote.message}</ErrorState>
@@ -122,15 +60,9 @@ export function ManagerCatalog({ canEdit }: ManagerCatalogProps) {
 
       {data ? (
         data.gestoras.length === 0 ? (
-          filtered ? (
-            <EmptyState title="Nenhuma gestora neste filtro">
-              Mude a busca, a situação ou a pendência.
-            </EmptyState>
-          ) : (
-            <EmptyState title="Nenhuma gestora cadastrada">
-              As gestoras do grupo são criadas em Gestão › Organização e aparecem aqui.
-            </EmptyState>
-          )
+          <EmptyState title="Nenhuma gestora cadastrada">
+            As gestoras do grupo são criadas em Gestão › Organização e aparecem aqui.
+          </EmptyState>
         ) : (
           <DataTable
             caption="Gestoras do grupo"
