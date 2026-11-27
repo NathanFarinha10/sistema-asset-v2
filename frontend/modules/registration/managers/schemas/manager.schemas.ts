@@ -8,13 +8,13 @@ export const CVM_CATEGORIES = [
   'administrador_fiduciario',
   'gestor_e_administrador',
 ] as const;
+/** O que se escolhe ao registrar um responsável: um diretor, ou "outro" com o cargo digitado. */
 export const OFFICER_ROLES = [
   'diretor_gestao',
   'diretor_compliance',
   'diretor_risco',
   'diretor_pld',
-  'contato_operacional',
-  'contato_comercial',
+  'outro',
 ] as const;
 export const DOCUMENT_TYPES = [
   'contrato_social',
@@ -93,7 +93,8 @@ export type ManagerRecord = z.infer<typeof managerRecordSchema>;
 
 export const officerSchema = z.object({
   id: z.string(),
-  cargo: z.enum(OFFICER_ROLES),
+  /** O código do diretor ou, nos outros cargos, o texto que foi digitado. */
+  cargo: z.string(),
   nome: z.string(),
   email: z.string().nullable(),
   telefone: z.string().nullable(),
@@ -207,17 +208,24 @@ export const managerFormSchema = z.object({
 });
 export type ManagerForm = z.infer<typeof managerFormSchema>;
 
-export const officerFormSchema = z.object({
-  cargo: z.enum(OFFICER_ROLES),
-  nome: z.string().trim().min(2, 'Informe o nome').max(200),
-  email: z
-    .string()
-    .trim()
-    .max(200)
-    .refine((v) => v === '' || z.email().safeParse(v).success, 'E-mail inválido'),
-  telefone: z.string().trim().max(40),
-  desde: z.string(),
-});
+export const officerFormSchema = z
+  .object({
+    cargo: z.enum(OFFICER_ROLES),
+    /** O nome do cargo, só quando `cargo` é "outro". */
+    outro_cargo: z.string().trim().max(80, 'O cargo tem no máximo 80 caracteres'),
+    nome: z.string().trim().min(2, 'Informe o nome').max(200),
+    email: z
+      .string()
+      .trim()
+      .max(200)
+      .refine((v) => v === '' || z.email().safeParse(v).success, 'E-mail inválido'),
+    telefone: z.string().trim().max(40),
+    desde: z.string(),
+  })
+  .refine((form) => form.cargo !== 'outro' || form.outro_cargo.length >= 2, {
+    message: 'Digite qual é o cargo',
+    path: ['outro_cargo'],
+  });
 export type OfficerForm = z.infer<typeof officerFormSchema>;
 
 export const documentFormSchema = z.object({

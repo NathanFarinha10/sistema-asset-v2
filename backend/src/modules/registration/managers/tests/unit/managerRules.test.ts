@@ -7,6 +7,7 @@ import {
   EMPTY_MANAGER,
   managerIssues,
   matchesSearch,
+  resolveOfficerRole,
   type ManagerFields,
 } from '../../utils/managerRules';
 
@@ -86,9 +87,9 @@ describe('responsáveis', () => {
     expect(checkOfficer(draft, [{ role: 'diretor_risco' }], TODAY)).toEqual({ ok: true });
   });
 
-  it('o contato pode ser mais de um', () => {
-    const contact = { ...draft, role: 'contato_operacional' as const };
-    expect(checkOfficer(contact, [{ role: 'contato_operacional' }], TODAY)).toEqual({ ok: true });
+  it('o cargo digitado em "outro" pode se repetir', () => {
+    const other = { ...draft, role: 'Analista de PLD' };
+    expect(checkOfficer(other, [{ role: 'Analista de PLD' }], TODAY)).toEqual({ ok: true });
   });
 
   it('pede o nome e não começa no futuro', () => {
@@ -99,6 +100,49 @@ describe('responsáveis', () => {
     expect(checkOfficer({ ...draft, validFrom: '2026-12-01' }, [], TODAY)).toMatchObject({
       ok: false,
       code: 'VIGENCIA_FUTURA',
+    });
+  });
+});
+
+describe('cargo "outro"', () => {
+  it('o diretor escolhido vale como está, sem texto', () => {
+    expect(resolveOfficerRole('diretor_risco', null)).toEqual({ ok: true, role: 'diretor_risco' });
+    expect(resolveOfficerRole('diretor_risco', 'ignorado')).toEqual({
+      ok: true,
+      role: 'diretor_risco',
+    });
+  });
+
+  it('em "outro" grava o texto digitado, sem espaço sobrando', () => {
+    expect(resolveOfficerRole('outro', '  Analista   de  PLD ')).toEqual({
+      ok: true,
+      role: 'Analista de PLD',
+    });
+  });
+
+  it('em "outro" pede o texto, de 2 a 80 caracteres', () => {
+    expect(resolveOfficerRole('outro', null)).toMatchObject({
+      ok: false,
+      code: 'CARGO_OUTRO_VAZIO',
+    });
+    expect(resolveOfficerRole('outro', ' a ')).toMatchObject({
+      ok: false,
+      code: 'CARGO_OUTRO_VAZIO',
+    });
+    expect(resolveOfficerRole('outro', 'x'.repeat(81))).toMatchObject({
+      ok: false,
+      code: 'CARGO_OUTRO_LONGO',
+    });
+  });
+
+  it('o texto não pode ser um código de cargo', () => {
+    expect(resolveOfficerRole('outro', 'diretor_gestao')).toMatchObject({
+      ok: false,
+      code: 'CARGO_INVALIDO',
+    });
+    expect(resolveOfficerRole('outro', 'Outro')).toMatchObject({
+      ok: false,
+      code: 'CARGO_INVALIDO',
     });
   });
 });

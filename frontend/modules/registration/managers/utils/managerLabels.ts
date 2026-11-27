@@ -17,8 +17,7 @@ export const OFFICER_LABELS: Record<string, string> = {
   diretor_compliance: 'Diretor de compliance',
   diretor_risco: 'Diretor de risco',
   diretor_pld: 'Diretor de PLD',
-  contato_operacional: 'Contato operacional',
-  contato_comercial: 'Contato comercial',
+  outro: 'Outro',
 };
 
 export const DOCUMENT_TYPE_LABELS: Record<string, string> = {

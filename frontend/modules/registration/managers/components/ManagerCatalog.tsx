@@ -4,13 +4,12 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
 import { DataTable } from '@/shared/components/ui/DataTable';
-import { PendencyTags } from '@/shared/components/ui/PendencyTags';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
-import { formatCnpj, formatNumber } from '@/shared/utils/format';
+import { formatCnpj, formatCurrency, formatNumber } from '@/shared/utils/format';
 
 import { listManagers } from '../services/manager.service';
-import { CATEGORY_LABELS, ISSUE_LABELS, STATUS_LABELS, label } from '../utils/managerLabels';
+import { CATEGORY_LABELS, STATUS_LABELS, label } from '../utils/managerLabels';
 import {
   parseManagerListState,
   withManagerListState,
@@ -22,18 +21,30 @@ import { ManagerDetailPanel } from './ManagerDetailPanel';
 /** A chave é a versão: escrever muda a versão e recarrega. São poucas gestoras: a lista vem inteira. */
 const loadList = () => listManagers(new URLSearchParams());
 
+/** O PL de cada gestora, pelo CNPJ (só dígitos), como a casca o traz da visão da casa. */
+export interface ManagerAum {
+  /** Ainda carregando: a coluna mostra "…" em vez de "—". */
+  loading: boolean;
+  byCnpj: Readonly<Record<string, number>>;
+}
+
 export interface ManagerCatalogProps {
   /** Editar a ficha, os responsáveis e os documentos (`editar_cadastro`). */
   canEdit: boolean;
+  /**
+   * O PL de cada gestora. O Cadastro não calcula posição: o número vem da visão da casa, que a
+   * casca (`app/`) junta, e a tela só mostra (ADR 0008).
+   */
+  aum?: ManagerAum;
 }
 
 /**
- * Cadastro › Gestoras: as gestoras dos fundos internos do grupo, com o que a CVM e a ANBIMA
- * pedem em cada ficha (código, categoria, responsáveis e documentos) e o que ainda falta. São
- * sempre poucas: a lista não tem busca nem filtro (pedido de 27/11/2026). A gestora nasce e se
- * renomeia em Gestão › Organização; aqui vive o cadastro dela.
+ * Cadastro › Gestoras: as gestoras dos fundos internos do grupo, com a categoria na CVM, o
+ * diretor de gestão, quantos fundos gerem e o PL. São sempre poucas: a lista não tem busca nem
+ * filtro, nem coluna de pendência ou de código (pedidos de 27/11/2026); o detalhe fica na ficha.
+ * A gestora nasce e se renomeia em Gestão › Organização; aqui vive o cadastro dela.
  */
-export function ManagerCatalog({ canEdit }: ManagerCatalogProps) {
+export function ManagerCatalog({ canEdit, aum }: ManagerCatalogProps) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -96,12 +107,6 @@ export function ManagerCatalog({ canEdit }: ManagerCatalogProps) {
                   row.categoria_cvm ? label(CATEGORY_LABELS, row.categoria_cvm) : null,
               },
               {
-                key: 'cvm',
-                header: 'Código CVM',
-                numeric: true,
-                render: (row) => row.codigo_cvm,
-              },
-              {
                 key: 'diretor',
                 header: 'Diretor de gestão',
                 render: (row) => row.diretor_gestao,
@@ -110,24 +115,22 @@ export function ManagerCatalog({ canEdit }: ManagerCatalogProps) {
                 key: 'fundos',
                 header: 'Fundos',
                 numeric: true,
-                render: (row) => (
-                  <span>
-                    {formatNumber(row.fundos)}
-                    <span className="text-ink-mute"> · {formatNumber(row.classes_ativas)} cl.</span>
-                  </span>
-                ),
+                render: (row) => formatNumber(row.fundos),
+              },
+              {
+                key: 'pl',
+                header: 'PL',
+                numeric: true,
+                render: (row) => {
+                  const value = row.cnpj ? aum?.byCnpj[row.cnpj] : undefined;
+                  if (value !== undefined) return formatCurrency(value);
+                  return aum?.loading ? '…' : null;
+                },
               },
               {
                 key: 'situacao',
                 header: 'Situação',
                 render: (row) => label(STATUS_LABELS, row.situacao),
-              },
-              {
-                key: 'pendencias',
-                header: 'Pendências',
-                render: (row) => (
-                  <PendencyTags labels={row.pendencias.map((code) => label(ISSUE_LABELS, code))} />
-                ),
               },
             ]}
           />

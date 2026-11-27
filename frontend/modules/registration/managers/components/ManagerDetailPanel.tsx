@@ -7,7 +7,6 @@ import { Button } from '@/shared/components/ui/Button';
 import { DataTable } from '@/shared/components/ui/DataTable';
 import { FactList, PanelSection } from '@/shared/components/ui/FactList';
 import { Field, TextInput } from '@/shared/components/ui/Field';
-import { PendencyTags } from '@/shared/components/ui/PendencyTags';
 import { Pill, type PillTone } from '@/shared/components/ui/Pill';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
@@ -34,7 +33,6 @@ import { websiteHref } from '../utils/managerForm';
 import {
   CATEGORY_LABELS,
   DOCUMENT_TYPE_LABELS,
-  ISSUE_LABELS,
   OFFICER_LABELS,
   STATUS_LABELS,
   VALIDITY_LABELS,
@@ -84,7 +82,6 @@ function ErrorLine({ message }: { message: string | null }) {
 /** O topo da ficha: o que identifica a gestora num relance, em qualquer aba. */
 function DetailSummary({ manager }: { manager: ManagerDetail }) {
   const head = manager.responsaveis.find((o) => o.vigente && o.cargo === 'diretor_gestao');
-  const classes = manager.fundos.reduce((sum, fund) => sum + fund.classes_ativas, 0);
   const facts: [string, ReactNode][] = [
     [
       'CNPJ',
@@ -97,26 +94,22 @@ function DetailSummary({ manager }: { manager: ManagerDetail }) {
       'Fundos geridos',
       <span key="f" className="tnum">
         {manager.fundos.length}
-        <span className="text-ink-mute"> · {classes} classe(s) ativa(s)</span>
       </span>,
     ],
     ['Diretor de gestão', head?.nome ?? <span className="text-overdue">Não registrado</span>],
   ];
   return (
-    <div className="flex flex-col gap-3">
-      <dl className="grid grid-cols-2 gap-3">
-        {facts.map(([term, value]) => (
-          <div
-            key={term}
-            className="flex min-w-0 flex-col gap-0.5 rounded-md bg-canvas-soft px-3 py-2"
-          >
-            <dt className="text-caption text-ink-mute">{term}</dt>
-            <dd className="truncate text-body-md text-ink">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <PendencyTags labels={manager.pendencias.map((issue) => label(ISSUE_LABELS, issue))} />
-    </div>
+    <dl className="grid grid-cols-2 gap-3">
+      {facts.map(([term, value]) => (
+        <div
+          key={term}
+          className="flex min-w-0 flex-col gap-0.5 rounded-md bg-canvas-soft px-3 py-2"
+        >
+          <dt className="text-caption text-ink-mute">{term}</dt>
+          <dd className="truncate text-body-md text-ink">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -657,9 +650,8 @@ export function ManagerDetailPanel({
         onClose={onClose}
         footer={
           canEdit && manager ? (
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button onClick={() => setDialog('documento')}>Anexar documento</Button>
-              <Button onClick={() => setDialog('responsavel')}>Novo responsável</Button>
+            // "Anexar documento" e "Novo responsável" ficam só nas abas deles (27/11/2026).
+            <div className="flex justify-end">
               <Button variant="primary" onClick={() => setDialog('ficha')}>
                 Editar ficha
               </Button>

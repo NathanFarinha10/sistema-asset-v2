@@ -27,9 +27,10 @@ export function OfficerDialog({
   onClose,
   onSaved,
 }: OfficerDialogProps) {
-  const firstFree = OFFICER_ROLES.find((role) => !occupied.includes(role)) ?? 'contato_operacional';
+  const firstFree = OFFICER_ROLES.find((role) => !occupied.includes(role)) ?? 'outro';
   const [form, setForm] = useState<OfficerForm>({
     cargo: firstFree,
+    outro_cargo: '',
     nome: '',
     email: '',
     telefone: '',
@@ -96,6 +97,15 @@ export function OfficerDialog({
             ))}
           </Select>
         </Field>
+        {form.cargo === 'outro' ? (
+          <Field label="Qual cargo?" hint="Digite o nome do cargo, por extenso.">
+            <TextInput
+              maxLength={80}
+              value={form.outro_cargo}
+              onChange={(event) => set({ outro_cargo: event.target.value })}
+            />
+          </Field>
+        ) : null}
         <Field label="Nome">
           <TextInput value={form.nome} onChange={(event) => set({ nome: event.target.value })} />
         </Field>

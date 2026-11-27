@@ -86,6 +86,12 @@ export type UpdateManagerBody = z.output<typeof updateManagerBodySchema>;
 
 export const officerBodySchema = z.object({
   cargo: z.enum(OFFICER_ROLES, { message: 'Cargo inválido' }),
+  /** O nome do cargo, quando `cargo` é `outro` (a regra confere o texto). */
+  outro_cargo: z
+    .string()
+    .trim()
+    .nullish()
+    .transform((v) => v || null),
   nome: z.string().trim().min(2, 'Informe o nome').max(200),
   email: z
     .union([z.email('E-mail inválido').max(200), z.literal('')])

@@ -22352,7 +22352,7 @@
     "/registration/managers/{id}/officers": {
       "post": {
         "summary": "Registra um responsável da gestora",
-        "description": "Os quatro diretores que a CVM exige (gestão, compliance, risco e PLD) e os contatos. O diretor é um só por cargo, vigente: para trocar, encerre o atual antes (`CARGO_JA_OCUPADO`). O contato pode ser mais de um. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `cargo`, `nome`.\n\n**Campos opcionais:** `email`, `telefone`, `desde` (AAAA-MM-DD, não futuro; padrão: hoje).",
+        "description": "Os quatro diretores que a CVM exige (gestão, compliance, risco e PLD), ou outro cargo digitado (`cargo: outro` com `outro_cargo`). O diretor é um só por cargo, vigente: para trocar, encerre o atual antes (`CARGO_JA_OCUPADO`). O cargo digitado em `outro` pode se repetir, e não pode ser igual a um código de cargo (`CARGO_INVALIDO`). Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `cargo`, `nome`, e `outro_cargo` quando `cargo` é `outro`.\n\n**Campos opcionais:** `email`, `telefone`, `desde` (AAAA-MM-DD, não futuro; padrão: hoje).",
         "tags": ["Cadastro › Gestoras"],
         "security": [{ "cookieAuth": [] }],
         "responses": {
@@ -22383,9 +22383,12 @@
                       "diretor_compliance",
                       "diretor_risco",
                       "diretor_pld",
-                      "contato_operacional",
-                      "contato_comercial"
+                      "outro"
                     ]
+                  },
+                  "outro_cargo": {
+                    "type": "string",
+                    "description": "O nome do cargo, obrigatório quando `cargo` é `outro` (2 a 80 caracteres); é gravado como texto"
                   },
                   "nome": { "type": "string" },
                   "email": { "type": "string" },

@@ -2395,8 +2395,8 @@ model ManagerOfficer {
   id        String    @id @default(uuid())
   unitId    String    @map("unit_id")
   unit      OrgUnit   @relation(fields: [unitId], references: [id], onDelete: Restrict)
-  /// `diretor_gestao`, `diretor_compliance`, `diretor_risco`, `diretor_pld`,
-  /// `contato_operacional` ou `contato_comercial`.
+  /// `diretor_gestao`, `diretor_compliance`, `diretor_risco` ou `diretor_pld`; ou, na opção
+  /// "outro", o nome do cargo digitado, guardado como texto.
   role      String
   name      String
   email     String?

@@ -17,26 +17,58 @@ export const CVM_CATEGORIES = [
 export type CvmCategory = (typeof CVM_CATEGORIES)[number];
 
 /**
- * Os responsáveis: os quatro diretores que a CVM exige (gestão, compliance, risco e PLD, a
- * Resolução CVM 21, art. 4º, e a 50) e os contatos. A mesma pessoa pode ocupar mais de um cargo.
+ * Os diretores que a CVM exige (gestão, compliance, risco e PLD: Resolução CVM 21, art. 4º, e a
+ * 50). A mesma pessoa pode ocupar mais de um cargo. Cada cargo tem um só ocupante, vigente.
  */
-export const OFFICER_ROLES = [
+export const DIRECTOR_ROLES = [
   'diretor_gestao',
   'diretor_compliance',
   'diretor_risco',
   'diretor_pld',
-  'contato_operacional',
-  'contato_comercial',
 ] as const;
-export type OfficerRole = (typeof OFFICER_ROLES)[number];
+export type DirectorRole = (typeof DIRECTOR_ROLES)[number];
 
-/** O diretor é um só por cargo, vigente; o contato pode ser mais de um. */
-export const SINGLE_OFFICER_ROLES: readonly OfficerRole[] = [
-  'diretor_gestao',
-  'diretor_compliance',
-  'diretor_risco',
-  'diretor_pld',
-];
+/**
+ * O que se escolhe ao registrar um responsável: um dos diretores ou "outro" (27/11/2026), que pede o
+ * nome do cargo digitado. Os contatos operacional e comercial saíram da lista.
+ */
+export const OFFICER_ROLES = [...DIRECTOR_ROLES, 'outro'] as const;
+export type OfficerRoleChoice = (typeof OFFICER_ROLES)[number];
+
+/** O cargo digitado em "outro": de 2 a 80 caracteres, e que não se confunda com um código. */
+export const OTHER_ROLE_MAX = 80;
+
+export type RoleResolution =
+  { ok: true; role: string } | { ok: false; code: string; message: string };
+
+/**
+ * O cargo que se grava: o código do diretor, ou, em "outro", o texto digitado (guardado como está
+ * na coluna `role`). O texto não pode ser igual a um código nem a "outro".
+ */
+export function resolveOfficerRole(
+  choice: OfficerRoleChoice,
+  other: string | null,
+): RoleResolution {
+  if (choice !== 'outro') return { ok: true, role: choice };
+  const text = (other ?? '').trim().replace(/\s+/g, ' ');
+  if (text.length < 2) {
+    return { ok: false, code: 'CARGO_OUTRO_VAZIO', message: 'Digite qual é o cargo.' };
+  }
+  if (text.length > OTHER_ROLE_MAX) {
+    return {
+      ok: false,
+      code: 'CARGO_OUTRO_LONGO',
+      message: `O cargo tem no máximo ${OTHER_ROLE_MAX} caracteres.`,
+    };
+  }
+  if ((OFFICER_ROLES as readonly string[]).includes(text.toLowerCase())) {
+    return { ok: false, code: 'CARGO_INVALIDO', message: 'Digite o nome do cargo por extenso.' };
+  }
+  return { ok: true, role: text };
+}
+
+/** O diretor é um só por cargo, vigente; o cargo digitado em "outro" pode se repetir. */
+export const SINGLE_OFFICER_ROLES: readonly string[] = DIRECTOR_ROLES;
 
 export const MANAGER_DOCUMENT_TYPES = [
   'contrato_social',
@@ -225,7 +257,8 @@ export function applyManagerEdit(
 }
 
 export interface OfficerDraft {
-  role: OfficerRole;
+  /** O código do diretor ou o cargo digitado (já resolvido). */
+  role: string;
   name: string;
   validFrom: string;
 }

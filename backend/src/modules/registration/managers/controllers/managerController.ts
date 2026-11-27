@@ -191,7 +191,14 @@ export const postOfficer: RequestHandler<{ id: string }> = async (req, res, next
     const b = req.body as OfficerBody;
     const id = await managerService.addOfficer(
       req.params.id,
-      { role: b.cargo, name: b.nome, email: b.email, phone: b.telefone, validFrom: b.desde },
+      {
+        role: b.cargo,
+        otherRole: b.outro_cargo,
+        name: b.nome,
+        email: b.email,
+        phone: b.telefone,
+        validFrom: b.desde,
+      },
       actor(req),
     );
     res.status(201).json({ id });

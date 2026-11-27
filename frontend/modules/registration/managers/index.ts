@@ -1,1 +1,1 @@
-export { ManagerCatalog } from './components/ManagerCatalog';
+export { ManagerCatalog, type ManagerAum } from './components/ManagerCatalog';

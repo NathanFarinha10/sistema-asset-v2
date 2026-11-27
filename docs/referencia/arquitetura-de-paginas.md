@@ -166,15 +166,15 @@ A bancada do dado mestre. Cinco páginas, na ordem **Gestoras · Fundos · Ativo
 
 Ativos abre com **todos** os registros (pedido do usuário de 16/11/2026). Os filtros de pendência (sem identificador, conflito de fonte, sem categoria) ficam ao lado, para o analista usar depois.
 
-A **ficha da gestora** (Cadastro › Gestoras, 27/11/2026) abre num painel com um resumo fixo no topo (CNPJ, situação, fundos e classes geridos, diretor de gestão e as pendências) e abas na URL (`?ficha=`). São as abas que se aplicam a uma gestora; as sete abas de análise (Panorama, Carteira, Análise, Resultados, Risco, Governança) ficam na página da gestora em Operação › Gestoras, e esta é a aba Cadastro dela:
+A **ficha da gestora** (Cadastro › Gestoras, 27/11/2026) abre num painel com um resumo fixo no topo (CNPJ, situação, número de fundos geridos e diretor de gestão; sem etiquetas de pendência) e abas na URL (`?ficha=`). São as abas que se aplicam a uma gestora; as sete abas de análise (Panorama, Carteira, Análise, Resultados, Risco, Governança) ficam na página da gestora em Operação › Gestoras, e esta é a aba Cadastro dela:
 
 - **Resumo:** identificação (o nome e o CNPJ são da organização, em Gestão › Organização), o regulatório (categoria na CVM, código CVM e ANBIMA, ato de autorização e data, início das atividades), contato e endereço.
-- **Responsáveis:** os quatro diretores que a CVM exige (gestão, compliance, risco e PLD; um por cargo, vigente) e os contatos operacional e comercial, cada um com vigência.
+- **Responsáveis:** os quatro diretores que a CVM exige (gestão, compliance, risco e PLD; um por cargo, vigente) e, na opção "Outro", qualquer outro cargo, digitado (27/11/2026; os contatos operacional e comercial saíram da lista). Cada um tem vigência. "Novo responsável" e "Anexar documento" ficam só nas abas deles; o rodapé do painel tem só "Editar ficha".
 - **Fundos geridos:** os fundos do Cadastro que têm a gestora (pelo CNPJ), com as classes ativas; é leitura, a gestora de cada fundo se edita na ficha do fundo.
 - **Documentos:** contrato social, ato declaratório da CVM, adesão à ANBIMA, formulário de referência, políticas, código de ética, seguro e certidões, com validade; vencido e a vencer (30 dias) viram pendência. Retira-se com motivo, nunca se apaga.
 - **Histórico:** as versões da ficha, com desde quando valiam e quem registrou (bitemporal, ADR 0004).
 
-As pendências aparecem em cada linha da lista: sem código CVM, sem diretor de gestão, de compliance ou de risco, documento vencido e documento a vencer. **A lista não tem busca nem filtro** (pedido do usuário de 27/11/2026: são sempre poucas gestoras); a API (`/registration/managers`) segue aceitando `busca`, `situacao` e `pendencia`, e a busca global (Ctrl+K) acha a gestora pelo nome.
+**A lista** tem as colunas Gestora, CNPJ, Categoria na CVM, Diretor de gestão, Fundos (só o número), PL e Situação. O PL é o da visão da casa (o mesmo de Operação › Gestoras, na data de referência da URL); a casca junta os dois módulos, e a tela só mostra. **Não há busca, filtro, coluna de pendência nem de código CVM** (pedidos do usuário de 27/11/2026: são sempre poucas gestoras). A API calcula as pendências (sem código CVM, sem diretor de gestão, de compliance ou de risco, documento vencido e documento a vencer) e devolve em `pendencias`, mas a tela não as mostra por ora. A API (`/registration/managers`) segue aceitando `busca`, `situacao` e `pendencia`, e a busca global (Ctrl+K) acha a gestora pelo nome.
 
 A ficha do instrumento abre num painel com um resumo fixo no topo (categoria, mesa, emissor e o identificador principal) e abas na URL (`?ficha=`):
 

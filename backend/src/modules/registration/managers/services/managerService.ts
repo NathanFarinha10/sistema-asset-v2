@@ -15,7 +15,8 @@ import {
   type ManagerIssue,
   type ManagerPatch,
   type ManagerStatus,
-  type OfficerRole,
+  resolveOfficerRole,
+  type OfficerRoleChoice,
 } from '../utils/managerRules';
 
 /**
@@ -202,7 +203,9 @@ export const managerService = {
   async addOfficer(
     unitId: string,
     input: {
-      role: OfficerRole;
+      role: OfficerRoleChoice;
+      /** O cargo digitado, quando `role` é "outro". */
+      otherRole: string | null;
       name: string;
       email: string | null;
       phone: string | null;
@@ -212,14 +215,16 @@ export const managerService = {
     now = new Date(),
   ) {
     if (!(await repository.findManagerUnit(unitId))) throw notFound();
+    const resolved = resolveOfficerRole(input.role, input.otherRole);
+    if (!resolved.ok) throw new AppError(resolved.message, 400, { code: resolved.code });
     const today = dayInSaoPaulo(now);
     const validFrom = input.validFrom ?? today;
     const open = (await repository.officersOf(unitId)).filter((o) => o.validTo === null);
-    const check = checkOfficer({ role: input.role, name: input.name, validFrom }, open, today);
+    const check = checkOfficer({ role: resolved.role, name: input.name, validFrom }, open, today);
     if (!check.ok) throw new AppError(check.message, 400, { code: check.code });
     return repository.createOfficer({
       unitId,
-      role: input.role,
+      role: resolved.role,
       name: input.name.trim(),
       email: input.email,
       phone: input.phone,

@@ -105,18 +105,22 @@ texto no fundo (`manager_cnpj`, `manager_name`).
     código CVM e ANBIMA, categoria na CVM (gestor de recursos, administrador fiduciário, ou os dois),
     ato de autorização e data, início das atividades, situação (ativa, suspensa, encerrada), site,
     e-mail, telefone, endereço e observações;
-  - `manager_officers`, com vigência: os diretores que a CVM exige (gestão, compliance, risco e PLD) e
-    os contatos operacional e comercial. **O diretor é um só por cargo, vigente**; o contato pode ser
-    mais de um. A mesma pessoa pode ocupar mais de um cargo;
+  - `manager_officers`, com vigência: os diretores que a CVM exige (gestão, compliance, risco e PLD)
+    e, na opção "Outro", um cargo digitado (guardado como texto na coluna `role`; os contatos
+    operacional e comercial saíram da lista em 27/11/2026, e a coluna não mudou, então não houve
+    migration). **O diretor é um só por cargo, vigente**; o cargo digitado pode se repetir, e o texto
+    não pode ser igual a um código. A mesma pessoa pode ocupar mais de um cargo;
   - `manager_documents`, no padrão dos documentos de pessoa e de instrumento: arquivo pelo hash
     (ADR 0007), com validade, retirado com motivo e nunca apagado.
 - **Os fundos geridos não têm tabela:** saem do cadastro de fundos, pelo CNPJ da gestora.
 - **Regras na gravação** (`utils/managerRules.ts`, puras e com teste): código CVM só de dígitos (até
   10), código ANBIMA alfanumérico, CEP de 8 dígitos, UF válida, site com forma de endereço, e
   autorização e início das atividades nunca no futuro.
-- **Pendências calculadas na lista** (a gestora ativa; suspensa ou encerrada não pede nada): sem código
+- **Pendências calculadas pela API** (a gestora ativa; suspensa ou encerrada não pede nada): sem código
   CVM, sem diretor de gestão, de compliance ou de risco, documento vencido e documento a vencer (30
-  dias). Ainda não abrem item na fila.
+  dias). Ainda não abrem item na fila, e a tela deixou de mostrá-las (pedido de 27/11/2026).
+- **O PL da gestora na lista** vem da visão da casa (Operação › Gestoras), pelo CNPJ: o Cadastro não
+  soma posição (ADR 0008), e a casca junta os dois módulos.
 - **Quem edita:** `editar_cadastro`; os demais perfis só leem.
 - **Sem pacote de migração:** o sistema anterior só derivava a gestora dos fundos
   (`gestorasDosFundos`), então não há dado para trazer.
