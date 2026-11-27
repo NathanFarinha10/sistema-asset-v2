@@ -457,3 +457,8 @@ Pedido do usuário: mais possibilidades de filtro nas tarefas e um código sist�
   - **Lista:** a coluna do título mostra um clipe com a quantidade de documentos vigentes (`qtd_documentos`).
   - **API:** `POST /task/queues/items/{id}/documents` (multipart, campo `arquivo`), `GET /task/queues/documents/{docId}/file` e `POST /task/queues/documents/{docId}/withdraw`; no Swagger.
 - **Pendente:** o formatador de tamanho e o salvamento de arquivo estavam repetidos em outros módulos; ficaram em `shared/utils/file.ts` e só as tarefas o usam por ora.
+
+### Aba Solicitações fora e documentos da Agenda (27/11/2026)
+
+- **A aba Solicitações foi excluída** (`/atividades/solicitacoes` e o módulo `task/requests` do frontend). Atividades passa a ter quatro páginas: Minhas Tarefas, Filas por Área, Aprovações e Agenda. O backend (`/task/requests`, a tabela e a capacidade `gerir_solicitacoes`) fica como está, sem tela; a tarefa de origem "Solicitação" que já exista deixa de ter link de "onde se resolve".
+- **Agenda sem a visão "Documentos" e sem o botão "Guardar documento":** quem quer guardar um arquivo anexa à tarefa (seção "Documentos" do painel). Ficou na Agenda só a **evidência do vencimento** ("Anexar evidência", no painel da ocorrência), que é o comprovante do cumprimento e continua listada nela. A API `/task/agenda/documents` não mudou.

@@ -103,14 +103,6 @@
               "pergunta": "O que vence ou acontece nos próximos dias?",
               "conteudo": "Obrigações regulatórias, assembleias, contratos a vencer, eventos de ativos, liquidações",
               "acoes": ["Nova obrigação", "Anexar evidência"]
-            },
-            {
-              "id": "solicitacoes",
-              "label": "Solicitações",
-              "rota": "/atividades/solicitacoes",
-              "pergunta": "O que outras áreas e pessoas de fora pediram?",
-              "conteudo": "Pedidos internos e externos com triagem, responsável e prazo",
-              "acoes": ["Nova solicitação", "Converter em tarefa"]
             }
           ]
         }

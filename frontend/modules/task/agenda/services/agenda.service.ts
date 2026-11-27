@@ -3,14 +3,12 @@ import type { RecurrenceValue } from '@/shared/components/ui/RecurrenceFields';
 
 import {
   agendaOptionsSchema,
-  documentListSchema,
   overviewSchema,
   seriesListSchema,
   syncResultSchema,
   templatesSchema,
   type AgendaOptions,
   type AgendaOverview,
-  type FundDocument,
   type NewDocumentForm,
   type NewObligationForm,
   type ObligationTemplates,
@@ -102,15 +100,7 @@ export async function syncAgenda(): Promise<{ created: number; opened: number }>
   return { created: result.ocorrencias_criadas, opened: result.itens_abertos };
 }
 
-export async function listDocuments(fundId: string | null): Promise<FundDocument[]> {
-  const suffix = fundId ? `?fundo_id=${fundId}` : '';
-  const body = await apiFetch<unknown>(`${BASE}/documents${suffix}`, {
-    fallbackError: 'Não foi possível carregar os documentos.',
-  });
-  return documentListSchema.parse(body).documentos;
-}
-
-/** Guarda o documento (com o arquivo, se houver); `occurrenceId` faz dele uma evidência. */
+/** Guarda a evidência do vencimento (o documento ligado à ocorrência, com o arquivo, se houver). */
 export async function createDocument(
   form: NewDocumentForm,
   file: File | null,
@@ -132,14 +122,6 @@ export async function createDocument(
     method: 'POST',
     body: data,
     fallbackError: 'Não foi possível guardar o documento.',
-  });
-}
-
-export async function withdrawDocument(id: string, motivo: string): Promise<void> {
-  await apiFetch<unknown>(`${BASE}/documents/${id}/withdraw`, {
-    method: 'POST',
-    body: JSON.stringify({ motivo }),
-    fallbackError: 'Não foi possível retirar o documento.',
   });
 }
 

@@ -15,13 +15,7 @@ import { cn } from '@/shared/utils/cn';
 import { formatDate, formatNumber } from '@/shared/utils/format';
 
 import type { AgendaOverview, Occurrence } from '../schemas/agenda.schemas';
-import {
-  getAgendaOptions,
-  getOverview,
-  listDocuments,
-  listSeries,
-  syncAgenda,
-} from '../services/agenda.service';
+import { getAgendaOptions, getOverview, listSeries, syncAgenda } from '../services/agenda.service';
 import {
   monthLabel,
   monthRange,
@@ -35,8 +29,8 @@ import { DocumentModal } from './DocumentModal';
 import { NewObligationModal } from './NewObligationModal';
 import { OCCURRENCE_STATUS, OccurrencePanel } from './OccurrencePanel';
 
-type Mode = 'lista' | 'calendario' | 'obrigacoes' | 'documentos';
-const MODES: Mode[] = ['lista', 'calendario', 'obrigacoes', 'documentos'];
+type Mode = 'lista' | 'calendario' | 'obrigacoes';
+const MODES: Mode[] = ['lista', 'calendario', 'obrigacoes'];
 
 const loadOptions = () => getAgendaOptions();
 /** Chave: `de|ate|fundo#versão`. */
@@ -45,7 +39,6 @@ const loadOverview = (key: string) => {
   return getOverview({ from, to, fundId: fundId || null });
 };
 const loadSeries = (key: string) => listSeries(key.split('#')[0] || null);
-const loadDocuments = (key: string) => listDocuments(key.split('#')[0] || null);
 
 const SETTLEMENT_LABELS: Record<string, string> = {
   compra: 'Compra',
@@ -235,13 +228,14 @@ function MonthGrid({
 export interface AgendaWorkspaceProps {
   /** Hoje em São Paulo (AAAA-MM-DD), para abrir no mês corrente. */
   today: string;
-  /** Criar e encerrar obrigação, cumprir, cancelar e guardar documento (`gerir_agenda`). */
+  /** Criar e encerrar obrigação, cumprir, cancelar e anexar evidência (`gerir_agenda`). */
   canManage: boolean;
 }
 
 /**
  * Atividades › Agenda: o que vence ou acontece no mês (obrigações, contratos a vencer e
- * liquidações do livro), em lista ou calendário; as obrigações cadastradas; os documentos.
+ * liquidações do livro), em lista ou calendário; e as obrigações cadastradas. Documentos
+ * deixaram de ter visão própria (27/11/2026): anexam-se às tarefas; aqui só a evidência do vencimento.
  */
 export function AgendaWorkspace({ today, canManage }: AgendaWorkspaceProps) {
   const router = useRouter();
@@ -253,7 +247,7 @@ export function AgendaWorkspace({ today, canManage }: AgendaWorkspaceProps) {
   const fundId = params.get('fundo') ?? '';
   const occurrenceId = params.get('ocorrencia');
   const [version, setVersion] = useState(0);
-  const [dialog, setDialog] = useState<'obrigacao' | 'documento' | 'evidencia' | null>(null);
+  const [dialog, setDialog] = useState<'obrigacao' | 'evidencia' | null>(null);
   const [sync, setSync] = useState<{ busy: boolean; message: string | null; error: boolean }>({
     busy: false,
     message: null,
@@ -265,7 +259,6 @@ export function AgendaWorkspace({ today, canManage }: AgendaWorkspaceProps) {
   const options = useRemote('opcoes', loadOptions);
   const overview = useRemote(`${range.from}|${range.to}|${fundId}#${version}`, loadOverview);
   const series = useRemote(mode === 'obrigacoes' ? `${fundId}#${version}` : null, loadSeries);
-  const documents = useRemote(mode === 'documentos' ? `${fundId}#${version}` : null, loadDocuments);
 
   const go = (change: Record<string, string | null>) => {
     const next = new URLSearchParams(params.toString());
@@ -315,7 +308,6 @@ export function AgendaWorkspace({ today, canManage }: AgendaWorkspaceProps) {
               { id: 'lista', label: 'Lista', count: null },
               { id: 'calendario', label: 'Calendário', count: null },
               { id: 'obrigacoes', label: 'Obrigações', count: null },
-              { id: 'documentos', label: 'Documentos', count: null },
             ]}
           />
           <Field label="Fundo" className="w-64">
@@ -333,9 +325,6 @@ export function AgendaWorkspace({ today, canManage }: AgendaWorkspaceProps) {
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="ghost" disabled={sync.busy} onClick={() => void runSync()}>
               {sync.busy ? 'Sincronizando…' : 'Sincronizar'}
-            </Button>
-            <Button disabled={!ready} onClick={() => setDialog('documento')}>
-              Guardar documento
             </Button>
             <Button variant="primary" disabled={!ready} onClick={() => setDialog('obrigacao')}>
               Nova obrigação
@@ -539,74 +528,6 @@ export function AgendaWorkspace({ today, canManage }: AgendaWorkspaceProps) {
         </>
       ) : null}
 
-      {mode === 'documentos' ? (
-        <>
-          {documents?.status === 'loading' ? <LoadingSkeleton variant="table" rows={5} /> : null}
-          {documents?.status === 'error' ? (
-            <ErrorState code={documents.code}>{documents.message}</ErrorState>
-          ) : null}
-          {documents?.status === 'ready' ? (
-            documents.data.length === 0 ? (
-              <EmptyState title="Nenhum documento guardado">
-                Contratos, atas, pareceres, informes e comunicados do fundo ficam aqui; ligados a um
-                vencimento, são a evidência dele.
-              </EmptyState>
-            ) : (
-              <DataTable
-                caption="Documentos do fundo"
-                rows={documents.data}
-                getRowKey={(row) => row.id}
-                columns={[
-                  {
-                    key: 'data',
-                    header: 'Data',
-                    numeric: true,
-                    render: (row) => formatDate(row.data_ref),
-                  },
-                  {
-                    key: 'documento',
-                    header: 'Documento',
-                    render: (row) => (
-                      <span className="flex flex-col">
-                        <span className="text-ink">{row.titulo}</span>
-                        <span className="text-caption text-ink-mute">
-                          {[row.tipo_nome, row.contraparte, row.fundo_nome]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </span>
-                      </span>
-                    ),
-                  },
-                  {
-                    key: 'vigencia',
-                    header: 'Vigência até',
-                    numeric: true,
-                    render: (row) => (row.vigencia_fim ? formatDate(row.vigencia_fim) : null),
-                  },
-                  {
-                    key: 'protocolo',
-                    header: 'Protocolo',
-                    numeric: true,
-                    render: (row) => row.protocolo,
-                  },
-                  {
-                    key: 'arquivo',
-                    header: 'Arquivo',
-                    render: (row) => row.arquivo?.nome ?? null,
-                  },
-                  {
-                    key: 'evidencia',
-                    header: 'Evidência',
-                    render: (row) => (row.ocorrencia_id ? 'Sim' : null),
-                  },
-                  { key: 'por', header: 'Guardado por', render: (row) => row.guardado_por },
-                ]}
-              />
-            )
-          ) : null}
-        </>
-      ) : null}
-
       {selected ? (
         <OccurrencePanel
           key={`${selected.id}|${selected.situacao}|${selected.evidencias.length}`}
@@ -628,21 +549,17 @@ export function AgendaWorkspace({ today, canManage }: AgendaWorkspaceProps) {
           }}
         />
       ) : null}
-      {(dialog === 'documento' || (dialog === 'evidencia' && selected)) && ready ? (
+      {dialog === 'evidencia' && selected && ready ? (
         <DocumentModal
           options={ready}
           today={today}
           defaultFundId={fundId || null}
-          evidenceOf={
-            dialog === 'evidencia' && selected
-              ? {
-                  occurrenceId: selected.id,
-                  fundId: selected.obrigacao.fundo_id,
-                  label: `${selected.obrigacao.titulo} · vence em ${formatDate(selected.vencimento)}`,
-                  suggestedType: evidenceType,
-                }
-              : undefined
-          }
+          evidenceOf={{
+            occurrenceId: selected.id,
+            fundId: selected.obrigacao.fundo_id,
+            label: `${selected.obrigacao.titulo} · vence em ${formatDate(selected.vencimento)}`,
+            suggestedType: evidenceType,
+          }}
           onClose={() => setDialog(null)}
           onSaved={() => {
             setDialog(null);

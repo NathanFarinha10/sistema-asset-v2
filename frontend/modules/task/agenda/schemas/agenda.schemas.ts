@@ -121,27 +121,6 @@ export const templatesSchema = z.object({
 });
 export type ObligationTemplates = z.infer<typeof templatesSchema>;
 
-export const documentSchema = z.object({
-  id: z.string(),
-  fundo_nome: z.string().nullable(),
-  grupo: z.string(),
-  tipo_nome: z.string(),
-  titulo: z.string(),
-  data_ref: z.string().nullable(),
-  resumo: z.string().nullable(),
-  contraparte: z.string().nullable(),
-  vigencia_inicio: z.string().nullable(),
-  vigencia_fim: z.string().nullable(),
-  protocolo: z.string().nullable(),
-  ocorrencia_id: z.string().nullable(),
-  arquivo: z.object({ nome: z.string().nullable(), tamanho: z.number().nullable() }).nullable(),
-  guardado_por: z.string().nullable(),
-  guardado_em: z.string(),
-});
-export type FundDocument = z.infer<typeof documentSchema>;
-
-export const documentListSchema = z.object({ documentos: z.array(documentSchema) });
-
 export const syncResultSchema = z.object({
   ocorrencias_criadas: z.number(),
   itens_abertos: z.number(),

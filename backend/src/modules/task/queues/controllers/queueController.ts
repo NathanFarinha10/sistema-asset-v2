@@ -61,11 +61,9 @@ const toItem = (row: QueueItemRow, now: Date, deskNames: ReadonlyMap<string, str
       ? `/operacao/trading/operacoes/${row.subjectId}`
       : row.origin === 'agenda' && row.subjectId
         ? `/atividades/agenda?mes=${(day(row.dueDate) ?? '').slice(0, 7)}&ocorrencia=${row.subjectId}`
-        : row.origin === 'solicitacao' && row.subjectId
-          ? `/atividades/solicitacoes?solicitacao=${row.subjectId}`
-          : row.origin === 'estruturacao' && row.subjectId
-            ? structuringLink(row.details, row.subjectId)
-            : pendencyLink(row),
+        : row.origin === 'estruturacao' && row.subjectId
+          ? structuringLink(row.details, row.subjectId)
+          : pendencyLink(row),
   recorrencia: row.recurrence
     ? {
         id: row.recurrence.id,
