@@ -84,22 +84,14 @@ function OccurrenceTable({
         {
           key: 'obrigacao',
           header: 'Evento',
-          render: (row) => (
-            <span className="flex flex-col">
-              <span className="text-ink">{row.obrigacao.titulo}</span>
-              <span className="text-caption text-ink-mute">{row.obrigacao.fundo_nome}</span>
-            </span>
-          ),
+          render: (row) => <span className="text-ink">{row.obrigacao.titulo}</span>,
         },
+        // O fundo do evento é coluna própria (27/11/2026); antes ficava sob o título.
+        { key: 'fundo', header: 'Fundo', render: (row) => row.obrigacao.fundo_nome },
         { key: 'categoria', header: 'Categoria', render: (row) => row.obrigacao.categoria_nome },
         { key: 'area', header: 'Área dona', render: (row) => row.obrigacao.area_nome },
         { key: 'regra', header: 'Repetição', render: (row) => row.obrigacao.regra.descricao },
-        {
-          key: 'evidencia',
-          header: 'Evidência',
-          numeric: true,
-          render: (row) => (row.evidencias.length > 0 ? formatNumber(row.evidencias.length) : null),
-        },
+        // A evidência não tem coluna: fica dentro da ficha do evento (painel).
         {
           key: 'situacao',
           header: 'Situação',
@@ -228,7 +220,7 @@ function MonthGrid({
 export interface AgendaWorkspaceProps {
   /** Hoje em São Paulo (AAAA-MM-DD), para abrir no mês corrente. */
   today: string;
-  /** Criar e encerrar obrigação, cumprir, cancelar e anexar evidência (`gerir_agenda`). */
+  /** Criar e encerrar evento, finalizar, cancelar e anexar evidência (`gerir_agenda`). */
   canManage: boolean;
 }
 

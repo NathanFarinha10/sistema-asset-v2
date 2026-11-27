@@ -463,6 +463,12 @@ Pedido do usuário: mais possibilidades de filtro nas tarefas e um código sist�
 - **A aba Solicitações foi excluída** (`/atividades/solicitacoes` e o módulo `task/requests` do frontend). Atividades passa a ter quatro páginas: Minhas Tarefas, Filas por Área, Aprovações e Agenda. O backend (`/task/requests`, a tabela e a capacidade `gerir_solicitacoes`) fica como está, sem tela; a tarefa de origem "Solicitação" que já exista deixa de ter link de "onde se resolve".
 - **Agenda sem a visão "Documentos" e sem o botão "Guardar documento":** quem quer guardar um arquivo anexa à tarefa (seção "Documentos" do painel). Ficou na Agenda só a **evidência do vencimento** ("Anexar evidência", no painel da ocorrência), que é o comprovante do cumprimento e continua listada nela. A API `/task/agenda/documents` não mudou.
 
+### Lista da Agenda: "Finalizada", coluna Fundo e evidência só na ficha (27/11/2026)
+
+- **"Cumprida" virou "Finalizada"** na situação da lista, da ficha e do calendário, e o botão "Cumprir" virou "Finalizar" (o comentário do item na fila ficou "Evento finalizado na Agenda."). O código da API segue `cumprida`: é contrato, não texto.
+- **O fundo do evento ganhou coluna própria** ("Fundo", depois de "Evento"); deixou de ser a linha pequena sob o título.
+- **A coluna "Evidência" saiu da lista.** A evidência fica só na ficha do vencimento (documentos ligados, "Anexar evidência").
+
 ### Textos de Aprovações e da Agenda, e o sino de notificações (27/11/2026)
 
 - **Aprovações:** o estado vazio da visão "Pendentes" passa a dizer **"Nada Aguardando Aprovação"**, sem texto de apoio (saiu "Um pedido de estorno do livro aparece aqui…").

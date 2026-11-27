@@ -15,7 +15,7 @@ import { closeOccurrence, downloadDocument, stopSeries } from '../services/agend
 export const OCCURRENCE_STATUS = (occurrence: Pick<Occurrence, 'situacao' | 'atrasada'>) =>
   occurrence.atrasada
     ? 'Atrasada'
-    : { pendente: 'Pendente', cumprida: 'Cumprida', cancelada: 'Cancelada' }[occurrence.situacao];
+    : { pendente: 'Pendente', cumprida: 'Finalizada', cancelada: 'Cancelada' }[occurrence.situacao];
 
 /** Baixa o arquivo pela API (com o cookie) e entrega ao navegador. */
 async function saveFile(id: string, name: string) {
@@ -37,8 +37,9 @@ export interface OccurrencePanelProps {
 }
 
 /**
- * A ocorrência: o que vence, quando abre na fila, a evidência e o fechamento. Cumprir não exige
- * evidência, e anexar evidência não cumpre: são dois atos (pacote atividades, regra 9).
+ * A ocorrência: o que vence, quando abre na fila, a evidência e o fechamento. Finalizar não exige
+ * evidência, e anexar evidência não finaliza: são dois atos (pacote atividades, regra 9). O
+ * "Cumprida" da lista passou a "Finalizada" (27/11/2026); o código da API segue `cumprida`.
  */
 export function OccurrencePanel({
   occurrence,
@@ -133,7 +134,7 @@ export function OccurrencePanel({
                     )
                   }
                 >
-                  Cumprir
+                  Finalizar
                 </Button>
               ) : null}
             </div>

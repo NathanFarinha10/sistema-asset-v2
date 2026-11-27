@@ -205,7 +205,7 @@ export async function closeOccurrence(params: {
       status: params.status === 'cumprida' ? 'RESOLVED' : 'CANCELED',
       comment:
         params.status === 'cumprida'
-          ? 'Evento cumprido na Agenda.'
+          ? 'Evento finalizado na Agenda.'
           : `Ocorrência cancelada: ${params.note ?? ''}`,
       actorId: params.by,
       now: params.now,
