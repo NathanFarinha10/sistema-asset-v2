@@ -1050,6 +1050,9 @@ enum QueuePriority {
 /// Um item de fila: atividade de pessoa, etapa da esteira ou pendência de dado.
 model QueueItem {
   id            String          @id @default(uuid())
+  /// O código sistêmico: número sequencial único (exibido como `#123`), dado pelo banco na criação
+  /// e nunca reaproveitado. Identifica o item para busca e análise; o `id` segue sendo a chave.
+  code          Int             @unique @default(autoincrement())
   /// `QUEUE_ORIGINS`: pessoa, esteira, ingestao, cadastro, reconciliacao.
   origin        String
   /// O tipo: `atividade` (pessoa) ou um tipo de pendência (`PENDENCY_KINDS`).

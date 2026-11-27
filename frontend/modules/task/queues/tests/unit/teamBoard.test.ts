@@ -10,6 +10,7 @@ function item(
 ): QueueItem {
   return {
     id,
+    codigo: 1,
     origem: 'manual',
     tipo: 'tarefa',
     titulo: id,

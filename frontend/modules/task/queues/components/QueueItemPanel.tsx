@@ -13,6 +13,8 @@ import { useRemote } from '@/shared/lib/useRemote';
 import { cn } from '@/shared/utils/cn';
 import { formatDate } from '@/shared/utils/format';
 
+import { taskCodeLabel } from '../utils/taskFilters';
+
 import { DeskTagPicker } from './DeskTagPicker';
 
 import type { QueueItemDetail } from '../schemas/queue.schemas';
@@ -106,6 +108,9 @@ function actionsFor(
 function StatusTags({ item }: { item: QueueItemDetail }) {
   return (
     <>
+      <span className="tnum text-caption text-ink-mute" title="Código sistêmico da tarefa">
+        {taskCodeLabel(item.codigo)}
+      </span>
       <Pill>{label(STATUS_LABELS, item.situacao)}</Pill>
       <Pill>Prioridade {label(PRIORITY_LABELS, item.prioridade).toLowerCase()}</Pill>
       {item.prazo ? (

@@ -6,6 +6,7 @@ import { formatDate, formatNumber } from '@/shared/utils/format';
 
 import type { QueueItem } from '../schemas/queue.schemas';
 import { label, ORIGIN_LABELS, PRIORITY_LABELS, STATUS_LABELS } from '../types/queue.types';
+import { taskCodeLabel } from '../utils/taskFilters';
 
 export interface QueueItemTableProps {
   items: QueueItem[];
@@ -39,6 +40,13 @@ export function QueueItemTable({
       emptyMessage={emptyMessage}
       maxHeight={560}
       columns={[
+        // O código sistêmico (27/11/2026): identifica o item na busca, nas conversas e nas análises.
+        {
+          key: 'codigo',
+          header: 'Código',
+          numeric: true,
+          render: (row) => <span className="text-ink-secondary">{taskCodeLabel(row.codigo)}</span>,
+        },
         {
           key: 'item',
           header: 'Item',

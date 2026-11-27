@@ -30,6 +30,8 @@ const deskNamesOf = async (): Promise<Map<string, string>> =>
 
 const toItem = (row: QueueItemRow, now: Date, deskNames: ReadonlyMap<string, string>) => ({
   id: row.id,
+  /** O código sistêmico: número sequencial único, que a tela mostra como `#123`. */
+  codigo: row.code,
   origem: row.origin,
   tipo: row.kind,
   titulo: row.title,

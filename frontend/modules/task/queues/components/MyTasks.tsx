@@ -14,10 +14,20 @@ import type { QueueItem } from '../schemas/queue.schemas';
 import { getSummary, listItems, listPeople } from '../services/queue.service';
 import { DUE_BUCKETS, label, ORIGIN_LABELS, PRIORITY_LABELS } from '../types/queue.types';
 import { parseQueueState, withQueueState } from '../utils/queueQuery';
+import {
+  CHOICE_FILTERS,
+  filterTasks,
+  parseTaskFilters,
+  taskCodeLabel,
+  taskFilterOptions,
+  withTaskFilters,
+  type ChoiceFilter,
+} from '../utils/taskFilters';
 
 import { NewTaskModal } from './NewTaskModal';
 import { QueueItemPanel } from './QueueItemPanel';
 import { QueueItemTable } from './QueueItemTable';
+import { TaskFilterBar } from './TaskFilterBar';
 
 const loadMine = (key: string) =>
   listItems(
@@ -38,6 +48,7 @@ function TaskCard({ item, onOpen }: { item: QueueItem; onOpen: () => void }) {
     >
       <span className="text-body-md text-ink">{item.titulo}</span>
       <span className="text-caption text-ink-mute">
+        <span className="tnum">{taskCodeLabel(item.codigo)}</span> ·{' '}
         {label(ORIGIN_LABELS, item.origem)}
         {item.area_nome ? ` · ${item.area_nome}` : ''}
       </span>
@@ -124,6 +135,29 @@ export function MyTasks() {
   };
   const data = items?.status === 'ready' ? items.data : null;
 
+  // Os filtros (27/11/2026): a busca é da tela; os de escolha ficam na URL. Rodam sobre os itens que
+  // a API devolveu; a tela só escolhe quais mostrar.
+  const [search, setSearch] = useState('');
+  const filters = parseTaskFilters(params, search);
+  const all = data?.itens ?? [];
+  const visible = filterTasks(all, filters);
+  const options = taskFilterOptions(all, filters);
+  const replaceQuery = (next: URLSearchParams) => {
+    const query = next.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  };
+  const setChoice = (key: ChoiceFilter, value: string) =>
+    replaceQuery(withTaskFilters(new URLSearchParams(params.toString()), { [key]: value }));
+  const clearFilters = () => {
+    setSearch('');
+    replaceQuery(
+      withTaskFilters(
+        new URLSearchParams(params.toString()),
+        Object.fromEntries(CHOICE_FILTERS.map((key) => [key, '']))
+      )
+    );
+  };
+
   return (
     <section className="flex flex-col gap-4" aria-label="Minhas tarefas">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -157,8 +191,19 @@ export function MyTasks() {
       {items?.status === 'error' ? (
         <ErrorState code={items.code}>{items.message}</ErrorState>
       ) : null}
+      {data && all.length > 0 ? (
+        <TaskFilterBar
+          filters={filters}
+          options={options}
+          onSearch={setSearch}
+          onChoice={setChoice}
+          onClear={clearFilters}
+          shown={visible.length}
+          total={all.length}
+        />
+      ) : null}
       {data ? (
-        data.itens.length === 0 ? (
+        all.length === 0 ? (
           <EmptyState
             title={scope === 'comigo' ? 'Nada atribuído a você agora' : 'Nada finalizado ainda'}
           >
@@ -166,11 +211,17 @@ export function MyTasks() {
               ? 'O que você puxar de uma fila, o que delegarem a você e as tarefas que criar aparecem aqui.'
               : 'As tarefas que você finalizou, ou que foram canceladas com você, aparecem aqui.'}
           </EmptyState>
+        ) : visible.length === 0 ? (
+          <EmptyState title="Nenhuma tarefa com esses filtros">
+            <Button variant="secondary" onClick={clearFilters}>
+              Limpar filtros
+            </Button>
+          </EmptyState>
         ) : layout === 'quadro' && scope === 'comigo' ? (
-          <TaskBoard items={data.itens} onOpen={(itemId) => go({ itemId })} />
+          <TaskBoard items={visible} onOpen={(itemId) => go({ itemId })} />
         ) : (
           <QueueItemTable
-            items={data.itens}
+            items={visible}
             caption="Minhas tarefas"
             selectedId={state.itemId}
             onOpen={(itemId) => go({ itemId })}

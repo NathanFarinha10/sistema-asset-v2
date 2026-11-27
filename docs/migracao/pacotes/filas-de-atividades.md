@@ -420,3 +420,15 @@ Pedido do usuário para a lista e o formulário de Atividades › Minhas tarefas
 - **Lista:** a "Origem" deixa de ser a linha de texto sob o título e vira **coluna própria**, entre "Item" e "Área". Sob o título fica só o assunto (por exemplo, a CCI ou o fundo), quando houver. A tabela é a mesma das filas e das pendências, então a coluna aparece nelas também.
 - **Formulário:** o campo "Para quem" passa a se chamar **"Atribuição"**, com três opções: **Para mim** (era "Fica comigo"), **Fila** (era "Vai para a fila de uma área"; escolhe-se a área) e **Usuário** (novo: atribui a tarefa direto a um usuário, sem fila; escolhe-se a pessoa na lista de usuários ativos).
 - **Regra (API):** `POST /task/queues/items` aceita `responsavel_id`. A tarefa nasce em andamento com essa pessoa e sem fila. O usuário não se mistura com a fila nem com "para mim" (`ATRIBUICAO_AMBIGUA`), tem de estar no cadastro (`PESSOA_INVALIDA`), e sem nenhum dos três destinos a tarefa não tem dono (`TAREFA_SEM_DONO`). A recorrência atribuída a um usuário continua com ele nas próximas ocorrências. A regra está em `taskDestinationProblem` (pura, com testes).
+
+## Filtros nas tarefas e código sistêmico (27/11/2026)
+
+Pedido do usuário: mais possibilidades de filtro nas tarefas e um código sistêmico em cada uma, para identificar e analisar.
+
+- **Código sistêmico:** número inteiro sequencial e único (`queue_items.code`, sequência do banco), dado na criação e nunca reaproveitado. A tela o mostra como **`#123`**, no formato que o usuário escolheu (só o número, sem prefixo). A API devolve `codigo` (inteiro, para ordenar e analisar). A migration `queue_item_code` numerou os itens que já existiam pela data de criação, não pela ordem física da tabela (aplicada: 143 itens, de 1 a 143; os novos continuam dali). Aparece na lista (coluna "Código"), no quadro, no cabeçalho do painel do item e na busca.
+- **Filtros de Minhas tarefas** (lista e quadro, em Em Aberto e Finalizadas): barra com **busca** e seis filtros de escolha, que se somam:
+  - **Busca:** título, assunto, descrição ou código, sem acento nem maiúscula. `#84` casa só o código exato (`#8` não traz o 84); um número sem `#` casa por dentro.
+  - **Prioridade, Situação, Prazo** (a faixa que a API calcula), **Origem, Área** (inclui "Sem área") **e Mesa** (inclui "Sem mesa").
+  - As opções de origem, área, mesa e situação são só as que existem nos itens; prioridade e prazo são fixas. A barra mostra "Mostrando N de M" e "Limpar filtros (n)".
+  - Os filtros de escolha ficam na URL (`?situacao=`, `?origem=`, `?fila=`, `?mesa=`, `?prazo=`, `?prioridade=`), então o link guarda o recorte; a busca é só da tela. A filtragem roda no navegador sobre os itens que a API já devolveu (`utils/taskFilters.ts`, pura, com testes).
+- **Fica para depois:** os mesmos filtros nas Filas por área e nas Pendências de Dados, e buscar o item pelo código direto na API.
