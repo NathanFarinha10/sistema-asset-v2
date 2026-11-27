@@ -135,16 +135,6 @@ function SummaryTab({ manager }: { manager: ManagerDetail }) {
             ['Situação', label(STATUS_LABELS, c.situacao)],
           ]}
         />
-        <p className="text-caption text-ink-mute">
-          O nome e o CNPJ são da organização: mudam em{' '}
-          <Link
-            href="/gestao/organizacao"
-            className="text-primary underline-offset-2 hover:underline"
-          >
-            Gestão › Organização
-          </Link>
-          .
-        </p>
       </PanelSection>
 
       <PanelSection title="Regulatório">
