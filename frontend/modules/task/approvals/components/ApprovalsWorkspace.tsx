@@ -265,10 +265,8 @@ export function ApprovalsWorkspace() {
       ) : null}
       {data ? (
         data.pedidos.length === 0 ? (
-          <EmptyState title={view === 'pendentes' ? 'Nada esperando o segundo olho' : 'Nada aqui'}>
-            {view === 'pendentes'
-              ? 'Um pedido de estorno do livro aparece aqui para outra pessoa aprovar ou devolver.'
-              : 'Nenhum pedido nesta visão.'}
+          <EmptyState title={view === 'pendentes' ? 'Nada Aguardando Aprovação' : 'Nada aqui'}>
+            {view === 'pendentes' ? null : 'Nenhum pedido nesta visão.'}
           </EmptyState>
         ) : (
           <DataTable

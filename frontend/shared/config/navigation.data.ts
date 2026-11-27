@@ -149,8 +149,8 @@ export const NAVIGATION_DATA: NavigationData = {
               route: '/atividades/agenda',
               question: 'O que vence ou acontece nos próximos dias?',
               content:
-                'Obrigações regulatórias, assembleias, contratos a vencer, eventos de ativos, liquidações',
-              actions: ['Nova obrigação', 'Anexar evidência'],
+                'Eventos regulatórios, assembleias, contratos a vencer, eventos de ativos, liquidações',
+              actions: ['Novo evento', 'Anexar evidência'],
             },
           ],
         },

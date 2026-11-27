@@ -19157,6 +19157,26 @@
         ]
       }
     },
+    "/task/alerts": {
+      "get": {
+        "summary": "Os alertas do sino de quem está logado",
+        "description": "Calculados na hora, sem gravar nada: tarefas e vencimentos da Agenda abertos que estão com a pessoa ou foram criados por ela, com prazo vencido, hoje ou nos próximos 5 dias úteis; eventos da Agenda criados por ela com vencimento próximo; pedidos de aprovação que esperam a decisão dela (a capacidade do tipo, e não foi ela quem pediu); e pedidos dela que outra pessoa decidiu nos últimos 7 dias. Cada alerta traz `tipo` (`tarefa`, `evento` ou `aprovacao`), `motivo`, `gravidade` (`alta`, `media` ou `baixa`), `titulo`, `detalhe`, `link` (a tela onde se resolve), `prazo` e `em`. O `id` muda quando o estado muda (por exemplo, de \"vence hoje\" para \"atrasada\"), e o alerta some sozinho quando a pendência se resolve. Ordem: gravidade, prazo mais próximo e mais recente.",
+        "tags": ["Atividades › Alertas"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      }
+    },
     "/task/approvals/{id}/decision": {
       "post": {
         "summary": "Aprova, devolve ou cancela um pedido",

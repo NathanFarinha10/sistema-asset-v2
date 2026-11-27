@@ -89,7 +89,7 @@ export function NewObligationModal({
     } catch (error) {
       setState({
         busy: false,
-        error: error instanceof Error ? error.message : 'A obrigação não foi criada.',
+        error: error instanceof Error ? error.message : 'O evento não foi criado.',
       });
     }
   };
@@ -97,7 +97,7 @@ export function NewObligationModal({
 
   return (
     <Modal
-      title="Nova obrigação"
+      title="Novo evento"
       subtitle="A regra cria os vencimentos; perto de cada um, a atividade abre na fila da área."
       open
       onClose={onClose}
@@ -108,7 +108,7 @@ export function NewObligationModal({
             Cancelar
           </Button>
           <Button variant="primary" onClick={() => void submit()} disabled={state.busy}>
-            {state.busy ? 'Criando…' : 'Criar obrigação'}
+            {state.busy ? 'Criando…' : 'Criar evento'}
           </Button>
         </div>
       }

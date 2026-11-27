@@ -83,7 +83,7 @@ function OccurrenceTable({
         },
         {
           key: 'obrigacao',
-          header: 'Obrigação',
+          header: 'Evento',
           render: (row) => (
             <span className="flex flex-col">
               <span className="text-ink">{row.obrigacao.titulo}</span>
@@ -307,7 +307,7 @@ export function AgendaWorkspace({ today, canManage }: AgendaWorkspaceProps) {
             options={[
               { id: 'lista', label: 'Lista', count: null },
               { id: 'calendario', label: 'Calendário', count: null },
-              { id: 'obrigacoes', label: 'Obrigações', count: null },
+              { id: 'obrigacoes', label: 'Eventos', count: null },
             ]}
           />
           <Field label="Fundo" className="w-64">
@@ -327,7 +327,7 @@ export function AgendaWorkspace({ today, canManage }: AgendaWorkspaceProps) {
               {sync.busy ? 'Sincronizando…' : 'Sincronizar'}
             </Button>
             <Button variant="primary" disabled={!ready} onClick={() => setDialog('obrigacao')}>
-              Nova obrigação
+              Novo evento
             </Button>
           </div>
         ) : null}
@@ -379,7 +379,7 @@ export function AgendaWorkspace({ today, canManage }: AgendaWorkspaceProps) {
         <>
           {agenda.ocorrencias.length === 0 ? (
             <EmptyState title="Nada vence neste mês">
-              As obrigações cadastradas criam os vencimentos pela regra; o que estiver atrasado de
+              Os eventos cadastrados criam os vencimentos pela regra; o que estiver atrasado de
               outros meses aparece aqui também.
             </EmptyState>
           ) : (
@@ -482,18 +482,18 @@ export function AgendaWorkspace({ today, canManage }: AgendaWorkspaceProps) {
           ) : null}
           {series?.status === 'ready' ? (
             series.data.length === 0 ? (
-              <EmptyState title="Nenhuma obrigação cadastrada">
-                Crie a obrigação do fundo com a regra de repetição; os vencimentos nascem dela.
+              <EmptyState title="Nenhum evento cadastrado">
+                Crie o evento do fundo com a regra de repetição; os vencimentos nascem dele.
               </EmptyState>
             ) : (
               <DataTable
-                caption="Obrigações cadastradas"
+                caption="Eventos cadastrados"
                 rows={series.data}
                 getRowKey={(row) => row.id}
                 columns={[
                   {
                     key: 'obrigacao',
-                    header: 'Obrigação',
+                    header: 'Evento',
                     render: (row) => (
                       <span className="flex flex-col">
                         <span className="text-ink">{row.titulo}</span>

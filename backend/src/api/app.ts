@@ -68,6 +68,7 @@ import { issuerRouter } from '@modules/registration/issuers/routes';
 import { personRouter } from '@modules/registration/people/routes';
 import { sourceRouter } from '@modules/registration/sources/routes';
 import { agendaRouter } from '@modules/task/agenda/routes';
+import { alertRouter } from '@modules/task/alerts/routes';
 import { approvalRouter } from '@modules/task/approvals/routes';
 import { queueRouter } from '@modules/task/queues/routes';
 import { requestRouter } from '@modules/task/requests/routes';
@@ -157,6 +158,7 @@ app.use('/investment/prices', priceRouter);
 app.use('/task/queues', queueRouter);
 app.use('/task/agenda', agendaRouter);
 app.use('/task/approvals', approvalRouter);
+app.use('/task/alerts', alertRouter);
 app.use('/task/requests', requestRouter);
 
 app.use(notFoundHandler);

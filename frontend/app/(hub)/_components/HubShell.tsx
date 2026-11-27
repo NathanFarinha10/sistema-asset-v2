@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  Bell,
   CheckSquare,
   Cog,
   Contact,
@@ -15,8 +14,10 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 
 import { LogoutButton } from '@/modules/management/auth';
+import { useAlerts } from '@/modules/task/alerts';
 import { Button } from '@/shared/components/ui/Button';
 import { CommandPalette } from '@/shared/components/ui/CommandPalette';
+import { NotificationBell } from '@/shared/components/ui/NotificationBell';
 import { SectionBand } from '@/shared/components/ui/SectionBand';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
 import { Sidebar } from '@/shared/components/ui/Sidebar';
@@ -89,6 +90,7 @@ export function HubShell({
   const section = findSectionByPath(pathname);
   const activePage = findPageByPath(pathname)?.page ?? null;
   const flow = findFlow(context.flow);
+  const alerts = useAlerts();
 
   const sections = SECTIONS.filter((item) => visibleSectionIds.includes(item.id)).map((item) => {
     const Icon = SECTION_ICONS[item.icon] ?? LayoutDashboard;
@@ -149,19 +151,19 @@ export function HubShell({
         }
       : null;
 
+  // O sino mostra os alertas de quem está logado: o que é dele ou foi criado por ele (27/11/2026).
   const controls = (
-    <>
-      <span title="Em construção">
-        <button
-          type="button"
-          disabled
-          aria-label="Notificações (em construção)"
-          className="flex size-8 items-center justify-center rounded-full text-ink-mute disabled:cursor-not-allowed"
-        >
-          <Bell size={18} />
-        </button>
-      </span>
-    </>
+    <NotificationBell
+      items={alerts.items}
+      unreadCount={alerts.unreadCount}
+      loading={alerts.loading}
+      error={alerts.error}
+      onOpenChange={(open) => {
+        if (open) alerts.refresh();
+      }}
+      onOpenItem={(item) => alerts.markRead(item.id)}
+      onMarkAllRead={alerts.markAllRead}
+    />
   );
 
   // O usuário é o círculo no canto superior direito (pedido de 26/11/2026). O Painel de

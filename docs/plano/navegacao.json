@@ -101,8 +101,8 @@
               "label": "Agenda",
               "rota": "/atividades/agenda",
               "pergunta": "O que vence ou acontece nos próximos dias?",
-              "conteudo": "Obrigações regulatórias, assembleias, contratos a vencer, eventos de ativos, liquidações",
-              "acoes": ["Nova obrigação", "Anexar evidência"]
+              "conteudo": "Eventos regulatórios, assembleias, contratos a vencer, eventos de ativos, liquidações",
+              "acoes": ["Novo evento", "Anexar evidência"]
             }
           ]
         }

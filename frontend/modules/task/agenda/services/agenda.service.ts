@@ -40,7 +40,7 @@ export async function getOverview(query: {
 export async function listSeries(fundId: string | null): Promise<SeriesRow[]> {
   const suffix = fundId ? `?fundo_id=${fundId}` : '';
   const body = await apiFetch<unknown>(`${BASE}/series${suffix}`, {
-    fallbackError: 'Não foi possível carregar as obrigações.',
+    fallbackError: 'Não foi possível carregar os eventos.',
   });
   return seriesListSchema.parse(body).obrigacoes;
 }
@@ -67,7 +67,7 @@ export async function createSeries(form: NewObligationForm, rule: RecurrenceValu
       observacoes: form.observacoes || null,
       modelo: form.modelo || null,
     }),
-    fallbackError: 'Não foi possível criar a obrigação.',
+    fallbackError: 'Não foi possível criar o evento.',
   });
 }
 
@@ -75,7 +75,7 @@ export async function stopSeries(id: string, motivo: string): Promise<void> {
   await apiFetch<unknown>(`${BASE}/series/${id}/stop`, {
     method: 'POST',
     body: JSON.stringify({ motivo }),
-    fallbackError: 'Não foi possível encerrar a obrigação.',
+    fallbackError: 'Não foi possível encerrar o evento.',
   });
 }
 

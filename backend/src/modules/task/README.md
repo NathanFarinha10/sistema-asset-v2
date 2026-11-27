@@ -49,5 +49,9 @@ Módulos previstos (ADR 0006). Cada um nasce pelo protocolo de migração (`docs
   (`shared/database/approvalRequests.ts`) e registra quem o executa
   (`shared/domain/approvals.ts`, no `app.ts`); Aprovações decide sem importar o dono. Quem pede
   nunca aprova o próprio pedido. Primeiro corte: o estorno do livro.
+- `alerts`: o sino do cabeçalho (`/task/alerts`). Não grava nada: lê o que está em aberto e é da
+  pessoa (com ela ou criado por ela): tarefas e vencimentos da Agenda com prazo vencido, hoje ou
+  chegando, pedidos que esperam a decisão dela e pedidos dela já decididos. O alerta some quando a
+  pendência se resolve; o "lido" é do navegador.
 - `requests`: as solicitações (`/task/requests`): registro, triagem, a tarefa gerada (item de
   fila de origem `solicitacao`) e a resposta.

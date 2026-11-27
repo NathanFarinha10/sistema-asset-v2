@@ -175,7 +175,7 @@ export const agendaService = {
 
   async stopSeries(id: string, reason: string, by: string | null, now = new Date()) {
     const s = await repository.findSeries(id);
-    if (!s) throw notFound('Obrigação');
+    if (!s) throw new AppError('Evento não encontrado.', 404, { code: 'NAO_ENCONTRADO' });
     if (s.stoppedAt) {
       throw new AppError('A série já foi encerrada.', 409, { code: 'SERIE_ENCERRADA' });
     }
@@ -251,7 +251,7 @@ export const agendaService = {
       const o = await repository.findOccurrence(input.occurrenceId);
       if (!o) throw notFound('Ocorrência');
       if (o.series.fundId !== input.fundId) {
-        throw new AppError('A evidência tem de ser do mesmo fundo da obrigação.', 400, {
+        throw new AppError('A evidência tem de ser do mesmo fundo do evento.', 400, {
           code: 'EVIDENCIA_DE_OUTRO_FUNDO',
         });
       }
