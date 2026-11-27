@@ -2,6 +2,7 @@
 
 import { Button } from '@/shared/components/ui/Button';
 import { Field, Select, TextInput } from '@/shared/components/ui/Field';
+import { cn } from '@/shared/utils/cn';
 import { formatNumber } from '@/shared/utils/format';
 
 import {
@@ -30,6 +31,8 @@ export interface TaskFilterBarProps {
   /** Quantas tarefas passam pelos filtros, e quantas há no total. */
   shown: number;
   total: number;
+  /** Filtros que não fazem sentido na tela e saem da barra (a área, na fila de uma área só). */
+  omit?: readonly ChoiceFilter[];
 }
 
 /**
@@ -45,11 +48,21 @@ export function TaskFilterBar({
   onClear,
   shown,
   total,
+  omit = [],
 }: TaskFilterBarProps) {
   const active = countActiveFilters(filters);
+  const choices = CHOICES.filter((choice) => !omit.includes(choice.key));
   return (
     <div className="flex flex-col gap-3" role="search" aria-label="Filtrar tarefas">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-[minmax(14rem,2fr)_repeat(6,minmax(0,1fr))]">
+      <div
+        className={cn(
+          'grid grid-cols-2 gap-3 md:grid-cols-4',
+          // A busca ocupa o dobro de uma escolha; as classes são literais para o Tailwind achá-las.
+          choices.length === CHOICES.length
+            ? 'xl:grid-cols-[minmax(14rem,2fr)_repeat(6,minmax(0,1fr))]'
+            : 'xl:grid-cols-[minmax(14rem,2fr)_repeat(5,minmax(0,1fr))]'
+        )}
+      >
         <Field label="Buscar" className="col-span-2 md:col-span-4 xl:col-span-1">
           <TextInput
             type="search"
@@ -58,7 +71,7 @@ export function TaskFilterBar({
             onChange={(event) => onSearch(event.target.value)}
           />
         </Field>
-        {CHOICES.map((choice) => (
+        {choices.map((choice) => (
           <Field key={choice.key} label={choice.label}>
             <Select
               value={filters[choice.key]}

@@ -3,12 +3,15 @@
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
+import { Button } from '@/shared/components/ui/Button';
 import { FilterChips } from '@/shared/components/ui/FilterChips';
+import { Pill } from '@/shared/components/ui/Pill';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
 import { cn } from '@/shared/utils/cn';
 import { formatNumber } from '@/shared/utils/format';
 
+import { useTaskFilters } from '../hooks/useTaskFilters';
 import type { QueueSummary } from '../schemas/queue.schemas';
 import { getSummary, listItems } from '../services/queue.service';
 import {
@@ -20,13 +23,14 @@ import {
 
 import { QueueItemPanel } from './QueueItemPanel';
 import { QueueItemTable } from './QueueItemTable';
+import { TaskFilterBar } from './TaskFilterBar';
 
 const loadSummary = () => getSummary();
 const loadItems = (key: string) => listItems(new URLSearchParams(key.split('#')[0]));
 
 const VIEWS: { id: QueueState['view']; label: string }[] = [
   { id: 'na_fila', label: 'Na fila' },
-  { id: 'abertos', label: 'Todos os abertos' },
+  { id: 'abertos', label: 'Em Aberto' },
   { id: 'comigo', label: 'Atribuídas' },
   { id: 'fechados', label: 'Finalizadas' },
 ];
@@ -46,26 +50,41 @@ function AreaCard({
       onClick={onSelect}
       aria-pressed={selected}
       className={cn(
-        'flex min-w-0 flex-col gap-0.5 rounded-lg border px-3 py-2 text-left transition-colors',
+        'flex min-w-0 flex-col gap-2 rounded-lg border px-4 py-3 text-left transition-colors',
+        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
         selected
           ? 'border-primary bg-primary-subdued'
           : 'border-hairline bg-canvas hover:bg-canvas-soft'
       )}
     >
-      <span className="text-body-md font-medium text-ink-heading">{area.nome}</span>
-      <span className="tnum text-caption text-ink">
-        {formatNumber(area.na_fila)} na fila · {formatNumber(area.com_alguem)} com alguém
+      {/* Em cima, o nome e, só se houver, o atraso: é o que pede atenção. */}
+      <span className="flex items-center justify-between gap-2">
+        <span className="truncate text-body-md font-medium text-ink-heading">{area.nome}</span>
+        {area.atrasados > 0 ? (
+          <Pill tone="overdue">
+            {formatNumber(area.atrasados)} {area.atrasados === 1 ? 'atrasado' : 'atrasados'}
+          </Pill>
+        ) : null}
       </span>
-      <span className="tnum text-caption text-ink-mute">
-        {area.espera_max_dias === null
-          ? 'Fila vazia'
-          : `Espera máx. ${formatNumber(area.espera_max_dias)} d · média ${formatNumber(area.espera_media_dias, 1)} d`}
-      </span>
-      {area.atrasados > 0 ? (
-        <span className="tnum text-caption text-overdue">
-          {formatNumber(area.atrasados)} atrasado(s)
+      {/* No meio, o número que importa: quantos esperam alguém. */}
+      <span className="flex items-baseline gap-2">
+        <span
+          className={cn(
+            'tnum text-figure-xl',
+            area.na_fila === 0 ? 'text-ink-mute' : 'text-ink-heading'
+          )}
+        >
+          {formatNumber(area.na_fila)}
         </span>
-      ) : null}
+        <span className="text-caption text-ink-mute">na fila</span>
+      </span>
+      {/* Embaixo, o resto numa linha só. */}
+      <span className="tnum text-caption text-ink-mute">
+        {formatNumber(area.com_alguem)} com alguém
+        {area.espera_max_dias === null
+          ? ''
+          : ` · espera máx. ${formatNumber(area.espera_max_dias)} d`}
+      </span>
     </button>
   );
 }
@@ -94,6 +113,16 @@ export function QueueBoard() {
   };
   const current = areas?.find((a) => a.area === area);
   const data = items?.status === 'ready' ? items.data : null;
+  // Os mesmos filtros de Minhas tarefas; a área não entra, porque a lista já é de uma área só.
+  const all = data?.itens ?? [];
+  const {
+    filters,
+    options,
+    visible,
+    setSearch,
+    setChoice,
+    clear: clearFilters,
+  } = useTaskFilters(all, ['fila']);
 
   return (
     <section className="flex flex-col gap-6" aria-label="Filas por área">
@@ -102,7 +131,7 @@ export function QueueBoard() {
         <ErrorState code={summary.code}>{summary.message}</ErrorState>
       ) : null}
       {areas ? (
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {areas.map((a) => (
             <AreaCard
               key={a.area}
@@ -126,16 +155,34 @@ export function QueueBoard() {
         {items?.status === 'error' ? (
           <ErrorState code={items.code}>{items.message}</ErrorState>
         ) : null}
+        {data && all.length > 0 ? (
+          <TaskFilterBar
+            filters={filters}
+            options={options}
+            onSearch={setSearch}
+            onChoice={setChoice}
+            onClear={clearFilters}
+            shown={visible.length}
+            total={all.length}
+            omit={['fila']}
+          />
+        ) : null}
         {data ? (
-          data.itens.length === 0 ? (
+          all.length === 0 ? (
             <EmptyState title="Nada aqui">
               {state.view === 'na_fila'
                 ? 'Ninguém está esperando nesta fila.'
                 : 'Nenhum item nesta visão.'}
             </EmptyState>
+          ) : visible.length === 0 ? (
+            <EmptyState title="Nenhuma tarefa com esses filtros">
+              <Button variant="secondary" onClick={clearFilters}>
+                Limpar filtros
+              </Button>
+            </EmptyState>
           ) : (
             <QueueItemTable
-              items={data.itens}
+              items={visible}
               caption={`Itens da fila ${current?.nome ?? ''}`}
               selectedId={state.itemId}
               onOpen={(itemId) => go({ itemId })}

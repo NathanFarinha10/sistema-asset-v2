@@ -437,3 +437,9 @@ Pedido do usuário: mais possibilidades de filtro nas tarefas e um código sist�
 
 - **Código só como número:** a tela passa a mostrar `145`, e não `#145` (lista, quadro e painel). A API não muda (`codigo` já era o inteiro). Na busca, um número (`84`) casa o **código exato** além do texto que o contém (`8` não traz o 84); com `#` na frente (`#84`) casa só o código, e o `#` continua valendo mas não é mais anunciado.
 - **Filas por área:** os quadros seletores de área ficaram compactos: as quatro áreas numa só linha (antes eram três por linha e a quarta numa segunda), com menos margem interna e texto menor, cerca de 94 px de altura cada. A informação é a mesma (na fila, com alguém, espera máxima e média, atrasados).
+
+### Filas por área: quadros redesenhados, "Em Aberto" e filtros (27/11/2026)
+
+- **Quadros seletores de área redesenhados:** menos poluição, com uma hierarquia clara. Em cima, o nome da área e, só quando há, o **atraso em etiqueta terracota** ("120 atrasados"); no meio, o número que importa em tamanho de destaque, **quantos estão na fila** (cinza quando é zero); embaixo, uma linha só: "N com alguém · espera máx. X d". Saiu a espera média (o painel de Operações a mostra) e o texto "Fila vazia" (o zero cinza já diz). As quatro áreas continuam numa só linha.
+- **"Todos os abertos" virou "Em Aberto"**, como em Minhas Tarefas. As outras visões (Na fila, Atribuídas, Finalizadas) ficam como estavam.
+- **Mesmos filtros de Minhas Tarefas** na lista da área escolhida: busca e os filtros de prioridade, situação, prazo, origem e mesa. O filtro de **área não aparece**, porque a lista já é de uma área só. Os filtros de escolha ficam na URL e se mantêm ao trocar de área; "Limpar filtros" zera tudo. A lógica ficou no hook `useTaskFilters`, que as duas telas compartilham.

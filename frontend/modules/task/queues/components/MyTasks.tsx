@@ -10,19 +10,12 @@ import { useRemote } from '@/shared/lib/useRemote';
 import { cn } from '@/shared/utils/cn';
 import { formatDate, formatNumber } from '@/shared/utils/format';
 
+import { useTaskFilters } from '../hooks/useTaskFilters';
 import type { QueueItem } from '../schemas/queue.schemas';
 import { getSummary, listItems, listPeople } from '../services/queue.service';
 import { DUE_BUCKETS, label, ORIGIN_LABELS, PRIORITY_LABELS } from '../types/queue.types';
 import { parseQueueState, withQueueState } from '../utils/queueQuery';
-import {
-  CHOICE_FILTERS,
-  filterTasks,
-  parseTaskFilters,
-  taskCodeLabel,
-  taskFilterOptions,
-  withTaskFilters,
-  type ChoiceFilter,
-} from '../utils/taskFilters';
+import { taskCodeLabel } from '../utils/taskFilters';
 
 import { NewTaskModal } from './NewTaskModal';
 import { QueueItemPanel } from './QueueItemPanel';
@@ -135,28 +128,16 @@ export function MyTasks() {
   };
   const data = items?.status === 'ready' ? items.data : null;
 
-  // Os filtros (27/11/2026): a busca é da tela; os de escolha ficam na URL. Rodam sobre os itens que
-  // a API devolveu; a tela só escolhe quais mostrar.
-  const [search, setSearch] = useState('');
-  const filters = parseTaskFilters(params, search);
+  // Os filtros (27/11/2026): rodam sobre os itens que a API devolveu; a tela só escolhe quais mostrar.
   const all = data?.itens ?? [];
-  const visible = filterTasks(all, filters);
-  const options = taskFilterOptions(all, filters);
-  const replaceQuery = (next: URLSearchParams) => {
-    const query = next.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-  };
-  const setChoice = (key: ChoiceFilter, value: string) =>
-    replaceQuery(withTaskFilters(new URLSearchParams(params.toString()), { [key]: value }));
-  const clearFilters = () => {
-    setSearch('');
-    replaceQuery(
-      withTaskFilters(
-        new URLSearchParams(params.toString()),
-        Object.fromEntries(CHOICE_FILTERS.map((key) => [key, '']))
-      )
-    );
-  };
+  const {
+    filters,
+    options,
+    visible,
+    setSearch,
+    setChoice,
+    clear: clearFilters,
+  } = useTaskFilters(all);
 
   return (
     <section className="flex flex-col gap-4" aria-label="Minhas tarefas">
