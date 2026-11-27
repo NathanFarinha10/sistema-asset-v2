@@ -44,7 +44,7 @@ export function RealEstateDashboard() {
   if (resumo.imoveis === 0) {
     return (
       <EmptyState title="Nenhum imóvel no cadastro">
-        Os imóveis entram pela carteira e pelo Cadastro › Instrumentos.
+        Os imóveis entram pela carteira e pelo Cadastro › Ativos.
       </EmptyState>
     );
   }

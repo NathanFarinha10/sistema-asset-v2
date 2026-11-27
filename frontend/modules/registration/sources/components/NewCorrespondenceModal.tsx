@@ -187,7 +187,7 @@ export function NewCorrespondenceModal({ onClose, onCreated }: NewCorrespondence
           label={isLabel ? 'Nome, como a fonte escreve' : 'Código'}
           hint={
             entityType === 'classe'
-              ? 'O ISIN da classe entra pela edição da classe, em Fundos e classes.'
+              ? 'O ISIN da classe entra pela edição da classe, em Fundos.'
               : undefined
           }
         >

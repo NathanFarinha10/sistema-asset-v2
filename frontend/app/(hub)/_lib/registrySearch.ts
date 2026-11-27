@@ -5,7 +5,7 @@ import { apiFetch } from '@/shared/lib/api';
 import type { SearchItem } from '@/shared/utils/search';
 
 /**
- * A busca global nos dados do Cadastro (Ctrl+K): fundos, ativos, CCIs, emissores e pessoas, pelo
+ * A busca global nos dados do Cadastro (Ctrl+K): gestoras, fundos, ativos, CCIs e emissores, pelo
  * parâmetro `busca` que cada lista da API já tem. Cada consulta é independente: a que falha (sem
  * permissão, fora do ar) some, e as outras seguem. A permissão é a da própria API, então ninguém
  * encontra o que não pode abrir. Vive na casca (`app/`) porque junta módulos de domínios diferentes.
@@ -29,15 +29,8 @@ const instruments = z.object({
 const issuers = z.object({
   emissores: z.array(z.object({ id: z.string(), nome: z.string().nullable(), cnpj: z.string() })),
 });
-const people = z.object({
-  pessoas: z.array(
-    z.object({
-      id: z.string(),
-      nome: z.string(),
-      nome_fantasia: z.string().nullable(),
-      papeis: z.array(z.string()).default([]),
-    })
-  ),
+const managers = z.object({
+  gestoras: z.array(z.object({ id: z.string(), nome: z.string(), cnpj: z.string().nullable() })),
 });
 
 const query = (text: string, extra: Record<string, string> = {}) =>
@@ -82,30 +75,26 @@ const issuersOf = async (text: string): Promise<SearchItem[]> => {
   }));
 };
 
-const peopleOf = async (text: string): Promise<SearchItem[]> => {
-  const body = people.parse(
-    await apiFetch<unknown>(
-      `/registration/people?${query(text, { por_pagina: String(PER_GROUP) })}`
-    )
-  );
-  return body.pessoas.map((person) => ({
-    id: `pessoa-${person.id}`,
-    label: person.nome,
-    group: 'Pessoas',
-    href: `/cadastro/pessoas?pessoa=${person.id}`,
-    keywords: [person.nome_fantasia, ...person.papeis].filter(Boolean).join(' · ') || undefined,
+const managersOf = async (text: string): Promise<SearchItem[]> => {
+  const body = managers.parse(await apiFetch<unknown>(`/registration/managers?${query(text)}`));
+  return body.gestoras.slice(0, PER_GROUP).map((manager) => ({
+    id: `gestora-${manager.id}`,
+    label: manager.nome,
+    group: 'Gestoras',
+    href: `/cadastro/gestoras?gestora=${manager.id}`,
+    keywords: manager.cnpj ?? undefined,
   }));
 };
 
-/** Os resultados dos cinco grupos, na ordem fixa; o que falhar fica de fora. */
+/** Os resultados dos quatro grupos, na ordem fixa; o que falhar fica de fora. */
 export async function searchRegistry(text: string): Promise<SearchItem[]> {
   const term = text.trim();
   if (term.length < 2) return [];
   const settled = await Promise.allSettled([
+    managersOf(term),
     fundsOf(term),
     instrumentsOf(term),
     issuersOf(term),
-    peopleOf(term),
   ]);
   return settled.flatMap((result) => (result.status === 'fulfilled' ? result.value : []));
 }

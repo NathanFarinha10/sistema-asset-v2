@@ -18,8 +18,8 @@ const answers: Record<string, unknown> = {
     ],
   },
   '/registration/issuers': { emissores: [{ id: 'e1', nome: null, cnpj: '11222333000181' }] },
-  '/registration/people': {
-    pessoas: [{ id: 'p1', nome: 'Ana Souza', nome_fantasia: null, papeis: ['cotista'] }],
+  '/registration/managers': {
+    gestoras: [{ id: 'g1', nome: 'HIGH ASSET', cnpj: '45036300000169' }],
   },
 };
 
@@ -31,19 +31,19 @@ beforeEach(() => {
 });
 
 describe('busca global nos dados do Cadastro', () => {
-  it('junta fundos, ativos, CCIs, emissores e pessoas, cada um com o seu destino', async () => {
+  it('junta gestoras, fundos, ativos, CCIs e emissores, cada um com o seu destino', async () => {
     const items = await searchRegistry('high');
     expect(items.map((item) => [item.group, item.label])).toEqual([
+      ['Gestoras', 'HIGH ASSET'],
       ['Fundos', 'FIDC HIGH BRAVE'],
       ['CCIs', 'CCI HB 1'],
       ['Ativos', 'CRI X'],
       ['Emissores', '11222333000181'],
-      ['Pessoas', 'Ana Souza'],
     ]);
-    expect(items[0].href).toBe('/operacao/fundos/f1/panorama');
-    expect(items[1].href).toBe('/cadastro/instrumentos?instrumento=i1');
-    expect(items[3].href).toBe('/cadastro/emissores?emissor=e1');
-    expect(items[4].href).toBe('/cadastro/pessoas?pessoa=p1');
+    expect(items[0].href).toBe('/cadastro/gestoras?gestora=g1');
+    expect(items[1].href).toBe('/operacao/fundos/f1/panorama');
+    expect(items[2].href).toBe('/cadastro/instrumentos?instrumento=i1');
+    expect(items[4].href).toBe('/cadastro/emissores?emissor=e1');
   });
 
   it('manda o termo na chamada de cada lista', async () => {
@@ -61,11 +61,11 @@ describe('busca global nos dados do Cadastro', () => {
 
   it('a consulta que falha (sem permissão) some e as outras seguem', async () => {
     api.mockImplementation(async (url: string) => {
-      if (pathOf(url) === '/registration/people') throw new Error('Sem permissão');
+      if (pathOf(url) === '/registration/managers') throw new Error('Sem permissão');
       return answers[pathOf(url)];
     });
     const items = await searchRegistry('high');
-    expect(items.some((item) => item.group === 'Pessoas')).toBe(false);
+    expect(items.some((item) => item.group === 'Gestoras')).toBe(false);
     expect(items.some((item) => item.group === 'Fundos')).toBe(true);
   });
 

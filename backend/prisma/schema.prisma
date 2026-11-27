@@ -1314,12 +1314,15 @@ model OrgUnit {
   createdAt DateTime @default(now()) @map("created_at")
 
   versions          OrgUnitVersion[]
-  childVersions     OrgUnitVersion[]       @relation("OrgUnitParent")
-  linkedDesks       OrgUnitVersion[]       @relation("OrgUnitManager")
+  childVersions     OrgUnitVersion[]        @relation("OrgUnitParent")
+  linkedDesks       OrgUnitVersion[]        @relation("OrgUnitManager")
   memberships       OrgMembership[]
   deskFunds         DeskFundAssignment[]
-  assetClassRules   DeskAssetClassRule[]   @relation("DeskAssetClassRules")
-  positionOverrides DeskPositionOverride[] @relation("DeskPositionOverrides")
+  assetClassRules   DeskAssetClassRule[]    @relation("DeskAssetClassRules")
+  positionOverrides DeskPositionOverride[]  @relation("DeskPositionOverrides")
+  managerProfiles   ManagerProfileVersion[]
+  managerOfficers   ManagerOfficer[]
+  managerDocuments  ManagerDocument[]
 
   @@index([kind])
   @@map("org_units")
@@ -2335,6 +2338,103 @@ model PersonDocument {
 
   @@index([personId])
   @@map("person_documents")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// registration · gestoras (Cadastro › Gestoras, 27/11/2026). A gestora é uma unidade da
+// organização (`org_units`, tipo `gestora`, com nome e CNPJ em Gestão › Organização): não há
+// outra identidade. Aqui ficam a ficha cadastral e regulatória (bitemporal, ADR 0004), os
+// responsáveis (com vigência) e os documentos (arquivo pelo hash, ADR 0007; retira-se com
+// motivo). Os fundos geridos saem do cadastro de fundos, sem tabela. Nada se apaga.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// A ficha cadastral e regulatória da gestora em cada vigência, e como se sabia em cada momento.
+model ManagerProfileVersion {
+  id                String    @id @default(uuid())
+  unitId            String    @map("unit_id")
+  unit              OrgUnit   @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  /// A razão social; o nome de uso e o CNPJ ficam na unidade da organização.
+  legalName         String?   @map("legal_name")
+  /// Código da gestora na CVM e na ANBIMA.
+  cvmCode           String?   @map("cvm_code") @db.VarChar(10)
+  anbimaCode        String?   @map("anbima_code") @db.VarChar(20)
+  /// `gestor_de_recursos`, `administrador_fiduciario` ou `gestor_e_administrador`.
+  cvmCategory       String?   @map("cvm_category")
+  /// O ato que autorizou a atividade na CVM (o número do ato declaratório) e a data.
+  authorizationRef  String?   @map("authorization_ref")
+  authorizationDate DateTime? @map("authorization_date") @db.Date
+  /// Início das atividades.
+  startedOn         DateTime? @map("started_on") @db.Date
+  /// `ativa`, `suspensa` ou `encerrada`.
+  status            String    @default("ativa")
+  website           String?
+  email             String?
+  phone             String?
+  addressLine       String?   @map("address_line")
+  city              String?
+  /// UF, 2 letras.
+  state             String?   @db.VarChar(2)
+  /// CEP, só dígitos.
+  zip               String?   @db.VarChar(8)
+  notes             String?
+  /// Fonte de cada campo: `{ campo: { fonte, autor, em } }`.
+  fieldSources      Json      @map("field_sources")
+  validFrom         DateTime  @map("valid_from")
+  validTo           DateTime? @map("valid_to")
+  knownFrom         DateTime  @map("known_from")
+  knownTo           DateTime? @map("known_to")
+  recordedBy        String?   @map("recorded_by")
+
+  @@index([unitId, knownTo, validFrom])
+  @@map("manager_profile_versions")
+}
+
+/// Um responsável da gestora, com vigência: os diretores que a CVM exige (gestão, compliance,
+/// risco e PLD) e os contatos. Encerra-se; não se apaga.
+model ManagerOfficer {
+  id        String    @id @default(uuid())
+  unitId    String    @map("unit_id")
+  unit      OrgUnit   @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  /// `diretor_gestao`, `diretor_compliance`, `diretor_risco`, `diretor_pld`,
+  /// `contato_operacional` ou `contato_comercial`.
+  role      String
+  name      String
+  email     String?
+  phone     String?
+  validFrom DateTime  @map("valid_from") @db.Date
+  validTo   DateTime? @map("valid_to") @db.Date
+  createdBy String?   @map("created_by")
+  createdAt DateTime  @default(now()) @map("created_at")
+  endedBy   String?   @map("ended_by")
+  endedAt   DateTime? @map("ended_at")
+
+  @@index([unitId, validTo])
+  @@index([role, validTo])
+  @@map("manager_officers")
+}
+
+/// Documento da gestora (contrato social, ato declaratório da CVM, adesão à ANBIMA, formulário de
+/// referência, políticas). O arquivo fica no armazenamento de bruto pela chave do hash.
+model ManagerDocument {
+  id             String    @id @default(uuid())
+  unitId         String    @map("unit_id")
+  unit           OrgUnit   @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  type           String
+  title          String
+  refDate        DateTime  @map("ref_date") @db.Date
+  validTo        DateTime? @map("valid_to") @db.Date
+  fileName       String    @map("file_name")
+  fileSha256     String    @map("file_sha256") @db.Char(64)
+  fileSize       Int       @map("file_size")
+  fileType       String    @map("file_type")
+  createdBy      String?   @map("created_by")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  withdrawnAt    DateTime? @map("withdrawn_at")
+  withdrawnBy    String?   @map("withdrawn_by")
+  withdrawReason String?   @map("withdraw_reason")
+
+  @@index([unitId])
+  @@map("manager_documents")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

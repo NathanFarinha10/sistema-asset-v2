@@ -45,9 +45,7 @@ export function ClassesTable({ classes, selectedId, onSelect }: ClassesTableProp
                 {row.fundo} › {row.classe}
               </span>
               {isEmptyClass(row) ? (
-                <span className="text-caption text-ink-mute">
-                  cadastre o papel de cotista em Cadastro › Pessoas
-                </span>
+                <span className="text-caption text-ink-mute">sem cotista com papel cadastrado</span>
               ) : null}
             </span>
           ),

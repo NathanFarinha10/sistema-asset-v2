@@ -112,44 +112,54 @@
       "id": "cadastro",
       "label": "Cadastro",
       "icone": "Contact",
-      "descricao": "O dado mestre: instrumentos, emissores, pessoas, fundos e réguas.",
+      "descricao": "O dado mestre: gestoras, fundos, ativos, entidades e emissores, e prestadores.",
       "dominio": "registration",
-      "abreEm": "/cadastro/instrumentos",
+      "abreEm": "/cadastro/gestoras",
+      "$comentario": "Reorganizada em 27/11/2026: Gestoras, Fundos, Ativos, Entidades e Emissores, Prestadores. Os ids das páginas antigas ficam (instrumentos, fundos-classes, emissores) e as rotas também; só o nome mudou. Pessoas saiu da seção.",
       "grupos": [
         {
           "label": null,
           "paginas": [
             {
+              "id": "cadastro-gestoras",
+              "label": "Gestoras",
+              "rota": "/cadastro/gestoras",
+              "pergunta": "Quem gere os fundos da casa?",
+              "conteudo": "As gestoras dos fundos internos do grupo: dados cadastrais e regulatórios (CNPJ, códigos CVM e ANBIMA, ato de autorização), responsáveis, fundos geridos, documentos e histórico",
+              "acoes": ["Editar ficha", "Novo responsável", "Anexar documento"]
+            },
+            {
+              "id": "fundos-classes",
+              "label": "Fundos",
+              "rota": "/cadastro/fundos",
+              "pergunta": "Como cada fundo está estruturado?",
+              "conteudo": "Fundo, classes e subclasses da 175; prestadores; taxas; prazos; gestora",
+              "acoes": ["Novo fundo", "Nova classe"]
+            },
+            {
               "id": "instrumentos",
-              "label": "Instrumentos",
+              "label": "Ativos",
               "rota": "/cadastro/instrumentos",
               "pergunta": "O que é cada papel?",
-              "conteudo": "Instrumentos por molde e categoria, identificadores, emissor, mesa, qualidade do cadastro",
+              "conteudo": "Ativos por molde e categoria, identificadores, emissor, mesa, qualidade do cadastro",
               "acoes": ["Novo instrumento", "Unir", "Separar"]
             },
             {
               "id": "emissores",
-              "label": "Emissores e Grupos",
+              "label": "Entidades e Emissores",
               "rota": "/cadastro/emissores",
               "pergunta": "Quem deve o quê, e a que grupo pertence?",
               "conteudo": "Emissores, grupos econômicos, setor, rating público",
               "acoes": ["Novo emissor", "Mover para grupo"]
             },
             {
-              "id": "pessoas",
-              "label": "Pessoas",
-              "rota": "/cadastro/pessoas",
-              "pergunta": "Quem é esta pessoa para a gestora?",
-              "conteudo": "PF e PJ com papéis (cotista, devedor, contraparte, prestador, contato), documentos, KYC",
-              "acoes": ["Nova pessoa", "Atribuir papel"]
-            },
-            {
-              "id": "fundos-classes",
-              "label": "Fundos e Classes",
-              "rota": "/cadastro/fundos",
-              "pergunta": "Como cada fundo está estruturado?",
-              "conteudo": "Fundo, classes e subclasses da 175; prestadores; taxas; prazos; gestora",
-              "acoes": ["Novo fundo", "Nova classe"]
+              "id": "prestadores",
+              "label": "Prestadores",
+              "rota": "/cadastro/prestadores",
+              "pergunta": "Quem presta serviço aos fundos?",
+              "conteudo": "Administradores, custodiantes, auditores, escrituradores e distribuidores, com contrato e nível de serviço. Em desenvolvimento",
+              "acoes": [],
+              "emBreve": true
             }
           ]
         }

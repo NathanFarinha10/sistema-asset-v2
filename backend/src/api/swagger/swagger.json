@@ -22210,6 +22210,337 @@
         }
       }
     },
+    "/registration/managers": {
+      "get": {
+        "summary": "Lista as gestoras do grupo",
+        "description": "As gestoras dos fundos internos (as unidades do tipo gestora de Gestão › Organização), com a ficha de hoje, o diretor de gestão, quantos fundos e classes ativas gerem (pelo CNPJ no cadastro de fundos) e o que falta na ficha: `sem_codigo_cvm`, `sem_diretor_gestao`, `sem_diretor_compliance`, `sem_diretor_risco`, `documento_vencido` e `documento_a_vencer` (30 dias). Gestora suspensa ou encerrada não tem pendência. As contagens de pendência valem no recorte da busca.",
+        "tags": ["Cadastro › Gestoras"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "200": { "description": "OK" },
+          "400": { "description": "Filtro inválido" },
+          "401": { "description": "Não autenticado" }
+        },
+        "parameters": [
+          {
+            "name": "busca",
+            "in": "query",
+            "description": "Nome, razão social, CNPJ ou código CVM",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "situacao",
+            "in": "query",
+            "schema": { "type": "string", "enum": ["ativa", "suspensa", "encerrada"] }
+          },
+          {
+            "name": "pendencia",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "com_pendencia",
+                "sem_codigo_cvm",
+                "sem_diretor_gestao",
+                "sem_diretor_compliance",
+                "sem_diretor_risco",
+                "documento_vencido",
+                "documento_a_vencer"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/registration/managers/{id}": {
+      "get": {
+        "summary": "A ficha da gestora",
+        "description": "O cadastro vigente (com a fonte de cada campo), as pendências, os responsáveis (vigentes e encerrados), os fundos geridos (com as classes ativas) e os documentos, vigentes e retirados, com a situação da validade. O nome e o CNPJ vêm da organização.",
+        "tags": ["Cadastro › Gestoras"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "200": { "description": "OK" },
+          "404": { "description": "Gestora não encontrada" }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ]
+      },
+      "patch": {
+        "summary": "Edita a ficha da gestora",
+        "description": "Merge parcial: ausente não muda, `null` (ou vazio) limpa. Vale na hora, como fato novo (fecha o conhecimento da versão anterior), com a fonte `manual` e o autor nos campos mudados. O nome de uso e o CNPJ não se editam aqui: são da organização (Gestão › Organização). Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `razao_social`, `codigo_cvm` (só dígitos), `codigo_anbima`, `categoria_cvm` (`gestor_de_recursos`, `administrador_fiduciario` ou `gestor_e_administrador`), `ato_autorizacao`, `data_autorizacao`, `inicio_atividades` (AAAA-MM-DD, não futuras), `situacao` (`ativa`, `suspensa` ou `encerrada`), `site`, `email`, `telefone`, `endereco`, `cidade`, `uf`, `cep` (8 dígitos), `observacoes`.",
+        "tags": ["Cadastro › Gestoras"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "200": { "description": "Editada: `campos_alterados`" },
+          "400": { "description": "Campo inválido, ou nada mudou (`SEM_MUDANCA`)" },
+          "404": { "description": "Gestora não encontrada" }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "razao_social": { "type": "string" },
+                  "codigo_cvm": { "type": "string", "description": "Só dígitos, até 10" },
+                  "codigo_anbima": { "type": "string" },
+                  "categoria_cvm": {
+                    "type": "string",
+                    "enum": [
+                      "gestor_de_recursos",
+                      "administrador_fiduciario",
+                      "gestor_e_administrador"
+                    ]
+                  },
+                  "ato_autorizacao": {
+                    "type": "string",
+                    "description": "Número do ato declaratório da CVM"
+                  },
+                  "data_autorizacao": { "type": "string", "description": "AAAA-MM-DD" },
+                  "inicio_atividades": { "type": "string", "description": "AAAA-MM-DD" },
+                  "situacao": { "type": "string", "enum": ["ativa", "suspensa", "encerrada"] },
+                  "site": { "type": "string" },
+                  "email": { "type": "string" },
+                  "telefone": { "type": "string" },
+                  "endereco": { "type": "string" },
+                  "cidade": { "type": "string" },
+                  "uf": { "type": "string", "description": "2 letras" },
+                  "cep": { "type": "string", "description": "8 dígitos" },
+                  "observacoes": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/managers/{id}/history": {
+      "get": {
+        "summary": "O histórico da ficha da gestora",
+        "description": "Todas as versões, vigentes e antigas, com desde quando valiam, desde quando se sabia e quem registrou.",
+        "tags": ["Cadastro › Gestoras"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "200": { "description": "OK" },
+          "404": { "description": "Gestora não encontrada" }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ]
+      }
+    },
+    "/registration/managers/{id}/officers": {
+      "post": {
+        "summary": "Registra um responsável da gestora",
+        "description": "Os quatro diretores que a CVM exige (gestão, compliance, risco e PLD) e os contatos. O diretor é um só por cargo, vigente: para trocar, encerre o atual antes (`CARGO_JA_OCUPADO`). O contato pode ser mais de um. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `cargo`, `nome`.\n\n**Campos opcionais:** `email`, `telefone`, `desde` (AAAA-MM-DD, não futuro; padrão: hoje).",
+        "tags": ["Cadastro › Gestoras"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "201": { "description": "Registrado: `id`" },
+          "400": { "description": "Cargo ocupado, nome vazio ou início no futuro" },
+          "404": { "description": "Gestora não encontrada" }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["cargo", "nome"],
+                "properties": {
+                  "cargo": {
+                    "type": "string",
+                    "enum": [
+                      "diretor_gestao",
+                      "diretor_compliance",
+                      "diretor_risco",
+                      "diretor_pld",
+                      "contato_operacional",
+                      "contato_comercial"
+                    ]
+                  },
+                  "nome": { "type": "string" },
+                  "email": { "type": "string" },
+                  "telefone": { "type": "string" },
+                  "desde": { "type": "string", "description": "AAAA-MM-DD; padrão: hoje" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/managers/officers/{id}/end": {
+      "post": {
+        "summary": "Encerra o cargo de um responsável",
+        "description": "Fecha a vigência; o registro fica. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `ate` (AAAA-MM-DD, entre o início do cargo e hoje; padrão: hoje).",
+        "tags": ["Cadastro › Gestoras"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "204": { "description": "Encerrado" },
+          "400": { "description": "Data fora do intervalo" },
+          "404": { "description": "Responsável não encontrado, ou já encerrado" }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "ate": { "type": "string", "description": "AAAA-MM-DD" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/managers/{id}/documents": {
+      "post": {
+        "summary": "Guarda um documento da gestora",
+        "description": "Contrato social, ato declaratório da CVM, adesão à ANBIMA, formulário de referência, políticas, código de ética, seguro, certidão. O arquivo fica pelo hash (ADR 0007), até 10 MB, em PDF, imagem ou Word. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `arquivo`, `tipo`, `titulo`, `data_ref`.\n\n**Campos opcionais:** `validade` (AAAA-MM-DD, não anterior a `data_ref`).",
+        "tags": ["Cadastro › Gestoras"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "201": { "description": "Guardado: `id`" },
+          "400": { "description": "Sem arquivo, formato não aceito ou validade anterior à data" },
+          "404": { "description": "Gestora não encontrada" }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["arquivo", "tipo", "titulo", "data_ref"],
+                "properties": {
+                  "arquivo": { "type": "string", "format": "binary" },
+                  "tipo": {
+                    "type": "string",
+                    "enum": [
+                      "contrato_social",
+                      "ato_declaratorio_cvm",
+                      "adesao_anbima",
+                      "formulario_referencia",
+                      "politica_risco",
+                      "politica_compliance",
+                      "codigo_etica",
+                      "seguro",
+                      "certidao",
+                      "outro"
+                    ]
+                  },
+                  "titulo": { "type": "string" },
+                  "data_ref": { "type": "string", "description": "AAAA-MM-DD" },
+                  "validade": { "type": "string", "description": "AAAA-MM-DD" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/managers/documents/{id}/file": {
+      "get": {
+        "summary": "Baixa o arquivo de um documento da gestora",
+        "description": "Só do documento vigente. Requer `editar_cadastro`.",
+        "tags": ["Cadastro › Gestoras"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "200": { "description": "O arquivo" },
+          "404": { "description": "Documento não encontrado, ou retirado" }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ]
+      }
+    },
+    "/registration/managers/documents/{id}/withdraw": {
+      "post": {
+        "summary": "Retira um documento da gestora",
+        "description": "O documento sai da lista de vigentes, com o motivo; o registro e o arquivo ficam. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Gestoras"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "204": { "description": "Retirado" },
+          "404": { "description": "Documento não encontrado" },
+          "409": { "description": "Já retirado" }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "description": "Por que o documento sai (mínimo 5 caracteres)"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/investment/reconciliation/overview": {
       "get": {
         "summary": "As classes e a situação de cada uma",

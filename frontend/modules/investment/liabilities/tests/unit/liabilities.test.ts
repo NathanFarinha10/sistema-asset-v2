@@ -11,7 +11,6 @@ import {
   isEmptyClass,
   parseDecimal,
   parseTab,
-  personHref,
   sortClasses,
   suggestedQuota,
 } from '../../utils/liabilities';
@@ -157,11 +156,5 @@ describe('buildAnnulReason', () => {
   it('exige ao menos 5 caracteres', () => {
     expect(buildAnnulReason('erro').ok).toBe(false);
     expect(buildAnnulReason('  lançado errado ')).toEqual({ ok: true, reason: 'lançado errado' });
-  });
-});
-
-describe('personHref', () => {
-  it('abre a pessoa pelo parâmetro ?pessoa=', () => {
-    expect(personHref('abc')).toBe('/cadastro/pessoas?pessoa=abc');
   });
 });

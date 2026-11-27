@@ -85,6 +85,50 @@ Fica para depois: dividir um cadastro que nunca foi dois (escolher identificador
 - **Dado pessoal:** o CPF vai mascarado para quem não tem `editar_cadastro`, e baixar documento pede essa capacidade.
 - **Sem documento, sem papel, KYC pendente e KYC vencido** são pendências calculadas na lista; ainda não abrem item na fila.
 
+## Adendo de 27/11/2026: o Cadastro reorganizado e a ficha da gestora
+
+**Contexto.** O usuário reorganizou a seção Cadastro e pediu o cadastro das gestoras dos fundos
+internos do grupo. A gestora só existia como unidade da organização (nome e CNPJ, ADR 0012) e como
+texto no fundo (`manager_cnpj`, `manager_name`).
+
+**Decisão** (escolhas do usuário):
+
+- **Cinco páginas, nesta ordem:** Gestoras, Fundos, Ativos, Entidades e Emissores e Prestadores. As
+  três antigas só mudaram de nome (Fundos e Classes, Instrumentos, Emissores e Grupos), com os mesmos
+  ids e rotas. Prestadores é nova e fica "em breve". **A aba Pessoas saiu** do Cadastro: a tela, mas
+  não a API (`/registration/people`) nem os dados.
+- **A gestora não ganha outra identidade.** O cadastro se pendura na unidade `gestora` da organização
+  (`org_units`), que continua dona do nome e do CNPJ; criar e renomear é em Gestão › Organização. Uma
+  identidade por coisa.
+- **Três tabelas novas, só de acréscimo** (migration `manager_registry`):
+  - `manager_profile_versions`, bitemporal (ADR 0004), com a fonte de cada campo: razão social,
+    código CVM e ANBIMA, categoria na CVM (gestor de recursos, administrador fiduciário, ou os dois),
+    ato de autorização e data, início das atividades, situação (ativa, suspensa, encerrada), site,
+    e-mail, telefone, endereço e observações;
+  - `manager_officers`, com vigência: os diretores que a CVM exige (gestão, compliance, risco e PLD) e
+    os contatos operacional e comercial. **O diretor é um só por cargo, vigente**; o contato pode ser
+    mais de um. A mesma pessoa pode ocupar mais de um cargo;
+  - `manager_documents`, no padrão dos documentos de pessoa e de instrumento: arquivo pelo hash
+    (ADR 0007), com validade, retirado com motivo e nunca apagado.
+- **Os fundos geridos não têm tabela:** saem do cadastro de fundos, pelo CNPJ da gestora.
+- **Regras na gravação** (`utils/managerRules.ts`, puras e com teste): código CVM só de dígitos (até
+  10), código ANBIMA alfanumérico, CEP de 8 dígitos, UF válida, site com forma de endereço, e
+  autorização e início das atividades nunca no futuro.
+- **Pendências calculadas na lista** (a gestora ativa; suspensa ou encerrada não pede nada): sem código
+  CVM, sem diretor de gestão, de compliance ou de risco, documento vencido e documento a vencer (30
+  dias). Ainda não abrem item na fila.
+- **Quem edita:** `editar_cadastro`; os demais perfis só leem.
+- **Sem pacote de migração:** o sistema anterior só derivava a gestora dos fundos
+  (`gestorasDosFundos`), então não há dado para trazer.
+
+**Consequências.**
+
+- O cotista, o devedor e a contraparte do sistema anterior ficam sem tela até o cadastro de pessoas
+  voltar (provavelmente dentro de Entidades e Emissores). Os nomes de cotista na página de Passivo
+  deixam de ser link.
+- A busca global (Ctrl+K) passa a achar gestoras e deixa de achar pessoas.
+- A ficha da gestora é a aba Cadastro da página da gestora em Operação (arquitetura de páginas).
+
 ## Adendo de 16/11/2026: ficha por tipo e documentos do instrumento
 
 **Contexto.** O usuário pediu campos próprios para cada tipo de ativo (o CRI tem

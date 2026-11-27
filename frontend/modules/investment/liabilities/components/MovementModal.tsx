@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useState } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
@@ -17,7 +16,6 @@ import {
   buildMovementBody,
   formatQuota,
   initialMovementForm,
-  PEOPLE_ROUTE,
   sortClasses,
   suggestedQuota,
   type MovementForm,
@@ -152,14 +150,8 @@ export function MovementModal({
         ) : null}
         {current && !hiddenNames && holders.length === 0 ? (
           <p className="text-body-md text-ink-mute">
-            Esta classe não tem cotista com papel. Cadastre o papel de cotista em{' '}
-            <Link
-              className="text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              href={PEOPLE_ROUTE}
-            >
-              Cadastro › Pessoas
-            </Link>
-            .
+            Esta classe não tem cotista com papel. O cadastro de cotistas ainda não tem tela no
+            Cadastro.
           </p>
         ) : null}
         {remote?.status === 'error' && !current ? (

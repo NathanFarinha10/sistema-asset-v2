@@ -291,7 +291,7 @@ export function DocumentsSection({
 
 /**
  * Quem participa do fundo em desenho (administrador, custodiante, assessor jurídico…), do
- * Cadastro › Pessoas. Os prestadores vão pré-preenchidos para o Novo fundo do Cadastro.
+ * cadastro de pessoas. Os prestadores vão pré-preenchidos para o Novo fundo do Cadastro.
  */
 export function ParticipantsSection({
   owner,
@@ -370,7 +370,7 @@ export function ParticipantsSection({
               ))}
             </Select>
           </Field>
-          <Field label="Pessoa" hint="Vem do Cadastro › Pessoas.">
+          <Field label="Pessoa" hint="Vem do cadastro de pessoas.">
             <SearchPicker
               label="Buscar pessoa do Cadastro"
               value={person}

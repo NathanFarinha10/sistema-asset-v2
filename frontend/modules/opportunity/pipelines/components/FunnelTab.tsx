@@ -152,7 +152,7 @@ function NewOpportunityModal({
         <Field label={copy.title}>
           <TextInput value={title} onChange={(event) => setTitle(event.target.value)} />
         </Field>
-        <Field label={copy.person} hint="Vem do Cadastro › Pessoas.">
+        <Field label={copy.person} hint="Vem do cadastro de pessoas.">
           <SearchPicker
             label="Buscar pessoa do Cadastro"
             value={person}

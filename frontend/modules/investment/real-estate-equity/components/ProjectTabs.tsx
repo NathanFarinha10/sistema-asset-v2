@@ -704,7 +704,7 @@ export function ProjectCadastro({ project, id }: { project: EquityProject; id: s
           href={`/cadastro/instrumentos?instrumento=${id}&ficha=participacao`}
           className="text-primary underline"
         >
-          Abrir no Cadastro › Instrumentos
+          Abrir no Cadastro › Ativos
         </Link>
       </p>
     </div>

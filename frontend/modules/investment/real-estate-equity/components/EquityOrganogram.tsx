@@ -88,8 +88,8 @@ export function EquityOrganogram() {
   if (raizes.length === 0) {
     return (
       <EmptyState title="Nenhuma cadeia de participação no Cadastro">
-        O quadro societário dos instrumentos de participação (Cadastro › Instrumentos ›
-        Participação) é o que desenha este organograma.
+        O quadro societário dos instrumentos de participação (Cadastro › Ativos › Participação) é o
+        que desenha este organograma.
       </EmptyState>
     );
   }
@@ -107,7 +107,7 @@ export function EquityOrganogram() {
             href="/cadastro/instrumentos?categoria=participacao"
             className="text-primary underline"
           >
-            Cadastro › Instrumentos › Participação
+            Cadastro › Ativos › Participação
           </Link>
           .
         </p>

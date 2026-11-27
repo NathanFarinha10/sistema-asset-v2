@@ -162,7 +162,7 @@ function Notices({ overview }: { overview: PricesOverview }) {
         <PartialDataBanner>
           <span className="tnum">{uncatalogedText(quantidade, valor)}</span>{' '}
           <Link href={INSTRUMENTS_ROUTE} className={LINK_CLASS}>
-            Cadastro › Instrumentos
+            Cadastro › Ativos
           </Link>
         </PartialDataBanner>
       ) : null}

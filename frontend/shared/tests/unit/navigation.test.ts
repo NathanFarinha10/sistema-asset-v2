@@ -79,8 +79,9 @@ describe('o mapa', () => {
   //     de Imóveis, com as visões Empreendimentos, Books e Organograma (24/11/2026).
   // 45: saiu Pendências de Dados de Atividades: toda pendência já é tarefa nas filas (27/11/2026).
   // 44: saiu Solicitações de Atividades (27/11/2026).
-  it('tem 44 páginas e 8 tipos de entidade', () => {
-    expect(allPages()).toHaveLength(44);
+  // 45: o Cadastro foi reorganizado (27/11/2026): saiu Pessoas; entraram Gestoras e Prestadores.
+  it('tem 45 páginas e 8 tipos de entidade', () => {
+    expect(allPages()).toHaveLength(45);
     expect(ENTITIES).toHaveLength(8);
   });
 

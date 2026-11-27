@@ -1,14 +1,14 @@
 import { getHubContext } from '@/app/(hub)/_lib/hubContext';
 import { renderRegistrationPage } from '@/app/(hub)/(cadastro)/_lib/registrationPage';
 import { canDo } from '@/modules/management/auth';
-import { PeopleCatalog } from '@/modules/registration/people';
+import { ManagerCatalog } from '@/modules/registration/managers';
 
-/** Cadastro › Pessoas: cotistas, devedores, contrapartes, prestadores e contatos. */
+/** Cadastro › Gestoras: as gestoras dos fundos internos do grupo (27/11/2026). */
 export default async function Page() {
   const { role } = await getHubContext();
   return renderRegistrationPage(
-    '/cadastro/pessoas',
-    <PeopleCatalog canEdit={canDo(role, 'editar_cadastro')} />,
+    '/cadastro/gestoras',
+    <ManagerCatalog canEdit={canDo(role, 'editar_cadastro')} />,
     { written: true }
   );
 }

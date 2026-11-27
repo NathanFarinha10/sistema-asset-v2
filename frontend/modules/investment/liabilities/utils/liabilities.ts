@@ -22,14 +22,6 @@ export function parseTab(raw: string | null): Tab {
   return TABS.find((tab) => tab === raw) ?? 'classes';
 }
 
-/** A página do cadastro onde o papel de cotista se atribui. */
-export const PEOPLE_ROUTE = '/cadastro/pessoas';
-
-/** A pessoa abre na lista de Pessoas pelo parâmetro `?pessoa=`. */
-export function personHref(personId: string): string {
-  return `${PEOPLE_ROUTE}?pessoa=${encodeURIComponent(personId)}`;
-}
-
 /** Percentual que a API já manda em % (0,0106 = 0,01%), com 2 casas. */
 export function formatPct(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) return EMPTY_VALUE;

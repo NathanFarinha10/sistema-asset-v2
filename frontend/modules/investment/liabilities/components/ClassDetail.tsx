@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
@@ -21,7 +20,6 @@ import {
   formatQuota,
   formatShares,
   partialCoverageText,
-  personHref,
 } from '../utils/liabilities';
 
 import { AnnulModal } from './AnnulModal';
@@ -35,17 +33,11 @@ const loadClass = (key: string) => {
 
 const SOURCE_LABELS: Record<string, string> = { manual: 'Manual' };
 
-const LINK_CLASS =
-  'text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
-
-function HolderName({ item, canOpen }: { item: Holder | RoleWithoutPosition; canOpen: boolean }) {
-  if (canOpen && item.pessoa_id) {
-    return (
-      <Link className={LINK_CLASS} href={personHref(item.pessoa_id)}>
-        {item.nome}
-      </Link>
-    );
-  }
+/**
+ * O nome do cotista. Já foi um link para a ficha em Cadastro › Pessoas; a aba saiu do Cadastro em
+ * 27/11/2026, e o nome fica sem link até o cadastro de cotistas ter tela de novo.
+ */
+function HolderName({ item }: { item: Holder | RoleWithoutPosition }) {
   return <span>{item.nome}</span>;
 }
 
@@ -95,7 +87,7 @@ export function ClassDetail({
     {
       key: 'nome',
       header: 'Cotista',
-      render: (row) => <HolderName item={row} canOpen={seesNames} />,
+      render: (row) => <HolderName item={row} />,
     },
     ...(seesNames
       ? ([
@@ -354,7 +346,7 @@ export function ClassDetail({
           <ul className="flex flex-col gap-1">
             {current.papeis_sem_posicao.map((item) => (
               <li key={item.papel_id ?? item.nome} className="text-body-md text-ink">
-                <HolderName item={item} canOpen={seesNames} />
+                <HolderName item={item} />
                 {item.documento ? (
                   <span className="tnum ml-2 text-caption text-ink-mute">{item.documento}</span>
                 ) : null}

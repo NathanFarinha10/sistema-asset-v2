@@ -6,28 +6,28 @@ import { Button } from '@/shared/components/ui/Button';
 import { DateInput, Field, Select, TextInput } from '@/shared/components/ui/Field';
 import { Modal } from '@/shared/components/ui/Modal';
 
-import { DOCUMENT_TYPES, documentFormSchema, type DocumentForm } from '../schemas/person.schemas';
-import { addDocument } from '../services/person.service';
-import { DOCUMENT_TYPE_LABELS } from '../utils/personLabels';
+import { DOCUMENT_TYPES, documentFormSchema, type DocumentForm } from '../schemas/manager.schemas';
+import { addManagerDocument } from '../services/manager.service';
+import { DOCUMENT_TYPE_LABELS } from '../utils/managerLabels';
 
-export interface PersonDocumentModalProps {
-  personId: string;
-  personName: string;
+export interface ManagerDocumentModalProps {
+  managerId: string;
+  managerName: string;
   today: string;
   onClose: () => void;
   onSaved: () => void;
 }
 
-/** Guarda um documento da pessoa. O arquivo é obrigatório e fica guardado, nunca é apagado. */
-export function PersonDocumentModal({
-  personId,
-  personName,
+/** Guarda um documento da gestora. O arquivo é obrigatório e fica guardado, nunca é apagado. */
+export function ManagerDocumentModal({
+  managerId,
+  managerName,
   today,
   onClose,
   onSaved,
-}: PersonDocumentModalProps) {
+}: ManagerDocumentModalProps) {
   const [form, setForm] = useState<DocumentForm>({
-    tipo: 'identidade',
+    tipo: 'contrato_social',
     titulo: '',
     data_ref: today,
     validade: '',
@@ -51,7 +51,7 @@ export function PersonDocumentModal({
     }
     setState({ busy: true, error: null });
     try {
-      await addDocument(personId, parsed.data, file);
+      await addManagerDocument(managerId, parsed.data, file);
       onSaved();
     } catch (error) {
       setState({
@@ -64,7 +64,7 @@ export function PersonDocumentModal({
   return (
     <Modal
       title="Anexar documento"
-      subtitle={personName}
+      subtitle={managerName}
       open
       onClose={onClose}
       footer={
@@ -108,7 +108,10 @@ export function PersonDocumentModal({
             onChange={(event) => set({ titulo: event.target.value })}
           />
         </Field>
-        <Field label="Validade" hint="Opcional: até quando o documento vale.">
+        <Field
+          label="Validade"
+          hint="Opcional: até quando o documento vale. Vencido ou a vencer vira pendência da gestora."
+        >
           <DateInput
             value={form.validade}
             onChange={(event) => set({ validade: event.target.value })}

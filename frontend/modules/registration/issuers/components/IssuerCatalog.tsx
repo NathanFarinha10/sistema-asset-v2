@@ -74,7 +74,7 @@ export function IssuerCatalog({ canEdit }: IssuerCatalogProps) {
   const open = data?.emissores.find((row) => row.id === state.openId);
 
   return (
-    <section className="flex flex-col gap-4" aria-label="Emissores e grupos">
+    <section className="flex flex-col gap-4" aria-label="Entidades e emissores">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <FilterChips<View>
           label="Mostrar"
