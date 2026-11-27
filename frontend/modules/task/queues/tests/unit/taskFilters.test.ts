@@ -76,9 +76,9 @@ const items = [
 const ids = (list: QueueItem[]) => list.map((i) => i.codigo);
 
 describe('código da tarefa', () => {
-  it('aparece como #número', () => {
-    expect(taskCodeLabel(123)).toBe('#123');
-    expect(taskCodeLabel(7)).toBe('#7');
+  it('aparece só como número, sem o #', () => {
+    expect(taskCodeLabel(123)).toBe('123');
+    expect(taskCodeLabel(7)).toBe('7');
   });
 });
 
@@ -94,8 +94,15 @@ describe('busca por texto', () => {
     expect(ids(filterTasks(items, { ...EMPTY_TASK_FILTERS, q: 'fii high' }))).toEqual([121]);
   });
 
-  it('o número casa o código por dentro', () => {
-    expect(ids(filterTasks(items, { ...EMPTY_TASK_FILTERS, q: '12' }))).toEqual([12, 120, 121]);
+  it('o número casa o código exato, e não o que só o contém (12 não traz o 120)', () => {
+    expect(ids(filterTasks(items, { ...EMPTY_TASK_FILTERS, q: '12' }))).toEqual([12]);
+    expect(ids(filterTasks(items, { ...EMPTY_TASK_FILTERS, q: '120' }))).toEqual([120]);
+    expect(ids(filterTasks(items, { ...EMPTY_TASK_FILTERS, q: '999' }))).toEqual([]);
+  });
+
+  it('o número também casa o texto que o contém, além do código', () => {
+    const withDigits = [...items, item({ codigo: 300, titulo: 'Conferir 12 contratos' })];
+    expect(ids(filterTasks(withDigits, { ...EMPTY_TASK_FILTERS, q: '12' }))).toEqual([12, 300]);
   });
 
   it('com # na frente, casa só o código exato', () => {

@@ -33,7 +33,7 @@ export interface TaskFilterBarProps {
 }
 
 /**
- * A barra de filtros de Minhas tarefas: busca por texto ou #código e seis filtros de escolha
+ * A barra de filtros de Minhas tarefas: busca por texto ou código e seis filtros de escolha
  * (prioridade, situação, prazo, origem, área e mesa). Mostra quantas tarefas sobraram e limpa tudo
  * de uma vez.
  */
@@ -53,7 +53,7 @@ export function TaskFilterBar({
         <Field label="Buscar" className="col-span-2 md:col-span-4 xl:col-span-1">
           <TextInput
             type="search"
-            placeholder="Título, assunto ou #código"
+            placeholder="Título, assunto ou código"
             value={filters.q}
             onChange={(event) => onSearch(event.target.value)}
           />

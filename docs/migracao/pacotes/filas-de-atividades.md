@@ -432,3 +432,8 @@ Pedido do usuário: mais possibilidades de filtro nas tarefas e um código sist�
   - As opções de origem, área, mesa e situação são só as que existem nos itens; prioridade e prazo são fixas. A barra mostra "Mostrando N de M" e "Limpar filtros (n)".
   - Os filtros de escolha ficam na URL (`?situacao=`, `?origem=`, `?fila=`, `?mesa=`, `?prazo=`, `?prioridade=`), então o link guarda o recorte; a busca é só da tela. A filtragem roda no navegador sobre os itens que a API já devolveu (`utils/taskFilters.ts`, pura, com testes).
 - **Fica para depois:** os mesmos filtros nas Filas por área e nas Pendências de Dados, e buscar o item pelo código direto na API.
+
+### Ajustes: código sem o `#` e quadros de área menores (27/11/2026)
+
+- **Código só como número:** a tela passa a mostrar `145`, e não `#145` (lista, quadro e painel). A API não muda (`codigo` já era o inteiro). Na busca, um número (`84`) casa o **código exato** além do texto que o contém (`8` não traz o 84); com `#` na frente (`#84`) casa só o código, e o `#` continua valendo mas não é mais anunciado.
+- **Filas por área:** os quadros seletores de área ficaram compactos: as quatro áreas numa só linha (antes eram três por linha e a quarta numa segunda), com menos margem interna e texto menor, cerca de 94 px de altura cada. A informação é a mesma (na fila, com alguém, espera máxima e média, atrasados).

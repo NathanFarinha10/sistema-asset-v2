@@ -7739,7 +7739,7 @@
     "/task/queues/items": {
       "get": {
         "summary": "Lista itens de fila",
-        "description": "Nas visões de itens abertos, na ordem da fila: prioridade, prazo (sem prazo por último) e chegada. Cada item traz `codigo` (o código sistêmico: número inteiro sequencial e único, dado na criação e nunca reaproveitado; a tela mostra `#123`), `area` (uma das quatro áreas de equipe) e `mesas` (a lista de etiquetas de mesa, `{ slug, nome }`; a mesa não é fila). O mesmo vale para o resumo, o detalhe e a resposta das ações.",
+        "description": "Nas visões de itens abertos, na ordem da fila: prioridade, prazo (sem prazo por último) e chegada. Cada item traz `codigo` (o código sistêmico: número inteiro sequencial e único, dado na criação e nunca reaproveitado; a tela mostra só o número), `area` (uma das quatro áreas de equipe) e `mesas` (a lista de etiquetas de mesa, `{ slug, nome }`; a mesa não é fila). O mesmo vale para o resumo, o detalhe e a resposta das ações.",
         "tags": ["Atividades › Filas e pendências"],
         "security": [
           {

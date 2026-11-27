@@ -10,7 +10,7 @@ export const desksResponseSchema = z.object({ mesas: z.array(deskTagSchema) });
 
 export const itemSchema = z.object({
   id: z.string(),
-  /** O código sistêmico: número sequencial único, mostrado como `#123`. */
+  /** O código sistêmico: número sequencial único, mostrado só como número. */
   codigo: z.number().int(),
   origem: z.string(),
   tipo: z.string(),

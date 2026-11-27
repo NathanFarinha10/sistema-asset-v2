@@ -11,7 +11,7 @@ import { DUE_BUCKETS, ORIGIN_LABELS, PRIORITY_LABELS, STATUS_LABELS } from '../t
  */
 
 export interface TaskFilters {
-  /** Texto: título, assunto, descrição ou código (`#123` casa o código exato). */
+  /** Texto: título, assunto ou descrição; um número casa também o código exato. */
   q: string;
   prioridade: string;
   origem: string;
@@ -86,8 +86,8 @@ export function withTaskFilters(
 export const countActiveFilters = (filters: TaskFilters): number =>
   (filters.q.trim() !== '' ? 1 : 0) + CHOICE_FILTERS.filter((key) => filters[key] !== '').length;
 
-/** O código como a tela mostra: `#123`. */
-export const taskCodeLabel = (code: number): string => `#${code}`;
+/** O código como a tela mostra: só o número (pedido de 27/11/2026, sem o `#`). */
+export const taskCodeLabel = (code: number): string => String(code);
 
 const fold = (text: string) =>
   text
@@ -96,18 +96,17 @@ const fold = (text: string) =>
     .toLowerCase();
 
 /**
- * A busca por texto, sem acento nem maiúscula: no título, no assunto, na descrição e no código.
- * Com `#` na frente, casa só o código exato (`#12` não traz o 120).
+ * A busca por texto, sem acento nem maiúscula: no título, no assunto e na descrição. Um número
+ * (`84`) casa também o código exato (a tela mostra só o número, e `8` não traz o 84); com `#` na
+ * frente (`#84`), casa só o código exato.
  */
 export function matchesSearch(item: QueueItem, query: string): boolean {
   const text = query.trim();
   if (text === '') return true;
   if (text.startsWith('#')) return String(item.codigo) === text.slice(1).trim();
-  const needle = fold(text);
-  const haystack = fold(
-    [String(item.codigo), item.titulo, item.assunto.rotulo ?? '', item.descricao ?? ''].join(' ')
-  );
-  return haystack.includes(needle);
+  if (/^\d+$/.test(text) && String(item.codigo) === text) return true;
+  const haystack = fold([item.titulo, item.assunto.rotulo ?? '', item.descricao ?? ''].join(' '));
+  return haystack.includes(fold(text));
 }
 
 /** Aplica todos os filtros ligados; os que estão vazios não restringem. */

@@ -46,20 +46,20 @@ function AreaCard({
       onClick={onSelect}
       aria-pressed={selected}
       className={cn(
-        'flex min-w-0 flex-col gap-2 rounded-lg border p-4 text-left transition-colors',
+        'flex min-w-0 flex-col gap-0.5 rounded-lg border px-3 py-2 text-left transition-colors',
         selected
           ? 'border-primary bg-primary-subdued'
           : 'border-hairline bg-canvas hover:bg-canvas-soft'
       )}
     >
-      <span className="text-heading-md text-ink-heading">{area.nome}</span>
-      <span className="tnum text-body-md text-ink">
+      <span className="text-body-md font-medium text-ink-heading">{area.nome}</span>
+      <span className="tnum text-caption text-ink">
         {formatNumber(area.na_fila)} na fila · {formatNumber(area.com_alguem)} com alguém
       </span>
       <span className="tnum text-caption text-ink-mute">
         {area.espera_max_dias === null
           ? 'Fila vazia'
-          : `Espera máxima ${formatNumber(area.espera_max_dias)} d · média ${formatNumber(area.espera_media_dias, 1)} d`}
+          : `Espera máx. ${formatNumber(area.espera_max_dias)} d · média ${formatNumber(area.espera_media_dias, 1)} d`}
       </span>
       {area.atrasados > 0 ? (
         <span className="tnum text-caption text-overdue">
@@ -102,7 +102,7 @@ export function QueueBoard() {
         <ErrorState code={summary.code}>{summary.message}</ErrorState>
       ) : null}
       {areas ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
           {areas.map((a) => (
             <AreaCard
               key={a.area}
