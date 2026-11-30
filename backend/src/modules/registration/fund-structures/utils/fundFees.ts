@@ -1,7 +1,8 @@
 /**
  * O cronograma de taxas do fundo (27/11/2026): cada taxa tem um tipo (do catálogo, que a pessoa
- * amplia), a taxa em % ao ano, sobre o quê incide (cota patrimonial ou a mercado), o mínimo mensal e a
- * condição dos primeiros meses. Funções puras, sem banco.
+ * amplia), a taxa em % ao ano, sobre o quê incide (cota patrimonial ou a mercado), o mínimo mensal e as
+ * condições dos primeiros meses, em degraus (30/11/2026): "até o mês 6 vale uma, até o mês 12 outra,
+ * depois a regra normal". Funções puras, sem banco.
  */
 
 /** Sobre o quê a taxa incide: o valor da cota patrimonial (o PL) ou o valor de mercado da cota. */
@@ -39,8 +40,10 @@ export function fichaFeeField(typeCode: string, classId: string | null): FichaFe
 }
 
 export const FEE_TYPE_NAME_MAX = 60;
-/** Por quantos meses, no máximo, vale a condição inicial. */
-export const INITIAL_MONTHS_MAX = 120;
+/** Até que mês, no máximo, vai o último degrau da condição inicial. */
+export const STEP_MONTH_MAX = 120;
+/** Quantos degraus, no máximo, uma taxa tem. */
+export const STEPS_MAX = 10;
 
 type Refusal = { ok: false; code: string; message: string };
 const refuse = (code: string, message: string): Refusal => ({ ok: false, code, message });
@@ -67,22 +70,37 @@ export function checkTypeName(name: string): { ok: true; name: string; code: str
   return { ok: true, name: clean, code };
 }
 
+/**
+ * Um degrau da condição inicial: até o mês `upToMonth` (1 = primeiro mês, contado do começo da
+ * taxa) vale esta taxa e/ou este mínimo mensal.
+ */
+export interface FeeStep {
+  upToMonth: number;
+  /** % ao ano. */
+  rate: number | null;
+  minMonthly: number | null;
+}
+
 export interface FeeDraft {
   /** % ao ano. */
   rate: number | null;
   base: string;
   minMonthly: number | null;
-  initialMonths: number | null;
-  initialRate: number | null;
-  initialMinMonthly: number | null;
+  /** Os degraus dos primeiros meses, em qualquer ordem; depois do último vale a taxa normal. */
+  steps: readonly FeeStep[];
   /** AAAA-MM-DD. */
   validFrom: string;
 }
 
+/** Os degraus do mais cedo ao mais tarde. */
+export const sortedSteps = <T extends { upToMonth: number }>(steps: readonly T[]): T[] =>
+  [...steps].sort((a, b) => a.upToMonth - b.upToMonth);
+
 /**
  * A taxa faz sentido? Pede a taxa ou o mínimo mensal (ou os dois); a base é uma das duas; a taxa
- * vai de 0 a 100; a condição inicial pede a duração em meses e ao menos a taxa ou o mínimo desse
- * período, e só vale quando a taxa ou o mínimo normal existe para tomar o lugar depois.
+ * vai de 0 a 100. Cada degrau da condição inicial pede o mês final (inteiro, de 1 a 120, sem
+ * repetir mês) e ao menos a taxa ou o mínimo daquele período; são até 10 degraus. A taxa ou o
+ * mínimo normal existe para tomar o lugar depois do último degrau.
  */
 export function checkFee(draft: FeeDraft): { ok: true } | Refusal {
   if (!(FEE_BASES as readonly string[]).includes(draft.base)) {
@@ -91,45 +109,45 @@ export function checkFee(draft: FeeDraft): { ok: true } | Refusal {
   if (draft.rate === null && draft.minMonthly === null) {
     return refuse('TAXA_SEM_VALOR', 'Informe a taxa ao ano, o mínimo mensal, ou os dois.');
   }
-  for (const [value, name] of [
-    [draft.rate, 'A taxa'],
-    [draft.initialRate, 'A taxa dos primeiros meses'],
-  ] as const) {
+  const rates: [number | null, string][] = [[draft.rate, 'A taxa']];
+  const mins: [number | null, string][] = [[draft.minMonthly, 'O mínimo mensal']];
+  for (const step of draft.steps) {
+    rates.push([step.rate, `A taxa até o mês ${step.upToMonth}`]);
+    mins.push([step.minMonthly, `O mínimo mensal até o mês ${step.upToMonth}`]);
+  }
+  for (const [value, name] of rates) {
     if (value !== null && (value < 0 || value > 100)) {
       return refuse('TAXA_FORA_DO_INTERVALO', `${name} fica entre 0 e 100% ao ano.`);
     }
   }
-  for (const [value, name] of [
-    [draft.minMonthly, 'O mínimo mensal'],
-    [draft.initialMinMonthly, 'O mínimo mensal dos primeiros meses'],
-  ] as const) {
+  for (const [value, name] of mins) {
     if (value !== null && value < 0) {
       return refuse('MINIMO_NEGATIVO', `${name} não pode ser negativo.`);
     }
   }
-  const hasInitial =
-    draft.initialRate !== null || draft.initialMinMonthly !== null || draft.initialMonths !== null;
-  if (hasInitial) {
-    if (draft.initialMonths === null) {
-      return refuse(
-        'INICIAL_SEM_PRAZO',
-        'Diga por quantos meses vale a condição dos primeiros meses.',
-      );
-    }
+  if (draft.steps.length > STEPS_MAX) {
+    return refuse('DEGRAUS_DEMAIS', `A condição inicial tem no máximo ${STEPS_MAX} degraus.`);
+  }
+  const seen = new Set<number>();
+  for (const step of draft.steps) {
     if (
-      !Number.isInteger(draft.initialMonths) ||
-      draft.initialMonths < 1 ||
-      draft.initialMonths > INITIAL_MONTHS_MAX
+      !Number.isInteger(step.upToMonth) ||
+      step.upToMonth < 1 ||
+      step.upToMonth > STEP_MONTH_MAX
     ) {
       return refuse(
-        'INICIAL_PRAZO_INVALIDO',
-        `Os primeiros meses vão de 1 a ${INITIAL_MONTHS_MAX}.`,
+        'DEGRAU_PRAZO_INVALIDO',
+        `O mês final de cada degrau vai de 1 a ${STEP_MONTH_MAX}.`,
       );
     }
-    if (draft.initialRate === null && draft.initialMinMonthly === null) {
+    if (seen.has(step.upToMonth)) {
+      return refuse('DEGRAU_REPETIDO', `Há dois degraus até o mês ${step.upToMonth}.`);
+    }
+    seen.add(step.upToMonth);
+    if (step.rate === null && step.minMonthly === null) {
       return refuse(
-        'INICIAL_SEM_VALOR',
-        'A condição dos primeiros meses pede a taxa, o mínimo mensal, ou os dois.',
+        'DEGRAU_SEM_VALOR',
+        `O degrau até o mês ${step.upToMonth} pede a taxa, o mínimo mensal, ou os dois.`,
       );
     }
   }
@@ -161,9 +179,7 @@ export function checkNoOpenTwin(
 export function describeSchedule(fee: {
   rate: number | null;
   minMonthly: number | null;
-  initialMonths: number | null;
-  initialRate: number | null;
-  initialMinMonthly: number | null;
+  steps: readonly FeeStep[];
 }): string {
   const part = (rate: number | null, min: number | null) =>
     [
@@ -175,6 +191,8 @@ export function describeSchedule(fee: {
       .filter(Boolean)
       .join(', ');
   const normal = part(fee.rate, fee.minMonthly);
-  if (fee.initialMonths === null) return normal;
-  return `${part(fee.initialRate, fee.initialMinMonthly)} nos primeiros ${fee.initialMonths} meses; depois ${normal || 'sem cobrança'}`;
+  const steps = sortedSteps(fee.steps);
+  if (steps.length === 0) return normal;
+  const early = steps.map((s) => `${part(s.rate, s.minMonthly)} até o mês ${s.upToMonth}`);
+  return `${early.join('; ')}; depois ${normal || 'sem cobrança'}`;
 }

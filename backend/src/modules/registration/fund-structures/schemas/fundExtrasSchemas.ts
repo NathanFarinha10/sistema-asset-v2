@@ -36,13 +36,16 @@ export const createFeeBodySchema = z.object({
   taxa: optionalNumber,
   base: z.enum(FEE_BASES, { message: 'Diga se incide sobre a cota patrimonial ou a mercado' }),
   minimo_mensal: optionalNumber,
-  inicial_meses: z
-    .number()
-    .int()
-    .nullish()
-    .transform((v) => v ?? null),
-  inicial_taxa: optionalNumber,
-  inicial_minimo_mensal: optionalNumber,
+  /** Os degraus dos primeiros meses: até o mês N vale esta taxa e/ou este mínimo; depois, a normal. */
+  condicoes_iniciais: z
+    .array(
+      z.object({
+        ate_mes: z.number().int('O mês final é um número inteiro'),
+        taxa: optionalNumber,
+        minimo_mensal: optionalNumber,
+      }),
+    )
+    .default([]),
   observacoes: z
     .string()
     .trim()

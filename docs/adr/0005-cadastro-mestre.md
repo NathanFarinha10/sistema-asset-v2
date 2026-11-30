@@ -201,6 +201,27 @@ são os seis fixos, a saída do checkbox "Conferi a gestora" e a saída dos camp
   segue pendente.**
 - Taxa que só existe na ficha (carga, estruturação) aparece em "Taxas fora do cronograma", na aba Taxas.
 
+### Terceiro adendo (30/11/2026): condição inicial da taxa em degraus
+
+**Contexto.** Muitos fundos têm uma condição até o mês 6, outra até o mês 12 e depois a regra
+principal; a taxa só aceitava um período inicial.
+
+**Decisão.**
+
+- **Degraus** em `fund_fee_steps` (taxa, **até o mês N**, taxa % a.a. e/ou mínimo mensal). O mês é
+  **cumulativo e contado do começo da taxa** (até o mês 12 inclui os 6 primeiros). Até 10 degraus, mês
+  inteiro de 1 a 120, sem repetir mês; cada degrau pede a taxa, o mínimo, ou os dois. Depois do último
+  vale a taxa normal da própria `fund_fees`. A taxa e os degraus nascem juntos (uma escrita só); para
+  mudar, encerra-se a taxa e registra-se outra, como antes.
+- **Migration** `fund_fee_steps`, só de acréscimo: a condição inicial de um degrau só que já existia
+  (`initial_months`, `initial_rate`, `initial_min_monthly`) foi copiada como o primeiro degrau. **As
+  colunas antigas ficam**, preteridas e sem uso (nada se apaga); a API não as lê nem as grava mais.
+- **API:** `condicoes_iniciais` (lista de `ate_mes`, `taxa`, `minimo_mensal`) substitui
+  `inicial_meses`, `inicial_taxa` e `inicial_minimo_mensal`, na entrada e na resposta.
+
+**Consequências.** O espelho taxa → ficha segue só com a taxa normal; os degraus, como a condição
+inicial antes deles, não vão para a ficha. O motor de receita continua sem ler o cronograma.
+
 ## Adendo de 16/11/2026: ficha por tipo e documentos do instrumento
 
 **Contexto.** O usuário pediu campos próprios para cada tipo de ativo (o CRI tem

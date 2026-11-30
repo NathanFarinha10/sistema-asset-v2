@@ -42,9 +42,7 @@ describe('formulário da taxa', () => {
       base: 'mercado',
       taxa: 1.5,
       minimo_mensal: null,
-      inicial_meses: null,
-      inicial_taxa: null,
-      inicial_minimo_mensal: null,
+      condicoes_iniciais: [],
     });
   });
 
@@ -56,12 +54,17 @@ describe('formulário da taxa', () => {
     expect(toFeePayload(br).minimo_mensal).toBe(20000.5);
   });
 
-  it('a condição dos primeiros meses: 0,5% nos primeiros 6 meses', () => {
+  const step = (ate_mes: string, taxa = '', minimo_mensal = '') => ({
+    ate_mes,
+    taxa,
+    minimo_mensal,
+  });
+
+  it('a condição dos primeiros meses: 0,5% até o mês 6', () => {
     const parsed = feeFormSchema.parse(
       form({
         taxa: '1',
-        inicial_meses: '6',
-        inicial_taxa: '0,5',
+        condicoes: [step('6', '0,5')],
         classe_id: 'c1',
         desde: '2026-01-01',
       })
@@ -70,26 +73,52 @@ describe('formulário da taxa', () => {
       classe_id: 'c1',
       desde: '2026-01-01',
       taxa: 1,
-      inicial_meses: 6,
-      inicial_taxa: 0.5,
+      condicoes_iniciais: [{ ate_mes: 6, taxa: 0.5, minimo_mensal: null }],
     });
   });
 
-  it('pede a taxa ou o mínimo, o tipo, e a duração da condição inicial', () => {
+  it('vários degraus: até o mês 6, até o mês 12, depois a regra normal', () => {
+    const parsed = feeFormSchema.parse(
+      form({ taxa: '2', condicoes: [step('6', '0,5'), step('12', '1', '15.000,00')] })
+    );
+    expect(toFeePayload(parsed).condicoes_iniciais).toEqual([
+      { ate_mes: 6, taxa: 0.5, minimo_mensal: null },
+      { ate_mes: 12, taxa: 1, minimo_mensal: 15000 },
+    ]);
+  });
+
+  it('a linha de degrau em branco é ignorada', () => {
+    const parsed = feeFormSchema.parse(form({ condicoes: [step(''), step('6', '0,5'), step('')] }));
+    expect(toFeePayload(parsed).condicoes_iniciais).toEqual([
+      { ate_mes: 6, taxa: 0.5, minimo_mensal: null },
+    ]);
+  });
+
+  it('pede a taxa ou o mínimo, o tipo, e o mês e o valor de cada degrau', () => {
     expect(feeFormSchema.safeParse(form({ taxa: '' })).success).toBe(false);
     expect(feeFormSchema.safeParse(form({ tipo_id: '' })).success).toBe(false);
-    expect(feeFormSchema.safeParse(form({ inicial_taxa: '0,5' })).success).toBe(false);
-    expect(feeFormSchema.safeParse(form({ inicial_meses: '6' })).success).toBe(false);
-    expect(feeFormSchema.safeParse(form({ inicial_meses: '6', inicial_taxa: '0,5' })).success).toBe(
+    expect(feeFormSchema.safeParse(form({ condicoes: [step('', '0,5')] })).success).toBe(false);
+    expect(feeFormSchema.safeParse(form({ condicoes: [step('6')] })).success).toBe(false);
+    expect(feeFormSchema.safeParse(form({ condicoes: [step('6', '0,5')] })).success).toBe(true);
+    expect(feeFormSchema.safeParse(form({ condicoes: [step('6', '', '10000')] })).success).toBe(
       true
     );
   });
 
-  it('recusa taxa fora de 0 a 100, mês com letra e base desconhecida', () => {
-    expect(feeFormSchema.safeParse(form({ taxa: '120' })).success).toBe(false);
-    expect(feeFormSchema.safeParse(form({ inicial_meses: '6m', inicial_taxa: '1' })).success).toBe(
-      false
+  it('recusa mês repetido, fora de 1 a 120 ou com letra, mais de 10 degraus e taxa fora de 0 a 100', () => {
+    const repeated = feeFormSchema.safeParse(
+      form({ condicoes: [step('6', '0,5'), step('6', '1')] })
     );
+    expect(repeated.success).toBe(false);
+    expect(repeated.error?.issues[0]?.message).toBe('Há dois degraus até o mês 6');
+    for (const month of ['0', '121', '6m']) {
+      expect(feeFormSchema.safeParse(form({ condicoes: [step(month, '1')] })).success).toBe(false);
+    }
+    const many = Array.from({ length: 11 }, (_, i) => step(String(i + 1), '1'));
+    expect(feeFormSchema.safeParse(form({ condicoes: many })).success).toBe(false);
+    expect(feeFormSchema.safeParse(form({ condicoes: many.slice(0, 10) })).success).toBe(true);
+    expect(feeFormSchema.safeParse(form({ condicoes: [step('6', '101')] })).success).toBe(false);
+    expect(feeFormSchema.safeParse(form({ taxa: '120' })).success).toBe(false);
     expect(feeFormSchema.safeParse({ ...form(), base: 'contabil' }).success).toBe(false);
   });
 });

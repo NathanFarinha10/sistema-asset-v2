@@ -9,7 +9,14 @@ import {
   groupOfDocumentType,
   type FundDocumentType,
 } from '../utils/fundDocuments';
-import { checkFee, checkNoOpenTwin, checkTypeName, fichaFeeField } from '../utils/fundFees';
+import {
+  checkFee,
+  checkNoOpenTwin,
+  checkTypeName,
+  fichaFeeField,
+  sortedSteps,
+  type FeeStep,
+} from '../utils/fundFees';
 import { checkExtraProvider } from '../utils/fundProviders';
 
 import { fundWriteService } from './fundWriteService';
@@ -106,9 +113,7 @@ export const fundExtrasService = {
       rate: number | null;
       base: string;
       minMonthly: number | null;
-      initialMonths: number | null;
-      initialRate: number | null;
-      initialMinMonthly: number | null;
+      steps: readonly FeeStep[];
       notes: string | null;
       validFrom: string | null;
     },
@@ -137,9 +142,7 @@ export const fundExtrasService = {
       rate: input.rate,
       base: input.base,
       minMonthly: input.minMonthly,
-      initialMonths: input.initialMonths,
-      initialRate: input.initialRate,
-      initialMinMonthly: input.initialMinMonthly,
+      steps: sortedSteps(input.steps),
       notes: input.notes,
       validFrom,
       createdBy: by,

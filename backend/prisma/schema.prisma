@@ -597,11 +597,14 @@ model FundFee {
   base              String      @default("patrimonial")
   /// Mínimo por mês, em reais.
   minMonthly        Decimal?    @map("min_monthly") @db.Decimal(20, 2)
-  /// A condição dos primeiros meses (por exemplo, 0,5% nos primeiros 6 meses): por quantos meses
-  /// vale, e a taxa e o mínimo mensal desse período.
+  /// PRETERIDO (30/11/2026): a condição inicial de um degrau só. Os degraus agora moram em
+  /// `fund_fee_steps` (vários por taxa); a migration copiou estes valores para lá e a aplicação
+  /// não lê nem grava mais estas colunas.
   initialMonths     Int?        @map("initial_months")
   initialRate       Decimal?    @map("initial_rate") @db.Decimal(9, 6)
   initialMinMonthly Decimal?    @map("initial_min_monthly") @db.Decimal(20, 2)
+  /// As condições dos primeiros meses, em degraus (até o mês 6, até o mês 12...).
+  steps             FundFeeStep[]
   notes             String?
   validFrom         DateTime    @map("valid_from") @db.Date
   validTo           DateTime?   @map("valid_to") @db.Date
@@ -613,6 +616,24 @@ model FundFee {
   @@index([fundId, validTo])
   @@index([typeId])
   @@map("fund_fees")
+}
+
+/// Um degrau da condição inicial da taxa (30/11/2026): até o mês N, contado do começo da taxa, vale
+/// esta taxa e/ou este mínimo mensal. Depois do último degrau vale a taxa normal. Os degraus são
+/// parte da taxa: nascem com ela e a taxa não se edita, só se encerra e se registra outra.
+model FundFeeStep {
+  id         String   @id @default(uuid())
+  feeId      String   @map("fee_id")
+  fee        FundFee  @relation(fields: [feeId], references: [id], onDelete: Cascade)
+  /// Até este mês (1 = primeiro mês), contado do começo da vigência da taxa.
+  upToMonth  Int      @map("up_to_month")
+  /// % ao ano neste degrau; nula quando o degrau é só um mínimo.
+  rate       Decimal? @db.Decimal(9, 6)
+  /// Mínimo por mês, em reais, neste degrau.
+  minMonthly Decimal? @map("min_monthly") @db.Decimal(20, 2)
+
+  @@unique([feeId, upToMonth])
+  @@map("fund_fee_steps")
 }
 
 /// A conta do fundo (pacote pagina-fundo, decisão 4): a identidade; o conteúdo tem vigência.

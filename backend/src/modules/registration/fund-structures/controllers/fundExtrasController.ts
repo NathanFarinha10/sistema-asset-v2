@@ -62,8 +62,11 @@ export const listFees: RequestHandler<{ id: string }> = async (req, res, next) =
       taxas: fees.map((f) => {
         const rate = num(f.rate);
         const minMonthly = num(f.minMonthly);
-        const initialRate = num(f.initialRate);
-        const initialMinMonthly = num(f.initialMinMonthly);
+        const steps = f.steps.map((s) => ({
+          upToMonth: s.upToMonth,
+          rate: num(s.rate),
+          minMonthly: num(s.minMonthly),
+        }));
         return {
           id: f.id,
           tipo: { id: f.type.id, codigo: f.type.code, nome: f.type.name },
@@ -71,16 +74,12 @@ export const listFees: RequestHandler<{ id: string }> = async (req, res, next) =
           taxa: rate,
           base: f.base,
           minimo_mensal: minMonthly,
-          inicial_meses: f.initialMonths,
-          inicial_taxa: initialRate,
-          inicial_minimo_mensal: initialMinMonthly,
-          descricao: describeSchedule({
-            rate,
-            minMonthly,
-            initialMonths: f.initialMonths,
-            initialRate,
-            initialMinMonthly,
-          }),
+          condicoes_iniciais: steps.map((s) => ({
+            ate_mes: s.upToMonth,
+            taxa: s.rate,
+            minimo_mensal: s.minMonthly,
+          })),
+          descricao: describeSchedule({ rate, minMonthly, steps }),
           observacoes: f.notes,
           desde: day(f.validFrom),
           ate: day(f.validTo),
@@ -104,9 +103,11 @@ export const postFee: RequestHandler<{ id: string }> = async (req, res, next) =>
         rate: b.taxa,
         base: b.base,
         minMonthly: b.minimo_mensal,
-        initialMonths: b.inicial_meses,
-        initialRate: b.inicial_taxa,
-        initialMinMonthly: b.inicial_minimo_mensal,
+        steps: b.condicoes_iniciais.map((s) => ({
+          upToMonth: s.ate_mes,
+          rate: s.taxa,
+          minMonthly: s.minimo_mensal,
+        })),
         notes: b.observacoes,
         validFrom: b.desde,
       },

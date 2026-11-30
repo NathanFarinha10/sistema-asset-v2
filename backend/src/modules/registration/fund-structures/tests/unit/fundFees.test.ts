@@ -26,9 +26,7 @@ const draft = (over: Partial<FeeDraft> = {}): FeeDraft => ({
   rate: 1,
   base: 'patrimonial',
   minMonthly: null,
-  initialMonths: null,
-  initialRate: null,
-  initialMinMonthly: null,
+  steps: [],
   validFrom: '2026-11-27',
   ...over,
 });
@@ -85,25 +83,63 @@ describe('regras da taxa', () => {
     });
   });
 
-  it('a condição dos primeiros meses pede a duração e a taxa ou o mínimo', () => {
-    expect(checkFee(draft({ initialMonths: 6, initialRate: 0.5 }))).toEqual({ ok: true });
-    expect(checkFee(draft({ initialMonths: 6, initialMinMonthly: 10000 }))).toEqual({ ok: true });
-    expect(checkFee(draft({ initialRate: 0.5 }))).toMatchObject({
-      ok: false,
-      code: 'INICIAL_SEM_PRAZO',
+  it('cada degrau da condição inicial pede o mês final e a taxa ou o mínimo', () => {
+    const step = (upToMonth: number, rate: number | null, minMonthly: number | null = null) => ({
+      upToMonth,
+      rate,
+      minMonthly,
     });
-    expect(checkFee(draft({ initialMonths: 6 }))).toMatchObject({
+    expect(checkFee(draft({ steps: [step(6, 0.5)] }))).toEqual({ ok: true });
+    expect(checkFee(draft({ steps: [step(6, null, 10000)] }))).toEqual({ ok: true });
+    expect(checkFee(draft({ steps: [step(6, null)] }))).toMatchObject({
       ok: false,
-      code: 'INICIAL_SEM_VALOR',
+      code: 'DEGRAU_SEM_VALOR',
     });
-    expect(checkFee(draft({ initialMonths: 0, initialRate: 0.5 }))).toMatchObject({
+    expect(checkFee(draft({ steps: [step(0, 0.5)] }))).toMatchObject({
       ok: false,
-      code: 'INICIAL_PRAZO_INVALIDO',
+      code: 'DEGRAU_PRAZO_INVALIDO',
     });
-    expect(checkFee(draft({ initialMonths: 121, initialRate: 0.5 }))).toMatchObject({
+    expect(checkFee(draft({ steps: [step(121, 0.5)] }))).toMatchObject({
       ok: false,
-      code: 'INICIAL_PRAZO_INVALIDO',
+      code: 'DEGRAU_PRAZO_INVALIDO',
     });
+    expect(checkFee(draft({ steps: [step(6.5, 0.5)] }))).toMatchObject({
+      ok: false,
+      code: 'DEGRAU_PRAZO_INVALIDO',
+    });
+  });
+
+  it('aceita vários degraus (até o mês 6, até o mês 12) em qualquer ordem, sem repetir o mês', () => {
+    const steps = [
+      { upToMonth: 12, rate: 1, minMonthly: null },
+      { upToMonth: 6, rate: 0.5, minMonthly: null },
+    ];
+    expect(checkFee(draft({ steps }))).toEqual({ ok: true });
+    expect(
+      checkFee(draft({ steps: [...steps, { upToMonth: 6, rate: 0.7, minMonthly: null }] })),
+    ).toMatchObject({
+      ok: false,
+      code: 'DEGRAU_REPETIDO',
+    });
+  });
+
+  it('a taxa de um degrau também fica entre 0 e 100, e o mínimo não é negativo', () => {
+    expect(
+      checkFee(draft({ steps: [{ upToMonth: 6, rate: 101, minMonthly: null }] })),
+    ).toMatchObject({ ok: false, code: 'TAXA_FORA_DO_INTERVALO' });
+    expect(
+      checkFee(draft({ steps: [{ upToMonth: 6, rate: null, minMonthly: -1 }] })),
+    ).toMatchObject({ ok: false, code: 'MINIMO_NEGATIVO' });
+  });
+
+  it('são no máximo 10 degraus', () => {
+    const many = Array.from({ length: 11 }, (_, i) => ({
+      upToMonth: i + 1,
+      rate: 0.5,
+      minMonthly: null,
+    }));
+    expect(checkFee(draft({ steps: many }))).toMatchObject({ ok: false, code: 'DEGRAUS_DEMAIS' });
+    expect(checkFee(draft({ steps: many.slice(0, 10) }))).toEqual({ ok: true });
   });
 
   it('uma taxa vigente por tipo e escopo (fundo ou classe)', () => {
@@ -117,24 +153,27 @@ describe('regras da taxa', () => {
   });
 
   it('descreve o cronograma em uma frase', () => {
-    expect(
-      describeSchedule({
-        rate: 1,
-        minMonthly: null,
-        initialMonths: null,
-        initialRate: null,
-        initialMinMonthly: null,
-      }),
-    ).toBe('1% a.a.');
+    expect(describeSchedule({ rate: 1, minMonthly: null, steps: [] })).toBe('1% a.a.');
     expect(
       describeSchedule({
         rate: 1,
         minMonthly: 20000,
-        initialMonths: 6,
-        initialRate: 0.5,
-        initialMinMonthly: null,
+        steps: [{ upToMonth: 6, rate: 0.5, minMonthly: null }],
       }),
-    ).toBe('0,5% a.a. nos primeiros 6 meses; depois 1% a.a., mínimo R$ 20.000,00/mês');
+    ).toBe('0,5% a.a. até o mês 6; depois 1% a.a., mínimo R$ 20.000,00/mês');
+  });
+
+  it('descreve os degraus do mais cedo ao mais tarde, e depois a regra normal', () => {
+    expect(
+      describeSchedule({
+        rate: 2,
+        minMonthly: null,
+        steps: [
+          { upToMonth: 12, rate: 1, minMonthly: 15000 },
+          { upToMonth: 6, rate: 0.5, minMonthly: null },
+        ],
+      }),
+    ).toBe('0,5% a.a. até o mês 6; 1% a.a., mínimo R$ 15.000,00/mês até o mês 12; depois 2% a.a.');
   });
 });
 

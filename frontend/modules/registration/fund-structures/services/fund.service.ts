@@ -257,9 +257,8 @@ export interface FeePayload {
   base: string;
   taxa: number | null;
   minimo_mensal: number | null;
-  inicial_meses: number | null;
-  inicial_taxa: number | null;
-  inicial_minimo_mensal: number | null;
+  /** Os degraus dos primeiros meses: até o mês N vale esta taxa e/ou este mínimo. */
+  condicoes_iniciais: { ate_mes: number; taxa: number | null; minimo_mensal: number | null }[];
   desde?: string;
   observacoes?: string;
 }

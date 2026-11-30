@@ -28,9 +28,14 @@ export const feeSchema = z.object({
   taxa: z.number().nullable(),
   base: z.string(),
   minimo_mensal: z.number().nullable(),
-  inicial_meses: z.number().nullable(),
-  inicial_taxa: z.number().nullable(),
-  inicial_minimo_mensal: z.number().nullable(),
+  /** Os degraus dos primeiros meses: até o mês N vale esta taxa e/ou este mínimo; depois, a normal. */
+  condicoes_iniciais: z.array(
+    z.object({
+      ate_mes: z.number(),
+      taxa: z.number().nullable(),
+      minimo_mensal: z.number().nullable(),
+    })
+  ),
   descricao: z.string(),
   observacoes: z.string().nullable(),
   desde: isoDay,
@@ -106,38 +111,40 @@ const numberText = (max: number, name: string) =>
       message: `${name}: informe um número de 0 a ${max}`,
     });
 
+/** Percentual ao ano, digitado com vírgula ou ponto; vazio = sem valor. */
+const rateText = (message: string) =>
+  z
+    .string()
+    .trim()
+    .transform((v) => v.replace(',', '.'))
+    .refine((v) => v === '' || (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 100), {
+      message,
+    });
+
+/** Quantos degraus de condição inicial uma taxa tem, no máximo; o mês final vai de 1 a 120. */
+export const FEE_STEPS_MAX = 10;
+const STEP_MONTH_MAX = 120;
+
+/** Um degrau da condição inicial: até o mês N vale esta taxa e/ou este mínimo. */
+const feeStepSchema = z.object({
+  ate_mes: z.string().trim(),
+  taxa: rateText('A taxa de cada degrau é um percentual ao ano, de 0 a 100'),
+  minimo_mensal: numberText(1_000_000_000, 'O mínimo mensal do degrau'),
+});
+export type FeeStepRow = z.input<typeof feeStepSchema>;
+const isBlankStep = (s: { ate_mes: string; taxa: string; minimo_mensal: string }) =>
+  s.ate_mes === '' && s.taxa === '' && s.minimo_mensal === '';
+
 /** O formulário da taxa: tudo texto, como se digita. */
 export const feeFormSchema = z
   .object({
     tipo_id: z.string().min(1, 'Escolha o tipo de taxa'),
     classe_id: z.string(),
     base: z.enum(FEE_BASES),
-    taxa: z
-      .string()
-      .trim()
-      .transform((v) => v.replace(',', '.'))
-      .refine(
-        (v) => v === '' || (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 100),
-        {
-          message: 'A taxa é um percentual ao ano, de 0 a 100',
-        }
-      ),
+    taxa: rateText('A taxa é um percentual ao ano, de 0 a 100'),
     minimo_mensal: numberText(1_000_000_000, 'O mínimo mensal'),
-    inicial_meses: z
-      .string()
-      .trim()
-      .refine((v) => v === '' || /^\d{1,3}$/.test(v), 'Os primeiros meses são um número inteiro'),
-    inicial_taxa: z
-      .string()
-      .trim()
-      .transform((v) => v.replace(',', '.'))
-      .refine(
-        (v) => v === '' || (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 100),
-        {
-          message: 'A taxa dos primeiros meses é um percentual ao ano, de 0 a 100',
-        }
-      ),
-    inicial_minimo_mensal: numberText(1_000_000_000, 'O mínimo dos primeiros meses'),
+    /** Os degraus dos primeiros meses (até o mês 6, até o mês 12...); linha em branco é ignorada. */
+    condicoes: z.array(feeStepSchema).max(FEE_STEPS_MAX, `São no máximo ${FEE_STEPS_MAX} degraus`),
     desde: z.string(),
     observacoes: z.string().trim().max(1000),
   })
@@ -145,19 +152,38 @@ export const feeFormSchema = z
     message: 'Informe a taxa ao ano, o mínimo mensal, ou os dois',
     path: ['taxa'],
   })
-  .refine(
-    (f) =>
-      (f.inicial_meses === '' && f.inicial_taxa === '' && f.inicial_minimo_mensal === '') ||
-      f.inicial_meses !== '',
-    { message: 'Diga por quantos meses vale a condição inicial', path: ['inicial_meses'] }
-  )
-  .refine(
-    (f) => f.inicial_meses === '' || f.inicial_taxa !== '' || f.inicial_minimo_mensal !== '',
-    {
-      message: 'A condição inicial pede a taxa, o mínimo mensal, ou os dois',
-      path: ['inicial_taxa'],
-    }
-  );
+  .superRefine((f, ctx) => {
+    const months = new Set<number>();
+    f.condicoes.forEach((step, index) => {
+      if (isBlankStep(step)) return;
+      const n = index + 1;
+      const month = /^\d{1,3}$/.test(step.ate_mes) ? Number(step.ate_mes) : 0;
+      if (month < 1 || month > STEP_MONTH_MAX) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `Degrau ${n}: diga até que mês ele vale, de 1 a ${STEP_MONTH_MAX}`,
+          path: ['condicoes', index, 'ate_mes'],
+        });
+        return;
+      }
+      if (months.has(month)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `Há dois degraus até o mês ${month}`,
+          path: ['condicoes', index, 'ate_mes'],
+        });
+      }
+      months.add(month);
+      if (step.taxa === '' && step.minimo_mensal === '') {
+        ctx.addIssue({
+          code: 'custom',
+          message: `Degrau ${n}: informe a taxa, o mínimo mensal, ou os dois`,
+          path: ['condicoes', index, 'taxa'],
+        });
+      }
+    });
+  })
+  .transform((f) => ({ ...f, condicoes: f.condicoes.filter((step) => !isBlankStep(step)) }));
 export type FeeForm = z.input<typeof feeFormSchema>;
 export type FeeFormData = z.output<typeof feeFormSchema>;
 

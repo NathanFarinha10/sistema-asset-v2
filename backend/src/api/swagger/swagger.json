@@ -22725,7 +22725,7 @@
     "/registration/funds/{id}/fees": {
       "get": {
         "summary": "O cronograma de taxas do fundo",
-        "description": "Cada taxa com o tipo, a classe (quando é de uma classe só), a taxa ao ano, a `base` (`patrimonial` ou `mercado`), o mínimo mensal, a condição dos primeiros meses, uma `descricao` em frase e a vigência (vigentes primeiro).",
+        "description": "Cada taxa com o tipo, a classe (quando é de uma classe só), a taxa ao ano, a `base` (`patrimonial` ou `mercado`), o mínimo mensal, as condições dos primeiros meses em degraus (`condicoes_iniciais`: até o mês N vale tal taxa e/ou mínimo), uma `descricao` em frase e a vigência (vigentes primeiro).",
         "tags": ["Cadastro › Fundos"],
         "security": [
           {
@@ -22757,7 +22757,7 @@
       },
       "post": {
         "summary": "Registra uma taxa do fundo ou de uma classe",
-        "description": "Há uma taxa vigente por tipo e escopo (fundo ou classe): para mudar, encerre a atual antes (`TAXA_JA_VIGENTE`). Pede a taxa ao ano, o mínimo mensal, ou os dois. A condição dos primeiros meses pede a duração (1 a 120) e a taxa ou o mínimo desse período. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `tipo_id`, `base` (`patrimonial` ou `mercado`), e `taxa` ou `minimo_mensal`.\n\n**Campos opcionais:** `classe_id`, `inicial_meses`, `inicial_taxa`, `inicial_minimo_mensal`, `observacoes`, `desde` (AAAA-MM-DD; padrão: hoje).",
+        "description": "Há uma taxa vigente por tipo e escopo (fundo ou classe): para mudar, encerre a atual antes (`TAXA_JA_VIGENTE`). Pede a taxa ao ano, o mínimo mensal, ou os dois. As condições dos primeiros meses são degraus (`condicoes_iniciais`, até 10): cada um pede o mês final (1 a 120, contado do começo da taxa, sem repetir) e a taxa ou o mínimo daquele período; depois do último degrau vale a taxa normal. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `tipo_id`, `base` (`patrimonial` ou `mercado`), e `taxa` ou `minimo_mensal`.\n\n**Campos opcionais:** `classe_id`, `condicoes_iniciais` (lista de `ate_mes`, `taxa`, `minimo_mensal`), `observacoes`, `desde` (AAAA-MM-DD; padrão: hoje).",
         "tags": ["Cadastro › Fundos"],
         "security": [
           {
@@ -22819,17 +22819,18 @@
                     "nullable": true,
                     "description": "Em reais"
                   },
-                  "inicial_meses": {
-                    "type": "integer",
-                    "nullable": true
-                  },
-                  "inicial_taxa": {
-                    "type": "number",
-                    "nullable": true
-                  },
-                  "inicial_minimo_mensal": {
-                    "type": "number",
-                    "nullable": true
+                  "condicoes_iniciais": {
+                    "type": "array",
+                    "description": "Os degraus dos primeiros meses: até o mês N vale esta taxa e/ou este mínimo",
+                    "items": {
+                      "type": "object",
+                      "required": ["ate_mes"],
+                      "properties": {
+                        "ate_mes": { "type": "integer", "example": 6 },
+                        "taxa": { "type": "number", "nullable": true },
+                        "minimo_mensal": { "type": "number", "nullable": true }
+                      }
+                    }
                   },
                   "observacoes": {
                     "type": "string"

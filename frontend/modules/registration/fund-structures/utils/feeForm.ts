@@ -36,9 +36,7 @@ export const EMPTY_FEE_FORM = {
   base: 'patrimonial' as const,
   taxa: '',
   minimo_mensal: '',
-  inicial_meses: '',
-  inicial_taxa: '',
-  inicial_minimo_mensal: '',
+  condicoes: [] as { ate_mes: string; taxa: string; minimo_mensal: string }[],
   desde: '',
   observacoes: '',
 };
@@ -50,9 +48,11 @@ export function toFeePayload(data: FeeFormData): FeePayload {
     base: data.base,
     taxa: number(data.taxa),
     minimo_mensal: number(data.minimo_mensal),
-    inicial_meses: number(data.inicial_meses),
-    inicial_taxa: number(data.inicial_taxa),
-    inicial_minimo_mensal: number(data.inicial_minimo_mensal),
+    condicoes_iniciais: data.condicoes.map((step) => ({
+      ate_mes: Number(step.ate_mes),
+      taxa: number(step.taxa),
+      minimo_mensal: number(step.minimo_mensal),
+    })),
     ...(data.desde ? { desde: data.desde } : {}),
     ...(data.observacoes ? { observacoes: data.observacoes } : {}),
   };

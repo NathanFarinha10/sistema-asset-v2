@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 
 import { prisma } from '@shared/database/prisma';
 
-import { BUILT_IN_FEE_TYPES } from '../utils/fundFees';
+import { BUILT_IN_FEE_TYPES, type FeeStep } from '../utils/fundFees';
 
 /**
  * O cronograma de taxas (catálogo de tipos e taxas com vigência) e os documentos do fundo. Nada se
@@ -58,7 +58,10 @@ export async function updateFeeType(id: string, data: { name?: string; active?: 
 export async function feesOf(fundId: string) {
   return prisma.fundFee.findMany({
     where: { fundId },
-    include: { type: { select: { id: true, code: true, name: true } } },
+    include: {
+      type: { select: { id: true, code: true, name: true } },
+      steps: { orderBy: { upToMonth: 'asc' } },
+    },
     orderBy: [{ validTo: { sort: 'desc', nulls: 'first' } }, { validFrom: 'desc' }],
   });
 }
@@ -81,15 +84,25 @@ export async function createFee(data: {
   rate: number | null;
   base: string;
   minMonthly: number | null;
-  initialMonths: number | null;
-  initialRate: number | null;
-  initialMinMonthly: number | null;
+  steps: readonly FeeStep[];
   notes: string | null;
   validFrom: string;
   createdBy: string | null;
 }) {
+  const { steps, ...fee } = data;
+  // A taxa e os degraus nascem juntos, numa só escrita (transação).
   const created = await prisma.fundFee.create({
-    data: { ...data, validFrom: toDate(data.validFrom) },
+    data: {
+      ...fee,
+      validFrom: toDate(fee.validFrom),
+      steps: {
+        create: steps.map((s) => ({
+          upToMonth: s.upToMonth,
+          rate: s.rate,
+          minMonthly: s.minMonthly,
+        })),
+      },
+    },
     select: { id: true },
   });
   return created.id;
