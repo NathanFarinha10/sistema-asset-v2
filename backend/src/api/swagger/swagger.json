@@ -4501,7 +4501,7 @@
     "/registration/instruments/{id}/profile": {
       "get": {
         "summary": "Ficha por tipo do instrumento",
-        "description": "O catálogo de campos da categoria (grupos e campos, com tipo e opções) e os valores que valem agora, com a fonte de cada campo. Começa pela família de crédito (CRI, CRA, debênture, CCB, CCI e nota comercial); outra categoria responde `tem_ficha: false`.",
+        "description": "O catálogo de campos da categoria (grupos e campos, com tipo e opções) e os valores que valem agora, com a fonte de cada campo. Toda categoria tem ficha: a família de crédito, os títulos bancários e públicos, as cotas de fundo (FII, FIDC e outros), a ação, a opção, o derivativo, o caixa, o imóvel e a participação. Cada campo traz `essencial` (o que o Resumo da ficha mostra para aquele tipo de ativo), `faixa` (`{ min, max }` do número; `max` nulo é sem teto) e `aplica_quando` (as condições, sobre outros campos, em que o campo existe: o `% do indexador` não existe num papel prefixado). Taxa, prazo e percentual são sempre número, em pontos percentuais ou em dias; rating e indexador são listas fechadas. `sugestoes` traz, por campo, o que o XML do administrador (ou, na CCI, a servicer) já informa: `{ valor, fonte, data_ref }`. É sugestão, não gravação: a tela pré-preenche o formulário, a pessoa confere e edita, e ao salvar um valor igual ao sugerido guarda a fonte dele.",
         "tags": ["Cadastro › Instrumentos"],
         "security": [
           {
@@ -4534,7 +4534,7 @@
       },
       "patch": {
         "summary": "Edita a ficha por tipo",
-        "description": "Merge parcial: só os campos enviados mudam; `null` ou texto vazio limpa. Cada campo é conferido contra o catálogo da categoria. A mudança vale a partir de `vigente_desde` (em branco, agora); a versão anterior fica no histórico.\n\n**Campos obrigatórios:** `campos` (objeto com ao menos um campo).\n\n**Campos opcionais:** `vigente_desde` (AAAA-MM-DD).",
+        "description": "Merge parcial: só os campos enviados mudam; `null` ou texto vazio limpa. Cada campo é conferido contra o catálogo da categoria (tipo, lista, faixa) e a ficha inteira, contra as regras entre campos (`FICHA_INCONSISTENTE`: o `% do indexador` num prefixado, a ponta de um swap que não é swap, a emissão depois do vencimento). Valor igual ao de `sugestoes` guarda a fonte dele; o digitado ou corrigido fica como `manual`. A mudança vale a partir de `vigente_desde` (em branco, agora); a versão anterior fica no histórico.\n\n**Campos obrigatórios:** `campos` (objeto com ao menos um campo).\n\n**Campos opcionais:** `vigente_desde` (AAAA-MM-DD).",
         "tags": ["Cadastro › Instrumentos"],
         "security": [
           {
@@ -5090,6 +5090,11 @@
                         {
                           "type": "object",
                           "properties": {
+                            "emissor_nome": {
+                              "type": "string",
+                              "nullable": true,
+                              "description": "O nome do emissor no cadastro de emissores, na data pedida."
+                            },
                             "observacoes": {
                               "type": "string",
                               "nullable": true

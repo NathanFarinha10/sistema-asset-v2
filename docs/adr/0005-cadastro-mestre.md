@@ -251,6 +251,77 @@ preenchido (pacote cadastro-mestre, `credito-monitor-types` e `fichas.json`).
 
   Quando passarem a ler, a ficha é a fonte declarada desses campos.
 
+### Adendo (3/12/2026): o Resumo da ficha do ativo e a ficha de toda categoria
+
+**Contexto.** O Resumo do ativo mostrava só o molde, a vigência e "onde é usado" (contagens de
+linhas de carteira, pernas, operações e atas), que confundiam. O usuário pediu informações gerais
+primeiro e depois as específicas, conforme o tipo: um crédito tem indexador, cupom, vencimento e
+emissão; uma ação tem outras.
+
+**Decisão.**
+
+- O **Resumo** traz as _informações gerais_ (categoria, mesa, emissor com o nome do cadastro de
+  emissores, identificadores, observações) e as _informações específicas_: o campo da ficha por tipo
+  marcado como **essencial** (`essential`, no catálogo de `profileFields.ts`; `essencial` na API).
+  O que falta aparece como "—", com o atalho para Características. "Onde é usado" e o molde saíram
+  do Resumo; a API de `record` segue devolvendo `uso`.
+- A **ficha por tipo passa a existir para toda categoria**: título bancário (CDB, LCI, LCA…),
+  título público, cota de FII, de FIDC e de fundo, ação, opção, derivativo, caixa e crédito sem tipo
+  próprio (usa a base de crédito). Continua sendo catálogo no código, sem mudar o banco (a tabela
+  guarda `{ campo: valor }`), só cadastral: preço, posição, valor e rentabilidade vêm da carteira e
+  dos motores.
+- **Origem dos campos novos:** o sistema anterior não guardava ficha dessas categorias (só a de
+  crédito e a de fundo investido), então o catálogo é proposta nova, a revisar com o usuário.
+
+**Consequências.** O Resumo só fica cheio onde a ficha foi preenchida; as categorias novas partem
+vazias, e a carga ou a digitação as preenche, com fonte e vigência. Os campos de fundo (gestor,
+administrador, CNPJ) são texto por enquanto; ligar a cota ao cadastro de Fundos fica para depois.
+
+### Adendo (4/12/2026): a ficha alimenta cálculo, então tem formato padrão, e vem pré-preenchida
+
+**Contexto.** Taxa, rating e prazo de liquidez entram em conta de outros setores (taxa média da
+carteira de um fundo, rating médio, escada de liquidez). Um campo que aceita "CDI + 1,2%",
+"110% do CDI" e "13,5" no mesmo lugar não serve a esse fim. E boa parte dos campos já está no XML do
+administrador ou na servicer, sem motivo para digitar de novo.
+
+**Decisão.**
+
+- **O que alimenta cálculo é número ou lista fechada, nunca texto.** Percentual é sempre em pontos
+  percentuais (7,25 = 7,25%); prazo é sempre número de dias, com a contagem (úteis ou corridos) em
+  campo próprio; indexador, agência, **nota de rating (escala nacional, de AAA a D)**, classificação
+  do fundo, bolsa, UF, fator de risco e benchmark são listas. Texto livre fica só para o que
+  descreve (devedor, lastro, estratégia, setor).
+- **A remuneração tem uma gramática só.** `indexador` + `taxa` + `percentual_indice`: no prefixado,
+  `taxa` é a taxa cheia ao ano; com indexador, `taxa` é o spread somado a ele e
+  `percentual_indice` é o percentual do indexador (em branco vale 100%). `base_dias` diz a base da
+  taxa (252 úteis, 365 ou 360 corridos). A tela mostra "Lê-se: IPCA + 7,25% a.a." para a pessoa
+  conferir o que foi entendido. O swap deixa de ter "ponta ativa" em texto e passa a ter, em cada
+  ponta, indexador, % do indexador e taxa. A **taxa média da carteira** é conta de motor
+  (ADR 0008), que lê estes campos; nenhuma tela soma taxa.
+- **O campo tem faixa e dependência.** O catálogo declara `min` e `max` (o percentual vai de 0 a
+  1000, o spread aceita negativo, a participação não passa de 100) e `appliesWhen`: o `% do
+indexador` não existe num papel prefixado, a ponta do swap só existe num swap. A API confere a
+  ficha inteira (`FICHA_INCONSISTENTE`), inclusive a emissão depois do vencimento, e a tela
+  esconde o campo que não se aplica e o limpa ao salvar.
+- **Sugestão, não gravação.** A ficha devolve `sugestoes` por campo: do **XML do administrador**
+  (linha mais recente publicada do ativo: datas, indexador, taxa, % do indexador, valor de
+  emissão; no título público, o tipo pelo código SELIC; na ação, a espécie pelo final do código;
+  na opção, o tipo, o ativo-objeto e o exercício; na cota, o CNPJ do fundo e, se ele é da casa,
+  gestor, administrador e custodiante pelo header do XML dele; no imóvel, o endereço) e, na CCI, da
+  **servicer** (devedor, taxa, indexador, vencimento, montante, amortização). A precedência é
+  declarada por fonte (regra de dado 3): servicer, depois XML. Só entra o que o catálogo aceita
+  (CNPJ de zeros, indexador desconhecido e zero numérico não viram sugestão: regra de dado 2). O
+  formulário já vem preenchido, a pessoa corrige o que o XML trouxe errado, e ao salvar o campo
+  igual à sugestão guarda a fonte dela; o digitado ou corrigido fica `manual`. Onde há sugestão e
+  ainda não há ficha, a tela mostra o valor com a marca da origem, e o Resumo conta separado "vêm
+  do XML e ainda não foram salvas".
+
+**Consequências.** Os campos de prazo do fundo (`cotizacao_resgate`…) mudaram de texto para
+`*_dias`, e `ponta_ativa`/`ponta_passiva` para campos por ponta; como a ficha dessas categorias é
+nova e estava vazia, não houve migração de dado. Ligar gestor, administrador e prestadores ao
+cadastro (em vez de nome) segue pendente. A sugestão lê o XML publicado: uma carteira só da
+memória de cálculo não sugere nada.
+
 ## Adendo de 24/11/2026: o quadro societário e a cadeia de participação
 
 **Contexto.** O pacote do Real Estate Equity mostrou que o sistema anterior não liga o

@@ -143,6 +143,15 @@ export const instrumentRepository = {
   findAsOf: async (id: string, asOf: AsOf): Promise<InstrumentSnapshot | null> =>
     (await snapshots(asOf, [id]))[0] ?? null,
 
+  /** O nome do emissor (pelo CNPJ) no cadastro de emissores, na data pedida. */
+  issuerNameAsOf: async (cnpj: string, asOf: AsOf): Promise<string | null> => {
+    const version = await prisma.issuerVersion.findFirst({
+      where: { ...asOfWhere(asOf), issuer: { cnpj } },
+      select: { name: true },
+    });
+    return version?.name ?? null;
+  },
+
   /** Instrumentos pelo id, na data pedida (para nomear membros de uma proposta). */
   findManyAsOf: (ids: string[], asOf: AsOf): Promise<InstrumentSnapshot[]> => snapshots(asOf, ids),
 

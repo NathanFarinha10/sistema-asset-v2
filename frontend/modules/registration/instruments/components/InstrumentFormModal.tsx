@@ -188,7 +188,7 @@ export function InstrumentFormModal({
 
   return (
     <Modal
-      title={editing ? 'Editar instrumento' : 'Novo instrumento'}
+      title={editing ? 'Editar ativo' : 'Novo Ativo'}
       subtitle={
         editing
           ? 'A versão anterior fica no histórico, com quem mudou e quando.'

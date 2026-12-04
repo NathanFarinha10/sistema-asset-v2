@@ -82,6 +82,77 @@ export async function currentCategory(instrumentId: string, now: Date) {
   return row?.category ?? null;
 }
 
+/* ------------------------------- o que já se sabe do ativo -------------------------------- */
+
+const iso = (date: Date): string => date.toISOString().slice(0, 10);
+const decimal = (value: { toString(): string } | null): number | null =>
+  value === null ? null : Number(value.toString());
+
+/**
+ * A linha mais recente do XML do administrador que casou com o instrumento. Só o XML (a memória
+ * de cálculo não traz os campos do contrato) e só a carteira publicada que ainda vale.
+ */
+export async function latestXmlLine(instrumentId: string) {
+  const line = await prisma.adminPositionLine.findFirst({
+    where: {
+      instrumentId,
+      position: { source: 'xml_anbima', status: 'publicada', knownTo: null },
+    },
+    orderBy: { position: { positionDate: 'desc' } },
+    select: { block: true, fields: true, position: { select: { positionDate: true } } },
+  });
+  if (!line) return null;
+  return {
+    block: line.block,
+    fields: (line.fields ?? {}) as Record<string, string>,
+    positionDate: iso(line.position.positionDate),
+  };
+}
+
+/** O header mais recente do XML de um fundo da casa, para o fundo investido (a cota). */
+export async function latestFundHeader(fundCnpj: string) {
+  const header = await prisma.adminPosition.findFirst({
+    where: { fundCnpj, source: 'xml_anbima', status: 'publicada', knownTo: null },
+    orderBy: { positionDate: 'desc' },
+    select: {
+      managerName: true,
+      administratorName: true,
+      custodianName: true,
+      positionDate: true,
+    },
+  });
+  return header ? { ...header, positionDate: iso(header.positionDate) } : null;
+}
+
+/** O fato mais recente que a servicer (ou a carga do sistema anterior) traz da CCI. */
+export async function latestCreditFact(instrumentId: string) {
+  const fact = await prisma.creditContractFact.findFirst({
+    where: { instrumentId, knownTo: null },
+    orderBy: { dataBase: 'desc' },
+    select: {
+      source: true,
+      dataBase: true,
+      debtorName: true,
+      rate: true,
+      indexer: true,
+      maturity: true,
+      issuedAmount: true,
+      amortization: true,
+    },
+  });
+  if (!fact) return null;
+  return {
+    source: fact.source,
+    dataBase: iso(fact.dataBase),
+    debtorName: fact.debtorName,
+    rate: decimal(fact.rate),
+    indexer: fact.indexer,
+    maturity: fact.maturity ? iso(fact.maturity) : null,
+    issuedAmount: decimal(fact.issuedAmount),
+    amortization: fact.amortization,
+  };
+}
+
 /* --------------------------------------- documentos --------------------------------------- */
 
 export async function listDocuments(instrumentId: string) {

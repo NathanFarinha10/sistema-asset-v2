@@ -142,7 +142,7 @@
               "rota": "/cadastro/instrumentos",
               "pergunta": "O que é cada papel?",
               "conteudo": "Ativos por molde e categoria, identificadores, emissor, mesa, qualidade do cadastro",
-              "acoes": ["Novo instrumento", "Unir", "Separar"]
+              "acoes": ["Novo Ativo", "Unir", "Separar"]
             },
             {
               "id": "emissores",
@@ -430,7 +430,12 @@
               "entidade": "lastro",
               "pergunta": "Como estão as CCIs que os fundos carregam e o que precisa de atenção?",
               "conteudo": "Saldo, provisão, LTV, rating do motor e etapa da execução 9.514 por CCI; cada CCI abre com Panorama, Carteira, Análise, Risco, Governança e Cadastro",
-              "acoes": ["Registrar análise", "Registrar etapa", "Corrigir campo", "Registrar repasse"]
+              "acoes": [
+                "Registrar análise",
+                "Registrar etapa",
+                "Corrigir campo",
+                "Registrar repasse"
+              ]
             }
           ]
         }

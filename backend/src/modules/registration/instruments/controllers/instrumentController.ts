@@ -105,6 +105,7 @@ export const getInstrument: RequestHandler<{ id: string }> = async (req, res, ne
     res.json({
       instrumento: {
         ...toListItem(instrument),
+        emissor_nome: instrument.issuerName,
         observacoes: instrument.notes,
         id_sistema_anterior: instrument.legacyId,
         vigente_desde: day(instrument.validFrom),

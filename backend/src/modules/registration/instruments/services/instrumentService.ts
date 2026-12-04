@@ -21,6 +21,8 @@ export interface UnionProposalView extends UnionProposalSnapshot {
 }
 
 export interface InstrumentDetail extends InstrumentSnapshot {
+  /** O nome do emissor no cadastro de emissores, na data pedida; `null` se não há ou não tem nome. */
+  issuerName: string | null;
   issues: QualityIssue[];
   unionProposals: UnionProposalView[];
 }
@@ -77,6 +79,9 @@ export const instrumentService = {
     const proposals = await instrumentRepository.listUnionProposals({ instrumentId: id });
     return {
       ...instrument,
+      issuerName: instrument.issuerCnpj
+        ? await instrumentRepository.issuerNameAsOf(instrument.issuerCnpj, asOf)
+        : null,
       issues: qualityIssues(instrument),
       unionProposals: await withNames(proposals, asOf),
     };

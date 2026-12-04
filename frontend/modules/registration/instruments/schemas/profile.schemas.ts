@@ -20,17 +20,39 @@ export const PROFILE_FIELD_TYPES = [
 ] as const;
 export type ProfileFieldType = (typeof PROFILE_FIELD_TYPES)[number];
 
+/** Quando o campo existe: o campo `campo` tem (`em`) ou não tem (`fora_de`) um destes valores. */
+const ruleSchema = z.object({
+  campo: z.string(),
+  em: z.array(z.string()).nullable(),
+  fora_de: z.array(z.string()).nullable(),
+});
+export type ProfileRule = z.infer<typeof ruleSchema>;
+
 const fieldSchema = z.object({
   chave: z.string(),
   nome: z.string(),
   tipo: z.enum(PROFILE_FIELD_TYPES),
   opcoes: z.array(z.object({ id: z.string(), nome: z.string() })).nullable(),
   dica: z.string().nullable(),
+  /** Entra no Resumo da ficha: o essencial para reconhecer este tipo de ativo. */
+  essencial: z.boolean(),
+  /** A faixa do número; `max` nulo é sem teto. Nulo nos campos que não são número. */
+  faixa: z.object({ min: z.number(), max: z.number().nullable() }).nullable(),
+  /** Todas valem ao mesmo tempo; fora delas o campo não se aplica. */
+  aplica_quando: z.array(ruleSchema),
 });
 export type ProfileField = z.infer<typeof fieldSchema>;
 
 export const profileValueSchema = z.union([z.string(), z.number(), z.boolean()]);
 export type ProfileValue = z.infer<typeof profileValueSchema>;
+
+/** O que o XML do administrador (ou a servicer) já informa de um campo: sugestão, não ficha. */
+const suggestionSchema = z.object({
+  valor: profileValueSchema,
+  fonte: z.string(),
+  data_ref: z.string(),
+});
+export type ProfileSuggestion = z.infer<typeof suggestionSchema>;
 
 export const profileResponseSchema = z.object({
   ficha: z.object({
@@ -43,6 +65,7 @@ export const profileResponseSchema = z.object({
       z.string(),
       z.object({ fonte: z.string(), autor: z.string().nullable(), em: z.string() })
     ),
+    sugestoes: z.record(z.string(), suggestionSchema),
   }),
 });
 export type InstrumentProfile = z.infer<typeof profileResponseSchema>['ficha'];
@@ -108,15 +131,3 @@ export const documentFormSchema = z
     message: 'A validade é anterior à data do documento.',
   });
 export type DocumentForm = z.input<typeof documentFormSchema>;
-
-/** As categorias que já têm ficha própria (espelho de `utils/profileFields` da API). */
-export const PROFILE_CATEGORIES = [
-  'cri',
-  'cra',
-  'debenture',
-  'ccb',
-  'cci',
-  'nota_comercial',
-  'imovel',
-  'participacao',
-];

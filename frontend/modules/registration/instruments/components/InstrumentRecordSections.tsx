@@ -4,8 +4,8 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
-import { FactList, PanelSection } from '@/shared/components/ui/FactList';
-import { Field, Select, TextArea, TextInput } from '@/shared/components/ui/Field';
+import { PanelSection } from '@/shared/components/ui/FactList';
+import { Field, FieldAction, Select, TextArea, TextInput } from '@/shared/components/ui/Field';
 import { Modal } from '@/shared/components/ui/Modal';
 import { Pill } from '@/shared/components/ui/Pill';
 import { SearchPicker, type PickerOption } from '@/shared/components/ui/SearchPicker';
@@ -134,7 +134,7 @@ export function IdentifierEditor({
         </ul>
       )}
       {canEdit ? (
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="flex flex-wrap items-start gap-3">
           <Field label="Novo identificador" className="w-40">
             <Select
               value={draft.tipo}
@@ -165,44 +165,25 @@ export function IdentifierEditor({
               onChange={(event) => setDraft({ ...draft, valor: event.target.value })}
             />
           </Field>
-          <Button
-            disabled={state.busy || !draft.valor.trim()}
-            onClick={() =>
-              void run(() =>
-                addIdentifier(instrumentId, {
-                  tipo: draft.tipo,
-                  valor: draft.valor.trim(),
-                  ...(draft.tipo === 'rotulo_fonte' ? { fonte: draft.fonte } : {}),
-                })
-              )
-            }
-          >
-            Acrescentar
-          </Button>
+          <FieldAction>
+            <Button
+              disabled={state.busy || !draft.valor.trim()}
+              onClick={() =>
+                void run(() =>
+                  addIdentifier(instrumentId, {
+                    tipo: draft.tipo,
+                    valor: draft.valor.trim(),
+                    ...(draft.tipo === 'rotulo_fonte' ? { fonte: draft.fonte } : {}),
+                  })
+                )
+              }
+            >
+              Acrescentar
+            </Button>
+          </FieldAction>
         </div>
       ) : null}
       <Feedback state={state} />
-    </PanelSection>
-  );
-}
-
-/** Onde o instrumento é usado: quantas linhas de cada lugar apontam para ele. */
-export function UsageSection({ usage }: { usage: InstrumentRecord['uso'] }) {
-  return (
-    <PanelSection title="Onde é usado">
-      <FactList
-        items={[
-          ['Linhas de carteira do administrador', formatNumber(usage.linhas_do_administrador)],
-          ['Pernas de lançamento do livro', formatNumber(usage.pernas_do_livro)],
-          ['Operações da esteira', formatNumber(usage.operacoes)],
-          ['Itens de ata do comitê', formatNumber(usage.itens_de_ata)],
-        ].map(([term, value]) => [
-          term,
-          <span key={term} className="tnum">
-            {value}
-          </span>,
-        ])}
-      />
     </PanelSection>
   );
 }

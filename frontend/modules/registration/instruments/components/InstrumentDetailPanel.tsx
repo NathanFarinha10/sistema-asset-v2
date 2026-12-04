@@ -1,46 +1,35 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
 import { DataTable } from '@/shared/components/ui/DataTable';
-import { FactList, PanelSection } from '@/shared/components/ui/FactList';
+import { PanelSection } from '@/shared/components/ui/FactList';
 import { PendencyTags } from '@/shared/components/ui/PendencyTags';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { Tabs } from '@/shared/components/ui/Tabs';
-import { DESKS } from '@/shared/config/navigation';
 import { useRemote } from '@/shared/lib/useRemote';
-import { formatCnpj, formatDate } from '@/shared/utils/format';
 
 import type { InstrumentDetail, InstrumentRecord } from '../schemas/instrument.schemas';
 import { endInstrument, getInstrument, getInstrumentRecord } from '../services/instrument.service';
-import {
-  CATEGORY_LABELS,
-  FIELD_LABELS,
-  IDENTIFIER_KIND_LABELS,
-  ISSUE_LABELS,
-  MOLD_LABELS,
-  SOURCE_LABELS,
-} from '../types/instrument.types';
-import { PROFILE_CATEGORIES } from '../schemas/profile.schemas';
+import { IDENTIFIER_KIND_LABELS, ISSUE_LABELS, SOURCE_LABELS } from '../types/instrument.types';
 import { RECORD_TABS, type RecordTab } from '../utils/catalogQuery';
 
 import { InstrumentDocumentsSection } from './InstrumentDocumentsSection';
 import { InstrumentFormModal } from './InstrumentFormModal';
 import { InstrumentOwnershipSection } from './InstrumentOwnershipSection';
 import { InstrumentProfileSection } from './InstrumentProfileSection';
+import { InstrumentSummarySection } from './InstrumentSummarySection';
 import {
   HistorySection,
   IdentifierEditor,
   MergeModal,
   MergesSection,
   ProposalsSection,
-  UsageSection,
 } from './InstrumentRecordSections';
 
 const label = (labels: Record<string, string>, value: string) => labels[value] ?? value;
-const deskLabel = (id: string) => DESKS.find((desk) => desk.id === id)?.label ?? id;
 
 /** A chave carrega o id, o contexto (`data`, `conhecido`) e a versão: `<id>?<query>#<n>`. */
 const loadDetail = (key: string) => {
@@ -54,51 +43,7 @@ const hasOwnership = (category: string) => category === 'participacao';
 
 /** A aba que o instrumento não tem cai no resumo; a aba sem conteúdo não aparece. */
 const showsTab = (tab: RecordTab, category: string) =>
-  (tab !== 'caracteristicas' || PROFILE_CATEGORIES.includes(category)) &&
-  (tab !== 'participacao' || hasOwnership(category));
-
-/** Os identificadores mais fortes primeiro: é por eles que a pessoa reconhece o papel. */
-const KIND_ORDER = ['isin', 'cetip', 'ticker', 'selic_vencimento', 'matricula', 'rotulo_fonte'];
-
-/** O topo da ficha: o que identifica o papel num relance, em qualquer aba. */
-function DetailSummary({ instrument }: { instrument: InstrumentDetail }) {
-  const main = [...instrument.identificadores].sort(
-    (a, b) => KIND_ORDER.indexOf(a.tipo) - KIND_ORDER.indexOf(b.tipo)
-  )[0];
-  const facts: [string, ReactNode][] = [
-    ['Categoria', label(CATEGORY_LABELS, instrument.categoria)],
-    ['Mesa', deskLabel(instrument.mesa)],
-    [
-      'Emissor',
-      instrument.emissor_cnpj ? (
-        <span className="tnum">{formatCnpj(instrument.emissor_cnpj)}</span>
-      ) : (
-        <span className="text-ink-mute">Sem emissor</span>
-      ),
-    ],
-    [
-      main ? label(IDENTIFIER_KIND_LABELS, main.tipo) : 'Identificador',
-      main ? (
-        <span className="tnum">{main.valor}</span>
-      ) : (
-        <span className="text-overdue">Nenhum</span>
-      ),
-    ],
-  ];
-  return (
-    <div className="flex flex-col gap-3">
-      <dl className="grid grid-cols-2 gap-3">
-        {facts.map(([term, value]) => (
-          <div key={term} className="flex flex-col gap-0.5 rounded-md bg-canvas-soft px-3 py-2">
-            <dt className="text-caption text-ink-mute">{term}</dt>
-            <dd className="text-body-md text-ink">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <PendencyTags labels={instrument.pendencias.map((issue) => label(ISSUE_LABELS, issue))} />
-    </div>
-  );
-}
+  tab !== 'participacao' || hasOwnership(category);
 
 function ReadOnlyIdentifiers({ instrument }: { instrument: InstrumentDetail }) {
   return (
@@ -133,16 +78,17 @@ function DetailBody({
   record,
   canEdit,
   tab,
+  tabHref,
   onChanged,
 }: {
   instrument: InstrumentDetail;
   record: InstrumentRecord | null;
   canEdit: boolean;
   tab: RecordTab;
+  tabHref: (tab: RecordTab) => string;
   onChanged: () => void;
 }) {
-  const sources = Object.entries(instrument.fontes_dos_campos);
-  if (tab === 'caracteristicas' && PROFILE_CATEGORIES.includes(instrument.categoria)) {
+  if (tab === 'caracteristicas') {
     return (
       <InstrumentProfileSection
         instrumentId={instrument.id}
@@ -188,52 +134,13 @@ function DetailBody({
     );
   }
   if (tab === 'historico') {
-    return (
-      <div className="flex flex-col gap-8">
-        <PanelSection title="De onde vem cada campo">
-          <FactList
-            items={sources.map(([field, source]) => [
-              label(FIELD_LABELS, field),
-              <span key={field}>
-                {label(SOURCE_LABELS, source.fonte)}
-                <span className="tnum text-ink-mute"> · {formatDate(source.em.slice(0, 10))}</span>
-              </span>,
-            ])}
-          />
-          <p className="text-caption text-ink-mute">
-            Conhecido pelo sistema desde{' '}
-            <span className="tnum">{formatDate(instrument.conhecido_desde.slice(0, 10))}</span>
-            {instrument.id_sistema_anterior ? (
-              <>
-                ; veio do sistema anterior (id{' '}
-                <span className="tnum">{instrument.id_sistema_anterior}</span>)
-              </>
-            ) : null}
-            .
-          </p>
-        </PanelSection>
-        {record ? <HistorySection history={record.historico} /> : null}
-      </div>
-    );
+    return record ? <HistorySection history={record.historico} /> : null;
   }
   return (
-    <div className="flex flex-col gap-8">
-      <PanelSection title="Cadastro">
-        <FactList
-          items={[
-            ['Molde', label(MOLD_LABELS, instrument.molde)],
-            [
-              'Vigente desde',
-              <span key="v" className="tnum">
-                {formatDate(instrument.vigente_desde)}
-              </span>,
-            ],
-            ['Observações', instrument.observacoes],
-          ]}
-        />
-      </PanelSection>
-      {record ? <UsageSection usage={record.uso} /> : null}
-    </div>
+    <InstrumentSummarySection
+      instrument={instrument}
+      characteristicsHref={tabHref('caracteristicas')}
+    />
   );
 }
 
@@ -338,12 +245,13 @@ export function InstrumentDetailPanel({
         ) : null}
         {instrument ? (
           <div className="flex flex-col gap-5">
-            <DetailSummary instrument={instrument} />
+            <PendencyTags
+              labels={instrument.pendencias.map((issue) => label(ISSUE_LABELS, issue))}
+            />
             <Tabs
               label="Ficha do instrumento"
               activeId={showsTab(tab, instrument.categoria) ? tab : 'resumo'}
-              // A aba sem conteúdo não aparece: só a família de crédito, o imóvel e a participação
-              // têm ficha própria, e só a participação tem quadro societário.
+              // A aba sem conteúdo não aparece: só a participação tem quadro societário.
               items={RECORD_TABS.filter((item) => showsTab(item.id, instrument.categoria)).map(
                 (item) => ({
                   id: item.id,
@@ -357,6 +265,7 @@ export function InstrumentDetailPanel({
               record={record?.status === 'ready' ? record.data : null}
               canEdit={canEdit}
               tab={tab}
+              tabHref={tabHref}
               onChanged={changed}
             />
           </div>

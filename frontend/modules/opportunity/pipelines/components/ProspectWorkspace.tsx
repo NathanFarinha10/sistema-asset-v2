@@ -540,7 +540,7 @@ function HandOff({
               >
                 Cadastre o instrumento
               </Link>
-              : o Novo instrumento abre preenchido e volta ligado. Se ele já existe, ligue-o:
+              : o Novo Ativo abre preenchido e volta ligado. Se ele já existe, ligue-o:
             </p>
             <SearchPicker
               label="Buscar instrumento do Cadastro"

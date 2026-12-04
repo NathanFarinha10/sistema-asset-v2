@@ -54,6 +54,8 @@ const fieldSourceSchema = z.object({
 
 export const instrumentDetailResponseSchema = z.object({
   instrumento: listItemSchema.extend({
+    /** O nome do emissor no cadastro de emissores; `null` se não há ou não tem nome. */
+    emissor_nome: z.string().nullable(),
     observacoes: z.string().nullable(),
     id_sistema_anterior: z.string().nullable(),
     vigente_desde: z.string().nullable(),

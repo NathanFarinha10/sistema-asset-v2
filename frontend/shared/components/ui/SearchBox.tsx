@@ -4,7 +4,7 @@ import { Search } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 
 import { Button } from './Button';
-import { Field, TextInput } from './Field';
+import { Field, FieldAction, TextInput } from './Field';
 
 export interface SearchBoxProps {
   /** Valor inicial (o da URL). Para recomeçar quando a URL muda, troque a `key`. */
@@ -29,7 +29,7 @@ export function SearchBox({
     onSubmit(value);
   };
   return (
-    <form onSubmit={submit} role="search" className="flex items-end gap-2">
+    <form onSubmit={submit} role="search" className="flex items-start gap-2">
       <Field label={label} className="w-80" hint={hint}>
         <TextInput
           type="search"
@@ -38,14 +38,11 @@ export function SearchBox({
           placeholder={placeholder}
         />
       </Field>
-      <Button
-        type="submit"
-        variant="secondary"
-        icon={<Search size={16} />}
-        className={hint ? 'mb-5' : undefined}
-      >
-        Buscar
-      </Button>
+      <FieldAction>
+        <Button type="submit" variant="secondary" icon={<Search size={16} />}>
+          Buscar
+        </Button>
+      </FieldAction>
     </form>
   );
 }

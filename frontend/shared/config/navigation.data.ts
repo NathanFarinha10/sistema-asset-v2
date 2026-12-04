@@ -191,7 +191,7 @@ export const NAVIGATION_DATA: NavigationData = {
               question: 'O que é cada papel?',
               content:
                 'Ativos por molde e categoria, identificadores, emissor, mesa, qualidade do cadastro',
-              actions: ['Novo instrumento', 'Unir', 'Separar'],
+              actions: ['Novo Ativo', 'Unir', 'Separar'],
             },
             {
               id: 'emissores',

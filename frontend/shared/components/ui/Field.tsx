@@ -31,6 +31,22 @@ export function Field({ label, hint, error, children, className }: FieldProps) {
   );
 }
 
+/**
+ * Uma ação ao lado de campos (Buscar, Acrescentar, Novo…). Leva um rótulo invisível, para o
+ * botão ficar na altura dos controles e não na dos rótulos. Use com `items-start` na linha: a
+ * dica ou o erro de um campo desce sozinho e não desloca o botão.
+ */
+export function FieldAction({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={cn('flex flex-col gap-1.5', className)}>
+      <span aria-hidden="true" className="invisible text-body-md font-medium">
+        {' '}
+      </span>
+      {children}
+    </div>
+  );
+}
+
 const CONTROL_CLASSES = cn(
   'min-h-9 w-full rounded-sm border border-hairline-input bg-canvas px-3 py-2 text-body-md text-ink',
   'placeholder:text-ink-mute focus:border-primary focus:ring-2 focus:ring-primary/25 focus:outline-none',

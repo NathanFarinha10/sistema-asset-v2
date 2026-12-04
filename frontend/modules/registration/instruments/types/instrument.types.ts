@@ -42,16 +42,6 @@ export const UNION_REASON_LABELS: Record<string, string> = {
   classe_a_confirmar: 'Classe a confirmar pela cota do dia',
 };
 
-/** O nome de um campo do cadastro na gaveta de proveniência. */
-export const FIELD_LABELS: Record<string, string> = {
-  name: 'Nome',
-  category: 'Categoria',
-  mold: 'Molde',
-  desk: 'Mesa',
-  issuerCnpj: 'CNPJ do emissor',
-  notes: 'Observações',
-};
-
 /** Os tipos de identificador que uma pessoa pode digitar, e a dica de cada um. */
 export const MANUAL_IDENTIFIER_KINDS = [
   { id: 'isin', hint: 'BRIMWLCRICW3' },

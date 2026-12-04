@@ -6,10 +6,20 @@ import * as repository from '../repositories/instrumentProfileRepository';
 import type { InstrumentDocumentType } from '../types/instrument.types';
 import {
   applyProfilePatch,
+  checkProfileConsistency,
   checkProfilePatch,
   hasProfile,
   profileGroups,
+  type ProfileValue,
 } from '../utils/profileFields';
+import {
+  buildSuggestions,
+  fromCreditFact,
+  fromFundHeader,
+  fromPositionLine,
+  type ProfileSuggestions,
+  type SuggestionSource,
+} from '../utils/profileSuggestions';
 
 /**
  * A ficha por tipo e os documentos do instrumento (pedido do usuário de 16/11/2026). A ficha
@@ -53,19 +63,61 @@ function profileAt(rows: Awaited<ReturnType<typeof repository.knownProfiles>>, a
   );
 }
 
+/**
+ * As fontes que podem pré-preencher a ficha, na ordem de precedência: no crédito, a servicer
+ * (fonte do contrato) antes do XML; depois o XML do administrador; por fim o header do fundo
+ * investido, quando a cota é de um fundo da casa.
+ */
+async function suggestionSources(instrumentId: string, category: string) {
+  const sources: SuggestionSource[] = [];
+  if (category === 'cci') {
+    const fact = await repository.latestCreditFact(instrumentId);
+    if (fact) {
+      sources.push({ source: fact.source, refDate: fact.dataBase, values: fromCreditFact(fact) });
+    }
+  }
+  const line = await repository.latestXmlLine(instrumentId);
+  if (line) {
+    const values = fromPositionLine(line);
+    sources.push({ source: 'xml_anbima', refDate: line.positionDate, values });
+    const fundCnpj = line.block === 'cotas' ? values.cnpj_fundo : undefined;
+    const header =
+      typeof fundCnpj === 'string' ? await repository.latestFundHeader(fundCnpj) : null;
+    if (header) {
+      sources.push({
+        source: 'xml_anbima',
+        refDate: header.positionDate,
+        values: fromFundHeader(header),
+      });
+    }
+  }
+  return sources;
+}
+
+async function suggestionsFor(
+  instrumentId: string,
+  category: string,
+  saved: Record<string, ProfileValue>,
+): Promise<ProfileSuggestions> {
+  if (!hasProfile(category)) return {};
+  return buildSuggestions(category, await suggestionSources(instrumentId, category), saved);
+}
+
 export const instrumentProfileService = {
-  /** A ficha que vale agora, com o catálogo de campos da categoria. */
+  /** A ficha que vale agora, com o catálogo de campos da categoria e o que já pode vir preenchido. */
   async profile(instrumentId: string, now = new Date()) {
     const category = await repository.currentCategory(instrumentId, now);
     if (!category) throw notFound();
     const current = profileAt(await repository.knownProfiles(instrumentId), now);
+    const fields = current?.data.fields ?? {};
     return {
       category,
       supported: hasProfile(category),
       groups: profileGroups(category),
-      fields: current?.data.fields ?? {},
+      fields,
       fieldSources: current?.data.fieldSources ?? {},
       validFrom: current?.validFrom ?? null,
+      suggestions: await suggestionsFor(instrumentId, category, fields),
     };
   },
 
@@ -99,15 +151,36 @@ export const instrumentProfileService = {
     }
     const known = await repository.knownProfiles(instrumentId);
     const base = profileAt(known, from);
-    const edit = applyProfilePatch(
-      base?.data.fields ?? {},
-      base?.data.fieldSources ?? {},
-      checked.values,
-      { fonte: origin, autor: by, em: now.toISOString() },
-    );
-    if (edit.changed.length === 0) {
+    const baseFields = base?.data.fields ?? {};
+    // O valor que a pessoa aceitou como veio da fonte guarda a fonte; o que ela digitou ou
+    // corrigiu é dela (regra de dado 3: a fonte é por campo).
+    const suggestions = await suggestionsFor(instrumentId, category, baseFields);
+    const accepted: Record<string, ProfileValue | null> = {};
+    const typed: Record<string, ProfileValue | null> = {};
+    for (const [key, value] of Object.entries(checked.values)) {
+      const suggestion = suggestions[key];
+      if (value !== null && suggestion && suggestion.value === value) accepted[key] = value;
+      else typed[key] = value;
+    }
+    const stamp = (fonte: string) => ({ fonte, autor: by, em: now.toISOString() });
+    let edit = applyProfilePatch(baseFields, base?.data.fieldSources ?? {}, typed, stamp(origin));
+    const changed = [...edit.changed];
+    for (const source of new Set(Object.keys(accepted).map((key) => suggestions[key].source))) {
+      const values = Object.fromEntries(
+        Object.entries(accepted).filter(([key]) => suggestions[key].source === source),
+      );
+      edit = applyProfilePatch(edit.fields, edit.fieldSources, values, stamp(source));
+      changed.push(...edit.changed);
+    }
+    if (changed.length === 0) {
       throw new AppError('Nada mudou: os campos já têm esses valores.', 400, {
         code: 'SEM_MUDANCA',
+      });
+    }
+    const consistent = checkProfileConsistency(category, edit.fields);
+    if (!consistent.ok) {
+      throw new AppError(`${consistent.field}: ${consistent.message}.`, 400, {
+        code: 'FICHA_INCONSISTENTE',
       });
     }
     const plan = planRecordFact(known, {
@@ -118,7 +191,7 @@ export const instrumentProfileService = {
       knownAt: now,
     });
     await repository.recordProfile(instrumentId, plan);
-    return { changed: edit.changed };
+    return { changed };
   },
 
   /* ------------------------------------ documentos ------------------------------------ */

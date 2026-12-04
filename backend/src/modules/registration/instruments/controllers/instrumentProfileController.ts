@@ -3,6 +3,9 @@ import type { RequestHandler } from 'express';
 import type { InstrumentDocumentBody, UpdateProfileBody } from '../schemas/instrumentSchemas';
 import { instrumentProfileService } from '../services/instrumentProfileService';
 import { INSTRUMENT_DOCUMENT_TYPE_LABELS } from '../types/instrument.types';
+import { rangeOf } from '../utils/profileFields';
+
+const NUMERIC_TYPES = new Set(['integer', 'decimal', 'money', 'percent']);
 
 const actor = (req: Parameters<RequestHandler>[0]) => req.auth?.userId ?? null;
 const day = (date: Date | null): string | null => (date ? date.toISOString().slice(0, 10) : null);
@@ -25,10 +28,24 @@ export const getProfile: RequestHandler<{ id: string }> = async (req, res, next)
             tipo: field.type,
             opcoes: field.options?.map((o) => ({ id: o.id, nome: o.label })) ?? null,
             dica: field.hint ?? null,
+            essencial: field.essential ?? false,
+            faixa: NUMERIC_TYPES.has(field.type) ? rangeOf(field) : null,
+            aplica_quando:
+              field.appliesWhen?.map((rule) => ({
+                campo: rule.field,
+                em: rule.in ?? null,
+                fora_de: rule.notIn ?? null,
+              })) ?? [],
           })),
         })),
         valores: p.fields,
         fontes: p.fieldSources,
+        sugestoes: Object.fromEntries(
+          Object.entries(p.suggestions).map(([key, s]) => [
+            key,
+            { valor: s.value, fonte: s.source, data_ref: s.refDate },
+          ]),
+        ),
       },
     });
   } catch (error) {

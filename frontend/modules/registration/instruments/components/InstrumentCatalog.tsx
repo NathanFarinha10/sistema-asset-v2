@@ -7,7 +7,7 @@ import { useState } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
 import { DataTable } from '@/shared/components/ui/DataTable';
-import { Field, Select } from '@/shared/components/ui/Field';
+import { Field, FieldAction, Select } from '@/shared/components/ui/Field';
 import { FilterChips } from '@/shared/components/ui/FilterChips';
 import { PendencyTags } from '@/shared/components/ui/PendencyTags';
 import { Pill } from '@/shared/components/ui/Pill';
@@ -77,9 +77,6 @@ function IdentifierSummary({ row }: { row: InstrumentListItem }) {
 const ISSUE_FILTERS: { id: IssueFilter; label: string }[] = [
   { id: 'todos', label: 'Todos' },
   { id: 'com_pendencia', label: 'Com pendência' },
-  { id: 'sem_identificador', label: ISSUE_LABELS.sem_identificador },
-  { id: 'uniao_pendente', label: ISSUE_LABELS.uniao_pendente },
-  { id: 'cota_sem_cnpj', label: ISSUE_LABELS.cota_sem_cnpj },
 ];
 
 const issueLabel = (issue: string) => ISSUE_LABELS[issue as keyof typeof ISSUE_LABELS] ?? issue;
@@ -131,7 +128,7 @@ export function InstrumentCatalog({ canEdit }: InstrumentCatalogProps) {
 
   return (
     <section className="flex flex-col gap-4" aria-label="Instrumentos">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <SearchBox
           key={state.search}
           initial={state.search}
@@ -153,9 +150,11 @@ export function InstrumentCatalog({ canEdit }: InstrumentCatalogProps) {
           </Select>
         </Field>
         {canEdit ? (
-          <Button variant="primary" onClick={() => setCreating(true)}>
-            Novo instrumento
-          </Button>
+          <FieldAction>
+            <Button variant="primary" onClick={() => setCreating(true)}>
+              Novo Ativo
+            </Button>
+          </FieldAction>
         ) : null}
       </div>
 
