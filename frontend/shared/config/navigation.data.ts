@@ -160,7 +160,7 @@ export const NAVIGATION_DATA: NavigationData = {
       id: 'cadastro',
       label: 'Cadastro',
       icon: 'Contact',
-      description: 'O dado mestre: gestoras, fundos, ativos, entidades e emissores, e prestadores.',
+      description: 'O dado mestre: gestoras, fundos, ativos e prestadores.',
       domain: 'registration',
       entryRoute: '/cadastro/gestoras',
       groups: [
@@ -194,22 +194,13 @@ export const NAVIGATION_DATA: NavigationData = {
               actions: ['Novo Ativo', 'Unir', 'Separar'],
             },
             {
-              id: 'emissores',
-              label: 'Entidades e Emissores',
-              route: '/cadastro/emissores',
-              question: 'Quem deve o quê, e a que grupo pertence?',
-              content: 'Emissores, grupos econômicos, setor, rating público',
-              actions: ['Novo emissor', 'Mover para grupo'],
-            },
-            {
               id: 'prestadores',
               label: 'Prestadores',
               route: '/cadastro/prestadores',
               question: 'Quem presta serviço aos fundos?',
               content:
-                'Administradores, custodiantes, auditores, escrituradores e distribuidores, com contrato e nível de serviço. Em desenvolvimento',
-              actions: [],
-              comingSoon: true,
+                'Administradores, custodiantes, auditores, escrituradores, distribuidores e agências de rating, pelo CNPJ: funções e fundos atendidos, ficha cadastral, contatos, contratos com vigência e documentos',
+              actions: ['Editar ficha', 'Novo contato', 'Novo contrato', 'Anexar documento'],
             },
           ],
         },

@@ -70,7 +70,7 @@ const issuersOf = async (text: string): Promise<SearchItem[]> => {
     id: `emissor-${issuer.id}`,
     label: issuer.nome ?? issuer.cnpj,
     group: 'Emissores',
-    href: `/cadastro/emissores?emissor=${issuer.id}`,
+    href: `/operacao/emissores/${issuer.id}`,
     keywords: issuer.cnpj,
   }));
 };

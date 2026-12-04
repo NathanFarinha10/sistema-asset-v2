@@ -67,6 +67,7 @@ import {
 import { issuerRouter } from '@modules/registration/issuers/routes';
 import { managerRouter } from '@modules/registration/managers/routes';
 import { personRouter } from '@modules/registration/people/routes';
+import { providerRouter } from '@modules/registration/providers/routes';
 import { sourceRouter } from '@modules/registration/sources/routes';
 import { agendaRouter } from '@modules/task/agenda/routes';
 import { alertRouter } from '@modules/task/alerts/routes';
@@ -136,6 +137,7 @@ app.use('/registration/funds', fundRouter);
 app.use('/registration/issuers', issuerRouter);
 app.use('/registration/people', personRouter);
 app.use('/registration/managers', managerRouter);
+app.use('/registration/providers', providerRouter);
 app.use('/registration/classifications', classificationRouter);
 app.use('/registration/market', marketRouter);
 app.use('/registration/sources', sourceRouter);

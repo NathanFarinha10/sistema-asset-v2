@@ -449,6 +449,7 @@ model Fund {
   creditVehicles       CreditVehicleVersion[]
   fees                 FundFee[]
   extraProviders       FundExtraProvider[]
+  providerContracts    ProviderContract[]
 
   @@map("funds")
 }
@@ -2542,6 +2543,142 @@ model ManagerDocument {
 
   @@index([unitId])
   @@map("manager_documents")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// registration · prestadores (Cadastro › Prestadores, 4/12/2026). O prestador se identifica pelo
+// CNPJ (ADR 0005). Quem ele atende vem dos fundos (`fund_versions` e `fund_extra_providers`), sem
+// tabela; aqui ficam a identidade, a ficha cadastral (bitemporal, ADR 0004), os contatos e os
+// contratos (com vigência) e os documentos (arquivo pelo hash, ADR 0007; retira-se com motivo).
+// A linha em `providers` nasce na primeira escrita sobre o CNPJ. Nada se apaga.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// A identidade do prestador: o CNPJ. Imutável.
+model Provider {
+  id        String   @id @default(uuid())
+  cnpj      String   @unique @db.VarChar(14)
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  versions  ProviderProfileVersion[]
+  contacts  ProviderContact[]
+  contracts ProviderContract[]
+  documents ProviderDocument[]
+
+  @@map("providers")
+}
+
+/// A ficha cadastral do prestador em cada vigência, e como se sabia em cada momento.
+model ProviderProfileVersion {
+  id           String    @id @default(uuid())
+  providerId   String    @map("provider_id")
+  provider     Provider  @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  /// O nome de uso, que prevalece sobre o nome digitado nos fundos.
+  name         String?
+  legalName    String?   @map("legal_name")
+  /// Código na CVM e na ANBIMA, quando o prestador é registrado lá.
+  cvmCode      String?   @map("cvm_code") @db.VarChar(10)
+  anbimaCode   String?   @map("anbima_code") @db.VarChar(20)
+  /// `ativo`, `suspenso` ou `encerrado`.
+  status       String    @default("ativo")
+  website      String?
+  email        String?
+  phone        String?
+  addressLine  String?   @map("address_line")
+  city         String?
+  /// UF, 2 letras.
+  state        String?   @db.VarChar(2)
+  /// CEP, só dígitos.
+  zip          String?   @db.VarChar(8)
+  notes        String?
+  /// Fonte de cada campo: `{ campo: { fonte, autor, em } }`.
+  fieldSources Json      @map("field_sources")
+  validFrom    DateTime  @map("valid_from")
+  validTo      DateTime? @map("valid_to")
+  knownFrom    DateTime  @map("known_from")
+  knownTo      DateTime? @map("known_to")
+  recordedBy   String?   @map("recorded_by")
+
+  @@index([providerId, knownTo, validFrom])
+  @@map("provider_profile_versions")
+}
+
+/// Uma pessoa de contato no prestador, com vigência. Encerra-se; não se apaga.
+model ProviderContact {
+  id         String    @id @default(uuid())
+  providerId String    @map("provider_id")
+  provider   Provider  @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  name       String
+  /// O cargo ou a área, como a pessoa digitou ("Operações", "Jurídico").
+  role       String?
+  email      String?
+  phone      String?
+  validFrom  DateTime  @map("valid_from") @db.Date
+  validTo    DateTime? @map("valid_to") @db.Date
+  createdBy  String?   @map("created_by")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  endedBy    String?   @map("ended_by")
+  endedAt    DateTime? @map("ended_at")
+
+  @@index([providerId, validTo])
+  @@map("provider_contacts")
+}
+
+/// Um contrato do prestador, geral ou de um fundo só. `validTo` é o fim previsto (nulo = prazo
+/// indeterminado); `terminatedOn` é a rescisão, que encerra o contrato antes. Não se apaga.
+model ProviderContract {
+  id                String    @id @default(uuid())
+  providerId        String    @map("provider_id")
+  provider          Provider  @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  /// A função que o contrato cobre: `administrador`, `custodiante`, `auditor`, `escriturador`,
+  /// `distribuidor`, `agencia_rating` ou o cargo digitado.
+  role              String
+  /// O fundo a que o contrato se refere; nulo quando vale para mais de um.
+  fundId            String?   @map("fund_id")
+  fund              Fund?     @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  /// O número ou o título do contrato.
+  reference         String
+  validFrom         DateTime  @map("valid_from") @db.Date
+  validTo           DateTime? @map("valid_to") @db.Date
+  /// Dias de aviso prévio para rescindir.
+  noticeDays        Int?      @map("notice_days")
+  /// O nível de serviço combinado, em texto ("carteira até as 20h, D+0").
+  serviceLevel      String?   @map("service_level")
+  notes             String?
+  terminatedOn      DateTime? @map("terminated_on") @db.Date
+  terminationReason String?   @map("termination_reason")
+  terminatedBy      String?   @map("terminated_by")
+  terminatedAt      DateTime? @map("terminated_at")
+  createdBy         String?   @map("created_by")
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  @@index([providerId, terminatedOn])
+  @@index([fundId])
+  @@map("provider_contracts")
+}
+
+/// Documento do prestador (contrato, aditivo, nível de serviço, due diligence, certidão). O arquivo
+/// fica no armazenamento de bruto pela chave do hash.
+model ProviderDocument {
+  id             String    @id @default(uuid())
+  providerId     String    @map("provider_id")
+  provider       Provider  @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  type           String
+  title          String
+  refDate        DateTime  @map("ref_date") @db.Date
+  validTo        DateTime? @map("valid_to") @db.Date
+  fileName       String    @map("file_name")
+  fileSha256     String    @map("file_sha256") @db.Char(64)
+  fileSize       Int       @map("file_size")
+  fileType       String    @map("file_type")
+  createdBy      String?   @map("created_by")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  withdrawnAt    DateTime? @map("withdrawn_at")
+  withdrawnBy    String?   @map("withdrawn_by")
+  withdrawReason String?   @map("withdraw_reason")
+
+  @@index([providerId])
+  @@map("provider_documents")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

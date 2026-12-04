@@ -112,10 +112,10 @@
       "id": "cadastro",
       "label": "Cadastro",
       "icone": "Contact",
-      "descricao": "O dado mestre: gestoras, fundos, ativos, entidades e emissores, e prestadores.",
+      "descricao": "O dado mestre: gestoras, fundos, ativos e prestadores.",
       "dominio": "registration",
       "abreEm": "/cadastro/gestoras",
-      "$comentario": "Reorganizada em 27/11/2026: Gestoras, Fundos, Ativos, Entidades e Emissores, Prestadores. Os ids das páginas antigas ficam (instrumentos, fundos-classes, emissores) e as rotas também; só o nome mudou. Pessoas saiu da seção.",
+      "$comentario": "Reorganizada em 27/11/2026: Gestoras, Fundos, Ativos, Entidades e Emissores, Prestadores. Os ids das páginas antigas ficam (instrumentos, fundos-classes) e as rotas também; só o nome mudou. Pessoas saiu da seção. Em 4/12/2026 saiu Entidades e Emissores (a tela; a API e os dados ficam, e o emissor segue em Operação › Ativos › Emissores) e Prestadores deixou de ser 'em breve'.",
       "grupos": [
         {
           "label": null,
@@ -145,21 +145,12 @@
               "acoes": ["Novo Ativo", "Unir", "Separar"]
             },
             {
-              "id": "emissores",
-              "label": "Entidades e Emissores",
-              "rota": "/cadastro/emissores",
-              "pergunta": "Quem deve o quê, e a que grupo pertence?",
-              "conteudo": "Emissores, grupos econômicos, setor, rating público",
-              "acoes": ["Novo emissor", "Mover para grupo"]
-            },
-            {
               "id": "prestadores",
               "label": "Prestadores",
               "rota": "/cadastro/prestadores",
               "pergunta": "Quem presta serviço aos fundos?",
-              "conteudo": "Administradores, custodiantes, auditores, escrituradores e distribuidores, com contrato e nível de serviço. Em desenvolvimento",
-              "acoes": [],
-              "emBreve": true
+              "conteudo": "Administradores, custodiantes, auditores, escrituradores, distribuidores e agências de rating, pelo CNPJ: funções e fundos atendidos, ficha cadastral, contatos, contratos com vigência e documentos",
+              "acoes": ["Editar ficha", "Novo contato", "Novo contrato", "Anexar documento"]
             }
           ]
         }

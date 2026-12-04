@@ -43,7 +43,7 @@ describe('busca global nos dados do Cadastro', () => {
     expect(items[0].href).toBe('/cadastro/gestoras?gestora=g1');
     expect(items[1].href).toBe('/operacao/fundos/f1/panorama');
     expect(items[2].href).toBe('/cadastro/instrumentos?instrumento=i1');
-    expect(items[4].href).toBe('/cadastro/emissores?emissor=e1');
+    expect(items[4].href).toBe('/operacao/emissores/e1');
   });
 
   it('manda o termo na chamada de cada lista', async () => {

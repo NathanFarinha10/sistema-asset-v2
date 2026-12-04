@@ -19,7 +19,7 @@ describe('onde se resolve a pendência', () => {
       '/cadastro/instrumentos',
     );
     expect(pendencyLink({ id: 'i', kind: 'emissor_sem_nome', subjectId: 'x', details: null })).toBe(
-      '/cadastro/emissores',
+      '/operacao/emissores',
     );
   });
 

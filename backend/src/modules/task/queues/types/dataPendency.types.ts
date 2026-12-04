@@ -65,7 +65,7 @@ export const PENDENCY_KINDS = {
   emissor_sem_nome: {
     label: 'Emissor sem nome',
     subjectType: 'emissor',
-    resolvedAt: '/cadastro/emissores',
+    resolvedAt: '/operacao/emissores',
     family: 'cadastro',
   },
   gestora_pelo_nome: {

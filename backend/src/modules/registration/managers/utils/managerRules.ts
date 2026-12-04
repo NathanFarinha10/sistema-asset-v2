@@ -5,6 +5,8 @@
  * documentos. Funções puras, sem banco.
  */
 
+import { validityState, type ValidityState } from '@shared/domain/validity';
+
 export const MANAGER_STATUSES = ['ativa', 'suspensa', 'encerrada'] as const;
 export type ManagerStatus = (typeof MANAGER_STATUSES)[number];
 
@@ -123,9 +125,6 @@ export const UFS = [
   'SE',
   'TO',
 ] as const;
-
-/** Quantos dias antes da validade o documento já conta como "a vencer". */
-export const EXPIRING_DAYS = 30;
 
 // `type`, e não `interface`, para caber no JSON do Prisma.
 export type FieldSource = { fonte: string; autor: string | null; em: string };
@@ -282,20 +281,10 @@ export function checkOfficer(
   return { ok: true };
 }
 
-export type DocumentState = 'sem_validade' | 'vigente' | 'a_vencer' | 'vencido';
-
-const addDays = (day: string, days: number): string => {
-  const date = new Date(`${day}T00:00:00.000Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-};
+export type DocumentState = ValidityState;
 
 /** Onde está a validade do documento hoje: vencido, a vencer (30 dias), vigente ou sem validade. */
-export function documentState(validTo: string | null, today: string): DocumentState {
-  if (!validTo) return 'sem_validade';
-  if (validTo < today) return 'vencido';
-  return validTo <= addDays(today, EXPIRING_DAYS) ? 'a_vencer' : 'vigente';
-}
+export const documentState = validityState;
 
 /**
  * O que falta ou pede atenção na ficha da gestora ativa: o código CVM, os diretores exigidos (gestão,

@@ -1,14 +1,14 @@
 import { getHubContext } from '@/app/(hub)/_lib/hubContext';
 import { renderRegistrationPage } from '@/app/(hub)/(cadastro)/_lib/registrationPage';
 import { canDo } from '@/modules/management/auth';
-import { IssuerCatalog } from '@/modules/registration/issuers';
+import { ProviderCatalog } from '@/modules/registration/providers';
 
-/** Cadastro › Emissores e grupos (pacote cadastro-mestre). */
+/** Cadastro › Prestadores: quem presta serviço aos fundos, pelo CNPJ (4/12/2026). */
 export default async function Page() {
   const { role } = await getHubContext();
   return renderRegistrationPage(
-    '/cadastro/emissores',
-    <IssuerCatalog canEdit={canDo(role, 'editar_cadastro')} />,
+    '/cadastro/prestadores',
+    <ProviderCatalog canEdit={canDo(role, 'editar_cadastro')} />,
     { written: true }
   );
 }

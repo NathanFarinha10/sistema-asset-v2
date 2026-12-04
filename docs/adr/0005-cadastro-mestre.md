@@ -362,3 +362,49 @@ classe, ativo, SPE, empreendimento, unidade, com percentual opcional e vigência
   crescer ou a consulta por sócio ficar lenta, a lista de sócios vira tabela própria sem mudar o
   contrato da API.
 - A unidade (imóvel da aba Imóveis) ainda não se liga ao empreendimento por esta cadeia.
+
+## Adendo de 04/12/2026: Prestadores saem do rascunho e Entidades e Emissores sai do Cadastro
+
+**Contexto.** A aba Entidades e Emissores tinha pouco uso: o emissor é lido e analisado em
+Operação › Emissores, e o Cadastro só repetia a lista. A aba Prestadores era um rascunho "em breve",
+embora os fundos já guardem o administrador, o custodiante, o auditor, o escriturador, o
+distribuidor e a agência de rating como CNPJ e nome.
+
+**Decisão** (escolha do usuário: diretório e ficha própria).
+
+- **Entidades e Emissores sai da barra.** A rota `/cadastro/emissores` e o módulo de tela
+  `registration/issuers` do frontend foram removidos. A API (`/registration/issuers`) e os dados
+  ficam; os atalhos que levavam à aba (a busca global e a pendência "Emissor sem nome") apontam para
+  `/operacao/emissores`. Fica sem tela de Cadastro a edição do emissor e a resolução de "Emissor sem
+  nome": volta quando houver quem a use.
+- **O prestador é identificado pelo CNPJ** (pacote, regra 16). **Quem ele atende e em que função
+  sai dos fundos** (`fund_versions` e `fund_extra_providers` abertos), sem tabela e sem cópia: o
+  diretório lista o CNPJ que aparece em algum fundo ou que já tem ficha. CNPJ vazio ou inválido é
+  ignorado (regra de dado 2).
+- **A linha em `providers` nasce na primeira escrita** (ficha, contato, contrato ou documento) ou em
+  "Novo prestador", com UUID e CNPJ único. Antes disso o prestador existe só pelos fundos.
+- **A ficha é bitemporal** (`provider_profile_versions`, ADR 0004), com razão social, nome de uso,
+  códigos CVM e ANBIMA, situação, site, e-mail, telefone, endereço e observações, e com a fonte
+  (`fonte`, autor e data) de cada campo. O nome da ficha prevalece; sem ele vale o nome mais frequente
+  nos fundos.
+- **Contatos e contratos têm vigência.** O contato encerra-se por data de fim, não por exclusão. O
+  contrato traz a função (as sete fixas ou texto livre em "outro"), fundo opcional (em branco vale
+  para mais de um fundo), referência, início, fim (vazio é prazo indeterminado), aviso prévio de 0 a
+  720 dias e nível de serviço. O estado é derivado: a iniciar, vigente, a vencer (30 dias),
+  vencido ou rescindido. **Rescindir exige motivo** de ao menos 5 caracteres e fica com autor e data;
+  o contrato continua no histórico. A regra de vigência foi promovida a `shared/domain/validity.ts`
+  e também serve aos documentos da gestora.
+- **Documentos por hash** (ADR 0007), com tipo e validade, que se retiram com motivo e nunca se
+  apagam.
+- **Sem pendências por ora.** A lista é enxuta, como Gestoras e Fundos, sem busca nem filtro.
+- **API:** `/registration/providers`, chaveada pelo CNPJ de 14 dígitos; ler pede só estar
+  autenticado e escrever pede `editar_cadastro`. **Tela:** `?prestador=<cnpj>&ficha=<aba>`, com seis
+  abas (Resumo, Contatos, Contratos, Fundos atendidos, Documentos e Histórico).
+
+**Consequências.**
+
+- Cinco tabelas novas (migration `20261204185942_provider_registry`): `providers`,
+  `provider_profile_versions`, `provider_contacts`, `provider_contracts` e `provider_documents`.
+- Ligar o fundo ao `providers` por chave estrangeira (em vez de CNPJ e nome no próprio fundo) segue
+  pendente; o CNPJ faz a ligação.
+- Contrato por fundo já aparece na ficha do prestador; a ficha do fundo ainda não o mostra.

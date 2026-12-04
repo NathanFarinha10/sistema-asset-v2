@@ -22598,6 +22598,441 @@
         }
       }
     },
+    "/registration/providers": {
+      "get": {
+        "summary": "Lista os prestadores dos fundos",
+        "description": "Os prestadores pelo CNPJ: quem aparece nos fundos vigentes como administrador, custodiante, auditor, escriturador, distribuidor, agência de rating ou outro prestador registrado, mais os cadastrados direto. Cada um vem com as funções, quantos fundos atende e quantos contratos em vigor tem. O nome é o de uso da ficha ou, sem ele, o que mais aparece nos fundos. A gestora fica em Cadastro › Gestoras. As contagens por função valem no recorte da busca.",
+        "tags": ["Cadastro › Prestadores"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "200": { "description": "OK" },
+          "400": { "description": "Filtro inválido" },
+          "401": { "description": "Não autenticado" }
+        },
+        "parameters": [
+          {
+            "name": "busca",
+            "in": "query",
+            "description": "Nome, razão social, CNPJ ou código CVM",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "funcao",
+            "in": "query",
+            "description": "Uma função da ficha do fundo, ou `outras` para as digitadas",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "administrador",
+                "custodiante",
+                "auditor",
+                "escriturador",
+                "distribuidor",
+                "agencia_rating",
+                "outras"
+              ]
+            }
+          },
+          {
+            "name": "situacao",
+            "in": "query",
+            "schema": { "type": "string", "enum": ["ativo", "suspenso", "encerrado"] }
+          }
+        ]
+      },
+      "post": {
+        "summary": "Cadastra um prestador",
+        "description": "Cria a identidade (o CNPJ) e a primeira versão da ficha, com o nome de uso. Serve para o prestador que nenhum fundo usa ainda; quem já aparece nos fundos nasce sozinho na primeira escrita. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `cnpj` (14 dígitos, com os verificadores conferidos), `nome`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Prestadores"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "201": { "description": "Cadastrado: `cnpj`" },
+          "400": { "description": "CNPJ inválido ou nome vazio" },
+          "409": { "description": "O CNPJ já está cadastrado (`PRESTADOR_JA_CADASTRADO`)" }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["cnpj", "nome"],
+                "properties": {
+                  "cnpj": { "type": "string", "description": "Com ou sem pontuação" },
+                  "nome": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/providers/{cnpj}": {
+      "get": {
+        "summary": "A ficha do prestador",
+        "description": "O cadastro vigente (com a fonte de cada campo), as funções e os fundos que atende, os nomes com que os fundos o chamam, os contatos, os contratos (com a situação de hoje: `a_iniciar`, `vigente`, `a_vencer`, `vencido` ou `rescindido`) e os documentos, vigentes e retirados, com a situação da validade. O CNPJ que nenhum fundo usa e que ninguém cadastrou não existe (404).",
+        "tags": ["Cadastro › Prestadores"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "200": { "description": "OK" },
+          "400": { "description": "CNPJ inválido" },
+          "404": { "description": "Prestador não encontrado" }
+        },
+        "parameters": [
+          {
+            "name": "cnpj",
+            "in": "path",
+            "required": true,
+            "description": "14 dígitos, só números",
+            "schema": { "type": "string" }
+          }
+        ]
+      },
+      "patch": {
+        "summary": "Edita a ficha do prestador",
+        "description": "Merge parcial: ausente não muda, `null` (ou vazio) limpa. Vale na hora, como fato novo (fecha o conhecimento da versão anterior), com a fonte `manual` e o autor nos campos mudados. A primeira escrita cria a identidade do prestador que só aparecia nos fundos. O CNPJ não se edita. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `nome` (o nome de uso, que prevalece sobre o dos fundos), `razao_social`, `codigo_cvm` (só dígitos), `codigo_anbima`, `situacao` (`ativo`, `suspenso` ou `encerrado`), `site`, `email`, `telefone`, `endereco`, `cidade`, `uf`, `cep` (8 dígitos), `observacoes`.",
+        "tags": ["Cadastro › Prestadores"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "200": { "description": "Editada: `campos_alterados`" },
+          "400": { "description": "Campo inválido, ou nada mudou (`SEM_MUDANCA`)" },
+          "404": { "description": "Prestador não encontrado" }
+        },
+        "parameters": [
+          {
+            "name": "cnpj",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": { "type": "string" },
+                  "razao_social": { "type": "string" },
+                  "codigo_cvm": { "type": "string", "description": "Só dígitos, até 10" },
+                  "codigo_anbima": { "type": "string" },
+                  "situacao": { "type": "string", "enum": ["ativo", "suspenso", "encerrado"] },
+                  "site": { "type": "string" },
+                  "email": { "type": "string" },
+                  "telefone": { "type": "string" },
+                  "endereco": { "type": "string" },
+                  "cidade": { "type": "string" },
+                  "uf": { "type": "string", "description": "2 letras" },
+                  "cep": { "type": "string", "description": "8 dígitos" },
+                  "observacoes": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/providers/{cnpj}/history": {
+      "get": {
+        "summary": "O histórico da ficha do prestador",
+        "description": "Todas as versões, vigentes e antigas, com desde quando valiam, desde quando se sabia e quem registrou.",
+        "tags": ["Cadastro › Prestadores"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "200": { "description": "OK" },
+          "400": { "description": "CNPJ inválido" }
+        },
+        "parameters": [
+          {
+            "name": "cnpj",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ]
+      }
+    },
+    "/registration/providers/{cnpj}/contacts": {
+      "post": {
+        "summary": "Registra um contato do prestador",
+        "description": "Uma pessoa a quem ligar no prestador, com vigência. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `nome`.\n\n**Campos opcionais:** `cargo` (o cargo ou a área), `email`, `telefone`, `desde` (AAAA-MM-DD, não futuro; padrão: hoje).",
+        "tags": ["Cadastro › Prestadores"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "201": { "description": "Registrado: `id`" },
+          "400": { "description": "Nome vazio ou início no futuro" },
+          "404": { "description": "Prestador não encontrado" }
+        },
+        "parameters": [
+          {
+            "name": "cnpj",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["nome"],
+                "properties": {
+                  "nome": { "type": "string" },
+                  "cargo": { "type": "string" },
+                  "email": { "type": "string" },
+                  "telefone": { "type": "string" },
+                  "desde": { "type": "string", "description": "AAAA-MM-DD; padrão: hoje" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/providers/contacts/{id}/end": {
+      "post": {
+        "summary": "Encerra um contato do prestador",
+        "description": "Fecha a vigência; o registro fica. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `ate` (AAAA-MM-DD, entre o início do contato e hoje; padrão: hoje).",
+        "tags": ["Cadastro › Prestadores"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "204": { "description": "Encerrado" },
+          "400": { "description": "Data fora do intervalo" },
+          "404": { "description": "Contato não encontrado, ou já encerrado" }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "ate": { "type": "string", "description": "AAAA-MM-DD" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/providers/{cnpj}/contracts": {
+      "post": {
+        "summary": "Registra um contrato do prestador",
+        "description": "O contrato de uma função, geral ou de um fundo só. Sem `fim` o prazo é indeterminado. O começo pode ser futuro (o contrato assinado vale a partir de uma data). A função digitada em `outro` não pode ser igual a um código (`FUNCAO_INVALIDA`). Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `funcao`, `referencia`, e `outra_funcao` quando `funcao` é `outro`.\n\n**Campos opcionais:** `fundo_id`, `inicio` (AAAA-MM-DD; padrão: hoje), `fim` (AAAA-MM-DD, não anterior ao início), `aviso_previo_dias` (0 a 720), `nivel_de_servico` (texto), `observacoes`.",
+        "tags": ["Cadastro › Prestadores"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "201": { "description": "Registrado: `id`" },
+          "400": {
+            "description": "Função inválida, sem referência, vigência invertida ou aviso fora da faixa"
+          },
+          "404": { "description": "Prestador ou fundo não encontrado" }
+        },
+        "parameters": [
+          {
+            "name": "cnpj",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["funcao", "referencia"],
+                "properties": {
+                  "funcao": {
+                    "type": "string",
+                    "enum": [
+                      "administrador",
+                      "custodiante",
+                      "auditor",
+                      "escriturador",
+                      "distribuidor",
+                      "agencia_rating",
+                      "outro"
+                    ]
+                  },
+                  "outra_funcao": {
+                    "type": "string",
+                    "description": "O que o prestador faz, obrigatório quando `funcao` é `outro` (2 a 80 caracteres)"
+                  },
+                  "fundo_id": { "type": "string", "format": "uuid" },
+                  "referencia": {
+                    "type": "string",
+                    "description": "O número ou o título do contrato"
+                  },
+                  "inicio": { "type": "string", "description": "AAAA-MM-DD; padrão: hoje" },
+                  "fim": {
+                    "type": "string",
+                    "description": "AAAA-MM-DD; vazio = prazo indeterminado"
+                  },
+                  "aviso_previo_dias": { "type": "integer" },
+                  "nivel_de_servico": { "type": "string" },
+                  "observacoes": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/providers/contracts/{id}/terminate": {
+      "post": {
+        "summary": "Rescinde um contrato do prestador",
+        "description": "Marca a rescisão com data e motivo; o contrato fica no histórico. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `motivo` (mínimo 5 caracteres).\n\n**Campos opcionais:** `em` (AAAA-MM-DD, entre o início do contrato e hoje; padrão: hoje).",
+        "tags": ["Cadastro › Prestadores"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "204": { "description": "Rescindido" },
+          "400": { "description": "Data fora do intervalo, ou contrato já rescindido" },
+          "404": { "description": "Contrato não encontrado" }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "em": { "type": "string", "description": "AAAA-MM-DD; padrão: hoje" },
+                  "motivo": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/providers/{cnpj}/documents": {
+      "post": {
+        "summary": "Guarda um documento do prestador",
+        "description": "Contrato, aditivo, nível de serviço, due diligence, certidão, política. O arquivo fica pelo hash (ADR 0007), até 10 MB, em PDF, imagem ou Word. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `arquivo`, `tipo`, `titulo`, `data_ref`.\n\n**Campos opcionais:** `validade` (AAAA-MM-DD, não anterior a `data_ref`).",
+        "tags": ["Cadastro › Prestadores"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "201": { "description": "Guardado: `id`" },
+          "400": { "description": "Sem arquivo, formato não aceito ou validade anterior à data" },
+          "404": { "description": "Prestador não encontrado" }
+        },
+        "parameters": [
+          {
+            "name": "cnpj",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["arquivo", "tipo", "titulo", "data_ref"],
+                "properties": {
+                  "arquivo": { "type": "string", "format": "binary" },
+                  "tipo": {
+                    "type": "string",
+                    "enum": [
+                      "contrato",
+                      "aditivo",
+                      "nivel_de_servico",
+                      "due_diligence",
+                      "certidao",
+                      "politica",
+                      "outro"
+                    ]
+                  },
+                  "titulo": { "type": "string" },
+                  "data_ref": { "type": "string", "description": "AAAA-MM-DD" },
+                  "validade": { "type": "string", "description": "AAAA-MM-DD" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/providers/documents/{id}/file": {
+      "get": {
+        "summary": "Baixa o arquivo de um documento do prestador",
+        "description": "Só do documento vigente. Requer `editar_cadastro`.",
+        "tags": ["Cadastro › Prestadores"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "200": { "description": "O arquivo" },
+          "404": { "description": "Documento não encontrado, ou retirado" }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ]
+      }
+    },
+    "/registration/providers/documents/{id}/withdraw": {
+      "post": {
+        "summary": "Retira um documento do prestador",
+        "description": "O documento sai da lista de vigentes, com o motivo; o registro e o arquivo ficam. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Cadastro › Prestadores"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "204": { "description": "Retirado" },
+          "404": { "description": "Documento não encontrado" },
+          "409": { "description": "Já retirado" }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "description": "Por que o documento sai (mínimo 5 caracteres)"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/registration/funds/users": {
       "get": {
         "summary": "Os usuários que se pode escolher como gestor do fundo",
