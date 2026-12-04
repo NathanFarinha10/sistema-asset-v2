@@ -1,15 +1,10 @@
 import { formatCnpj, formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
 
-import type {
-  InstrumentProfile,
-  ProfileField,
-  ProfileSuggestion,
-  ProfileValue,
-} from '../schemas/profile.schemas';
+import type { InstrumentProfile, ProfileField, ProfileValue } from '../schemas/profile.schemas';
 
 /**
  * A ficha por tipo na tela (funções puras): como cada valor aparece, quanto do grupo está
- * preenchido, o que o XML já sugere e o que mudou no formulário. A tela não valida a regra do
+ * preenchido e o que mudou no formulário. A tela não valida a regra do
  * campo: a API confere.
  */
 
@@ -38,40 +33,6 @@ export function formatProfileValue(field: ProfileField, value: ProfileValue | un
   }
 }
 
-/* ------------------------------ o que já vem do XML ou da servicer ----------------------------- */
-
-const SOURCE_LABELS: Record<string, string> = {
-  xml_anbima: 'XML do administrador',
-  servicer: 'servicer',
-  sistema_anterior: 'sistema anterior',
-};
-
-const SOURCE_SHORT_LABELS: Record<string, string> = {
-  xml_anbima: 'XML',
-  servicer: 'Servicer',
-  sistema_anterior: 'Sistema anterior',
-};
-
-/** "XML do administrador de 29/05/2026". */
-export function suggestionSource(suggestion: ProfileSuggestion): string {
-  const label = SOURCE_LABELS[suggestion.fonte] ?? suggestion.fonte;
-  return `${label} de ${formatDate(suggestion.data_ref)}`;
-}
-
-/** "XML 29/05/2026": a marca curta que acompanha o valor ainda não salvo. */
-export function suggestionTag(suggestion: ProfileSuggestion): string {
-  const label = SOURCE_SHORT_LABELS[suggestion.fonte] ?? suggestion.fonte;
-  return `${label} ${formatDate(suggestion.data_ref)}`;
-}
-
-/** O que a ficha tem de cada campo: o salvo e, na falta dele, o que a fonte sugere. */
-export function effectiveValues(profile: InstrumentProfile): Record<string, ProfileValue> {
-  const suggested = Object.fromEntries(
-    Object.entries(profile.sugestoes).map(([key, suggestion]) => [key, suggestion.valor])
-  );
-  return { ...suggested, ...profile.valores };
-}
-
 /** O campo se aplica, dados os outros valores? (`% do indexador` não existe num prefixado.) */
 export function appliesTo(field: ProfileField, values: Record<string, ProfileValue>): boolean {
   return field.aplica_quando.every((rule) => {
@@ -85,28 +46,12 @@ export function appliesTo(field: ProfileField, values: Record<string, ProfileVal
 
 type Group = InstrumentProfile['grupos'][number];
 
-/** Os campos do grupo que se aplicam a este papel, na ficha como ela está (salvo mais sugestão). */
+/** Os campos do grupo que se aplicam a este papel, na ficha como ela está. */
 export function applicableFields(group: Group, profile: InstrumentProfile): ProfileField[] {
-  const values = effectiveValues(profile);
-  return group.campos.filter((field) => appliesTo(field, values));
+  return group.campos.filter((field) => appliesTo(field, profile.valores));
 }
 
-/** A sugestão que ainda não virou ficha: o campo está vazio e a fonte traz valor. */
-export function pendingSuggestion(
-  profile: InstrumentProfile,
-  key: string
-): ProfileSuggestion | undefined {
-  return profile.valores[key] === undefined ? profile.sugestoes[key] : undefined;
-}
-
-/** Quantos campos aplicáveis a ficha ainda não tem, mas a fonte já sugere. */
-export function pendingCount(profile: InstrumentProfile): number {
-  return profile.grupos
-    .flatMap((group) => applicableFields(group, profile))
-    .filter((field) => pendingSuggestion(profile, field.chave) !== undefined).length;
-}
-
-/** Quantos campos do grupo estão preenchidos (de verdade, não só sugeridos). */
+/** Quantos campos aplicáveis do grupo estão preenchidos. */
 export function filledCount(
   group: Group,
   profile: InstrumentProfile
@@ -126,13 +71,12 @@ export interface SummaryGroup {
 
 /**
  * O que o Resumo da ficha mostra do tipo: só os campos essenciais que se aplicam, por grupo, na
- * ordem do catálogo. O grupo sem campo essencial não aparece. `filled` conta o salvo; `suggested`,
- * o que só a fonte traz; `total`, todos os essenciais aplicáveis.
+ * ordem do catálogo. O grupo sem campo essencial não aparece. `filled` conta o preenchido;
+ * `total`, todos os essenciais aplicáveis.
  */
 export function summaryOf(profile: InstrumentProfile): {
   groups: SummaryGroup[];
   filled: number;
-  suggested: number;
   total: number;
 } {
   const groups = profile.grupos
@@ -146,8 +90,6 @@ export function summaryOf(profile: InstrumentProfile): {
   return {
     groups,
     filled: fields.filter((field) => profile.valores[field.chave] !== undefined).length,
-    suggested: fields.filter((field) => pendingSuggestion(profile, field.chave) !== undefined)
-      .length,
     total: fields.length,
   };
 }
@@ -166,15 +108,11 @@ function toFormValue(field: ProfileField, value: ProfileValue | undefined): Prof
   return NUMERIC.has(field.tipo) ? String(value).replace('.', ',') : String(value);
 }
 
-/**
- * Os valores iniciais do formulário: a ficha que vale e, no campo vazio, o que a fonte sugere
- * (a pessoa confere e edita; o XML pode vir errado).
- */
+/** Os valores iniciais do formulário: a ficha que vale. */
 export function toFormValues(profile: InstrumentProfile): Record<string, ProfileFormValue> {
-  const values = effectiveValues(profile);
   const form: Record<string, ProfileFormValue> = {};
   for (const field of profile.grupos.flatMap((group) => group.campos)) {
-    form[field.chave] = toFormValue(field, values[field.chave]);
+    form[field.chave] = toFormValue(field, profile.valores[field.chave]);
   }
   return form;
 }
@@ -231,24 +169,6 @@ export function profilePatch(
     if (next !== current) patch[field.chave] = next;
   }
   return patch;
-}
-
-/**
- * O que a fonte diz de um campo, ao lado do que está no formulário: "Veio do XML…" quando o valor
- * é o sugerido e ainda não foi salvo; "XML … traz X" quando a pessoa pôs outro (ou a ficha já tem
- * outro). Nada quando o salvo é igual ao sugerido.
- */
-export function suggestionNote(
-  profile: InstrumentProfile,
-  field: ProfileField,
-  raw: ProfileFormValue
-): string | null {
-  const suggestion = profile.sugestoes[field.chave];
-  if (!suggestion || profile.valores[field.chave] === suggestion.valor) return null;
-  if (parseFormValue(field, raw) === suggestion.valor) {
-    return `Veio do ${suggestionSource(suggestion)}.`;
-  }
-  return `${suggestionSource(suggestion)} traz ${formatProfileValue(field, suggestion.valor)}.`;
 }
 
 /* ----------------------------------------- remuneração ----------------------------------------- */

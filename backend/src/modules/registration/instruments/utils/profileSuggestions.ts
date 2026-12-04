@@ -1,10 +1,18 @@
-import { appliesTo, checkValue, profileGroups, type ProfileValue } from './profileFields';
+import type { FieldSource } from './loadRows';
+import {
+  applyProfilePatch,
+  appliesTo,
+  checkProfileConsistency,
+  checkValue,
+  profileGroups,
+  type ProfileValue,
+} from './profileFields';
 
 /**
- * O que a ficha já pode vir preenchida (pedido do usuário de 4/12/2026): o XML do administrador e,
- * no crédito, o que a servicer informa. É sugestão, nunca gravação: a tela traz o valor no
- * formulário, a pessoa confere e edita (o XML pode vir errado), e só ao salvar vira ficha, com a
- * fonte de quem o trouxe. Funções puras: a leitura do banco é do repository.
+ * O que a ficha já traz na primeira carga (pedido do usuário de 4/12/2026): o XML do administrador
+ * e, no crédito, o que a servicer informa. O service grava isso como a primeira versão da ficha,
+ * com a fonte por campo, e só nessa vez: depois a ficha é do analista (o XML pode vir errado e a
+ * correção dele prevalece). Funções puras: a leitura do banco é do repository.
  *
  * Regra de dado 2: só entra o que identifica. `BR0000000000` e o zero de um campo numérico são
  * ausência, não valor. Regra de dado 3: a precedência é declarada, por fonte, na ordem em que o
@@ -236,4 +244,33 @@ export function buildSuggestions(
     if (field && !appliesTo(field, effective)) delete picked[key];
   }
   return picked;
+}
+
+/**
+ * A primeira versão da ficha, montada só com o que as fontes trazem: cada campo com a fonte que o
+ * trouxe, sem autor (foi o sistema) e na hora da carga. Nulo quando nada entra ou quando o
+ * conjunto deixa a ficha inconsistente: melhor ficha vazia do que uma que o catálogo recusaria.
+ */
+export function firstVersion(
+  category: string,
+  sources: SuggestionSource[],
+  now: Date,
+): { fields: Record<string, ProfileValue>; fieldSources: Record<string, FieldSource> } | null {
+  const picked = buildSuggestions(category, sources, {});
+  let fields: Record<string, ProfileValue> = {};
+  let fieldSources: Record<string, FieldSource> = {};
+  for (const source of new Set(Object.values(picked).map((s) => s.source))) {
+    const values = Object.fromEntries(
+      Object.entries(picked)
+        .filter(([, s]) => s.source === source)
+        .map(([key, s]) => [key, s.value]),
+    );
+    ({ fields, fieldSources } = applyProfilePatch(fields, fieldSources, values, {
+      fonte: source,
+      autor: null,
+      em: now.toISOString(),
+    }));
+  }
+  if (Object.keys(fields).length === 0) return null;
+  return checkProfileConsistency(category, fields).ok ? { fields, fieldSources } : null;
 }

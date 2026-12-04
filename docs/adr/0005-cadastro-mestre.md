@@ -303,18 +303,23 @@ administrador ou na servicer, sem motivo para digitar de novo.
 indexador` não existe num papel prefixado, a ponta do swap só existe num swap. A API confere a
   ficha inteira (`FICHA_INCONSISTENTE`), inclusive a emissão depois do vencimento, e a tela
   esconde o campo que não se aplica e o limpa ao salvar.
-- **Sugestão, não gravação.** A ficha devolve `sugestoes` por campo: do **XML do administrador**
+- **A primeira carga é automática, e só ela (revisto em 4/12/2026, no mesmo dia).** Quando o
+  instrumento ainda não tem ficha nenhuma, a primeira leitura dela grava como **primeira versão**
+  o que as fontes abaixo já informam, com `fonte` por campo e sem autor. Não há etiqueta de origem
+  nem aviso de divergência na tela: a origem mora no histórico da ficha. Depois disso **a ficha é
+  do analista**: o que ele salva prevalece e as carteiras seguintes não mexem nela, nem para
+  corrigir o que ele mudou nem para repor o que ele apagou (um XML que continue trazendo a taxa
+  errada não a desfaz). A edição do analista é sempre a versão seguinte; uma vigência anterior à
+  primeira versão parte dela. Se o conjunto da carga deixar a ficha inconsistente, nada entra.
+  As fontes, na ordem de precedência: o **XML do administrador**
   (linha mais recente publicada do ativo: datas, indexador, taxa, % do indexador, valor de
   emissão; no título público, o tipo pelo código SELIC; na ação, a espécie pelo final do código;
   na opção, o tipo, o ativo-objeto e o exercício; na cota, o CNPJ do fundo e, se ele é da casa,
   gestor, administrador e custodiante pelo header do XML dele; no imóvel, o endereço) e, na CCI, da
   **servicer** (devedor, taxa, indexador, vencimento, montante, amortização). A precedência é
   declarada por fonte (regra de dado 3): servicer, depois XML. Só entra o que o catálogo aceita
-  (CNPJ de zeros, indexador desconhecido e zero numérico não viram sugestão: regra de dado 2). O
-  formulário já vem preenchido, a pessoa corrige o que o XML trouxe errado, e ao salvar o campo
-  igual à sugestão guarda a fonte dela; o digitado ou corrigido fica `manual`. Onde há sugestão e
-  ainda não há ficha, a tela mostra o valor com a marca da origem, e o Resumo conta separado "vêm
-  do XML e ainda não foram salvas".
+  (CNPJ de zeros, indexador desconhecido e zero numérico não entram: regra de dado 2). A pessoa
+  corrige o que o XML trouxe errado; o corrigido fica `manual`, com autor e data.
 
 **Consequências.** Os campos de prazo do fundo (`cotizacao_resgate`…) mudaram de texto para
 `*_dias`, e `ponta_ativa`/`ponta_passiva` para campos por ponta; como a ficha dessas categorias é

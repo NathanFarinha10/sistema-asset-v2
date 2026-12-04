@@ -18,16 +18,11 @@ import {
   filledCount,
   formatProfileValue,
   formValues,
-  pendingCount,
-  pendingSuggestion,
   profilePatch,
   remunerationText,
-  suggestionNote,
   toFormValues,
   type ProfileFormValue,
 } from '../utils/profileView';
-
-import { SuggestionTag } from './SuggestionTag';
 
 const loadProfile = (key: string) => getInstrumentProfile(key.split('#')[0]);
 
@@ -40,16 +35,13 @@ const INPUT_HINTS: Partial<Record<ProfileField['tipo'], string>> = {
 function FieldInput({
   field,
   value,
-  note,
   onChange,
 }: {
   field: ProfileField;
   value: ProfileFormValue;
-  /** O que a fonte (XML, servicer) diz deste campo, quando diz. */
-  note: string | null;
   onChange: (value: ProfileFormValue) => void;
 }) {
-  const hint = [field.dica ?? INPUT_HINTS[field.tipo], note].filter(Boolean).join(' ') || undefined;
+  const hint = field.dica ?? INPUT_HINTS[field.tipo];
   const text = typeof value === 'string' ? value : '';
   if (field.tipo === 'boolean') {
     return (
@@ -153,7 +145,7 @@ function ProfileModal({
   return (
     <Modal
       title="Editar características"
-      subtitle={`${instrumentName}: o que o XML ou a servicer já informa vem preenchido, com a origem embaixo do campo; confira e corrija o que estiver errado. Ao salvar, cada campo guarda a sua fonte; a versão anterior fica no histórico.`}
+      subtitle={`${instrumentName}: o que você salvar aqui prevalece sobre o que vier nas próximas carteiras. Cada campo guarda a sua fonte e a versão anterior fica no histórico.`}
       open
       onClose={onClose}
       footer={
@@ -184,7 +176,6 @@ function ProfileModal({
                     key={field.chave}
                     field={field}
                     value={form[field.chave] ?? null}
-                    note={suggestionNote(profile, field, form[field.chave] ?? null)}
                     onChange={(value) =>
                       setForm((current) => ({ ...current, [field.chave]: value }))
                     }
@@ -233,25 +224,13 @@ export function InstrumentProfileSection({
     return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
   const profile = remote.data;
   const anyFilled = Object.keys(profile.valores).length > 0;
-  const pending = pendingCount(profile);
-  const pendingNote =
-    pending === 0
-      ? null
-      : `${pending} ${pending === 1 ? 'campo vem' : 'campos vêm'} do XML ou da servicer e ainda ${pending === 1 ? 'não foi salvo' : 'não foram salvos'}: abra a edição para conferir.`;
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-caption text-ink-mute">
-          {[
-            anyFilled && profile.vigente_desde
-              ? `Valendo desde ${formatDate(profile.vigente_desde)}.`
-              : pending === 0
-                ? 'Nada preenchido ainda.'
-                : null,
-            pendingNote,
-          ]
-            .filter(Boolean)
-            .join(' ')}
+          {anyFilled && profile.vigente_desde
+            ? `Valendo desde ${formatDate(profile.vigente_desde)}.`
+            : 'Nada preenchido ainda.'}
         </p>
         {canEdit ? (
           <Button size="sm" onClick={() => setEditing(true)}>
@@ -262,9 +241,7 @@ export function InstrumentProfileSection({
       {profile.grupos.map((group) => {
         const { filled, total } = filledCount(group, profile);
         const shown = applicableFields(group, profile).filter(
-          (field) =>
-            profile.valores[field.chave] !== undefined ||
-            pendingSuggestion(profile, field.chave) !== undefined
+          (field) => profile.valores[field.chave] !== undefined
         );
         if (total === 0) return null;
         return (
@@ -273,17 +250,12 @@ export function InstrumentProfileSection({
               <p className="text-body-md text-ink-mute">Nenhum campo preenchido.</p>
             ) : (
               <FactList
-                items={shown.map((field) => {
-                  const suggestion = pendingSuggestion(profile, field.chave);
-                  const value = profile.valores[field.chave] ?? suggestion?.valor;
-                  return [
-                    field.nome,
-                    <span key={field.chave} className="flex flex-wrap items-center gap-2">
-                      <span className="tnum">{formatProfileValue(field, value)}</span>
-                      {suggestion ? <SuggestionTag suggestion={suggestion} /> : null}
-                    </span>,
-                  ];
-                })}
+                items={shown.map((field) => [
+                  field.nome,
+                  <span key={field.chave} className="tnum">
+                    {formatProfileValue(field, profile.valores[field.chave])}
+                  </span>,
+                ])}
               />
             )}
           </PanelSection>

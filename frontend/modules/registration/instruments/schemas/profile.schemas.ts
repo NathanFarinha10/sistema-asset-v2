@@ -46,14 +46,6 @@ export type ProfileField = z.infer<typeof fieldSchema>;
 export const profileValueSchema = z.union([z.string(), z.number(), z.boolean()]);
 export type ProfileValue = z.infer<typeof profileValueSchema>;
 
-/** O que o XML do administrador (ou a servicer) já informa de um campo: sugestão, não ficha. */
-const suggestionSchema = z.object({
-  valor: profileValueSchema,
-  fonte: z.string(),
-  data_ref: z.string(),
-});
-export type ProfileSuggestion = z.infer<typeof suggestionSchema>;
-
 export const profileResponseSchema = z.object({
   ficha: z.object({
     categoria: z.string(),
@@ -65,7 +57,6 @@ export const profileResponseSchema = z.object({
       z.string(),
       z.object({ fonte: z.string(), autor: z.string().nullable(), em: z.string() })
     ),
-    sugestoes: z.record(z.string(), suggestionSchema),
   }),
 });
 export type InstrumentProfile = z.infer<typeof profileResponseSchema>['ficha'];

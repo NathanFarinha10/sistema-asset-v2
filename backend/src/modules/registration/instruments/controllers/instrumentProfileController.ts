@@ -40,12 +40,6 @@ export const getProfile: RequestHandler<{ id: string }> = async (req, res, next)
         })),
         valores: p.fields,
         fontes: p.fieldSources,
-        sugestoes: Object.fromEntries(
-          Object.entries(p.suggestions).map(([key, s]) => [
-            key,
-            { valor: s.value, fonte: s.source, data_ref: s.refDate },
-          ]),
-        ),
       },
     });
   } catch (error) {

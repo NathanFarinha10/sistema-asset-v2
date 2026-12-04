@@ -12,9 +12,7 @@ import { formatCnpj } from '@/shared/utils/format';
 import type { InstrumentDetail } from '../schemas/instrument.schemas';
 import { getInstrumentProfile } from '../services/instrument.service';
 import { CATEGORY_LABELS, IDENTIFIER_KIND_LABELS } from '../types/instrument.types';
-import { formatProfileValue, pendingSuggestion, summaryOf } from '../utils/profileView';
-
-import { SuggestionTag } from './SuggestionTag';
+import { formatProfileValue, summaryOf } from '../utils/profileView';
 
 const loadProfile = (key: string) => getInstrumentProfile(key.split('#')[0]);
 
@@ -90,21 +88,14 @@ function SpecificInfo({
   const profile = remote.data;
   const summary = summaryOf(profile);
   if (summary.total === 0) return null;
-  const missing = summary.total - summary.filled - summary.suggested;
+  const missing = summary.total - summary.filled;
   const category =
     CATEGORY_LABELS[instrument.categoria as keyof typeof CATEGORY_LABELS] ?? instrument.categoria;
-  const notes = [
-    summary.suggested > 0
-      ? `${summary.suggested} ${summary.suggested === 1 ? 'informação vem' : 'informações vêm'} do XML ou da servicer e ainda não ${summary.suggested === 1 ? 'foi salva' : 'foram salvas'}.`
-      : null,
-    missing > 0 ? `Faltam ${missing} de ${summary.total} informações essenciais deste tipo.` : null,
-  ].filter((note): note is string => note !== null);
-  const linkLabel =
-    summary.suggested > 0
-      ? 'Conferir e salvar em Características'
-      : missing > 0
-        ? 'Preencher em Características'
-        : 'Ver todas as características';
+  const note =
+    missing > 0
+      ? `Faltam ${missing} de ${summary.total} informações essenciais deste tipo.`
+      : 'Todas as informações essenciais deste tipo estão preenchidas.';
+  const linkLabel = missing > 0 ? 'Preencher em Características' : 'Ver todas as características';
   return (
     <PanelSection title={`Informações específicas · ${category}`}>
       {summary.groups.map((group) => (
@@ -112,15 +103,12 @@ function SpecificInfo({
           <h4 className="text-heading-sm text-ink-heading">{group.nome}</h4>
           <FactList
             items={group.campos.map((field) => {
-              const saved = profile.valores[field.chave];
-              const suggestion = pendingSuggestion(profile, field.chave);
-              const value = saved ?? suggestion?.valor;
+              const value = profile.valores[field.chave];
               return [
                 field.nome,
                 value === undefined ? null : (
-                  <span key={field.chave} className="flex flex-wrap items-center gap-2">
-                    <span className="tnum">{formatProfileValue(field, value)}</span>
-                    {suggestion ? <SuggestionTag suggestion={suggestion} /> : null}
+                  <span key={field.chave} className="tnum">
+                    {formatProfileValue(field, value)}
                   </span>
                 ),
               ];
@@ -129,9 +117,7 @@ function SpecificInfo({
         </div>
       ))}
       <p className="text-caption text-ink-mute">
-        {notes.length === 0
-          ? 'Todas as informações essenciais deste tipo estão preenchidas. '
-          : `${notes.join(' ')} `}
+        {note}{' '}
         <Link
           className="text-primary underline-offset-2 hover:underline"
           href={characteristicsHref}

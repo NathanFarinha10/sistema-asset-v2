@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildSuggestions,
+  firstVersion,
   fromCreditFact,
   fromFundHeader,
   fromPositionLine,
@@ -259,5 +260,62 @@ describe('juntar as fontes numa sugestão por campo', () => {
       indexador: 'pre',
     });
     expect(saved.percentual_indice).toBeUndefined();
+  });
+});
+
+describe('a primeira versão da ficha, montada pela carga', () => {
+  const now = new Date('2026-12-04T12:00:00.000Z');
+  const xml = {
+    source: 'xml_anbima',
+    refDate: '2026-05-29',
+    values: fromPositionLine(CRI_LINE),
+  };
+
+  it('grava cada campo com a fonte que o trouxe, sem autor e na hora da carga', () => {
+    const first = firstVersion('cri', [xml], now);
+    expect(first?.fields).toMatchObject({ indexador: 'ipca', taxa: 11.24 });
+    expect(first?.fieldSources.taxa).toEqual({
+      fonte: 'xml_anbima',
+      autor: null,
+      em: '2026-12-04T12:00:00.000Z',
+    });
+  });
+
+  it('com duas fontes, cada campo guarda a fonte que venceu', () => {
+    const servicer = {
+      source: 'servicer',
+      refDate: '2026-04-30',
+      values: fromCreditFact({
+        debtorName: 'Construtora X',
+        rate: 9.5,
+        indexer: null,
+        maturity: null,
+        issuedAmount: null,
+        amortization: null,
+      }),
+    };
+    const first = firstVersion('cci', [servicer, xml], now);
+    expect(first?.fields.taxa).toBe(9.5);
+    expect(first?.fieldSources.taxa.fonte).toBe('servicer');
+    expect(first?.fieldSources.indexador.fonte).toBe('xml_anbima');
+  });
+
+  it('sem nada que o catálogo aceite, não há primeira versão', () => {
+    expect(firstVersion('cri', [], now)).toBeNull();
+    const refused = {
+      source: 'xml_anbima',
+      refDate: '2026-05-29',
+      values: { percentual_indice: 99999 },
+    };
+    expect(firstVersion('cri', [refused], now)).toBeNull();
+  });
+
+  it('a ficha que o catálogo recusaria (emissão depois do vencimento) não entra', () => {
+    const inverted = {
+      source: 'xml_anbima',
+      refDate: '2026-05-29',
+      values: { data_emissao: '2035-01-01', data_vencimento: '2034-02-10' },
+    };
+    expect(firstVersion('cri', [inverted], now)).toBeNull();
   });
 });

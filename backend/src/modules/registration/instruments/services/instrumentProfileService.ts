@@ -10,14 +10,12 @@ import {
   checkProfilePatch,
   hasProfile,
   profileGroups,
-  type ProfileValue,
 } from '../utils/profileFields';
 import {
-  buildSuggestions,
+  firstVersion,
   fromCreditFact,
   fromFundHeader,
   fromPositionLine,
-  type ProfileSuggestions,
   type SuggestionSource,
 } from '../utils/profileSuggestions';
 
@@ -94,30 +92,56 @@ async function suggestionSources(instrumentId: string, category: string) {
   return sources;
 }
 
-async function suggestionsFor(
-  instrumentId: string,
-  category: string,
-  saved: Record<string, ProfileValue>,
-): Promise<ProfileSuggestions> {
-  if (!hasProfile(category)) return {};
-  return buildSuggestions(category, await suggestionSources(instrumentId, category), saved);
+const firstLoads = new Map<string, Promise<void>>();
+
+/**
+ * A primeira carga da ficha (pedido do usuário de 4/12/2026): enquanto o instrumento não tem ficha
+ * nenhuma, o que o XML do administrador (e, na CCI, a servicer) já informa entra como a primeira
+ * versão, com a fonte por campo e sem autor. Daí em diante a ficha é do analista: as carteiras
+ * seguintes não mexem nela, nem para preencher o que ele apagou nem para corrigir o que ele mudou
+ * (regra de dado 3: a precedência é declarada). Idempotente; o que não passa no catálogo, ou deixa
+ * a ficha inconsistente, não entra.
+ */
+async function loadFirstVersion(instrumentId: string, now: Date): Promise<void> {
+  const known = await repository.knownProfiles(instrumentId);
+  if (known.length > 0) return;
+  const category = await repository.currentCategory(instrumentId, now);
+  if (!category || !hasProfile(category)) return;
+  const first = firstVersion(category, await suggestionSources(instrumentId, category), now);
+  if (!first) return;
+  const plan = planRecordFact(known, {
+    entityId: instrumentId,
+    data: { category, ...first, recordedBy: null },
+    validFrom: now,
+    validTo: null,
+    knownAt: now,
+  });
+  await repository.recordProfile(instrumentId, plan);
+}
+
+/** Uma carga por vez por instrumento: o Resumo e as Características abrem a ficha juntos. */
+function ensureFirstVersion(instrumentId: string, now: Date): Promise<void> {
+  const running = firstLoads.get(instrumentId);
+  if (running) return running;
+  const job = loadFirstVersion(instrumentId, now).finally(() => firstLoads.delete(instrumentId));
+  firstLoads.set(instrumentId, job);
+  return job;
 }
 
 export const instrumentProfileService = {
-  /** A ficha que vale agora, com o catálogo de campos da categoria e o que já pode vir preenchido. */
+  /** A ficha que vale agora, com o catálogo de campos da categoria. */
   async profile(instrumentId: string, now = new Date()) {
     const category = await repository.currentCategory(instrumentId, now);
     if (!category) throw notFound();
+    await ensureFirstVersion(instrumentId, now);
     const current = profileAt(await repository.knownProfiles(instrumentId), now);
-    const fields = current?.data.fields ?? {};
     return {
       category,
       supported: hasProfile(category),
       groups: profileGroups(category),
-      fields,
+      fields: current?.data.fields ?? {},
       fieldSources: current?.data.fieldSources ?? {},
       validFrom: current?.validFrom ?? null,
-      suggestions: await suggestionsFor(instrumentId, category, fields),
     };
   },
 
@@ -149,29 +173,18 @@ export const instrumentProfileService = {
         code: 'VIGENCIA_FUTURA',
       });
     }
+    // A primeira carga vem antes: a edição do analista é sempre a versão seguinte, nunca a primeira.
+    await ensureFirstVersion(instrumentId, now);
     const known = await repository.knownProfiles(instrumentId);
-    const base = profileAt(known, from);
-    const baseFields = base?.data.fields ?? {};
-    // O valor que a pessoa aceitou como veio da fonte guarda a fonte; o que ela digitou ou
-    // corrigiu é dela (regra de dado 3: a fonte é por campo).
-    const suggestions = await suggestionsFor(instrumentId, category, baseFields);
-    const accepted: Record<string, ProfileValue | null> = {};
-    const typed: Record<string, ProfileValue | null> = {};
-    for (const [key, value] of Object.entries(checked.values)) {
-      const suggestion = suggestions[key];
-      if (value !== null && suggestion && suggestion.value === value) accepted[key] = value;
-      else typed[key] = value;
-    }
-    const stamp = (fonte: string) => ({ fonte, autor: by, em: now.toISOString() });
-    let edit = applyProfilePatch(baseFields, base?.data.fieldSources ?? {}, typed, stamp(origin));
-    const changed = [...edit.changed];
-    for (const source of new Set(Object.keys(accepted).map((key) => suggestions[key].source))) {
-      const values = Object.fromEntries(
-        Object.entries(accepted).filter(([key]) => suggestions[key].source === source),
-      );
-      edit = applyProfilePatch(edit.fields, edit.fieldSources, values, stamp(source));
-      changed.push(...edit.changed);
-    }
+    // Uma vigência anterior à primeira versão parte dela, para não perder o que a carga trouxe.
+    const base = profileAt(known, from) ?? known[0];
+    const edit = applyProfilePatch(
+      base?.data.fields ?? {},
+      base?.data.fieldSources ?? {},
+      checked.values,
+      { fonte: origin, autor: by, em: now.toISOString() },
+    );
+    const { changed } = edit;
     if (changed.length === 0) {
       throw new AppError('Nada mudou: os campos já têm esses valores.', 400, {
         code: 'SEM_MUDANCA',

@@ -5,10 +5,8 @@ import {
   appliesTo,
   filledCount,
   formatProfileValue,
-  pendingCount,
   profilePatch,
   remunerationText,
-  suggestionNote,
   summaryOf,
   toFormValues,
 } from '../../utils/profileView';
@@ -36,10 +34,7 @@ const INDEXERS = [
   { id: 'pre', nome: 'Prefixado' },
 ];
 
-function build(
-  valores: Record<string, unknown>,
-  sugestoes: Record<string, unknown> = {}
-): InstrumentProfile {
+function build(valores: Record<string, unknown>): InstrumentProfile {
   return profileResponseSchema.parse({
     ficha: {
       categoria: 'cri',
@@ -83,16 +78,9 @@ function build(
       ],
       valores,
       fontes: {},
-      sugestoes,
     },
   }).ficha;
 }
-
-const XML = (valor: unknown, data_ref = '2026-05-29') => ({
-  valor,
-  fonte: 'xml_anbima',
-  data_ref,
-});
 
 const profile = build({
   securitizadora: 'True',
@@ -132,21 +120,15 @@ describe('ficha por tipo na tela', () => {
       'regime_fiduciario',
     ]);
     // Preenchidos: securitizadora e regime fiduciário (o montante não é essencial).
-    expect(summary).toMatchObject({ filled: 2, suggested: 0, total: 6 });
+    expect(summary).toMatchObject({ filled: 2, total: 6 });
   });
 
-  it('o Resumo separa o salvo do que só a fonte sugere e esconde o que não se aplica', () => {
-    const withXml = build(
-      { securitizadora: 'True' },
-      { indexador: XML('pre'), taxa: XML(13.5), percentual_indice: XML(100) }
-    );
-    const summary = summaryOf(withXml);
+  it('o Resumo esconde o que não se aplica e tira da conta', () => {
+    const pre = build({ securitizadora: 'True', indexador: 'pre', taxa: 13.5 });
+    const summary = summaryOf(pre);
     // Indexador prefixado: o % do indexador não se aplica e sai da conta.
     expect(summary.groups[1].campos.map((f) => f.chave)).toEqual(['indexador', 'taxa']);
-    expect(summary).toMatchObject({ filled: 1, suggested: 2, total: 5 });
-    expect(pendingCount(withXml)).toBe(2);
-    // Salvo vale mais que sugerido: o que já está na ficha não é pendência.
-    expect(pendingCount(build({ taxa: 13.5 }, { taxa: XML(13.5) }))).toBe(0);
+    expect(summary).toMatchObject({ filled: 3, total: 5 });
   });
 
   it('só o que mudou vai para a API; apagar vai como null; número em pt-BR vira número', () => {
@@ -178,43 +160,19 @@ describe('ficha por tipo na tela', () => {
   });
 });
 
-describe('o que o XML já sugere', () => {
-  const withXml = build(
-    {},
-    {
-      indexador: XML('ipca'),
-      taxa: XML(11.24),
-      data_vencimento: XML('2034-02-10'),
-    }
-  );
+describe('a primeira carga já vem na ficha', () => {
+  const loaded = build({ indexador: 'ipca', taxa: 11.24, securitizadora: 'True' });
 
-  it('o formulário já vem preenchido com a sugestão, e salvar a leva para a ficha', () => {
-    const form = toFormValues(withXml);
+  it('o formulário traz o que a ficha tem, e sem mexer nada não há o que salvar', () => {
+    const form = toFormValues(loaded);
     expect(form.indexador).toBe('ipca');
     expect(form.taxa).toBe('11,24');
-    expect(profilePatch(withXml, form)).toEqual({ indexador: 'ipca', taxa: 11.24 });
+    expect(profilePatch(loaded, form)).toEqual({});
   });
 
-  it('a pessoa corrige o que o XML trouxe errado', () => {
-    const form = { ...toFormValues(withXml), taxa: '1,24' };
-    expect(profilePatch(withXml, form)).toEqual({ indexador: 'ipca', taxa: 1.24 });
-  });
-
-  it('a nota diz de onde veio e, se a pessoa mudou, o que o XML traz', () => {
-    const taxa = fieldOf(withXml, 'taxa');
-    expect(suggestionNote(withXml, taxa, '11,24')).toBe(
-      'Veio do XML do administrador de 29/05/2026.'
-    );
-    expect(suggestionNote(withXml, taxa, '1,24')).toBe(
-      'XML do administrador de 29/05/2026 traz 11,24%.'
-    );
-    expect(suggestionNote(withXml, fieldOf(withXml, 'classe'), '')).toBeNull();
-    // Já salvo igual ao sugerido: nada a dizer.
-    const saved = build({ taxa: 11.24 }, { taxa: XML(11.24) });
-    expect(suggestionNote(saved, fieldOf(saved, 'taxa'), '11,24')).toBeNull();
-    // Salvo diferente do sugerido: a divergência aparece.
-    const diverges = build({ taxa: 9 }, { taxa: XML(11.24) });
-    expect(suggestionNote(diverges, fieldOf(diverges, 'taxa'), '9')).toContain('traz 11,24%');
+  it('a pessoa corrige o que o XML trouxe errado, e só o corrigido vai', () => {
+    const form = { ...toFormValues(loaded), taxa: '1,24' };
+    expect(profilePatch(loaded, form)).toEqual({ taxa: 1.24 });
   });
 });
 
