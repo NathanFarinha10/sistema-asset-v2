@@ -14,6 +14,7 @@ export const approvalSchema = z.object({
   motivo: z.string(),
   situacao: z.enum(['pendente', 'aprovado', 'devolvido', 'cancelado']),
   pedido_por: z.string().nullable(),
+  designado_a: z.string().nullable(),
   meu: z.boolean(),
   pedido_em: z.string(),
   decidido_por: z.string().nullable(),

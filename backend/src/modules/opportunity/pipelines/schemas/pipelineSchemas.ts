@@ -60,12 +60,14 @@ export const moveStageBodySchema = z.object({
 });
 export type MoveStageBody = z.output<typeof moveStageBodySchema>;
 
-/** A aprovação de uma etapa do funil de fundos, dada por uma pessoa que não criou a oportunidade. */
+/**
+ * O pedido de aprovação de uma etapa do funil de fundos, direcionado a um usuário (7/12/2026).
+ * Quem recebe aprova em Atividades › Aprovações; aprovada a etapa, a oportunidade avança.
+ */
 export const approvalBodySchema = z.object({
   etapa: z.string().trim().min(1, 'Informe a etapa').max(40),
   aprovacao: z.string().trim().min(1, 'Informe a aprovação').max(40),
   aprovador_id: uuid('o aprovador'),
-  data: day,
   nota: z.string().trim().max(1000).optional(),
 });
 export type ApprovalBody = z.output<typeof approvalBodySchema>;

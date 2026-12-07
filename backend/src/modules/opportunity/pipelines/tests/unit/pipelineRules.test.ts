@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  approverProblem,
+  approvalLabel,
   clientNameProblem,
   funnelReading,
   funnelSummary,
   isApprovalOf,
   isChecklistItemOf,
   missingCriteria,
+  nextStage,
   overdueActivities,
   PIPELINES,
   planActivityTask,
+  planAdvanceAfterApproval,
   planFundOwner,
   planStageChange,
   planStructuringMove,
@@ -278,10 +280,64 @@ describe('requisitos e critérios de etapa (bloqueiam; 7/12/2026)', () => {
     expect(isChecklistItemOf('estruturacao', 'reuniao')).toBe(false);
   });
 
-  it('quem criou a oportunidade não a aprova', () => {
-    expect(approverProblem('ana', 'ana')).toMatchObject({ code: 'APROVADOR_E_QUEM_CRIOU' });
-    expect(approverProblem('bia', 'ana')).toBeNull();
-    expect(approverProblem('bia', null)).toBeNull();
+  it('o nome da aprovação vem da etapa', () => {
+    expect(approvalLabel('comite', 'comite')).toBe('Decisão do Comitê de Produtos');
+    expect(approvalLabel('comite', 'risco')).toBeNull();
+  });
+
+  it('a próxima etapa é a aberta seguinte; a de perda nunca é a próxima', () => {
+    expect(nextStage(funds, 'comite')).toBe('termos_proposta');
+    expect(nextStage(funds, 'estruturacao')).toBe('conclusao');
+    expect(nextStage(funds, 'conclusao')).toBeNull();
+    expect(nextStage(funds, 'reprovada')).toBeNull();
+  });
+
+  it('a aprovação da etapa avança a oportunidade quando todas as da etapa estão dadas', () => {
+    const decided = { ...viability, approvals: ['comite:comite'] };
+    expect(planAdvanceAfterApproval(funds, 'comite', 'comite', decided)).toEqual({
+      advance: true,
+      to: 'termos_proposta',
+    });
+    // Termos e Proposta tem duas aprovações: só avança com as duas (e a proposta anexada).
+    const half = {
+      ...viability,
+      documentTypes: ['proposta'],
+      approvals: ['termos_proposta:proposta_interna'],
+    };
+    expect(planAdvanceAfterApproval(funds, 'termos_proposta', 'termos_proposta', half)).toEqual({
+      advance: false,
+      reason: null,
+    });
+    const both = { ...half, approvals: [...half.approvals, 'termos_proposta:aceite_cliente'] };
+    expect(planAdvanceAfterApproval(funds, 'termos_proposta', 'termos_proposta', both)).toEqual({
+      advance: true,
+      to: 'estruturacao',
+    });
+  });
+
+  it('não avança se o resto da etapa não foi cumprido, e diz o que falta', () => {
+    const noProposal = {
+      ...viability,
+      approvals: ['termos_proposta:proposta_interna', 'termos_proposta:aceite_cliente'],
+    };
+    expect(
+      planAdvanceAfterApproval(funds, 'termos_proposta', 'termos_proposta', noProposal),
+    ).toEqual({
+      advance: false,
+      reason: 'Para mover, falta: proposta ou term sheet anexado.',
+    });
+  });
+
+  it('a aprovação de uma etapa em que a oportunidade já não está não a move', () => {
+    const decided = { ...viability, approvals: ['comite:comite'] };
+    expect(planAdvanceAfterApproval(funds, 'estruturacao', 'comite', decided)).toEqual({
+      advance: false,
+      reason: null,
+    });
+    expect(planAdvanceAfterApproval(investors, 'proposta', 'proposta', decided)).toEqual({
+      advance: false,
+      reason: null,
+    });
   });
 });
 describe('leitura do funil', () => {

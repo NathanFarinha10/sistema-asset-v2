@@ -221,10 +221,17 @@ Em uso desde 16/11/2026 (pacote oportunidades):
   - **O funil de fundos (7/12/2026)** é Originação > Análise e Viabilidade > Comitê de Produtos >
     Termos e Proposta > Estruturação > Conclusão, com uma coluna por etapa aberta; as encerradas
     (Conclusão e Reprovada, antes Aprovada e Descartada) aparecem por filtro, sem nada recolhido.
-  - **Cada etapa pede três coisas (7/12/2026):** as **informações necessárias**, as **aprovações** (de
-    uma pessoa que não criou a oportunidade, com a data) e um **checklist** de tarefas. "Requisitos
-    da etapa", no painel, mostra as aprovações e o checklist da etapa atual e uma linha por etapa
-    anterior; as informações necessárias aparecem só ao mudar de etapa, para não repetir.
+  - **Cada etapa pede três coisas (7/12/2026):** as **informações necessárias**, as **aprovações** e
+    um **checklist** de tarefas. "Requisitos da etapa", no painel, mostra as aprovações e o
+    checklist da etapa atual e uma linha por etapa anterior, e **nem aparece** quando a etapa não
+    tem aprovação nem checklist (a Análise e Viabilidade); as informações necessárias aparecem só
+    ao mudar de etapa, para não repetir.
+  - **A aprovação é direcionada a um usuário (7/12/2026):** "Pedir aprovação" escolhe quem decide
+    (qualquer usuário, inclusive quem criou a oportunidade) e abre um pedido em **Atividades ›
+    Aprovações** dele, só dele. Ao aprovar, a aprovação da etapa é gravada em nome dele e, estando
+    dadas todas as aprovações da etapa e cumprido o resto que ela pede, a oportunidade **avança
+    sozinha para a próxima etapa**; se faltar algo, fica onde está e o pedido registra a pendência.
+    Devolver pede motivo; quem pediu cancela.
     Bloqueiam a saída da etapa as informações (o estudo anexado e a viabilidade registrada; a
     proposta ou o term sheet) e **todas as aprovações**: decisão do Comitê de Produtos; aprovação
     interna da proposta e aceite do cliente; jurídico, compliance e risco, na Estruturação. **O

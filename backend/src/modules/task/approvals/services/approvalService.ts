@@ -33,24 +33,27 @@ export const approvalService = {
   async list(view: ApprovalView, actor: Actor) {
     const rows = await repository.list(
       view === 'pendentes'
-        ? { statuses: ['pendente'] }
+        ? { statuses: ['pendente'], visibleTo: actor.userId ?? '' }
         : view === 'meus'
           ? {
               statuses: ['pendente', 'aprovado', 'devolvido', 'cancelado'],
               requestedBy: actor.userId ?? '',
             }
-          : { statuses: ['aprovado', 'devolvido', 'cancelado'] },
+          : { statuses: ['aprovado', 'devolvido', 'cancelado'], visibleTo: actor.userId ?? '' },
     );
     const [people, funds, pending] = await Promise.all([
-      repository.userNames(rows.flatMap((r) => [r.requestedBy, r.decidedBy])),
+      repository.userNames(rows.flatMap((r) => [r.requestedBy, r.decidedBy, r.assignedTo])),
       repository.fundNames(rows.map((r) => r.fundId)),
-      repository.countPending(),
+      repository.countPending(actor.userId ?? ''),
     ]);
     return { rows, people, funds, pending };
   },
 
   /** O que quem está olhando pode fazer com o pedido (a tela só mostra o botão que vale). */
-  allowed(request: { kind: string; status: string; requestedBy: string }, actor: Actor) {
+  allowed(
+    request: { kind: string; status: string; requestedBy: string; assignedTo?: string | null },
+    actor: Actor,
+  ) {
     const executor = approvalExecutor(request.kind);
     const who = {
       userId: actor.userId ?? '',

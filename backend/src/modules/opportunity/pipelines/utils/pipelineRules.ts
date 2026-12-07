@@ -424,6 +424,9 @@ export function stageRequirements(
 /** A aprovação e o item do checklist existem na etapa? (para validar o que chega pela API) */
 export const isApprovalOf = (stage: string, id: string) =>
   Boolean(FUND_STAGE_SPECS[stage]?.approvals.some((a) => a.id === id));
+/** O nome da aprovação da etapa, ou `null` se ela não existe. */
+export const approvalLabel = (stage: string, id: string) =>
+  FUND_STAGE_SPECS[stage]?.approvals.find((a) => a.id === id)?.label ?? null;
 export const isChecklistItemOf = (stage: string, id: string) =>
   Boolean(FUND_STAGE_SPECS[stage]?.checklist.some((c) => c.id === id));
 
@@ -466,21 +469,35 @@ export function missingCriteria(criteria: Criterion[]): string | null {
   return `Para mover, falta: ${missing.join('; ')}.`;
 }
 
+/** A etapa aberta que vem depois (a de perda nunca é a próxima); `null` se não há. */
+export function nextStage(pipeline: Pipeline, stage: string): string | null {
+  const order = pipeline.stages.map((s) => s.id);
+  const next = order[order.indexOf(stage) + 1];
+  return next && next !== pipeline.lost ? next : null;
+}
+
+export type AdvancePlan = { advance: true; to: string } | { advance: false; reason: string | null };
+
 /**
- * Quem pode aprovar: outra pessoa, nunca quem criou a oportunidade (segregação de função, como
- * nas demais aprovações da casa). Devolve o problema, ou `null` se pode.
+ * O que a aprovação dada faz com a etapa (7/12/2026): quando a oportunidade ainda está na etapa da
+ * aprovação e todas as aprovações dela estão dadas, avança para a próxima, se o resto do que a
+ * etapa pede (as informações) está cumprido. Se não, fica onde está, com o que falta como razão.
  */
-export function approverProblem(
-  approverId: string,
-  createdBy: string | null,
-): { code: string; message: string } | null {
-  if (createdBy && approverId === createdBy) {
-    return {
-      code: 'APROVADOR_E_QUEM_CRIOU',
-      message: 'A aprovação é de outra pessoa: quem criou a oportunidade não a aprova.',
-    };
+export function planAdvanceAfterApproval(
+  pipeline: Pipeline,
+  current: string,
+  approvedStage: string,
+  facts: GateFacts,
+): AdvancePlan {
+  if (current !== approvedStage) return { advance: false, reason: null };
+  const requirement = stageRequirements(pipeline, current, facts);
+  if (!requirement || requirement.approvals.some((a) => !a.met)) {
+    return { advance: false, reason: null };
   }
-  return null;
+  const to = nextStage(pipeline, current);
+  if (!to) return { advance: false, reason: null };
+  const missing = missingCriteria(stageCriteria(pipeline, current, to, facts));
+  return missing ? { advance: false, reason: missing } : { advance: true, to };
 }
 /* ----------------------------------- leitura do funil ----------------------------------- */
 

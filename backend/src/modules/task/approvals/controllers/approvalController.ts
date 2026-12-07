@@ -37,6 +37,7 @@ export const listApprovals: RequestHandler = async (req, res, next) => {
           situacao: r.status,
           pedido_por: people.get(r.requestedBy) ?? null,
           meu: r.requestedBy === actor.userId,
+          designado_a: r.assignedTo ? (people.get(r.assignedTo) ?? null) : null,
           pedido_em: r.requestedAt.toISOString(),
           decidido_por: r.decidedBy ? (people.get(r.decidedBy) ?? null) : null,
           decidido_em: r.decidedAt?.toISOString() ?? null,

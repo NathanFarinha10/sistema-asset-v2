@@ -4,6 +4,7 @@ import {
   formatFileSize,
   FUNNEL_COPY,
   funnelKind,
+  hasStageRequirements,
   OWNER_SELF,
   ownerText,
   parseAmount,
@@ -90,6 +91,18 @@ describe('critérios e requisitos da etapa', () => {
     expect(stageProgress({ informacoes: [], aprovacoes: [], checklist: [] })).toEqual({
       pending: 0,
     });
+  });
+
+  it('"Requisitos da etapa" só aparece se a etapa tem aprovação ou checklist', () => {
+    const requirements = [
+      { etapa: 'analise_viabilidade', aprovacoes: [], checklist: [] },
+      { etapa: 'comite', aprovacoes: [{}], checklist: [] },
+      { etapa: 'originacao', aprovacoes: [], checklist: [{}] },
+    ];
+    expect(hasStageRequirements(requirements, 'analise_viabilidade')).toBe(false);
+    expect(hasStageRequirements(requirements, 'comite')).toBe(true);
+    expect(hasStageRequirements(requirements, 'originacao')).toBe(true);
+    expect(hasStageRequirements(requirements, 'reprovada')).toBe(false);
   });
 });
 describe('tamanho do arquivo', () => {

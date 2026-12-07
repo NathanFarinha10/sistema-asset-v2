@@ -135,6 +135,15 @@ export function pendingCriteria(
 }
 
 /** Quantas pendências a etapa tem: informações, aprovações e itens de checklist sem cumprir. */
+/** A etapa tem aprovação ou checklist a mostrar? Sem eles, "Requisitos da etapa" nem aparece. */
+export function hasStageRequirements(
+  requirements: { etapa: string; aprovacoes: unknown[]; checklist: unknown[] }[],
+  stage: string
+) {
+  const current = requirements.find((r) => r.etapa === stage);
+  return Boolean(current && (current.aprovacoes.length > 0 || current.checklist.length > 0));
+}
+
 export function stageProgress(requirement: {
   informacoes: { cumprido: boolean }[];
   aprovacoes: { registro: unknown }[];

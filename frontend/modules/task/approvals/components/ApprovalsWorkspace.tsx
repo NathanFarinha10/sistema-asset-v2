@@ -173,6 +173,9 @@ function ApprovalPanel({
               ['Fundo', approval.fundo_nome],
               ['Motivo', approval.motivo],
               ['Pedido por', approval.pedido_por],
+              ...(approval.designado_a
+                ? ([['Direcionado a', approval.designado_a]] as [string, string][])
+                : []),
               [
                 'Pedido em',
                 <span key="em" className="tnum">

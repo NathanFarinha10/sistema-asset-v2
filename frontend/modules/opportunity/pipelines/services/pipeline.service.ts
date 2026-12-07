@@ -99,10 +99,10 @@ export async function moveOpportunity(
   );
 }
 
-/** A aprovação de uma etapa do funil de fundos, dada por quem não criou a oportunidade. */
-export async function addApproval(
+/** Pede a aprovação de uma etapa a um usuário, que a decide em Atividades › Aprovações. */
+export async function requestApproval(
   id: string,
-  input: { etapa: string; aprovacao: string; approverId: string; date: string; note: string }
+  input: { etapa: string; aprovacao: string; approverId: string; note: string }
 ) {
   await send(
     'POST',
@@ -111,10 +111,9 @@ export async function addApproval(
       etapa: input.etapa,
       aprovacao: input.aprovacao,
       aprovador_id: input.approverId,
-      data: input.date,
       nota: input.note.trim() ? input.note.trim() : undefined,
     },
-    'Não foi possível registrar a aprovação.'
+    'Não foi possível pedir a aprovação.'
   );
 }
 

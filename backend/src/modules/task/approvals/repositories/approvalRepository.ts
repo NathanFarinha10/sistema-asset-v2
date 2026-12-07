@@ -7,11 +7,22 @@ import { prisma } from '@shared/database/prisma';
 const toJson = (value: unknown): Prisma.InputJsonValue =>
   JSON.parse(JSON.stringify(value ?? {})) as Prisma.InputJsonValue;
 
-export async function list(filter: { statuses: string[]; requestedBy?: string }) {
+/**
+ * O pedido direcionado só aparece para a pessoa escolhida (e, em "Meus pedidos", para quem pediu):
+ * `visibleTo` esconde os que são de outra pessoa.
+ */
+const visibleTo = (userId: string) => ({ OR: [{ assignedTo: null }, { assignedTo: userId }] });
+
+export async function list(filter: {
+  statuses: string[];
+  requestedBy?: string;
+  visibleTo?: string;
+}) {
   return prisma.approvalRequest.findMany({
     where: {
       status: { in: filter.statuses },
       ...(filter.requestedBy ? { requestedBy: filter.requestedBy } : {}),
+      ...(filter.visibleTo ? visibleTo(filter.visibleTo) : {}),
     },
     orderBy: [{ requestedAt: 'desc' }],
     take: 300,
@@ -22,8 +33,8 @@ export async function find(id: string) {
   return prisma.approvalRequest.findUnique({ where: { id } });
 }
 
-export async function countPending() {
-  return prisma.approvalRequest.count({ where: { status: 'pendente' } });
+export async function countPending(userId: string) {
+  return prisma.approvalRequest.count({ where: { status: 'pendente', ...visibleTo(userId) } });
 }
 
 /**

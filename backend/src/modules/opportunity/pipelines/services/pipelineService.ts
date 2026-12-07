@@ -1,3 +1,4 @@
+import { openApprovalRequest } from '@shared/database/approvalRequests';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
 import type { WorkItemDraft } from '@shared/database/workQueue';
 import { AppError } from '@shared/errors';
@@ -20,17 +21,17 @@ import type {
   ViabilityBody,
 } from '../schemas/pipelineSchemas';
 import {
-  approverProblem,
+  approvalLabel,
   clientNameProblem,
   FUND_AREA_ROUTES,
   funnelReading,
   funnelSummary,
-  isApprovalOf,
   isChecklistItemOf,
   missingCriteria,
   overdueActivities,
   PIPELINES,
   planActivityTask,
+  planAdvanceAfterApproval,
   planFundOwner,
   planStageChange,
   planStructuringMove,
@@ -248,7 +249,20 @@ export const pipelineService = {
       return r ? [r] : [];
     });
     const owners = await repository.queueOwners(row.ownerAreaSlug ? [row.id] : []);
-    return { row, names, people, criteria, requirements, owner: owners.get(row.id) ?? null };
+    const requests = await repository.pendingStageRequests(id);
+    const assignees = await repository.names({
+      users: requests.flatMap((r) => (r.assignedTo ? [r.assignedTo] : [])),
+    });
+    for (const [userId, name] of assignees.users) names.users.set(userId, name);
+    return {
+      row,
+      names,
+      people,
+      criteria,
+      requirements,
+      requests,
+      owner: owners.get(row.id) ?? null,
+    };
   },
 
   /**
@@ -380,35 +394,99 @@ export const pipelineService = {
   },
 
   /**
-   * A aprovação de uma etapa do funil de fundos (7/12/2026): de uma pessoa que não criou a
-   * oportunidade, com a data da decisão. Cada aprovação vale uma vez por etapa; para trocar, revoga.
+   * Pede a aprovação de uma etapa do funil de fundos a um usuário (7/12/2026): abre um pedido em
+   * Atividades › Aprovações, só dele. Quem pede pode ser a própria pessoa escolhida; cada
+   * aprovação vale uma vez por etapa (para trocar, revoga) e só há um pedido aberto por aprovação.
    */
-  async addApproval(id: string, body: ApprovalBody, by: string | null) {
+  async requestApproval(id: string, body: ApprovalBody, by: string | null) {
     const row = await repository.findOpportunity(id);
     if (!row) throw notFoundOpportunity();
     if (!isFundArea(row.area)) {
       throw fail(400, 'SEM_APROVACAO', 'As aprovações de etapa são do funil de fundos.');
     }
-    if (!isApprovalOf(body.etapa, body.aprovacao)) {
-      throw fail(400, 'APROVACAO_INVALIDA', 'Esta aprovação não é desta etapa.');
-    }
+    const label = approvalLabel(body.etapa, body.aprovacao);
+    if (!label) throw fail(400, 'APROVACAO_INVALIDA', 'Esta aprovação não é desta etapa.');
     if (row.approvals.some((a) => a.stage === body.etapa && a.approvalKey === body.aprovacao)) {
       throw fail(409, 'JA_APROVADA', 'Esta aprovação já foi registrada.');
     }
+    if (!by) throw fail(401, 'UNAUTHENTICATED', 'Não autenticado');
     if (!(await repository.userExists(body.aprovador_id))) {
       throw fail(400, 'APROVADOR_NAO_ENCONTRADO', 'O aprovador não existe.');
     }
-    const problem = approverProblem(body.aprovador_id, row.createdBy);
-    if (problem) throw fail(400, problem.code, problem.message);
-    return repository.createApproval({
-      opportunityId: id,
-      stage: body.etapa,
-      approvalKey: body.aprovacao,
-      approverId: body.aprovador_id,
-      decidedOn: day(body.data),
-      note: body.nota ?? null,
-      createdBy: by,
+    return openApprovalRequest({
+      kind: repository.STAGE_APPROVAL_KIND,
+      subjectType: 'oportunidade',
+      subjectId: id,
+      subjectLabel: `${row.title} · ${label}`,
+      fundId: row.fundId,
+      payload: {
+        etapa: body.etapa,
+        aprovacao: body.aprovacao,
+        area: row.area,
+        nota: body.nota ?? null,
+      },
+      before: null,
+      after: null,
+      reason: body.nota?.trim() || label,
+      requestedBy: by,
+      assignedTo: body.aprovador_id,
+      openKey: `oportunidade:${id}:${body.etapa}:${body.aprovacao}`,
     });
+  },
+
+  /**
+   * Executa o pedido aprovado em Atividades: grava a aprovação da etapa em nome de quem aprovou e,
+   * se com ela todas as aprovações da etapa estão dadas, avança a oportunidade para a próxima
+   * etapa (desde que o resto do que a etapa pede esteja cumprido; senão, fica onde está e diz o
+   * que falta). A aprovação vale mesmo que a oportunidade já tenha saído da etapa.
+   */
+  async completeStageApproval(
+    params: {
+      opportunityId: string;
+      stage: string;
+      approvalKey: string;
+      approverId: string;
+      note: string | null;
+    },
+    now = new Date(),
+  ) {
+    const row = await repository.findOpportunity(params.opportunityId);
+    if (!row) throw notFoundOpportunity();
+    if (!approvalLabel(params.stage, params.approvalKey)) {
+      throw fail(400, 'APROVACAO_INVALIDA', 'Esta aprovação não é desta etapa.');
+    }
+    const given = row.approvals.some(
+      (a) => a.stage === params.stage && a.approvalKey === params.approvalKey,
+    );
+    if (!given) {
+      await repository.createApproval({
+        opportunityId: params.opportunityId,
+        stage: params.stage,
+        approvalKey: params.approvalKey,
+        approverId: params.approverId,
+        decidedOn: day(dayInSaoPaulo(now)),
+        note: params.note,
+        createdBy: params.approverId,
+      });
+    }
+    const fresh = await repository.findOpportunity(params.opportunityId);
+    if (!fresh) throw notFoundOpportunity();
+    const plan = planAdvanceAfterApproval(
+      pipelineOf(fresh.area),
+      fresh.stage,
+      params.stage,
+      gateFacts(fresh),
+    );
+    if (!plan.advance) {
+      return { aprovada: true, avancou_para: null, pendencia: plan.reason };
+    }
+    await pipelineService.moveOpportunity(
+      params.opportunityId,
+      { etapa: plan.to, nota: 'Todas as aprovações da etapa foram dadas.' },
+      params.approverId,
+      now,
+    );
+    return { aprovada: true, avancou_para: plan.to, pendencia: null };
   },
 
   async revokeApproval(approvalId: string, reason: string, by: string | null, now = new Date()) {

@@ -13,6 +13,9 @@ import {
  * carteira do administrador direto das tabelas, sem importar os outros módulos.
  */
 
+/** O tipo do pedido de Atividades › Aprovações que carrega a aprovação de uma etapa. */
+export const STAGE_APPROVAL_KIND = 'etapa_oportunidade';
+
 /** A origem do item de fila que entrega a oportunidade de fundo a uma área. */
 export const OPPORTUNITY_ORIGIN = 'oportunidade';
 export const opportunityQueueKey = (opportunityId: string) => `oportunidade:fila:${opportunityId}`;
@@ -453,6 +456,29 @@ export async function moveOpportunity(params: {
 export async function createApproval(data: Prisma.OpportunityApprovalUncheckedCreateInput) {
   const row = await prisma.opportunityApproval.create({ data, select: { id: true } });
   return row.id;
+}
+
+/** Os pedidos de aprovação de etapa ainda abertos desta oportunidade (aguardando o designado). */
+export async function pendingStageRequests(opportunityId: string) {
+  const rows = await prisma.approvalRequest.findMany({
+    where: { kind: STAGE_APPROVAL_KIND, subjectId: opportunityId, status: 'pendente' },
+    select: { id: true, assignedTo: true, requestedAt: true, payload: true },
+    orderBy: { requestedAt: 'asc' },
+  });
+  return rows.flatMap((r) => {
+    const payload = r.payload as { etapa?: string; aprovacao?: string };
+    return payload.etapa && payload.aprovacao
+      ? [
+          {
+            id: r.id,
+            assignedTo: r.assignedTo,
+            requestedAt: r.requestedAt,
+            stage: payload.etapa,
+            approvalKey: payload.aprovacao,
+          },
+        ]
+      : [];
+  });
 }
 
 export async function findApproval(id: string) {

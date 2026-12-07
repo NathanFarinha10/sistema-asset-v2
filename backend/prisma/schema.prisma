@@ -2250,6 +2250,9 @@ model ApprovalRequest {
   status       String    @default("pendente")
   requestedBy  String    @map("requested_by")
   requestedAt  DateTime  @default(now()) @map("requested_at")
+  /// Pedido direcionado: só esta pessoa decide, e o pedido aparece só na lista dela (7/12/2026).
+  /// Sem designado, o pedido é de quem tiver a capacidade do tipo.
+  assignedTo   String?   @map("assigned_to")
   decidedBy    String?   @map("decided_by")
   decidedAt    DateTime? @map("decided_at")
   decisionNote String?   @map("decision_note")
@@ -2258,6 +2261,7 @@ model ApprovalRequest {
   /// Um pedido aberto por objeto: a chave fica nula quando o pedido fecha.
   openKey      String?   @unique @map("open_key")
 
+  @@index([assignedTo, status])
   @@index([status, kind])
   @@index([requestedBy])
   @@map("approval_requests")

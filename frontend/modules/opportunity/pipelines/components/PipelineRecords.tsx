@@ -7,7 +7,6 @@ import { FactList } from '@/shared/components/ui/FactList';
 import { Field, Select, TextArea, TextInput } from '@/shared/components/ui/Field';
 import { Modal } from '@/shared/components/ui/Modal';
 import { SearchPicker, type PickerOption } from '@/shared/components/ui/SearchPicker';
-import { StatusSeal } from '@/shared/components/ui/StatusSeal';
 import { formatCurrency, formatDate } from '@/shared/utils/format';
 
 import type {
@@ -763,10 +762,7 @@ export function ViabilitySection({
     <div className="flex flex-col gap-3">
       {current ? (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-body-md text-ink-heading">{current.parecer_nome}</span>
-            <StatusSeal status="manual" />
-          </div>
+          <span className="text-body-md text-ink-heading">{current.parecer_nome}</span>
           <FactList
             items={[
               ['PL-alvo', money(current.valor_alvo)],

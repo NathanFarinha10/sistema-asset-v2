@@ -51,7 +51,7 @@ import { panelRouter } from '@modules/management/panels/routes';
 import { orgRouter } from '@modules/management/people-org/routes';
 import { permissionRouter } from '@modules/management/permissions/routes';
 import { userRouter } from '@modules/management/users/routes';
-import { pipelineRouter } from '@modules/opportunity/pipelines/routes';
+import { pipelineRouter, stageApprovalExecutor } from '@modules/opportunity/pipelines/routes';
 import { productRouter } from '@modules/opportunity/products/routes';
 import { classificationRouter } from '@modules/registration/classifications/routes';
 import { classKindExecutor, fundRouter } from '@modules/registration/fund-structures/routes';
@@ -100,6 +100,7 @@ registerApprovalExecutor(saleExecutor);
 registerApprovalExecutor(saleReversalExecutor);
 registerApprovalExecutor(analysisDecisionExecutor);
 registerApprovalExecutor(methodologyExecutor);
+registerApprovalExecutor(stageApprovalExecutor);
 
 export const app = express();
 

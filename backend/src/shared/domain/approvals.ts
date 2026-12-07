@@ -62,10 +62,13 @@ const refuse = (code: string, message: string): ApprovalDecision => ({ ok: false
  * - só o pedido pendente recebe decisão;
  * - quem pediu não aprova nem devolve o próprio pedido (sem exceção);
  * - aprovar e devolver pedem a capacidade do tipo; devolver pede o motivo;
- * - cancelar é de quem pediu.
+ * - cancelar é de quem pediu;
+ * - o pedido direcionado (`assignedTo`, 7/12/2026) é decidido só pela pessoa escolhida por quem
+ *   pediu: ela aprova ou devolve mesmo que seja a própria autora do pedido, e a capacidade do
+ *   tipo não se confere, porque a escolha já foi feita.
  */
 export function decideApproval(
-  request: { status: string; requestedBy: string },
+  request: { status: string; requestedBy: string; assignedTo?: string | null },
   action: ApprovalAction,
   actor: ApprovalActor,
   note: string | null,
@@ -78,6 +81,17 @@ export function decideApproval(
     return own
       ? { ok: true, status: 'cancelado' }
       : refuse('SO_QUEM_PEDIU', 'Só quem pediu cancela o pedido; quem aprova pode devolver.');
+  }
+  if (request.assignedTo) {
+    if (request.assignedTo !== actor.userId) {
+      return refuse('NAO_E_O_APROVADOR', 'Este pedido foi direcionado a outra pessoa.');
+    }
+    if (action === 'devolver') {
+      return note
+        ? { ok: true, status: 'devolvido' }
+        : refuse('MOTIVO_OBRIGATORIO', 'Diga por que o pedido está sendo devolvido.');
+    }
+    return { ok: true, status: 'aprovado' };
   }
   if (own) {
     return refuse(

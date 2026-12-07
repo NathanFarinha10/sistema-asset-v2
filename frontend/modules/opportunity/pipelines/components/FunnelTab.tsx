@@ -25,6 +25,7 @@ import {
 import {
   FUNNEL_COPY,
   funnelKind,
+  hasStageRequirements,
   OWNER_SELF,
   ownerText,
   parseAmount,
@@ -434,7 +435,7 @@ function OpportunityPanel({
             </PanelSection>
           ) : null}
 
-          {isFund ? (
+          {isFund && hasStageRequirements(o.requisitos, o.etapa) ? (
             <PanelSection title="Requisitos da etapa">
               <StageRequirements
                 opportunityId={o.id}

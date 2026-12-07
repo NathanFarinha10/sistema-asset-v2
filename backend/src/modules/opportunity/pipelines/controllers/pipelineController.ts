@@ -201,9 +201,8 @@ export const getReading = handle(async (req, res) => {
 });
 
 export const getOpportunity = handle(async (req, res) => {
-  const { row, names, people, criteria, requirements, owner } = await pipelineService.opportunity(
-    req.params.id as string,
-  );
+  const { row, names, people, criteria, requirements, requests, owner } =
+    await pipelineService.opportunity(req.params.id as string);
   const area = row.area as Area;
   const committee = row.approvals.find((a) => a.stage === 'comite' && a.approvalKey === 'comite');
   const who = (id: string | null) => (id ? (names.users.get(id) ?? null) : null);
@@ -271,6 +270,7 @@ export const getOpportunity = handle(async (req, res) => {
         })),
         aprovacoes: r.approvals.map((a) => {
           const given = row.approvals.find((x) => x.stage === r.stage && x.approvalKey === a.id);
+          const pending = requests.find((x) => x.stage === r.stage && x.approvalKey === a.id);
           return {
             id: a.id,
             nome: a.label,
@@ -281,6 +281,17 @@ export const getOpportunity = handle(async (req, res) => {
                   data: toDay(given.decidedOn),
                   nota: given.note,
                   registrada_por: who(given.createdBy),
+                }
+              : null,
+            /** O pedido aberto em Atividades › Aprovações, aguardando o designado. */
+            pedido: pending
+              ? {
+                  id: pending.id,
+                  aprovador_id: pending.assignedTo,
+                  aprovador: pending.assignedTo
+                    ? (names.users.get(pending.assignedTo) ?? null)
+                    : null,
+                  pedido_em: pending.requestedAt.toISOString(),
                 }
               : null,
           };
@@ -355,13 +366,13 @@ export const moveOpportunity = handle(async (req, res) => {
   res.status(204).end();
 });
 
-export const addApproval = handle(async (req, res) => {
-  const id = await pipelineService.addApproval(
+export const requestApproval = handle(async (req, res) => {
+  const id = await pipelineService.requestApproval(
     req.params.id as string,
     req.body as ApprovalBody,
     actor(req),
   );
-  res.status(201).json({ id });
+  res.status(201).json({ pedido_id: id });
 });
 
 export const revokeApproval = handle(async (req, res) => {

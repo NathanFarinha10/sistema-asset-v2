@@ -209,6 +209,15 @@ export const opportunityDetailSchema = z.object({
                 registrada_por: z.string().nullable(),
               })
               .nullable(),
+            /** O pedido aberto em Atividades › Aprovações, aguardando o designado. */
+            pedido: z
+              .object({
+                id: z.string(),
+                aprovador_id: z.string().nullable(),
+                aprovador: z.string().nullable(),
+                pedido_em: z.string(),
+              })
+              .nullable(),
           })
         ),
         checklist: z.array(

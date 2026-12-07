@@ -52,6 +52,24 @@ describe('segundo olho (pacote atividades)', () => {
     });
   });
 
+  it('o pedido direcionado é decidido só por quem foi escolhido, mesmo que tenha sido quem pediu', () => {
+    const toCaio = { ...pending, assignedTo: 'u-caio' };
+    expect(decideApproval(toCaio, 'aprovar', caio, null)).toEqual({ ok: true, status: 'aprovado' });
+    expect(decideApproval(toCaio, 'devolver', caio, null)).toMatchObject({
+      code: 'MOTIVO_OBRIGATORIO',
+    });
+    expect(decideApproval(toCaio, 'aprovar', bia, null)).toMatchObject({
+      ok: false,
+      code: 'NAO_E_O_APROVADOR',
+    });
+    const toAna = { ...pending, assignedTo: 'u-ana' };
+    expect(decideApproval(toAna, 'aprovar', ana, null)).toEqual({ ok: true, status: 'aprovado' });
+    expect(decideApproval(toCaio, 'cancelar', ana, null)).toEqual({
+      ok: true,
+      status: 'cancelado',
+    });
+  });
+
   it('pedido fechado não recebe outra decisão', () => {
     for (const status of ['aprovado', 'devolvido', 'cancelado']) {
       expect(decideApproval({ ...pending, status }, 'aprovar', bia, null)).toMatchObject({

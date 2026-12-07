@@ -45,6 +45,8 @@ import { ALLOWED_FILE_EXTENSIONS, MAX_FILE_BYTES } from './services/pipelineServ
  * (pacote oportunidades). Ler é de quem vê a seção; escrever pede `gerir_oportunidades`. Toda
  * escrita passa por esta trava (a armadilha 1 do pacote eram escritas sem trava).
  */
+export { stageApprovalExecutor } from './services/stageApprovalExecutor';
+
 export const pipelineRouter = Router();
 
 registerPipelineListeners();
@@ -127,7 +129,7 @@ pipelineRouter.post(
   '/opportunities/:id/approvals',
   ...canEdit,
   validateRequest({ params: idParamsSchema, body: approvalBodySchema }),
-  c.addApproval,
+  c.requestApproval,
 );
 pipelineRouter.post(
   '/approvals/:id/revoke',

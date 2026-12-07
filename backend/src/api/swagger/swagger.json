@@ -2236,7 +2236,7 @@
     "/opportunity/pipelines/opportunities/{id}": {
       "get": {
         "summary": "Uma oportunidade, com o histórico de etapas",
-        "description": "No funil de fundos traz `requisitos` (7/12/2026): por etapa, as `informacoes` (com `cumprido`; são as que bloqueiam a saída da etapa e aparecem ao mudar de etapa), as `aprovacoes` (com o `registro` de quem aprovou, quando há) e o `checklist` (com `feito`, `feito_por`, `feito_em`). `criterios` lista, por etapa de destino, o que falta para ir da etapa atual até ela; `aprovacao` é a decisão do Comitê de Produtos.",
+        "description": "No funil de fundos traz `requisitos` (7/12/2026): por etapa, as `informacoes` (com `cumprido`; são as que bloqueiam a saída da etapa e aparecem ao mudar de etapa), as `aprovacoes` (com o `registro` de quem aprovou, quando há, e o `pedido` aguardando o designado, se houver) e o `checklist` (com `feito`, `feito_por`, `feito_em`). `criterios` lista, por etapa de destino, o que falta para ir da etapa atual até ela; `aprovacao` é a decisão do Comitê de Produtos.",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {
@@ -2385,8 +2385,8 @@
     },
     "/opportunity/pipelines/opportunities/{id}/approvals": {
       "post": {
-        "summary": "Registra a aprovação de uma etapa do funil de fundos",
-        "description": "A aprovação é de uma pessoa que não criou a oportunidade (`APROVADOR_E_QUEM_CRIOU`) e vale uma vez por etapa (`JA_APROVADA`); para trocar, revogue antes. As aprovações de cada etapa vêm em `requisitos` do detalhe da oportunidade: Comitê de Produtos (`comite`), Termos e Proposta (`proposta_interna`, `aceite_cliente`), Estruturação (`juridico`, `compliance`, `risco`). Todas bloqueiam a saída da etapa.\n\n**Campos obrigatórios:** `etapa`, `aprovacao`, `aprovador_id`, `data`.\n\n**Campos opcionais:** `nota`.",
+        "summary": "Pede a aprovação de uma etapa do funil de fundos a um usuário",
+        "description": "Abre um pedido em Atividades › Aprovações (tipo `etapa_oportunidade`), direcionado ao usuário `aprovador_id`: só ele vê, aprova ou devolve, e pode ser quem criou a oportunidade. Ao aprovar, a aprovação da etapa é gravada em nome dele e, estando dadas todas as aprovações da etapa (e cumprido o resto que ela pede), a oportunidade avança sozinha para a próxima etapa; se faltar algo, fica onde está e o resultado do pedido traz a `pendencia`. Cada aprovação vale uma vez por etapa (`JA_APROVADA`; para trocar, revogue antes) e só pode ter um pedido aberto (`PEDIDO_JA_ABERTO`). As aprovações de cada etapa vêm em `requisitos` do detalhe da oportunidade, com o `pedido` aberto, se houver: Comitê de Produtos (`comite`), Termos e Proposta (`proposta_interna`, `aceite_cliente`), Estruturação (`juridico`, `compliance`, `risco`). Todas bloqueiam a saída da etapa.\n\n**Campos obrigatórios:** `etapa`, `aprovacao`, `aprovador_id`.\n\n**Campos opcionais:** `nota`.",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {
@@ -2411,7 +2411,7 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["etapa", "aprovacao", "aprovador_id", "data"],
+                "required": ["etapa", "aprovacao", "aprovador_id"],
                 "properties": {
                   "etapa": {
                     "type": "string",
@@ -2423,12 +2423,8 @@
                   },
                   "aprovador_id": {
                     "type": "string",
-                    "format": "uuid"
-                  },
-                  "data": {
-                    "type": "string",
-                    "format": "date",
-                    "description": "A data da decisão."
+                    "format": "uuid",
+                    "description": "O usuário que decide, em Atividades › Aprovações."
                   },
                   "nota": {
                     "type": "string"
@@ -2440,10 +2436,10 @@
         },
         "responses": {
           "201": {
-            "description": "Registrada (`id`)"
+            "description": "Pedido aberto (`pedido_id`)"
           },
           "400": {
-            "description": "SEM_APROVACAO, APROVACAO_INVALIDA, APROVADOR_NAO_ENCONTRADO ou APROVADOR_E_QUEM_CRIOU"
+            "description": "SEM_APROVACAO, APROVACAO_INVALIDA ou APROVADOR_NAO_ENCONTRADO"
           },
           "401": {
             "description": "Não autenticado"

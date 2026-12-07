@@ -24,6 +24,8 @@ export interface ApprovalDraft {
   after: Record<string, unknown> | null;
   reason: string;
   requestedBy: string;
+  /** Direciona o pedido a uma pessoa: só ela decide e só a lista dela o mostra. */
+  assignedTo?: string | null;
   /** Um pedido aberto por chave: o segundo pedido igual é recusado. */
   openKey: string;
 }
@@ -48,6 +50,7 @@ export async function openApprovalRequest(draft: ApprovalDraft): Promise<string>
       after: draft.after ? toJson(draft.after) : undefined,
       reason: draft.reason,
       requestedBy: draft.requestedBy,
+      assignedTo: draft.assignedTo ?? null,
       openKey: draft.openKey,
     },
     select: { id: true },

@@ -3,12 +3,12 @@
 import { useState } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
-import { DateInput, Field, Select, TextInput } from '@/shared/components/ui/Field';
+import { Field, Select, TextInput } from '@/shared/components/ui/Field';
 import { Modal } from '@/shared/components/ui/Modal';
 import { formatDate } from '@/shared/utils/format';
 
 import type { OpportunityDetail, PipelineOptions } from '../schemas/pipeline.schemas';
-import { addApproval, revokeApproval, setChecklistItem } from '../services/pipeline.service';
+import { requestApproval, revokeApproval, setChecklistItem } from '../services/pipeline.service';
 import { stageProgress } from '../utils/pipelineView';
 
 type Requirement = OpportunityDetail['requisitos'][number];
@@ -17,7 +17,10 @@ type Approval = Requirement['aprovacoes'][number];
 const errorText = (error: unknown, fallback: string) =>
   error instanceof Error ? error.message : fallback;
 
-/** A aprovação de uma etapa: quem aprova (outra pessoa), a data da decisão e uma nota. */
+/**
+ * O pedido de aprovação de uma etapa: a pessoa que decide (qualquer usuário) e uma nota. O pedido
+ * vai para Atividades › Aprovações dela; ao aprovar, a oportunidade avança.
+ */
 function ApprovalModal({
   opportunityId,
   stage,
@@ -34,7 +37,6 @@ function ApprovalModal({
   onSaved: () => void;
 }) {
   const [approverId, setApproverId] = useState('');
-  const [date, setDate] = useState('');
   const [note, setNote] = useState('');
   const [state, setState] = useState<{ busy: boolean; error: string | null }>({
     busy: false,
@@ -42,24 +44,22 @@ function ApprovalModal({
   });
   const save = async () => {
     if (!approverId) return setState({ busy: false, error: 'Escolha quem aprova.' });
-    if (!date) return setState({ busy: false, error: 'Informe a data da decisão.' });
     setState({ busy: true, error: null });
     try {
-      await addApproval(opportunityId, {
+      await requestApproval(opportunityId, {
         etapa: stage,
         aprovacao: approval.id,
         approverId,
-        date,
         note,
       });
       onSaved();
     } catch (error) {
-      setState({ busy: false, error: errorText(error, 'A aprovação não foi registrada.') });
+      setState({ busy: false, error: errorText(error, 'A aprovação não foi pedida.') });
     }
   };
   return (
     <Modal
-      title="Registrar aprovação"
+      title="Pedir aprovação"
       subtitle={approval.nome}
       open
       onClose={onClose}
@@ -69,31 +69,23 @@ function ApprovalModal({
             Cancelar
           </Button>
           <Button variant="primary" onClick={() => void save()} disabled={state.busy}>
-            {state.busy ? 'Salvando…' : 'Registrar'}
+            {state.busy ? 'Enviando…' : 'Pedir aprovação'}
           </Button>
         </div>
       }
     >
       <div className="flex flex-col gap-4">
-        <p className="text-body-md text-ink-secondary">
-          A aprovação é de outra pessoa: quem criou a oportunidade não a aprova.
-        </p>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Quem aprova">
-            <Select value={approverId} onChange={(event) => setApproverId(event.target.value)}>
-              <option value="">Escolha</option>
-              {users.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.nome}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Data da decisão">
-            <DateInput value={date} onChange={(event) => setDate(event.target.value)} />
-          </Field>
-        </div>
-        <Field label="Nota" hint="Opcional; condicionantes, ata ou o que valer registrar.">
+        <Field label="Quem aprova">
+          <Select value={approverId} onChange={(event) => setApproverId(event.target.value)}>
+            <option value="">Escolha</option>
+            {users.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.nome}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Nota">
           <TextInput value={note} onChange={(event) => setNote(event.target.value)} />
         </Field>
         {state.error ? (
@@ -229,7 +221,11 @@ export function StageRequirements({
                 {current.aprovacoes.map((a) => (
                   <li key={a.id} className="flex items-start justify-between gap-2">
                     <span className="flex flex-col text-body-md">
-                      <span className={a.registro ? 'text-ink' : 'text-overdue'}>
+                      <span
+                        className={
+                          a.registro ? 'text-ink' : a.pedido ? 'text-ink-secondary' : 'text-overdue'
+                        }
+                      >
                         <Mark ok={Boolean(a.registro)} /> {a.nome}
                       </span>
                       {a.registro ? (
@@ -239,6 +235,14 @@ export function StageRequirements({
                             {a.registro.data ? formatDate(a.registro.data) : ''}
                           </span>
                           {a.registro.nota ? ` · ${a.registro.nota}` : ''}
+                        </span>
+                      ) : a.pedido ? (
+                        <span className="text-caption text-ink-mute">
+                          Aguardando {a.pedido.aprovador ?? 'o aprovador'} em Atividades ›
+                          Aprovações ·{' '}
+                          <span className="tnum">
+                            {formatDate(a.pedido.pedido_em.slice(0, 10))}
+                          </span>
                         </span>
                       ) : (
                         <span className="text-caption text-ink-mute">
@@ -258,14 +262,14 @@ export function StageRequirements({
                         >
                           Revogar
                         </Button>
-                      ) : (
+                      ) : a.pedido ? null : (
                         <Button
                           size="sm"
                           variant="ghost"
-                          aria-label={`Registrar a aprovação: ${a.nome}`}
+                          aria-label={`Pedir a aprovação: ${a.nome}`}
                           onClick={() => setApproving(a)}
                         >
-                          Registrar
+                          Pedir aprovação
                         </Button>
                       )
                     ) : null}
@@ -305,11 +309,7 @@ export function StageRequirements({
             </p>
           ) : null}
         </section>
-      ) : (
-        <p className="text-body-md text-ink-mute">
-          Esta etapa não tem aprovação nem checklist; as informações aparecem ao mudar de etapa.
-        </p>
-      )}
+      ) : null}
       {earlier.length > 0 ? (
         <ul className="flex flex-col gap-1" aria-label="Etapas anteriores">
           {earlier.map((r) => {
