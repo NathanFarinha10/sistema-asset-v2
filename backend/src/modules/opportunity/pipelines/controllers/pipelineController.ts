@@ -28,16 +28,20 @@ import {
   AREAS,
   DOCUMENT_TYPE_LABELS,
   DOCUMENT_TYPES,
+  FUND_QUEUES,
   PARTICIPANT_ROLE_LABELS,
   PARTICIPANT_ROLES,
   PIPELINES,
   stageLabel,
   VERDICT_LABELS,
   VERDICTS,
+  VIABILITY_CLASS_TYPE_LABELS,
+  VIABILITY_CLASS_TYPES,
   type Area,
   type DocumentType,
   type ParticipantRole,
   type Verdict,
+  type ViabilityClassType,
 } from '../utils/pipelineRules';
 
 type Req = Parameters<RequestHandler>[0];
@@ -98,6 +102,10 @@ export const getOptions = handle(async (_req, res) => {
     tipos_documento: DOCUMENT_TYPES.map((id) => ({ id, nome: DOCUMENT_TYPE_LABELS[id] })),
     papeis: PARTICIPANT_ROLES.map((id) => ({ id, nome: PARTICIPANT_ROLE_LABELS[id] })),
     pareceres: VERDICTS.map((id) => ({ id, nome: VERDICT_LABELS[id] })),
+    tipos_classe: VIABILITY_CLASS_TYPES.map((id) => ({
+      id,
+      nome: VIABILITY_CLASS_TYPE_LABELS[id],
+    })),
     funis: AREAS.map((area) => ({
       area,
       nome: AREA_LABELS[area],
@@ -106,8 +114,10 @@ export const getOptions = handle(async (_req, res) => {
       perda: PIPELINES[area].lost,
       aprovacao: PIPELINES[area].approval,
     })),
-    /** As filas de Atividades, para entregar a oportunidade de fundo a uma área. */
-    filas: WORK_AREAS.map((a) => ({ id: a.slug, nome: a.label })),
+    /** As filas de Atividades que recebem a oportunidade de fundo (só a Análise). */
+    filas: WORK_AREAS.filter((a) => (FUND_QUEUES as readonly string[]).includes(a.slug)).map(
+      (a) => ({ id: a.slug, nome: a.label }),
+    ),
     fundos: o.funds.map((f) => ({
       id: f.fundId,
       nome: f.name,
@@ -219,6 +229,22 @@ export const getOpportunity = handle(async (req, res) => {
         parecer_nome: VERDICT_LABELS[v.verdict as Verdict] ?? v.verdict,
         justificativa: v.rationale,
         estudo_id: v.studyDocumentId,
+        publico_alvo: v.targetAudience,
+        taxa_administracao: toNumber(v.administrationFee),
+        taxa_performance: toNumber(v.performanceFee),
+        subordinacao_pct: toNumber(v.subordinationPct),
+        captacao_minima: toNumber(v.minimumRaise),
+        liquidez: v.liquidity,
+        lastro_garantias: v.collateral,
+        classes: v.classes.map((c) => ({
+          id: c.id,
+          nome: c.name,
+          tipo: c.classType,
+          tipo_nome: VIABILITY_CLASS_TYPE_LABELS[c.classType as ViabilityClassType] ?? c.classType,
+          valor_alvo: toNumber(c.targetAmount),
+          retorno_esperado: toNumber(c.expectedReturn),
+          base_retorno: c.returnBasis,
+        })),
         registrada_por: who(v.createdBy),
         registrada_em: v.createdAt.toISOString(),
       })),
@@ -242,7 +268,6 @@ export const getOpportunity = handle(async (req, res) => {
           id: i.id,
           nome: i.label,
           cumprido: i.met,
-          bloqueia: i.blocks,
         })),
         aprovacoes: r.approvals.map((a) => {
           const given = row.approvals.find((x) => x.stage === r.stage && x.approvalKey === a.id);

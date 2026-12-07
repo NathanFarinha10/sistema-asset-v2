@@ -91,6 +91,15 @@ describe('de quem é a oportunidade de fundo (7/12/2026)', () => {
     });
   });
 
+  it('a única fila que recebe a oportunidade de fundo é a Análise', () => {
+    for (const queue of ['monitoramento', 'gestao', 'backoffice']) {
+      expect(planFundOwner({ queue, ownerId: null, actorId: 'u1' })).toMatchObject({
+        ok: false,
+        code: 'FILA_INVALIDA',
+      });
+    }
+  });
+
   it('o cliente ou parceiro é texto obrigatório', () => {
     expect(clientNameProblem('Banco Alfa')).toBeNull();
     expect(clientNameProblem('  ')).toMatchObject({ code: 'CLIENTE_OBRIGATORIO' });
@@ -168,15 +177,6 @@ describe('requisitos e critérios de etapa (bloqueiam; 7/12/2026)', () => {
   const none = {
     documentTypes: [],
     verdict: null,
-    hasClient: true,
-    hasProduct: false,
-    hasAmount: false,
-    hasCloseDate: false,
-    hasNotes: false,
-    hasKeyNumbers: false,
-    hasManagementFee: false,
-    participants: 0,
-    fundLinked: false,
     approvals: [],
     checked: [],
   };
@@ -186,24 +186,32 @@ describe('requisitos e critérios de etapa (bloqueiam; 7/12/2026)', () => {
     verdict: 'viavel_com_ressalvas',
   };
 
-  it('sair da Análise e Viabilidade pede o estudo anexado e o parecer favorável', () => {
+  it('sair da Análise e Viabilidade pede o estudo anexado e a viabilidade registrada', () => {
     const c = stageCriteria(funds, 'analise_viabilidade', 'comite', none);
     expect(c.map((i) => i.id)).toEqual([
       'analise_viabilidade:estudo',
       'analise_viabilidade:parecer',
     ]);
     expect(missingCriteria(c)).toBe(
-      'Para mover, falta: estudo de viabilidade anexado; viabilidade registrada com parecer favorável.',
+      'Para mover, falta: estudo de viabilidade anexado; viabilidade registrada, com o parecer.',
     );
     expect(
       missingCriteria(stageCriteria(funds, 'analise_viabilidade', 'comite', viability)),
     ).toBeNull();
+  });
+
+  it('o parecer negativo não impede o Comitê: a decisão é dele', () => {
+    const negative = { ...viability, verdict: 'inviavel' };
     expect(
-      stageCriteria(funds, 'analise_viabilidade', 'comite', {
-        ...viability,
-        verdict: 'inviavel',
-      }).find((i) => i.id === 'analise_viabilidade:parecer')?.met,
-    ).toBe(false);
+      missingCriteria(stageCriteria(funds, 'analise_viabilidade', 'comite', negative)),
+    ).toBeNull();
+  });
+
+  it('a Análise e Viabilidade não tem checklist nem aprovação', () => {
+    const r = stageRequirements(funds, 'analise_viabilidade', none);
+    expect(r?.checklist).toEqual([]);
+    expect(r?.approvals).toEqual([]);
+    expect(isChecklistItemOf('analise_viabilidade', 'premissas')).toBe(false);
   });
 
   it('as aprovações bloqueiam a saída da etapa; informação opcional e checklist não', () => {
@@ -251,10 +259,7 @@ describe('requisitos e critérios de etapa (bloqueiam; 7/12/2026)', () => {
       approvals: ['termos_proposta:aceite_cliente'],
       checked: ['termos_proposta:minuta'],
     });
-    expect(r?.info.map((i) => [i.id, i.blocks, i.met])).toEqual([
-      ['proposta', true, true],
-      ['taxas', false, false],
-    ]);
+    expect(r?.info.map((i) => [i.id, i.met])).toEqual([['proposta', true]]);
     expect(r?.approvals.map((a) => [a.id, a.met])).toEqual([
       ['proposta_interna', false],
       ['aceite_cliente', true],

@@ -38,7 +38,7 @@ export const FUNNEL_COPY: Record<
   fundos: {
     item: 'oportunidade de fundo',
     newItem: 'Nova oportunidade de fundo',
-    title: 'Fundo proposto',
+    title: 'Nome da Oportunidade',
     person: 'Cliente ou parceiro',
     product: 'Tipo de fundo',
     amount: 'PL-alvo (R$)',

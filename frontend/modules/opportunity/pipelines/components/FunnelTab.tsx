@@ -160,7 +160,7 @@ function NewOpportunityModal({
       title={copy.newItem}
       subtitle={
         isFund
-          ? 'Um fundo novo, da originação até a conclusão, passando pela estruturação.'
+          ? undefined
           : 'O relacionamento com um escritório de investimentos ou uma pessoa física.'
       }
       open
@@ -404,6 +404,7 @@ function OpportunityPanel({
                 viabilities={o.viabilidades}
                 documents={o.documentos}
                 verdicts={options.pareceres}
+                classTypes={options.tipos_classe}
                 canEdit={canEdit}
                 onChanged={changed}
               />
@@ -503,7 +504,7 @@ function OpportunityPanel({
                     ))}
                   </ul>
                 ) : null}
-                <Field label="Nota" hint="Opcional; fica no histórico.">
+                <Field label="Nota">
                   <TextInput value={note} onChange={(event) => setNote(event.target.value)} />
                 </Field>
                 <div>

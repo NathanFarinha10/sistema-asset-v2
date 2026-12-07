@@ -171,9 +171,9 @@ function Mark({ ok }: { ok: boolean }) {
 }
 
 /**
- * O que a etapa atual pede (7/12/2026): as informações necessárias, as aprovações de outra pessoa
- * e o checklist de tarefas. Quem bloqueia a saída da etapa fica marcado; o checklist só registra.
- * As etapas anteriores aparecem numa linha cada, com o que ficou pendente.
+ * O que a etapa atual pede (7/12/2026): as aprovações de outra pessoa e o checklist de tarefas.
+ * As informações necessárias aparecem na hora de mudar de etapa, não aqui, para a tela ficar
+ * limpa. As etapas anteriores aparecem numa linha cada, com o que ficou pendente.
  */
 export function StageRequirements({
   opportunityId,
@@ -216,33 +216,12 @@ export function StageRequirements({
           {error}
         </p>
       ) : null}
-      {current ? (
+      {current && (current.aprovacoes.length > 0 || current.checklist.length > 0) ? (
         <section
           aria-label={`Requisitos de ${nameOf(current.etapa)}`}
           className="flex flex-col gap-4"
         >
           <h4 className="text-heading-sm text-ink-heading">{nameOf(current.etapa)}</h4>
-          {current.informacoes.length > 0 ? (
-            <div className="flex flex-col gap-1">
-              <span className="micro-cap text-ink-mute">Informações necessárias</span>
-              <ul className="flex flex-col gap-1">
-                {current.informacoes.map((i) => (
-                  <li
-                    key={i.id}
-                    className={`text-body-md ${i.cumprido ? 'text-ink' : i.bloqueia ? 'text-overdue' : 'text-ink-secondary'}`}
-                  >
-                    <Mark ok={i.cumprido} /> {i.nome}
-                    {!i.cumprido && i.bloqueia ? (
-                      <span className="text-caption text-ink-mute">
-                        {' '}
-                        · bloqueia a saída da etapa
-                      </span>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
           {current.aprovacoes.length > 0 ? (
             <div className="flex flex-col gap-2">
               <span className="micro-cap text-ink-mute">Aprovações necessárias</span>
@@ -327,7 +306,9 @@ export function StageRequirements({
           ) : null}
         </section>
       ) : (
-        <p className="text-body-md text-ink-mute">Esta etapa não pede nada mais.</p>
+        <p className="text-body-md text-ink-mute">
+          Esta etapa não tem aprovação nem checklist; as informações aparecem ao mudar de etapa.
+        </p>
       )}
       {earlier.length > 0 ? (
         <ul className="flex flex-col gap-1" aria-label="Etapas anteriores">

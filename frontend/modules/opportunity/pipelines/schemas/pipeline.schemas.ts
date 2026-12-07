@@ -16,6 +16,7 @@ export const optionsSchema = z.object({
   tipos_documento: z.array(named),
   papeis: z.array(named),
   pareceres: z.array(named),
+  tipos_classe: z.array(named),
   funis: z.array(
     z.object({
       area: z.enum(AREAS),
@@ -126,6 +127,24 @@ const viabilitySchema = z.object({
   parecer_nome: z.string(),
   justificativa: z.string(),
   estudo_id: z.string().nullable(),
+  publico_alvo: z.string().nullable(),
+  taxa_administracao: z.number().nullable(),
+  taxa_performance: z.number().nullable(),
+  subordinacao_pct: z.number().nullable(),
+  captacao_minima: z.number().nullable(),
+  liquidez: z.string().nullable(),
+  lastro_garantias: z.string().nullable(),
+  classes: z.array(
+    z.object({
+      id: z.string(),
+      nome: z.string(),
+      tipo: z.string(),
+      tipo_nome: z.string(),
+      valor_alvo: z.number().nullable(),
+      retorno_esperado: z.number().nullable(),
+      base_retorno: z.string().nullable(),
+    })
+  ),
   registrada_por: z.string().nullable(),
   registrada_em: z.string(),
 });
@@ -175,7 +194,6 @@ export const opportunityDetailSchema = z.object({
             id: z.string(),
             nome: z.string(),
             cumprido: z.boolean(),
-            bloqueia: z.boolean(),
           })
         ),
         aprovacoes: z.array(

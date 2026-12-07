@@ -107,20 +107,6 @@ function gateFacts(
   return {
     documentTypes: row.documents.filter((d) => !d.withdrawnAt).map((d) => d.type),
     verdict: viability?.verdict ?? null,
-    hasClient: Boolean(row.clientName?.trim()),
-    hasProduct: Boolean(row.product?.trim()),
-    hasAmount: row.expectedAmount !== null,
-    hasCloseDate: row.expectedCloseDate !== null,
-    hasNotes: Boolean(row.notes?.trim()),
-    hasKeyNumbers: Boolean(
-      viability &&
-      viability.expectedReturn !== null &&
-      viability.managementFee !== null &&
-      viability.termMonths !== null,
-    ),
-    hasManagementFee: viability?.managementFee != null,
-    participants: row.participants.length,
-    fundLinked: row.fundId !== null || row.structuringFunds.some((s) => s.fundId !== null),
     approvals: row.approvals.map((a) => `${a.stage}:${a.approvalKey}`),
     checked: row.checklistItems.map((c) => `${c.stage}:${c.itemKey}`),
   };
@@ -473,6 +459,23 @@ export const pipelineService = {
       verdict: body.parecer,
       rationale: body.justificativa,
       studyDocumentId: body.estudo_id ?? null,
+      targetAudience: body.publico_alvo?.trim() || null,
+      administrationFee: body.taxa_administracao ?? null,
+      performanceFee: body.taxa_performance ?? null,
+      subordinationPct: body.subordinacao_pct ?? null,
+      minimumRaise: body.captacao_minima ?? null,
+      liquidity: body.liquidez?.trim() || null,
+      collateral: body.lastro_garantias?.trim() || null,
+      classes: {
+        create: (body.classes ?? []).map((c, index) => ({
+          position: index + 1,
+          name: c.nome,
+          classType: c.tipo,
+          targetAmount: c.valor_alvo ?? null,
+          expectedReturn: c.retorno_esperado ?? null,
+          returnBasis: c.base_retorno?.trim() || null,
+        })),
+      },
       createdBy: by,
     });
   },

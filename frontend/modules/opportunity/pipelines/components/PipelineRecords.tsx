@@ -408,14 +408,30 @@ export function ParticipantsSection({
 
 /* ----------------------------------------- viabilidade ----------------------------------------- */
 
+const percentOnly = (value: number) =>
+  `${value.toLocaleString('pt-BR', { maximumFractionDigits: 4 })}%`;
+
 const percentText = (value: number | null) =>
   value === null ? null : `${value.toLocaleString('pt-BR', { maximumFractionDigits: 4 })}% a.a.`;
+
+interface ClassDraft {
+  key: number;
+  nome: string;
+  tipo: string;
+  target: string;
+  ret: string;
+  basis: string;
+}
+
+const numberText = (value: number | null) =>
+  value === null ? '' : String(value).replace('.', ',');
 
 function ViabilityModal({
   opportunityId,
   current,
   documents,
   verdicts,
+  classTypes,
   onClose,
   onSaved,
 }: {
@@ -423,23 +439,58 @@ function ViabilityModal({
   current: Viability | null;
   documents: PipelineDocument[];
   verdicts: PipelineOptions['pareceres'];
+  classTypes: PipelineOptions['tipos_classe'];
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const text = (value: number | null) => (value === null ? '' : String(value).replace('.', ','));
   const studies = documents.filter((d) => !d.retirado_em);
+  const firstType = classTypes[0]?.id ?? 'unica';
+  const [nextKey, setNextKey] = useState((current?.classes.length ?? 0) + 1);
+  const [classes, setClasses] = useState<ClassDraft[]>(
+    (current?.classes ?? []).map((c, index) => ({
+      key: index + 1,
+      nome: c.nome,
+      tipo: c.tipo,
+      target: numberText(c.valor_alvo),
+      ret: numberText(c.retorno_esperado),
+      basis: c.base_retorno ?? '',
+    }))
+  );
   const [form, setForm] = useState({
-    target: text(current?.valor_alvo ?? null),
-    ret: text(current?.retorno_esperado ?? null),
+    target: numberText(current?.valor_alvo ?? null),
+    ret: numberText(current?.retorno_esperado ?? null),
     basis: current?.base_retorno ?? '',
-    fee: text(current?.taxa_gestao ?? null),
+    fee: numberText(current?.taxa_gestao ?? null),
+    adminFee: numberText(current?.taxa_administracao ?? null),
+    perfFee: numberText(current?.taxa_performance ?? null),
+    subordination: numberText(current?.subordinacao_pct ?? null),
+    minimumRaise: numberText(current?.captacao_minima ?? null),
     term: current?.prazo_meses === null || !current ? '' : String(current.prazo_meses),
+    audience: current?.publico_alvo ?? '',
+    liquidity: current?.liquidez ?? '',
+    collateral: current?.lastro_garantias ?? '',
     verdict: current?.parecer ?? verdicts[0]?.id ?? 'viavel',
     rationale: '',
     study: current?.estudo_id ?? studies.find((d) => d.tipo === 'estudo_viabilidade')?.id ?? '',
   });
   const [state, setState] = useState<Busy>(idle);
   const set = (change: Partial<typeof form>) => setForm((f) => ({ ...f, ...change }));
+  const setClass = (key: number, change: Partial<ClassDraft>) =>
+    setClasses((list) => list.map((c) => (c.key === key ? { ...c, ...change } : c)));
+  const addClass = () => {
+    setClasses((list) => [
+      ...list,
+      {
+        key: nextKey,
+        nome: '',
+        tipo: list.length === 0 ? firstType : 'senior',
+        target: '',
+        ret: '',
+        basis: '',
+      },
+    ]);
+    setNextKey((k) => k + 1);
+  };
   const submit = async () => {
     const number = (value: string, label: string) => {
       if (!value.trim()) return null;
@@ -451,6 +502,23 @@ function ViabilityModal({
       const term = number(form.term, 'Prazo');
       if (term !== null && !Number.isInteger(term)) throw new Error('Prazo: meses inteiros.');
       const input = {
+        classes: classes.map((c, index) => {
+          if (!c.nome.trim()) throw new Error(`Classe ${index + 1}: dê um nome.`);
+          return {
+            nome: c.nome.trim(),
+            tipo: c.tipo,
+            valor_alvo: number(c.target, `Classe ${c.nome}: PL-alvo`),
+            retorno_esperado: number(c.ret, `Classe ${c.nome}: retorno`),
+            base_retorno: c.basis.trim() || null,
+          };
+        }),
+        publico_alvo: form.audience.trim() || null,
+        taxa_administracao: number(form.adminFee, 'Taxa de administração'),
+        taxa_performance: number(form.perfFee, 'Taxa de performance'),
+        subordinacao_pct: number(form.subordination, 'Subordinação'),
+        captacao_minima: number(form.minimumRaise, 'Captação mínima'),
+        liquidez: form.liquidity.trim() || null,
+        lastro_garantias: form.collateral.trim() || null,
         valor_alvo: number(form.target, 'PL-alvo'),
         retorno_esperado: number(form.ret, 'Retorno esperado'),
         base_retorno: form.basis.trim() || null,
@@ -468,13 +536,22 @@ function ViabilityModal({
       setState({ busy: false, error: errorText(error, 'A viabilidade não foi registrada.') });
     }
   };
+  const textField = (label: string, key: keyof typeof form, hint?: string, numeric = false) => (
+    <Field label={label} hint={hint}>
+      <TextInput
+        className={numeric ? 'tnum' : undefined}
+        inputMode={numeric ? 'decimal' : undefined}
+        value={form[key]}
+        onChange={(event) => set({ [key]: event.target.value })}
+      />
+    </Field>
+  );
   return (
     <Modal
       title="Registrar viabilidade"
-      subtitle="Os números-chave do estudo, digitados; o estudo completo fica anexado. O registro anterior fica no histórico."
       open
       onClose={onClose}
-      className="max-w-2xl"
+      className="max-w-3xl"
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose} disabled={state.busy}>
@@ -486,73 +563,158 @@ function ViabilityModal({
         </div>
       }
     >
-      <div className="flex flex-col gap-4">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="PL-alvo (R$)">
-            <TextInput
-              className="tnum"
-              inputMode="decimal"
-              value={form.target}
-              onChange={(event) => set({ target: event.target.value })}
+      <div className="flex flex-col gap-5">
+        <section aria-label="Estrutura de classes" className="flex flex-col gap-3">
+          <h4 className="micro-cap text-ink-mute">Estrutura de classes</h4>
+          {classes.length === 0 ? (
+            <p className="text-body-md text-ink-mute">
+              Sem classes: o fundo tem uma só classe, com o retorno de baixo. Inclua as classes
+              quando houver mais de uma (sênior, mezanino, subordinada).
+            </p>
+          ) : null}
+          {classes.map((c, index) => (
+            <div
+              key={c.key}
+              role="group"
+              aria-label={`Classe ${index + 1}`}
+              className="grid grid-cols-1 gap-3 rounded-md border border-hairline p-3 sm:grid-cols-6"
+            >
+              <div className="sm:col-span-3">
+                <Field label="Nome da classe">
+                  <TextInput
+                    value={c.nome}
+                    onChange={(event) => setClass(c.key, { nome: event.target.value })}
+                  />
+                </Field>
+              </div>
+              <div className="sm:col-span-3">
+                <Field label="Tipo">
+                  <Select
+                    value={c.tipo}
+                    onChange={(event) => setClass(c.key, { tipo: event.target.value })}
+                  >
+                    {classTypes.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.nome}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              </div>
+              <div className="sm:col-span-2">
+                <Field label="PL-alvo da classe (R$)">
+                  <TextInput
+                    className="tnum"
+                    inputMode="decimal"
+                    value={c.target}
+                    onChange={(event) => setClass(c.key, { target: event.target.value })}
+                  />
+                </Field>
+              </div>
+              <div className="sm:col-span-2">
+                <Field label="Retorno esperado (% a.a.)">
+                  <TextInput
+                    className="tnum"
+                    inputMode="decimal"
+                    value={c.ret}
+                    onChange={(event) => setClass(c.key, { ret: event.target.value })}
+                  />
+                </Field>
+              </div>
+              <div className="sm:col-span-2">
+                <Field label="Base do retorno" hint="CDI +, IPCA +, prefixado…">
+                  <TextInput
+                    value={c.basis}
+                    onChange={(event) => setClass(c.key, { basis: event.target.value })}
+                  />
+                </Field>
+              </div>
+              <div className="sm:col-span-6">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label={`Retirar a classe ${index + 1}`}
+                  onClick={() => setClasses((list) => list.filter((x) => x.key !== c.key))}
+                >
+                  Retirar classe
+                </Button>
+              </div>
+            </div>
+          ))}
+          <div>
+            <Button size="sm" variant="secondary" onClick={addClass}>
+              Incluir classe
+            </Button>
+          </div>
+        </section>
+        <section aria-label="Retorno e condições" className="flex flex-col gap-3">
+          <h4 className="micro-cap text-ink-mute">Retorno e condições</h4>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {textField('PL-alvo do fundo (R$)', 'target', undefined, true)}
+            {textField('Captação mínima (R$)', 'minimumRaise', undefined, true)}
+            {textField('Retorno esperado do fundo (% a.a.)', 'ret', undefined, true)}
+            {textField('Base do retorno', 'basis', 'CDI +, IPCA +, prefixado, TIR…')}
+            {textField('Taxa de gestão (% a.a.)', 'fee', undefined, true)}
+            {textField('Taxa de administração (% a.a.)', 'adminFee', undefined, true)}
+            {textField(
+              'Taxa de performance (%)',
+              'perfFee',
+              'Sobre o que exceder o benchmark.',
+              true
+            )}
+            {textField('Subordinação mínima (% do PL)', 'subordination', undefined, true)}
+            {textField('Prazo (meses)', 'term', undefined, true)}
+            {textField('Público-alvo', 'audience', 'Qualificado, profissional, varejo…')}
+          </div>
+          <Field label="Liquidez e resgate" hint="Carência, cotização e liquidação.">
+            <TextArea
+              rows={2}
+              value={form.liquidity}
+              onChange={(event) => set({ liquidity: event.target.value })}
             />
           </Field>
-          <Field label="Prazo (meses)">
-            <TextInput
-              className="tnum"
-              inputMode="numeric"
-              value={form.term}
-              onChange={(event) => set({ term: event.target.value })}
+          <Field label="Lastro e garantias">
+            <TextArea
+              rows={2}
+              value={form.collateral}
+              onChange={(event) => set({ collateral: event.target.value })}
             />
           </Field>
-          <Field label="Retorno esperado (% a.a.)">
-            <TextInput
-              className="tnum"
-              inputMode="decimal"
-              value={form.ret}
-              onChange={(event) => set({ ret: event.target.value })}
+        </section>
+        <section aria-label="Parecer" className="flex flex-col gap-3">
+          <h4 className="micro-cap text-ink-mute">Parecer</h4>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field label="Parecer">
+              <Select
+                value={form.verdict}
+                onChange={(event) => set({ verdict: event.target.value })}
+              >
+                {verdicts.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.nome}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Estudo" hint="Um documento anexado à oportunidade.">
+              <Select value={form.study} onChange={(event) => set({ study: event.target.value })}>
+                <option value="">Nenhum</option>
+                {studies.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.titulo} ({d.tipo_nome})
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+          <Field label="Justificativa">
+            <TextArea
+              rows={3}
+              value={form.rationale}
+              onChange={(event) => set({ rationale: event.target.value })}
             />
           </Field>
-          <Field label="Base do retorno" hint="CDI +, IPCA +, prefixado, TIR…">
-            <TextInput
-              value={form.basis}
-              onChange={(event) => set({ basis: event.target.value })}
-            />
-          </Field>
-          <Field label="Taxa de gestão (% a.a.)">
-            <TextInput
-              className="tnum"
-              inputMode="decimal"
-              value={form.fee}
-              onChange={(event) => set({ fee: event.target.value })}
-            />
-          </Field>
-          <Field label="Parecer">
-            <Select value={form.verdict} onChange={(event) => set({ verdict: event.target.value })}>
-              {verdicts.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.nome}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </div>
-        <Field label="Estudo" hint="Um documento anexado à oportunidade.">
-          <Select value={form.study} onChange={(event) => set({ study: event.target.value })}>
-            <option value="">Nenhum</option>
-            {studies.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.titulo} ({d.tipo_nome})
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Justificativa">
-          <TextArea
-            rows={3}
-            value={form.rationale}
-            onChange={(event) => set({ rationale: event.target.value })}
-          />
-        </Field>
+        </section>
         <ErrorLine error={state.error} />
       </div>
     </Modal>
@@ -569,6 +731,7 @@ export function ViabilitySection({
   viabilities,
   documents,
   verdicts,
+  classTypes,
   canEdit,
   onChanged,
 }: {
@@ -576,6 +739,7 @@ export function ViabilitySection({
   viabilities: Viability[];
   documents: PipelineDocument[];
   verdicts: PipelineOptions['pareceres'];
+  classTypes: PipelineOptions['tipos_classe'];
   canEdit: boolean;
   onChanged: () => void;
 }) {
@@ -606,9 +770,22 @@ export function ViabilitySection({
           <FactList
             items={[
               ['PL-alvo', money(current.valor_alvo)],
+              ['Captação mínima', money(current.captacao_minima)],
               ['Retorno esperado', pct(current.retorno_esperado, current.base_retorno)],
               ['Taxa de gestão', pct(current.taxa_gestao)],
+              ['Taxa de administração', pct(current.taxa_administracao)],
+              [
+                'Taxa de performance',
+                current.taxa_performance === null ? null : percentOnly(current.taxa_performance),
+              ],
+              [
+                'Subordinação mínima',
+                current.subordinacao_pct === null ? null : percentOnly(current.subordinacao_pct),
+              ],
               ['Prazo', current.prazo_meses === null ? null : `${current.prazo_meses} meses`],
+              ['Público-alvo', current.publico_alvo],
+              ['Liquidez e resgate', current.liquidez],
+              ['Lastro e garantias', current.lastro_garantias],
               ['Estudo', study ? study.titulo : null],
               ['Justificativa', current.justificativa],
               [
@@ -617,6 +794,42 @@ export function ViabilitySection({
               ],
             ]}
           />
+          {current.classes.length > 0 ? (
+            <table className="w-full text-left text-body-md" aria-label="Estrutura de classes">
+              <thead>
+                <tr className="micro-cap text-ink-mute">
+                  <th scope="col" className="py-1 pr-3 font-normal">
+                    Classe
+                  </th>
+                  <th scope="col" className="py-1 pr-3 font-normal">
+                    Tipo
+                  </th>
+                  <th scope="col" className="py-1 pr-3 text-right font-normal">
+                    PL-alvo
+                  </th>
+                  <th scope="col" className="py-1 text-right font-normal">
+                    Retorno esperado
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {current.classes.map((c) => (
+                  <tr key={c.id} className="border-t border-hairline">
+                    <td className="py-1 pr-3 text-ink">{c.nome}</td>
+                    <td className="py-1 pr-3 text-ink-secondary">{c.tipo_nome}</td>
+                    <td className="tnum py-1 pr-3 text-right">
+                      {c.valor_alvo === null ? '—' : formatCurrency(c.valor_alvo)}
+                    </td>
+                    <td className="tnum py-1 text-right">
+                      {c.retorno_esperado === null
+                        ? '—'
+                        : `${c.base_retorno ? `${c.base_retorno} ` : ''}${percentText(c.retorno_esperado)}`}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : null}
           {viabilities.length > 1 ? (
             <p className="text-caption text-ink-mute">
               {viabilities.length - 1} registro(s) anterior(es) no histórico:{' '}
@@ -630,7 +843,8 @@ export function ViabilitySection({
         </>
       ) : (
         <p className="text-body-md text-ink-mute">
-          Ainda sem viabilidade. Anexe o estudo e registre os números-chave e o parecer.
+          Ainda sem viabilidade. Anexe o estudo e registre a estrutura de classes, o retorno e o
+          parecer.
         </p>
       )}
       {canEdit ? (
@@ -646,6 +860,7 @@ export function ViabilitySection({
           current={current}
           documents={documents}
           verdicts={verdicts}
+          classTypes={classTypes}
           onClose={() => setEditing(false)}
           onSaved={() => {
             setEditing(false);

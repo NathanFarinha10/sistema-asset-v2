@@ -2147,7 +2147,7 @@
       },
       "post": {
         "summary": "Cria uma oportunidade (na primeira etapa do funil da área)",
-        "description": "A criação vai para o histórico. No funil de investidores a oportunidade é de uma Pessoa do Cadastro (`pessoa_id`). No funil de fundos (`investment_solutions` e `discricionarios`, 7/12/2026) o cliente ou parceiro é um texto obrigatório (`cliente`, `CLIENTE_OBRIGATORIO`), e o responsável é quem cria (ausente) ou uma fila de Atividades (`responsavel_fila`, o slug da área: `analise`, `monitoramento`, `gestao` ou `backoffice`); a fila abre um item em Atividades › Filas por Área (origem `oportunidade`), sem responsável até alguém puxar, e quem puxa passa a responder pela oportunidade. Outro usuário como responsável é recusado nos fundos (`RESPONSAVEL_DEVE_SER_FILA`), assim como fila junto com responsável (`RESPONSAVEL_E_FILA`) e fila inexistente (`FILA_INVALIDA`). Encerrar a oportunidade (Conclusão ou Reprovada) resolve ou cancela o item da fila.\n\n**Campos obrigatórios:** `area`, `titulo`; no funil de fundos, também `cliente`.\n\n**Campos opcionais:** `pessoa_id` (investidores), `fundo_id`, `produto`, `valor_esperado`, `probabilidade_pct` (investidores), `previsao_fechamento` (nos fundos, a previsão de início), `responsavel_id` (investidores; ausente: quem cria), `responsavel_fila` (fundos), `observacoes`.",
+        "description": "A criação vai para o histórico. No funil de investidores a oportunidade é de uma Pessoa do Cadastro (`pessoa_id`). No funil de fundos (`investment_solutions` e `discricionarios`, 7/12/2026) o cliente ou parceiro é um texto obrigatório (`cliente`, `CLIENTE_OBRIGATORIO`), e o responsável é quem cria (ausente) ou a fila de Análise (`responsavel_fila`: só `analise`); a fila abre um item em Atividades › Filas por Área (origem `oportunidade`), sem responsável até alguém puxar, e quem puxa passa a responder pela oportunidade. Outro usuário como responsável é recusado nos fundos (`RESPONSAVEL_DEVE_SER_FILA`), assim como fila junto com responsável (`RESPONSAVEL_E_FILA`) e fila que não seja a de Análise (`FILA_INVALIDA`). Encerrar a oportunidade (Conclusão ou Reprovada) resolve ou cancela o item da fila.\n\n**Campos obrigatórios:** `area`, `titulo`; no funil de fundos, também `cliente`.\n\n**Campos opcionais:** `pessoa_id` (investidores), `fundo_id`, `produto`, `valor_esperado`, `probabilidade_pct` (investidores), `previsao_fechamento` (nos fundos, a previsão de início), `responsavel_id` (investidores; ausente: quem cria), `responsavel_fila` (fundos), `observacoes`.",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {
@@ -2206,7 +2206,7 @@
                   "responsavel_fila": {
                     "type": "string",
                     "enum": ["analise", "monitoramento", "gestao", "backoffice"],
-                    "description": "A fila de Atividades que responde pela oportunidade de fundo.",
+                    "description": "A fila de Atividades que responde pela oportunidade de fundo: só `analise`.",
                     "nullable": true
                   },
                   "observacoes": {
@@ -2236,7 +2236,7 @@
     "/opportunity/pipelines/opportunities/{id}": {
       "get": {
         "summary": "Uma oportunidade, com o histórico de etapas",
-        "description": "No funil de fundos traz `requisitos` (7/12/2026): por etapa, as `informacoes` (com `cumprido` e `bloqueia`), as `aprovacoes` (com o `registro` de quem aprovou, quando há) e o `checklist` (com `feito`, `feito_por`, `feito_em`). `criterios` lista, por etapa de destino, o que falta para ir da etapa atual até ela; `aprovacao` é a decisão do Comitê de Produtos.",
+        "description": "No funil de fundos traz `requisitos` (7/12/2026): por etapa, as `informacoes` (com `cumprido`; são as que bloqueiam a saída da etapa e aparecem ao mudar de etapa), as `aprovacoes` (com o `registro` de quem aprovou, quando há) e o `checklist` (com `feito`, `feito_por`, `feito_em`). `criterios` lista, por etapa de destino, o que falta para ir da etapa atual até ela; `aprovacao` é a decisão do Comitê de Produtos.",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {
@@ -2319,7 +2319,7 @@
     "/opportunity/pipelines/opportunities/{id}/stage": {
       "post": {
         "summary": "Muda a etapa da oportunidade",
-        "description": "Grava o histórico. A etapa tem de ser do funil da área (`ETAPA_INVALIDA`). A etapa de perda (\"perdida\" ou \"reprovada\") exige o motivo; as finais fecham; sair delas reabre. Ao fechar uma oportunidade de fundo entregue a uma fila, o item dela em Atividades é resolvido (Conclusão) ou cancelado (Reprovada).\n\nFunil de fundos (desde 7/12/2026): `originacao`, `analise_viabilidade`, `comite`, `termos_proposta`, `estruturacao`, `conclusao`, `reprovada`. Avançar pede o que a etapa que se deixa pede (e, ao pular etapas, o de todas as puladas): o estudo anexado e o parecer favorável (Análise e Viabilidade), a decisão do comitê (Comitê de Produtos), a proposta ou o term sheet e as aprovações interna e do cliente (Termos e Proposta), o jurídico, o compliance e o risco (Estruturação); voltar e reprovar não pedem nada. Os itens de checklist só registram. Entrar em `estruturacao` põe o fundo na aba Estruturação (cria o fundo com o checklist ou retoma o que já existia). Sair de `estruturacao` o encerra: concluído se for para `conclusao`, cancelado se for reprovada ou voltar a uma etapa anterior. Funil de investidores: `qualificacao`, `reuniao`, `proposta`, `negociacao`, `ganha`, `perdida`.\n\n**Campos obrigatórios:** `etapa`.\n\n**Campos opcionais:** `motivo` (obrigatório na etapa de perda), `nota`.",
+        "description": "Grava o histórico. A etapa tem de ser do funil da área (`ETAPA_INVALIDA`). A etapa de perda (\"perdida\" ou \"reprovada\") exige o motivo; as finais fecham; sair delas reabre. Ao fechar uma oportunidade de fundo entregue a uma fila, o item dela em Atividades é resolvido (Conclusão) ou cancelado (Reprovada).\n\nFunil de fundos (desde 7/12/2026): `originacao`, `analise_viabilidade`, `comite`, `termos_proposta`, `estruturacao`, `conclusao`, `reprovada`. Avançar pede o que a etapa que se deixa pede (e, ao pular etapas, o de todas as puladas): o estudo anexado e a viabilidade registrada, com qualquer parecer, inclusive o negativo (Análise e Viabilidade, que não tem checklist), a decisão do comitê (Comitê de Produtos), a proposta ou o term sheet e as aprovações interna e do cliente (Termos e Proposta), o jurídico, o compliance e o risco (Estruturação); voltar e reprovar não pedem nada. Os itens de checklist só registram. Entrar em `estruturacao` põe o fundo na aba Estruturação (cria o fundo com o checklist ou retoma o que já existia). Sair de `estruturacao` o encerra: concluído se for para `conclusao`, cancelado se for reprovada ou voltar a uma etapa anterior. Funil de investidores: `qualificacao`, `reuniao`, `proposta`, `negociacao`, `ganha`, `perdida`.\n\n**Campos obrigatórios:** `etapa`.\n\n**Campos opcionais:** `motivo` (obrigatório na etapa de perda), `nota`.",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {
@@ -2366,7 +2366,7 @@
             "description": "Movida"
           },
           "400": {
-            "description": "MOTIVO_OBRIGATORIO, ETAPA_INVALIDA ou CRITERIO_PENDENTE (a mensagem diz o que falta: estudo anexado, parecer favorável, proposta ou term sheet, aprovações da etapa)"
+            "description": "MOTIVO_OBRIGATORIO, ETAPA_INVALIDA ou CRITERIO_PENDENTE (a mensagem diz o que falta: estudo anexado, viabilidade registrada, proposta ou term sheet, aprovações da etapa)"
           },
           "401": {
             "description": "Não autenticado"
@@ -2614,7 +2614,7 @@
     "/opportunity/pipelines/opportunities/{id}/viability": {
       "post": {
         "summary": "Registra a viabilidade da oportunidade de fundo",
-        "description": "Um acréscimo: o registro vigente é o mais recente, e os anteriores ficam no histórico. Os números-chave são digitados (selo manual); o estudo completo é um documento anexado à oportunidade.\n\n**Campos obrigatórios:** `parecer` (`viavel`, `viavel_com_ressalvas` ou `inviavel`), `justificativa`.\n\n**Campos opcionais:** `valor_alvo`, `retorno_esperado` (% a.a.), `base_retorno`, `taxa_gestao` (% a.a.), `prazo_meses`, `estudo_id` (documento desta oportunidade).",
+        "description": "Um acréscimo: o registro vigente é o mais recente, e os anteriores ficam no histórico. Os números-chave são digitados (selo manual); o estudo completo é um documento anexado à oportunidade. A estrutura de classes traz o retorno de cada uma. A lista de `classes` enviada substitui a do registro anterior, que fica no histórico.\n\n**Campos obrigatórios:** `parecer` (`viavel`, `viavel_com_ressalvas` ou `inviavel`), `justificativa`.\n\n**Campos opcionais:** `valor_alvo`, `retorno_esperado` (% a.a.), `base_retorno`, `taxa_gestao` (% a.a.), `prazo_meses`, `estudo_id` (documento desta oportunidade), `publico_alvo`, `taxa_administracao` (% a.a.), `taxa_performance` (%), `subordinacao_pct` (% do PL), `captacao_minima`, `liquidez`, `lastro_garantias`, `classes` (lista de `nome`, `tipo`, `valor_alvo`, `retorno_esperado`, `base_retorno`; `tipo` é `unica`, `senior`, `mezanino`, `subordinada` ou `outra`; `nome` e `tipo` são obrigatórios em cada classe).",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {
@@ -2650,7 +2650,32 @@
                     "enum": ["viavel", "viavel_com_ressalvas", "inviavel"]
                   },
                   "justificativa": { "type": "string" },
-                  "estudo_id": { "type": "string", "format": "uuid", "nullable": true }
+                  "estudo_id": { "type": "string", "format": "uuid", "nullable": true },
+                  "publico_alvo": { "type": "string", "nullable": true },
+                  "taxa_administracao": { "type": "number", "nullable": true },
+                  "taxa_performance": { "type": "number", "nullable": true },
+                  "subordinacao_pct": { "type": "number", "nullable": true },
+                  "captacao_minima": { "type": "number", "nullable": true },
+                  "liquidez": { "type": "string", "nullable": true },
+                  "lastro_garantias": { "type": "string", "nullable": true },
+                  "classes": {
+                    "type": "array",
+                    "maxItems": 12,
+                    "items": {
+                      "type": "object",
+                      "required": ["nome", "tipo"],
+                      "properties": {
+                        "nome": { "type": "string" },
+                        "tipo": {
+                          "type": "string",
+                          "enum": ["unica", "senior", "mezanino", "subordinada", "outra"]
+                        },
+                        "valor_alvo": { "type": "number", "nullable": true },
+                        "retorno_esperado": { "type": "number", "nullable": true },
+                        "base_retorno": { "type": "string", "nullable": true }
+                      }
+                    }
+                  }
                 }
               }
             }

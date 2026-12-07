@@ -78,6 +78,9 @@ export const PIPELINES: Record<Area, Pipeline> = {
   investidores: INVESTOR_PIPELINE,
 };
 
+/** As filas que recebem a oportunidade de fundo (7/12/2026): só a Análise. */
+export const FUND_QUEUES = ['analise'] as const;
+
 export type FundOwnerPlan =
   | { ok: true; ownerId: string | null; queue: string | null }
   | { ok: false; code: string; message: string };
@@ -101,7 +104,7 @@ export function planFundOwner(input: {
     };
   }
   if (queue) {
-    return isValidArea(queue)
+    return (FUND_QUEUES as readonly string[]).includes(queue) && isValidArea(queue)
       ? { ok: true, ownerId: null, queue }
       : { ok: false, code: 'FILA_INVALIDA', message: 'Esta fila não existe.' };
   }
@@ -251,24 +254,32 @@ export const VERDICT_LABELS: Record<Verdict, string> = {
   inviavel: 'Inviável',
 };
 
+/** Os tipos de classe de cotas que o estudo de viabilidade pode propor. */
+export const VIABILITY_CLASS_TYPES = [
+  'unica',
+  'senior',
+  'mezanino',
+  'subordinada',
+  'outra',
+] as const;
+export type ViabilityClassType = (typeof VIABILITY_CLASS_TYPES)[number];
+
+export const VIABILITY_CLASS_TYPE_LABELS: Record<ViabilityClassType, string> = {
+  unica: 'Classe única',
+  senior: 'Sênior',
+  mezanino: 'Mezanino',
+  subordinada: 'Subordinada',
+  outra: 'Outra',
+};
+
 /**
- * O que se sabe da oportunidade para conferir os requisitos de etapa: os campos da ficha, os
- * documentos, a viabilidade, os participantes, as aprovações registradas e os itens do checklist.
+ * O que se sabe da oportunidade para conferir os requisitos de etapa: os documentos, o parecer
+ * da viabilidade, as aprovações registradas e os itens do checklist.
  */
 export interface GateFacts {
   documentTypes: string[];
+  /** O parecer da viabilidade vigente, se houver. */
   verdict: string | null;
-  hasClient: boolean;
-  hasProduct: boolean;
-  hasAmount: boolean;
-  hasCloseDate: boolean;
-  hasNotes: boolean;
-  /** A viabilidade vigente tem retorno esperado, taxa de gestão e prazo. */
-  hasKeyNumbers: boolean;
-  hasManagementFee: boolean;
-  participants: number;
-  /** O fundo já está ligado ao Cadastro (CNPJ obtido). */
-  fundLinked: boolean;
   /** As aprovações vigentes, como `etapa:aprovacao`. */
   approvals: string[];
   /** Os itens do checklist marcados, como `etapa:item`. */
@@ -281,11 +292,10 @@ export interface Criterion {
   met: boolean;
 }
 
-/** Um requisito de informação: se `blocks`, sem ele a oportunidade não sai da etapa. */
+/** Um requisito de informação: sem ele a oportunidade não sai da etapa. */
 interface InfoSpec {
   id: string;
   label: string;
-  blocks: boolean;
   met: (facts: GateFacts) => boolean;
 }
 
@@ -303,24 +313,14 @@ const has = (facts: GateFacts, ...types: string[]) =>
 /**
  * O que cada etapa do funil de fundos pede (proposta do usuário validada em 7/12/2026): as
  * informações necessárias, as aprovações (de outra pessoa) e o checklist de tarefas. Bloqueiam a
- * saída da etapa para a seguinte: as informações marcadas `blocks` (o estudo e o parecer da
- * viabilidade, a proposta ou o term sheet) e todas as aprovações. O checklist só registra.
+ * saída da etapa para a seguinte: as informações (o estudo e o registro da viabilidade, a proposta
+ * ou o term sheet) e todas as aprovações. O checklist só registra. O parecer pode ser negativo: a
+ * decisão é do Comitê.
  * O conteúdo é do usuário; mudar aqui muda a tela e o bloqueio.
  */
 export const FUND_STAGE_SPECS: Record<string, StageSpec> = {
   originacao: {
-    info: [
-      { id: 'cliente', label: 'Cliente ou parceiro', blocks: false, met: (f) => f.hasClient },
-      { id: 'tipo', label: 'Tipo de fundo', blocks: false, met: (f) => f.hasProduct },
-      { id: 'pl', label: 'PL-alvo', blocks: false, met: (f) => f.hasAmount },
-      { id: 'previsao', label: 'Previsão de início', blocks: false, met: (f) => f.hasCloseDate },
-      {
-        id: 'estrutura',
-        label: 'Descrição da estrutura do fundo',
-        blocks: false,
-        met: (f) => f.hasNotes,
-      },
-    ],
+    info: [],
     approvals: [],
     checklist: [
       { id: 'reuniao', label: 'Reunião inicial feita' },
@@ -328,35 +328,23 @@ export const FUND_STAGE_SPECS: Record<string, StageSpec> = {
       { id: 'fila', label: 'Responsável (fila) definido' },
     ],
   },
+  // Só apresentar o estudo basta (7/12/2026): sem checklist, e o parecer, qualquer que seja,
+  // não impede o Comitê, que é quem decide.
   analise_viabilidade: {
     info: [
       {
         id: 'estudo',
         label: 'Estudo de viabilidade anexado',
-        blocks: true,
         met: (f) => has(f, 'estudo_viabilidade'),
       },
       {
         id: 'parecer',
-        label: 'Viabilidade registrada com parecer favorável',
-        blocks: true,
-        met: (f) => f.verdict === 'viavel' || f.verdict === 'viavel_com_ressalvas',
-      },
-      {
-        id: 'numeros',
-        label: 'Retorno esperado, taxa de gestão e prazo',
-        blocks: false,
-        met: (f) => f.hasKeyNumbers,
+        label: 'Viabilidade registrada, com o parecer',
+        met: (f) => f.verdict !== null,
       },
     ],
     approvals: [],
-    checklist: [
-      { id: 'premissas', label: 'Premissas conferidas' },
-      {
-        id: 'participantes',
-        label: 'Participantes mapeados (administrador, custodiante, gestor, auditor)',
-      },
-    ],
+    checklist: [],
   },
   comite: {
     info: [],
@@ -372,14 +360,7 @@ export const FUND_STAGE_SPECS: Record<string, StageSpec> = {
       {
         id: 'proposta',
         label: 'Proposta ou term sheet anexado',
-        blocks: true,
         met: (f) => has(f, 'proposta', 'term_sheet'),
-      },
-      {
-        id: 'taxas',
-        label: 'Taxa de gestão informada',
-        blocks: false,
-        met: (f) => f.hasManagementFee,
       },
     ],
     approvals: [
@@ -392,20 +373,7 @@ export const FUND_STAGE_SPECS: Record<string, StageSpec> = {
     ],
   },
   estruturacao: {
-    info: [
-      {
-        id: 'regulamento',
-        label: 'Regulamento anexado',
-        blocks: false,
-        met: (f) => has(f, 'regulamento'),
-      },
-      {
-        id: 'prestadores',
-        label: 'Prestadores de serviço mapeados',
-        blocks: false,
-        met: (f) => f.participants > 0,
-      },
-    ],
+    info: [],
     approvals: [
       { id: 'juridico', label: 'Aprovação do jurídico' },
       { id: 'compliance', label: 'Aprovação do compliance' },
@@ -415,14 +383,7 @@ export const FUND_STAGE_SPECS: Record<string, StageSpec> = {
     checklist: [],
   },
   conclusao: {
-    info: [
-      {
-        id: 'cadastro',
-        label: 'Fundo ligado ao Cadastro (CNPJ obtido)',
-        blocks: false,
-        met: (f) => f.fundLinked,
-      },
-    ],
+    info: [],
     approvals: [],
     checklist: [{ id: 'inicio', label: 'Primeira cota e captação iniciadas' }],
   },
@@ -431,7 +392,7 @@ export const FUND_STAGE_SPECS: Record<string, StageSpec> = {
 /** O requisito da etapa em forma de lista: informação, aprovação e checklist, cada um com o `met`. */
 export interface StageRequirement {
   stage: string;
-  info: { id: string; label: string; blocks: boolean; met: boolean }[];
+  info: { id: string; label: string; met: boolean }[];
   approvals: { id: string; label: string; met: boolean }[];
   checklist: { id: string; label: string; met: boolean }[];
 }
@@ -446,7 +407,7 @@ export function stageRequirements(
   if (!spec) return null;
   return {
     stage,
-    info: spec.info.map((i) => ({ id: i.id, label: i.label, blocks: i.blocks, met: i.met(facts) })),
+    info: spec.info.map((i) => ({ id: i.id, label: i.label, met: i.met(facts) })),
     approvals: spec.approvals.map((a) => ({
       id: a.id,
       label: a.label,
@@ -468,7 +429,7 @@ export const isChecklistItemOf = (stage: string, id: string) =>
 
 /**
  * O que falta para ir de `from` a `to` (bloqueia): para cada etapa aberta que se deixa para trás,
- * as informações que bloqueiam e as aprovações. Voltar, reprovar e o funil de investidores não têm
+ * as informações e as aprovações. Voltar, reprovar e o funil de investidores não têm
  * critério. Pular etapas pede o de todas as puladas.
  */
 export function stageCriteria(
@@ -487,9 +448,7 @@ export function stageCriteria(
     const requirement = stageRequirements(pipeline, stage, facts);
     if (!requirement) continue;
     criteria.push(
-      ...requirement.info
-        .filter((i) => i.blocks)
-        .map((i) => ({ id: `${stage}:${i.id}`, label: i.label, met: i.met })),
+      ...requirement.info.map((i) => ({ id: `${stage}:${i.id}`, label: i.label, met: i.met })),
       ...requirement.approvals.map((a) => ({
         id: `${stage}:${a.id}`,
         label: a.label,

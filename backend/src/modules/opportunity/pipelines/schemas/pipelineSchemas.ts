@@ -6,6 +6,7 @@ import {
   FUND_AREAS,
   PARTICIPANT_ROLES,
   VERDICTS,
+  VIABILITY_CLASS_TYPES,
 } from '../utils/pipelineRules';
 
 /** Os contratos dos funis de Oportunidades (português, `snake_case`). */
@@ -82,7 +83,25 @@ export const checklistBodySchema = z.object({
 export type ChecklistBody = z.output<typeof checklistBodySchema>;
 const percent = z.number().min(-100, 'Percentual inválido').max(1000, 'Percentual inválido');
 
+const viabilityClassSchema = z.object({
+  nome: z.string().trim().min(1, 'Dê um nome à classe').max(80),
+  tipo: z.enum(VIABILITY_CLASS_TYPES, { message: 'Escolha o tipo da classe' }),
+  valor_alvo: money.nullable().optional(),
+  retorno_esperado: percent.nullable().optional(),
+  base_retorno: z.string().trim().max(60).nullable().optional(),
+});
+
+const optionalText = z.string().trim().max(1000).nullable().optional();
+
 export const viabilityBodySchema = z.object({
+  classes: z.array(viabilityClassSchema).max(12, 'No máximo 12 classes').optional(),
+  publico_alvo: optionalText,
+  taxa_administracao: z.number().min(0).max(100).nullable().optional(),
+  taxa_performance: z.number().min(0).max(100).nullable().optional(),
+  subordinacao_pct: z.number().min(0).max(100).nullable().optional(),
+  captacao_minima: money.nullable().optional(),
+  liquidez: optionalText,
+  lastro_garantias: optionalText,
   valor_alvo: money.nullable().optional(),
   retorno_esperado: percent.nullable().optional(),
   base_retorno: z.string().trim().max(60).nullable().optional(),

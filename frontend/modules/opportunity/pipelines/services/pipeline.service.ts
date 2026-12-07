@@ -146,7 +146,23 @@ export async function getReading(area: Area): Promise<FunnelReading> {
   );
 }
 
+export interface ViabilityClassInput {
+  nome: string;
+  tipo: string;
+  valor_alvo: number | null;
+  retorno_esperado: number | null;
+  base_retorno: string | null;
+}
+
 export interface ViabilityInput {
+  classes: ViabilityClassInput[];
+  publico_alvo: string | null;
+  taxa_administracao: number | null;
+  taxa_performance: number | null;
+  subordinacao_pct: number | null;
+  captacao_minima: number | null;
+  liquidez: string | null;
+  lastro_garantias: string | null;
   valor_alvo: number | null;
   retorno_esperado: number | null;
   base_retorno: string | null;

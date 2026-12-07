@@ -222,23 +222,33 @@ Em uso desde 16/11/2026 (pacote oportunidades):
     Termos e Proposta > Estruturação > Conclusão, com uma coluna por etapa aberta; as encerradas
     (Conclusão e Reprovada, antes Aprovada e Descartada) aparecem por filtro, sem nada recolhido.
   - **Cada etapa pede três coisas (7/12/2026):** as **informações necessárias**, as **aprovações** (de
-    uma pessoa que não criou a oportunidade, com a data) e um **checklist** de tarefas, mostrados
-    em "Requisitos da etapa" no painel (a etapa atual completa e uma linha por etapa anterior).
-    Bloqueiam a saída da etapa as informações marcadas (o estudo e o parecer favorável da
-    viabilidade; a proposta ou o term sheet) e **todas as aprovações**: decisão do Comitê de
-    Produtos; aprovação interna da proposta e aceite do cliente; jurídico, compliance e risco, na
-    Estruturação. O checklist só registra (quem marcou e quando). Pular etapas pede os requisitos
-    de todas as puladas; voltar e reprovar não pedem nada. Revogar uma aprovação pede o motivo e
-    fica no histórico. A definição de cada etapa mora em `FUND_STAGE_SPECS` (backend). - **A ficha da oportunidade de fundo (7/12/2026):** o cliente ou parceiro é um texto obrigatório,
-    sem busca no cadastro de pessoas; não há probabilidade, nem "Ponderado", nem "Como o funil
-    anda" (o funil de investidores os mantém); a previsão chama-se Previsão de Início; o
-    Responsável é Eu ou uma fila de Atividades (Análise, Monitoramento, Gestão, Backoffice), nunca
-    um usuário específico; e as observações são Observações e Descrição da Estrutura do Fundo. A
-    fila abre um item em Atividades › Filas por Área (origem Oportunidade de fundo): quem o puxa
-    passa a responder pela oportunidade, e concluí-la ou reprová-la fecha o item.
+    uma pessoa que não criou a oportunidade, com a data) e um **checklist** de tarefas. "Requisitos
+    da etapa", no painel, mostra as aprovações e o checklist da etapa atual e uma linha por etapa
+    anterior; as informações necessárias aparecem só ao mudar de etapa, para não repetir.
+    Bloqueiam a saída da etapa as informações (o estudo anexado e a viabilidade registrada; a
+    proposta ou o term sheet) e **todas as aprovações**: decisão do Comitê de Produtos; aprovação
+    interna da proposta e aceite do cliente; jurídico, compliance e risco, na Estruturação. **O
+    parecer da viabilidade pode ser negativo e a oportunidade ainda vai ao Comitê**, que decide. A
+    Análise e Viabilidade não tem checklist: apresentar o estudo basta. O checklist das demais
+    etapas só registra (quem marcou e quando). Pular etapas pede os requisitos de todas as
+    puladas; voltar e reprovar não pedem nada. Revogar uma aprovação pede o motivo e fica no
+    histórico. A definição de cada etapa mora em `FUND_STAGE_SPECS` (backend).
+  - **A ficha da oportunidade de fundo (7/12/2026):** o campo principal é o **Nome da
+    Oportunidade**; o cliente ou parceiro é um texto obrigatório, sem busca no cadastro de
+    pessoas; não há probabilidade, nem "Ponderado", nem "Como o funil anda" (o funil de
+    investidores os mantém); a previsão chama-se Previsão de Início; o Responsável é Eu ou a fila
+    de **Análise** (só ela), nunca um usuário específico; e as observações são Observações e
+    Descrição da Estrutura do Fundo. A fila abre um item em Atividades › Filas por Área (origem
+    Oportunidade de fundo): quem o puxa passa a responder pela oportunidade, e concluí-la ou
+    reprová-la fecha o item.
   - A oportunidade abre num painel com os dados, a mudança de etapa e o histórico.
-  - A **Viabilidade** (17/11/2026), com o estudo anexado e os números-chave digitados, vive no
-    painel da oportunidade, que tem também Documentos e Participantes.
+  - A **Viabilidade** (17/11/2026; ampliada em 7/12/2026), com o estudo anexado e os números-chave
+    digitados, vive no painel da oportunidade, que tem também Documentos e Participantes. Além do
+    PL-alvo, do retorno, das taxas e do prazo, registra a **estrutura de classes** (nome, tipo —
+    única, sênior, mezanino, subordinada ou outra —, PL-alvo e retorno esperado de cada uma), o
+    público-alvo, as taxas de administração e de performance, a subordinação mínima, a captação
+    mínima, a liquidez e o resgate, e o lastro e as garantias. Cada registro é um acréscimo; o
+    anterior fica no histórico.
   - **A aba Estruturação (7/12/2026) não tem botão de novo fundo:** o fundo entra sozinho quando a
     oportunidade chega à etapa Estruturação (e volta, com o checklist que tinha, se a oportunidade
     retornar a ela). Quem passa da etapa, por conclusão, reprovação ou volta a uma etapa anterior,

@@ -178,7 +178,10 @@ export async function findOpportunity(id: string) {
       structuringFunds: { select: { id: true, name: true, status: true, fundId: true } },
       approvals: { where: { revokedAt: null }, orderBy: { createdAt: 'asc' } },
       checklistItems: { where: { undoneAt: null }, orderBy: { doneAt: 'asc' } },
-      viabilities: { orderBy: { createdAt: 'desc' } },
+      viabilities: {
+        orderBy: { createdAt: 'desc' },
+        include: { classes: { orderBy: { position: 'asc' } } },
+      },
       documents: { select: documentSelect, orderBy: { createdAt: 'desc' } },
       participants: {
         where: { removedAt: null },

@@ -584,35 +584,35 @@ model FundFeeType {
 /// incide (cota patrimonial ou a mercado), o mínimo mensal e a condição dos primeiros meses. Muda-se
 /// encerrando e registrando outra; nada se apaga.
 model FundFee {
-  id                String      @id @default(uuid())
-  fundId            String      @map("fund_id")
-  fund              Fund        @relation(fields: [fundId], references: [id], onDelete: Cascade)
+  id                String        @id @default(uuid())
+  fundId            String        @map("fund_id")
+  fund              Fund          @relation(fields: [fundId], references: [id], onDelete: Cascade)
   /// A classe a que a taxa se aplica; nula = do fundo todo.
-  classId           String?     @map("class_id")
-  fundClass         FundClass?  @relation(fields: [classId], references: [id], onDelete: SetNull)
-  typeId            String      @map("type_id")
-  type              FundFeeType @relation(fields: [typeId], references: [id], onDelete: Restrict)
+  classId           String?       @map("class_id")
+  fundClass         FundClass?    @relation(fields: [classId], references: [id], onDelete: SetNull)
+  typeId            String        @map("type_id")
+  type              FundFeeType   @relation(fields: [typeId], references: [id], onDelete: Restrict)
   /// % ao ano; nula quando a taxa é só um valor mínimo.
-  rate              Decimal?    @db.Decimal(9, 6)
+  rate              Decimal?      @db.Decimal(9, 6)
   /// `patrimonial` (valor da cota patrimonial, o PL) ou `mercado` (valor de mercado da cota).
-  base              String      @default("patrimonial")
+  base              String        @default("patrimonial")
   /// Mínimo por mês, em reais.
-  minMonthly        Decimal?    @map("min_monthly") @db.Decimal(20, 2)
+  minMonthly        Decimal?      @map("min_monthly") @db.Decimal(20, 2)
   /// PRETERIDO (30/11/2026): a condição inicial de um degrau só. Os degraus agora moram em
   /// `fund_fee_steps` (vários por taxa); a migration copiou estes valores para lá e a aplicação
   /// não lê nem grava mais estas colunas.
-  initialMonths     Int?        @map("initial_months")
-  initialRate       Decimal?    @map("initial_rate") @db.Decimal(9, 6)
-  initialMinMonthly Decimal?    @map("initial_min_monthly") @db.Decimal(20, 2)
+  initialMonths     Int?          @map("initial_months")
+  initialRate       Decimal?      @map("initial_rate") @db.Decimal(9, 6)
+  initialMinMonthly Decimal?      @map("initial_min_monthly") @db.Decimal(20, 2)
   /// As condições dos primeiros meses, em degraus (até o mês 6, até o mês 12...).
   steps             FundFeeStep[]
   notes             String?
-  validFrom         DateTime    @map("valid_from") @db.Date
-  validTo           DateTime?   @map("valid_to") @db.Date
-  createdBy         String?     @map("created_by")
-  createdAt         DateTime    @default(now()) @map("created_at")
-  endedBy           String?     @map("ended_by")
-  endedAt           DateTime?   @map("ended_at")
+  validFrom         DateTime      @map("valid_from") @db.Date
+  validTo           DateTime?     @map("valid_to") @db.Date
+  createdBy         String?       @map("created_by")
+  createdAt         DateTime      @default(now()) @map("created_at")
+  endedBy           String?       @map("ended_by")
+  endedAt           DateTime?     @map("ended_at")
 
   @@index([fundId, validTo])
   @@index([typeId])
@@ -3466,30 +3466,64 @@ model OpportunityChecklistItem {
   @@index([opportunityId, stage])
   @@map("opportunity_checklist_items")
 }
+
 /// A viabilidade da oportunidade de fundo (etapa Viabilidade, 17/11/2026): o estudo anexado e
 /// poucos números-chave digitados, comparáveis entre fundos sem forçar um modelo único. Cada
 /// registro é um acréscimo; o vigente é o mais recente.
 model OpportunityViability {
-  id              String            @id @default(uuid())
-  opportunityId   String            @map("opportunity_id")
-  opportunity     Opportunity       @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
-  targetAmount    Decimal?          @map("target_amount") @db.Decimal(20, 2)
+  id                String                      @id @default(uuid())
+  opportunityId     String                      @map("opportunity_id")
+  opportunity       Opportunity                 @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  targetAmount      Decimal?                    @map("target_amount") @db.Decimal(20, 2)
   /// Retorno esperado em % ao ano, sobre a base de `returnBasis` (CDI+, IPCA+, prefixado…).
-  expectedReturn  Decimal?          @map("expected_return") @db.Decimal(9, 4)
-  returnBasis     String?           @map("return_basis")
+  expectedReturn    Decimal?                    @map("expected_return") @db.Decimal(9, 4)
+  returnBasis       String?                     @map("return_basis")
   /// Taxa de gestão em % ao ano.
-  managementFee   Decimal?          @map("management_fee") @db.Decimal(9, 4)
-  termMonths      Int?              @map("term_months")
+  managementFee     Decimal?                    @map("management_fee") @db.Decimal(9, 4)
+  termMonths        Int?                        @map("term_months")
   /// `viavel`, `viavel_com_ressalvas` ou `inviavel`.
-  verdict         String
-  rationale       String
-  studyDocumentId String?           @map("study_document_id")
-  studyDocument   PipelineDocument? @relation(fields: [studyDocumentId], references: [id], onDelete: SetNull)
-  createdBy       String?           @map("created_by")
-  createdAt       DateTime          @default(now()) @map("created_at")
+  verdict           String
+  rationale         String
+  studyDocumentId   String?                     @map("study_document_id")
+  studyDocument     PipelineDocument?           @relation(fields: [studyDocumentId], references: [id], onDelete: SetNull)
+  /// Quem pode investir (qualificado, profissional, varejo…), em texto.
+  targetAudience    String?                     @map("target_audience")
+  /// Taxa de administração e de performance, em % ao ano e em % sobre o excedente.
+  administrationFee Decimal?                    @map("administration_fee") @db.Decimal(9, 4)
+  performanceFee    Decimal?                    @map("performance_fee") @db.Decimal(9, 4)
+  /// Subordinação mínima às cotas sêniores, em % do PL.
+  subordinationPct  Decimal?                    @map("subordination_pct") @db.Decimal(9, 4)
+  /// Captação mínima para o fundo começar.
+  minimumRaise      Decimal?                    @map("minimum_raise") @db.Decimal(20, 2)
+  /// Liquidez e resgate (carência, cotização, liquidação), em texto.
+  liquidity         String?
+  /// Lastro e garantias, em texto.
+  collateral        String?
+  createdBy         String?                     @map("created_by")
+  createdAt         DateTime                    @default(now()) @map("created_at")
+  classes           OpportunityViabilityClass[]
 
   @@index([opportunityId, createdAt])
   @@map("opportunity_viabilities")
+}
+
+/// A estrutura de classes que o estudo de viabilidade propõe (sênior, mezanino, subordinada…), com
+/// o retorno de cada uma. Pertence ao registro de viabilidade: um novo registro traz a lista inteira.
+model OpportunityViabilityClass {
+  id             String               @id @default(uuid())
+  viabilityId    String               @map("viability_id")
+  viability      OpportunityViability @relation(fields: [viabilityId], references: [id], onDelete: Cascade)
+  position       Int
+  name           String
+  /// `unica`, `senior`, `mezanino`, `subordinada` ou `outra`.
+  classType      String               @map("class_type")
+  targetAmount   Decimal?             @map("target_amount") @db.Decimal(20, 2)
+  /// Retorno esperado da classe em % ao ano, sobre a base de `returnBasis`.
+  expectedReturn Decimal?             @map("expected_return") @db.Decimal(9, 4)
+  returnBasis    String?              @map("return_basis")
+
+  @@index([viabilityId, position])
+  @@map("opportunity_viability_classes")
 }
 
 /// Documentos da oportunidade ou do fundo em estruturação (estudo, term sheet, proposta…). O
