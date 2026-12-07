@@ -340,6 +340,31 @@ describe('atividade de fundo em estruturação (17/11/2026)', () => {
   });
 });
 
+describe('oportunidade de fundo entregue a uma fila (7/12/2026)', () => {
+  const opportunity = item({ origin: 'oportunidade', status: 'OPEN', areaSlug: 'analise' });
+
+  it('só anda pelo funil: não se resolve, cancela nem muda de área na fila', () => {
+    for (const action of [
+      { type: 'resolve' },
+      { type: 'cancel', comment: 'não precisa' },
+      { type: 'move', areaSlug: 'gestao' },
+    ] as const) {
+      expect(applyAction(opportunity, action, gestor, NOW)).toMatchObject({
+        ok: false,
+        code: 'ITEM_DA_OPORTUNIDADE',
+      });
+    }
+  });
+
+  it('quem é da área puxa, e passa a responder pela oportunidade', () => {
+    const analista = { ...ana, areas: ['analise'] };
+    expect(applyAction(opportunity, { type: 'claim' }, analista, NOW)).toMatchObject({
+      ok: true,
+      patch: { assigneeId: analista.userId, status: 'IN_PROGRESS' },
+    });
+  });
+});
+
 describe('delegar (pacote atividades)', () => {
   const comAna = item({ assigneeId: 'u-ana', status: 'IN_PROGRESS', claimedAt: BEFORE });
   const paraBia = { type: 'assign', assigneeId: 'u-bia', targetAreas: ['backoffice'] } as const;

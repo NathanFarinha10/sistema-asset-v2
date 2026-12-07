@@ -292,6 +292,16 @@ export function applyAction(
     );
   }
 
+  if (
+    item.origin === 'oportunidade' &&
+    (action.type === 'resolve' || action.type === 'cancel' || action.type === 'move')
+  ) {
+    return refuse(
+      'ITEM_DA_OPORTUNIDADE',
+      'A atividade da oportunidade só anda pelo funil: mude a etapa em Oportunidades. Puxar e devolver continuam valendo.',
+    );
+  }
+
   switch (action.type) {
     case 'claim': {
       if (item.status !== 'OPEN') return refuse('ITEM_FECHADO', 'O item não está aberto.');

@@ -1,5 +1,7 @@
 import type { RequestHandler } from 'express';
 
+import { areaLabel, WORK_AREAS } from '@shared/domain/areas';
+
 import {
   toDay,
   toNumber,
@@ -101,7 +103,10 @@ export const getOptions = handle(async (_req, res) => {
       etapas: PIPELINES[area].stages.map((s) => ({ id: s.id, nome: s.label })),
       sucesso: PIPELINES[area].won,
       perda: PIPELINES[area].lost,
+      aprovacao: PIPELINES[area].approval,
     })),
+    /** As filas de Atividades, para entregar a oportunidade de fundo a uma área. */
+    filas: WORK_AREAS.map((a) => ({ id: a.slug, nome: a.label })),
     fundos: o.funds.map((f) => ({
       id: f.fundId,
       nome: f.name,
@@ -130,7 +135,7 @@ export const searchPeople = handle(async (req, res) => {
 
 export const listOpportunities = handle(async (req, res) => {
   const area = areaOf(req);
-  const { rows, summary, names } = await pipelineService.opportunities(area);
+  const { rows, summary, names, owners } = await pipelineService.opportunities(area);
   res.json({
     funil: {
       etapas: summary.byStage.map((s) => ({
@@ -150,12 +155,16 @@ export const listOpportunities = handle(async (req, res) => {
       etapa: r.stage,
       etapa_nome: stageLabel(area, r.stage),
       pessoa: r.personId ? { id: r.personId, nome: names.people.get(r.personId) ?? null } : null,
+      cliente: r.clientName,
       fundo: r.fundId ? { id: r.fundId, nome: names.funds.get(r.fundId) ?? null } : null,
       produto: r.product,
       valor_esperado: toNumber(r.expectedAmount),
       probabilidade_pct: r.probabilityPct,
       previsao_fechamento: toDay(r.expectedCloseDate),
-      responsavel: r.ownerId ? (names.users.get(r.ownerId) ?? null) : null,
+      responsavel: r.ownerId
+        ? (names.users.get(r.ownerId) ?? null)
+        : (owners.get(r.id)?.assignee?.name ?? null),
+      fila: r.ownerAreaSlug ? areaLabel(r.ownerAreaSlug) : null,
       motivo_perda: r.lostReason,
       atualizada_em: r.updatedAt.toISOString(),
     })),
@@ -181,12 +190,12 @@ export const getReading = handle(async (req, res) => {
 });
 
 export const getOpportunity = handle(async (req, res) => {
-  const { row, names, people, criteria } = await pipelineService.opportunity(
+  const { row, names, people, criteria, owner } = await pipelineService.opportunity(
     req.params.id as string,
   );
   const area = row.area as Area;
   const approval = row.stageEvents.find(
-    (e) => e.toStage === PIPELINES[area].won && (e.committeeDate || e.approvedBy),
+    (e) => e.toStage === PIPELINES[area].approval && (e.committeeDate || e.approvedBy),
   );
   const who = (id: string | null) => (id ? (names.users.get(id) ?? null) : null);
   res.json({
@@ -199,6 +208,7 @@ export const getOpportunity = handle(async (req, res) => {
       pessoa: row.personId
         ? { id: row.personId, nome: people.get(row.personId)?.name ?? null }
         : null,
+      cliente: row.clientName,
       viabilidades: row.viabilities.map((v) => ({
         id: v.id,
         valor_alvo: toNumber(v.targetAmount),
@@ -227,8 +237,15 @@ export const getOpportunity = handle(async (req, res) => {
       valor_esperado: toNumber(row.expectedAmount),
       probabilidade_pct: row.probabilityPct,
       previsao_fechamento: toDay(row.expectedCloseDate),
+      /** Quem responde: o dono da oportunidade ou, na fila, quem puxou o item (nulo até puxarem). */
       responsavel: row.ownerId
         ? { id: row.ownerId, nome: names.users.get(row.ownerId) ?? null }
+        : owner?.assignee
+          ? { id: owner.assignee.id, nome: owner.assignee.name }
+          : null,
+      /** A fila de Atividades que recebeu a oportunidade de fundo, se foi entregue a uma. */
+      fila: row.ownerAreaSlug
+        ? { id: row.ownerAreaSlug, nome: areaLabel(row.ownerAreaSlug) }
         : null,
       motivo_perda: row.lostReason,
       observacoes: row.notes,

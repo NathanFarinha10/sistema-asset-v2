@@ -2069,7 +2069,7 @@
     "/opportunity/pipelines/options": {
       "get": {
         "summary": "Opções dos formulários (funis com etapas, fundos com classes, usuários)",
-        "description": "`funis`: um por área (`investment_solutions` e `discricionarios` com o funil de fundos; `investidores` com o funil de investidores), com as etapas na ordem e as etapas finais de sucesso e de perda.",
+        "description": "`funis`: um por área (`investment_solutions` e `discricionarios` com o funil de fundos; `investidores` com o funil de investidores), com as etapas na ordem, as etapas finais de sucesso (`sucesso`) e de perda (`perda`) e a etapa em que a proposta aprovada segue para a estruturação (`aprovacao`, nula no funil de investidores). O funil de fundos, desde 7/12/2026: `originacao`, `analise_viabilidade`, `comite`, `termos_proposta`, `estruturacao`, `conclusao` (sucesso) e `reprovada` (perda, pede o motivo). `filas`: as áreas de Atividades que podem responder por uma oportunidade de fundo.",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {
@@ -2118,7 +2118,7 @@
     "/opportunity/pipelines/opportunities": {
       "get": {
         "summary": "Funil da área: resumo por etapa e oportunidades",
-        "description": "Contagem e valor por etapa, valor aberto, valor ponderado pela probabilidade e quantas abertas estão sem valor.",
+        "description": "Contagem e valor por etapa, valor aberto, valor ponderado pela probabilidade (só o funil de investidores o usa) e quantas abertas estão sem valor. Cada oportunidade traz `cliente` (texto, no funil de fundos), `responsavel` (o dono ou, na fila, quem puxou o item) e `fila` (a área de Atividades que a recebeu).",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {
@@ -2147,7 +2147,7 @@
       },
       "post": {
         "summary": "Cria uma oportunidade (na primeira etapa do funil da área)",
-        "description": "A oportunidade é um negócio de uma Pessoa do Cadastro; a criação vai para o histórico.\n\n**Campos obrigatórios:** `area`, `titulo`.\n\n**Campos opcionais:** `pessoa_id`, `fundo_id`, `produto`, `valor_esperado`, `probabilidade_pct`, `previsao_fechamento`, `responsavel_id` (ausente: quem cria), `observacoes`.",
+        "description": "A criação vai para o histórico. No funil de investidores a oportunidade é de uma Pessoa do Cadastro (`pessoa_id`). No funil de fundos (`investment_solutions` e `discricionarios`, 7/12/2026) o cliente ou parceiro é um texto obrigatório (`cliente`, `CLIENTE_OBRIGATORIO`), e o responsável é quem cria (ausente) ou uma fila de Atividades (`responsavel_fila`, o slug da área: `analise`, `monitoramento`, `gestao` ou `backoffice`); a fila abre um item em Atividades › Filas por Área (origem `oportunidade`), sem responsável até alguém puxar, e quem puxa passa a responder pela oportunidade. Outro usuário como responsável é recusado nos fundos (`RESPONSAVEL_DEVE_SER_FILA`), assim como fila junto com responsável (`RESPONSAVEL_E_FILA`) e fila inexistente (`FILA_INVALIDA`). Encerrar a oportunidade (Conclusão ou Reprovada) resolve ou cancela o item da fila.\n\n**Campos obrigatórios:** `area`, `titulo`; no funil de fundos, também `cliente`.\n\n**Campos opcionais:** `pessoa_id` (investidores), `fundo_id`, `produto`, `valor_esperado`, `probabilidade_pct` (investidores), `previsao_fechamento` (nos fundos, a previsão de início), `responsavel_id` (investidores; ausente: quem cria), `responsavel_fila` (fundos), `observacoes`.",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {
@@ -2174,6 +2174,11 @@
                     "format": "uuid",
                     "nullable": true
                   },
+                  "cliente": {
+                    "type": "string",
+                    "description": "O cliente ou parceiro, como texto. Obrigatório no funil de fundos.",
+                    "nullable": true
+                  },
                   "fundo_id": {
                     "type": "string",
                     "format": "uuid",
@@ -2198,6 +2203,12 @@
                     "format": "uuid",
                     "nullable": true
                   },
+                  "responsavel_fila": {
+                    "type": "string",
+                    "enum": ["analise", "monitoramento", "gestao", "backoffice"],
+                    "description": "A fila de Atividades que responde pela oportunidade de fundo.",
+                    "nullable": true
+                  },
                   "observacoes": {
                     "type": "string"
                   }
@@ -2211,7 +2222,7 @@
             "description": "Criada"
           },
           "400": {
-            "description": "Inválida, pessoa ou fundo inexistente"
+            "description": "Inválida, pessoa ou fundo inexistente, cliente ausente no funil de fundos, ou responsável inválido (fila e usuário juntos, usuário que não é quem cria, fila inexistente)"
           },
           "401": {
             "description": "Não autenticado"
@@ -2257,7 +2268,7 @@
       },
       "patch": {
         "summary": "Edita a oportunidade (merge parcial)",
-        "description": "Ausente não muda; `null` limpa. A etapa muda pela rota própria.\n\n**Campos obrigatórios:** ao menos um campo.\n\n**Campos opcionais:** `titulo`, `pessoa_id`, `fundo_id`, `produto`, `valor_esperado`, `probabilidade_pct`, `previsao_fechamento`, `responsavel_id`, `observacoes`.",
+        "description": "Ausente não muda; `null` limpa. A etapa muda pela rota própria. A fila responsável só se escolhe ao criar.\n\n**Campos obrigatórios:** ao menos um campo.\n\n**Campos opcionais:** `titulo`, `pessoa_id`, `cliente`, `fundo_id`, `produto`, `valor_esperado`, `probabilidade_pct`, `previsao_fechamento`, `responsavel_id`, `observacoes`.",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {
@@ -2307,7 +2318,7 @@
     "/opportunity/pipelines/opportunities/{id}/stage": {
       "post": {
         "summary": "Muda a etapa da oportunidade",
-        "description": "Grava o histórico. A etapa tem de ser do funil da área (`ETAPA_INVALIDA`). A etapa de perda (\"perdida\" ou \"descartada\") exige o motivo; as finais fecham; sair delas reabre.\n\nFunil de fundos: `originacao`, `analise`, `desenho`, `proposta`, `aprovada`, `descartada`. Funil de investidores: `qualificacao`, `reuniao`, `proposta`, `negociacao`, `ganha`, `perdida`.\n\n**Campos obrigatórios:** `etapa`.\n\n**Campos opcionais:** `motivo` (obrigatório na etapa de perda), `nota`.",
+        "description": "Grava o histórico. A etapa tem de ser do funil da área (`ETAPA_INVALIDA`). A etapa de perda (\"perdida\" ou \"reprovada\") exige o motivo; as finais fecham; sair delas reabre. Ao fechar uma oportunidade de fundo entregue a uma fila, o item dela em Atividades é resolvido (Conclusão) ou cancelado (Reprovada).\n\nFunil de fundos (desde 7/12/2026): `originacao`, `analise_viabilidade`, `comite`, `termos_proposta`, `estruturacao`, `conclusao`, `reprovada`. Entrar em `comite` pede o estudo e o parecer favorável; entrar em `estruturacao` pede também a proposta ou o term sheet, a data do comitê e quem aprovou. Funil de investidores: `qualificacao`, `reuniao`, `proposta`, `negociacao`, `ganha`, `perdida`.\n\n**Campos obrigatórios:** `etapa`.\n\n**Campos opcionais:** `motivo` (obrigatório na etapa de perda), `nota`.",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {
@@ -2347,11 +2358,11 @@
                   "data_comite": {
                     "type": "string",
                     "format": "date",
-                    "description": "Na aprovação do fundo: a data do comitê (critério da etapa)."
+                    "description": "Ao entrar na etapa de aprovação do fundo (`estruturacao`): a data do comitê (critério da etapa)."
                   },
                   "aprovado_por": {
                     "type": "string",
-                    "description": "Na aprovação do fundo: quem aprovou (critério da etapa)."
+                    "description": "Ao entrar na etapa de aprovação do fundo (`estruturacao`): quem aprovou (critério da etapa)."
                   }
                 }
               }
@@ -2383,7 +2394,7 @@
     "/opportunity/pipelines/opportunities/reading": {
       "get": {
         "summary": "Como o funil anda",
-        "description": "Do histórico de etapas da área: o tempo médio (dias) em cada etapa aberta, só das passagens encerradas; quantas estão em cada etapa agora; a taxa de sucesso das encerradas (sucesso ÷ sucesso + perda) e os motivos de perda agrupados.",
+        "description": "A tela só o mostra no funil de investidores (o de fundos o dispensa desde 7/12/2026). Do histórico de etapas da área: o tempo médio (dias) em cada etapa aberta, só das passagens encerradas; quantas estão em cada etapa agora; a taxa de sucesso das encerradas (sucesso ÷ sucesso + perda) e os motivos de perda agrupados.",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {

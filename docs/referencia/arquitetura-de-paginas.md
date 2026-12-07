@@ -209,7 +209,7 @@ Quatro páginas de tudo que ainda não é carteira: cliente que ainda não inves
 
 | Página                    | Rota                                  | Pergunta                               | Conteúdo principal                                                                                   | Ações                                            |
 | ------------------------- | ------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| Investment Solutions      | `/oportunidades/investment-solutions` | Que fundos novos estamos desenhando?   | Funil de fundos com a viabilidade como etapa, estruturação, leitura do funil                         | Nova oportunidade de fundo; levar à estruturação |
+| Investment Solutions      | `/oportunidades/investment-solutions` | Que fundos novos estamos desenhando?   | Funil de fundos (originação à conclusão, com a viabilidade na análise) e estruturação                | Nova oportunidade de fundo; levar à estruturação |
 | Fundos Discricionários    | `/oportunidades/discricionarios`      | Que fundos novos estamos desenhando?   | O mesmo de Investment Solutions, tocado por outra área                                               | Nova oportunidade de fundo; levar à estruturação |
 | Novos Ativos              | `/oportunidades/novos-ativos`         | O que estamos analisando para comprar? | Esteiras de análise por tipo de ativo, com checklist e critérios, até a recomendação                 | Novo ativo em análise; levar à esteira           |
 | Relações com Investidores | `/oportunidades/investidores`         | Em que etapa está cada investidor?     | Funil de investidores; depois, relatórios mensais, cartas, informes de rendimento, portal do cotista | Nova oportunidade; mover etapa                   |
@@ -218,15 +218,23 @@ Em uso desde 16/11/2026 (pacote oportunidades):
 
 - **Investment Solutions e Fundos Discricionários** são idênticas (17/11/2026): abas `?aba=`
   Funil de fundos e Estruturação (a aba Fundos operados saiu em 17/11/2026).
-  - O funil de fundos vai da originação à proposta aprovada, com uma coluna por etapa aberta;
-    as encerradas (Aprovada, Descartada) aparecem por filtro, sem nada recolhido.
-  - A oportunidade abre num painel com os dados, a mudança de etapa e o histórico; aprovada,
-    leva à estruturação.
-  - O funil tem a etapa **Viabilidade** antes da proposta (17/11/2026): o estudo anexado e os
-    números-chave digitados. Os critérios de etapa bloqueiam: a proposta pede o estudo e o parecer
-    favorável; a aprovação pede também a proposta ou o term sheet, a data do comitê e quem aprovou.
-  - O painel da oportunidade tem Viabilidade, Documentos e Participantes; embaixo do funil fica
-    "Como o funil anda" (tempo por etapa, taxa de sucesso, motivos de perda).
+  - **O funil de fundos (7/12/2026)** é Originação > Análise e Viabilidade > Comitê de Produtos >
+    Termos e Proposta > Estruturação > Conclusão, com uma coluna por etapa aberta; as encerradas
+    (Conclusão e Reprovada, antes Aprovada e Descartada) aparecem por filtro, sem nada recolhido.
+    O conteúdo de cada etapa será definido em outra rodada; os critérios que bloqueiam seguiram as
+    etapas equivalentes (o Comitê de Produtos pede o estudo e o parecer favorável; a Estruturação
+    pede também a proposta ou o term sheet, a data do comitê e quem aprovou).
+  - **A ficha da oportunidade de fundo (7/12/2026):** o cliente ou parceiro é um texto obrigatório,
+    sem busca no cadastro de pessoas; não há probabilidade, nem "Ponderado", nem "Como o funil
+    anda" (o funil de investidores os mantém); a previsão chama-se Previsão de Início; o
+    Responsável é Eu ou uma fila de Atividades (Análise, Monitoramento, Gestão, Backoffice), nunca
+    um usuário específico; e as observações são Observações e Descrição da Estrutura do Fundo. A
+    fila abre um item em Atividades › Filas por Área (origem Oportunidade de fundo): quem o puxa
+    passa a responder pela oportunidade, e concluí-la ou reprová-la fecha o item.
+  - A oportunidade abre num painel com os dados, a mudança de etapa e o histórico; na etapa
+    Estruturação, leva o fundo à estruturação.
+  - A **Viabilidade** (17/11/2026), com o estudo anexado e os números-chave digitados, vive no
+    painel da oportunidade, que tem também Documentos e Participantes.
   - O fundo em estruturação abre o checklist das 6 fases, uma fase por vez. A atividade com
     responsável e prazo vira tarefa em Atividades; o painel tem Participantes e Documentos e leva
     ao Novo fundo do Cadastro, preenchido e ligado de volta.

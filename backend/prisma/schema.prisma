@@ -3369,6 +3369,10 @@ model Opportunity {
   title             String
   personId          String?   @map("person_id")
   person            Person?   @relation(fields: [personId], references: [id], onDelete: SetNull)
+  /// O cliente ou parceiro da oportunidade de fundo, como texto (7/12/2026): obrigatório ao criar
+  /// no funil de fundos, e sem ligação com o cadastro de pessoas. O funil de investidores segue
+  /// com `personId`.
+  clientName        String?   @map("client_name")
   /// O fundo oferecido (Discricionários) ou o fundo em que virou (Investment Solutions).
   fundId            String?   @map("fund_id")
   fund              Fund?     @relation(fields: [fundId], references: [id], onDelete: SetNull)
@@ -3377,7 +3381,13 @@ model Opportunity {
   probabilityPct    Int?      @map("probability_pct")
   expectedCloseDate DateTime? @map("expected_close_date") @db.Date
   ownerId           String?   @map("owner_id")
-  /// `qualificacao`, `reuniao`, `proposta`, `negociacao`, `ganha` ou `perdida`.
+  /// A fila de Atividades (área de `shared/domain/areas.ts`) que responde pela oportunidade de
+  /// fundo, em vez de uma pessoa (7/12/2026). Quem puxa o item na fila vira o responsável; o item
+  /// (origem `oportunidade`) fecha quando a oportunidade encerra.
+  ownerAreaSlug     String?   @map("owner_area_slug")
+  /// Funil de fundos: `originacao`, `analise_viabilidade`, `comite`, `termos_proposta`,
+  /// `estruturacao`, `conclusao` ou `reprovada`. Funil de investidores: `qualificacao`,
+  /// `reuniao`, `proposta`, `negociacao`, `ganha` ou `perdida`.
   stage             String
   lostReason        String?   @map("lost_reason")
   notes             String?

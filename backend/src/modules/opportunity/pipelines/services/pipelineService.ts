@@ -19,6 +19,7 @@ import type {
   ViabilityBody,
 } from '../schemas/pipelineSchemas';
 import {
+  clientNameProblem,
   FUND_AREA_ROUTES,
   funnelReading,
   funnelSummary,
@@ -26,6 +27,7 @@ import {
   overdueActivities,
   PIPELINES,
   planActivityTask,
+  planFundOwner,
   planStageChange,
   stageCriteria,
   structuringActivities,
@@ -135,6 +137,38 @@ function activityTask(
   };
 }
 
+/** O item de Atividades que entrega a oportunidade de fundo a uma fila (quem puxa responde por ela). */
+function opportunityQueueItem(
+  opportunity: {
+    id: string;
+    title: string;
+    area: FundArea;
+    clientName: string;
+    product: string | null;
+    fundId: string | null;
+    dueDate: string | null;
+  },
+  queue: string,
+): WorkItemDraft {
+  return {
+    origin: repository.OPPORTUNITY_ORIGIN,
+    kind: 'oportunidade_de_fundo',
+    title: `Oportunidade de fundo: ${opportunity.title}`,
+    description: [opportunity.clientName, opportunity.product].filter(Boolean).join(' · '),
+    areaSlug: queue,
+    assigneeId: null,
+    priority: 'MEDIUM',
+    dueDate: opportunity.dueDate,
+    subjectType: 'oportunidade',
+    subjectId: opportunity.id,
+    subjectLabel: opportunity.title,
+    fundId: opportunity.fundId,
+    details: { oportunidade_id: opportunity.id, rota: FUND_AREA_ROUTES[opportunity.area] },
+    sourceRef: { oportunidade_id: opportunity.id },
+    dedupeKey: repository.opportunityQueueKey(opportunity.id),
+  };
+}
+
 function checkFile(file: { bytes: Buffer; name: string; type: string } | null) {
   if (!file) throw fail(400, 'DOCUMENTO_VAZIO', 'Anexe o arquivo do documento.');
   if (!ALLOWED_FILE_TYPES.includes(file.type)) {
@@ -168,7 +202,10 @@ export const pipelineService = {
       funds: rows.flatMap((r) => (r.fundId ? [r.fundId] : [])),
       users: rows.flatMap((r) => (r.ownerId ? [r.ownerId] : [])),
     });
-    return { rows, summary, names };
+    const owners = await repository.queueOwners(
+      rows.filter((r) => r.ownerAreaSlug).map((r) => r.id),
+    );
+    return { rows, summary, names, owners };
   },
 
   /** Como o funil anda: tempo por etapa, taxa de sucesso e motivos de perda. */
@@ -199,26 +236,68 @@ export const pipelineService = {
       stage: s.id,
       items: stageCriteria(pipeline, s.id, facts),
     }));
-    return { row, names, people, criteria };
+    const owners = await repository.queueOwners(row.ownerAreaSlug ? [row.id] : []);
+    return { row, names, people, criteria, owner: owners.get(row.id) ?? null };
   },
 
+  /**
+   * Cria a oportunidade. No funil de fundos (7/12/2026) o cliente ou parceiro é um texto
+   * obrigatório e o responsável é quem cria ou uma fila, que ganha um item em Atividades.
+   */
   async createOpportunity(body: CreateOpportunityBody, by: string | null) {
     await checkRefs(body);
+    const base = {
+      area: body.area,
+      title: body.titulo,
+      fundId: body.fundo_id ?? null,
+      product: body.produto ?? null,
+      expectedAmount: body.valor_esperado ?? null,
+      probabilityPct: body.probabilidade_pct ?? null,
+      expectedCloseDate: body.previsao_fechamento ? day(body.previsao_fechamento) : null,
+      notes: body.observacoes ?? null,
+      createdBy: by,
+    };
+    const stage = pipelineOf(body.area).stages[0].id;
+    if (!isFundArea(body.area)) {
+      if (body.responsavel_fila) {
+        throw fail(400, 'FILA_SO_DE_FUNDOS', 'A fila como responsável é do funil de fundos.');
+      }
+      return repository.createOpportunity(
+        {
+          ...base,
+          personId: body.pessoa_id ?? null,
+          ownerId: body.responsavel_id ?? by,
+        },
+        stage,
+      );
+    }
+    const clientProblem = clientNameProblem(body.cliente);
+    if (clientProblem) throw fail(400, clientProblem.code, clientProblem.message);
+    const owner = planFundOwner({
+      queue: body.responsavel_fila ?? null,
+      ownerId: body.responsavel_id ?? null,
+      actorId: by,
+    });
+    if (!owner.ok) throw fail(400, owner.code, owner.message);
+    const clientName = (body.cliente as string).trim();
     return repository.createOpportunity(
-      {
-        area: body.area,
-        title: body.titulo,
-        personId: body.pessoa_id ?? null,
-        fundId: body.fundo_id ?? null,
-        product: body.produto ?? null,
-        expectedAmount: body.valor_esperado ?? null,
-        probabilityPct: body.probabilidade_pct ?? null,
-        expectedCloseDate: body.previsao_fechamento ? day(body.previsao_fechamento) : null,
-        ownerId: body.responsavel_id ?? by,
-        notes: body.observacoes ?? null,
-        createdBy: by,
-      },
-      pipelineOf(body.area).stages[0].id,
+      { ...base, clientName, ownerId: owner.ownerId, ownerAreaSlug: owner.queue },
+      stage,
+      owner.queue
+        ? (id) =>
+            opportunityQueueItem(
+              {
+                id,
+                title: body.titulo,
+                area: body.area as FundArea,
+                clientName,
+                product: base.product,
+                fundId: base.fundId,
+                dueDate: body.previsao_fechamento ?? null,
+              },
+              owner.queue as string,
+            )
+        : undefined,
     );
   },
 
@@ -228,6 +307,7 @@ export const pipelineService = {
     await repository.updateOpportunity(id, {
       ...(body.titulo !== undefined ? { title: body.titulo } : {}),
       ...(body.pessoa_id !== undefined ? { personId: body.pessoa_id } : {}),
+      ...(body.cliente !== undefined ? { clientName: body.cliente } : {}),
       ...(body.fundo_id !== undefined ? { fundId: body.fundo_id } : {}),
       ...(body.produto !== undefined ? { product: body.produto } : {}),
       ...(body.valor_esperado !== undefined ? { expectedAmount: body.valor_esperado } : {}),
@@ -252,7 +332,7 @@ export const pipelineService = {
     };
     const missing = missingCriteria(stageCriteria(pipeline, body.etapa, gateFacts(row, move)));
     if (missing) throw fail(400, 'CRITERIO_PENDENTE', missing);
-    const approving = body.etapa === pipeline.won;
+    const approving = body.etapa === pipeline.approval;
     await repository.moveOpportunity({
       id,
       from: row.stage,

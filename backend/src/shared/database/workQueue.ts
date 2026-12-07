@@ -30,8 +30,8 @@ export interface WorkItemDraft {
   /** Quem já é dono do item: nasce em andamento com ela, fora da fila. */
   assigneeId?: string | null;
   priority: QueuePriority;
-  /** AAAA-MM-DD. */
-  dueDate: string;
+  /** AAAA-MM-DD; nulo quando o trabalho ainda não tem prazo. */
+  dueDate: string | null;
   subjectType: string;
   subjectId: string;
   subjectLabel: string;
@@ -84,7 +84,7 @@ export async function openWorkItem(
       assigneeId,
       status,
       priority: draft.priority,
-      dueDate: new Date(`${draft.dueDate}T00:00:00.000Z`),
+      dueDate: draft.dueDate ? new Date(`${draft.dueDate}T00:00:00.000Z`) : null,
       queuedAt: assigneeId ? null : now,
       claimedAt: assigneeId ? now : null,
       subjectType: draft.subjectType,

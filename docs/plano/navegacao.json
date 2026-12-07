@@ -172,7 +172,7 @@
               "label": "Investment Solutions",
               "rota": "/oportunidades/investment-solutions",
               "pergunta": "Que fundos novos estamos desenhando?",
-              "conteudo": "Funil de fundos (originação, viabilidade, até a proposta aprovada), estruturação e leitura do funil",
+              "conteudo": "Funil de fundos (originação, análise e viabilidade, comitê de produtos, termos e proposta, estruturação e conclusão) e a estruturação do fundo",
               "acoes": ["Nova oportunidade de fundo", "Levar à estruturação"]
             },
             {

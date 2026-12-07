@@ -30,19 +30,23 @@ export const createOpportunityBodySchema = z.object({
   area: z.enum(AREAS, { message: 'Área inválida' }),
   titulo: z.string().trim().min(2, 'Dê um título à oportunidade').max(160),
   pessoa_id: uuid('a pessoa').nullable().optional(),
+  /** O cliente ou parceiro como texto: obrigatório no funil de fundos (conferido no service). */
+  cliente: z.string().trim().max(160).nullable().optional(),
   fundo_id: uuid('o fundo').nullable().optional(),
   produto: z.string().trim().max(160).nullable().optional(),
   valor_esperado: money.nullable().optional(),
   probabilidade_pct: z.number().int().min(0).max(100).nullable().optional(),
   previsao_fechamento: day.nullable().optional(),
   responsavel_id: uuid('o responsável').nullable().optional(),
+  /** Funil de fundos: a fila de Atividades que responde pela oportunidade (slug da área). */
+  responsavel_fila: z.string().trim().min(1).max(40).nullable().optional(),
   observacoes: z.string().trim().max(4000).nullable().optional(),
 });
 export type CreateOpportunityBody = z.output<typeof createOpportunityBodySchema>;
 
-/** Merge parcial: ausente não muda; `null` limpa. */
+/** Merge parcial: ausente não muda; `null` limpa. A fila só se escolhe ao criar. */
 export const updateOpportunityBodySchema = createOpportunityBodySchema
-  .omit({ area: true })
+  .omit({ area: true, responsavel_fila: true })
   .partial()
   .refine((body) => Object.keys(body).length > 0, 'Nada a mudar');
 export type UpdateOpportunityBody = z.output<typeof updateOpportunityBodySchema>;

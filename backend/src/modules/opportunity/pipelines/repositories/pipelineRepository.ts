@@ -13,6 +13,10 @@ import {
  * carteira do administrador direto das tabelas, sem importar os outros módulos.
  */
 
+/** A origem do item de fila que entrega a oportunidade de fundo a uma área. */
+export const OPPORTUNITY_ORIGIN = 'oportunidade';
+export const opportunityQueueKey = (opportunityId: string) => `oportunidade:fila:${opportunityId}`;
+
 const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 const dec = (v: Prisma.Decimal | null) => (v === null ? null : Number(v.toString()));
 
@@ -249,17 +253,46 @@ export async function userExists(id: string) {
   return (await prisma.user.count({ where: { id } })) > 0;
 }
 
+/**
+ * Cria a oportunidade e o primeiro evento de etapa. Com `queueItem`, abre na mesma transação o
+ * item da fila de Atividades que a entrega à fila (origem `oportunidade`).
+ */
 export async function createOpportunity(
   data: Omit<Prisma.OpportunityUncheckedCreateInput, 'id' | 'stage' | 'createdAt' | 'updatedAt'>,
   stage: string,
+  queueItem?: (opportunityId: string) => WorkItemDraft,
 ) {
   return prisma.$transaction(async (tx) => {
     const row = await tx.opportunity.create({ data: { ...data, stage }, select: { id: true } });
     await tx.opportunityStageEvent.create({
       data: { opportunityId: row.id, fromStage: null, toStage: stage, by: data.createdBy ?? null },
     });
+    if (queueItem) await openWorkItem(tx, queueItem(row.id), data.createdBy ?? null, new Date());
     return row.id;
   });
+}
+
+/**
+ * Quem responde por cada oportunidade entregue a uma fila: o item mais recente de cada uma (a fila
+ * e, se alguém puxou, quem puxou). A oportunidade guarda só a fila; o responsável vem do item.
+ */
+export async function queueOwners(opportunityIds: string[]) {
+  const owners = new Map<
+    string,
+    { areaSlug: string | null; assignee: { id: string; name: string } | null }
+  >();
+  if (opportunityIds.length === 0) return owners;
+  const items = await prisma.queueItem.findMany({
+    where: { origin: OPPORTUNITY_ORIGIN, subjectId: { in: opportunityIds } },
+    orderBy: { createdAt: 'desc' },
+    select: { subjectId: true, areaSlug: true, assignee: { select: { id: true, name: true } } },
+  });
+  for (const item of items) {
+    if (item.subjectId && !owners.has(item.subjectId)) {
+      owners.set(item.subjectId, { areaSlug: item.areaSlug, assignee: item.assignee });
+    }
+  }
+  return owners;
 }
 
 export async function updateOpportunity(id: string, data: Prisma.OpportunityUncheckedUpdateInput) {
@@ -279,12 +312,12 @@ export async function moveOpportunity(params: {
   by: string | null;
   now: Date;
 }) {
-  await prisma.$transaction([
-    prisma.opportunity.update({
+  await prisma.$transaction(async (tx) => {
+    await tx.opportunity.update({
       where: { id: params.id },
       data: { stage: params.to, closedAt: params.closedAt, lostReason: params.lostReason },
-    }),
-    prisma.opportunityStageEvent.create({
+    });
+    await tx.opportunityStageEvent.create({
       data: {
         opportunityId: params.id,
         fromStage: params.from,
@@ -295,8 +328,22 @@ export async function moveOpportunity(params: {
         by: params.by,
         at: params.now,
       },
-    }),
-  ]);
+    });
+    // Encerrada, a oportunidade deixa de estar na fila: concluída resolve o item; reprovada o cancela.
+    if (params.closedAt) {
+      await closeWorkItems(tx, {
+        origin: OPPORTUNITY_ORIGIN,
+        subjectId: params.id,
+        status: params.lostReason === null ? 'RESOLVED' : 'CANCELED',
+        comment:
+          params.lostReason === null
+            ? 'A oportunidade foi concluída.'
+            : 'A oportunidade foi reprovada.',
+        actorId: params.by,
+        now: params.now,
+      });
+    }
+  });
 }
 
 /* -------------------------------------- estruturação -------------------------------------- */

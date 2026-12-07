@@ -23,8 +23,12 @@ export const optionsSchema = z.object({
       etapas: z.array(z.object({ id: z.string(), nome: z.string() })),
       sucesso: z.string(),
       perda: z.string(),
+      /** A etapa em que o fundo aprovado segue para a estruturação (só o funil de fundos). */
+      aprovacao: z.string().nullable(),
     })
   ),
+  /** As filas de Atividades que podem responder por uma oportunidade de fundo. */
+  filas: z.array(named),
   fundos: z.array(
     z.object({
       id: z.string(),
@@ -53,12 +57,14 @@ const opportunityItem = z.object({
   etapa: z.string(),
   etapa_nome: z.string(),
   pessoa: ref.nullable(),
+  cliente: z.string().nullable(),
   fundo: ref.nullable(),
   produto: z.string().nullable(),
   valor_esperado: z.number().nullable(),
   probabilidade_pct: z.number().nullable(),
   previsao_fechamento: z.string().nullable(),
   responsavel: z.string().nullable(),
+  fila: z.string().nullable(),
   motivo_perda: z.string().nullable(),
   atualizada_em: z.string(),
 });
@@ -133,12 +139,15 @@ export const opportunityDetailSchema = z.object({
     etapa: z.string(),
     etapa_nome: z.string(),
     pessoa: ref.nullable(),
+    cliente: z.string().nullable(),
     fundo: ref.nullable(),
     produto: z.string().nullable(),
     valor_esperado: z.number().nullable(),
     probabilidade_pct: z.number().nullable(),
     previsao_fechamento: z.string().nullable(),
     responsavel: ref.nullable(),
+    /** A fila de Atividades que recebeu a oportunidade de fundo, se foi entregue a uma. */
+    fila: named.nullable(),
     motivo_perda: z.string().nullable(),
     observacoes: z.string().nullable(),
     criada_em: z.string(),

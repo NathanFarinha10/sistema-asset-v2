@@ -223,7 +223,7 @@ export const NAVIGATION_DATA: NavigationData = {
               route: '/oportunidades/investment-solutions',
               question: 'Que fundos novos estamos desenhando?',
               content:
-                'Funil de fundos (originação, viabilidade, até a proposta aprovada), estruturação e leitura do funil',
+                'Funil de fundos (originação, análise e viabilidade, comitê de produtos, termos e proposta, estruturação e conclusão) e a estruturação do fundo',
               actions: ['Nova oportunidade de fundo', 'Levar à estruturação'],
             },
             {

@@ -24,15 +24,26 @@ export const TABS_OF_AREA: Record<Area, { id: PipelineTab; label: string }[]> = 
 /** Os textos do funil, que mudam entre o de fundos e o de investidores. */
 export const FUNNEL_COPY: Record<
   'fundos' | 'investidores',
-  { item: string; newItem: string; title: string; person: string; product: string; amount: string }
+  {
+    item: string;
+    newItem: string;
+    title: string;
+    person: string;
+    product: string;
+    amount: string;
+    closeDate: string;
+    notes: string;
+  }
 > = {
   fundos: {
     item: 'oportunidade de fundo',
     newItem: 'Nova oportunidade de fundo',
     title: 'Fundo proposto',
-    person: 'Cliente ou parceiro (opcional)',
+    person: 'Cliente ou parceiro',
     product: 'Tipo de fundo',
     amount: 'PL-alvo (R$)',
+    closeDate: 'Previsão de Início',
+    notes: 'Observações e Descrição da Estrutura do Fundo',
   },
   investidores: {
     item: 'oportunidade',
@@ -41,8 +52,26 @@ export const FUNNEL_COPY: Record<
     person: 'Investidor (escritório ou pessoa física)',
     product: 'Produto ou mandato',
     amount: 'Valor esperado (R$)',
+    closeDate: 'Previsão',
+    notes: 'Observações',
   },
 };
+
+/** O valor do seletor "Eu" do Responsável; qualquer outro valor é o slug de uma fila. */
+export const OWNER_SELF = 'eu';
+
+/**
+ * Para onde vai o Responsável escolhido na oportunidade de fundo: "Eu" fica com quem cria e não
+ * manda nada; uma fila manda o slug da área, e a API abre o item em Atividades.
+ */
+export const queueOfOwner = (owner: string): string | null =>
+  owner === OWNER_SELF || !owner ? null : owner;
+
+/** Quem responde, em texto: o nome, ou a fila enquanto ninguém puxou. */
+export function ownerText(owner: string | null, queue: string | null): string | null {
+  if (owner) return queue ? `${owner} (fila ${queue})` : owner;
+  return queue ? `Fila ${queue} (ninguém puxou)` : null;
+}
 
 export const funnelKind = (area: Area) => (area === 'investidores' ? 'investidores' : 'fundos');
 

@@ -2,10 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import {
   formatFileSize,
+  FUNNEL_COPY,
   funnelKind,
+  OWNER_SELF,
+  ownerText,
   parseAmount,
   pendingCriteria,
   parsePipelineState,
+  queueOfOwner,
   TABS_OF_AREA,
   withPipelineState,
 } from '../../utils/pipelineView';
@@ -56,7 +60,7 @@ describe('estado do funil na URL', () => {
 describe('critérios da etapa no formulário', () => {
   const criteria = [
     {
-      etapa: 'aprovada',
+      etapa: 'estruturacao',
       itens: [
         { id: 'estudo', nome: 'Estudo de viabilidade anexado', cumprido: true },
         { id: 'comite', nome: 'Data do comitê', cumprido: false },
@@ -67,12 +71,12 @@ describe('critérios da etapa no formulário', () => {
 
   it('a data do comitê e quem aprovou contam pelo que foi digitado', () => {
     expect(
-      pendingCriteria(criteria, 'aprovada', { committeeDate: '', approvedBy: '' }).filter(
+      pendingCriteria(criteria, 'estruturacao', { committeeDate: '', approvedBy: '' }).filter(
         (c) => !c.cumprido
       )
     ).toHaveLength(2);
     expect(
-      pendingCriteria(criteria, 'aprovada', {
+      pendingCriteria(criteria, 'estruturacao', {
         committeeDate: '2026-11-17',
         approvedBy: 'Comitê de Produtos',
       }).every((c) => c.cumprido)
@@ -80,7 +84,9 @@ describe('critérios da etapa no formulário', () => {
   });
 
   it('etapa sem critério não pede nada', () => {
-    expect(pendingCriteria(criteria, 'analise', { committeeDate: '', approvedBy: '' })).toEqual([]);
+    expect(
+      pendingCriteria(criteria, 'analise_viabilidade', { committeeDate: '', approvedBy: '' })
+    ).toEqual([]);
   });
 });
 
@@ -98,5 +104,28 @@ describe('valor digitado', () => {
     expect(parseAmount('750000')).toBe(750_000);
     expect(parseAmount('')).toBeNull();
     expect(parseAmount('abc')).toBeNull();
+  });
+});
+
+describe('a ficha da oportunidade de fundo (7/12/2026)', () => {
+  it('usa os textos novos no funil de fundos e mantém os do funil de investidores', () => {
+    expect(FUNNEL_COPY.fundos.person).toBe('Cliente ou parceiro');
+    expect(FUNNEL_COPY.fundos.closeDate).toBe('Previsão de Início');
+    expect(FUNNEL_COPY.fundos.notes).toBe('Observações e Descrição da Estrutura do Fundo');
+    expect(FUNNEL_COPY.investidores.closeDate).toBe('Previsão');
+    expect(FUNNEL_COPY.investidores.notes).toBe('Observações');
+  });
+
+  it('"Eu" não manda fila; uma fila manda o slug da área', () => {
+    expect(queueOfOwner(OWNER_SELF)).toBeNull();
+    expect(queueOfOwner('')).toBeNull();
+    expect(queueOfOwner('analise')).toBe('analise');
+  });
+
+  it('quem responde: o nome, a fila enquanto ninguém puxou, ou os dois', () => {
+    expect(ownerText('Ana', null)).toBe('Ana');
+    expect(ownerText(null, 'Análise')).toBe('Fila Análise (ninguém puxou)');
+    expect(ownerText('Ana', 'Análise')).toBe('Ana (fila Análise)');
+    expect(ownerText(null, null)).toBeNull();
   });
 });

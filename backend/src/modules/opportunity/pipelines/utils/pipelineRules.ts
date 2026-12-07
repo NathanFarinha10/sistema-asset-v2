@@ -11,6 +11,8 @@
  *   investimento e pessoas físicas, que era o primeiro funil destas páginas.
  */
 
+import { isValidArea } from '@shared/domain/areas';
+
 export const AREAS = ['investment_solutions', 'discricionarios', 'investidores'] as const;
 export type Area = (typeof AREAS)[number];
 
@@ -29,20 +31,31 @@ export interface Pipeline {
   /** A etapa final de sucesso e a de perda (esta exige o motivo). */
   won: string;
   lost: string;
+  /**
+   * A etapa em que a proposta já está aprovada e o fundo segue para a estruturação: pede a data
+   * do comitê e quem aprovou, e abre o "Levar à estruturação". Só o funil de fundos tem.
+   */
+  approval: string | null;
 }
 
+/**
+ * O funil de fundos desde 7/12/2026: Originação, Análise e Viabilidade, Comitê de Produtos,
+ * Termos e Proposta, Estruturação e Conclusão (o sucesso final). A Reprovada é a saída (antes,
+ * Descartada) e exige o motivo. O que cada etapa deve conter o usuário define em outra rodada.
+ */
 const FUND_PIPELINE: Pipeline = {
   stages: [
     { id: 'originacao', label: 'Originação' },
-    { id: 'analise', label: 'Análise preliminar' },
-    { id: 'desenho', label: 'Desenho do produto' },
-    { id: 'viabilidade', label: 'Viabilidade' },
-    { id: 'proposta', label: 'Proposta' },
-    { id: 'aprovada', label: 'Aprovada' },
-    { id: 'descartada', label: 'Descartada' },
+    { id: 'analise_viabilidade', label: 'Análise e Viabilidade' },
+    { id: 'comite', label: 'Comitê de Produtos' },
+    { id: 'termos_proposta', label: 'Termos e Proposta' },
+    { id: 'estruturacao', label: 'Estruturação' },
+    { id: 'conclusao', label: 'Conclusão' },
+    { id: 'reprovada', label: 'Reprovada' },
   ],
-  won: 'aprovada',
-  lost: 'descartada',
+  won: 'conclusao',
+  lost: 'reprovada',
+  approval: 'estruturacao',
 };
 
 const INVESTOR_PIPELINE: Pipeline = {
@@ -56,6 +69,7 @@ const INVESTOR_PIPELINE: Pipeline = {
   ],
   won: 'ganha',
   lost: 'perdida',
+  approval: null,
 };
 
 export const PIPELINES: Record<Area, Pipeline> = {
@@ -63,6 +77,52 @@ export const PIPELINES: Record<Area, Pipeline> = {
   discricionarios: FUND_PIPELINE,
   investidores: INVESTOR_PIPELINE,
 };
+
+export type FundOwnerPlan =
+  | { ok: true; ownerId: string | null; queue: string | null }
+  | { ok: false; code: string; message: string };
+
+/**
+ * De quem é a oportunidade de fundo (7/12/2026): de quem a cria ("Eu") ou de uma fila de
+ * Atividades, nunca de outro usuário escolhido. Com fila, não há responsável até alguém puxar o
+ * item; quem puxa passa a responder pela oportunidade. Devolve a recusa com código estável.
+ */
+export function planFundOwner(input: {
+  queue: string | null;
+  ownerId: string | null;
+  actorId: string | null;
+}): FundOwnerPlan {
+  const queue = input.queue?.trim() || null;
+  if (queue && input.ownerId) {
+    return {
+      ok: false,
+      code: 'RESPONSAVEL_E_FILA',
+      message: 'Escolha uma fila ou fique com a oportunidade, não os dois.',
+    };
+  }
+  if (queue) {
+    return isValidArea(queue)
+      ? { ok: true, ownerId: null, queue }
+      : { ok: false, code: 'FILA_INVALIDA', message: 'Esta fila não existe.' };
+  }
+  if (input.ownerId && input.ownerId !== input.actorId) {
+    return {
+      ok: false,
+      code: 'RESPONSAVEL_DEVE_SER_FILA',
+      message: 'Nos funis de fundos o responsável é você ou uma fila, não outro usuário.',
+    };
+  }
+  return { ok: true, ownerId: input.actorId, queue: null };
+}
+
+/** O cliente ou parceiro do fundo é um texto obrigatório (7/12/2026). */
+export function clientNameProblem(
+  name: string | null | undefined,
+): { code: string; message: string } | null {
+  return (name?.trim().length ?? 0) >= 2
+    ? null
+    : { code: 'CLIENTE_OBRIGATORIO', message: 'Informe o cliente ou parceiro.' };
+}
 
 export const isClosed = (pipeline: Pipeline, stage: string) =>
   stage === pipeline.won || stage === pipeline.lost;
@@ -190,9 +250,10 @@ export interface Criterion {
 
 /**
  * Os critérios para entrar numa etapa do funil de fundos (decisão do usuário de 17/11/2026:
- * bloqueiam). A proposta pede a viabilidade feita e favorável, com o estudo anexado; a aprovação
- * pede também a proposta ou o term sheet, a data do comitê e quem aprovou. O funil de
- * investidores não tem critério além do motivo da perda.
+ * bloqueiam). O Comitê de Produtos pede a viabilidade feita e favorável, com o estudo anexado; a
+ * Estruturação pede também a proposta ou o term sheet, a data do comitê e quem aprovou. O funil
+ * de investidores não tem critério além do motivo da perda. Com as etapas novas (7/12/2026), os
+ * critérios acompanharam as etapas equivalentes; o conteúdo de cada uma será redefinido.
  */
 export function stageCriteria(pipeline: Pipeline, stage: string, facts: GateFacts): Criterion[] {
   if (pipeline !== FUND_PIPELINE) return [];
@@ -209,8 +270,8 @@ export function stageCriteria(pipeline: Pipeline, stage: string, facts: GateFact
       met: facts.verdict === 'viavel' || facts.verdict === 'viavel_com_ressalvas',
     },
   ];
-  if (stage === 'proposta') return viability;
-  if (stage === 'aprovada') {
+  if (stage === 'comite') return viability;
+  if (stage === pipeline.approval) {
     return [
       ...viability,
       {

@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  clientNameProblem,
   funnelReading,
   funnelSummary,
   missingCriteria,
   overdueActivities,
   PIPELINES,
   planActivityTask,
+  planFundOwner,
   planStageChange,
   stageCriteria,
   structuringActivities,
@@ -21,21 +23,75 @@ const investors = PIPELINES.investidores;
 const funds = PIPELINES.investment_solutions;
 
 describe('os funis', () => {
-  it('Investment Solutions e Discricionários têm o mesmo funil de fundos, até a proposta aprovada', () => {
+  it('Investment Solutions e Discricionários têm o mesmo funil de fundos (7/12/2026)', () => {
     expect(PIPELINES.discricionarios).toBe(funds);
     expect(funds.stages.map((s) => s.id)).toEqual([
       'originacao',
-      'analise',
-      'desenho',
-      'viabilidade',
-      'proposta',
-      'aprovada',
-      'descartada',
+      'analise_viabilidade',
+      'comite',
+      'termos_proposta',
+      'estruturacao',
+      'conclusao',
+      'reprovada',
+    ]);
+    expect(funds.stages.map((s) => s.label).slice(0, 6)).toEqual([
+      'Originação',
+      'Análise e Viabilidade',
+      'Comitê de Produtos',
+      'Termos e Proposta',
+      'Estruturação',
+      'Conclusão',
+    ]);
+    expect(funds.stages.at(-1)?.label).toBe('Reprovada');
+    expect([funds.won, funds.lost, funds.approval]).toEqual([
+      'conclusao',
+      'reprovada',
+      'estruturacao',
     ]);
     expect(investors.won).toBe('ganha');
+    expect(investors.approval).toBeNull();
   });
 });
 
+describe('de quem é a oportunidade de fundo (7/12/2026)', () => {
+  it('"Eu" fica com quem cria; a fila não tem responsável até alguém puxar', () => {
+    expect(planFundOwner({ queue: null, ownerId: null, actorId: 'u1' })).toEqual({
+      ok: true,
+      ownerId: 'u1',
+      queue: null,
+    });
+    expect(planFundOwner({ queue: null, ownerId: 'u1', actorId: 'u1' })).toMatchObject({
+      ok: true,
+      ownerId: 'u1',
+    });
+    expect(planFundOwner({ queue: 'analise', ownerId: null, actorId: 'u1' })).toEqual({
+      ok: true,
+      ownerId: null,
+      queue: 'analise',
+    });
+  });
+
+  it('não vale usuário específico, nem fila junto com responsável, nem fila que não existe', () => {
+    expect(planFundOwner({ queue: null, ownerId: 'u2', actorId: 'u1' })).toMatchObject({
+      ok: false,
+      code: 'RESPONSAVEL_DEVE_SER_FILA',
+    });
+    expect(planFundOwner({ queue: 'analise', ownerId: 'u1', actorId: 'u1' })).toMatchObject({
+      ok: false,
+      code: 'RESPONSAVEL_E_FILA',
+    });
+    expect(planFundOwner({ queue: 'mesa-credito', ownerId: null, actorId: 'u1' })).toMatchObject({
+      ok: false,
+      code: 'FILA_INVALIDA',
+    });
+  });
+
+  it('o cliente ou parceiro é texto obrigatório', () => {
+    expect(clientNameProblem('Banco Alfa')).toBeNull();
+    expect(clientNameProblem('  ')).toMatchObject({ code: 'CLIENTE_OBRIGATORIO' });
+    expect(clientNameProblem(null)).toMatchObject({ code: 'CLIENTE_OBRIGATORIO' });
+  });
+});
 describe('mudança de etapa', () => {
   it('a etapa de perda exige o motivo; as finais fecham; reabrir limpa', () => {
     expect(planStageChange(investors, 'proposta', 'perdida', '', NOW)).toMatchObject({
@@ -47,10 +103,10 @@ describe('mudança de etapa', () => {
       closedAt: NOW,
       lostReason: 'Taxa alta',
     });
-    expect(planStageChange(funds, 'proposta', 'descartada', '', NOW)).toMatchObject({
+    expect(planStageChange(funds, 'termos_proposta', 'reprovada', '', NOW)).toMatchObject({
       code: 'MOTIVO_OBRIGATORIO',
     });
-    expect(planStageChange(funds, 'proposta', 'aprovada', null, NOW)).toEqual({
+    expect(planStageChange(funds, 'estruturacao', 'conclusao', null, NOW)).toEqual({
       ok: true,
       closedAt: NOW,
       lostReason: null,
@@ -81,15 +137,15 @@ describe('critérios de etapa (bloqueiam; 17/11/2026)', () => {
     approvedBy: 'Comitê de Produtos',
   };
 
-  it('a proposta pede o estudo anexado e o parecer favorável', () => {
-    const c = stageCriteria(funds, 'proposta', none);
+  it('o Comitê de Produtos pede o estudo anexado e o parecer favorável', () => {
+    const c = stageCriteria(funds, 'comite', none);
     expect(c.map((i) => i.id)).toEqual(['estudo', 'parecer']);
     expect(missingCriteria(c)).toBe(
       'Para mover, falta: estudo de viabilidade anexado; viabilidade registrada com parecer favorável.',
     );
     expect(
       missingCriteria(
-        stageCriteria(funds, 'proposta', {
+        stageCriteria(funds, 'comite', {
           ...none,
           ...ready,
           documentTypes: ['estudo_viabilidade'],
@@ -99,23 +155,25 @@ describe('critérios de etapa (bloqueiam; 17/11/2026)', () => {
   });
 
   it('parecer inviável não deixa passar', () => {
-    const c = stageCriteria(funds, 'proposta', {
+    const c = stageCriteria(funds, 'comite', {
       ...ready,
       verdict: 'inviavel',
     });
     expect(c.find((i) => i.id === 'parecer')?.met).toBe(false);
   });
 
-  it('a aprovação pede também a proposta ou o term sheet, a data do comitê e quem aprovou', () => {
-    expect(missingCriteria(stageCriteria(funds, 'aprovada', ready))).toBeNull();
-    expect(missingCriteria(stageCriteria(funds, 'aprovada', { ...ready, approvedBy: '  ' }))).toBe(
-      'Para mover, falta: quem aprovou.',
-    );
+  it('a Estruturação pede também a proposta ou o term sheet, a data do comitê e quem aprovou', () => {
+    expect(missingCriteria(stageCriteria(funds, 'estruturacao', ready))).toBeNull();
+    expect(
+      missingCriteria(stageCriteria(funds, 'estruturacao', { ...ready, approvedBy: '  ' })),
+    ).toBe('Para mover, falta: quem aprovou.');
   });
 
   it('as etapas iniciais, a perda e o funil de investidores não têm critério', () => {
-    expect(stageCriteria(funds, 'viabilidade', none)).toEqual([]);
-    expect(stageCriteria(funds, 'descartada', none)).toEqual([]);
+    expect(stageCriteria(funds, 'analise_viabilidade', none)).toEqual([]);
+    expect(stageCriteria(funds, 'termos_proposta', none)).toEqual([]);
+    expect(stageCriteria(funds, 'conclusao', none)).toEqual([]);
+    expect(stageCriteria(funds, 'reprovada', none)).toEqual([]);
     expect(stageCriteria(investors, 'ganha', none)).toEqual([]);
   });
 });
@@ -128,22 +186,22 @@ describe('leitura do funil', () => {
       funds,
       [
         { opportunityId: 'a', toStage: 'originacao', at: at('2026-11-01') },
-        { opportunityId: 'a', toStage: 'analise', at: at('2026-11-05') },
+        { opportunityId: 'a', toStage: 'analise_viabilidade', at: at('2026-11-05') },
         { opportunityId: 'b', toStage: 'originacao', at: at('2026-11-02') },
-        { opportunityId: 'b', toStage: 'analise', at: at('2026-11-04') },
-        { opportunityId: 'b', toStage: 'descartada', at: at('2026-11-10') },
+        { opportunityId: 'b', toStage: 'analise_viabilidade', at: at('2026-11-04') },
+        { opportunityId: 'b', toStage: 'reprovada', at: at('2026-11-10') },
       ],
-      [{ stage: 'descartada', lostReason: 'Sem lastro' }],
+      [{ stage: 'reprovada', lostReason: 'Sem lastro' }],
     );
     const origination = r.stages.find((s) => s.stage === 'originacao');
     expect(origination).toEqual({ stage: 'originacao', passages: 2, averageDays: 3, current: 0 });
-    expect(r.stages.find((s) => s.stage === 'analise')).toEqual({
-      stage: 'analise',
+    expect(r.stages.find((s) => s.stage === 'analise_viabilidade')).toEqual({
+      stage: 'analise_viabilidade',
       passages: 1,
       averageDays: 6,
       current: 1,
     });
-    expect(r.stages.map((s) => s.stage)).not.toContain('aprovada');
+    expect(r.stages.map((s) => s.stage)).not.toContain('conclusao');
   });
 
   it('taxa de sucesso das encerradas e motivos agrupados sem diferenciar maiúsculas', () => {
@@ -151,10 +209,10 @@ describe('leitura do funil', () => {
       funds,
       [],
       [
-        { stage: 'aprovada', lostReason: null },
-        { stage: 'descartada', lostReason: 'Taxa alta' },
-        { stage: 'descartada', lostReason: 'taxa alta ' },
-        { stage: 'descartada', lostReason: 'Sem lastro' },
+        { stage: 'conclusao', lostReason: null },
+        { stage: 'reprovada', lostReason: 'Taxa alta' },
+        { stage: 'reprovada', lostReason: 'taxa alta ' },
+        { stage: 'reprovada', lostReason: 'Sem lastro' },
       ],
     );
     expect(r.successRate).toBe(0.25);

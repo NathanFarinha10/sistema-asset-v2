@@ -37,9 +37,9 @@ const loadPeople = () => listPeople();
 
 /**
  * Itens que só andam pelo objeto de origem (a etapa da esteira, a ocorrência da agenda, a
- * atividade do fundo em estruturação).
+ * atividade do fundo em estruturação, a oportunidade de fundo entregue a uma fila).
  */
-const DRIVEN_BY_SOURCE = ['esteira', 'agenda', 'estruturacao'];
+const DRIVEN_BY_SOURCE = ['esteira', 'agenda', 'estruturacao', 'oportunidade'];
 const OPEN_STATUSES = ['aberto', 'em_andamento', 'aguardando_terceiro'];
 
 const repeatText = (recurrence: NonNullable<QueueItemDetail['recorrencia']>) =>

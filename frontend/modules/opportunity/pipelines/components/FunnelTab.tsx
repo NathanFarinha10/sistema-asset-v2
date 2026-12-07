@@ -23,7 +23,15 @@ import {
   moveOpportunity,
   searchPeople,
 } from '../services/pipeline.service';
-import { FUNNEL_COPY, funnelKind, parseAmount, pendingCriteria } from '../utils/pipelineView';
+import {
+  FUNNEL_COPY,
+  funnelKind,
+  OWNER_SELF,
+  ownerText,
+  parseAmount,
+  pendingCriteria,
+  queueOfOwner,
+} from '../utils/pipelineView';
 
 import { FunnelReadingSection } from './FunnelReadingSection';
 import { DocumentsSection, ParticipantsSection, ViabilitySection } from './PipelineRecords';
@@ -38,7 +46,16 @@ const FUND_TYPES = ['FIDC', 'FII', 'FIAGRO', 'FIM', 'FIRF', 'FIA', 'FIP', 'Outro
 
 type Funnel = PipelineOptions['funis'][number];
 
-function OpportunityCard({ item, onOpen }: { item: OpportunityItem; onOpen: () => void }) {
+function OpportunityCard({
+  item,
+  isFund,
+  onOpen,
+}: {
+  item: OpportunityItem;
+  /** O funil de fundos não mostra probabilidade (7/12/2026). */
+  isFund: boolean;
+  onOpen: () => void;
+}) {
   return (
     <button
       type="button"
@@ -47,14 +64,15 @@ function OpportunityCard({ item, onOpen }: { item: OpportunityItem; onOpen: () =
     >
       <span className="text-body-md text-ink">{item.titulo}</span>
       <span className="text-caption text-ink-mute">
-        {[item.produto, item.pessoa?.nome, item.fundo?.nome].filter(Boolean).join(' · ') ||
-          'Sem cliente'}
+        {[item.produto, item.cliente ?? item.pessoa?.nome, item.fundo?.nome]
+          .filter(Boolean)
+          .join(' · ') || 'Sem cliente'}
       </span>
       <span className="tnum flex flex-wrap gap-x-3 text-caption">
         <span className="text-ink-secondary">
           {item.valor_esperado === null ? 'Sem valor' : formatMillions(item.valor_esperado)}
         </span>
-        {item.probabilidade_pct !== null ? (
+        {!isFund && item.probabilidade_pct !== null ? (
           <span className="text-ink-mute">{item.probabilidade_pct}%</span>
         ) : null}
         {item.previsao_fechamento ? (
@@ -82,13 +100,17 @@ function NewOpportunityModal({
   const kind = funnelKind(area);
   const copy = FUNNEL_COPY[kind];
   const [title, setTitle] = useState('');
+  const isFund = kind === 'fundos';
   const [person, setPerson] = useState<PickerOption | null>(null);
+  const [client, setClient] = useState('');
   const [fundId, setFundId] = useState('');
-  const [product, setProduct] = useState(kind === 'fundos' ? 'FIDC' : '');
+  const [product, setProduct] = useState(isFund ? 'FIDC' : '');
   const [amount, setAmount] = useState('');
   const [probability, setProbability] = useState('');
   const [closeDate, setCloseDate] = useState('');
   const [ownerId, setOwnerId] = useState('');
+  /** Funil de fundos: "Eu" ou a fila que responde pela oportunidade. */
+  const [owner, setOwner] = useState(OWNER_SELF);
   const [notes, setNotes] = useState('');
   const [state, setState] = useState<{ busy: boolean; error: string | null }>({
     busy: false,
@@ -96,9 +118,13 @@ function NewOpportunityModal({
   });
   const submit = async () => {
     const value = parseAmount(amount);
-    const prob = probability.trim() ? Number(probability) : null;
+    const prob = !isFund && probability.trim() ? Number(probability) : null;
     if (title.trim().length < 2) {
       setState({ busy: false, error: `${copy.title}: dê um nome.` });
+      return;
+    }
+    if (isFund && client.trim().length < 2) {
+      setState({ busy: false, error: `${copy.person}: informe o nome.` });
       return;
     }
     if (amount.trim() && value === null) {
@@ -113,13 +139,15 @@ function NewOpportunityModal({
     try {
       const id = await createOpportunity(area, {
         titulo: title.trim(),
-        pessoa_id: person?.id ?? null,
+        pessoa_id: isFund ? null : (person?.id ?? null),
+        cliente: isFund ? client.trim() : null,
         fundo_id: fundId || null,
         produto: product.trim() || null,
         valor_esperado: value,
         probabilidade_pct: prob,
         previsao_fechamento: closeDate || null,
-        responsavel_id: ownerId || null,
+        responsavel_id: isFund ? null : ownerId || null,
+        responsavel_fila: isFund ? queueOfOwner(owner) : null,
         observacoes: notes.trim() || null,
       });
       onCreated(id);
@@ -131,8 +159,8 @@ function NewOpportunityModal({
     <Modal
       title={copy.newItem}
       subtitle={
-        kind === 'fundos'
-          ? 'Um fundo novo, da originação até a proposta; aprovada, vai para a estruturação.'
+        isFund
+          ? 'Um fundo novo, da originação até a conclusão, passando pela estruturação.'
           : 'O relacionamento com um escritório de investimentos ou uma pessoa física.'
       }
       open
@@ -152,17 +180,27 @@ function NewOpportunityModal({
         <Field label={copy.title}>
           <TextInput value={title} onChange={(event) => setTitle(event.target.value)} />
         </Field>
-        <Field label={copy.person} hint="Vem do cadastro de pessoas.">
-          <SearchPicker
-            label="Buscar pessoa do Cadastro"
-            value={person}
-            onChange={setPerson}
-            search={searchPeople}
-            placeholder="Nome ou documento"
-          />
-        </Field>
+        {isFund ? (
+          <Field label={copy.person}>
+            <TextInput
+              required
+              value={client}
+              onChange={(event) => setClient(event.target.value)}
+            />
+          </Field>
+        ) : (
+          <Field label={copy.person} hint="Vem do cadastro de pessoas.">
+            <SearchPicker
+              label="Buscar pessoa do Cadastro"
+              value={person}
+              onChange={setPerson}
+              search={searchPeople}
+              placeholder="Nome ou documento"
+            />
+          </Field>
+        )}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {kind === 'fundos' ? (
+          {isFund ? (
             <Field label={copy.product}>
               <Select value={product} onChange={(event) => setProduct(event.target.value)}>
                 {FUND_TYPES.map((t) => (
@@ -197,30 +235,45 @@ function NewOpportunityModal({
               onChange={(event) => setAmount(event.target.value)}
             />
           </Field>
-          <Field label="Probabilidade (%)">
-            <TextInput
-              className="tnum"
-              inputMode="numeric"
-              value={probability}
-              onChange={(event) => setProbability(event.target.value)}
-            />
-          </Field>
-          <Field label="Previsão">
+          {isFund ? null : (
+            <Field label="Probabilidade (%)">
+              <TextInput
+                className="tnum"
+                inputMode="numeric"
+                value={probability}
+                onChange={(event) => setProbability(event.target.value)}
+              />
+            </Field>
+          )}
+          <Field label={copy.closeDate}>
             <DateInput value={closeDate} onChange={(event) => setCloseDate(event.target.value)} />
           </Field>
-          <Field label="Responsável" hint="Em branco, você.">
-            <Select value={ownerId} onChange={(event) => setOwnerId(event.target.value)}>
-              <option value="">Eu</option>
-              {options.usuarios.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.nome}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          {isFund ? (
+            <Field label="Responsável">
+              <Select value={owner} onChange={(event) => setOwner(event.target.value)}>
+                <option value={OWNER_SELF}>Eu</option>
+                {options.filas.map((queue) => (
+                  <option key={queue.id} value={queue.id}>
+                    Fila {queue.nome}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : (
+            <Field label="Responsável" hint="Em branco, você.">
+              <Select value={ownerId} onChange={(event) => setOwnerId(event.target.value)}>
+                <option value="">Eu</option>
+                {options.usuarios.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.nome}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
         </div>
-        <Field label="Observações">
-          <TextArea rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} />
+        <Field label={copy.notes}>
+          <TextArea rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} />
         </Field>
         {state.error ? (
           <p role="alert" className="text-body-md text-destructive">
@@ -277,8 +330,8 @@ function OpportunityPanel({
         etapa: stage,
         motivo: reason,
         nota: note,
-        dataComite: stage === funnel.sucesso ? committeeDate : '',
-        aprovadoPor: stage === funnel.sucesso ? approvedBy : '',
+        dataComite: stage === funnel.aprovacao ? committeeDate : '',
+        aprovadoPor: stage === funnel.aprovacao ? approvedBy : '',
       });
       setStage('');
       setReason('');
@@ -310,6 +363,7 @@ function OpportunityPanel({
     }
   };
   const isFund = funnelKind(area) === 'fundos';
+  const copy = FUNNEL_COPY[funnelKind(area)];
   return (
     <SidePanel title={o?.titulo ?? 'Oportunidade'} open onClose={onClose}>
       {remote?.status === 'loading' ? <LoadingSkeleton variant="page" rows={4} /> : null}
@@ -323,7 +377,10 @@ function OpportunityPanel({
               items={[
                 ['Etapa', o.etapa_nome],
                 [isFund ? 'Tipo de fundo' : 'Produto ou mandato', o.produto],
-                [isFund ? 'Cliente ou parceiro' : 'Investidor', o.pessoa?.nome ?? null],
+                [
+                  isFund ? 'Cliente ou parceiro' : 'Investidor',
+                  isFund ? (o.cliente ?? o.pessoa?.nome ?? null) : (o.pessoa?.nome ?? null),
+                ],
                 ...(isFund
                   ? []
                   : ([['Fundo', o.fundo?.nome ?? null]] as [string, string | null][])),
@@ -335,9 +392,16 @@ function OpportunityPanel({
                     </span>
                   ),
                 ],
-                ['Probabilidade', o.probabilidade_pct === null ? null : `${o.probabilidade_pct}%`],
-                ['Previsão', o.previsao_fechamento ? formatDate(o.previsao_fechamento) : null],
-                ['Responsável', o.responsavel?.nome ?? null],
+                ...(isFund
+                  ? []
+                  : ([
+                      [
+                        'Probabilidade',
+                        o.probabilidade_pct === null ? null : `${o.probabilidade_pct}%`,
+                      ],
+                    ] as [string, string | null][])),
+                [copy.closeDate, o.previsao_fechamento ? formatDate(o.previsao_fechamento) : null],
+                ['Responsável', ownerText(o.responsavel?.nome ?? null, o.fila?.nome ?? null)],
                 ['Motivo', o.motivo_perda],
                 [
                   'Aprovação',
@@ -352,7 +416,7 @@ function OpportunityPanel({
                         .join(', ')
                     : null,
                 ],
-                ['Observações', o.observacoes],
+                [copy.notes, o.observacoes],
               ]}
             />
           </PanelSection>
@@ -393,7 +457,7 @@ function OpportunityPanel({
             </PanelSection>
           ) : null}
 
-          {isFund && o.etapa === funnel.sucesso ? (
+          {isFund && funnel.aprovacao && o.etapa === funnel.aprovacao ? (
             <PanelSection title="Estruturação">
               {o.estruturacoes.length > 0 ? (
                 <ul className="flex flex-col gap-1 text-body-md">
@@ -412,7 +476,7 @@ function OpportunityPanel({
               ) : canEdit ? (
                 <div className="flex flex-col gap-2">
                   <p className="text-body-md text-ink-secondary">
-                    A proposta foi aprovada: o fundo pode seguir para a estruturação.
+                    A proposta foi aprovada: leve o fundo para a estruturação.
                   </p>
                   <div>
                     <Button
@@ -451,7 +515,7 @@ function OpportunityPanel({
                     <TextInput value={reason} onChange={(event) => setReason(event.target.value)} />
                   </Field>
                 ) : null}
-                {isFund && stage === funnel.sucesso ? (
+                {isFund && funnel.aprovacao && stage === funnel.aprovacao ? (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <Field label="Data do comitê">
                       <DateInput
@@ -559,6 +623,7 @@ export function FunnelTab({
   if (remote.status === 'error')
     return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
   const { funil, oportunidades } = remote.data;
+  const isFund = funnelKind(area) === 'fundos';
   const copy = FUNNEL_COPY[funnelKind(area)];
   const final = new Set([funnel.sucesso, funnel.perda]);
   const open = funil.etapas.filter((e) => !final.has(e.id));
@@ -574,18 +639,22 @@ export function FunnelTab({
           figures={[
             { label: 'Em andamento', value: String(funil.abertas) },
             {
-              label: funnelKind(area) === 'fundos' ? 'PL-alvo em aberto' : 'Valor em aberto',
+              label: isFund ? 'PL-alvo em aberto' : 'Valor em aberto',
               value: formatMillions(funil.valor_aberto),
               context:
                 funil.abertas_sem_valor > 0
                   ? `${funil.abertas_sem_valor} sem valor informado`
                   : undefined,
             },
-            {
-              label: 'Ponderado',
-              value: formatMillions(funil.valor_ponderado),
-              context: 'valor × probabilidade',
-            },
+            ...(isFund
+              ? []
+              : [
+                  {
+                    label: 'Ponderado',
+                    value: formatMillions(funil.valor_ponderado),
+                    context: 'valor × probabilidade',
+                  },
+                ]),
             {
               label: won?.nome ?? 'Sucesso',
               value: String(won?.quantidade ?? 0),
@@ -631,7 +700,12 @@ export function FunnelTab({
                 <p className="text-caption text-ink-mute">Nada aqui.</p>
               ) : (
                 column(stage.id).map((item) => (
-                  <OpportunityCard key={item.id} item={item} onOpen={() => onOpen(item.id)} />
+                  <OpportunityCard
+                    key={item.id}
+                    item={item}
+                    isFund={isFund}
+                    onOpen={() => onOpen(item.id)}
+                  />
                 ))
               )}
             </section>
@@ -643,13 +717,13 @@ export function FunnelTab({
         <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {closedList.map((item) => (
             <li key={item.id}>
-              <OpportunityCard item={item} onOpen={() => onOpen(item.id)} />
+              <OpportunityCard item={item} isFund={isFund} onOpen={() => onOpen(item.id)} />
             </li>
           ))}
         </ul>
       )}
 
-      <FunnelReadingSection area={area} version={version} />
+      {isFund ? null : <FunnelReadingSection area={area} version={version} />}
 
       {openId ? (
         <OpportunityPanel

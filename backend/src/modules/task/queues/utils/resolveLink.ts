@@ -26,6 +26,16 @@ export function pendencyLink(item: {
 }
 
 /**
+ * A oportunidade de fundo entregue a uma fila abre a oportunidade na página da área
+ * (`details.rota`, gravada por quem abriu o item). Sem a rota, não há para onde levar.
+ */
+export function opportunityLink(details: unknown, opportunityId: string): string | null {
+  const route = (details as { rota?: unknown } | null)?.rota;
+  if (typeof route !== 'string' || !route.startsWith('/oportunidades/')) return null;
+  return `${route}?${new URLSearchParams({ oportunidade: opportunityId }).toString()}`;
+}
+
+/**
  * A atividade da estruturação abre o fundo em estruturação na página da área que o toca
  * (`details.rota`, gravada por quem abriu o item). Sem a rota, não há para onde levar.
  */

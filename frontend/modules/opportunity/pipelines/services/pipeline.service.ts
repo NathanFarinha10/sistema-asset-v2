@@ -55,12 +55,16 @@ export async function getOpportunity(id: string): Promise<OpportunityDetail> {
 export interface OpportunityInput {
   titulo: string;
   pessoa_id: string | null;
+  /** O cliente ou parceiro como texto (funil de fundos). */
+  cliente: string | null;
   fundo_id: string | null;
   produto: string | null;
   valor_esperado: number | null;
   probabilidade_pct: number | null;
   previsao_fechamento: string | null;
   responsavel_id: string | null;
+  /** A fila de Atividades que responde pela oportunidade de fundo (slug da área). */
+  responsavel_fila: string | null;
   observacoes: string | null;
 }
 
