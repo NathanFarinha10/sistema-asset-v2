@@ -2236,6 +2236,7 @@
     "/opportunity/pipelines/opportunities/{id}": {
       "get": {
         "summary": "Uma oportunidade, com o histórico de etapas",
+        "description": "No funil de fundos traz `requisitos` (7/12/2026): por etapa, as `informacoes` (com `cumprido` e `bloqueia`), as `aprovacoes` (com o `registro` de quem aprovou, quando há) e o `checklist` (com `feito`, `feito_por`, `feito_em`). `criterios` lista, por etapa de destino, o que falta para ir da etapa atual até ela; `aprovacao` é a decisão do Comitê de Produtos.",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {
@@ -2318,7 +2319,7 @@
     "/opportunity/pipelines/opportunities/{id}/stage": {
       "post": {
         "summary": "Muda a etapa da oportunidade",
-        "description": "Grava o histórico. A etapa tem de ser do funil da área (`ETAPA_INVALIDA`). A etapa de perda (\"perdida\" ou \"reprovada\") exige o motivo; as finais fecham; sair delas reabre. Ao fechar uma oportunidade de fundo entregue a uma fila, o item dela em Atividades é resolvido (Conclusão) ou cancelado (Reprovada).\n\nFunil de fundos (desde 7/12/2026): `originacao`, `analise_viabilidade`, `comite`, `termos_proposta`, `estruturacao`, `conclusao`, `reprovada`. Entrar em `comite` pede o estudo e o parecer favorável; entrar em `estruturacao` pede também a proposta ou o term sheet, a data do comitê e quem aprovou. Funil de investidores: `qualificacao`, `reuniao`, `proposta`, `negociacao`, `ganha`, `perdida`.\n\n**Campos obrigatórios:** `etapa`.\n\n**Campos opcionais:** `motivo` (obrigatório na etapa de perda), `nota`.",
+        "description": "Grava o histórico. A etapa tem de ser do funil da área (`ETAPA_INVALIDA`). A etapa de perda (\"perdida\" ou \"reprovada\") exige o motivo; as finais fecham; sair delas reabre. Ao fechar uma oportunidade de fundo entregue a uma fila, o item dela em Atividades é resolvido (Conclusão) ou cancelado (Reprovada).\n\nFunil de fundos (desde 7/12/2026): `originacao`, `analise_viabilidade`, `comite`, `termos_proposta`, `estruturacao`, `conclusao`, `reprovada`. Avançar pede o que a etapa que se deixa pede (e, ao pular etapas, o de todas as puladas): o estudo anexado e o parecer favorável (Análise e Viabilidade), a decisão do comitê (Comitê de Produtos), a proposta ou o term sheet e as aprovações interna e do cliente (Termos e Proposta), o jurídico, o compliance e o risco (Estruturação); voltar e reprovar não pedem nada. Os itens de checklist só registram. Entrar em `estruturacao` põe o fundo na aba Estruturação (cria o fundo com o checklist ou retoma o que já existia). Sair de `estruturacao` o encerra: concluído se for para `conclusao`, cancelado se for reprovada ou voltar a uma etapa anterior. Funil de investidores: `qualificacao`, `reuniao`, `proposta`, `negociacao`, `ganha`, `perdida`.\n\n**Campos obrigatórios:** `etapa`.\n\n**Campos opcionais:** `motivo` (obrigatório na etapa de perda), `nota`.",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {
@@ -2354,15 +2355,6 @@
                   },
                   "nota": {
                     "type": "string"
-                  },
-                  "data_comite": {
-                    "type": "string",
-                    "format": "date",
-                    "description": "Ao entrar na etapa de aprovação do fundo (`estruturacao`): a data do comitê (critério da etapa)."
-                  },
-                  "aprovado_por": {
-                    "type": "string",
-                    "description": "Ao entrar na etapa de aprovação do fundo (`estruturacao`): quem aprovou (critério da etapa)."
                   }
                 }
               }
@@ -2374,7 +2366,7 @@
             "description": "Movida"
           },
           "400": {
-            "description": "MOTIVO_OBRIGATORIO, ETAPA_INVALIDA ou CRITERIO_PENDENTE (a mensagem diz o que falta: estudo anexado, parecer favorável, proposta ou term sheet, data do comitê, quem aprovou)"
+            "description": "MOTIVO_OBRIGATORIO, ETAPA_INVALIDA ou CRITERIO_PENDENTE (a mensagem diz o que falta: estudo anexado, parecer favorável, proposta ou term sheet, aprovações da etapa)"
           },
           "401": {
             "description": "Não autenticado"
@@ -2387,6 +2379,203 @@
           },
           "409": {
             "description": "MESMA_ETAPA"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/opportunities/{id}/approvals": {
+      "post": {
+        "summary": "Registra a aprovação de uma etapa do funil de fundos",
+        "description": "A aprovação é de uma pessoa que não criou a oportunidade (`APROVADOR_E_QUEM_CRIOU`) e vale uma vez por etapa (`JA_APROVADA`); para trocar, revogue antes. As aprovações de cada etapa vêm em `requisitos` do detalhe da oportunidade: Comitê de Produtos (`comite`), Termos e Proposta (`proposta_interna`, `aceite_cliente`), Estruturação (`juridico`, `compliance`, `risco`). Todas bloqueiam a saída da etapa.\n\n**Campos obrigatórios:** `etapa`, `aprovacao`, `aprovador_id`, `data`.\n\n**Campos opcionais:** `nota`.",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da oportunidade."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["etapa", "aprovacao", "aprovador_id", "data"],
+                "properties": {
+                  "etapa": {
+                    "type": "string",
+                    "description": "Id da etapa do funil de fundos."
+                  },
+                  "aprovacao": {
+                    "type": "string",
+                    "description": "Id da aprovação na etapa."
+                  },
+                  "aprovador_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "data": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "A data da decisão."
+                  },
+                  "nota": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Registrada (`id`)"
+          },
+          "400": {
+            "description": "SEM_APROVACAO, APROVACAO_INVALIDA, APROVADOR_NAO_ENCONTRADO ou APROVADOR_E_QUEM_CRIOU"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "OPORTUNIDADE_NAO_ENCONTRADA"
+          },
+          "409": {
+            "description": "JA_APROVADA"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/approvals/{id}/revoke": {
+      "post": {
+        "summary": "Revoga a aprovação de uma etapa",
+        "description": "A aprovação deixa de valer (fica no histórico) e a etapa volta a pedi-la.\n\n**Campos obrigatórios:** `motivo`.",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da aprovação (`registro.id` em `requisitos`)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "motivo": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Revogada"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "APROVACAO_NAO_ENCONTRADA"
+          },
+          "409": {
+            "description": "APROVACAO_JA_REVOGADA"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/opportunities/{id}/checklist": {
+      "post": {
+        "summary": "Marca ou desmarca um item do checklist da etapa",
+        "description": "Só registra (quem marcou e quando); não bloqueia a mudança de etapa. Os itens de cada etapa vêm em `requisitos` do detalhe da oportunidade.\n\n**Campos obrigatórios:** `etapa`, `item`, `feito`.",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da oportunidade."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["etapa", "item", "feito"],
+                "properties": {
+                  "etapa": {
+                    "type": "string"
+                  },
+                  "item": {
+                    "type": "string"
+                  },
+                  "feito": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Salvo"
+          },
+          "400": {
+            "description": "ITEM_INVALIDO"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "OPORTUNIDADE_NAO_ENCONTRADA"
           }
         }
       }
@@ -3275,7 +3464,8 @@
     },
     "/opportunity/pipelines/structuring": {
       "get": {
-        "summary": "Fundos em estruturação da área, com o progresso",
+        "summary": "Fundos em estruturação da área (os da etapa Estruturação) e o histórico",
+        "description": "Os fundos aparecem sozinhos: a oportunidade que chega à etapa Estruturação ganha o seu fundo, com o checklist. `situacao` é `em_andamento` (na etapa) ou `concluido`/`cancelado` (o histórico, com `desfecho` `concluida`, `reprovada` ou `retirada` e `encerrado_em`). Não há criação manual.",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {
@@ -3299,62 +3489,6 @@
           },
           "401": {
             "description": "Não autenticado"
-          }
-        }
-      },
-      "post": {
-        "summary": "Cria um fundo em estruturação",
-        "description": "Nasce com o modelo de 6 fases, 15 etapas e 57 atividades do sistema anterior.\n\n**Campos obrigatórios:** `area`, `nome`, `tipo`.\n\n**Campos opcionais:** `montante_alvo`, `responsavel_id`, `oportunidade_id`.",
-        "tags": ["Oportunidades › Funis"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": ["area", "nome", "tipo"],
-                "properties": {
-                  "area": {
-                    "type": "string"
-                  },
-                  "nome": {
-                    "type": "string"
-                  },
-                  "tipo": {
-                    "type": "string"
-                  },
-                  "montante_alvo": {
-                    "type": "number"
-                  },
-                  "responsavel_id": {
-                    "type": "string",
-                    "format": "uuid",
-                    "nullable": true
-                  },
-                  "oportunidade_id": {
-                    "type": "string",
-                    "format": "uuid",
-                    "nullable": true
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Criado"
-          },
-          "401": {
-            "description": "Não autenticado"
-          },
-          "403": {
-            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
           }
         }
       }
@@ -3394,7 +3528,7 @@
       },
       "patch": {
         "summary": "Edita o fundo em estruturação",
-        "description": "Situação (em andamento, concluído, cancelado), o fundo do Cadastro ligado, o montante-alvo e o responsável.\n\n**Campos obrigatórios:** ao menos um campo.\n\n**Campos opcionais:** `situacao`, `fundo_id`, `montante_alvo`, `responsavel_id`.",
+        "description": "O fundo do Cadastro ligado, o montante-alvo e o responsável. A situação não se edita aqui: segue a etapa da oportunidade (concluído na Conclusão; cancelado ao reprovar ou voltar de etapa).\n\n**Campos obrigatórios:** ao menos um campo.\n\n**Campos opcionais:** `fundo_id`, `montante_alvo`, `responsavel_id`.",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {
@@ -3421,9 +3555,6 @@
                 "type": "object",
                 "required": [],
                 "properties": {
-                  "situacao": {
-                    "type": "string"
-                  },
                   "fundo_id": {
                     "type": "string",
                     "format": "uuid",

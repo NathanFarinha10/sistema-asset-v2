@@ -8,6 +8,7 @@ import {
   ownerText,
   parseAmount,
   pendingCriteria,
+  stageProgress,
   parsePipelineState,
   queueOfOwner,
   TABS_OF_AREA,
@@ -57,39 +58,40 @@ describe('estado do funil na URL', () => {
   });
 });
 
-describe('critérios da etapa no formulário', () => {
+describe('critérios e requisitos da etapa', () => {
   const criteria = [
     {
       etapa: 'estruturacao',
       itens: [
-        { id: 'estudo', nome: 'Estudo de viabilidade anexado', cumprido: true },
-        { id: 'comite', nome: 'Data do comitê', cumprido: false },
-        { id: 'aprovador', nome: 'Quem aprovou', cumprido: false },
+        { id: 'termos_proposta:proposta', nome: 'Proposta ou term sheet anexado', cumprido: true },
+        { id: 'comite:comite', nome: 'Decisão do Comitê de Produtos', cumprido: false },
       ],
     },
   ];
 
-  it('a data do comitê e quem aprovou contam pelo que foi digitado', () => {
-    expect(
-      pendingCriteria(criteria, 'estruturacao', { committeeDate: '', approvedBy: '' }).filter(
-        (c) => !c.cumprido
-      )
-    ).toHaveLength(2);
-    expect(
-      pendingCriteria(criteria, 'estruturacao', {
-        committeeDate: '2026-11-17',
-        approvedBy: 'Comitê de Produtos',
-      }).every((c) => c.cumprido)
-    ).toBe(true);
+  it('lista o que a API mandou para chegar à etapa escolhida', () => {
+    const items = pendingCriteria(criteria, 'estruturacao');
+    expect(items).toHaveLength(2);
+    expect(items.filter((c) => !c.cumprido).map((c) => c.id)).toEqual(['comite:comite']);
   });
 
   it('etapa sem critério não pede nada', () => {
+    expect(pendingCriteria(criteria, 'analise_viabilidade')).toEqual([]);
+  });
+
+  it('conta as pendências da etapa: informação, aprovação e checklist', () => {
     expect(
-      pendingCriteria(criteria, 'analise_viabilidade', { committeeDate: '', approvedBy: '' })
-    ).toEqual([]);
+      stageProgress({
+        informacoes: [{ cumprido: true }, { cumprido: false }],
+        aprovacoes: [{ registro: { id: 'a' } }, { registro: null }],
+        checklist: [{ feito: false }, { feito: true }],
+      })
+    ).toEqual({ pending: 3 });
+    expect(stageProgress({ informacoes: [], aprovacoes: [], checklist: [] })).toEqual({
+      pending: 0,
+    });
   });
 });
-
 describe('tamanho do arquivo', () => {
   it('KB até 1 MB, MB acima', () => {
     expect(formatFileSize(300)).toBe('1 KB');

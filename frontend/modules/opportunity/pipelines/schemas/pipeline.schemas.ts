@@ -162,9 +162,48 @@ export const opportunityDetailSchema = z.object({
         itens: z.array(z.object({ id: z.string(), nome: z.string(), cumprido: z.boolean() })),
       })
     ),
+    /** A decisão do Comitê de Produtos (a aprovação da etapa `comite`), se já foi dada. */
     aprovacao: z
       .object({ data_comite: z.string().nullable(), aprovado_por: z.string().nullable() })
       .nullable(),
+    /** O que cada etapa do funil de fundos pede: informações, aprovações e checklist. */
+    requisitos: z.array(
+      z.object({
+        etapa: z.string(),
+        informacoes: z.array(
+          z.object({
+            id: z.string(),
+            nome: z.string(),
+            cumprido: z.boolean(),
+            bloqueia: z.boolean(),
+          })
+        ),
+        aprovacoes: z.array(
+          z.object({
+            id: z.string(),
+            nome: z.string(),
+            registro: z
+              .object({
+                id: z.string(),
+                aprovador: z.string().nullable(),
+                data: z.string().nullable(),
+                nota: z.string().nullable(),
+                registrada_por: z.string().nullable(),
+              })
+              .nullable(),
+          })
+        ),
+        checklist: z.array(
+          z.object({
+            id: z.string(),
+            nome: z.string(),
+            feito: z.boolean(),
+            feito_por: z.string().nullable(),
+            feito_em: z.string().nullable(),
+          })
+        ),
+      })
+    ),
     historico: z.array(
       z.object({
         de: z.string().nullable(),
@@ -194,6 +233,9 @@ export const structuringListSchema = z.object({
       nome: z.string(),
       tipo: z.string(),
       situacao: z.string(),
+      /** Como saiu da etapa (só no histórico): concluída, reprovada ou retirada (voltou de etapa). */
+      desfecho: z.enum(['concluida', 'reprovada', 'retirada']).nullable(),
+      encerrado_em: z.string().nullable(),
       montante_alvo: z.number().nullable(),
       responsavel: z.string().nullable(),
       fundo_cadastro: ref.nullable(),

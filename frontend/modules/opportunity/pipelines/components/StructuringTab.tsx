@@ -5,7 +5,7 @@ import { useState } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
 import { PanelSection } from '@/shared/components/ui/FactList';
-import { DateInput, Field, Select, TextInput } from '@/shared/components/ui/Field';
+import { DateInput, Field, Select } from '@/shared/components/ui/Field';
 import { Modal } from '@/shared/components/ui/Modal';
 import { Pill } from '@/shared/components/ui/Pill';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
@@ -13,27 +13,36 @@ import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatDate, formatMillions } from '@/shared/utils/format';
 
-import type { Area, PipelineOptions, StructuringDetail } from '../schemas/pipeline.schemas';
+import type {
+  Area,
+  PipelineOptions,
+  StructuringDetail,
+  StructuringItem,
+} from '../schemas/pipeline.schemas';
 import {
-  createStructuring,
   getStructuring,
   listStructuring,
   updateActivity,
   updateStructuring,
 } from '../services/pipeline.service';
-import { parseAmount } from '../utils/pipelineView';
 
 import { DocumentsSection, ParticipantsSection } from './PipelineRecords';
 
 const loadList = (key: string) => listStructuring(key.split('#')[0] as Area);
 const loadDetail = (key: string) => getStructuring(key.split('#')[0]);
 
-const FUND_TYPES = ['FIDC', 'FII', 'FIAGRO', 'FIM', 'FIRF', 'FIA', 'FIP', 'Outro'];
 const STATUS_LABELS: Record<string, string> = {
-  em_andamento: 'Em andamento',
-  concluido: 'Concluído',
-  cancelado: 'Cancelado',
+  em_andamento: 'Em estruturação',
+  concluido: 'Concluída',
+  cancelado: 'Encerrada',
 };
+
+/** Como o fundo saiu da etapa Estruturação (a lista do histórico). */
+const OUTCOME_LABELS = {
+  concluida: 'Concluída',
+  reprovada: 'Reprovada',
+  retirada: 'Saiu da etapa',
+} as const;
 
 function ProgressBar({ pct }: { pct: number }) {
   return (
@@ -300,7 +309,7 @@ function StructuringPanel({
     setVersion((v) => v + 1);
     onChanged();
   };
-  const patch = async (input: { situacao?: string; fundo_id?: string | null }) => {
+  const patch = async (input: { fundo_id: string | null }) => {
     setError(null);
     try {
       await updateStructuring(id, input);
@@ -310,29 +319,7 @@ function StructuringPanel({
     }
   };
   return (
-    <SidePanel
-      title={d?.nome ?? 'Fundo em estruturação'}
-      open
-      onClose={onClose}
-      footer={
-        canEdit && d ? (
-          <div className="flex flex-wrap justify-end gap-2">
-            {d.situacao === 'em_andamento' ? (
-              <>
-                <Button variant="ghost" onClick={() => void patch({ situacao: 'cancelado' })}>
-                  Cancelar estruturação
-                </Button>
-                <Button variant="primary" onClick={() => void patch({ situacao: 'concluido' })}>
-                  Concluir
-                </Button>
-              </>
-            ) : (
-              <Button onClick={() => void patch({ situacao: 'em_andamento' })}>Reabrir</Button>
-            )}
-          </div>
-        ) : null
-      }
-    >
+    <SidePanel title={d?.nome ?? 'Fundo em estruturação'} open onClose={onClose}>
       {remote?.status === 'loading' ? <LoadingSkeleton variant="page" rows={4} /> : null}
       {remote?.status === 'error' ? (
         <ErrorState code={remote.code}>{remote.message}</ErrorState>
@@ -358,7 +345,7 @@ function StructuringPanel({
           {d.oportunidade ? (
             <p className="text-caption text-ink-mute">
               Veio da oportunidade “{d.oportunidade.titulo}”: os documentos e participantes dela
-              aparecem aqui.
+              aparecem aqui, e a situação do fundo segue a etapa dela no funil.
             </p>
           ) : null}
           {canEdit ? (
@@ -424,110 +411,44 @@ function StructuringPanel({
   );
 }
 
-function NewStructuringModal({
-  area,
-  options,
-  onClose,
-  onCreated,
-}: {
-  area: Area;
-  options: PipelineOptions;
-  onClose: () => void;
-  onCreated: (id: string) => void;
-}) {
-  const [name, setName] = useState('');
-  const [type, setType] = useState('FIDC');
-  const [amount, setAmount] = useState('');
-  const [ownerId, setOwnerId] = useState('');
-  const [state, setState] = useState<{ busy: boolean; error: string | null }>({
-    busy: false,
-    error: null,
-  });
-  const submit = async () => {
-    const value = parseAmount(amount);
-    if (name.trim().length < 2) {
-      setState({ busy: false, error: 'Dê um nome ao fundo.' });
-      return;
-    }
-    if (amount.trim() && value === null) {
-      setState({ busy: false, error: 'Montante-alvo: digite um número.' });
-      return;
-    }
-    setState({ busy: true, error: null });
-    try {
-      onCreated(
-        await createStructuring(area, {
-          nome: name.trim(),
-          tipo: type,
-          montante_alvo: value,
-          responsavel_id: ownerId || null,
-        })
-      );
-    } catch (e) {
-      setState({ busy: false, error: e instanceof Error ? e.message : 'Não foi criado.' });
-    }
-  };
+type StructuringFund = StructuringItem;
+
+function FundCard({ f, onOpen }: { f: StructuringFund; onOpen: () => void }) {
   return (
-    <Modal
-      title="Novo fundo em estruturação"
-      subtitle="Nasce com o modelo de 6 fases e 57 atividades do sistema anterior."
-      open
-      onClose={onClose}
-      footer={
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose} disabled={state.busy}>
-            Cancelar
-          </Button>
-          <Button variant="primary" onClick={() => void submit()} disabled={state.busy}>
-            {state.busy ? 'Criando…' : 'Criar'}
-          </Button>
-        </div>
-      }
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex w-full flex-col gap-2 rounded-lg border border-hairline bg-canvas p-4 text-left shadow-level-1 transition-colors hover:bg-canvas-soft"
     >
-      <div className="flex flex-col gap-4">
-        <Field label="Nome do fundo">
-          <TextInput value={name} onChange={(event) => setName(event.target.value)} />
-        </Field>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Tipo">
-            <Select value={type} onChange={(event) => setType(event.target.value)}>
-              {FUND_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Montante-alvo (R$)">
-            <TextInput
-              className="tnum"
-              inputMode="decimal"
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-            />
-          </Field>
-          <Field label="Responsável" hint="Em branco, você.">
-            <Select value={ownerId} onChange={(event) => setOwnerId(event.target.value)}>
-              <option value="">Eu</option>
-              {options.usuarios.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.nome}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </div>
-        {state.error ? (
-          <p role="alert" className="text-body-md text-destructive">
-            {state.error}
-          </p>
-        ) : null}
-      </div>
-    </Modal>
+      <span className="flex items-start justify-between gap-2">
+        <span className="text-heading-sm text-ink-heading">{f.nome}</span>
+        <span className="flex gap-1">
+          <Pill>{f.tipo}</Pill>
+          {f.desfecho ? <Pill>{OUTCOME_LABELS[f.desfecho]}</Pill> : null}
+        </span>
+      </span>
+      <ProgressBar pct={f.progresso.pct} />
+      <span className="tnum text-caption text-ink-mute">
+        {f.progresso.pct}% · {f.progresso.fase_atual ?? '—'}
+      </span>
+      {f.atrasadas > 0 ? (
+        <span className="tnum text-caption text-overdue">
+          {f.atrasadas === 1 ? '1 atividade atrasada' : `${f.atrasadas} atividades atrasadas`}
+        </span>
+      ) : null}
+      <span className="tnum text-caption text-ink-mute">
+        {f.montante_alvo !== null ? `Alvo ${formatMillions(f.montante_alvo)} · ` : ''}
+        {f.responsavel ?? 'sem responsável'}
+        {f.encerrado_em ? ` · encerrado em ${formatDate(f.encerrado_em.slice(0, 10))}` : ''}
+      </span>
+    </button>
   );
 }
 
-/** Os fundos em estruturação da área, com o progresso do checklist e a fase atual. */
+/**
+ * Os fundos que estão na etapa Estruturação do funil, sozinhos (7/12/2026): não há botão para
+ * criar. Os que passaram da etapa, aprovados ou reprovados, ficam no histórico da página.
+ */
 export function StructuringTab({
   area,
   options,
@@ -542,63 +463,43 @@ export function StructuringTab({
   onOpen: (id: string | null) => void;
 }) {
   const [version, setVersion] = useState(0);
-  const [creating, setCreating] = useState(false);
   const remote = useRemote(`${area}#${version}`, loadList);
   if (!remote || remote.status === 'loading') return <LoadingSkeleton variant="page" rows={4} />;
   if (remote.status === 'error')
     return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
+  const inProgress = remote.data.filter((f) => f.situacao === 'em_andamento');
+  const history = remote.data.filter((f) => f.situacao !== 'em_andamento');
   return (
-    <div className="flex flex-col gap-4">
-      {canEdit ? (
-        <div>
-          <Button variant="primary" onClick={() => setCreating(true)}>
-            Novo fundo em estruturação
-          </Button>
-        </div>
-      ) : null}
-      {remote.data.length === 0 ? (
+    <div className="flex flex-col gap-8">
+      {inProgress.length === 0 ? (
         <EmptyState title="Nenhum fundo em estruturação">
-          Cada fundo novo segue as 6 fases: planejamento, documentos, registro na CVM e CNPJ,
-          estrutura operacional, compliance e risco, captação e início.
+          O fundo aparece aqui sozinho quando a oportunidade chega à etapa Estruturação do funil.
+          Cada um segue as 6 fases: planejamento, documentos, registro na CVM e CNPJ, estrutura
+          operacional, compliance e risco, captação e início.
         </EmptyState>
       ) : (
         <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {remote.data.map((f) => (
+          {inProgress.map((f) => (
             <li key={f.id}>
-              <button
-                type="button"
-                onClick={() => onOpen(f.id)}
-                className="flex w-full flex-col gap-2 rounded-lg border border-hairline bg-canvas p-4 text-left shadow-level-1 transition-colors hover:bg-canvas-soft"
-              >
-                <span className="flex items-start justify-between gap-2">
-                  <span className="text-heading-sm text-ink-heading">{f.nome}</span>
-                  <span className="flex gap-1">
-                    <Pill>{f.tipo}</Pill>
-                    {f.situacao !== 'em_andamento' ? (
-                      <Pill>{STATUS_LABELS[f.situacao] ?? f.situacao}</Pill>
-                    ) : null}
-                  </span>
-                </span>
-                <ProgressBar pct={f.progresso.pct} />
-                <span className="tnum text-caption text-ink-mute">
-                  {f.progresso.pct}% · {f.progresso.fase_atual ?? '—'}
-                </span>
-                {f.atrasadas > 0 ? (
-                  <span className="tnum text-caption text-overdue">
-                    {f.atrasadas === 1
-                      ? '1 atividade atrasada'
-                      : `${f.atrasadas} atividades atrasadas`}
-                  </span>
-                ) : null}
-                <span className="tnum text-caption text-ink-mute">
-                  {f.montante_alvo !== null ? `Alvo ${formatMillions(f.montante_alvo)} · ` : ''}
-                  {f.responsavel ?? 'sem responsável'}
-                </span>
-              </button>
+              <FundCard f={f} onOpen={() => onOpen(f.id)} />
             </li>
           ))}
         </ul>
       )}
+      {history.length > 0 ? (
+        <section aria-labelledby="structuring-history" className="flex flex-col gap-3">
+          <h2 id="structuring-history" className="text-heading-sm text-ink-heading">
+            Histórico
+          </h2>
+          <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {history.map((f) => (
+              <li key={f.id}>
+                <FundCard f={f} onOpen={() => onOpen(f.id)} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {openId ? (
         <StructuringPanel
           key={openId}
@@ -607,18 +508,6 @@ export function StructuringTab({
           canEdit={canEdit}
           onClose={() => onOpen(null)}
           onChanged={() => setVersion((v) => v + 1)}
-        />
-      ) : null}
-      {creating ? (
-        <NewStructuringModal
-          area={area}
-          options={options}
-          onClose={() => setCreating(false)}
-          onCreated={(id) => {
-            setCreating(false);
-            setVersion((v) => v + 1);
-            onOpen(id);
-          }}
         />
       ) : null}
     </div>

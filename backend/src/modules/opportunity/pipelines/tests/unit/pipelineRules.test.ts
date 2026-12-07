@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  approverProblem,
   clientNameProblem,
   funnelReading,
   funnelSummary,
+  isApprovalOf,
+  isChecklistItemOf,
   missingCriteria,
   overdueActivities,
   PIPELINES,
   planActivityTask,
   planFundOwner,
   planStageChange,
+  planStructuringMove,
   stageCriteria,
+  stageRequirements,
   structuringActivities,
   structuringProgress,
   sumOperationalPl,
@@ -128,56 +133,152 @@ describe('mudança de etapa', () => {
   });
 });
 
-describe('critérios de etapa (bloqueiam; 17/11/2026)', () => {
-  const none = { documentTypes: [], verdict: null, committeeDate: null, approvedBy: null };
-  const ready = {
-    documentTypes: ['estudo_viabilidade', 'term_sheet'],
+describe('o fundo em estruturação segue a etapa (7/12/2026)', () => {
+  it('chegar à Estruturação põe o fundo na aba; sair o encerra', () => {
+    expect(planStructuringMove(funds, 'termos_proposta', 'estruturacao')).toEqual({
+      kind: 'enter',
+    });
+    expect(planStructuringMove(funds, 'conclusao', 'estruturacao')).toEqual({ kind: 'enter' });
+    expect(planStructuringMove(funds, 'estruturacao', 'conclusao')).toEqual({
+      kind: 'leave',
+      status: 'concluido',
+    });
+  });
+
+  it('reprovar ou voltar a uma etapa anterior cancela o fundo', () => {
+    expect(planStructuringMove(funds, 'estruturacao', 'reprovada')).toEqual({
+      kind: 'leave',
+      status: 'cancelado',
+    });
+    expect(planStructuringMove(funds, 'estruturacao', 'comite')).toEqual({
+      kind: 'leave',
+      status: 'cancelado',
+    });
+  });
+
+  it('as outras mudanças não mexem no fundo, e o funil de investidores não tem estruturação', () => {
+    expect(planStructuringMove(funds, 'originacao', 'comite')).toBeNull();
+    expect(planStructuringMove(funds, 'termos_proposta', 'reprovada')).toBeNull();
+    expect(planStructuringMove(funds, 'estruturacao', 'estruturacao')).toBeNull();
+    expect(planStructuringMove(investors, 'proposta', 'ganha')).toBeNull();
+  });
+});
+
+describe('requisitos e critérios de etapa (bloqueiam; 7/12/2026)', () => {
+  const none = {
+    documentTypes: [],
+    verdict: null,
+    hasClient: true,
+    hasProduct: false,
+    hasAmount: false,
+    hasCloseDate: false,
+    hasNotes: false,
+    hasKeyNumbers: false,
+    hasManagementFee: false,
+    participants: 0,
+    fundLinked: false,
+    approvals: [],
+    checked: [],
+  };
+  const viability = {
+    ...none,
+    documentTypes: ['estudo_viabilidade'],
     verdict: 'viavel_com_ressalvas',
-    committeeDate: '2026-11-17',
-    approvedBy: 'Comitê de Produtos',
   };
 
-  it('o Comitê de Produtos pede o estudo anexado e o parecer favorável', () => {
-    const c = stageCriteria(funds, 'comite', none);
-    expect(c.map((i) => i.id)).toEqual(['estudo', 'parecer']);
+  it('sair da Análise e Viabilidade pede o estudo anexado e o parecer favorável', () => {
+    const c = stageCriteria(funds, 'analise_viabilidade', 'comite', none);
+    expect(c.map((i) => i.id)).toEqual([
+      'analise_viabilidade:estudo',
+      'analise_viabilidade:parecer',
+    ]);
     expect(missingCriteria(c)).toBe(
       'Para mover, falta: estudo de viabilidade anexado; viabilidade registrada com parecer favorável.',
     );
     expect(
-      missingCriteria(
-        stageCriteria(funds, 'comite', {
-          ...none,
-          ...ready,
-          documentTypes: ['estudo_viabilidade'],
-        }),
-      ),
+      missingCriteria(stageCriteria(funds, 'analise_viabilidade', 'comite', viability)),
     ).toBeNull();
-  });
-
-  it('parecer inviável não deixa passar', () => {
-    const c = stageCriteria(funds, 'comite', {
-      ...ready,
-      verdict: 'inviavel',
-    });
-    expect(c.find((i) => i.id === 'parecer')?.met).toBe(false);
-  });
-
-  it('a Estruturação pede também a proposta ou o term sheet, a data do comitê e quem aprovou', () => {
-    expect(missingCriteria(stageCriteria(funds, 'estruturacao', ready))).toBeNull();
     expect(
-      missingCriteria(stageCriteria(funds, 'estruturacao', { ...ready, approvedBy: '  ' })),
-    ).toBe('Para mover, falta: quem aprovou.');
+      stageCriteria(funds, 'analise_viabilidade', 'comite', {
+        ...viability,
+        verdict: 'inviavel',
+      }).find((i) => i.id === 'analise_viabilidade:parecer')?.met,
+    ).toBe(false);
   });
 
-  it('as etapas iniciais, a perda e o funil de investidores não têm critério', () => {
-    expect(stageCriteria(funds, 'analise_viabilidade', none)).toEqual([]);
-    expect(stageCriteria(funds, 'termos_proposta', none)).toEqual([]);
-    expect(stageCriteria(funds, 'conclusao', none)).toEqual([]);
-    expect(stageCriteria(funds, 'reprovada', none)).toEqual([]);
-    expect(stageCriteria(investors, 'ganha', none)).toEqual([]);
+  it('as aprovações bloqueiam a saída da etapa; informação opcional e checklist não', () => {
+    const c = stageCriteria(funds, 'comite', 'termos_proposta', viability);
+    expect(c).toEqual([
+      { id: 'comite:comite', label: 'Decisão do Comitê de Produtos', met: false },
+    ]);
+    const approved = { ...viability, approvals: ['comite:comite'] };
+    expect(missingCriteria(stageCriteria(funds, 'comite', 'termos_proposta', approved))).toBeNull();
+    // Originação não tem nada que bloqueie: o que falta nela é só informação e tarefa.
+    expect(stageCriteria(funds, 'originacao', 'analise_viabilidade', none)).toEqual([]);
+  });
+
+  it('a Estruturação só sai com o jurídico, o compliance e o risco', () => {
+    const c = stageCriteria(funds, 'estruturacao', 'conclusao', none);
+    expect(c.map((i) => i.id)).toEqual([
+      'estruturacao:juridico',
+      'estruturacao:compliance',
+      'estruturacao:risco',
+    ]);
+  });
+
+  it('pular etapas pede os requisitos de todas as puladas', () => {
+    const c = stageCriteria(funds, 'originacao', 'estruturacao', none);
+    expect(c.map((i) => i.id)).toEqual([
+      'analise_viabilidade:estudo',
+      'analise_viabilidade:parecer',
+      'comite:comite',
+      'termos_proposta:proposta',
+      'termos_proposta:proposta_interna',
+      'termos_proposta:aceite_cliente',
+    ]);
+  });
+
+  it('voltar, reprovar e o funil de investidores não têm critério', () => {
+    expect(stageCriteria(funds, 'comite', 'originacao', none)).toEqual([]);
+    expect(stageCriteria(funds, 'comite', 'reprovada', none)).toEqual([]);
+    expect(stageCriteria(investors, 'proposta', 'ganha', none)).toEqual([]);
+  });
+
+  it('mostra, por etapa, o que está cumprido, aprovado e marcado', () => {
+    const r = stageRequirements(funds, 'termos_proposta', {
+      ...none,
+      documentTypes: ['term_sheet'],
+      approvals: ['termos_proposta:aceite_cliente'],
+      checked: ['termos_proposta:minuta'],
+    });
+    expect(r?.info.map((i) => [i.id, i.blocks, i.met])).toEqual([
+      ['proposta', true, true],
+      ['taxas', false, false],
+    ]);
+    expect(r?.approvals.map((a) => [a.id, a.met])).toEqual([
+      ['proposta_interna', false],
+      ['aceite_cliente', true],
+    ]);
+    expect(r?.checklist.map((c) => [c.id, c.met])).toEqual([
+      ['minuta', true],
+      ['ajustes', false],
+    ]);
+    expect(stageRequirements(investors, 'proposta', none)).toBeNull();
+  });
+
+  it('reconhece a aprovação e o item do checklist de cada etapa', () => {
+    expect(isApprovalOf('estruturacao', 'risco')).toBe(true);
+    expect(isApprovalOf('comite', 'risco')).toBe(false);
+    expect(isChecklistItemOf('originacao', 'reuniao')).toBe(true);
+    expect(isChecklistItemOf('estruturacao', 'reuniao')).toBe(false);
+  });
+
+  it('quem criou a oportunidade não a aprova', () => {
+    expect(approverProblem('ana', 'ana')).toMatchObject({ code: 'APROVADOR_E_QUEM_CRIOU' });
+    expect(approverProblem('bia', 'ana')).toBeNull();
+    expect(approverProblem('bia', null)).toBeNull();
   });
 });
-
 describe('leitura do funil', () => {
   const at = (d: string) => new Date(`${d}T12:00:00Z`);
 

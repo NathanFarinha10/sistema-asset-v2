@@ -19,17 +19,19 @@ import {
   updateProspectBodySchema,
 } from './schemas/prospectSchemas';
 import {
+  approvalBodySchema,
   areaQuerySchema,
+  checklistBodySchema,
   documentBodySchema,
   fundAreaQuerySchema,
   createOpportunityBodySchema,
-  createStructuringBodySchema,
   createTargetBodySchema,
   idParamsSchema,
   markOperationalBodySchema,
   moveStageBodySchema,
   participantBodySchema,
   peopleQuerySchema,
+  revokeApprovalBodySchema,
   updateActivityBodySchema,
   updateOpportunityBodySchema,
   updateStructuringBodySchema,
@@ -122,6 +124,24 @@ pipelineRouter.post(
   c.addViability,
 );
 pipelineRouter.post(
+  '/opportunities/:id/approvals',
+  ...canEdit,
+  validateRequest({ params: idParamsSchema, body: approvalBodySchema }),
+  c.addApproval,
+);
+pipelineRouter.post(
+  '/approvals/:id/revoke',
+  ...canEdit,
+  validateRequest({ params: idParamsSchema, body: revokeApprovalBodySchema }),
+  c.revokeApproval,
+);
+pipelineRouter.post(
+  '/opportunities/:id/checklist',
+  ...canEdit,
+  validateRequest({ params: idParamsSchema, body: checklistBodySchema }),
+  c.setChecklist,
+);
+pipelineRouter.post(
   '/opportunities/:id/documents',
   ...canEdit,
   upload,
@@ -163,12 +183,6 @@ pipelineRouter.post(
 );
 
 pipelineRouter.get('/structuring', authenticate, fundArea, c.listStructuring);
-pipelineRouter.post(
-  '/structuring',
-  ...canEdit,
-  validateRequest({ body: createStructuringBodySchema }),
-  c.createStructuring,
-);
 pipelineRouter.post(
   '/structuring/activities/:id',
   ...canEdit,

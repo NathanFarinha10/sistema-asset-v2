@@ -84,7 +84,7 @@ export async function updateOpportunity(id: string, input: Partial<OpportunityIn
 
 export async function moveOpportunity(
   id: string,
-  input: { etapa: string; motivo: string; nota: string; dataComite: string; aprovadoPor: string }
+  input: { etapa: string; motivo: string; nota: string }
 ) {
   const text = (value: string) => (value.trim() ? value.trim() : undefined);
   await send(
@@ -94,10 +94,49 @@ export async function moveOpportunity(
       etapa: input.etapa,
       motivo: text(input.motivo),
       nota: text(input.nota),
-      data_comite: text(input.dataComite),
-      aprovado_por: text(input.aprovadoPor),
     },
     'Não foi possível mudar a etapa.'
+  );
+}
+
+/** A aprovação de uma etapa do funil de fundos, dada por quem não criou a oportunidade. */
+export async function addApproval(
+  id: string,
+  input: { etapa: string; aprovacao: string; approverId: string; date: string; note: string }
+) {
+  await send(
+    'POST',
+    `/opportunities/${id}/approvals`,
+    {
+      etapa: input.etapa,
+      aprovacao: input.aprovacao,
+      aprovador_id: input.approverId,
+      data: input.date,
+      nota: input.note.trim() ? input.note.trim() : undefined,
+    },
+    'Não foi possível registrar a aprovação.'
+  );
+}
+
+export async function revokeApproval(approvalId: string, reason: string) {
+  await send(
+    'POST',
+    `/approvals/${approvalId}/revoke`,
+    { motivo: reason.trim() },
+    'Não foi possível revogar a aprovação.'
+  );
+}
+
+/** Marca ou desmarca um item do checklist da etapa. */
+export async function setChecklistItem(
+  id: string,
+  input: { etapa: string; item: string; feito: boolean }
+) {
+  await send(
+    'POST',
+    `/opportunities/${id}/checklist`,
+    input,
+    'Não foi possível salvar o item do checklist.'
   );
 }
 
@@ -198,29 +237,7 @@ export async function getStructuring(id: string): Promise<StructuringDetail> {
   ).estruturacao;
 }
 
-export async function createStructuring(
-  area: Area,
-  input: {
-    nome: string;
-    tipo: string;
-    montante_alvo: number | null;
-    responsavel_id: string | null;
-    oportunidade_id?: string | null;
-  }
-): Promise<string> {
-  const body = await send<{ id: string }>(
-    'POST',
-    '/structuring',
-    { area, ...input },
-    'Não foi possível criar o fundo em estruturação.'
-  );
-  return body.id;
-}
-
-export async function updateStructuring(
-  id: string,
-  input: { situacao?: string; fundo_id?: string | null }
-) {
+export async function updateStructuring(id: string, input: { fundo_id: string | null }) {
   await send('PATCH', `/structuring/${id}`, input, 'Não foi possível salvar.');
 }
 

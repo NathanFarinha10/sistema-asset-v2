@@ -3401,6 +3401,8 @@ model Opportunity {
   viabilities      OpportunityViability[]
   documents        PipelineDocument[]
   participants     PipelineParticipant[]
+  approvals        OpportunityApproval[]
+  checklistItems   OpportunityChecklistItem[]
 
   @@index([area, stage])
   @@map("opportunities")
@@ -3416,7 +3418,8 @@ model OpportunityStageEvent {
   note          String?
   by            String?
   at            DateTime    @default(now())
-  /// Na aprovação do fundo: a data do comitê e quem aprovou (critério da etapa, 17/11/2026).
+  /// Legado (17/11/2026 a 7/12/2026): a data do comitê e quem aprovou, digitados na mudança de
+  /// etapa. Desde 7/12/2026 a aprovação do comitê é um registro de OpportunityApproval.
   committeeDate DateTime?   @map("committee_date") @db.Date
   approvedBy    String?     @map("approved_by")
 
@@ -3424,6 +3427,45 @@ model OpportunityStageEvent {
   @@map("opportunity_stage_events")
 }
 
+/// A aprovação que uma etapa do funil de fundos pede (7/12/2026): feita por uma pessoa que não
+/// seja quem criou a oportunidade, com a data da decisão. `approvalKey` é o id da aprovação na
+/// definição da etapa (`FUND_STAGE_SPECS`). Corrigir não apaga: a revogação preenche `revokedAt`
+/// e a aprovação deixa de valer; o histórico fica.
+model OpportunityApproval {
+  id            String      @id @default(uuid())
+  opportunityId String      @map("opportunity_id")
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  stage         String
+  approvalKey   String      @map("approval_key")
+  approverId    String      @map("approver_id")
+  decidedOn     DateTime    @map("decided_on") @db.Date
+  note          String?
+  createdBy     String?     @map("created_by")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  revokedAt     DateTime?   @map("revoked_at")
+  revokedBy     String?     @map("revoked_by")
+  revokeReason  String?     @map("revoke_reason")
+
+  @@index([opportunityId, stage])
+  @@map("opportunity_approvals")
+}
+
+/// Os itens de tarefa de cada etapa do funil de fundos (7/12/2026), marcados por quem fez. Só
+/// registra; não bloqueia a mudança de etapa. Desmarcar preenche `undoneAt`; o histórico fica.
+model OpportunityChecklistItem {
+  id            String      @id @default(uuid())
+  opportunityId String      @map("opportunity_id")
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  stage         String
+  itemKey       String      @map("item_key")
+  doneBy        String?     @map("done_by")
+  doneAt        DateTime    @default(now()) @map("done_at")
+  undoneAt      DateTime?   @map("undone_at")
+  undoneBy      String?     @map("undone_by")
+
+  @@index([opportunityId, stage])
+  @@map("opportunity_checklist_items")
+}
 /// A viabilidade da oportunidade de fundo (etapa Viabilidade, 17/11/2026): o estudo anexado e
 /// poucos números-chave digitados, comparáveis entre fundos sem forçar um modelo único. Cada
 /// registro é um acréscimo; o vigente é o mais recente.

@@ -47,6 +47,21 @@ export const CartoesEEtiquetas: StoryObj = {
   ),
 };
 
+export const FaixaDeNumerosCompacta: StoryObj = {
+  name: 'FiguresBand compacta',
+  render: () => (
+    <FiguresBand
+      compact
+      figures={[
+        { label: 'Em andamento', value: '3' },
+        { label: 'PL-alvo em aberto', value: 'R$ 55,0 mi' },
+        { label: 'Concluídas', value: '0', context: 'R$ 0,0 mi' },
+        { label: 'Em Estruturação', value: '1', context: 'R$ 10,0 mi' },
+      ]}
+    />
+  ),
+};
+
 export const FaixaDeNumeros: StoryObj = {
   name: 'FiguresBand',
   render: () => (

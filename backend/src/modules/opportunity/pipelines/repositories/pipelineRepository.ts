@@ -175,7 +175,9 @@ export async function findOpportunity(id: string) {
     where: { id },
     include: {
       stageEvents: { orderBy: { at: 'desc' } },
-      structuringFunds: { select: { id: true, name: true, status: true } },
+      structuringFunds: { select: { id: true, name: true, status: true, fundId: true } },
+      approvals: { where: { revokedAt: null }, orderBy: { createdAt: 'asc' } },
+      checklistItems: { where: { undoneAt: null }, orderBy: { doneAt: 'asc' } },
       viabilities: { orderBy: { createdAt: 'desc' } },
       documents: { select: documentSelect, orderBy: { createdAt: 'desc' } },
       participants: {
@@ -299,7 +301,37 @@ export async function updateOpportunity(id: string, data: Prisma.OpportunityUnch
   await prisma.opportunity.update({ where: { id }, data });
 }
 
-/** Muda a etapa e grava o histórico, numa transação. */
+/** A atividade do checklist, no que a tarefa dela em Atividades precisa. */
+export interface ReopenedActivity {
+  id: string;
+  title: string;
+  phase: string;
+  stage: string;
+  ownerId: string;
+  dueDate: string;
+}
+
+/**
+ * O que a mudança de etapa faz com o fundo em estruturação da oportunidade: `enter` cria o fundo
+ * (com o checklist) ou, se ele já existiu, o retoma com as tarefas das atividades que têm
+ * responsável e prazo; `leave` o encerra e cancela as tarefas abertas.
+ */
+export type StructuringPlan =
+  | {
+      kind: 'enter';
+      data: Omit<
+        Prisma.StructuringFundUncheckedCreateInput,
+        'id' | 'activities' | 'opportunityId' | 'status'
+      >;
+      activities: Omit<Prisma.StructuringActivityCreateManyInput, 'structuringFundId' | 'status'>[];
+      reopenTasks: (
+        structuring: { id: string; name: string; area: string; fundId: string | null },
+        activities: ReopenedActivity[],
+      ) => WorkItemDraft[];
+    }
+  | { kind: 'leave'; status: 'concluido' | 'cancelado'; comment: string };
+
+/** Muda a etapa e grava o histórico (e o fundo em estruturação, se for o caso), numa transação. */
 export async function moveOpportunity(params: {
   id: string;
   from: string;
@@ -307,12 +339,81 @@ export async function moveOpportunity(params: {
   closedAt: Date | null;
   lostReason: string | null;
   note: string | null;
-  committeeDate: Date | null;
-  approvedBy: string | null;
+  structuring?: StructuringPlan;
   by: string | null;
   now: Date;
 }) {
   await prisma.$transaction(async (tx) => {
+    if (params.structuring?.kind === 'enter') {
+      const plan = params.structuring;
+      const existing = await tx.structuringFund.findFirst({
+        where: { opportunityId: params.id },
+        orderBy: { createdAt: 'desc' },
+        include: { activities: { where: { status: 'pendente' } } },
+      });
+      if (!existing) {
+        const created = await tx.structuringFund.create({
+          data: { ...plan.data, opportunityId: params.id, status: 'em_andamento' },
+          select: { id: true },
+        });
+        await tx.structuringActivity.createMany({
+          data: plan.activities.map((a) => ({
+            ...a,
+            structuringFundId: created.id,
+            status: 'pendente',
+          })),
+        });
+      } else if (existing.status !== 'em_andamento') {
+        await tx.structuringFund.update({
+          where: { id: existing.id },
+          data: { status: 'em_andamento', closedAt: null },
+        });
+        const withTask = existing.activities.flatMap((a) =>
+          a.ownerId && a.dueDate
+            ? [
+                {
+                  id: a.id,
+                  title: a.title,
+                  phase: a.phase,
+                  stage: a.stage,
+                  ownerId: a.ownerId,
+                  dueDate: iso(a.dueDate) as string,
+                },
+              ]
+            : [],
+        );
+        const structuring = {
+          id: existing.id,
+          name: existing.name,
+          area: existing.area,
+          fundId: existing.fundId,
+        };
+        for (const draft of plan.reopenTasks(structuring, withTask)) {
+          await openWorkItem(tx, draft, params.by, params.now);
+        }
+      }
+    }
+    if (params.structuring?.kind === 'leave') {
+      const plan = params.structuring;
+      const open = await tx.structuringFund.findMany({
+        where: { opportunityId: params.id, status: 'em_andamento' },
+        select: { id: true },
+      });
+      for (const fund of open) {
+        await tx.structuringFund.update({
+          where: { id: fund.id },
+          data: { status: plan.status, closedAt: params.now },
+        });
+        await closeWorkItems(tx, {
+          origin: STRUCTURING_ORIGIN,
+          subjectId: fund.id,
+          status: 'CANCELED',
+          comment: plan.comment,
+          actorId: params.by,
+          now: params.now,
+        });
+      }
+    }
     await tx.opportunity.update({
       where: { id: params.id },
       data: { stage: params.to, closedAt: params.closedAt, lostReason: params.lostReason },
@@ -323,8 +424,6 @@ export async function moveOpportunity(params: {
         fromStage: params.from,
         toStage: params.to,
         note: params.note,
-        committeeDate: params.committeeDate,
-        approvedBy: params.approvedBy,
         by: params.by,
         at: params.now,
       },
@@ -346,6 +445,61 @@ export async function moveOpportunity(params: {
   });
 }
 
+/* ------------------------------ aprovações e checklist da etapa ------------------------------ */
+
+export async function createApproval(data: Prisma.OpportunityApprovalUncheckedCreateInput) {
+  const row = await prisma.opportunityApproval.create({ data, select: { id: true } });
+  return row.id;
+}
+
+export async function findApproval(id: string) {
+  return prisma.opportunityApproval.findUnique({ where: { id } });
+}
+
+export async function revokeApproval(id: string, by: string | null, reason: string, now: Date) {
+  await prisma.opportunityApproval.update({
+    where: { id },
+    data: { revokedAt: now, revokedBy: by, revokeReason: reason },
+  });
+}
+
+/** Marca (acrescenta o registro) ou desmarca (encerra o vigente) o item do checklist da etapa. */
+export async function setChecklistItem(params: {
+  opportunityId: string;
+  stage: string;
+  itemKey: string;
+  done: boolean;
+  by: string | null;
+  now: Date;
+}) {
+  await prisma.$transaction(async (tx) => {
+    const current = await tx.opportunityChecklistItem.findFirst({
+      where: {
+        opportunityId: params.opportunityId,
+        stage: params.stage,
+        itemKey: params.itemKey,
+        undoneAt: null,
+      },
+    });
+    if (params.done && !current) {
+      await tx.opportunityChecklistItem.create({
+        data: {
+          opportunityId: params.opportunityId,
+          stage: params.stage,
+          itemKey: params.itemKey,
+          doneBy: params.by,
+          doneAt: params.now,
+        },
+      });
+    }
+    if (!params.done && current) {
+      await tx.opportunityChecklistItem.update({
+        where: { id: current.id },
+        data: { undoneAt: params.now, undoneBy: params.by },
+      });
+    }
+  });
+}
 /* -------------------------------------- estruturação -------------------------------------- */
 
 export async function listStructuring(area: string) {
@@ -354,6 +508,7 @@ export async function listStructuring(area: string) {
     orderBy: { createdAt: 'desc' },
     include: {
       activities: { select: { phaseOrder: true, phase: true, status: true, dueDate: true } },
+      opportunity: { select: { stage: true } },
     },
   });
 }
@@ -426,49 +581,13 @@ export async function saveActivity(params: {
   });
 }
 
-/**
- * Grava a mudança do fundo em estruturação. Encerrar (concluir ou cancelar) cancela as tarefas
- * abertas das atividades; reabrir abre de novo as que têm responsável e prazo.
- */
-export async function saveStructuring(params: {
-  id: string;
-  data: Prisma.StructuringFundUncheckedUpdateInput;
-  closeTasks?: string;
-  openTasks?: WorkItemDraft[];
-  by: string | null;
-  now: Date;
-}) {
-  await prisma.$transaction(async (tx) => {
-    await tx.structuringFund.update({ where: { id: params.id }, data: params.data });
-    if (params.closeTasks) {
-      await closeWorkItems(tx, {
-        origin: STRUCTURING_ORIGIN,
-        subjectId: params.id,
-        status: 'CANCELED',
-        comment: params.closeTasks,
-        actorId: params.by,
-        now: params.now,
-      });
-    }
-    for (const draft of params.openTasks ?? []) {
-      await openWorkItem(tx, draft, params.by, params.now);
-    }
-  });
-}
-
-export async function createStructuring(
-  data: Omit<Prisma.StructuringFundUncheckedCreateInput, 'id' | 'activities'>,
-  activities: Omit<Prisma.StructuringActivityCreateManyInput, 'structuringFundId' | 'status'>[],
+/** Grava a mudança do fundo em estruturação (o fundo do Cadastro, o montante-alvo, o responsável). */
+export async function saveStructuring(
+  id: string,
+  data: Prisma.StructuringFundUncheckedUpdateInput,
 ) {
-  return prisma.$transaction(async (tx) => {
-    const row = await tx.structuringFund.create({ data, select: { id: true } });
-    await tx.structuringActivity.createMany({
-      data: activities.map((a) => ({ ...a, structuringFundId: row.id, status: 'pendente' })),
-    });
-    return row.id;
-  });
+  await prisma.structuringFund.update({ where: { id }, data });
 }
-
 export async function findActivity(id: string) {
   return prisma.structuringActivity.findUnique({
     where: { id },

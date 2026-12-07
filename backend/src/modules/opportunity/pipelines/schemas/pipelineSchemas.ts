@@ -56,12 +56,30 @@ export const moveStageBodySchema = z.object({
   etapa: z.string().trim().min(1, 'Informe a etapa').max(40),
   motivo: z.string().trim().max(1000).optional(),
   nota: z.string().trim().max(1000).optional(),
-  /** Na aprovação do fundo: a data do comitê e quem aprovou (critérios da etapa). */
-  data_comite: day.optional(),
-  aprovado_por: z.string().trim().max(200).optional(),
 });
 export type MoveStageBody = z.output<typeof moveStageBodySchema>;
 
+/** A aprovação de uma etapa do funil de fundos, dada por uma pessoa que não criou a oportunidade. */
+export const approvalBodySchema = z.object({
+  etapa: z.string().trim().min(1, 'Informe a etapa').max(40),
+  aprovacao: z.string().trim().min(1, 'Informe a aprovação').max(40),
+  aprovador_id: uuid('o aprovador'),
+  data: day,
+  nota: z.string().trim().max(1000).optional(),
+});
+export type ApprovalBody = z.output<typeof approvalBodySchema>;
+
+export const revokeApprovalBodySchema = z.object({
+  motivo: z.string().trim().min(3, 'Diga por que a aprovação cai').max(500),
+});
+
+/** Marcar ou desmarcar um item do checklist de uma etapa. */
+export const checklistBodySchema = z.object({
+  etapa: z.string().trim().min(1, 'Informe a etapa').max(40),
+  item: z.string().trim().min(1, 'Informe o item').max(40),
+  feito: z.boolean(),
+});
+export type ChecklistBody = z.output<typeof checklistBodySchema>;
 const percent = z.number().min(-100, 'Percentual inválido').max(1000, 'Percentual inválido');
 
 export const viabilityBodySchema = z.object({
@@ -94,19 +112,8 @@ export const participantBodySchema = z.object({
 });
 export type ParticipantBody = z.output<typeof participantBodySchema>;
 
-export const createStructuringBodySchema = z.object({
-  area: z.enum(FUND_AREAS, { message: 'Área inválida' }),
-  nome: z.string().trim().min(2, 'Dê um nome ao fundo').max(160),
-  tipo: z.string().trim().min(2).max(60),
-  montante_alvo: money.nullable().optional(),
-  responsavel_id: uuid('o responsável').nullable().optional(),
-  oportunidade_id: uuid('a oportunidade').nullable().optional(),
-});
-export type CreateStructuringBody = z.output<typeof createStructuringBodySchema>;
-
 export const updateStructuringBodySchema = z
   .object({
-    situacao: z.enum(['em_andamento', 'concluido', 'cancelado']).optional(),
     fundo_id: uuid('o fundo').nullable().optional(),
     montante_alvo: money.nullable().optional(),
     responsavel_id: uuid('o responsável').nullable().optional(),

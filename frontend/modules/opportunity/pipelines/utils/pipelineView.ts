@@ -11,7 +11,7 @@ import type { Area } from '../schemas/pipeline.schemas';
 export type PipelineTab = 'funil' | 'estruturacao';
 
 const FUND_TABS: { id: PipelineTab; label: string }[] = [
-  { id: 'funil', label: 'Funil de fundos' },
+  { id: 'funil', label: 'Funil de Fundos' },
   { id: 'estruturacao', label: 'Estruturação' },
 ];
 
@@ -124,26 +124,28 @@ export const formatFileSize = (bytes: number) =>
     : `${Math.max(1, Math.round(bytes / 1024)).toLocaleString('pt-BR')} KB`;
 
 /**
- * Os critérios que faltam para a etapa escolhida, descontados os que se preenchem na hora de
- * mover (a data do comitê e quem aprovou, digitados no formulário).
+ * Os critérios que faltam para a etapa escolhida: o que a API manda para ir da etapa atual até ela
+ * (informações que bloqueiam e aprovações). Voltar e reprovar não têm critério.
  */
 export function pendingCriteria(
   criteria: { etapa: string; itens: { id: string; nome: string; cumprido: boolean }[] }[],
-  stage: string,
-  typed: { committeeDate: string; approvedBy: string }
+  stage: string
 ) {
-  const items = criteria.find((c) => c.etapa === stage)?.itens ?? [];
-  return items.map((i) => ({
-    ...i,
-    cumprido:
-      i.id === 'comite'
-        ? Boolean(typed.committeeDate)
-        : i.id === 'aprovador'
-          ? Boolean(typed.approvedBy.trim())
-          : i.cumprido,
-  }));
+  return criteria.find((c) => c.etapa === stage)?.itens ?? [];
 }
 
+/** Quantas pendências a etapa tem: informações, aprovações e itens de checklist sem cumprir. */
+export function stageProgress(requirement: {
+  informacoes: { cumprido: boolean }[];
+  aprovacoes: { registro: unknown }[];
+  checklist: { feito: boolean }[];
+}) {
+  const pending =
+    requirement.informacoes.filter((i) => !i.cumprido).length +
+    requirement.aprovacoes.filter((a) => !a.registro).length +
+    requirement.checklist.filter((c) => !c.feito).length;
+  return { pending };
+}
 /** Número digitado em pt-BR ("1.500.000,50"); vazio é `null`; texto inválido também. */
 export function parseAmount(text: string): number | null {
   const t = text.trim();

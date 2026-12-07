@@ -172,8 +172,8 @@
               "label": "Investment Solutions",
               "rota": "/oportunidades/investment-solutions",
               "pergunta": "Que fundos novos estamos desenhando?",
-              "conteudo": "Funil de fundos (originação, análise e viabilidade, comitê de produtos, termos e proposta, estruturação e conclusão) e a estruturação do fundo",
-              "acoes": ["Nova oportunidade de fundo", "Levar à estruturação"]
+              "conteudo": "Funil de Fundos (originação, análise e viabilidade, comitê de produtos, termos e proposta, estruturação e conclusão) e a estruturação, com o histórico dos fundos que passaram dela",
+              "acoes": ["Nova oportunidade de fundo"]
             },
             {
               "id": "discricionarios",
@@ -181,7 +181,7 @@
               "rota": "/oportunidades/discricionarios",
               "pergunta": "Que fundos novos estamos desenhando?",
               "conteudo": "O mesmo processo de Investment Solutions, tocado por outra área: funil de fundos e estruturação",
-              "acoes": ["Nova oportunidade de fundo", "Levar à estruturação"]
+              "acoes": ["Nova oportunidade de fundo"]
             },
             {
               "id": "novos-ativos",

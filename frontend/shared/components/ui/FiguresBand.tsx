@@ -15,11 +15,18 @@ export interface Figure {
 export interface FiguresBandProps {
   figures: Figure[];
   onFigureStatusClick?: (figure: Figure) => void;
+  /** Cartões mais baixos, para a faixa que divide a tela com filtros e ações. */
+  compact?: boolean;
   className?: string;
 }
 
 /** Faixa de números-chave da página de entidade (`card-figures`). */
-export function FiguresBand({ figures, onFigureStatusClick, className }: FiguresBandProps) {
+export function FiguresBand({
+  figures,
+  onFigureStatusClick,
+  compact = false,
+  className,
+}: FiguresBandProps) {
   return (
     // Os cartões crescem para ocupar a linha toda: nenhuma sobra vazia na última linha.
     // A margem negativa esconde as bordas da última coluna e da última linha.
@@ -33,7 +40,10 @@ export function FiguresBand({ figures, onFigureStatusClick, className }: Figures
         {figures.map((figure) => (
           <div
             key={figure.label}
-            className="flex min-w-0 flex-1 basis-[10.5rem] flex-col gap-2 border-r border-b border-hairline p-5"
+            className={cn(
+              'flex min-w-0 flex-1 flex-col border-r border-b border-hairline',
+              compact ? 'basis-[9rem] gap-1 px-4 py-3' : 'basis-[10.5rem] gap-2 p-5'
+            )}
           >
             <dt className="flex items-center justify-between gap-2">
               <span className="micro-cap text-ink-mute">{figure.label}</span>

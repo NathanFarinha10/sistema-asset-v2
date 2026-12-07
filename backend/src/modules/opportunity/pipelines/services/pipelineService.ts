@@ -6,8 +6,9 @@ import { rawFileKey, rawFileStore, sha256Hex } from '@shared/storage/rawFileStor
 import * as repository from '../repositories/pipelineRepository';
 import * as prospects from '../repositories/prospectRepository';
 import type {
+  ApprovalBody,
+  ChecklistBody,
   CreateOpportunityBody,
-  CreateStructuringBody,
   CreateTargetBody,
   DocumentBody,
   MarkOperationalBody,
@@ -19,17 +20,22 @@ import type {
   ViabilityBody,
 } from '../schemas/pipelineSchemas';
 import {
+  approverProblem,
   clientNameProblem,
   FUND_AREA_ROUTES,
   funnelReading,
   funnelSummary,
+  isApprovalOf,
+  isChecklistItemOf,
   missingCriteria,
   overdueActivities,
   PIPELINES,
   planActivityTask,
   planFundOwner,
   planStageChange,
+  planStructuringMove,
   stageCriteria,
+  stageRequirements,
   structuringActivities,
   structuringProgress,
   sumOperationalPl,
@@ -93,19 +99,32 @@ async function checkRefs(body: { pessoa_id?: string | null; fundo_id?: string | 
   }
 }
 
-/** O que a oportunidade já tem para os critérios de etapa. */
+/** O que a oportunidade já tem para os requisitos e critérios de etapa. */
 function gateFacts(
   row: NonNullable<Awaited<ReturnType<typeof repository.findOpportunity>>>,
-  move?: { committeeDate: string | null; approvedBy: string | null },
 ): GateFacts {
+  const viability = row.viabilities[0];
   return {
     documentTypes: row.documents.filter((d) => !d.withdrawnAt).map((d) => d.type),
-    verdict: row.viabilities[0]?.verdict ?? null,
-    committeeDate: move?.committeeDate ?? null,
-    approvedBy: move?.approvedBy ?? null,
+    verdict: viability?.verdict ?? null,
+    hasClient: Boolean(row.clientName?.trim()),
+    hasProduct: Boolean(row.product?.trim()),
+    hasAmount: row.expectedAmount !== null,
+    hasCloseDate: row.expectedCloseDate !== null,
+    hasNotes: Boolean(row.notes?.trim()),
+    hasKeyNumbers: Boolean(
+      viability &&
+      viability.expectedReturn !== null &&
+      viability.managementFee !== null &&
+      viability.termMonths !== null,
+    ),
+    hasManagementFee: viability?.managementFee != null,
+    participants: row.participants.length,
+    fundLinked: row.fundId !== null || row.structuringFunds.some((s) => s.fundId !== null),
+    approvals: row.approvals.map((a) => `${a.stage}:${a.approvalKey}`),
+    checked: row.checklistItems.map((c) => `${c.stage}:${c.itemKey}`),
   };
 }
-
 /** A tarefa de Atividades de uma atividade do checklist, com responsável e prazo. */
 function activityTask(
   activity: { id: string; title: string; phase: string; stage: string },
@@ -228,16 +247,22 @@ export const pipelineService = {
         ...row.stageEvents.flatMap((e) => (e.by ? [e.by] : [])),
         ...row.viabilities.flatMap((v) => (v.createdBy ? [v.createdBy] : [])),
         ...row.documents.flatMap((d) => [d.createdBy, d.withdrawnBy].filter((x) => x !== null)),
+        ...row.approvals.flatMap((a) => [a.approverId, a.createdBy].filter((x) => x !== null)),
+        ...row.checklistItems.flatMap((c) => (c.doneBy ? [c.doneBy] : [])),
       ],
     });
     const pipeline = pipelineOf(row.area);
     const facts = gateFacts(row);
     const criteria = pipeline.stages.map((s) => ({
       stage: s.id,
-      items: stageCriteria(pipeline, s.id, facts),
+      items: stageCriteria(pipeline, row.stage, s.id, facts),
     }));
+    const requirements = pipeline.stages.flatMap((s) => {
+      const r = stageRequirements(pipeline, s.id, facts);
+      return r ? [r] : [];
+    });
     const owners = await repository.queueOwners(row.ownerAreaSlug ? [row.id] : []);
-    return { row, names, people, criteria, owner: owners.get(row.id) ?? null };
+    return { row, names, people, criteria, requirements, owner: owners.get(row.id) ?? null };
   },
 
   /**
@@ -326,13 +351,9 @@ export const pipelineService = {
     const pipeline = pipelineOf(row.area);
     const plan = planStageChange(pipeline, row.stage, body.etapa, body.motivo, now);
     if (!plan.ok) throw fail(plan.code === 'MESMA_ETAPA' ? 409 : 400, plan.code, plan.message);
-    const move = {
-      committeeDate: body.data_comite ?? null,
-      approvedBy: body.aprovado_por?.trim() || null,
-    };
-    const missing = missingCriteria(stageCriteria(pipeline, body.etapa, gateFacts(row, move)));
+    const missing = missingCriteria(stageCriteria(pipeline, row.stage, body.etapa, gateFacts(row)));
     if (missing) throw fail(400, 'CRITERIO_PENDENTE', missing);
-    const approving = body.etapa === pipeline.approval;
+    const structuringMove = planStructuringMove(pipeline, row.stage, body.etapa);
     await repository.moveOpportunity({
       id,
       from: row.stage,
@@ -340,13 +361,95 @@ export const pipelineService = {
       closedAt: plan.closedAt,
       lostReason: plan.lostReason,
       note: body.nota ?? null,
-      committeeDate: approving && move.committeeDate ? day(move.committeeDate) : null,
-      approvedBy: approving ? move.approvedBy : null,
+
+      structuring:
+        structuringMove?.kind === 'enter'
+          ? {
+              kind: 'enter',
+              data: {
+                area: row.area,
+                name: row.title,
+                fundType: row.product ?? 'Outro',
+                targetAmount: row.expectedAmount,
+                ownerId: row.ownerId ?? by,
+                createdBy: by,
+              },
+              activities: structuringActivities(),
+              reopenTasks: (structuring, activities) =>
+                activities.map((a) => activityTask(a, structuring, a.ownerId, a.dueDate)),
+            }
+          : structuringMove?.kind === 'leave'
+            ? {
+                kind: 'leave',
+                status: structuringMove.status,
+                comment:
+                  structuringMove.status === 'concluido'
+                    ? 'A estruturação foi concluída.'
+                    : 'A oportunidade saiu da etapa de estruturação.',
+              }
+            : undefined,
       by,
       now,
     });
   },
 
+  /**
+   * A aprovação de uma etapa do funil de fundos (7/12/2026): de uma pessoa que não criou a
+   * oportunidade, com a data da decisão. Cada aprovação vale uma vez por etapa; para trocar, revoga.
+   */
+  async addApproval(id: string, body: ApprovalBody, by: string | null) {
+    const row = await repository.findOpportunity(id);
+    if (!row) throw notFoundOpportunity();
+    if (!isFundArea(row.area)) {
+      throw fail(400, 'SEM_APROVACAO', 'As aprovações de etapa são do funil de fundos.');
+    }
+    if (!isApprovalOf(body.etapa, body.aprovacao)) {
+      throw fail(400, 'APROVACAO_INVALIDA', 'Esta aprovação não é desta etapa.');
+    }
+    if (row.approvals.some((a) => a.stage === body.etapa && a.approvalKey === body.aprovacao)) {
+      throw fail(409, 'JA_APROVADA', 'Esta aprovação já foi registrada.');
+    }
+    if (!(await repository.userExists(body.aprovador_id))) {
+      throw fail(400, 'APROVADOR_NAO_ENCONTRADO', 'O aprovador não existe.');
+    }
+    const problem = approverProblem(body.aprovador_id, row.createdBy);
+    if (problem) throw fail(400, problem.code, problem.message);
+    return repository.createApproval({
+      opportunityId: id,
+      stage: body.etapa,
+      approvalKey: body.aprovacao,
+      approverId: body.aprovador_id,
+      decidedOn: day(body.data),
+      note: body.nota ?? null,
+      createdBy: by,
+    });
+  },
+
+  async revokeApproval(approvalId: string, reason: string, by: string | null, now = new Date()) {
+    const approval = await repository.findApproval(approvalId);
+    if (!approval) throw fail(404, 'APROVACAO_NAO_ENCONTRADA', 'Aprovação não encontrada.');
+    if (approval.revokedAt) {
+      throw fail(409, 'APROVACAO_JA_REVOGADA', 'Esta aprovação já foi revogada.');
+    }
+    await repository.revokeApproval(approvalId, by, reason, now);
+  },
+
+  /** Marca ou desmarca um item do checklist da etapa (registro; não bloqueia a mudança de etapa). */
+  async setChecklist(id: string, body: ChecklistBody, by: string | null, now = new Date()) {
+    const row = await repository.findOpportunity(id);
+    if (!row) throw notFoundOpportunity();
+    if (!isFundArea(row.area) || !isChecklistItemOf(body.etapa, body.item)) {
+      throw fail(400, 'ITEM_INVALIDO', 'Este item não é do checklist desta etapa.');
+    }
+    await repository.setChecklistItem({
+      opportunityId: id,
+      stage: body.etapa,
+      itemKey: body.item,
+      done: body.feito,
+      by,
+      now,
+    });
+  },
   /** Registra a viabilidade (um acréscimo; a vigente é a mais recente). */
   async addViability(id: string, body: ViabilityBody, by: string | null) {
     const row = await repository.findOpportunity(id);
@@ -519,72 +622,16 @@ export const pipelineService = {
     };
   },
 
-  async createStructuring(body: CreateStructuringBody, by: string | null) {
-    if (body.oportunidade_id && !(await repository.findOpportunity(body.oportunidade_id))) {
-      throw fail(400, 'OPORTUNIDADE_NAO_ENCONTRADA', 'A oportunidade não existe.');
-    }
-    return repository.createStructuring(
-      {
-        area: body.area,
-        name: body.nome,
-        fundType: body.tipo,
-        targetAmount: body.montante_alvo ?? null,
-        ownerId: body.responsavel_id ?? by,
-        opportunityId: body.oportunidade_id ?? null,
-        status: 'em_andamento',
-        createdBy: by,
-      },
-      structuringActivities(),
-    );
-  },
-
-  async updateStructuring(
-    id: string,
-    body: UpdateStructuringBody,
-    by: string | null,
-    now = new Date(),
-  ) {
-    const row = await repository.findStructuring(id);
-    if (!row) throw notFoundStructuring();
+  /** O fundo do Cadastro, o montante-alvo e o responsável. A situação segue a etapa da oportunidade. */
+  async updateStructuring(id: string, body: UpdateStructuringBody) {
+    if (!(await repository.findStructuring(id))) throw notFoundStructuring();
     await checkRefs({ fundo_id: body.fundo_id });
-    const statusChanged = body.situacao !== undefined && body.situacao !== row.status;
-    const closing = statusChanged && body.situacao !== 'em_andamento';
-    const reopening = statusChanged && body.situacao === 'em_andamento';
-    const fundId = body.fundo_id !== undefined ? body.fundo_id : row.fundId;
-    await repository.saveStructuring({
-      id,
-      data: {
-        ...(body.situacao !== undefined
-          ? { status: body.situacao, closedAt: body.situacao === 'em_andamento' ? null : now }
-          : {}),
-        ...(body.fundo_id !== undefined ? { fundId: body.fundo_id } : {}),
-        ...(body.montante_alvo !== undefined ? { targetAmount: body.montante_alvo } : {}),
-        ...(body.responsavel_id !== undefined ? { ownerId: body.responsavel_id } : {}),
-      },
-      closeTasks: closing
-        ? body.situacao === 'concluido'
-          ? 'A estruturação foi concluída.'
-          : 'A estruturação foi cancelada.'
-        : undefined,
-      openTasks: reopening
-        ? row.activities.flatMap((a) =>
-            a.status === 'pendente' && a.ownerId && a.dueDate
-              ? [
-                  activityTask(
-                    a,
-                    { id, name: row.name, area: row.area, fundId },
-                    a.ownerId,
-                    repository.toDay(a.dueDate) as string,
-                  ),
-                ]
-              : [],
-          )
-        : undefined,
-      by,
-      now,
+    await repository.saveStructuring(id, {
+      ...(body.fundo_id !== undefined ? { fundId: body.fundo_id } : {}),
+      ...(body.montante_alvo !== undefined ? { targetAmount: body.montante_alvo } : {}),
+      ...(body.responsavel_id !== undefined ? { ownerId: body.responsavel_id } : {}),
     });
   },
-
   /**
    * Concluir, reabrir, dar responsável e prazo. Com responsável e prazo, a atividade vira tarefa
    * de quem a recebeu em Atividades › Minhas Tarefas; a tarefa anda junto com a atividade.

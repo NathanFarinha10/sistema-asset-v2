@@ -223,8 +223,8 @@ export const NAVIGATION_DATA: NavigationData = {
               route: '/oportunidades/investment-solutions',
               question: 'Que fundos novos estamos desenhando?',
               content:
-                'Funil de fundos (originação, análise e viabilidade, comitê de produtos, termos e proposta, estruturação e conclusão) e a estruturação do fundo',
-              actions: ['Nova oportunidade de fundo', 'Levar à estruturação'],
+                'Funil de Fundos (originação, análise e viabilidade, comitê de produtos, termos e proposta, estruturação e conclusão) e a estruturação, com o histórico dos fundos que passaram dela',
+              actions: ['Nova oportunidade de fundo'],
             },
             {
               id: 'discricionarios',
@@ -233,7 +233,7 @@ export const NAVIGATION_DATA: NavigationData = {
               question: 'Que fundos novos estamos desenhando?',
               content:
                 'O mesmo processo de Investment Solutions, tocado por outra área: funil de fundos e estruturação',
-              actions: ['Nova oportunidade de fundo', 'Levar à estruturação'],
+              actions: ['Nova oportunidade de fundo'],
             },
             {
               id: 'novos-ativos',

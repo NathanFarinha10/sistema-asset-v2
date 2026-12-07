@@ -17,7 +17,6 @@ import { formatCurrency, formatDate, formatMillions } from '@/shared/utils/forma
 import type { Area, OpportunityItem, PipelineOptions } from '../schemas/pipeline.schemas';
 import {
   createOpportunity,
-  createStructuring,
   getOpportunity,
   listOpportunities,
   moveOpportunity,
@@ -35,6 +34,7 @@ import {
 
 import { FunnelReadingSection } from './FunnelReadingSection';
 import { DocumentsSection, ParticipantsSection, ViabilitySection } from './PipelineRecords';
+import { StageRequirements } from './StageRequirements';
 
 const loadFunnel = (key: string) => listOpportunities(key.split('#')[0] as Area);
 const loadDetail = (key: string) => getOpportunity(key.split('#')[0]);
@@ -309,8 +309,6 @@ function OpportunityPanel({
   const [stage, setStage] = useState('');
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
-  const [committeeDate, setCommitteeDate] = useState('');
-  const [approvedBy, setApprovedBy] = useState('');
   const [state, setState] = useState<{ busy: boolean; error: string | null }>({
     busy: false,
     error: null,
@@ -320,7 +318,7 @@ function OpportunityPanel({
     setVersion((v) => v + 1);
     onChanged();
   };
-  const criteria = o ? pendingCriteria(o.criterios, stage, { committeeDate, approvedBy }) : [];
+  const criteria = o ? pendingCriteria(o.criterios, stage) : [];
   const blocked = criteria.some((c) => !c.cumprido);
   const move = async () => {
     if (!stage) return;
@@ -330,36 +328,14 @@ function OpportunityPanel({
         etapa: stage,
         motivo: reason,
         nota: note,
-        dataComite: stage === funnel.aprovacao ? committeeDate : '',
-        aprovadoPor: stage === funnel.aprovacao ? approvedBy : '',
       });
       setStage('');
       setReason('');
       setNote('');
-      setCommitteeDate('');
-      setApprovedBy('');
       setState({ busy: false, error: null });
       changed();
     } catch (error) {
       setState({ busy: false, error: errorText(error, 'A etapa não mudou.') });
-    }
-  };
-  const toStructuring = async () => {
-    if (!o) return;
-    setState({ busy: true, error: null });
-    try {
-      const structuringId = await createStructuring(area, {
-        nome: o.titulo,
-        tipo: o.produto ?? 'Outro',
-        montante_alvo: o.valor_esperado,
-        responsavel_id: o.responsavel?.id ?? null,
-        oportunidade_id: o.id,
-      });
-      setState({ busy: false, error: null });
-      changed();
-      onOpenStructuring?.(structuringId);
-    } catch (error) {
-      setState({ busy: false, error: errorText(error, 'A estruturação não foi criada.') });
     }
   };
   const isFund = funnelKind(area) === 'fundos';
@@ -457,6 +433,19 @@ function OpportunityPanel({
             </PanelSection>
           ) : null}
 
+          {isFund ? (
+            <PanelSection title="Requisitos da etapa">
+              <StageRequirements
+                opportunityId={o.id}
+                requirements={o.requisitos}
+                currentStage={o.etapa}
+                stageNames={funnel.etapas}
+                users={options.usuarios}
+                canEdit={canEdit}
+                onChanged={changed}
+              />
+            </PanelSection>
+          ) : null}
           {isFund && funnel.aprovacao && o.etapa === funnel.aprovacao ? (
             <PanelSection title="Estruturação">
               {o.estruturacoes.length > 0 ? (
@@ -473,24 +462,10 @@ function OpportunityPanel({
                     </li>
                   ))}
                 </ul>
-              ) : canEdit ? (
-                <div className="flex flex-col gap-2">
-                  <p className="text-body-md text-ink-secondary">
-                    A proposta foi aprovada: leve o fundo para a estruturação.
-                  </p>
-                  <div>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      disabled={state.busy}
-                      onClick={() => void toStructuring()}
-                    >
-                      Levar à estruturação
-                    </Button>
-                  </div>
-                </div>
               ) : (
-                <p className="text-body-md text-ink-mute">Ainda não foi para a estruturação.</p>
+                <p className="text-body-md text-ink-mute">
+                  O fundo aparece na aba Estruturação assim que a etapa é gravada.
+                </p>
               )}
             </PanelSection>
           ) : null}
@@ -514,22 +489,6 @@ function OpportunityPanel({
                   <Field label="Motivo">
                     <TextInput value={reason} onChange={(event) => setReason(event.target.value)} />
                   </Field>
-                ) : null}
-                {isFund && funnel.aprovacao && stage === funnel.aprovacao ? (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <Field label="Data do comitê">
-                      <DateInput
-                        value={committeeDate}
-                        onChange={(event) => setCommitteeDate(event.target.value)}
-                      />
-                    </Field>
-                    <Field label="Quem aprovou" hint="O comitê ou a pessoa.">
-                      <TextInput
-                        value={approvedBy}
-                        onChange={(event) => setApprovedBy(event.target.value)}
-                      />
-                    </Field>
-                  </div>
                 ) : null}
                 {criteria.length > 0 ? (
                   <ul className="flex flex-col gap-1" aria-label="Critérios da etapa">
@@ -629,36 +588,68 @@ export function FunnelTab({
   const open = funil.etapas.filter((e) => !final.has(e.id));
   const won = funil.etapas.find((e) => e.id === funnel.sucesso);
   const lost = funil.etapas.find((e) => e.id === funnel.perda);
+  const structuring = funil.etapas.find((e) => e.id === funnel.aprovacao);
   const column = (stage: string) => oportunidades.filter((o) => o.etapa === stage);
   const closedList = view === 'sucesso' ? column(funnel.sucesso) : column(funnel.perda);
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <FiguresBand
-          className="min-w-0 flex-1"
-          figures={[
-            { label: 'Em andamento', value: String(funil.abertas) },
+      <FiguresBand
+        compact
+        figures={[
+          { label: 'Em andamento', value: String(funil.abertas) },
+          {
+            label: isFund ? 'PL-alvo em aberto' : 'Valor em aberto',
+            value: formatMillions(funil.valor_aberto),
+            // O funil de fundos não mostra a nota de quantas estão sem valor.
+            context:
+              !isFund && funil.abertas_sem_valor > 0
+                ? `${funil.abertas_sem_valor} sem valor informado`
+                : undefined,
+          },
+          ...(isFund
+            ? []
+            : [
+                {
+                  label: 'Ponderado',
+                  value: formatMillions(funil.valor_ponderado),
+                  context: 'valor × probabilidade',
+                },
+              ]),
+          {
+            label: isFund ? 'Concluídas' : (won?.nome ?? 'Sucesso'),
+            value: String(won?.quantidade ?? 0),
+            context: formatMillions(won?.valor ?? 0),
+          },
+          // O funil de investidores já fecha em quatro com o "Ponderado"; o de fundos ganha as
+          // que estão na etapa de estruturação.
+          ...(isFund
+            ? [
+                {
+                  label: 'Em Estruturação',
+                  value: String(structuring?.quantidade ?? 0),
+                  context: formatMillions(structuring?.valor ?? 0),
+                },
+              ]
+            : []),
+        ]}
+      />
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <FilterChips<View>
+          label="Mostrar"
+          value={view}
+          onChange={setView}
+          options={[
+            { id: 'andamento', label: 'Em andamento', count: funil.abertas },
             {
-              label: isFund ? 'PL-alvo em aberto' : 'Valor em aberto',
-              value: formatMillions(funil.valor_aberto),
-              context:
-                funil.abertas_sem_valor > 0
-                  ? `${funil.abertas_sem_valor} sem valor informado`
-                  : undefined,
+              id: 'sucesso',
+              label: isFund ? 'Concluídas' : (won?.nome ?? 'Sucesso'),
+              count: won?.quantidade ?? 0,
             },
-            ...(isFund
-              ? []
-              : [
-                  {
-                    label: 'Ponderado',
-                    value: formatMillions(funil.valor_ponderado),
-                    context: 'valor × probabilidade',
-                  },
-                ]),
             {
-              label: won?.nome ?? 'Sucesso',
-              value: String(won?.quantidade ?? 0),
-              context: formatMillions(won?.valor ?? 0),
+              id: 'perda',
+              label: isFund ? 'Reprovadas' : (lost?.nome ?? 'Perda'),
+              count: lost?.quantidade ?? 0,
             },
           ]}
         />
@@ -668,18 +659,6 @@ export function FunnelTab({
           </Button>
         ) : null}
       </div>
-
-      <FilterChips<View>
-        label="Mostrar"
-        value={view}
-        onChange={setView}
-        options={[
-          { id: 'andamento', label: 'Em andamento', count: funil.abertas },
-          { id: 'sucesso', label: won?.nome ?? 'Sucesso', count: won?.quantidade ?? 0 },
-          { id: 'perda', label: lost?.nome ?? 'Perda', count: lost?.quantidade ?? 0 },
-        ]}
-      />
-
       {view === 'andamento' ? (
         <div
           className={`grid grid-cols-1 gap-3 md:grid-cols-2 ${open.length >= 5 ? 'xl:grid-cols-5' : 'xl:grid-cols-4'}`}

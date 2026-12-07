@@ -9,8 +9,9 @@ import {
   type ParticipantRow,
 } from '../repositories/pipelineRepository';
 import type {
+  ApprovalBody,
+  ChecklistBody,
   CreateOpportunityBody,
-  CreateStructuringBody,
   CreateTargetBody,
   DocumentBody,
   MarkOperationalBody,
@@ -190,13 +191,11 @@ export const getReading = handle(async (req, res) => {
 });
 
 export const getOpportunity = handle(async (req, res) => {
-  const { row, names, people, criteria, owner } = await pipelineService.opportunity(
+  const { row, names, people, criteria, requirements, owner } = await pipelineService.opportunity(
     req.params.id as string,
   );
   const area = row.area as Area;
-  const approval = row.stageEvents.find(
-    (e) => e.toStage === PIPELINES[area].approval && (e.committeeDate || e.approvedBy),
-  );
+  const committee = row.approvals.find((a) => a.stage === 'comite' && a.approvalKey === 'comite');
   const who = (id: string | null) => (id ? (names.users.get(id) ?? null) : null);
   res.json({
     oportunidade: {
@@ -229,9 +228,49 @@ export const getOpportunity = handle(async (req, res) => {
         etapa: c.stage,
         itens: c.items.map((i) => ({ id: i.id, nome: i.label, cumprido: i.met })),
       })),
-      aprovacao: approval
-        ? { data_comite: toDay(approval.committeeDate), aprovado_por: approval.approvedBy }
+      /** A decisão do Comitê de Produtos (a aprovação da etapa `comite`), se já foi dada. */
+      aprovacao: committee
+        ? {
+            data_comite: toDay(committee.decidedOn),
+            aprovado_por: names.users.get(committee.approverId) ?? null,
+          }
         : null,
+      /** O que cada etapa pede: informações, aprovações (com quem aprovou) e checklist. */
+      requisitos: requirements.map((r) => ({
+        etapa: r.stage,
+        informacoes: r.info.map((i) => ({
+          id: i.id,
+          nome: i.label,
+          cumprido: i.met,
+          bloqueia: i.blocks,
+        })),
+        aprovacoes: r.approvals.map((a) => {
+          const given = row.approvals.find((x) => x.stage === r.stage && x.approvalKey === a.id);
+          return {
+            id: a.id,
+            nome: a.label,
+            registro: given
+              ? {
+                  id: given.id,
+                  aprovador: names.users.get(given.approverId) ?? null,
+                  data: toDay(given.decidedOn),
+                  nota: given.note,
+                  registrada_por: who(given.createdBy),
+                }
+              : null,
+          };
+        }),
+        checklist: r.checklist.map((c) => {
+          const done = row.checklistItems.find((x) => x.stage === r.stage && x.itemKey === c.id);
+          return {
+            id: c.id,
+            nome: c.label,
+            feito: c.met,
+            feito_por: done ? who(done.doneBy) : null,
+            feito_em: done?.doneAt.toISOString() ?? null,
+          };
+        }),
+      })),
       fundo: row.fundId ? { id: row.fundId, nome: names.funds.get(row.fundId) ?? null } : null,
       produto: row.product,
       valor_esperado: toNumber(row.expectedAmount),
@@ -291,6 +330,29 @@ export const moveOpportunity = handle(async (req, res) => {
   res.status(204).end();
 });
 
+export const addApproval = handle(async (req, res) => {
+  const id = await pipelineService.addApproval(
+    req.params.id as string,
+    req.body as ApprovalBody,
+    actor(req),
+  );
+  res.status(201).json({ id });
+});
+
+export const revokeApproval = handle(async (req, res) => {
+  const body = req.body as { motivo: string };
+  await pipelineService.revokeApproval(req.params.id as string, body.motivo, actor(req));
+  res.status(204).end();
+});
+
+export const setChecklist = handle(async (req, res) => {
+  await pipelineService.setChecklist(
+    req.params.id as string,
+    req.body as ChecklistBody,
+    actor(req),
+  );
+  res.status(204).end();
+});
 export const addViability = handle(async (req, res) => {
   const id = await pipelineService.addViability(
     req.params.id as string,
@@ -366,6 +428,19 @@ export const removeParticipant = handle(async (req, res) => {
 
 /* ------------------------------------- estruturação ------------------------------------- */
 
+/**
+ * Como o fundo saiu da etapa de estruturação, para o histórico da aba: concluído, reprovado\n * (a oportunidade foi reprovada) ou retirado (voltou a uma etapa anterior).
+ */
+const structuringOutcome = (r: {
+  status: string;
+  area: string;
+  opportunity: { stage: string } | null;
+}) => {
+  if (r.status === 'concluido') return 'concluida';
+  if (r.status !== 'cancelado') return null;
+  return r.opportunity?.stage === PIPELINES[r.area as Area].lost ? 'reprovada' : 'retirada';
+};
+
 export const listStructuring = handle(async (req, res) => {
   const { rows, names } = await pipelineService.structuringList(areaOf(req));
   res.json({
@@ -374,6 +449,8 @@ export const listStructuring = handle(async (req, res) => {
       nome: r.name,
       tipo: r.fundType,
       situacao: r.status,
+      desfecho: structuringOutcome(r),
+      encerrado_em: r.closedAt?.toISOString() ?? null,
       montante_alvo: toNumber(r.targetAmount),
       responsavel: r.ownerId ? (names.users.get(r.ownerId) ?? null) : null,
       fundo_cadastro: r.fundId ? { id: r.fundId, nome: names.funds.get(r.fundId) ?? null } : null,
@@ -438,16 +515,10 @@ export const getStructuring = handle(async (req, res) => {
   });
 });
 
-export const createStructuring = handle(async (req, res) => {
-  const id = await pipelineService.createStructuring(req.body as CreateStructuringBody, actor(req));
-  res.status(201).json({ id });
-});
-
 export const updateStructuring = handle(async (req, res) => {
   await pipelineService.updateStructuring(
     req.params.id as string,
     req.body as UpdateStructuringBody,
-    actor(req),
   );
   res.status(204).end();
 });
