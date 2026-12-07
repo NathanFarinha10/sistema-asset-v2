@@ -32,7 +32,7 @@ export interface ProviderCatalogProps {
 /**
  * Cadastro › Prestadores: quem presta serviço aos fundos da casa (administrador, custodiante,
  * auditor, escriturador, distribuidor, agência de rating e os outros prestadores), pelo CNPJ, com as
- * funções, quantos fundos atende e quantos contratos tem em vigor. Quem aparece nos fundos entra
+ * funções e quantos fundos tem vinculados. Quem aparece nos fundos entra
  * sozinho; o botão serve para quem nenhum fundo usa ainda. Como Gestoras e Fundos, a lista é enxuta:
  * sem busca nem filtro. O detalhe fica na ficha.
  */
@@ -117,15 +117,9 @@ export function ProviderCatalog({ canEdit }: ProviderCatalogProps) {
                 },
                 {
                   key: 'fundos',
-                  header: 'Fundos',
+                  header: 'Fundos Vinculados',
                   numeric: true,
                   render: (row) => formatNumber(row.fundos),
-                },
-                {
-                  key: 'contratos',
-                  header: 'Contratos em vigor',
-                  numeric: true,
-                  render: (row) => formatNumber(row.contratos_vigentes),
                 },
                 {
                   key: 'situacao',
