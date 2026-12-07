@@ -17,6 +17,7 @@ import type {
   MarkOperationalBody,
   MoveStageBody,
   ParticipantBody,
+  ReassignBody,
   UpdateActivityBody,
   UpdateOpportunityBody,
   UpdateStructuringBody,
@@ -118,6 +119,8 @@ export const getOptions = handle(async (_req, res) => {
     filas: WORK_AREAS.filter((a) => (FUND_QUEUES as readonly string[]).includes(a.slug)).map(
       (a) => ({ id: a.slug, nome: a.label }),
     ),
+    /** Para onde se repassa a oportunidade ao longo do funil: a fila de qualquer área. */
+    filas_repasse: WORK_AREAS.map((a) => ({ id: a.slug, nome: a.label })),
     fundos: o.funds.map((f) => ({
       id: f.fundId,
       nome: f.name,
@@ -373,6 +376,15 @@ export const requestApproval = handle(async (req, res) => {
     actor(req),
   );
   res.status(201).json({ pedido_id: id });
+});
+
+export const reassignOpportunity = handle(async (req, res) => {
+  await pipelineService.reassignOpportunity(
+    req.params.id as string,
+    req.body as ReassignBody,
+    actor(req),
+  );
+  res.status(204).end();
 });
 
 export const revokeApproval = handle(async (req, res) => {

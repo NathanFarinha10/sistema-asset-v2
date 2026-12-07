@@ -118,6 +118,49 @@ export function planFundOwner(input: {
   return { ok: true, ownerId: input.actorId, queue: null };
 }
 
+export type ReassignPlan =
+  | { ok: true; ownerId: string | null; queue: string | null }
+  | { ok: false; code: string; message: string };
+
+/**
+ * Repassar a oportunidade de fundo a outro responsável conforme ela avança (7/12/2026): a áreas
+ * diferentes cabem etapas diferentes. O destino é uma pessoa (a atividade cai nas tarefas dela) ou
+ * uma fila de qualquer área (o item abre na fila, até alguém puxar). Repassar a quem já responde
+ * não muda nada e é recusado.
+ */
+export function planReassign(input: {
+  queue: string | null;
+  userId: string | null;
+  current: { ownerId: string | null; queue: string | null; pulledBy: string | null };
+}): ReassignPlan {
+  const queue = input.queue?.trim() || null;
+  const { userId, current } = input;
+  if ((queue && userId) || (!queue && !userId)) {
+    return { ok: false, code: 'DESTINO_INVALIDO', message: 'Escolha uma pessoa ou uma fila.' };
+  }
+  if (queue) {
+    if (!isValidArea(queue)) {
+      return { ok: false, code: 'FILA_INVALIDA', message: 'Esta fila não existe.' };
+    }
+    if (current.queue === queue && !current.ownerId && !current.pulledBy) {
+      return {
+        ok: false,
+        code: 'MESMO_RESPONSAVEL',
+        message: 'Esta fila já responde pela oportunidade.',
+      };
+    }
+    return { ok: true, ownerId: null, queue };
+  }
+  if (userId === current.ownerId || (!current.ownerId && userId === current.pulledBy)) {
+    return {
+      ok: false,
+      code: 'MESMO_RESPONSAVEL',
+      message: 'Esta pessoa já responde pela oportunidade.',
+    };
+  }
+  return { ok: true, ownerId: userId, queue: null };
+}
+
 /** O cliente ou parceiro do fundo é um texto obrigatório (7/12/2026). */
 export function clientNameProblem(
   name: string | null | undefined,

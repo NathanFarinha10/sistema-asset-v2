@@ -14,6 +14,7 @@ import {
   planActivityTask,
   planAdvanceAfterApproval,
   planFundOwner,
+  planReassign,
   planStageChange,
   planStructuringMove,
   stageCriteria,
@@ -100,6 +101,53 @@ describe('de quem é a oportunidade de fundo (7/12/2026)', () => {
         code: 'FILA_INVALIDA',
       });
     }
+  });
+
+  it('repassar vai a uma pessoa ou a uma fila de qualquer área, nunca aos dois', () => {
+    const mine = { ownerId: 'u1', queue: null, pulledBy: null };
+    expect(planReassign({ queue: null, userId: 'u2', current: mine })).toEqual({
+      ok: true,
+      ownerId: 'u2',
+      queue: null,
+    });
+    for (const queue of ['analise', 'monitoramento', 'gestao', 'backoffice']) {
+      expect(planReassign({ queue, userId: null, current: mine })).toEqual({
+        ok: true,
+        ownerId: null,
+        queue,
+      });
+    }
+    expect(planReassign({ queue: 'gestao', userId: 'u2', current: mine })).toMatchObject({
+      ok: false,
+      code: 'DESTINO_INVALIDO',
+    });
+    expect(planReassign({ queue: null, userId: null, current: mine })).toMatchObject({
+      ok: false,
+      code: 'DESTINO_INVALIDO',
+    });
+    expect(planReassign({ queue: 'mesa-credito', userId: null, current: mine })).toMatchObject({
+      ok: false,
+      code: 'FILA_INVALIDA',
+    });
+  });
+
+  it('repassar a quem já responde não muda nada', () => {
+    const mine = { ownerId: 'u1', queue: null, pulledBy: null };
+    expect(planReassign({ queue: null, userId: 'u1', current: mine })).toMatchObject({
+      code: 'MESMO_RESPONSAVEL',
+    });
+    const queued = { ownerId: null, queue: 'analise', pulledBy: null };
+    expect(planReassign({ queue: 'analise', userId: null, current: queued })).toMatchObject({
+      code: 'MESMO_RESPONSAVEL',
+    });
+    // Na fila, quem puxou o item é quem responde; a mesma fila, já puxada, pode voltar à fila.
+    const pulled = { ownerId: null, queue: 'analise', pulledBy: 'u3' };
+    expect(planReassign({ queue: null, userId: 'u3', current: pulled })).toMatchObject({
+      code: 'MESMO_RESPONSAVEL',
+    });
+    expect(planReassign({ queue: 'analise', userId: null, current: pulled })).toMatchObject({
+      ok: true,
+    });
   });
 
   it('o cliente ou parceiro é texto obrigatório', () => {

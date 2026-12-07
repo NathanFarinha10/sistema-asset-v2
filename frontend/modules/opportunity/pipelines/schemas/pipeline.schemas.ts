@@ -30,6 +30,8 @@ export const optionsSchema = z.object({
   ),
   /** As filas de Atividades que podem responder por uma oportunidade de fundo. */
   filas: z.array(named),
+  /** Para onde se repassa a oportunidade ao longo do funil: a fila de qualquer área. */
+  filas_repasse: z.array(named),
   fundos: z.array(
     z.object({
       id: z.string(),

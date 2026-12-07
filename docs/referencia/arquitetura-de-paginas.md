@@ -243,11 +243,16 @@ Em uso desde 16/11/2026 (pacote oportunidades):
   - **A ficha da oportunidade de fundo (7/12/2026):** o campo principal é o **Nome da
     Oportunidade**; o cliente ou parceiro é um texto obrigatório, sem busca no cadastro de
     pessoas; não há probabilidade, nem "Ponderado", nem "Como o funil anda" (o funil de
-    investidores os mantém); a previsão chama-se Previsão de Início; o Responsável é Eu ou a fila
-    de **Análise** (só ela), nunca um usuário específico; e as observações são Observações e
+    investidores os mantém); a previsão chama-se Previsão de Início; ao criar, o Responsável é Eu ou
+    a fila de **Análise** (só ela), nunca um usuário específico; e as observações são Observações e
     Descrição da Estrutura do Fundo. A fila abre um item em Atividades › Filas por Área (origem
     Oportunidade de fundo): quem o puxa passa a responder pela oportunidade, e concluí-la ou
     reprová-la fecha o item.
+  - **O responsável acompanha a etapa (7/12/2026):** cada etapa pode ser de uma área, então a
+    ficha tem, ao lado do Responsável, o botão **Repassar**. Ele leva a oportunidade a uma pessoa
+    ou à fila de qualquer área (Análise, Monitoramento, Gestão, Backoffice), com uma nota. A
+    atividade de quem respondia é cancelada, com o motivo "Repassada de X para Y por Z", e abre
+    uma nova: nas Minhas Tarefas da pessoa, ou na fila da área para alguém puxar.
   - A oportunidade abre num painel com os dados, a mudança de etapa e o histórico.
   - A **Viabilidade** (17/11/2026; ampliada em 7/12/2026), com o estudo anexado e os números-chave
     digitados, vive no painel da oportunidade, que tem também Documentos e Participantes. Além do

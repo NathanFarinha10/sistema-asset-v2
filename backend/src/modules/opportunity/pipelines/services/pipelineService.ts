@@ -1,4 +1,5 @@
 import { openApprovalRequest } from '@shared/database/approvalRequests';
+import { areaLabel } from '@shared/domain/areas';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
 import type { WorkItemDraft } from '@shared/database/workQueue';
 import { AppError } from '@shared/errors';
@@ -15,6 +16,7 @@ import type {
   MarkOperationalBody,
   MoveStageBody,
   ParticipantBody,
+  ReassignBody,
   UpdateActivityBody,
   UpdateOpportunityBody,
   UpdateStructuringBody,
@@ -33,6 +35,7 @@ import {
   planActivityTask,
   planAdvanceAfterApproval,
   planFundOwner,
+  planReassign,
   planStageChange,
   planStructuringMove,
   stageCriteria,
@@ -154,15 +157,24 @@ function opportunityQueueItem(
     fundId: string | null;
     dueDate: string | null;
   },
-  queue: string,
+  queue: string | null,
+  /** No repasse: a pessoa que já é dona do item, a etapa em que está e o recado de quem repassou. */
+  handover?: { assigneeId: string | null; stageLabel: string; note: string | null },
 ): WorkItemDraft {
   return {
     origin: repository.OPPORTUNITY_ORIGIN,
     kind: 'oportunidade_de_fundo',
     title: `Oportunidade de fundo: ${opportunity.title}`,
-    description: [opportunity.clientName, opportunity.product].filter(Boolean).join(' · '),
+    description: [
+      opportunity.clientName,
+      opportunity.product,
+      handover ? `Etapa: ${handover.stageLabel}` : null,
+      handover?.note,
+    ]
+      .filter(Boolean)
+      .join(' · '),
     areaSlug: queue,
-    assigneeId: null,
+    assigneeId: handover?.assigneeId ?? null,
     priority: 'MEDIUM',
     dueDate: opportunity.dueDate,
     subjectType: 'oportunidade',
@@ -342,6 +354,74 @@ export const pipelineService = {
         : {}),
       ...(body.responsavel_id !== undefined ? { ownerId: body.responsavel_id } : {}),
       ...(body.observacoes !== undefined ? { notes: body.observacoes } : {}),
+    });
+  },
+
+  /**
+   * Repassa a oportunidade de fundo a outra pessoa ou fila (7/12/2026), porque cada etapa pode
+   * ser de uma área. A atividade do responsável anterior é cancelada, com o motivo, e abre-se a do
+   * novo: nas tarefas da pessoa ou na fila da área, para alguém puxar.
+   */
+  async reassignOpportunity(id: string, body: ReassignBody, by: string | null, now = new Date()) {
+    const row = await repository.findOpportunity(id);
+    if (!row) throw notFoundOpportunity();
+    if (!isFundArea(row.area)) {
+      throw fail(400, 'SEM_REPASSE', 'O repasse de responsável é do funil de fundos.');
+    }
+    if (row.closedAt) {
+      throw fail(409, 'OPORTUNIDADE_ENCERRADA', 'A oportunidade está encerrada.');
+    }
+    const owners = await repository.queueOwners([row.id]);
+    const pulledBy = owners.get(row.id)?.assignee?.id ?? null;
+    const plan = planReassign({
+      queue: body.responsavel_fila ?? null,
+      userId: body.responsavel_id ?? null,
+      current: { ownerId: row.ownerId, queue: row.ownerAreaSlug, pulledBy },
+    });
+    if (!plan.ok)
+      throw fail(plan.code === 'MESMO_RESPONSAVEL' ? 409 : 400, plan.code, plan.message);
+    if (plan.ownerId && !(await repository.userExists(plan.ownerId))) {
+      throw fail(400, 'RESPONSAVEL_NAO_ENCONTRADO', 'O novo responsável não existe.');
+    }
+    const names = await repository.names({
+      users: [plan.ownerId, row.ownerId, pulledBy, by].filter((x): x is string => Boolean(x)),
+    });
+    const from = row.ownerId
+      ? (names.users.get(row.ownerId) ?? 'o responsável anterior')
+      : pulledBy
+        ? (names.users.get(pulledBy) ?? 'o responsável anterior')
+        : row.ownerAreaSlug
+          ? `a fila ${areaLabel(row.ownerAreaSlug)}`
+          : 'o responsável anterior';
+    const to = plan.ownerId
+      ? (names.users.get(plan.ownerId) ?? 'o novo responsável')
+      : `a fila ${areaLabel(plan.queue as string)}`;
+    const who = by ? (names.users.get(by) ?? 'alguém') : 'o sistema';
+    await repository.reassignOpportunity({
+      id,
+      ownerId: plan.ownerId,
+      queue: plan.queue,
+      comment: `Repassada de ${from} para ${to} por ${who}.`,
+      item: opportunityQueueItem(
+        {
+          id,
+          title: row.title,
+          area: row.area as FundArea,
+          clientName: row.clientName ?? '',
+          product: row.product,
+          fundId: row.fundId,
+          dueDate: row.expectedCloseDate ? row.expectedCloseDate.toISOString().slice(0, 10) : null,
+        },
+        plan.queue,
+        {
+          assigneeId: plan.ownerId,
+          stageLabel:
+            pipelineOf(row.area).stages.find((s) => s.id === row.stage)?.label ?? row.stage,
+          note: body.nota ?? null,
+        },
+      ),
+      by,
+      now,
     });
   },
 

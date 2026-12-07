@@ -2383,6 +2383,74 @@
         }
       }
     },
+    "/opportunity/pipelines/opportunities/{id}/reassign": {
+      "post": {
+        "summary": "Repassa a oportunidade de fundo a uma pessoa ou fila",
+        "description": "Cada etapa do funil pode ser de uma área: o responsável muda ao longo da fila. A atividade do responsável anterior é cancelada (com o motivo \"Repassada de X para Y por Z\") e uma nova abre para o novo responsável: nas Minhas Tarefas, se for uma pessoa, ou na fila da área, se for uma fila (qualquer área, ver `filas_repasse` em `/options`). Só no funil de fundos e enquanto a oportunidade está aberta.\n\n**Campos obrigatórios:** exatamente um entre `responsavel_id` (uuid do usuário) e `responsavel_fila` (slug da área).\n\n**Campos opcionais:** `nota` (recado ao novo responsável, vai na descrição da atividade).",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da oportunidade."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "responsavel_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Usuário que passa a responder."
+                  },
+                  "responsavel_fila": {
+                    "type": "string",
+                    "description": "Slug da área cuja fila passa a responder."
+                  },
+                  "nota": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Repassada"
+          },
+          "400": {
+            "description": "DESTINO_INVALIDO, FILA_INVALIDA, RESPONSAVEL_NAO_ENCONTRADO ou SEM_REPASSE (funil que não é de fundos)"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "OPORTUNIDADE_NAO_ENCONTRADA"
+          },
+          "409": {
+            "description": "MESMO_RESPONSAVEL ou OPORTUNIDADE_ENCERRADA"
+          }
+        }
+      }
+    },
     "/opportunity/pipelines/opportunities/{id}/approvals": {
       "post": {
         "summary": "Pede a aprovação de uma etapa do funil de fundos a um usuário",

@@ -303,6 +303,35 @@ export async function queueOwners(opportunityIds: string[]) {
   return owners;
 }
 
+/**
+ * Repassa a oportunidade (7/12/2026), numa transação: troca o responsável, cancela a atividade do
+ * responsável anterior (com o motivo, que fica no histórico dela) e abre a do novo.
+ */
+export async function reassignOpportunity(params: {
+  id: string;
+  ownerId: string | null;
+  queue: string | null;
+  item: WorkItemDraft;
+  comment: string;
+  by: string | null;
+  now: Date;
+}) {
+  await prisma.$transaction(async (tx) => {
+    await closeWorkItemByKey(tx, {
+      dedupeKey: params.item.dedupeKey,
+      status: 'CANCELED',
+      comment: params.comment,
+      actorId: params.by,
+      now: params.now,
+    });
+    await tx.opportunity.update({
+      where: { id: params.id },
+      data: { ownerId: params.ownerId, ownerAreaSlug: params.queue },
+    });
+    await openWorkItem(tx, params.item, params.by, params.now);
+  });
+}
+
 export async function updateOpportunity(id: string, data: Prisma.OpportunityUncheckedUpdateInput) {
   await prisma.opportunity.update({ where: { id }, data });
 }

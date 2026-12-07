@@ -31,6 +31,7 @@ import {
   moveStageBodySchema,
   participantBodySchema,
   peopleQuerySchema,
+  reassignBodySchema,
   revokeApprovalBodySchema,
   updateActivityBodySchema,
   updateOpportunityBodySchema,
@@ -124,6 +125,12 @@ pipelineRouter.post(
   ...canEdit,
   validateRequest({ params: idParamsSchema, body: viabilityBodySchema }),
   c.addViability,
+);
+pipelineRouter.post(
+  '/opportunities/:id/reassign',
+  ...canEdit,
+  validateRequest({ params: idParamsSchema, body: reassignBodySchema }),
+  c.reassignOpportunity,
 );
 pipelineRouter.post(
   '/opportunities/:id/approvals',

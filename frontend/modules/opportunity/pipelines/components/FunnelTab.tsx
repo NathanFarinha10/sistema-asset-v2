@@ -35,6 +35,7 @@ import {
 
 import { FunnelReadingSection } from './FunnelReadingSection';
 import { DocumentsSection, ParticipantsSection, ViabilitySection } from './PipelineRecords';
+import { ReassignModal } from './ReassignModal';
 import { StageRequirements } from './StageRequirements';
 
 const loadFunnel = (key: string) => listOpportunities(key.split('#')[0] as Area);
@@ -308,6 +309,7 @@ function OpportunityPanel({
   const [version, setVersion] = useState(0);
   const remote = useRemote(`${id}#${version}`, loadDetail);
   const [stage, setStage] = useState('');
+  const [reassigning, setReassigning] = useState(false);
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
   const [state, setState] = useState<{ busy: boolean; error: string | null }>({
@@ -378,7 +380,17 @@ function OpportunityPanel({
                       ],
                     ] as [string, string | null][])),
                 [copy.closeDate, o.previsao_fechamento ? formatDate(o.previsao_fechamento) : null],
-                ['Responsável', ownerText(o.responsavel?.nome ?? null, o.fila?.nome ?? null)],
+                [
+                  'Responsável',
+                  <span key="owner" className="flex flex-wrap items-center gap-2">
+                    {ownerText(o.responsavel?.nome ?? null, o.fila?.nome ?? null) ?? '—'}
+                    {isFund && canEdit && !o.fechada_em ? (
+                      <Button size="sm" variant="ghost" onClick={() => setReassigning(true)}>
+                        Repassar
+                      </Button>
+                    ) : null}
+                  </span>,
+                ],
                 ['Motivo', o.motivo_perda],
                 [
                   'Aprovação',
@@ -397,6 +409,20 @@ function OpportunityPanel({
               ]}
             />
           </PanelSection>
+
+          {reassigning ? (
+            <ReassignModal
+              opportunityId={o.id}
+              stageName={o.etapa_nome}
+              users={options.usuarios}
+              queues={options.filas_repasse}
+              onClose={() => setReassigning(false)}
+              onSaved={() => {
+                setReassigning(false);
+                changed();
+              }}
+            />
+          ) : null}
 
           {isFund ? (
             <PanelSection title="Viabilidade">
