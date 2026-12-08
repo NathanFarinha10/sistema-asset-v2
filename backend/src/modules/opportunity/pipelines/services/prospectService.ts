@@ -11,8 +11,8 @@ import type {
 import {
   checklistProgress,
   planProspectMove,
+  prospectBoard,
   prospectCriteria,
-  prospectSummary,
   TRACK_SPECS,
   trackChecks,
   type ProspectFacts,
@@ -54,11 +54,10 @@ function checkCategory(track: Track, category: string | undefined) {
 }
 
 export const prospectService = {
-  async list(track: Track) {
+  async list(track?: Track) {
     const rows = await repository.listProspects(track);
-    const summary = prospectSummary(
-      track,
-      rows.map((r) => ({ stage: r.stage, amount: toNumber(r.amount) })),
+    const summary = prospectBoard(
+      rows.map((r) => ({ track: r.track as Track, stage: r.stage, amount: toNumber(r.amount) })),
     );
     const owners = await repository.userNames(rows.flatMap((r) => (r.ownerId ? [r.ownerId] : [])));
     return {

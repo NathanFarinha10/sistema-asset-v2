@@ -11,8 +11,9 @@ const cnpj = z
   .transform((v) => v.replace(/\D/g, ''))
   .refine((v) => v.length === 14, 'O CNPJ tem 14 dígitos');
 
+/** O filtro por tipo de ativo é opcional: sem ele a lista traz todos (o quadro único). */
 export const trackQuerySchema = z.object({
-  esteira: z.enum(TRACKS, { message: 'Esteira inválida' }),
+  esteira: z.enum(TRACKS, { message: 'Esteira inválida' }).optional(),
 });
 export const instrumentSearchQuerySchema = z.object({
   busca: z.string().trim().min(2, 'Digite ao menos 2 letras').max(80),

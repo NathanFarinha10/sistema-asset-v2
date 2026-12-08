@@ -3,10 +3,13 @@ import { describe, expect, it } from 'vitest';
 import {
   checklistProgress,
   planProspectMove,
+  PROSPECT_COLUMNS,
+  prospectBoard,
+  prospectColumn,
   prospectCriteria,
-  prospectSummary,
   TRACK_SPECS,
   trackChecks,
+  TRACKS,
   type ProspectFacts,
 } from '../../utils/prospectRules';
 
@@ -138,22 +141,54 @@ describe('mover o ativo', () => {
   });
 });
 
-describe('resumo e progresso', () => {
-  it('conta e soma por etapa; em análise só as abertas', () => {
-    const s = prospectSummary('fundos', [
-      { stage: 'gestor', amount: 5_000_000 },
-      { stage: 'recomendado', amount: 2_000_000 },
-      { stage: 'gestor', amount: null },
+describe('o quadro único de Novos Ativos', () => {
+  it('cada etapa aberta das duas esteiras cai numa coluna; as finais não têm', () => {
+    expect(PROSPECT_COLUMNS.map((c) => c.id)).toEqual([
+      'originacao',
+      'analise',
+      'diligencia',
+      'parecer',
+      'termos',
     ]);
-    expect(s.openCount).toBe(2);
-    expect(s.openAmount).toBe(5_000_000);
-    expect(s.byStage.find((b) => b.stage === 'gestor')).toEqual({
-      stage: 'gestor',
-      count: 2,
-      amount: 5_000_000,
-    });
+    expect(prospectColumn('credito', 'analise_preliminar')).toBe('analise');
+    expect(prospectColumn('fundos', 'regulamento')).toBe('analise');
+    expect(prospectColumn('credito', 'due_diligence')).toBe('diligencia');
+    expect(prospectColumn('fundos', 'gestor')).toBe('diligencia');
+    expect(prospectColumn('credito', 'credito')).toBe('parecer');
+    expect(prospectColumn('fundos', 'carteira')).toBe('parecer');
+    expect(prospectColumn('credito', 'termos')).toBe('termos');
+    expect(prospectColumn('fundos', 'recomendado')).toBeNull();
+    expect(prospectColumn('credito', 'descartado')).toBeNull();
+    for (const track of TRACKS) {
+      const open = TRACK_SPECS[track].stages.filter(
+        (s) => s.id !== TRACK_SPECS[track].won && s.id !== TRACK_SPECS[track].lost,
+      );
+      expect(open.every((s) => s.column !== undefined)).toBe(true);
+    }
   });
 
+  it('junta os dois tipos: conta e soma por coluna; em análise só as abertas', () => {
+    const s = prospectBoard([
+      { track: 'fundos', stage: 'gestor', amount: 5_000_000 },
+      { track: 'credito', stage: 'due_diligence', amount: 3_000_000 },
+      { track: 'fundos', stage: 'recomendado', amount: 2_000_000 },
+      { track: 'credito', stage: 'descartado', amount: 1_000_000 },
+      { track: 'fundos', stage: 'gestor', amount: null },
+    ]);
+    expect(s.openCount).toBe(3);
+    expect(s.openAmount).toBe(8_000_000);
+    expect(s.columns.find((c) => c.column === 'diligencia')).toEqual({
+      column: 'diligencia',
+      count: 3,
+      amount: 8_000_000,
+    });
+    expect(s.columns.find((c) => c.column === 'termos')?.count).toBe(0);
+    expect(s.recommended).toEqual({ count: 1, amount: 2_000_000 });
+    expect(s.discarded).toEqual({ count: 1, amount: 1_000_000 });
+  });
+});
+
+describe('progresso do checklist', () => {
   it('o checklist resolvido inclui o "não se aplica"', () => {
     expect(
       checklistProgress([

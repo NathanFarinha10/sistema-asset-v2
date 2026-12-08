@@ -23,10 +23,9 @@ export async function getTracks(): Promise<TrackOption[]> {
     .esteiras;
 }
 
-export async function listProspects(track: Track): Promise<ProspectList> {
-  return prospectListSchema.parse(
-    await get(`?esteira=${track}`, 'Não foi possível carregar a esteira.')
-  );
+/** O quadro único: todos os tipos de ativo juntos, em colunas comuns. */
+export async function listProspects(): Promise<ProspectList> {
+  return prospectListSchema.parse(await get('', 'Não foi possível carregar os ativos.'));
 }
 
 export async function getProspect(id: string): Promise<ProspectDetail> {

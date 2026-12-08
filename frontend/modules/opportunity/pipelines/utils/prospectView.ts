@@ -1,24 +1,18 @@
 import { z } from 'zod';
 
-import { TRACKS, type Track } from '../schemas/prospect.schemas';
-
 /**
- * Novos Ativos na tela (funções puras): a esteira e o ativo aberto na URL, e os critérios que
- * dependem do que se digita ao mover.
+ * Novos Ativos na tela (funções puras): o ativo aberto na URL (o quadro é um só, sem abas por
+ * tipo de ativo), e os critérios que dependem do que se digita ao mover.
  */
 
 export interface ProspectState {
-  track: Track;
   prospectId: string | null;
 }
 
+/** Só o `ativo` conta: um `?esteira=` de link antigo é ignorado. */
 export function parseProspectState(params: Pick<URLSearchParams, 'get'>): ProspectState {
-  const track = z.enum(TRACKS).safeParse(params.get('esteira'));
   const id = z.uuid().safeParse(params.get('ativo'));
-  return {
-    track: track.success ? track.data : 'credito',
-    prospectId: id.success ? id.data : null,
-  };
+  return { prospectId: id.success ? id.data : null };
 }
 
 export function withProspectState(
@@ -26,11 +20,7 @@ export function withProspectState(
   change: Partial<ProspectState>
 ): URLSearchParams {
   const next = new URLSearchParams(current);
-  if (change.track !== undefined) {
-    if (change.track === 'credito') next.delete('esteira');
-    else next.set('esteira', change.track);
-    next.delete('ativo');
-  }
+  next.delete('esteira');
   if (change.prospectId !== undefined) {
     if (change.prospectId) next.set('ativo', change.prospectId);
     else next.delete('ativo');

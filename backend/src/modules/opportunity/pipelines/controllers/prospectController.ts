@@ -10,7 +10,14 @@ import type {
 } from '../schemas/prospectSchemas';
 import { pipelineService } from '../services/pipelineService';
 import { prospectService } from '../services/prospectService';
-import { prospectStageLabel, TRACK_SPECS, TRACKS, type Track } from '../utils/prospectRules';
+import {
+  PROSPECT_COLUMNS,
+  prospectColumn,
+  prospectStageLabel,
+  TRACK_SPECS,
+  TRACKS,
+  type Track,
+} from '../utils/prospectRules';
 
 import { documentOut, fileOf } from './pipelineController';
 
@@ -38,7 +45,12 @@ export const getTracks = handle((_req, res) => {
         categorias: spec.categories.map((c) => ({ id: c.id, nome: c.label })),
         contraparte: spec.counterparty,
         codigo: spec.code,
-        etapas: spec.stages.map((s) => ({ id: s.id, nome: s.label, itens: s.checks.length })),
+        etapas: spec.stages.map((s) => ({
+          id: s.id,
+          nome: s.label,
+          itens: s.checks.length,
+          coluna: s.column ?? null,
+        })),
         sucesso: spec.won,
         perda: spec.lost,
       };
@@ -46,30 +58,39 @@ export const getTracks = handle((_req, res) => {
   });
 });
 
+/**
+ * O quadro único de Novos Ativos (8/12/2026): sem `esteira`, todos os tipos de ativo juntos, em
+ * colunas comuns; com `esteira`, só os daquele tipo. Cada ativo traz o tipo e a coluna.
+ */
 export const listProspects = handle(async (req, res) => {
-  const track = (req.query as unknown as { esteira: Track }).esteira;
+  const track = (req.query as unknown as { esteira?: Track }).esteira;
   const { summary, rows, owners } = await prospectService.list(track);
-  const categoryLabel = (id: string) =>
-    TRACK_SPECS[track].categories.find((c) => c.id === id)?.label ?? id;
+  const categoryLabel = (of: Track, id: string) =>
+    TRACK_SPECS[of].categories.find((c) => c.id === id)?.label ?? id;
   res.json({
     resumo: {
-      etapas: summary.byStage.map((s) => ({
-        id: s.stage,
-        nome: prospectStageLabel(track, s.stage),
-        quantidade: s.count,
-        valor: s.amount,
+      colunas: summary.columns.map((c) => ({
+        id: c.column,
+        nome: PROSPECT_COLUMNS.find((p) => p.id === c.column)?.label ?? c.column,
+        quantidade: c.count,
+        valor: c.amount,
       })),
+      recomendados: { quantidade: summary.recommended.count, valor: summary.recommended.amount },
+      descartados: { quantidade: summary.discarded.count, valor: summary.discarded.amount },
       em_analise: summary.openCount,
       valor_em_analise: summary.openAmount,
     },
     ativos: rows.map((r) => ({
       id: r.id,
       titulo: r.title,
+      esteira: r.track as Track,
+      esteira_nome: TRACK_SPECS[r.track as Track].label,
       categoria: r.category,
-      categoria_nome: categoryLabel(r.category),
+      categoria_nome: categoryLabel(r.track as Track, r.category),
       contraparte: r.counterpartyName,
       etapa: r.stage,
-      etapa_nome: prospectStageLabel(track, r.stage),
+      etapa_nome: prospectStageLabel(r.track as Track, r.stage),
+      coluna: prospectColumn(r.track as Track, r.stage),
       valor: toNumber(r.amount),
       indexador: r.indexer,
       taxa: toNumber(r.rate),

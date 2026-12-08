@@ -23,9 +23,10 @@ const documentSelect = {
   withdrawReason: true,
 } satisfies Prisma.PipelineDocumentSelect;
 
-export async function listProspects(track: string) {
+/** Sem `track`, todos os tipos de ativo: o quadro único junta as esteiras. */
+export async function listProspects(track?: string) {
   return prisma.assetProspect.findMany({
-    where: { track },
+    where: track ? { track } : {},
     orderBy: { updatedAt: 'desc' },
     include: { checks: { select: { stage: true, status: true } } },
   });

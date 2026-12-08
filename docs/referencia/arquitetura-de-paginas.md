@@ -273,10 +273,18 @@ Em uso desde 16/11/2026 (pacote oportunidades):
     responsável e prazo vira tarefa em Atividades; o painel tem Participantes e Documentos e leva
     ao Novo fundo do Cadastro, preenchido e ligado de volta.
 - **Novos Ativos** (antes Prospecção de Ativos, 17/11/2026) tem uma esteira de análise por tipo de
-  ativo, em abas `?esteira=`: Crédito estruturado (Originação, Análise preliminar, Due diligence,
-  Análise de crédito, Termos) e Cotas de fundos (Originação, Regulamento, Due diligence do
-  gestor, Carteira e performance). Cada etapa tem checklist (feito ou "não se aplica", com o
-  porquê); entrar numa etapa pede o checklist das anteriores. A esteira termina na recomendação
+  ativo: Crédito estruturado (Originação, Análise preliminar, Due diligence, Análise de crédito,
+  Termos) e Cotas de fundos (Originação, Regulamento, Due diligence do gestor, Carteira e
+  performance). **Desde 8/12/2026 a página é um quadro só, sem abas por tipo:** o kanban junta os
+  dois tipos em cinco colunas comuns (Originação, Análise preliminar, Due diligence, Análise final
+  e Termos), e cada etapa de cada esteira cai numa delas (Regulamento em Análise preliminar,
+  Due diligence do gestor em Due diligence, Análise de crédito e Carteira e performance em Análise
+  final; Termos só existe no crédito). O card mostra a etapa própria do tipo quando ela difere da
+  coluna. O desenho é o do funil de fundos: números-chave compactos, filtro (Em análise,
+  Recomendados, Descartados) e o botão Novo ativo em análise na mesma linha, e coluna vazia sem
+  texto. **O tipo de ativo se escolhe no Novo ativo em análise** e define a esteira, as
+  categorias e os campos; depois de criado, não muda. Cada etapa tem checklist (feito ou "não se
+  aplica", com o porquê); entrar numa etapa pede o checklist das anteriores. A esteira termina na recomendação
   da mesa, que pede os dados da esteira de Trading, o parecer de análise anexado e a recomendação
   escrita. Recomendado, o ativo vai ao Cadastro (Novo instrumento preenchido, ou ligar um que
   existe) e à esteira de Trading (Nova operação preenchida); os dois voltam ligados ao ativo. O

@@ -9,21 +9,21 @@ import {
 const ID = '1b978f1d-8c83-4542-8121-4d06f82492e6';
 
 describe('Novos Ativos na URL', () => {
-  it('abre no crédito estruturado; esteira inválida volta para ele', () => {
-    expect(parseProspectState(new URLSearchParams())).toEqual({
-      track: 'credito',
+  it('só o ativo aberto conta; um ?esteira= de link antigo é ignorado', () => {
+    expect(parseProspectState(new URLSearchParams())).toEqual({ prospectId: null });
+    expect(parseProspectState(new URLSearchParams('esteira=fundos'))).toEqual({
       prospectId: null,
     });
-    expect(parseProspectState(new URLSearchParams('esteira=imoveis')).track).toBe('credito');
     expect(parseProspectState(new URLSearchParams(`esteira=fundos&ativo=${ID}`))).toEqual({
-      track: 'fundos',
       prospectId: ID,
     });
+    expect(parseProspectState(new URLSearchParams('ativo=nao-e-id')).prospectId).toBeNull();
   });
 
-  it('trocar de esteira fecha o ativo; o padrão não vai para a URL', () => {
+  it('abrir e fechar o ativo mexe só no ?ativo=, e o link antigo perde o ?esteira=', () => {
     const opened = withProspectState(new URLSearchParams('esteira=fundos'), { prospectId: ID });
-    expect(withProspectState(opened, { track: 'credito' }).toString()).toBe('');
+    expect(opened.toString()).toBe(`ativo=${ID}`);
+    expect(withProspectState(opened, { prospectId: null }).toString()).toBe('');
   });
 });
 

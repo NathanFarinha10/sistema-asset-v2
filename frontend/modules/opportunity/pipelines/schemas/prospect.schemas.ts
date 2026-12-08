@@ -20,7 +20,14 @@ export const tracksSchema = z.object({
       categorias: z.array(named),
       contraparte: z.string(),
       codigo: z.string(),
-      etapas: z.array(z.object({ id: z.string(), nome: z.string(), itens: z.number() })),
+      etapas: z.array(
+        z.object({
+          id: z.string(),
+          nome: z.string(),
+          itens: z.number(),
+          coluna: z.string().nullable(),
+        })
+      ),
       sucesso: z.string(),
       perda: z.string(),
     })
@@ -31,11 +38,15 @@ export type TrackOption = z.infer<typeof tracksSchema>['esteiras'][number];
 const prospectItem = z.object({
   id: z.string(),
   titulo: z.string(),
+  esteira: z.enum(TRACKS),
+  esteira_nome: z.string(),
   categoria: z.string(),
   categoria_nome: z.string(),
   contraparte: z.string().nullable(),
   etapa: z.string(),
   etapa_nome: z.string(),
+  /** A coluna do quadro único; as etapas finais (recomendado e descartado) não têm. */
+  coluna: z.string().nullable(),
   valor: z.number().nullable(),
   indexador: z.string().nullable(),
   taxa: z.number().nullable(),
@@ -48,11 +59,15 @@ const prospectItem = z.object({
 });
 export type ProspectItem = z.infer<typeof prospectItem>;
 
+const total = z.object({ quantidade: z.number(), valor: z.number() });
+
 export const prospectListSchema = z.object({
   resumo: z.object({
-    etapas: z.array(
+    colunas: z.array(
       z.object({ id: z.string(), nome: z.string(), quantidade: z.number(), valor: z.number() })
     ),
+    recomendados: total,
+    descartados: total,
     em_analise: z.number(),
     valor_em_analise: z.number(),
   }),

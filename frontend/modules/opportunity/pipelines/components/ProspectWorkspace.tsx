@@ -14,7 +14,6 @@ import { Pill } from '@/shared/components/ui/Pill';
 import { SearchPicker, type PickerOption } from '@/shared/components/ui/SearchPicker';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
-import { Tabs } from '@/shared/components/ui/Tabs';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatCurrency, formatDate, formatMillions } from '@/shared/utils/format';
 
@@ -44,7 +43,7 @@ import { DocumentsSection } from './PipelineRecords';
 
 const loadTracks = () => getTracks();
 const loadOptions = () => getOptions();
-const loadList = (key: string) => listProspects(key.split('#')[0] as Track);
+const loadList = () => listProspects();
 const loadDetail = (key: string) => getProspect(key.split('#')[0]);
 
 const errorText = (error: unknown, fallback: string) =>
@@ -53,24 +52,31 @@ const errorText = (error: unknown, fallback: string) =>
 type Busy = { busy: boolean; error: string | null };
 const idle: Busy = { busy: false, error: null };
 
-function ProgressBar({ pct, label }: { pct: number; label: string }) {
-  return (
-    <span
-      className="block h-1.5 w-full overflow-hidden rounded-full bg-canvas-soft"
-      role="img"
-      aria-label={label}
-    >
-      <span className="block h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
-    </span>
-  );
-}
-
-function ProspectCard({ item, onOpen }: { item: ProspectItem; onOpen: () => void }) {
+/**
+ * O card do quadro, no mesmo desenho do funil de fundos: o nome, o tipo e a contraparte, e o valor
+ * com as condições. Como o quadro junta os tipos, a etapa própria do tipo (Regulamento, Análise de
+ * crédito…) aparece quando é diferente do nome da coluna.
+ */
+function ProspectCard({
+  item,
+  columnName,
+  onOpen,
+}: {
+  item: ProspectItem;
+  columnName: string | null;
+  onOpen: () => void;
+}) {
+  const conditions = [
+    item.indexador,
+    item.taxa === null ? null : `${item.taxa.toLocaleString('pt-BR')}%`,
+  ]
+    .filter(Boolean)
+    .join(' + ');
   return (
     <button
       type="button"
       onClick={onOpen}
-      className="flex w-full flex-col gap-1.5 rounded-md border border-hairline bg-canvas p-3 text-left transition-colors hover:bg-canvas-soft"
+      className="flex w-full flex-col gap-1 rounded-md border border-hairline bg-canvas p-3 text-left transition-colors hover:bg-canvas-soft"
     >
       <span className="flex items-start justify-between gap-2">
         <span className="text-body-md text-ink">{item.titulo}</span>
@@ -79,25 +85,18 @@ function ProspectCard({ item, onOpen }: { item: ProspectItem; onOpen: () => void
       <span className="text-caption text-ink-mute">
         {[item.categoria_nome, item.contraparte].filter(Boolean).join(' · ')}
       </span>
-      <span className="tnum flex flex-wrap gap-x-3 text-caption text-ink-secondary">
-        <span>{item.valor === null ? 'Sem valor' : formatMillions(item.valor)}</span>
-        {item.indexador || item.taxa !== null ? (
-          <span>
-            {[item.indexador, item.taxa === null ? null : `${item.taxa.toLocaleString('pt-BR')}%`]
-              .filter(Boolean)
-              .join(' + ')}
-          </span>
+      <span className="tnum flex flex-wrap gap-x-3 text-caption">
+        <span className="text-ink-secondary">
+          {item.valor === null ? 'Sem valor' : formatMillions(item.valor)}
+        </span>
+        {conditions ? <span className="text-ink-mute">{conditions}</span> : null}
+        {item.vencimento ? (
+          <span className="text-ink-mute">{formatDate(item.vencimento)}</span>
         ) : null}
-        {item.vencimento ? <span>{formatDate(item.vencimento)}</span> : null}
       </span>
-      <ProgressBar
-        pct={item.checklist.pct}
-        label={`Checklist ${item.checklist.resolvidos} de ${item.checklist.total}`}
-      />
-      <span className="tnum text-caption text-ink-mute">
-        Checklist {item.checklist.resolvidos} de {item.checklist.total}
-        {item.responsavel ? ` · ${item.responsavel}` : ''}
-      </span>
+      {columnName && item.etapa_nome !== columnName ? (
+        <span className="text-caption text-ink-mute">{item.etapa_nome}</span>
+      ) : null}
       {item.motivo_descarte ? (
         <span className="text-caption text-ink-mute">Motivo: {item.motivo_descarte}</span>
       ) : null}
@@ -109,6 +108,7 @@ function ProspectCard({ item, onOpen }: { item: ProspectItem; onOpen: () => void
 
 interface FormState {
   title: string;
+  track: Track;
   category: string;
   counterparty: string;
   counterpartyCnpj: string;
@@ -124,9 +124,11 @@ interface FormState {
 const numberText = (value: number | null) =>
   value === null ? '' : String(value).replace('.', ',');
 
-function toForm(track: TrackOption, p?: ProspectDetail): FormState {
+function toForm(tracks: TrackOption[], p?: ProspectDetail): FormState {
+  const track = tracks.find((t) => t.id === p?.esteira) ?? tracks[0];
   return {
     title: p?.titulo ?? '',
+    track: track.id,
     category: p?.categoria ?? track.categorias[0]?.id ?? '',
     counterparty: p?.contraparte ?? '',
     counterpartyCnpj: p?.contraparte_cnpj ?? '',
@@ -165,24 +167,33 @@ function toInput(form: FormState): ProspectInput {
   };
 }
 
-/** Novo ativo ou edição dos dados: o que a esteira de Trading vai precisar depois. */
+/**
+ * Novo ativo ou edição dos dados: o que a esteira de Trading vai precisar depois. Quem cria
+ * escolhe o tipo de ativo (8/12/2026); ele define a esteira, as categorias e os campos. Depois de
+ * criado o tipo não muda.
+ */
 function ProspectFormModal({
-  track,
+  tracks,
   users,
   prospect,
   onClose,
   onSaved,
 }: {
-  track: TrackOption;
+  tracks: TrackOption[];
   users: PipelineOptions['usuarios'];
   prospect?: ProspectDetail;
   onClose: () => void;
   onSaved: (id: string) => void;
 }) {
-  const [form, setForm] = useState<FormState>(() => toForm(track, prospect));
+  const [form, setForm] = useState<FormState>(() => toForm(tracks, prospect));
   const [state, setState] = useState<Busy>(idle);
   const set = (change: Partial<FormState>) => setForm((f) => ({ ...f, ...change }));
+  const track = tracks.find((t) => t.id === form.track) ?? tracks[0];
   const credit = track.id === 'credito';
+  const chooseTrack = (id: Track) => {
+    const next = tracks.find((t) => t.id === id) ?? tracks[0];
+    set({ track: next.id, category: next.categorias[0]?.id ?? '' });
+  };
   const submit = async () => {
     try {
       const input = toInput(form);
@@ -199,12 +210,7 @@ function ProspectFormModal({
   };
   return (
     <Modal
-      title={prospect ? 'Editar os dados do ativo' : `Novo ativo em análise · ${track.nome}`}
-      subtitle={
-        prospect
-          ? undefined
-          : 'Nasce na originação, com o checklist da esteira. O que faltar se completa durante a análise.'
-      }
+      title={prospect ? 'Editar os dados do ativo' : 'Novo ativo em análise'}
       open
       onClose={onClose}
       className="max-w-2xl"
@@ -226,6 +232,19 @@ function ProspectFormModal({
               value={form.title}
               onChange={(event) => set({ title: event.target.value })}
             />
+          </Field>
+          <Field label="Tipo de ativo">
+            <Select
+              value={form.track}
+              disabled={Boolean(prospect)}
+              onChange={(event) => chooseTrack(event.target.value as Track)}
+            >
+              {tracks.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.nome}
+                </option>
+              ))}
+            </Select>
           </Field>
           <Field label="Categoria">
             <Select
@@ -291,7 +310,7 @@ function ProspectFormModal({
               </Field>
             </>
           ) : null}
-          <Field label="Responsável" hint="Em branco, você.">
+          <Field label="Responsável">
             <Select value={form.ownerId} onChange={(event) => set({ ownerId: event.target.value })}>
               <option value="">Eu</option>
               {users.map((u) => (
@@ -595,14 +614,14 @@ function HandOff({
 
 function ProspectPanel({
   id,
-  track,
+  tracks,
   options,
   canEdit,
   onClose,
   onChanged,
 }: {
   id: string;
-  track: TrackOption;
+  tracks: TrackOption[];
   options: PipelineOptions;
   canEdit: boolean;
   onClose: () => void;
@@ -617,6 +636,8 @@ function ProspectPanel({
   const [note, setNote] = useState('');
   const [state, setState] = useState<Busy>(idle);
   const p = remote?.status === 'ready' ? remote.data : null;
+  // O tipo do ativo define a esteira: as etapas, o checklist e os campos.
+  const track = tracks.find((t) => t.id === p?.esteira) ?? tracks[0];
   const changed = () => {
     setVersion((v) => v + 1);
     onChanged();
@@ -664,6 +685,7 @@ function ProspectPanel({
             <FactList
               items={[
                 ['Etapa', p.etapa_nome],
+                ['Tipo de ativo', track.nome],
                 ['Categoria', p.categoria_nome],
                 [track.contraparte, p.contraparte],
                 ['CNPJ', p.contraparte_cnpj],
@@ -762,7 +784,7 @@ function ProspectPanel({
                     ))}
                   </ul>
                 ) : null}
-                <Field label="Nota" hint="Opcional; fica no histórico.">
+                <Field label="Nota">
                   <TextInput value={note} onChange={(event) => setNote(event.target.value)} />
                 </Field>
                 <div>
@@ -806,7 +828,7 @@ function ProspectPanel({
 
           {editing ? (
             <ProspectFormModal
-              track={track}
+              tracks={tracks}
               users={options.usuarios}
               prospect={p}
               onClose={() => setEditing(false)}
@@ -822,18 +844,23 @@ function ProspectPanel({
   );
 }
 
-/* --------------------------------------------- esteira --------------------------------------------- */
+/* --------------------------------------------- quadro --------------------------------------------- */
 
 type View = 'analise' | 'recomendado' | 'descartado';
 
-function TrackBoard({
-  track,
+/**
+ * O quadro único de Novos Ativos (8/12/2026): os tipos de ativo juntos, em colunas comuns, no
+ * mesmo desenho do funil de fundos: números-chave, filtro e botão na mesma linha, e uma coluna por
+ * etapa em análise. As recomendadas e as descartadas aparecem por filtro.
+ */
+function ProspectBoard({
+  tracks,
   options,
   canEdit,
   openId,
   onOpen,
 }: {
-  track: TrackOption;
+  tracks: TrackOption[];
   options: PipelineOptions;
   canEdit: boolean;
   openId: string | null;
@@ -842,30 +869,40 @@ function TrackBoard({
   const [version, setVersion] = useState(0);
   const [creating, setCreating] = useState(false);
   const [view, setView] = useState<View>('analise');
-  const remote = useRemote(`${track.id}#${version}`, loadList);
+  const remote = useRemote(`quadro#${version}`, loadList);
   if (!remote || remote.status === 'loading') return <LoadingSkeleton variant="page" rows={4} />;
   if (remote.status === 'error')
     return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
   const { resumo, ativos } = remote.data;
-  const final = new Set([track.sucesso, track.perda]);
-  const open = resumo.etapas.filter((e) => !final.has(e.id));
-  const won = resumo.etapas.find((e) => e.id === track.sucesso);
-  const lost = resumo.etapas.find((e) => e.id === track.perda);
-  const column = (stage: string) => ativos.filter((a) => a.etapa === stage);
-  const closedList = view === 'recomendado' ? column(track.sucesso) : column(track.perda);
+  const columns = resumo.colunas;
+  const won = tracks[0].sucesso;
+  const lost = tracks[0].perda;
+  const inColumn = (column: string) => ativos.filter((a) => a.coluna === column);
+  const closedList = ativos.filter((a) => a.etapa === (view === 'recomendado' ? won : lost));
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <FiguresBand
-          className="min-w-0 flex-1"
-          figures={[
-            { label: 'Em análise', value: String(resumo.em_analise) },
-            { label: 'Valor em análise', value: formatMillions(resumo.valor_em_analise) },
-            {
-              label: 'Recomendados',
-              value: String(won?.quantidade ?? 0),
-              context: formatMillions(won?.valor ?? 0),
-            },
+      <FiguresBand
+        compact
+        figures={[
+          { label: 'Em análise', value: String(resumo.em_analise) },
+          { label: 'Valor em análise', value: formatMillions(resumo.valor_em_analise) },
+          {
+            label: 'Recomendados',
+            value: String(resumo.recomendados.quantidade),
+            context: formatMillions(resumo.recomendados.valor),
+          },
+        ]}
+      />
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <FilterChips<View>
+          label="Mostrar"
+          value={view}
+          onChange={setView}
+          options={[
+            { id: 'analise', label: 'Em análise', count: resumo.em_analise },
+            { id: 'recomendado', label: 'Recomendados', count: resumo.recomendados.quantidade },
+            { id: 'descartado', label: 'Descartados', count: resumo.descartados.quantidade },
           ]}
         />
         {canEdit ? (
@@ -875,40 +912,30 @@ function TrackBoard({
         ) : null}
       </div>
 
-      <FilterChips<View>
-        label="Mostrar"
-        value={view}
-        onChange={setView}
-        options={[
-          { id: 'analise', label: 'Em análise', count: resumo.em_analise },
-          { id: 'recomendado', label: 'Recomendados', count: won?.quantidade ?? 0 },
-          { id: 'descartado', label: 'Descartados', count: lost?.quantidade ?? 0 },
-        ]}
-      />
-
       {view === 'analise' ? (
         <div
-          className={`grid grid-cols-1 gap-3 md:grid-cols-2 ${open.length >= 5 ? 'xl:grid-cols-5' : 'xl:grid-cols-4'}`}
+          className={`grid grid-cols-1 gap-3 md:grid-cols-2 ${columns.length >= 5 ? 'xl:grid-cols-5' : 'xl:grid-cols-4'}`}
         >
-          {open.map((stage) => (
+          {columns.map((column) => (
             <section
-              key={stage.id}
-              aria-label={stage.nome}
+              key={column.id}
+              aria-label={column.nome}
               className="flex min-w-0 flex-col gap-2 rounded-lg bg-canvas-soft p-3"
             >
               <h3 className="flex items-baseline justify-between gap-2 text-heading-sm text-ink-heading">
-                {stage.nome}
+                {column.nome}
                 <span className="tnum text-caption text-ink-mute">
-                  {stage.quantidade} · {formatMillions(stage.valor)}
+                  {column.quantidade} · {formatMillions(column.valor)}
                 </span>
               </h3>
-              {column(stage.id).length === 0 ? (
-                <p className="text-caption text-ink-mute">Nada aqui.</p>
-              ) : (
-                column(stage.id).map((item) => (
-                  <ProspectCard key={item.id} item={item} onOpen={() => onOpen(item.id)} />
-                ))
-              )}
+              {inColumn(column.id).map((item) => (
+                <ProspectCard
+                  key={item.id}
+                  item={item}
+                  columnName={column.nome}
+                  onOpen={() => onOpen(item.id)}
+                />
+              ))}
             </section>
           ))}
         </div>
@@ -920,7 +947,7 @@ function TrackBoard({
         <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {closedList.map((item) => (
             <li key={item.id}>
-              <ProspectCard item={item} onOpen={() => onOpen(item.id)} />
+              <ProspectCard item={item} columnName={null} onOpen={() => onOpen(item.id)} />
             </li>
           ))}
         </ul>
@@ -930,7 +957,7 @@ function TrackBoard({
         <ProspectPanel
           key={openId}
           id={openId}
-          track={track}
+          tracks={tracks}
           options={options}
           canEdit={canEdit}
           onClose={() => onOpen(null)}
@@ -939,7 +966,7 @@ function TrackBoard({
       ) : null}
       {creating ? (
         <ProspectFormModal
-          track={track}
+          tracks={tracks}
           users={options.usuarios}
           onClose={() => setCreating(false)}
           onSaved={(id) => {
@@ -954,10 +981,11 @@ function TrackBoard({
 }
 
 /**
- * Oportunidades › Novos Ativos (pedido do usuário de 17/11/2026): uma esteira de análise por
- * tipo de ativo (crédito estruturado, cotas de fundos), com checklist e critérios que
- * bloqueiam, até a recomendação da mesa; recomendado, o ativo vai ao Cadastro e à esteira de
- * Trading. A esteira e o ativo aberto ficam na URL.
+ * Oportunidades › Novos Ativos (pedido do usuário de 17/11/2026; um quadro só em 8/12/2026): os
+ * tipos de ativo (crédito estruturado, cotas de fundos) num único quadro, cada um com a própria
+ * esteira de checklist e critérios que bloqueiam, até a recomendação da mesa; recomendado, o ativo
+ * vai ao Cadastro e à esteira de Trading. O tipo se escolhe ao criar o ativo; o ativo aberto fica
+ * na URL.
  */
 export function ProspectWorkspace({ canEdit }: { canEdit: boolean }) {
   const router = useRouter();
@@ -978,17 +1006,10 @@ export function ProspectWorkspace({ canEdit }: { canEdit: boolean }) {
   if (options.status === 'error') {
     return <ErrorState code={options.code}>{options.message}</ErrorState>;
   }
-  const track = tracks.data.find((t) => t.id === state.track) ?? tracks.data[0];
   return (
     <section className="flex flex-col gap-6">
-      <Tabs
-        label="Esteiras por tipo de ativo"
-        activeId={track.id}
-        items={tracks.data.map((t) => ({ id: t.id, label: t.nome, href: href({ track: t.id }) }))}
-      />
-      <TrackBoard
-        key={track.id}
-        track={track}
+      <ProspectBoard
+        tracks={tracks.data}
         options={options.data}
         canEdit={canEdit}
         openId={state.prospectId}

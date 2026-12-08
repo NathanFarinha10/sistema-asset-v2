@@ -14,9 +14,26 @@
 export const TRACKS = ['credito', 'fundos'] as const;
 export type Track = (typeof TRACKS)[number];
 
+/**
+ * As colunas do quadro único de Novos Ativos (8/12/2026): o kanban junta todos os tipos de ativo,
+ * e cada etapa de cada esteira cai numa coluna. As esteiras seguem com as próprias etapas e o
+ * próprio checklist; só o quadro é comum. As etapas finais (recomendado e descartado) não têm
+ * coluna: aparecem por filtro.
+ */
+export const PROSPECT_COLUMNS = [
+  { id: 'originacao', label: 'Originação' },
+  { id: 'analise', label: 'Análise preliminar' },
+  { id: 'diligencia', label: 'Due diligence' },
+  { id: 'parecer', label: 'Análise final' },
+  { id: 'termos', label: 'Termos' },
+] as const;
+export type ProspectColumn = (typeof PROSPECT_COLUMNS)[number]['id'];
+
 interface TrackStage {
   id: string;
   label: string;
+  /** A coluna do quadro; as etapas finais não têm. */
+  column?: ProspectColumn;
   /** O checklist da etapa; vazio nas etapas finais. */
   checks: string[];
 }
@@ -54,6 +71,7 @@ export const TRACK_SPECS: Record<Track, TrackSpec> = {
       {
         id: 'originacao',
         label: 'Originação',
+        column: 'originacao',
         checks: [
           'Identificar o emissor, o devedor e o originador',
           'Receber o material da oferta (term sheet, apresentação)',
@@ -62,6 +80,7 @@ export const TRACK_SPECS: Record<Track, TrackSpec> = {
       {
         id: 'analise_preliminar',
         label: 'Análise preliminar',
+        column: 'analise',
         checks: [
           'Conferir a aderência à política de investimento e ao mandato dos fundos',
           'Conferir os limites de concentração por emissor e grupo econômico',
@@ -71,6 +90,7 @@ export const TRACK_SPECS: Record<Track, TrackSpec> = {
       {
         id: 'due_diligence',
         label: 'Due diligence',
+        column: 'diligencia',
         checks: [
           'Analisar o lastro (contratos, recebíveis, carteira)',
           'Analisar as garantias (alienação, cessão, aval, fundo de reserva)',
@@ -81,6 +101,7 @@ export const TRACK_SPECS: Record<Track, TrackSpec> = {
       {
         id: 'credito',
         label: 'Análise de crédito',
+        column: 'parecer',
         checks: [
           'Análise financeira do devedor (demonstrações, fluxo de caixa)',
           'Estresse do fluxo e cobertura das garantias',
@@ -90,6 +111,7 @@ export const TRACK_SPECS: Record<Track, TrackSpec> = {
       {
         id: 'termos',
         label: 'Termos',
+        column: 'termos',
         checks: [
           'Taxa, indexador, prazo e amortização',
           'Covenants e eventos de vencimento antecipado',
@@ -116,6 +138,7 @@ export const TRACK_SPECS: Record<Track, TrackSpec> = {
       {
         id: 'originacao',
         label: 'Originação',
+        column: 'originacao',
         checks: [
           'Identificar o fundo, o gestor e o administrador',
           'Receber o regulamento, a lâmina e a apresentação',
@@ -124,6 +147,7 @@ export const TRACK_SPECS: Record<Track, TrackSpec> = {
       {
         id: 'regulamento',
         label: 'Regulamento',
+        column: 'analise',
         checks: [
           'Política de investimento e público-alvo',
           'Taxas: gestão, performance e administração',
@@ -134,6 +158,7 @@ export const TRACK_SPECS: Record<Track, TrackSpec> = {
       {
         id: 'gestor',
         label: 'Due diligence do gestor',
+        column: 'diligencia',
         checks: [
           'Questionário ANBIMA de due diligence',
           'Histórico, equipe e processo de investimento',
@@ -143,6 +168,7 @@ export const TRACK_SPECS: Record<Track, TrackSpec> = {
       {
         id: 'carteira',
         label: 'Carteira e performance',
+        column: 'parecer',
         checks: [
           'Composição e concentração da carteira',
           'Performance e volatilidade contra o benchmark',
@@ -297,24 +323,30 @@ export function planProspectMove(
   };
 }
 
-/** O resumo da esteira: quantos e quanto em cada etapa, e quantos em análise. */
-export function prospectSummary(track: Track, items: { stage: string; amount: number | null }[]) {
-  const spec = TRACK_SPECS[track];
-  const byStage = spec.stages.map(({ id }) => {
-    const inStage = items.filter((i) => i.stage === id);
-    return {
-      stage: id,
-      count: inStage.length,
-      amount: inStage.reduce((s, i) => s + (i.amount ?? 0), 0),
-    };
+/** A coluna do quadro em que a etapa de uma esteira cai; as etapas finais e as desconhecidas, não. */
+export const prospectColumn = (track: Track, stage: string): ProspectColumn | null =>
+  TRACK_SPECS[track].stages.find((s) => s.id === stage)?.column ?? null;
+
+/**
+ * O resumo do quadro único: quantos e quanto em cada coluna, os recomendados, os descartados e
+ * quantos estão em análise (todos os tipos de ativo juntos).
+ */
+export function prospectBoard(items: { track: Track; stage: string; amount: number | null }[]) {
+  const total = (list: { amount: number | null }[]) =>
+    list.reduce((sum, i) => sum + (i.amount ?? 0), 0);
+  const columns = PROSPECT_COLUMNS.map(({ id }) => {
+    const inColumn = items.filter((i) => prospectColumn(i.track, i.stage) === id);
+    return { column: id, count: inColumn.length, amount: total(inColumn) };
   });
-  const open = items.filter(
-    (i) => !isProspectClosed(spec, i.stage) && spec.stages.some((s) => s.id === i.stage),
-  );
+  const recommended = items.filter((i) => i.stage === TRACK_SPECS[i.track].won);
+  const discarded = items.filter((i) => i.stage === TRACK_SPECS[i.track].lost);
+  const open = items.filter((i) => prospectColumn(i.track, i.stage) !== null);
   return {
-    byStage,
+    columns,
+    recommended: { count: recommended.length, amount: total(recommended) },
+    discarded: { count: discarded.length, amount: total(discarded) },
     openCount: open.length,
-    openAmount: open.reduce((s, i) => s + (i.amount ?? 0), 0),
+    openAmount: total(open),
   };
 }
 

@@ -3072,7 +3072,7 @@
     "/opportunity/pipelines/prospects/tracks": {
       "get": {
         "summary": "As esteiras de Novos Ativos",
-        "description": "Uma por tipo de ativo (crédito estruturado e cotas de fundos), com as categorias, as etapas em ordem (e quantos itens de checklist cada uma tem) e as etapas finais (recomendado, descartado).",
+        "description": "Uma por tipo de ativo (crédito estruturado e cotas de fundos), com as categorias, as etapas em ordem (cada uma com os itens de checklist e a `coluna` do quadro único em que cai; as finais não têm) e as etapas finais (recomendado, descartado). O tipo se escolhe ao criar o ativo.",
         "tags": ["Oportunidades › Novos Ativos"],
         "security": [
           {
@@ -3121,7 +3121,8 @@
     },
     "/opportunity/pipelines/prospects": {
       "get": {
-        "summary": "A esteira: resumo por etapa e os ativos em análise",
+        "summary": "O quadro único de Novos Ativos: resumo por coluna e os ativos",
+        "description": "Sem `esteira`, todos os tipos de ativo juntos, em colunas comuns (Originação, Análise preliminar, Due diligence, Análise final e Termos): cada etapa de cada esteira cai numa delas. Com `esteira`, só os ativos daquele tipo. Cada ativo traz o tipo (`esteira`), a etapa própria e a `coluna` (nula nas finais).",
         "tags": ["Oportunidades › Novos Ativos"],
         "security": [
           {
@@ -3132,16 +3133,17 @@
           {
             "name": "esteira",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string",
               "enum": ["credito", "fundos"]
-            }
+            },
+            "description": "Filtra por tipo de ativo; ausente, traz todos."
           }
         ],
         "responses": {
           "200": {
-            "description": "`resumo` (por etapa, em análise, valor em análise) e `ativos` (com o progresso do checklist)"
+            "description": "`resumo` (`colunas` com quantidade e valor, `recomendados`, `descartados`, em análise e valor em análise) e `ativos` (com o tipo, a coluna e o progresso do checklist)"
           },
           "401": {
             "description": "Não autenticado"

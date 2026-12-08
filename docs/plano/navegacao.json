@@ -188,7 +188,7 @@
               "label": "Novos Ativos",
               "rota": "/oportunidades/novos-ativos",
               "pergunta": "O que estamos analisando para comprar?",
-              "conteudo": "Esteiras de análise por tipo de ativo (crédito estruturado, cotas de fundos), com checklist e critérios, até a recomendação; depois, Cadastro e esteira de Trading",
+              "conteudo": "Um quadro só com os ativos em análise de todos os tipos (crédito estruturado, cotas de fundos), cada tipo com a própria esteira de checklist e critérios, até a recomendação; depois, Cadastro e esteira de Trading",
               "acoes": ["Novo ativo em análise", "Levar à esteira"]
             },
             {
