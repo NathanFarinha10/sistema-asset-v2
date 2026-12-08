@@ -1,7 +1,5 @@
 import type { RequestHandler } from 'express';
 
-import { domainEvents } from '@shared/events/domainEvents';
-
 import type {
   CreateInstrumentBody,
   IdentifierBody,
@@ -36,12 +34,6 @@ export const createInstrument: RequestHandler = async (req, res, next) => {
       },
       actor(req),
     );
-    if (body.ativo_id) {
-      await domainEvents.emit('cadastro.instrumento_criado_do_ativo', {
-        instrumentId: id,
-        prospectId: body.ativo_id,
-      });
-    }
     res.status(201).json({ id });
   } catch (error) {
     next(error);

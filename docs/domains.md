@@ -5,14 +5,14 @@ quatro domínios; a plataforma de investimentos acrescenta o quinto, `investment
 As seis seções da barra lateral são o que o usuário vê; os domínios são como o código se
 organiza.
 
-| Seção da barra | Domínio | Pergunta | Route group do frontend |
-| --- | --- | --- | --- |
-| Dashboard Geral | — | Como está a casa? | `(dashboard)` |
-| Atividades | `task` | O que precisa acontecer, por quem e até quando? | `(atividades)` |
-| Cadastro | `registration` | O que é cada coisa e quem é cada pessoa? | `(cadastro)` |
-| Oportunidades | `opportunity` | O que ainda não é carteira? | `(oportunidades)` |
-| Operação | `investment` | O que temos, como está e o que fazemos com isso? | `(operacao)` |
-| Gestão | `management` | Quem usa o sistema e como ele está regulado? | `(gestao)` |
+| Seção da barra  | Domínio        | Pergunta                                         | Route group do frontend |
+| --------------- | -------------- | ------------------------------------------------ | ----------------------- |
+| Dashboard Geral | —              | Como está a casa?                                | `(dashboard)`           |
+| Atividades      | `task`         | O que precisa acontecer, por quem e até quando?  | `(atividades)`          |
+| Cadastro        | `registration` | O que é cada coisa e quem é cada pessoa?         | `(cadastro)`            |
+| Oportunidades   | `opportunity`  | O que ainda não é carteira?                      | `(oportunidades)`       |
+| Operação        | `investment`   | O que temos, como está e o que fazemos com isso? | `(operacao)`            |
+| Gestão          | `management`   | Quem usa o sistema e como ele está regulado?     | `(gestao)`              |
 
 O mapa nome ↔ pasta acima é a única tradução autorizada. Não crie `cadastros/`, `operacoes/`
 nem variações.
@@ -54,7 +54,8 @@ Módulos previstos: `pipelines`, `products`, `prospecting`, `investor-relations`
 
 Em 17/11/2026, as esteiras de Novos Ativos (o que era `prospecting`) nasceram dentro de
 `pipelines`: usam a mesma mecânica de etapa, critério e documento dos funis. `products` ficou
-sem tela (a viabilidade virou etapa do funil de fundos).
+sem tela (a viabilidade virou etapa do funil de fundos). Desde 8/12/2026, Novos Ativos não se
+liga ao Cadastro nem à esteira de Trading: aprovar o ativo é o fim do processo.
 
 ## `investment` — Operação (o quinto domínio)
 

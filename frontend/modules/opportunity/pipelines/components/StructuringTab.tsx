@@ -8,6 +8,7 @@ import { PanelSection } from '@/shared/components/ui/FactList';
 import { DateInput, Field, Select } from '@/shared/components/ui/Field';
 import { Modal } from '@/shared/components/ui/Modal';
 import { Pill } from '@/shared/components/ui/Pill';
+import { SearchBox } from '@/shared/components/ui/SearchBox';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
@@ -25,6 +26,8 @@ import {
   updateActivity,
   updateStructuring,
 } from '../services/pipeline.service';
+
+import { matchesQuery } from '../utils/pipelineView';
 
 import { DocumentsSection, ParticipantsSection } from './PipelineRecords';
 
@@ -455,12 +458,21 @@ export function StructuringTab({
   onOpen: (id: string | null) => void;
 }) {
   const [version, setVersion] = useState(0);
+  const [query, setQuery] = useState('');
   const remote = useRemote(`${area}#${version}`, loadList);
   if (!remote || remote.status === 'loading') return <LoadingSkeleton variant="page" rows={4} />;
   if (remote.status === 'error')
     return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
   const inProgress = remote.data.filter((f) => f.situacao === 'em_andamento');
   const history = remote.data.filter((f) => f.situacao !== 'em_andamento');
+  const found = history.filter((f) =>
+    matchesQuery(query, [
+      f.nome,
+      f.tipo,
+      f.responsavel,
+      f.desfecho ? OUTCOME_LABELS[f.desfecho] : null,
+    ])
+  );
   return (
     <div className="flex flex-col gap-8">
       {inProgress.length === 0 ? (
@@ -483,13 +495,23 @@ export function StructuringTab({
           <h2 id="structuring-history" className="text-heading-sm text-ink-heading">
             Histórico
           </h2>
-          <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {history.map((f) => (
-              <li key={f.id}>
-                <FundCard f={f} onOpen={() => onOpen(f.id)} />
-              </li>
-            ))}
-          </ul>
+          <SearchBox
+            initial={query}
+            onSubmit={setQuery}
+            label="Buscar no histórico"
+            placeholder="Nome, tipo ou responsável"
+          />
+          {found.length === 0 ? (
+            <p className="text-body-md text-ink-mute">Nenhum fundo encontrado.</p>
+          ) : (
+            <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {found.map((f) => (
+                <li key={f.id}>
+                  <FundCard f={f} onOpen={() => onOpen(f.id)} />
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       ) : null}
       {openId ? (

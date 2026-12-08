@@ -20,7 +20,6 @@ import {
 import {
   getInstrument,
   getLineDraft,
-  getProspectDraft,
   listInstruments,
   listUnionProposals,
 } from './controllers/instrumentController';
@@ -49,7 +48,6 @@ import {
   listUnionProposalsQuerySchema,
   mergeBodySchema,
   proposalDecisionBodySchema,
-  prospectDraftQuerySchema,
   reasonBodySchema,
   updateInstrumentBodySchema,
   updateOwnershipBodySchema,
@@ -104,13 +102,6 @@ instrumentRouter.get(
   authenticate,
   validateRequest({ query: lineDraftQuerySchema }),
   getLineDraft,
-);
-// O Novo instrumento a partir de um ativo em análise de Oportunidades › Novos Ativos.
-instrumentRouter.get(
-  '/draft-from-prospect',
-  ...canEdit,
-  validateRequest({ query: prospectDraftQuerySchema }),
-  getProspectDraft,
 );
 instrumentRouter.get(
   '/union-proposals',

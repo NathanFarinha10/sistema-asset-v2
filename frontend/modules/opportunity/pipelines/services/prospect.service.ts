@@ -2,7 +2,6 @@ import { apiFetch } from '@/shared/lib/api';
 
 import {
   classesSchema,
-  instrumentSearchSchema,
   prospectDetailSchema,
   prospectListSchema,
   type AssetClass,
@@ -65,10 +64,7 @@ export async function createProspect(
   return body.id;
 }
 
-export async function updateProspect(
-  id: string,
-  input: Partial<ProspectInput> & { instrumento_id?: string | null }
-) {
+export async function updateProspect(id: string, input: Partial<ProspectInput>) {
   await send('PATCH', `/${id}`, input, 'Não foi possível salvar o ativo.');
 }
 
@@ -113,15 +109,4 @@ export async function assignProspect(
     },
     'Não foi possível atribuir o ativo.'
   );
-}
-
-/** Instrumentos do Cadastro, para ligar o ativo a um que já existe. */
-export async function searchInstruments(term: string) {
-  const body = instrumentSearchSchema.parse(
-    await get(
-      `/instruments?busca=${encodeURIComponent(term)}`,
-      'Não foi possível buscar instrumentos.'
-    )
-  );
-  return body.instrumentos.map((i) => ({ id: i.id, label: i.nome, detail: i.categoria }));
 }

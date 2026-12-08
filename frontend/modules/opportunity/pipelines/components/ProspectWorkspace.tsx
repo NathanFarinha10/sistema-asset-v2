@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
@@ -11,7 +10,7 @@ import { FiguresBand } from '@/shared/components/ui/FiguresBand';
 import { FilterChips } from '@/shared/components/ui/FilterChips';
 import { Modal } from '@/shared/components/ui/Modal';
 import { Pill } from '@/shared/components/ui/Pill';
-import { SearchPicker, type PickerOption } from '@/shared/components/ui/SearchPicker';
+import { SearchBox } from '@/shared/components/ui/SearchBox';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
@@ -35,11 +34,10 @@ import {
   getProspect,
   listProspects,
   moveProspect,
-  searchInstruments,
   updateProspect,
   type ProspectInput,
 } from '../services/prospect.service';
-import { ownerText, parseAmount } from '../utils/pipelineView';
+import { matchesQuery, ownerText, parseAmount } from '../utils/pipelineView';
 import {
   fichaDisplay,
   fichaFromForm,
@@ -87,10 +85,7 @@ function ProspectCard({ item, onOpen }: { item: ProspectItem; onOpen: () => void
       onClick={onOpen}
       className="flex w-full flex-col gap-1 rounded-md border border-hairline bg-canvas p-3 text-left transition-colors hover:bg-canvas-soft"
     >
-      <span className="flex items-start justify-between gap-2">
-        <span className="text-body-md text-ink">{item.titulo}</span>
-        {item.na_esteira ? <Pill>Na esteira</Pill> : null}
-      </span>
+      <span className="text-body-md text-ink">{item.titulo}</span>
       <span className="text-caption text-ink-mute">
         {[item.categoria_nome, item.contraparte].filter(Boolean).join(' · ')}
       </span>
@@ -568,109 +563,6 @@ function OpinionsSection({
   );
 }
 
-/* --------------------------------------- Cadastro e esteira --------------------------------------- */
-
-/**
- * Aprovado, o ativo vai ao Cadastro (o Novo instrumento abre preenchido, ou se liga a um que já
- * existe) e depois à esteira de Trading (a Nova operação abre preenchida). Os dois voltam ligados
- * a este ativo.
- */
-function HandOff({
-  prospect,
-  canEdit,
-  onChanged,
-}: {
-  prospect: ProspectDetail;
-  canEdit: boolean;
-  onChanged: () => void;
-}) {
-  const [picked, setPicked] = useState<PickerOption | null>(null);
-  const [state, setState] = useState<Busy>(idle);
-  const link = async () => {
-    if (!picked) return;
-    setState({ busy: true, error: null });
-    try {
-      await updateProspect(prospect.id, { instrumento_id: picked.id });
-      setPicked(null);
-      setState(idle);
-      onChanged();
-    } catch (error) {
-      setState({ busy: false, error: errorText(error, 'O instrumento não foi ligado.') });
-    }
-  };
-  const linkClass = 'text-primary underline-offset-2 hover:underline';
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2">
-        <span className="text-caption text-ink-mute">1. Cadastro</span>
-        {prospect.instrumento ? (
-          <Link
-            href={`/cadastro/instrumentos?instrumento=${prospect.instrumento.id}`}
-            className={linkClass}
-          >
-            {prospect.instrumento.nome ?? 'Instrumento do Cadastro'}
-          </Link>
-        ) : canEdit ? (
-          <>
-            <p className="text-body-md text-ink-secondary">
-              Ainda sem instrumento.{' '}
-              <Link
-                href={`/cadastro/instrumentos?novo_do_ativo=${prospect.id}`}
-                className={linkClass}
-              >
-                Cadastre o instrumento
-              </Link>
-              : o Novo Ativo abre preenchido e volta ligado. Se ele já existe, ligue-o:
-            </p>
-            <SearchPicker
-              label="Buscar instrumento do Cadastro"
-              value={picked}
-              onChange={setPicked}
-              search={searchInstruments}
-              placeholder="Nome, CETIP ou ISIN"
-            />
-            <div>
-              <Button size="sm" disabled={!picked || state.busy} onClick={() => void link()}>
-                Ligar instrumento
-              </Button>
-            </div>
-          </>
-        ) : (
-          <p className="text-body-md text-ink-mute">Ainda sem instrumento no Cadastro.</p>
-        )}
-      </div>
-      <div className="flex flex-col gap-2">
-        <span className="text-caption text-ink-mute">2. Esteira de Trading</span>
-        {prospect.operacao ? (
-          <Link href={`/operacao/trading/operacoes/${prospect.operacao.id}`} className={linkClass}>
-            Operação na esteira ({prospect.operacao.situacao.replace('_', ' ')})
-          </Link>
-        ) : prospect.instrumento && canEdit ? (
-          <p className="text-body-md text-ink-secondary">
-            <Link
-              href={`/operacao/trading/esteira?nova_operacao_do_ativo=${prospect.id}`}
-              className={linkClass}
-            >
-              Levar à esteira
-            </Link>
-            : a Nova operação abre preenchida com o ativo, o valor e a recomendação como tese; falta
-            escolher o fundo e a classe.
-          </p>
-        ) : (
-          <p className="text-body-md text-ink-mute">
-            Vai à esteira depois de ter o instrumento no Cadastro.
-          </p>
-        )}
-      </div>
-      {state.error ? (
-        <p role="alert" className="text-caption text-destructive">
-          {state.error}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
 /* --------------------------------------------- painel --------------------------------------------- */
 
 function ProspectPanel({
@@ -805,12 +697,6 @@ function ProspectPanel({
           {sheet.length > 0 ? (
             <PanelSection title={`Ficha: ${cls.nome}`}>
               <FactList items={sheet} />
-            </PanelSection>
-          ) : null}
-
-          {p.etapa === classes.sucesso ? (
-            <PanelSection title="Cadastro e esteira">
-              <HandOff prospect={p} canEdit={canEdit} onChanged={changed} />
             </PanelSection>
           ) : null}
 
@@ -972,6 +858,7 @@ function ProspectBoard({
   const [version, setVersion] = useState(0);
   const [creating, setCreating] = useState(false);
   const [view, setView] = useState<View>('analise');
+  const [query, setQuery] = useState('');
   const remote = useRemote(`quadro#${version}`, loadList);
   if (!remote || remote.status === 'loading') return <LoadingSkeleton variant="page" rows={4} />;
   if (remote.status === 'error')
@@ -979,8 +866,19 @@ function ProspectBoard({
   const { resumo, ativos } = remote.data;
   const columns = resumo.colunas;
   const inColumn = (column: string) => ativos.filter((a) => a.etapa === column);
-  const closedList = ativos.filter(
+  const closed = ativos.filter(
     (a) => a.etapa === (view === 'aprovado' ? classes.sucesso : classes.perda)
+  );
+  const closedList = closed.filter((a) =>
+    matchesQuery(query, [
+      a.titulo,
+      a.classe_nome,
+      a.categoria_nome,
+      a.contraparte,
+      a.responsavel,
+      a.fila,
+      a.motivo_reprovacao,
+    ])
   );
   return (
     <div className="flex flex-col gap-6">
@@ -1037,18 +935,30 @@ function ProspectBoard({
             </section>
           ))}
         </div>
-      ) : closedList.length === 0 ? (
+      ) : closed.length === 0 ? (
         <EmptyState title="Nada aqui">
           {view === 'aprovado' ? 'Nenhum ativo aprovado.' : 'Nenhum ativo reprovado.'}
         </EmptyState>
       ) : (
-        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {closedList.map((item) => (
-            <li key={item.id}>
-              <ProspectCard item={item} onOpen={() => onOpen(item.id)} />
-            </li>
-          ))}
-        </ul>
+        <div className="flex flex-col gap-4">
+          <SearchBox
+            initial={query}
+            onSubmit={setQuery}
+            label={view === 'aprovado' ? 'Buscar nos aprovados' : 'Buscar nos reprovados'}
+            placeholder="Nome, classe, contraparte ou responsável"
+          />
+          {closedList.length === 0 ? (
+            <p className="text-body-md text-ink-mute">Nenhum ativo encontrado.</p>
+          ) : (
+            <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {closedList.map((item) => (
+                <li key={item.id}>
+                  <ProspectCard item={item} onOpen={() => onOpen(item.id)} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
 
       {openId ? (

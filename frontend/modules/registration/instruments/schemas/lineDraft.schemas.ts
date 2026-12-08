@@ -52,24 +52,3 @@ export function parseLineDraftParams(params: URLSearchParams): LineDraftParams |
 }
 
 export const LINE_DRAFT_PARAMS = ['novo_da_carteira', 'linha', 'pendencia'] as const;
-
-/**
- * O rascunho do "Novo instrumento" a partir de um ativo em análise de Oportunidades › Novos
- * Ativos (`GET /registration/instruments/draft-from-prospect`). O instrumento criado volta
- * ligado ao ativo.
- */
-export const prospectDraftSchema = z.object({
-  ativo_id: z.string(),
-  nome: z.string(),
-  categoria: z.string().nullable(),
-  mesa: z.string().nullable(),
-  emissor_cnpj: z.string().nullable(),
-  identificadores: z.array(z.object({ tipo: z.string(), valor: z.string() })),
-});
-export type ProspectDraft = z.infer<typeof prospectDraftSchema>;
-
-/** `?novo_do_ativo=`: o id do ativo em análise; valor inválido é ignorado. */
-export function parseProspectDraftParam(params: Pick<URLSearchParams, 'get'>): string | null {
-  const parsed = z.uuid().safeParse(params.get('novo_do_ativo'));
-  return parsed.success ? parsed.data : null;
-}

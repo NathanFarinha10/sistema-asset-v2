@@ -123,7 +123,6 @@ export const listProspects = handle(async (req, res) => {
           total: OPINION_STAGES.length,
         },
         motivo_reprovacao: r.lostReason,
-        na_esteira: r.tradeOperationId !== null,
         atualizado_em: r.updatedAt.toISOString(),
       };
     }),
@@ -131,8 +130,9 @@ export const listProspects = handle(async (req, res) => {
 });
 
 export const getProspect = handle(async (req, res) => {
-  const { row, criteria, users, instrument, pulledBy, details, opinions } =
-    await prospectService.detail(req.params.id as string);
+  const { row, criteria, users, pulledBy, details, opinions } = await prospectService.detail(
+    req.params.id as string,
+  );
   const who = (id: string | null) => (id ? (users.get(id) ?? null) : null);
   const current = new Set(opinions.map((o) => o.id));
   const owner = row.ownerId ? { id: row.ownerId, nome: who(row.ownerId) } : null;
@@ -164,14 +164,6 @@ export const getProspect = handle(async (req, res) => {
       motivo_reprovacao: row.lostReason,
       recomendacao: row.recommendation,
       observacoes: row.notes,
-      instrumento: row.instrumentId ? { id: row.instrumentId, nome: instrument } : null,
-      operacao: row.tradeOperation
-        ? {
-            id: row.tradeOperation.id,
-            situacao: row.tradeOperation.status,
-            ativo: row.tradeOperation.assetLabel,
-          }
-        : null,
       criado_em: row.createdAt.toISOString(),
       fechado_em: row.closedAt?.toISOString() ?? null,
       pareceres: row.opinions.map((o) => ({
@@ -240,12 +232,4 @@ export const addProspectDocument = handle(async (req, res) => {
     actor(req),
   );
   res.status(201).json({ id });
-});
-
-export const searchInstruments = handle(async (req, res) => {
-  const { busca } = req.query as unknown as { busca: string };
-  const rows = await prospectService.searchInstruments(busca);
-  res.json({
-    instrumentos: rows.map((r) => ({ id: r.instrumentId, nome: r.name, categoria: r.category })),
-  });
 });

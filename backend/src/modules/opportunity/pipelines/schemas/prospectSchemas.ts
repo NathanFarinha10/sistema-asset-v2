@@ -15,9 +15,6 @@ const cnpj = z
 export const classQuerySchema = z.object({
   classe: z.enum(ASSET_CLASSES, { message: 'Classe de ativo inválida' }).optional(),
 });
-export const instrumentSearchQuerySchema = z.object({
-  busca: z.string().trim().min(2, 'Digite ao menos 2 letras').max(80),
-});
 
 /** A ficha da classe: `{ campo: valor }`; o catálogo de campos é conferido no service. */
 const detailsSchema = z.record(
@@ -48,10 +45,7 @@ export type CreateProspectBody = z.output<typeof createProspectBodySchema>;
 
 /** Merge parcial: ausente não muda; `null` limpa. Na ficha, só os campos enviados mudam. */
 export const updateProspectBodySchema = z
-  .object({
-    ...fields,
-    instrumento_id: uuid('o instrumento').nullable().optional(),
-  })
+  .object(fields)
   .partial()
   .refine((body) => Object.keys(body).length > 0, 'Nada a mudar');
 export type UpdateProspectBody = z.output<typeof updateProspectBodySchema>;

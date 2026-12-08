@@ -4,8 +4,7 @@ import { prisma } from '@shared/database/prisma';
 import { closeWorkItemByKey, openWorkItem, type WorkItemDraft } from '@shared/database/workQueue';
 
 /**
- * Novos Ativos: o ativo em análise, o histórico de etapas e os pareceres. Lê o Cadastro
- * (instrumentos) e a esteira de Trading direto das tabelas, sem importar os outros módulos.
+ * Novos Ativos: o ativo em análise, o histórico de etapas e os pareceres.
  */
 
 /** A origem do item de Atividades que entrega o ativo em análise a uma pessoa ou a uma fila. */
@@ -44,7 +43,6 @@ export async function findProspect(id: string) {
       stageEvents: { orderBy: { at: 'desc' } },
       opinions: { orderBy: { at: 'desc' } },
       documents: { select: documentSelect, orderBy: { createdAt: 'desc' } },
-      tradeOperation: { select: { id: true, status: true, assetLabel: true } },
     },
   });
 }
@@ -155,69 +153,6 @@ export async function assignProspect(params: {
     });
     await openWorkItem(tx, params.item, params.by, params.now);
   });
-}
-
-/** O ativo ganhou o instrumento do Cadastro ou a operação na esteira (só se ainda não tinha). */
-export async function linkInstrument(id: string, instrumentId: string) {
-  const updated = await prisma.assetProspect.updateMany({
-    where: { id, instrumentId: null },
-    data: { instrumentId },
-  });
-  return updated.count > 0;
-}
-
-export async function linkOperation(id: string, operationId: string) {
-  const updated = await prisma.assetProspect.updateMany({
-    where: { id, tradeOperationId: null },
-    data: { tradeOperationId: operationId },
-  });
-  return updated.count > 0;
-}
-
-/** Instrumentos do Cadastro pelo nome ou por um identificador (CETIP, ISIN, ticker). */
-export async function searchInstruments(term: string) {
-  const [byName, byCode] = await Promise.all([
-    prisma.instrumentVersion.findMany({
-      where: { knownTo: null, validTo: null, name: { contains: term, mode: 'insensitive' } },
-      take: 20,
-      orderBy: { name: 'asc' },
-      select: { instrumentId: true, name: true, category: true },
-    }),
-    prisma.instrumentIdentifier.findMany({
-      where: {
-        knownTo: null,
-        validTo: null,
-        kind: { not: 'rotulo_fonte' },
-        value: { contains: term.toUpperCase() },
-      },
-      take: 20,
-      select: { instrumentId: true, value: true },
-    }),
-  ]);
-  const extra = byCode.filter((c) => !byName.some((n) => n.instrumentId === c.instrumentId));
-  const extraVersions = extra.length
-    ? await prisma.instrumentVersion.findMany({
-        where: {
-          instrumentId: { in: extra.map((e) => e.instrumentId) },
-          knownTo: null,
-          validTo: null,
-        },
-        select: { instrumentId: true, name: true, category: true },
-      })
-    : [];
-  return [...byName, ...extraVersions].slice(0, 20);
-}
-
-export async function instrumentName(id: string) {
-  const row = await prisma.instrumentVersion.findFirst({
-    where: { instrumentId: id, knownTo: null, validTo: null },
-    select: { name: true },
-  });
-  return row?.name ?? null;
-}
-
-export async function instrumentExists(id: string) {
-  return (await prisma.instrument.count({ where: { id } })) > 0;
 }
 
 export async function userNames(ids: string[]) {

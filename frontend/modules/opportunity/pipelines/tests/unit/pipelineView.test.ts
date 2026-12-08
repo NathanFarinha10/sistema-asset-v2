@@ -5,6 +5,7 @@ import {
   FUNNEL_COPY,
   funnelKind,
   hasStageRequirements,
+  matchesQuery,
   OWNER_SELF,
   ownerText,
   parseAmount,
@@ -105,6 +106,23 @@ describe('valor digitado', () => {
     expect(parseAmount('750000')).toBe(750_000);
     expect(parseAmount('')).toBeNull();
     expect(parseAmount('abc')).toBeNull();
+  });
+});
+
+describe('busca nas listas', () => {
+  const fields = ['Fundo Crédito Aurora', 'Multimercado', null, 'Maria Souza'];
+
+  it('ignora acento e maiúsculas, e busca vazia deixa tudo passar', () => {
+    expect(matchesQuery('credito', fields)).toBe(true);
+    expect(matchesQuery('MARIA', fields)).toBe(true);
+    expect(matchesQuery('   ', fields)).toBe(true);
+    expect(matchesQuery('', [])).toBe(true);
+  });
+
+  it('todas as palavras precisam aparecer, em qualquer campo', () => {
+    expect(matchesQuery('aurora maria', fields)).toBe(true);
+    expect(matchesQuery('aurora joao', fields)).toBe(false);
+    expect(matchesQuery('xyz', [null, undefined])).toBe(false);
   });
 });
 

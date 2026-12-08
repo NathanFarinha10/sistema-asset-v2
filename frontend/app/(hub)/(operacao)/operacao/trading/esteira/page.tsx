@@ -2,11 +2,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
 import { getHubContext } from '@/app/(hub)/_lib/hubContext';
-import {
-  NewOperationButton,
-  PipelineBoard,
-  ProspectOperationLauncher,
-} from '@/modules/investment/trading';
+import { NewOperationButton, PipelineBoard } from '@/modules/investment/trading';
 import { canDo } from '@/modules/management/auth';
 import { PageHeader } from '@/shared/components/ui/PageHeader';
 import { LoadingSkeleton } from '@/shared/components/ui/States';
@@ -28,7 +24,6 @@ export default async function Page() {
         actions={canDo(role, 'esteira_solicitar') ? <NewOperationButton /> : null}
       />
       <Suspense fallback={<LoadingSkeleton variant="table" rows={6} />}>
-        <ProspectOperationLauncher canRequest={canDo(role, 'esteira_solicitar')} />
         <PipelineBoard />
       </Suspense>
     </div>

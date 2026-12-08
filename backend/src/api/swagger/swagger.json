@@ -1976,7 +1976,7 @@
       },
       "post": {
         "summary": "Cria um instrumento",
-        "description": "O molde sai da categoria e a mesa parte dela. Os identificadores passam pelas regras da identidade (preenchimento não identifica; o código SELIC do tipo não é código do título; o caixa não casa por ISIN nem por código) e não podem ter dono. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `nome`, `categoria`.\n\n**Campos opcionais:** `mesa`, `emissor_cnpj`, `observacoes`, `vigente_desde` (padrão: agora), `identificadores`, `ativo_id` (o ativo em análise de Novos Ativos de onde o instrumento veio; ele passa a apontar para o instrumento).",
+        "description": "O molde sai da categoria e a mesa parte dela. Os identificadores passam pelas regras da identidade (preenchimento não identifica; o código SELIC do tipo não é código do título; o caixa não casa por ISIN nem por código) e não podem ter dono. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `nome`, `categoria`.\n\n**Campos opcionais:** `mesa`, `emissor_cnpj`, `observacoes`, `vigente_desde` (padrão: agora), `identificadores`.",
         "tags": ["Cadastro › Instrumentos"],
         "security": [
           {
@@ -3089,36 +3089,6 @@
         }
       }
     },
-    "/opportunity/pipelines/prospects/instruments": {
-      "get": {
-        "summary": "Busca instrumentos do Cadastro para ligar ao ativo",
-        "tags": ["Oportunidades › Novos Ativos"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "busca",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Nome, CETIP, ISIN ou ticker."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "`instrumentos` (id, nome, categoria)"
-          },
-          "401": {
-            "description": "Não autenticado"
-          }
-        }
-      }
-    },
     "/opportunity/pipelines/prospects": {
       "get": {
         "summary": "O quadro único de Novos Ativos: resumo por etapa e os ativos",
@@ -3292,7 +3262,7 @@
       },
       "patch": {
         "summary": "Edita os dados do ativo (merge parcial)",
-        "description": "Ausente não muda; `null` limpa. Na `ficha`, só os campos enviados mudam.\n\n**Campos obrigatórios:** ao menos um campo.\n\n**Campos opcionais:** `titulo`, `categoria`, `contraparte`, `contraparte_cnpj`, `codigo`, `indexador`, `taxa`, `vencimento`, `valor`, `responsavel_id`, `observacoes`, `ficha`, `instrumento_id` (ligar a um instrumento do Cadastro).",
+        "description": "Ausente não muda; `null` limpa. Na `ficha`, só os campos enviados mudam.\n\n**Campos obrigatórios:** ao menos um campo.\n\n**Campos opcionais:** `titulo`, `categoria`, `contraparte`, `contraparte_cnpj`, `codigo`, `indexador`, `taxa`, `vencimento`, `valor`, `responsavel_id`, `observacoes`, `ficha`.",
         "tags": ["Oportunidades › Novos Ativos"],
         "security": [
           {
@@ -3363,11 +3333,6 @@
                   },
                   "observacoes": {
                     "type": "string",
-                    "nullable": true
-                  },
-                  "instrumento_id": {
-                    "type": "string",
-                    "format": "uuid",
                     "nullable": true
                   },
                   "ficha": {
@@ -6051,80 +6016,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "/registration/instruments/draft-from-prospect": {
-      "get": {
-        "summary": "Rascunho do Novo instrumento a partir de um ativo de Novos Ativos",
-        "description": "Lê o ativo em análise e devolve o nome, a categoria, a mesa, o CNPJ do emissor (só no crédito) e o código CETIP ou ISIN como identificador (o ISIN de preenchimento não vai). Criado com `ativo_id`, o instrumento volta ligado ao ativo.",
-        "tags": ["Cadastro › Instrumentos"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "ativo",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Rascunho"
-          },
-          "403": {
-            "description": "Papel sem a capacidade editar_cadastro (SEM_PERMISSAO)"
-          },
-          "404": {
-            "description": "ATIVO_NAO_ENCONTRADO"
-          },
-          "409": {
-            "description": "ATIVO_COM_INSTRUMENTO"
-          }
-        }
-      }
-    },
-    "/investment/trading/draft-from-prospect": {
-      "get": {
-        "summary": "Nova operação a partir de um ativo aprovado em Novos Ativos",
-        "description": "O ativo, o instrumento, o segmento, o crédito privado (crédito e cota de FIDC), o emissor, o indexador, o valor, a taxa, o vencimento e a recomendação como tese. Aberta com `ativo_em_analise_id`, a operação volta ligada ao ativo.",
-        "tags": ["Operação › Trading"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "ativo",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Rascunho"
-          },
-          "403": {
-            "description": "Papel sem a capacidade esteira_solicitar (SEM_PERMISSAO)"
-          },
-          "404": {
-            "description": "ATIVO_NAO_ENCONTRADO"
-          },
-          "409": {
-            "description": "ATIVO_NAO_RECOMENDADO ou ATIVO_JA_NA_ESTEIRA"
           }
         }
       }
@@ -16029,7 +15920,7 @@
       },
       "post": {
         "summary": "Abre uma operação",
-        "description": "Grava a solicitação, congela a data-base, o PL e a alçada aplicada, e abre a atividade da próxima etapa (análise ou pré-trade).\n\n**Campos obrigatórios:** `classe_id`, `lado`, `segmento`, `credito_privado`, `ativo`, `valor`, `tese`.\n\n**Campos opcionais:** `instrumento_id`, `emissor`, `indexador`, `quantidade`, `preco`, `taxa`, `vencimento`, `ativo_em_analise_id` (o ativo aprovado em Novos Ativos de onde a operação veio; ele passa a apontar para a operação).",
+        "description": "Grava a solicitação, congela a data-base, o PL e a alçada aplicada, e abre a atividade da próxima etapa (análise ou pré-trade).\n\n**Campos obrigatórios:** `classe_id`, `lado`, `segmento`, `credito_privado`, `ativo`, `valor`, `tese`.\n\n**Campos opcionais:** `instrumento_id`, `emissor`, `indexador`, `quantidade`, `preco`, `taxa`, `vencimento`.",
         "tags": ["Operação › Trading › Esteira"],
         "security": [
           {

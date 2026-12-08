@@ -87,7 +87,6 @@ const prospectItem = z.object({
   fila: z.string().nullable(),
   pareceres: z.object({ registrados: z.number(), total: z.number() }),
   motivo_reprovacao: z.string().nullable(),
-  na_esteira: z.boolean(),
   atualizado_em: z.string(),
 });
 export type ProspectItem = z.infer<typeof prospectItem>;
@@ -134,8 +133,6 @@ export const prospectDetailSchema = z.object({
     motivo_reprovacao: z.string().nullable(),
     recomendacao: z.string().nullable(),
     observacoes: z.string().nullable(),
-    instrumento: z.object({ id: z.string(), nome: z.string().nullable() }).nullable(),
-    operacao: z.object({ id: z.string(), situacao: z.string(), ativo: z.string() }).nullable(),
     criado_em: z.string(),
     fechado_em: z.string().nullable(),
     pareceres: z.array(
@@ -172,7 +169,3 @@ export const prospectDetailSchema = z.object({
   }),
 });
 export type ProspectDetail = z.infer<typeof prospectDetailSchema>['ativo'];
-
-export const instrumentSearchSchema = z.object({
-  instrumentos: z.array(z.object({ id: z.string(), nome: z.string(), categoria: z.string() })),
-});

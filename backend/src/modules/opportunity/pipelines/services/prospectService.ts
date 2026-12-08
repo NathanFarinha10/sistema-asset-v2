@@ -139,12 +139,10 @@ export const prospectService = {
         (c) => c.id !== 'recomendacao',
       ),
     }));
-    const instrument = row.instrumentId ? await repository.instrumentName(row.instrumentId) : null;
     return {
       row,
       criteria,
       users,
-      instrument,
       pulledBy: pulled?.assignee ?? null,
       details: readDetails(row.details),
       opinions: currentOpinions(row.opinions),
@@ -180,9 +178,6 @@ export const prospectService = {
     const row = await repository.findProspect(id);
     if (!row) throw notFound();
     checkCategory(row.assetClass, body.categoria);
-    if (body.instrumento_id && !(await repository.instrumentExists(body.instrumento_id))) {
-      throw fail(400, 'INSTRUMENTO_NAO_ENCONTRADO', 'O instrumento não existe no Cadastro.');
-    }
     await repository.updateProspect(id, {
       ...(body.titulo !== undefined ? { title: body.titulo } : {}),
       ...(body.categoria !== undefined ? { category: body.categoria } : {}),
@@ -200,7 +195,6 @@ export const prospectService = {
         ? { details: checkDetails(row.assetClass, readDetails(row.details), body.ficha) }
         : {}),
       ...(body.observacoes !== undefined ? { notes: body.observacoes } : {}),
-      ...(body.instrumento_id !== undefined ? { instrumentId: body.instrumento_id } : {}),
     });
   },
 
@@ -302,10 +296,4 @@ export const prospectService = {
       now,
     });
   },
-
-  searchInstruments: (term: string) => repository.searchInstruments(term),
-
-  /** O Cadastro criou o instrumento, ou a esteira abriu a operação, a partir do ativo. */
-  linkInstrument: (id: string, instrumentId: string) => repository.linkInstrument(id, instrumentId),
-  linkOperation: (id: string, operationId: string) => repository.linkOperation(id, operationId),
 };

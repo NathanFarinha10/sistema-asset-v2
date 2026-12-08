@@ -165,7 +165,6 @@ model Instrument {
   manualPrices      ManualPrice[]
   profiles          InstrumentProfile[]
   documents         InstrumentDocument[]
-  prospects         AssetProspect[]
   realEstateEvents  RealEstateEvent[]
   ownerships        InstrumentOwnership[]
   equityFlowRows    EquityFlowRow[]
@@ -1738,7 +1737,6 @@ model TradeOperation {
 
   events    TradeOperationEvent[]
   bookings  TradeOperationBooking[]
-  prospects AssetProspect[]
 
   @@index([fundId, status])
   @@index([status, requestedAt])
@@ -3561,10 +3559,10 @@ model PipelineDocument {
   @@map("pipeline_documents")
 }
 
-/// Novos Ativos (17/11/2026): o ativo em análise antes da esteira de Trading, num fluxo único
-/// (originação, análise do ativo e viabilidade, due diligence, análise final e conclusão) e numa
-/// ficha por classe de ativo. Termina aprovado ou reprovado; aprovado, vai ao Cadastro (se ainda
-/// não tem instrumento) e à esteira, já preenchido. Nada se apaga.
+/// Novos Ativos (17/11/2026): o ativo em análise, num fluxo único (originação, análise do ativo e
+/// viabilidade, due diligence, análise final e conclusão) e numa ficha por classe de ativo. Termina
+/// aprovado ou reprovado e não se liga ao Cadastro nem à esteira de Trading (8/12/2026). Nada se
+/// apaga.
 model AssetProspect {
   id               String          @id @default(uuid())
   /// A classe de ativo: renda_fixa, credito_privado, acoes, ativos_reais, private_equity,
@@ -3592,13 +3590,9 @@ model AssetProspect {
   details          Json            @default("{}")
   stage            String
   lostReason       String?         @map("lost_reason")
-  /// A recomendação da mesa, gravada ao aprovar; vira a tese da operação.
+  /// A recomendação da mesa, gravada ao aprovar.
   recommendation   String?
   notes            String?
-  instrumentId     String?         @map("instrument_id")
-  instrument       Instrument?     @relation(fields: [instrumentId], references: [id], onDelete: SetNull)
-  tradeOperationId String?         @map("trade_operation_id")
-  tradeOperation   TradeOperation? @relation(fields: [tradeOperationId], references: [id], onDelete: SetNull)
   createdBy        String?         @map("created_by")
   createdAt        DateTime        @default(now()) @map("created_at")
   updatedAt        DateTime        @updatedAt @map("updated_at")

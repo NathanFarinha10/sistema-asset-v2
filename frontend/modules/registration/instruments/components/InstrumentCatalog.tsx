@@ -19,12 +19,8 @@ import { useRemote } from '@/shared/lib/useRemote';
 import { formatCnpj, formatNumber } from '@/shared/utils/format';
 
 import type { InstrumentListItem } from '../schemas/instrument.schemas';
-import {
-  LINE_DRAFT_PARAMS,
-  parseLineDraftParams,
-  parseProspectDraftParam,
-} from '../schemas/lineDraft.schemas';
-import { getLineDraft, getProspectDraft, listInstruments } from '../services/instrument.service';
+import { LINE_DRAFT_PARAMS, parseLineDraftParams } from '../schemas/lineDraft.schemas';
+import { getLineDraft, listInstruments } from '../services/instrument.service';
 import {
   CATEGORY_LABELS,
   IDENTIFIER_KIND_LABELS,
@@ -44,7 +40,6 @@ import { InstrumentFormModal } from './InstrumentFormModal';
 
 /** A chave leva a versão (`query#n`): escrever muda a versão e recarrega. */
 const loadList = (key: string) => listInstruments(new URLSearchParams(key.split('#')[0]));
-const loadProspectDraft = (prospectId: string) => getProspectDraft(prospectId);
 const loadDraft = (key: string) => {
   const [positionId, line] = key.split('#');
   return getLineDraft(positionId, Number(line));
@@ -107,14 +102,11 @@ export function InstrumentCatalog({ canEdit }: InstrumentCatalogProps) {
     fromLine && canEdit ? `${fromLine.novo_da_carteira}#${fromLine.linha}` : null,
     loadDraft
   );
-  // Aberto por um ativo recomendado em Oportunidades › Novos Ativos.
-  const fromProspect = parseProspectDraftParam(params);
-  const prospectDraft = useRemote(canEdit ? fromProspect : null, loadProspectDraft);
   const remote = useRemote(`${apiQuery}#${version}`, loadList);
 
   const go = (change: Partial<CatalogState>, dropDraft = false) => {
     const next = withCatalogState(new URLSearchParams(params.toString()), change);
-    if (dropDraft) for (const key of [...LINE_DRAFT_PARAMS, 'novo_do_ativo']) next.delete(key);
+    if (dropDraft) for (const key of LINE_DRAFT_PARAMS) next.delete(key);
     const query = next.toString();
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   };
@@ -302,21 +294,6 @@ export function InstrumentCatalog({ canEdit }: InstrumentCatalogProps) {
             setCreating(false);
             setVersion((v) => v + 1);
             go({ openId: id, issue: 'todos' });
-          }}
-        />
-      ) : null}
-      {prospectDraft?.status === 'error' ? (
-        <ErrorState title="Não foi possível abrir o novo instrumento" code={prospectDraft.code}>
-          {prospectDraft.message}
-        </ErrorState>
-      ) : null}
-      {fromProspect && prospectDraft?.status === 'ready' ? (
-        <InstrumentFormModal
-          prospectDraft={prospectDraft.data}
-          onClose={() => go({}, true)}
-          onSaved={(id) => {
-            setVersion((v) => v + 1);
-            go({ openId: id, issue: 'todos' }, true);
           }}
         />
       ) : null}

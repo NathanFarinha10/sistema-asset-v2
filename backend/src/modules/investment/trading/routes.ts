@@ -13,7 +13,6 @@ import {
 } from './controllers/committeeController';
 import {
   createOperation,
-  getProspectDraft,
   getOperation,
   getPreview,
   listClasses,
@@ -40,7 +39,6 @@ import {
   minutePatchBodySchema,
   newMinuteBodySchema,
   newOperationBodySchema,
-  prospectDraftQuerySchema,
   orderBodySchema,
   pretradeBodySchema,
   previewQuerySchema,
@@ -130,14 +128,6 @@ tradingRouter.post(
   requireCapability('esteira_solicitar'),
   validateRequest({ body: newOperationBodySchema }),
   createOperation,
-);
-// A solicitação pré-preenchida a partir de um ativo aprovado em Novos Ativos.
-tradingRouter.get(
-  '/draft-from-prospect',
-  authenticate,
-  requireCapability('esteira_solicitar'),
-  validateRequest({ query: prospectDraftQuerySchema }),
-  getProspectDraft,
 );
 tradingRouter.get(
   '/operations/:id',

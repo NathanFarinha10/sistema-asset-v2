@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { normalizeForSearch } from '@/shared/utils/search';
+
 import type { Area } from '../schemas/pipeline.schemas';
 
 /**
@@ -141,6 +143,18 @@ export function hasStageRequirements(
 ) {
   const current = requirements.find((r) => r.etapa === stage);
   return Boolean(current && (current.aprovacoes.length > 0 || current.checklist.length > 0));
+}
+
+/**
+ * A busca das listas (histórico de fundos, ativos aprovados e reprovados): sem acento nem
+ * maiúsculas, e todas as palavras digitadas precisam aparecer em algum dos campos. Busca vazia
+ * deixa tudo passar.
+ */
+export function matchesQuery(query: string, fields: (string | null | undefined)[]): boolean {
+  const terms = normalizeForSearch(query).split(/\s+/).filter(Boolean);
+  if (terms.length === 0) return true;
+  const haystack = normalizeForSearch(fields.filter(Boolean).join(' '));
+  return terms.every((term) => haystack.includes(term));
 }
 
 /** Número digitado em pt-BR ("1.500.000,50"); vazio é `null`; texto inválido também. */

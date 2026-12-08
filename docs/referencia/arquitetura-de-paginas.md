@@ -207,12 +207,12 @@ A ficha do fundo segue o mesmo desenho. O resumo fixo mostra o CNPJ, o número d
 
 Quatro páginas de tudo que ainda não é carteira: cliente que ainda não investiu, fundo que ainda não existe, ativo que ainda não foi comprado. Também fica aqui o que a gestora mostra para fora. Abre no **funil de Investment Solutions**.
 
-| Página                    | Rota                                  | Pergunta                               | Conteúdo principal                                                                                   | Ações                                  |
-| ------------------------- | ------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| Investment Solutions      | `/oportunidades/investment-solutions` | Que fundos novos estamos desenhando?   | Funil de Fundos (originação à conclusão, com a viabilidade na análise) e estruturação                | Nova oportunidade de fundo             |
-| Fundos Discricionários    | `/oportunidades/discricionarios`      | Que fundos novos estamos desenhando?   | O mesmo de Investment Solutions, tocado por outra área                                               | Nova oportunidade de fundo             |
-| Novos Ativos              | `/oportunidades/novos-ativos`         | O que estamos analisando para comprar? | Um fluxo único para todas as classes de ativo, com pareceres obrigatórios, até a aprovação           | Novo ativo em análise; levar à esteira |
-| Relações com Investidores | `/oportunidades/investidores`         | Em que etapa está cada investidor?     | Funil de investidores; depois, relatórios mensais, cartas, informes de rendimento, portal do cotista | Nova oportunidade; mover etapa         |
+| Página                    | Rota                                  | Pergunta                               | Conteúdo principal                                                                                   | Ações                          |
+| ------------------------- | ------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------ |
+| Investment Solutions      | `/oportunidades/investment-solutions` | Que fundos novos estamos desenhando?   | Funil de Fundos (originação à conclusão, com a viabilidade na análise) e estruturação                | Nova oportunidade de fundo     |
+| Fundos Discricionários    | `/oportunidades/discricionarios`      | Que fundos novos estamos desenhando?   | O mesmo de Investment Solutions, tocado por outra área                                               | Nova oportunidade de fundo     |
+| Novos Ativos              | `/oportunidades/novos-ativos`         | O que estamos analisando para comprar? | Um fluxo único para todas as classes de ativo, com pareceres obrigatórios, até a aprovação           | Novo ativo em análise          |
+| Relações com Investidores | `/oportunidades/investidores`         | Em que etapa está cada investidor?     | Funil de investidores; depois, relatórios mensais, cartas, informes de rendimento, portal do cotista | Nova oportunidade; mover etapa |
 
 Em uso desde 16/11/2026 (pacote oportunidades):
 
@@ -266,7 +266,7 @@ Em uso desde 16/11/2026 (pacote oportunidades):
   - **A aba Estruturação (7/12/2026) não tem botão de novo fundo:** o fundo entra sozinho quando a
     oportunidade chega à etapa Estruturação (e volta, com o checklist que tinha, se a oportunidade
     retornar a ela). Quem passa da etapa, por conclusão, reprovação ou volta a uma etapa anterior,
-    vai para o **Histórico** da página; a situação do fundo segue a etapa, não se edita à mão. O
+    vai para o **Histórico** da página, que tem uma **barra de busca** (nome, tipo, responsável ou desfecho); a situação do fundo segue a etapa, não se edita à mão. O
     painel do fundo não explica a origem nem pede o CNPJ em texto: traz só o campo Fundo no
     Cadastro e, enquanto o fundo não existe, o link "cadastre o fundo".
   - O fundo em estruturação abre o checklist das 6 fases, uma fase por vez. A atividade com
@@ -291,9 +291,10 @@ Em uso desde 16/11/2026 (pacote oportunidades):
   na renda fixa, por exemplo) e a recomendação escrita; **reprovar** pede o motivo. O botão
   **Atribuir**, ao lado do Responsável, leva o ativo a uma pessoa ou à fila de uma área, com
   uma nota, e abre a atividade do novo responsável, como no funil de fundos; aprovar ou reprovar
-  fecha o item da fila. Aprovado, o ativo vai ao Cadastro (Novo instrumento preenchido, ou ligar
-  um que existe) e à esteira de Trading (Nova operação preenchida); os dois voltam ligados ao
-  ativo. O comitê formal é o da esteira de Trading.
+  fecha o item da fila. **Este processo não se liga ao Cadastro nem à esteira de Trading** (a
+  seção "Cadastro e esteira" saiu do painel em 8/12/2026): aprovar é o fim do processo. Os
+  aprovados e os reprovados têm uma **barra de busca** (nome, classe, contraparte, responsável
+  ou motivo).
 - **Relações com Investidores** tem o funil de investidores (escritórios e pessoas físicas:
   Qualificação até Ganha ou Perdida). Os relatórios aos cotistas ainda não foram feitos.
 - **Novos Produtos** saiu da barra em 17/11/2026: cada fundo tem estrutura e tese próprias, e a

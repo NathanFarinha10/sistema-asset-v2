@@ -13,7 +13,6 @@ import { registerPipelineListeners } from './listeners';
 import {
   classQuerySchema,
   createProspectBodySchema,
-  instrumentSearchQuerySchema,
   moveProspectBodySchema,
   opinionBodySchema,
   updateProspectBodySchema,
@@ -67,12 +66,6 @@ pipelineRouter.get('/options', authenticate, c.getOptions);
 /* Novos Ativos: escrever pede `analisar_novos_ativos` (as mesas e a gestão, 17/11/2026). */
 const canAnalyze = [authenticate, requireCapability('analisar_novos_ativos')] as const;
 pipelineRouter.get('/prospects/classes', authenticate, p.getClasses);
-pipelineRouter.get(
-  '/prospects/instruments',
-  authenticate,
-  validateRequest({ query: instrumentSearchQuerySchema }),
-  p.searchInstruments,
-);
 pipelineRouter.get(
   '/prospects',
   authenticate,

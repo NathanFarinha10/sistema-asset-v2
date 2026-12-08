@@ -241,8 +241,8 @@ export const NAVIGATION_DATA: NavigationData = {
               route: '/oportunidades/novos-ativos',
               question: 'O que estamos analisando para comprar?',
               content:
-                'Um quadro só com os ativos em análise de todas as classes, cada classe com a própria ficha, no mesmo fluxo e com pareceres obrigatórios, até a aprovação; depois, Cadastro e esteira de Trading',
-              actions: ['Novo ativo em análise', 'Levar à esteira'],
+                'Um quadro só com os ativos em análise de todas as classes, cada classe com a própria ficha, no mesmo fluxo e com pareceres obrigatórios, até a aprovação, com busca nos aprovados e reprovados',
+              actions: ['Novo ativo em análise'],
             },
             {
               id: 'investidores',

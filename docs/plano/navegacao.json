@@ -150,7 +150,12 @@
               "rota": "/cadastro/prestadores",
               "pergunta": "Quem presta serviço aos fundos?",
               "conteudo": "Administradores, custodiantes, auditores, escrituradores, distribuidores e agências de rating, pelo CNPJ: funções e fundos atendidos, ficha cadastral, contatos, contratos com vigência e documentos",
-              "acoes": ["Editar ficha", "Novo contato", "Novo contrato", "Anexar documento"]
+              "acoes": [
+                "Editar ficha",
+                "Novo contato",
+                "Novo contrato",
+                "Anexar documento"
+              ]
             }
           ]
         }
@@ -188,8 +193,8 @@
               "label": "Novos Ativos",
               "rota": "/oportunidades/novos-ativos",
               "pergunta": "O que estamos analisando para comprar?",
-              "conteudo": "Um quadro só com os ativos em análise de todas as classes, cada classe com a própria ficha, no mesmo fluxo e com pareceres obrigatórios, até a aprovação; depois, Cadastro e esteira de Trading",
-              "acoes": ["Novo ativo em análise", "Levar à esteira"]
+              "conteudo": "Um quadro só com os ativos em análise de todas as classes, cada classe com a própria ficha, no mesmo fluxo e com pareceres obrigatórios, até a aprovação, com busca nos aprovados e reprovados",
+              "acoes": ["Novo ativo em análise"]
             },
             {
               "id": "investidores",
