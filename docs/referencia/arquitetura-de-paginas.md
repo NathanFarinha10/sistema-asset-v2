@@ -221,11 +221,13 @@ Em uso desde 16/11/2026 (pacote oportunidades):
   - **O funil de fundos (7/12/2026)** é Originação > Análise e Viabilidade > Comitê de Produtos >
     Termos e Proposta > Estruturação > Conclusão, com uma coluna por etapa aberta; as encerradas
     (Conclusão e Reprovada, antes Aprovada e Descartada) aparecem por filtro, sem nada recolhido.
-  - **Cada etapa pede três coisas (7/12/2026):** as **informações necessárias**, as **aprovações** e
-    um **checklist** de tarefas. "Requisitos da etapa", no painel, mostra as aprovações e o
-    checklist da etapa atual e uma linha por etapa anterior, e **nem aparece** quando a etapa não
-    tem aprovação nem checklist (a Análise e Viabilidade); as informações necessárias aparecem só
-    ao mudar de etapa, para não repetir.
+  - **Cada etapa pede até três coisas (7/12/2026):** as **informações necessárias**, as
+    **aprovações** e, só onde faz sentido, um **checklist** de tarefas. Em 8/12/2026 saíram os
+    checklists da Originação (que não pede nada), do Comitê de Produtos (só a aprovação) e de Termos
+    e Proposta; o checklist ficou na Conclusão. "Requisitos da etapa", no painel, mostra as
+    aprovações e o checklist da etapa atual, sem contagem de pendências das etapas anteriores, e
+    **nem aparece** quando a etapa não tem aprovação nem checklist (Originação e Análise e
+    Viabilidade); as informações necessárias aparecem só ao mudar de etapa, para não repetir.
   - **A aprovação é direcionada a um usuário (7/12/2026):** "Pedir aprovação" escolhe quem decide
     (qualquer usuário, inclusive quem criou a oportunidade) e abre um pedido em **Atividades ›
     Aprovações** dele, só dele. Ao aprovar, a aprovação da etapa é gravada em nome dele e, estando
@@ -236,8 +238,8 @@ Em uso desde 16/11/2026 (pacote oportunidades):
     proposta ou o term sheet) e **todas as aprovações**: decisão do Comitê de Produtos; aprovação
     interna da proposta e aceite do cliente; jurídico, compliance e risco, na Estruturação. **O
     parecer da viabilidade pode ser negativo e a oportunidade ainda vai ao Comitê**, que decide. A
-    Análise e Viabilidade não tem checklist: apresentar o estudo basta. O checklist das demais
-    etapas só registra (quem marcou e quando). Pular etapas pede os requisitos de todas as
+    Análise e Viabilidade não tem checklist: apresentar o estudo basta. O checklist que
+    sobra só registra (quem marcou e quando). Pular etapas pede os requisitos de todas as
     puladas; voltar e reprovar não pedem nada. Revogar uma aprovação pede o motivo e fica no
     histórico. A definição de cada etapa mora em `FUND_STAGE_SPECS` (backend).
   - **A ficha da oportunidade de fundo (7/12/2026):** o campo principal é o **Nome da
@@ -264,7 +266,9 @@ Em uso desde 16/11/2026 (pacote oportunidades):
   - **A aba Estruturação (7/12/2026) não tem botão de novo fundo:** o fundo entra sozinho quando a
     oportunidade chega à etapa Estruturação (e volta, com o checklist que tinha, se a oportunidade
     retornar a ela). Quem passa da etapa, por conclusão, reprovação ou volta a uma etapa anterior,
-    vai para o **Histórico** da página; a situação do fundo segue a etapa, não se edita à mão.
+    vai para o **Histórico** da página; a situação do fundo segue a etapa, não se edita à mão. O
+    painel do fundo não explica a origem nem pede o CNPJ em texto: traz só o campo Fundo no
+    Cadastro e, enquanto o fundo não existe, o link "cadastre o fundo".
   - O fundo em estruturação abre o checklist das 6 fases, uma fase por vez. A atividade com
     responsável e prazo vira tarefa em Atividades; o painel tem Participantes e Documentos e leva
     ao Novo fundo do Cadastro, preenchido e ligado de volta.

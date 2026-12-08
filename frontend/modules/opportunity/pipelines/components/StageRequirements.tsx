@@ -9,7 +9,6 @@ import { formatDate } from '@/shared/utils/format';
 
 import type { OpportunityDetail, PipelineOptions } from '../schemas/pipeline.schemas';
 import { requestApproval, revokeApproval, setChecklistItem } from '../services/pipeline.service';
-import { stageProgress } from '../utils/pipelineView';
 
 type Requirement = OpportunityDetail['requisitos'][number];
 type Approval = Requirement['aprovacoes'][number];
@@ -165,7 +164,7 @@ function Mark({ ok }: { ok: boolean }) {
 /**
  * O que a etapa atual pede (7/12/2026): as aprovações de outra pessoa e o checklist de tarefas.
  * As informações necessárias aparecem na hora de mudar de etapa, não aqui, para a tela ficar
- * limpa. As etapas anteriores aparecem numa linha cada, com o que ficou pendente.
+ * limpa. Não há contagem de pendências das etapas anteriores.
  */
 export function StageRequirements({
   opportunityId,
@@ -188,10 +187,7 @@ export function StageRequirements({
   const [approving, setApproving] = useState<Approval | null>(null);
   const [revoking, setRevoking] = useState<{ id: string; nome: string } | null>(null);
   const nameOf = (id: string) => stageNames.find((s) => s.id === id)?.nome ?? id;
-  const order = stageNames.map((s) => s.id);
-  const currentIndex = order.indexOf(currentStage);
   const current = requirements.find((r) => r.etapa === currentStage);
-  const earlier = requirements.filter((r) => order.indexOf(r.etapa) < currentIndex);
   const toggle = async (stage: string, item: string, done: boolean) => {
     setError(null);
     try {
@@ -309,24 +305,6 @@ export function StageRequirements({
             </p>
           ) : null}
         </section>
-      ) : null}
-      {earlier.length > 0 ? (
-        <ul className="flex flex-col gap-1" aria-label="Etapas anteriores">
-          {earlier.map((r) => {
-            const progress = stageProgress(r);
-            return (
-              <li key={r.etapa} className="text-caption text-ink-mute">
-                <span className="text-ink-secondary">{nameOf(r.etapa)}</span>
-                {' · '}
-                {progress.pending === 0
-                  ? 'completa'
-                  : progress.pending === 1
-                    ? '1 pendência'
-                    : `${progress.pending} pendências`}
-              </li>
-            );
-          })}
-        </ul>
       ) : null}
       {approving ? (
         <ApprovalModal

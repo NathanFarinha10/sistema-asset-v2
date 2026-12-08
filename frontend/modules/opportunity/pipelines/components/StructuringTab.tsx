@@ -342,15 +342,9 @@ function StructuringPanel({
               {d.progresso.fase_atual ?? '—'}
             </span>
           </div>
-          {d.oportunidade ? (
-            <p className="text-caption text-ink-mute">
-              Veio da oportunidade “{d.oportunidade.titulo}”: os documentos e participantes dela
-              aparecem aqui, e a situação do fundo segue a etapa dela no funil.
-            </p>
-          ) : null}
           {canEdit ? (
             <div className="flex flex-col gap-2">
-              <Field label="Fundo no Cadastro" hint="Ligue quando o fundo existir (CNPJ obtido).">
+              <Field label="Fundo no Cadastro">
                 <Select
                   value={d.fundo_cadastro?.id ?? ''}
                   onChange={(event) => void patch({ fundo_id: event.target.value || null })}
@@ -372,8 +366,6 @@ function StructuringPanel({
                   >
                     cadastre o fundo
                   </Link>
-                  : o Novo fundo abre preenchido com o nome, a taxa de gestão e os prestadores, e
-                  volta ligado a esta estruturação.
                 </p>
               )}
             </div>

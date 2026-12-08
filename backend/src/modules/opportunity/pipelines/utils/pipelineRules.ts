@@ -365,11 +365,7 @@ export const FUND_STAGE_SPECS: Record<string, StageSpec> = {
   originacao: {
     info: [],
     approvals: [],
-    checklist: [
-      { id: 'reuniao', label: 'Reunião inicial feita' },
-      { id: 'escopo', label: 'Escopo e objetivo do cliente registrados' },
-      { id: 'fila', label: 'Responsável (fila) definido' },
-    ],
+    checklist: [],
   },
   // Só apresentar o estudo basta (7/12/2026): sem checklist, e o parecer, qualquer que seja,
   // não impede o Comitê, que é quem decide.
@@ -392,11 +388,7 @@ export const FUND_STAGE_SPECS: Record<string, StageSpec> = {
   comite: {
     info: [],
     approvals: [{ id: 'comite', label: 'Decisão do Comitê de Produtos' }],
-    checklist: [
-      { id: 'pauta', label: 'Pauta enviada ao comitê' },
-      { id: 'apresentacao', label: 'Apresentação preparada' },
-      { id: 'condicionantes', label: 'Decisão e condicionantes registradas' },
-    ],
+    checklist: [],
   },
   termos_proposta: {
     info: [
@@ -410,10 +402,7 @@ export const FUND_STAGE_SPECS: Record<string, StageSpec> = {
       { id: 'proposta_interna', label: 'Aprovação interna da proposta' },
       { id: 'aceite_cliente', label: 'Aceite do cliente' },
     ],
-    checklist: [
-      { id: 'minuta', label: 'Minuta enviada ao cliente' },
-      { id: 'ajustes', label: 'Ajustes negociados' },
-    ],
+    checklist: [],
   },
   estruturacao: {
     info: [],

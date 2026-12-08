@@ -9,7 +9,6 @@ import {
   ownerText,
   parseAmount,
   pendingCriteria,
-  stageProgress,
   parsePipelineState,
   queueOfOwner,
   TABS_OF_AREA,
@@ -80,19 +79,6 @@ describe('critérios e requisitos da etapa', () => {
     expect(pendingCriteria(criteria, 'analise_viabilidade')).toEqual([]);
   });
 
-  it('conta as pendências da etapa: informação, aprovação e checklist', () => {
-    expect(
-      stageProgress({
-        informacoes: [{ cumprido: true }, { cumprido: false }],
-        aprovacoes: [{ registro: { id: 'a' } }, { registro: null }],
-        checklist: [{ feito: false }, { feito: true }],
-      })
-    ).toEqual({ pending: 3 });
-    expect(stageProgress({ informacoes: [], aprovacoes: [], checklist: [] })).toEqual({
-      pending: 0,
-    });
-  });
-
   it('"Requisitos da etapa" só aparece se a etapa tem aprovação ou checklist', () => {
     const requirements = [
       { etapa: 'analise_viabilidade', aprovacoes: [], checklist: [] },
@@ -139,7 +125,7 @@ describe('a ficha da oportunidade de fundo (7/12/2026)', () => {
 
   it('quem responde: o nome, a fila enquanto ninguém puxou, ou os dois', () => {
     expect(ownerText('Ana', null)).toBe('Ana');
-    expect(ownerText(null, 'Análise')).toBe('Fila Análise (ninguém puxou)');
+    expect(ownerText(null, 'Análise')).toBe('Fila Análise');
     expect(ownerText('Ana', 'Análise')).toBe('Ana (fila Análise)');
     expect(ownerText(null, null)).toBeNull();
   });

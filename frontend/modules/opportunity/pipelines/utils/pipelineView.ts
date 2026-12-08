@@ -70,7 +70,7 @@ export const queueOfOwner = (owner: string): string | null =>
 /** Quem responde, em texto: o nome, ou a fila enquanto ninguém puxou. */
 export function ownerText(owner: string | null, queue: string | null): string | null {
   if (owner) return queue ? `${owner} (fila ${queue})` : owner;
-  return queue ? `Fila ${queue} (ninguém puxou)` : null;
+  return queue ? `Fila ${queue}` : null;
 }
 
 export const funnelKind = (area: Area) => (area === 'investidores' ? 'investidores' : 'fundos');
@@ -134,7 +134,6 @@ export function pendingCriteria(
   return criteria.find((c) => c.etapa === stage)?.itens ?? [];
 }
 
-/** Quantas pendências a etapa tem: informações, aprovações e itens de checklist sem cumprir. */
 /** A etapa tem aprovação ou checklist a mostrar? Sem eles, "Requisitos da etapa" nem aparece. */
 export function hasStageRequirements(
   requirements: { etapa: string; aprovacoes: unknown[]; checklist: unknown[] }[],
@@ -144,17 +143,6 @@ export function hasStageRequirements(
   return Boolean(current && (current.aprovacoes.length > 0 || current.checklist.length > 0));
 }
 
-export function stageProgress(requirement: {
-  informacoes: { cumprido: boolean }[];
-  aprovacoes: { registro: unknown }[];
-  checklist: { feito: boolean }[];
-}) {
-  const pending =
-    requirement.informacoes.filter((i) => !i.cumprido).length +
-    requirement.aprovacoes.filter((a) => !a.registro).length +
-    requirement.checklist.filter((c) => !c.feito).length;
-  return { pending };
-}
 /** Número digitado em pt-BR ("1.500.000,50"); vazio é `null`; texto inválido também. */
 export function parseAmount(text: string): number | null {
   const t = text.trim();

@@ -307,25 +307,38 @@ describe('requisitos e critérios de etapa (bloqueiam; 7/12/2026)', () => {
       ...none,
       documentTypes: ['term_sheet'],
       approvals: ['termos_proposta:aceite_cliente'],
-      checked: ['termos_proposta:minuta'],
     });
     expect(r?.info.map((i) => [i.id, i.met])).toEqual([['proposta', true]]);
     expect(r?.approvals.map((a) => [a.id, a.met])).toEqual([
       ['proposta_interna', false],
       ['aceite_cliente', true],
     ]);
-    expect(r?.checklist.map((c) => [c.id, c.met])).toEqual([
-      ['minuta', true],
-      ['ajustes', false],
-    ]);
+    const done = stageRequirements(funds, 'conclusao', { ...none, checked: ['conclusao:inicio'] });
+    expect(done?.checklist.map((c) => [c.id, c.met])).toEqual([['inicio', true]]);
     expect(stageRequirements(investors, 'proposta', none)).toBeNull();
+  });
+
+  it('Originação, Comitê e Termos e Proposta não têm checklist (8/12/2026)', () => {
+    for (const stage of ['originacao', 'comite', 'termos_proposta']) {
+      expect(stageRequirements(funds, stage, none)?.checklist).toEqual([]);
+    }
+    // O Comitê só pede a decisão, e a Originação não pede nada.
+    expect(stageRequirements(funds, 'comite', none)?.approvals.map((a) => a.id)).toEqual([
+      'comite',
+    ]);
+    expect(stageRequirements(funds, 'originacao', none)).toMatchObject({
+      info: [],
+      approvals: [],
+      checklist: [],
+    });
   });
 
   it('reconhece a aprovação e o item do checklist de cada etapa', () => {
     expect(isApprovalOf('estruturacao', 'risco')).toBe(true);
     expect(isApprovalOf('comite', 'risco')).toBe(false);
-    expect(isChecklistItemOf('originacao', 'reuniao')).toBe(true);
-    expect(isChecklistItemOf('estruturacao', 'reuniao')).toBe(false);
+    expect(isChecklistItemOf('conclusao', 'inicio')).toBe(true);
+    expect(isChecklistItemOf('estruturacao', 'inicio')).toBe(false);
+    expect(isChecklistItemOf('originacao', 'reuniao')).toBe(false);
   });
 
   it('o nome da aprovação vem da etapa', () => {
