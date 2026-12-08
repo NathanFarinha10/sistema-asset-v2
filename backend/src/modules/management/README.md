@@ -4,18 +4,15 @@
 
 Módulos previstos (ADR 0006). Cada um nasce pelo protocolo de migração (`docs/migracao/protocolo.md`) quando tiver equivalente no sistema anterior, em `src/modules/management/<módulo>/`, com `routes.ts` registrado em `src/api/app.ts`.
 
-| Módulo            | O que guarda ou faz                                      | Tela                                    |
-| ----------------- | -------------------------------------------------------- | --------------------------------------- |
-| `auth`            | Login, sessão por cookie, recuperação de senha (HighSDK) | — (já existe)                           |
-| `users`           | Usuários, áreas e escopo (HighSDK + escopo)              | Gestão › Usuários e acessos (já existe) |
-| `permissions`     | Papéis (HighSDK)                                         | Gestão › Usuários e acessos (já existe) |
-| `methodologies`   | Versões de metodologia com aprovação                     | Gestão › Metodologias                   |
-| `metrics-catalog` | Catálogo de métricas (ADR 0008)                          | Gestão › Catálogo de métricas           |
-| `panels`          | Painéis salvos, montados com métricas do catálogo        | Dashboard Geral › Painéis salvos        |
-| `reports`         | Modelos e agendamentos de relatórios                     | Gestão › Relatórios                     |
-| `audit`           | Trilha de ações e acessos                                | Gestão › Auditoria                      |
-| `settings`        | Calendários, SLAs, notificações, integrações             | Gestão › Configurações                  |
-| `people-org`      | Estrutura, áreas e mesas                                 | Gestão › Pessoas                        |
+| Módulo            | O que guarda ou faz                                      | Tela                                        |
+| ----------------- | -------------------------------------------------------- | ------------------------------------------- |
+| `auth`            | Login, sessão por cookie, recuperação de senha (HighSDK) | — (já existe)                               |
+| `users`           | Usuários, áreas e escopo (HighSDK + escopo)              | Gestão › Usuários e acessos (já existe)     |
+| `permissions`     | Papéis (HighSDK)                                         | Gestão › Usuários e acessos (já existe)     |
+| `metrics-catalog` | Catálogo de métricas (ADR 0008)                          | — (só API; vira explicação no ponto de uso) |
+| `panels`          | Painéis salvos, montados com métricas do catálogo        | Dashboard Geral › Painéis salvos            |
+| `audit`           | Trilha de ações e acessos                                | Gestão › Auditoria (já existe)              |
+| `people-org`      | Estrutura, áreas e mesas                                 | Gestão › Organização (já existe)            |
 
 ## Permissão por capacidade
 
@@ -79,8 +76,7 @@ A tela Gestão › Organização (`/gestao/organizacao`) e a API `/management/or
 
 ## Catálogo de métricas (`metrics-catalog`, ADR 0008)
 
-A tela é Gestão › Catálogo de métricas (`/gestao/metricas`), e a API é
-`GET /management/metrics`, só leitura.
+Não há tela de catálogo (foi retirada em 08/12/2026): o catálogo vira explicação no módulo em que cada número aparece. A API é `GET /management/metrics`, só leitura.
 
 - **Onde mora:** o catálogo é código versionado em `shared/domain/metrics.ts`.
 - **O que cada métrica traz:** nome, definição, fórmula, unidade, fonte, dono, o motor que a
@@ -89,7 +85,20 @@ A tela é Gestão › Catálogo de métricas (`/gestao/metricas`), e a API é
   da API citam as métricas que mostram.
 - **Primeiras métricas:** nasceu com os números do Dashboard Geral (pacote
   `dashboard-geral`).
-- **Ainda não:** a edição com aprovação vem com Gestão › Metodologias.
+- **Ainda não:** a explicação de cada número no ponto de uso, e a edição com aprovação.
+
+## Auditoria (`audit`)
+
+A tela é Gestão › Auditoria (`/gestao/auditoria`) e a API é `/management/audit` (`options`, `events`, `export`), só leitura. Só quem tem a capacidade `ver_auditoria` (Administrador e Diretor de risco e compliance) abre.
+
+- **O que guarda (tabela `audit_events`, só de acréscimo):** quando, quem (id e e-mail), tipo (`acao` ou `acesso`), o que (`METODO /caminho/:id`) e um resumo ("Registrou · Área"), a área e a entidade tocadas, o status HTTP, o resultado (`ok`, `recusada`, `erro`) e o IP.
+- **Nunca guarda o conteúdo enviado** (corpo e consulta), para a trilha não virar uma segunda cópia de dado sensível.
+- **Ações:** o middleware global `auditTrail` (em `app.ts`) registra toda escrita (POST, PUT, PATCH, DELETE) de pessoa autenticada ao terminar a resposta; a área e o identificador vêm da rota que atendeu.
+- **Acessos:** entrada, entrada recusada, saída, pedido de código e redefinição de senha, registrados pelo controller de `auth`.
+- **Não derruba a requisição:** `recordAuditEvent` (`shared/database/auditLog.ts`) engole e loga a falha de gravação.
+- **Sem chave estrangeira para `users`:** a trilha sobrevive à pessoa e ao que foi apagado.
+- **Limites conhecidos:** escritas sem autenticação (401) não entram, porque não há quem atribuir; a tentativa de entrar com e-mail errado entra com o e-mail digitado.
+- **Filtros:** pessoa, tipo, resultado, área, período (dia de São Paulo) e busca livre; a exportação traz até 5.000 eventos e avisa quando trunca.
 
 ## Painéis salvos (`panels`; pacote dashboard-geral, fase C)
 

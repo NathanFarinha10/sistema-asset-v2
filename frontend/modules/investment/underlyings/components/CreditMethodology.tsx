@@ -178,7 +178,7 @@ function ProposalModal({
 
 /**
  * A metodologia de crédito vigente (versão, elegibilidade, régua de provisão), as versões e a
- * proposta de uma versão nova, que passa pelo segundo olho (Gestão › Metodologias).
+ * proposta de uma versão nova, que passa pelo segundo olho (aprovação em Atividades › Aprovações).
  */
 export function CreditMethodology({ canManage }: { canManage: boolean }) {
   const [proposing, setProposing] = useState(false);

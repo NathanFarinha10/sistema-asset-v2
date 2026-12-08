@@ -822,7 +822,7 @@ Aceitação com o dado real (banco local, 11/11/2026):
   cotas com ISIN de preenchimento de emissores diferentes não viram uma linha só.
 - **Tolerâncias** (decisão pendente 1): valem as do pacote como ponto de partida, numa
   política versionada no código (quantidade 10⁻⁶ relativo; preço 1 pb; valores R$ 1,00 ou
-  0,05%; cota 1 pb). Ainda não têm dono de negócio nem tela em Gestão › Metodologias.
+  0,05%; cota 1 pb). Ainda não têm dono de negócio nem tela em a aba Metodologia (Operação › CCIs).
 - **Capacidade `reconciliar`** (Administrador, Operações, Controller): matriz proposta, a
   confirmar.
 - **Xeque-Mate:** a quebra de arquivo mostra diferença zero, porque a conta refeita é a do

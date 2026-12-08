@@ -232,6 +232,11 @@ export const CAPABILITIES = {
     'Diretor de risco e compliance',
     'Analista de risco e compliance',
   ],
+  /**
+   * Abrir a trilha de auditoria (Gestão › Auditoria): o que cada pessoa fez e quando entrou.
+   * Decisão do usuário de 08/12/2026: quem governa o acesso e quem fiscaliza.
+   */
+  ver_auditoria: ['Administrador', 'Diretor de risco e compliance'],
 } as const satisfies Record<string, readonly RoleName[]>;
 
 export type Capability = keyof typeof CAPABILITIES;
@@ -271,6 +276,7 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   gerir_imoveis: 'gerir o ciclo comercial dos imóveis e aprovar o que o outro pediu',
   gerir_books_equity: 'criar e editar os books do Real Estate Equity',
   gerir_credito: 'rodar o motor de crédito e gravar a execução',
+  ver_auditoria: 'ver a trilha de auditoria',
 };
 
 /** Algum dos papéis da pessoa tem a capacidade. */

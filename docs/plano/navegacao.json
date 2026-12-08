@@ -425,12 +425,13 @@
               "rota": "/operacao/ccis",
               "entidade": "lastro",
               "pergunta": "Como estão as CCIs que os fundos carregam e o que precisa de atenção?",
-              "conteudo": "Saldo, provisão, LTV, rating do motor e etapa da execução 9.514 por CCI; cada CCI abre com Panorama, Carteira, Análise, Risco, Governança e Cadastro",
+              "conteudo": "Saldo, provisão, LTV, rating do motor e etapa da execução 9.514 por CCI; a aba Metodologia mostra a metodologia de crédito vigente (cobertura mínima, elegibilidade, arrasto, régua de provisão), as versões e a proposta de versão nova; cada CCI abre com Panorama, Carteira, Análise, Risco, Governança e Cadastro",
               "acoes": [
                 "Registrar análise",
                 "Registrar etapa",
                 "Corrigir campo",
-                "Registrar repasse"
+                "Registrar repasse",
+                "Propor versão da metodologia"
               ]
             }
           ]
@@ -441,7 +442,7 @@
       "id": "gestao",
       "label": "Gestão",
       "icone": "Users2",
-      "descricao": "Usuários, metodologias e a regulação da plataforma.",
+      "descricao": "Usuários, acessos, organização e a trilha de auditoria da plataforma.",
       "dominio": "management",
       "abreEm": "/gestao/usuarios",
       "grupos": [
@@ -457,44 +458,12 @@
               "acoes": ["Convidar", "Mudar papel", "Definir escopo"]
             },
             {
-              "id": "metodologias",
-              "label": "Metodologias",
-              "rota": "/gestao/metodologias",
-              "pergunta": "Com que regra cada número é calculado?",
-              "conteudo": "Versões de rating, PDD, stress, hierarquia de preços, alçadas e tolerâncias; quem aprovou; o que mudou",
-              "acoes": ["Nova versão", "Comparar versões"]
-            },
-            {
-              "id": "metricas",
-              "label": "Catálogo de Métricas",
-              "rota": "/gestao/metricas",
-              "pergunta": "O que significa este número?",
-              "conteudo": "Cada métrica com nome, fórmula, unidade, fonte, dono e as telas que a usam",
-              "acoes": ["Propor métrica"]
-            },
-            {
-              "id": "relatorios",
-              "label": "Relatórios",
-              "rota": "/gestao/relatorios",
-              "pergunta": "Que relatórios existem, e quando saem?",
-              "conteudo": "Modelos de PDF e planilha (relatório mensal, risco, cotistas, ata, lâmina); agendamentos; histórico de envios",
-              "acoes": ["Gerar", "Agendar"]
-            },
-            {
               "id": "auditoria",
               "label": "Auditoria",
               "rota": "/gestao/auditoria",
               "pergunta": "Quem fez o quê, e quando?",
-              "conteudo": "Trilha de ações e acessos, filtrável por pessoa, entidade e período",
-              "acoes": ["Exportar"]
-            },
-            {
-              "id": "configuracoes",
-              "label": "Configurações",
-              "rota": "/gestao/configuracoes",
-              "pergunta": "Como a plataforma está regulada?",
-              "conteudo": "Calendários, SLAs das filas e das fontes, notificações, integrações",
-              "acoes": ["Editar"]
+              "conteudo": "Trilha só de acréscimo das ações feitas por cada pessoa (criar, alterar, aprovar, excluir) e dos acessos (entrada, saída, senha), com o resultado e a origem; filtrável por pessoa, tipo, área, entidade, resultado e período",
+              "acoes": ["Filtrar", "Exportar"]
             },
             {
               "id": "pessoas-org",

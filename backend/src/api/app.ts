@@ -45,6 +45,8 @@ import {
   analysisDecisionExecutor,
   methodologyExecutor,
 } from '@modules/investment/underlyings/services/creditDecisionService';
+import { auditTrail } from '@modules/management/audit/middleware/auditTrail';
+import { auditRouter } from '@modules/management/audit/routes';
 import { authRouter } from '@modules/management/auth/routes';
 import { metricsCatalogRouter } from '@modules/management/metrics-catalog/routes';
 import { panelRouter } from '@modules/management/panels/routes';
@@ -123,12 +125,15 @@ app.get('/health', (_req, res) => {
 });
 
 app.use(csrfOriginGuard);
+// A trilha de auditoria: toda escrita feita por pessoa logada, gravada ao fim do pedido.
+app.use(auditTrail);
 
 // Rascunho do portal: só os módulos de acesso de `management`. Os domínios de
 // negócio (ADR 0006) entram módulo a módulo, pelo protocolo de migração.
 app.use('/auth', authRouter);
 app.use('/permissions', permissionRouter);
 app.use('/users', userRouter);
+app.use('/management/audit', auditRouter);
 app.use('/management/organization', orgRouter);
 app.use('/management/metrics', metricsCatalogRouter);
 app.use('/management/panels', panelRouter);

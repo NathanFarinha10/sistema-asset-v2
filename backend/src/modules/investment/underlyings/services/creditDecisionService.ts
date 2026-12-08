@@ -592,6 +592,6 @@ export const methodologyExecutor: ApprovalExecutor = {
   kind: METHODOLOGY_REQUEST,
   label: 'Metodologia de crédito',
   capability: 'gerir_credito',
-  whereToSee: () => '/gestao/metodologias',
+  whereToSee: () => '/operacao/ccis?aba=metodologia',
   execute: (request) => creditDecisionService.executeMethodology(request),
 };

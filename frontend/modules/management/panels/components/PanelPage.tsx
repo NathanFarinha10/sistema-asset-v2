@@ -147,7 +147,7 @@ function Editor({
       </Card>
       <Card
         title="Cartões"
-        description="Cada cartão é uma métrica do catálogo (Gestão › Catálogo de métricas)."
+        description="Cada cartão é uma métrica do catálogo de métricas da plataforma."
       >
         <ol className="flex flex-col gap-3">
           {cards.map((card, index) => (

@@ -11,14 +11,14 @@ O HighSDK tem quatro domínios (`registration`, `opportunity`, `management`, `ta
 
 ## Decisão
 
-| Seção da barra | Domínio do código | Módulos previstos |
-| --- | --- | --- |
-| Dashboard Geral | — | Sem domínio: o frontend compõe contratos públicos dos outros (route group `(dashboard)`) |
-| Atividades | `task` | `tasks`, `queues`, `approvals`, `agenda`, `requests` |
-| Cadastro | `registration` | `instruments`, `issuers`, `people`, `fund-structures`, `market-references`, `sources` |
-| Oportunidades | `opportunity` | `pipelines`, `products`, `prospecting`, `investor-relations` |
-| Operação | **`investment`** (novo) | `positions`, `funds`, `assets`, `underlyings` (lastros), `portfolios`, `desks`, `trading`, `control`, `ingestion`, `reconciliation`, `ledger`, `events`, `prices`, `liabilities`, `closing` |
-| Gestão | `management` | `access`, `methodologies`, `metrics-catalog`, `reports`, `audit`, `settings`, `people-org` |
+| Seção da barra  | Domínio do código       | Módulos previstos                                                                                                                                                                           |
+| --------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard Geral | —                       | Sem domínio: o frontend compõe contratos públicos dos outros (route group `(dashboard)`)                                                                                                    |
+| Atividades      | `task`                  | `tasks`, `queues`, `approvals`, `agenda`, `requests`                                                                                                                                        |
+| Cadastro        | `registration`          | `instruments`, `issuers`, `people`, `fund-structures`, `market-references`, `sources`                                                                                                       |
+| Oportunidades   | `opportunity`           | `pipelines`, `products`, `prospecting`, `investor-relations`                                                                                                                                |
+| Operação        | **`investment`** (novo) | `positions`, `funds`, `assets`, `underlyings` (lastros), `portfolios`, `desks`, `trading`, `control`, `ingestion`, `reconciliation`, `ledger`, `events`, `prices`, `liabilities`, `closing` |
+| Gestão          | `management`            | `access`, `audit`, `people-org`, `metrics-catalog` (só API; ver adendo de 2026-12-08)                                                                                                       |
 
 - `registration` passa a responder "o que é cada coisa e quem é cada pessoa": é o dado mestre, não só o contato.
 - Os **motores de cálculo** (posição e valor, cota gerencial, performance, risco, liquidez, crédito, enquadramento, projeção, receita) são módulos de `investment`, puros e versionados (ADR 0008).
@@ -35,3 +35,11 @@ O HighSDK tem quatro domínios (`registration`, `opportunity`, `management`, `ta
 
 - O `docs/domains.md` foi reescrito com os cinco domínios, o mapa seção ↔ domínio ↔ route group e a árvore de decisão.
 - Cada domínio tem uma pasta em `backend/src/modules/<domínio>/` com um `README.md` que lista os módulos previstos. Nenhum endpoint de negócio existe ainda.
+
+## Adendo (2026-12-08)
+
+- **Gestão ficou com três páginas:** Usuários e Acessos, Auditoria e Organização. Saíram Metodologias, Catálogo de Métricas, Relatórios e Configurações. Os módulos previstos de Gestão passam a ser `access`, `audit`, `people-org` e `metrics-catalog` (só API).
+- **Metodologia mora onde se aplica:** a metodologia de crédito é a aba Metodologia de Operação › CCIs (capacidade `gerir_credito`).
+- **Catálogo de métricas** segue no código (ADR 0008) e a API `GET /management/metrics` foi mantida; ele volta como explicação no ponto de uso, não como tela.
+- **Relatórios** ficam para outro momento, e as Configurações foram retiradas.
+- **Auditoria de verdade:** trilha só de acréscimo (`audit_events`) das escritas e dos acessos, sem guardar o conteúdo enviado, visível só com `ver_auditoria` (Administrador e Diretor de risco e compliance). Detalhes em `backend/src/modules/management/README.md`.

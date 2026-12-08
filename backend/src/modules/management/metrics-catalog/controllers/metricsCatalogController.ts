@@ -10,7 +10,7 @@ const UNIT_LABELS: Record<string, string> = {
   dias: 'dias',
 };
 
-/** Gestão › Catálogo de métricas: cada número com nome, fórmula, unidade, fonte e dono. */
+/** Catálogo de métricas (só API, sem tela): cada número com nome, fórmula, unidade, fonte e dono. */
 export const listMetrics: RequestHandler = (_req, res, next) => {
   try {
     res.json({

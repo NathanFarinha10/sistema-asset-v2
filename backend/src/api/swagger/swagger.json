@@ -14249,6 +14249,288 @@
         }
       }
     },
+    "/management/audit/options": {
+      "get": {
+        "summary": "Opções dos filtros da trilha",
+        "description": "Tipos de evento, resultados, áreas e pessoas que já aparecem na trilha, para montar os filtros. Exige a capacidade `ver_auditoria` (Administrador ou Diretor de risco e compliance).",
+        "tags": ["Gestão › Auditoria"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Opções dos filtros: `tipos`, `resultados`, `areas` (`id`, `nome`) e `pessoas` (`id`, `nome`, `email`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem permissão para ver a auditoria (SEM_PERMISSAO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/management/audit/events": {
+      "get": {
+        "summary": "A trilha de auditoria",
+        "description": "Eventos em ordem do mais recente para o mais antigo, paginados. A trilha só recebe acréscimos: registra as escritas (criar, alterar, excluir) e os acessos (entrada, saída, senha) de cada pessoa, com o resultado e a origem, e nunca guarda o conteúdo enviado. Todos os filtros são opcionais e combináveis; as datas valem pelo dia de São Paulo. Exige a capacidade `ver_auditoria`.",
+        "tags": ["Gestão › Auditoria"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pessoa_id",
+            "in": "query",
+            "required": false,
+            "description": "Identificador da pessoa que agiu",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "tipo",
+            "in": "query",
+            "required": false,
+            "description": "`acao` (escrita no sistema) ou `acesso` (entrada, saída, senha)",
+            "schema": { "type": "string", "enum": ["acao", "acesso"] }
+          },
+          {
+            "name": "resultado",
+            "in": "query",
+            "required": false,
+            "description": "`ok`, `recusada` (regra, permissão ou validação) ou `erro` (falha do sistema)",
+            "schema": { "type": "string", "enum": ["ok", "recusada", "erro"] }
+          },
+          {
+            "name": "area",
+            "in": "query",
+            "required": false,
+            "description": "Área da plataforma (caminho de montagem, como `investment/underlyings`)",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "entidade",
+            "in": "query",
+            "required": false,
+            "description": "Entidade tocada (primeiro trecho fixo da rota)",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "de",
+            "in": "query",
+            "required": false,
+            "description": "Primeiro dia (AAAA-MM-DD, dia de São Paulo)",
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "ate",
+            "in": "query",
+            "required": false,
+            "description": "Último dia (AAAA-MM-DD, dia de São Paulo); não pode ser anterior a `de`",
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "busca",
+            "in": "query",
+            "required": false,
+            "description": "Texto livre no resumo, na ação, no e-mail da pessoa ou no identificador da entidade",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "description": "Página (começa em 1)",
+            "schema": { "type": "integer", "minimum": 1, "default": 1 }
+          },
+          {
+            "name": "por_pagina",
+            "in": "query",
+            "required": false,
+            "description": "Eventos por página (1 a 200)",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 200, "default": 50 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`eventos` (`id`, `em`, `tipo`, `pessoa`, `acao`, `resumo`, `area`, `area_nome`, `entidade`, `entidade_id`, `resultado`, `status`, `ip`), `total`, `pagina` e `por_pagina`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem permissão para ver a auditoria (SEM_PERMISSAO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/management/audit/export": {
+      "get": {
+        "summary": "A trilha para exportar",
+        "description": "Os mesmos filtros da listagem, sem paginação, até o limite de 5.000 eventos; `truncado` avisa quando há mais do que o limite. Exige a capacidade `ver_auditoria`.",
+        "tags": ["Gestão › Auditoria"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pessoa_id",
+            "in": "query",
+            "required": false,
+            "description": "Identificador da pessoa que agiu",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "tipo",
+            "in": "query",
+            "required": false,
+            "description": "`acao` ou `acesso`",
+            "schema": { "type": "string", "enum": ["acao", "acesso"] }
+          },
+          {
+            "name": "resultado",
+            "in": "query",
+            "required": false,
+            "description": "`ok`, `recusada` ou `erro`",
+            "schema": { "type": "string", "enum": ["ok", "recusada", "erro"] }
+          },
+          {
+            "name": "area",
+            "in": "query",
+            "required": false,
+            "description": "Área da plataforma",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "entidade",
+            "in": "query",
+            "required": false,
+            "description": "Entidade tocada",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "de",
+            "in": "query",
+            "required": false,
+            "description": "Primeiro dia (AAAA-MM-DD)",
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "ate",
+            "in": "query",
+            "required": false,
+            "description": "Último dia (AAAA-MM-DD)",
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "busca",
+            "in": "query",
+            "required": false,
+            "description": "Texto livre",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`eventos` (mesmo formato da listagem), `total`, `limite` e `truncado`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem permissão para ver a auditoria (SEM_PERMISSAO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/management/organization": {
       "get": {
         "summary": "A organização de hoje",

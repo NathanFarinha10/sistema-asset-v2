@@ -81,8 +81,10 @@ describe('o mapa', () => {
   // 44: saiu Solicitações de Atividades (27/11/2026).
   // 45: o Cadastro foi reorganizado (27/11/2026): saiu Pessoas; entraram Gestoras e Prestadores.
   // 44: saiu Entidades e Emissores do Cadastro (4/12/2026).
-  it('tem 44 páginas e 8 tipos de entidade', () => {
-    expect(allPages()).toHaveLength(44);
+  // 40: Gestão ficou com Usuários e Acessos, Auditoria e Organização (8/12/2026): saíram
+  //     Metodologias, Catálogo de Métricas, Relatórios e Configurações.
+  it('tem 40 páginas e 8 tipos de entidade', () => {
+    expect(allPages()).toHaveLength(40);
     expect(ENTITIES).toHaveLength(8);
   });
 
@@ -137,9 +139,9 @@ describe('Painel de Desenvolvimento', () => {
 
 describe('resolveRoute', () => {
   it('abre a página exata do mapa', () => {
-    const resolved = resolveRoute('/gestao/metricas');
+    const resolved = resolveRoute('/gestao/auditoria');
     expect(resolved?.kind).toBe('page');
-    expect(resolved?.page.label).toBe('Catálogo de Métricas');
+    expect(resolved?.page.label).toBe('Auditoria');
   });
 
   it('abre o detalhe declarado no JSON', () => {
@@ -151,7 +153,8 @@ describe('resolveRoute', () => {
 
   it('não inventa página', () => {
     expect(resolveRoute('/operacao/trading/inexistente')).toBeNull();
-    expect(resolveRoute('/gestao/metricas/extra')).toBeNull();
+    expect(resolveRoute('/gestao/auditoria/extra')).toBeNull();
+    expect(resolveRoute('/gestao/metricas')).toBeNull();
   });
 });
 

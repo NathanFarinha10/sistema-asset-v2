@@ -156,6 +156,8 @@ export const CAPABILITIES = {
     'Diretor de risco e compliance',
     'Analista de risco e compliance',
   ],
+  /** Abrir a trilha de auditoria (Gestão › Auditoria). */
+  ver_auditoria: ['Administrador', 'Diretor de risco e compliance'],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof CAPABILITIES;

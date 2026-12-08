@@ -463,7 +463,7 @@ lançar e conciliar desde o corte faltam os XMLs do BTG e as notas desse períod
   na mesma precedência.
 - **Política no código:** a precedência, o prazo de preço antigo e a tolerância são uma
   constante versionada (`PRICING_POLICY`), gravada em cada execução. Ainda não são
-  metodologia aprovada na tela de Gestão › Metodologias.
+  metodologia aprovada na tela de a aba Metodologia (Operação › CCIs).
 - **Sem catálogo de métricas:** PL e cota gerencial ainda não estão no catálogo, que não
   existe.
 - **Quebra sem pendência:** a quebra da cota ainda não abre pendência na fila do Backoffice.
@@ -537,6 +537,6 @@ O preço de teste ficou no banco local como anulado, com a nota "TESTE (desenvol
 - **O preço da página é o da casa:** junta as carteiras de todos os fundos. A cota gerencial de
   uma classe continua lendo só as carteiras da própria classe (mais o manual).
 - **"Trocar fonte"** (da arquitetura de páginas) não foi feito. Mudar a precedência é mudar a
-  política, que é metodologia (Gestão › Metodologias).
+  política, que é metodologia (hoje a aba Metodologia de Operação › CCIs).
 - **B3, cota CVM e cota da casa** continuam como fontes a acrescentar.
 - **O preço faltante ainda não abre pendência** em Atividades › Pendências de dados.

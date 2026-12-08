@@ -4431,3 +4431,37 @@ model IrPartyStageEvent {
   @@index([partyId, at])
   @@map("ir_party_stage_events")
 }
+
+/// Trilha de auditoria (Gestão › Auditoria): só acréscimo. Cada escrita feita por uma pessoa
+/// logada e cada acesso (entrada, saída, senha) vira uma linha. Não guarda o conteúdo enviado:
+/// guarda quem, quando, o quê, onde e com que resultado. Não há rota de alteração nem de
+/// exclusão. `userId` não tem chave estrangeira de propósito: a linha sobrevive a qualquer
+/// mudança no cadastro de usuários, e o e-mail fica gravado ao lado.
+model AuditEvent {
+  id         String   @id @default(uuid())
+  occurredAt DateTime @default(now()) @map("occurred_at")
+  /// `acao` (escrita na API) ou `acesso` (entrada, saída, senha).
+  kind       String
+  userId     String?  @map("user_id")
+  actorEmail String?  @map("actor_email")
+  /// Código estável: `POST /rota/:id` nas ações; `login`, `login_recusado`, `logout`,
+  /// `senha_codigo` ou `senha_redefinida` nos acessos.
+  action     String
+  /// O que se fez, em português (Criou, Alterou, Excluiu, Executou, Entrou…).
+  summary    String
+  /// O módulo da API (`opportunity/investor-relations`).
+  area       String?
+  /// O recurso (`parties`) e o id dele, quando a rota traz.
+  entity     String?
+  entityId   String?  @map("entity_id")
+  statusCode Int?     @map("status_code")
+  /// `ok`, `recusada` (4xx) ou `erro` (5xx).
+  outcome    String
+  ip         String?
+
+  @@index([occurredAt])
+  @@index([userId, occurredAt])
+  @@index([area, entity])
+  @@index([kind, occurredAt])
+  @@map("audit_events")
+}
