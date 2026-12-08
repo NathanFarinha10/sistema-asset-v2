@@ -144,7 +144,7 @@ const totalsOf = (t: CreditTotals) => ({
 
 /** O documento do devedor é dado pessoal: só quem gerencia crédito o vê (o resto do `details` é aberto). */
 const canSeePersonalData = (req: Parameters<RequestHandler>[0]) =>
-  env.authDisabled || hasCapability(req.auth?.permissions ?? [], 'gerir_credito');
+  env.authDisabled || hasCapability(req.auth?.permissions ?? [], 'gerir_credito', req.auth?.userId);
 
 const publicDetails = (details: Record<string, unknown>, personal: boolean) =>
   personal

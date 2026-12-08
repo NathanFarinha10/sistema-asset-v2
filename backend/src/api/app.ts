@@ -45,6 +45,8 @@ import {
   analysisDecisionExecutor,
   methodologyExecutor,
 } from '@modules/investment/underlyings/services/creditDecisionService';
+import { refreshAccessPolicy } from '@modules/management/access/middleware/refreshAccessPolicy';
+import { accessRouter } from '@modules/management/access/routes';
 import { auditTrail } from '@modules/management/audit/middleware/auditTrail';
 import { auditRouter } from '@modules/management/audit/routes';
 import { authRouter } from '@modules/management/auth/routes';
@@ -125,6 +127,8 @@ app.get('/health', (_req, res) => {
 });
 
 app.use(csrfOriginGuard);
+// A política de acesso (ajustes do Administrador) fica carregada para conferir as capacidades.
+if (process.env.NODE_ENV !== 'test') app.use(refreshAccessPolicy);
 // A trilha de auditoria: toda escrita feita por pessoa logada, gravada ao fim do pedido.
 app.use(auditTrail);
 
@@ -134,6 +138,7 @@ app.use('/auth', authRouter);
 app.use('/permissions', permissionRouter);
 app.use('/users', userRouter);
 app.use('/management/audit', auditRouter);
+app.use('/management/access', accessRouter);
 app.use('/management/organization', orgRouter);
 app.use('/management/metrics', metricsCatalogRouter);
 app.use('/management/panels', panelRouter);

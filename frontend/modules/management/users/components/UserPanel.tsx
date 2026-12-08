@@ -17,6 +17,7 @@ import { setArea, setRole, updateUser } from '../services/users.service';
 import { STATUS_LABELS, WORK_AREAS } from '../types/users.types';
 
 import { CheckList } from './CheckList';
+import { PersonExceptions } from './PersonExceptions';
 
 const dateTime = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : 'Nunca entrou';
@@ -123,7 +124,7 @@ export function UserPanel({
                 onChange={(event) => setDraft({ ...draft, telefone: event.target.value })}
               />
             </Field>
-            <Field label="Situação" hint="Inativo e bloqueado não entram; o histórico fica.">
+            <Field label="Situação">
               <Select
                 value={draft.status}
                 onChange={(event) =>
@@ -177,6 +178,9 @@ export function UserPanel({
             disabled={state.busy}
             onToggle={(slug, on) => void act(() => setArea(user.id, slug, on))}
           />
+        </PanelSection>
+        <PanelSection title="Exceções de permissão">
+          <PersonExceptions userId={user.id} />
         </PanelSection>
       </div>
     </SidePanel>

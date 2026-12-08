@@ -162,7 +162,28 @@ export const CAPABILITIES = {
 
 export type Capability = keyof typeof CAPABILITIES;
 
-export function canDo(role: Role, capability: Capability): boolean {
+/** As chaves das capacidades, na ordem do código. */
+export const CAPABILITY_IDS = Object.keys(CAPABILITIES) as Capability[];
+
+/** O que o código dá ao papel, sem os ajustes do Administrador. */
+export function defaultCanDo(role: Role, capability: Capability): boolean {
   const allowed: readonly Role[] = CAPABILITIES[capability];
   return allowed.includes(role);
+}
+
+/**
+ * Quem sabe o que a pessoa pode agora (padrão, ajustes por papel e exceção dela). A tela de
+ * servidor instala um por pedido (`auth/server/requestAccess.ts`); sem ele, vale o padrão.
+ * Devolve `undefined` quando não sabe (pedido sem acesso carregado ou outro papel).
+ */
+export type CapabilityResolver = (role: Role, capability: Capability) => boolean | undefined;
+
+let resolver: CapabilityResolver | null = null;
+
+export function registerCapabilityResolver(next: CapabilityResolver | null): void {
+  resolver = next;
+}
+
+export function canDo(role: Role, capability: Capability): boolean {
+  return resolver?.(role, capability) ?? defaultCanDo(role, capability);
 }

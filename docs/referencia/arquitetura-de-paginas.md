@@ -390,13 +390,13 @@ outros módulos. A Nova Carteira reúne ingestão, conciliação e aprovação d
 
 ## Gestão
 
-Sete páginas que configuram a plataforma e a própria gestora. Abre em **Usuários e acessos**.
+Três páginas que governam o acesso, fiscalizam o uso e organizam a própria gestora. Abre em **Usuários e acessos**.
 
-| Página             | Rota                  | Pergunta                              | Conteúdo principal                                                                                                                                                                                                                                                                                                         | Ações                                 |
-| ------------------ | --------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| Usuários e Acessos | `/gestao/usuarios`    | Quem pode fazer o quê, e sobre o quê? | Usuários; papéis; matriz papel × capacidade; exceções por pessoa; escopo (fundos e mesas); áreas das filas                                                                                                                                                                                                                 | Convidar; mudar papel; definir escopo |
-| Auditoria          | `/gestao/auditoria`   | Quem fez o quê, e quando?             | Trilha só de acréscimo: as escritas (criar, alterar, aprovar, excluir) e os acessos (entrada, saída, senha) de cada pessoa, com o resultado e a origem, sem guardar o conteúdo enviado; filtrável por pessoa, tipo, área, resultado e período. Só o Administrador e o Diretor de risco e compliance veem (`ver_auditoria`) | Exportar (Excel e CSV)                |
-| Organização        | `/gestao/organizacao` | Como a casa está organizada?          | Organograma do grupo: gestoras, áreas, mesas, cargos e pessoas (uma pessoa pode estar em várias); o que é de cada mesa: fundos (vários por mesa e várias mesas por fundo), classes de ativo e exceções por posição (ADR 0012)                                                                                              | Editar estrutura; atribuir à mesa     |
+| Página             | Rota                  | Pergunta | Conteúdo principal                                                                                                                                                                                                                                                                                                                                                                                     | Ações                                                   |
+| ------------------ | --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| Usuários e Acessos | `/gestao/usuarios`    | —        | Abas **Pessoas** (usuários, papéis, áreas das filas e exceções de permissão por pessoa: conceder ou retirar uma capacidade, com motivo), **Edição por papel** (o que cada papel pode editar, uma capacidade por linha) e **Visualização por papel** (quais páginas cada papel vê). Só o Administrador abre; o que muda vale na hora e fica na Auditoria; Administrador e Desenvolvimento não se editam | Convidar; mudar papel; editar permissões; abrir exceção |
+| Auditoria          | `/gestao/auditoria`   | —        | Trilha só de acréscimo: as escritas (criar, alterar, aprovar, excluir) e os acessos (entrada, saída, senha) de cada pessoa, com o resultado e a origem, sem guardar o conteúdo enviado; filtrável por pessoa, tipo, área, resultado e período. Só o Administrador e o Diretor de risco e compliance veem (`ver_auditoria`)                                                                             | Exportar (Excel e CSV)                                  |
+| Organização        | `/gestao/organizacao` | —        | Organograma do grupo: gestoras, áreas, mesas, cargos e pessoas (uma pessoa pode estar em várias); o que é de cada mesa: fundos (vários por mesa e várias mesas por fundo), classes de ativo e exceções por posição (ADR 0012)                                                                                                                                                                          | Editar estrutura; atribuir à mesa                       |
 
 A conta da própria pessoa (senha, preferências, tema, densidade das tabelas) fica em `/conta`, aberta pelo menu do usuário (o círculo no canto superior direito), e não é uma página de seção.
 
@@ -467,16 +467,23 @@ Presentes em toda tela, sempre no mesmo lugar.
 
 A página aparece para quem pode **ver**. A ação aparece para quem pode **fazer**. O escopo (fundos e mesas) filtra o conteúdo das duas.
 
-| Seção         | Quem vê                                             | Quem altera                                          |
-| ------------- | --------------------------------------------------- | ---------------------------------------------------- |
-| Dashboard     | Todos                                               | —                                                    |
-| Atividades    | Todos (o que é seu e da sua área; o gestor vê tudo) | O dono da atividade; o aprovador                     |
-| Cadastro      | Todos                                               | Backoffice e dados; as mesas, no próprio molde       |
-| Oportunidades | Comercial, gestão, mesas (prospecção)               | Comercial; mesas na prospecção                       |
-| Operação      | Todos, dentro do escopo                             | Por capacidade: mesa, risco e compliance, backoffice |
-| Gestão        | Administradores e gestão                            | Administradores                                      |
+| Seção         | Quem vê                                                                                                                                                           | Quem altera                                                |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Dashboard     | Todos                                                                                                                                                             | —                                                          |
+| Atividades    | Todos (o que é seu e da sua área; o gestor vê tudo)                                                                                                               | O dono da atividade; o aprovador                           |
+| Cadastro      | Todos                                                                                                                                                             | Backoffice e dados; as mesas, no próprio molde             |
+| Oportunidades | Comercial, gestão, mesas (prospecção)                                                                                                                             | Comercial; mesas na prospecção                             |
+| Operação      | Todos, dentro do escopo                                                                                                                                           | Por capacidade: mesa, risco e compliance, backoffice       |
+| Gestão        | Por página: Usuários e Acessos, o Administrador; Auditoria, o Administrador e o Diretor de risco e compliance; Organização, o Administrador e o Diretor de gestão | Administradores (e o que a capacidade de cada tela disser) |
 
-O Painel de Desenvolvimento, fora das seções, é só do papel Desenvolvimento.
+**O Administrador ajusta o acesso (Gestão › Usuários e Acessos).** O padrão mora no código; o Administrador guarda só o que muda, e "restaurar" apaga o ajuste.
+
+- **Edição por papel:** cada capacidade de escrita liga ou desliga para cada papel. Vale na hora, na API e na tela.
+- **Visualização por papel:** cada página liga ou desliga para cada papel. A página escondida some da faixa, do menu e da busca e abre como restrita. Vale só na tela: a API de leitura não muda, e o escopo continua filtrando o conteúdo.
+- **Exceção por pessoa:** concede ou retira uma capacidade só de uma pessoa, por cima dos papéis, com motivo. Só de edição.
+- **Travados:** Administrador e Desenvolvimento sempre têm tudo o que o código dá e não se editam.
+- **Rastro:** toda mudança entra na Auditoria.
+  O Painel de Desenvolvimento, fora das seções, é só do papel Desenvolvimento.
 
 ### Celular
 

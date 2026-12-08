@@ -22,7 +22,8 @@ const day = (date: Date | null): string | null => (date ? date.toISOString().sli
 
 /** Quem edita o cadastro vê o CPF inteiro; os demais veem a máscara (dado pessoal). */
 const seesFullDocument = (req: Req) =>
-  env.authDisabled || hasCapability(req.auth?.permissions ?? [], 'editar_cadastro');
+  env.authDisabled ||
+  hasCapability(req.auth?.permissions ?? [], 'editar_cadastro', req.auth?.userId);
 
 function documentOut(kind: string, document: string | null, full: boolean) {
   if (!document) return { documento: null, documento_mascarado: false };

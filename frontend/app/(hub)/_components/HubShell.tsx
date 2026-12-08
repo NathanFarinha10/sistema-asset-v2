@@ -17,6 +17,7 @@ import { LogoutButton } from '@/modules/management/auth';
 import { useAlerts } from '@/modules/task/alerts';
 import { Button } from '@/shared/components/ui/Button';
 import { CommandPalette } from '@/shared/components/ui/CommandPalette';
+import { EmptyState } from '@/shared/components/ui/States';
 import { NotificationBell } from '@/shared/components/ui/NotificationBell';
 import { SectionBand } from '@/shared/components/ui/SectionBand';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
@@ -53,8 +54,10 @@ const SECTION_ICONS: Record<string, LucideIcon> = {
 };
 
 export interface HubShellProps {
-  /** Seções que o papel ativo pode ver, na ordem fixa. */
-  visibleSectionIds: string[];
+  /** Seções que o papel ativo vê, na ordem fixa, com a rota de entrada de cada uma. */
+  visibleSections: { id: string; entryRoute: string }[];
+  /** Páginas que o papel ativo não vê: somem da faixa e abrem como restritas. */
+  hiddenPageIds: string[];
   searchItems: SearchItem[];
   user: { name: string; roleLabel: string };
   /** Sem autenticação (desenvolvimento) não há sessão para encerrar. */
@@ -70,7 +73,8 @@ export interface HubShellProps {
  * busca Ctrl+K (telas e dados do Cadastro) e o painel do fluxo guiado aberto por `?fluxo=`.
  */
 export function HubShell({
-  visibleSectionIds,
+  visibleSections,
+  hiddenPageIds,
   searchItems,
   user,
   showLogout,
@@ -92,12 +96,14 @@ export function HubShell({
   const flow = findFlow(context.flow);
   const alerts = useAlerts();
 
-  const sections = SECTIONS.filter((item) => visibleSectionIds.includes(item.id)).map((item) => {
+  const hiddenPages = new Set(hiddenPageIds);
+  const entryRoutes = new Map(visibleSections.map((item) => [item.id, item.entryRoute]));
+  const sections = SECTIONS.filter((item) => entryRoutes.has(item.id)).map((item) => {
     const Icon = SECTION_ICONS[item.icon] ?? LayoutDashboard;
     return {
       id: item.id,
       label: item.label,
-      href: withContext(item.entryRoute, context),
+      href: withContext(entryRoutes.get(item.id) ?? item.entryRoute, context),
       icon: <Icon size={18} aria-hidden="true" />,
     };
   });
@@ -117,16 +123,22 @@ export function HubShell({
   };
 
   const groups = section
-    ? bandGroups(section).map((group) => ({
-        label: group.label,
-        pages: group.pages.map((page) => ({
-          id: page.id,
-          label: page.bandLabel ?? page.label,
-          href: withContext(page.route, context),
-          comingSoon: page.comingSoon,
-        })),
-      }))
+    ? bandGroups(section)
+        .map((group) => ({
+          label: group.label,
+          pages: group.pages
+            .filter((page) => !hiddenPages.has(page.id))
+            .map((page) => ({
+              id: page.id,
+              label: page.bandLabel ?? page.label,
+              href: withContext(page.route, context),
+              comingSoon: page.comingSoon,
+            })),
+        }))
+        .filter((group) => group.pages.length > 0)
     : [];
+  // A página que o papel não vê abre como restrita, no lugar do conteúdo.
+  const restricted = activePage !== null && hiddenPages.has(activePage.id);
 
   // As visões da página (Fundos · Gestoras; Ativos · Emissores…), no topo do conteúdo.
   const views = activePage ? pageViews(activePage) : [];
@@ -278,7 +290,14 @@ export function HubShell({
                 }))}
               />
             ) : null}
-            {children}
+            {restricted ? (
+              <EmptyState title="Você não tem acesso a esta página">
+                O Administrador definiu que o seu papel não vê {activePage?.label}. Se precisar,
+                fale com ele.
+              </EmptyState>
+            ) : (
+              children
+            )}
           </div>
         </main>
       </div>

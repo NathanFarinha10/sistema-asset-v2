@@ -13,9 +13,10 @@ describe('canAccessSection', () => {
     }
   });
 
-  it('restringe Gestão ao Administrador e ao Diretor de gestão', () => {
+  it('Gestão é de quem governa: Administrador, Diretor de gestão e Diretor de risco', () => {
     expect(canAccessSection('Administrador', 'gestao')).toBe(true);
     expect(canAccessSection('Diretor de gestão', 'gestao')).toBe(true);
+    expect(canAccessSection('Diretor de risco e compliance', 'gestao')).toBe(true);
     expect(canAccessSection('Gestor de portfólio', 'gestao')).toBe(false);
     expect(canAccessSection('Operações', 'gestao')).toBe(false);
   });

@@ -2,9 +2,9 @@ import type { RequestHandler } from 'express';
 
 import { env } from '@shared/config/env';
 import {
-  CAPABILITIES,
   CAPABILITY_LABELS,
   hasCapability,
+  rolesWithCapability,
   type Capability,
 } from '@shared/domain/capabilities';
 import { AppError } from '@shared/errors';
@@ -25,14 +25,14 @@ export const requireCapability =
       next(new AppError('Não autenticado', 401, { code: 'UNAUTHENTICATED' }));
       return;
     }
-    if (!hasCapability(req.auth.permissions ?? [], capability)) {
+    if (!hasCapability(req.auth.permissions ?? [], capability, req.auth.userId)) {
       next(
         new AppError(
           `Seu papel não permite ${CAPABILITY_LABELS[capability]}. Fale com o Administrador.`,
           403,
           {
             code: 'SEM_PERMISSAO',
-            details: { capacidade: capability, papeis: CAPABILITIES[capability] },
+            details: { capacidade: capability, papeis: rolesWithCapability(capability) },
           },
         ),
       );

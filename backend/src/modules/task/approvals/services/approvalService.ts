@@ -57,7 +57,9 @@ export const approvalService = {
     const executor = approvalExecutor(request.kind);
     const who = {
       userId: actor.userId ?? '',
-      capable: executor ? hasCapability(actor.permissions, executor.capability) : false,
+      capable: executor
+        ? hasCapability(actor.permissions, executor.capability, actor.userId)
+        : false,
     };
     const can = (action: ApprovalAction) => decideApproval(request, action, who, 'x').ok;
     const refusal = decideApproval(request, 'aprovar', who, null);
@@ -90,7 +92,7 @@ export const approvalService = {
       action,
       {
         userId: actor.userId,
-        capable: hasCapability(actor.permissions, executor.capability),
+        capable: hasCapability(actor.permissions, executor.capability, actor.userId),
       },
       note,
     );

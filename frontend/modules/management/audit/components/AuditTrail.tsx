@@ -116,7 +116,7 @@ export function AuditTrail() {
             initial={state.search}
             onSubmit={(search) => go({ search })}
             hint="Resumo, e-mail da pessoa ou identificador"
-            placeholder="Ex.: ana@highpar.com.br, Registrou, 3f2a…"
+            placeholder="Ex.: maria@exemplo.com.br, Registrou, 3f2a…"
           />
         </div>
         <Field label="Pessoa">

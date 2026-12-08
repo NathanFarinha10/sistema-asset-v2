@@ -1,4 +1,4 @@
-import type { RoleName } from './roles';
+import { ROLES, type RoleName } from './roles';
 
 /**
  * O que cada papel pode fazer (permissão por capacidade; arquitetura-alvo › Segurança). A rota
@@ -279,8 +279,61 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   ver_auditoria: 'ver a trilha de auditoria',
 };
 
-/** Algum dos papéis da pessoa tem a capacidade. */
-export function hasCapability(roles: readonly string[], capability: Capability): boolean {
+/** Os papéis cujo acesso o Administrador não edita: eles sempre têm tudo o que o código dá. */
+export const LOCKED_ROLES: readonly RoleName[] = ['Administrador', 'Desenvolvimento'];
+
+/**
+ * Os ajustes do Administrador por cima do padrão acima (módulo `management/access`): o papel que
+ * passa a ter ou deixa de ter a capacidade, e a exceção por pessoa. Puro: quem carrega do banco
+ * e instala é o serviço de acesso. Sem política instalada (testes, partida), vale o padrão.
+ */
+export interface CapabilityPolicy {
+  /** `papel|capacidade` → o papel passa a ter (`true`) ou deixa de ter (`false`). */
+  readonly roles: ReadonlyMap<string, boolean>;
+  /** `pessoa|capacidade` → a pessoa ganha (`true`) ou perde (`false`), por cima dos papéis. */
+  readonly users: ReadonlyMap<string, boolean>;
+}
+
+let installedPolicy: CapabilityPolicy | null = null;
+
+export const policyKey = (subject: string, capability: string) => `${subject}|${capability}`;
+
+export function setCapabilityPolicy(policy: CapabilityPolicy | null): void {
+  installedPolicy = policy;
+}
+
+/** O que o código dá ao papel, sem os ajustes. */
+export function defaultRoleHas(role: string, capability: Capability): boolean {
   const allowed: readonly string[] = CAPABILITIES[capability];
-  return roles.some((role) => allowed.includes(role));
+  return allowed.includes(role);
+}
+
+/** O papel tem a capacidade, com os ajustes do Administrador. */
+export function roleHasCapability(role: string, capability: Capability): boolean {
+  const base = defaultRoleHas(role, capability);
+  if ((LOCKED_ROLES as readonly string[]).includes(role)) return base;
+  return installedPolicy?.roles.get(policyKey(role, capability)) ?? base;
+}
+
+/** Os papéis que têm a capacidade hoje (o padrão mais os ajustes), na ordem de `ROLES`. */
+export function rolesWithCapability(capability: Capability): string[] {
+  return ROLES.map((role) => role.name as string).filter((role) =>
+    roleHasCapability(role, capability),
+  );
+}
+
+/**
+ * A pessoa tem a capacidade: a exceção dela, se houver, decide; senão vale qualquer um dos
+ * papéis. Sem `userId` (sem pessoa na mão), só os papéis.
+ */
+export function hasCapability(
+  roles: readonly string[],
+  capability: Capability,
+  userId?: string | null,
+): boolean {
+  if (userId && installedPolicy) {
+    const exception = installedPolicy.users.get(policyKey(userId, capability));
+    if (exception !== undefined) return exception;
+  }
+  return roles.some((role) => roleHasCapability(role, capability));
 }

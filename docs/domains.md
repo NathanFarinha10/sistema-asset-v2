@@ -82,7 +82,7 @@ Módulos previstos: `positions`, `funds`, `assets`, `underlyings` (lastros), `po
 Quem usa a plataforma e como ela está regulada. Os módulos `auth`, `users` e `permissions`
 vieram do HighSDK; o escopo por fundo e por mesa foi acrescentado ao usuário.
 
-Módulos: `access` (hoje `auth`, `users`, `permissions`), `audit`, `people-org` e
+Módulos: `access` (hoje `auth`, `users`, `permissions` e o acesso editável em `access`), `audit`, `people-org` e
 `metrics-catalog` (só API). Metodologias, relatórios e configurações não têm tela em Gestão.
 
 ---

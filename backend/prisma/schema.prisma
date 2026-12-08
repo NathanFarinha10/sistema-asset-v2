@@ -38,15 +38,16 @@ model User {
   updatedAt   DateTime  @updatedAt
   createdAt   DateTime  @default(now())
 
-  passwordResetCodes PasswordResetCode[]
-  permissions        UserPermission[]
-  areas              UserArea[]
-  scopes             UserScope[]
-  queueItems         QueueItem[]
-  queueEvents        QueueItemEvent[]
-  orgMemberships     OrgMembership[]
-  committeeVotes     CommitteeVote[]
-  dashboardPanels    DashboardPanel[]
+  passwordResetCodes   PasswordResetCode[]
+  permissions          UserPermission[]
+  areas                UserArea[]
+  scopes               UserScope[]
+  queueItems           QueueItem[]
+  queueEvents          QueueItemEvent[]
+  orgMemberships       OrgMembership[]
+  committeeVotes       CommitteeVote[]
+  dashboardPanels      DashboardPanel[]
+  capabilityExceptions AccessUserCapability[]
 
   @@index([statusId])
 }
@@ -1735,8 +1736,8 @@ model TradeOperation {
   requestedAt       DateTime            @default(now()) @map("requested_at")
   closedAt          DateTime?           @map("closed_at")
 
-  events    TradeOperationEvent[]
-  bookings  TradeOperationBooking[]
+  events   TradeOperationEvent[]
+  bookings TradeOperationBooking[]
 
   @@index([fundId, status])
   @@index([status, requestedAt])
@@ -3569,39 +3570,39 @@ model PipelineDocument {
 /// aprovado ou reprovado e não se liga ao Cadastro nem à esteira de Trading (8/12/2026). Nada se
 /// apaga.
 model AssetProspect {
-  id               String          @id @default(uuid())
+  id               String    @id @default(uuid())
   /// A classe de ativo: renda_fixa, credito_privado, acoes, ativos_reais, private_equity,
   /// multiestrategia, caixa ou derivativos. Define a ficha.
-  assetClass       String          @map("asset_class")
+  assetClass       String    @map("asset_class")
   title            String
   /// A categoria do Cadastro (cri, cra, debenture, ccb, cci, nota_comercial, cota_fidc…).
   category         String
   /// O emissor ou devedor (crédito) ou o gestor (fundos), digitado.
-  counterpartyName String?         @map("counterparty_name")
-  counterpartyCnpj String?         @map("counterparty_cnpj") @db.VarChar(14)
+  counterpartyName String?   @map("counterparty_name")
+  counterpartyCnpj String?   @map("counterparty_cnpj") @db.VarChar(14)
   /// O código do papel (CETIP ou ISIN) ou o CNPJ do fundo.
   code             String?
   indexer          String?
   /// Taxa ou spread, em % a.a.
-  rate             Decimal?        @db.Decimal(9, 4)
-  maturityDate     DateTime?       @map("maturity_date") @db.Date
+  rate             Decimal?  @db.Decimal(9, 4)
+  maturityDate     DateTime? @map("maturity_date") @db.Date
   /// O valor proposto para a carteira.
-  amount           Decimal?        @db.Decimal(20, 2)
+  amount           Decimal?  @db.Decimal(20, 2)
   desk             String?
-  ownerId          String?         @map("owner_id")
+  ownerId          String?   @map("owner_id")
   /// A fila de Atividades que responde pelo ativo, quando ele foi atribuído a uma fila.
-  ownerAreaSlug    String?         @map("owner_area_slug")
+  ownerAreaSlug    String?   @map("owner_area_slug")
   /// Os campos próprios da classe de ativo ({ campo: valor }); o catálogo mora no código.
-  details          Json            @default("{}")
+  details          Json      @default("{}")
   stage            String
-  lostReason       String?         @map("lost_reason")
+  lostReason       String?   @map("lost_reason")
   /// A recomendação da mesa, gravada ao aprovar.
   recommendation   String?
   notes            String?
-  createdBy        String?         @map("created_by")
-  createdAt        DateTime        @default(now()) @map("created_at")
-  updatedAt        DateTime        @updatedAt @map("updated_at")
-  closedAt         DateTime?       @map("closed_at")
+  createdBy        String?   @map("created_by")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  closedAt         DateTime? @map("closed_at")
 
   stageEvents AssetProspectStageEvent[]
   checks      AssetProspectCheck[]
@@ -4464,4 +4465,49 @@ model AuditEvent {
   @@index([area, entity])
   @@index([kind, occurredAt])
   @@map("audit_events")
+}
+
+/// Ajustes de acesso por cima do padrão do código (`shared/domain/capabilities.ts`): só guarda o
+/// que o Administrador mudou. Linha ausente = vale o padrão; "restaurar" apaga a linha.
+/// Capacidade que um papel passa a ter (`granted`) ou deixa de ter. Sem chave estrangeira: o
+/// papel é o nome em `shared/domain/roles.ts` e a capacidade, a chave de `CAPABILITIES`.
+model AccessRoleCapability {
+  role       String
+  capability String
+  granted    Boolean
+  updatedBy  String?  @map("updated_by")
+  updatedAt  DateTime @default(now()) @map("updated_at")
+
+  @@id([role, capability])
+  @@map("access_role_capabilities")
+}
+
+/// Página (id do `navegacao.json`) que um papel passa a ver ou deixa de ver. O padrão da
+/// visibilidade mora no frontend (`modules/management/auth/access.ts`).
+model AccessRolePage {
+  role      String
+  pageId    String   @map("page_id")
+  visible   Boolean
+  updatedBy String?  @map("updated_by")
+  updatedAt DateTime @default(now()) @map("updated_at")
+
+  @@id([role, pageId])
+  @@map("access_role_pages")
+}
+
+/// Exceção por pessoa: concede (`granted`) ou retira uma capacidade que o papel dá ou não dá,
+/// com o motivo. Vale por cima dos papéis. A pessoa apagada leva as exceções (posse).
+model AccessUserCapability {
+  userId     String   @map("user_id")
+  capability String
+  granted    Boolean
+  reason     String
+  createdBy  String?  @map("created_by")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, capability])
+  @@index([capability])
+  @@map("access_user_capabilities")
 }

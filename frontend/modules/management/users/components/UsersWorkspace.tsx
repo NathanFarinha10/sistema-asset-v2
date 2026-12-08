@@ -4,10 +4,8 @@ import { UserPlus } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
-import { CAPABILITIES, ROLE_ORDER, type Capability } from '@/modules/management/auth';
 import { Button } from '@/shared/components/ui/Button';
 import { DataTable } from '@/shared/components/ui/DataTable';
-import { PanelSection } from '@/shared/components/ui/FactList';
 import { FilterChips } from '@/shared/components/ui/FilterChips';
 import { Pill } from '@/shared/components/ui/Pill';
 import { SearchBox } from '@/shared/components/ui/SearchBox';
@@ -17,7 +15,7 @@ import { formatNumber } from '@/shared/utils/format';
 
 import { USER_STATUSES, type UserStatus, type UserView } from '../schemas/users.schemas';
 import { listPermissions, listUsers } from '../services/users.service';
-import { areaLabel, CAPABILITY_LABELS, STATUS_LABELS } from '../types/users.types';
+import { areaLabel, STATUS_LABELS } from '../types/users.types';
 import {
   parseUsersState,
   toUsersApiQuery,
@@ -62,39 +60,8 @@ const FILTERS: { id: UserStatus | 'todos'; label: string }[] = [
 ];
 
 /**
- * Matriz papel × capacidade: o que cada papel pode gravar (a API é quem decide). Um papel por
- * linha, para os dez papéis caberem; as capacidades são as colunas.
- */
-function CapabilityMatrix() {
-  const capabilities = Object.keys(CAPABILITIES) as Capability[];
-  return (
-    <DataTable
-      caption="Papel × capacidade"
-      rows={ROLE_ORDER.map((role) => ({ role }))}
-      getRowKey={(row) => row.role}
-      density="dense"
-      columns={[
-        { key: 'papel', header: 'Papel', render: (row) => row.role },
-        ...capabilities.map((capability) => ({
-          key: capability,
-          header: CAPABILITY_LABELS[capability],
-          render: (row: { role: string }) => {
-            const allowed: readonly string[] = CAPABILITIES[capability];
-            return allowed.includes(row.role) ? (
-              <span className="text-success">Pode</span>
-            ) : (
-              <span className="text-ink-mute">—</span>
-            );
-          },
-        })),
-      ]}
-    />
-  );
-}
-
-/**
  * Gestão › Usuários e acessos: quem usa o sistema, com que papéis e em que áreas. A linha abre
- * a pessoa; "Convidar" cria o acesso. Abaixo, a matriz papel × capacidade.
+ * a pessoa; "Convidar" cria o acesso. As matrizes de edição e de visualização por papel têm abas próprias.
  */
 export function UsersWorkspace() {
   const { state, go } = useUsersUrl();
@@ -119,8 +86,7 @@ export function UsersWorkspace() {
           key={state.search}
           initial={state.search}
           onSubmit={(search) => go({ search })}
-          hint="Nome ou e-mail"
-          placeholder="Ex.: Nathan, @highpar.com.br"
+          placeholder="Ex.: Maria, @exemplo.com.br"
         />
         <FilterChips<UserStatus | 'todos'>
           label="Filtrar por situação"
@@ -147,12 +113,12 @@ export function UsersWorkspace() {
                   {
                     key: 'nome',
                     header: 'Pessoa',
-                    render: (row) => (
-                      <span className="flex flex-col">
-                        <span>{row.nome}</span>
-                        <span className="text-caption text-ink-mute">{row.email}</span>
-                      </span>
-                    ),
+                    render: (row) => row.nome,
+                  },
+                  {
+                    key: 'email',
+                    header: 'E-mail',
+                    render: (row) => row.email,
                   },
                   {
                     key: 'papeis',
@@ -191,16 +157,6 @@ export function UsersWorkspace() {
           )
         ) : null}
       </div>
-
-      <PanelSection title="Papel × capacidade">
-        <div className="flex flex-col gap-3">
-          <p className="text-body-md text-ink-secondary">
-            O que cada papel pode gravar. Quem tem mais de um papel pode o que qualquer um deles
-            pode; ver e consultar é livre para todos.
-          </p>
-          <CapabilityMatrix />
-        </div>
-      </PanelSection>
 
       {open ? (
         <UserPanel

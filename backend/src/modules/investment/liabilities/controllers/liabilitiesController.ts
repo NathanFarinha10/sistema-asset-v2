@@ -18,7 +18,7 @@ import {
 type Req = Parameters<RequestHandler>[0];
 const actor = (req: Req) => req.auth?.userId ?? null;
 const can = (req: Req, capability: 'ver_passivo' | 'editar_cadastro') =>
-  env.authDisabled || hasCapability(req.auth?.permissions ?? [], capability);
+  env.authDisabled || hasCapability(req.auth?.permissions ?? [], capability, req.auth?.userId);
 const round = (value: number, digits = 4) => Math.round(value * 10 ** digits) / 10 ** digits;
 
 /** O documento: inteiro só para quem edita o cadastro (como em Pessoas). */

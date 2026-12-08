@@ -43,3 +43,4 @@ O HighSDK tem quatro domínios (`registration`, `opportunity`, `management`, `ta
 - **Catálogo de métricas** segue no código (ADR 0008) e a API `GET /management/metrics` foi mantida; ele volta como explicação no ponto de uso, não como tela.
 - **Relatórios** ficam para outro momento, e as Configurações foram retiradas.
 - **Auditoria de verdade:** trilha só de acréscimo (`audit_events`) das escritas e dos acessos, sem guardar o conteúdo enviado, visível só com `ver_auditoria` (Administrador e Diretor de risco e compliance). Detalhes em `backend/src/modules/management/README.md`.
+- **Acesso editável (2026-12-08):** o padrão de capacidades e de visibilidade de páginas continua no código; o Administrador ajusta por papel (editar e ver) e abre exceção por pessoa (editar), e o banco guarda só os ajustes. Esconder página vale só na tela. Administrador e Desenvolvimento não se editam. Detalhes em `backend/src/modules/management/README.md`.

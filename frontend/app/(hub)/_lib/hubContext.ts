@@ -8,6 +8,10 @@ import {
   sessionSchema,
   type Role,
 } from '@/modules/management/auth';
+import {
+  loadRequestAccess,
+  type RequestAccess,
+} from '@/modules/management/auth/server/requestAccess';
 
 interface HubSession {
   id: string;
@@ -20,6 +24,8 @@ export interface HubContext {
   session: HubSession;
   role: Role;
   isAdmin: boolean;
+  /** O que o papel ativo pode editar e ver, com os ajustes do Administrador. */
+  access: RequestAccess;
 }
 
 // Lê e valida a sessão do hub a partir dos cookies. Redireciona para /login
@@ -49,6 +55,7 @@ export async function getHubContext(): Promise<HubContext> {
   return buildContext(session, role);
 }
 
-function buildContext(session: HubSession, role: Role): HubContext {
-  return { session, role, isAdmin: role === 'Administrador' };
+async function buildContext(session: HubSession, role: Role): Promise<HubContext> {
+  const access = await loadRequestAccess(role);
+  return { session, role, isAdmin: role === 'Administrador', access };
 }

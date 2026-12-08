@@ -41,6 +41,7 @@ export const AREA_LABELS: Record<string, string> = {
   'management/panels': 'Painéis salvos',
   'management/metrics': 'Catálogo de métricas',
   'management/audit': 'Auditoria',
+  'management/access': 'Permissões de acesso',
   'opportunity/products': 'Novos produtos',
   'opportunity/pipelines': 'Funis de oportunidades',
   'opportunity/investor-relations': 'Relações com Investidores',

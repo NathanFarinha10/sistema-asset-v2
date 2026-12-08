@@ -14531,6 +14531,625 @@
         }
       }
     },
+    "/management/access/me": {
+      "get": {
+        "summary": "O acesso de quem está logado",
+        "description": "As capacidades que a pessoa tem no papel ativo (o padrão do código, os ajustes do Administrador e as exceções dela) e as páginas que o Administrador ajustou para o papel. Qualquer pessoa logada.",
+        "tags": ["Gestão › Usuários e Acessos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "papel",
+            "in": "query",
+            "required": false,
+            "description": "O papel ativo; se não for um dos da pessoa, vale o primeiro",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`papel`, `capacidades` (chaves) e `paginas` (`visiveis` e `ocultas`, ids do mapa de navegação)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/management/access/policy": {
+      "get": {
+        "summary": "A matriz de acesso",
+        "description": "Os papéis (com `travado` para Administrador e Desenvolvimento), cada capacidade com o nome, o `padrao` do código e o que vale hoje (`atual`), e os ajustes de página por papel. Só o Administrador.",
+        "tags": ["Gestão › Usuários e Acessos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`papeis`, `capacidades` (`id`, `nome`, `padrao`, `atual`) e `paginas` (`papel`, `pagina_id`, `visivel`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Só o Administrador (FORBIDDEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/management/access/roles/{papel}/capabilities/{capacidade}": {
+      "put": {
+        "summary": "Dar ou tirar uma capacidade de um papel",
+        "description": "Vale na hora. `concedida: null` volta ao padrão do código; ajuste igual ao padrão não é guardado. Administrador e Desenvolvimento não se editam (PAPEL_TRAVADO). Devolve a matriz.\n\n**Campos obrigatórios:** `concedida` (booleano ou nulo).\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Gestão › Usuários e Acessos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "papel",
+            "in": "path",
+            "required": true,
+            "description": "Nome do papel (Operações, Controller…)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "capacidade",
+            "in": "path",
+            "required": true,
+            "description": "Chave da capacidade (lancar_boleta…)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["concedida"],
+                "properties": {
+                  "concedida": {
+                    "type": ["boolean", "null"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A matriz atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Só o Administrador (FORBIDDEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Papel travado (PAPEL_TRAVADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/management/access/roles/{papel}/pages/{pagina_id}": {
+      "put": {
+        "summary": "Mostrar ou esconder uma página para um papel",
+        "description": "Só a visualização: a página some do menu e da busca e abre como restrita; a API de leitura não muda. `visivel: null` volta ao padrão da página para o papel. Devolve a matriz.\n\n**Campos obrigatórios:** `visivel` (booleano ou nulo).\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Gestão › Usuários e Acessos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "papel",
+            "in": "path",
+            "required": true,
+            "description": "Nome do papel (Operações, Controller…)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pagina_id",
+            "in": "path",
+            "required": true,
+            "description": "Id da página no mapa de navegação (`usuarios`, `pessoas-org`…)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["visivel"],
+                "properties": {
+                  "visivel": {
+                    "type": ["boolean", "null"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A matriz atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Só o Administrador (FORBIDDEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Papel travado (PAPEL_TRAVADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/management/access/roles/{papel}": {
+      "delete": {
+        "summary": "Restaurar o padrão de um papel",
+        "description": "Apaga os ajustes de capacidade e de página do papel; ele volta a seguir o código. Devolve a matriz.",
+        "tags": ["Gestão › Usuários e Acessos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "papel",
+            "in": "path",
+            "required": true,
+            "description": "Nome do papel (Operações, Controller…)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A matriz atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Só o Administrador (FORBIDDEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Papel travado (PAPEL_TRAVADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/management/access/users/{id}": {
+      "get": {
+        "summary": "As capacidades de uma pessoa",
+        "description": "Para cada capacidade: o que os papéis dela dão (`pelo_papel`), a exceção (`concedida`, `motivo`, `por`, `em`) e o que vale (`efetiva`). Só o Administrador.",
+        "tags": ["Gestão › Usuários e Acessos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Identificador da pessoa",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`pessoa` (`id`, `nome`, `email`, `papeis`) e `capacidades`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Só o Administrador (FORBIDDEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Pessoa fora do cadastro (PESSOA_NAO_ENCONTRADA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/management/access/users/{id}/capabilities/{capacidade}": {
+      "put": {
+        "summary": "Abrir uma exceção por pessoa",
+        "description": "Concede ou retira uma capacidade só desta pessoa, por cima dos papéis, com o motivo. Vale na hora e entra na Auditoria. Devolve as capacidades da pessoa.\n\n**Campos obrigatórios:** `concedida` (booleano), `motivo` (3 a 300 caracteres).\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Gestão › Usuários e Acessos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Identificador da pessoa",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "capacidade",
+            "in": "path",
+            "required": true,
+            "description": "Chave da capacidade (lancar_boleta…)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["concedida", "motivo"],
+                "properties": {
+                  "concedida": {
+                    "type": "boolean"
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 300
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "As capacidades da pessoa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Só o Administrador (FORBIDDEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Pessoa fora do cadastro (PESSOA_NAO_ENCONTRADA)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Encerrar uma exceção por pessoa",
+        "description": "A pessoa volta a seguir os papéis. Devolve as capacidades da pessoa.",
+        "tags": ["Gestão › Usuários e Acessos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Identificador da pessoa",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "capacidade",
+            "in": "path",
+            "required": true,
+            "description": "Chave da capacidade (lancar_boleta…)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "As capacidades da pessoa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Só o Administrador (FORBIDDEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/management/organization": {
       "get": {
         "summary": "A organização de hoje",

@@ -87,7 +87,8 @@ export const alertService = {
     for (const request of pending) {
       if (request.requestedBy === actor.userId) continue;
       const executor = approvalExecutor(request.kind);
-      if (!executor || !hasCapability(actor.permissions, executor.capability)) continue;
+      if (!executor || !hasCapability(actor.permissions, executor.capability, actor.userId))
+        continue;
       alerts.push(
         pendingApprovalAlert({
           id: request.id,

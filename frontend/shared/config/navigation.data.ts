@@ -518,16 +518,16 @@ export const NAVIGATION_DATA: NavigationData = {
               id: 'usuarios',
               label: 'Usuários e Acessos',
               route: '/gestao/usuarios',
-              question: 'Quem pode fazer o quê, e sobre o quê?',
+              question: '',
               content:
-                'Usuários; papéis; matriz papel × capacidade; exceções por pessoa; escopo (fundos e mesas); áreas das filas',
-              actions: ['Convidar', 'Mudar papel', 'Definir escopo'],
+                'Pessoas (papéis, áreas das filas e exceções de permissão por pessoa) e, por papel, o que cada um edita (capacidades) e quais páginas vê; só o Administrador abre; escopo (fundos e mesas) ainda por vir',
+              actions: ['Convidar', 'Mudar papel', 'Editar permissões', 'Abrir exceção'],
             },
             {
               id: 'auditoria',
               label: 'Auditoria',
               route: '/gestao/auditoria',
-              question: 'Quem fez o quê, e quando?',
+              question: '',
               content:
                 'Trilha só de acréscimo das ações feitas por cada pessoa (criar, alterar, aprovar, excluir) e dos acessos (entrada, saída, senha), com o resultado e a origem; filtrável por pessoa, tipo, área, entidade, resultado e período',
               actions: ['Filtrar', 'Exportar'],
@@ -536,7 +536,7 @@ export const NAVIGATION_DATA: NavigationData = {
               id: 'pessoas-org',
               label: 'Organização',
               route: '/gestao/organizacao',
-              question: 'Como a casa está organizada?',
+              question: '',
               content:
                 'Organograma do grupo: gestoras, áreas, mesas, cargos e pessoas; o que é de cada mesa (fundos, classes de ativo, posições)',
               actions: ['Editar estrutura', 'Atribuir à mesa'],

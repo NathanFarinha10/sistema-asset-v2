@@ -5,8 +5,19 @@ export { RoleSwitcher } from './components/RoleSwitcher';
 export { SessionGuard } from './components/SessionGuard';
 export { LogoutButton } from './components/LogoutButton';
 export { ROLE_LABELS, ROLE_ORDER, permissionNamesToRoles } from './roles';
-export { canAccessDevPanel, canAccessSection } from './access';
-export { CAPABILITIES, canDo } from './capabilities';
+export {
+  canAccessDevPanel,
+  canAccessSection,
+  canSeePage,
+  defaultPageRoles,
+  hiddenPageIds,
+  LOCKED_ROLES,
+  NO_PAGE_OVERRIDES,
+  sectionEntryRoute,
+  visibleSections,
+} from './access';
+export type { PageOverrides } from './access';
+export { CAPABILITIES, CAPABILITY_IDS, canDo, defaultCanDo } from './capabilities';
 export type { Capability } from './capabilities';
 export {
   AUTH_DISABLED,

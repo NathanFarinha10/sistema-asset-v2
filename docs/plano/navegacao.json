@@ -453,15 +453,15 @@
               "id": "usuarios",
               "label": "Usuários e Acessos",
               "rota": "/gestao/usuarios",
-              "pergunta": "Quem pode fazer o quê, e sobre o quê?",
-              "conteudo": "Usuários; papéis; matriz papel × capacidade; exceções por pessoa; escopo (fundos e mesas); áreas das filas",
-              "acoes": ["Convidar", "Mudar papel", "Definir escopo"]
+              "pergunta": "",
+              "conteudo": "Pessoas (papéis, áreas das filas e exceções de permissão por pessoa) e, por papel, o que cada um edita (capacidades) e quais páginas vê; só o Administrador abre; escopo (fundos e mesas) ainda por vir",
+              "acoes": ["Convidar", "Mudar papel", "Editar permissões", "Abrir exceção"]
             },
             {
               "id": "auditoria",
               "label": "Auditoria",
               "rota": "/gestao/auditoria",
-              "pergunta": "Quem fez o quê, e quando?",
+              "pergunta": "",
               "conteudo": "Trilha só de acréscimo das ações feitas por cada pessoa (criar, alterar, aprovar, excluir) e dos acessos (entrada, saída, senha), com o resultado e a origem; filtrável por pessoa, tipo, área, entidade, resultado e período",
               "acoes": ["Filtrar", "Exportar"]
             },
@@ -469,7 +469,7 @@
               "id": "pessoas-org",
               "label": "Organização",
               "rota": "/gestao/organizacao",
-              "pergunta": "Como a casa está organizada?",
+              "pergunta": "",
               "conteudo": "Organograma do grupo: gestoras, áreas, mesas, cargos e pessoas; o que é de cada mesa (fundos, classes de ativo, posições)",
               "acoes": ["Editar estrutura", "Atribuir à mesa"]
             }
