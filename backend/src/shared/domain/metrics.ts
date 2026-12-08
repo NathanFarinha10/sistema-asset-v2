@@ -1042,6 +1042,100 @@ export const METRICS: Metric[] = [
     screens: ['Operação › Lastros'],
     notes: ['O grupo é o mesmo do arrasto (devedor + veículo).'],
   },
+  {
+    id: 'ri_em_prospeccao',
+    name: 'Relações em prospecção',
+    definition:
+      'Quantas relações estão abertas no fluxo de prospecção, e o ticket que se espera captar.',
+    formula:
+      'Contagem das relações com etapa aberta (Início, Entrar em contato, Agendar reunião, Follow-up); ticket = Σ ticket estimado das abertas.',
+    unit: 'quantidade',
+    source: 'Cadastro de Relações com Investidores (ir_parties)',
+    owner: 'Comercial e RI',
+    engine: 'opportunity/investor-relations › relationEngine.summarizeRelations 1.0.0',
+    seal: 'manual',
+    screens: ['Oportunidades › Relações com Investidores › Painel'],
+    notes: [
+      'O ticket é estimativa digitada por quem prospecta, não valor contratado.',
+      'Relação sem ticket é contada à parte; nunca entra como zero.',
+      'Não é o funil de Negócios (propostas com valor e probabilidade), que é outro registro.',
+    ],
+  },
+  {
+    id: 'ri_conversao',
+    name: 'Conversão da prospecção',
+    definition: 'Das relações encerradas nos últimos 12 meses, quantas fecharam.',
+    formula:
+      'Fechadas ÷ (Fechadas + Perdidas) × 100, com a data de encerramento nos últimos 365 dias.',
+    unit: 'pct',
+    source: 'Cadastro de Relações com Investidores (ir_parties)',
+    owner: 'Comercial e RI',
+    engine: 'opportunity/investor-relations › relationEngine.summarizeRelations 1.0.0',
+    seal: 'manual',
+    screens: ['Oportunidades › Relações com Investidores › Painel'],
+    notes: [
+      'Sem encerramentos no período, a tela mostra "sem dados", não 0%.',
+      'Relação aberta não entra na conta.',
+    ],
+  },
+  {
+    id: 'ri_ciclo_medio',
+    name: 'Ciclo médio de fechamento',
+    definition: 'Quantos dias, em média, uma relação leva do cadastro ao fechamento.',
+    formula:
+      'Média de (data de encerramento − data de cadastro), em dias, das fechadas nos últimos 12 meses.',
+    unit: 'dias',
+    source: 'Cadastro de Relações com Investidores (ir_parties)',
+    owner: 'Comercial e RI',
+    engine: 'opportunity/investor-relations › relationEngine.summarizeRelations 1.0.0',
+    seal: 'manual',
+    screens: ['Oportunidades › Relações com Investidores › Painel'],
+    notes: ['A data de cadastro é a de criação no sistema, não a do primeiro contato real.'],
+  },
+  {
+    id: 'ri_paradas',
+    name: 'Relações paradas',
+    definition: 'Relações abertas sem interação registrada há mais de 30 dias.',
+    formula:
+      'Contagem das abertas em que (hoje − última interação, ou o cadastro se nunca houve) > 30 dias.',
+    unit: 'quantidade',
+    source: 'Cadastro de Relações com Investidores (ir_parties, ir_interactions)',
+    owner: 'Comercial e RI',
+    engine: 'opportunity/investor-relations › relationEngine.summarizeRelations 1.0.0',
+    seal: 'manual',
+    screens: ['Oportunidades › Relações com Investidores › Painel'],
+    notes: [
+      'Só conta o que foi registrado: contato feito fora do sistema não tira a relação daqui.',
+    ],
+  },
+  {
+    id: 'ri_tarefas',
+    name: 'Tarefas de captação',
+    definition: 'As tarefas abertas, as atrasadas e as concluídas nos últimos 30 dias.',
+    formula:
+      'Abertas = coluna em andamento; atrasadas = abertas com prazo anterior a hoje em Brasília; concluídas = concluídas nos últimos 30 dias.',
+    unit: 'quantidade',
+    source: 'Tarefas de Relações com Investidores (ir_tasks)',
+    owner: 'Comercial e RI',
+    engine: 'opportunity/investor-relations › relationEngine.summarizeRelations 1.0.0',
+    seal: 'manual',
+    screens: ['Oportunidades › Relações com Investidores › Painel'],
+    notes: ['Tarefa sem prazo não conta como atrasada.'],
+  },
+  {
+    id: 'ri_interacoes',
+    name: 'Interações e novas relações',
+    definition: 'As interações registradas e as relações cadastradas nos últimos 30 dias.',
+    formula:
+      'Contagem de interações com data nos últimos 30 dias; contagem de relações criadas nos últimos 30 dias.',
+    unit: 'quantidade',
+    source: 'Cadastro de Relações com Investidores (ir_parties, ir_interactions)',
+    owner: 'Comercial e RI',
+    engine: 'opportunity/investor-relations › relationEngine.summarizeRelations 1.0.0',
+    seal: 'manual',
+    screens: ['Oportunidades › Relações com Investidores › Painel'],
+    notes: ['A data da interação é a informada por quem registra.'],
+  },
 ];
 
 const BY_ID = new Map(METRICS.map((m) => [m.id, m]));

@@ -43,6 +43,13 @@ export const optionsSchema = z.object({
 });
 export type PipelineOptions = z.infer<typeof optionsSchema>;
 
+/** A busca de relações do cadastro de Relações com Investidores (`/investor-relations/search`). */
+export const partySearchSchema = z.object({
+  relacoes: z.array(
+    z.object({ id: z.string(), nome: z.string(), documento: z.string().nullable() })
+  ),
+});
+
 export const peopleSchema = z.object({
   pessoas: z.array(
     z.object({
@@ -60,6 +67,8 @@ const opportunityItem = z.object({
   etapa: z.string(),
   etapa_nome: z.string(),
   pessoa: ref.nullable(),
+  /** Funil de investidores: a relação do cadastro de Relações com Investidores. */
+  parte: ref.nullable().optional(),
   cliente: z.string().nullable(),
   fundo: ref.nullable(),
   produto: z.string().nullable(),
@@ -160,6 +169,7 @@ export const opportunityDetailSchema = z.object({
     etapa: z.string(),
     etapa_nome: z.string(),
     pessoa: ref.nullable(),
+    parte: ref.nullable().optional(),
     cliente: z.string().nullable(),
     fundo: ref.nullable(),
     produto: z.string().nullable(),

@@ -25,6 +25,7 @@ export const ORIGIN_LABELS: Record<string, string> = {
   solicitacao: 'Solicitação',
   estruturacao: 'Estruturação de fundo',
   oportunidade: 'Oportunidade de fundo',
+  relacionamento: 'Relações com Investidores',
 };
 
 export const EVENT_LABELS: Record<string, string> = {

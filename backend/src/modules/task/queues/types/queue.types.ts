@@ -20,6 +20,8 @@ export const QUEUE_ORIGINS = [
   'estruturacao',
   /** A oportunidade de fundo entregue a uma fila: quem puxa passa a responder por ela. */
   'oportunidade',
+  /** A tarefa de captação de Relações com Investidores, com responsável e prazo. */
+  'relacionamento',
 ] as const;
 export type QueueOrigin = (typeof QUEUE_ORIGINS)[number];
 

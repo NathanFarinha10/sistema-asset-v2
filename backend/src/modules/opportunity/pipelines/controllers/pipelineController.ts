@@ -169,6 +169,7 @@ export const listOpportunities = handle(async (req, res) => {
       etapa: r.stage,
       etapa_nome: stageLabel(area, r.stage),
       pessoa: r.personId ? { id: r.personId, nome: names.people.get(r.personId) ?? null } : null,
+      parte: r.partyId ? { id: r.partyId, nome: names.parties.get(r.partyId) ?? null } : null,
       cliente: r.clientName,
       fundo: r.fundId ? { id: r.fundId, nome: names.funds.get(r.fundId) ?? null } : null,
       produto: r.product,
@@ -219,6 +220,7 @@ export const getOpportunity = handle(async (req, res) => {
       pessoa: row.personId
         ? { id: row.personId, nome: people.get(row.personId)?.name ?? null }
         : null,
+      parte: row.partyId ? { id: row.partyId, nome: names.parties.get(row.partyId) ?? null } : null,
       cliente: row.clientName,
       viabilidades: row.viabilities.map((v) => ({
         id: v.id,

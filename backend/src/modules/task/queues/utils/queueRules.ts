@@ -302,6 +302,16 @@ export function applyAction(
     );
   }
 
+  if (
+    item.origin === 'relacionamento' &&
+    (action.type === 'resolve' || action.type === 'cancel' || action.type === 'move')
+  ) {
+    return refuse(
+      'ITEM_DO_RELACIONAMENTO',
+      'A tarefa de relacionamento só anda pelo quadro de tarefas: conclua-a em Oportunidades › Relações com Investidores.',
+    );
+  }
+
   switch (action.type) {
     case 'claim': {
       if (item.status !== 'OPEN') return refuse('ITEM_FECHADO', 'O item não está aberto.');

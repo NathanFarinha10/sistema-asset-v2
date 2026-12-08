@@ -21,7 +21,7 @@ import {
   getOpportunity,
   listOpportunities,
   moveOpportunity,
-  searchPeople,
+  searchParties,
 } from '../services/pipeline.service';
 import {
   FUNNEL_COPY,
@@ -67,7 +67,7 @@ function OpportunityCard({
     >
       <span className="text-body-md text-ink">{item.titulo}</span>
       <span className="text-caption text-ink-mute">
-        {[item.produto, item.cliente ?? item.pessoa?.nome, item.fundo?.nome]
+        {[item.produto, item.cliente ?? item.parte?.nome ?? item.pessoa?.nome, item.fundo?.nome]
           .filter(Boolean)
           .join(' · ') || 'Sem cliente'}
       </span>
@@ -104,7 +104,7 @@ function NewOpportunityModal({
   const copy = FUNNEL_COPY[kind];
   const [title, setTitle] = useState('');
   const isFund = kind === 'fundos';
-  const [person, setPerson] = useState<PickerOption | null>(null);
+  const [party, setParty] = useState<PickerOption | null>(null);
   const [client, setClient] = useState('');
   const [fundId, setFundId] = useState('');
   const [product, setProduct] = useState(isFund ? 'FIDC' : '');
@@ -130,6 +130,10 @@ function NewOpportunityModal({
       setState({ busy: false, error: `${copy.person}: informe o nome.` });
       return;
     }
+    if (!isFund && !party) {
+      setState({ busy: false, error: `${copy.person}: escolha uma relação do cadastro.` });
+      return;
+    }
     if (amount.trim() && value === null) {
       setState({ busy: false, error: `${copy.amount}: digite um número.` });
       return;
@@ -142,7 +146,8 @@ function NewOpportunityModal({
     try {
       const id = await createOpportunity(area, {
         titulo: title.trim(),
-        pessoa_id: isFund ? null : (person?.id ?? null),
+        pessoa_id: null,
+        parte_id: isFund ? null : (party?.id ?? null),
         cliente: isFund ? client.trim() : null,
         fundo_id: fundId || null,
         produto: product.trim() || null,
@@ -162,9 +167,7 @@ function NewOpportunityModal({
     <Modal
       title={copy.newItem}
       subtitle={
-        isFund
-          ? undefined
-          : 'O relacionamento com um escritório de investimentos ou uma pessoa física.'
+        isFund ? undefined : 'Uma proposta ou mandato com um investidor ou parceiro já cadastrado.'
       }
       open
       onClose={onClose}
@@ -192,13 +195,13 @@ function NewOpportunityModal({
             />
           </Field>
         ) : (
-          <Field label={copy.person} hint="Vem do cadastro de pessoas.">
+          <Field label={copy.person} hint="Vem do cadastro da aba Cadastro, nesta página.">
             <SearchPicker
-              label="Buscar pessoa do Cadastro"
-              value={person}
-              onChange={setPerson}
-              search={searchPeople}
-              placeholder="Nome ou documento"
+              label="Buscar investidor ou parceiro"
+              value={party}
+              onChange={setParty}
+              search={searchParties}
+              placeholder="Nome da relação"
             />
           </Field>
         )}
@@ -359,7 +362,9 @@ function OpportunityPanel({
                 [isFund ? 'Tipo de fundo' : 'Produto ou mandato', o.produto],
                 [
                   isFund ? 'Cliente ou parceiro' : 'Investidor',
-                  isFund ? (o.cliente ?? o.pessoa?.nome ?? null) : (o.pessoa?.nome ?? null),
+                  isFund
+                    ? (o.cliente ?? o.pessoa?.nome ?? null)
+                    : (o.parte?.nome ?? o.pessoa?.nome ?? null),
                 ],
                 ...(isFund
                   ? []

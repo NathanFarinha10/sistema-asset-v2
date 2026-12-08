@@ -131,7 +131,9 @@ export const queueService = {
         ? { assigneeId: params.userId }
         : {}),
       ...(params.pendencies === true
-        ? { excludeOrigins: ['pessoa', 'esteira', 'estruturacao', 'oportunidade'] }
+        ? {
+            excludeOrigins: ['pessoa', 'esteira', 'estruturacao', 'oportunidade', 'relacionamento'],
+          }
         : {}),
       kind: params.kind,
       fundId: params.fundId,

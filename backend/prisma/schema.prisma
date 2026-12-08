@@ -2344,6 +2344,7 @@ model Person {
   documents     PersonDocument[]
   opportunities Opportunity[]
   pipelineRoles PipelineParticipant[]
+  irParties     IrParty[]
 
   @@map("people")
 }
@@ -3371,6 +3372,10 @@ model Opportunity {
   title             String
   personId          String?   @map("person_id")
   person            Person?   @relation(fields: [personId], references: [id], onDelete: SetNull)
+  /// O investidor ou parceiro do funil de investidores (9/12/2026): o cadastro próprio de
+  /// Relações com Investidores (`ir_parties`), no lugar da Pessoa do Cadastro mestre.
+  partyId           String?   @map("party_id")
+  party             IrParty?  @relation(fields: [partyId], references: [id], onDelete: SetNull)
   /// O cliente ou parceiro da oportunidade de fundo, como texto (7/12/2026): obrigatório ao criar
   /// no funil de fundos, e sem ligação com o cadastro de pessoas. O funil de investidores segue
   /// com `personId`.
@@ -4294,4 +4299,135 @@ model CreditCollateralTransfer {
 
   @@index([instrumentId, occurredOn])
   @@map("credit_collateral_transfers")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// opportunity · Relações com Investidores (pedido do usuário de 9/12/2026). Cadastro próprio de
+// investidores, distribuidores, prestadores e originadores (`IrParty`), com contatos, o fluxo de
+// prospecção (etapa e histórico), o registro de interações e as tarefas de captação. O lead não
+// precisa de CPF/CNPJ; quando o relacionamento vira cadastro mestre, `personId` liga à Pessoa.
+// Nada se apaga: o contato se encerra, a tarefa se cancela e a etapa fica no histórico.
+// ─────────────────────────────────────────────────────────────────────────────
+
+model IrParty {
+  id               String    @id @default(uuid())
+  name             String
+  /// CNPJ ou CPF digitado (só dígitos), quando se sabe; o lead pode não ter.
+  document         String?
+  /// Vínculo opcional com a Pessoa do Cadastro mestre (ADR 0005).
+  personId         String?   @map("person_id")
+  person           Person?   @relation(fields: [personId], references: [id], onDelete: SetNull)
+  /// `investidor`, `distribuidor`, `prestador` ou `originador`.
+  playerType       String    @map("player_type")
+  /// `seguradora`, `fundacao`, `plataforma`, `rpps`, `family_office`, `banco`…
+  institutionTypes String[]  @map("institution_types")
+  /// `imobiliario`, `credito_estruturado`, `infraestrutura`, `agro`…
+  areas            String[]
+  /// `a`, `b` ou `c`.
+  classification   String?
+  /// Como o contato chegou (indicação, evento, mercado…), em texto livre.
+  source           String?
+  website          String?
+  city             String?
+  /// O ticket que se espera captar, em R$; opcional.
+  estimatedTicket  Decimal?  @map("estimated_ticket") @db.Decimal(20, 2)
+  /// `inicio`, `entrar_em_contato`, `agendar_reuniao`, `follow_up`, `fechada` ou `perdida`.
+  stage            String
+  lostReason       String?   @map("lost_reason")
+  notes            String?
+  ownerId          String?   @map("owner_id")
+  createdBy        String?   @map("created_by")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  closedAt         DateTime? @map("closed_at")
+
+  contacts      IrContact[]
+  interactions  IrInteraction[]
+  tasks         IrTask[]
+  stageEvents   IrPartyStageEvent[]
+  opportunities Opportunity[]
+
+  @@index([stage])
+  @@index([playerType])
+  @@map("ir_parties")
+}
+
+model IrContact {
+  id        String    @id @default(uuid())
+  partyId   String    @map("party_id")
+  party     IrParty   @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  name      String
+  role      String?
+  email     String?
+  phone     String?
+  isPrimary Boolean   @default(false) @map("is_primary")
+  notes     String?
+  /// Corrigir não apaga: o contato que saiu da empresa é encerrado, e o histórico fica.
+  endedAt   DateTime? @map("ended_at")
+  endedBy   String?   @map("ended_by")
+  createdBy String?   @map("created_by")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  interactions IrInteraction[]
+  tasks        IrTask[]
+
+  @@index([partyId])
+  @@map("ir_contacts")
+}
+
+model IrInteraction {
+  id         String     @id @default(uuid())
+  partyId    String     @map("party_id")
+  party      IrParty    @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  contactId  String?    @map("contact_id")
+  contact    IrContact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  /// `ligacao`, `reuniao`, `email`, `mensagem` ou `outro`.
+  kind       String
+  summary    String
+  occurredAt DateTime   @map("occurred_at")
+  createdBy  String?    @map("created_by")
+  createdAt  DateTime   @default(now()) @map("created_at")
+
+  @@index([partyId, occurredAt])
+  @@map("ir_interactions")
+}
+
+model IrTask {
+  id          String     @id @default(uuid())
+  partyId     String     @map("party_id")
+  party       IrParty    @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  contactId   String?    @map("contact_id")
+  contact     IrContact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  title       String
+  description String?
+  /// A coluna do quadro de tarefas: `inicio`, `entrar_em_contato`, `agendar_reuniao`,
+  /// `follow_up`, `concluida` ou `cancelada`.
+  column      String
+  /// `baixa`, `media`, `alta` ou `urgente`.
+  priority    String
+  dueDate     DateTime?  @map("due_date") @db.Date
+  assigneeId  String     @map("assignee_id")
+  doneAt      DateTime?  @map("done_at")
+  createdBy   String?    @map("created_by")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  @@index([column, dueDate])
+  @@index([partyId])
+  @@map("ir_tasks")
+}
+
+/// Cada mudança de etapa da prospecção: de onde, para onde, quem e quando.
+model IrPartyStageEvent {
+  id        String   @id @default(uuid())
+  partyId   String   @map("party_id")
+  party     IrParty  @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  fromStage String?  @map("from_stage")
+  toStage   String   @map("to_stage")
+  note      String?
+  by        String?
+  at        DateTime @default(now())
+
+  @@index([partyId, at])
+  @@map("ir_party_stage_events")
 }

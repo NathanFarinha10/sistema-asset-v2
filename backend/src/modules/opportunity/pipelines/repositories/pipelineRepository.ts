@@ -28,15 +28,22 @@ const dec = (v: Prisma.Decimal | null) => (v === null ? null : Number(v.toString
 /** Nomes vigentes de pessoas, fundos, classes e usuários, por id. */
 export async function names(ids: {
   people?: string[];
+  parties?: string[];
   funds?: string[];
   classes?: string[];
   users?: string[];
 }) {
-  const [people, funds, classes, users] = await Promise.all([
+  const [people, parties, funds, classes, users] = await Promise.all([
     ids.people?.length
       ? prisma.personVersion.findMany({
           where: { personId: { in: ids.people }, knownTo: null, validTo: null },
           select: { personId: true, name: true },
+        })
+      : [],
+    ids.parties?.length
+      ? prisma.irParty.findMany({
+          where: { id: { in: ids.parties } },
+          select: { id: true, name: true },
         })
       : [],
     ids.funds?.length
@@ -60,6 +67,7 @@ export async function names(ids: {
   for (const c of classes) if (!classNames.has(c.classId)) classNames.set(c.classId, c.name);
   return {
     people: new Map(people.map((p) => [p.personId, p.name])),
+    parties: new Map(parties.map((p) => [p.id, p.name])),
     funds: new Map(funds.map((f) => [f.fundId, f.name])),
     classes: classNames,
     users: new Map(users.map((u) => [u.id, u.name])),
@@ -713,6 +721,11 @@ export async function classOfFund(classId: string, fundId: string) {
 
 export async function personExists(id: string) {
   return (await prisma.person.count({ where: { id } })) > 0;
+}
+
+/** A relação do cadastro de Relações com Investidores que o negócio do funil de investidores liga. */
+export async function partyExists(id: string) {
+  return (await prisma.irParty.count({ where: { id } })) > 0;
 }
 
 export const toNumber = dec;

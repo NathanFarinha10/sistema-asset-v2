@@ -506,6 +506,26 @@ O que veio do pacote e o que mudou:
   duas áreas ficam com Funil de fundos e Estruturação. A API e as tabelas de fundos operados e
   de metas de captação continuam, sem tela, com o histórico que já têm; nada foi apagado.
 
+### Relações com Investidores: cadastro, prospecção, tarefas e painel (8/12/2026, pedido do usuário)
+
+Construído a partir de três telas do CRM anterior enviadas pelo usuário (lista de Prospecção,
+quadro de Tarefas, central de Parceiros), **sem pacote de migração completo**. Divergências e
+pendências:
+
+- **Cadastro próprio de RI**, com vínculo opcional à Pessoa do Cadastro mestre: o lead sem
+  CPF/CNPJ existe sem poluir o dado mestre. O documento, quando informado, é validado.
+- **Os catálogos** (Instituições, Tipo de Player, Área de Atuação) foram inferidos das telas; as
+  opções reais do sistema anterior **não foram confirmadas**. A Classificação é A / B / C
+  (decisão do usuário). O bucket "Módulo" das telas não foi trazido.
+- **Tarefas** com quatro colunas (Início, Entrar em contato, Agendar reunião, Follow-up),
+  prioridade, responsável e prazo, e aparecem em Atividades (origem `relacionamento`), mas só se
+  movem ou concluem pelo quadro de RI. **Sem recorrência**, que não foi confirmada.
+- **Exportação CSV e Excel** com um conjunto de colunas assumido, não conferido com o antigo.
+- **As tabelas `ir_*` não são bitemporais** (ADR 0004): seguem o padrão do funil, com histórico de
+  etapas. Nada é apagado; o contato é encerrado, não excluído.
+- **O funil de Negócios** continua em `pipelines`; a oportunidade de investidor exige uma relação
+  (`parte_id`).
+
 ### Novos Ativos: esteiras de análise por tipo de ativo (17/11/2026, decisões do usuário)
 
 O sistema anterior não tinha nada antes da esteira (seção "Prospecção de Ativos" acima): o

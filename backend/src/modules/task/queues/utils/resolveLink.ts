@@ -36,6 +36,15 @@ export function opportunityLink(details: unknown, opportunityId: string): string
 }
 
 /**
+ * A tarefa de captação abre o quadro de tarefas de Relações com Investidores (`details.rota`,
+ * gravada por quem abriu o item). Sem a rota, não há para onde levar.
+ */
+export function relationLink(details: unknown): string | null {
+  const route = (details as { rota?: unknown } | null)?.rota;
+  return typeof route === 'string' && route.startsWith('/oportunidades/') ? route : null;
+}
+
+/**
  * A atividade da estruturação abre o fundo em estruturação na página da área que o toca
  * (`details.rota`, gravada por quem abriu o item). Sem a rota, não há para onde levar.
  */

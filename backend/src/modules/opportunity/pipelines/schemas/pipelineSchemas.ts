@@ -31,6 +31,8 @@ export const createOpportunityBodySchema = z.object({
   area: z.enum(AREAS, { message: 'Área inválida' }),
   titulo: z.string().trim().min(2, 'Dê um título à oportunidade').max(160),
   pessoa_id: uuid('a pessoa').nullable().optional(),
+  /** Funil de investidores: a relação do cadastro de Relações com Investidores (obrigatória ao criar). */
+  parte_id: uuid('a relação').nullable().optional(),
   /** O cliente ou parceiro como texto: obrigatório no funil de fundos (conferido no service). */
   cliente: z.string().trim().max(160).nullable().optional(),
   fundo_id: uuid('o fundo').nullable().optional(),

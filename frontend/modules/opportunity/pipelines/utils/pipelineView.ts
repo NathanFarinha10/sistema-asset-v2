@@ -51,7 +51,7 @@ export const FUNNEL_COPY: Record<
     item: 'oportunidade',
     newItem: 'Nova oportunidade',
     title: 'Título',
-    person: 'Investidor (escritório ou pessoa física)',
+    person: 'Investidor ou parceiro',
     product: 'Produto ou mandato',
     amount: 'Valor esperado (R$)',
     closeDate: 'Previsão',

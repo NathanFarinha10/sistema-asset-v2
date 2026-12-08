@@ -94,9 +94,16 @@ const notFoundOpportunity = () =>
 const notFoundStructuring = () =>
   fail(404, 'ESTRUTURACAO_NAO_ENCONTRADA', 'Fundo em estruturação não encontrado.');
 
-async function checkRefs(body: { pessoa_id?: string | null; fundo_id?: string | null }) {
+async function checkRefs(body: {
+  pessoa_id?: string | null;
+  parte_id?: string | null;
+  fundo_id?: string | null;
+}) {
   if (body.pessoa_id && !(await repository.personExists(body.pessoa_id))) {
     throw fail(400, 'PESSOA_NAO_ENCONTRADA', 'A pessoa não existe no Cadastro.');
+  }
+  if (body.parte_id && !(await repository.partyExists(body.parte_id))) {
+    throw fail(400, 'RELACAO_NAO_ENCONTRADA', 'A relação não existe no cadastro de investidores.');
   }
   if (body.fundo_id && !(await repository.fundExists(body.fundo_id))) {
     throw fail(400, 'FUNDO_NAO_ENCONTRADO', 'O fundo não existe no Cadastro.');
@@ -217,6 +224,7 @@ export const pipelineService = {
     );
     const names = await repository.names({
       people: rows.flatMap((r) => (r.personId ? [r.personId] : [])),
+      parties: rows.flatMap((r) => (r.partyId ? [r.partyId] : [])),
       funds: rows.flatMap((r) => (r.fundId ? [r.fundId] : [])),
       users: rows.flatMap((r) => (r.ownerId ? [r.ownerId] : [])),
     });
@@ -240,6 +248,7 @@ export const pipelineService = {
       ...row.participants.map((p) => p.personId),
     ]);
     const names = await repository.names({
+      parties: row.partyId ? [row.partyId] : [],
       funds: row.fundId ? [row.fundId] : [],
       users: [
         ...(row.ownerId ? [row.ownerId] : []),
@@ -299,10 +308,15 @@ export const pipelineService = {
       if (body.responsavel_fila) {
         throw fail(400, 'FILA_SO_DE_FUNDOS', 'A fila como responsável é do funil de fundos.');
       }
+      // O negócio é de uma relação do cadastro de Relações com Investidores (9/12/2026).
+      if (!body.parte_id) {
+        throw fail(400, 'RELACAO_OBRIGATORIA', 'Escolha o investidor ou parceiro do negócio.');
+      }
       return repository.createOpportunity(
         {
           ...base,
           personId: body.pessoa_id ?? null,
+          partyId: body.parte_id,
           ownerId: body.responsavel_id ?? by,
         },
         stage,
@@ -344,6 +358,8 @@ export const pipelineService = {
     await repository.updateOpportunity(id, {
       ...(body.titulo !== undefined ? { title: body.titulo } : {}),
       ...(body.pessoa_id !== undefined ? { personId: body.pessoa_id } : {}),
+      // A relação do funil de investidores não se limpa: o negócio sempre tem uma.
+      ...(body.parte_id ? { partyId: body.parte_id } : {}),
       ...(body.cliente !== undefined ? { clientName: body.cliente } : {}),
       ...(body.fundo_id !== undefined ? { fundId: body.fundo_id } : {}),
       ...(body.produto !== undefined ? { product: body.produto } : {}),

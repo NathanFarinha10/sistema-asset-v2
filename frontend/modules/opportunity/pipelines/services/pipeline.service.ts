@@ -4,6 +4,7 @@ import {
   opportunityDetailSchema,
   opportunityListSchema,
   optionsSchema,
+  partySearchSchema,
   peopleSchema,
   readingSchema,
   type FunnelReading,
@@ -40,6 +41,17 @@ export async function searchPeople(term: string) {
   }));
 }
 
+/** As relações do cadastro de Relações com Investidores, para escolher o investidor do negócio. */
+export async function searchParties(term: string) {
+  const body = partySearchSchema.parse(
+    await apiFetch<unknown>(
+      `/opportunity/investor-relations/search?busca=${encodeURIComponent(term)}`,
+      { fallbackError: 'Não foi possível buscar relações.' }
+    )
+  );
+  return body.relacoes.map((p) => ({ id: p.id, label: p.nome, detail: p.documento ?? undefined }));
+}
+
 export async function listOpportunities(area: Area): Promise<OpportunityList> {
   return opportunityListSchema.parse(
     await get(`/opportunities?area=${area}`, 'Não foi possível carregar o funil.')
@@ -55,6 +67,8 @@ export async function getOpportunity(id: string): Promise<OpportunityDetail> {
 export interface OpportunityInput {
   titulo: string;
   pessoa_id: string | null;
+  /** A relação do cadastro de Relações com Investidores (funil de investidores). */
+  parte_id: string | null;
   /** O cliente ou parceiro como texto (funil de fundos). */
   cliente: string | null;
   fundo_id: string | null;

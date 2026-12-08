@@ -15,7 +15,7 @@ import {
 import { queueService } from '../services/queueService';
 import { PRIORITY_LABELS, QUEUE_STATUS_LABELS } from '../types/queue.types';
 import { daysSince, dueBucket, type QueueAction, type QueueActor } from '../utils/queueRules';
-import { opportunityLink, pendencyLink, structuringLink } from '../utils/resolveLink';
+import { opportunityLink, pendencyLink, relationLink, structuringLink } from '../utils/resolveLink';
 
 const day = (date: Date | null): string | null => (date ? date.toISOString().slice(0, 10) : null);
 
@@ -65,7 +65,9 @@ const toItem = (row: QueueItemRow, now: Date, deskNames: ReadonlyMap<string, str
           ? structuringLink(row.details, row.subjectId)
           : row.origin === 'oportunidade' && row.subjectId
             ? opportunityLink(row.details, row.subjectId)
-            : pendencyLink(row),
+            : row.origin === 'relacionamento'
+              ? relationLink(row.details)
+              : pendencyLink(row),
   recorrencia: row.recurrence
     ? {
         id: row.recurrence.id,

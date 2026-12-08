@@ -192,6 +192,653 @@
     }
   },
   "paths": {
+    "/opportunity/investor-relations/options": {
+      "get": {
+        "summary": "Catálogos e usuários dos formulários e filtros",
+        "description": "Etapas do fluxo, status, tipos de player, instituições, áreas de atuação, classificações, tipos de interação, colunas e prioridades das tarefas e os usuários ativos.",
+        "tags": ["Oportunidades › Relações com Investidores"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "200": { "description": "Os catálogos" },
+          "401": { "description": "Não autenticado" }
+        }
+      }
+    },
+    "/opportunity/investor-relations/people": {
+      "get": {
+        "summary": "Pessoas do Cadastro mestre pelo nome ou documento",
+        "description": "Para ligar uma relação a uma Pessoa. Mínimo de 2 letras.",
+        "tags": ["Oportunidades › Relações com Investidores"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "busca",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "Nome ou documento."
+          }
+        ],
+        "responses": {
+          "200": { "description": "`pessoas` (até 12)" },
+          "401": { "description": "Não autenticado" }
+        }
+      }
+    },
+    "/opportunity/investor-relations/search": {
+      "get": {
+        "summary": "Relações pelo nome",
+        "description": "Para escolher a relação de um negócio do funil de investidores. Mínimo de 2 letras.",
+        "tags": ["Oportunidades › Relações com Investidores"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "busca",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "Parte do nome."
+          }
+        ],
+        "responses": {
+          "200": { "description": "`relacoes` (até 12)" },
+          "401": { "description": "Não autenticado" }
+        }
+      }
+    },
+    "/opportunity/investor-relations/dashboard": {
+      "get": {
+        "summary": "O painel da prospecção",
+        "description": "Lê o resultado do motor (metodologia 1.0.0): relações em prospecção e ticket, por etapa, conversão e ciclo dos últimos 12 meses, paradas há mais de 30 dias, tarefas, interações e distribuições por tipo, instituição, área e classificação. A tela não refaz conta; as métricas estão no catálogo (`ri_*`).",
+        "tags": ["Oportunidades › Relações com Investidores"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "200": { "description": "Os números do painel" },
+          "401": { "description": "Não autenticado" }
+        }
+      }
+    },
+    "/opportunity/investor-relations/parties": {
+      "get": {
+        "summary": "A lista do cadastro e da prospecção",
+        "description": "Todas as relações, com contatos vigentes, última interação e o próximo prazo de tarefa. Os filtros se combinam.",
+        "tags": ["Oportunidades › Relações com Investidores"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "etapa",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Etapa do fluxo."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["aberto", "ganho", "perdido"] },
+            "description": "aberto, ganho ou perdido."
+          },
+          {
+            "name": "tipo",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Tipo de player."
+          },
+          {
+            "name": "instituicao",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Tipo de instituição."
+          },
+          {
+            "name": "area",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Área de atuação."
+          },
+          {
+            "name": "classificacao",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Classificação (a, b ou c)."
+          },
+          {
+            "name": "responsavel_id",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "uuid" },
+            "description": "Quem responde."
+          }
+        ],
+        "responses": {
+          "200": { "description": "`relacoes`" },
+          "400": { "description": "Filtro inválido" },
+          "401": { "description": "Não autenticado" }
+        }
+      },
+      "post": {
+        "summary": "Cadastra uma relação (investidor, parceiro, distribuidor, prestador ou originador)",
+        "description": "Nasce na etapa Início, com o histórico gravado. O documento é opcional e, se vier, é conferido.\n\n**Campos obrigatórios:** `nome`, `tipo_player`.\n\n**Campos opcionais:** `documento`, `pessoa_id`, `instituicoes`, `areas`, `classificacao`, `origem`, `site`, `cidade`, `ticket_estimado`, `responsavel_id`, `observacoes`.",
+        "tags": ["Oportunidades › Relações com Investidores"],
+        "security": [{ "cookieAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": { "type": "string", "description": "Nome da relação (2 a 200 letras)." },
+                  "documento": {
+                    "type": "string",
+                    "description": "CPF ou CNPJ; em branco para o lead que ainda não tem. Confere o dígito verificador."
+                  },
+                  "pessoa_id": {
+                    "type": "string",
+                    "description": "Vínculo opcional com a Pessoa do Cadastro mestre.",
+                    "format": "uuid"
+                  },
+                  "tipo_player": {
+                    "type": "string",
+                    "description": "investidor, distribuidor, prestador ou originador."
+                  },
+                  "instituicoes": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Tipos de instituição (ver /options)."
+                  },
+                  "areas": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Áreas de atuação (ver /options)."
+                  },
+                  "classificacao": { "type": "string", "description": "a, b ou c." },
+                  "origem": { "type": "string", "description": "Como o contato chegou." },
+                  "site": { "type": "string", "description": "Site." },
+                  "cidade": { "type": "string", "description": "Cidade." },
+                  "ticket_estimado": {
+                    "type": "number",
+                    "description": "Ticket que se espera captar, em R$."
+                  },
+                  "responsavel_id": {
+                    "type": "string",
+                    "description": "Quem responde pela relação; em branco, quem cria.",
+                    "format": "uuid"
+                  },
+                  "observacoes": { "type": "string", "description": "Observações." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "`id` da relação" },
+          "400": {
+            "description": "DOCUMENTO_INVALIDO, PESSOA_NAO_ENCONTRADA ou RESPONSAVEL_NAO_ENCONTRADO"
+          },
+          "403": { "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)" }
+        }
+      }
+    },
+    "/opportunity/investor-relations/parties/{id}": {
+      "get": {
+        "summary": "A ficha da relação",
+        "description": "Dados, contatos (vigentes e encerrados), interações, tarefas, negócios do funil ligados a ela e o histórico de etapas.",
+        "tags": ["Oportunidades › Relações com Investidores"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "`relacao`" },
+          "404": { "description": "RELACAO_NAO_ENCONTRADA" }
+        }
+      },
+      "patch": {
+        "summary": "Altera os dados da relação",
+        "description": "Merge parcial: ausente não muda, `null` limpa, a lista enviada substitui a anterior.\n\n**Campos obrigatórios:** nenhum (ao menos um campo).\n\n**Campos opcionais:** `nome`, `documento`, `pessoa_id`, `tipo_player`, `instituicoes`, `areas`, `classificacao`, `origem`, `site`, `cidade`, `ticket_estimado`, `responsavel_id`, `observacoes`.",
+        "tags": ["Oportunidades › Relações com Investidores"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": { "type": "string", "description": "Nome da relação (2 a 200 letras)." },
+                  "documento": {
+                    "type": "string",
+                    "description": "CPF ou CNPJ; em branco para o lead que ainda não tem. Confere o dígito verificador."
+                  },
+                  "pessoa_id": {
+                    "type": "string",
+                    "description": "Vínculo opcional com a Pessoa do Cadastro mestre.",
+                    "format": "uuid"
+                  },
+                  "tipo_player": {
+                    "type": "string",
+                    "description": "investidor, distribuidor, prestador ou originador."
+                  },
+                  "instituicoes": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Tipos de instituição (ver /options)."
+                  },
+                  "areas": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Áreas de atuação (ver /options)."
+                  },
+                  "classificacao": { "type": "string", "description": "a, b ou c." },
+                  "origem": { "type": "string", "description": "Como o contato chegou." },
+                  "site": { "type": "string", "description": "Site." },
+                  "cidade": { "type": "string", "description": "Cidade." },
+                  "ticket_estimado": {
+                    "type": "number",
+                    "description": "Ticket que se espera captar, em R$."
+                  },
+                  "responsavel_id": {
+                    "type": "string",
+                    "description": "Quem responde pela relação; em branco, quem cria.",
+                    "format": "uuid"
+                  },
+                  "observacoes": { "type": "string", "description": "Observações." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "Alterada" },
+          "400": {
+            "description": "DOCUMENTO_INVALIDO, PESSOA_NAO_ENCONTRADA ou RESPONSAVEL_NAO_ENCONTRADO"
+          },
+          "403": { "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)" },
+          "404": { "description": "RELACAO_NAO_ENCONTRADA" }
+        }
+      }
+    },
+    "/opportunity/investor-relations/parties/{id}/stage": {
+      "post": {
+        "summary": "Muda a etapa da prospecção",
+        "description": "Início, Entrar em contato, Agendar reunião e Follow-up são etapas abertas; Fechada (ganho) e Perdida encerram. Perder pede o motivo. Voltar a uma etapa aberta reabre a relação; o histórico fica.\n\n**Campos obrigatórios:** `etapa`.\n\n**Campos opcionais:** `motivo` (obrigatório para Perdida), `nota`.",
+        "tags": ["Oportunidades › Relações com Investidores"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "etapa": { "type": "string", "description": "Etapa de destino." },
+                  "motivo": { "type": "string", "description": "Por que a relação foi perdida." },
+                  "nota": { "type": "string", "description": "Nota do histórico." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "Movida" },
+          "400": { "description": "ETAPA_INVALIDA ou MOTIVO_OBRIGATORIO" },
+          "403": { "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)" },
+          "404": { "description": "RELACAO_NAO_ENCONTRADA" },
+          "409": { "description": "MESMA_ETAPA" }
+        }
+      }
+    },
+    "/opportunity/investor-relations/parties/{id}/contacts": {
+      "post": {
+        "summary": "Acrescenta um contato à relação",
+        "description": "Marcar como principal desmarca o anterior.\n\n**Campos obrigatórios:** `nome`.\n\n**Campos opcionais:** `cargo`, `email`, `telefone`, `principal`, `observacoes`.",
+        "tags": ["Oportunidades › Relações com Investidores"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": { "type": "string", "description": "Nome do contato." },
+                  "cargo": { "type": "string", "description": "Cargo." },
+                  "email": { "type": "string", "description": "E-mail." },
+                  "telefone": { "type": "string", "description": "Telefone." },
+                  "principal": {
+                    "type": "boolean",
+                    "description": "Contato principal da relação."
+                  },
+                  "observacoes": { "type": "string", "description": "Observações." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "`id` do contato" },
+          "403": { "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)" },
+          "404": { "description": "RELACAO_NAO_ENCONTRADA" }
+        }
+      }
+    },
+    "/opportunity/investor-relations/parties/{id}/interactions": {
+      "post": {
+        "summary": "Registra uma interação (ligação, reunião, e-mail, mensagem)",
+        "description": "O registro alimenta a \"última interação\" e as relações paradas do painel. Não aceita data no futuro: para o que ainda vai acontecer, crie uma tarefa.\n\n**Campos obrigatórios:** `tipo`, `resumo`.\n\n**Campos opcionais:** `data` (AAAA-MM-DD; em branco, agora), `contato_id`.",
+        "tags": ["Oportunidades › Relações com Investidores"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tipo": {
+                    "type": "string",
+                    "description": "ligacao, reuniao, email, mensagem ou outro."
+                  },
+                  "resumo": { "type": "string", "description": "O que aconteceu." },
+                  "data": { "type": "string", "description": "AAAA-MM-DD." },
+                  "contato_id": {
+                    "type": "string",
+                    "description": "Contato da relação com quem foi.",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "`id` da interação" },
+          "400": { "description": "CONTATO_DE_OUTRA_RELACAO ou DATA_FUTURA" },
+          "403": { "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)" },
+          "404": { "description": "RELACAO_NAO_ENCONTRADA" }
+        }
+      }
+    },
+    "/opportunity/investor-relations/contacts/{id}": {
+      "patch": {
+        "summary": "Altera um contato vigente",
+        "description": "Merge parcial.\n\n**Campos obrigatórios:** nenhum (ao menos um campo).\n\n**Campos opcionais:** `nome`, `cargo`, `email`, `telefone`, `principal`, `observacoes`.",
+        "tags": ["Oportunidades › Relações com Investidores"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": { "type": "string", "description": "Nome." },
+                  "cargo": { "type": "string", "description": "Cargo." },
+                  "email": { "type": "string", "description": "E-mail." },
+                  "telefone": { "type": "string", "description": "Telefone." },
+                  "principal": { "type": "boolean" },
+                  "observacoes": { "type": "string", "description": "Observações." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "Alterado" },
+          "403": { "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)" },
+          "404": { "description": "CONTATO_NAO_ENCONTRADO" },
+          "409": { "description": "CONTATO_ENCERRADO" }
+        }
+      }
+    },
+    "/opportunity/investor-relations/contacts/{id}/end": {
+      "post": {
+        "summary": "Encerra um contato (saiu da empresa)",
+        "description": "Corrigir não apaga: o contato fica no histórico das interações.",
+        "tags": ["Oportunidades › Relações com Investidores"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "204": { "description": "Encerrado" },
+          "403": { "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)" },
+          "404": { "description": "CONTATO_NAO_ENCONTRADO" },
+          "409": { "description": "CONTATO_ENCERRADO" }
+        }
+      }
+    },
+    "/opportunity/investor-relations/tasks": {
+      "get": {
+        "summary": "As tarefas de captação (o quadro)",
+        "description": "Por padrão, as abertas e as concluídas nos últimos 30 dias. `encerradas=sim` traz também as canceladas e as concluídas antigas.",
+        "tags": ["Oportunidades › Relações com Investidores"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "responsavel_id",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "uuid" },
+            "description": "Quem responde pela tarefa."
+          },
+          {
+            "name": "relacao_id",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "uuid" },
+            "description": "Tarefas de uma relação."
+          },
+          {
+            "name": "encerradas",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["sim", "nao"] },
+            "description": "sim ou nao."
+          }
+        ],
+        "responses": {
+          "200": { "description": "`tarefas`" },
+          "401": { "description": "Não autenticado" }
+        }
+      },
+      "post": {
+        "summary": "Cria uma tarefa de captação e a entrega em Atividades",
+        "description": "A tarefa abre um item em Atividades (origem `relacionamento`) nas Minhas Tarefas de quem responde.\n\n**Campos obrigatórios:** `relacao_id`, `titulo`.\n\n**Campos opcionais:** `contato_id`, `descricao`, `coluna` (padrão Início), `prioridade` (padrão média), `prazo` (AAAA-MM-DD), `responsavel_id` (padrão: quem cria).",
+        "tags": ["Oportunidades › Relações com Investidores"],
+        "security": [{ "cookieAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "relacao_id": {
+                    "type": "string",
+                    "description": "Relação da tarefa.",
+                    "format": "uuid"
+                  },
+                  "contato_id": {
+                    "type": "string",
+                    "description": "Contato da relação.",
+                    "format": "uuid"
+                  },
+                  "titulo": { "type": "string", "description": "Título." },
+                  "descricao": { "type": "string", "description": "Descrição." },
+                  "coluna": {
+                    "type": "string",
+                    "description": "inicio, entrar_em_contato, agendar_reuniao ou follow_up."
+                  },
+                  "prioridade": {
+                    "type": "string",
+                    "description": "baixa, media, alta ou urgente."
+                  },
+                  "prazo": { "type": "string", "description": "AAAA-MM-DD." },
+                  "responsavel_id": {
+                    "type": "string",
+                    "description": "Quem responde.",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "`id` da tarefa" },
+          "400": {
+            "description": "RESPONSAVEL_NAO_ENCONTRADO, RESPONSAVEL_OBRIGATORIO, CONTATO_DE_OUTRA_RELACAO ou COLUNA_INVALIDA"
+          },
+          "403": { "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)" },
+          "404": { "description": "RELACAO_NAO_ENCONTRADA" }
+        }
+      }
+    },
+    "/opportunity/investor-relations/tasks/{id}": {
+      "patch": {
+        "summary": "Altera a tarefa e leva o item de Atividades junto",
+        "description": "Mudar o responsável cancela o item do anterior (com o motivo) e abre o do novo. Tarefa concluída ou cancelada não se altera.\n\n**Campos obrigatórios:** nenhum (ao menos um campo).\n\n**Campos opcionais:** `contato_id`, `titulo`, `descricao`, `prioridade`, `prazo`, `responsavel_id`.",
+        "tags": ["Oportunidades › Relações com Investidores"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "contato_id": {
+                    "type": "string",
+                    "description": "Contato da relação.",
+                    "format": "uuid"
+                  },
+                  "titulo": { "type": "string", "description": "Título." },
+                  "descricao": { "type": "string", "description": "Descrição." },
+                  "prioridade": {
+                    "type": "string",
+                    "description": "baixa, media, alta ou urgente."
+                  },
+                  "prazo": { "type": "string", "description": "AAAA-MM-DD." },
+                  "responsavel_id": {
+                    "type": "string",
+                    "description": "Quem responde.",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "Alterada" },
+          "400": { "description": "RESPONSAVEL_NAO_ENCONTRADO ou CONTATO_DE_OUTRA_RELACAO" },
+          "403": { "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)" },
+          "404": { "description": "TAREFA_NAO_ENCONTRADA" },
+          "409": { "description": "TAREFA_ENCERRADA" }
+        }
+      }
+    },
+    "/opportunity/investor-relations/tasks/{id}/move": {
+      "post": {
+        "summary": "Move a tarefa de coluna (concluir e cancelar fecham o item de Atividades)",
+        "description": "Colunas: Início, Entrar em contato, Agendar reunião, Follow-up, Concluída e Cancelada. Concluir resolve o item de Atividades; cancelar o cancela.\n\n**Campos obrigatórios:** `coluna`.",
+        "tags": ["Oportunidades › Relações com Investidores"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "coluna": { "type": "string", "description": "Coluna de destino." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "Movida" },
+          "400": { "description": "COLUNA_INVALIDA ou TAREFA_ENCERRADA" },
+          "403": { "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)" },
+          "404": { "description": "TAREFA_NAO_ENCONTRADA" },
+          "409": { "description": "MESMA_COLUNA" }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Verifica a saúde da aplicação",
@@ -2147,7 +2794,7 @@
       },
       "post": {
         "summary": "Cria uma oportunidade (na primeira etapa do funil da área)",
-        "description": "A criação vai para o histórico. No funil de investidores a oportunidade é de uma Pessoa do Cadastro (`pessoa_id`). No funil de fundos (`investment_solutions` e `discricionarios`, 7/12/2026) o cliente ou parceiro é um texto obrigatório (`cliente`, `CLIENTE_OBRIGATORIO`), e o responsável é quem cria (ausente) ou a fila de Análise (`responsavel_fila`: só `analise`); a fila abre um item em Atividades › Filas por Área (origem `oportunidade`), sem responsável até alguém puxar, e quem puxa passa a responder pela oportunidade. Outro usuário como responsável é recusado nos fundos (`RESPONSAVEL_DEVE_SER_FILA`), assim como fila junto com responsável (`RESPONSAVEL_E_FILA`) e fila que não seja a de Análise (`FILA_INVALIDA`). Encerrar a oportunidade (Conclusão ou Reprovada) resolve ou cancela o item da fila.\n\n**Campos obrigatórios:** `area`, `titulo`; no funil de fundos, também `cliente`.\n\n**Campos opcionais:** `pessoa_id` (investidores), `fundo_id`, `produto`, `valor_esperado`, `probabilidade_pct` (investidores), `previsao_fechamento` (nos fundos, a previsão de início), `responsavel_id` (investidores; ausente: quem cria), `responsavel_fila` (fundos), `observacoes`.",
+        "description": "A criação vai para o histórico. No funil de investidores (9/12/2026) o negócio é de uma relação do cadastro de Relações com Investidores (`parte_id`, `RELACAO_OBRIGATORIA`; busque em `/opportunity/investor-relations/search`). No funil de fundos (`investment_solutions` e `discricionarios`, 7/12/2026) o cliente ou parceiro é um texto obrigatório (`cliente`, `CLIENTE_OBRIGATORIO`), e o responsável é quem cria (ausente) ou a fila de Análise (`responsavel_fila`: só `analise`); a fila abre um item em Atividades › Filas por Área (origem `oportunidade`), sem responsável até alguém puxar, e quem puxa passa a responder pela oportunidade. Outro usuário como responsável é recusado nos fundos (`RESPONSAVEL_DEVE_SER_FILA`), assim como fila junto com responsável (`RESPONSAVEL_E_FILA`) e fila que não seja a de Análise (`FILA_INVALIDA`). Encerrar a oportunidade (Conclusão ou Reprovada) resolve ou cancela o item da fila.\n\n**Campos obrigatórios:** `area`, `titulo`; no funil de fundos, também `cliente`; no de investidores, também `parte_id`.\n\n**Campos opcionais:** `pessoa_id` (investidores), `fundo_id`, `produto`, `valor_esperado`, `probabilidade_pct` (investidores), `previsao_fechamento` (nos fundos, a previsão de início), `responsavel_id` (investidores; ausente: quem cria), `responsavel_fila` (fundos), `observacoes`.",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {
@@ -2173,6 +2820,12 @@
                     "type": "string",
                     "format": "uuid",
                     "nullable": true
+                  },
+                  "parte_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true,
+                    "description": "Funil de investidores: a relação do cadastro de Relações com Investidores (obrigatória)."
                   },
                   "cliente": {
                     "type": "string",
@@ -2269,7 +2922,7 @@
       },
       "patch": {
         "summary": "Edita a oportunidade (merge parcial)",
-        "description": "Ausente não muda; `null` limpa. A etapa muda pela rota própria. A fila responsável só se escolhe ao criar.\n\n**Campos obrigatórios:** ao menos um campo.\n\n**Campos opcionais:** `titulo`, `pessoa_id`, `cliente`, `fundo_id`, `produto`, `valor_esperado`, `probabilidade_pct`, `previsao_fechamento`, `responsavel_id`, `observacoes`.",
+        "description": "Ausente não muda; `null` limpa. A etapa muda pela rota própria. A fila responsável só se escolhe ao criar.\n\n**Campos obrigatórios:** ao menos um campo.\n\n**Campos opcionais:** `titulo`, `pessoa_id`, `parte_id` (troca a relação do negócio de investidores; não aceita `null`), `cliente`, `fundo_id`, `produto`, `valor_esperado`, `probabilidade_pct`, `previsao_fechamento`, `responsavel_id`, `observacoes`.",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {
