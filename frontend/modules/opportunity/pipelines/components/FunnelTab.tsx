@@ -382,8 +382,10 @@ function OpportunityPanel({
                 [copy.closeDate, o.previsao_fechamento ? formatDate(o.previsao_fechamento) : null],
                 [
                   'Responsável',
-                  <span key="owner" className="flex flex-wrap items-center gap-2">
-                    {ownerText(o.responsavel?.nome ?? null, o.fila?.nome ?? null) ?? '—'}
+                  <span key="owner" className="flex items-center justify-between gap-3">
+                    <span className="min-w-0">
+                      {ownerText(o.responsavel?.nome ?? null, o.fila?.nome ?? null) ?? '—'}
+                    </span>
                     {isFund && canEdit && !o.fechada_em ? (
                       <Button size="sm" variant="ghost" onClick={() => setReassigning(true)}>
                         Repassar
@@ -703,18 +705,14 @@ export function FunnelTab({
                   {stage.quantidade} · {formatMillions(stage.valor)}
                 </span>
               </h3>
-              {column(stage.id).length === 0 ? (
-                <p className="text-caption text-ink-mute">Nada aqui.</p>
-              ) : (
-                column(stage.id).map((item) => (
-                  <OpportunityCard
-                    key={item.id}
-                    item={item}
-                    isFund={isFund}
-                    onOpen={() => onOpen(item.id)}
-                  />
-                ))
-              )}
+              {column(stage.id).map((item) => (
+                <OpportunityCard
+                  key={item.id}
+                  item={item}
+                  isFund={isFund}
+                  onOpen={() => onOpen(item.id)}
+                />
+              ))}
             </section>
           ))}
         </div>

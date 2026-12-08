@@ -10,7 +10,7 @@ export interface FactListProps {
 /** Ficha de leitura: rótulo à esquerda, valor à direita (painéis de cadastro). */
 export function FactList({ items }: FactListProps) {
   return (
-    <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-body-md">
+    <dl className="grid grid-cols-[fit-content(14rem)_1fr] items-baseline gap-x-6 gap-y-2 text-body-md">
       {items.map(([term, value]) => (
         <div key={term} className="contents">
           <dt className="text-ink-mute">{term}</dt>
