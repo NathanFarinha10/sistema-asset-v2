@@ -49,12 +49,6 @@ const partyFields = {
   origem: text(200).nullable().optional(),
   site: text(200).nullable().optional(),
   cidade: text(120).nullable().optional(),
-  ticket_estimado: z
-    .number()
-    .min(0, 'O valor não pode ser negativo')
-    .max(1e13)
-    .nullable()
-    .optional(),
   responsavel_id: uuid('o responsável').nullable().optional(),
   observacoes: text(4000).nullable().optional(),
 };

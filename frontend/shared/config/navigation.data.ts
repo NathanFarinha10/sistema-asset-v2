@@ -248,9 +248,9 @@ export const NAVIGATION_DATA: NavigationData = {
               id: 'investidores',
               label: 'Relações com Investidores',
               route: '/oportunidades/investidores',
-              question: 'Com quem a casa está falando e o que falta para captar?',
+              question: '',
               content:
-                'Painel da prospecção, fluxo de prospecção, cadastro de investidores e parceiros, tarefas de captação e funil de negócios; depois, relatórios mensais, cartas, informes de rendimento, portal do cotista',
+                'Painel da prospecção, fluxo de prospecção, cadastro de investidores e parceiros e tarefas de relacionamento; depois, relatórios mensais, cartas, informes de rendimento, portal do cotista',
               actions: ['Nova relação', 'Nova tarefa', 'Mover etapa'],
             },
           ],

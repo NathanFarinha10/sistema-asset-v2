@@ -523,8 +523,9 @@ pendências:
 - **Exportação CSV e Excel** com um conjunto de colunas assumido, não conferido com o antigo.
 - **As tabelas `ir_*` não são bitemporais** (ADR 0004): seguem o padrão do funil, com histórico de
   etapas. Nada é apagado; o contato é encerrado, não excluído.
-- **O funil de Negócios** continua em `pipelines`; a oportunidade de investidor exige uma relação
-  (`parte_id`).
+- **Sem valores financeiros** (pedido do usuário, mesmo dia): a aba Negócios e o ticket estimado
+  saíram da tela, da API, do motor e da exportação. O funil de Negócios continua em `pipelines`
+  só na API, e a oportunidade de investidor exige uma relação (`parte_id`).
 
 ### Novos Ativos: esteiras de análise por tipo de ativo (17/11/2026, decisões do usuário)
 

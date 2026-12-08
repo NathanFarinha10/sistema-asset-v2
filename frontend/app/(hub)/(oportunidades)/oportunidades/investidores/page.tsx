@@ -12,7 +12,7 @@ const ROUTE = '/oportunidades/investidores';
 
 /**
  * Oportunidades › Relações com Investidores: o painel da prospecção, o fluxo de prospecção, o
- * cadastro de investidores e parceiros, as tarefas de captação e o funil de negócios.
+ * cadastro de investidores e parceiros e as tarefas de relacionamento.
  */
 export default async function Page() {
   const located = findPageByPath(ROUTE);
@@ -20,7 +20,7 @@ export default async function Page() {
   const { role } = await getHubContext();
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={located.page.label} question={located.page.question} />
+      <PageHeader title={located.page.label} />
       <Suspense fallback={<LoadingSkeleton variant="page" rows={6} />}>
         <RelationsWorkspace canEdit={canDo(role, 'gerir_oportunidades')} />
       </Suspense>

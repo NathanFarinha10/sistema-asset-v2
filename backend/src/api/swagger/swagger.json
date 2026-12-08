@@ -249,7 +249,7 @@
     "/opportunity/investor-relations/dashboard": {
       "get": {
         "summary": "O painel da prospecção",
-        "description": "Lê o resultado do motor (metodologia 1.0.0): relações em prospecção e ticket, por etapa, conversão e ciclo dos últimos 12 meses, paradas há mais de 30 dias, tarefas, interações e distribuições por tipo, instituição, área e classificação. A tela não refaz conta; as métricas estão no catálogo (`ri_*`).",
+        "description": "Lê o resultado do motor (metodologia 1.0.0): relações em prospecção, por etapa, conversão e ciclo dos últimos 12 meses, paradas há mais de 30 dias, tarefas, interações e distribuições por tipo, instituição, área e classificação. A tela não refaz conta; as métricas estão no catálogo (`ri_*`).",
         "tags": ["Oportunidades › Relações com Investidores"],
         "security": [{ "cookieAuth": [] }],
         "responses": {
@@ -323,7 +323,7 @@
       },
       "post": {
         "summary": "Cadastra uma relação (investidor, parceiro, distribuidor, prestador ou originador)",
-        "description": "Nasce na etapa Início, com o histórico gravado. O documento é opcional e, se vier, é conferido.\n\n**Campos obrigatórios:** `nome`, `tipo_player`.\n\n**Campos opcionais:** `documento`, `pessoa_id`, `instituicoes`, `areas`, `classificacao`, `origem`, `site`, `cidade`, `ticket_estimado`, `responsavel_id`, `observacoes`.",
+        "description": "Nasce na etapa Início, com o histórico gravado. O documento é opcional e, se vier, é conferido.\n\n**Campos obrigatórios:** `nome`, `tipo_player`.\n\n**Campos opcionais:** `documento`, `pessoa_id`, `instituicoes`, `areas`, `classificacao`, `origem`, `site`, `cidade`, `responsavel_id`, `observacoes`.",
         "tags": ["Oportunidades › Relações com Investidores"],
         "security": [{ "cookieAuth": [] }],
         "requestBody": {
@@ -361,10 +361,6 @@
                   "origem": { "type": "string", "description": "Como o contato chegou." },
                   "site": { "type": "string", "description": "Site." },
                   "cidade": { "type": "string", "description": "Cidade." },
-                  "ticket_estimado": {
-                    "type": "number",
-                    "description": "Ticket que se espera captar, em R$."
-                  },
                   "responsavel_id": {
                     "type": "string",
                     "description": "Quem responde pela relação; em branco, quem cria.",
@@ -388,7 +384,7 @@
     "/opportunity/investor-relations/parties/{id}": {
       "get": {
         "summary": "A ficha da relação",
-        "description": "Dados, contatos (vigentes e encerrados), interações, tarefas, negócios do funil ligados a ela e o histórico de etapas.",
+        "description": "Dados, contatos (vigentes e encerrados), interações, tarefas e o histórico de etapas.",
         "tags": ["Oportunidades › Relações com Investidores"],
         "security": [{ "cookieAuth": [] }],
         "parameters": [
@@ -406,7 +402,7 @@
       },
       "patch": {
         "summary": "Altera os dados da relação",
-        "description": "Merge parcial: ausente não muda, `null` limpa, a lista enviada substitui a anterior.\n\n**Campos obrigatórios:** nenhum (ao menos um campo).\n\n**Campos opcionais:** `nome`, `documento`, `pessoa_id`, `tipo_player`, `instituicoes`, `areas`, `classificacao`, `origem`, `site`, `cidade`, `ticket_estimado`, `responsavel_id`, `observacoes`.",
+        "description": "Merge parcial: ausente não muda, `null` limpa, a lista enviada substitui a anterior.\n\n**Campos obrigatórios:** nenhum (ao menos um campo).\n\n**Campos opcionais:** `nome`, `documento`, `pessoa_id`, `tipo_player`, `instituicoes`, `areas`, `classificacao`, `origem`, `site`, `cidade`, `responsavel_id`, `observacoes`.",
         "tags": ["Oportunidades › Relações com Investidores"],
         "security": [{ "cookieAuth": [] }],
         "parameters": [
@@ -452,10 +448,6 @@
                   "origem": { "type": "string", "description": "Como o contato chegou." },
                   "site": { "type": "string", "description": "Site." },
                   "cidade": { "type": "string", "description": "Cidade." },
-                  "ticket_estimado": {
-                    "type": "number",
-                    "description": "Ticket que se espera captar, em R$."
-                  },
                   "responsavel_id": {
                     "type": "string",
                     "description": "Quem responde pela relação; em branco, quem cria.",

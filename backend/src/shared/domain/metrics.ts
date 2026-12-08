@@ -1045,21 +1045,16 @@ export const METRICS: Metric[] = [
   {
     id: 'ri_em_prospeccao',
     name: 'Relações em prospecção',
-    definition:
-      'Quantas relações estão abertas no fluxo de prospecção, e o ticket que se espera captar.',
+    definition: 'Quantas relações estão abertas no fluxo de prospecção.',
     formula:
-      'Contagem das relações com etapa aberta (Início, Entrar em contato, Agendar reunião, Follow-up); ticket = Σ ticket estimado das abertas.',
+      'Contagem das relações com etapa aberta (Início, Entrar em contato, Agendar reunião, Follow-up).',
     unit: 'quantidade',
     source: 'Cadastro de Relações com Investidores (ir_parties)',
     owner: 'Comercial e RI',
     engine: 'opportunity/investor-relations › relationEngine.summarizeRelations 1.0.0',
     seal: 'manual',
     screens: ['Oportunidades › Relações com Investidores › Painel'],
-    notes: [
-      'O ticket é estimativa digitada por quem prospecta, não valor contratado.',
-      'Relação sem ticket é contada à parte; nunca entra como zero.',
-      'Não é o funil de Negócios (propostas com valor e probabilidade), que é outro registro.',
-    ],
+    notes: ['Não traz valor financeiro: a página gerencia investidores e parceiros, não negócios.'],
   },
   {
     id: 'ri_conversao',

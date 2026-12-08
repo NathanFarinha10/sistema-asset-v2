@@ -9,7 +9,7 @@ import { Pill } from '@/shared/components/ui/Pill';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
-import { formatCurrency, formatDate, formatMillions } from '@/shared/utils/format';
+import { formatDate } from '@/shared/utils/format';
 
 import type { PartyDetail, RelationOptions } from '../schemas/relation.schemas';
 import {
@@ -392,14 +392,12 @@ export function PartyPanel({
   canEdit,
   onClose,
   onChanged,
-  onOpenDeals,
 }: {
   id: string;
   options: RelationOptions;
   canEdit: boolean;
   onClose: () => void;
   onChanged: () => void;
-  onOpenDeals: () => void;
 }) {
   const [version, setVersion] = useState(0);
   const remote = useRemote(`${id}#${version}`, loadParty);
@@ -444,14 +442,6 @@ export function PartyPanel({
                   [
                     'Documento',
                     party.documento ? <span className="tnum">{party.documento}</span> : null,
-                  ],
-                  [
-                    'Ticket estimado',
-                    party.ticket_estimado === null ? null : (
-                      <span key="t" className="tnum">
-                        {formatCurrency(party.ticket_estimado)}
-                      </span>
-                    ),
                   ],
                   ['Responsável', party.responsavel?.nome ?? null],
                   ['Como chegou', party.origem],
@@ -526,37 +516,6 @@ export function PartyPanel({
                 </div>
               ) : null}
             </div>
-          </PanelSection>
-
-          <PanelSection title="Negócios">
-            {party.negocios.length === 0 ? (
-              <p className="text-body-md text-ink-mute">
-                Nenhum negócio no funil. Crie um na aba Negócios, escolhendo esta relação.
-              </p>
-            ) : (
-              <ul className="flex flex-col gap-2">
-                {party.negocios.map((n) => (
-                  <li key={n.id} className="flex flex-col gap-0.5">
-                    <button
-                      type="button"
-                      onClick={onOpenDeals}
-                      className="w-fit text-left text-body-md text-primary underline-offset-2 hover:underline"
-                    >
-                      {n.titulo}
-                    </button>
-                    <span className="tnum text-caption text-ink-mute">
-                      {[
-                        n.etapa,
-                        n.valor_esperado === null ? null : formatMillions(n.valor_esperado),
-                        n.previsao_fechamento ? formatDate(n.previsao_fechamento) : null,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
           </PanelSection>
 
           <PanelSection title="Histórico">

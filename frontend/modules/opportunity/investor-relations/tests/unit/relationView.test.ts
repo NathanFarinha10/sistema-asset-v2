@@ -11,7 +11,6 @@ import {
   hasActiveFilters,
   PARTY_CSV_COLUMNS,
   parseRelationState,
-  parseTicket,
   toggleId,
   withRelationState,
 } from '../../utils/relationView';
@@ -30,7 +29,6 @@ const party = (over: Partial<PartyItem> & { id: string; nome: string }): PartyIt
   etapa_nome: 'Início',
   status: 'aberto',
   contatos: 0,
-  ticket_estimado: null,
   responsavel: null,
   ultima_interacao: null,
   tarefas_abertas: 0,
@@ -55,14 +53,15 @@ describe('estado da URL', () => {
     expect(bad).toMatchObject({ partyId: null, taskId: null });
   });
 
-  it('trocar de aba fecha a relação, a tarefa e a oportunidade abertas', () => {
-    const next = withRelationState(
-      new URLSearchParams(`aba=cadastro&relacao=${ID}&oportunidade=${ID}`),
-      {
-        tab: 'tarefas',
-      }
-    );
+  it('trocar de aba fecha a relação e a tarefa abertas', () => {
+    const next = withRelationState(new URLSearchParams(`aba=cadastro&relacao=${ID}&tarefa=${ID}`), {
+      tab: 'tarefas',
+    });
     expect(next.toString()).toBe('aba=tarefas');
+  });
+
+  it('a aba Negócios saiu: o endereço antigo cai no painel', () => {
+    expect(parseRelationState(new URLSearchParams('aba=negocios')).tab).toBe('painel');
   });
 
   it('o painel é a aba sem parâmetro', () => {
@@ -161,26 +160,18 @@ describe('exportação', () => {
           { id: 'seguradora', nome: 'Seguradora' },
           { id: 'banco', nome: 'Banco' },
         ],
-        ticket_estimado: 1500000.5,
         status: 'ganho',
       }),
     ]);
     const [header, line] = csv.split('\r\n');
     expect(header.startsWith('Nome;Documento;Tipo de player;Instituições')).toBe(true);
     expect(line).toContain('Seguradora Aurora;;Investidor;Seguradora, Banco');
-    expect(line).toContain('1500000,5');
+    expect(header).not.toContain('Ticket');
     expect(line).toContain('Ganho');
   });
 });
 
 describe('entradas do formulário', () => {
-  it('lê número em pt-BR e recusa texto', () => {
-    expect(parseTicket('1.500.000,50')).toBe(1500000.5);
-    expect(parseTicket('2.000.000')).toBe(2000000);
-    expect(parseTicket('')).toBeNull();
-    expect(parseTicket('abc')).toBeNull();
-  });
-
   it('marca e desmarca um item do catálogo', () => {
     expect(toggleId(['a'], 'b')).toEqual(['a', 'b']);
     expect(toggleId(['a', 'b'], 'a')).toEqual(['b']);

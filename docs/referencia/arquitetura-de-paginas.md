@@ -207,12 +207,12 @@ A ficha do fundo segue o mesmo desenho. O resumo fixo mostra o CNPJ, o número d
 
 Quatro páginas de tudo que ainda não é carteira: cliente que ainda não investiu, fundo que ainda não existe, ativo que ainda não foi comprado. Também fica aqui o que a gestora mostra para fora. Abre no **funil de Investment Solutions**.
 
-| Página                    | Rota                                  | Pergunta                                                | Conteúdo principal                                                                                                                          | Ações                                  |
-| ------------------------- | ------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| Investment Solutions      | `/oportunidades/investment-solutions` | Que fundos novos estamos desenhando?                    | Funil de Fundos (originação à conclusão, com a viabilidade na análise) e estruturação                                                       | Nova oportunidade de fundo             |
-| Fundos Discricionários    | `/oportunidades/discricionarios`      | Que fundos novos estamos desenhando?                    | O mesmo de Investment Solutions, tocado por outra área                                                                                      | Nova oportunidade de fundo             |
-| Novos Ativos              | `/oportunidades/novos-ativos`         | O que estamos analisando para comprar?                  | Um fluxo único para todas as classes de ativo, com pareceres obrigatórios, até a aprovação                                                  | Novo ativo em análise                  |
-| Relações com Investidores | `/oportunidades/investidores`         | Com quem a casa está falando e o que falta para captar? | Painel, prospecção, cadastro de relações, tarefas e negócios; depois, relatórios mensais, cartas, informes de rendimento, portal do cotista | Nova relação; nova tarefa; mover etapa |
+| Página                    | Rota                                  | Pergunta                               | Conteúdo principal                                                                                                                                  | Ações                                  |
+| ------------------------- | ------------------------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Investment Solutions      | `/oportunidades/investment-solutions` | Que fundos novos estamos desenhando?   | Funil de Fundos (originação à conclusão, com a viabilidade na análise) e estruturação                                                               | Nova oportunidade de fundo             |
+| Fundos Discricionários    | `/oportunidades/discricionarios`      | Que fundos novos estamos desenhando?   | O mesmo de Investment Solutions, tocado por outra área                                                                                              | Nova oportunidade de fundo             |
+| Novos Ativos              | `/oportunidades/novos-ativos`         | O que estamos analisando para comprar? | Um fluxo único para todas as classes de ativo, com pareceres obrigatórios, até a aprovação                                                          | Novo ativo em análise                  |
+| Relações com Investidores | `/oportunidades/investidores`         | —                                      | Painel, prospecção, cadastro de relações e tarefas de relacionamento; depois, relatórios mensais, cartas, informes de rendimento, portal do cotista | Nova relação; nova tarefa; mover etapa |
 
 Em uso desde 16/11/2026 (pacote oportunidades):
 
@@ -295,13 +295,15 @@ Em uso desde 16/11/2026 (pacote oportunidades):
   seção "Cadastro e esteira" saiu do painel em 8/12/2026): aprovar é o fim do processo. Os
   aprovados e os reprovados têm uma **barra de busca** (nome, classe, contraparte, responsável
   ou motivo).
-- **Relações com Investidores** (8/12/2026) tem cinco abas: **Painel** (números da prospecção,
+- **Relações com Investidores** (8/12/2026) tem quatro abas: **Painel** (números da prospecção,
   funil por etapa, distribuições e relações paradas), **Prospecção** (quadro por etapa, com
   arrastar e soltar, ou lista), **Cadastro** (investidores, distribuidores, prestadores e
-  originadores, com busca, filtros, CSV e Excel), **Tarefas** (quadro próprio, que também aparece
-  em Atividades) e **Negócios** (o funil de investidores de antes, agora ligado a uma relação do
-  cadastro). A relação tem Pessoa opcional: o lead sem CPF/CNPJ existe. Os relatórios aos
-  cotistas ainda não foram feitos.
+  originadores, com busca, filtros, CSV e Excel) e **Tarefas** (quadro próprio, que também aparece
+  em Atividades). A relação tem Pessoa opcional: o lead sem CPF/CNPJ existe. A página não tem
+  pergunta no cabeçalho. A aba **Negócios** (o funil de investidores, com valores) saiu no mesmo
+  dia, pedido do usuário: a página gerencia investidores e parceiros, não valores financeiros. O
+  ticket estimado também saiu (tela, API, motor e exportação); a coluna `estimated_ticket` fica no
+  banco, sem uso. A API do funil de negócios continua, sem tela. Os relatórios aos cotistas ainda não foram feitos.
 - **Novos Produtos** saiu da barra em 17/11/2026: cada fundo tem estrutura e tese próprias, e a
   viabilidade virou etapa do funil de fundos. O motor e as simulações ficam no backend, sem tela.
 

@@ -114,7 +114,6 @@ export const relationService = {
         institutionTypes: p.institutionTypes,
         areas: p.areas,
         classification: p.classification,
-        estimatedTicket: p.estimatedTicket === null ? null : Number(p.estimatedTicket.toString()),
         createdAt: p.createdAt,
         closedAt: p.closedAt,
         lastInteractionAt: p.interactions[0]?.occurredAt ?? null,
@@ -167,7 +166,6 @@ export const relationService = {
         source: body.origem ?? null,
         website: body.site ?? null,
         city: body.cidade ?? null,
-        estimatedTicket: body.ticket_estimado ?? null,
         ownerId: body.responsavel_id ?? by,
         notes: body.observacoes ?? null,
         createdBy: by,
@@ -190,7 +188,6 @@ export const relationService = {
       ...(body.origem !== undefined ? { source: body.origem } : {}),
       ...(body.site !== undefined ? { website: body.site } : {}),
       ...(body.cidade !== undefined ? { city: body.cidade } : {}),
-      ...(body.ticket_estimado !== undefined ? { estimatedTicket: body.ticket_estimado } : {}),
       ...(body.responsavel_id !== undefined ? { ownerId: body.responsavel_id } : {}),
       ...(body.observacoes !== undefined ? { notes: body.observacoes } : {}),
     });

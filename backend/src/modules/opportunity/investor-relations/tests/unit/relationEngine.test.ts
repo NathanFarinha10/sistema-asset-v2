@@ -16,7 +16,6 @@ const party = (over: Partial<EnginePartyInput> & { id: string }): EnginePartyInp
   institutionTypes: [],
   areas: [],
   classification: null,
-  estimatedTicket: null,
   createdAt: daysAgo(5),
   closedAt: null,
   lastInteractionAt: null,
@@ -24,19 +23,19 @@ const party = (over: Partial<EnginePartyInput> & { id: string }): EnginePartyInp
 });
 
 describe('painel de Relações com Investidores', () => {
-  it('conta as abertas, soma o ticket e conta à parte as sem ticket', () => {
+  it('conta as abertas por etapa e as fechadas à parte', () => {
     const s = summarizeRelations(
       [
-        party({ id: 'a', stage: 'inicio', estimatedTicket: 1_000_000 }),
-        party({ id: 'b', stage: 'follow_up', estimatedTicket: 500_000 }),
+        party({ id: 'a', stage: 'inicio' }),
+        party({ id: 'b', stage: 'follow_up' }),
         party({ id: 'c', stage: 'follow_up' }),
-        party({ id: 'd', stage: 'fechada', closedAt: daysAgo(10), estimatedTicket: 9_000_000 }),
+        party({ id: 'd', stage: 'fechada', closedAt: daysAgo(10) }),
       ],
       [],
       [],
       now,
     );
-    expect(s.open).toEqual({ count: 3, ticket: 1_500_000, withoutTicket: 1 });
+    expect(s.open).toEqual({ count: 3 });
     expect(s.byStage.find((e) => e.stage === 'follow_up')).toMatchObject({ count: 2 });
     expect(s.won.count).toBe(1);
   });

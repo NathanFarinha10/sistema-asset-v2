@@ -67,7 +67,6 @@ export interface PartyInput {
   origem: string | null;
   site: string | null;
   cidade: string | null;
-  ticket_estimado: number | null;
   responsavel_id: string | null;
   observacoes: string | null;
 }

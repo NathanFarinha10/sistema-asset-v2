@@ -16,7 +16,6 @@ export const RELATION_TABS = [
   { id: 'prospeccao', label: 'Prospecção' },
   { id: 'cadastro', label: 'Cadastro' },
   { id: 'tarefas', label: 'Tarefas' },
-  { id: 'negocios', label: 'Negócios' },
 ] as const;
 export type RelationTab = (typeof RELATION_TABS)[number]['id'];
 
@@ -53,8 +52,6 @@ export function withRelationState(
     set('aba', change.tab === 'painel' ? null : change.tab);
     next.delete('relacao');
     next.delete('tarefa');
-    // O funil de Negócios guarda a oportunidade aberta na URL: sai junto com a aba.
-    next.delete('oportunidade');
   }
   if (change.partyId !== undefined) set('relacao', change.partyId);
   if (change.taskId !== undefined) set('tarefa', change.taskId);
@@ -162,7 +159,6 @@ export const PARTY_CSV_COLUMNS: CsvColumn<PartyItem>[] = [
   { title: 'Etapa', value: (p) => p.etapa_nome },
   { title: 'Status', value: (p) => STATUS_LABEL[p.status] },
   { title: 'Contatos', value: (p) => p.contatos },
-  { title: 'Ticket estimado (R$)', value: (p) => p.ticket_estimado },
   { title: 'Responsável', value: (p) => p.responsavel?.nome },
   { title: 'Última interação', value: (p) => p.ultima_interacao?.slice(0, 10) },
   { title: 'Motivo da perda', value: (p) => p.motivo_perda },
@@ -178,7 +174,6 @@ export const PARTY_XLSX_COLUMNS: XlsxColumn<PartyItem>[] = [
   { title: 'Etapa', value: (p) => p.etapa_nome, width: 20 },
   { title: 'Status', value: (p) => STATUS_LABEL[p.status], width: 12 },
   { title: 'Contatos', value: (p) => p.contatos, kind: 'inteiro', width: 10 },
-  { title: 'Ticket estimado', value: (p) => p.ticket_estimado, kind: 'moeda', width: 20 },
   { title: 'Responsável', value: (p) => p.responsavel?.nome, width: 24 },
   { title: 'Última interação', value: (p) => p.ultima_interacao?.slice(0, 10), kind: 'data' },
   { title: 'Motivo da perda', value: (p) => p.motivo_perda, width: 30 },
@@ -190,19 +185,6 @@ export const STATUS_TONE: Record<PartyItem['status'], 'neutral' | 'gold' | 'over
   ganho: 'gold',
   perdido: 'overdue',
 };
-
-/** Número digitado em pt-BR ("1.500.000,50"); vazio é `null`; texto inválido também. */
-export function parseTicket(text: string): number | null {
-  const t = text.trim();
-  if (!t) return null;
-  const normalized = t.includes(',')
-    ? t.replace(/\./g, '').replace(',', '.')
-    : /^\d{1,3}(\.\d{3})+$/.test(t)
-      ? t.replace(/\./g, '')
-      : t;
-  const n = Number(normalized);
-  return Number.isFinite(n) ? n : null;
-}
 
 /** Os valores de um catálogo marcados num campo de múltipla escolha, na ordem do catálogo. */
 export const toggleId = (selected: string[], id: string) =>

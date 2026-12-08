@@ -48,7 +48,6 @@ const handle =
   };
 
 const toDay = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
-const toNumber = (v: { toString(): string } | null) => (v === null ? null : Number(v.toString()));
 const catalog = (list: { id: string; label: string }[]) =>
   list.map((i) => ({ id: i.id, nome: i.label }));
 
@@ -142,7 +141,6 @@ export const listParties = handle(async (req, res) => {
         etapa_nome: stageLabel(r.stage),
         status: partyStatus(r.stage),
         contatos: r.contacts.length,
-        ticket_estimado: toNumber(r.estimatedTicket),
         responsavel: r.ownerId ? { id: r.ownerId, nome: owners.get(r.ownerId) ?? null } : null,
         ultima_interacao: r.interactions[0]?.occurredAt.toISOString() ?? null,
         tarefas_abertas: r.tasks.length,
@@ -160,18 +158,13 @@ export const getDashboard = handle(async (_req, res) => {
   res.json({
     metodologia: s.methodology,
     cadastradas: s.total,
-    em_prospeccao: {
-      quantidade: s.open.count,
-      ticket: s.open.ticket,
-      sem_ticket: s.open.withoutTicket,
-    },
+    em_prospeccao: { quantidade: s.open.count },
     fechadas: s.won.count,
     perdidas: s.lost.count,
     por_etapa: s.byStage.map((e) => ({
       id: e.stage,
       nome: stageLabel(e.stage),
       quantidade: e.count,
-      ticket: e.ticket,
       pct: e.sharePct,
     })),
     conversao_pct: s.conversionPct,
@@ -246,7 +239,6 @@ export const getParty = handle(async (req, res) => {
       origem: row.source,
       site: row.website,
       cidade: row.city,
-      ticket_estimado: toNumber(row.estimatedTicket),
       etapa: row.stage,
       etapa_nome: stageLabel(row.stage),
       status: partyStatus(row.stage),
@@ -286,14 +278,6 @@ export const getParty = handle(async (req, res) => {
         prazo: toDay(t.dueDate),
         atrasada: isTaskOpen(t.column) && isOverdue(toDay(t.dueDate), now),
         responsavel: { id: t.assigneeId, nome: who(t.assigneeId) },
-      })),
-      negocios: row.opportunities.map((o) => ({
-        id: o.id,
-        titulo: o.title,
-        etapa: o.stage,
-        valor_esperado: toNumber(o.expectedAmount),
-        probabilidade_pct: o.probabilityPct,
-        previsao_fechamento: toDay(o.expectedCloseDate),
       })),
       historico: row.stageEvents.map((e) => ({
         de: e.fromStage,

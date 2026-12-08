@@ -14,7 +14,7 @@ import {
   updateParty,
   type PartyInput,
 } from '../services/relation.service';
-import { parseTicket, toggleId } from '../utils/relationView';
+import { toggleId } from '../utils/relationView';
 
 const errorText = (error: unknown, fallback: string) =>
   error instanceof Error ? error.message : fallback;
@@ -79,9 +79,6 @@ export function PartyFormModal({
   const [source, setSource] = useState(party?.origem ?? '');
   const [website, setWebsite] = useState(party?.site ?? '');
   const [city, setCity] = useState(party?.cidade ?? '');
-  const [ticket, setTicket] = useState(
-    party?.ticket_estimado == null ? '' : String(party.ticket_estimado).replace('.', ',')
-  );
   const [ownerId, setOwnerId] = useState(party?.responsavel?.id ?? '');
   const [notes, setNotes] = useState(party?.observacoes ?? '');
   const [person, setPerson] = useState<PickerOption | null>(
@@ -93,13 +90,8 @@ export function PartyFormModal({
   });
 
   const submit = async () => {
-    const value = parseTicket(ticket);
     if (name.trim().length < 2) {
       setState({ busy: false, error: 'Nome: dê um nome à relação.' });
-      return;
-    }
-    if (ticket.trim() && value === null) {
-      setState({ busy: false, error: 'Ticket estimado: digite um número.' });
       return;
     }
     const input: PartyInput = {
@@ -113,7 +105,6 @@ export function PartyFormModal({
       origem: source.trim() || null,
       site: website.trim() || null,
       cidade: city.trim() || null,
-      ticket_estimado: value,
       responsavel_id: ownerId || null,
       observacoes: notes.trim() || null,
     };
@@ -181,14 +172,6 @@ export function PartyFormModal({
               inputMode="numeric"
               value={document}
               onChange={(event) => setDocument(event.target.value)}
-            />
-          </Field>
-          <Field label="Ticket estimado (R$)" hint="O que se espera captar; opcional.">
-            <TextInput
-              className="tnum"
-              inputMode="decimal"
-              value={ticket}
-              onChange={(event) => setTicket(event.target.value)}
             />
           </Field>
         </div>

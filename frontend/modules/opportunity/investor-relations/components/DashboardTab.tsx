@@ -5,7 +5,7 @@ import { Card } from '@/shared/components/ui/Card';
 import { FiguresBand } from '@/shared/components/ui/FiguresBand';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
-import { formatDate, formatMillions, formatNumber, formatPercent } from '@/shared/utils/format';
+import { formatDate, formatNumber, formatPercent } from '@/shared/utils/format';
 
 import type { RelationDashboard } from '../schemas/relation.schemas';
 import { getDashboard } from '../services/relation.service';
@@ -57,16 +57,6 @@ export function DashboardTab({
           {
             label: 'Em prospecção',
             value: formatNumber(d.em_prospeccao.quantidade),
-            context:
-              d.em_prospeccao.sem_ticket > 0
-                ? `${formatNumber(d.em_prospeccao.sem_ticket)} sem ticket informado`
-                : undefined,
-            status: 'manual',
-          },
-          {
-            label: 'Ticket em aberto',
-            value: formatMillions(d.em_prospeccao.ticket),
-            context: 'estimado por quem prospecta',
             status: 'manual',
           },
           {
@@ -115,7 +105,7 @@ export function DashboardTab({
               items={d.por_etapa.map((e) => ({
                 key: e.id,
                 label: e.nome,
-                value: `${formatNumber(e.quantidade)} · ${formatMillions(e.ticket)}`,
+                value: formatNumber(e.quantidade),
                 pct: e.pct,
               }))}
             />

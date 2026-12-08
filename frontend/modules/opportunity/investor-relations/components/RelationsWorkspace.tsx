@@ -3,7 +3,6 @@
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
-import { PipelineWorkspace } from '@/modules/opportunity/pipelines';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { Tabs } from '@/shared/components/ui/Tabs';
 import { useRemote } from '@/shared/lib/useRemote';
@@ -21,10 +20,9 @@ import { TasksTab } from './TasksTab';
 const loadOptions = () => getOptions();
 
 /**
- * Oportunidades › Relações com Investidores (pedido do usuário de 9/12/2026): o painel da
- * prospecção, o fluxo de prospecção, o cadastro de investidores e parceiros, as tarefas de captação
- * e o funil de negócios. A aba, a relação e a tarefa abertas ficam na URL, o que permite o link que
- * Atividades guarda em cada tarefa.
+ * Oportunidades › Relações com Investidores: o painel da prospecção, o fluxo de prospecção, o
+ * cadastro de investidores e parceiros e as tarefas de relacionamento. A aba, a relação e a tarefa
+ * abertas ficam na URL, o que permite o link que Atividades guarda em cada tarefa.
  */
 export function RelationsWorkspace({ canEdit }: { canEdit: boolean }) {
   const router = useRouter();
@@ -90,11 +88,8 @@ export function RelationsWorkspace({ canEdit }: { canEdit: boolean }) {
           onChanged={refresh}
         />
       ) : null}
-      {state.tab === 'negocios' ? (
-        <PipelineWorkspace area="investidores" canEdit={canEdit} />
-      ) : null}
 
-      {state.partyId && state.tab !== 'negocios' ? (
+      {state.partyId ? (
         <PartyPanel
           key={state.partyId}
           id={state.partyId}
@@ -102,7 +97,6 @@ export function RelationsWorkspace({ canEdit }: { canEdit: boolean }) {
           canEdit={canEdit}
           onClose={() => go({ partyId: null })}
           onChanged={refresh}
-          onOpenDeals={() => go({ tab: 'negocios' })}
         />
       ) : null}
       {creating ? (

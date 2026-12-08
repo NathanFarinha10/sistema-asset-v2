@@ -8,7 +8,7 @@ import { FilterChips } from '@/shared/components/ui/FilterChips';
 import { Pill } from '@/shared/components/ui/Pill';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
-import { formatDate, formatMillions, formatNumber } from '@/shared/utils/format';
+import { formatDate, formatNumber } from '@/shared/utils/format';
 
 import type { PartyItem, RelationOptions } from '../schemas/relation.schemas';
 import { getDashboard, listParties, moveParty } from '../services/relation.service';
@@ -60,13 +60,8 @@ function PartyCard({
           </Pill>
         ))}
       </span>
-      <span className="tnum flex flex-wrap gap-x-3 text-caption">
-        <span className="text-ink-secondary">
-          {party.ticket_estimado === null ? 'Sem ticket' : formatMillions(party.ticket_estimado)}
-        </span>
-        <span className="text-ink-mute">
-          {party.contatos} {party.contatos === 1 ? 'contato' : 'contatos'}
-        </span>
+      <span className="tnum text-caption text-ink-mute">
+        {party.contatos} {party.contatos === 1 ? 'contato' : 'contatos'}
       </span>
       {party.tarefas_abertas > 0 ? (
         <span className="tnum text-caption">
@@ -151,14 +146,6 @@ export function ProspectingTab({
           compact
           figures={[
             { label: 'Em prospecção', value: formatNumber(n.em_prospeccao.quantidade) },
-            {
-              label: 'Ticket em aberto',
-              value: formatMillions(n.em_prospeccao.ticket),
-              context:
-                n.em_prospeccao.sem_ticket > 0
-                  ? `${formatNumber(n.em_prospeccao.sem_ticket)} sem ticket informado`
-                  : undefined,
-            },
             { label: 'Paradas há +30 dias', value: formatNumber(n.paradas.quantidade) },
             { label: 'Tarefas atrasadas', value: formatNumber(n.tarefas.atrasadas) },
           ]}

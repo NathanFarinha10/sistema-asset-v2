@@ -8,8 +8,8 @@ import { isClosedStage, isTaskOpen, LOST_STAGE, PARTY_STAGES, WON_STAGE } from '
  * número tem o seu registro no catálogo de métricas (`ri_*`).
  *
  * Metodologia 1.0.0:
- * - **Em prospecção:** relações com a etapa aberta; o ticket é a soma do que se espera captar
- *   (relação sem ticket é contada à parte, nunca como zero).
+ * - **Em prospecção:** relações com a etapa aberta. Não há valor financeiro: a página gerencia
+ *   investidores e parceiros, não negócios.
  * - **Conversão e ciclo:** só as relações encerradas nos últimos 12 meses. Conversão =
  *   fechadas ÷ (fechadas + perdidas). Ciclo = média de dias entre o cadastro e o fechamento
  *   das fechadas.
@@ -29,7 +29,6 @@ export interface EnginePartyInput {
   institutionTypes: string[];
   areas: string[];
   classification: string | null;
-  estimatedTicket: number | null;
   createdAt: Date;
   closedAt: Date | null;
   /** A última interação registrada; nula se nunca houve. */
@@ -52,11 +51,11 @@ export interface RelationSummary {
   methodology: string;
   /** Todas as relações cadastradas, abertas ou encerradas. */
   total: number;
-  /** Relações abertas, e o ticket esperado delas. */
-  open: { count: number; ticket: number; withoutTicket: number };
+  /** Relações abertas. */
+  open: { count: number };
   won: { count: number };
   lost: { count: number };
-  byStage: { stage: string; count: number; ticket: number; sharePct: number }[];
+  byStage: { stage: string; count: number; sharePct: number }[];
   /** Taxa de conversão dos últimos 12 meses; nula sem encerramentos no período. */
   conversionPct: number | null;
   closedInWindow: { won: number; lost: number };
@@ -106,7 +105,6 @@ export function summarizeRelations(
     return {
       stage: s.id,
       count: rows.length,
-      ticket: rows.reduce((sum, p) => sum + (p.estimatedTicket ?? 0), 0),
       sharePct: open.length === 0 ? 0 : (rows.length / open.length) * 100,
     };
   });
@@ -129,11 +127,7 @@ export function summarizeRelations(
   return {
     methodology: RELATION_METHODOLOGY,
     total: parties.length,
-    open: {
-      count: open.length,
-      ticket: open.reduce((sum, p) => sum + (p.estimatedTicket ?? 0), 0),
-      withoutTicket: open.filter((p) => p.estimatedTicket === null).length,
-    },
+    open: { count: open.length },
     won: { count: parties.filter((p) => p.stage === WON_STAGE).length },
     lost: { count: parties.filter((p) => p.stage === LOST_STAGE).length },
     byStage,

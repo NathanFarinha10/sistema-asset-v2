@@ -42,7 +42,6 @@ const partyItem = z.object({
   etapa_nome: z.string(),
   status: z.enum(PARTY_STATUS),
   contatos: z.number(),
-  ticket_estimado: z.number().nullable(),
   responsavel: person.nullable(),
   ultima_interacao: z.string().nullable(),
   tarefas_abertas: z.number(),
@@ -104,7 +103,6 @@ export const partyDetailSchema = z.object({
     origem: z.string().nullable(),
     site: z.string().nullable(),
     cidade: z.string().nullable(),
-    ticket_estimado: z.number().nullable(),
     etapa: z.string(),
     etapa_nome: z.string(),
     status: z.enum(PARTY_STATUS),
@@ -117,16 +115,6 @@ export const partyDetailSchema = z.object({
     contatos: z.array(contact),
     interacoes: z.array(interaction),
     tarefas: z.array(partyTask),
-    negocios: z.array(
-      z.object({
-        id: z.uuid(),
-        titulo: z.string(),
-        etapa: z.string(),
-        valor_esperado: z.number().nullable(),
-        probabilidade_pct: z.number().nullable(),
-        previsao_fechamento: z.string().nullable(),
-      })
-    ),
     historico: z.array(
       z.object({
         de: z.string().nullable(),
@@ -171,7 +159,7 @@ const count = z.object({
 export const dashboardSchema = z.object({
   metodologia: z.string(),
   cadastradas: z.number(),
-  em_prospeccao: z.object({ quantidade: z.number(), ticket: z.number(), sem_ticket: z.number() }),
+  em_prospeccao: z.object({ quantidade: z.number() }),
   fechadas: z.number(),
   perdidas: z.number(),
   por_etapa: z.array(
@@ -179,7 +167,6 @@ export const dashboardSchema = z.object({
       id: z.string(),
       nome: z.string(),
       quantidade: z.number(),
-      ticket: z.number(),
       pct: z.number(),
     })
   ),

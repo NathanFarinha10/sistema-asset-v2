@@ -76,7 +76,6 @@ export async function engineInputs(since: Date) {
         institutionTypes: true,
         areas: true,
         classification: true,
-        estimatedTicket: true,
         createdAt: true,
         closedAt: true,
         interactions: { orderBy: { occurredAt: 'desc' }, take: 1, select: { occurredAt: true } },
@@ -102,17 +101,6 @@ export async function findParty(id: string) {
       interactions: { orderBy: { occurredAt: 'desc' } },
       tasks: { orderBy: [{ createdAt: 'desc' }] },
       stageEvents: { orderBy: { at: 'desc' } },
-      opportunities: {
-        orderBy: { createdAt: 'desc' },
-        select: {
-          id: true,
-          title: true,
-          stage: true,
-          expectedAmount: true,
-          probabilityPct: true,
-          expectedCloseDate: true,
-        },
-      },
     },
   });
 }
