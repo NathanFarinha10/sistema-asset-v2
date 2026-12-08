@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { CHECK_STATUSES, TRACKS } from '../utils/prospectRules';
+import { ASSET_CLASSES, OPINION_STAGES, OPINION_VERDICTS } from '../utils/prospectRules';
 
 /** Os contratos de Novos Ativos (português, `snake_case`). */
 
@@ -11,13 +11,19 @@ const cnpj = z
   .transform((v) => v.replace(/\D/g, ''))
   .refine((v) => v.length === 14, 'O CNPJ tem 14 dígitos');
 
-/** O filtro por tipo de ativo é opcional: sem ele a lista traz todos (o quadro único). */
-export const trackQuerySchema = z.object({
-  esteira: z.enum(TRACKS, { message: 'Esteira inválida' }).optional(),
+/** O filtro por classe de ativo é opcional: sem ele a lista traz todas (o quadro único). */
+export const classQuerySchema = z.object({
+  classe: z.enum(ASSET_CLASSES, { message: 'Classe de ativo inválida' }).optional(),
 });
 export const instrumentSearchQuerySchema = z.object({
   busca: z.string().trim().min(2, 'Digite ao menos 2 letras').max(80),
 });
+
+/** A ficha da classe: `{ campo: valor }`; o catálogo de campos é conferido no service. */
+const detailsSchema = z.record(
+  z.string().max(40),
+  z.union([z.string().max(4000), z.number(), z.boolean(), z.null()]),
+);
 
 const fields = {
   titulo: z.string().trim().min(2, 'Dê um nome ao ativo').max(200),
@@ -31,15 +37,16 @@ const fields = {
   valor: z.number().min(0, 'O valor não pode ser negativo').max(1e13).nullable().optional(),
   responsavel_id: uuid('o responsável').nullable().optional(),
   observacoes: z.string().trim().max(4000).nullable().optional(),
+  ficha: detailsSchema.optional(),
 };
 
 export const createProspectBodySchema = z.object({
-  esteira: z.enum(TRACKS, { message: 'Esteira inválida' }),
+  classe: z.enum(ASSET_CLASSES, { message: 'Classe de ativo inválida' }),
   ...fields,
 });
 export type CreateProspectBody = z.output<typeof createProspectBodySchema>;
 
-/** Merge parcial: ausente não muda; `null` limpa. */
+/** Merge parcial: ausente não muda; `null` limpa. Na ficha, só os campos enviados mudam. */
 export const updateProspectBodySchema = z
   .object({
     ...fields,
@@ -50,17 +57,21 @@ export const updateProspectBodySchema = z
 export type UpdateProspectBody = z.output<typeof updateProspectBodySchema>;
 
 export const moveProspectBodySchema = z.object({
-  /** A etapa é conferida contra a esteira do ativo no service. */
+  /** A etapa é conferida contra o fluxo no service. */
   etapa: z.string().trim().min(1, 'Informe a etapa').max(40),
   motivo: z.string().trim().max(1000).optional(),
-  /** Ao recomendar: a recomendação da mesa, que vira a tese da operação. */
+  /** Ao aprovar: a recomendação da mesa, que vira a tese da operação. */
   recomendacao: z.string().trim().max(4000).optional(),
   nota: z.string().trim().max(1000).optional(),
 });
 export type MoveProspectBody = z.output<typeof moveProspectBodySchema>;
 
-export const updateCheckBodySchema = z.object({
-  situacao: z.enum(CHECK_STATUSES, { message: 'Situação inválida' }),
-  nota: z.string().trim().max(1000).optional(),
+/** O parecer de uma etapa: o resultado e o texto de quem analisou. */
+export const opinionBodySchema = z.object({
+  etapa: z.enum(OPINION_STAGES, { message: 'Esta etapa não tem parecer' }),
+  resultado: z.enum(OPINION_VERDICTS.map((v) => v.id) as [string, ...string[]], {
+    message: 'Resultado inválido',
+  }),
+  texto: z.string().trim().min(1, 'Escreva o parecer').max(8000),
 });
-export type UpdateCheckBody = z.output<typeof updateCheckBodySchema>;
+export type OpinionBody = z.output<typeof opinionBodySchema>;

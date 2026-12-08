@@ -3561,13 +3561,15 @@ model PipelineDocument {
   @@map("pipeline_documents")
 }
 
-/// Novos Ativos (17/11/2026): o ativo em análise antes da esteira de Trading, numa esteira por
-/// tipo (crédito estruturado ou cotas de fundos). Termina na recomendação da mesa; recomendado,
-/// vai ao Cadastro (se ainda não tem instrumento) e à esteira, já preenchido. Nada se apaga.
+/// Novos Ativos (17/11/2026): o ativo em análise antes da esteira de Trading, num fluxo único
+/// (originação, análise do ativo e viabilidade, due diligence, análise final e conclusão) e numa
+/// ficha por classe de ativo. Termina aprovado ou reprovado; aprovado, vai ao Cadastro (se ainda
+/// não tem instrumento) e à esteira, já preenchido. Nada se apaga.
 model AssetProspect {
   id               String          @id @default(uuid())
-  /// `credito` (crédito estruturado) ou `fundos` (cotas de fundos).
-  track            String
+  /// A classe de ativo: renda_fixa, credito_privado, acoes, ativos_reais, private_equity,
+  /// multiestrategia, caixa ou derivativos. Define a ficha.
+  assetClass       String          @map("asset_class")
   title            String
   /// A categoria do Cadastro (cri, cra, debenture, ccb, cci, nota_comercial, cota_fidc…).
   category         String
@@ -3584,9 +3586,13 @@ model AssetProspect {
   amount           Decimal?        @db.Decimal(20, 2)
   desk             String?
   ownerId          String?         @map("owner_id")
+  /// A fila de Atividades que responde pelo ativo, quando ele foi atribuído a uma fila.
+  ownerAreaSlug    String?         @map("owner_area_slug")
+  /// Os campos próprios da classe de ativo ({ campo: valor }); o catálogo mora no código.
+  details          Json            @default("{}")
   stage            String
   lostReason       String?         @map("lost_reason")
-  /// A recomendação da mesa, gravada ao recomendar; vira a tese da operação.
+  /// A recomendação da mesa, gravada ao aprovar; vira a tese da operação.
   recommendation   String?
   notes            String?
   instrumentId     String?         @map("instrument_id")
@@ -3600,10 +3606,29 @@ model AssetProspect {
 
   stageEvents AssetProspectStageEvent[]
   checks      AssetProspectCheck[]
+  opinions    AssetProspectOpinion[]
   documents   PipelineDocument[]
 
-  @@index([track, stage])
+  @@index([assetClass, stage])
   @@map("asset_prospects")
+}
+
+/// O parecer de uma etapa do ativo em análise (análise do ativo e viabilidade, due diligence e
+/// análise final): obrigatório para sair da etapa. Só se acrescenta; o parecer novo da mesma etapa
+/// vale no lugar do anterior, que fica no histórico.
+model AssetProspectOpinion {
+  id         String        @id @default(uuid())
+  prospectId String        @map("prospect_id")
+  prospect   AssetProspect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  stage      String
+  /// `favoravel`, `favoravel_com_ressalvas` ou `desfavoravel`.
+  verdict    String
+  text       String
+  by         String?
+  at         DateTime      @default(now())
+
+  @@index([prospectId, stage, at])
+  @@map("asset_prospect_opinions")
 }
 
 /// Cada mudança de etapa do ativo em análise.
@@ -3621,7 +3646,8 @@ model AssetProspectStageEvent {
   @@map("asset_prospect_stage_events")
 }
 
-/// O checklist da esteira do tipo de ativo, por etapa. "Não se aplica" pede o porquê.
+/// O checklist da esteira antiga, por etapa. Sem uso desde 8/12/2026 (os pareceres o substituíram);
+/// as linhas ficam, porque nada se apaga.
 model AssetProspectCheck {
   id         String        @id @default(uuid())
   prospectId String        @map("prospect_id")

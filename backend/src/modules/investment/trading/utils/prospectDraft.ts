@@ -1,15 +1,17 @@
+import { CATEGORY_SEGMENTS } from '@shared/domain/segments';
+
 import type { Segment } from '../types/trading.types';
 
 /**
- * A solicitação da esteira a partir de um ativo recomendado em Oportunidades › Novos Ativos
- * (pedido do usuário de 17/11/2026). Puro. A análise termina na recomendação da mesa; daqui em
+ * A solicitação da esteira a partir de um ativo aprovado em Oportunidades › Novos Ativos
+ * (pedido do usuário de 17/11/2026). Puro. A análise termina na aprovação da mesa; daqui em
  * diante a operação segue a esteira (análise de crédito, pré-trade, aprovação e comitê). O fundo
  * e a classe ficam com quem abre a operação.
  */
 
 export interface ProspectOperationSource {
   id: string;
-  track: string;
+  assetClass: string;
   stage: string;
   title: string;
   category: string;
@@ -42,25 +44,25 @@ export function operationDraftFromProspect(
 ):
   | { ok: true; draft: OperationDraft }
   | { ok: false; code: 'ATIVO_NAO_RECOMENDADO' | 'ATIVO_JA_NA_ESTEIRA'; message: string } {
-  if (source.stage !== 'recomendado') {
+  if (source.stage !== 'aprovado') {
     return {
       ok: false,
       code: 'ATIVO_NAO_RECOMENDADO',
-      message: 'Só o ativo recomendado vai para a esteira.',
+      message: 'Só o ativo aprovado vai para a esteira.',
     };
   }
   if (source.tradeOperationId) {
     return { ok: false, code: 'ATIVO_JA_NA_ESTEIRA', message: 'Este ativo já está na esteira.' };
   }
-  const credit = source.track === 'credito';
+  const segment: Segment = CATEGORY_SEGMENTS[source.category] ?? 'renda_variavel';
   return {
     ok: true,
     draft: {
       instrumentId: source.instrumentId,
       assetLabel: source.instrumentName ?? source.title,
-      segment: credit ? 'credito_privado' : 'fundos',
+      segment,
       // FIDC é crédito privado e passa pela análise; as demais cotas, não.
-      privateCredit: credit || source.category === 'cota_fidc',
+      privateCredit: segment === 'credito_privado' || source.category === 'cota_fidc',
       issuer: source.counterpartyName,
       indexer: source.indexer,
       amount: source.amount,

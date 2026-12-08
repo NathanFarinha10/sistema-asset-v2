@@ -304,10 +304,10 @@ export async function queueOwners(opportunityIds: string[]) {
 }
 
 /**
- * Repassa a oportunidade (7/12/2026), numa transação: troca o responsável, cancela a atividade do
+ * Atribui a oportunidade (7/12/2026), numa transação: troca o responsável, cancela a atividade do
  * responsável anterior (com o motivo, que fica no histórico dela) e abre a do novo.
  */
-export async function reassignOpportunity(params: {
+export async function assignOpportunity(params: {
   id: string;
   ownerId: string | null;
   queue: string | null;

@@ -16,6 +16,7 @@ import { formatCurrency, formatDate, formatMillions } from '@/shared/utils/forma
 
 import type { Area, OpportunityItem, PipelineOptions } from '../schemas/pipeline.schemas';
 import {
+  assignOpportunity,
   createOpportunity,
   getOpportunity,
   listOpportunities,
@@ -33,9 +34,9 @@ import {
   queueOfOwner,
 } from '../utils/pipelineView';
 
+import { AssignModal } from './AssignModal';
 import { FunnelReadingSection } from './FunnelReadingSection';
 import { DocumentsSection, ParticipantsSection, ViabilitySection } from './PipelineRecords';
-import { ReassignModal } from './ReassignModal';
 import { StageRequirements } from './StageRequirements';
 
 const loadFunnel = (key: string) => listOpportunities(key.split('#')[0] as Area);
@@ -309,7 +310,7 @@ function OpportunityPanel({
   const [version, setVersion] = useState(0);
   const remote = useRemote(`${id}#${version}`, loadDetail);
   const [stage, setStage] = useState('');
-  const [reassigning, setReassigning] = useState(false);
+  const [assigning, setAssigning] = useState(false);
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
   const [state, setState] = useState<{ busy: boolean; error: string | null }>({
@@ -387,8 +388,8 @@ function OpportunityPanel({
                       {ownerText(o.responsavel?.nome ?? null, o.fila?.nome ?? null) ?? '—'}
                     </span>
                     {isFund && canEdit && !o.fechada_em ? (
-                      <Button size="sm" variant="ghost" onClick={() => setReassigning(true)}>
-                        Repassar
+                      <Button size="sm" variant="ghost" onClick={() => setAssigning(true)}>
+                        Atribuir
                       </Button>
                     ) : null}
                   </span>,
@@ -412,15 +413,15 @@ function OpportunityPanel({
             />
           </PanelSection>
 
-          {reassigning ? (
-            <ReassignModal
-              opportunityId={o.id}
+          {assigning ? (
+            <AssignModal
               stageName={o.etapa_nome}
               users={options.usuarios}
-              queues={options.filas_repasse}
-              onClose={() => setReassigning(false)}
+              queues={options.filas_atribuicao}
+              assign={(destination) => assignOpportunity(o.id, destination)}
+              onClose={() => setAssigning(false)}
               onSaved={() => {
-                setReassigning(false);
+                setAssigning(false);
                 changed();
               }}
             />

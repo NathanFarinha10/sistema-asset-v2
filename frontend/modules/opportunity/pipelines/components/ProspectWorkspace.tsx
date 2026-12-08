@@ -18,30 +18,42 @@ import { useRemote } from '@/shared/lib/useRemote';
 import { formatCurrency, formatDate, formatMillions } from '@/shared/utils/format';
 
 import type { PipelineOptions } from '../schemas/pipeline.schemas';
-import type { ProspectDetail, ProspectItem, Track, TrackOption } from '../schemas/prospect.schemas';
+import type {
+  AssetClass,
+  ClassOption,
+  FichaField,
+  ProspectClasses,
+  ProspectDetail,
+  ProspectItem,
+} from '../schemas/prospect.schemas';
 import { getOptions } from '../services/pipeline.service';
 import {
+  addOpinion,
+  assignProspect,
   createProspect,
+  getClasses,
   getProspect,
-  getTracks,
   listProspects,
   moveProspect,
   searchInstruments,
-  updateCheck,
   updateProspect,
   type ProspectInput,
 } from '../services/prospect.service';
-import { parseAmount } from '../utils/pipelineView';
+import { ownerText, parseAmount } from '../utils/pipelineView';
 import {
-  CHECK_LABELS,
+  fichaDisplay,
+  fichaFromForm,
+  fichaToForm,
   parseProspectState,
   prospectPendingCriteria,
+  VERDICT_TONES,
   withProspectState,
 } from '../utils/prospectView';
 
+import { AssignModal } from './AssignModal';
 import { DocumentsSection } from './PipelineRecords';
 
-const loadTracks = () => getTracks();
+const loadClasses = () => getClasses();
 const loadOptions = () => getOptions();
 const loadList = () => listProspects();
 const loadDetail = (key: string) => getProspect(key.split('#')[0]);
@@ -52,26 +64,23 @@ const errorText = (error: unknown, fallback: string) =>
 type Busy = { busy: boolean; error: string | null };
 const idle: Busy = { busy: false, error: null };
 
+/** As etapas em que ainda não cabe parecer: a de originação e as finais. */
+const WITHOUT_OPINION = ['originacao', 'aprovado', 'reprovado'];
+
 /**
- * O card do quadro, no mesmo desenho do funil de fundos: o nome, o tipo e a contraparte, e o valor
- * com as condições. Como o quadro junta os tipos, a etapa própria do tipo (Regulamento, Análise de
- * crédito…) aparece quando é diferente do nome da coluna.
+ * O card do quadro, no mesmo desenho do funil de fundos: o nome, a categoria e a contraparte, e o
+ * valor com as condições. Mostra quantos dos pareceres obrigatórios já foram registrados e quem
+ * responde.
  */
-function ProspectCard({
-  item,
-  columnName,
-  onOpen,
-}: {
-  item: ProspectItem;
-  columnName: string | null;
-  onOpen: () => void;
-}) {
+function ProspectCard({ item, onOpen }: { item: ProspectItem; onOpen: () => void }) {
   const conditions = [
     item.indexador,
     item.taxa === null ? null : `${item.taxa.toLocaleString('pt-BR')}%`,
   ]
     .filter(Boolean)
     .join(' + ');
+  const owner = ownerText(item.responsavel, item.fila);
+  const inAnalysis = !WITHOUT_OPINION.includes(item.etapa);
   return (
     <button
       type="button"
@@ -94,11 +103,14 @@ function ProspectCard({
           <span className="text-ink-mute">{formatDate(item.vencimento)}</span>
         ) : null}
       </span>
-      {columnName && item.etapa_nome !== columnName ? (
-        <span className="text-caption text-ink-mute">{item.etapa_nome}</span>
+      {inAnalysis ? (
+        <span className="tnum text-caption text-ink-mute">
+          Pareceres {item.pareceres.registrados} de {item.pareceres.total}
+        </span>
       ) : null}
-      {item.motivo_descarte ? (
-        <span className="text-caption text-ink-mute">Motivo: {item.motivo_descarte}</span>
+      {owner ? <span className="text-caption text-ink-mute">{owner}</span> : null}
+      {item.motivo_reprovacao ? (
+        <span className="text-caption text-ink-mute">Motivo: {item.motivo_reprovacao}</span>
       ) : null}
     </button>
   );
@@ -108,7 +120,7 @@ function ProspectCard({
 
 interface FormState {
   title: string;
-  track: Track;
+  assetClass: AssetClass;
   category: string;
   counterparty: string;
   counterpartyCnpj: string;
@@ -119,17 +131,19 @@ interface FormState {
   amount: string;
   ownerId: string;
   notes: string;
+  /** O texto de cada campo da ficha da classe. */
+  ficha: Record<string, string>;
 }
 
 const numberText = (value: number | null) =>
   value === null ? '' : String(value).replace('.', ',');
 
-function toForm(tracks: TrackOption[], p?: ProspectDetail): FormState {
-  const track = tracks.find((t) => t.id === p?.esteira) ?? tracks[0];
+function toForm(classes: ClassOption[], p?: ProspectDetail): FormState {
+  const cls = classes.find((c) => c.id === p?.classe) ?? classes[0];
   return {
     title: p?.titulo ?? '',
-    track: track.id,
-    category: p?.categoria ?? track.categorias[0]?.id ?? '',
+    assetClass: cls.id,
+    category: p?.categoria ?? cls.categorias[0]?.id ?? '',
     counterparty: p?.contraparte ?? '',
     counterpartyCnpj: p?.contraparte_cnpj ?? '',
     code: p?.codigo ?? '',
@@ -139,10 +153,11 @@ function toForm(tracks: TrackOption[], p?: ProspectDetail): FormState {
     amount: numberText(p?.valor ?? null),
     ownerId: p?.responsavel?.id ?? '',
     notes: p?.observacoes ?? '',
+    ficha: fichaToForm(cls.campos, p?.ficha ?? {}),
   };
 }
 
-function toInput(form: FormState): ProspectInput {
+function toInput(form: FormState, cls: ClassOption, mode: 'create' | 'edit'): ProspectInput {
   const number = (value: string, label: string) => {
     if (!value.trim()) return null;
     const parsed = parseAmount(value);
@@ -152,57 +167,106 @@ function toInput(form: FormState): ProspectInput {
   if (form.title.trim().length < 2) throw new Error('Dê um nome ao ativo.');
   const cnpj = form.counterpartyCnpj.replace(/\D/g, '');
   if (cnpj && cnpj.length !== 14) throw new Error('O CNPJ tem 14 dígitos.');
+  const uses = (field: 'indexador' | 'taxa' | 'vencimento') => cls.campos_gerais.includes(field);
   return {
     titulo: form.title.trim(),
     categoria: form.category,
     contraparte: form.counterparty.trim() || null,
     contraparte_cnpj: cnpj || null,
     codigo: form.code.trim() || null,
-    indexador: form.indexer.trim() || null,
-    taxa: number(form.rate, 'Taxa'),
-    vencimento: form.maturity || null,
+    indexador: uses('indexador') ? form.indexer.trim() || null : null,
+    taxa: uses('taxa') ? number(form.rate, 'Taxa') : null,
+    vencimento: uses('vencimento') ? form.maturity || null : null,
     valor: number(form.amount, 'Valor proposto'),
     responsavel_id: form.ownerId || null,
     observacoes: form.notes.trim() || null,
+    ficha: fichaFromForm(cls.campos, form.ficha, mode),
   };
+}
+
+/** Um campo da ficha da classe, no controle que o tipo pede. */
+function FichaInput({
+  field,
+  value,
+  onChange,
+}: {
+  field: FichaField;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const wide = field.tipo === 'longtext';
+  return (
+    <Field label={field.nome} className={wide ? 'sm:col-span-2' : undefined}>
+      {field.tipo === 'enum' ? (
+        <Select value={value} onChange={(event) => onChange(event.target.value)}>
+          <option value="">—</option>
+          {field.opcoes?.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.nome}
+            </option>
+          ))}
+        </Select>
+      ) : field.tipo === 'boolean' ? (
+        <Select value={value} onChange={(event) => onChange(event.target.value)}>
+          <option value="">—</option>
+          <option value="sim">Sim</option>
+          <option value="nao">Não</option>
+        </Select>
+      ) : field.tipo === 'date' ? (
+        <DateInput value={value} onChange={(event) => onChange(event.target.value)} />
+      ) : field.tipo === 'longtext' ? (
+        <TextArea rows={2} value={value} onChange={(event) => onChange(event.target.value)} />
+      ) : (
+        <TextInput
+          className={field.tipo === 'text' ? undefined : 'tnum'}
+          inputMode={field.tipo === 'text' ? undefined : 'decimal'}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
+    </Field>
+  );
 }
 
 /**
  * Novo ativo ou edição dos dados: o que a esteira de Trading vai precisar depois. Quem cria
- * escolhe o tipo de ativo (8/12/2026); ele define a esteira, as categorias e os campos. Depois de
- * criado o tipo não muda.
+ * escolhe o tipo de ativo, a classe (8/12/2026); ela define as categorias, os rótulos e a ficha.
+ * Depois de criado o tipo não muda.
  */
 function ProspectFormModal({
-  tracks,
+  classes,
   users,
   prospect,
   onClose,
   onSaved,
 }: {
-  tracks: TrackOption[];
+  classes: ClassOption[];
   users: PipelineOptions['usuarios'];
   prospect?: ProspectDetail;
   onClose: () => void;
   onSaved: (id: string) => void;
 }) {
-  const [form, setForm] = useState<FormState>(() => toForm(tracks, prospect));
+  const [form, setForm] = useState<FormState>(() => toForm(classes, prospect));
   const [state, setState] = useState<Busy>(idle);
   const set = (change: Partial<FormState>) => setForm((f) => ({ ...f, ...change }));
-  const track = tracks.find((t) => t.id === form.track) ?? tracks[0];
-  const credit = track.id === 'credito';
-  const chooseTrack = (id: Track) => {
-    const next = tracks.find((t) => t.id === id) ?? tracks[0];
-    set({ track: next.id, category: next.categorias[0]?.id ?? '' });
+  const cls = classes.find((c) => c.id === form.assetClass) ?? classes[0];
+  const chooseClass = (id: AssetClass) => {
+    const next = classes.find((c) => c.id === id) ?? classes[0];
+    set({
+      assetClass: next.id,
+      category: next.categorias[0]?.id ?? '',
+      ficha: fichaToForm(next.campos, {}),
+    });
   };
   const submit = async () => {
     try {
-      const input = toInput(form);
+      const input = toInput(form, cls, prospect ? 'edit' : 'create');
       setState({ busy: true, error: null });
       if (prospect) {
         await updateProspect(prospect.id, input);
         onSaved(prospect.id);
       } else {
-        onSaved(await createProspect(track.id, input));
+        onSaved(await createProspect(cls.id, input));
       }
     } catch (error) {
       setState({ busy: false, error: errorText(error, 'O ativo não foi salvo.') });
@@ -235,13 +299,13 @@ function ProspectFormModal({
           </Field>
           <Field label="Tipo de ativo">
             <Select
-              value={form.track}
+              value={form.assetClass}
               disabled={Boolean(prospect)}
-              onChange={(event) => chooseTrack(event.target.value as Track)}
+              onChange={(event) => chooseClass(event.target.value as AssetClass)}
             >
-              {tracks.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.nome}
+              {classes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nome}
                 </option>
               ))}
             </Select>
@@ -251,27 +315,27 @@ function ProspectFormModal({
               value={form.category}
               onChange={(event) => set({ category: event.target.value })}
             >
-              {track.categorias.map((c) => (
+              {cls.categorias.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.nome}
                 </option>
               ))}
             </Select>
           </Field>
-          <Field label={track.codigo}>
+          <Field label={cls.codigo}>
             <TextInput
               className="tnum"
               value={form.code}
               onChange={(event) => set({ code: event.target.value })}
             />
           </Field>
-          <Field label={track.contraparte}>
+          <Field label={cls.contraparte}>
             <TextInput
               value={form.counterparty}
               onChange={(event) => set({ counterparty: event.target.value })}
             />
           </Field>
-          <Field label={`CNPJ do ${credit ? 'emissor' : 'gestor'}`}>
+          <Field label="CNPJ da contraparte">
             <TextInput
               className="tnum"
               value={form.counterpartyCnpj}
@@ -286,29 +350,31 @@ function ProspectFormModal({
               onChange={(event) => set({ amount: event.target.value })}
             />
           </Field>
-          {credit ? (
-            <>
-              <Field label="Indexador" hint="CDI, IPCA, IGP-M, prefixado…">
-                <TextInput
-                  value={form.indexer}
-                  onChange={(event) => set({ indexer: event.target.value })}
-                />
-              </Field>
-              <Field label="Taxa (% a.a.)" hint="A taxa ou o spread sobre o indexador.">
-                <TextInput
-                  className="tnum"
-                  inputMode="decimal"
-                  value={form.rate}
-                  onChange={(event) => set({ rate: event.target.value })}
-                />
-              </Field>
-              <Field label="Vencimento">
-                <DateInput
-                  value={form.maturity}
-                  onChange={(event) => set({ maturity: event.target.value })}
-                />
-              </Field>
-            </>
+          {cls.campos_gerais.includes('indexador') ? (
+            <Field label="Indexador" hint="CDI, IPCA, IGP-M, prefixado…">
+              <TextInput
+                value={form.indexer}
+                onChange={(event) => set({ indexer: event.target.value })}
+              />
+            </Field>
+          ) : null}
+          {cls.campos_gerais.includes('taxa') ? (
+            <Field label="Taxa (% a.a.)" hint="A taxa ou o spread sobre o indexador.">
+              <TextInput
+                className="tnum"
+                inputMode="decimal"
+                value={form.rate}
+                onChange={(event) => set({ rate: event.target.value })}
+              />
+            </Field>
+          ) : null}
+          {cls.campos_gerais.includes('vencimento') ? (
+            <Field label="Vencimento">
+              <DateInput
+                value={form.maturity}
+                onChange={(event) => set({ maturity: event.target.value })}
+              />
+            </Field>
           ) : null}
           <Field label="Responsável">
             <Select value={form.ownerId} onChange={(event) => set({ ownerId: event.target.value })}>
@@ -321,6 +387,19 @@ function ProspectFormModal({
             </Select>
           </Field>
         </div>
+        <section aria-label={`Ficha: ${cls.nome}`} className="flex flex-col gap-3">
+          <h3 className="text-heading-sm text-ink-heading">Ficha: {cls.nome}</h3>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {cls.campos.map((field) => (
+              <FichaInput
+                key={`${cls.id}:${field.chave}`}
+                field={field}
+                value={form.ficha[field.chave] ?? ''}
+                onChange={(value) => set({ ficha: { ...form.ficha, [field.chave]: value } })}
+              />
+            ))}
+          </div>
+        </section>
         <Field label="Observações">
           <TextArea
             rows={2}
@@ -338,181 +417,163 @@ function ProspectFormModal({
   );
 }
 
-/* ------------------------------------------- checklist ------------------------------------------- */
+/* -------------------------------------------- pareceres -------------------------------------------- */
 
-type CheckItem = ProspectDetail['checklist'][number];
-
-function CheckRow({
-  item,
-  editable,
-  onChanged,
+/** O parecer de uma etapa: o resultado e o texto de quem analisou. */
+function OpinionForm({
+  prospectId,
+  stage,
+  results,
+  initial,
+  onClose,
+  onSaved,
 }: {
-  item: CheckItem;
-  editable: boolean;
-  onChanged: () => void;
+  prospectId: string;
+  stage: string;
+  results: ProspectClasses['resultados'];
+  initial?: { resultado: string; texto: string };
+  onClose: () => void;
+  onSaved: () => void;
 }) {
-  const [note, setNote] = useState<string | null>(null);
+  const [verdict, setVerdict] = useState(initial?.resultado ?? results[0]?.id ?? '');
+  const [text, setText] = useState(initial?.texto ?? '');
   const [state, setState] = useState<Busy>(idle);
-  const save = async (situacao: CheckItem['situacao'], text?: string) => {
+  const save = async () => {
     setState({ busy: true, error: null });
     try {
-      await updateCheck(item.id, situacao, text);
-      setNote(null);
-      setState(idle);
-      onChanged();
+      await addOpinion(prospectId, { etapa: stage, resultado: verdict, texto: text });
+      onSaved();
     } catch (error) {
-      setState({ busy: false, error: errorText(error, 'O item não foi salvo.') });
+      setState({ busy: false, error: errorText(error, 'O parecer não foi registrado.') });
     }
   };
-  const resolved = item.situacao !== 'pendente';
   return (
-    <li className="flex flex-col gap-1 border-l-2 border-hairline pl-3">
-      <div className="flex items-start justify-between gap-2">
-        <span className="flex flex-col">
-          <span className={`text-body-md ${resolved ? 'text-ink-mute' : 'text-ink'}`}>
-            {item.situacao === 'feito' ? (
-              <span aria-hidden="true">✓ </span>
-            ) : item.situacao === 'nao_se_aplica' ? (
-              <span aria-hidden="true">– </span>
-            ) : null}
-            {item.titulo}
-          </span>
-          {resolved ? (
-            <span className="text-caption text-ink-mute">
-              {CHECK_LABELS[item.situacao]} · {item.por ?? 'sistema'}
-              {item.em ? (
-                <>
-                  {', '}
-                  <span className="tnum">{formatDate(item.em.slice(0, 10))}</span>
-                </>
-              ) : null}
-              {item.nota ? ` · ${item.nota}` : ''}
-            </span>
-          ) : null}
-        </span>
-        {editable ? (
-          <span className="flex shrink-0 gap-1">
-            {resolved ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={state.busy}
-                aria-label={`Reabrir: ${item.titulo}`}
-                onClick={() => void save('pendente')}
-              >
-                Reabrir
-              </Button>
-            ) : (
-              <>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={state.busy}
-                  aria-label={`Marcar como feito: ${item.titulo}`}
-                  onClick={() => void save('feito')}
-                >
-                  Feito
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={state.busy}
-                  aria-label={`Não se aplica: ${item.titulo}`}
-                  onClick={() => setNote('')}
-                >
-                  Não se aplica
-                </Button>
-              </>
-            )}
-          </span>
-        ) : null}
+    <div className="flex flex-col gap-3 pt-1">
+      <Field label="Resultado">
+        <Select value={verdict} onChange={(event) => setVerdict(event.target.value)}>
+          {results.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.nome}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Parecer">
+        <TextArea rows={4} value={text} onChange={(event) => setText(event.target.value)} />
+      </Field>
+      <div className="flex gap-2">
+        <Button
+          size="sm"
+          variant="primary"
+          disabled={state.busy || text.trim().length < 10}
+          onClick={() => void save()}
+        >
+          {state.busy ? 'Registrando…' : 'Registrar parecer'}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onClose} disabled={state.busy}>
+          Cancelar
+        </Button>
       </div>
-      {note !== null ? (
-        <div className="flex flex-col gap-2 pt-1">
-          <Field label="Por que não se aplica">
-            <TextInput value={note} onChange={(event) => setNote(event.target.value)} />
-          </Field>
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              variant="primary"
-              disabled={state.busy || note.trim().length < 3}
-              onClick={() => void save('nao_se_aplica', note)}
-            >
-              Confirmar
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setNote(null)}>
-              Cancelar
-            </Button>
-          </div>
-        </div>
-      ) : null}
       {state.error ? (
         <p role="alert" className="text-caption text-destructive">
           {state.error}
         </p>
       ) : null}
-    </li>
+    </div>
   );
 }
 
-/** O checklist por etapa: uma linha com as etapas (resolvidos/total) e só a escolhida embaixo. */
-function Checklist({
+/**
+ * Os pareceres obrigatórios (8/12/2026): Análise do Ativo e Viabilidade, Due Diligence e Análise
+ * Final. Sem o parecer da etapa o ativo não segue. Corrigir é registrar de novo: o parecer novo
+ * vale no lugar do anterior.
+ */
+function OpinionsSection({
   prospect,
-  track,
-  editable,
+  classes,
+  canEdit,
   onChanged,
 }: {
   prospect: ProspectDetail;
-  track: TrackOption;
-  editable: boolean;
+  classes: ProspectClasses;
+  canEdit: boolean;
   onChanged: () => void;
 }) {
-  const stages = track.etapas.filter((s) => s.itens > 0);
-  const current = stages.find((s) => s.id === prospect.etapa)?.id ?? stages[0]?.id;
-  const [selected, setSelected] = useState(current);
-  const items = prospect.checklist.filter((c) => c.etapa === selected);
+  const [writing, setWriting] = useState<string | null>(null);
+  const order = classes.etapas.map((e) => e.id);
+  const reachedIndex = order.indexOf(prospect.etapa);
+  const closed = prospect.etapa === classes.sucesso || prospect.etapa === classes.perda;
   return (
-    <div className="flex flex-col gap-3">
-      <ol className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Etapas do checklist">
-        {stages.map((s) => {
-          const all = prospect.checklist.filter((c) => c.etapa === s.id);
-          const done = all.filter((c) => c.situacao !== 'pendente').length;
-          const active = s.id === selected;
+    <ul className="flex flex-col gap-4">
+      {classes.etapas
+        .filter((e) => e.parecer)
+        .map((stage) => {
+          const opinion = prospect.pareceres.find((o) => o.etapa === stage.id && o.vigente);
+          const reached = closed || order.indexOf(stage.id) <= reachedIndex;
           return (
-            <li key={s.id}>
-              <button
-                type="button"
-                aria-pressed={active}
-                onClick={() => setSelected(s.id)}
-                className={`flex h-full w-full flex-col gap-1 rounded-md border p-2 text-left transition-colors ${
-                  active ? 'border-primary bg-canvas-soft' : 'border-hairline hover:bg-canvas-soft'
-                }`}
-              >
-                <span className="text-caption text-ink">{s.nome}</span>
-                <span className="tnum text-caption text-ink-mute">
-                  {done === all.length ? 'Resolvido' : `${done} de ${all.length}`}
-                </span>
-              </button>
+            <li key={stage.id} className="flex flex-col gap-1 border-l-2 border-hairline pl-3">
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-body-md text-ink">{stage.nome}</span>
+                {opinion ? (
+                  <Pill tone={VERDICT_TONES[opinion.resultado] ?? 'neutral'}>
+                    {opinion.resultado_nome}
+                  </Pill>
+                ) : (
+                  <span className="text-caption text-ink-mute">
+                    {reached ? 'Pendente' : 'Ainda não chegou'}
+                  </span>
+                )}
+              </div>
+              {opinion ? (
+                <>
+                  <p className="text-body-md whitespace-pre-line text-ink-secondary">
+                    {opinion.texto}
+                  </p>
+                  <span className="text-caption text-ink-mute">
+                    {opinion.por ?? 'sistema'} ·{' '}
+                    <span className="tnum">{new Date(opinion.em).toLocaleString('pt-BR')}</span>
+                  </span>
+                </>
+              ) : null}
+              {writing === stage.id ? (
+                <OpinionForm
+                  prospectId={prospect.id}
+                  stage={stage.id}
+                  results={classes.resultados}
+                  initial={
+                    opinion ? { resultado: opinion.resultado, texto: opinion.texto } : undefined
+                  }
+                  onClose={() => setWriting(null)}
+                  onSaved={() => {
+                    setWriting(null);
+                    onChanged();
+                  }}
+                />
+              ) : canEdit && !closed && reached ? (
+                <div>
+                  <Button
+                    size="sm"
+                    variant={opinion ? 'ghost' : 'secondary'}
+                    aria-label={`${opinion ? 'Corrigir' : 'Registrar'} o parecer de ${stage.nome}`}
+                    onClick={() => setWriting(stage.id)}
+                  >
+                    {opinion ? 'Corrigir parecer' : 'Registrar parecer'}
+                  </Button>
+                </div>
+              ) : null}
             </li>
           );
         })}
-      </ol>
-      <ul className="flex flex-col gap-3">
-        {items.map((item) => (
-          <CheckRow key={item.id} item={item} editable={editable} onChanged={onChanged} />
-        ))}
-      </ul>
-    </div>
+    </ul>
   );
 }
 
 /* --------------------------------------- Cadastro e esteira --------------------------------------- */
 
 /**
- * Recomendado, o ativo vai ao Cadastro (o Novo instrumento abre preenchido, ou se liga a um que
- * já existe) e depois à esteira de Trading (a Nova operação abre preenchida). Os dois voltam
- * ligados a este ativo.
+ * Aprovado, o ativo vai ao Cadastro (o Novo instrumento abre preenchido, ou se liga a um que já
+ * existe) e depois à esteira de Trading (a Nova operação abre preenchida). Os dois voltam ligados
+ * a este ativo.
  */
 function HandOff({
   prospect,
@@ -614,14 +675,14 @@ function HandOff({
 
 function ProspectPanel({
   id,
-  tracks,
+  classes,
   options,
   canEdit,
   onClose,
   onChanged,
 }: {
   id: string;
-  tracks: TrackOption[];
+  classes: ProspectClasses;
   options: PipelineOptions;
   canEdit: boolean;
   onClose: () => void;
@@ -630,23 +691,24 @@ function ProspectPanel({
   const [version, setVersion] = useState(0);
   const remote = useRemote(`${id}#${version}`, loadDetail);
   const [editing, setEditing] = useState(false);
+  const [assigning, setAssigning] = useState(false);
   const [stage, setStage] = useState('');
   const [reason, setReason] = useState('');
   const [recommendation, setRecommendation] = useState('');
   const [note, setNote] = useState('');
   const [state, setState] = useState<Busy>(idle);
   const p = remote?.status === 'ready' ? remote.data : null;
-  // O tipo do ativo define a esteira: as etapas, o checklist e os campos.
-  const track = tracks.find((t) => t.id === p?.esteira) ?? tracks[0];
+  // A classe do ativo define a ficha: os rótulos, os campos gerais e os campos próprios.
+  const cls = classes.classes.find((c) => c.id === p?.classe) ?? classes.classes[0];
   const changed = () => {
     setVersion((v) => v + 1);
     onChanged();
   };
   const criteria = p
-    ? prospectPendingCriteria(p.criterios, stage, track.sucesso, recommendation)
+    ? prospectPendingCriteria(p.criterios, stage, classes.sucesso, recommendation)
     : [];
   const blocked = criteria.some((c) => !c.cumprido);
-  const closed = p ? p.etapa === track.sucesso || p.etapa === track.perda : false;
+  const closed = p ? p.etapa === classes.sucesso || p.etapa === classes.perda : false;
   const move = async () => {
     if (!stage) return;
     setState({ busy: true, error: null });
@@ -673,6 +735,14 @@ function ProspectPanel({
         {formatCurrency(value)}
       </span>
     );
+  const sheet = p
+    ? cls.campos
+        .map((field): [string, string | null] => [
+          field.nome,
+          fichaDisplay(field, p.ficha[field.chave]),
+        ])
+        .filter(([, value]) => value !== null)
+    : [];
   return (
     <SidePanel title={p?.titulo ?? 'Ativo em análise'} open onClose={onClose}>
       {remote?.status === 'loading' ? <LoadingSkeleton variant="page" rows={4} /> : null}
@@ -685,22 +755,41 @@ function ProspectPanel({
             <FactList
               items={[
                 ['Etapa', p.etapa_nome],
-                ['Tipo de ativo', track.nome],
+                ['Tipo de ativo', cls.nome],
                 ['Categoria', p.categoria_nome],
-                [track.contraparte, p.contraparte],
+                [cls.contraparte, p.contraparte],
                 ['CNPJ', p.contraparte_cnpj],
-                [track.codigo, p.codigo],
+                [cls.codigo, p.codigo],
                 ['Valor proposto', money(p.valor)],
-                ...(track.id === 'credito'
+                ...(cls.campos_gerais.includes('indexador')
+                  ? ([['Indexador', p.indexador]] as [string, string | null][])
+                  : []),
+                ...(cls.campos_gerais.includes('taxa')
                   ? ([
-                      ['Indexador', p.indexador],
                       ['Taxa', p.taxa === null ? null : `${p.taxa.toLocaleString('pt-BR')}% a.a.`],
-                      ['Vencimento', p.vencimento ? formatDate(p.vencimento) : null],
                     ] as [string, string | null][])
                   : []),
-                ['Responsável', p.responsavel?.nome ?? null],
+                ...(cls.campos_gerais.includes('vencimento')
+                  ? ([['Vencimento', p.vencimento ? formatDate(p.vencimento) : null]] as [
+                      string,
+                      string | null,
+                    ][])
+                  : []),
+                [
+                  'Responsável',
+                  <span key="owner" className="flex items-center justify-between gap-3">
+                    <span className="min-w-0">
+                      {ownerText(p.responsavel?.nome ?? null, p.fila?.nome ?? null) ?? '—'}
+                    </span>
+                    {canEdit && !closed ? (
+                      <Button size="sm" variant="ghost" onClick={() => setAssigning(true)}>
+                        Atribuir
+                      </Button>
+                    ) : null}
+                  </span>,
+                ],
                 ['Recomendação', p.recomendacao],
-                ['Motivo do descarte', p.motivo_descarte],
+                ['Motivo da reprovação', p.motivo_reprovacao],
                 ['Observações', p.observacoes],
               ]}
             />
@@ -713,19 +802,20 @@ function ProspectPanel({
             ) : null}
           </PanelSection>
 
-          {p.etapa === track.sucesso ? (
+          {sheet.length > 0 ? (
+            <PanelSection title={`Ficha: ${cls.nome}`}>
+              <FactList items={sheet} />
+            </PanelSection>
+          ) : null}
+
+          {p.etapa === classes.sucesso ? (
             <PanelSection title="Cadastro e esteira">
               <HandOff prospect={p} canEdit={canEdit} onChanged={changed} />
             </PanelSection>
           ) : null}
 
-          <PanelSection title="Checklist">
-            <Checklist
-              prospect={p}
-              track={track}
-              editable={canEdit && !closed}
-              onChanged={changed}
-            />
+          <PanelSection title="Pareceres">
+            <OpinionsSection prospect={p} classes={classes} canEdit={canEdit} onChanged={changed} />
           </PanelSection>
 
           <PanelSection title="Documentos">
@@ -745,7 +835,7 @@ function ProspectPanel({
                 <Field label="Nova etapa">
                   <Select value={stage} onChange={(event) => setStage(event.target.value)}>
                     <option value="">Escolha</option>
-                    {track.etapas
+                    {classes.etapas
                       .filter((e) => e.id !== p.etapa)
                       .map((e) => (
                         <option key={e.id} value={e.id}>
@@ -754,12 +844,12 @@ function ProspectPanel({
                       ))}
                   </Select>
                 </Field>
-                {stage === track.perda ? (
-                  <Field label="Motivo do descarte">
+                {stage === classes.perda ? (
+                  <Field label="Motivo da reprovação">
                     <TextInput value={reason} onChange={(event) => setReason(event.target.value)} />
                   </Field>
                 ) : null}
-                {stage === track.sucesso ? (
+                {stage === classes.sucesso ? (
                   <Field
                     label="Recomendação"
                     hint="O que a mesa recomenda e por quê; vira a tese da operação na esteira."
@@ -828,12 +918,25 @@ function ProspectPanel({
 
           {editing ? (
             <ProspectFormModal
-              tracks={tracks}
+              classes={classes.classes}
               users={options.usuarios}
               prospect={p}
               onClose={() => setEditing(false)}
               onSaved={() => {
                 setEditing(false);
+                changed();
+              }}
+            />
+          ) : null}
+          {assigning ? (
+            <AssignModal
+              stageName={p.etapa_nome}
+              users={options.usuarios}
+              queues={options.filas_atribuicao}
+              assign={(destination) => assignProspect(p.id, destination)}
+              onClose={() => setAssigning(false)}
+              onSaved={() => {
+                setAssigning(false);
                 changed();
               }}
             />
@@ -846,21 +949,21 @@ function ProspectPanel({
 
 /* --------------------------------------------- quadro --------------------------------------------- */
 
-type View = 'analise' | 'recomendado' | 'descartado';
+type View = 'analise' | 'aprovado' | 'reprovado';
 
 /**
- * O quadro único de Novos Ativos (8/12/2026): os tipos de ativo juntos, em colunas comuns, no
- * mesmo desenho do funil de fundos: números-chave, filtro e botão na mesma linha, e uma coluna por
- * etapa em análise. As recomendadas e as descartadas aparecem por filtro.
+ * O quadro único de Novos Ativos: as classes de ativo juntas, no fluxo único, no mesmo desenho do
+ * funil de fundos: números-chave, filtro e botão na mesma linha, e uma coluna por etapa em análise.
+ * Os aprovados e os reprovados aparecem por filtro.
  */
 function ProspectBoard({
-  tracks,
+  classes,
   options,
   canEdit,
   openId,
   onOpen,
 }: {
-  tracks: TrackOption[];
+  classes: ProspectClasses;
   options: PipelineOptions;
   canEdit: boolean;
   openId: string | null;
@@ -875,10 +978,10 @@ function ProspectBoard({
     return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
   const { resumo, ativos } = remote.data;
   const columns = resumo.colunas;
-  const won = tracks[0].sucesso;
-  const lost = tracks[0].perda;
-  const inColumn = (column: string) => ativos.filter((a) => a.coluna === column);
-  const closedList = ativos.filter((a) => a.etapa === (view === 'recomendado' ? won : lost));
+  const inColumn = (column: string) => ativos.filter((a) => a.etapa === column);
+  const closedList = ativos.filter(
+    (a) => a.etapa === (view === 'aprovado' ? classes.sucesso : classes.perda)
+  );
   return (
     <div className="flex flex-col gap-6">
       <FiguresBand
@@ -887,9 +990,9 @@ function ProspectBoard({
           { label: 'Em análise', value: String(resumo.em_analise) },
           { label: 'Valor em análise', value: formatMillions(resumo.valor_em_analise) },
           {
-            label: 'Recomendados',
-            value: String(resumo.recomendados.quantidade),
-            context: formatMillions(resumo.recomendados.valor),
+            label: 'Aprovados',
+            value: String(resumo.aprovados.quantidade),
+            context: formatMillions(resumo.aprovados.valor),
           },
         ]}
       />
@@ -901,8 +1004,8 @@ function ProspectBoard({
           onChange={setView}
           options={[
             { id: 'analise', label: 'Em análise', count: resumo.em_analise },
-            { id: 'recomendado', label: 'Recomendados', count: resumo.recomendados.quantidade },
-            { id: 'descartado', label: 'Descartados', count: resumo.descartados.quantidade },
+            { id: 'aprovado', label: 'Aprovados', count: resumo.aprovados.quantidade },
+            { id: 'reprovado', label: 'Reprovados', count: resumo.reprovados.quantidade },
           ]}
         />
         {canEdit ? (
@@ -929,25 +1032,20 @@ function ProspectBoard({
                 </span>
               </h3>
               {inColumn(column.id).map((item) => (
-                <ProspectCard
-                  key={item.id}
-                  item={item}
-                  columnName={column.nome}
-                  onOpen={() => onOpen(item.id)}
-                />
+                <ProspectCard key={item.id} item={item} onOpen={() => onOpen(item.id)} />
               ))}
             </section>
           ))}
         </div>
       ) : closedList.length === 0 ? (
         <EmptyState title="Nada aqui">
-          {view === 'recomendado' ? 'Nenhum ativo recomendado.' : 'Nenhum ativo descartado.'}
+          {view === 'aprovado' ? 'Nenhum ativo aprovado.' : 'Nenhum ativo reprovado.'}
         </EmptyState>
       ) : (
         <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {closedList.map((item) => (
             <li key={item.id}>
-              <ProspectCard item={item} columnName={null} onOpen={() => onOpen(item.id)} />
+              <ProspectCard item={item} onOpen={() => onOpen(item.id)} />
             </li>
           ))}
         </ul>
@@ -957,7 +1055,7 @@ function ProspectBoard({
         <ProspectPanel
           key={openId}
           id={openId}
-          tracks={tracks}
+          classes={classes}
           options={options}
           canEdit={canEdit}
           onClose={() => onOpen(null)}
@@ -966,7 +1064,7 @@ function ProspectBoard({
       ) : null}
       {creating ? (
         <ProspectFormModal
-          tracks={tracks}
+          classes={classes.classes}
           users={options.usuarios}
           onClose={() => setCreating(false)}
           onSaved={(id) => {
@@ -981,35 +1079,37 @@ function ProspectBoard({
 }
 
 /**
- * Oportunidades › Novos Ativos (pedido do usuário de 17/11/2026; um quadro só em 8/12/2026): os
- * tipos de ativo (crédito estruturado, cotas de fundos) num único quadro, cada um com a própria
- * esteira de checklist e critérios que bloqueiam, até a recomendação da mesa; recomendado, o ativo
- * vai ao Cadastro e à esteira de Trading. O tipo se escolhe ao criar o ativo; o ativo aberto fica
- * na URL.
+ * Oportunidades › Novos Ativos (pedido do usuário de 17/11/2026; um quadro só em 8/12/2026): todas
+ * as classes de ativo (renda fixa, crédito privado, ações, ativos reais, private equity,
+ * multiestratégia, caixa e derivativos) num único quadro, com o mesmo fluxo (Originação, Análise do
+ * Ativo e Viabilidade, Due Diligence, Análise Final e Conclusão), o parecer obrigatório das etapas
+ * de análise e critérios que bloqueiam, até a aprovação; aprovado, o ativo vai ao Cadastro e à
+ * esteira de Trading. A classe se escolhe ao criar o ativo e define a ficha; o ativo aberto fica na
+ * URL.
  */
 export function ProspectWorkspace({ canEdit }: { canEdit: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const state = parseProspectState(params);
-  const tracks = useRemote('esteiras', loadTracks);
+  const classes = useRemote('classes', loadClasses);
   const options = useRemote('opcoes', loadOptions);
   const href = (change: Parameters<typeof withProspectState>[1]) => {
     const query = withProspectState(new URLSearchParams(params.toString()), change).toString();
     return query ? `${pathname}?${query}` : pathname;
   };
-  if (!tracks || tracks.status === 'loading' || !options || options.status === 'loading') {
+  if (!classes || classes.status === 'loading' || !options || options.status === 'loading') {
     return <LoadingSkeleton variant="page" rows={4} />;
   }
-  if (tracks.status === 'error')
-    return <ErrorState code={tracks.code}>{tracks.message}</ErrorState>;
+  if (classes.status === 'error')
+    return <ErrorState code={classes.code}>{classes.message}</ErrorState>;
   if (options.status === 'error') {
     return <ErrorState code={options.code}>{options.message}</ErrorState>;
   }
   return (
     <section className="flex flex-col gap-6">
       <ProspectBoard
-        tracks={tracks.data}
+        classes={classes.data}
         options={options.data}
         canEdit={canEdit}
         openId={state.prospectId}

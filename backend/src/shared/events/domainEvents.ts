@@ -21,7 +21,7 @@ export interface DomainEventMap {
   'cadastro.fundo_criado_da_estruturacao': { fundId: string; structuringId: string };
   /** Um instrumento foi criado no Cadastro a partir de um ativo em análise (Novos Ativos). */
   'cadastro.instrumento_criado_do_ativo': { instrumentId: string; prospectId: string };
-  /** A esteira de Trading abriu uma operação a partir de um ativo recomendado (Novos Ativos). */
+  /** A esteira de Trading abriu uma operação a partir de um ativo aprovado (Novos Ativos). */
   'esteira.operacao_aberta_do_ativo': { operationId: string; prospectId: string };
 }
 

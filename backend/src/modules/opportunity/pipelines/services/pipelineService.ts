@@ -16,7 +16,7 @@ import type {
   MarkOperationalBody,
   MoveStageBody,
   ParticipantBody,
-  ReassignBody,
+  AssignBody,
   UpdateActivityBody,
   UpdateOpportunityBody,
   UpdateStructuringBody,
@@ -35,7 +35,7 @@ import {
   planActivityTask,
   planAdvanceAfterApproval,
   planFundOwner,
-  planReassign,
+  planAssign,
   planStageChange,
   planStructuringMove,
   stageCriteria,
@@ -158,7 +158,7 @@ function opportunityQueueItem(
     dueDate: string | null;
   },
   queue: string | null,
-  /** No repasse: a pessoa que já é dona do item, a etapa em que está e o recado de quem repassou. */
+  /** Na atribuição: a pessoa que já é dona do item, a etapa em que está e o recado de quem atribuiu. */
   handover?: { assigneeId: string | null; stageLabel: string; note: string | null },
 ): WorkItemDraft {
   return {
@@ -358,22 +358,22 @@ export const pipelineService = {
   },
 
   /**
-   * Repassa a oportunidade de fundo a outra pessoa ou fila (7/12/2026), porque cada etapa pode
+   * Atribui a oportunidade de fundo a outra pessoa ou fila (7/12/2026), porque cada etapa pode
    * ser de uma área. A atividade do responsável anterior é cancelada, com o motivo, e abre-se a do
    * novo: nas tarefas da pessoa ou na fila da área, para alguém puxar.
    */
-  async reassignOpportunity(id: string, body: ReassignBody, by: string | null, now = new Date()) {
+  async assignOpportunity(id: string, body: AssignBody, by: string | null, now = new Date()) {
     const row = await repository.findOpportunity(id);
     if (!row) throw notFoundOpportunity();
     if (!isFundArea(row.area)) {
-      throw fail(400, 'SEM_REPASSE', 'O repasse de responsável é do funil de fundos.');
+      throw fail(400, 'SEM_ATRIBUICAO', 'A atribuição de responsável é do funil de fundos.');
     }
     if (row.closedAt) {
       throw fail(409, 'OPORTUNIDADE_ENCERRADA', 'A oportunidade está encerrada.');
     }
     const owners = await repository.queueOwners([row.id]);
     const pulledBy = owners.get(row.id)?.assignee?.id ?? null;
-    const plan = planReassign({
+    const plan = planAssign({
       queue: body.responsavel_fila ?? null,
       userId: body.responsavel_id ?? null,
       current: { ownerId: row.ownerId, queue: row.ownerAreaSlug, pulledBy },
@@ -397,11 +397,11 @@ export const pipelineService = {
       ? (names.users.get(plan.ownerId) ?? 'o novo responsável')
       : `a fila ${areaLabel(plan.queue as string)}`;
     const who = by ? (names.users.get(by) ?? 'alguém') : 'o sistema';
-    await repository.reassignOpportunity({
+    await repository.assignOpportunity({
       id,
       ownerId: plan.ownerId,
       queue: plan.queue,
-      comment: `Repassada de ${from} para ${to} por ${who}.`,
+      comment: `Atribuída de ${from} para ${to} por ${who}.`,
       item: opportunityQueueItem(
         {
           id,

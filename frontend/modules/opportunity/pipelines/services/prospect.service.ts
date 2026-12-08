@@ -1,14 +1,14 @@
 import { apiFetch } from '@/shared/lib/api';
 
 import {
+  classesSchema,
   instrumentSearchSchema,
   prospectDetailSchema,
   prospectListSchema,
-  tracksSchema,
+  type AssetClass,
+  type ProspectClasses,
   type ProspectDetail,
   type ProspectList,
-  type Track,
-  type TrackOption,
 } from '../schemas/prospect.schemas';
 
 const BASE = '/opportunity/pipelines/prospects';
@@ -18,12 +18,14 @@ const get = (path: string, fallbackError: string) =>
 const send = <T>(method: string, path: string, body: unknown, fallbackError: string) =>
   apiFetch<T>(`${BASE}${path}`, { method, body: JSON.stringify(body), fallbackError });
 
-export async function getTracks(): Promise<TrackOption[]> {
-  return tracksSchema.parse(await get('/tracks', 'Não foi possível carregar as esteiras.'))
-    .esteiras;
+/** As classes de ativo (com a ficha de cada uma), as etapas do fluxo e os resultados de parecer. */
+export async function getClasses(): Promise<ProspectClasses> {
+  return classesSchema.parse(
+    await get('/classes', 'Não foi possível carregar as classes de ativo.')
+  );
 }
 
-/** O quadro único: todos os tipos de ativo juntos, em colunas comuns. */
+/** O quadro único: todas as classes de ativo juntas, nas etapas do fluxo. */
 export async function listProspects(): Promise<ProspectList> {
   return prospectListSchema.parse(await get('', 'Não foi possível carregar os ativos.'));
 }
@@ -32,6 +34,8 @@ export async function getProspect(id: string): Promise<ProspectDetail> {
   return prospectDetailSchema.parse(await get(`/${id}`, 'Não foi possível carregar o ativo.'))
     .ativo;
 }
+
+export type FichaInput = Record<string, string | number | boolean | null>;
 
 export interface ProspectInput {
   titulo: string;
@@ -45,13 +49,17 @@ export interface ProspectInput {
   valor: number | null;
   responsavel_id: string | null;
   observacoes: string | null;
+  ficha: FichaInput;
 }
 
-export async function createProspect(track: Track, input: ProspectInput): Promise<string> {
+export async function createProspect(
+  assetClass: AssetClass,
+  input: ProspectInput
+): Promise<string> {
   const body = await send<{ id: string }>(
     'POST',
     '',
-    { esteira: track, ...input },
+    { classe: assetClass, ...input },
     'Não foi possível criar o ativo.'
   );
   return body.id;
@@ -82,16 +90,28 @@ export async function moveProspect(
   );
 }
 
-export async function updateCheck(
+/** O parecer de uma etapa de análise: o resultado e o texto de quem analisou. */
+export async function addOpinion(
   id: string,
-  situacao: 'pendente' | 'feito' | 'nao_se_aplica',
-  nota?: string
+  input: { etapa: string; resultado: string; texto: string }
+) {
+  await send('POST', `/${id}/opinions`, input, 'Não foi possível registrar o parecer.');
+}
+
+/** Atribui o ativo a uma pessoa ou fila; o novo responsável ganha uma atividade. */
+export async function assignProspect(
+  id: string,
+  input: { userId: string | null; queue: string | null; note: string }
 ) {
   await send(
     'POST',
-    `/checks/${id}`,
-    { situacao, ...(nota?.trim() ? { nota: nota.trim() } : {}) },
-    'Não foi possível salvar o item.'
+    `/${id}/assign`,
+    {
+      responsavel_id: input.userId ?? undefined,
+      responsavel_fila: input.queue ?? undefined,
+      nota: input.note.trim() ? input.note.trim() : undefined,
+    },
+    'Não foi possível atribuir o ativo.'
   );
 }
 

@@ -9,7 +9,7 @@ import { prospectOperationSource } from '../repositories/prospectDraftRepository
 import type { OperationRow } from '../repositories/tradingRepository';
 import { operationDraftFromProspect } from '../utils/prospectDraft';
 
-/** A operação pré-preenchida a partir de um ativo recomendado em Novos Ativos. */
+/** A operação pré-preenchida a partir de um ativo aprovado em Novos Ativos. */
 export const getProspectDraft: RequestHandler = async (req, res, next) => {
   try {
     const { ativo } = req.query as unknown as { ativo: string };

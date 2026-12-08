@@ -82,20 +82,20 @@ export async function updateOpportunity(id: string, input: Partial<OpportunityIn
   await send('PATCH', `/opportunities/${id}`, input, 'Não foi possível salvar a oportunidade.');
 }
 
-/** Repassa a oportunidade de fundo a uma pessoa ou fila; o novo responsável ganha uma atividade. */
-export async function reassignOpportunity(
+/** Atribui a oportunidade de fundo a uma pessoa ou fila; o novo responsável ganha uma atividade. */
+export async function assignOpportunity(
   id: string,
   input: { userId: string | null; queue: string | null; note: string }
 ) {
   await send(
     'POST',
-    `/opportunities/${id}/reassign`,
+    `/opportunities/${id}/assign`,
     {
       responsavel_id: input.userId ?? undefined,
       responsavel_fila: input.queue ?? undefined,
       nota: input.note.trim() ? input.note.trim() : undefined,
     },
-    'Não foi possível repassar a oportunidade.'
+    'Não foi possível atribuir a oportunidade.'
   );
 }
 

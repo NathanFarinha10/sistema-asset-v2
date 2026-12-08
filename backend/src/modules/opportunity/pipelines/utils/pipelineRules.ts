@@ -118,21 +118,21 @@ export function planFundOwner(input: {
   return { ok: true, ownerId: input.actorId, queue: null };
 }
 
-export type ReassignPlan =
+export type AssignPlan =
   | { ok: true; ownerId: string | null; queue: string | null }
   | { ok: false; code: string; message: string };
 
 /**
- * Repassar a oportunidade de fundo a outro responsável conforme ela avança (7/12/2026): a áreas
+ * Atribuir a oportunidade de fundo (ou o ativo em análise) a outro responsável conforme ela avança (7/12/2026): a áreas
  * diferentes cabem etapas diferentes. O destino é uma pessoa (a atividade cai nas tarefas dela) ou
- * uma fila de qualquer área (o item abre na fila, até alguém puxar). Repassar a quem já responde
+ * uma fila de qualquer área (o item abre na fila, até alguém puxar). Atribuir a quem já responde
  * não muda nada e é recusado.
  */
-export function planReassign(input: {
+export function planAssign(input: {
   queue: string | null;
   userId: string | null;
   current: { ownerId: string | null; queue: string | null; pulledBy: string | null };
-}): ReassignPlan {
+}): AssignPlan {
   const queue = input.queue?.trim() || null;
   const { userId, current } = input;
   if ((queue && userId) || (!queue && !userId)) {
@@ -146,7 +146,7 @@ export function planReassign(input: {
       return {
         ok: false,
         code: 'MESMO_RESPONSAVEL',
-        message: 'Esta fila já responde pela oportunidade.',
+        message: 'Esta fila já responde por este item.',
       };
     }
     return { ok: true, ownerId: null, queue };
@@ -155,7 +155,7 @@ export function planReassign(input: {
     return {
       ok: false,
       code: 'MESMO_RESPONSAVEL',
-      message: 'Esta pessoa já responde pela oportunidade.',
+      message: 'Esta pessoa já responde por este item.',
     };
   }
   return { ok: true, ownerId: userId, queue: null };

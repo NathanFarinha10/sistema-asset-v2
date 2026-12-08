@@ -7,28 +7,34 @@ import { Field, Select, TextInput } from '@/shared/components/ui/Field';
 import { Modal } from '@/shared/components/ui/Modal';
 
 import type { PipelineOptions } from '../schemas/pipeline.schemas';
-import { reassignOpportunity } from '../services/pipeline.service';
 
 const errorText = (error: unknown, fallback: string) =>
   error instanceof Error ? error.message : fallback;
 
+export interface AssignDestination {
+  userId: string | null;
+  queue: string | null;
+  note: string;
+}
+
 /**
- * Repassa a oportunidade de fundo a outra pessoa ou fila (7/12/2026): cada etapa pode ser de uma
- * área. O novo responsável recebe uma atividade (nas tarefas, se for pessoa; na fila da área, se
- * for fila) e a do anterior é cancelada.
+ * Atribui a oportunidade de fundo ou o ativo em análise a outra pessoa ou fila (7/12/2026; os
+ * Novos Ativos em 8/12/2026): cada etapa pode ser de uma área. O novo responsável recebe uma
+ * atividade (nas tarefas, se for pessoa; na fila da área, se for fila) e a do anterior é cancelada.
+ * Quem chama diz como gravar (`assign`).
  */
-export function ReassignModal({
-  opportunityId,
+export function AssignModal({
   stageName,
   users,
   queues,
+  assign,
   onClose,
   onSaved,
 }: {
-  opportunityId: string;
   stageName: string;
   users: PipelineOptions['usuarios'];
-  queues: PipelineOptions['filas_repasse'];
+  queues: PipelineOptions['filas_atribuicao'];
+  assign: (destination: AssignDestination) => Promise<void>;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -42,19 +48,19 @@ export function ReassignModal({
     if (!target) return setState({ busy: false, error: 'Escolha o novo responsável.' });
     setState({ busy: true, error: null });
     try {
-      await reassignOpportunity(opportunityId, {
+      await assign({
         userId: target.startsWith('u:') ? target.slice(2) : null,
         queue: target.startsWith('f:') ? target.slice(2) : null,
         note,
       });
       onSaved();
     } catch (error) {
-      setState({ busy: false, error: errorText(error, 'A oportunidade não foi repassada.') });
+      setState({ busy: false, error: errorText(error, 'A atribuição não foi salva.') });
     }
   };
   return (
     <Modal
-      title="Repassar responsável"
+      title="Atribuir responsável"
       subtitle={`Etapa atual: ${stageName}`}
       open
       onClose={onClose}
@@ -64,7 +70,7 @@ export function ReassignModal({
             Cancelar
           </Button>
           <Button variant="primary" onClick={() => void save()} disabled={state.busy}>
-            {state.busy ? 'Repassando…' : 'Repassar'}
+            {state.busy ? 'Atribuindo…' : 'Atribuir'}
           </Button>
         </div>
       }

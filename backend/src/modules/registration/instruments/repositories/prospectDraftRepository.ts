@@ -8,7 +8,7 @@ export async function prospectDraftSource(id: string): Promise<ProspectDraftSour
     where: { id },
     select: {
       id: true,
-      track: true,
+      assetClass: true,
       title: true,
       category: true,
       desk: true,

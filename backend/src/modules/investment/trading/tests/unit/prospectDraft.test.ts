@@ -4,8 +4,8 @@ import { operationDraftFromProspect } from '../../utils/prospectDraft';
 
 const recommended = {
   id: 'p1',
-  track: 'credito',
-  stage: 'recomendado',
+  assetClass: 'credito_privado',
+  stage: 'aprovado',
   title: 'CRI Securitizadora X 2030',
   category: 'cri',
   counterpartyName: 'Securitizadora X',
@@ -42,20 +42,20 @@ describe('operação a partir do ativo recomendado (Novos Ativos)', () => {
   it('cota de FIDC é crédito privado; as demais cotas, não', () => {
     const fidc = operationDraftFromProspect({
       ...recommended,
-      track: 'fundos',
+      assetClass: 'credito_privado',
       category: 'cota_fidc',
     });
     const fii = operationDraftFromProspect({
       ...recommended,
-      track: 'fundos',
+      assetClass: 'ativos_reais',
       category: 'cota_fii',
     });
     expect(fidc.ok && fidc.draft).toMatchObject({ segment: 'fundos', privateCredit: true });
     expect(fii.ok && fii.draft).toMatchObject({ segment: 'fundos', privateCredit: false });
   });
 
-  it('só o recomendado vai, e uma vez só', () => {
-    expect(operationDraftFromProspect({ ...recommended, stage: 'termos' })).toMatchObject({
+  it('só o aprovado vai, e uma vez só', () => {
+    expect(operationDraftFromProspect({ ...recommended, stage: 'conclusao' })).toMatchObject({
       code: 'ATIVO_NAO_RECOMENDADO',
     });
     expect(operationDraftFromProspect({ ...recommended, tradeOperationId: 'op1' })).toMatchObject({

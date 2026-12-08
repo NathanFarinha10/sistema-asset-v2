@@ -4,7 +4,7 @@ import { draftFromProspect } from '../../utils/prospectDraft';
 
 const base = {
   id: 'p1',
-  track: 'credito',
+  assetClass: 'credito_privado',
   title: 'CRI Securitizadora X 2030',
   category: 'cri',
   desk: 'credito',
@@ -32,10 +32,9 @@ describe('Novo instrumento a partir de um ativo de Novos Ativos', () => {
     expect(draftFromProspect({ ...base, code: 'BR0000000000' }).identifiers).toEqual([]);
   });
 
-  it('nos fundos, o CNPJ digitado é o do gestor: não vira emissor nem identificador', () => {
+  it('nas cotas de fundos, o CNPJ digitado é o do gestor: não vira emissor nem identificador', () => {
     const d = draftFromProspect({
       ...base,
-      track: 'fundos',
       category: 'cota_fidc',
       code: '41778415000178',
     });

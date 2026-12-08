@@ -241,7 +241,7 @@ export const NAVIGATION_DATA: NavigationData = {
               route: '/oportunidades/novos-ativos',
               question: 'O que estamos analisando para comprar?',
               content:
-                'Um quadro só com os ativos em análise de todos os tipos (crédito estruturado, cotas de fundos), cada tipo com a própria esteira de checklist e critérios, até a recomendação; depois, Cadastro e esteira de Trading',
+                'Um quadro só com os ativos em análise de todas as classes, cada classe com a própria ficha, no mesmo fluxo e com pareceres obrigatórios, até a aprovação; depois, Cadastro e esteira de Trading',
               actions: ['Novo ativo em análise', 'Levar à esteira'],
             },
             {

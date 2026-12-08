@@ -3,57 +3,90 @@ import { z } from 'zod';
 import { documentSchema } from './pipeline.schemas';
 
 /**
- * Oportunidades › Novos Ativos (`/opportunity/pipelines/prospects`): as esteiras de análise por
- * tipo de ativo. A tela só mostra o que a API calcula.
+ * Oportunidades › Novos Ativos (`/opportunity/pipelines/prospects`): o fluxo único de análise e a
+ * ficha de cada classe de ativo. A tela só mostra o que a API calcula.
  */
 
-export const TRACKS = ['credito', 'fundos'] as const;
-export type Track = (typeof TRACKS)[number];
+export const ASSET_CLASSES = [
+  'renda_fixa',
+  'credito_privado',
+  'acoes',
+  'ativos_reais',
+  'private_equity',
+  'multiestrategia',
+  'caixa',
+  'derivativos',
+] as const;
+export type AssetClass = (typeof ASSET_CLASSES)[number];
 
 const named = z.object({ id: z.string(), nome: z.string() });
 
-export const tracksSchema = z.object({
-  esteiras: z.array(
+const fieldTypes = [
+  'text',
+  'longtext',
+  'date',
+  'integer',
+  'decimal',
+  'percent',
+  'money',
+  'enum',
+  'boolean',
+] as const;
+
+const classOption = z.object({
+  id: z.enum(ASSET_CLASSES),
+  nome: z.string(),
+  categorias: z.array(named),
+  contraparte: z.string(),
+  codigo: z.string(),
+  /** Dos campos gerais, os que a classe usa: indexador, taxa e vencimento. */
+  campos_gerais: z.array(z.enum(['indexador', 'taxa', 'vencimento'])),
+  /** O que a aprovação exige, além da contraparte e do valor. */
+  obrigatorios: z.array(z.string()),
+  /** Os campos próprios da ficha da classe. */
+  campos: z.array(
     z.object({
-      id: z.enum(TRACKS),
+      chave: z.string(),
       nome: z.string(),
-      categorias: z.array(named),
-      contraparte: z.string(),
-      codigo: z.string(),
-      etapas: z.array(
-        z.object({
-          id: z.string(),
-          nome: z.string(),
-          itens: z.number(),
-          coluna: z.string().nullable(),
-        })
-      ),
-      sucesso: z.string(),
-      perda: z.string(),
+      tipo: z.enum(fieldTypes),
+      opcoes: z.array(named).nullable(),
     })
   ),
 });
-export type TrackOption = z.infer<typeof tracksSchema>['esteiras'][number];
+export type ClassOption = z.infer<typeof classOption>;
+export type FichaField = ClassOption['campos'][number];
+
+export const classesSchema = z.object({
+  classes: z.array(classOption),
+  etapas: z.array(
+    z.object({ id: z.string(), nome: z.string(), coluna: z.boolean(), parecer: z.boolean() })
+  ),
+  sucesso: z.string(),
+  perda: z.string(),
+  resultados: z.array(named),
+});
+export type ProspectClasses = z.infer<typeof classesSchema>;
 
 const prospectItem = z.object({
   id: z.string(),
   titulo: z.string(),
-  esteira: z.enum(TRACKS),
-  esteira_nome: z.string(),
+  classe: z.enum(ASSET_CLASSES),
+  classe_nome: z.string(),
   categoria: z.string(),
   categoria_nome: z.string(),
   contraparte: z.string().nullable(),
   etapa: z.string(),
   etapa_nome: z.string(),
-  /** A coluna do quadro único; as etapas finais (recomendado e descartado) não têm. */
-  coluna: z.string().nullable(),
   valor: z.number().nullable(),
   indexador: z.string().nullable(),
   taxa: z.number().nullable(),
   vencimento: z.string().nullable(),
+  /** Quem responde; no ativo entregue a uma fila, quem puxou o item. */
   responsavel: z.string().nullable(),
-  checklist: z.object({ total: z.number(), resolvidos: z.number(), pct: z.number() }),
-  motivo_descarte: z.string().nullable(),
+  /** A fila que recebeu o ativo, enquanto ninguém puxou o item. */
+  fila: z.string().nullable(),
+  pareceres: z.object({ registrados: z.number(), total: z.number() }),
+  motivo_reprovacao: z.string().nullable(),
   na_esteira: z.boolean(),
   atualizado_em: z.string(),
 });
@@ -66,8 +99,8 @@ export const prospectListSchema = z.object({
     colunas: z.array(
       z.object({ id: z.string(), nome: z.string(), quantidade: z.number(), valor: z.number() })
     ),
-    recomendados: total,
-    descartados: total,
+    aprovados: total,
+    reprovados: total,
     em_analise: z.number(),
     valor_em_analise: z.number(),
   }),
@@ -75,10 +108,13 @@ export const prospectListSchema = z.object({
 });
 export type ProspectList = z.infer<typeof prospectListSchema>;
 
+export const fichaValue = z.union([z.string(), z.number(), z.boolean()]);
+
 export const prospectDetailSchema = z.object({
   ativo: z.object({
     id: z.string(),
-    esteira: z.enum(TRACKS),
+    classe: z.enum(ASSET_CLASSES),
+    classe_nome: z.string(),
     titulo: z.string(),
     categoria: z.string(),
     categoria_nome: z.string(),
@@ -89,28 +125,30 @@ export const prospectDetailSchema = z.object({
     taxa: z.number().nullable(),
     vencimento: z.string().nullable(),
     valor: z.number().nullable(),
+    ficha: z.record(z.string(), fichaValue),
     mesa: z.string().nullable(),
     responsavel: z.object({ id: z.string(), nome: z.string().nullable() }).nullable(),
+    fila: z.object({ id: z.string(), nome: z.string() }).nullable(),
     etapa: z.string(),
     etapa_nome: z.string(),
-    motivo_descarte: z.string().nullable(),
+    motivo_reprovacao: z.string().nullable(),
     recomendacao: z.string().nullable(),
     observacoes: z.string().nullable(),
     instrumento: z.object({ id: z.string(), nome: z.string().nullable() }).nullable(),
     operacao: z.object({ id: z.string(), situacao: z.string(), ativo: z.string() }).nullable(),
     criado_em: z.string(),
     fechado_em: z.string().nullable(),
-    checklist_resumo: z.object({ total: z.number(), resolvidos: z.number(), pct: z.number() }),
-    checklist: z.array(
+    pareceres: z.array(
       z.object({
         id: z.string(),
         etapa: z.string(),
-        ordem: z.number(),
-        titulo: z.string(),
-        situacao: z.enum(['pendente', 'feito', 'nao_se_aplica']),
-        nota: z.string().nullable(),
+        etapa_nome: z.string(),
+        resultado: z.string(),
+        resultado_nome: z.string(),
+        texto: z.string(),
         por: z.string().nullable(),
-        em: z.string().nullable(),
+        em: z.string(),
+        vigente: z.boolean(),
       })
     ),
     criterios: z.array(

@@ -11,16 +11,17 @@ import * as c from './controllers/pipelineController';
 import * as p from './controllers/prospectController';
 import { registerPipelineListeners } from './listeners';
 import {
+  classQuerySchema,
   createProspectBodySchema,
   instrumentSearchQuerySchema,
   moveProspectBodySchema,
-  trackQuerySchema,
-  updateCheckBodySchema,
+  opinionBodySchema,
   updateProspectBodySchema,
 } from './schemas/prospectSchemas';
 import {
   approvalBodySchema,
   areaQuerySchema,
+  assignBodySchema,
   checklistBodySchema,
   documentBodySchema,
   fundAreaQuerySchema,
@@ -31,7 +32,6 @@ import {
   moveStageBodySchema,
   participantBodySchema,
   peopleQuerySchema,
-  reassignBodySchema,
   revokeApprovalBodySchema,
   updateActivityBodySchema,
   updateOpportunityBodySchema,
@@ -66,7 +66,7 @@ pipelineRouter.get('/options', authenticate, c.getOptions);
 
 /* Novos Ativos: escrever pede `analisar_novos_ativos` (as mesas e a gestão, 17/11/2026). */
 const canAnalyze = [authenticate, requireCapability('analisar_novos_ativos')] as const;
-pipelineRouter.get('/prospects/tracks', authenticate, p.getTracks);
+pipelineRouter.get('/prospects/classes', authenticate, p.getClasses);
 pipelineRouter.get(
   '/prospects/instruments',
   authenticate,
@@ -76,7 +76,7 @@ pipelineRouter.get(
 pipelineRouter.get(
   '/prospects',
   authenticate,
-  validateRequest({ query: trackQuerySchema }),
+  validateRequest({ query: classQuerySchema }),
   p.listProspects,
 );
 pipelineRouter.post(
@@ -84,12 +84,6 @@ pipelineRouter.post(
   ...canAnalyze,
   validateRequest({ body: createProspectBodySchema }),
   p.createProspect,
-);
-pipelineRouter.post(
-  '/prospects/checks/:id',
-  ...canAnalyze,
-  validateRequest({ params: idParamsSchema, body: updateCheckBodySchema }),
-  p.updateCheck,
 );
 pipelineRouter.get('/prospects/:id', authenticate, id, p.getProspect);
 pipelineRouter.patch(
@@ -103,6 +97,18 @@ pipelineRouter.post(
   ...canAnalyze,
   validateRequest({ params: idParamsSchema, body: moveProspectBodySchema }),
   p.moveProspect,
+);
+pipelineRouter.post(
+  '/prospects/:id/opinions',
+  ...canAnalyze,
+  validateRequest({ params: idParamsSchema, body: opinionBodySchema }),
+  p.addOpinion,
+);
+pipelineRouter.post(
+  '/prospects/:id/assign',
+  ...canAnalyze,
+  validateRequest({ params: idParamsSchema, body: assignBodySchema }),
+  p.assignProspect,
 );
 pipelineRouter.post(
   '/prospects/:id/documents',
@@ -127,10 +133,10 @@ pipelineRouter.post(
   c.addViability,
 );
 pipelineRouter.post(
-  '/opportunities/:id/reassign',
+  '/opportunities/:id/assign',
   ...canEdit,
-  validateRequest({ params: idParamsSchema, body: reassignBodySchema }),
-  c.reassignOpportunity,
+  validateRequest({ params: idParamsSchema, body: assignBodySchema }),
+  c.assignOpportunity,
 );
 pipelineRouter.post(
   '/opportunities/:id/approvals',

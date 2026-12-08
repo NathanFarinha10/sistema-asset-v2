@@ -2,13 +2,13 @@ import { prisma } from '@shared/database/prisma';
 
 import type { ProspectOperationSource } from '../utils/prospectDraft';
 
-/** Lê o ativo recomendado de Novos Ativos direto da tabela (sem importar o módulo). */
+/** Lê o ativo aprovado de Novos Ativos direto da tabela (sem importar o módulo). */
 export async function prospectOperationSource(id: string): Promise<ProspectOperationSource | null> {
   const row = await prisma.assetProspect.findUnique({
     where: { id },
     select: {
       id: true,
-      track: true,
+      assetClass: true,
       stage: true,
       title: true,
       category: true,

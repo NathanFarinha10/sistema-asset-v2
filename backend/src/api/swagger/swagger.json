@@ -2383,10 +2383,10 @@
         }
       }
     },
-    "/opportunity/pipelines/opportunities/{id}/reassign": {
+    "/opportunity/pipelines/opportunities/{id}/assign": {
       "post": {
-        "summary": "Repassa a oportunidade de fundo a uma pessoa ou fila",
-        "description": "Cada etapa do funil pode ser de uma área: o responsável muda ao longo da fila. A atividade do responsável anterior é cancelada (com o motivo \"Repassada de X para Y por Z\") e uma nova abre para o novo responsável: nas Minhas Tarefas, se for uma pessoa, ou na fila da área, se for uma fila (qualquer área, ver `filas_repasse` em `/options`). Só no funil de fundos e enquanto a oportunidade está aberta.\n\n**Campos obrigatórios:** exatamente um entre `responsavel_id` (uuid do usuário) e `responsavel_fila` (slug da área).\n\n**Campos opcionais:** `nota` (recado ao novo responsável, vai na descrição da atividade).",
+        "summary": "Atribui a oportunidade de fundo a uma pessoa ou fila",
+        "description": "Cada etapa do funil pode ser de uma área: o responsável muda ao longo da fila. A atividade do responsável anterior é cancelada (com o motivo \"Atribuída de X para Y por Z\") e uma nova abre para o novo responsável: nas Minhas Tarefas, se for uma pessoa, ou na fila da área, se for uma fila (qualquer área, ver `filas_atribuicao` em `/options`). Só no funil de fundos e enquanto a oportunidade está aberta.\n\n**Campos obrigatórios:** exatamente um entre `responsavel_id` (uuid do usuário) e `responsavel_fila` (slug da área).\n\n**Campos opcionais:** `nota` (recado ao novo responsável, vai na descrição da atividade).",
         "tags": ["Oportunidades › Funis"],
         "security": [
           {
@@ -2431,10 +2431,10 @@
         },
         "responses": {
           "204": {
-            "description": "Repassada"
+            "description": "Atribuída"
           },
           "400": {
-            "description": "DESTINO_INVALIDO, FILA_INVALIDA, RESPONSAVEL_NAO_ENCONTRADO ou SEM_REPASSE (funil que não é de fundos)"
+            "description": "DESTINO_INVALIDO, FILA_INVALIDA, RESPONSAVEL_NAO_ENCONTRADO ou SEM_ATRIBUICAO (funil que não é de fundos)"
           },
           "401": {
             "description": "Não autenticado"
@@ -3069,10 +3069,10 @@
         }
       }
     },
-    "/opportunity/pipelines/prospects/tracks": {
+    "/opportunity/pipelines/prospects/classes": {
       "get": {
-        "summary": "As esteiras de Novos Ativos",
-        "description": "Uma por tipo de ativo (crédito estruturado e cotas de fundos), com as categorias, as etapas em ordem (cada uma com os itens de checklist e a `coluna` do quadro único em que cai; as finais não têm) e as etapas finais (recomendado, descartado). O tipo se escolhe ao criar o ativo.",
+        "summary": "As classes de ativo, o fluxo e os resultados de parecer de Novos Ativos",
+        "description": "Todas as classes de ativo (renda fixa, crédito privado, ações, ativos reais, private equity, multiestratégia, caixa e liquidez, derivativos), cada uma com as categorias do Cadastro, os rótulos de contraparte e código, os campos gerais que usa (`campos_gerais`: indexador, taxa, vencimento), o que a aprovação exige (`obrigatorios`) e os campos próprios da ficha (`campos`: chave, nome, tipo e opções). Traz também as etapas do fluxo único (Originação, Análise do Ativo e Viabilidade, Due Diligence, Análise Final e Conclusão, mais Aprovado e Reprovado; `parecer` marca as que exigem parecer), os `resultados` possíveis do parecer e as `filas_atribuicao`. A classe se escolhe ao criar o ativo.",
         "tags": ["Oportunidades › Novos Ativos"],
         "security": [
           {
@@ -3081,7 +3081,7 @@
         ],
         "responses": {
           "200": {
-            "description": "`esteiras`"
+            "description": "`classes`, `etapas`, `sucesso`, `perda`, `resultados` e `filas_atribuicao`"
           },
           "401": {
             "description": "Não autenticado"
@@ -3121,8 +3121,8 @@
     },
     "/opportunity/pipelines/prospects": {
       "get": {
-        "summary": "O quadro único de Novos Ativos: resumo por coluna e os ativos",
-        "description": "Sem `esteira`, todos os tipos de ativo juntos, em colunas comuns (Originação, Análise preliminar, Due diligence, Análise final e Termos): cada etapa de cada esteira cai numa delas. Com `esteira`, só os ativos daquele tipo. Cada ativo traz o tipo (`esteira`), a etapa própria e a `coluna` (nula nas finais).",
+        "summary": "O quadro único de Novos Ativos: resumo por etapa e os ativos",
+        "description": "Sem `classe`, todas as classes de ativo juntas, nas etapas do fluxo único (Originação, Análise do Ativo e Viabilidade, Due Diligence, Análise Final e Conclusão); aprovados e reprovados vêm no resumo e se filtram à parte. Com `classe`, só os ativos daquela classe. Cada ativo traz a classe, a categoria, a etapa, os pareceres registrados (de 3 obrigatórios), quem responde e, se entregue a uma fila que ninguém puxou, a `fila`.",
         "tags": ["Oportunidades › Novos Ativos"],
         "security": [
           {
@@ -3131,19 +3131,28 @@
         ],
         "parameters": [
           {
-            "name": "esteira",
+            "name": "classe",
             "in": "query",
             "required": false,
             "schema": {
               "type": "string",
-              "enum": ["credito", "fundos"]
+              "enum": [
+                "renda_fixa",
+                "credito_privado",
+                "acoes",
+                "ativos_reais",
+                "private_equity",
+                "multiestrategia",
+                "caixa",
+                "derivativos"
+              ]
             },
-            "description": "Filtra por tipo de ativo; ausente, traz todos."
+            "description": "Filtra por classe de ativo; ausente, traz todas."
           }
         ],
         "responses": {
           "200": {
-            "description": "`resumo` (`colunas` com quantidade e valor, `recomendados`, `descartados`, em análise e valor em análise) e `ativos` (com o tipo, a coluna e o progresso do checklist)"
+            "description": "`resumo` (`colunas` com quantidade e valor por etapa, `aprovados`, `reprovados`, em análise e valor em análise) e `ativos`"
           },
           "401": {
             "description": "Não autenticado"
@@ -3151,8 +3160,8 @@
         }
       },
       "post": {
-        "summary": "Cria um ativo em análise (na originação, com o checklist da esteira)",
-        "description": "**Campos obrigatórios:** `esteira` (`credito` ou `fundos`), `titulo`, `categoria`.\n\n**Campos opcionais:** `contraparte`, `contraparte_cnpj`, `codigo`, `indexador`, `taxa`, `vencimento`, `valor`, `responsavel_id` (ausente: quem cria), `observacoes`.",
+        "summary": "Cria um ativo em análise (na originação)",
+        "description": "**Campos obrigatórios:** `classe` (uma das classes de `/prospects/classes`), `titulo`, `categoria` (uma da classe).\n\n**Campos opcionais:** `contraparte`, `contraparte_cnpj`, `codigo`, `indexador`, `taxa`, `vencimento`, `valor`, `responsavel_id` (ausente: quem cria), `observacoes`, `ficha` (os campos próprios da classe, `{ chave: valor }`; campo fora do catálogo da classe é recusado com FICHA_INVALIDA).",
         "tags": ["Oportunidades › Novos Ativos"],
         "security": [
           {
@@ -3165,23 +3174,32 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["esteira", "titulo", "categoria"],
+                "required": ["classe", "titulo", "categoria"],
                 "properties": {
-                  "esteira": {
+                  "classe": {
                     "type": "string",
-                    "enum": ["credito", "fundos"]
+                    "enum": [
+                      "renda_fixa",
+                      "credito_privado",
+                      "acoes",
+                      "ativos_reais",
+                      "private_equity",
+                      "multiestrategia",
+                      "caixa",
+                      "derivativos"
+                    ]
                   },
                   "titulo": {
                     "type": "string"
                   },
                   "categoria": {
                     "type": "string",
-                    "description": "Uma categoria da esteira (crédito: cri, cra, debenture, ccb, cci, nota_comercial, credito_outro; fundos: cota_fidc, cota_fii, cota_fundo)."
+                    "description": "Uma categoria da classe de ativo (ver `categorias` em `/prospects/classes`)."
                   },
                   "contraparte": {
                     "type": "string",
                     "nullable": true,
-                    "description": "Emissor ou devedor (crédito) ou gestor (fundos)."
+                    "description": "O emissor, a companhia, o gestor… (o rótulo depende da classe)."
                   },
                   "contraparte_cnpj": {
                     "type": "string",
@@ -3190,7 +3208,7 @@
                   "codigo": {
                     "type": "string",
                     "nullable": true,
-                    "description": "Código do papel (CETIP ou ISIN) ou CNPJ do fundo."
+                    "description": "O código do papel, o ticker, o CNPJ do fundo… (o rótulo depende da classe)."
                   },
                   "indexador": {
                     "type": "string",
@@ -3218,6 +3236,11 @@
                   "observacoes": {
                     "type": "string",
                     "nullable": true
+                  },
+                  "ficha": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "Os campos próprios da classe: `{ chave: valor }`."
                   }
                 }
               }
@@ -3229,70 +3252,10 @@
             "description": "Criado"
           },
           "400": {
-            "description": "CATEGORIA_INVALIDA"
+            "description": "CATEGORIA_INVALIDA ou FICHA_INVALIDA"
           },
           "403": {
             "description": "Papel sem a capacidade analisar_novos_ativos (SEM_PERMISSAO)"
-          }
-        }
-      }
-    },
-    "/opportunity/pipelines/prospects/checks/{id}": {
-      "post": {
-        "summary": "Marca um item do checklist",
-        "description": "\"Não se aplica\" pede o porquê. O ativo encerrado (recomendado ou descartado) não muda o checklist.\n\n**Campos obrigatórios:** `situacao` (`pendente`, `feito` ou `nao_se_aplica`).\n\n**Campos opcionais:** `nota` (obrigatória em `nao_se_aplica`).",
-        "tags": ["Oportunidades › Novos Ativos"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": ["situacao"],
-                "properties": {
-                  "situacao": {
-                    "type": "string",
-                    "enum": ["pendente", "feito", "nao_se_aplica"]
-                  },
-                  "nota": {
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Salvo"
-          },
-          "400": {
-            "description": "MOTIVO_OBRIGATORIO"
-          },
-          "403": {
-            "description": "Papel sem a capacidade analisar_novos_ativos (SEM_PERMISSAO)"
-          },
-          "404": {
-            "description": "ITEM_NAO_ENCONTRADO"
-          },
-          "409": {
-            "description": "ATIVO_ENCERRADO"
           }
         }
       }
@@ -3300,7 +3263,7 @@
     "/opportunity/pipelines/prospects/{id}": {
       "get": {
         "summary": "O ativo em análise",
-        "description": "Os dados, o checklist por etapa, os critérios de cada etapa, os documentos, o instrumento do Cadastro e a operação da esteira ligados, e o histórico.",
+        "description": "Os dados, a ficha da classe, os pareceres (todos, com `vigente` no mais recente de cada etapa), os critérios de cada etapa, os documentos, o instrumento do Cadastro e a operação da esteira ligados, e o histórico.",
         "tags": ["Oportunidades › Novos Ativos"],
         "security": [
           {
@@ -3329,7 +3292,7 @@
       },
       "patch": {
         "summary": "Edita os dados do ativo (merge parcial)",
-        "description": "Ausente não muda; `null` limpa.\n\n**Campos obrigatórios:** ao menos um campo.\n\n**Campos opcionais:** `titulo`, `categoria`, `contraparte`, `contraparte_cnpj`, `codigo`, `indexador`, `taxa`, `vencimento`, `valor`, `responsavel_id` (ausente: quem cria), `observacoes`, `instrumento_id` (ligar a um instrumento do Cadastro).",
+        "description": "Ausente não muda; `null` limpa. Na `ficha`, só os campos enviados mudam.\n\n**Campos obrigatórios:** ao menos um campo.\n\n**Campos opcionais:** `titulo`, `categoria`, `contraparte`, `contraparte_cnpj`, `codigo`, `indexador`, `taxa`, `vencimento`, `valor`, `responsavel_id`, `observacoes`, `ficha`, `instrumento_id` (ligar a um instrumento do Cadastro).",
         "tags": ["Oportunidades › Novos Ativos"],
         "security": [
           {
@@ -3359,12 +3322,12 @@
                   },
                   "categoria": {
                     "type": "string",
-                    "description": "Uma categoria da esteira (crédito: cri, cra, debenture, ccb, cci, nota_comercial, credito_outro; fundos: cota_fidc, cota_fii, cota_fundo)."
+                    "description": "Uma categoria da classe de ativo (ver `categorias` em `/prospects/classes`)."
                   },
                   "contraparte": {
                     "type": "string",
                     "nullable": true,
-                    "description": "Emissor ou devedor (crédito) ou gestor (fundos)."
+                    "description": "O emissor, a companhia, o gestor… (o rótulo depende da classe)."
                   },
                   "contraparte_cnpj": {
                     "type": "string",
@@ -3373,7 +3336,7 @@
                   "codigo": {
                     "type": "string",
                     "nullable": true,
-                    "description": "Código do papel (CETIP ou ISIN) ou CNPJ do fundo."
+                    "description": "O código do papel, o ticker, o CNPJ do fundo… (o rótulo depende da classe)."
                   },
                   "indexador": {
                     "type": "string",
@@ -3406,6 +3369,11 @@
                     "type": "string",
                     "format": "uuid",
                     "nullable": true
+                  },
+                  "ficha": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "Os campos próprios da classe a mudar: `{ chave: valor }`; `null` limpa o campo."
                   }
                 }
               }
@@ -3417,7 +3385,7 @@
             "description": "Salvo"
           },
           "400": {
-            "description": "CATEGORIA_INVALIDA ou INSTRUMENTO_NAO_ENCONTRADO"
+            "description": "CATEGORIA_INVALIDA, FICHA_INVALIDA ou INSTRUMENTO_NAO_ENCONTRADO"
           },
           "403": {
             "description": "Papel sem a capacidade analisar_novos_ativos (SEM_PERMISSAO)"
@@ -3431,7 +3399,7 @@
     "/opportunity/pipelines/prospects/{id}/stage": {
       "post": {
         "summary": "Muda a etapa do ativo",
-        "description": "Os critérios bloqueiam (`CRITERIO_PENDENTE`, com a mensagem do que falta): entrar numa etapa pede o checklist das anteriores resolvido; recomendar pede também os dados da esteira de Trading (crédito: emissor, valor, indexador, taxa, vencimento; fundos: gestor, valor, CNPJ do fundo), o parecer de análise anexado e a recomendação. Descartar pede o motivo. Voltar a uma etapa aberta reabre.\n\n**Campos obrigatórios:** `etapa`.\n\n**Campos opcionais:** `motivo` (no descarte), `recomendacao` (ao recomendar; vira a tese da operação), `nota`.",
+        "description": "Os critérios bloqueiam (`CRITERIO_PENDENTE`, com a mensagem do que falta): entrar numa etapa pede o parecer de cada etapa de análise anterior (Análise do Ativo e Viabilidade, Due Diligence e Análise Final); aprovar pede também a contraparte, o valor e os dados que a classe exige (crédito privado e renda fixa: indexador, taxa e vencimento; multiestratégia: o CNPJ do fundo; derivativos: o vencimento) e a recomendação. Reprovar pede o motivo. Voltar a uma etapa aberta reabre. Ao encerrar, o item do ativo sai da fila de Atividades (aprovado: resolvido; reprovado: cancelado).\n\n**Campos obrigatórios:** `etapa`.\n\n**Campos opcionais:** `motivo` (na reprovação), `recomendacao` (ao aprovar; vira a tese da operação), `nota`.",
         "tags": ["Oportunidades › Novos Ativos"],
         "security": [
           {
@@ -3489,6 +3457,134 @@
           },
           "409": {
             "description": "MESMA_ETAPA"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/prospects/{id}/opinions": {
+      "post": {
+        "summary": "Registra o parecer de uma etapa do ativo",
+        "description": "O parecer da Análise do Ativo e Viabilidade, da Due Diligence e da Análise Final é obrigatório para seguir no fluxo. Só se registra o parecer de etapa já alcançada, num ativo aberto. O parecer novo da mesma etapa vale no lugar do anterior, que fica no histórico.\n\n**Campos obrigatórios:** `etapa` (`analise`, `due_diligence` ou `analise_final`), `resultado` (`favoravel`, `favoravel_com_ressalvas` ou `desfavoravel`), `texto` (ao menos 10 caracteres).\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Oportunidades › Novos Ativos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["etapa", "resultado", "texto"],
+                "properties": {
+                  "etapa": {
+                    "type": "string",
+                    "enum": ["analise", "due_diligence", "analise_final"]
+                  },
+                  "resultado": {
+                    "type": "string",
+                    "enum": ["favoravel", "favoravel_com_ressalvas", "desfavoravel"]
+                  },
+                  "texto": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Registrado (`id`)"
+          },
+          "400": {
+            "description": "ETAPA_SEM_PARECER, ETAPA_NAO_ALCANCADA ou PARECER_CURTO"
+          },
+          "403": {
+            "description": "Papel sem a capacidade analisar_novos_ativos (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "ATIVO_NAO_ENCONTRADO"
+          },
+          "409": {
+            "description": "ATIVO_ENCERRADO"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/prospects/{id}/assign": {
+      "post": {
+        "summary": "Atribui o ativo em análise a uma pessoa ou fila",
+        "description": "O responsável muda ao longo do fluxo. A atividade do responsável anterior é cancelada (com o motivo \"Atribuído de X para Y por Z\") e uma nova abre para o novo responsável: nas Minhas Tarefas, se for uma pessoa, ou na fila da área, se for uma fila (qualquer área, ver `filas_atribuicao` em `/prospects/classes`). Só enquanto o ativo está aberto.\n\n**Campos obrigatórios:** exatamente um entre `responsavel_id` (uuid do usuário) e `responsavel_fila` (slug da área).\n\n**Campos opcionais:** `nota` (recado ao novo responsável, vai na descrição da atividade).",
+        "tags": ["Oportunidades › Novos Ativos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "responsavel_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Usuário que passa a responder."
+                  },
+                  "responsavel_fila": {
+                    "type": "string",
+                    "description": "Slug da área cuja fila passa a responder."
+                  },
+                  "nota": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Atribuído"
+          },
+          "400": {
+            "description": "DESTINO_INVALIDO, FILA_INVALIDA ou RESPONSAVEL_NAO_ENCONTRADO"
+          },
+          "403": {
+            "description": "Papel sem a capacidade analisar_novos_ativos (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "ATIVO_NAO_ENCONTRADO"
+          },
+          "409": {
+            "description": "MESMO_RESPONSAVEL ou ATIVO_ENCERRADO"
           }
         }
       }
@@ -5998,7 +6094,7 @@
     },
     "/investment/trading/draft-from-prospect": {
       "get": {
-        "summary": "Nova operação a partir de um ativo recomendado em Novos Ativos",
+        "summary": "Nova operação a partir de um ativo aprovado em Novos Ativos",
         "description": "O ativo, o instrumento, o segmento, o crédito privado (crédito e cota de FIDC), o emissor, o indexador, o valor, a taxa, o vencimento e a recomendação como tese. Aberta com `ativo_em_analise_id`, a operação volta ligada ao ativo.",
         "tags": ["Operação › Trading"],
         "security": [
@@ -15933,7 +16029,7 @@
       },
       "post": {
         "summary": "Abre uma operação",
-        "description": "Grava a solicitação, congela a data-base, o PL e a alçada aplicada, e abre a atividade da próxima etapa (análise ou pré-trade).\n\n**Campos obrigatórios:** `classe_id`, `lado`, `segmento`, `credito_privado`, `ativo`, `valor`, `tese`.\n\n**Campos opcionais:** `instrumento_id`, `emissor`, `indexador`, `quantidade`, `preco`, `taxa`, `vencimento`, `ativo_em_analise_id` (o ativo recomendado em Novos Ativos de onde a operação veio; ele passa a apontar para a operação).",
+        "description": "Grava a solicitação, congela a data-base, o PL e a alçada aplicada, e abre a atividade da próxima etapa (análise ou pré-trade).\n\n**Campos obrigatórios:** `classe_id`, `lado`, `segmento`, `credito_privado`, `ativo`, `valor`, `tese`.\n\n**Campos opcionais:** `instrumento_id`, `emissor`, `indexador`, `quantidade`, `preco`, `taxa`, `vencimento`, `ativo_em_analise_id` (o ativo aprovado em Novos Ativos de onde a operação veio; ele passa a apontar para a operação).",
         "tags": ["Operação › Trading › Esteira"],
         "security": [
           {

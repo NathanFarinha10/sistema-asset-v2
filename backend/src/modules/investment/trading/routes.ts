@@ -131,7 +131,7 @@ tradingRouter.post(
   validateRequest({ body: newOperationBodySchema }),
   createOperation,
 );
-// A solicitação pré-preenchida a partir de um ativo recomendado em Novos Ativos.
+// A solicitação pré-preenchida a partir de um ativo aprovado em Novos Ativos.
 tradingRouter.get(
   '/draft-from-prospect',
   authenticate,

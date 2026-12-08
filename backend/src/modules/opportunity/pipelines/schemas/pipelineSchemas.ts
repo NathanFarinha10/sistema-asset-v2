@@ -76,8 +76,8 @@ export const revokeApprovalBodySchema = z.object({
   motivo: z.string().trim().min(3, 'Diga por que a aprovação cai').max(500),
 });
 
-/** Repassar a oportunidade de fundo: uma pessoa ou uma fila, e o que o novo responsável deve saber. */
-export const reassignBodySchema = z
+/** Atribuir a oportunidade de fundo ou o ativo em análise: uma pessoa ou uma fila, e o que o novo responsável deve saber. */
+export const assignBodySchema = z
   .object({
     responsavel_id: uuid('o responsável').optional(),
     responsavel_fila: z.string().trim().min(1).max(40).optional(),
@@ -87,7 +87,7 @@ export const reassignBodySchema = z
     message: 'Escolha uma pessoa ou uma fila.',
     path: ['responsavel_id'],
   });
-export type ReassignBody = z.output<typeof reassignBodySchema>;
+export type AssignBody = z.output<typeof assignBodySchema>;
 
 /** Marcar ou desmarcar um item do checklist de uma etapa. */
 export const checklistBodySchema = z.object({
