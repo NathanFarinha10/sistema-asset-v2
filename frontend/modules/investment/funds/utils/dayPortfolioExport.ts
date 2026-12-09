@@ -34,6 +34,7 @@ export function dayPortfolioSheets(
       { title: 'Ativo', value: (l) => l.descricao, width: 40 },
       { title: 'Código', value: (l) => l.codigo },
       { title: 'ISIN', value: (l) => l.isin, width: 14 },
+      { title: 'Tipo do ativo', value: (l) => l.classe_ativo?.nome ?? null, width: 20 },
       { title: 'Bloco', value: (l) => l.bloco },
       { title: 'Emissor (CNPJ)', value: (l) => l.emissor_cnpj, width: 16 },
       { title: 'Quantidade', value: (l) => l.quantidade, kind: 'quantidade', width: 18 },

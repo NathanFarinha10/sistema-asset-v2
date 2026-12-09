@@ -12,6 +12,8 @@ import {
 } from '@/shared/utils/chartScale';
 import { formatDate } from '@/shared/utils/format';
 
+import { useChartFrame } from './useChartFrame';
+
 /**
  * A ordem das séries segue o DESIGN.md › Gráficos: azul institucional, dourado, azul suave. A
  * projeção usa o mesmo tom da série realizada, tracejada.
@@ -57,7 +59,7 @@ export interface MultiLineChartProps {
   maxPoints?: number;
 }
 
-const FRAME: Frame = { width: 640, height: 280, left: 56, right: 16, top: 12, bottom: 32 };
+const BASE_FRAME: Frame = { width: 640, height: 260, left: 56, right: 16, top: 12, bottom: 32 };
 /** A projeção aparece na dica quando o cursor está a até este tanto de dias do ponto. */
 const PROJECTION_REACH_DAYS = 60;
 /** O valor mensal vale até este tanto de dias depois da data do mês (o mês seguinte). */
@@ -86,6 +88,7 @@ export function MultiLineChart({
   maxPoints = 300,
 }: MultiLineChartProps) {
   const [hoverDay, setHoverDay] = useState<number | null>(null);
+  const { ref, frame } = useChartFrame(BASE_FRAME);
   const drawn = useMemo(
     () =>
       series.map((s) => ({
@@ -98,11 +101,11 @@ export function MultiLineChart({
     () =>
       multiSeriesGeometry(
         drawn.map((s) => ({ points: s.points, step: s.step })),
-        FRAME
+        frame
       ),
-    [drawn]
+    [drawn, frame]
   );
-  const innerW = FRAME.width - FRAME.left - FRAME.right;
+  const innerW = frame.width - frame.left - frame.right;
   const dateLabel = monthly ? monthYear : formatDate;
 
   const onMove = (event: PointerEvent<SVGRectElement>) => {
@@ -155,18 +158,20 @@ export function MultiLineChart({
         ))}
       </ul>
 
-      <div className="relative">
+      <div ref={ref} className="relative w-full">
         <svg
-          viewBox={`0 0 ${FRAME.width} ${FRAME.height}`}
-          className="h-auto w-full"
+          width={frame.width}
+          height={frame.height}
+          viewBox={`0 0 ${frame.width} ${frame.height}`}
+          className="block max-w-full"
           role="img"
           aria-label={label}
         >
           {g.yScale.ticks.map((tick) => (
             <g key={tick}>
               <line
-                x1={FRAME.left}
-                x2={FRAME.width - FRAME.right}
+                x1={frame.left}
+                x2={frame.width - frame.right}
                 y1={g.y(tick)}
                 y2={g.y(tick)}
                 stroke="var(--color-hairline)"
@@ -174,7 +179,7 @@ export function MultiLineChart({
                 strokeDasharray={tick === g.yScale.min ? undefined : '3 4'}
               />
               <text
-                x={FRAME.left - 8}
+                x={frame.left - 8}
                 y={g.y(tick) + 4}
                 textAnchor="end"
                 className="tnum fill-ink-mute text-caption"
@@ -187,7 +192,7 @@ export function MultiLineChart({
             <text
               key={`${tick.iso}-${index}`}
               x={tick.x}
-              y={FRAME.height - 8}
+              y={frame.height - 8}
               textAnchor={anchorFor(index, g.xTicks.length)}
               className="tnum fill-ink-mute text-caption"
             >
@@ -224,8 +229,8 @@ export function MultiLineChart({
               <line
                 x1={hoverX}
                 x2={hoverX}
-                y1={FRAME.top}
-                y2={FRAME.height - FRAME.bottom}
+                y1={frame.top}
+                y2={frame.height - frame.bottom}
                 stroke="var(--color-ink-mute)"
                 strokeWidth={1}
               />
@@ -243,10 +248,10 @@ export function MultiLineChart({
             </g>
           ) : null}
           <rect
-            x={FRAME.left}
-            y={FRAME.top}
+            x={frame.left}
+            y={frame.top}
             width={innerW}
-            height={FRAME.height - FRAME.top - FRAME.bottom}
+            height={frame.height - frame.top - frame.bottom}
             fill="transparent"
             onPointerMove={onMove}
             onPointerLeave={() => setHoverDay(null)}

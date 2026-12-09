@@ -5,10 +5,10 @@ import type { ReactNode } from 'react';
 
 import { Card } from '@/shared/components/ui/Card';
 import { DataTable } from '@/shared/components/ui/DataTable';
+import { DualAxisChart } from '@/shared/components/ui/DualAxisChart';
 import { FactList } from '@/shared/components/ui/FactList';
 import { Pill } from '@/shared/components/ui/Pill';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
-import { TimeSeriesChart } from '@/shared/components/ui/TimeSeriesChart';
 import {
   accountLabel,
   ANBIMA_CLASS_LABELS,
@@ -45,7 +45,8 @@ const loadEvolution = (key: string) => getFundEvolution(...splitKey(key));
 const loadRegistry = (key: string) => getFundRegistry(...splitKey(key));
 
 /**
- * Evolução do PL e da cota patrimonial da classe da página (Panorama do fundo). A classe vem da
+ * Evolução do PL e da cota patrimonial da classe da página (Panorama do fundo), num gráfico só: o PL
+ * em área no eixo da esquerda e a cota em linha no da direita. A classe vem da
  * barra de classes; sem ela, a primeira viva com série.
  */
 export function FundEvolutionCharts({
@@ -84,32 +85,20 @@ export function FundEvolutionCharts({
   const period = `de ${formatDate(first.data)} a ${formatDate(last.data)}`;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Card title="Evolução do patrimônio líquido" description={period}>
-        <TimeSeriesChart
-          points={chosen.pontos.map((p) => ({ data: p.data, value: p.pl }))}
-          label={`PL de ${chosen.nome}, ${period}`}
-          tone="primary"
-          area
-          formatTick={millionsTick}
-          formatValue={formatCurrency}
-          valueLabel="PL"
-        />
-      </Card>
-      <Card title="Evolução da cota patrimonial" description={period}>
-        <TimeSeriesChart
-          points={chosen.pontos.map((p) => ({ data: p.data, value: p.cota }))}
-          label={`Cota patrimonial de ${chosen.nome}, ${period}`}
-          tone="gold"
-          formatTick={(value, decimals) => formatNumber(value, decimals)}
-          formatValue={(value) => formatNumber(value, 8)}
-          valueLabel="Cota patrimonial"
-        />
-      </Card>
-    </div>
+    <Card title="Patrimônio líquido e cota patrimonial">
+      <DualAxisChart
+        points={chosen.pontos.map((p) => ({ data: p.data, left: p.pl, right: p.cota }))}
+        label={`PL e cota patrimonial de ${chosen.nome}, ${period}`}
+        left={{ label: 'PL', formatTick: millionsTick, formatValue: formatCurrency }}
+        right={{
+          label: 'Cota patrimonial',
+          formatTick: (value, decimals) => formatNumber(value, decimals),
+          formatValue: (value) => formatNumber(value, 8),
+        }}
+      />
+    </Card>
   );
 }
-
 /**
  * As classes do fundo e a subordinação, num quadro só (pacote pagina-fundo, regras 1 a 3): cada
  * classe na sua última carteira, da mais sênior para a subordinada, com o tipo e a participação

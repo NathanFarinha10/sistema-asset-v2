@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { AumEvolution } from '../../schemas/house.schemas';
-import { managerChart, managerConcentration, totalPoints } from '../../utils/evolutionView';
+import { managerChart, largestManager, totalPoints } from '../../utils/evolutionView';
 
 const gestoras = [
   { chave: 'A', nome: 'High Asset', aum: 180, aum_12_meses_antes: 100, variacao_12_meses_pct: 80 },
@@ -53,20 +53,16 @@ describe('evolução do AUM para os gráficos', () => {
   });
 });
 
-describe('concentração por gestora', () => {
-  it('traz a maior e a soma das três maiores', () => {
-    const c = managerConcentration([
+describe('maior gestora', () => {
+  it('traz a gestora de maior fatia do AUM Total', () => {
+    const buckets = [
       { chave: 'a', nome: 'A', valor: 10, quantidade: 1, pct: 10 },
-      { chave: 'b', nome: 'B', valor: 50, quantidade: 1, pct: 50 },
-      { chave: 'c', nome: 'C', valor: 30, quantidade: 1, pct: 30 },
-      { chave: 'd', nome: 'D', valor: 10, quantidade: 1, pct: 10 },
-    ]);
-    expect(c.largest).toEqual({ name: 'B', pct: 50 });
-    expect(c.topThreePct).toBe(90);
-    expect(c.count).toBe(4);
+      { chave: 'b', nome: 'B', valor: 90, quantidade: 1, pct: 90 },
+    ];
+    expect(largestManager(buckets)).toEqual({ name: 'B', pct: 90 });
   });
 
   it('sem gestoras, não há maior', () => {
-    expect(managerConcentration([])).toEqual({ largest: null, topThreePct: 0, count: 0 });
+    expect(largestManager([])).toBeNull();
   });
 });

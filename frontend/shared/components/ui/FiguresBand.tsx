@@ -17,6 +17,8 @@ export interface FiguresBandProps {
   onFigureStatusClick?: (figure: Figure) => void;
   /** Cartões mais baixos, para a faixa que divide a tela com filtros e ações. */
   compact?: boolean;
+  /** Uma linha de números pequenos (o valor em 20px), para a faixa de apoio de uma tabela. */
+  dense?: boolean;
   className?: string;
 }
 
@@ -25,6 +27,7 @@ export function FiguresBand({
   figures,
   onFigureStatusClick,
   compact = false,
+  dense = false,
   className,
 }: FiguresBandProps) {
   return (
@@ -42,7 +45,11 @@ export function FiguresBand({
             key={figure.label}
             className={cn(
               'flex min-w-0 flex-1 flex-col border-r border-b border-hairline',
-              compact ? 'basis-[9rem] gap-1 px-4 py-3' : 'basis-[10.5rem] gap-2 p-5'
+              dense
+                ? 'basis-[8rem] gap-0.5 px-4 py-2.5'
+                : compact
+                  ? 'basis-[9rem] gap-1 px-4 py-3'
+                  : 'basis-[10.5rem] gap-2 p-5'
             )}
           >
             <dt className="flex items-center justify-between gap-2">
@@ -54,7 +61,11 @@ export function FiguresBand({
                 />
               ) : null}
             </dt>
-            <dd className="tnum text-figure-xl text-ink-heading">{figure.value}</dd>
+            <dd
+              className={cn('tnum text-ink-heading', dense ? 'text-heading-lg' : 'text-figure-xl')}
+            >
+              {figure.value}
+            </dd>
             {figure.context ? (
               <dd className="tnum text-caption text-ink-mute">{figure.context}</dd>
             ) : null}

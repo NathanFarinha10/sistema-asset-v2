@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { barGeometry, type Frame } from '@/shared/utils/chartScale';
 
 import { CHART_COLORS, toneAt } from './chartTones';
+import { useChartFrame } from './useChartFrame';
 
 export interface BarSeries {
   key: string;
@@ -30,7 +31,7 @@ export interface BarChartProps {
   netLabel?: string;
 }
 
-const FRAME: Frame = { width: 640, height: 280, left: 64, right: 16, top: 12, bottom: 32 };
+const BASE_FRAME: Frame = { width: 640, height: 260, left: 64, right: 16, top: 12, bottom: 32 };
 
 /**
  * Barras por período, empilhadas e de dois sentidos: o positivo sobe do zero e o negativo desce
@@ -46,13 +47,14 @@ export function BarChart({
   netLabel,
 }: BarChartProps) {
   const [hover, setHover] = useState<number | null>(null);
+  const { ref, frame } = useChartFrame(BASE_FRAME);
   const g = useMemo(
     () =>
       barGeometry(
         groups.map((group) => ({ values: series.map((s) => group.values[s.key] ?? 0) })),
-        FRAME
+        frame
       ),
-    [groups, series]
+    [groups, series, frame]
   );
   const at = hover === null ? null : (groups[hover] ?? null);
 
@@ -77,18 +79,20 @@ export function BarChart({
           </li>
         ))}
       </ul>
-      <div className="relative">
+      <div ref={ref} className="relative w-full">
         <svg
-          viewBox={`0 0 ${FRAME.width} ${FRAME.height}`}
-          className="h-auto w-full"
+          width={frame.width}
+          height={frame.height}
+          viewBox={`0 0 ${frame.width} ${frame.height}`}
+          className="block max-w-full"
           role="img"
           aria-label={label}
         >
           {g.yScale.ticks.map((tick) => (
             <g key={tick}>
               <line
-                x1={FRAME.left}
-                x2={FRAME.width - FRAME.right}
+                x1={frame.left}
+                x2={frame.width - frame.right}
                 y1={g.y(tick)}
                 y2={g.y(tick)}
                 stroke={tick === 0 ? 'var(--color-ink-mute)' : 'var(--color-hairline)'}
@@ -96,7 +100,7 @@ export function BarChart({
                 strokeDasharray={tick === 0 ? undefined : '3 4'}
               />
               <text
-                x={FRAME.left - 8}
+                x={frame.left - 8}
                 y={g.y(tick) + 4}
                 textAnchor="end"
                 className="tnum fill-ink-mute text-caption"
@@ -109,7 +113,7 @@ export function BarChart({
             <text
               key={`${group.label}-${index}`}
               x={g.centers[index]}
-              y={FRAME.height - 8}
+              y={frame.height - 8}
               textAnchor="middle"
               className="tnum fill-ink-mute text-caption"
             >
@@ -122,11 +126,11 @@ export function BarChart({
                 <rect
                   x={
                     (g.centers[index] ?? 0) -
-                    (FRAME.width - FRAME.left - FRAME.right) / groups.length / 2
+                    (frame.width - frame.left - frame.right) / groups.length / 2
                   }
-                  y={FRAME.top}
-                  width={(FRAME.width - FRAME.left - FRAME.right) / groups.length}
-                  height={FRAME.height - FRAME.top - FRAME.bottom}
+                  y={frame.top}
+                  width={(frame.width - frame.left - frame.right) / groups.length}
+                  height={frame.height - frame.top - frame.bottom}
                   fill="var(--color-primary-subdued)"
                   fillOpacity={0.5}
                 />
@@ -144,11 +148,11 @@ export function BarChart({
               <rect
                 x={
                   (g.centers[index] ?? 0) -
-                  (FRAME.width - FRAME.left - FRAME.right) / groups.length / 2
+                  (frame.width - frame.left - frame.right) / groups.length / 2
                 }
-                y={FRAME.top}
-                width={(FRAME.width - FRAME.left - FRAME.right) / groups.length}
-                height={FRAME.height - FRAME.top - FRAME.bottom}
+                y={frame.top}
+                width={(frame.width - frame.left - frame.right) / groups.length}
+                height={frame.height - frame.top - frame.bottom}
                 fill="transparent"
                 onPointerEnter={() => setHover(index)}
                 onPointerLeave={() => setHover(null)}

@@ -67,12 +67,27 @@ export const METRICS: Metric[] = [
     ],
   },
   {
+    id: 'variacao_pl_carteira',
+    name: 'Variação do PL da carteira',
+    definition: 'Quanto o PL da classe mudou contra a carteira anterior da mesma classe.',
+    formula: 'PL da carteira ÷ PL da carteira anterior da mesma classe − 1.',
+    unit: 'pct',
+    source: 'Carteiras do administrador e memória de cálculo',
+    owner: 'Controller',
+    engine: 'investment/funds › dayPortfolio.plVariationPct 1.0.0',
+    seal: 'oficial',
+    screens: ['Operação › Fundos › Carteira › Posição do dia'],
+    notes: [
+      'Muda também com aporte e resgate: não é retorno (o retorno sai da cota ajustada).',
+      'Sem carteira anterior da classe não há variação.',
+    ],
+  },
+  {
     id: 'concentracao_aum',
     name: 'Concentração do AUM',
-    definition:
-      'Quanto do AUM está no maior fundo e nos três maiores, e na maior gestora e nas três maiores.',
+    definition: 'Quanto do AUM está no maior fundo e nos três maiores, e na maior gestora.',
     formula:
-      'PL do fundo (classes somadas) ou da gestora ÷ AUM bruto; os três maiores somam as três maiores participações.',
+      'PL do fundo (classes somadas) ou da gestora ÷ AUM bruto; os três maiores fundos somam as três maiores participações.',
     unit: 'pct',
     source: 'Carteiras do administrador e memória de cálculo',
     owner: 'Controller',
@@ -93,7 +108,10 @@ export const METRICS: Metric[] = [
     owner: 'Controller',
     engine: 'investment/funds › bigNumbers.managementRevenue 1.0.0',
     seal: 'estimado',
-    screens: ['Painéis salvos (cartão de receita de gestão)'],
+    screens: [
+      'Operação › Gestoras (taxa de gestão média)',
+      'Painéis salvos (cartão de receita de gestão)',
+    ],
     notes: [
       'Não é a receita apropriada: não tem período, não inclui performance e não divide entre gestoras.',
       'A receita apropriada dia a dia sai do motor de taxas do livro.',

@@ -27,10 +27,12 @@ const data: DayPortfolio = {
     fecha: true,
   },
   anterior: { id: 'p0', data: '2026-09-24' },
+  variacao_pl_pct: -0.5,
   linhas: [
     {
       ordem: 1,
       bloco: 'titprivado',
+      classe_ativo: { id: 'credito', nome: 'Crédito privado' },
       descricao: 'CRI 24G02236654',
       codigo: '24G02236654',
       isin: 'BRXXXXCRI000',
@@ -74,8 +76,9 @@ describe('carteira do dia em Excel', () => {
     const assets = wb.getWorksheet('Ativos')!;
     const row = assets.getRow(9);
     expect(row.getCell(1).value).toBe('CRI 24G02236654');
-    expect(row.getCell(8).value).toBe(100_000);
-    expect(row.getCell(11).value).toBe(80.86);
+    expect(row.getCell(4).value).toBe('Crédito privado');
+    expect(row.getCell(9).value).toBe(100_000);
+    expect(row.getCell(12).value).toBe(80.86);
     const provisions = wb.getWorksheet('Provisões')!;
     expect(provisions.getRow(9).getCell(5).value).toBe('Sim');
   });

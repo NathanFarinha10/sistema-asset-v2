@@ -2,7 +2,9 @@
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
+import { ContextDateControl } from '@/shared/components/ui/ContextDateControl';
 import { DataTable } from '@/shared/components/ui/DataTable';
+import { FieldAction } from '@/shared/components/ui/Field';
 import { SearchBox } from '@/shared/components/ui/SearchBox';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { entityHref } from '@/shared/config/navigation';
@@ -53,13 +55,19 @@ export function FundList() {
 
   return (
     <section className="flex flex-col gap-4" aria-label="Fundos">
-      <SearchBox
-        key={search}
-        initial={search}
-        onSubmit={setSearch}
-        hint="Nome ou CNPJ"
-        placeholder="Ex.: DAMA, 53.866.872"
-      />
+      {/* A data fica na linha da busca, na altura do campo. */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <SearchBox
+          key={search}
+          initial={search}
+          onSubmit={setSearch}
+          hint="Nome ou CNPJ"
+          placeholder="Ex.: DAMA, 53.866.872"
+        />
+        <FieldAction>
+          <ContextDateControl />
+        </FieldAction>
+      </div>
       {remote?.status === 'loading' ? <LoadingSkeleton variant="table" rows={6} /> : null}
       {remote?.status === 'error' ? (
         <ErrorState code={remote.code}>{remote.message}</ErrorState>

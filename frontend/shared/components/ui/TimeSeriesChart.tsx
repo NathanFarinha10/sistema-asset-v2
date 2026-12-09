@@ -5,6 +5,8 @@ import { useId, useMemo, useState, type PointerEvent } from 'react';
 import { nearestIndex, sampleSeries, seriesGeometry, type Frame } from '@/shared/utils/chartScale';
 import { formatDate } from '@/shared/utils/format';
 
+import { useChartFrame } from './useChartFrame';
+
 /** O papel de cada cor: azul para a série principal, dourado como acento (DESIGN.md › Gráficos). */
 export type TimeSeriesTone = 'primary' | 'gold';
 
@@ -36,7 +38,7 @@ export interface TimeSeriesChartProps {
   maxPoints?: number;
 }
 
-const FRAME: Frame = { width: 640, height: 280, left: 64, right: 16, top: 12, bottom: 32 };
+const BASE_FRAME: Frame = { width: 640, height: 260, left: 64, right: 16, top: 12, bottom: 32 };
 
 /** O primeiro e o último rótulo do eixo X se alinham às bordas, para não sair do desenho. */
 function anchorFor(index: number, total: number): 'start' | 'middle' | 'end' {
@@ -60,25 +62,28 @@ export function TimeSeriesChart({
 }: TimeSeriesChartProps) {
   const gradientId = useId();
   const [hover, setHover] = useState<number | null>(null);
+  const { ref, frame } = useChartFrame(BASE_FRAME);
   const drawn = useMemo(() => sampleSeries(points, maxPoints), [points, maxPoints]);
-  const g = useMemo(() => seriesGeometry(drawn, FRAME, { fromZero: area }), [drawn, area]);
-  const innerW = FRAME.width - FRAME.left - FRAME.right;
+  const g = useMemo(() => seriesGeometry(drawn, frame, { fromZero: area }), [drawn, area, frame]);
+  const innerW = frame.width - frame.left - frame.right;
   const at = hover === null ? null : (drawn[hover] ?? null);
   const color = COLORS[tone];
 
   const onMove = (event: PointerEvent<SVGRectElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     if (box.width === 0) return;
-    const target = FRAME.left + ((event.clientX - box.left) / box.width) * innerW;
+    const target = frame.left + ((event.clientX - box.left) / box.width) * innerW;
     const index = nearestIndex(g.xs, target);
     setHover(index < 0 ? null : index);
   };
 
   return (
-    <div className="relative">
+    <div ref={ref} className="relative w-full">
       <svg
-        viewBox={`0 0 ${FRAME.width} ${FRAME.height}`}
-        className="h-auto w-full"
+        width={frame.width}
+        height={frame.height}
+        viewBox={`0 0 ${frame.width} ${frame.height}`}
+        className="block max-w-full"
         role="img"
         aria-label={label}
       >
@@ -93,8 +98,8 @@ export function TimeSeriesChart({
         {g.yScale.ticks.map((tick) => (
           <g key={tick}>
             <line
-              x1={FRAME.left}
-              x2={FRAME.width - FRAME.right}
+              x1={frame.left}
+              x2={frame.width - frame.right}
               y1={g.y(tick)}
               y2={g.y(tick)}
               stroke="var(--color-hairline)"
@@ -102,7 +107,7 @@ export function TimeSeriesChart({
               strokeDasharray={tick === g.yScale.min ? undefined : '3 4'}
             />
             <text
-              x={FRAME.left - 8}
+              x={frame.left - 8}
               y={g.y(tick) + 4}
               textAnchor="end"
               className="tnum fill-ink-mute text-caption"
@@ -115,7 +120,7 @@ export function TimeSeriesChart({
           <text
             key={`${tick.label}-${index}`}
             x={tick.x}
-            y={FRAME.height - 8}
+            y={frame.height - 8}
             textAnchor={anchorFor(index, g.xTicks.length)}
             className="tnum fill-ink-mute text-caption"
           >
@@ -129,8 +134,8 @@ export function TimeSeriesChart({
             <line
               x1={g.xs[hover]}
               x2={g.xs[hover]}
-              y1={FRAME.top}
-              y2={FRAME.height - FRAME.bottom}
+              y1={frame.top}
+              y2={frame.height - frame.bottom}
               stroke="var(--color-ink-mute)"
               strokeWidth={1}
             />
@@ -145,10 +150,10 @@ export function TimeSeriesChart({
           </g>
         ) : null}
         <rect
-          x={FRAME.left}
-          y={FRAME.top}
+          x={frame.left}
+          y={frame.top}
           width={innerW}
-          height={FRAME.height - FRAME.top - FRAME.bottom}
+          height={frame.height - frame.top - frame.bottom}
           fill="transparent"
           onPointerMove={onMove}
           onPointerLeave={() => setHover(null)}

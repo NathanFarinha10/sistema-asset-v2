@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { groupProvisions, markNewProvisions, plIdentity } from '../../utils/dayPortfolio';
+import {
+  assetClassesOfLines,
+  groupProvisions,
+  markNewProvisions,
+  plIdentity,
+  plVariationPct,
+} from '../../utils/dayPortfolio';
 
 describe('identidade do PL', () => {
   it('ativos + a receber − a pagar = PL (DAMA, demonstração de 05/2026)', () => {
@@ -61,5 +67,57 @@ describe('provisões por código e sentido', () => {
 
   it('sem provisões, nada', () => {
     expect(groupProvisions([])).toEqual([]);
+  });
+});
+
+describe('variação do PL contra a carteira anterior', () => {
+  it('é o PL de hoje sobre o anterior, em %', () => {
+    expect(plVariationPct(110, 100)).toBeCloseTo(10);
+    expect(plVariationPct(90, 100)).toBeCloseTo(-10);
+  });
+
+  it('sem carteira anterior ou com PL anterior zero, não há variação', () => {
+    expect(plVariationPct(100, null)).toBeNull();
+    expect(plVariationPct(100, 0)).toBeNull();
+  });
+});
+
+describe('classe de ativo das linhas da carteira', () => {
+  const inputs = {
+    categoryDefault: new Map([['cri', 'sub-credito']]),
+    assetClassException: new Map([['b', 'acoes']]),
+    parentOf: new Map<string, string | null>([
+      ['sub-credito', 'credito'],
+      ['credito', null],
+      ['acoes', null],
+    ]),
+    nodeName: new Map([
+      ['sub-credito', 'CRI'],
+      ['credito', 'Crédito privado'],
+      ['acoes', 'Ações'],
+    ]),
+  };
+  const categories = new Map<string, string | null>([
+    ['a', 'cri'],
+    ['b', 'cri'],
+    ['c', 'outra'],
+  ]);
+  const result = assetClassesOfLines(
+    [{ instrumentId: 'a' }, { instrumentId: 'b' }, { instrumentId: 'c' }, { instrumentId: null }],
+    categories,
+    inputs,
+  );
+
+  it('usa o padrão da categoria, subindo até a classe de topo', () => {
+    expect(result.get('a')).toEqual({ id: 'credito', name: 'Crédito privado' });
+  });
+
+  it('a exceção do ativo vence o padrão', () => {
+    expect(result.get('b')).toEqual({ id: 'acoes', name: 'Ações' });
+  });
+
+  it('ativo sem classe resolvida fica como "Sem classe"; linha sem instrumento não entra', () => {
+    expect(result.get('c')).toEqual({ id: 'sem_classe', name: 'Sem classe' });
+    expect(result.size).toBe(3);
   });
 });

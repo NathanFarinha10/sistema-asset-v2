@@ -331,6 +331,11 @@ export const getDayPortfolio: RequestHandler<{ id: string; carteiraId: string }>
       positionId: req.params.carteiraId,
       knownAt: asOf.knownAt,
     });
+    /** A classe de ativo da linha no contrato externo; nula na linha sem instrumento. */
+    const assetClassOf = (instrumentId: string | null) => {
+      const found = instrumentId ? r.assetClasses.get(instrumentId) : undefined;
+      return found ? { id: found.id, nome: found.name } : null;
+    };
     res.json({
       carteira: {
         id: r.header.id,
@@ -353,9 +358,11 @@ export const getDayPortfolio: RequestHandler<{ id: string; carteiraId: string }>
         fecha: r.identity.closes,
       },
       anterior: r.previous ? { id: r.previous.id, data: r.previous.date } : null,
+      variacao_pl_pct: r.plVariation,
       linhas: r.lines.map((l) => ({
         ordem: l.order,
         bloco: l.block,
+        classe_ativo: assetClassOf(l.instrumentId),
         descricao: l.description,
         codigo: l.code,
         isin: l.isin,

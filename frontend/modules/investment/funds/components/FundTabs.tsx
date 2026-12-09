@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { AssetClassEvolutionCard } from '@/modules/investment/assets';
 import { DataTable } from '@/shared/components/ui/DataTable';
 import { FactList, PanelSection } from '@/shared/components/ui/FactList';
 import { Pill } from '@/shared/components/ui/Pill';
@@ -44,6 +45,7 @@ export function FundPanorama({
   return (
     <div className="flex flex-col gap-6">
       <FundEvolutionCharts fundId={fund.id} classId={classId} query={query} />
+      <AssetClassEvolutionCard fundIds={[fund.id]} />
       <FundClassesCard fund={fund} />
       <FundSheet fundId={fund.id} classId={classId} query={query} />
     </div>

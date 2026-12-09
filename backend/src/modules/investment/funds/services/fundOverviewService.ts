@@ -1,3 +1,4 @@
+import { assetClassInputs } from '@shared/database/assetClassInputs';
 import type { AsOf } from '@shared/database/bitemporal';
 import { monthFees, type DayCountBase } from '@shared/domain/feeEngine';
 import { matchLine } from '@shared/domain/identity';
@@ -6,7 +7,13 @@ import { AppError } from '@shared/errors';
 
 import * as repository from '../repositories/fundOverviewRepository';
 import { carrierClassId, classStructure } from '../utils/classStructure';
-import { groupProvisions, markNewProvisions, plIdentity } from '../utils/dayPortfolio';
+import {
+  assetClassesOfLines,
+  groupProvisions,
+  markNewProvisions,
+  plIdentity,
+  plVariationPct,
+} from '../utils/dayPortfolio';
 import { conferFees, FEE_CONFERENCE_VERSION } from '../utils/feeConference';
 import {
   computeComposition,
@@ -238,10 +245,20 @@ export const fundOverviewService = {
       previous ? repository.positionContent(previous.id) : Promise.resolve(null),
     ]);
     const provisions = markNewProvisions(current.provisions, before ? before.provisions : null);
+    const lines = await withQuotaInstruments(current.lines);
+    const instrumentIds = [
+      ...new Set(lines.flatMap((l) => (l.instrumentId ? [l.instrumentId] : []))),
+    ];
+    const [categories, classInputs] = await Promise.all([
+      repository.instrumentCategories(instrumentIds),
+      assetClassInputs(),
+    ]);
     return {
       header,
       previous,
-      lines: await withQuotaInstruments(current.lines),
+      plVariation: plVariationPct(header.netAssets, previous ? previous.netAssets : null),
+      lines,
+      assetClasses: assetClassesOfLines(lines, categories, classInputs),
       identity: plIdentity(header),
       provisions,
       provisionGroups: groupProvisions(provisions),

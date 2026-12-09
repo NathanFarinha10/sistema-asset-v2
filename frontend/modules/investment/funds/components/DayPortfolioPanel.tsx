@@ -8,11 +8,12 @@ import { FiguresBand } from '@/shared/components/ui/FiguresBand';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { downloadXlsx } from '@/shared/lib/exportXlsx';
 import { useRemote } from '@/shared/lib/useRemote';
-import { formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
+import { formatCurrency, formatDate, formatNumber, formatPercent } from '@/shared/utils/format';
 
 import type { DayPortfolio } from '../schemas/funds.schemas';
 import { getDayPortfolio } from '../services/funds.service';
 import { dayPortfolioSheets } from '../utils/dayPortfolioExport';
+import { byValueDesc } from '../utils/dayPortfolioView';
 
 const load = (key: string) => {
   const [ids, query = ''] = key.split('?');
@@ -23,8 +24,9 @@ const load = (key: string) => {
 const DIRECTION_LABELS: Record<string, string> = { C: 'A receber', D: 'A pagar' };
 
 /**
- * A carteira do dia (pacote pagina-fundo, "Carteira › Posição do dia"): os seis números, a
- * os ativos, as provisões e a exportação para Excel.
+ * A carteira do dia (pacote pagina-fundo, "Carteira › Posição do dia"): os seis números em
+ * uma linha (com a variação do PL contra a carteira anterior), os ativos e as provisões, do maior
+ * valor para o menor, e a exportação para Excel.
  */
 export function DayPortfolioPanel({
   fundId,
@@ -117,14 +119,19 @@ export function DayPortfolioPanel({
       ) : null}
 
       <FiguresBand
+        dense
         figures={[
-          { label: 'PL', value: formatCurrency(c.pl) },
+          {
+            label: 'PL',
+            value: formatCurrency(c.pl),
+            // A variação do PL contra a carteira anterior (muda também com aporte e resgate).
+            context:
+              d.variacao_pl_pct !== null && d.anterior
+                ? `${formatPercent(d.variacao_pl_pct / 100, 2, true)} vs ${formatDate(d.anterior.data)}`
+                : undefined,
+          },
           { label: 'Cota patrimonial', value: formatNumber(c.cota, 8) },
           { label: 'Quantidade de cotas', value: formatNumber(c.cotas, 6) },
-        ]}
-      />
-      <FiguresBand
-        figures={[
           { label: 'Total de ativos', value: formatCurrency(c.total_ativos) },
           { label: 'A receber', value: formatCurrency(c.a_receber) },
           { label: 'A pagar', value: formatCurrency(c.a_pagar) },
@@ -133,7 +140,7 @@ export function DayPortfolioPanel({
 
       <DataTable
         caption="Ativos da carteira"
-        rows={d.linhas}
+        rows={byValueDesc(d.linhas)}
         getRowKey={(row) => String(row.ordem)}
         density="dense"
         maxHeight={480}
@@ -149,6 +156,11 @@ export function DayPortfolioPanel({
                 )}
               </span>
             ),
+          },
+          {
+            key: 'tipo',
+            header: 'Tipo do ativo',
+            render: (row) => row.classe_ativo?.nome ?? '—',
           },
           {
             key: 'codigo',
@@ -226,7 +238,7 @@ export function DayPortfolioPanel({
         ) : (
           <DataTable
             caption="Provisões da carteira"
-            rows={d.provisoes}
+            rows={byValueDesc(d.provisoes)}
             getRowKey={(row) => `${row.codigo}|${row.sentido}|${row.data}|${row.valor}`}
             density="dense"
             maxHeight={320}

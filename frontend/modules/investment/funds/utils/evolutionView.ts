@@ -36,12 +36,8 @@ export function managerChart(evolution: AumEvolution, max = 7) {
   return { series, points };
 }
 
-/** A maior gestora e a soma das três maiores, em % do AUM Total (os baldes vêm da API). */
-export function managerConcentration(buckets: Bucket[]) {
-  const sorted = [...buckets].sort((a, b) => b.pct - a.pct);
-  return {
-    largest: sorted[0] ? { name: sorted[0].nome, pct: sorted[0].pct } : null,
-    topThreePct: sorted.slice(0, 3).reduce((sum, b) => sum + b.pct, 0),
-    count: sorted.length,
-  };
+/** A maior gestora e a sua fatia, em % do AUM Total (os baldes vêm da API); nula sem gestoras. */
+export function largestManager(buckets: Bucket[]): { name: string; pct: number } | null {
+  const top = [...buckets].sort((a, b) => b.pct - a.pct)[0];
+  return top ? { name: top.nome, pct: top.pct } : null;
 }

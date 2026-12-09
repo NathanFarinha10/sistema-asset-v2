@@ -373,9 +373,11 @@ export async function previousPosition(classId: string, before: string, knownAt:
   const row = await prisma.adminPosition.findFirst({
     where: { classId, positionDate: { lt: day(before) }, ...knownAtFilter(knownAt) },
     orderBy: [{ positionDate: 'desc' }, { knownFrom: 'desc' }],
-    select: { id: true, positionDate: true },
+    select: { id: true, positionDate: true, netAssets: true },
   });
-  return row ? { id: row.id, date: iso(row.positionDate) } : null;
+  return row
+    ? { id: row.id, date: iso(row.positionDate), netAssets: Number(row.netAssets.toString()) }
+    : null;
 }
 
 /* ------------------------------ comparação, taxas e provisões ------------------------------ */
@@ -537,4 +539,17 @@ export async function classPositionsOfPeriod(
   ]);
   const rows = before ? [before, ...inside] : inside;
   return rows.map((row) => ({ id: row.id, date: iso(row.positionDate), source: row.source }));
+}
+
+/** A categoria de cada instrumento, como o cadastro a vê hoje (para a classe de ativo). */
+export async function instrumentCategories(ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const versions = await prisma.instrumentVersion.findMany({
+    where: { instrumentId: { in: ids }, knownTo: null, validTo: null },
+    orderBy: { validFrom: 'desc' },
+    select: { instrumentId: true, category: true },
+  });
+  const map = new Map<string, string>();
+  for (const v of versions) if (!map.has(v.instrumentId)) map.set(v.instrumentId, v.category);
+  return map;
 }

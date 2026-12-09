@@ -326,10 +326,14 @@ export const dayPortfolioResponseSchema = z.object({
     fecha: z.boolean(),
   }),
   anterior: z.object({ id: z.string(), data: z.string() }).nullable(),
+  /** O PL contra a carteira anterior da mesma classe, em %; nulo sem carteira anterior. */
+  variacao_pl_pct: z.number().nullable(),
   linhas: z.array(
     z.object({
       ordem: z.number(),
       bloco: z.string(),
+      /** A classe de ativo de topo do instrumento; nula na linha sem instrumento no cadastro. */
+      classe_ativo: z.object({ id: z.string(), nome: z.string() }).nullable(),
       descricao: z.string(),
       codigo: z.string().nullable(),
       isin: z.string().nullable(),

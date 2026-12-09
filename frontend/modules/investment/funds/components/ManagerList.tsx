@@ -9,10 +9,10 @@ import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/
 import { entityHref } from '@/shared/config/navigation';
 import { parseUrlContext, withContext } from '@/shared/lib/urlContext';
 import { useRemote } from '@/shared/lib/useRemote';
-import { formatCnpj, formatCurrency, formatNumber } from '@/shared/utils/format';
+import { formatCnpj, formatCurrency, formatMillions, formatNumber } from '@/shared/utils/format';
 
 import { getHouse } from '../services/funds.service';
-import { managerConcentration } from '../utils/evolutionView';
+import { largestManager } from '../utils/evolutionView';
 import { signedPct } from '../utils/houseView';
 
 import { AumEvolutionCard, useAumEvolution } from './AumEvolutionCard';
@@ -64,7 +64,7 @@ export function ManagerList({
   const twelveMonths = new Map(
     (evolutionData?.gestoras ?? []).map((g) => [g.chave, g.variacao_12_meses_pct])
   );
-  const concentration = managerConcentration(house.por_gestora);
+  const largest = largestManager(house.por_gestora);
 
   return (
     <section className="flex flex-col gap-4" aria-label="Gestoras">
@@ -75,13 +75,16 @@ export function ManagerList({
           { label: 'Fundos', value: formatNumber(house.fundos) },
           {
             label: 'Maior gestora',
-            value: concentration.largest ? `${formatNumber(concentration.largest.pct, 1)}%` : '—',
-            context: concentration.largest?.name,
+            value: largest ? `${formatNumber(largest.pct, 1)}%` : '—',
+            context: largest?.name,
           },
           {
-            label: '3 maiores gestoras',
-            value: `${formatNumber(concentration.topThreePct, 1)}%`,
-            context: 'do AUM Total',
+            label: 'Taxa de gestão média',
+            value:
+              house.receita_gestao.taxa_media_aa === null
+                ? '—'
+                : `${formatNumber(house.receita_gestao.taxa_media_aa, 2)}% a.a.`,
+            context: `receita estimada ${formatMillions(house.receita_gestao.anual)} ao ano`,
           },
         ]}
       />

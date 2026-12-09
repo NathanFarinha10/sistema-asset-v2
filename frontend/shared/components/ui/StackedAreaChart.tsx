@@ -6,6 +6,7 @@ import { nearestIndex, stackedGeometry, type Frame } from '@/shared/utils/chartS
 import { formatDate } from '@/shared/utils/format';
 
 import { CHART_COLORS, toneAt } from './chartTones';
+import { useChartFrame } from './useChartFrame';
 
 export interface StackedAreaSeries {
   key: string;
@@ -35,7 +36,7 @@ export interface StackedAreaChartProps {
   totalLabel?: string;
 }
 
-const FRAME: Frame = { width: 640, height: 280, left: 64, right: 16, top: 12, bottom: 32 };
+const BASE_FRAME: Frame = { width: 640, height: 260, left: 64, right: 16, top: 12, bottom: 32 };
 
 const monthYear = (iso: string) => `${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
@@ -60,6 +61,7 @@ export function StackedAreaChart({
   totalLabel = 'Total',
 }: StackedAreaChartProps) {
   const [hover, setHover] = useState<number | null>(null);
+  const { ref, frame } = useChartFrame(BASE_FRAME);
   const g = useMemo(
     () =>
       stackedGeometry(
@@ -67,11 +69,11 @@ export function StackedAreaChart({
           data: point.data,
           values: series.map((s) => point.values[s.key] ?? 0),
         })),
-        FRAME
+        frame
       ),
-    [points, series]
+    [points, series, frame]
   );
-  const innerW = FRAME.width - FRAME.left - FRAME.right;
+  const innerW = frame.width - frame.left - frame.right;
   const dateLabel = monthly ? monthYear : formatDate;
   const at = hover === null ? null : (points[hover] ?? null);
 
@@ -82,7 +84,7 @@ export function StackedAreaChart({
   const onMove = (event: PointerEvent<SVGRectElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     if (box.width === 0) return;
-    const target = FRAME.left + ((event.clientX - box.left) / box.width) * innerW;
+    const target = frame.left + ((event.clientX - box.left) / box.width) * innerW;
     const index = nearestIndex(g.xs, target);
     setHover(index < 0 ? null : index);
   };
@@ -104,18 +106,20 @@ export function StackedAreaChart({
           </li>
         ))}
       </ul>
-      <div className="relative">
+      <div ref={ref} className="relative w-full">
         <svg
-          viewBox={`0 0 ${FRAME.width} ${FRAME.height}`}
-          className="h-auto w-full"
+          width={frame.width}
+          height={frame.height}
+          viewBox={`0 0 ${frame.width} ${frame.height}`}
+          className="block max-w-full"
           role="img"
           aria-label={label}
         >
           {g.yScale.ticks.map((tick) => (
             <g key={tick}>
               <line
-                x1={FRAME.left}
-                x2={FRAME.width - FRAME.right}
+                x1={frame.left}
+                x2={frame.width - frame.right}
                 y1={g.y(tick)}
                 y2={g.y(tick)}
                 stroke="var(--color-hairline)"
@@ -123,7 +127,7 @@ export function StackedAreaChart({
                 strokeDasharray={tick === g.yScale.min ? undefined : '3 4'}
               />
               <text
-                x={FRAME.left - 8}
+                x={frame.left - 8}
                 y={g.y(tick) + 4}
                 textAnchor="end"
                 className="tnum fill-ink-mute text-caption"
@@ -136,7 +140,7 @@ export function StackedAreaChart({
             <text
               key={`${tick.iso}-${index}`}
               x={tick.x}
-              y={FRAME.height - 8}
+              y={frame.height - 8}
               textAnchor={anchorFor(index, g.xTicks.length)}
               className="tnum fill-ink-mute text-caption"
             >
@@ -158,17 +162,17 @@ export function StackedAreaChart({
             <line
               x1={g.xs[hover]}
               x2={g.xs[hover]}
-              y1={FRAME.top}
-              y2={FRAME.height - FRAME.bottom}
+              y1={frame.top}
+              y2={frame.height - frame.bottom}
               stroke="var(--color-ink-mute)"
               strokeWidth={1}
             />
           ) : null}
           <rect
-            x={FRAME.left}
-            y={FRAME.top}
+            x={frame.left}
+            y={frame.top}
             width={innerW}
-            height={FRAME.height - FRAME.top - FRAME.bottom}
+            height={frame.height - frame.top - frame.bottom}
             fill="transparent"
             onPointerMove={onMove}
             onPointerLeave={() => setHover(null)}

@@ -3,6 +3,8 @@
  * líquido"). Puro: a identidade do PL e as provisões novas em relação à carteira anterior.
  */
 
+import { describeAssetClass, type AssetClassInputs } from '@shared/domain/assetClassResolution';
+
 export interface PlIdentity {
   totalAssets: number;
   receivables: number;
@@ -101,4 +103,38 @@ export function markNewProvisions(
   if (previous === null) return current.map((p) => ({ ...p, isNew: false }));
   const before = new Set(previous.map(keyOf));
   return current.map((p) => ({ ...p, isNew: !before.has(keyOf(p)) }));
+}
+
+/**
+ * A variação do PL contra a carteira anterior da mesma classe, em %. Sem carteira anterior, ou com
+ * PL anterior zero, não há variação. O PL muda também com aporte e resgate: o número não é retorno.
+ */
+export function plVariationPct(current: number, previous: number | null): number | null {
+  if (previous === null || previous === 0) return null;
+  return (current / previous - 1) * 100;
+}
+
+export interface LineAssetClass {
+  id: string;
+  name: string;
+}
+
+/**
+ * A classe de ativo de topo de cada linha da carteira que tem instrumento no cadastro (exceção do
+ * ativo, senão o padrão da categoria; ADR 0012). Linha sem instrumento não entra no mapa; ativo
+ * sem classe resolvida fica com "Sem classe".
+ */
+export function assetClassesOfLines(
+  lines: { instrumentId: string | null }[],
+  categories: ReadonlyMap<string, string | null>,
+  inputs: AssetClassInputs,
+): Map<string, LineAssetClass> {
+  const out = new Map<string, LineAssetClass>();
+  for (const line of lines) {
+    const id = line.instrumentId;
+    if (!id || out.has(id)) continue;
+    const { top } = describeAssetClass(inputs, { id, category: categories.get(id) ?? null });
+    out.set(id, { id: top?.id ?? 'sem_classe', name: top?.name ?? 'Sem classe' });
+  }
+  return out;
 }
