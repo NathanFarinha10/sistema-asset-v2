@@ -5,7 +5,7 @@ import { Card } from '@/shared/components/ui/Card';
 import { FiguresBand } from '@/shared/components/ui/FiguresBand';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
-import { formatDate, formatNumber, formatPercent } from '@/shared/utils/format';
+import { formatDate, formatNumber } from '@/shared/utils/format';
 
 import type { RelationDashboard } from '../schemas/relation.schemas';
 import { getDashboard } from '../services/relation.service';
@@ -57,13 +57,11 @@ export function DashboardTab({
           {
             label: 'Em prospecção',
             value: formatNumber(d.em_prospeccao.quantidade),
-            status: 'manual',
           },
           {
             label: 'Conversão (12 meses)',
-            value: d.conversao_pct === null ? 'sem dados' : formatPercent(d.conversao_pct, 0),
+            value: d.conversao_pct === null ? 'sem dados' : `${formatNumber(d.conversao_pct, 1)}%`,
             context: `${d.encerradas_12m.fechadas} fechadas · ${d.encerradas_12m.perdidas} perdidas`,
-            status: 'manual',
           },
           {
             label: 'Ciclo médio',
@@ -72,7 +70,6 @@ export function DashboardTab({
                 ? 'sem dados'
                 : `${formatNumber(d.ciclo_medio_dias)} dias`,
             context: 'do cadastro ao fechamento',
-            status: 'manual',
           },
         ]}
       />
@@ -88,13 +85,11 @@ export function DashboardTab({
             label: 'Investidores ativos',
             value: formatNumber(d.cadastros.investidores.ativos),
             context: `${formatNumber(d.cadastros.investidores.inativos)} inativos`,
-            status: 'manual',
           },
           {
             label: 'Parceiros ativos',
             value: formatNumber(d.cadastros.parceiros.ativos),
             context: `${formatNumber(d.cadastros.parceiros.inativos)} inativos`,
-            status: 'manual',
           },
           { label: 'Interações (30 dias)', value: formatNumber(d.interacoes_30d) },
           { label: 'Novas relações (30 dias)', value: formatNumber(d.novas_30d) },
@@ -155,10 +150,6 @@ export function DashboardTab({
         <DistributionCard title="Por área de atuação" items={d.por_area} />
         <DistributionCard title="Por classificação" items={d.por_classificacao} />
       </div>
-      <p className="text-caption text-ink-mute">
-        Metodologia {d.metodologia}. Os números vêm do cadastro e das interações registradas aqui;
-        contato feito fora do sistema não aparece.
-      </p>
     </div>
   );
 }
