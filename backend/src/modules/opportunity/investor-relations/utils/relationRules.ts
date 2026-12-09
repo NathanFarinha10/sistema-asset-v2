@@ -4,12 +4,15 @@ import { cpfDigits, isValidCpf } from '@shared/domain/cpf';
 /**
  * Relações com Investidores (pedido do usuário de 9/12/2026). Regras puras.
  *
- * - O **cadastro** guarda investidores, distribuidores, prestadores de serviço e originadores. O
- *   lead pode nascer sem CPF/CNPJ; o documento, quando vem, é conferido.
- * - A **prospecção** é um fluxo de etapas (Início, Entrar em contato, Agendar reunião, Follow-up)
- *   que termina em **Fechada** (ganho) ou **Perdida** (com motivo). Voltar a uma etapa reabre.
- * - A **tarefa** de captação tem coluna própria, prioridade, prazo e um responsável; ela aparece
- *   em Atividades, na lista da pessoa responsável.
+ * - Há dois **cadastros**: Investidores (tipo `investidor`) e Parceiros (distribuidor, prestador
+ *   de serviço e originador). Quem está no cadastro tem situação (**ativo** ou **inativo**, este
+ *   com motivo) e relacionamento (classificação, responsável, contatos e interações). O lead pode
+ *   nascer sem CPF/CNPJ; o documento, quando vem, é conferido.
+ * - A **prospecção** é o funil, para investidores e para parceiros: Início, Entrar em contato,
+ *   Agendar reunião e Follow-up, terminando em **Fechada** (ganho) ou **Perdida** (com motivo).
+ *   Ao **fechar**, a relação entra no cadastro do seu tipo, como ativa. Quem já está no cadastro
+ *   não volta ao funil; para parar o relacionamento, inativa-se.
+ * - Quem já é relacionamento da casa entra **direto** no cadastro, sem etapa de funil.
  *
  * As listas de instituição, área e classificação são catálogos no código: o sistema anterior
  * mostrava essas opções sem dizer a regra de cada uma (pacote oportunidades, divergências).
@@ -51,6 +54,27 @@ export const PLAYER_TYPES = opts([
   ['originador', 'Originador'],
 ]);
 
+/** Os dois cadastros: o tipo `investidor` vai para Investidores; os demais, para Parceiros. */
+export type Registry = 'investidores' | 'parceiros';
+export const REGISTRIES: { id: Registry; label: string }[] = [
+  { id: 'investidores', label: 'Investidores' },
+  { id: 'parceiros', label: 'Parceiros' },
+];
+export const REGISTRY_IDS = REGISTRIES.map((r) => r.id) as [Registry, ...Registry[]];
+export const registryOf = (playerType: string): Registry =>
+  playerType === 'investidor' ? 'investidores' : 'parceiros';
+
+/** A situação da relação já cadastrada. */
+export type RelationshipStatus = 'ativo' | 'inativo';
+export const RELATIONSHIP_STATUSES: { id: RelationshipStatus; label: string }[] = [
+  { id: 'ativo', label: 'Ativo' },
+  { id: 'inativo', label: 'Inativo' },
+];
+export const RELATIONSHIP_STATUS_IDS = RELATIONSHIP_STATUSES.map((s) => s.id) as [
+  RelationshipStatus,
+  ...RelationshipStatus[],
+];
+
 export const INSTITUTION_TYPES = opts([
   ['banco', 'Banco'],
   ['family_office', 'Family Office'],
@@ -84,45 +108,12 @@ export const INTERACTION_KINDS = opts([
   ['outro', 'Outro'],
 ]);
 
-export const TASK_COLUMNS = [
-  { id: 'inicio', label: 'Início' },
-  { id: 'entrar_em_contato', label: 'Entrar em contato' },
-  { id: 'agendar_reuniao', label: 'Agendar reunião' },
-  { id: 'follow_up', label: 'Follow-up' },
-] as const;
-export const DONE_COLUMN = 'concluida';
-export const CANCELED_COLUMN = 'cancelada';
-export const ALL_TASK_COLUMNS: { id: string; label: string }[] = [
-  ...TASK_COLUMNS,
-  { id: DONE_COLUMN, label: 'Concluída' },
-  { id: CANCELED_COLUMN, label: 'Cancelada' },
-];
-export const TASK_COLUMN_IDS = ALL_TASK_COLUMNS.map((c) => c.id) as [string, ...string[]];
-export const taskColumnLabel = (id: string) =>
-  ALL_TASK_COLUMNS.find((c) => c.id === id)?.label ?? id;
-export const isTaskOpen = (column: string) => column !== DONE_COLUMN && column !== CANCELED_COLUMN;
-
-export const TASK_PRIORITIES = opts([
-  ['baixa', 'Baixa'],
-  ['media', 'Média'],
-  ['alta', 'Alta'],
-  ['urgente', 'Urgente'],
-]);
-/** A prioridade da tarefa no item de Atividades. */
-export const QUEUE_PRIORITY = {
-  baixa: 'LOW',
-  media: 'MEDIUM',
-  alta: 'HIGH',
-  urgente: 'URGENT',
-} as const;
-
 const ids = <T extends { id: string }>(list: T[]) => list.map((i) => i.id) as [string, ...string[]];
 export const PLAYER_TYPE_IDS = ids(PLAYER_TYPES);
 export const INSTITUTION_TYPE_IDS = ids(INSTITUTION_TYPES);
 export const AREA_IDS = ids(AREAS);
 export const CLASSIFICATION_IDS = ids(CLASSIFICATIONS);
 export const INTERACTION_KIND_IDS = ids(INTERACTION_KINDS);
-export const TASK_PRIORITY_IDS = ids(TASK_PRIORITIES);
 
 /** O nome de um item de catálogo; o id desconhecido volta como veio. */
 export const labelOf = (list: { id: string; label: string }[], id: string | null) =>
@@ -162,22 +153,36 @@ export function checkDocument(text: string | null | undefined): DocumentCheck {
 // --------------------------------------------------------------------------------------------
 
 export type MovePlan =
-  | { ok: true; closedAt: Date | null; lostReason: string | null }
+  | {
+      ok: true;
+      closedAt: Date | null;
+      lostReason: string | null;
+      /** Fechar a prospecção leva a relação ao cadastro do seu tipo. */
+      registers: boolean;
+    }
   | { ok: false; code: string; message: string };
 
 /**
  * Mudar de etapa: a etapa existe, é outra, e a perda pede o motivo. Ao fechar ou perder a
  * relação ganha a data de encerramento; voltar a uma etapa aberta a reabre (a data e o motivo
- * saem, o histórico fica).
+ * saem, o histórico fica). Fechar leva a relação ao cadastro. Quem já está no cadastro não volta
+ * ao funil: o que se faz é inativar.
  */
 export function planPartyMove(
-  from: string,
+  from: string | null,
   to: string,
-  input: { reason?: string },
+  input: { reason?: string; registered: boolean },
   now: Date,
 ): MovePlan {
   if (!ALL_STAGES.some((s) => s.id === to)) {
     return { ok: false, code: 'ETAPA_INVALIDA', message: 'Esta etapa não existe no fluxo.' };
+  }
+  if (input.registered) {
+    return {
+      ok: false,
+      code: 'RELACAO_JA_CADASTRADA',
+      message: 'A relação já está no cadastro. Para parar o relacionamento, inative-a.',
+    };
   }
   if (from === to) {
     return { ok: false, code: 'MESMA_ETAPA', message: 'A relação já está nesta etapa.' };
@@ -191,34 +196,57 @@ export function planPartyMove(
         message: 'Diga por que a relação foi perdida.',
       };
     }
-    return { ok: true, closedAt: now, lostReason: reason };
+    return { ok: true, closedAt: now, lostReason: reason, registers: false };
   }
-  return { ok: true, closedAt: isClosedStage(to) ? now : null, lostReason: null };
+  return {
+    ok: true,
+    closedAt: isClosedStage(to) ? now : null,
+    lostReason: null,
+    registers: to === WON_STAGE,
+  };
 }
 
 // --------------------------------------------------------------------------------------------
-// Tarefa
+// Situação no cadastro
 // --------------------------------------------------------------------------------------------
 
-export type TaskMovePlan =
-  | { ok: true; doneAt: Date | null; closeItem: 'RESOLVED' | 'CANCELED' | null }
+export type StatusPlan =
+  | { ok: true; status: RelationshipStatus; inactiveReason: string | null }
   | { ok: false; code: string; message: string };
 
 /**
- * Mover a tarefa de coluna. Concluir resolve o item de Atividades; cancelar o cancela; tarefa
- * concluída ou cancelada não se move (corrigir é abrir outra).
+ * Ativar ou inativar uma relação já cadastrada. Inativar pede o motivo (o histórico fica, nada se
+ * apaga); reativar limpa o motivo. Quem ainda não está no cadastro não tem situação.
  */
-export function planTaskMove(from: string, to: string, now: Date): TaskMovePlan {
-  if (!ALL_TASK_COLUMNS.some((c) => c.id === to)) {
-    return { ok: false, code: 'COLUNA_INVALIDA', message: 'Esta coluna não existe no quadro.' };
+export function planRelationshipStatus(
+  current: string | null,
+  to: RelationshipStatus,
+  input: { reason?: string; registered: boolean },
+): StatusPlan {
+  if (!input.registered) {
+    return {
+      ok: false,
+      code: 'RELACAO_FORA_DO_CADASTRO',
+      message: 'A relação ainda está na prospecção. Feche-a para entrar no cadastro.',
+    };
   }
-  if (!isTaskOpen(from)) {
-    return { ok: false, code: 'TAREFA_ENCERRADA', message: 'A tarefa já está encerrada.' };
+  if (current === to) {
+    return {
+      ok: false,
+      code: 'MESMA_SITUACAO',
+      message: to === 'ativo' ? 'A relação já está ativa.' : 'A relação já está inativa.',
+    };
   }
-  if (from === to) {
-    return { ok: false, code: 'MESMA_COLUNA', message: 'A tarefa já está nesta coluna.' };
+  if (to === 'inativo') {
+    const reason = (input.reason ?? '').trim();
+    if (reason.length < 3) {
+      return {
+        ok: false,
+        code: 'MOTIVO_OBRIGATORIO',
+        message: 'Diga por que a relação foi inativada.',
+      };
+    }
+    return { ok: true, status: 'inativo', inactiveReason: reason };
   }
-  if (to === DONE_COLUMN) return { ok: true, doneAt: now, closeItem: 'RESOLVED' };
-  if (to === CANCELED_COLUMN) return { ok: true, doneAt: null, closeItem: 'CANCELED' };
-  return { ok: true, doneAt: null, closeItem: null };
+  return { ok: true, status: 'ativo', inactiveReason: null };
 }

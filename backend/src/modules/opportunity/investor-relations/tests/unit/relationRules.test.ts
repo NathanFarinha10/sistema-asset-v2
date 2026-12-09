@@ -4,9 +4,8 @@ import {
   checkDocument,
   partyStatus,
   planPartyMove,
-  planTaskMove,
-  QUEUE_PRIORITY,
-  TASK_PRIORITIES,
+  planRelationshipStatus,
+  registryOf,
 } from '../../utils/relationRules';
 
 const now = new Date('2026-12-09T12:00:00.000Z');
@@ -30,6 +29,8 @@ describe('documento da relação', () => {
 });
 
 describe('etapa da prospecção', () => {
+  const open = { registered: false };
+
   it('status vem da etapa', () => {
     expect(partyStatus('follow_up')).toBe('aberto');
     expect(partyStatus('fechada')).toBe('ganho');
@@ -37,66 +38,85 @@ describe('etapa da prospecção', () => {
   });
 
   it('recusa etapa inexistente e a mesma etapa', () => {
-    expect(planPartyMove('inicio', 'xyz', {}, now)).toMatchObject({ code: 'ETAPA_INVALIDA' });
-    expect(planPartyMove('inicio', 'inicio', {}, now)).toMatchObject({ code: 'MESMA_ETAPA' });
+    expect(planPartyMove('inicio', 'xyz', open, now)).toMatchObject({ code: 'ETAPA_INVALIDA' });
+    expect(planPartyMove('inicio', 'inicio', open, now)).toMatchObject({ code: 'MESMA_ETAPA' });
   });
 
-  it('perder pede o motivo e grava o encerramento', () => {
-    expect(planPartyMove('follow_up', 'perdida', {}, now)).toMatchObject({
+  it('perder pede o motivo, grava o encerramento e não leva ao cadastro', () => {
+    expect(planPartyMove('follow_up', 'perdida', open, now)).toMatchObject({
       code: 'MOTIVO_OBRIGATORIO',
     });
-    expect(planPartyMove('follow_up', 'perdida', { reason: 'Sem apetite' }, now)).toEqual({
+    expect(planPartyMove('follow_up', 'perdida', { ...open, reason: 'Sem apetite' }, now)).toEqual({
       ok: true,
       closedAt: now,
       lostReason: 'Sem apetite',
+      registers: false,
     });
   });
 
-  it('fechar grava a data e reabrir limpa a data e o motivo', () => {
-    expect(planPartyMove('follow_up', 'fechada', {}, now)).toEqual({
+  it('fechar grava a data e leva a relação ao cadastro', () => {
+    expect(planPartyMove('follow_up', 'fechada', open, now)).toEqual({
       ok: true,
       closedAt: now,
       lostReason: null,
+      registers: true,
     });
-    expect(planPartyMove('perdida', 'inicio', {}, now)).toEqual({
+  });
+
+  it('reabrir uma perdida limpa a data e o motivo, sem entrar no cadastro', () => {
+    expect(planPartyMove('perdida', 'inicio', open, now)).toEqual({
       ok: true,
       closedAt: null,
       lostReason: null,
+      registers: false,
+    });
+  });
+
+  it('quem já está no cadastro não volta ao funil', () => {
+    expect(planPartyMove('fechada', 'inicio', { registered: true }, now)).toMatchObject({
+      code: 'RELACAO_JA_CADASTRADA',
+    });
+    expect(planPartyMove(null, 'inicio', { registered: true }, now)).toMatchObject({
+      code: 'RELACAO_JA_CADASTRADA',
     });
   });
 });
 
-describe('coluna da tarefa', () => {
-  it('concluir resolve o item de Atividades e cancelar o cancela', () => {
-    expect(planTaskMove('inicio', 'concluida', now)).toEqual({
-      ok: true,
-      doneAt: now,
-      closeItem: 'RESOLVED',
+describe('cadastro pelo tipo', () => {
+  it('investidor vai para Investidores; os demais tipos, para Parceiros', () => {
+    expect(registryOf('investidor')).toBe('investidores');
+    expect(registryOf('distribuidor')).toBe('parceiros');
+    expect(registryOf('prestador')).toBe('parceiros');
+    expect(registryOf('originador')).toBe('parceiros');
+  });
+});
+
+describe('situação da relação cadastrada', () => {
+  const registered = { registered: true };
+
+  it('inativar pede o motivo e o guarda', () => {
+    expect(planRelationshipStatus('ativo', 'inativo', registered)).toMatchObject({
+      code: 'MOTIVO_OBRIGATORIO',
     });
-    expect(planTaskMove('inicio', 'cancelada', now)).toEqual({
+    expect(
+      planRelationshipStatus('ativo', 'inativo', { ...registered, reason: 'Encerrou a parceria' }),
+    ).toEqual({ ok: true, status: 'inativo', inactiveReason: 'Encerrou a parceria' });
+  });
+
+  it('reativar limpa o motivo', () => {
+    expect(planRelationshipStatus('inativo', 'ativo', registered)).toEqual({
       ok: true,
-      doneAt: null,
-      closeItem: 'CANCELED',
+      status: 'ativo',
+      inactiveReason: null,
     });
   });
 
-  it('mover entre colunas abertas não mexe no item', () => {
-    expect(planTaskMove('inicio', 'follow_up', now)).toEqual({
-      ok: true,
-      doneAt: null,
-      closeItem: null,
+  it('recusa repetir a situação e a relação que ainda está na prospecção', () => {
+    expect(planRelationshipStatus('ativo', 'ativo', registered)).toMatchObject({
+      code: 'MESMA_SITUACAO',
     });
-  });
-
-  it('tarefa encerrada não se move; corrigir é abrir outra', () => {
-    expect(planTaskMove('concluida', 'inicio', now)).toMatchObject({ code: 'TAREFA_ENCERRADA' });
-    expect(planTaskMove('inicio', 'inicio', now)).toMatchObject({ code: 'MESMA_COLUNA' });
-    expect(planTaskMove('inicio', 'xyz', now)).toMatchObject({ code: 'COLUNA_INVALIDA' });
-  });
-
-  it('toda prioridade tem prioridade na fila de Atividades', () => {
-    for (const p of TASK_PRIORITIES) {
-      expect(QUEUE_PRIORITY[p.id as keyof typeof QUEUE_PRIORITY]).toBeTruthy();
-    }
+    expect(planRelationshipStatus(null, 'inativo', { registered: false })).toMatchObject({
+      code: 'RELACAO_FORA_DO_CADASTRO',
+    });
   });
 });

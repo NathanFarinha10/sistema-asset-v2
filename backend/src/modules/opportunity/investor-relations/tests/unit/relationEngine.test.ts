@@ -4,7 +4,6 @@ import {
   summarizeRelations,
   type EngineInteractionInput,
   type EnginePartyInput,
-  type EngineTaskInput,
 } from '../../utils/relationEngine';
 
 const now = new Date('2026-12-09T15:00:00.000Z');
@@ -18,6 +17,8 @@ const party = (over: Partial<EnginePartyInput> & { id: string }): EnginePartyInp
   classification: null,
   createdAt: daysAgo(5),
   closedAt: null,
+  registeredAt: null,
+  relationshipStatus: null,
   lastInteractionAt: null,
   ...over,
 });
@@ -31,7 +32,6 @@ describe('painel de Relações com Investidores', () => {
         party({ id: 'c', stage: 'follow_up' }),
         party({ id: 'd', stage: 'fechada', closedAt: daysAgo(10) }),
       ],
-      [],
       [],
       now,
     );
@@ -49,7 +49,6 @@ describe('painel de Relações com Investidores', () => {
         party({ id: 'd', stage: 'perdida', createdAt: daysAgo(900), closedAt: daysAgo(500) }),
       ],
       [],
-      [],
       now,
     );
     expect(s.closedInWindow).toEqual({ won: 2, lost: 1 });
@@ -59,7 +58,7 @@ describe('painel de Relações com Investidores', () => {
   });
 
   it('sem encerramentos a conversão e o ciclo são nulos, não zero', () => {
-    const s = summarizeRelations([party({ id: 'a' })], [], [], now);
+    const s = summarizeRelations([party({ id: 'a' })], [], now);
     expect(s.conversionPct).toBeNull();
     expect(s.cycleDays).toBeNull();
   });
@@ -74,25 +73,50 @@ describe('painel de Relações com Investidores', () => {
         party({ id: 'fechada', stage: 'fechada', createdAt: daysAgo(300), closedAt: daysAgo(100) }),
       ],
       [],
-      [],
       now,
     );
     expect(s.stale.ids).toEqual(['nunca', 'velha']);
     expect(s.stale.count).toBe(2);
   });
 
-  it('tarefa: abertas, atrasadas (só com prazo vencido) e concluídas em 30 dias', () => {
-    const tasks: EngineTaskInput[] = [
-      { id: '1', column: 'inicio', dueDate: '2026-12-08', doneAt: null },
-      { id: '2', column: 'follow_up', dueDate: '2026-12-09', doneAt: null },
-      { id: '3', column: 'inicio', dueDate: null, doneAt: null },
-      { id: '4', column: 'concluida', dueDate: '2026-11-01', doneAt: daysAgo(5) },
-      { id: '5', column: 'concluida', dueDate: '2026-09-01', doneAt: daysAgo(90) },
-    ];
-    const s = summarizeRelations([], tasks, [], now);
-    expect(s.tasks).toEqual({ open: 3, overdue: 1, doneInWindow: 1 });
+  it('quem entrou direto no cadastro não conta no funil nem na conversão', () => {
+    const s = summarizeRelations(
+      [
+        party({ id: 'a', stage: 'inicio' }),
+        party({
+          id: 'direta',
+          stage: null,
+          registeredAt: daysAgo(20),
+          relationshipStatus: 'ativo',
+        }),
+      ],
+      [],
+      now,
+    );
+    expect(s.open).toEqual({ count: 1 });
+    expect(s.stale.ids).not.toContain('direta');
+    expect(s.total).toBe(2);
   });
 
+  it('conta cada cadastro por tipo, separando ativas e inativas', () => {
+    const registered = { registeredAt: daysAgo(30), stage: 'fechada', closedAt: daysAgo(30) };
+    const s = summarizeRelations(
+      [
+        party({ id: 'i1', playerType: 'investidor', relationshipStatus: 'ativo', ...registered }),
+        party({ id: 'i2', playerType: 'investidor', relationshipStatus: 'inativo', ...registered }),
+        party({ id: 'p1', playerType: 'distribuidor', relationshipStatus: 'ativo', ...registered }),
+        party({ id: 'p2', playerType: 'originador', relationshipStatus: 'ativo', ...registered }),
+        party({ id: 'p3', playerType: 'prestador', relationshipStatus: 'inativo', ...registered }),
+        party({ id: 'lead', playerType: 'distribuidor' }),
+      ],
+      [],
+      now,
+    );
+    expect(s.registry).toEqual({
+      investidores: { active: 1, inactive: 1 },
+      parceiros: { active: 2, inactive: 1 },
+    });
+  });
   it('interações e novas relações dos últimos 30 dias', () => {
     const interactions: EngineInteractionInput[] = [
       { occurredAt: daysAgo(2) },
@@ -101,7 +125,6 @@ describe('painel de Relações com Investidores', () => {
     ];
     const s = summarizeRelations(
       [party({ id: 'a', createdAt: daysAgo(3) }), party({ id: 'b', createdAt: daysAgo(40) })],
-      [],
       interactions,
       now,
     );
@@ -122,7 +145,6 @@ describe('painel de Relações com Investidores', () => {
         party({ id: 'b', institutionTypes: ['banco'], areas: ['agro', 'imobiliario'] }),
         party({ id: 'c', stage: 'perdida', closedAt: daysAgo(2), institutionTypes: ['rpps'] }),
       ],
-      [],
       [],
       now,
     );
@@ -147,7 +169,6 @@ describe('painel de Relações com Investidores', () => {
         party({ id: 'a', institutionTypes: ['banco', 'plataforma'] }),
         party({ id: 'b', institutionTypes: ['banco'] }),
       ],
-      [],
       [],
       now,
     );

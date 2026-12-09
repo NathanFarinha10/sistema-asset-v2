@@ -250,8 +250,14 @@ export const NAVIGATION_DATA: NavigationData = {
               route: '/oportunidades/investidores',
               question: '',
               content:
-                'Painel da prospecção, fluxo de prospecção, cadastro de investidores e parceiros e tarefas de relacionamento; depois, relatórios mensais, cartas, informes de rendimento, portal do cotista',
-              actions: ['Nova relação', 'Nova tarefa', 'Mover etapa'],
+                'Painel, prospecção (o funil de investidores e de parceiros), cadastro de parceiros e cadastro de investidores; depois, relatórios mensais, cartas, informes de rendimento, portal do cotista',
+              actions: [
+                'Nova prospecção',
+                'Novo parceiro',
+                'Novo investidor',
+                'Mover etapa',
+                'Inativar',
+              ],
             },
           ],
         },

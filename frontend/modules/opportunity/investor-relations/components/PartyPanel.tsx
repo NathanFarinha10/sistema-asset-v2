@@ -9,7 +9,6 @@ import { Pill } from '@/shared/components/ui/Pill';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
-import { formatDate } from '@/shared/utils/format';
 
 import type { PartyDetail, RelationOptions } from '../schemas/relation.schemas';
 import {
@@ -18,11 +17,11 @@ import {
   endContact,
   getParty,
   moveParty,
+  setStatus,
 } from '../services/relation.service';
-import { PRIORITY_TONES, STATUS_LABEL, STATUS_TONE } from '../utils/relationView';
+import { REGISTRY_LABEL, SITUATION_TONE, STATUS_LABEL, STATUS_TONE } from '../utils/relationView';
 
 import { PartyFormModal } from './PartyFormModal';
-import { TaskFormModal } from './TaskFormModal';
 
 const loadParty = (key: string) => getParty(key.split('#')[0]);
 const errorText = (error: unknown, fallback: string) =>
@@ -32,7 +31,10 @@ const dateTime = (iso: string) => new Date(iso).toLocaleString('pt-BR');
 type Busy = { busy: boolean; error: string | null };
 const idle: Busy = { busy: false, error: null };
 
-/** Mudar a etapa da prospecção: a perda pede o motivo; o histórico fica. */
+/**
+ * Mudar a etapa da prospecção: a perda pede o motivo; o histórico fica. Fechar leva a relação ao
+ * cadastro do seu tipo, como ativa.
+ */
 function StageSection({
   party,
   options,
@@ -77,6 +79,15 @@ function StageSection({
             ))}
         </Select>
       </Field>
+      {stage === options.sucesso ? (
+        <p className="text-body-md text-ink-secondary">
+          Ao fechar, a relação entra no cadastro de{' '}
+          {party.tipo_player === 'investidor'
+            ? REGISTRY_LABEL.investidores
+            : REGISTRY_LABEL.parceiros}
+          , como ativa.
+        </p>
+      ) : null}
       {stage === options.perda ? (
         <Field label="Motivo da perda">
           <TextInput value={reason} onChange={(event) => setReason(event.target.value)} />
@@ -98,6 +109,55 @@ function StageSection({
           onClick={() => void submit()}
         >
           Mover
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Ativar ou inativar a relação já cadastrada: inativar pede o motivo; o histórico fica. */
+function StatusSection({ party, onChanged }: { party: PartyDetail; onChanged: () => void }) {
+  const [reason, setReason] = useState('');
+  const [state, setState] = useState<Busy>(idle);
+  const active = party.situacao === 'ativo';
+  const submit = async () => {
+    setState({ busy: true, error: null });
+    try {
+      await setStatus(party.id, {
+        situacao: active ? 'inativo' : 'ativo',
+        motivo: active ? reason.trim() || undefined : undefined,
+      });
+      setReason('');
+      setState(idle);
+      onChanged();
+    } catch (error) {
+      setState({ busy: false, error: errorText(error, 'A situação não mudou.') });
+    }
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      {active ? (
+        <Field label="Motivo da inativação">
+          <TextInput value={reason} onChange={(event) => setReason(event.target.value)} />
+        </Field>
+      ) : (
+        <p className="text-body-md text-ink-secondary">
+          Inativa{party.motivo_inativacao ? ` · ${party.motivo_inativacao}` : ''}.
+        </p>
+      )}
+      {state.error ? (
+        <p role="alert" className="text-body-md text-destructive">
+          {state.error}
+        </p>
+      ) : null}
+      <div>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={state.busy || (active && reason.trim().length < 3)}
+          onClick={() => void submit()}
+        >
+          {active ? 'Inativar' : 'Reativar'}
         </Button>
       </div>
     </div>
@@ -383,8 +443,8 @@ function InteractionsSection({
 }
 
 /**
- * A ficha da relação, num painel lateral: dados, etapa, contatos, interações, tarefas, negócios do
- * funil e histórico. A relação aberta fica na URL, para o link de Atividades e o compartilhamento.
+ * A ficha da relação, num painel lateral: dados, etapa do funil ou situação no cadastro, contatos,
+ * interações e histórico. A relação aberta fica na URL, para o compartilhamento.
  */
 export function PartyPanel({
   id,
@@ -402,7 +462,6 @@ export function PartyPanel({
   const [version, setVersion] = useState(0);
   const remote = useRemote(`${id}#${version}`, loadParty);
   const [editing, setEditing] = useState(false);
-  const [taskOpen, setTaskOpen] = useState(false);
   const party = remote?.status === 'ready' ? remote.data : null;
   const changed = () => {
     setVersion((v) => v + 1);
@@ -420,13 +479,24 @@ export function PartyPanel({
             <div className="flex flex-col gap-3">
               <FactList
                 items={[
-                  [
-                    'Situação',
-                    <span key="s" className="flex flex-wrap items-center gap-2">
-                      <Pill tone={STATUS_TONE[party.status]}>{STATUS_LABEL[party.status]}</Pill>
-                      <span>{party.etapa_nome}</span>
-                    </span>,
-                  ],
+                  party.cadastro && party.situacao
+                    ? [
+                        'No cadastro',
+                        <span key="c" className="flex flex-wrap items-center gap-2">
+                          <Pill tone={SITUATION_TONE[party.situacao]}>{party.situacao_nome}</Pill>
+                          <span>de {REGISTRY_LABEL[party.cadastro]}</span>
+                        </span>,
+                      ]
+                    : ['No cadastro', null],
+                  party.status
+                    ? [
+                        'Prospecção',
+                        <span key="s" className="flex flex-wrap items-center gap-2">
+                          <Pill tone={STATUS_TONE[party.status]}>{STATUS_LABEL[party.status]}</Pill>
+                          <span>{party.etapa_nome}</span>
+                        </span>,
+                      ]
+                    : ['Prospecção', null],
                   ['Tipo de player', party.tipo_player_nome],
                   [
                     'Instituições',
@@ -449,6 +519,7 @@ export function PartyPanel({
                   ['Cidade', party.cidade],
                   ['Pessoa do Cadastro', party.pessoa?.nome ?? null],
                   ['Motivo da perda', party.motivo_perda],
+                  ['Motivo da inativação', party.motivo_inativacao],
                   ['Observações', party.observacoes],
                 ]}
               />
@@ -462,8 +533,14 @@ export function PartyPanel({
             </div>
           </PanelSection>
 
-          {canEdit ? (
-            <PanelSection title="Mudar de etapa">
+          {canEdit && party.cadastro ? (
+            <PanelSection title="Situação no cadastro">
+              <StatusSection party={party} onChanged={changed} />
+            </PanelSection>
+          ) : null}
+
+          {canEdit && !party.cadastro && party.etapa !== null ? (
+            <PanelSection title="Etapa da prospecção">
               <StageSection party={party} options={options} onChanged={changed} />
             </PanelSection>
           ) : null}
@@ -481,61 +558,26 @@ export function PartyPanel({
             />
           </PanelSection>
 
-          <PanelSection title="Tarefas">
-            <div className="flex flex-col gap-3">
-              {party.tarefas.length === 0 ? (
-                <p className="text-body-md text-ink-mute">Nenhuma tarefa.</p>
-              ) : (
-                <ul className="flex flex-col gap-2">
-                  {party.tarefas.map((t) => (
-                    <li
-                      key={t.id}
-                      className="flex flex-col gap-1 rounded-md border border-hairline p-3"
-                    >
-                      <span className="text-body-md text-ink">{t.titulo}</span>
-                      <span className="flex flex-wrap items-center gap-2 text-caption text-ink-mute">
-                        <Pill tone="tag">{t.coluna_nome}</Pill>
-                        <Pill tone={PRIORITY_TONES[t.prioridade] ?? 'neutral'}>{t.prioridade}</Pill>
-                        {t.prazo ? (
-                          <span className="tnum">
-                            {t.atrasada ? 'Atrasada · ' : ''}
-                            {formatDate(t.prazo)}
-                          </span>
-                        ) : null}
-                        <span>{t.responsavel.nome}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {canEdit ? (
-                <div>
-                  <Button size="sm" variant="secondary" onClick={() => setTaskOpen(true)}>
-                    Nova tarefa
-                  </Button>
-                </div>
-              ) : null}
-            </div>
-          </PanelSection>
-
-          <PanelSection title="Histórico">
-            <ol className="flex flex-col gap-3">
-              {party.historico.map((e, index) => (
-                <li
-                  key={`${e.em}|${index}`}
-                  className="flex flex-col gap-0.5 border-l-2 border-hairline pl-3"
-                >
-                  <span className="text-body-md text-ink">
-                    {e.de_nome ? `${e.de_nome} → ${e.para_nome}` : `Cadastrada em ${e.para_nome}`}
-                  </span>
-                  <span className="text-caption text-ink-mute">
-                    {e.por ?? 'sistema'} · <span className="tnum">{dateTime(e.em)}</span>
-                    {e.nota ? ` · ${e.nota}` : ''}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </PanelSection>
+          {party.historico.length > 0 ? (
+            <PanelSection title="Histórico da prospecção">
+              <ol className="flex flex-col gap-3">
+                {party.historico.map((e, index) => (
+                  <li
+                    key={`${e.em}|${index}`}
+                    className="flex flex-col gap-0.5 border-l-2 border-hairline pl-3"
+                  >
+                    <span className="text-body-md text-ink">
+                      {e.de_nome ? `${e.de_nome} → ${e.para_nome}` : `Cadastrada em ${e.para_nome}`}
+                    </span>
+                    <span className="text-caption text-ink-mute">
+                      {e.por ?? 'sistema'} · <span className="tnum">{dateTime(e.em)}</span>
+                      {e.nota ? ` · ${e.nota}` : ''}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </PanelSection>
+          ) : null}
         </div>
       ) : null}
       {editing && party ? (
@@ -545,17 +587,6 @@ export function PartyPanel({
           onClose={() => setEditing(false)}
           onSaved={() => {
             setEditing(false);
-            changed();
-          }}
-        />
-      ) : null}
-      {taskOpen && party ? (
-        <TaskFormModal
-          options={options}
-          party={{ id: party.id, nome: party.nome }}
-          onClose={() => setTaskOpen(false)}
-          onSaved={() => {
-            setTaskOpen(false);
             changed();
           }}
         />

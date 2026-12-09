@@ -1,36 +1,31 @@
 import type { RequestHandler } from 'express';
 
-import { dayInSaoPaulo, isOverdue } from '@shared/domain/calendar';
-
 import type {
   CreateContactBody,
   CreateInteractionBody,
   CreatePartyBody,
-  CreateTaskBody,
   MovePartyBody,
-  MoveTaskBody,
+  SetStatusBody,
   UpdateContactBody,
   UpdatePartyBody,
-  UpdateTaskBody,
 } from '../schemas/relationSchemas';
 import { relationService } from '../services/relationService';
 import {
   ALL_STAGES,
-  ALL_TASK_COLUMNS,
   AREAS,
   CLASSIFICATIONS,
   INSTITUTION_TYPES,
   INTERACTION_KINDS,
   isClosedStage,
-  isTaskOpen,
   labelOf,
   LOST_STAGE,
   PARTY_STATUSES,
   partyStatus,
   PLAYER_TYPES,
+  REGISTRIES,
+  registryOf,
+  RELATIONSHIP_STATUSES,
   stageLabel,
-  TASK_PRIORITIES,
-  taskColumnLabel,
   WON_STAGE,
 } from '../utils/relationRules';
 
@@ -47,7 +42,8 @@ const handle =
     }
   };
 
-const toDay = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+const stageName = (stage: string | null) => (stage ? stageLabel(stage) : null);
+const statusLabel = (status: string | null) => labelOf(RELATIONSHIP_STATUSES, status);
 const catalog = (list: { id: string; label: string }[]) =>
   list.map((i) => ({ id: i.id, nome: i.label }));
 
@@ -71,12 +67,8 @@ export const getOptions = handle(async (_req, res) => {
     areas: catalog(AREAS),
     classificacoes: catalog(CLASSIFICATIONS),
     tipos_interacao: catalog(INTERACTION_KINDS),
-    colunas_tarefa: ALL_TASK_COLUMNS.map((c) => ({
-      id: c.id,
-      nome: c.label,
-      aberta: isTaskOpen(c.id),
-    })),
-    prioridades: catalog(TASK_PRIORITIES),
+    cadastros: catalog(REGISTRIES),
+    situacoes: catalog(RELATIONSHIP_STATUSES),
     usuarios: users.map((u) => ({ id: u.id, nome: u.name })),
   });
 });
@@ -108,6 +100,9 @@ export const listParties = handle(async (req, res) => {
   const q = req.query as unknown as {
     etapa?: string;
     status?: 'aberto' | 'ganho' | 'perdido';
+    funil?: 'sim';
+    cadastro?: 'investidores' | 'parceiros';
+    situacao?: 'ativo' | 'inativo';
     tipo?: string;
     instituicao?: string;
     area?: string;
@@ -117,16 +112,17 @@ export const listParties = handle(async (req, res) => {
   const { rows, owners } = await relationService.list({
     stage: q.etapa,
     status: q.status,
+    funnelOnly: q.funil === 'sim',
+    registry: q.cadastro,
+    relationshipStatus: q.situacao,
     playerType: q.tipo,
     institution: q.instituicao,
     area: q.area,
     classification: q.classificacao,
     ownerId: q.responsavel_id,
   });
-  const now = new Date();
   res.json({
     relacoes: rows.map((r) => {
-      const nextDue = toDay(r.tasks[0]?.dueDate ?? null);
       return {
         id: r.id,
         nome: r.name,
@@ -138,14 +134,16 @@ export const listParties = handle(async (req, res) => {
         classificacao: r.classification,
         classificacao_nome: labelOf(CLASSIFICATIONS, r.classification),
         etapa: r.stage,
-        etapa_nome: stageLabel(r.stage),
-        status: partyStatus(r.stage),
+        etapa_nome: stageName(r.stage),
+        status: r.stage ? partyStatus(r.stage) : null,
+        cadastro: r.registeredAt ? registryOf(r.playerType) : null,
+        no_cadastro_desde: r.registeredAt?.toISOString() ?? null,
+        situacao: r.relationshipStatus,
+        situacao_nome: statusLabel(r.relationshipStatus),
+        motivo_inativacao: r.inactiveReason,
         contatos: r.contacts.length,
         responsavel: r.ownerId ? { id: r.ownerId, nome: owners.get(r.ownerId) ?? null } : null,
         ultima_interacao: r.interactions[0]?.occurredAt.toISOString() ?? null,
-        tarefas_abertas: r.tasks.length,
-        proximo_prazo: nextDue,
-        atrasada: isOverdue(nextDue, now),
         motivo_perda: r.lostReason,
         atualizado_em: r.updatedAt.toISOString(),
       };
@@ -172,10 +170,15 @@ export const getDashboard = handle(async (_req, res) => {
     ciclo_medio_dias: s.cycleDays,
     novas_30d: s.newInWindow,
     interacoes_30d: s.interactionsInWindow,
-    tarefas: {
-      abertas: s.tasks.open,
-      atrasadas: s.tasks.overdue,
-      concluidas_30d: s.tasks.doneInWindow,
+    cadastros: {
+      investidores: {
+        ativos: s.registry.investidores.active,
+        inativos: s.registry.investidores.inactive,
+      },
+      parceiros: {
+        ativos: s.registry.parceiros.active,
+        inativos: s.registry.parceiros.inactive,
+      },
     },
     paradas: {
       quantidade: s.stale.count,
@@ -186,7 +189,7 @@ export const getDashboard = handle(async (_req, res) => {
           {
             id: p.id,
             nome: p.name,
-            etapa_nome: stageLabel(p.stage),
+            etapa_nome: stageName(p.stage),
             responsavel: p.ownerId ? (owners.get(p.ownerId) ?? null) : null,
             ultima_interacao: p.interactions[0]?.occurredAt.toISOString() ?? null,
           },
@@ -223,7 +226,6 @@ export const getDashboard = handle(async (_req, res) => {
 export const getParty = handle(async (req, res) => {
   const { row, users, personName } = await relationService.detail(req.params.id as string);
   const who = (id: string | null) => (id ? (users.get(id) ?? null) : null);
-  const now = new Date();
   res.json({
     relacao: {
       id: row.id,
@@ -240,9 +242,14 @@ export const getParty = handle(async (req, res) => {
       site: row.website,
       cidade: row.city,
       etapa: row.stage,
-      etapa_nome: stageLabel(row.stage),
-      status: partyStatus(row.stage),
-      encerrada: isClosedStage(row.stage),
+      etapa_nome: stageName(row.stage),
+      status: row.stage ? partyStatus(row.stage) : null,
+      encerrada: row.stage ? isClosedStage(row.stage) : false,
+      cadastro: row.registeredAt ? registryOf(row.playerType) : null,
+      no_cadastro_desde: row.registeredAt?.toISOString() ?? null,
+      situacao: row.relationshipStatus,
+      situacao_nome: statusLabel(row.relationshipStatus),
+      motivo_inativacao: row.inactiveReason,
       motivo_perda: row.lostReason,
       observacoes: row.notes,
       responsavel: row.ownerId ? { id: row.ownerId, nome: who(row.ownerId) } : null,
@@ -269,16 +276,6 @@ export const getParty = handle(async (req, res) => {
         em: i.occurredAt.toISOString(),
         por: who(i.createdBy),
       })),
-      tarefas: row.tasks.map((t) => ({
-        id: t.id,
-        titulo: t.title,
-        coluna: t.column,
-        coluna_nome: taskColumnLabel(t.column),
-        prioridade: t.priority,
-        prazo: toDay(t.dueDate),
-        atrasada: isTaskOpen(t.column) && isOverdue(toDay(t.dueDate), now),
-        responsavel: { id: t.assigneeId, nome: who(t.assigneeId) },
-      })),
       historico: row.stageEvents.map((e) => ({
         de: e.fromStage,
         de_nome: e.fromStage ? stageLabel(e.fromStage) : null,
@@ -289,7 +286,6 @@ export const getParty = handle(async (req, res) => {
         em: e.at.toISOString(),
       })),
     },
-    hoje: dayInSaoPaulo(now),
   });
 });
 
@@ -305,6 +301,11 @@ export const updateParty = handle(async (req, res) => {
 
 export const moveParty = handle(async (req, res) => {
   await relationService.move(req.params.id as string, req.body as MovePartyBody, actor(req));
+  res.status(204).end();
+});
+
+export const setStatus = handle(async (req, res) => {
+  await relationService.setStatus(req.params.id as string, req.body as SetStatusBody);
   res.status(204).end();
 });
 
@@ -334,50 +335,4 @@ export const addInteraction = handle(async (req, res) => {
     actor(req),
   );
   res.status(201).json({ id });
-});
-
-export const listTasks = handle(async (req, res) => {
-  const q = req.query as unknown as {
-    responsavel_id?: string;
-    relacao_id?: string;
-    encerradas?: 'sim' | 'nao';
-  };
-  const { rows, users } = await relationService.tasks({
-    assigneeId: q.responsavel_id,
-    partyId: q.relacao_id,
-    includeClosed: q.encerradas === 'sim',
-  });
-  const now = new Date();
-  res.json({
-    tarefas: rows.map((t) => ({
-      id: t.id,
-      titulo: t.title,
-      descricao: t.description,
-      coluna: t.column,
-      coluna_nome: taskColumnLabel(t.column),
-      prioridade: t.priority,
-      prioridade_nome: labelOf(TASK_PRIORITIES, t.priority),
-      prazo: toDay(t.dueDate),
-      atrasada: isTaskOpen(t.column) && isOverdue(toDay(t.dueDate), now),
-      relacao: { id: t.party.id, nome: t.party.name },
-      contato: t.contact ? { id: t.contact.id, nome: t.contact.name } : null,
-      responsavel: { id: t.assigneeId, nome: users.get(t.assigneeId) ?? null },
-      concluida_em: t.doneAt?.toISOString() ?? null,
-    })),
-  });
-});
-
-export const createTask = handle(async (req, res) => {
-  const id = await relationService.createTask(req.body as CreateTaskBody, actor(req));
-  res.status(201).json({ id });
-});
-
-export const updateTask = handle(async (req, res) => {
-  await relationService.updateTask(req.params.id as string, req.body as UpdateTaskBody, actor(req));
-  res.status(204).end();
-});
-
-export const moveTask = handle(async (req, res) => {
-  await relationService.moveTask(req.params.id as string, req.body as MoveTaskBody, actor(req));
-  res.status(204).end();
 });

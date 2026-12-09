@@ -201,8 +201,14 @@
               "label": "Relações com Investidores",
               "rota": "/oportunidades/investidores",
               "pergunta": "",
-              "conteudo": "Painel da prospecção, fluxo de prospecção, cadastro de investidores e parceiros e tarefas de relacionamento; depois, relatórios mensais, cartas, informes de rendimento, portal do cotista",
-              "acoes": ["Nova relação", "Nova tarefa", "Mover etapa"]
+              "conteudo": "Painel, prospecção (o funil de investidores e de parceiros), cadastro de parceiros e cadastro de investidores; depois, relatórios mensais, cartas, informes de rendimento, portal do cotista",
+              "acoes": [
+                "Nova prospecção",
+                "Novo parceiro",
+                "Novo investidor",
+                "Mover etapa",
+                "Inativar"
+              ]
             }
           ]
         }
@@ -455,7 +461,12 @@
               "rota": "/gestao/usuarios",
               "pergunta": "",
               "conteudo": "Pessoas (papéis, áreas das filas e exceções de permissão por pessoa) e, por papel, o que cada um edita (capacidades) e quais páginas vê; só o Administrador abre; escopo (fundos e mesas) ainda por vir",
-              "acoes": ["Convidar", "Mudar papel", "Editar permissões", "Abrir exceção"]
+              "acoes": [
+                "Convidar",
+                "Mudar papel",
+                "Editar permissões",
+                "Abrir exceção"
+              ]
             },
             {
               "id": "auditoria",

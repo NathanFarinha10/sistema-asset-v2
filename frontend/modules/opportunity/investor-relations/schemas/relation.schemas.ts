@@ -1,8 +1,9 @@
 import { z } from 'zod';
 
 /**
- * Oportunidades › Relações com Investidores (`/opportunity/investor-relations`): o cadastro, a
- * prospecção, as tarefas e o painel. A tela só mostra o que a API calcula (ADR 0008).
+ * Oportunidades › Relações com Investidores (`/opportunity/investor-relations`): os cadastros de
+ * Parceiros e de Investidores, a prospecção (o funil) e o painel. A tela só mostra o que a API
+ * calcula (ADR 0008).
  */
 
 const named = z.object({ id: z.string(), nome: z.string() });
@@ -19,14 +20,20 @@ export const optionsSchema = z.object({
   areas: z.array(named),
   classificacoes: z.array(named),
   tipos_interacao: z.array(named),
-  colunas_tarefa: z.array(named.extend({ aberta: z.boolean() })),
-  prioridades: z.array(named),
+  cadastros: z.array(named),
+  situacoes: z.array(named),
   usuarios: z.array(named),
 });
 export type RelationOptions = z.infer<typeof optionsSchema>;
 
 export const PARTY_STATUS = ['aberto', 'ganho', 'perdido'] as const;
 export type PartyStatus = (typeof PARTY_STATUS)[number];
+
+/** Os dois cadastros: Investidores (tipo investidor) e Parceiros (os demais tipos). */
+export const REGISTRIES = ['investidores', 'parceiros'] as const;
+export type Registry = (typeof REGISTRIES)[number];
+export const RELATIONSHIP_STATUS = ['ativo', 'inativo'] as const;
+export type RelationshipStatus = (typeof RELATIONSHIP_STATUS)[number];
 
 const partyItem = z.object({
   id: z.uuid(),
@@ -38,15 +45,19 @@ const partyItem = z.object({
   areas: z.array(tag),
   classificacao: z.string().nullable(),
   classificacao_nome: z.string().nullable(),
-  etapa: z.string(),
-  etapa_nome: z.string(),
-  status: z.enum(PARTY_STATUS),
+  /** Nula = entrou direto no cadastro, sem passar pelo funil. */
+  etapa: z.string().nullable(),
+  etapa_nome: z.string().nullable(),
+  status: z.enum(PARTY_STATUS).nullable(),
+  /** Em qual cadastro está; nulo enquanto é só prospecção. */
+  cadastro: z.enum(REGISTRIES).nullable(),
+  no_cadastro_desde: z.string().nullable(),
+  situacao: z.enum(RELATIONSHIP_STATUS).nullable(),
+  situacao_nome: z.string().nullable(),
+  motivo_inativacao: z.string().nullable(),
   contatos: z.number(),
   responsavel: person.nullable(),
   ultima_interacao: z.string().nullable(),
-  tarefas_abertas: z.number(),
-  proximo_prazo: z.string().nullable(),
-  atrasada: z.boolean(),
   motivo_perda: z.string().nullable(),
   atualizado_em: z.string(),
 });
@@ -77,17 +88,6 @@ const interaction = z.object({
 });
 export type PartyInteraction = z.infer<typeof interaction>;
 
-const partyTask = z.object({
-  id: z.uuid(),
-  titulo: z.string(),
-  coluna: z.string(),
-  coluna_nome: z.string(),
-  prioridade: z.string(),
-  prazo: z.string().nullable(),
-  atrasada: z.boolean(),
-  responsavel: person,
-});
-
 export const partyDetailSchema = z.object({
   relacao: z.object({
     id: z.uuid(),
@@ -103,10 +103,15 @@ export const partyDetailSchema = z.object({
     origem: z.string().nullable(),
     site: z.string().nullable(),
     cidade: z.string().nullable(),
-    etapa: z.string(),
-    etapa_nome: z.string(),
-    status: z.enum(PARTY_STATUS),
+    etapa: z.string().nullable(),
+    etapa_nome: z.string().nullable(),
+    status: z.enum(PARTY_STATUS).nullable(),
     encerrada: z.boolean(),
+    cadastro: z.enum(REGISTRIES).nullable(),
+    no_cadastro_desde: z.string().nullable(),
+    situacao: z.enum(RELATIONSHIP_STATUS).nullable(),
+    situacao_nome: z.string().nullable(),
+    motivo_inativacao: z.string().nullable(),
     motivo_perda: z.string().nullable(),
     observacoes: z.string().nullable(),
     responsavel: person.nullable(),
@@ -114,7 +119,6 @@ export const partyDetailSchema = z.object({
     fechado_em: z.string().nullable(),
     contatos: z.array(contact),
     interacoes: z.array(interaction),
-    tarefas: z.array(partyTask),
     historico: z.array(
       z.object({
         de: z.string().nullable(),
@@ -129,24 +133,6 @@ export const partyDetailSchema = z.object({
   }),
 });
 export type PartyDetail = z.infer<typeof partyDetailSchema>['relacao'];
-
-const task = z.object({
-  id: z.uuid(),
-  titulo: z.string(),
-  descricao: z.string().nullable(),
-  coluna: z.string(),
-  coluna_nome: z.string(),
-  prioridade: z.string(),
-  prioridade_nome: z.string().nullable(),
-  prazo: z.string().nullable(),
-  atrasada: z.boolean(),
-  relacao: named,
-  contato: named.nullable(),
-  responsavel: person,
-  concluida_em: z.string().nullable(),
-});
-export type RelationTask = z.infer<typeof task>;
-export const taskListSchema = z.object({ tarefas: z.array(task) });
 
 const count = z.object({
   id: z.string(),
@@ -175,7 +161,10 @@ export const dashboardSchema = z.object({
   ciclo_medio_dias: z.number().nullable(),
   novas_30d: z.number(),
   interacoes_30d: z.number(),
-  tarefas: z.object({ abertas: z.number(), atrasadas: z.number(), concluidas_30d: z.number() }),
+  cadastros: z.object({
+    investidores: z.object({ ativos: z.number(), inativos: z.number() }),
+    parceiros: z.object({ ativos: z.number(), inativos: z.number() }),
+  }),
   paradas: z.object({
     quantidade: z.number(),
     relacoes: z.array(

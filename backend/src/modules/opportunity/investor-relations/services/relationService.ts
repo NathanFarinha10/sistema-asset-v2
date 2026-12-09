@@ -1,4 +1,3 @@
-import type { WorkItemDraft } from '@shared/database/workQueue';
 import { AppError } from '@shared/errors';
 
 import * as repository from '../repositories/relationRepository';
@@ -6,35 +5,29 @@ import type {
   CreateContactBody,
   CreateInteractionBody,
   CreatePartyBody,
-  CreateTaskBody,
   MovePartyBody,
-  MoveTaskBody,
+  SetStatusBody,
   UpdateContactBody,
   UpdatePartyBody,
-  UpdateTaskBody,
 } from '../schemas/relationSchemas';
 import { summarizeRelations } from '../utils/relationEngine';
 import {
   checkDocument,
-  isTaskOpen,
   PARTY_STAGES,
   planPartyMove,
-  planTaskMove,
-  QUEUE_PRIORITY,
-  TASK_COLUMNS,
+  planRelationshipStatus,
 } from '../utils/relationRules';
 
 /**
  * Relações com Investidores (pedido do usuário de 9/12/2026). Escrever pede `gerir_oportunidades`
- * (na rota). A tarefa de captação abre um item em Atividades para a pessoa responsável.
+ * (na rota). A relação nasce no funil de prospecção ou direto no cadastro; ao fechar o funil, entra
+ * no cadastro do seu tipo, como ativa.
  */
 
 const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
-const toDay = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 const fail = (status: number, code: string, message: string) =>
   new AppError(message, status, { code });
 const notFoundParty = () => fail(404, 'RELACAO_NAO_ENCONTRADA', 'Relação não encontrada.');
-const notFoundTask = () => fail(404, 'TAREFA_NAO_ENCONTRADA', 'Tarefa não encontrada.');
 const notFoundContact = () => fail(404, 'CONTATO_NAO_ENCONTRADO', 'Contato não encontrado.');
 
 const unique = (list: string[] | undefined) => (list ? [...new Set(list)] : undefined);
@@ -54,40 +47,6 @@ function documentOf(text: string | null | undefined) {
   return check.document;
 }
 
-/** O item de Atividades que entrega a tarefa de captação à pessoa responsável. */
-function taskItem(task: {
-  id: string;
-  title: string;
-  description: string | null;
-  priority: string;
-  dueDate: string | null;
-  assigneeId: string;
-  partyId: string;
-  partyName: string;
-}): WorkItemDraft {
-  return {
-    origin: repository.RELATION_ORIGIN,
-    kind: 'tarefa_relacionamento',
-    title: task.title,
-    description: [task.partyName, task.description].filter(Boolean).join(' · '),
-    areaSlug: null,
-    assigneeId: task.assigneeId,
-    priority: QUEUE_PRIORITY[task.priority as keyof typeof QUEUE_PRIORITY] ?? 'MEDIUM',
-    dueDate: task.dueDate,
-    subjectType: 'relacao',
-    subjectId: task.partyId,
-    subjectLabel: task.partyName,
-    fundId: null,
-    details: {
-      tarefa_id: task.id,
-      relacao_id: task.partyId,
-      rota: `/oportunidades/investidores?aba=tarefas&tarefa=${task.id}`,
-    },
-    sourceRef: { tarefa_id: task.id },
-    dedupeKey: repository.taskQueueKey(task.id),
-  };
-}
-
 export const relationService = {
   options: async () => ({ users: await repository.activeUsers() }),
 
@@ -102,10 +61,10 @@ export const relationService = {
     return { rows, owners };
   },
 
-  /** O painel: o motor lê as relações, as tarefas e as interações e devolve os números. */
+  /** O painel: o motor lê as relações e as interações e devolve os números. */
   async dashboard(now = new Date()) {
     const since = new Date(now.getTime() - 366 * 86_400_000);
-    const { parties, tasks, interactions } = await repository.engineInputs(since);
+    const { parties, interactions } = await repository.engineInputs(since);
     const summary = summarizeRelations(
       parties.map((p) => ({
         id: p.id,
@@ -116,13 +75,9 @@ export const relationService = {
         classification: p.classification,
         createdAt: p.createdAt,
         closedAt: p.closedAt,
+        registeredAt: p.registeredAt,
+        relationshipStatus: p.relationshipStatus,
         lastInteractionAt: p.interactions[0]?.occurredAt ?? null,
-      })),
-      tasks.map((t) => ({
-        id: t.id,
-        column: t.column,
-        dueDate: toDay(t.dueDate),
-        doneAt: t.doneAt,
       })),
       interactions,
       now,
@@ -145,15 +100,15 @@ export const relationService = {
         row.ownerId,
         ...row.stageEvents.map((e) => e.by),
         ...row.interactions.map((i) => i.createdBy),
-        ...row.tasks.map((t) => t.assigneeId),
       ].filter((x): x is string => Boolean(x)),
     );
     const people = await repository.personNames(row.personId ? [row.personId] : []);
     return { row, users, personName: row.personId ? (people.get(row.personId) ?? null) : null };
   },
 
-  async create(body: CreatePartyBody, by: string | null) {
+  async create(body: CreatePartyBody, by: string | null, now = new Date()) {
     await checkRefs(body);
+    const direct = body.entrada === 'cadastro';
     return repository.createParty(
       {
         name: body.nome,
@@ -169,8 +124,9 @@ export const relationService = {
         ownerId: body.responsavel_id ?? by,
         notes: body.observacoes ?? null,
         createdBy: by,
+        ...(direct ? { registeredAt: now, relationshipStatus: 'ativo' } : {}),
       },
-      PARTY_STAGES[0].id,
+      direct ? null : PARTY_STAGES[0].id,
     );
   },
 
@@ -196,7 +152,12 @@ export const relationService = {
   async move(id: string, body: MovePartyBody, by: string | null, now = new Date()) {
     const row = await repository.findParty(id);
     if (!row) throw notFoundParty();
-    const plan = planPartyMove(row.stage, body.etapa, { reason: body.motivo }, now);
+    const plan = planPartyMove(
+      row.stage,
+      body.etapa,
+      { reason: body.motivo, registered: row.registeredAt !== null },
+      now,
+    );
     if (!plan.ok) throw fail(plan.code === 'MESMA_ETAPA' ? 409 : 400, plan.code, plan.message);
     await repository.moveParty({
       id,
@@ -204,10 +165,25 @@ export const relationService = {
       to: body.etapa,
       closedAt: plan.closedAt,
       lostReason: plan.lostReason,
+      registers: plan.registers,
       note: body.nota ?? null,
       by,
       now,
     });
+  },
+
+  /** Ativa ou inativa a relação já cadastrada; inativar pede o motivo. */
+  async setStatus(id: string, body: SetStatusBody) {
+    const row = await repository.findParty(id);
+    if (!row) throw notFoundParty();
+    const plan = planRelationshipStatus(row.relationshipStatus, body.situacao, {
+      reason: body.motivo,
+      registered: row.registeredAt !== null,
+    });
+    if (!plan.ok) {
+      throw fail(plan.code === 'MESMA_SITUACAO' ? 409 : 400, plan.code, plan.message);
+    }
+    await repository.setRelationshipStatus(id, plan.status, plan.inactiveReason);
   },
 
   /* ------------------------------------------- contatos ---------------------------------------- */
@@ -266,7 +242,11 @@ export const relationService = {
     }
     const occurredAt = body.data ? day(body.data) : now;
     if (occurredAt.getTime() > now.getTime() + 86_400_000) {
-      throw fail(400, 'DATA_FUTURA', 'A interação não pode estar no futuro; crie uma tarefa.');
+      throw fail(
+        400,
+        'DATA_FUTURA',
+        'A interação não pode estar no futuro; registre-a quando acontecer.',
+      );
     }
     return repository.createInteraction({
       partyId,
@@ -275,125 +255,6 @@ export const relationService = {
       summary: body.resumo,
       occurredAt,
       createdBy: by,
-    });
-  },
-
-  /* -------------------------------------------- tarefas ---------------------------------------- */
-
-  async tasks(
-    filters: { assigneeId?: string; partyId?: string; includeClosed?: boolean },
-    now = new Date(),
-  ) {
-    const rows = await repository.listTasks({
-      ...filters,
-      doneSince: new Date(now.getTime() - 30 * 86_400_000),
-    });
-    const users = await repository.userNames(rows.map((r) => r.assigneeId));
-    return { rows, users };
-  },
-
-  async createTask(body: CreateTaskBody, by: string | null, now = new Date()) {
-    const party = await repository.findParty(body.relacao_id);
-    if (!party) throw notFoundParty();
-    const assigneeId = body.responsavel_id ?? by;
-    if (!assigneeId)
-      throw fail(400, 'RESPONSAVEL_OBRIGATORIO', 'Escolha quem responde pela tarefa.');
-    await checkRefs({ responsavel_id: assigneeId });
-    if (body.contato_id) {
-      const contact = await repository.findContact(body.contato_id);
-      if (!contact || contact.partyId !== party.id) {
-        throw fail(400, 'CONTATO_DE_OUTRA_RELACAO', 'O contato não é desta relação.');
-      }
-    }
-    const column = body.coluna ?? TASK_COLUMNS[0].id;
-    if (!isTaskOpen(column)) {
-      throw fail(400, 'COLUNA_INVALIDA', 'A tarefa nova nasce numa coluna em andamento.');
-    }
-    const priority = body.prioridade ?? 'media';
-    return repository.createTask(
-      {
-        partyId: party.id,
-        contactId: body.contato_id ?? null,
-        title: body.titulo,
-        description: body.descricao ?? null,
-        column,
-        priority,
-        dueDate: body.prazo ? day(body.prazo) : null,
-        assigneeId,
-        createdBy: by,
-      },
-      (id) =>
-        taskItem({
-          id,
-          title: body.titulo,
-          description: body.descricao ?? null,
-          priority,
-          dueDate: body.prazo ?? null,
-          assigneeId,
-          partyId: party.id,
-          partyName: party.name,
-        }),
-      by,
-      now,
-    );
-  },
-
-  async updateTask(id: string, body: UpdateTaskBody, by: string | null, now = new Date()) {
-    const task = await repository.findTask(id);
-    if (!task) throw notFoundTask();
-    if (!isTaskOpen(task.column)) {
-      throw fail(409, 'TAREFA_ENCERRADA', 'A tarefa está encerrada; abra outra.');
-    }
-    await checkRefs({ responsavel_id: body.responsavel_id });
-    if (body.contato_id) {
-      const contact = await repository.findContact(body.contato_id);
-      if (!contact || contact.partyId !== task.partyId) {
-        throw fail(400, 'CONTATO_DE_OUTRA_RELACAO', 'O contato não é desta relação.');
-      }
-    }
-    const next = {
-      title: body.titulo ?? task.title,
-      description: body.descricao !== undefined ? body.descricao : task.description,
-      priority: body.prioridade ?? task.priority,
-      dueDate: body.prazo !== undefined ? body.prazo : toDay(task.dueDate),
-      assigneeId: body.responsavel_id ?? task.assigneeId,
-    };
-    const assigneeChanged = next.assigneeId !== task.assigneeId;
-    const names = assigneeChanged
-      ? await repository.userNames([task.assigneeId, next.assigneeId, ...(by ? [by] : [])])
-      : new Map<string, string>();
-    await repository.updateTask({
-      id,
-      data: {
-        title: next.title,
-        description: next.description,
-        priority: next.priority,
-        dueDate: next.dueDate ? day(next.dueDate) : null,
-        assigneeId: next.assigneeId,
-        ...(body.contato_id !== undefined ? { contactId: body.contato_id } : {}),
-      },
-      item: taskItem({ id, partyId: task.partyId, partyName: task.party.name, ...next }),
-      assigneeChanged,
-      comment: `Reatribuída de ${names.get(task.assigneeId) ?? 'o responsável anterior'} para ${names.get(next.assigneeId) ?? 'o novo responsável'} por ${by ? (names.get(by) ?? 'alguém') : 'o sistema'}.`,
-      by,
-      now,
-    });
-  },
-
-  async moveTask(id: string, body: MoveTaskBody, by: string | null, now = new Date()) {
-    const task = await repository.findTask(id);
-    if (!task) throw notFoundTask();
-    const plan = planTaskMove(task.column, body.coluna, now);
-    if (!plan.ok) {
-      throw fail(plan.code === 'MESMA_COLUNA' ? 409 : 400, plan.code, plan.message);
-    }
-    await repository.moveTask({
-      id,
-      to: body.coluna,
-      doneAt: plan.doneAt,
-      closeItem: plan.closeItem,
-      by,
-      now,
     });
   },
 };

@@ -35,8 +35,8 @@ function DistributionCard({ title, items }: { title: string; items: Distribution
 }
 
 /**
- * O painel da prospecção: quanto há em andamento, como o funil anda, o que está parado e como as
- * relações se distribuem. Lê o resultado do motor; a tela não conta nem calcula (ADR 0008).
+ * O painel de Relações com Investidores: quanto há em andamento, como o funil anda, o que está
+ * parado, quantos estão em cada cadastro e como as relações em prospecção se distribuem. Lê o resultado do motor; a tela não conta nem calcula (ADR 0008).
  */
 export function DashboardTab({
   version,
@@ -85,11 +85,17 @@ export function DashboardTab({
             context: 'sem interação registrada',
           },
           {
-            label: 'Tarefas abertas',
-            value: formatNumber(d.tarefas.abertas),
-            context: `${formatNumber(d.tarefas.atrasadas)} atrasadas`,
+            label: 'Investidores ativos',
+            value: formatNumber(d.cadastros.investidores.ativos),
+            context: `${formatNumber(d.cadastros.investidores.inativos)} inativos`,
+            status: 'manual',
           },
-          { label: 'Concluídas (30 dias)', value: formatNumber(d.tarefas.concluidas_30d) },
+          {
+            label: 'Parceiros ativos',
+            value: formatNumber(d.cadastros.parceiros.ativos),
+            context: `${formatNumber(d.cadastros.parceiros.inativos)} inativos`,
+            status: 'manual',
+          },
           { label: 'Interações (30 dias)', value: formatNumber(d.interacoes_30d) },
           { label: 'Novas relações (30 dias)', value: formatNumber(d.novas_30d) },
         ]}
@@ -113,7 +119,7 @@ export function DashboardTab({
         </Card>
         <Card
           title="Paradas há mais de 30 dias"
-          description="As mais antigas primeiro. Registre uma interação ou crie uma tarefa."
+          description="As mais antigas primeiro. Registre uma interação para tirar da lista."
         >
           {d.paradas.relacoes.length === 0 ? (
             <EmptyState title="Nada parado">Toda relação aberta teve contato recente.</EmptyState>

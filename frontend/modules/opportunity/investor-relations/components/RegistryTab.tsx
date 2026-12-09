@@ -9,7 +9,7 @@ import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatNumber } from '@/shared/utils/format';
 
-import type { RelationOptions } from '../schemas/relation.schemas';
+import type { Registry, RelationOptions } from '../schemas/relation.schemas';
 import { getDashboard, listParties } from '../services/relation.service';
 import { EMPTY_FILTERS, filterParties, type PartyFilters } from '../utils/relationView';
 
@@ -20,14 +20,37 @@ import { PartyTable } from './PartyTable';
 const loadParties = () => listParties();
 const loadNumbers = () => getDashboard();
 
-type Scope = '' | 'aberto' | 'ganho' | 'perdido';
+type Scope = '' | 'ativo' | 'inativo';
+
+const COPY: Record<
+  Registry,
+  { plural: string; singular: string; create: string; empty: string; file: string }
+> = {
+  parceiros: {
+    plural: 'Parceiros',
+    singular: 'parceiro',
+    create: 'Novo parceiro',
+    empty: 'Nenhum parceiro cadastrado ainda. Feche uma prospecção ou cadastre um parceiro direto.',
+    file: 'cadastro-de-parceiros',
+  },
+  investidores: {
+    plural: 'Investidores',
+    singular: 'investidor',
+    create: 'Novo investidor',
+    empty:
+      'Nenhum investidor cadastrado ainda. Feche uma prospecção ou cadastre um investidor direto.',
+    file: 'cadastro-de-investidores',
+  },
+};
 
 /**
- * O cadastro central de investidores, distribuidores, prestadores e originadores: a lista com
- * filtros, a busca e a exportação. Cada linha abre a ficha da relação. As contagens vêm do
- * painel (motor); a tela só filtra a lista.
+ * Um dos dois cadastros, o de Parceiros (distribuidores, prestadores e originadores) ou o de
+ * Investidores: quem está na base, se está ativo, e o relacionamento (classificação, responsável,
+ * contatos e última interação). Entra por prospecção fechada ou por cadastro direto; cada linha
+ * abre a ficha. As contagens vêm do painel (motor); a tela só filtra a lista.
  */
 export function RegistryTab({
+  registry,
   options,
   canEdit,
   version,
@@ -35,6 +58,7 @@ export function RegistryTab({
   onOpen,
   onCreate,
 }: {
+  registry: Registry;
   options: RelationOptions;
   canEdit: boolean;
   version: number;
@@ -42,57 +66,66 @@ export function RegistryTab({
   onOpen: (id: string) => void;
   onCreate: () => void;
 }) {
-  const remote = useRemote(`cadastro#${version}`, loadParties);
-  const numbers = useRemote(`cadastro-numeros#${version}`, loadNumbers);
+  const remote = useRemote(`cadastro-${registry}#${version}`, loadParties);
+  const numbers = useRemote(`cadastro-${registry}-numeros#${version}`, loadNumbers);
   const [filters, setFilters] = useState<PartyFilters>(EMPTY_FILTERS);
+  const copy = COPY[registry];
   if (!remote || remote.status === 'loading') return <LoadingSkeleton variant="table" rows={6} />;
   if (remote.status === 'error')
     return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
-  const n = numbers?.status === 'ready' ? numbers.data : null;
-  const rows = filterParties(remote.data, filters);
+  const n = numbers?.status === 'ready' ? numbers.data.cadastros[registry] : null;
+  const inRegistry = remote.data.filter((p) => p.cadastro === registry);
+  const rows = filterParties(inRegistry, filters);
   return (
     <div className="flex flex-col gap-4">
       {n ? (
         <FiguresBand
           compact
           figures={[
-            { label: 'Relações cadastradas', value: formatNumber(n.cadastradas) },
-            { label: 'Abertas', value: formatNumber(n.em_prospeccao.quantidade) },
-            { label: 'Fechadas', value: formatNumber(n.fechadas) },
-            { label: 'Perdidas', value: formatNumber(n.perdidas) },
+            { label: `${copy.plural} no cadastro`, value: formatNumber(n.ativos + n.inativos) },
+            { label: 'Ativos', value: formatNumber(n.ativos) },
+            { label: 'Inativos', value: formatNumber(n.inativos) },
           ]}
         />
       ) : null}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <FilterChips<Scope>
           label="Situação"
-          value={(filters.status as Scope) || ''}
-          onChange={(status) => setFilters({ ...filters, status })}
+          value={(filters.situation as Scope) || ''}
+          onChange={(situation) => setFilters({ ...filters, situation })}
           options={[
-            { id: '', label: 'Todas', count: n?.cadastradas },
-            { id: 'aberto', label: 'Abertas', count: n?.em_prospeccao.quantidade },
-            { id: 'ganho', label: 'Ganhas', count: n?.fechadas },
-            { id: 'perdido', label: 'Perdidas', count: n?.perdidas },
+            { id: '', label: 'Todos', count: n ? n.ativos + n.inativos : undefined },
+            { id: 'ativo', label: 'Ativos', count: n?.ativos },
+            { id: 'inativo', label: 'Inativos', count: n?.inativos },
           ]}
         />
         <div className="flex flex-wrap items-center gap-2">
-          <PartyExport rows={rows} name="relacoes-com-investidores" />
+          <PartyExport rows={rows} name={copy.file} />
           {canEdit ? (
             <Button variant="primary" onClick={onCreate}>
-              Nova relação
+              {copy.create}
             </Button>
           ) : null}
         </div>
       </div>
-      <PartyFilterBar options={options} filters={filters} onChange={setFilters} withStage />
+      <PartyFilterBar
+        options={options}
+        filters={filters}
+        onChange={setFilters}
+        withStage={false}
+        playerTypes={
+          registry === 'investidores'
+            ? null
+            : options.tipos_player.filter((t) => t.id !== 'investidor')
+        }
+      />
       <PartyTable
+        kind={registry}
         rows={rows}
         selectedId={openId}
         onOpen={onOpen}
         emptyMessage={
-          remote.data.length === 0
-            ? 'Nenhuma relação cadastrada ainda.'
-            : 'Nenhuma relação com estes filtros.'
+          inRegistry.length === 0 ? copy.empty : `Nenhum ${copy.singular} com estes filtros.`
         }
       />
     </div>

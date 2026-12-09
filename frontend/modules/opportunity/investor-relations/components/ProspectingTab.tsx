@@ -8,7 +8,7 @@ import { FilterChips } from '@/shared/components/ui/FilterChips';
 import { Pill } from '@/shared/components/ui/Pill';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
-import { formatDate, formatNumber } from '@/shared/utils/format';
+import { formatNumber } from '@/shared/utils/format';
 
 import type { PartyItem, RelationOptions } from '../schemas/relation.schemas';
 import { getDashboard, listParties, moveParty } from '../services/relation.service';
@@ -16,6 +16,8 @@ import {
   EMPTY_FILTERS,
   filterParties,
   groupByStage,
+  inFunnel,
+  REGISTRY_LABEL,
   STATUS_LABEL,
   type PartyFilters,
 } from '../utils/relationView';
@@ -63,34 +65,26 @@ function PartyCard({
       <span className="tnum text-caption text-ink-mute">
         {party.contatos} {party.contatos === 1 ? 'contato' : 'contatos'}
       </span>
-      {party.tarefas_abertas > 0 ? (
-        <span className="tnum text-caption">
-          {party.atrasada ? (
-            <Pill tone="overdue">
-              Atrasada{party.proximo_prazo ? ` · ${formatDate(party.proximo_prazo)}` : ''}
-            </Pill>
-          ) : (
-            <span className="text-ink-mute">
-              {party.tarefas_abertas} {party.tarefas_abertas === 1 ? 'tarefa' : 'tarefas'}
-              {party.proximo_prazo ? ` · ${formatDate(party.proximo_prazo)}` : ''}
-            </span>
-          )}
-        </span>
-      ) : null}
       {party.responsavel?.nome ? (
         <span className="text-caption text-ink-mute">{party.responsavel.nome}</span>
       ) : null}
       {party.motivo_perda ? (
         <span className="text-caption text-ink-mute">Motivo: {party.motivo_perda}</span>
       ) : null}
+      {party.cadastro ? (
+        <span className="text-caption text-ink-mute">
+          Entrou no cadastro de {REGISTRY_LABEL[party.cadastro]}
+        </span>
+      ) : null}
     </button>
   );
 }
 
 /**
- * A prospecção: as relações abertas num quadro por etapa (Início, Entrar em contato, Agendar
- * reunião e Follow-up) ou em lista, com os mesmos filtros do cadastro. Arrastar o cartão muda a
- * etapa; as fechadas e as perdidas se veem à parte. Fechar e perder pedem a ficha (motivo).
+ * A prospecção, o funil de investidores e de parceiros: as relações abertas num quadro por etapa
+ * (Início, Entrar em contato, Agendar reunião e Follow-up) ou em lista, com os mesmos filtros dos
+ * cadastros. Arrastar o cartão muda a etapa; as fechadas e as perdidas se veem à parte. Fechar leva
+ * a relação ao cadastro do seu tipo (Parceiros ou Investidores); fechar e perder pedem a ficha.
  */
 export function ProspectingTab({
   options,
@@ -120,7 +114,7 @@ export function ProspectingTab({
     return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
   const n = numbers?.status === 'ready' ? numbers.data : null;
   const stages = options.etapas.filter((e) => e.coluna);
-  const filtered = filterParties(remote.data, filters);
+  const filtered = filterParties(remote.data.filter(inFunnel), filters);
   const inScope = filtered.filter((p) => p.status === (scope === 'andamento' ? 'aberto' : scope));
   const columns = groupByStage(
     inScope,
@@ -129,7 +123,7 @@ export function ProspectingTab({
 
   const drop = async (id: string, stage: string) => {
     const party = remote.data.find((p) => p.id === id);
-    if (!party || party.etapa === stage) return;
+    if (!party || party.cadastro || party.etapa === stage) return;
     setMoveError(null);
     try {
       await moveParty(id, { etapa: stage });
@@ -147,7 +141,7 @@ export function ProspectingTab({
           figures={[
             { label: 'Em prospecção', value: formatNumber(n.em_prospeccao.quantidade) },
             { label: 'Paradas há +30 dias', value: formatNumber(n.paradas.quantidade) },
-            { label: 'Tarefas atrasadas', value: formatNumber(n.tarefas.atrasadas) },
+            { label: 'Fechadas (12 meses)', value: formatNumber(n.encerradas_12m.fechadas) },
           ]}
         />
       ) : null}
@@ -179,7 +173,7 @@ export function ProspectingTab({
           <PartyExport rows={inScope} name="prospeccao" />
           {canEdit ? (
             <Button variant="primary" onClick={onCreate}>
-              Nova relação
+              Nova prospecção
             </Button>
           ) : null}
         </div>
@@ -235,10 +229,11 @@ export function ProspectingTab({
         </EmptyState>
       ) : (
         <PartyTable
+          kind="funil"
           rows={inScope}
           selectedId={openId}
           onOpen={onOpen}
-          emptyMessage={`Nenhuma relação ${STATUS_LABEL[scope === 'andamento' ? 'aberto' : scope].toLowerCase()} com estes filtros.`}
+          emptyMessage={`Nenhuma prospecção ${STATUS_LABEL[scope === 'andamento' ? 'aberto' : scope].toLowerCase()} com estes filtros.`}
         />
       )}
     </div>

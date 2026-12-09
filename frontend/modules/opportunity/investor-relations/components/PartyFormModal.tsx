@@ -7,7 +7,7 @@ import { Field, Select, TextArea, TextInput } from '@/shared/components/ui/Field
 import { Modal } from '@/shared/components/ui/Modal';
 import { SearchPicker, type PickerOption } from '@/shared/components/ui/SearchPicker';
 
-import type { PartyDetail, RelationOptions } from '../schemas/relation.schemas';
+import type { PartyDetail, Registry, RelationOptions } from '../schemas/relation.schemas';
 import {
   createParty,
   searchPeople,
@@ -51,26 +51,54 @@ function CheckGroup({
   );
 }
 
+const COPY = {
+  prospeccao: {
+    title: 'Nova prospecção',
+    subtitle: 'Investidor ou parceiro que ainda está sendo conquistado: entra no funil.',
+    submit: 'Cadastrar',
+  },
+  parceiros: {
+    title: 'Novo parceiro',
+    subtitle: 'Distribuidor, prestador de serviço ou originador: entra direto no cadastro, ativo.',
+    submit: 'Cadastrar parceiro',
+  },
+  investidores: {
+    title: 'Novo investidor',
+    subtitle: 'Entra direto no cadastro de investidores, ativo.',
+    submit: 'Cadastrar investidor',
+  },
+};
+
 /**
- * Nova relação ou edição dos dados. O lead pode nascer só com o nome e o tipo de player: o
- * documento é opcional e a Pessoa do Cadastro mestre se liga depois, se um dia virar cadastro.
+ * Nova prospecção, novo parceiro, novo investidor ou edição dos dados. O lead pode nascer só com o
+ * nome e o tipo de player: o documento é opcional e a Pessoa do Cadastro mestre se liga depois.
+ * Quem já está no cadastro só troca de tipo dentro do seu grupo (investidor, ou parceiro).
  */
 export function PartyFormModal({
   options,
   party,
+  entry = 'prospeccao',
   onClose,
   onSaved,
 }: {
   options: RelationOptions;
   party?: PartyDetail;
+  /** Onde a relação nova entra: no funil (`prospeccao`) ou direto em um dos cadastros. */
+  entry?: 'prospeccao' | Registry;
   onClose: () => void;
   onSaved: (id: string) => void;
 }) {
+  // O cadastro que limita os tipos: o da relação aberta ou o da entrada direta.
+  const registry: Registry | null = party?.cadastro ?? (entry === 'prospeccao' ? null : entry);
+  const types =
+    registry === 'investidores'
+      ? options.tipos_player.filter((t) => t.id === 'investidor')
+      : registry === 'parceiros'
+        ? options.tipos_player.filter((t) => t.id !== 'investidor')
+        : options.tipos_player;
   const [name, setName] = useState(party?.nome ?? '');
   const [document, setDocument] = useState(party?.documento ?? '');
-  const [playerType, setPlayerType] = useState(
-    party?.tipo_player ?? options.tipos_player[0]?.id ?? ''
-  );
+  const [playerType, setPlayerType] = useState(party?.tipo_player ?? types[0]?.id ?? '');
   const [institutions, setInstitutions] = useState<string[]>(
     party?.instituicoes.map((i) => i.id) ?? []
   );
@@ -95,6 +123,7 @@ export function PartyFormModal({
       return;
     }
     const input: PartyInput = {
+      ...(party ? {} : { entrada: entry === 'prospeccao' ? 'prospeccao' : 'cadastro' }),
       nome: name.trim(),
       documento: document.trim() || null,
       pessoa_id: person?.id ?? null,
@@ -123,8 +152,8 @@ export function PartyFormModal({
 
   return (
     <Modal
-      title={party ? 'Editar relação' : 'Nova relação'}
-      subtitle="Investidor, distribuidor, prestador de serviço ou originador."
+      title={party ? 'Editar dados' : COPY[entry].title}
+      subtitle={party ? undefined : COPY[entry].subtitle}
       open
       onClose={onClose}
       className="max-w-3xl"
@@ -134,7 +163,7 @@ export function PartyFormModal({
             Cancelar
           </Button>
           <Button variant="primary" onClick={() => void submit()} disabled={state.busy}>
-            {state.busy ? 'Salvando…' : party ? 'Salvar' : 'Cadastrar'}
+            {state.busy ? 'Salvando…' : party ? 'Salvar' : COPY[entry].submit}
           </Button>
         </div>
       }
@@ -144,15 +173,17 @@ export function PartyFormModal({
           <Field label="Nome" className="sm:col-span-2">
             <TextInput value={name} onChange={(event) => setName(event.target.value)} />
           </Field>
-          <Field label="Tipo de player">
-            <Select value={playerType} onChange={(event) => setPlayerType(event.target.value)}>
-              {options.tipos_player.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.nome}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          {types.length > 1 ? (
+            <Field label="Tipo de player">
+              <Select value={playerType} onChange={(event) => setPlayerType(event.target.value)}>
+                {types.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.nome}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : null}
           <Field label="Classificação">
             <Select
               value={classification}

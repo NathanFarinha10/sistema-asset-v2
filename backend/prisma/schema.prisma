@@ -4311,36 +4311,44 @@ model CreditCollateralTransfer {
 // ─────────────────────────────────────────────────────────────────────────────
 
 model IrParty {
-  id               String    @id @default(uuid())
-  name             String
+  id                 String    @id @default(uuid())
+  name               String
   /// CNPJ ou CPF digitado (só dígitos), quando se sabe; o lead pode não ter.
-  document         String?
+  document           String?
   /// Vínculo opcional com a Pessoa do Cadastro mestre (ADR 0005).
-  personId         String?   @map("person_id")
-  person           Person?   @relation(fields: [personId], references: [id], onDelete: SetNull)
+  personId           String?   @map("person_id")
+  person             Person?   @relation(fields: [personId], references: [id], onDelete: SetNull)
   /// `investidor`, `distribuidor`, `prestador` ou `originador`.
-  playerType       String    @map("player_type")
+  playerType         String    @map("player_type")
   /// `seguradora`, `fundacao`, `plataforma`, `rpps`, `family_office`, `banco`…
-  institutionTypes String[]  @map("institution_types")
+  institutionTypes   String[]  @map("institution_types")
   /// `imobiliario`, `credito_estruturado`, `infraestrutura`, `agro`…
-  areas            String[]
+  areas              String[]
   /// `a`, `b` ou `c`.
-  classification   String?
+  classification     String?
   /// Como o contato chegou (indicação, evento, mercado…), em texto livre.
-  source           String?
-  website          String?
-  city             String?
+  source             String?
+  website            String?
+  city               String?
   /// O ticket que se espera captar, em R$; opcional.
-  estimatedTicket  Decimal?  @map("estimated_ticket") @db.Decimal(20, 2)
-  /// `inicio`, `entrar_em_contato`, `agendar_reuniao`, `follow_up`, `fechada` ou `perdida`.
-  stage            String
-  lostReason       String?   @map("lost_reason")
-  notes            String?
-  ownerId          String?   @map("owner_id")
-  createdBy        String?   @map("created_by")
-  createdAt        DateTime  @default(now()) @map("created_at")
-  updatedAt        DateTime  @updatedAt @map("updated_at")
-  closedAt         DateTime? @map("closed_at")
+  estimatedTicket    Decimal?  @map("estimated_ticket") @db.Decimal(20, 2)
+  /// A etapa do funil de prospecção: `inicio`, `entrar_em_contato`, `agendar_reuniao`,
+  /// `follow_up`, `fechada` ou `perdida`. Nula = entrou direto no cadastro, sem passar pelo funil.
+  stage              String?
+  lostReason         String?   @map("lost_reason")
+  notes              String?
+  ownerId            String?   @map("owner_id")
+  createdBy          String?   @map("created_by")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+  closedAt           DateTime? @map("closed_at")
+  /// Quando entrou no cadastro (Investidores ou Parceiros, pelo tipo): ao ganhar a prospecção ou
+  /// por cadastro direto. Nula = ainda é só prospecção.
+  registeredAt       DateTime? @map("registered_at")
+  /// A situação da relação já cadastrada: `ativo` ou `inativo`. Nula enquanto não há cadastro.
+  relationshipStatus String?   @map("relationship_status")
+  /// Por que a relação foi inativada; o histórico fica (corrigir não apaga).
+  inactiveReason     String?   @map("inactive_reason")
 
   contacts      IrContact[]
   interactions  IrInteraction[]
@@ -4350,6 +4358,7 @@ model IrParty {
 
   @@index([stage])
   @@index([playerType])
+  @@index([registeredAt])
   @@map("ir_parties")
 }
 

@@ -7,22 +7,19 @@ import {
   createContactBodySchema,
   createInteractionBodySchema,
   createPartyBodySchema,
-  createTaskBodySchema,
   idParamsSchema,
   movePartyBodySchema,
-  moveTaskBodySchema,
   partiesQuerySchema,
   searchQuerySchema,
-  tasksQuerySchema,
+  setStatusBodySchema,
   updateContactBodySchema,
   updatePartyBodySchema,
-  updateTaskBodySchema,
 } from './schemas/relationSchemas';
 
 /**
- * Oportunidades › Relações com Investidores (pedido do usuário de 9/12/2026): o cadastro de
- * investidores e parceiros, a prospecção, as tarefas de captação e o painel. Ler é de quem vê a
- * seção; escrever pede `gerir_oportunidades`.
+ * Oportunidades › Relações com Investidores (pedido do usuário de 9/12/2026): os cadastros de
+ * Investidores e de Parceiros, o funil de prospecção e o painel. Ler é de quem vê a seção;
+ * escrever pede `gerir_oportunidades`.
  */
 export const relationRouter = Router();
 
@@ -70,6 +67,12 @@ relationRouter.post(
   c.moveParty,
 );
 relationRouter.post(
+  '/parties/:id/status',
+  ...canEdit,
+  validateRequest({ params: idParamsSchema, body: setStatusBodySchema }),
+  c.setStatus,
+);
+relationRouter.post(
   '/parties/:id/contacts',
   ...canEdit,
   validateRequest({ params: idParamsSchema, body: createContactBodySchema }),
@@ -89,28 +92,3 @@ relationRouter.patch(
   c.updateContact,
 );
 relationRouter.post('/contacts/:id/end', ...canEdit, id, c.endContact);
-
-relationRouter.get(
-  '/tasks',
-  authenticate,
-  validateRequest({ query: tasksQuerySchema }),
-  c.listTasks,
-);
-relationRouter.post(
-  '/tasks',
-  ...canEdit,
-  validateRequest({ body: createTaskBodySchema }),
-  c.createTask,
-);
-relationRouter.patch(
-  '/tasks/:id',
-  ...canEdit,
-  validateRequest({ params: idParamsSchema, body: updateTaskBodySchema }),
-  c.updateTask,
-);
-relationRouter.post(
-  '/tasks/:id/move',
-  ...canEdit,
-  validateRequest({ params: idParamsSchema, body: moveTaskBodySchema }),
-  c.moveTask,
-);

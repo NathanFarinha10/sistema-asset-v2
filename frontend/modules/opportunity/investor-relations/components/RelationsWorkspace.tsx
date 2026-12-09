@@ -15,14 +15,16 @@ import { PartyFormModal } from './PartyFormModal';
 import { PartyPanel } from './PartyPanel';
 import { ProspectingTab } from './ProspectingTab';
 import { RegistryTab } from './RegistryTab';
-import { TasksTab } from './TasksTab';
 
 const loadOptions = () => getOptions();
 
+/** O que o botão Novo abre: uma prospecção, ou um cadastro direto de Parceiros ou Investidores. */
+type Creating = 'prospeccao' | 'parceiros' | 'investidores';
+
 /**
- * Oportunidades › Relações com Investidores: o painel da prospecção, o fluxo de prospecção, o
- * cadastro de investidores e parceiros e as tarefas de relacionamento. A aba, a relação e a tarefa
- * abertas ficam na URL, o que permite o link que Atividades guarda em cada tarefa.
+ * Oportunidades › Relações com Investidores: o painel, a prospecção (o funil de investidores e de
+ * parceiros) e os dois cadastros, o de Parceiros e o de Investidores. Fechar uma prospecção leva a
+ * relação ao cadastro do seu tipo. A aba e a relação abertas ficam na URL.
  */
 export function RelationsWorkspace({ canEdit }: { canEdit: boolean }) {
   const router = useRouter();
@@ -31,7 +33,7 @@ export function RelationsWorkspace({ canEdit }: { canEdit: boolean }) {
   const state = parseRelationState(params);
   const options = useRemote('opcoes-relacoes', loadOptions);
   const [version, setVersion] = useState(0);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState<Creating | null>(null);
   const refresh = () => setVersion((v) => v + 1);
 
   const href = (change: Parameters<typeof withRelationState>[1]) => {
@@ -63,29 +65,20 @@ export function RelationsWorkspace({ canEdit }: { canEdit: boolean }) {
           version={version}
           openId={state.partyId}
           onOpen={(partyId) => go({ partyId })}
-          onCreate={() => setCreating(true)}
+          onCreate={() => setCreating('prospeccao')}
           onChanged={refresh}
         />
       ) : null}
-      {state.tab === 'cadastro' ? (
+      {state.tab === 'parceiros' || state.tab === 'investidores' ? (
         <RegistryTab
+          key={state.tab}
+          registry={state.tab}
           options={opts}
           canEdit={canEdit}
           version={version}
           openId={state.partyId}
           onOpen={(partyId) => go({ partyId })}
-          onCreate={() => setCreating(true)}
-        />
-      ) : null}
-      {state.tab === 'tarefas' ? (
-        <TasksTab
-          options={opts}
-          canEdit={canEdit}
-          version={version}
-          openTaskId={state.taskId}
-          onOpenTask={(taskId) => go({ taskId })}
-          onOpenParty={(partyId) => go({ partyId })}
-          onChanged={refresh}
+          onCreate={() => setCreating(state.tab as 'parceiros' | 'investidores')}
         />
       ) : null}
 
@@ -102,9 +95,10 @@ export function RelationsWorkspace({ canEdit }: { canEdit: boolean }) {
       {creating ? (
         <PartyFormModal
           options={opts}
-          onClose={() => setCreating(false)}
+          entry={creating}
+          onClose={() => setCreating(null)}
           onSaved={(partyId) => {
-            setCreating(false);
+            setCreating(null);
             refresh();
             go({ partyId });
           }}

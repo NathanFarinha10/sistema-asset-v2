@@ -2,15 +2,16 @@ import { describe, expect, it } from 'vitest';
 
 import { toCsv } from '@/shared/lib/exportCsv';
 
-import type { PartyItem, RelationTask } from '../../schemas/relation.schemas';
+import type { PartyItem } from '../../schemas/relation.schemas';
 import {
   EMPTY_FILTERS,
   filterParties,
   groupByStage,
-  groupTasksByColumn,
   hasActiveFilters,
+  inFunnel,
   PARTY_CSV_COLUMNS,
   parseRelationState,
+  RELATION_TABS,
   toggleId,
   withRelationState,
 } from '../../utils/relationView';
@@ -28,12 +29,14 @@ const party = (over: Partial<PartyItem> & { id: string; nome: string }): PartyIt
   etapa: 'inicio',
   etapa_nome: 'Início',
   status: 'aberto',
+  cadastro: null,
+  no_cadastro_desde: null,
+  situacao: null,
+  situacao_nome: null,
+  motivo_inativacao: null,
   contatos: 0,
   responsavel: null,
   ultima_interacao: null,
-  tarefas_abertas: 0,
-  proximo_prazo: null,
-  atrasada: false,
   motivo_perda: null,
   atualizado_em: '2026-12-09T12:00:00.000Z',
   ...over,
@@ -43,34 +46,43 @@ describe('estado da URL', () => {
   it('a aba padrão é o painel e uma aba desconhecida cai nele', () => {
     expect(parseRelationState(new URLSearchParams('')).tab).toBe('painel');
     expect(parseRelationState(new URLSearchParams('aba=xyz')).tab).toBe('painel');
-    expect(parseRelationState(new URLSearchParams('aba=tarefas')).tab).toBe('tarefas');
   });
 
-  it('só aceita uuid como relação e tarefa abertas', () => {
-    const ok = parseRelationState(new URLSearchParams(`relacao=${ID}&tarefa=${ID}`));
-    expect(ok).toMatchObject({ partyId: ID, taskId: ID });
-    const bad = parseRelationState(new URLSearchParams('relacao=abc&tarefa=1'));
-    expect(bad).toMatchObject({ partyId: null, taskId: null });
+  it('as abas são o painel, a prospecção e os dois cadastros', () => {
+    expect(RELATION_TABS.map((t) => t.label)).toEqual([
+      'Painel',
+      'Prospecção',
+      'Cadastro de Parceiros',
+      'Cadastro de Investidores',
+    ]);
+    expect(parseRelationState(new URLSearchParams('aba=parceiros')).tab).toBe('parceiros');
+    expect(parseRelationState(new URLSearchParams('aba=investidores')).tab).toBe('investidores');
   });
 
-  it('trocar de aba fecha a relação e a tarefa abertas', () => {
-    const next = withRelationState(new URLSearchParams(`aba=cadastro&relacao=${ID}&tarefa=${ID}`), {
-      tab: 'tarefas',
+  it('as abas que saíram (tarefas, negócios e o cadastro único) caem no painel', () => {
+    for (const aba of ['tarefas', 'negocios', 'cadastro']) {
+      expect(parseRelationState(new URLSearchParams(`aba=${aba}`)).tab).toBe('painel');
+    }
+  });
+
+  it('só aceita uuid como relação aberta', () => {
+    expect(parseRelationState(new URLSearchParams(`relacao=${ID}`)).partyId).toBe(ID);
+    expect(parseRelationState(new URLSearchParams('relacao=abc')).partyId).toBeNull();
+  });
+
+  it('trocar de aba fecha a relação aberta', () => {
+    const next = withRelationState(new URLSearchParams(`aba=parceiros&relacao=${ID}`), {
+      tab: 'investidores',
     });
-    expect(next.toString()).toBe('aba=tarefas');
-  });
-
-  it('a aba Negócios saiu: o endereço antigo cai no painel', () => {
-    expect(parseRelationState(new URLSearchParams('aba=negocios')).tab).toBe('painel');
+    expect(next.toString()).toBe('aba=investidores');
   });
 
   it('o painel é a aba sem parâmetro', () => {
     expect(
-      withRelationState(new URLSearchParams('aba=cadastro'), { tab: 'painel' }).toString()
+      withRelationState(new URLSearchParams('aba=parceiros'), { tab: 'painel' }).toString()
     ).toBe('');
   });
 });
-
 describe('filtros', () => {
   const list = [
     party({
@@ -122,6 +134,17 @@ describe('filtros', () => {
       'b',
     ]);
   });
+
+  it('filtra a situação no cadastro, ativo ou inativo', () => {
+    const registered = [
+      party({ id: 'x', nome: 'X', cadastro: 'parceiros', situacao: 'ativo' }),
+      party({ id: 'y', nome: 'Y', cadastro: 'parceiros', situacao: 'inativo' }),
+    ];
+    expect(
+      filterParties(registered, { ...EMPTY_FILTERS, situation: 'inativo' }).map((p) => p.id)
+    ).toEqual(['y']);
+    expect(hasActiveFilters({ ...EMPTY_FILTERS, situation: 'ativo' })).toBe(true);
+  });
 });
 
 describe('quadros', () => {
@@ -139,17 +162,14 @@ describe('quadros', () => {
     expect(grouped[1].items.map((p) => p.id)).toEqual(['a']);
   });
 
-  it('agrupa as tarefas por coluna', () => {
-    const task = (id: string, coluna: string) => ({ id, coluna }) as unknown as RelationTask;
-    const grouped = groupTasksByColumn(
-      [task('1', 'inicio'), task('2', 'concluida')],
-      ['inicio', 'concluida']
-    );
-    expect(grouped[0].items.map((t) => t.id)).toEqual(['1']);
-    expect(grouped[1].items.map((t) => t.id)).toEqual(['2']);
+  it('quem entrou direto no cadastro, sem etapa, não conta como do funil', () => {
+    const direct = party({ id: 'd', nome: 'D', etapa: null, etapa_nome: null, status: null });
+    expect(inFunnel(direct)).toBe(false);
+    expect(inFunnel(party({ id: 'e', nome: 'E' }))).toBe(true);
+    const grouped = groupByStage([direct], ['inicio']);
+    expect(grouped[0].items.map((p) => p.id)).toEqual(['d']);
   });
 });
-
 describe('exportação', () => {
   it('o CSV leva a lista filtrada, com tags unidas e status por extenso', () => {
     const csv = toCsv(PARTY_CSV_COLUMNS, [
@@ -168,6 +188,30 @@ describe('exportação', () => {
     expect(line).toContain('Seguradora Aurora;;Investidor;Seguradora, Banco');
     expect(header).not.toContain('Ticket');
     expect(line).toContain('Ganho');
+  });
+
+  it('o CSV leva o cadastro, a situação e o motivo da inativação', () => {
+    const csv = toCsv(PARTY_CSV_COLUMNS, [
+      party({
+        id: 'a',
+        nome: 'Plataforma Zênite',
+        tipo_player: 'distribuidor',
+        tipo_player_nome: 'Distribuidor',
+        etapa: null,
+        etapa_nome: null,
+        status: null,
+        cadastro: 'parceiros',
+        no_cadastro_desde: '2026-12-01T12:00:00.000Z',
+        situacao: 'inativo',
+        situacao_nome: 'Inativo',
+        motivo_inativacao: 'Encerrou a parceria',
+      }),
+    ]);
+    const [header, line] = csv.split('\r\n');
+    expect(header).toContain('Cadastro;Situação no cadastro;Etapa do funil');
+    expect(line).toContain('Parceiros;Inativo');
+    expect(line).toContain('2026-12-01');
+    expect(line).toContain('Encerrou a parceria');
   });
 });
 

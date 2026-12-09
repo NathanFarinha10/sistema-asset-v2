@@ -1,20 +1,20 @@
 import type { Prisma } from '@prisma/client';
 
 import { prisma } from '@shared/database/prisma';
-import { closeWorkItemByKey, openWorkItem, type WorkItemDraft } from '@shared/database/workQueue';
 
-import { DONE_COLUMN, LOST_STAGE, WON_STAGE } from '../utils/relationRules';
+import {
+  LOST_STAGE,
+  WON_STAGE,
+  type Registry,
+  type RelationshipStatus,
+} from '../utils/relationRules';
 
 /**
- * Relações com Investidores: o cadastro, os contatos, as interações, as tarefas e o histórico de
- * etapas. Lê usuários e pessoas direto das tabelas, sem importar os outros módulos.
+ * Relações com Investidores: os dois cadastros (Investidores e Parceiros), o funil de prospecção,
+ * os contatos, as interações e o histórico de etapas. Lê usuários e pessoas direto das tabelas,
+ * sem importar os outros módulos. A tabela de tarefas (ir_tasks) ficou guardada, sem uso: a aba
+ * Tarefas foi retirada e nada de negócio se apaga.
  */
-
-/** A origem do item de Atividades que entrega a tarefa de captação à pessoa responsável. */
-export const RELATION_ORIGIN = 'relacionamento';
-export const taskQueueKey = (taskId: string) => `ri:tarefa:${taskId}`;
-
-const OPEN_COLUMNS = ['inicio', 'entrar_em_contato', 'agendar_reuniao', 'follow_up'];
 
 export interface PartyFilters {
   stage?: string;
@@ -24,6 +24,11 @@ export interface PartyFilters {
   area?: string;
   classification?: string;
   ownerId?: string;
+  /** Só quem tem etapa no funil. */
+  funnelOnly?: boolean;
+  /** Só quem já está no cadastro, no dos investidores ou no dos parceiros. */
+  registry?: Registry;
+  relationshipStatus?: RelationshipStatus;
 }
 
 function partyWhere(filters: PartyFilters): Prisma.IrPartyWhereInput {
@@ -43,10 +48,15 @@ function partyWhere(filters: PartyFilters): Prisma.IrPartyWhereInput {
     ...(filters.area ? { areas: { has: filters.area } } : {}),
     ...(filters.classification ? { classification: filters.classification } : {}),
     ...(filters.ownerId ? { ownerId: filters.ownerId } : {}),
+    ...(filters.funnelOnly && !filters.stage && !filters.status ? { stage: { not: null } } : {}),
+    ...(filters.registry ? { registeredAt: { not: null } } : {}),
+    ...(filters.registry === 'investidores' ? { playerType: 'investidor' } : {}),
+    ...(filters.registry === 'parceiros' ? { playerType: { not: 'investidor' } } : {}),
+    ...(filters.relationshipStatus ? { relationshipStatus: filters.relationshipStatus } : {}),
   };
 }
 
-/** A lista do cadastro e da prospecção: contatos vigentes, última interação e próxima tarefa. */
+/** A lista dos cadastros e do funil: contatos vigentes e a última interação. */
 export async function listParties(filters: PartyFilters) {
   return prisma.irParty.findMany({
     where: partyWhere(filters),
@@ -54,18 +64,13 @@ export async function listParties(filters: PartyFilters) {
     include: {
       contacts: { where: { endedAt: null }, select: { id: true } },
       interactions: { orderBy: { occurredAt: 'desc' }, take: 1, select: { occurredAt: true } },
-      tasks: {
-        where: { column: { in: OPEN_COLUMNS } },
-        orderBy: [{ dueDate: { sort: 'asc', nulls: 'last' } }],
-        select: { dueDate: true },
-      },
     },
   });
 }
 
-/** O que o motor do painel lê: todas as relações, as tarefas e as interações do último ano. */
+/** O que o motor do painel lê: todas as relações e as interações do último ano. */
 export async function engineInputs(since: Date) {
-  const [parties, tasks, interactions] = await Promise.all([
+  const [parties, interactions] = await Promise.all([
     prisma.irParty.findMany({
       select: {
         id: true,
@@ -78,19 +83,17 @@ export async function engineInputs(since: Date) {
         classification: true,
         createdAt: true,
         closedAt: true,
+        registeredAt: true,
+        relationshipStatus: true,
         interactions: { orderBy: { occurredAt: 'desc' }, take: 1, select: { occurredAt: true } },
       },
-    }),
-    prisma.irTask.findMany({
-      where: { OR: [{ column: { in: OPEN_COLUMNS } }, { doneAt: { gte: since } }] },
-      select: { id: true, column: true, dueDate: true, doneAt: true },
     }),
     prisma.irInteraction.findMany({
       where: { occurredAt: { gte: since } },
       select: { occurredAt: true },
     }),
   ]);
-  return { parties, tasks, interactions };
+  return { parties, interactions };
 }
 
 export async function findParty(id: string) {
@@ -99,7 +102,6 @@ export async function findParty(id: string) {
     include: {
       contacts: { orderBy: [{ endedAt: { sort: 'asc', nulls: 'first' } }, { createdAt: 'asc' }] },
       interactions: { orderBy: { occurredAt: 'desc' } },
-      tasks: { orderBy: [{ createdAt: 'desc' }] },
       stageEvents: { orderBy: { at: 'desc' } },
     },
   });
@@ -107,13 +109,15 @@ export async function findParty(id: string) {
 
 export async function createParty(
   data: Omit<Prisma.IrPartyUncheckedCreateInput, 'id' | 'stage'>,
-  stage: string,
+  stage: string | null,
 ) {
   return prisma.$transaction(async (tx) => {
     const row = await tx.irParty.create({ data: { ...data, stage }, select: { id: true } });
-    await tx.irPartyStageEvent.create({
-      data: { partyId: row.id, fromStage: null, toStage: stage, by: data.createdBy ?? null },
-    });
+    if (stage) {
+      await tx.irPartyStageEvent.create({
+        data: { partyId: row.id, fromStage: null, toStage: stage, by: data.createdBy ?? null },
+      });
+    }
     return row.id;
   });
 }
@@ -122,13 +126,16 @@ export async function updateParty(id: string, data: Prisma.IrPartyUncheckedUpdat
   await prisma.irParty.update({ where: { id }, data });
 }
 
-/** Muda a etapa e grava o histórico, numa transação. */
+/**
+ * Muda a etapa e grava o histórico, numa transação. Fechar leva a relação ao cadastro, como ativa.
+ */
 export async function moveParty(params: {
   id: string;
-  from: string;
+  from: string | null;
   to: string;
   closedAt: Date | null;
   lostReason: string | null;
+  registers: boolean;
   note: string | null;
   by: string | null;
   now: Date;
@@ -136,7 +143,14 @@ export async function moveParty(params: {
   await prisma.$transaction(async (tx) => {
     await tx.irParty.update({
       where: { id: params.id },
-      data: { stage: params.to, closedAt: params.closedAt, lostReason: params.lostReason },
+      data: {
+        stage: params.to,
+        closedAt: params.closedAt,
+        lostReason: params.lostReason,
+        ...(params.registers
+          ? { registeredAt: params.now, relationshipStatus: 'ativo', inactiveReason: null }
+          : {}),
+      },
     });
     await tx.irPartyStageEvent.create({
       data: {
@@ -148,6 +162,18 @@ export async function moveParty(params: {
         at: params.now,
       },
     });
+  });
+}
+
+/** Ativa ou inativa a relação já cadastrada; inativar guarda o motivo. */
+export async function setRelationshipStatus(
+  id: string,
+  status: RelationshipStatus,
+  inactiveReason: string | null,
+) {
+  await prisma.irParty.update({
+    where: { id },
+    data: { relationshipStatus: status, inactiveReason },
   });
 }
 
@@ -197,126 +223,6 @@ export async function endContact(id: string, by: string | null, now: Date) {
 export async function createInteraction(data: Prisma.IrInteractionUncheckedCreateInput) {
   const row = await prisma.irInteraction.create({ data, select: { id: true } });
   return row.id;
-}
-
-/* -------------------------------------------- tarefas ------------------------------------------ */
-
-export interface TaskFilters {
-  assigneeId?: string;
-  partyId?: string;
-  /** Inclui as concluídas e canceladas. */
-  includeClosed?: boolean;
-  doneSince?: Date;
-}
-
-export async function listTasks(filters: TaskFilters) {
-  return prisma.irTask.findMany({
-    where: {
-      ...(filters.assigneeId ? { assigneeId: filters.assigneeId } : {}),
-      ...(filters.partyId ? { partyId: filters.partyId } : {}),
-      ...(filters.includeClosed
-        ? {}
-        : {
-            OR: [
-              { column: { in: OPEN_COLUMNS } },
-              ...(filters.doneSince
-                ? [{ column: DONE_COLUMN, doneAt: { gte: filters.doneSince } }]
-                : []),
-            ],
-          }),
-    },
-    orderBy: [{ dueDate: { sort: 'asc', nulls: 'last' } }, { createdAt: 'desc' }],
-    include: {
-      party: { select: { id: true, name: true } },
-      contact: { select: { id: true, name: true } },
-    },
-  });
-}
-
-export async function findTask(id: string) {
-  return prisma.irTask.findUnique({
-    where: { id },
-    include: { party: { select: { id: true, name: true } } },
-  });
-}
-
-/** Cria a tarefa e o item de Atividades da pessoa responsável, numa transação. */
-export async function createTask(
-  data: Prisma.IrTaskUncheckedCreateInput,
-  item: (id: string) => WorkItemDraft,
-  by: string | null,
-  now: Date,
-) {
-  return prisma.$transaction(async (tx) => {
-    const row = await tx.irTask.create({ data, select: { id: true } });
-    await openWorkItem(tx, item(row.id), by, now);
-    return row.id;
-  });
-}
-
-/**
- * Altera a tarefa e leva o item de Atividades junto. Se o responsável muda, o item do anterior é
- * cancelado (com o motivo) e abre-se o do novo; senão, título, prazo e prioridade são atualizados
- * no mesmo item.
- */
-export async function updateTask(params: {
-  id: string;
-  data: Prisma.IrTaskUncheckedUpdateInput;
-  item: WorkItemDraft;
-  assigneeChanged: boolean;
-  comment: string;
-  by: string | null;
-  now: Date;
-}) {
-  await prisma.$transaction(async (tx) => {
-    await tx.irTask.update({ where: { id: params.id }, data: params.data });
-    if (params.assigneeChanged) {
-      await closeWorkItemByKey(tx, {
-        dedupeKey: params.item.dedupeKey,
-        status: 'CANCELED',
-        comment: params.comment,
-        actorId: params.by,
-        now: params.now,
-      });
-      await openWorkItem(tx, params.item, params.by, params.now);
-      return;
-    }
-    await tx.queueItem.updateMany({
-      where: { openDedupeKey: params.item.dedupeKey },
-      data: {
-        title: params.item.title,
-        description: params.item.description,
-        priority: params.item.priority,
-        dueDate: params.item.dueDate ? new Date(`${params.item.dueDate}T00:00:00.000Z`) : null,
-      },
-    });
-  });
-}
-
-/** Muda a coluna; concluir ou cancelar fecha o item de Atividades junto. */
-export async function moveTask(params: {
-  id: string;
-  to: string;
-  doneAt: Date | null;
-  closeItem: 'RESOLVED' | 'CANCELED' | null;
-  by: string | null;
-  now: Date;
-}) {
-  await prisma.$transaction(async (tx) => {
-    await tx.irTask.update({
-      where: { id: params.id },
-      data: { column: params.to, doneAt: params.doneAt },
-    });
-    if (params.closeItem) {
-      await closeWorkItemByKey(tx, {
-        dedupeKey: taskQueueKey(params.id),
-        status: params.closeItem,
-        comment: params.to === DONE_COLUMN ? 'Tarefa concluída.' : 'Tarefa cancelada.',
-        actorId: params.by,
-        now: params.now,
-      });
-    }
-  });
 }
 
 /* ---------------------------------------- referências ------------------------------------------ */

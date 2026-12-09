@@ -7,12 +7,11 @@ import {
   partyListSchema,
   partySearchSchema,
   peopleSchema,
-  taskListSchema,
   type PartyDetail,
   type PartyItem,
   type RelationDashboard,
   type RelationOptions,
-  type RelationTask,
+  type RelationshipStatus,
 } from '../schemas/relation.schemas';
 
 const BASE = '/opportunity/investor-relations';
@@ -28,7 +27,10 @@ export const getOptions = async (): Promise<RelationOptions> =>
 export const getDashboard = async (): Promise<RelationDashboard> =>
   dashboardSchema.parse(await get('/dashboard', 'Não foi possível carregar o painel.'));
 
-/** Todas as relações; os filtros da tela são aplicados no cliente, sobre esta lista. */
+/**
+ * Todas as relações, as do funil e as dos cadastros; os filtros e a divisão em abas são aplicados
+ * no cliente, sobre esta lista.
+ */
 export async function listParties(): Promise<PartyItem[]> {
   return partyListSchema.parse(await get('/parties', 'Não foi possível carregar as relações.'))
     .relacoes;
@@ -48,7 +50,7 @@ export async function searchPeople(term: string) {
   return body.pessoas.map((p) => ({ id: p.id, label: p.nome, detail: p.documento ?? undefined }));
 }
 
-/** As relações pelo nome, para escolher a da tarefa. */
+/** As relações pelo nome. */
 export async function searchParties(term: string) {
   const body = partySearchSchema.parse(
     await get(`/search?busca=${encodeURIComponent(term)}`, 'Não foi possível buscar relações.')
@@ -57,6 +59,8 @@ export async function searchParties(term: string) {
 }
 
 export interface PartyInput {
+  /** prospeccao (padrão) nasce no funil; cadastro entra direto no cadastro, como ativa. */
+  entrada?: 'prospeccao' | 'cadastro';
   nome: string;
   documento: string | null;
   pessoa_id: string | null;
@@ -92,6 +96,14 @@ export async function moveParty(
   await send('POST', `/parties/${id}/stage`, input, 'Não foi possível mudar a etapa.');
 }
 
+/** Ativa ou inativa uma relação cadastrada; inativar pede o motivo. */
+export async function setStatus(
+  id: string,
+  input: { situacao: RelationshipStatus; motivo?: string }
+) {
+  await send('POST', `/parties/${id}/status`, input, 'Não foi possível mudar a situação.');
+}
+
 export interface ContactInput {
   nome: string;
   cargo: string | null;
@@ -118,40 +130,4 @@ export async function addInteraction(
     input,
     'Não foi possível registrar a interação.'
   );
-}
-
-export async function listTasks(): Promise<RelationTask[]> {
-  return taskListSchema.parse(await get('/tasks', 'Não foi possível carregar as tarefas.')).tarefas;
-}
-
-export interface TaskInput {
-  titulo: string;
-  descricao: string | null;
-  prioridade: string;
-  prazo: string | null;
-  responsavel_id: string | null;
-  contato_id: string | null;
-}
-
-export async function createTask(partyId: string, input: TaskInput & { coluna?: string }) {
-  const body = await send<{ id: string }>(
-    'POST',
-    '/tasks',
-    { relacao_id: partyId, ...input, responsavel_id: input.responsavel_id ?? undefined },
-    'Não foi possível criar a tarefa.'
-  );
-  return body.id;
-}
-
-export async function updateTask(id: string, input: Partial<TaskInput>) {
-  await send(
-    'PATCH',
-    `/tasks/${id}`,
-    { ...input, responsavel_id: input.responsavel_id ?? undefined },
-    'Não foi possível salvar a tarefa.'
-  );
-}
-
-export async function moveTask(id: string, coluna: string) {
-  await send('POST', `/tasks/${id}/move`, { coluna }, 'Não foi possível mover a tarefa.');
 }

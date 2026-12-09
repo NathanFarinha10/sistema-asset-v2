@@ -7,8 +7,8 @@ import {
   INTERACTION_KIND_IDS,
   PARTY_STAGE_IDS,
   PLAYER_TYPE_IDS,
-  TASK_COLUMN_IDS,
-  TASK_PRIORITY_IDS,
+  REGISTRY_IDS,
+  RELATIONSHIP_STATUS_IDS,
 } from '../utils/relationRules';
 
 /** Os contratos de Relações com Investidores (português, `snake_case`). */
@@ -24,6 +24,10 @@ export const idParamsSchema = z.object({ id: uuid('um id') });
 export const partiesQuerySchema = z.object({
   etapa: z.enum(PARTY_STAGE_IDS, { message: 'Etapa inválida' }).optional(),
   status: z.enum(['aberto', 'ganho', 'perdido'], { message: 'Status inválido' }).optional(),
+  /** Só o funil de prospecção (quem tem etapa) ou só um dos cadastros. */
+  funil: z.enum(['sim']).optional(),
+  cadastro: z.enum(REGISTRY_IDS, { message: 'Cadastro inválido' }).optional(),
+  situacao: z.enum(RELATIONSHIP_STATUS_IDS, { message: 'Situação inválida' }).optional(),
   tipo: z.enum(PLAYER_TYPE_IDS, { message: 'Tipo de player inválido' }).optional(),
   instituicao: z.enum(INSTITUTION_TYPE_IDS, { message: 'Instituição inválida' }).optional(),
   area: z.enum(AREA_IDS, { message: 'Área de atuação inválida' }).optional(),
@@ -53,7 +57,11 @@ const partyFields = {
   observacoes: text(4000).nullable().optional(),
 };
 
-export const createPartyBodySchema = z.object(partyFields);
+export const createPartyBodySchema = z.object({
+  ...partyFields,
+  /** prospeccao (padrão): nasce no funil; cadastro: entra direto no cadastro, como ativa. */
+  entrada: z.enum(['prospeccao', 'cadastro']).optional(),
+});
 export type CreatePartyBody = z.output<typeof createPartyBodySchema>;
 
 /** Merge parcial: ausente não muda; `null` limpa; a lista enviada substitui a anterior. */
@@ -69,6 +77,12 @@ export const movePartyBodySchema = z.object({
   nota: text(1000).optional(),
 });
 export type MovePartyBody = z.output<typeof movePartyBodySchema>;
+
+export const setStatusBodySchema = z.object({
+  situacao: z.enum(RELATIONSHIP_STATUS_IDS, { message: 'Situação inválida' }),
+  motivo: text(1000).optional(),
+});
+export type SetStatusBody = z.output<typeof setStatusBodySchema>;
 
 const contactFields = {
   nome: z.string().trim().min(2, 'Dê um nome ao contato').max(160),
@@ -94,35 +108,3 @@ export const createInteractionBodySchema = z.object({
   contato_id: uuid('o contato').nullable().optional(),
 });
 export type CreateInteractionBody = z.output<typeof createInteractionBodySchema>;
-
-/** Os filtros da lista de tarefas. */
-export const tasksQuerySchema = z.object({
-  responsavel_id: uuid('o responsável').optional(),
-  relacao_id: uuid('a relação').optional(),
-  /** Só as abertas (o quadro) ou todas; padrão: as abertas e as concluídas há 30 dias. */
-  encerradas: z.enum(['sim', 'nao']).optional(),
-});
-
-const taskFields = {
-  relacao_id: uuid('a relação'),
-  contato_id: uuid('o contato').nullable().optional(),
-  titulo: z.string().trim().min(2, 'Dê um título à tarefa').max(200),
-  descricao: text(4000).nullable().optional(),
-  coluna: z.enum(TASK_COLUMN_IDS, { message: 'Coluna inválida' }).optional(),
-  prioridade: z.enum(TASK_PRIORITY_IDS, { message: 'Prioridade inválida' }).optional(),
-  prazo: day.nullable().optional(),
-  responsavel_id: uuid('o responsável').optional(),
-};
-export const createTaskBodySchema = z.object(taskFields);
-export type CreateTaskBody = z.output<typeof createTaskBodySchema>;
-export const updateTaskBodySchema = z
-  .object(taskFields)
-  .omit({ relacao_id: true, coluna: true })
-  .partial()
-  .refine((body) => Object.keys(body).length > 0, 'Nada a mudar');
-export type UpdateTaskBody = z.output<typeof updateTaskBodySchema>;
-
-export const moveTaskBodySchema = z.object({
-  coluna: z.enum(TASK_COLUMN_IDS, { message: 'Coluna inválida' }),
-});
-export type MoveTaskBody = z.output<typeof moveTaskBodySchema>;

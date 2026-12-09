@@ -53,11 +53,17 @@ de migração, se e quando forem necessários.
 Módulos previstos: `pipelines`, `products`, `prospecting`, `investor-relations`.
 
 Em 8/12/2026, `investor-relations` nasceu: cadastro de relações (investidores, distribuidores,
-prestadores e originadores, com Pessoa opcional), prospecção por etapa, contatos, interações,
-tarefas (também em Atividades, origem `relacionamento`) e o painel, calculado pelo motor
+prestadores e originadores, com Pessoa opcional), prospecção por etapa, contatos, interações
+e o painel, calculado pelo motor
 `summarizeRelations` (ADR 0008). As tabelas `ir_*` seguem o padrão do funil (etapa, histórico de
 etapas e `updatedAt`), sem as duas datas do ADR 0004: é gestão comercial, não livro nem cadastro
 mestre. O funil de Negócios (`pipelines`) liga cada oportunidade de investidor a uma relação.
+
+Em 9/12/2026 a página foi reorganizada: o cadastro virou dois (Parceiros e Investidores, cada um
+com situação ativo/inativo), a prospecção virou funil de verdade para os dois e, ao fechar, leva a
+relação ao cadastro do seu tipo (`registered_at`, `relationship_status`); a etapa do funil ficou
+opcional para quem entra direto no cadastro; a aba Tarefas saiu (a tabela `ir_tasks` ficou
+guardada, sem uso).
 
 Em 17/11/2026, as esteiras de Novos Ativos (o que era `prospecting`) nasceram dentro de
 `pipelines`: usam a mesma mecânica de etapa, critério e documento dos funis. `products` ficou

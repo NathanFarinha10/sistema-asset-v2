@@ -37,20 +37,23 @@ function Filter({
 }
 
 /**
- * A barra de filtros do cadastro e da prospecção: a busca e os filtros de Etapa, Instituição,
+ * A barra de filtros dos cadastros e da prospecção: a busca e os filtros de Etapa, Instituição,
  * Tipo de player, Área de atuação e Classificação. Os filtros se combinam. `withStage` esconde o
- * filtro de etapa onde o quadro já é por etapa.
+ * filtro de etapa onde o quadro já é por etapa; `playerTypes` restringe os tipos (em Parceiros,
+ * sem o investidor) e, nulo, esconde o filtro (em Investidores o tipo é um só).
  */
 export function PartyFilterBar({
   options,
   filters,
   onChange,
   withStage,
+  playerTypes,
 }: {
   options: RelationOptions;
   filters: PartyFilters;
   onChange: (next: PartyFilters) => void;
   withStage: boolean;
+  playerTypes?: Named | null;
 }) {
   // A busca é um formulário que envia no Enter; trocar a chave a esvazia ao limpar os filtros.
   const [resets, setResets] = useState(0);
@@ -78,12 +81,14 @@ export function PartyFilterBar({
         options={options.instituicoes}
         onChange={(institution) => set({ institution })}
       />
-      <Filter
-        label="Tipo de player"
-        value={filters.playerType}
-        options={options.tipos_player}
-        onChange={(playerType) => set({ playerType })}
-      />
+      {playerTypes === null ? null : (
+        <Filter
+          label="Tipo de player"
+          value={filters.playerType}
+          options={playerTypes ?? options.tipos_player}
+          onChange={(playerType) => set({ playerType })}
+        />
+      )}
       <Filter
         label="Área de atuação"
         value={filters.area}

@@ -1,15 +1,16 @@
-import { isOverdue } from '@shared/domain/calendar';
-
-import { isClosedStage, isTaskOpen, LOST_STAGE, PARTY_STAGES, WON_STAGE } from './relationRules';
+import { isClosedStage, LOST_STAGE, PARTY_STAGES, registryOf, WON_STAGE } from './relationRules';
 
 /**
  * O motor do painel de Relações com Investidores (ADR 0008): função pura, com a metodologia
  * versionada. A tela lê este resultado; ela nunca conta relação nem refaz percentual. Cada
  * número tem o seu registro no catálogo de métricas (`ri_*`).
  *
- * Metodologia 1.0.0:
- * - **Em prospecção:** relações com a etapa aberta. Não há valor financeiro: a página gerencia
- *   investidores e parceiros, não negócios.
+ * Metodologia 2.0.0 (a 1.0.0 contava também as tarefas, que saíram da página):
+ * - **Funil:** só as relações que têm etapa; quem entrou direto no cadastro não passou por ele.
+ * - **Em prospecção:** relações do funil com a etapa aberta. Não há valor financeiro: a página
+ *   gerencia investidores e parceiros, não negócios.
+ * - **Cadastros:** relações com data de entrada, separadas em Investidores e Parceiros pelo tipo,
+ *   cada uma com a sua situação (ativo ou inativo).
  * - **Conversão e ciclo:** só as relações encerradas nos últimos 12 meses. Conversão =
  *   fechadas ÷ (fechadas + perdidas). Ciclo = média de dias entre o cadastro e o fechamento
  *   das fechadas.
@@ -17,30 +18,27 @@ import { isClosedStage, isTaskOpen, LOST_STAGE, PARTY_STAGES, WON_STAGE } from '
  *   30 dias.
  */
 
-export const RELATION_METHODOLOGY = '1.0.0';
+export const RELATION_METHODOLOGY = '2.0.0';
 export const STALE_AFTER_DAYS = 30;
 export const WINDOW_DAYS = 30;
 export const CONVERSION_WINDOW_DAYS = 365;
 
 export interface EnginePartyInput {
   id: string;
-  stage: string;
+  /** Nula = entrou direto no cadastro, sem passar pelo funil. */
+  stage: string | null;
   playerType: string;
   institutionTypes: string[];
   areas: string[];
   classification: string | null;
   createdAt: Date;
   closedAt: Date | null;
+  /** Quando entrou no cadastro; nula enquanto é só prospecção. */
+  registeredAt: Date | null;
+  /** tivo ou inativo; nula fora do cadastro. */
+  relationshipStatus: string | null;
   /** A última interação registrada; nula se nunca houve. */
   lastInteractionAt: Date | null;
-}
-
-export interface EngineTaskInput {
-  id: string;
-  column: string;
-  /** AAAA-MM-DD. */
-  dueDate: string | null;
-  doneAt: Date | null;
 }
 
 export interface EngineInteractionInput {
@@ -49,7 +47,7 @@ export interface EngineInteractionInput {
 
 export interface RelationSummary {
   methodology: string;
-  /** Todas as relações cadastradas, abertas ou encerradas. */
+  /** Todas as relações, do funil e dos cadastros. */
   total: number;
   /** Relações abertas. */
   open: { count: number };
@@ -64,7 +62,8 @@ export interface RelationSummary {
   stale: { count: number; ids: string[] };
   newInWindow: number;
   interactionsInWindow: number;
-  tasks: { open: number; overdue: number; doneInWindow: number };
+  /** Quantas relações há em cada cadastro, ativas e inativas. */
+  registry: Record<'investidores' | 'parceiros', { active: number; inactive: number }>;
   /** Contagens das relações abertas, por catálogo. */
   byPlayerType: Tally[];
   byInstitution: Tally[];
@@ -91,12 +90,13 @@ function tally(keys: string[]): Tally[] {
 }
 
 export function summarizeRelations(
-  parties: EnginePartyInput[],
-  tasks: EngineTaskInput[],
+  allParties: EnginePartyInput[],
   interactions: EngineInteractionInput[],
   now: Date,
 ): RelationSummary {
-  const open = parties.filter((p) => !isClosedStage(p.stage));
+  /** O funil: só quem tem etapa. */
+  const parties = allParties.filter((p) => p.stage !== null);
+  const open = parties.filter((p) => !isClosedStage(p.stage as string));
   const within = (date: Date | null, days: number) =>
     date !== null && daysBetween(date, now) <= days && daysBetween(date, now) >= 0;
 
@@ -122,11 +122,20 @@ export function summarizeRelations(
     (p) => daysBetween(p.lastInteractionAt ?? p.createdAt, now) > STALE_AFTER_DAYS,
   );
 
-  const openTasks = tasks.filter((t) => isTaskOpen(t.column));
+  const registry = {
+    investidores: { active: 0, inactive: 0 },
+    parceiros: { active: 0, inactive: 0 },
+  };
+  for (const p of allParties) {
+    if (p.registeredAt === null) continue;
+    registry[registryOf(p.playerType)][
+      p.relationshipStatus === 'inativo' ? 'inactive' : 'active'
+    ] += 1;
+  }
 
   return {
     methodology: RELATION_METHODOLOGY,
-    total: parties.length,
+    total: allParties.length,
     open: { count: open.length },
     won: { count: parties.filter((p) => p.stage === WON_STAGE).length },
     lost: { count: parties.filter((p) => p.stage === LOST_STAGE).length },
@@ -144,13 +153,9 @@ export function summarizeRelations(
         )
         .map((p) => p.id),
     },
-    newInWindow: parties.filter((p) => within(p.createdAt, WINDOW_DAYS)).length,
+    newInWindow: allParties.filter((p) => within(p.createdAt, WINDOW_DAYS)).length,
     interactionsInWindow: interactions.filter((i) => within(i.occurredAt, WINDOW_DAYS)).length,
-    tasks: {
-      open: openTasks.length,
-      overdue: openTasks.filter((t) => isOverdue(t.dueDate, now)).length,
-      doneInWindow: tasks.filter((t) => within(t.doneAt, WINDOW_DAYS)).length,
-    },
+    registry,
     byPlayerType: tally(open.map((p) => p.playerType)),
     byInstitution: tally(open.flatMap((p) => p.institutionTypes)),
     byArea: tally(open.flatMap((p) => p.areas)),
