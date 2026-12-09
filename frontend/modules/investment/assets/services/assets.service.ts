@@ -3,10 +3,12 @@ import { apiFetch } from '@/shared/lib/api';
 import {
   assetDetailResponseSchema,
   assetListResponseSchema,
+  assetClassEvolutionResponseSchema,
   assetClassExposureResponseSchema,
   instrumentRegistrySchema,
   type AssetDetail,
   type AssetList,
+  type AssetClassEvolution,
   type AssetClassExposure,
   type InstrumentRegistry,
 } from '../schemas/assets.schemas';
@@ -43,4 +45,15 @@ export async function getAssetClassExposure(query: URLSearchParams): Promise<Ass
     fallbackError: 'Não foi possível carregar a exposição por classe de ativo.',
   });
   return assetClassExposureResponseSchema.parse(body).exposicao;
+}
+
+/** A exposição por classe de ativo mês a mês (a casa, ou os fundos de `fundos`). */
+export async function getAssetClassEvolution(query: URLSearchParams): Promise<AssetClassEvolution> {
+  const body = await apiFetch<unknown>(
+    `/investment/assets/asset-classes/evolution${suffix(query)}`,
+    {
+      fallbackError: 'Não foi possível carregar a evolução da exposição por classe de ativo.',
+    }
+  );
+  return assetClassEvolutionResponseSchema.parse(body).evolucao;
 }

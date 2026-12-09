@@ -108,6 +108,11 @@ export const houseResponseSchema = z.object({
           pct_aum: z.number(),
         })
       ),
+      concentracao: z.object({
+        maior_fundo: z.object({ nome: z.string(), pct: z.number() }).nullable(),
+        tres_maiores_pct: z.number(),
+        fundos: z.number(),
+      }),
       parada_acima_de_dias_uteis: z.number(),
       maiores_variacoes: z.array(
         z.object({
@@ -124,3 +129,32 @@ export const houseResponseSchema = z.object({
     .nullable(),
 });
 export type HouseOverview = NonNullable<z.infer<typeof houseResponseSchema>['visao']>;
+
+/** Resposta de `/investment/funds/house/evolution`: o AUM mês a mês, total e por gestora. */
+export const houseEvolutionResponseSchema = z.object({
+  evolucao: z
+    .object({
+      data: z.string(),
+      gestora: z.string().nullable(),
+      aum: z.number().nullable(),
+      aum_12_meses_antes: z.number().nullable(),
+      pontos: z.array(
+        z.object({
+          data: z.string(),
+          aum: z.number().nullable(),
+          por_gestora: z.record(z.string(), z.number()),
+        })
+      ),
+      gestoras: z.array(
+        z.object({
+          chave: z.string(),
+          nome: z.string(),
+          aum: z.number(),
+          aum_12_meses_antes: z.number().nullable(),
+          variacao_12_meses_pct: z.number().nullable(),
+        })
+      ),
+    })
+    .nullable(),
+});
+export type AumEvolution = NonNullable<z.infer<typeof houseEvolutionResponseSchema>['evolucao']>;

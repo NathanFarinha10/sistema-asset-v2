@@ -42,9 +42,10 @@ export const METRICS: Metric[] = [
     owner: 'Controller',
     engine: 'investment/funds › bigNumbers.grossAumAt 1.0.0',
     seal: 'oficial',
-    screens: ['Dashboard Geral › Asset'],
+    screens: ['Dashboard Geral › Asset', 'Operação › Gestoras'],
     notes: [
       'Conta duas vezes a cota de um fundo da casa dentro de outro (decisão de 09/11/2026: a capa mostra só o bruto).',
+      'A evolução (gráfico de área) repete a mesma conta no fim de cada mês e na data pedida, a casa inteira ou uma gestora (`aumEvolution`); nada se deduz de diferença entre fotos.',
       'Soma carteiras de dias diferentes; a tela declara a janela e a idade de cada classe. Não há corte por idade.',
       'Não é a soma das posições (Operação › Ativos), que exclui a receber e a pagar.',
     ],
@@ -59,8 +60,28 @@ export const METRICS: Metric[] = [
     owner: 'Controller',
     engine: 'investment/funds › bigNumbers.aumChange 1.0.0',
     seal: 'oficial',
-    screens: ['Dashboard Geral › Asset'],
-    notes: ['Antes da primeira carteira da base não há variação: seria só a entrada de dados.'],
+    screens: ['Dashboard Geral › Asset', 'Operação › Gestoras'],
+    notes: [
+      'Antes da primeira carteira da base não há variação: seria só a entrada de dados.',
+      'Por gestora, a variação em 12 meses sai do mesmo AUM, repetido 12 meses antes (`managerGrowth`).',
+    ],
+  },
+  {
+    id: 'concentracao_aum',
+    name: 'Concentração do AUM',
+    definition:
+      'Quanto do AUM está no maior fundo e nos três maiores, e na maior gestora e nas três maiores.',
+    formula:
+      'PL do fundo (classes somadas) ou da gestora ÷ AUM bruto; os três maiores somam as três maiores participações.',
+    unit: 'pct',
+    source: 'Carteiras do administrador e memória de cálculo',
+    owner: 'Controller',
+    engine: 'investment/funds › aumEvolution.fundConcentration 1.0.0',
+    seal: 'oficial',
+    screens: ['Operação › Gestoras'],
+    notes: [
+      'É sobre o AUM bruto, como a participação de cada fundo; não é limite de política nem risco.',
+    ],
   },
   {
     id: 'receita_gestao_estimada',
@@ -72,7 +93,7 @@ export const METRICS: Metric[] = [
     owner: 'Controller',
     engine: 'investment/funds › bigNumbers.managementRevenue 1.0.0',
     seal: 'estimado',
-    screens: ['Dashboard Geral › Asset'],
+    screens: ['Painéis salvos (cartão de receita de gestão)'],
     notes: [
       'Não é a receita apropriada: não tem período, não inclui performance e não divide entre gestoras.',
       'A receita apropriada dia a dia sai do motor de taxas do livro.',
@@ -108,9 +129,10 @@ export const METRICS: Metric[] = [
     owner: 'Diretor de gestão',
     engine: 'investment/assets › holdings + assetClassResolution',
     seal: 'oficial',
-    screens: ['Dashboard Geral › Asset', 'Operação › Ativos'],
+    screens: ['Dashboard Geral › Asset', 'Operação › Ativos', 'Operação › Gestoras'],
     notes: [
       'É soma de posições, não de PL: não bate com o AUM (não inclui caixa a receber e a pagar).',
+      'A evolução mês a mês repete a mesma conta com a carteira vigente de cada classe em cada data (`classEvolution`).',
       'Linhas sem ativo casado no cadastro ficam fora e são declaradas.',
     ],
   },

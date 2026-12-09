@@ -108,3 +108,19 @@ export const assetClassExposureResponseSchema = z.object({
   }),
 });
 export type AssetClassExposure = z.infer<typeof assetClassExposureResponseSchema>['exposicao'];
+
+/** Resposta de `/investment/assets/asset-classes/evolution`: a exposição por classe, mês a mês. */
+export const assetClassEvolutionResponseSchema = z.object({
+  evolucao: z.object({
+    data: z.string(),
+    pontos: z.array(
+      z.object({
+        data: z.string(),
+        classes_ativo: z.array(
+          z.object({ classe_ativo: z.string(), nome: z.string(), valor: z.number() })
+        ),
+      })
+    ),
+  }),
+});
+export type AssetClassEvolution = z.infer<typeof assetClassEvolutionResponseSchema>['evolucao'];

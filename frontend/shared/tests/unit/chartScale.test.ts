@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  barGeometry,
   dayNumber,
   multiSeriesGeometry,
   nearestWithin,
   niceScale,
   sampleSeries,
   seriesGeometry,
+  stackedGeometry,
   valueAtDay,
 } from '@/shared/utils/chartScale';
 
@@ -113,5 +115,59 @@ describe('escala e amostragem', () => {
     expect(drawn).toHaveLength(10);
     expect(drawn[0]).toBe(many[0]);
     expect(drawn[9]).toBe(many[999]);
+  });
+});
+
+describe('área empilhada', () => {
+  const points = [
+    { data: '2026-01-31', values: [10, 5] },
+    { data: '2026-02-28', values: [20, 10] },
+  ];
+  const g = stackedGeometry(points, FRAME);
+
+  it('a escala vai do zero ao maior total', () => {
+    expect(g.yScale.min).toBe(0);
+    expect(g.yScale.max).toBeGreaterThanOrEqual(30);
+  });
+
+  it('há uma camada por série, e a de cima fecha no total', () => {
+    expect(g.layers).toHaveLength(2);
+    // O topo da última camada, no segundo ponto, é o total (30).
+    expect(g.layers[1]).toContain(`${g.y(30).toFixed(1)}`);
+    expect(g.xs[0]).toBe(0);
+    expect(g.xs[1]).toBe(200);
+  });
+
+  it('valor negativo não desce da base e a série vazia não desenha', () => {
+    const negative = stackedGeometry([{ data: '2026-01-31', values: [-5, 4] }], FRAME);
+    expect(negative.yScale.max).toBeGreaterThanOrEqual(4);
+    expect(stackedGeometry([], FRAME).layers).toEqual([]);
+  });
+});
+
+describe('barras de dois sentidos', () => {
+  const g = barGeometry([{ values: [30, -10] }, { values: [0, -20] }, { values: [15, 0] }], FRAME);
+
+  it('o zero fica dentro da escala, com os dois lados cobertos', () => {
+    expect(g.yScale.min).toBeLessThanOrEqual(-20);
+    expect(g.yScale.max).toBeGreaterThanOrEqual(30);
+    expect(g.zeroY).toBeGreaterThan(0);
+    expect(g.zeroY).toBeLessThan(100);
+  });
+
+  it('o positivo sobe do zero e o negativo desce, e o grupo sem valor não tem trecho', () => {
+    const [first, second] = g.groups;
+    const up = first.find((s) => s.series === 0);
+    const down = first.find((s) => s.series === 1);
+    expect(up?.bottom).toBeCloseTo(g.zeroY);
+    expect(up?.top).toBeLessThan(g.zeroY);
+    expect(down?.top).toBeCloseTo(g.zeroY);
+    expect(down?.bottom).toBeGreaterThan(g.zeroY);
+    expect(second).toHaveLength(1);
+  });
+
+  it('a barra cabe no espaço do grupo', () => {
+    expect(g.centers).toHaveLength(3);
+    expect(g.barWidth).toBeLessThanOrEqual(200 / 3);
   });
 });

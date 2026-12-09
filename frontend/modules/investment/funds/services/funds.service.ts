@@ -1,6 +1,11 @@
 import { apiFetch } from '@/shared/lib/api';
 
-import { houseResponseSchema, type HouseOverview } from '../schemas/house.schemas';
+import {
+  houseEvolutionResponseSchema,
+  houseResponseSchema,
+  type AumEvolution,
+  type HouseOverview,
+} from '../schemas/house.schemas';
 import {
   managerRegistryResponseSchema,
   type ManagerRegistryItem,
@@ -132,4 +137,12 @@ export async function getManagerRegistry(cnpj: string): Promise<ManagerRegistryI
   });
   const { gestoras } = managerRegistryResponseSchema.parse(body);
   return gestoras.find((g) => g.cnpj === cnpj) ?? null;
+}
+
+/** A evolução do AUM mês a mês, total e por gestora; nula sem carteira nenhuma. */
+export async function getHouseEvolution(query: URLSearchParams): Promise<AumEvolution | null> {
+  const body = await apiFetch<unknown>(`/investment/funds/house/evolution${suffix(query)}`, {
+    fallbackError: 'Não foi possível carregar a evolução do AUM.',
+  });
+  return houseEvolutionResponseSchema.parse(body).evolucao;
 }

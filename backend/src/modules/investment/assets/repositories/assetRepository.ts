@@ -97,6 +97,66 @@ export async function latestLines(
   };
 }
 
+export interface PositionRef {
+  id: string;
+  fundId: string;
+  classId: string;
+  date: string;
+}
+
+/**
+ * As carteiras de classe até o dia, da mais nova para a mais antiga (a conhecida por último
+ * primeiro), para montar a série da exposição; só dos fundos de `fundIds`, se vier.
+ */
+export async function positionsUpTo(
+  upTo: string,
+  knownAt: Date,
+  fundIds?: string[],
+): Promise<PositionRef[]> {
+  const rows = await prisma.adminPosition.findMany({
+    where: {
+      classId: { not: null },
+      fundId: fundIds ? { in: fundIds } : { not: null },
+      positionDate: { lte: day(upTo) },
+      ...knownAtFilter(knownAt),
+    },
+    orderBy: [{ positionDate: 'desc' }, { knownFrom: 'desc' }],
+    select: { id: true, fundId: true, classId: true, positionDate: true },
+  });
+  return rows.flatMap((r) =>
+    r.classId && r.fundId
+      ? [{ id: r.id, fundId: r.fundId, classId: r.classId, date: iso(r.positionDate) }]
+      : [],
+  );
+}
+
+export interface PositionLine {
+  positionId: string;
+  instrumentId: string;
+  marketValue: number;
+  exposure: string;
+}
+
+/** As linhas com ativo casado das carteiras pedidas (as sem ativo ficam fora da série). */
+export async function linesOfPositions(positionIds: string[]): Promise<PositionLine[]> {
+  if (positionIds.length === 0) return [];
+  const lines = await prisma.adminPositionLine.findMany({
+    where: { positionId: { in: positionIds }, instrumentId: { not: null } },
+    select: { positionId: true, instrumentId: true, marketValue: true, exposure: true },
+  });
+  return lines.flatMap((l) =>
+    l.instrumentId
+      ? [
+          {
+            positionId: l.positionId,
+            instrumentId: l.instrumentId,
+            marketValue: Number(l.marketValue.toString()),
+            exposure: l.exposure,
+          },
+        ]
+      : [],
+  );
+}
 export interface InstrumentInfo {
   id: string;
   name: string;

@@ -1,6 +1,7 @@
 'use client';
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import type { ComponentType } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
 import { DateInput, Field, Select } from '@/shared/components/ui/Field';
@@ -14,13 +15,8 @@ import type { HouseOverview as House } from '../schemas/house.schemas';
 import { getHouse } from '../services/funds.service';
 import { houseCsv } from '../utils/houseView';
 
-import {
-  comparisonFigures,
-  FundsCard,
-  MonthlyCaptureCard,
-  revenueFigures,
-  VariationsCard,
-} from './HousePanels';
+import { AumEvolutionSection } from './AumEvolutionCard';
+import { comparisonFigures, FundsCard, MonthlyCaptureCard, VariationsCard } from './HousePanels';
 
 const load = (key: string) => getHouse(new URLSearchParams(key));
 
@@ -34,14 +30,22 @@ function download(h: House) {
   URL.revokeObjectURL(url);
 }
 
+export interface HouseOverviewProps {
+  /**
+   * A evolução da exposição por classe de ativo, que é de outro módulo: a casca passa o componente
+   * (`AssetClassEvolutionCard`) e a página diz de quais fundos, quando há gestora escolhida.
+   */
+  ExposureEvolution?: ComponentType<{ fundIds?: string[] }>;
+}
+
 /**
- * Dashboard Geral › Visão da gestora (pacote dashboard-geral): o AUM bruto numa data, as
- * variações, a receita de gestão estimada, a captação registrada nos fundos e as carteiras que
- * entraram. A composição do AUM (por gestora, tipo, administrador e classe de ativo) mora em
- * Operação › Gestoras.
+ * Dashboard Geral › Visão da gestora (pacote dashboard-geral): o AUM bruto numa data e a sua
+ * evolução, a composição por classe de ativo ao longo do tempo, a captação registrada nos fundos,
+ * as maiores variações de cota e as carteiras que entraram. A composição do dia (por gestora,
+ * tipo, administrador e classe de ativo) e a receita de gestão moram em Operação › Gestoras.
  * Os números vêm prontos dos motores; a tela só mostra.
  */
-export function HouseOverview() {
+export function HouseOverview({ ExposureEvolution }: HouseOverviewProps) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -123,7 +127,13 @@ export function HouseOverview() {
         ]}
       />
 
-      <FiguresBand figures={revenueFigures(h)} />
+      <AumEvolutionSection manager={h.gestora} />
+
+      {ExposureEvolution ? (
+        <ExposureEvolution
+          fundIds={h.gestora ? h.fundos_no_aum.map((f) => f.fundo_id) : undefined}
+        />
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <MonthlyCaptureCard h={h} />

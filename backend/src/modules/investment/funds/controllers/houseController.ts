@@ -26,6 +26,7 @@ const comparison = (c: { previous: number | null; change: number | null; pct: nu
 const METRICS = [
   'aum_bruto',
   'aum_variacao',
+  'concentracao_aum',
   'receita_gestao_estimada',
   'captacao_liquida_estimada',
   'variacao_cota',
@@ -121,6 +122,13 @@ export const getHouse: RequestHandler = async (req, res, next) => {
           pl: f.netAssets,
           pct_aum: f.pct,
         })),
+        concentracao: {
+          maior_fundo: h.concentration.largest
+            ? { nome: h.concentration.largest.name, pct: h.concentration.largest.pct }
+            : null,
+          tres_maiores_pct: h.concentration.topThreePct,
+          fundos: h.concentration.funds,
+        },
         parada_acima_de_dias_uteis: STALE_AFTER_BUSINESS_DAYS,
         maiores_variacoes: h.variations.map((v) => ({
           fundo_id: v.fundId,
@@ -134,6 +142,49 @@ export const getHouse: RequestHandler = async (req, res, next) => {
           const m = metric(id);
           return { id: m.id, nome: m.name, definicao: m.definition, selo: m.seal };
         }),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * A evolução do AUM bruto mês a mês (a casa ou uma gestora), no total e por gestora, e o
+ * crescimento de cada gestora em 12 meses. Dado contínuo, de leitura (ADR 0008).
+ */
+export const getHouseEvolution: RequestHandler = async (req, res, next) => {
+  try {
+    const query = req.query as unknown as HouseQuery;
+    const now = new Date();
+    const asOf = asOfFromDates(query.data ?? dayInSaoPaulo(now), query.conhecido, now);
+    const e = await houseService.evolution({
+      date: query.data,
+      knownAt: asOf.knownAt,
+      manager: query.gestora,
+    });
+    if (!e) {
+      res.json({ evolucao: null });
+      return;
+    }
+    res.json({
+      evolucao: {
+        data: e.asOf,
+        gestora: e.manager,
+        aum: e.aum,
+        aum_12_meses_antes: e.aumPreviousYear,
+        pontos: e.series.map((p) => ({
+          data: p.date,
+          aum: p.aum,
+          por_gestora: Object.fromEntries(p.byManager),
+        })),
+        gestoras: e.managers.map((m) => ({
+          chave: m.key,
+          nome: m.label,
+          aum: m.aum,
+          aum_12_meses_antes: m.previous,
+          variacao_12_meses_pct: m.pct,
+        })),
       },
     });
   } catch (error) {

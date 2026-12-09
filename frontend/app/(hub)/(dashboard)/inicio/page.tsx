@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
+import { AssetClassEvolutionCard } from '@/modules/investment/assets';
 import { HouseOverview, HouseSummary } from '@/modules/investment/funds';
 import { AtmosphericBand } from '@/shared/components/ui/AtmosphericBand';
 import { LoadingSkeleton } from '@/shared/components/ui/States';
@@ -26,7 +27,7 @@ export default function Page() {
         </Suspense>
       </AtmosphericBand>
       <Suspense fallback={<LoadingSkeleton variant="figures" />}>
-        <HouseOverview />
+        <HouseOverview ExposureEvolution={AssetClassEvolutionCard} />
       </Suspense>
     </div>
   );

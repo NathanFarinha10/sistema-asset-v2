@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
 import { getHubContext } from '@/app/(hub)/_lib/hubContext';
-import { AssetClassExposureCard } from '@/modules/investment/assets';
+import { AssetClassEvolutionCard, AssetClassExposureCard } from '@/modules/investment/assets';
 import { isManagerKey, isManagerTab, ManagerPage } from '@/modules/investment/funds';
 import { canDo } from '@/modules/management/auth';
 import { ManagerDocuments } from '@/modules/registration/managers';
@@ -27,6 +27,7 @@ export default async function Page({
         id={id}
         tab={aba}
         ExposureCard={AssetClassExposureCard}
+        ExposureEvolution={AssetClassEvolutionCard}
         documents={<ManagerDocuments cnpj={id} canEdit={canDo(role, 'editar_cadastro')} />}
       />
     </Suspense>

@@ -12,7 +12,7 @@ import {
   getFundOverview,
   listFundOverview,
 } from './controllers/fundOverviewController';
-import { getHouse } from './controllers/houseController';
+import { getHouse, getHouseEvolution } from './controllers/houseController';
 import {
   classDifferencesQuerySchema,
   classFeesParamsSchema,
@@ -44,6 +44,12 @@ fundOverviewRouter.get(
   authenticate,
   validateRequest({ query: houseQuerySchema }),
   getHouse,
+);
+fundOverviewRouter.get(
+  '/house/evolution',
+  authenticate,
+  validateRequest({ query: houseQuerySchema }),
+  getHouseEvolution,
 );
 fundOverviewRouter.get(
   '/:id/positions/:carteiraId',

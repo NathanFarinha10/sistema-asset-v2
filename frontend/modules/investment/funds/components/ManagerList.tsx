@@ -12,17 +12,29 @@ import { useRemote } from '@/shared/lib/useRemote';
 import { formatCnpj, formatCurrency, formatNumber } from '@/shared/utils/format';
 
 import { getHouse } from '../services/funds.service';
+import { managerConcentration } from '../utils/evolutionView';
+import { signedPct } from '../utils/houseView';
 
-import { CompositionGrid } from './HousePanels';
+import { AumEvolutionCard, useAumEvolution } from './AumEvolutionCard';
+import { comparisonFigure, CompositionGrid, concentrationFigures } from './HousePanels';
 
 const load = (key: string) => getHouse(new URLSearchParams(key));
 
 /**
  * Operação › Gestão de Fundos › Gestoras: quanto cada gestora da casa administra na data
  * escolhida. Os números vêm prontos dos Big Numbers da casa (o mesmo cálculo do Dashboard
- * Geral); a tela só mostra. Abaixo da lista, a composição do AUM Total; composition traz a exposição\n * por classe de ativo, que é de outro módulo e entra pela casca.
+ * Geral); a tela só mostra. Aqui mora o que é contínuo e estratégico, não o movimento do dia:
+ * crescimento e concentração por gestora, a evolução do AUM e a composição do AUM Total.
+ * composition (a exposição por classe de ativo) e evolution (a mesma exposição ao longo do
+ * tempo) são de outro módulo e entram pela casca.
  */
-export function ManagerList({ composition }: { composition?: ReactNode }) {
+export function ManagerList({
+  composition,
+  evolution,
+}: {
+  composition?: ReactNode;
+  evolution?: ReactNode;
+}) {
   const router = useRouter();
   const params = useSearchParams();
   const context = parseUrlContext(params);
@@ -30,6 +42,7 @@ export function ManagerList({ composition }: { composition?: ReactNode }) {
   if (context.referenceDate) query.set('data', context.referenceDate);
   if (context.knownAt) query.set('conhecido', context.knownAt);
   const remote = useRemote(query.toString(), load);
+  const growth = useAumEvolution(null);
 
   if (remote?.status === 'error') {
     return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
@@ -47,6 +60,11 @@ export function ManagerList({ composition }: { composition?: ReactNode }) {
   const share = new Map(house.por_gestora.map((bucket) => [bucket.chave, bucket.pct]));
   const unknown = house.por_gestora.find((bucket) => bucket.chave === 'nao_informada');
   const rows = [...house.gestoras].sort((a, b) => b.aum - a.aum);
+  const evolutionData = growth?.status === 'ready' ? growth.data : null;
+  const twelveMonths = new Map(
+    (evolutionData?.gestoras ?? []).map((g) => [g.chave, g.variacao_12_meses_pct])
+  );
+  const concentration = managerConcentration(house.por_gestora);
 
   return (
     <section className="flex flex-col gap-4" aria-label="Gestoras">
@@ -55,6 +73,16 @@ export function ManagerList({ composition }: { composition?: ReactNode }) {
           { label: 'AUM Total', value: formatCurrency(house.aum_bruto) },
           { label: 'Gestoras', value: formatNumber(rows.length) },
           { label: 'Fundos', value: formatNumber(house.fundos) },
+          {
+            label: 'Maior gestora',
+            value: concentration.largest ? `${formatNumber(concentration.largest.pct, 1)}%` : '—',
+            context: concentration.largest?.name,
+          },
+          {
+            label: '3 maiores gestoras',
+            value: `${formatNumber(concentration.topThreePct, 1)}%`,
+            context: 'do AUM Total',
+          },
         ]}
       />
       {rows.length === 0 ? (
@@ -109,6 +137,12 @@ export function ManagerList({ composition }: { composition?: ReactNode }) {
               numeric: true,
               render: (row) => `${formatNumber(share.get(row.chave) ?? null, 1)}%`,
             },
+            {
+              key: 'twelve',
+              header: 'Em 12 meses',
+              numeric: true,
+              render: (row) => signedPct(twelveMonths.get(row.chave) ?? null),
+            },
           ]}
         />
       )}
@@ -118,7 +152,17 @@ export function ManagerList({ composition }: { composition?: ReactNode }) {
           cadastro.
         </p>
       ) : null}
-      {/* O que é contínuo (composição do AUM) mora aqui; o Dashboard fica com o que se olha no dia. */}
+      {/* O que é contínuo mora aqui; o Dashboard fica com o que se olha no dia. */}
+      <h2 className="mt-2 text-heading-lg text-ink-heading">Evolução e crescimento</h2>
+      <FiguresBand
+        figures={[
+          comparisonFigure('Year to Date', house.comparacao.fim_do_ano),
+          comparisonFigure('Em 12 meses', house.comparacao.meses_12),
+          ...concentrationFigures(house),
+        ]}
+      />
+      <AumEvolutionCard evolution={evolutionData} byManager title="AUM por gestora" />
+      {evolution}
       <h2 className="mt-2 text-heading-lg text-ink-heading">Composição do AUM Total</h2>
       <CompositionGrid h={house}>{composition}</CompositionGrid>
     </section>

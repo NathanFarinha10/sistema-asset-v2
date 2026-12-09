@@ -19039,7 +19039,7 @@
     "/investment/funds/house": {
       "get": {
         "summary": "Big Numbers da casa",
-        "description": "AUM bruto (soma do PL da carteira vigente de cada classe até a data, sem corte por idade, com a idade de cada classe), variações contra 30 dias, fim do ano e 12 meses, quebras por gestora, tipo e administrador, receita de gestão estimada, captação líquida registrada por mês (a lançada nos fundos em `/investment/capital-flows`, nunca deduzida do PL nem da variação de cotas; `captacao_12_meses` traz também quantos fundos têm lançamento e quantos estão sem condomínio) e as maiores variações de cota. `carteiras` traz uma linha por classe; `fundos_no_aum` traz uma linha por fundo, com as classes somadas (`classes`, `pl`), a carteira mais antiga entre elas (`data`) e a participação no AUM (`pct_aum`, em pontos). Sem `data`, usa a última data com carteira; data fora da base é presa nos limites.",
+        "description": "AUM bruto (soma do PL da carteira vigente de cada classe até a data, sem corte por idade, com a idade de cada classe), variações contra 30 dias, fim do ano e 12 meses, quebras por gestora, tipo e administrador, receita de gestão estimada, captação líquida registrada por mês (a lançada nos fundos em `/investment/capital-flows`, nunca deduzida do PL nem da variação de cotas; `captacao_12_meses` traz também quantos fundos têm lançamento e quantos estão sem condomínio) e as maiores variações de cota. `carteiras` traz uma linha por classe; `fundos_no_aum` traz uma linha por fundo, com as classes somadas (`classes`, `pl`), a carteira mais antiga entre elas (`data`) e a participação no AUM (`pct_aum`, em pontos). `concentracao` traz o maior fundo (`maior_fundo`: `nome`, `pct`), a soma dos três maiores (`tres_maiores_pct`) e o número de fundos. Sem `data`, usa a última data com carteira; data fora da base é presa nos limites.",
         "tags": ["Dashboard"],
         "security": [
           {
@@ -19081,6 +19081,157 @@
         "responses": {
           "200": {
             "description": "Big Numbers da casa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/funds/house/evolution": {
+      "get": {
+        "summary": "Evolução do AUM da casa",
+        "description": "O AUM bruto mês a mês até a data (o último dia de cada mês e, no mês corrente, a data pedida; até 36 pontos), da casa ou de uma gestora: a mesma conta do AUM do dia, repetida por data (a carteira vigente de cada classe somada). Resposta: `evolucao` com `data`, `gestora`, `aum`, `aum_12_meses_antes`, `pontos` (cada um com `data`, `aum` e `por_gestora`, o AUM de cada gestora pela chave) e `gestoras` (`chave`, `nome`, `aum`, `aum_12_meses_antes`, `variacao_12_meses_pct`, da maior para a menor). `evolucao` é nula sem carteira.",
+        "tags": ["Dashboard"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Data de referência (padrão: hoje)"
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como sabíamos em"
+          },
+          {
+            "name": "gestora",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(\\d{14}|nao_informada)$"
+            },
+            "description": "CNPJ da gestora ou nao_informada"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Evolução do AUM",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/assets/asset-classes/evolution": {
+      "get": {
+        "summary": "Evolução da exposição por classe de ativo",
+        "description": "A exposição própria por classe de ativo mês a mês até a data (a mesma conta de `/investment/assets/asset-classes`, com a carteira vigente de cada classe do fundo em cada data; até 36 pontos). O filtro `fundos` limita a soma aos fundos informados. Resposta: `evolucao` com `data` e `pontos` (cada um com `data` e `classes_ativo`: `classe_ativo`, `nome`, `valor`). Soma de posições, não de PL: não bate com o AUM.",
+        "tags": ["Dashboard"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Data de referência (padrão: hoje)"
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como sabíamos em"
+          },
+          {
+            "name": "fundos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Ids de fundo separados por vírgula (até 200): só a exposição desses fundos, por exemplo os de uma gestora. Sem ele, a da casa inteira"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Evolução da exposição por classe de ativo",
             "content": {
               "application/json": {
                 "schema": {

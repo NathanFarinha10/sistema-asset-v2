@@ -1,4 +1,4 @@
-import { businessDaysBetween, dayInSaoPaulo } from '@shared/domain/calendar';
+import { businessDaysBetween, dayInSaoPaulo, monthEndDates } from '@shared/domain/calendar';
 import {
   PROFILE_LABELS,
   PROFILES,
@@ -7,6 +7,7 @@ import {
 } from '@shared/domain/compliance/policy';
 
 import * as repository from '../repositories/houseRepository';
+import { aumEvolution, fundConcentration, managerGrowth } from '../utils/aumEvolution';
 import {
   aumChange,
   bucketize,
@@ -14,6 +15,8 @@ import {
   fundManagers,
   grossAumAt,
   latestByClass,
+  MANAGER_NOT_INFORMED,
+  MANAGER_NOT_INFORMED_LABEL,
   managementRevenue,
   managerOptions,
 } from '../utils/bigNumbers';
@@ -236,6 +239,7 @@ export const houseService = {
       },
       classes: classLines,
       funds: byFund(classLines),
+      concentration: fundConcentration(byFund(classLines)),
       variations: variations.map(({ v, previous, change }) => ({
         fundId: v.fundId,
         fundName: fundName(v.fundId),
@@ -245,6 +249,65 @@ export const houseService = {
         to: v.date,
         change: change ?? 0,
       })),
+    };
+  },
+
+  /**
+   * A evolução do AUM bruto mês a mês até a data (a casa ou uma gestora), no total e por gestora, e
+   * o crescimento de cada gestora em 12 meses. Dado contínuo: Operação › Gestoras e o Dashboard.
+   */
+  async evolution(params: { date?: string; knownAt: Date; manager?: string }) {
+    const [points, registry] = await Promise.all([
+      repository.points(params.knownAt),
+      repository.registry(),
+    ]);
+    if (points.length === 0) return null;
+
+    const dates = points.map((p) => p.date).sort();
+    const minDate = dates[0];
+    const requested = params.date ?? dayInSaoPaulo(new Date());
+    const asOf = requested < minDate ? minDate : requested;
+
+    const managers = fundManagers(
+      points,
+      new Map(
+        [...registry].map(([fundId, r]) => [
+          fundId,
+          { managerCnpj: r.managerCnpj, managerName: r.managerName },
+        ]),
+      ),
+    );
+    const keyOf = (fundId: string) => managers.get(fundId)?.key ?? MANAGER_NOT_INFORMED;
+    const kept = params.manager ? points.filter((p) => keyOf(p.fundId) === params.manager) : points;
+
+    const series = aumEvolution(kept, monthEndDates(minDate, asOf), keyOf).filter(
+      (p) => p.aum !== null,
+    );
+    const [previous, current] = aumEvolution(kept, [shiftDays(asOf, 365), asOf], keyOf);
+    const growth = managerGrowth(current, previous.aum === null ? null : previous);
+
+    const labels = new Map<string, string>([[MANAGER_NOT_INFORMED, MANAGER_NOT_INFORMED_LABEL]]);
+    for (const m of managers.values()) labels.set(m.key, m.label);
+    const keys = new Set(series.flatMap((p) => [...p.byManager.keys()]));
+
+    return {
+      asOf,
+      manager: params.manager ?? null,
+      series,
+      aum: current.aum,
+      aumPreviousYear: previous.aum,
+      managers: [...keys]
+        .map((key) => {
+          const g = growth.find((item) => item.key === key);
+          return {
+            key,
+            label: labels.get(key) ?? key,
+            aum: g?.current ?? 0,
+            previous: g?.previous ?? null,
+            pct: g?.pct ?? null,
+          };
+        })
+        .sort((a, b) => b.aum - a.aum),
     };
   },
 };

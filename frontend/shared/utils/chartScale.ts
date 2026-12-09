@@ -271,3 +271,127 @@ export function seriesGeometry(
 
   return { y, xs, line, area, yScale, xTicks };
 }
+
+export interface StackedGeometry {
+  x: (iso: string) => number;
+  y: (value: number) => number;
+  yScale: Scale;
+  firstDay: number;
+  lastDay: number;
+  /** Um caminho fechado por camada, da de baixo para a de cima (a ordem das séries). */
+  layers: string[];
+  /** A posição horizontal de cada data, na ordem dos pontos. */
+  xs: number[];
+  xTicks: { x: number; iso: string }[];
+}
+
+/**
+ * Escalas e camadas de um gráfico de área empilhada (puro): cada camada é a soma das séries até
+ * ela, e a escala vai do zero ao maior total. Valor negativo não desce da base (a área é de
+ * composição). Os valores vêm prontos da API.
+ */
+export function stackedGeometry(
+  points: { data: string; values: number[] }[],
+  frame: Frame,
+  options: { xTickCount?: number } = {}
+): StackedGeometry {
+  const days = points.map((point) => dayNumber(point.data));
+  const firstDay = days[0] ?? 0;
+  const lastDay = days[days.length - 1] ?? firstDay;
+  const span = Math.max(lastDay - firstDay, 1);
+  const layersCount = points.reduce((max, point) => Math.max(max, point.values.length), 0);
+  const cumulative = points.map((point) => {
+    let sum = 0;
+    return Array.from({ length: layersCount }, (_, layer) => {
+      sum += Math.max(0, point.values[layer] ?? 0);
+      return sum;
+    });
+  });
+  const peak = cumulative.reduce((max, row) => Math.max(max, row[layersCount - 1] ?? 0), 0);
+  const yScale = niceScale(0, peak > 0 ? peak : 1);
+  const innerW = frame.width - frame.left - frame.right;
+  const innerH = frame.height - frame.top - frame.bottom;
+  const xOfDay = (day: number) => frame.left + ((day - firstDay) / span) * innerW;
+  const x = (iso: string) => xOfDay(dayNumber(iso));
+  const y = (value: number) =>
+    frame.top + (1 - (value - yScale.min) / (yScale.max - yScale.min || 1)) * innerH;
+  const xs = days.map(xOfDay);
+
+  const layers = Array.from({ length: layersCount }, (_, layer) => {
+    const top = cumulative.map(
+      (row, i) => `${(xs[i] ?? 0).toFixed(1)},${y(row[layer] ?? 0).toFixed(1)}`
+    );
+    const bottom = cumulative
+      .map(
+        (row, i) =>
+          `${(xs[i] ?? 0).toFixed(1)},${y(layer === 0 ? 0 : (row[layer - 1] ?? 0)).toFixed(1)}`
+      )
+      .reverse();
+    return points.length === 0 ? '' : `M${top.join(' L')} L${bottom.join(' L')} Z`;
+  });
+
+  const tickCount = options.xTickCount ?? 5;
+  const xTicks =
+    points.length === 0
+      ? []
+      : Array.from({ length: tickCount }, (_, i) => {
+          const day = firstDay + (span * i) / (tickCount - 1);
+          return { x: xOfDay(day), iso: isoFromDay(day) };
+        });
+
+  return { x, y, yScale, firstDay, lastDay, layers, xs, xTicks };
+}
+
+export interface BarSegment {
+  /** O índice da série a que o trecho pertence. */
+  series: number;
+  /** Os dois extremos do trecho no eixo Y (em pixels). */
+  top: number;
+  bottom: number;
+}
+
+export interface BarGeometry {
+  y: (value: number) => number;
+  yScale: Scale;
+  /** O centro de cada grupo e a largura da barra. */
+  centers: number[];
+  barWidth: number;
+  /** A linha do zero. */
+  zeroY: number;
+  groups: BarSegment[][];
+}
+
+/**
+ * Barras empilhadas de dois sentidos (puro): em cada grupo, os valores positivos sobem do zero e
+ * os negativos descem, na ordem das séries. A escala cobre o maior total de cada lado, com o zero
+ * sempre dentro. A captação usa: entradas para cima, saídas para baixo.
+ */
+export function barGeometry(groups: { values: number[] }[], frame: Frame): BarGeometry {
+  const up = groups.map((g) => g.values.reduce((sum, v) => sum + Math.max(0, v), 0));
+  const down = groups.map((g) => g.values.reduce((sum, v) => sum + Math.max(0, -v), 0));
+  const yScale = niceScale(-(down.length ? Math.max(...down) : 0), up.length ? Math.max(...up) : 1);
+  const innerW = frame.width - frame.left - frame.right;
+  const innerH = frame.height - frame.top - frame.bottom;
+  const y = (value: number) =>
+    frame.top + (1 - (value - yScale.min) / (yScale.max - yScale.min || 1)) * innerH;
+  const slot = groups.length ? innerW / groups.length : innerW;
+  const barWidth = Math.min(slot * 0.6, 48);
+  const centers = groups.map((_, i) => frame.left + slot * (i + 0.5));
+
+  const segments = groups.map((group) => {
+    let above = 0;
+    let below = 0;
+    return group.values.flatMap((value, series) => {
+      if (value === 0) return [];
+      if (value > 0) {
+        const segment = { series, top: y(above + value), bottom: y(above) };
+        above += value;
+        return [segment];
+      }
+      const segment = { series, top: y(-below), bottom: y(-below + value) };
+      below += -value;
+      return [segment];
+    });
+  });
+  return { y, yScale, centers, barWidth, zeroY: y(0), groups: segments };
+}

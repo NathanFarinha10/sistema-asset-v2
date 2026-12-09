@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
+import { BarChart } from '@/shared/components/ui/BarChart';
 import { BarList } from '@/shared/components/ui/BarList';
 import { Card } from '@/shared/components/ui/Card';
 import type { Figure } from '@/shared/components/ui/FiguresBand';
@@ -42,33 +43,23 @@ export const comparisonFigures = (h: HouseOverview): Figure[] => [
   comparisonFigure('Em 12 meses', h.comparacao.meses_12),
 ];
 
-/** Receita de gestão estimada, taxa média e a captação líquida registrada nos últimos 12 meses. */
-export function revenueFigures(h: HouseOverview): Figure[] {
-  const capture = h.captacao_12_meses;
-  return [
-    {
-      label: 'Receita de gestão estimada (ano)',
-      value: formatMillions(h.receita_gestao.anual),
-    },
-    {
-      label: 'Taxa média',
-      value:
-        h.receita_gestao.taxa_media_aa === null
-          ? '—'
-          : `${formatNumber(h.receita_gestao.taxa_media_aa, 2)}% a.a.`,
-    },
-    {
-      label: 'Captação líquida registrada (12 meses)',
-      // Sem lançamento, o número é "sem registro", e não captação zero.
-      value: capture.fundos_com_lancamento === 0 ? '—' : formatMillions(capture.liquida),
-      context:
-        capture.fundos_com_lancamento === 0
-          ? undefined
-          : `entradas ${formatCurrency(capture.entradas)}; saídas ${formatCurrency(Math.abs(capture.saidas))} · ${formatNumber(capture.fundos_com_lancamento)} de ${formatNumber(capture.fundos)} fundos com lançamento`,
-    },
-  ];
-}
-
+/** O maior fundo e os três maiores, em % do AUM (a concentração, que a API entrega pronta). */
+export const concentrationFigures = (h: HouseOverview): Figure[] => [
+  {
+    label: 'Maior fundo',
+    value: h.concentracao.maior_fundo ? `${formatNumber(h.concentracao.maior_fundo.pct, 1)}%` : '—',
+    context: h.concentracao.maior_fundo
+      ? `${h.concentracao.maior_fundo.nome.toLocaleUpperCase('pt-BR')} · do AUM`
+      : undefined,
+  },
+  {
+    label: '3 maiores fundos',
+    value: h.concentracao.maior_fundo
+      ? `${formatNumber(h.concentracao.tres_maiores_pct, 1)}%`
+      : '—',
+    context: `de ${formatNumber(h.concentracao.fundos)} fundos`,
+  },
+];
 export function Bars({
   title,
   items,
@@ -119,29 +110,55 @@ export function CompositionGrid({
 
 export function MonthlyCaptureCard({ h }: { h: HouseOverview }) {
   const capture = h.captacao_12_meses;
+  const hasCapture = h.captacao_mensal.some((m) => m.entradas !== 0 || m.saidas !== 0);
   return (
-    <Card title="Captação líquida por mês">
-      <table className="w-full text-body-md">
-        <caption className="sr-only">Captação líquida por mês</caption>
-        <thead>
-          <tr className="border-b border-hairline text-left text-caption text-ink-mute">
-            <th className="py-1 font-normal">Mês</th>
-            <th className="py-1 text-right font-normal">Entradas</th>
-            <th className="py-1 text-right font-normal">Saídas</th>
-            <th className="py-1 text-right font-normal">Líquida</th>
-          </tr>
-        </thead>
-        <tbody>
-          {h.captacao_mensal.map((m) => (
-            <tr key={m.mes} className="border-b border-hairline/60">
-              <td className="tnum py-1">{m.mes.split('-').reverse().join('/')}</td>
-              <td className="tnum py-1 text-right">{formatCurrency(m.entradas)}</td>
-              <td className="tnum py-1 text-right">{formatCurrency(m.saidas)}</td>
-              <td className="tnum py-1 text-right">{formatCurrency(m.liquida)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <Card
+      title="Captação líquida por mês"
+      description="Entradas sobem e saídas descem; o que vale é o lançado nos fundos."
+    >
+      {!hasCapture ? (
+        <p className="text-body-md text-ink-mute">
+          Nenhuma captação lançada nos fundos nos últimos 12 meses.
+        </p>
+      ) : (
+        <div className="flex flex-col gap-4">
+          <BarChart
+            label="Entradas e saídas de captação, mês a mês"
+            netLabel="Líquida"
+            series={[
+              { key: 'entradas', label: 'Entradas' },
+              { key: 'saidas', label: 'Saídas' },
+            ]}
+            groups={h.captacao_mensal.map((m) => ({
+              label: m.mes.slice(5, 7) + '/' + m.mes.slice(2, 4),
+              values: { entradas: Math.abs(m.entradas), saidas: -Math.abs(m.saidas) },
+            }))}
+            formatTick={(value, decimals) => `${formatNumber(value / 1_000_000, decimals)} mi`}
+            formatValue={formatMillions}
+          />
+          <table className="w-full text-body-md">
+            <caption className="sr-only">Captação líquida por mês</caption>
+            <thead>
+              <tr className="border-b border-hairline text-left text-caption text-ink-mute">
+                <th className="py-1 font-normal">Mês</th>
+                <th className="py-1 text-right font-normal">Entradas</th>
+                <th className="py-1 text-right font-normal">Saídas</th>
+                <th className="py-1 text-right font-normal">Líquida</th>
+              </tr>
+            </thead>
+            <tbody>
+              {h.captacao_mensal.map((m) => (
+                <tr key={m.mes} className="border-b border-hairline/60">
+                  <td className="tnum py-1">{m.mes.split('-').reverse().join('/')}</td>
+                  <td className="tnum py-1 text-right">{formatCurrency(m.entradas)}</td>
+                  <td className="tnum py-1 text-right">{formatCurrency(m.saidas)}</td>
+                  <td className="tnum py-1 text-right">{formatCurrency(m.liquida)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       {capture.fundos_sem_condominio > 0 ? (
         <p className="mt-3 text-caption text-ink-mute">
           {formatNumber(capture.fundos_sem_condominio)} fundo(s) sem condomínio no Cadastro (aberto
@@ -151,7 +168,6 @@ export function MonthlyCaptureCard({ h }: { h: HouseOverview }) {
     </Card>
   );
 }
-
 export function VariationsCard({ h }: { h: HouseOverview }) {
   return (
     <Card title="Maiores variações de cota" description="Contra a carteira anterior.">

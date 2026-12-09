@@ -1,9 +1,12 @@
 import { describeAssetClass } from '@shared/domain/assetClassResolution';
 import { AppError } from '@shared/errors';
 
+import { monthEndDates } from '@shared/domain/calendar';
+
 import * as repository from '../repositories/assetRepository';
 import { exposureByAssetClass } from '../utils/assetClassExposure';
 import { summarizeHoldings } from '../utils/holdings';
+import { latestPositionIdsAt } from '../utils/latestPositions';
 
 /** Sem acento e em minúsculas, para a busca achar "Imobiliário" digitando "imobiliario". */
 const normalize = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -61,6 +64,50 @@ export const assetService = {
       unmatched,
       window: { from: dates[0] ?? null, to: dates[dates.length - 1] ?? null },
     };
+  },
+
+  /**
+   * A exposição própria por classe de ativo mês a mês até a data, da casa ou dos fundos de
+   * `fundIds`: a mesma conta da exposição do dia, repetida por data (cada data usa a carteira
+   * vigente de cada classe até ela).
+   */
+  async classEvolution(params: { date: string; knownAt: Date; fundIds?: string[] }) {
+    const positions = await repository.positionsUpTo(params.date, params.knownAt, params.fundIds);
+    if (positions.length === 0) return { dates: [], series: [] };
+    const first = positions.reduce((min, p) => (p.date < min ? p.date : min), positions[0].date);
+    const dates = monthEndDates(first, params.date);
+    const chosen = new Map(dates.map((date) => [date, latestPositionIdsAt(positions, date)]));
+    const lines = await repository.linesOfPositions([...new Set([...chosen.values()].flat())]);
+    const [info, inputs] = await Promise.all([
+      repository.instruments([...new Set(lines.map((l) => l.instrumentId))]),
+      repository.assetClassInputs(),
+    ]);
+    const describe = classifier(inputs, info);
+    const linesByPosition = new Map<string, repository.PositionLine[]>();
+    for (const line of lines) {
+      const list = linesByPosition.get(line.positionId) ?? [];
+      list.push(line);
+      linesByPosition.set(line.positionId, list);
+    }
+    const series = dates
+      .map((date) => ({
+        date,
+        classes: exposureByAssetClass(
+          (chosen.get(date) ?? []).flatMap((id) =>
+            (linesByPosition.get(id) ?? []).map((line) => {
+              const { top } = describe(line.instrumentId);
+              return {
+                assetClassId: top?.id ?? null,
+                assetClassName: top?.name ?? null,
+                marketValue: line.marketValue,
+                exposure: line.exposure,
+              };
+            }),
+          ),
+        ),
+      }))
+      .filter((point) => point.classes.length > 0);
+    return { dates, series };
   },
 
   async list(params: { date: string; knownAt: Date; search?: string }) {

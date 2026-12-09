@@ -130,3 +130,36 @@ export const listAssetClassExposure: RequestHandler = async (req, res, next) => 
     next(error);
   }
 };
+
+/**
+ * A exposição própria por classe de ativo mês a mês (a casa ou os fundos pedidos em `fundos`),
+ * para o gráfico de composição ao longo do tempo.
+ */
+export const listAssetClassEvolution: RequestHandler = async (req, res, next) => {
+  try {
+    const query = req.query as unknown as AssetExposureQuery;
+    const now = new Date();
+    const date = query.data ?? dayInSaoPaulo(now);
+    const asOf = asOfFromDates(date, query.conhecido, now);
+    const r = await assetService.classEvolution({
+      date,
+      knownAt: asOf.knownAt,
+      fundIds: query.fundos,
+    });
+    res.json({
+      evolucao: {
+        data: date,
+        pontos: r.series.map((point) => ({
+          data: point.date,
+          classes_ativo: point.classes.map((c) => ({
+            classe_ativo: c.id,
+            nome: c.name,
+            valor: c.value,
+          })),
+        })),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};

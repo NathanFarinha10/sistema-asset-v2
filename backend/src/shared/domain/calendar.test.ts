@@ -7,6 +7,7 @@ import {
   easterSunday,
   isBusinessDay,
   isOverdue,
+  monthEndDates,
   nationalHolidays,
 } from './calendar';
 
@@ -60,5 +61,39 @@ describe('dias úteis entre duas datas', () => {
     expect(businessDaysBetween('2026-10-30', '2026-11-04')).toBe(2);
     expect(businessDaysBetween('2026-11-04', '2026-11-04')).toBe(0);
     expect(businessDaysBetween('2026-11-05', '2026-11-04')).toBe(0);
+  });
+});
+
+describe('datas de uma série mensal', () => {
+  it('traz o fim de cada mês e termina na data pedida', () => {
+    expect(monthEndDates('2026-09-25', '2026-12-09')).toEqual([
+      '2026-09-30',
+      '2026-10-31',
+      '2026-11-30',
+      '2026-12-09',
+    ]);
+  });
+
+  it('no mesmo mês, só a data pedida; fim de mês exato não repete', () => {
+    expect(monthEndDates('2026-12-01', '2026-12-09')).toEqual(['2026-12-09']);
+    expect(monthEndDates('2026-11-10', '2026-11-30')).toEqual(['2026-11-30']);
+  });
+
+  it('respeita o fevereiro bissexto e a virada de ano', () => {
+    expect(monthEndDates('2027-12-15', '2028-03-10')).toEqual([
+      '2027-12-31',
+      '2028-01-31',
+      '2028-02-29',
+      '2028-03-10',
+    ]);
+  });
+
+  it('com mais datas do que o limite, ficam as mais recentes; sem intervalo, nada', () => {
+    expect(monthEndDates('2025-01-10', '2026-12-09', 3)).toEqual([
+      '2026-10-31',
+      '2026-11-30',
+      '2026-12-09',
+    ]);
+    expect(monthEndDates('2026-12-10', '2026-12-09')).toEqual([]);
   });
 });

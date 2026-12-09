@@ -127,3 +127,29 @@ export function dayInSaoPaulo(instant: Date): string {
 export function isOverdue(dueDate: string | null, now: Date): boolean {
   return dueDate !== null && dueDate < dayInSaoPaulo(now);
 }
+
+/**
+ * As datas de uma série mensal entre `from` e `to`: o último dia de cada mês, e `to` no mês
+ * corrente (a série termina na data pedida, não num fim de mês que ainda não chegou). Com mais
+ * de `max` datas, ficam as mais recentes.
+ */
+export function monthEndDates(from: string, to: string, max = 36): string[] {
+  if (from > to) return [];
+  const dates: string[] = [];
+  let year = Number(from.slice(0, 4));
+  let month = Number(from.slice(5, 7));
+  for (;;) {
+    const lastDay = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+    if (lastDay >= to) {
+      dates.push(to);
+      break;
+    }
+    dates.push(lastDay);
+    month += 1;
+    if (month > 12) {
+      month = 1;
+      year += 1;
+    }
+  }
+  return dates.slice(-max);
+}

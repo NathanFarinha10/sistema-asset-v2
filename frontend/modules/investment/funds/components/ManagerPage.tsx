@@ -36,14 +36,8 @@ import {
   type ManagerTab,
 } from '../utils/managerView';
 
-import {
-  comparisonFigures,
-  CompositionGrid,
-  FundsCard,
-  MonthlyCaptureCard,
-  revenueFigures,
-  VariationsCard,
-} from './HousePanels';
+import { AumEvolutionSection } from './AumEvolutionCard';
+import { comparisonFigure, CompositionGrid, concentrationFigures, FundsCard } from './HousePanels';
 
 const loadHouse = (key: string) => {
   const [id, query = ''] = key.split('?');
@@ -63,6 +57,8 @@ export interface ManagerPageProps {
    * componente (`AssetClassExposureCard`) e a página diz de quais fundos.
    */
   ExposureCard?: ComponentType<{ fundIds?: string[] }>;
+  /** A mesma exposição ao longo do tempo (AssetClassEvolutionCard), também montada pela casca. */
+  ExposureEvolution?: ComponentType<{ fundIds?: string[] }>;
   /** Os documentos da gestora (`ManagerDocuments`, do Cadastro), que a casca monta. */
   documents?: ReactNode;
 }
@@ -130,12 +126,19 @@ function ManagerRegistryTab({ cnpj }: { cnpj: string }) {
 
 /**
  * A página da gestora (arquitetura de páginas › Página de entidade): o AUM dela na data, a fatia
- * no AUM Total da casa, as variações, a receita de gestão estimada, a captação registrada, a
- * composição do AUM (tipo de fundo, administrador e classe de ativo), os fundos que ela gere e os
- * documentos do Cadastro. Os números vêm do mesmo motor dos Big Numbers da casa, filtrados pela
+ * no AUM Total da casa, o crescimento no ano e em 12 meses, a concentração em poucos fundos, a
+ * evolução do AUM e da exposição por classe de ativo, a composição do AUM (tipo de fundo,
+ * administrador e classe de ativo), os fundos que ela gere e os documentos do Cadastro. O movimento
+ * do dia (variações de cota, captação) fica no Dashboard. Os números vêm do mesmo motor dos Big Numbers da casa, filtrados pela
  * gestora; a tela só mostra. As abas sem conteúdo ainda não aparecem.
  */
-export function ManagerPage({ id, tab, ExposureCard, documents }: ManagerPageProps) {
+export function ManagerPage({
+  id,
+  tab,
+  ExposureCard,
+  ExposureEvolution,
+  documents,
+}: ManagerPageProps) {
   const params = useSearchParams();
   const context = parseUrlContext(params);
   const contextQuery = toSearchParams({
@@ -220,17 +223,22 @@ export function ManagerPage({ id, tab, ExposureCard, documents }: ManagerPagePro
 
       {tab === 'panorama' ? (
         <div className="flex flex-col gap-6">
-          <FiguresBand figures={comparisonFigures(h)} />
-          <FiguresBand figures={revenueFigures(h)} />
+          <FiguresBand
+            figures={[
+              comparisonFigure('Year to Date', h.comparacao.fim_do_ano),
+              comparisonFigure('Em 12 meses', h.comparacao.meses_12),
+              ...concentrationFigures(h),
+            ]}
+          />
+          <AumEvolutionSection manager={id} />
+          {ExposureEvolution ? (
+            <ExposureEvolution fundIds={h.fundos_no_aum.map((f) => f.fundo_id)} />
+          ) : null}
           <CompositionGrid h={h}>
             {ExposureCard ? (
               <ExposureCard fundIds={h.fundos_no_aum.map((f) => f.fundo_id)} />
             ) : null}
           </CompositionGrid>
-          <div className="grid gap-6 lg:grid-cols-2">
-            <MonthlyCaptureCard h={h} />
-            <VariationsCard h={h} />
-          </div>
         </div>
       ) : null}
       {tab === 'carteira' ? (

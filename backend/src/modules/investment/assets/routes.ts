@@ -2,7 +2,12 @@ import { Router } from 'express';
 
 import { authenticate, validateRequest } from '../../../api/middlewares';
 
-import { getAsset, listAssetClassExposure, listAssets } from './controllers/assetController';
+import {
+  getAsset,
+  listAssetClassEvolution,
+  listAssetClassExposure,
+  listAssets,
+} from './controllers/assetController';
 import {
   assetDetailQuerySchema,
   assetExposureQuerySchema,
@@ -22,6 +27,12 @@ assetRouter.get(
   authenticate,
   validateRequest({ query: assetExposureQuerySchema }),
   listAssetClassExposure,
+);
+assetRouter.get(
+  '/asset-classes/evolution',
+  authenticate,
+  validateRequest({ query: assetExposureQuerySchema }),
+  listAssetClassEvolution,
 );
 assetRouter.get(
   '/:id',
