@@ -3,12 +3,10 @@
 import { useState } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
-import { FiguresBand } from '@/shared/components/ui/FiguresBand';
 import { FilterChips } from '@/shared/components/ui/FilterChips';
 import { Pill } from '@/shared/components/ui/Pill';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
-import { formatNumber } from '@/shared/utils/format';
 
 import type { PartyItem, RelationOptions } from '../schemas/relation.schemas';
 import { getDashboard, listParties, moveParty } from '../services/relation.service';
@@ -135,16 +133,6 @@ export function ProspectingTab({
 
   return (
     <div className="flex flex-col gap-4">
-      {n ? (
-        <FiguresBand
-          compact
-          figures={[
-            { label: 'Em prospecção', value: formatNumber(n.em_prospeccao.quantidade) },
-            { label: 'Paradas há +30 dias', value: formatNumber(n.paradas.quantidade) },
-            { label: 'Fechadas (12 meses)', value: formatNumber(n.encerradas_12m.fechadas) },
-          ]}
-        />
-      ) : null}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <FilterChips<Scope>
@@ -157,6 +145,8 @@ export function ProspectingTab({
               { id: 'perdido', label: 'Perdidas', count: n?.perdidas },
             ]}
           />
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
           {scope === 'andamento' ? (
             <FilterChips<Layout>
               label="Visualização"
@@ -168,9 +158,6 @@ export function ProspectingTab({
               ]}
             />
           ) : null}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <PartyExport rows={inScope} name="prospeccao" />
           {canEdit ? (
             <Button variant="primary" onClick={onCreate}>
               Nova prospecção
@@ -178,7 +165,13 @@ export function ProspectingTab({
           ) : null}
         </div>
       </div>
-      <PartyFilterBar options={options} filters={filters} onChange={setFilters} withStage={false} />
+      <PartyFilterBar
+        options={options}
+        filters={filters}
+        onChange={setFilters}
+        withStage={false}
+        actions={<PartyExport rows={inScope} name="prospeccao" />}
+      />
       {moveError ? (
         <p role="alert" className="text-body-md text-destructive">
           {moveError}

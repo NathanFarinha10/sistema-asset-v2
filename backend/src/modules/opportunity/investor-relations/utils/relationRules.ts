@@ -95,9 +95,9 @@ export const AREAS = opts([
 ]);
 
 export const CLASSIFICATIONS = opts([
-  ['a', 'A — estratégico'],
-  ['b', 'B — relevante'],
-  ['c', 'C — monitorar'],
+  ['a', 'Estratégico'],
+  ['b', 'Relevante'],
+  ['c', 'Monitorar'],
 ]);
 
 export const INTERACTION_KINDS = opts([

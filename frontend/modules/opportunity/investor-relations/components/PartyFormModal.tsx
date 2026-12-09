@@ -51,23 +51,24 @@ function CheckGroup({
   );
 }
 
-const COPY = {
-  prospeccao: {
-    title: 'Nova prospecção',
-    subtitle: 'Investidor ou parceiro que ainda está sendo conquistado: entra no funil.',
-    submit: 'Cadastrar',
-  },
-  parceiros: {
-    title: 'Novo parceiro',
-    subtitle: 'Distribuidor, prestador de serviço ou originador: entra direto no cadastro, ativo.',
-    submit: 'Cadastrar parceiro',
-  },
-  investidores: {
-    title: 'Novo investidor',
-    subtitle: 'Entra direto no cadastro de investidores, ativo.',
-    submit: 'Cadastrar investidor',
-  },
-};
+const COPY: Record<'prospeccao' | Registry, { title: string; subtitle?: string; submit: string }> =
+  {
+    prospeccao: {
+      title: 'Nova prospecção',
+      submit: 'Cadastrar',
+    },
+    parceiros: {
+      title: 'Novo parceiro',
+      subtitle:
+        'Distribuidor, prestador de serviço ou originador: entra direto no cadastro, ativo.',
+      submit: 'Cadastrar parceiro',
+    },
+    investidores: {
+      title: 'Novo investidor',
+      subtitle: 'Entra direto no cadastro de investidores, ativo.',
+      submit: 'Cadastrar investidor',
+    },
+  };
 
 /**
  * Nova prospecção, novo parceiro, novo investidor ou edição dos dados. O lead pode nascer só com o
@@ -219,7 +220,7 @@ export function PartyFormModal({
           onChange={setAreas}
         />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Responsável" hint="Em branco, você.">
+          <Field label="Responsável">
             <Select value={ownerId} onChange={(event) => setOwnerId(event.target.value)}>
               <option value="">{party ? 'Sem mudança' : 'Eu'}</option>
               {options.usuarios.map((u) => (
@@ -238,11 +239,7 @@ export function PartyFormModal({
           <Field label="Cidade">
             <TextInput value={city} onChange={(event) => setCity(event.target.value)} />
           </Field>
-          <Field
-            label="Pessoa do Cadastro"
-            hint="Opcional: liga a relação ao cadastro mestre."
-            className="sm:col-span-2"
-          >
+          <Field label="Pessoa do Cadastro" className="sm:col-span-2">
             <SearchPicker
               label="Buscar pessoa do Cadastro"
               value={person}

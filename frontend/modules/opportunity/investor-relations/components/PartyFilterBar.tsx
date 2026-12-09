@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
 import { Field, Select } from '@/shared/components/ui/Field';
@@ -48,12 +48,15 @@ export function PartyFilterBar({
   onChange,
   withStage,
   playerTypes,
+  actions,
 }: {
   options: RelationOptions;
   filters: PartyFilters;
   onChange: (next: PartyFilters) => void;
   withStage: boolean;
   playerTypes?: Named | null;
+  /** Botões à direita da linha de filtros (a exportação). */
+  actions?: ReactNode;
 }) {
   // A busca é um formulário que envia no Enter; trocar a chave a esvazia ao limpar os filtros.
   const [resets, setResets] = useState(0);
@@ -115,6 +118,14 @@ export function PartyFilterBar({
           >
             Limpar filtros
           </Button>
+        </div>
+      ) : null}
+      {actions ? (
+        <div className="ml-auto flex flex-col gap-1.5">
+          <span aria-hidden="true" className="invisible text-body-md font-medium">
+            {' '}
+          </span>
+          {actions}
         </div>
       ) : null}
     </div>

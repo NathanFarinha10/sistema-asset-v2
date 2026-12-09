@@ -69,7 +69,6 @@ const FUNNEL_COLUMNS: DataTableColumn<PartyItem>[] = [
   areas,
   classification,
   { key: 'etapa', header: 'Etapa', render: (p) => p.etapa_nome },
-  contacts,
   lastInteraction,
   {
     key: 'status',
