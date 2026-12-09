@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
+import type { ReactNode } from 'react';
 
 import { DataTable } from '@/shared/components/ui/DataTable';
 import { FiguresBand } from '@/shared/components/ui/FiguresBand';
@@ -12,14 +13,16 @@ import { formatCnpj, formatCurrency, formatNumber } from '@/shared/utils/format'
 
 import { getHouse } from '../services/funds.service';
 
+import { CompositionGrid } from './HousePanels';
+
 const load = (key: string) => getHouse(new URLSearchParams(key));
 
 /**
  * Operação › Gestão de Fundos › Gestoras: quanto cada gestora da casa administra na data
  * escolhida. Os números vêm prontos dos Big Numbers da casa (o mesmo cálculo do Dashboard
- * Geral); a tela só mostra.
+ * Geral); a tela só mostra. Abaixo da lista, a composição do AUM Total; composition traz a exposição\n * por classe de ativo, que é de outro módulo e entra pela casca.
  */
-export function ManagerList() {
+export function ManagerList({ composition }: { composition?: ReactNode }) {
   const router = useRouter();
   const params = useSearchParams();
   const context = parseUrlContext(params);
@@ -73,13 +76,19 @@ export function ManagerList() {
               render: (row) => (
                 <span className="flex flex-col">
                   <span>{row.nome}</span>
-                  <span className="tnum text-caption text-ink-mute">
-                    {formatCnpj(row.cnpj) ?? 'Sem CNPJ no cadastro'}
-                    {row.por_nome.length > 1
-                      ? ` · também aparece como ${row.por_nome.join(', ')}`
-                      : ''}
-                  </span>
+                  {row.por_nome.length > 1 ? (
+                    <span className="text-caption text-ink-mute">
+                      Também aparece como {row.por_nome.join(', ')}
+                    </span>
+                  ) : null}
                 </span>
+              ),
+            },
+            {
+              key: 'cnpj',
+              header: 'CNPJ',
+              render: (row) => (
+                <span className="tnum">{formatCnpj(row.cnpj) ?? 'Sem CNPJ no cadastro'}</span>
               ),
             },
             {
@@ -109,6 +118,9 @@ export function ManagerList() {
           cadastro.
         </p>
       ) : null}
+      {/* O que é contínuo (composição do AUM) mora aqui; o Dashboard fica com o que se olha no dia. */}
+      <h2 className="mt-2 text-heading-lg text-ink-heading">Composição do AUM Total</h2>
+      <CompositionGrid h={house}>{composition}</CompositionGrid>
     </section>
   );
 }

@@ -16,3 +16,34 @@ export const assetDetailQuerySchema = z.object({
   conhecido: isoDay.optional(),
 });
 export type AssetDetailQuery = z.output<typeof assetDetailQuerySchema>;
+
+/**
+ * A exposição por classe de ativo, da casa ou de um recorte de fundos: `fundos` traz os ids
+ * separados por vírgula (quem sabe quais fundos são da gestora é o motor dos Big Numbers; este
+ * módulo só filtra).
+ */
+export const MAX_EXPOSURE_FUNDS = 200;
+export const assetExposureQuerySchema = assetDetailQuerySchema.extend({
+  fundos: z
+    .string()
+    .optional()
+    .transform((value) =>
+      value
+        ? [
+            ...new Set(
+              value
+                .split(',')
+                .map((id) => id.trim())
+                .filter(Boolean),
+            ),
+          ]
+        : undefined,
+    )
+    .pipe(
+      z
+        .array(z.uuid('Fundos: informe ids de fundo válidos'))
+        .max(MAX_EXPOSURE_FUNDS, `Fundos: no máximo ${MAX_EXPOSURE_FUNDS}`)
+        .optional(),
+    ),
+});
+export type AssetExposureQuery = z.output<typeof assetExposureQuerySchema>;

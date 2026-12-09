@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { isManagerKey, isManagerTab, managerShare, tabsOfManager } from '../../utils/managerView';
+import {
+  isManagerKey,
+  isManagerTab,
+  MANAGER_TAB_LABELS,
+  managerShare,
+  tabsOfManager,
+} from '../../utils/managerView';
 
 const managers = [
   { chave: '11111111000191', nome: 'A', cnpj: '11111111000191', fundos: 2, aum: 300, por_nome: [] },
@@ -19,12 +25,25 @@ describe('chave da gestora', () => {
 describe('abas da gestora', () => {
   it('só existem as abas com conteúdo', () => {
     expect(isManagerTab('panorama')).toBe(true);
-    expect(isManagerTab('governanca')).toBe(false);
+    expect(isManagerTab('governanca')).toBe(true);
+    expect(isManagerTab('risco')).toBe(false);
   });
 
-  it('a gestora não informada não tem aba de cadastro', () => {
-    expect(tabsOfManager('11111111000191')).toEqual(['panorama', 'carteira', 'cadastro']);
+  it('a gestora não informada não tem aba de documentos nem de cadastro', () => {
+    expect(tabsOfManager('11111111000191')).toEqual([
+      'panorama',
+      'carteira',
+      'governanca',
+      'cadastro',
+    ]);
     expect(tabsOfManager('nao_informada')).toEqual(['panorama', 'carteira']);
+  });
+});
+
+describe('nomes das abas', () => {
+  it('a Carteira são os Fundos Geridos e a Governança são os Documentos', () => {
+    expect(MANAGER_TAB_LABELS.carteira).toBe('Fundos Geridos');
+    expect(MANAGER_TAB_LABELS.governanca).toBe('Documentos');
   });
 });
 

@@ -7,16 +7,31 @@ export const isManagerKey = (value: string): boolean => MANAGER_KEY.test(value);
 
 /**
  * As abas da página da gestora que já têm conteúdo (a aba sem conteúdo não aparece): Panorama
- * (os números da gestora), Carteira (os fundos que ela gere) e Cadastro (a ficha resumida).
+ * (os números e a composição do AUM da gestora), Carteira (os fundos que ela gere), Governança
+ * (os documentos, os mesmos do Cadastro) e Cadastro (a ficha resumida).
  */
-export const MANAGER_TABS = ['panorama', 'carteira', 'cadastro'] as const;
+export const MANAGER_TABS = ['panorama', 'carteira', 'governanca', 'cadastro'] as const;
 export type ManagerTab = (typeof MANAGER_TABS)[number];
 export const isManagerTab = (value: string): value is ManagerTab =>
   (MANAGER_TABS as readonly string[]).includes(value);
 
-/** O cadastro é de quem tem CNPJ: a "gestora não informada" é só um agrupamento de fundos. */
+/**
+ * Os nomes que a gestora lê nas abas. Os do modelo de sete abas valem para as outras entidades:
+ * aqui a Carteira são os "Fundos Geridos" e a Governança são os "Documentos".
+ */
+export const MANAGER_TAB_LABELS: Partial<Record<ManagerTab, string>> = {
+  carteira: 'Fundos Geridos',
+  governanca: 'Documentos',
+};
+
+/**
+ * Cadastro e documentos são de quem tem CNPJ: a "gestora não informada" é só um agrupamento de
+ * fundos.
+ */
 export const tabsOfManager = (key: string): ManagerTab[] =>
-  key === UNKNOWN_MANAGER ? MANAGER_TABS.filter((tab) => tab !== 'cadastro') : [...MANAGER_TABS];
+  key === UNKNOWN_MANAGER
+    ? MANAGER_TABS.filter((tab) => tab !== 'cadastro' && tab !== 'governanca')
+    : [...MANAGER_TABS];
 
 /** A fatia da gestora no AUM Total da casa (%), a partir das gestoras da própria resposta. */
 export function managerShare(managers: HouseOverview['gestoras'], key: string): number | null {

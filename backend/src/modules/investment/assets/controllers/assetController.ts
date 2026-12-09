@@ -4,7 +4,7 @@ import { asOfFromDates } from '@shared/database/bitemporal';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
 
 import type { InstrumentInfo } from '../repositories/assetRepository';
-import type { AssetDetailQuery, AssetListQuery } from '../schemas/assetSchemas';
+import type { AssetDetailQuery, AssetExposureQuery, AssetListQuery } from '../schemas/assetSchemas';
 import { assetService } from '../services/assetService';
 import type { AssetSummary } from '../utils/holdings';
 
@@ -100,14 +100,18 @@ export const getAsset: RequestHandler<{ id: string }> = async (req, res, next) =
   }
 };
 
-/** A exposição própria de cada classe de ativo (catálogo: `exposicao_por_classe_ativo`). */
+/** A exposição própria de cada classe de ativo (catálogo: `exposicao_por_classe_ativo`), da casa ou\n * dos fundos pedidos em `fundos`. */
 export const listAssetClassExposure: RequestHandler = async (req, res, next) => {
   try {
-    const query = req.query as unknown as AssetDetailQuery;
+    const query = req.query as unknown as AssetExposureQuery;
     const now = new Date();
     const date = query.data ?? dayInSaoPaulo(now);
     const asOf = asOfFromDates(date, query.conhecido, now);
-    const r = await assetService.byAssetClass({ date, knownAt: asOf.knownAt });
+    const r = await assetService.byAssetClass({
+      date,
+      knownAt: asOf.knownAt,
+      fundIds: query.fundos,
+    });
     res.json({
       exposicao: {
         data: date,

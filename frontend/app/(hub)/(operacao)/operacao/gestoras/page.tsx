@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
+import { AssetClassExposureCard } from '@/modules/investment/assets';
 import { ManagerList } from '@/modules/investment/funds';
 import { ContextDateControl } from '@/shared/components/ui/ContextDateControl';
 import { PageHeader } from '@/shared/components/ui/PageHeader';
@@ -26,7 +27,13 @@ export default function Page() {
         }
       />
       <Suspense fallback={<LoadingSkeleton variant="table" rows={4} />}>
-        <ManagerList />
+        <ManagerList
+          composition={
+            <Suspense fallback={<LoadingSkeleton variant="table" rows={4} />}>
+              <AssetClassExposureCard />
+            </Suspense>
+          }
+        />
       </Suspense>
     </div>
   );

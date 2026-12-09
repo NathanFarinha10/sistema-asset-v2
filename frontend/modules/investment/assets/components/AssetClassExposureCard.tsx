@@ -18,13 +18,21 @@ const load = (key: string) => getAssetClassExposure(new URLSearchParams(key));
  * fundos pela classe de ativo de cada posição. É soma de posições, não de PL, e por isso não bate
  * com o AUM.
  */
-export function AssetClassExposureCard({ date }: { date?: string | null }) {
+export function AssetClassExposureCard({
+  date,
+  fundIds,
+}: {
+  date?: string | null;
+  /** Só os fundos dela (por exemplo, os de uma gestora); sem isso, a casa inteira. */
+  fundIds?: string[];
+}) {
   const params = useSearchParams();
   const context = parseUrlContext(params);
   const query = new URLSearchParams();
   const when = date ?? context.referenceDate;
   if (when) query.set('data', when);
   if (context.knownAt) query.set('conhecido', context.knownAt);
+  if (fundIds) query.set('fundos', fundIds.join(','));
   const remote = useRemote(query.toString(), load);
 
   if (!remote || remote.status === 'loading') return <LoadingSkeleton variant="table" rows={4} />;

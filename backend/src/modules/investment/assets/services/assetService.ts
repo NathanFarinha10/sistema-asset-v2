@@ -28,9 +28,17 @@ function classifier(
  * classe até o dia. Filtra por busca no nome.
  */
 export const assetService = {
-  /** A exposição própria de cada classe de ativo na data (Dashboard Geral › Visão da gestora). */
-  async byAssetClass(params: { date: string; knownAt: Date }) {
-    const { holdings, unmatched } = await repository.latestLines(params.date, params.knownAt);
+  /**
+   * A exposição própria de cada classe de ativo na data, da casa ou dos fundos de `fundIds`
+   * (Operação › Gestoras).
+   */
+  async byAssetClass(params: { date: string; knownAt: Date; fundIds?: string[] }) {
+    const { holdings, unmatched } = await repository.latestLines(
+      params.date,
+      params.knownAt,
+      undefined,
+      params.fundIds,
+    );
     const [info, inputs] = await Promise.all([
       repository.instruments([...new Set(holdings.map((h) => h.instrumentId))]),
       repository.assetClassInputs(),

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 
 import { BarList } from '@/shared/components/ui/BarList';
 import { Card } from '@/shared/components/ui/Card';
@@ -89,6 +90,30 @@ export function Bars({
         }))}
       />
     </Card>
+  );
+}
+
+/**
+ * A composição do AUM (o que é contínuo, e não do dia a dia): por tipo de fundo e por
+ * administrador, mais o que vier em `children` (a exposição por classe de ativo, que é de outro
+ * módulo e entra pela casca). `byManager` acrescenta a divisão por gestora, para a casa inteira.
+ */
+export function CompositionGrid({
+  h,
+  byManager = false,
+  children,
+}: {
+  h: HouseOverview;
+  byManager?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      {byManager ? <Bars title="Por gestora" items={h.por_gestora} /> : null}
+      <Bars title="Por tipo de fundo (Anbima)" items={h.por_tipo} />
+      <Bars title="Por administrador" items={h.por_administrador} />
+      {children}
+    </div>
   );
 }
 

@@ -19115,7 +19115,7 @@
     "/investment/assets/asset-classes": {
       "get": {
         "summary": "Exposição por classe de ativo",
-        "description": "A soma das posições próprias da carteira vigente de cada classe do fundo, pela classe de ativo de cada posição (exceção do ativo ou padrão da categoria; ADR 0012). Resposta: `exposicao` com `data`, `janela` (`de`, `ate`), `classes_ativo` (cada uma com `classe_ativo`, `nome`, `valor`, `posicoes`, `pct`; `classe_ativo` é `sem_classe` para o ativo sem classe de ativo) e `sem_ativo` (`linhas`, `valor`: linhas sem ativo no cadastro, que ficam fora da soma e são declaradas).",
+        "description": "A soma das posições próprias da carteira vigente de cada classe do fundo, pela classe de ativo de cada posição (exceção do ativo ou padrão da categoria; ADR 0012). O filtro `fundos` limita a soma aos fundos informados. Resposta: `exposicao` com `data`, `janela` (`de`, `ate`), `classes_ativo` (cada uma com `classe_ativo`, `nome`, `valor`, `posicoes`, `pct`; `classe_ativo` é `sem_classe` para o ativo sem classe de ativo) e `sem_ativo` (`linhas`, `valor`: linhas sem ativo no cadastro, que ficam fora da soma e são declaradas).",
         "tags": ["Dashboard"],
         "security": [
           {
@@ -19142,6 +19142,15 @@
               "format": "date"
             },
             "description": "Como sabíamos em"
+          },
+          {
+            "name": "fundos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Ids de fundo separados por vírgula (até 200): a exposição só desses fundos, por exemplo os de uma gestora. Sem ele, a da casa inteira"
           }
         ],
         "responses": {

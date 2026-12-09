@@ -24,14 +24,23 @@ export interface LatestLines {
   unmatched: { lines: number; marketValue: number; positions: number };
 }
 
-/** As linhas da última carteira de cada classe até o dia (de um ativo, se `instrumentId`). */
+/**
+ * As linhas da última carteira de cada classe até o dia (de um ativo, se `instrumentId`; só dos
+ * fundos de `fundIds`, se vier).
+ */
 export async function latestLines(
   upTo: string,
   knownAt: Date,
   instrumentId?: string,
+  fundIds?: string[],
 ): Promise<LatestLines> {
   const positions = await prisma.adminPosition.findMany({
-    where: { classId: { not: null }, positionDate: { lte: day(upTo) }, ...knownAtFilter(knownAt) },
+    where: {
+      classId: { not: null },
+      positionDate: { lte: day(upTo) },
+      ...(fundIds ? { fundId: { in: fundIds } } : {}),
+      ...knownAtFilter(knownAt),
+    },
     orderBy: [{ classId: 'asc' }, { positionDate: 'desc' }, { knownFrom: 'desc' }],
     distinct: ['classId'],
     select: { id: true, fundId: true, classId: true, positionDate: true, source: true },

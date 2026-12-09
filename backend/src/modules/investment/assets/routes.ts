@@ -5,6 +5,7 @@ import { authenticate, validateRequest } from '../../../api/middlewares';
 import { getAsset, listAssetClassExposure, listAssets } from './controllers/assetController';
 import {
   assetDetailQuerySchema,
+  assetExposureQuerySchema,
   assetIdParamsSchema,
   assetListQuerySchema,
 } from './schemas/assetSchemas';
@@ -19,7 +20,7 @@ assetRouter.get('/', authenticate, validateRequest({ query: assetListQuerySchema
 assetRouter.get(
   '/asset-classes',
   authenticate,
-  validateRequest({ query: assetDetailQuerySchema }),
+  validateRequest({ query: assetExposureQuerySchema }),
   listAssetClassExposure,
 );
 assetRouter.get(

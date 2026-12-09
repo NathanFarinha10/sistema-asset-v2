@@ -1,7 +1,6 @@
 'use client';
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import type { ReactNode } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
 import { DateInput, Field, Select } from '@/shared/components/ui/Field';
@@ -16,7 +15,6 @@ import { getHouse } from '../services/funds.service';
 import { houseCsv } from '../utils/houseView';
 
 import {
-  Bars,
   comparisonFigures,
   FundsCard,
   MonthlyCaptureCard,
@@ -38,11 +36,12 @@ function download(h: House) {
 
 /**
  * Dashboard Geral › Visão da gestora (pacote dashboard-geral): o AUM bruto numa data, as
- * variações, as quebras, a receita de gestão estimada, a captação registrada nos fundos e as
- * carteiras que entraram.
+ * variações, a receita de gestão estimada, a captação registrada nos fundos e as carteiras que
+ * entraram. A composição do AUM (por gestora, tipo, administrador e classe de ativo) mora em
+ * Operação › Gestoras.
  * Os números vêm prontos dos motores; a tela só mostra.
  */
-export function HouseOverview({ composition }: { composition?: ReactNode }) {
+export function HouseOverview() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -125,15 +124,6 @@ export function HouseOverview({ composition }: { composition?: ReactNode }) {
       />
 
       <FiguresBand figures={revenueFigures(h)} />
-
-      {/* As composições do AUM numa grade de 2 × 2: a quarta (a exposição por classe de ativo) vem de outro
-          módulo e entra pelo `composition`, para o módulo dos fundos não importar o dos ativos. */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Bars title="Por gestora" items={h.por_gestora} />
-        <Bars title="Por tipo de fundo (Anbima)" items={h.por_tipo} />
-        <Bars title="Por administrador" items={h.por_administrador} />
-        {composition}
-      </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <MonthlyCaptureCard h={h} />

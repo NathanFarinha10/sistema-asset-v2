@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import type { ComponentType, ReactNode } from 'react';
 
 import { Card } from '@/shared/components/ui/Card';
 import { ContextDateControl } from '@/shared/components/ui/ContextDateControl';
@@ -28,6 +29,7 @@ import {
   MANAGER_CATEGORY_LABELS,
   MANAGER_ISSUE_LABELS,
   MANAGER_STATUS_LABELS,
+  MANAGER_TAB_LABELS,
   managerShare,
   tabsOfManager,
   UNKNOWN_MANAGER,
@@ -35,8 +37,8 @@ import {
 } from '../utils/managerView';
 
 import {
-  Bars,
   comparisonFigures,
+  CompositionGrid,
   FundsCard,
   MonthlyCaptureCard,
   revenueFigures,
@@ -56,6 +58,13 @@ export interface ManagerPageProps {
   /** A chave da gestora: o CNPJ (14 dígitos) ou "nao_informada". */
   id: string;
   tab: ManagerTab;
+  /**
+   * A exposição por classe de ativo dos fundos dela, que é de outro módulo: a casca passa o
+   * componente (`AssetClassExposureCard`) e a página diz de quais fundos.
+   */
+  ExposureCard?: ComponentType<{ fundIds?: string[] }>;
+  /** Os documentos da gestora (`ManagerDocuments`, do Cadastro), que a casca monta. */
+  documents?: ReactNode;
 }
 
 /** A aba Cadastro: a ficha resumida da gestora; a completa e a edição ficam em Cadastro › Gestoras. */
@@ -121,11 +130,12 @@ function ManagerRegistryTab({ cnpj }: { cnpj: string }) {
 
 /**
  * A página da gestora (arquitetura de páginas › Página de entidade): o AUM dela na data, a fatia
- * no AUM Total da casa, as variações, a receita de gestão estimada, a captação registrada e os
- * fundos que ela gere. Os números vêm do mesmo motor dos Big Numbers da casa, filtrados pela
+ * no AUM Total da casa, as variações, a receita de gestão estimada, a captação registrada, a
+ * composição do AUM (tipo de fundo, administrador e classe de ativo), os fundos que ela gere e os
+ * documentos do Cadastro. Os números vêm do mesmo motor dos Big Numbers da casa, filtrados pela
  * gestora; a tela só mostra. As abas sem conteúdo ainda não aparecem.
  */
-export function ManagerPage({ id, tab }: ManagerPageProps) {
+export function ManagerPage({ id, tab, ExposureCard, documents }: ManagerPageProps) {
   const params = useSearchParams();
   const context = parseUrlContext(params);
   const contextQuery = toSearchParams({
@@ -162,7 +172,7 @@ export function ManagerPage({ id, tab }: ManagerPageProps) {
     .filter((item) => isManagerTab(item.id) && available.includes(item.id))
     .map((item) => ({
       id: item.id,
-      label: item.label,
+      label: MANAGER_TAB_LABELS[item.id as ManagerTab] ?? item.label,
       href: `${entityHref({ entityType: 'gestora', id, tab: item.id })}${suffix}`,
     }));
 
@@ -212,10 +222,11 @@ export function ManagerPage({ id, tab }: ManagerPageProps) {
         <div className="flex flex-col gap-6">
           <FiguresBand figures={comparisonFigures(h)} />
           <FiguresBand figures={revenueFigures(h)} />
-          <div className="grid gap-6 lg:grid-cols-2">
-            <Bars title="Por tipo de fundo (Anbima)" items={h.por_tipo} />
-            <Bars title="Por administrador" items={h.por_administrador} />
-          </div>
+          <CompositionGrid h={h}>
+            {ExposureCard ? (
+              <ExposureCard fundIds={h.fundos_no_aum.map((f) => f.fundo_id)} />
+            ) : null}
+          </CompositionGrid>
           <div className="grid gap-6 lg:grid-cols-2">
             <MonthlyCaptureCard h={h} />
             <VariationsCard h={h} />
@@ -225,6 +236,7 @@ export function ManagerPage({ id, tab }: ManagerPageProps) {
       {tab === 'carteira' ? (
         <FundsCard h={h} showManager={false} link title="Fundos geridos" />
       ) : null}
+      {tab === 'governanca' && id !== UNKNOWN_MANAGER ? documents : null}
       {tab === 'cadastro' && id !== UNKNOWN_MANAGER ? <ManagerRegistryTab cnpj={id} /> : null}
     </div>
   );
