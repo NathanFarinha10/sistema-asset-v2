@@ -3,6 +3,7 @@
 import { useState } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
+import { DeleteRecord } from '@/shared/components/ui/DeleteRecord';
 import { FactList, PanelSection } from '@/shared/components/ui/FactList';
 import { DateInput, Field, Select, TextArea, TextInput } from '@/shared/components/ui/Field';
 import { FiguresBand } from '@/shared/components/ui/FiguresBand';
@@ -18,6 +19,7 @@ import type { Area, OpportunityItem, PipelineOptions } from '../schemas/pipeline
 import {
   assignOpportunity,
   createOpportunity,
+  deleteOpportunity,
   getOpportunity,
   listOpportunities,
   moveOpportunity,
@@ -559,6 +561,25 @@ function OpportunityPanel({
             <p role="alert" className="text-body-md text-destructive">
               {state.error}
             </p>
+          ) : null}
+
+          {canEdit ? (
+            <PanelSection title="Excluir cadastro">
+              <DeleteRecord
+                noun="a oportunidade"
+                name={o.titulo}
+                consequence={
+                  isFund
+                    ? 'A atividade da fila, o fundo em estruturação em andamento e os pedidos de aprovação abertos são cancelados. Um fundo já criado no Cadastro não é tocado.'
+                    : undefined
+                }
+                onDelete={(motivo) => deleteOpportunity(o.id, motivo)}
+                onDeleted={() => {
+                  onChanged();
+                  onClose();
+                }}
+              />
+            </PanelSection>
           ) : null}
 
           <PanelSection title="Histórico">

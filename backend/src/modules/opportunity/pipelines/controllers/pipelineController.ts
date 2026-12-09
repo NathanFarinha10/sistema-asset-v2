@@ -13,6 +13,7 @@ import type {
   ChecklistBody,
   CreateOpportunityBody,
   CreateTargetBody,
+  DeleteBody,
   DocumentBody,
   MarkOperationalBody,
   MoveStageBody,
@@ -358,6 +359,15 @@ export const updateOpportunity = handle(async (req, res) => {
   await pipelineService.updateOpportunity(
     req.params.id as string,
     req.body as UpdateOpportunityBody,
+  );
+  res.status(204).end();
+});
+
+export const deleteOpportunity = handle(async (req, res) => {
+  await pipelineService.deleteOpportunity(
+    req.params.id as string,
+    req.body as DeleteBody,
+    actor(req),
   );
   res.status(204).end();
 });

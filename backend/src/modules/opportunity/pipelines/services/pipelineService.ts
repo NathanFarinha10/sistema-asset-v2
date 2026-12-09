@@ -12,6 +12,7 @@ import type {
   ChecklistBody,
   CreateOpportunityBody,
   CreateTargetBody,
+  DeleteBody,
   DocumentBody,
   MarkOperationalBody,
   MoveStageBody,
@@ -439,6 +440,16 @@ export const pipelineService = {
       by,
       now,
     });
+  },
+
+  /**
+   * Exclui a oportunidade duplicada ou lançada por engano (9/12/2026). Exclusão lógica: ela sai das
+   * listas e do funil, e o que estava aberto por causa dela (fila, estruturação, aprovações) é
+   * cancelado, com o motivo. O que já virou fundo no Cadastro não é tocado.
+   */
+  async deleteOpportunity(id: string, body: DeleteBody, by: string | null, now = new Date()) {
+    if (!(await repository.findOpportunity(id))) throw notFoundOpportunity();
+    await repository.deleteOpportunity({ id, reason: body.motivo, by, now });
   },
 
   async moveOpportunity(id: string, body: MoveStageBody, by: string | null, now = new Date()) {

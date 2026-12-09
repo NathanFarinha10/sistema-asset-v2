@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
+import { DeleteRecord } from '@/shared/components/ui/DeleteRecord';
 import { FactList, PanelSection } from '@/shared/components/ui/FactList';
 import { DateInput, Field, Select, TextArea, TextInput } from '@/shared/components/ui/Field';
 import { FiguresBand } from '@/shared/components/ui/FiguresBand';
@@ -30,6 +31,7 @@ import {
   addOpinion,
   assignProspect,
   createProspect,
+  deleteProspect,
   getClasses,
   getProspect,
   listProspects,
@@ -779,6 +781,21 @@ function ProspectPanel({
                   </p>
                 ) : null}
               </div>
+            </PanelSection>
+          ) : null}
+
+          {canEdit ? (
+            <PanelSection title="Excluir cadastro">
+              <DeleteRecord
+                noun="o ativo"
+                name={p.titulo}
+                consequence="A atividade dele em Atividades é cancelada. Pareceres e documentos ficam guardados."
+                onDelete={(motivo) => deleteProspect(p.id, motivo)}
+                onDeleted={() => {
+                  onChanged();
+                  onClose();
+                }}
+              />
             </PanelSection>
           ) : null}
 

@@ -4,7 +4,7 @@ import { AppError } from '@shared/errors';
 
 import { queueOwners, toDay, toNumber, userExists } from '../repositories/pipelineRepository';
 import * as repository from '../repositories/prospectRepository';
-import type { AssignBody } from '../schemas/pipelineSchemas';
+import type { AssignBody, DeleteBody } from '../schemas/pipelineSchemas';
 import type {
   CreateProspectBody,
   MoveProspectBody,
@@ -194,6 +194,15 @@ export const prospectService = {
         : {}),
       ...(body.observacoes !== undefined ? { notes: body.observacoes } : {}),
     });
+  },
+
+  /**
+   * Exclui o ativo duplicado ou lançado por engano (9/12/2026). Exclusão lógica: ele sai das listas
+   * e a atividade dele é cancelada, com o motivo; pareceres e documentos ficam guardados.
+   */
+  async delete(id: string, body: DeleteBody, by: string | null, now = new Date()) {
+    if (!(await repository.findProspect(id))) throw notFound();
+    await repository.deleteProspect({ id, reason: body.motivo, by, now });
   },
 
   async move(id: string, body: MoveProspectBody, by: string | null, now = new Date()) {

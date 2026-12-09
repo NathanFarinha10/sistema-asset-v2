@@ -3,7 +3,7 @@ import type { RequestHandler } from 'express';
 import { areaLabel, WORK_AREAS } from '@shared/domain/areas';
 
 import { toDay, toNumber } from '../repositories/pipelineRepository';
-import type { AssignBody, DocumentBody } from '../schemas/pipelineSchemas';
+import type { AssignBody, DeleteBody, DocumentBody } from '../schemas/pipelineSchemas';
 import type {
   CreateProspectBody,
   MoveProspectBody,
@@ -206,6 +206,11 @@ export const updateProspect = handle(async (req, res) => {
 
 export const moveProspect = handle(async (req, res) => {
   await prospectService.move(req.params.id as string, req.body as MoveProspectBody, actor(req));
+  res.status(204).end();
+});
+
+export const deleteProspect = handle(async (req, res) => {
+  await prospectService.delete(req.params.id as string, req.body as DeleteBody, actor(req));
   res.status(204).end();
 });
 

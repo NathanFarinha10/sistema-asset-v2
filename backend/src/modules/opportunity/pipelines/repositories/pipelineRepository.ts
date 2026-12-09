@@ -146,7 +146,10 @@ export async function searchPeople(term: string) {
 /* -------------------------------------- oportunidades -------------------------------------- */
 
 export async function listOpportunities(area: string) {
-  return prisma.opportunity.findMany({ where: { area }, orderBy: { updatedAt: 'desc' } });
+  return prisma.opportunity.findMany({
+    where: { area, deletedAt: null },
+    orderBy: { updatedAt: 'desc' },
+  });
 }
 
 const documentSelect = {
@@ -182,8 +185,8 @@ export type ParticipantRow = Prisma.PipelineParticipantGetPayload<{
 }>;
 
 export async function findOpportunity(id: string) {
-  return prisma.opportunity.findUnique({
-    where: { id },
+  return prisma.opportunity.findFirst({
+    where: { id, deletedAt: null },
     include: {
       stageEvents: { orderBy: { at: 'desc' } },
       structuringFunds: { select: { id: true, name: true, status: true, fundId: true } },
@@ -207,11 +210,11 @@ export async function findOpportunity(id: string) {
 export async function funnelHistory(area: string) {
   const [events, closed] = await Promise.all([
     prisma.opportunityStageEvent.findMany({
-      where: { opportunity: { area } },
+      where: { opportunity: { area, deletedAt: null } },
       select: { opportunityId: true, toStage: true, at: true },
     }),
     prisma.opportunity.findMany({
-      where: { area, closedAt: { not: null } },
+      where: { area, deletedAt: null, closedAt: { not: null } },
       select: { stage: true, lostReason: true },
     }),
   ]);
@@ -488,6 +491,63 @@ export async function moveOpportunity(params: {
   });
 }
 
+/**
+ * Exclui a oportunidade duplicada ou lançada por engano. Exclusão lógica, numa transação: ela sai
+ * das listas e do funil; a atividade dela na fila, o fundo em estruturação ainda em andamento
+ * (com as tarefas das atividades) e os pedidos de aprovação de etapa abertos são cancelados, com o
+ * motivo. Documentos, viabilidades, aprovações e histórico ficam guardados.
+ */
+export async function deleteOpportunity(params: {
+  id: string;
+  reason: string;
+  by: string | null;
+  now: Date;
+}) {
+  const comment = `Oportunidade excluída: ${params.reason}`;
+  await prisma.$transaction(async (tx) => {
+    await tx.opportunity.update({
+      where: { id: params.id },
+      data: { deletedAt: params.now, deletedBy: params.by, deleteReason: params.reason },
+    });
+    await closeWorkItems(tx, {
+      origin: OPPORTUNITY_ORIGIN,
+      subjectId: params.id,
+      status: 'CANCELED',
+      comment,
+      actorId: params.by,
+      now: params.now,
+    });
+    const open = await tx.structuringFund.findMany({
+      where: { opportunityId: params.id, status: 'em_andamento' },
+      select: { id: true },
+    });
+    for (const fund of open) {
+      await tx.structuringFund.update({
+        where: { id: fund.id },
+        data: { status: 'cancelado', closedAt: params.now },
+      });
+      await closeWorkItems(tx, {
+        origin: STRUCTURING_ORIGIN,
+        subjectId: fund.id,
+        status: 'CANCELED',
+        comment,
+        actorId: params.by,
+        now: params.now,
+      });
+    }
+    await tx.approvalRequest.updateMany({
+      where: { kind: STAGE_APPROVAL_KIND, subjectId: params.id, status: 'pendente' },
+      data: {
+        status: 'cancelado',
+        decidedBy: params.by,
+        decidedAt: params.now,
+        decisionNote: comment,
+        openKey: null,
+      },
+    });
+  });
+}
+
 /* ------------------------------ aprovações e checklist da etapa ------------------------------ */
 
 export async function createApproval(data: Prisma.OpportunityApprovalUncheckedCreateInput) {
@@ -568,9 +628,14 @@ export async function setChecklistItem(params: {
 }
 /* -------------------------------------- estruturação -------------------------------------- */
 
+/** O fundo em estruturação some junto com a oportunidade excluída; o sem oportunidade segue. */
+const notDeletedOpportunity = {
+  OR: [{ opportunityId: null }, { opportunity: { is: { deletedAt: null } } }],
+} satisfies Prisma.StructuringFundWhereInput;
+
 export async function listStructuring(area: string) {
   return prisma.structuringFund.findMany({
-    where: { area },
+    where: { area, ...notDeletedOpportunity },
     orderBy: { createdAt: 'desc' },
     include: {
       activities: { select: { phaseOrder: true, phase: true, status: true, dueDate: true } },
@@ -580,8 +645,8 @@ export async function listStructuring(area: string) {
 }
 
 export async function findStructuring(id: string) {
-  return prisma.structuringFund.findUnique({
-    where: { id },
+  return prisma.structuringFund.findFirst({
+    where: { id, ...notDeletedOpportunity },
     include: {
       activities: { orderBy: [{ phaseOrder: 'asc' }, { stageOrder: 'asc' }, { order: 'asc' }] },
       documents: { select: documentSelect, orderBy: { createdAt: 'desc' } },
@@ -725,7 +790,7 @@ export async function personExists(id: string) {
 
 /** A relação do cadastro de Relações com Investidores que o negócio do funil de investidores liga. */
 export async function partyExists(id: string) {
-  return (await prisma.irParty.count({ where: { id } })) > 0;
+  return (await prisma.irParty.count({ where: { id, deletedAt: null } })) > 0;
 }
 
 export const toNumber = dec;

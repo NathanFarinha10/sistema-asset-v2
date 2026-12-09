@@ -5,6 +5,7 @@ import type {
   CreateContactBody,
   CreateInteractionBody,
   CreatePartyBody,
+  DeleteBody,
   MovePartyBody,
   SetStatusBody,
   UpdateContactBody,
@@ -184,6 +185,15 @@ export const relationService = {
       throw fail(plan.code === 'MESMA_SITUACAO' ? 409 : 400, plan.code, plan.message);
     }
     await repository.setRelationshipStatus(id, plan.status, plan.inactiveReason);
+  },
+
+  /**
+   * Exclui a relação duplicada ou lançada por engano (9/12/2026). Exclusão lógica, com o motivo e
+   * quem excluiu: sai das listas, das buscas e do painel; os contatos e interações ficam guardados.
+   */
+  async delete(id: string, body: DeleteBody, by: string | null, now = new Date()) {
+    if (!(await repository.findParty(id))) throw notFoundParty();
+    await repository.deleteParty(id, by, body.motivo, now);
   },
 
   /* ------------------------------------------- contatos ---------------------------------------- */

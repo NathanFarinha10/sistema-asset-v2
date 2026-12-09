@@ -137,6 +137,12 @@ export const documentBodySchema = z.object({
 });
 export type DocumentBody = z.output<typeof documentBodySchema>;
 
+/** Excluir pede o motivo (duplicado, lançado por engano…); fica guardado com quem excluiu. */
+export const deleteBodySchema = z.object({
+  motivo: z.string().trim().min(3, 'Informe o motivo da exclusão').max(1000),
+});
+export type DeleteBody = z.output<typeof deleteBodySchema>;
+
 export const withdrawBodySchema = z.object({
   motivo: z.string().trim().min(3, 'Diga por que o documento sai').max(500),
 });

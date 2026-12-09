@@ -30,15 +30,15 @@ const documentSelect = {
 /** Sem `assetClass`, todas as classes de ativo: o quadro único junta tudo. */
 export async function listProspects(assetClass?: string) {
   return prisma.assetProspect.findMany({
-    where: assetClass ? { assetClass } : {},
+    where: { deletedAt: null, ...(assetClass ? { assetClass } : {}) },
     orderBy: { updatedAt: 'desc' },
     include: { opinions: { select: { stage: true } } },
   });
 }
 
 export async function findProspect(id: string) {
-  return prisma.assetProspect.findUnique({
-    where: { id },
+  return prisma.assetProspect.findFirst({
+    where: { id, deletedAt: null },
     include: {
       stageEvents: { orderBy: { at: 'desc' } },
       opinions: { orderBy: { at: 'desc' } },
@@ -111,6 +111,32 @@ export async function moveProspect(params: {
         now: params.now,
       });
     }
+  });
+}
+
+/**
+ * Exclui o ativo duplicado ou lançado por engano. Exclusão lógica, numa transação: o ativo sai
+ * das listas, e a atividade dele em Atividades é cancelada, com o motivo. Pareceres, documentos e
+ * histórico ficam guardados.
+ */
+export async function deleteProspect(params: {
+  id: string;
+  reason: string;
+  by: string | null;
+  now: Date;
+}) {
+  await prisma.$transaction(async (tx) => {
+    await tx.assetProspect.update({
+      where: { id: params.id },
+      data: { deletedAt: params.now, deletedBy: params.by, deleteReason: params.reason },
+    });
+    await closeWorkItemByKey(tx, {
+      dedupeKey: prospectQueueKey(params.id),
+      status: 'CANCELED',
+      comment: `Ativo excluído: ${params.reason}`,
+      actorId: params.by,
+      now: params.now,
+    });
   });
 }
 

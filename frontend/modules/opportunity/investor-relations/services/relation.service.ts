@@ -104,6 +104,11 @@ export async function setStatus(
   await send('POST', `/parties/${id}/status`, input, 'Não foi possível mudar a situação.');
 }
 
+/** Exclui a relação duplicada ou lançada por engano; é exclusão lógica, com o motivo guardado. */
+export async function deleteParty(id: string, motivo: string) {
+  await send('POST', `/parties/${id}/delete`, { motivo }, 'Não foi possível excluir o cadastro.');
+}
+
 export interface ContactInput {
   nome: string;
   cargo: string | null;

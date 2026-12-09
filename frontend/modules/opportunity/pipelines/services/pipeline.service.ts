@@ -113,6 +113,16 @@ export async function assignOpportunity(
   );
 }
 
+/** Exclui a oportunidade duplicada ou lançada por engano; é exclusão lógica, com o motivo guardado. */
+export async function deleteOpportunity(id: string, motivo: string) {
+  await send(
+    'POST',
+    `/opportunities/${id}/delete`,
+    { motivo },
+    'Não foi possível excluir o cadastro.'
+  );
+}
+
 export async function moveOpportunity(
   id: string,
   input: { etapa: string; motivo: string; nota: string }

@@ -84,6 +84,12 @@ export const setStatusBodySchema = z.object({
 });
 export type SetStatusBody = z.output<typeof setStatusBodySchema>;
 
+/** Excluir pede o motivo (duplicado, lançado por engano…); fica guardado com quem excluiu. */
+export const deleteBodySchema = z.object({
+  motivo: z.string().trim().min(3, 'Informe o motivo da exclusão').max(1000),
+});
+export type DeleteBody = z.output<typeof deleteBodySchema>;
+
 const contactFields = {
   nome: z.string().trim().min(2, 'Dê um nome ao contato').max(160),
   cargo: text(120).nullable().optional(),

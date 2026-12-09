@@ -41,6 +41,7 @@ function partyWhere(filters: PartyFilters): Prisma.IrPartyWhereInput {
           ? { stage: { notIn: [WON_STAGE, LOST_STAGE] } }
           : {};
   return {
+    deletedAt: null,
     ...status,
     ...(filters.stage ? { stage: filters.stage } : {}),
     ...(filters.playerType ? { playerType: filters.playerType } : {}),
@@ -72,6 +73,7 @@ export async function listParties(filters: PartyFilters) {
 export async function engineInputs(since: Date) {
   const [parties, interactions] = await Promise.all([
     prisma.irParty.findMany({
+      where: { deletedAt: null },
       select: {
         id: true,
         name: true,
@@ -89,7 +91,7 @@ export async function engineInputs(since: Date) {
       },
     }),
     prisma.irInteraction.findMany({
-      where: { occurredAt: { gte: since } },
+      where: { occurredAt: { gte: since }, party: { deletedAt: null } },
       select: { occurredAt: true },
     }),
   ]);
@@ -97,8 +99,8 @@ export async function engineInputs(since: Date) {
 }
 
 export async function findParty(id: string) {
-  return prisma.irParty.findUnique({
-    where: { id },
+  return prisma.irParty.findFirst({
+    where: { id, deletedAt: null },
     include: {
       contacts: { orderBy: [{ endedAt: { sort: 'asc', nulls: 'first' } }, { createdAt: 'asc' }] },
       interactions: { orderBy: { occurredAt: 'desc' } },
@@ -177,10 +179,21 @@ export async function setRelationshipStatus(
   });
 }
 
+/**
+ * Exclui a relação (cadastro duplicado ou lançado por engano). Exclusão lógica: a linha, os
+ * contatos e as interações ficam guardados; a relação só sai das telas, das contagens e do painel.
+ */
+export async function deleteParty(id: string, by: string | null, reason: string, now: Date) {
+  await prisma.irParty.update({
+    where: { id },
+    data: { deletedAt: now, deletedBy: by, deleteReason: reason },
+  });
+}
+
 /* ------------------------------------------- contatos ------------------------------------------ */
 
 export async function findContact(id: string) {
-  return prisma.irContact.findUnique({ where: { id } });
+  return prisma.irContact.findFirst({ where: { id, party: { deletedAt: null } } });
 }
 
 /** O contato principal é um só por relação: marcar um desmarca o anterior, numa transação. */
@@ -282,7 +295,7 @@ export async function searchPeople(term: string) {
 /** Relações pelo nome, para escolher a do negócio. */
 export async function searchParties(term: string) {
   return prisma.irParty.findMany({
-    where: { name: { contains: term, mode: 'insensitive' } },
+    where: { name: { contains: term, mode: 'insensitive' }, deletedAt: null },
     orderBy: { name: 'asc' },
     take: 12,
     select: { id: true, name: true, playerType: true, document: true },

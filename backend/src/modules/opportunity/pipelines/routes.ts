@@ -26,6 +26,7 @@ import {
   fundAreaQuerySchema,
   createOpportunityBodySchema,
   createTargetBodySchema,
+  deleteBodySchema,
   idParamsSchema,
   markOperationalBodySchema,
   moveStageBodySchema,
@@ -90,6 +91,12 @@ pipelineRouter.post(
   ...canAnalyze,
   validateRequest({ params: idParamsSchema, body: moveProspectBodySchema }),
   p.moveProspect,
+);
+pipelineRouter.post(
+  '/prospects/:id/delete',
+  ...canAnalyze,
+  validateRequest({ params: idParamsSchema, body: deleteBodySchema }),
+  p.deleteProspect,
 );
 pipelineRouter.post(
   '/prospects/:id/opinions',
@@ -182,6 +189,12 @@ pipelineRouter.patch(
   ...canEdit,
   validateRequest({ params: idParamsSchema, body: updateOpportunityBodySchema }),
   c.updateOpportunity,
+);
+pipelineRouter.post(
+  '/opportunities/:id/delete',
+  ...canEdit,
+  validateRequest({ params: idParamsSchema, body: deleteBodySchema }),
+  c.deleteOpportunity,
 );
 pipelineRouter.post(
   '/opportunities/:id/stage',

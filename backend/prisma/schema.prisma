@@ -3404,6 +3404,11 @@ model Opportunity {
   createdAt         DateTime  @default(now()) @map("created_at")
   updatedAt         DateTime  @updatedAt @map("updated_at")
   closedAt          DateTime? @map("closed_at")
+  /// Exclusão lógica (9/12/2026): cadastro duplicado ou lançado por engano. A linha fica, com
+  /// quem excluiu, quando e por quê; some das telas, das contagens e das métricas.
+  deletedAt         DateTime? @map("deleted_at")
+  deletedBy         String?   @map("deleted_by")
+  deleteReason      String?   @map("delete_reason")
 
   stageEvents      OpportunityStageEvent[]
   structuringFunds StructuringFund[]
@@ -3604,6 +3609,11 @@ model AssetProspect {
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
   closedAt         DateTime? @map("closed_at")
+  /// Exclusão lógica (9/12/2026): cadastro duplicado ou lançado por engano. A linha fica, com
+  /// quem excluiu, quando e por quê; some das telas, das contagens e das métricas.
+  deletedAt        DateTime? @map("deleted_at")
+  deletedBy        String?   @map("deleted_by")
+  deleteReason     String?   @map("delete_reason")
 
   stageEvents AssetProspectStageEvent[]
   checks      AssetProspectCheck[]
@@ -4350,6 +4360,11 @@ model IrParty {
   relationshipStatus String?   @map("relationship_status")
   /// Por que a relação foi inativada; o histórico fica (corrigir não apaga).
   inactiveReason     String?   @map("inactive_reason")
+  /// Exclusão lógica (9/12/2026): cadastro duplicado ou lançado por engano. A linha fica, com
+  /// quem excluiu, quando e por quê; some das telas, das contagens e das métricas.
+  deletedAt          DateTime? @map("deleted_at")
+  deletedBy          String?   @map("deleted_by")
+  deleteReason       String?   @map("delete_reason")
 
   contacts      IrContact[]
   interactions  IrInteraction[]

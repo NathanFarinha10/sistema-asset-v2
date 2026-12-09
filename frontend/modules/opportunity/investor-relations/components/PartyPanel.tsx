@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
 import { FactList, PanelSection } from '@/shared/components/ui/FactList';
+import { DeleteRecord } from '@/shared/components/ui/DeleteRecord';
 import { DateInput, Field, Select, TextArea, TextInput } from '@/shared/components/ui/Field';
 import { Pill } from '@/shared/components/ui/Pill';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
@@ -14,6 +15,7 @@ import type { PartyDetail, RelationOptions } from '../schemas/relation.schemas';
 import {
   addContact,
   addInteraction,
+  deleteParty,
   endContact,
   getParty,
   moveParty,
@@ -576,6 +578,21 @@ export function PartyPanel({
                   </li>
                 ))}
               </ol>
+            </PanelSection>
+          ) : null}
+
+          {canEdit ? (
+            <PanelSection title="Excluir cadastro">
+              <DeleteRecord
+                noun="a relação"
+                name={party.nome}
+                consequence="Os contatos e as interações dela também saem das telas e ficam guardados."
+                onDelete={(reason) => deleteParty(party.id, reason)}
+                onDeleted={() => {
+                  onChanged();
+                  onClose();
+                }}
+              />
             </PanelSection>
           ) : null}
         </div>

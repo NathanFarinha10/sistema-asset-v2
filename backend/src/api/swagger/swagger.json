@@ -574,6 +574,62 @@
         }
       }
     },
+    "/opportunity/investor-relations/parties/{id}/delete": {
+      "post": {
+        "summary": "Exclui a relação (investidor ou parceiro) duplicada ou lançada por engano",
+        "description": "Tira a relação do cadastro e do funil. Exclusão lógica: a linha fica guardada, com quem excluiu, quando e o motivo; some das listas, das contagens e das métricas. Nada se apaga. Os contatos e as interações ficam guardados.\n\n**Campos obrigatórios:** `motivo` (por que o cadastro sai: duplicado, lançado por engano…).\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Oportunidades › Relações com Investidores"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 1000,
+                    "description": "Por que o cadastro foi excluído."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Cadastro excluído"
+          },
+          "400": {
+            "description": "Corpo inválido (motivo ausente ou curto)"
+          },
+          "403": {
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "RELACAO_NAO_ENCONTRADA"
+          }
+        }
+      }
+    },
     "/opportunity/investor-relations/parties/{id}/contacts": {
       "post": {
         "summary": "Acrescenta um contato à relação",
@@ -2824,6 +2880,62 @@
         }
       }
     },
+    "/opportunity/pipelines/opportunities/{id}/delete": {
+      "post": {
+        "summary": "Exclui a oportunidade duplicada ou lançada por engano",
+        "description": "Vale para Investment Solutions e Fundos Discricionários. Exclusão lógica: a linha fica guardada, com quem excluiu, quando e o motivo; some das listas, das contagens e das métricas. Nada se apaga. A atividade da fila, o fundo em estruturação em andamento e os pedidos de aprovação de etapa abertos são cancelados; o fundo já criado no Cadastro não é tocado.\n\n**Campos obrigatórios:** `motivo` (por que o cadastro sai: duplicado, lançado por engano…).\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Oportunidades › Funis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 1000,
+                    "description": "Por que o cadastro foi excluído."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Cadastro excluído"
+          },
+          "400": {
+            "description": "Corpo inválido (motivo ausente ou curto)"
+          },
+          "403": {
+            "description": "Papel sem a capacidade gerir_oportunidades (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "OPORTUNIDADE_NAO_ENCONTRADA"
+          }
+        }
+      }
+    },
     "/opportunity/pipelines/opportunities/{id}/stage": {
       "post": {
         "summary": "Muda a etapa da oportunidade",
@@ -3859,6 +3971,62 @@
           },
           "400": {
             "description": "CATEGORIA_INVALIDA, FICHA_INVALIDA ou INSTRUMENTO_NAO_ENCONTRADO"
+          },
+          "403": {
+            "description": "Papel sem a capacidade analisar_novos_ativos (SEM_PERMISSAO)"
+          },
+          "404": {
+            "description": "ATIVO_NAO_ENCONTRADO"
+          }
+        }
+      }
+    },
+    "/opportunity/pipelines/prospects/{id}/delete": {
+      "post": {
+        "summary": "Exclui o ativo em análise duplicado ou lançado por engano",
+        "description": "Vale para Novos Ativos. Exclusão lógica: a linha fica guardada, com quem excluiu, quando e o motivo; some das listas, das contagens e das métricas. Nada se apaga. A atividade dele em Atividades é cancelada; pareceres e documentos ficam guardados.\n\n**Campos obrigatórios:** `motivo` (por que o cadastro sai: duplicado, lançado por engano…).\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Oportunidades › Novos Ativos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 1000,
+                    "description": "Por que o cadastro foi excluído."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Cadastro excluído"
+          },
+          "400": {
+            "description": "Corpo inválido (motivo ausente ou curto)"
           },
           "403": {
             "description": "Papel sem a capacidade analisar_novos_ativos (SEM_PERMISSAO)"

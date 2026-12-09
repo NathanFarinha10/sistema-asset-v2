@@ -7,6 +7,7 @@ import {
   createContactBodySchema,
   createInteractionBodySchema,
   createPartyBodySchema,
+  deleteBodySchema,
   idParamsSchema,
   movePartyBodySchema,
   partiesQuerySchema,
@@ -71,6 +72,12 @@ relationRouter.post(
   ...canEdit,
   validateRequest({ params: idParamsSchema, body: setStatusBodySchema }),
   c.setStatus,
+);
+relationRouter.post(
+  '/parties/:id/delete',
+  ...canEdit,
+  validateRequest({ params: idParamsSchema, body: deleteBodySchema }),
+  c.deleteParty,
 );
 relationRouter.post(
   '/parties/:id/contacts',

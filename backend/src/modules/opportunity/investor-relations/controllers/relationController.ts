@@ -4,6 +4,7 @@ import type {
   CreateContactBody,
   CreateInteractionBody,
   CreatePartyBody,
+  DeleteBody,
   MovePartyBody,
   SetStatusBody,
   UpdateContactBody,
@@ -306,6 +307,11 @@ export const moveParty = handle(async (req, res) => {
 
 export const setStatus = handle(async (req, res) => {
   await relationService.setStatus(req.params.id as string, req.body as SetStatusBody);
+  res.status(204).end();
+});
+
+export const deleteParty = handle(async (req, res) => {
+  await relationService.delete(req.params.id as string, req.body as DeleteBody, actor(req));
   res.status(204).end();
 });
 

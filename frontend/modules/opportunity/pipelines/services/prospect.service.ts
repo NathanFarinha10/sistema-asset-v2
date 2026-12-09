@@ -68,6 +68,11 @@ export async function updateProspect(id: string, input: Partial<ProspectInput>) 
   await send('PATCH', `/${id}`, input, 'Não foi possível salvar o ativo.');
 }
 
+/** Exclui o ativo duplicado ou lançado por engano; é exclusão lógica, com o motivo guardado. */
+export async function deleteProspect(id: string, motivo: string) {
+  await send('POST', `/${id}/delete`, { motivo }, 'Não foi possível excluir o cadastro.');
+}
+
 export async function moveProspect(
   id: string,
   input: { etapa: string; motivo: string; recomendacao: string; nota: string }
