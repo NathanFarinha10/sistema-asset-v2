@@ -8,8 +8,8 @@ import { cpfDigits, isValidCpf } from '@shared/domain/cpf';
  *   de serviço e originador). Quem está no cadastro tem situação (**ativo** ou **inativo**, este
  *   com motivo) e relacionamento (classificação, responsável, contatos e interações). O lead pode
  *   nascer sem CPF/CNPJ; o documento, quando vem, é conferido.
- * - A **prospecção** é o funil, para investidores e para parceiros: Início, Entrar em contato,
- *   Agendar reunião e Follow-up, terminando em **Fechada** (ganho) ou **Perdida** (com motivo).
+ * - A **prospecção** é o funil, para investidores e para parceiros: Início, Contato Inicial,
+ *   Reunião Agendada e Follow-up, terminando em **Fechada** (ganho) ou **Perdida** (com motivo).
  *   Ao **fechar**, a relação entra no cadastro do seu tipo, como ativa. Quem já está no cadastro
  *   não volta ao funil; para parar o relacionamento, inativa-se.
  * - Quem já é relacionamento da casa entra **direto** no cadastro, sem etapa de funil.
@@ -23,8 +23,8 @@ const opts = <T extends string>(pairs: [T, string][]) =>
 
 export const PARTY_STAGES = [
   { id: 'inicio', label: 'Início' },
-  { id: 'entrar_em_contato', label: 'Entrar em contato' },
-  { id: 'agendar_reuniao', label: 'Agendar reunião' },
+  { id: 'entrar_em_contato', label: 'Contato Inicial' },
+  { id: 'agendar_reuniao', label: 'Reunião Agendada' },
   { id: 'follow_up', label: 'Follow-up' },
 ] as const;
 export const WON_STAGE = 'fechada';

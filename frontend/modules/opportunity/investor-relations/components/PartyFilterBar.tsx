@@ -105,10 +105,7 @@ export function PartyFilterBar({
         onChange={(classification) => set({ classification })}
       />
       {hasActiveFilters(filters) ? (
-        <div className="flex flex-col gap-1.5">
-          <span aria-hidden="true" className="invisible text-body-md font-medium">
-            {' '}
-          </span>
+        <div className="self-end">
           <Button
             variant="ghost"
             onClick={() => {
@@ -120,14 +117,7 @@ export function PartyFilterBar({
           </Button>
         </div>
       ) : null}
-      {actions ? (
-        <div className="ml-auto flex flex-col gap-1.5">
-          <span aria-hidden="true" className="invisible text-body-md font-medium">
-            {' '}
-          </span>
-          {actions}
-        </div>
-      ) : null}
+      {actions ? <div className="ml-auto self-end">{actions}</div> : null}
     </div>
   );
 }

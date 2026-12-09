@@ -48,12 +48,6 @@ const owner: DataTableColumn<PartyItem> = {
   header: 'Responsável',
   render: (p) => p.responsavel?.nome ?? null,
 };
-const contacts: DataTableColumn<PartyItem> = {
-  key: 'contatos',
-  header: 'Contatos',
-  numeric: true,
-  render: (p) => String(p.contatos),
-};
 const lastInteraction: DataTableColumn<PartyItem> = {
   key: 'ultima',
   header: 'Última interação',
@@ -108,20 +102,10 @@ const COLUMNS = {
     areas,
     classification,
     owner,
-    contacts,
     lastInteraction,
     ...registered,
   ],
-  investidores: [
-    name,
-    institutions,
-    areas,
-    classification,
-    owner,
-    contacts,
-    lastInteraction,
-    ...registered,
-  ],
+  investidores: [name, institutions, areas, classification, owner, lastInteraction, ...registered],
 };
 
 const CAPTION = {

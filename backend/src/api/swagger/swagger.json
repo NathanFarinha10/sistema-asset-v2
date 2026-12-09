@@ -498,7 +498,7 @@
     "/opportunity/investor-relations/parties/{id}/stage": {
       "post": {
         "summary": "Muda a etapa da prospecção",
-        "description": "Início, Entrar em contato, Agendar reunião e Follow-up são etapas abertas; Fechada (ganho) e Perdida encerram. Fechar leva a relação ao cadastro do seu tipo, como ativa. Perder pede o motivo. Voltar a uma etapa aberta reabre a perdida; o histórico fica. Quem já está no cadastro não volta ao funil (inative-a).\n\n**Campos obrigatórios:** `etapa`.\n\n**Campos opcionais:** `motivo` (obrigatório para Perdida), `nota`.",
+        "description": "Início, Contato Inicial, Reunião Agendada e Follow-up são etapas abertas; Fechada (ganho) e Perdida encerram. Fechar leva a relação ao cadastro do seu tipo, como ativa. Perder pede o motivo. Voltar a uma etapa aberta reabre a perdida; o histórico fica. Quem já está no cadastro não volta ao funil (inative-a).\n\n**Campos obrigatórios:** `etapa`.\n\n**Campos opcionais:** `motivo` (obrigatório para Perdida), `nota`.",
         "tags": ["Oportunidades › Relações com Investidores"],
         "security": [{ "cookieAuth": [] }],
         "parameters": [

@@ -15,7 +15,6 @@ import {
   filterParties,
   groupByStage,
   inFunnel,
-  REGISTRY_LABEL,
   STATUS_LABEL,
   type PartyFilters,
 } from '../utils/relationView';
@@ -60,27 +59,13 @@ function PartyCard({
           </Pill>
         ))}
       </span>
-      <span className="tnum text-caption text-ink-mute">
-        {party.contatos} {party.contatos === 1 ? 'contato' : 'contatos'}
-      </span>
-      {party.responsavel?.nome ? (
-        <span className="text-caption text-ink-mute">{party.responsavel.nome}</span>
-      ) : null}
-      {party.motivo_perda ? (
-        <span className="text-caption text-ink-mute">Motivo: {party.motivo_perda}</span>
-      ) : null}
-      {party.cadastro ? (
-        <span className="text-caption text-ink-mute">
-          Entrou no cadastro de {REGISTRY_LABEL[party.cadastro]}
-        </span>
-      ) : null}
     </button>
   );
 }
 
 /**
  * A prospecção, o funil de investidores e de parceiros: as relações abertas num quadro por etapa
- * (Início, Entrar em contato, Agendar reunião e Follow-up) ou em lista, com os mesmos filtros dos
+ * (Início, Contato Inicial, Reunião Agendada e Follow-up) ou em lista, com os mesmos filtros dos
  * cadastros. Arrastar o cartão muda a etapa; as fechadas e as perdidas se veem à parte. Fechar leva
  * a relação ao cadastro do seu tipo (Parceiros ou Investidores); fechar e perder pedem a ficha.
  */
@@ -105,7 +90,7 @@ export function ProspectingTab({
   const numbers = useRemote(`prospeccao-numeros#${version}`, loadNumbers);
   const [filters, setFilters] = useState<PartyFilters>(EMPTY_FILTERS);
   const [scope, setScope] = useState<Scope>('andamento');
-  const [layout, setLayout] = useState<Layout>('quadro');
+  const [layout, setLayout] = useState<Layout>('lista');
   const [moveError, setMoveError] = useState<string | null>(null);
   if (!remote || remote.status === 'loading') return <LoadingSkeleton variant="page" rows={4} />;
   if (remote.status === 'error')
@@ -153,8 +138,8 @@ export function ProspectingTab({
               value={layout}
               onChange={setLayout}
               options={[
-                { id: 'quadro', label: 'Quadro' },
                 { id: 'lista', label: 'Lista' },
+                { id: 'quadro', label: 'Quadro' },
               ]}
             />
           ) : null}

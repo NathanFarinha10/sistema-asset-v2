@@ -3,11 +3,9 @@
 import { useState } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
-import { FiguresBand } from '@/shared/components/ui/FiguresBand';
 import { FilterChips } from '@/shared/components/ui/FilterChips';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
-import { formatNumber } from '@/shared/utils/format';
 
 import type { Registry, RelationOptions } from '../schemas/relation.schemas';
 import { getDashboard, listParties } from '../services/relation.service';
@@ -22,19 +20,14 @@ const loadNumbers = () => getDashboard();
 
 type Scope = '' | 'ativo' | 'inativo';
 
-const COPY: Record<
-  Registry,
-  { plural: string; singular: string; create: string; empty: string; file: string }
-> = {
+const COPY: Record<Registry, { singular: string; create: string; empty: string; file: string }> = {
   parceiros: {
-    plural: 'Parceiros',
     singular: 'parceiro',
     create: 'Novo parceiro',
     empty: 'Nenhum parceiro cadastrado ainda. Feche uma prospecção ou cadastre um parceiro direto.',
     file: 'cadastro-de-parceiros',
   },
   investidores: {
-    plural: 'Investidores',
     singular: 'investidor',
     create: 'Novo investidor',
     empty:
@@ -45,8 +38,8 @@ const COPY: Record<
 
 /**
  * Um dos dois cadastros, o de Parceiros (distribuidores, prestadores e originadores) ou o de
- * Investidores: quem está na base, se está ativo, e o relacionamento (classificação, responsável,
- * contatos e última interação). Entra por prospecção fechada ou por cadastro direto; cada linha
+ * Investidores: quem está na base, se está ativo, e o relacionamento (classificação, responsável
+ * e última interação). Entra por prospecção fechada ou por cadastro direto; cada linha
  * abre a ficha. As contagens vêm do painel (motor); a tela só filtra a lista.
  */
 export function RegistryTab({
@@ -78,16 +71,6 @@ export function RegistryTab({
   const rows = filterParties(inRegistry, filters);
   return (
     <div className="flex flex-col gap-4">
-      {n ? (
-        <FiguresBand
-          compact
-          figures={[
-            { label: `${copy.plural} no cadastro`, value: formatNumber(n.ativos + n.inativos) },
-            { label: 'Ativos', value: formatNumber(n.ativos) },
-            { label: 'Inativos', value: formatNumber(n.inativos) },
-          ]}
-        />
-      ) : null}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <FilterChips<Scope>
           label="Situação"
@@ -100,7 +83,6 @@ export function RegistryTab({
           ]}
         />
         <div className="flex flex-wrap items-center gap-2">
-          <PartyExport rows={rows} name={copy.file} />
           {canEdit ? (
             <Button variant="primary" onClick={onCreate}>
               {copy.create}
@@ -113,6 +95,7 @@ export function RegistryTab({
         filters={filters}
         onChange={setFilters}
         withStage={false}
+        actions={<PartyExport rows={rows} name={copy.file} />}
         playerTypes={
           registry === 'investidores'
             ? null

@@ -1048,7 +1048,7 @@ export const METRICS: Metric[] = [
     name: 'Relações em prospecção',
     definition: 'Quantas relações estão abertas no fluxo de prospecção.',
     formula:
-      'Contagem das relações do funil com etapa aberta (Início, Entrar em contato, Agendar reunião, Follow-up).',
+      'Contagem das relações do funil com etapa aberta (Início, Contato Inicial, Reunião Agendada, Follow-up).',
     unit: 'quantidade',
     source: 'Cadastro de Relações com Investidores (ir_parties)',
     owner: 'Comercial e RI',
