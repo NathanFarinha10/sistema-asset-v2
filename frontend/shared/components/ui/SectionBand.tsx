@@ -19,7 +19,7 @@ export interface SectionBandProps {
   sectionLabel: string;
   groups: SectionBandGroup[];
   activePageId: string | null;
-  /** Seletor de mesa e data de referência, à direita. */
+  /** Data de referência, à direita. */
   controls?: ReactNode;
 }
 

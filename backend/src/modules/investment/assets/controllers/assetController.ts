@@ -13,7 +13,6 @@ const instrument = (info: InstrumentInfo | null, id: string) => ({
   nome: info?.name ?? null,
   categoria: info?.category ?? null,
   molde: info?.mold ?? null,
-  mesa: info?.desk ?? null,
   emissor_cnpj: info?.issuerCnpj ?? null,
 });
 
@@ -39,7 +38,6 @@ export const listAssets: RequestHandler = async (req, res, next) => {
     const { items, unmatched } = await assetService.list({
       date,
       knownAt: asOf.knownAt,
-      desk: query.mesa,
       search: query.busca,
     });
     res.json({
@@ -47,10 +45,9 @@ export const listAssets: RequestHandler = async (req, res, next) => {
       ativos: items.map((item) => ({
         ...instrument(item.instrument, item.summary.instrumentId),
         ...summary(item.summary),
-        classe_de_ativo: item.classification.assetClass,
-        subclasse: item.classification.subclass,
+        classe_de_ativo: item.classification.top?.name ?? null,
+        subclasse: item.classification.subclass?.name ?? null,
         origem_da_classe: item.classification.source,
-        mesas: item.desks,
       })),
       sem_cadastro: {
         linhas: unmatched.lines,
@@ -79,8 +76,8 @@ export const getAsset: RequestHandler<{ id: string }> = async (req, res, next) =
       ativo: {
         ...instrument(detail.instrument, detail.instrument.id),
         resumo: summary(detail.summary),
-        classe_de_ativo: detail.classification.assetClass,
-        subclasse: detail.classification.subclass,
+        classe_de_ativo: detail.classification.top?.name ?? null,
+        subclasse: detail.classification.subclass?.name ?? null,
         origem_da_classe: detail.classification.source,
         detentores: detail.holders.map((h) => ({
           fundo_id: h.fundId,
@@ -95,7 +92,6 @@ export const getAsset: RequestHandler<{ id: string }> = async (req, res, next) =
           pu: h.unitPrice,
           valor: h.marketValue,
           exposicao: h.exposure,
-          mesa: { slug: h.desk.slug, nome: h.desk.name, origem: h.desk.source },
         })),
       },
     });
@@ -104,24 +100,24 @@ export const getAsset: RequestHandler<{ id: string }> = async (req, res, next) =
   }
 };
 
-/** A exposição própria de cada mesa (catálogo: `exposicao_por_mesa`). */
-export const listDeskExposure: RequestHandler = async (req, res, next) => {
+/** A exposição própria de cada classe de ativo (catálogo: `exposicao_por_classe_ativo`). */
+export const listAssetClassExposure: RequestHandler = async (req, res, next) => {
   try {
     const query = req.query as unknown as AssetDetailQuery;
     const now = new Date();
     const date = query.data ?? dayInSaoPaulo(now);
     const asOf = asOfFromDates(date, query.conhecido, now);
-    const r = await assetService.byDesk({ date, knownAt: asOf.knownAt });
+    const r = await assetService.byAssetClass({ date, knownAt: asOf.knownAt });
     res.json({
       exposicao: {
         data: date,
         janela: { de: r.window.from, ate: r.window.to },
-        mesas: r.desks.map((d) => ({
-          mesa: d.slug,
-          nome: d.name,
-          valor: d.value,
-          posicoes: d.positions,
-          pct: d.pct,
+        classes_ativo: r.classes.map((c) => ({
+          classe_ativo: c.id,
+          nome: c.name,
+          valor: c.value,
+          posicoes: c.positions,
+          pct: c.pct,
         })),
         sem_ativo: { linhas: r.unmatched.lines, valor: r.unmatched.marketValue },
       },

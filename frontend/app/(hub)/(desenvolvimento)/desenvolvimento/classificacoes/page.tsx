@@ -4,7 +4,7 @@ import { canDo } from '@/modules/management/auth';
 import { ClassificationWorkspace } from '@/modules/registration/classifications';
 
 /**
- * Painel de Desenvolvimento › Classificações: classes de ativo, eixos, padrões e regras de mesa
+ * Painel de Desenvolvimento › Classificações: classes de ativo, eixos, padrões e exceções
  * (ADR 0012). Saiu do Cadastro em 16/11/2026.
  */
 export default async function Page() {

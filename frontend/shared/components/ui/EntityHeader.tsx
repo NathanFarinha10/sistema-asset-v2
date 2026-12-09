@@ -5,7 +5,7 @@ import { Breadcrumb, type BreadcrumbItem } from './Breadcrumb';
 export interface EntityHeaderProps {
   path: BreadcrumbItem[];
   name: string;
-  /** Categoria, mesa e estado do dado. */
+  /** Categoria e estado do dado. */
   seals?: ReactNode;
   /** A ação principal da entidade. */
   primaryAction?: ReactNode;

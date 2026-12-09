@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { areaLabel, isValidArea, legacyAreaDesk, reclassifyLegacyArea, WORK_AREAS } from './areas';
+import { areaLabel, isValidArea, reclassifyLegacyArea, WORK_AREAS } from './areas';
 
 describe('áreas de trabalho', () => {
   it('são quatro, na ordem da equipe: Análise, Monitoramento, Gestão e Backoffice', () => {
@@ -40,13 +40,6 @@ describe('áreas de trabalho', () => {
 });
 
 describe('áreas que deixaram de existir', () => {
-  it('a área antiga de mesa vira a etiqueta da mesa', () => {
-    expect(legacyAreaDesk('mesa-credito')).toBe('credito');
-    expect(legacyAreaDesk('mesa-real-estate')).toBe('real-estate');
-    expect(legacyAreaDesk('backoffice')).toBeNull();
-    expect(legacyAreaDesk('risco-compliance')).toBeNull();
-  });
-
   it('Risco e compliance vai para o Backoffice, e Comercial para a Gestão', () => {
     expect(reclassifyLegacyArea('risco-compliance', 'esteira')).toBe('backoffice');
     expect(reclassifyLegacyArea('comercial', 'pessoa')).toBe('gestao');

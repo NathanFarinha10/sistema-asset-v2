@@ -3,8 +3,8 @@ import { ROLES, type RoleName } from './roles';
 /**
  * O que cada papel pode fazer (permissão por capacidade; arquitetura-alvo › Segurança). A rota
  * de escrita pede uma capacidade, e quem tem qualquer um dos papéis dela passa. A matriz foi
- * decidida pelo usuário em 05/11/2026 e passou aos papéis do ADR 0012; o escopo por fundo e
- * mesa entra depois.
+ * decidida pelo usuário em 05/11/2026 e passou aos papéis do ADR 0012; o escopo por fundo
+ * entra depois.
  *
  * O frontend espelha esta tabela só para esconder botões
  * (`frontend/modules/management/auth/capabilities.ts`). A autoridade é esta.
@@ -27,9 +27,9 @@ export const CAPABILITIES = {
   enviar_arquivo: ['Administrador', 'Operações'],
   /** Ressincronizar as pendências da ingestão na fila. */
   sincronizar_pendencias: ['Administrador', 'Operações'],
-  /** Editar o organograma: unidades, cargos, pessoas e fundos das mesas (ADR 0012). */
+  /** Editar o organograma: unidades, cargos e pessoas (ADR 0012). */
   editar_organizacao: ['Administrador', 'Diretor de gestão'],
-  /** Editar a classificação de investimento e as regras de mesa (ADR 0012, fase 2). */
+  /** Editar a classificação de investimento (ADR 0012, fase 2). */
   editar_classificacao: ['Administrador', 'Diretor de gestão'],
   /**
    * Esteira de operações (ADR 0012 fase 3; matriz decidida pelo usuário em 09/11/2026). A

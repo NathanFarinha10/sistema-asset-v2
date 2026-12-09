@@ -1,6 +1,6 @@
 /**
  * Carga inicial da organização (ADR 0012): o grupo, as duas gestoras do cadastro de fundos,
- * as cinco áreas, as mesas que a navegação tinha antes do ADR e os cargos. Depois disso, tudo
+ * as cinco áreas e os cargos (o conceito de mesa saiu do sistema em 09/12/2026). Depois disso, tudo
  * se edita em Gestão › Organização. Rodar de novo não duplica nada (a unidade se acha pelo
  * slug; o cargo, pelo nome).
  *
@@ -13,12 +13,11 @@ const NOW = new Date();
 
 interface UnitSeed {
   slug: string;
-  kind: 'grupo' | 'gestora' | 'area' | 'mesa';
+  kind: 'grupo' | 'gestora' | 'area';
   name: string;
   parentSlug?: string;
   cnpj?: string;
   areaKind?: AreaKind;
-  specialty?: string;
 }
 
 const UNITS: UnitSeed[] = [
@@ -72,42 +71,6 @@ const UNITS: UnitSeed[] = [
     parentSlug: 'grupo-highpar',
     areaKind: 'corporativo',
   },
-  // As mesas de antes do ADR 0012: o slug e a especialidade são os ids da navegação.
-  {
-    slug: 'credito',
-    kind: 'mesa',
-    name: 'Crédito privado',
-    parentSlug: 'investimentos',
-    specialty: 'credito',
-  },
-  {
-    slug: 'real-estate',
-    kind: 'mesa',
-    name: 'Real estate',
-    parentSlug: 'investimentos',
-    specialty: 'real-estate',
-  },
-  {
-    slug: 'renda-fixa',
-    kind: 'mesa',
-    name: 'Renda fixa e caixa',
-    parentSlug: 'investimentos',
-    specialty: 'renda-fixa',
-  },
-  {
-    slug: 'renda-variavel',
-    kind: 'mesa',
-    name: 'Renda variável e fundos',
-    parentSlug: 'investimentos',
-    specialty: 'renda-variavel',
-  },
-  {
-    slug: 'derivativos',
-    kind: 'mesa',
-    name: 'Derivativos',
-    parentSlug: 'investimentos',
-    specialty: 'derivativos',
-  },
 ];
 
 async function main(): Promise<void> {
@@ -131,7 +94,6 @@ async function main(): Promise<void> {
             parentId: parentId ?? null,
             cnpj: seed.cnpj ?? null,
             areaKind: seed.areaKind ?? null,
-            specialty: seed.specialty ?? null,
             validFrom: NOW,
             knownFrom: NOW,
           },

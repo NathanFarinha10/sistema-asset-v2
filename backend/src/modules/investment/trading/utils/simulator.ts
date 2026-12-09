@@ -67,7 +67,6 @@ export interface SimInstrument {
   name: string;
   category: string;
   issuerCnpj: string | null;
-  desk: string | null;
 }
 
 export interface SimTrade {
@@ -403,7 +402,8 @@ function evaluateState(
       key: line.instrumentId ?? `linha:${index}`,
       label: info?.name ?? line.description,
       category,
-      desk: info?.desk ?? 'sem_mesa',
+      // O simulador só lê o resultado total; a abertura por classe de ativo é do Risco.
+      assetClass: null,
       marketValue: line.marketValue,
     };
   });

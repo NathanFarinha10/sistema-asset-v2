@@ -17,7 +17,6 @@ const instrumentFields = {
   nome: z.string().nullable(),
   categoria: z.string().nullable(),
   molde: z.string().nullable(),
-  mesa: z.string().nullable(),
   emissor_cnpj: z.string().nullable(),
 };
 
@@ -34,7 +33,6 @@ export const assetListResponseSchema = z.object({
       ...instrumentFields,
       ...summaryFields,
       ...classificationFields,
-      mesas: z.array(z.string()),
     })
   ),
   sem_cadastro: z.object({ linhas: z.number(), valor: z.number(), carteiras: z.number() }),
@@ -62,11 +60,6 @@ export const assetDetailResponseSchema = z.object({
         pu: z.number().nullable(),
         valor: z.number(),
         exposicao: z.string(),
-        mesa: z.object({
-          slug: z.string().nullable(),
-          nome: z.string().nullable(),
-          origem: z.enum(['excecao_da_posicao', 'regra_da_classe', 'herdado_do_ativo']).nullable(),
-        }),
       })
     ),
   }),
@@ -81,7 +74,6 @@ export const instrumentRegistrySchema = z.object({
     nome: z.string(),
     categoria: z.string(),
     molde: z.string(),
-    mesa: z.string(),
     emissor_cnpj: z.string().nullable(),
     observacoes: z.string().nullable(),
     vigente_desde: z.string().nullable(),
@@ -98,14 +90,14 @@ export const instrumentRegistrySchema = z.object({
 });
 export type InstrumentRegistry = z.infer<typeof instrumentRegistrySchema>['instrumento'];
 
-/** Resposta de `/investment/assets/desks` (catálogo: `exposicao_por_mesa`). */
-export const deskExposureResponseSchema = z.object({
+/** Resposta de `/investment/assets/asset-classes` (catálogo: `exposicao_por_classe_ativo`). */
+export const assetClassExposureResponseSchema = z.object({
   exposicao: z.object({
     data: z.string(),
     janela: z.object({ de: z.string().nullable(), ate: z.string().nullable() }),
-    mesas: z.array(
+    classes_ativo: z.array(
       z.object({
-        mesa: z.string(),
+        classe_ativo: z.string(),
         nome: z.string(),
         valor: z.number(),
         posicoes: z.number(),
@@ -115,4 +107,4 @@ export const deskExposureResponseSchema = z.object({
     sem_ativo: z.object({ linhas: z.number(), valor: z.number() }),
   }),
 });
-export type DeskExposure = z.infer<typeof deskExposureResponseSchema>['exposicao'];
+export type AssetClassExposure = z.infer<typeof assetClassExposureResponseSchema>['exposicao'];

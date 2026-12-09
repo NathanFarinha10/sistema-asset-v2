@@ -149,17 +149,3 @@ export const INITIAL_CATEGORY_DEFAULTS: Record<string, string> = {
   opcao: 'opcoes',
   derivativo: 'futuros-e-swaps',
 };
-
-/**
- * A mesa padrão de cada classe de ativo (pelo slug da mesa), reproduzindo a distribuição de
- * antes da fase 2. Private equity fica sem regra até existir a mesa.
- */
-export const INITIAL_DESK_RULES: Record<string, string> = {
-  'renda-fixa': 'renda-fixa',
-  'credito-privado': 'credito',
-  acoes: 'renda-variavel',
-  'ativos-reais': 'real-estate',
-  multiestrategia: 'renda-variavel',
-  'caixa-e-liquidez': 'renda-fixa',
-  derivativos: 'derivativos',
-};

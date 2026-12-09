@@ -6,7 +6,7 @@ import { DUE_BUCKETS, ORIGIN_LABELS, PRIORITY_LABELS, STATUS_LABELS } from '../t
 /**
  * Os filtros da lista e do quadro de Minhas tarefas (27/11/2026). Tudo roda sobre os itens que a
  * API já devolveu: a tela só escolhe quais mostrar, não calcula nada. Os filtros de escolha ficam
- * na URL (`?prioridade=`, `?origem=`, `?fila=`, `?mesa=`, `?prazo=`, `?situacao=`); a busca por
+ * na URL (`?prioridade=`, `?origem=`, `?fila=`, `?prazo=`, `?situacao=`); a busca por
  * texto é só da tela. Puro.
  */
 
@@ -17,8 +17,6 @@ export interface TaskFilters {
   origem: string;
   /** A área da fila (o `sem_area` é a tarefa que não está em fila nenhuma). */
   fila: string;
-  /** A mesa da etiqueta (o `sem_mesa` é a tarefa sem etiqueta). */
-  mesa: string;
   /** A faixa do prazo que a API calcula: atrasado, hoje, próximos dias, depois, sem prazo. */
   prazo: string;
   situacao: string;
@@ -29,23 +27,14 @@ export const EMPTY_TASK_FILTERS: TaskFilters = {
   prioridade: '',
   origem: '',
   fila: '',
-  mesa: '',
   prazo: '',
   situacao: '',
 };
 
 export const NO_AREA = 'sem_area';
-export const NO_DESK = 'sem_mesa';
 
 /** Os filtros de escolha, na ordem em que aparecem; é também o que vai para a URL. */
-export const CHOICE_FILTERS = [
-  'prioridade',
-  'origem',
-  'fila',
-  'mesa',
-  'prazo',
-  'situacao',
-] as const;
+export const CHOICE_FILTERS = ['prioridade', 'origem', 'fila', 'prazo', 'situacao'] as const;
 export type ChoiceFilter = (typeof CHOICE_FILTERS)[number];
 
 const choiceSchema = z.string().regex(/^[a-z0-9_-]{1,60}$/);
@@ -61,7 +50,6 @@ export function parseTaskFilters(params: Pick<URLSearchParams, 'get'>, q = ''): 
     prioridade: read('prioridade'),
     origem: read('origem'),
     fila: read('fila'),
-    mesa: read('mesa'),
     prazo: read('prazo'),
     situacao: read('situacao'),
   };
@@ -118,13 +106,6 @@ export function filterTasks(items: QueueItem[], filters: TaskFilters): QueueItem
     if (filters.fila) {
       if (filters.fila === NO_AREA ? item.area !== null : item.area !== filters.fila) return false;
     }
-    if (filters.mesa) {
-      if (filters.mesa === NO_DESK) {
-        if (item.mesas.length > 0) return false;
-      } else if (!item.mesas.some((desk) => desk.slug === filters.mesa)) {
-        return false;
-      }
-    }
     if (filters.prazo && item.faixa_prazo !== filters.prazo) return false;
     if (filters.situacao && item.situacao !== filters.situacao) return false;
     return true;
@@ -140,7 +121,6 @@ export interface TaskFilterOptions {
   prioridade: FilterOption[];
   origem: FilterOption[];
   fila: FilterOption[];
-  mesa: FilterOption[];
   prazo: FilterOption[];
   situacao: FilterOption[];
 }
@@ -148,9 +128,9 @@ export interface TaskFilterOptions {
 const byLabel = (a: FilterOption, b: FilterOption) => a.label.localeCompare(b.label, 'pt-BR');
 
 /**
- * As opções de cada filtro: prioridade e prazo são sempre as mesmas; origem, área, mesa e situação
- * são as que existem nos itens (não se oferece o que não há), mais "sem área" e "sem mesa" quando
- * há item assim. Um filtro já ligado continua na lista, mesmo que nenhum item o tenha mais.
+ * As opções de cada filtro: prioridade e prazo são sempre as mesmas; origem, área e situação
+ * são as que existem nos itens (não se oferece o que não há), mais "sem área" quando há item
+ * assim. Um filtro já ligado continua na lista, mesmo que nenhum item o tenha mais.
  */
 export function taskFilterOptions(items: QueueItem[], filters: TaskFilters): TaskFilterOptions {
   const unique = (pick: (item: QueueItem) => FilterOption | null, keep: string) => {
@@ -169,13 +149,6 @@ export function taskFilterOptions(items: QueueItem[], filters: TaskFilters): Tas
     (item) => (item.area && item.area_nome ? { id: item.area, label: item.area_nome } : null),
     filters.fila && filters.fila !== NO_AREA ? filters.fila : ''
   );
-  const deskMap = new Map<string, FilterOption>();
-  for (const item of items) {
-    for (const desk of item.mesas) deskMap.set(desk.slug, { id: desk.slug, label: desk.nome });
-  }
-  if (filters.mesa && filters.mesa !== NO_DESK && !deskMap.has(filters.mesa)) {
-    deskMap.set(filters.mesa, { id: filters.mesa, label: filters.mesa });
-  }
 
   return {
     prioridade: Object.entries(PRIORITY_LABELS).map(([id, label]) => ({ id, label })),
@@ -186,10 +159,6 @@ export function taskFilterOptions(items: QueueItem[], filters: TaskFilters): Tas
     fila: withTail(
       areas,
       items.some((item) => item.area === null) ? { id: NO_AREA, label: 'Sem área' } : null
-    ),
-    mesa: withTail(
-      [...deskMap.values()].sort(byLabel),
-      items.some((item) => item.mesas.length === 0) ? { id: NO_DESK, label: 'Sem mesa' } : null
     ),
     prazo: DUE_BUCKETS.map((bucket) => ({ id: bucket.id, label: bucket.label })),
     situacao: unique(

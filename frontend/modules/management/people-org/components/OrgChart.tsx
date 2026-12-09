@@ -2,40 +2,33 @@
 
 import { Pill } from '@/shared/components/ui/Pill';
 import { cn } from '@/shared/utils/cn';
-import { formatCnpj, formatNumber } from '@/shared/utils/format';
+import { formatCnpj } from '@/shared/utils/format';
 
 import type { CatalogOption } from '../schemas/org.schemas';
-import { KIND_LABELS, peopleUnder, type UnitNode } from '../utils/orgTree';
+import { KIND_LABELS, type UnitNode } from '../utils/orgTree';
 
 const labelOf = (options: CatalogOption[], id: string | null) =>
   options.find((o) => o.id === id)?.label ?? id ?? '';
 
-/** Um cartão de unidade: nome, tipo, o que a define, pessoas e fundos; abre o painel. */
+/** Um cartão de unidade: nome, tipo, o que a define e pessoas; abre o painel. */
 function UnitCard({
   node,
-  specialties,
   areaKinds,
   selectedId,
   onOpen,
-  compact = false,
 }: {
   node: UnitNode;
-  specialties: CatalogOption[];
   areaKinds: CatalogOption[];
   selectedId: string | null;
   onOpen: (id: string) => void;
-  compact?: boolean;
 }) {
   const { unit } = node;
   const detail =
     unit.tipo === 'gestora'
       ? formatCnpj(unit.cnpj)
-      : unit.tipo === 'mesa'
-        ? labelOf(specialties, unit.especialidade)
-        : unit.tipo === 'area' && labelOf(areaKinds, unit.tipo_area) !== unit.nome
-          ? labelOf(areaKinds, unit.tipo_area)
-          : null;
-  const desks = node.children.filter((c) => c.unit.tipo === 'mesa');
+      : unit.tipo === 'area' && labelOf(areaKinds, unit.tipo_area) !== unit.nome
+        ? labelOf(areaKinds, unit.tipo_area)
+        : null;
   return (
     <div
       className={cn(
@@ -56,7 +49,7 @@ function UnitCard({
         {detail ? <span className="tnum text-caption text-ink-mute">{detail}</span> : null}
       </button>
 
-      {!compact && node.people.length > 0 ? (
+      {node.people.length > 0 ? (
         <ul className="flex flex-col gap-1 text-body-md">
           {node.people.map((p) => (
             <li key={p.id} className="flex flex-wrap gap-x-2">
@@ -66,59 +59,21 @@ function UnitCard({
           ))}
         </ul>
       ) : null}
-      {compact ? (
-        <span className="text-caption text-ink-mute">
-          {formatNumber(peopleUnder(node))} pessoa(s)
-          {node.funds.length > 0 ? ` · ${formatNumber(node.funds.length)} fundo(s)` : ''}
-        </span>
-      ) : null}
-      {!compact && node.funds.length > 0 ? (
-        <ul className="flex flex-col gap-1 text-caption text-ink-secondary">
-          {node.funds.map((f) => (
-            <li key={f.id}>
-              {f.fundo_nome}
-              {f.classe_nome ? ` (${f.classe_nome})` : ''} ·{' '}
-              {f.papel === 'responsavel' ? 'responsável' : 'participante'}
-              {f.parcela !== null ? ` · ${formatNumber(f.parcela, 2)}%` : ''}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      {desks.length > 0 ? (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {desks.map((desk) => (
-            <UnitCard
-              key={desk.unit.id}
-              node={desk}
-              specialties={specialties}
-              areaKinds={areaKinds}
-              selectedId={selectedId}
-              onOpen={onOpen}
-              compact
-            />
-          ))}
-        </div>
-      ) : null}
     </div>
   );
 }
-
 /**
- * O organograma do grupo: as gestoras numa faixa, as áreas abaixo, e as mesas dentro de cada
- * área (ADR 0012). Cada cartão abre a unidade no painel.
+ * O organograma do grupo: as gestoras numa faixa, as áreas abaixo (ADR 0012). Cada cartão abre a unidade no painel.
  */
 export function OrgChart({
   group,
   orphans,
-  specialties,
   areaKinds,
   selectedId,
   onOpen,
 }: {
   group: UnitNode;
   orphans: UnitNode[];
-  specialties: CatalogOption[];
   areaKinds: CatalogOption[];
   selectedId: string | null;
   onOpen: (id: string) => void;
@@ -137,7 +92,6 @@ export function OrgChart({
     <UnitCard
       key={node.unit.id}
       node={node}
-      specialties={specialties}
       areaKinds={areaKinds}
       selectedId={selectedId}
       onOpen={onOpen}
@@ -152,8 +106,8 @@ export function OrgChart({
           {managers.map((m) => card({ ...m, children: [] }))}
         </div>
       </section>
-      <section className="flex flex-col gap-3" aria-label="Áreas e mesas">
-        <h3 className="micro-cap text-ink-mute">Áreas e mesas</h3>
+      <section className="flex flex-col gap-3" aria-label="Áreas">
+        <h3 className="micro-cap text-ink-mute">Áreas</h3>
         <div className="grid gap-4 lg:grid-cols-2">{areas.map(card)}</div>
       </section>
       {orphans.length > 0 ? (

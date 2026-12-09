@@ -204,7 +204,7 @@ describe('esteira na fila de atividades', () => {
     expect(pre.title).toBe('Esteira · Pré-trade · Venda RECD11 — DAMA');
     expect(stageTask(op, 'analise', '2026-11-04', false).area).toBe('analise');
     expect(stageTask(op, 'aprovacao', '2026-11-04', false).area).toBe('gestao');
-    // A ordem é da Gestão; a mesa do ativo vira etiqueta da atividade, e não fila.
+    // A ordem é da Gestão.
     expect(stageTask(op, 'ordem', '2026-11-04', false).area).toBe('gestao');
     expect(stageTask(op, 'conferencia', '2026-11-04', false).area).toBe('backoffice');
     expect(stageTask(op, 'conferencia', '2026-11-04', false).dueDate).toBe('2026-11-11');

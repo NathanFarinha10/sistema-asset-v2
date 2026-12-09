@@ -22,7 +22,7 @@ export async function listUsers(query: URLSearchParams): Promise<UserList> {
 
 export async function listPermissions(): Promise<PermissionView[]> {
   const body = await apiFetch<unknown>('/permissions', {
-    fallbackError: 'Não foi possível carregar os papéis.',
+    fallbackError: 'Não foi possível carregar as atribuições.',
   });
   return permissionListResponseSchema.parse(body).permissoes;
 }
@@ -39,7 +39,7 @@ export async function inviteUser(form: InviteForm): Promise<UserView> {
 
 export async function updateUser(
   id: string,
-  change: { nome?: string; telefone?: string | null; status?: UserStatus }
+  change: { nome?: string; status?: UserStatus }
 ): Promise<UserView> {
   const body = await apiFetch<unknown>(`/users/${id}`, {
     method: 'PUT',
@@ -52,7 +52,9 @@ export async function updateUser(
 export async function setRole(userId: string, permissionId: string, on: boolean): Promise<void> {
   await apiFetch<unknown>(`/users/${userId}/permissions/${permissionId}`, {
     method: on ? 'POST' : 'DELETE',
-    fallbackError: on ? 'Não foi possível dar o papel.' : 'Não foi possível tirar o papel.',
+    fallbackError: on
+      ? 'Não foi possível dar a atribuição.'
+      : 'Não foi possível tirar a atribuição.',
   });
 }
 

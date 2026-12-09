@@ -10,9 +10,9 @@ import type { Organization, UnitKind } from '../schemas/org.schemas';
 import { createUnit } from '../services/org.service';
 import { KIND_LABELS, PARENT_KINDS } from '../utils/orgTree';
 
-const CREATABLE: UnitKind[] = ['gestora', 'area', 'mesa'];
+const CREATABLE: UnitKind[] = ['gestora', 'area'];
 
-/** "Nova unidade": gestora, área ou mesa, já no lugar certo do organograma. */
+/** "Nova unidade": gestora ou área, já no lugar certo do organograma. */
 export function NewUnitFlow({
   open,
   org,
@@ -27,12 +27,11 @@ export function NewUnitFlow({
   const firstParent = (kind: UnitKind) =>
     org.unidades.find((u) => PARENT_KINDS[kind].includes(u.tipo))?.id ?? '';
   const [form, setForm] = useState({
-    tipo: 'mesa' as UnitKind,
+    tipo: 'area' as UnitKind,
     nome: '',
-    mae_id: firstParent('mesa'),
+    mae_id: firstParent('area'),
     cnpj: '',
     tipo_area: org.catalogos.tipos_de_area[0]?.id ?? '',
-    especialidade: org.catalogos.especialidades[0]?.id ?? '',
   });
   const [state, setState] = useState<{ busy: boolean; error: string | null }>({
     busy: false,
@@ -49,7 +48,6 @@ export function NewUnitFlow({
         mae_id: form.mae_id || null,
         ...(form.tipo === 'gestora' ? { cnpj: form.cnpj || null } : {}),
         ...(form.tipo === 'area' ? { tipo_area: form.tipo_area } : {}),
-        ...(form.tipo === 'mesa' ? { especialidade: form.especialidade } : {}),
       });
       setState({ busy: false, error: null });
       setForm({ ...form, nome: '', cnpj: '' });
@@ -134,20 +132,6 @@ export function NewUnitFlow({
               onChange={(e) => setForm({ ...form, tipo_area: e.target.value })}
             >
               {org.catalogos.tipos_de_area.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        ) : null}
-        {form.tipo === 'mesa' ? (
-          <Field label="Especialidade" hint="Traz as ferramentas da mesa; o nome é livre.">
-            <Select
-              value={form.especialidade}
-              onChange={(e) => setForm({ ...form, especialidade: e.target.value })}
-            >
-              {org.catalogos.especialidades.map((o) => (
                 <option key={o.id} value={o.id}>
                   {o.label}
                 </option>

@@ -11,7 +11,6 @@ Módulos previstos (ADR 0006). Cada um nasce pelo protocolo de migração (`docs
 | `assets`         | Ativos detidos pelos fundos                           | Operação › Ativos                |
 | `underlyings`    | Lastros: CCI, CCB, imóvel, unidade                    | Operação › Lastros               |
 | `portfolios`     | Teses e books                                         | Operação › Portfólios            |
-| `desks`          | Mesas (taxonomia e escopo; sem páginas de mesa)       | Gestão › Organização             |
 | `trading`        | Ideias, esteira, boletas e rateio, simulador, comitê  | Operação › Trading               |
 | `control`        | Risco, enquadramento, liquidez, performance (motores) | Operação › Controle              |
 | `ingestion`      | Pipeline de arquivos com bruto imutável (ADR 0007)    | Backoffice › Ingestão            |
@@ -34,7 +33,7 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
   - a tela diz de quando são a carteira mais antiga e a mais nova somadas;
   - as linhas ainda sem instrumento no cadastro são contadas à parte.
 
-  Filtra por mesa e por nome. A página do ativo tem Panorama, Carteira › Detido por e
+  Filtra por nome. A página do ativo tem Panorama, Carteira › Detido por e
   Cadastro.
 
 - `funds`: modelo de leitura da tela Operação › Fundos (`/investment/funds`), só leitura e sem
@@ -162,7 +161,8 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
     anular pedem `gerir_passivo`. Fundo sem lançamento é "sem registro", e não captação zero. O
     script `registration:classify-condominium` sugere o condomínio pelo perfil (FII, FIAGRO, FIDC e
     FIP, fechado; multimercado, aberto) onde o Cadastro está vazio.
-  - `assets`, `GET /investment/assets/desks`: a exposição própria por mesa.
+  - `assets`, `GET /investment/assets/asset-classes`: a exposição própria por classe de ativo
+    (catálogo: `exposicao_por_classe_ativo`).
   - `closing`, `GET /investment/closing/day`: o fechamento por classe já vista
     (`utils/closing.ts`), a cota oficial contra a gerencial e as liquidações do livro na data.
 
@@ -240,8 +240,8 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
   - as estatísticas da cota ajustada de cada classe numa janela de 252 dias úteis, sem os
     retornos que atravessam lacunas;
   - a concentração sobre as posições do Enquadramento (`shared/domain/portfolioPositions`), a
-    exposição por segmento e por mesa;
-  - o stress por cenário cadastrado (`stress_scenarios`), por categoria e por mesa, com o que
+    exposição por segmento e por classe de ativo;
+  - o stress por cenário cadastrado (`stress_scenarios`), por categoria e por classe de ativo, com o que
     ficou sem choque;
   - o resumo da última Liquidez é lido da execução dela; a execução do risco é gravada por
     fundo.
@@ -301,7 +301,7 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
 
 - `underlyings`: Operação › Monitoramento › CCIs (`/investment/underlyings`; pacote
   `docs/migracao/pacotes/gestao-de-ccis.md`, etapa 1). A CCI é um instrumento do cadastro (categoria
-  `cci`, mesa de crédito); o que a servicer diz dela é **fato datado pela data-base**, nunca o
+  `cci`); o que a servicer diz dela é **fato datado pela data-base**, nunca o
   último estado regravado, e só se acrescenta (ADR 0004). Seis tabelas `credit_*`: lote de
   importação (arquivo bruto pelo hash), veículo (com versões e o fundo da plataforma), fato da
   servicer, correção do analista com vigência e motivo (no lugar do `manual_keys`) e o marco da
@@ -313,7 +313,7 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
     não leva). O documento do mutuário, que viajava no texto livre `obs`, entra no fato da CCI
     (`details.debtorDocument`) e a API só o devolve a quem tem `gerir_credito`;
   - `utils/execution.ts`: o fluxo da execução 9.514, portado com os testes do sistema anterior. Os
-    prazos são metas da mesa, não prazos legais; sem marco datado, os dias na etapa são nulos;
+    prazos são metas do crédito, não prazos legais; sem marco datado, os dias na etapa são nulos;
   - `utils/effectiveFact.ts`: o valor que vale é o da servicer com a correção do analista por
     cima, num lugar só;
   - a leitura (`GET /investment/underlyings` e `/:id`) devolve os totais (contagem e soma, sem
@@ -364,7 +364,7 @@ Os motores de cálculo são funções puras, com metodologia versionada e execu�
     - `utils/servicerIngestion.ts` planeja a ingestão: casa cada linha com o cadastro pelo código
       da servicer ou pelo CETIP e monta o fato da data-base. **Uma regra só para o branco: nunca
       apaga o preenchido**, e o campo herdado fica marcado;
-    - o que não fecha vira **pendência com dono** na fila da mesa de crédito (CCI sem cadastro, CCI
+    - o que não fecha vira **pendência com dono** na fila de Monitoramento (CCI sem cadastro, CCI
       que sumiu do arquivo, CETIP novo, servicer que discorda de uma correção do analista), e
       fecha quando o arquivo a resolve. A CCI ausente fica "sem confirmar" e nada é arquivado
       sozinho;

@@ -2,9 +2,12 @@ import type { Prisma } from '@prisma/client';
 
 import { prisma } from '@shared/database/prisma';
 
+import { isOrgUnitKind } from '../utils/orgRules';
+
 /**
- * A organização no banco (ADR 0012). Unidade: identidade + versões bitemporais. Pessoas e
- * fundos ligados às unidades: linhas com período, que se fecham e não se apagam.
+ * A organização no banco (ADR 0012). Unidade: identidade + versões bitemporais. Pessoas ligadas
+ * às unidades: linhas com período, que se fecham e não se apagam. As unidades antigas do tipo
+ * `mesa` seguem no banco sem uso e ficam fora de toda leitura.
  */
 
 const day = (iso: string): Date => new Date(`${iso}T00:00:00.000Z`);
@@ -14,8 +17,6 @@ export interface UnitFields {
   parentId: string | null;
   cnpj: string | null;
   areaKind: string | null;
-  specialty: string | null;
-  managerUnitId: string | null;
   description: string | null;
 }
 
@@ -30,7 +31,8 @@ export async function currentUnits() {
     },
     orderBy: { createdAt: 'asc' },
   });
-  return units.map((unit) => {
+  const current = units.filter((unit) => isOrgUnitKind(unit.kind));
+  return current.map((unit) => {
     const open = unit.versions.find((v) => v.validTo === null) ?? null;
     const last = unit.versions[0] ?? null;
     return {
@@ -186,86 +188,8 @@ export const createMembership = (data: {
 export const endMembership = (id: string, endedOn: string, endedBy: string | null) =>
   prisma.orgMembership.update({ where: { id }, data: { endedOn: day(endedOn), endedBy } });
 
-/* ------------------------------ fundos nas mesas ------------------------------ */
-
-export const activeDeskFunds = () =>
-  prisma.deskFundAssignment.findMany({
-    where: { endedOn: null },
-    include: {
-      fund: {
-        select: {
-          id: true,
-          cnpj: true,
-          versions: {
-            where: { knownTo: null, validTo: null },
-            select: { name: true },
-            take: 1,
-          },
-        },
-      },
-      fundClass: {
-        select: {
-          id: true,
-          versions: {
-            where: { knownTo: null },
-            orderBy: { validFrom: 'desc' },
-            select: { name: true },
-            take: 1,
-          },
-        },
-      },
-    },
-    orderBy: { startedOn: 'asc' },
-  });
-
-export const findDeskFund = (id: string) => prisma.deskFundAssignment.findUnique({ where: { id } });
-
-export const activeSharesOfFund = async (fundId: string) =>
-  (
-    await prisma.deskFundAssignment.findMany({
-      where: { fundId, endedOn: null },
-      select: { sharePct: true },
-    })
-  ).map((row) => (row.sharePct === null ? null : Number(row.sharePct.toString())));
-
-export const fundExists = async (id: string) => (await prisma.fund.count({ where: { id } })) > 0;
-export const classOfFund = (classId: string, fundId: string) =>
-  prisma.fundClass.findFirst({ where: { id: classId, fundId } });
-
-export const findActiveDeskFund = (deskId: string, fundId: string, classId: string | null) =>
-  prisma.deskFundAssignment.findFirst({ where: { deskId, fundId, classId, endedOn: null } });
-
-export const createDeskFund = (data: {
-  deskId: string;
-  fundId: string;
-  classId: string | null;
-  role: string;
-  sharePct: number | null;
-  note: string | null;
-  startedOn: string;
-  assignedBy: string | null;
-}) =>
-  prisma.deskFundAssignment.create({
-    data: {
-      deskId: data.deskId,
-      fundId: data.fundId,
-      classId: data.classId,
-      role: data.role,
-      sharePct: data.sharePct,
-      note: data.note,
-      startedOn: day(data.startedOn),
-      assignedBy: data.assignedBy,
-    },
-  });
-
-export const endDeskFund = (id: string, endedOn: string, endedBy: string | null) =>
-  prisma.deskFundAssignment.update({ where: { id }, data: { endedOn: day(endedOn), endedBy } });
-
-/** Quantas ligações abertas a unidade tem (pessoas, fundos) e quantas unidades estão nela. */
+/** Quantas pessoas estão ligadas à unidade hoje. */
 export async function openLinks(unitId: string) {
-  const [people, funds] = await Promise.all([
-    prisma.orgMembership.count({ where: { unitId, endedOn: null } }),
-    prisma.deskFundAssignment.count({ where: { deskId: unitId, endedOn: null } }),
-  ]);
-  return { people, funds };
+  const people = await prisma.orgMembership.count({ where: { unitId, endedOn: null } });
+  return { people };
 }

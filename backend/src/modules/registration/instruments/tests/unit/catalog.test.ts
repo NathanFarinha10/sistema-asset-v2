@@ -9,7 +9,6 @@ const instrument = (overrides: Partial<InstrumentSnapshot>): InstrumentSnapshot 
   name: 'CRI YES Jundiaí II',
   category: 'cri',
   mold: 'fluxo_programado',
-  desk: 'credito',
   issuerCnpj: '08769451000108',
   notes: null,
   fieldSources: {},
@@ -83,7 +82,6 @@ describe('lista do cadastro', () => {
       id: 'a',
       name: 'HABT11',
       category: 'cota_fundo',
-      desk: 'renda-variavel',
       issuerCnpj: null,
       identifiers: [
         {
@@ -99,7 +97,6 @@ describe('lista do cadastro', () => {
       id: 'b',
       name: 'Warren Cash Clash',
       category: 'cota_fundo',
-      desk: 'renda-variavel',
       issuerCnpj: null,
       identifiers: [label('warren cash clash')],
     }),
@@ -135,8 +132,8 @@ describe('lista do cadastro', () => {
     ).toEqual(['c']);
   });
 
-  it('filtra por mesa, categoria e pendência', () => {
-    expect(catalogPage(rows, { ...FILTER, desk: 'credito' }).total).toBe(1);
+  it('filtra por categoria e pendência', () => {
+    expect(catalogPage(rows, { ...FILTER, category: 'cri' }).total).toBe(1);
     expect(catalogPage(rows, { ...FILTER, category: 'cota_fundo' }).total).toBe(2);
     expect(catalogPage(rows, { ...FILTER, issue: 'com_pendencia' }).items.map((i) => i.id)).toEqual(
       ['b'],

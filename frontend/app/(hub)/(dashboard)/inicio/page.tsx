@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
-import { DeskExposureCard } from '@/modules/investment/assets';
+import { AssetClassExposureCard } from '@/modules/investment/assets';
 import { HouseOverview, HouseSummary } from '@/modules/investment/funds';
 import { AtmosphericBand } from '@/shared/components/ui/AtmosphericBand';
 import { LoadingSkeleton } from '@/shared/components/ui/States';
@@ -30,7 +30,7 @@ export default function Page() {
         <HouseOverview
           composition={
             <Suspense fallback={<LoadingSkeleton variant="table" rows={4} />}>
-              <DeskExposureCard />
+              <AssetClassExposureCard />
             </Suspense>
           }
         />

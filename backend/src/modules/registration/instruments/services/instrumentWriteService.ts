@@ -6,7 +6,7 @@ import { AppError } from '@shared/errors';
 import { domainEvents } from '@shared/events/domainEvents';
 
 import * as repository from '../repositories/instrumentWriteRepository';
-import type { Desk, InstrumentCategory } from '../types/instrument.types';
+import type { InstrumentCategory } from '../types/instrument.types';
 import {
   applyEdit,
   checkIdentifier,
@@ -114,7 +114,6 @@ export const instrumentWriteService = {
     input: {
       name: string;
       category: InstrumentCategory;
-      desk?: Desk;
       issuerCnpj: string | null;
       notes: string | null;
       validFrom: string | null;
@@ -311,7 +310,7 @@ export const instrumentWriteService = {
       },
       after: {
         efeito:
-          'Os identificadores e as referências (carteiras do administrador, lançamentos do livro, operações) passam para o cadastro que fica, que mantém nome, categoria e mesa. O que sai deixa de valer, e a união pode ser desfeita.',
+          'Os identificadores e as referências (carteiras do administrador, lançamentos do livro, operações) passam para o cadastro que fica, que mantém nome e categoria. O que sai deixa de valer, e a união pode ser desfeita.',
       },
       reason: input.reason,
       requestedBy: by,

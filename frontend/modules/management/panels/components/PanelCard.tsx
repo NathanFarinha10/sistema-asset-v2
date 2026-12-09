@@ -1,6 +1,6 @@
 'use client';
 
-import { getDeskExposure } from '@/modules/investment/assets';
+import { getAssetClassExposure } from '@/modules/investment/assets';
 import { getDay } from '@/modules/investment/closing';
 import { getHouse } from '@/modules/investment/funds';
 import { getMarket, YieldCurveChart } from '@/modules/registration/market-references';
@@ -27,7 +27,7 @@ const SEALS: Record<string, DataStatus> = {
 };
 
 const loadHouse = (key: string) => getHouse(new URLSearchParams(key));
-const loadDesks = () => getDeskExposure(new URLSearchParams());
+const loadAssetClasses = () => getAssetClassExposure(new URLSearchParams());
 const loadDay = () => getDay(null);
 const loadMarket = () => getMarket(new URLSearchParams());
 
@@ -124,19 +124,19 @@ function HouseBody({ metric, params }: { metric: string; params: Record<string, 
   );
 }
 
-function DesksBody() {
-  const remote = useRemote('mesas', loadDesks);
+function AssetClassesBody() {
+  const remote = useRemote('classes_ativo', loadAssetClasses);
   if (!remote || remote.status === 'loading') return <Loading />;
   if (remote.status === 'error')
     return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
   return (
     <BarList
-      label="Exposição por mesa"
-      items={remote.data.mesas.map((m) => ({
-        key: m.mesa,
-        label: m.nome,
-        value: formatCurrency(m.valor),
-        pct: m.pct,
+      label="Exposição por classe de ativo"
+      items={remote.data.classes_ativo.map((c) => ({
+        key: c.classe_ativo,
+        label: c.nome,
+        value: formatCurrency(c.valor),
+        pct: c.pct,
       }))}
     />
   );
@@ -253,8 +253,8 @@ export function PanelCard({
     <DayBody metric={metric} />
   ) : MARKET.includes(metric) ? (
     <MarketBody metric={metric} params={params} />
-  ) : metric === 'exposicao_por_mesa' ? (
-    <DesksBody />
+  ) : metric === 'exposicao_por_classe_ativo' ? (
+    <AssetClassesBody />
   ) : (
     <p className="text-body-md text-ink-mute">Métrica sem cartão.</p>
   );

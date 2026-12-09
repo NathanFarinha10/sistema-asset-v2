@@ -231,9 +231,9 @@ describe('chaves e endereços', () => {
   });
 
   it('muda só o parâmetro pedido e preserva os da faixa', () => {
-    const search = 'data=2026-09-24&mesa=hp';
+    const search = 'data=2026-09-24&conhecido=2026-09-25';
     expect(hrefWith('/p', search, { filtro: 'antigos' })).toBe(
-      '/p?data=2026-09-24&mesa=hp&filtro=antigos'
+      '/p?data=2026-09-24&conhecido=2026-09-25&filtro=antigos'
     );
     expect(hrefWith('/p', 'ativo=1&data=2026-09-24', { ativo: null })).toBe('/p?data=2026-09-24');
     expect(hrefWith('/p', 'ativo=1', { ativo: null })).toBe('/p');

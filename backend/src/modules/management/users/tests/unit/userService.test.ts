@@ -450,12 +450,10 @@ describe('userService', () => {
       const m = createRepositoryMock();
       const created = await seedUser(m);
 
-      await createUserService(m.repository, emailMock).assignArea(created.id, 'mesa-operacoes');
+      await createUserService(m.repository, emailMock).assignArea(created.id, 'operacoes');
 
       expect(
-        m.userAreas.some(
-          (entry) => entry.userId === created.id && entry.areaSlug === 'mesa-operacoes',
-        ),
+        m.userAreas.some((entry) => entry.userId === created.id && entry.areaSlug === 'operacoes'),
       ).toBe(true);
     });
 
@@ -464,19 +462,16 @@ describe('userService', () => {
       const created = await seedUser(m);
       const service = createUserService(m.repository, emailMock);
 
-      await service.assignArea(created.id, 'mesa-operacoes');
+      await service.assignArea(created.id, 'operacoes');
       await service.assignArea(created.id, 'tecnologia');
 
       const user = await service.getById(created.id);
-      expect(user.areas).toEqual(['mesa-operacoes', 'tecnologia']);
+      expect(user.areas).toEqual(['operacoes', 'tecnologia']);
     });
 
     it('rejeita 404 USER_NOT_FOUND', async () => {
       await expect(
-        createUserService(mock.repository, emailMock).assignArea(
-          'user-inexistente',
-          'mesa-operacoes',
-        ),
+        createUserService(mock.repository, emailMock).assignArea('user-inexistente', 'operacoes'),
       ).rejects.toMatchObject({ statusCode: 404, code: 'USER_NOT_FOUND' });
     });
 
@@ -484,9 +479,9 @@ describe('userService', () => {
       const m = createRepositoryMock();
       const created = await seedUser(m);
       const service = createUserService(m.repository, emailMock);
-      await service.assignArea(created.id, 'mesa-operacoes');
+      await service.assignArea(created.id, 'operacoes');
 
-      await expect(service.assignArea(created.id, 'mesa-operacoes')).rejects.toMatchObject({
+      await expect(service.assignArea(created.id, 'operacoes')).rejects.toMatchObject({
         statusCode: 409,
         code: 'AREA_ALREADY_ASSIGNED',
       });
@@ -507,19 +502,16 @@ describe('userService', () => {
       const m = createRepositoryMock();
       const created = await seedUser(m);
       const service = createUserService(m.repository, emailMock);
-      await service.assignArea(created.id, 'mesa-operacoes');
+      await service.assignArea(created.id, 'operacoes');
 
-      await service.removeArea(created.id, 'mesa-operacoes');
+      await service.removeArea(created.id, 'operacoes');
 
       expect(m.userAreas).toHaveLength(0);
     });
 
     it('rejeita 404 USER_NOT_FOUND', async () => {
       await expect(
-        createUserService(mock.repository, emailMock).removeArea(
-          'user-inexistente',
-          'mesa-operacoes',
-        ),
+        createUserService(mock.repository, emailMock).removeArea('user-inexistente', 'operacoes'),
       ).rejects.toMatchObject({ statusCode: 404, code: 'USER_NOT_FOUND' });
     });
 

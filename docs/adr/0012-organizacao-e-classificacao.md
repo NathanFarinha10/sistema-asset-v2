@@ -215,3 +215,28 @@ mesa com a sua fila) **não foi adotada**. A decisão do usuário, nesta data:
 - **Dados já gravados** foram passados para a nova divisão por `npm run task:reclassify-areas`
   (simula; `--aplicar` grava): item, recorrência, série da agenda e solicitação vão para a área
   nova, a mesa antiga vira etiqueta, e cada item ganha o evento "área alterada". Nada se apaga.
+
+## Adendo de 09/12/2026: a mesa sai do sistema
+
+A decisão do usuário, nesta data: **a mesa deixa de existir no sistema.** Ela só classificava: a
+mesa de uma posição era função da classe de ativo (a regra "classe → mesa"), com exceção por fundo e
+ativo, e não bloqueava, liberava nem aprovava nada. Não havia limite, alçada ou resultado por mesa.
+Quem decide e responde é o fundo e a pessoa: o mandato do fundo define o que se pode comprar, o
+Gestor de portfólio decide e o comitê aprova.
+
+- **Sai do código, da API e da tela:** o campo `mesa` do instrumento e do ativo da esteira; a regra
+  mesa × classe de ativo e a exceção por posição; a ligação de fundos a mesas; a etiqueta de mesa
+  das atividades e a ação `etiquetar`; o filtro por mesa; a exposição e o stress por mesa; o escopo
+  de acesso `DESK`; e o tipo `mesa` do organograma, que passa a ser Grupo › Gestora › Área.
+- **Entra no lugar:** a exposição **por classe de ativo** (métrica `exposicao_por_classe_ativo`
+  no catálogo, no lugar de `exposicao_por_mesa`). A "recomendação da mesa" da esteira é só
+  "recomendação". Os donos de métricas que eram "Gestor da mesa de real estate" passam a ser
+  "Gestor de portfólio".
+- **Nada se apaga.** Foi uma migration mínima (`20261209150000_instrument_desk_optional`): a coluna
+  `desk` das versões do instrumento deixou de ser obrigatória. As tabelas de mesa, as etiquetas já
+  gravadas, o evento `mesas_alteradas` e as unidades `mesa` do organograma ficam no banco, sem uso
+  e fora das telas. Uma limpeza física, se vier, é outra decisão, com migration própria.
+- **Quando a mesa voltar:** só se a casa tiver equipes com orçamento de risco, resultado ou alçada
+  próprios. Aí ela volta como **responsabilidade e limite**, com ADR, e não como classificação.
+- Este adendo substitui o que os adendos de 24/11 e 26/11 dizem sobre a mesa ser dado, etiqueta e
+  escopo. A divisão das filas em quatro áreas de equipe continua valendo.

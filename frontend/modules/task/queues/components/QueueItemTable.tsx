@@ -3,7 +3,6 @@
 import { Paperclip } from 'lucide-react';
 
 import { DataTable } from '@/shared/components/ui/DataTable';
-import { Pill } from '@/shared/components/ui/Pill';
 import { formatDate, formatNumber } from '@/shared/utils/format';
 
 import type { QueueItem } from '../schemas/queue.schemas';
@@ -70,15 +69,6 @@ export function QueueItemTable({
               </span>
               {row.assunto.rotulo ? (
                 <span className="text-caption text-ink-mute">{row.assunto.rotulo}</span>
-              ) : null}
-              {row.mesas.length > 0 ? (
-                <span className="mt-1 flex flex-wrap gap-1" aria-label="Mesas">
-                  {row.mesas.map((desk) => (
-                    <Pill key={desk.slug} tone="tag">
-                      {desk.nome}
-                    </Pill>
-                  ))}
-                </span>
               ) : null}
             </span>
           ),

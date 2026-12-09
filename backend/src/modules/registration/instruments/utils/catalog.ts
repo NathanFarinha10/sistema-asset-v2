@@ -36,7 +36,6 @@ export function qualityIssues(instrument: InstrumentSnapshot): QualityIssue[] {
 export interface CatalogFilter {
   search?: string;
   category?: string;
-  desk?: string;
   /** CNPJ do emissor (a página do emissor lista os papéis dele). */
   issuerCnpj?: string;
   /** `com_pendencia` = qualquer pendência; ou uma pendência específica. */
@@ -55,7 +54,7 @@ export interface CatalogPage {
   totalPages: number;
   page: number;
   perPage: number;
-  /** Contagens sobre o recorte de busca, categoria e mesa, antes do filtro de pendência. */
+  /** Contagens sobre o recorte de busca e categoria, antes do filtro de pendência. */
   issueCounts: Record<'com_pendencia' | QualityIssue, number>;
 }
 
@@ -73,7 +72,6 @@ export function catalogPage(instruments: InstrumentSnapshot[], filter: CatalogFi
   const term = foldLabel(filter.search ?? '');
   const scoped = instruments
     .filter((i) => !filter.category || i.category === filter.category)
-    .filter((i) => !filter.desk || i.desk === filter.desk)
     .filter((i) => !filter.issuerCnpj || i.issuerCnpj === filter.issuerCnpj)
     .filter((i) => matchesSearch(i, term))
     .map((i): CatalogItem => ({ ...i, issues: qualityIssues(i) }));

@@ -152,7 +152,6 @@ export const getProspect = handle(async (req, res) => {
       vencimento: toDay(row.maturityDate),
       valor: toNumber(row.amount),
       ficha: details,
-      mesa: row.desk,
       /** Quem responde: o dono do ativo ou, na fila, quem puxou o item (nulo até puxarem). */
       responsavel: owner ?? (pulledBy ? { id: pulledBy.id, nome: pulledBy.name } : null),
       /** A fila de Atividades que recebeu o ativo, se foi atribuído a uma. */

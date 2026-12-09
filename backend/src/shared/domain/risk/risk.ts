@@ -3,6 +3,8 @@ import type { CompliancePosition } from '@shared/domain/portfolioPositions';
 import {
   MAX_GAP_BUSINESS_DAYS,
   MIN_OBSERVATIONS,
+  NO_ASSET_CLASS,
+  NO_ASSET_CLASS_LABEL,
   WINDOW_BUSINESS_DAYS,
   Z_95,
   Z_99,
@@ -13,7 +15,7 @@ import {
  * O motor de risco (pacote controle, `computeRiskReport` de `carteiras-helpers`). Puro. Vem do
  * sistema anterior: as estatísticas da cota (`computeMarket`) e a concentração
  * (`computeConcentration`). É construção nova, sem equivalente lá: a janela, a exposição por
- * mesa e o stress por cenário.
+ * classe de ativo e o stress por cenário.
  */
 
 /* ------------------------------------ mercado ------------------------------------ */
@@ -255,7 +257,8 @@ export interface StressPosition {
   key: string;
   label: string;
   category: StressCategory | null;
-  desk: string;
+  /** A classe de ativo de topo do ativo (id e nome); nula quando o ativo não tem classe. */
+  assetClass: { id: string; name: string | null } | null;
   marketValue: number;
 }
 
@@ -264,7 +267,8 @@ export interface StressResult {
   pnl: number;
   pctNetAssets: number;
   byCategory: { category: StressCategory; shockPct: number; value: number; pnl: number }[];
-  byDesk: { desk: string; value: number; pnl: number }[];
+  /** Por classe de ativo (`sem_classe` junta as posições sem classe). */
+  byAssetClass: { assetClass: string; name: string; value: number; pnl: number }[];
   /** As posições que mais perdem. */
   contributors: {
     key: string;
@@ -289,7 +293,7 @@ export function applyStress(
 ): StressResult {
   const pctOf = (v: number) => (netAssets > 0 ? (v / netAssets) * 100 : 0);
   const byCategory = new Map<StressCategory, { shockPct: number; value: number; pnl: number }>();
-  const byDesk = new Map<string, { value: number; pnl: number }>();
+  const byAssetClass = new Map<string, { name: string; value: number; pnl: number }>();
   const contributors: StressResult['contributors'] = [];
   let pnl = 0;
   let unshocked = 0;
@@ -305,10 +309,15 @@ export function applyStress(
     c.value += p.marketValue;
     c.pnl += result;
     byCategory.set(p.category, c);
-    const d = byDesk.get(p.desk) ?? { value: 0, pnl: 0 };
+    const classId = p.assetClass?.id ?? NO_ASSET_CLASS;
+    const d = byAssetClass.get(classId) ?? {
+      name: p.assetClass?.name ?? NO_ASSET_CLASS_LABEL,
+      value: 0,
+      pnl: 0,
+    };
     d.value += p.marketValue;
     d.pnl += result;
-    byDesk.set(p.desk, d);
+    byAssetClass.set(classId, d);
     if (result !== 0) {
       contributors.push({
         key: p.key,
@@ -325,8 +334,8 @@ export function applyStress(
     byCategory: [...byCategory.entries()]
       .map(([category, c]) => ({ category, ...c }))
       .sort((a, b) => a.pnl - b.pnl),
-    byDesk: [...byDesk.entries()]
-      .map(([desk, d]) => ({ desk, ...d }))
+    byAssetClass: [...byAssetClass.entries()]
+      .map(([assetClass, d]) => ({ assetClass, ...d }))
       .sort((a, b) => a.pnl - b.pnl),
     contributors: contributors.sort((a, b) => a.pnl - b.pnl).slice(0, 10),
     unshocked: { value: unshocked, pctNetAssets: pctOf(unshocked) },

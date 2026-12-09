@@ -6,7 +6,6 @@ import { closeWorkItemByKey, openWorkItem } from '@shared/database/workQueue';
 import type { PlannedFact } from '../utils/legacyCreditLoad';
 import {
   SERVICER_QUEUE_AREA,
-  SERVICER_QUEUE_DESKS,
   SERVICER_QUEUE_ORIGIN,
   type KnownCredit,
   type PendencyDraft,
@@ -147,7 +146,7 @@ export async function absentInstrumentIds(): Promise<Set<string>> {
   return new Set(rows.flatMap((r) => (r.subjectId ? [r.subjectId] : [])));
 }
 
-/** As pendências abertas de uma CCI (da fila da mesa de crédito), da mais antiga para a mais nova. */
+/** As pendências abertas de uma CCI (da fila do Monitoramento), da mais antiga para a mais nova. */
 export async function openPendenciesOf(instrumentId: string) {
   const rows = await prisma.queueItem.findMany({
     where: {
@@ -350,7 +349,6 @@ export async function applyServicerPlan(input: {
           title: draft.title,
           description: draft.description,
           areaSlug: SERVICER_QUEUE_AREA,
-          deskSlugs: SERVICER_QUEUE_DESKS,
           priority: 'MEDIUM',
           dueDate: input.dueDate,
           subjectType: 'lastro',

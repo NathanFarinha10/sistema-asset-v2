@@ -7,7 +7,6 @@ import { ExampleBadge, Pill } from '@/shared/components/ui/Pill';
 import { StatusSeal } from '@/shared/components/ui/StatusSeal';
 import { SubTabs, Tabs } from '@/shared/components/ui/Tabs';
 import {
-  DESKS,
   findEntity,
   tabsForEntity,
   type EntityTypeId,
@@ -24,7 +23,7 @@ export interface EntityPageProps {
   id: string;
   tab: string;
   subTab?: string;
-  /** Query atual (data, mesa), levada para os links das abas. */
+  /** Query atual (data), levada para os links das abas. */
   query?: string;
 }
 
@@ -60,7 +59,6 @@ export function EntityPage({ entityType, id, tab, subTab, query = '' }: EntityPa
   const subTabLabels = definition.subTabs[tab] ?? [];
   const activeSubTab = subTab ?? (subTabLabels[0] ? toSlug(subTabLabels[0]) : undefined);
   if (subTab && !subTabLabels.some((label) => toSlug(label) === subTab)) notFound();
-  const deskLabel = DESKS.find((desk) => desk.id === entity.desk)?.label;
   const content = TAB_CONTENT[entityType][tab as TabId] ?? '';
 
   return (
@@ -73,7 +71,6 @@ export function EntityPage({ entityType, id, tab, subTab, query = '' }: EntityPa
             <>
               <Pill>{definition.label}</Pill>
               <Pill>{entity.category}</Pill>
-              {deskLabel ? <Pill>{deskLabel}</Pill> : null}
               <StatusSeal status={entity.status} />
               <ExampleBadge />
             </>

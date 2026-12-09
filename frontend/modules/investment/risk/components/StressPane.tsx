@@ -4,7 +4,7 @@ import { DataTable } from '@/shared/components/ui/DataTable';
 import { Field, Select } from '@/shared/components/ui/Field';
 import { formatNumber } from '@/shared/utils/format';
 
-import type { HouseDesk, RiskOverview } from '../schemas/risk.schemas';
+import type { HouseAssetClass, RiskOverview } from '../schemas/risk.schemas';
 import {
   formatPct,
   fundsInScenario,
@@ -23,7 +23,7 @@ export interface StressPaneProps {
   go: (change: Record<string, string | null>) => void;
 }
 
-/** O cenário escolhido na carteira inteira: total da casa, por mesa e por fundo. */
+/** O cenário escolhido na carteira inteira: total da casa, por classe de ativo e por fundo. */
 export function StressPane({ overview, scenarioParam, go }: StressPaneProps) {
   const scenarioId = pickScenarioId(overview.casa, scenarioParam);
   const house = overview.casa.find((item) => item.cenario_id === scenarioId) ?? null;
@@ -64,16 +64,20 @@ export function StressPane({ overview, scenarioParam, go }: StressPaneProps) {
         </p>
       </section>
 
-      <section aria-label="Resultado por mesa" className="flex flex-col gap-3">
-        <h4 className="text-heading-md text-ink-heading">Por mesa</h4>
-        <DataTable<HouseDesk>
-          caption={`Resultado do cenário ${house.cenario} por mesa`}
-          rows={house.por_mesa}
-          getRowKey={(row) => row.mesa}
+      <section aria-label="Resultado por classe de ativo" className="flex flex-col gap-3">
+        <h4 className="text-heading-md text-ink-heading">Por classe de ativo</h4>
+        <DataTable<HouseAssetClass>
+          caption={`Resultado do cenário ${house.cenario} por classe de ativo`}
+          rows={house.por_classe_ativo}
+          getRowKey={(row) => row.classe_ativo}
           maxHeight={320}
-          emptyMessage="Nenhuma mesa atingida pelo cenário."
+          emptyMessage="Nenhuma classe de ativo atingida pelo cenário."
           columns={[
-            { key: 'mesa', header: 'Mesa', render: (row) => row.mesa_nome ?? row.mesa },
+            {
+              key: 'classe_ativo',
+              header: 'Classe de ativo',
+              render: (row) => row.classe_ativo_nome ?? row.classe_ativo,
+            },
             {
               key: 'resultado',
               header: 'Resultado',

@@ -54,7 +54,7 @@ export function parseWindow(raw: string | null): WindowId {
 
 /**
  * Aplica mudanças à query: valor vazio ou nulo remove o parâmetro. Tudo o que não é citado
- * (data, conhecido, mesa e fluxo da faixa) permanece como estava.
+ * (data, conhecido e fluxo da faixa) permanece como estava.
  */
 export function updateQuery(search: string, change: Record<string, string | null>): string {
   const next = new URLSearchParams(search);

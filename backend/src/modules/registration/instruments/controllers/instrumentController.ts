@@ -29,7 +29,6 @@ const toListItem = (instrument: InstrumentSnapshot & { issues: QualityIssue[] })
   nome: instrument.name,
   categoria: instrument.category,
   molde: instrument.mold,
-  mesa: instrument.desk,
   emissor_cnpj: instrument.issuerCnpj,
   identificadores: instrument.identifiers.map(toIdentifier),
   pendencias: instrument.issues,

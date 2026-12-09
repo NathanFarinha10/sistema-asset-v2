@@ -12,7 +12,7 @@ export const CARD_FIELDS: Record<string, ParamKind[]> = {
   receita_gestao_estimada: ['gestora'],
   captacao_liquida_estimada: ['gestora'],
   variacao_cota: ['gestora'],
-  exposicao_por_mesa: [],
+  exposicao_por_classe_ativo: [],
   fechamento_do_dia: [],
   cota_oficial_vs_gerencial: [],
   taxa_diaria_anualizada: ['serie_diaria'],

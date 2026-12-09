@@ -5,7 +5,6 @@ import { metric } from '@shared/domain/metrics';
 import type { EndScenarioBody, RunBody, ScenarioBody } from '../schemas/riskSchemas';
 import { riskService } from '../services/riskService';
 import {
-  DESK_LABELS,
   MAX_GAP_BUSINESS_DAYS,
   MIN_OBSERVATIONS,
   RISK_METHOD_VERSION,
@@ -66,7 +65,6 @@ export const getOverview: RequestHandler = async (_req, res, next) => {
         minimo_de_observacoes: MIN_OBSERVATIONS,
         lacuna_maxima_dias_uteis: MAX_GAP_BUSINESS_DAYS,
         categorias: STRESS_CATEGORIES.map((id) => ({ id, nome: STRESS_CATEGORY_LABELS[id] })),
-        mesas: Object.entries(DESK_LABELS).map(([id, nome]) => ({ id, nome })),
         metricas: [
           'volatilidade_252',
           'var_historico_95',
@@ -88,9 +86,9 @@ export const getOverview: RequestHandler = async (_req, res, next) => {
           fundos: h.funds,
           resultado: round(h.pnl),
           resultado_pct_pl: h.netAssets > 0 ? Math.round((h.pnl / h.netAssets) * 1e6) / 1e4 : 0,
-          por_mesa: h.byDesk.map((d) => ({
-            mesa: d.desk,
-            mesa_nome: DESK_LABELS[d.desk] ?? d.desk,
+          por_classe_ativo: h.byAssetClass.map((d) => ({
+            classe_ativo: d.assetClass,
+            classe_ativo_nome: d.name,
             resultado: round(d.value),
           })),
         })),

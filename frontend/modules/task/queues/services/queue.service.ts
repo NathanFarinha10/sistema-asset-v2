@@ -1,12 +1,10 @@
 import { apiFetch, apiFetchBlob } from '@/shared/lib/api';
 
 import {
-  desksResponseSchema,
   itemDetailResponseSchema,
   itemListResponseSchema,
   peopleResponseSchema,
   summaryResponseSchema,
-  type DeskTag,
   type ItemListResponse,
   type QueueItemDetail,
   type QueuePerson,
@@ -61,8 +59,6 @@ export async function actOnItem(
     comentario?: string;
     area?: string;
     pessoa_id?: string;
-    /** Para `etiquetar`: a lista inteira de mesas; vazia tira todas. */
-    mesas?: string[];
   }
 ): Promise<QueueItemDetail> {
   const body = await apiFetch<unknown>(`${BASE}/items/${id}/actions`, {
@@ -77,7 +73,6 @@ export interface NewTaskPayload {
   titulo: string;
   descricao: string | null;
   area: string | null;
-  mesas: string[];
   prioridade: string;
   prazo: string | null;
   para_mim: boolean;
@@ -133,14 +128,6 @@ export async function withdrawDocument(
     fallbackError: 'Não foi possível retirar o documento.',
   });
   return itemDetailResponseSchema.parse(body).item;
-}
-
-/** As mesas da organização que se pode usar como etiqueta, com o nome de hoje. */
-export async function listDesks(): Promise<DeskTag[]> {
-  const body = await apiFetch<unknown>(`${BASE}/desks`, {
-    fallbackError: 'Não foi possível carregar as mesas.',
-  });
-  return desksResponseSchema.parse(body).mesas;
 }
 
 export async function stopRecurrence(id: string): Promise<void> {

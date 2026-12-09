@@ -55,7 +55,6 @@ export async function getLineDraft(positionId: string, line: number): Promise<Li
 export interface InstrumentPayload {
   nome?: string;
   categoria?: string;
-  mesa?: string;
   emissor_cnpj?: string | null;
   observacoes?: string | null;
   vigente_desde?: string | null;

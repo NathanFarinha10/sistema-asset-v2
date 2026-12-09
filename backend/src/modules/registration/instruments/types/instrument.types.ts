@@ -40,16 +40,6 @@ export const INSTRUMENT_MOLDS = [
 ] as const;
 export type InstrumentMold = (typeof INSTRUMENT_MOLDS)[number];
 
-/** As mesas, com os mesmos ids da navegação (`docs/plano/navegacao.json`). */
-export const DESKS = [
-  'credito',
-  'real-estate',
-  'renda-fixa',
-  'renda-variavel',
-  'derivativos',
-] as const;
-export type Desk = (typeof DESKS)[number];
-
 /** O molde de cada categoria (pacote cadastro-mestre, "Divergências", item 1). */
 export const MOLD_OF_CATEGORY: Record<InstrumentCategory, InstrumentMold> = {
   cri: 'fluxo_programado',
@@ -70,32 +60,6 @@ export const MOLD_OF_CATEGORY: Record<InstrumentCategory, InstrumentMold> = {
   imovel: 'ativo_real_e_privado',
   participacao: 'ativo_real_e_privado',
   caixa: 'caixa_e_financiamento',
-};
-
-/**
- * Mesa de partida de cada categoria; o cadastro pode trocar a de um instrumento. Diferente
- * do sistema anterior, opção e derivativo vão para a mesa de derivativos, que lá não existia.
- */
-export const DESK_OF_CATEGORY: Record<InstrumentCategory, Desk> = {
-  cri: 'credito',
-  cra: 'credito',
-  debenture: 'credito',
-  ccb: 'credito',
-  cci: 'credito',
-  nota_comercial: 'credito',
-  credito_outro: 'credito',
-  cota_fidc: 'credito',
-  imovel: 'real-estate',
-  cota_fii: 'real-estate',
-  // Participação fora de bolsa, aqui, é SPE ou incorporadora.
-  participacao: 'real-estate',
-  titulo_publico: 'renda-fixa',
-  titulo_bancario: 'renda-fixa',
-  caixa: 'renda-fixa',
-  cota_fundo: 'renda-variavel',
-  acao: 'renda-variavel',
-  opcao: 'derivativos',
-  derivativo: 'derivativos',
 };
 
 /**

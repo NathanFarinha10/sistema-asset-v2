@@ -1,4 +1,4 @@
-import type { Classification, TaxonomyNode } from '../schemas/classification.schemas';
+import type { TaxonomyNode } from '../schemas/classification.schemas';
 
 /** As abas da página, na URL como `?aba=`. */
 export const SECTIONS = [
@@ -7,7 +7,6 @@ export const SECTIONS = [
   { id: 'categorias', label: 'Padrão por categoria' },
   { id: 'ativos', label: 'Ativos' },
   { id: 'fundos', label: 'Mandato dos fundos' },
-  { id: 'mesas', label: 'Exceções de mesa' },
 ] as const;
 export type SectionId = (typeof SECTIONS)[number]['id'];
 export const isSection = (id: string | null): id is SectionId => SECTIONS.some((s) => s.id === id);
@@ -47,11 +46,6 @@ export function assetClassOptions(nodes: TaxonomyNode[]): { id: string; label: s
       ? children.map((c) => ({ id: c.id, label: `${node.nome} › ${c.nome}` }))
       : [{ id: node.id, label: node.nome }]
   );
-}
-
-/** A mesa padrão de um nó (da regra aberta), ou nulo. */
-export function deskOfNode(data: Classification, nodeId: string): string | null {
-  return data.regras_de_mesa.find((r) => r.no_id === nodeId)?.mesa_id ?? null;
 }
 
 export const ORIGIN_LABELS: Record<string, string> = {

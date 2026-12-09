@@ -1,85 +1,47 @@
-import { pathToRoot, resolveAssetClass, resolveDesk } from '@shared/domain/deskResolution';
+import { describeAssetClass } from '@shared/domain/assetClassResolution';
 import { AppError } from '@shared/errors';
 
 import * as repository from '../repositories/assetRepository';
-import { exposureByDesk } from '../utils/deskExposure';
-import { summarizeHoldings, type Holding } from '../utils/holdings';
+import { exposureByAssetClass } from '../utils/assetClassExposure';
+import { summarizeHoldings } from '../utils/holdings';
 
 /** Sem acento e em minúsculas, para a busca achar "Imobiliário" digitando "imobiliario". */
 const normalize = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-export interface PositionDesk {
-  slug: string | null;
-  name: string | null;
-  source: string | null;
-}
-
 /**
- * A classe de ativo e a mesa de cada posição (ADR 0012, fase 2): a exceção da posição, a regra
- * da classe de ativo (a mais específica) ou o valor herdado do instrumento.
+ * A classe de ativo de cada ativo (ADR 0012): a exceção do ativo ou o padrão da categoria. A
+ * classe é do ativo, e não da posição: o mesmo ativo tem a mesma classe em todos os fundos.
  */
-function classifier(inputs: repository.DeskInputs, info: Map<string, repository.InstrumentInfo>) {
-  const assetClassOf = (instrumentId: string) => {
-    const instrument = info.get(instrumentId);
-    return resolveAssetClass({
-      instrumentException: inputs.assetClassException.get(instrumentId) ?? null,
-      categoryDefault: instrument
-        ? (inputs.categoryDefault.get(instrument.category) ?? null)
-        : null,
+function classifier(
+  inputs: Awaited<ReturnType<typeof repository.assetClassInputs>>,
+  info: Map<string, repository.InstrumentInfo>,
+) {
+  return (instrumentId: string) =>
+    describeAssetClass(inputs, {
+      id: instrumentId,
+      category: info.get(instrumentId)?.category ?? null,
     });
-  };
-  const deskOf = (holding: Pick<Holding, 'fundId' | 'instrumentId'>): PositionDesk => {
-    const assetClass = assetClassOf(holding.instrumentId);
-    const resolved = resolveDesk({
-      positionOverride: inputs.overrides.get(`${holding.fundId}|${holding.instrumentId}`) ?? null,
-      assetClassPath: assetClass.nodeId ? pathToRoot(assetClass.nodeId, inputs.parentOf) : [],
-      rules: inputs.rules,
-      legacySlug: info.get(holding.instrumentId)?.desk ?? null,
-    });
-    const desk = resolved.deskId ? inputs.desks.get(resolved.deskId) : undefined;
-    const legacy = resolved.legacySlug
-      ? [...inputs.desks.values()].find((d) => d.slug === resolved.legacySlug)
-      : undefined;
-    return {
-      slug: desk?.slug ?? resolved.legacySlug,
-      name: desk?.name ?? legacy?.name ?? resolved.legacySlug,
-      source: resolved.source,
-    };
-  };
-  /** O nome da classe de ativo de topo e da subclasse, para mostrar na tela. */
-  const assetClassNames = (instrumentId: string) => {
-    const { nodeId, source } = assetClassOf(instrumentId);
-    if (!nodeId) return { assetClass: null, subclass: null, source: null };
-    const path = pathToRoot(nodeId, inputs.parentOf);
-    const top = path[path.length - 1];
-    return {
-      assetClass: inputs.nodeName.get(top) ?? null,
-      subclass: path.length > 1 ? (inputs.nodeName.get(path[0]) ?? null) : null,
-      source,
-    };
-  };
-  return { deskOf, assetClassNames };
 }
 
 /**
  * Operação › Ativos: o que os fundos têm, por ativo, a partir da última carteira de cada
- * classe até o dia. Filtra por mesa (a de cada posição) e por busca no nome.
+ * classe até o dia. Filtra por busca no nome.
  */
 export const assetService = {
-  /** A exposição própria de cada mesa na data (Dashboard Geral › Visão da gestora). */
-  async byDesk(params: { date: string; knownAt: Date }) {
+  /** A exposição própria de cada classe de ativo na data (Dashboard Geral › Visão da gestora). */
+  async byAssetClass(params: { date: string; knownAt: Date }) {
     const { holdings, unmatched } = await repository.latestLines(params.date, params.knownAt);
     const [info, inputs] = await Promise.all([
       repository.instruments([...new Set(holdings.map((h) => h.instrumentId))]),
-      repository.deskInputs(),
+      repository.assetClassInputs(),
     ]);
-    const { deskOf } = classifier(inputs, info);
-    const desks = exposureByDesk(
+    const describe = classifier(inputs, info);
+    const classes = exposureByAssetClass(
       holdings.map((h) => {
-        const desk = deskOf(h);
+        const { top } = describe(h.instrumentId);
         return {
-          deskSlug: desk.slug,
-          deskName: desk.name,
+          assetClassId: top?.id ?? null,
+          assetClassName: top?.name ?? null,
           marketValue: h.marketValue,
           exposure: h.exposure,
         };
@@ -87,42 +49,32 @@ export const assetService = {
     );
     const dates = holdings.map((h) => h.date).sort();
     return {
-      desks,
+      classes,
       unmatched,
       window: { from: dates[0] ?? null, to: dates[dates.length - 1] ?? null },
     };
   },
 
-  async list(params: { date: string; knownAt: Date; desk?: string; search?: string }) {
+  async list(params: { date: string; knownAt: Date; search?: string }) {
     const { holdings, unmatched } = await repository.latestLines(params.date, params.knownAt);
     const [info, inputs] = await Promise.all([
       repository.instruments([...new Set(holdings.map((h) => h.instrumentId))]),
-      repository.deskInputs(),
+      repository.assetClassInputs(),
     ]);
-    const { deskOf, assetClassNames } = classifier(inputs, info);
-    // A mesa é da posição: o mesmo ativo pode estar em mesas diferentes em fundos diferentes.
-    const withDesk = holdings.map((h) => ({ holding: h, desk: deskOf(h) }));
-    const kept = params.desk ? withDesk.filter((h) => h.desk.slug === params.desk) : withDesk;
-    const desksOf = new Map<string, Set<string>>();
-    for (const { holding, desk } of kept) {
-      const names = desksOf.get(holding.instrumentId) ?? new Set<string>();
-      if (desk.name) names.add(desk.name);
-      desksOf.set(holding.instrumentId, names);
-    }
+    const describe = classifier(inputs, info);
     const term = params.search ? normalize(params.search) : null;
-    const items = summarizeHoldings(kept.map((h) => h.holding))
+    const items = summarizeHoldings(holdings)
       .map((summary) => ({
         summary,
         instrument: info.get(summary.instrumentId) ?? null,
-        desks: [...(desksOf.get(summary.instrumentId) ?? [])].sort(),
-        classification: assetClassNames(summary.instrumentId),
+        classification: describe(summary.instrumentId),
       }))
       .filter(({ instrument }) => !term || normalize(instrument?.name ?? '').includes(term))
       .sort((a, b) => b.summary.marketValue - a.summary.marketValue);
     return { items, unmatched };
   },
 
-  /** Um ativo: o cadastro de hoje e cada classe que o detém, com a carteira e a mesa. */
+  /** Um ativo: o cadastro de hoje e cada classe que o detém, com a carteira. */
   async detail(params: { instrumentId: string; date: string; knownAt: Date }) {
     const info = await repository.instruments([params.instrumentId]);
     const instrument = info.get(params.instrumentId);
@@ -142,19 +94,18 @@ export const assetService = {
         [...new Set(holdings.map((h) => h.fundId))],
         [...new Set(holdings.map((h) => h.classId))],
       ),
-      repository.deskInputs(),
+      repository.assetClassInputs(),
     ]);
-    const { deskOf, assetClassNames } = classifier(inputs, info);
+    const describe = classifier(inputs, info);
     return {
       instrument,
       summary: summary ?? null,
-      classification: assetClassNames(params.instrumentId),
+      classification: describe(params.instrumentId),
       holders: holdings
         .map((h) => ({
           ...h,
           fundName: names.funds.get(h.fundId) ?? h.fundId,
           className: names.classes.get(h.classId) ?? null,
-          desk: deskOf(h),
         }))
         .sort((a, b) => b.marketValue - a.marketValue),
     };

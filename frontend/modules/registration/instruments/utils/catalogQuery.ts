@@ -55,8 +55,8 @@ export function parseCatalogState(params: ParamSource): CatalogState {
 }
 
 /**
- * Atualiza o estado na query atual, preservando o contexto da faixa (`data`, `conhecido`,
- * `mesa`). Trocar busca, categoria ou pendência volta para a página 1.
+ * Atualiza o estado na query atual, preservando o contexto da faixa (`data` e `conhecido`).
+ * Trocar busca, categoria ou pendência volta para a página 1.
  */
 export function withCatalogState(
   current: URLSearchParams,

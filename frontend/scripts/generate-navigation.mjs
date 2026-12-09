@@ -25,7 +25,6 @@ const page = (raw) => ({
 const data = {
   version: source.versao,
   tabs: source.abas.map((tab) => ({ id: tab.id, label: tab.label, question: tab.pergunta })),
-  desks: source.mesas.map((desk) => ({ id: desk.id, label: desk.label })),
   sections: source.secoes.map((section) => ({
     id: section.id,
     label: section.label,

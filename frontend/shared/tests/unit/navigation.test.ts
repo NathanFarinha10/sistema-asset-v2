@@ -7,7 +7,6 @@ import {
   allPages,
   bandGroups,
   bandPageId,
-  DESKS,
   DEV_PANEL,
   ENTITIES,
   entityHref,
@@ -31,7 +30,6 @@ interface RawJson {
   secoes: { id: string; grupos: { paginas: RawPage[] }[] }[];
   entidades: { id: string; rota: string; abas: string[] }[];
   fluxos: { id: string; passos: string[] }[];
-  mesas: { id: string }[];
   painelDesenvolvimento: { paginas: RawPage[] };
 }
 
@@ -46,7 +44,7 @@ describe('paridade com docs/plano/navegacao.json', () => {
     expect(allPages().map(({ page }) => page.route)).toEqual(fromJson);
   });
 
-  it('tem as mesmas seções, entidades, abas, fluxos e mesas', () => {
+  it('tem as mesmas seções, entidades, abas, e fluxos', () => {
     expect(SECTIONS.map((section) => section.id)).toEqual(raw.secoes.map((section) => section.id));
     expect(ENTITIES.map((entity) => [entity.id, entity.route, entity.tabs])).toEqual(
       raw.entidades.map((entity) => [entity.id, entity.rota, entity.abas])
@@ -54,7 +52,6 @@ describe('paridade com docs/plano/navegacao.json', () => {
     expect(FLOWS.map((flow) => [flow.id, flow.steps])).toEqual(
       raw.fluxos.map((flow) => [flow.id, flow.passos])
     );
-    expect(DESKS.map((desk) => desk.id)).toEqual(raw.mesas.map((desk) => desk.id));
   });
 });
 

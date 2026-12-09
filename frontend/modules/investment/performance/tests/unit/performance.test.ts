@@ -288,9 +288,9 @@ describe('buildBenchmarkBody', () => {
 
 describe('query e chaves', () => {
   it('preserva os parâmetros da faixa ao mudar os da tela', () => {
-    const search = 'data=2025-06-30&mesa=renda-fixa&visao=benchmarks';
+    const search = 'data=2025-06-30&conhecido=2025-07-01&visao=benchmarks';
     expect(updateQuery(search, { visao: null, classe: 'c1' })).toBe(
-      'data=2025-06-30&mesa=renda-fixa&classe=c1'
+      'data=2025-06-30&conhecido=2025-07-01&classe=c1'
     );
     expect(hrefWith('/p', 'data=2025-06-30', { classe: null })).toBe('/p?data=2025-06-30');
     expect(hrefWith('/p', '', { classe: null })).toBe('/p');

@@ -99,15 +99,15 @@ export async function observations(
 }
 
 export async function instrumentInfos(ids: string[]) {
-  const map = new Map<string, { name: string; category: string; desk: string }>();
+  const map = new Map<string, { name: string; category: string }>();
   if (ids.length === 0) return map;
   const rows = await prisma.instrumentVersion.findMany({
     where: { instrumentId: { in: ids }, knownTo: null },
     orderBy: { validFrom: 'asc' },
-    select: { instrumentId: true, name: true, category: true, desk: true },
+    select: { instrumentId: true, name: true, category: true },
   });
   for (const r of rows) {
-    map.set(r.instrumentId, { name: r.name, category: r.category, desk: r.desk });
+    map.set(r.instrumentId, { name: r.name, category: r.category });
   }
   return map;
 }

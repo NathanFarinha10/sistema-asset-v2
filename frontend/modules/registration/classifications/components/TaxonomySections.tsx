@@ -3,12 +3,12 @@
 import { useState } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
-import { Field, Select, TextInput } from '@/shared/components/ui/Field';
+import { Field, TextInput } from '@/shared/components/ui/Field';
 import { formatNumber } from '@/shared/utils/format';
 
 import type { Classification, TaxonomyNode } from '../schemas/classification.schemas';
-import { closeNode, createNode, renameNode, setDeskRule } from '../services/classification.service';
-import { assetClassTree, deskOfNode } from '../utils/classificationView';
+import { closeNode, createNode, renameNode } from '../services/classification.service';
+import { assetClassTree } from '../utils/classificationView';
 
 import { useAction } from './useAction';
 
@@ -122,52 +122,7 @@ function AddNode({ label, onAdd }: { label: string; onAdd: (name: string) => Pro
   );
 }
 
-/** A mesa padrão de um nó; "herda" na subclasse, "sem mesa" na classe de ativo. */
-function DeskRuleSelect({
-  data,
-  node,
-  isSubclass,
-  canEdit,
-  onChanged,
-}: {
-  data: Classification;
-  node: TaxonomyNode;
-  isSubclass: boolean;
-  canEdit: boolean;
-  onChanged: () => void;
-}) {
-  const action = useAction(onChanged);
-  return (
-    <span className="flex flex-col items-end gap-1">
-      <label className="flex items-center gap-2">
-        <span className="text-caption text-ink-mute">Mesa padrão</span>
-        <Select
-          className="h-8 min-h-8 w-52 py-0"
-          value={deskOfNode(data, node.id) ?? ''}
-          disabled={!canEdit || action.busy}
-          onChange={(e) => void action.run(() => setDeskRule(node.id, e.target.value || null))}
-        >
-          <option value="">{isSubclass ? 'Herda da classe de ativo' : 'Sem mesa'}</option>
-          {data.mesas.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.nome}
-            </option>
-          ))}
-        </Select>
-      </label>
-      {action.error ? (
-        <span role="alert" className="text-caption text-destructive">
-          {action.error}
-        </span>
-      ) : null}
-    </span>
-  );
-}
-
-/**
- * Classes de ativo e subclasses, cada uma com a mesa padrão. A regra da subclasse vence a da
- * classe de ativo; sem regra, a posição herda a mesa de antes da fase 2.
- */
+/** Classes de ativo e subclasses: cada subclasse dentro da sua classe. */
 export function AssetClassesSection({ data, canEdit, onChanged }: SectionProps) {
   const tree = assetClassTree(data.nos);
   return (
@@ -177,37 +132,10 @@ export function AssetClassesSection({ data, canEdit, onChanged }: SectionProps) 
           key={node.id}
           className="flex flex-col gap-3 rounded-lg border border-hairline bg-canvas p-4 shadow-level-1"
         >
-          <NodeRow
-            node={node}
-            canEdit={canEdit}
-            onChanged={onChanged}
-            extra={
-              <DeskRuleSelect
-                data={data}
-                node={node}
-                isSubclass={false}
-                canEdit={canEdit}
-                onChanged={onChanged}
-              />
-            }
-          />
+          <NodeRow node={node} canEdit={canEdit} onChanged={onChanged} />
           <div className="flex flex-col gap-2 border-l border-hairline pl-4">
             {children.map((child) => (
-              <NodeRow
-                key={child.id}
-                node={child}
-                canEdit={canEdit}
-                onChanged={onChanged}
-                extra={
-                  <DeskRuleSelect
-                    data={data}
-                    node={child}
-                    isSubclass
-                    canEdit={canEdit}
-                    onChanged={onChanged}
-                  />
-                }
-              />
+              <NodeRow key={child.id} node={child} canEdit={canEdit} onChanged={onChanged} />
             ))}
             {canEdit ? (
               <AddNode

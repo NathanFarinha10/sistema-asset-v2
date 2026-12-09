@@ -267,8 +267,9 @@ model InstrumentVersion {
   category     String
   /// Molde econômico (`INSTRUMENT_MOLDS`).
   mold         String
-  /// Mesa (`DESKS`, os mesmos ids da navegação).
-  desk         String
+  /// Mesa (histórico). A mesa saiu do sistema em 09/12/2026 (ADR 0012, adendo): nada mais lê
+  /// nem grava este campo, e as versões antigas guardam o valor que tinham.
+  desk         String?
   /// CNPJ do emissor, 14 dígitos. Vira chave estrangeira quando o cadastro de
   /// emissores (`registration/issuers`) existir.
   issuerCnpj   String?    @map("issuer_cnpj") @db.VarChar(14)

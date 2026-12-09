@@ -2,8 +2,7 @@ import { prisma } from '@shared/database/prisma';
 
 /**
  * A classificação de investimento no banco (ADR 0012, fase 2). Nó: identidade + versões
- * bitemporais. Padrões, exceções, mandatos e regras de mesa: linhas com período, que se fecham
- * e não se apagam. As mesas são lidas da organização (só leitura; o módulo não importa outro).
+ * bitemporais. Padrões, exceções e mandatos: linhas com período, que se fecham e não se apagam.
  */
 
 const day = (iso: string): Date => new Date(`${iso}T00:00:00.000Z`);
@@ -99,13 +98,12 @@ export async function changeNode(params: {
 
 /** Quantas ligações abertas usam o nó (para não encerrar um nó em uso). */
 export async function openUsage(nodeId: string) {
-  const [defaults, instruments, funds, rules] = await Promise.all([
+  const [defaults, instruments, funds] = await Promise.all([
     prisma.taxonomyCategoryDefault.count({ where: { nodeId, endedOn: null } }),
     prisma.instrumentClassification.count({ where: { nodeId, endedOn: null } }),
     prisma.fundClassification.count({ where: { nodeId, endedOn: null } }),
-    prisma.deskAssetClassRule.count({ where: { nodeId, endedOn: null } }),
   ]);
-  return { defaults, instruments, funds, rules };
+  return { defaults, instruments, funds };
 }
 
 /* ------------------------------ ligações com período ------------------------------ */
@@ -116,9 +114,6 @@ export const openInstrumentClassifications = () =>
   prisma.instrumentClassification.findMany({ where: { endedOn: null } });
 export const openFundClassifications = () =>
   prisma.fundClassification.findMany({ where: { endedOn: null } });
-export const openDeskRules = () => prisma.deskAssetClassRule.findMany({ where: { endedOn: null } });
-export const openDeskOverrides = () =>
-  prisma.deskPositionOverride.findMany({ where: { endedOn: null } });
 
 /** Troca o padrão da categoria: fecha o aberto e, se houver nó, abre o novo. */
 export async function setCategoryDefault(
@@ -215,82 +210,14 @@ export const endFundClassification = (id: string, today: string, userId: string 
     data: { endedOn: day(today), endedBy: userId },
   });
 
-/** Troca a mesa padrão de um nó: fecha a regra aberta e, se houver mesa, abre a nova. */
-export async function setDeskRule(
-  nodeId: string,
-  deskId: string | null,
-  today: string,
-  userId: string | null,
-) {
-  return prisma.$transaction(async (tx) => {
-    await tx.deskAssetClassRule.updateMany({
-      where: { nodeId, endedOn: null },
-      data: { endedOn: day(today), endedBy: userId },
-    });
-    if (deskId) {
-      await tx.deskAssetClassRule.create({
-        data: { nodeId, deskId, startedOn: day(today), assignedBy: userId },
-      });
-    }
-  });
-}
-
-/** Põe a exceção de mesa de um ativo num fundo (fecha a aberta do mesmo par). */
-export async function setDeskOverride(params: {
-  fundId: string;
-  instrumentId: string;
-  deskId: string;
-  note: string | null;
-  today: string;
-  userId: string | null;
-}) {
-  return prisma.$transaction(async (tx) => {
-    await tx.deskPositionOverride.updateMany({
-      where: { fundId: params.fundId, instrumentId: params.instrumentId, endedOn: null },
-      data: { endedOn: day(params.today), endedBy: params.userId },
-    });
-    return tx.deskPositionOverride.create({
-      data: {
-        fundId: params.fundId,
-        instrumentId: params.instrumentId,
-        deskId: params.deskId,
-        note: params.note,
-        startedOn: day(params.today),
-        assignedBy: params.userId,
-      },
-    });
-  });
-}
-
-export const findDeskOverride = (id: string) =>
-  prisma.deskPositionOverride.findUnique({ where: { id } });
-export const endDeskOverride = (id: string, today: string, userId: string | null) =>
-  prisma.deskPositionOverride.update({
-    where: { id },
-    data: { endedOn: day(today), endedBy: userId },
-  });
-
 /* ------------------------------ leituras de outros cadastros ------------------------------ */
 
-/** As mesas vivas da organização (id, slug, nome). */
-export async function liveDesks() {
-  const units = await prisma.orgUnit.findMany({
-    where: { kind: 'mesa' },
-    include: {
-      versions: { where: { knownTo: null, validTo: null }, select: { name: true }, take: 1 },
-    },
-  });
-  return units
-    .filter((u) => u.versions[0])
-    .map((u) => ({ id: u.id, slug: u.slug, name: u.versions[0].name }));
-}
-
-/** Os instrumentos como o cadastro os vê hoje: nome, categoria e a mesa herdada. */
+/** Os instrumentos como o cadastro os vê hoje: nome e categoria. */
 export async function currentInstruments() {
   const versions = await prisma.instrumentVersion.findMany({
     where: { knownTo: null, validTo: null },
     orderBy: { validFrom: 'desc' },
-    select: { instrumentId: true, name: true, category: true, desk: true },
+    select: { instrumentId: true, name: true, category: true },
   });
   const seen = new Map<string, (typeof versions)[number]>();
   for (const v of versions) if (!seen.has(v.instrumentId)) seen.set(v.instrumentId, v);

@@ -50,11 +50,6 @@ export interface NavTab {
   question: string;
 }
 
-export interface NavDesk {
-  id: string;
-  label: string;
-}
-
 export interface NavEntity {
   id: string;
   label: string;
@@ -80,7 +75,6 @@ export interface NavDevPanel {
 export interface NavigationData {
   version: string;
   tabs: NavTab[];
-  desks: NavDesk[];
   sections: NavSection[];
   entities: NavEntity[];
   devPanel: NavDevPanel;

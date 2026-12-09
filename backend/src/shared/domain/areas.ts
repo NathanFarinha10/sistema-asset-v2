@@ -3,9 +3,8 @@
  * (docs/referencia/arquitetura-de-paginas.md). Substitui o mapa de áreas do Wealth
  * herdado do HighSDK.
  *
- * Desde 26/11/2026 são quatro áreas de equipe, e toda atividade cai numa delas. As mesas deixaram
- * de ser fila e viraram etiquetas da atividade (`deskSlugs`, o slug da mesa na organização, ADR
- * 0012): guiam um dashboard de visualização que virá depois.
+ * Desde 26/11/2026 são quatro áreas de equipe, e toda atividade cai numa delas. As antigas mesas
+ * deixaram de ser fila e, desde 09/12/2026, o conceito de mesa saiu do sistema (ADR 0012, adendo).
  */
 export interface WorkArea {
   slug: string;
@@ -30,17 +29,6 @@ export function areaLabel(slug: string): string {
 }
 
 /* ------------------------- as áreas que deixaram de existir ------------------------- */
-
-/** O prefixo das áreas antigas de mesa (`mesa-credito`, `mesa-real-estate`, ...). */
-const LEGACY_DESK_PREFIX = 'mesa-';
-
-/**
- * A mesa que uma área antiga de mesa representava, como etiqueta: `mesa-credito` → `credito`.
- * Nulo para as outras áreas.
- */
-export function legacyAreaDesk(slug: string): string | null {
-  return slug.startsWith(LEGACY_DESK_PREFIX) ? slug.slice(LEGACY_DESK_PREFIX.length) : null;
-}
 
 /**
  * Para onde vai um item (ou uma pessoa, série ou solicitação) da área antiga, na divisão de

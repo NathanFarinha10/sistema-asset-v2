@@ -9,9 +9,7 @@ import {
 } from '@shared/domain/identity';
 
 import {
-  DESK_OF_CATEGORY,
   MOLD_OF_CATEGORY,
-  type Desk,
   type InstrumentCategory,
   type InstrumentMold,
 } from '../types/instrument.types';
@@ -29,7 +27,6 @@ export interface InstrumentFields {
   name: string;
   category: InstrumentCategory;
   mold: InstrumentMold;
-  desk: Desk;
   issuerCnpj: string | null;
   notes: string | null;
 }
@@ -38,12 +35,11 @@ export interface InstrumentFields {
 export interface InstrumentPatch {
   name?: string;
   category?: InstrumentCategory;
-  desk?: Desk;
   issuerCnpj?: string | null;
   notes?: string | null;
 }
 
-type Editable = 'name' | 'category' | 'desk' | 'issuerCnpj' | 'notes';
+type Editable = 'name' | 'category' | 'issuerCnpj' | 'notes';
 
 /**
  * O nome de cada campo no contrato da API. No registro de fontes (`field_sources`) a chave é o
@@ -53,7 +49,6 @@ const CONTRACT_NAME: Record<Editable | 'mold', string> = {
   name: 'nome',
   category: 'categoria',
   mold: 'molde',
-  desk: 'mesa',
   issuerCnpj: 'emissor_cnpj',
   notes: 'observacoes',
 };
@@ -67,8 +62,7 @@ export interface EditResult {
 
 /**
  * Aplica a edição sobre a versão vigente. O molde acompanha a categoria (não se edita
- * sozinho); a mesa só muda quando a pessoa manda, porque a mesa de um instrumento pode ter
- * sido trocada à mão (regra 10). Cada campo alterado passa a ter fonte `manual`, com autor.
+ * sozinho). Cada campo alterado passa a ter fonte `manual`, com autor.
  */
 export function applyEdit(
   current: InstrumentFields,
@@ -85,7 +79,6 @@ export function applyEdit(
   };
   set('name', patch.name);
   set('category', patch.category);
-  set('desk', patch.desk);
   set('issuerCnpj', patch.issuerCnpj);
   set('notes', patch.notes);
   if (fields.category !== current.category) {
@@ -101,12 +94,11 @@ export function applyEdit(
   return { changed: changedKeys.map((key) => CONTRACT_NAME[key]), fields, fieldSources };
 }
 
-/** Os campos e as fontes de um instrumento criado à mão; a mesa parte da categoria. */
+/** Os campos e as fontes de um instrumento criado à mão; o molde parte da categoria. */
 export function newInstrumentFields(
   input: {
     name: string;
     category: InstrumentCategory;
-    desk?: Desk;
     issuerCnpj: string | null;
     notes: string | null;
   },
@@ -116,12 +108,11 @@ export function newInstrumentFields(
     name: input.name,
     category: input.category,
     mold: MOLD_OF_CATEGORY[input.category],
-    desk: input.desk ?? DESK_OF_CATEGORY[input.category],
     issuerCnpj: input.issuerCnpj,
     notes: input.notes,
   };
   const manual: FieldSource = { fonte: 'manual', autor: by.author, em: by.at.toISOString() };
-  const filled = (['name', 'category', 'mold', 'desk', 'issuerCnpj', 'notes'] as const).filter(
+  const filled = (['name', 'category', 'mold', 'issuerCnpj', 'notes'] as const).filter(
     (key) => fields[key] !== null,
   );
   return {

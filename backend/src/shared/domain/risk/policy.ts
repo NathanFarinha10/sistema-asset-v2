@@ -73,11 +73,6 @@ export const BLOCK_CATEGORIES: Record<string, StressCategory> = {
   caixa: 'caixa',
 };
 
-export const DESK_LABELS: Record<string, string> = {
-  credito: 'Crédito privado',
-  'real-estate': 'Real estate',
-  'renda-fixa': 'Renda fixa e caixa',
-  'renda-variavel': 'Renda variável e fundos',
-  derivativos: 'Derivativos',
-  sem_mesa: 'Sem mesa',
-};
+/** A posição sem classe de ativo resolvida (nem exceção do ativo, nem padrão da categoria). */
+export const NO_ASSET_CLASS = 'sem_classe';
+export const NO_ASSET_CLASS_LABEL = 'Sem classe';

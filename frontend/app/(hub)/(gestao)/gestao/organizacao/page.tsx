@@ -10,7 +10,7 @@ import { findPageByPath } from '@/shared/config/navigation';
 
 const ROUTE = '/gestao/organizacao';
 
-/** Gestão › Organização: o organograma do grupo, as mesas e os cargos (ADR 0012). */
+/** Gestão › Organização: o organograma do grupo e os cargos (ADR 0012). */
 export default async function Page() {
   const located = findPageByPath(ROUTE);
   if (!located) notFound();

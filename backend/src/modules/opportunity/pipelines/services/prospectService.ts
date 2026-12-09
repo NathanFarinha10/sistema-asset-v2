@@ -151,7 +151,6 @@ export const prospectService = {
 
   async create(body: CreateProspectBody, by: string | null) {
     checkCategory(body.classe, body.categoria);
-    const spec = classSpecOf(body.classe);
     return repository.createProspect(
       {
         assetClass: body.classe,
@@ -164,7 +163,6 @@ export const prospectService = {
         rate: body.taxa ?? null,
         maturityDate: body.vencimento ? day(body.vencimento) : null,
         amount: body.valor ?? null,
-        desk: spec.desk,
         ownerId: body.responsavel_id ?? by,
         details: checkDetails(body.classe, {}, body.ficha),
         notes: body.observacoes ?? null,

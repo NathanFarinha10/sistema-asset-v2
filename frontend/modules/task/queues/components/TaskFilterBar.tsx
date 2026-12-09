@@ -19,7 +19,6 @@ const CHOICES: { key: ChoiceFilter; label: string; all: string }[] = [
   { key: 'prazo', label: 'Prazo', all: 'Todos' },
   { key: 'origem', label: 'Origem', all: 'Todas' },
   { key: 'fila', label: 'Área', all: 'Todas' },
-  { key: 'mesa', label: 'Mesa', all: 'Todas' },
 ];
 
 export interface TaskFilterBarProps {
@@ -36,8 +35,8 @@ export interface TaskFilterBarProps {
 }
 
 /**
- * A barra de filtros de Minhas tarefas: busca por texto ou código e seis filtros de escolha
- * (prioridade, situação, prazo, origem, área e mesa). Mostra quantas tarefas sobraram e limpa tudo
+ * A barra de filtros de Minhas tarefas: busca por texto ou código e cinco filtros de escolha
+ * (prioridade, situação, prazo, origem e área). Mostra quantas tarefas sobraram e limpa tudo
  * de uma vez.
  */
 export function TaskFilterBar({
@@ -59,8 +58,8 @@ export function TaskFilterBar({
           'grid grid-cols-2 gap-3 md:grid-cols-4',
           // A busca ocupa o dobro de uma escolha; as classes são literais para o Tailwind achá-las.
           choices.length === CHOICES.length
-            ? 'xl:grid-cols-[minmax(14rem,2fr)_repeat(6,minmax(0,1fr))]'
-            : 'xl:grid-cols-[minmax(14rem,2fr)_repeat(5,minmax(0,1fr))]'
+            ? 'xl:grid-cols-[minmax(14rem,2fr)_repeat(5,minmax(0,1fr))]'
+            : 'xl:grid-cols-[minmax(14rem,2fr)_repeat(4,minmax(0,1fr))]'
         )}
       >
         <Field label="Buscar" className="col-span-2 md:col-span-4 xl:col-span-1">

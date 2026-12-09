@@ -20,7 +20,6 @@ export interface InstrumentVersionRow {
   name: string;
   category: string;
   mold: string;
-  desk: string;
   issuerCnpj: string | null;
   fieldSources: Record<string, FieldSource>;
   validFrom: Date;
@@ -89,7 +88,6 @@ function fieldSources(instrument: PlannedInstrument): Record<string, FieldSource
         : { fonte: 'gerado_na_carga', autor: null, em: instrument.provenance.createdAt },
     category: legacy,
     mold: derived,
-    desk: derived,
     ...(instrument.issuerCnpj
       ? {
           issuerCnpj:
@@ -138,7 +136,6 @@ export function toInitialLoadRows(
       name: instrument.name,
       category: instrument.category,
       mold: instrument.mold,
-      desk: instrument.desk,
       issuerCnpj: instrument.issuerCnpj,
       fieldSources: fieldSources(instrument),
       validFrom: validSince(instrument),

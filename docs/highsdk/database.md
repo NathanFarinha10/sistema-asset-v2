@@ -185,7 +185,7 @@ Espelho do `backend/prisma/schema.prisma`. As migrations ficam em `backend/prism
 
 Aplicar migration (`npm run prisma:migrate:deploy`) pede autorização a cada vez. No banco local de desenvolvimento estão aplicadas as dez.
 
-A carga inicial da organização é `npm run org:seed`: o grupo, as duas gestoras, as cinco áreas, as cinco mesas de antes do ADR 0012 e os cargos. Os papéis novos (e a troca de nome dos antigos) entram pelo `npm run prisma:seed`.
+A carga inicial da organização é `npm run org:seed`: o grupo, as duas gestoras, as cinco áreas e os cargos (a mesa saiu do sistema em 09/12/2026 e a carga não cria mais unidades `mesa`). Os papéis novos (e a troca de nome dos antigos) entram pelo `npm run prisma:seed`.
 
 ### Acesso (configuração herdada)
 
@@ -201,12 +201,12 @@ A carga inicial da organização é `npm run org:seed`: o grupo, as duas gestora
 
 ### Cadastro de instrumentos (`registration/instruments`, ADR 0004 e 0005)
 
-Categoria, molde, mesa, tipo de identificador e fonte são texto validado com Zod; os catálogos ficam em `src/modules/registration/instruments/types/instrument.types.ts`.
+Categoria, molde, tipo de identificador e fonte são texto validado com Zod; os catálogos ficam em `src/modules/registration/instruments/types/instrument.types.ts`.
 
 | Tabela                       | O que guarda                                                                                                                            | Observação                                                                                                 |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `instruments`                | A identidade: UUID, `legacy_id` (id no sistema anterior), quem criou e quando                                                           | Imutável; nunca se apaga                                                                                   |
-| `instrument_versions`        | Nome, categoria, molde, mesa, CNPJ do emissor, observações e `field_sources` (fonte, autor e data de cada campo)                        | Bitemporal: `valid_from`/`valid_to` e `known_from`/`known_to`. Posse do instrumento (`Cascade`)            |
+| `instrument_versions`        | Nome, categoria, molde, CNPJ do emissor, observações e `field_sources` (fonte, autor e data de cada campo)                              | Bitemporal: `valid_from`/`valid_to` e `known_from`/`known_to`. Posse do instrumento (`Cascade`)            |
 | `instrument_identifiers`     | Correspondência: `kind` (isin, cetip, ticker, matricula, selic_vencimento, rotulo_fonte), `value`, `source`, primeira e última aparição | Bitemporal. O `rotulo_fonte` só vale para a fonte que o trouxe. Identificador de preenchimento nunca entra |
 | `instrument_union_proposals` | Proposta de união: motivo, destino sugerido, situação (`PENDING`, `APPROVED`, `REJECTED`), quem decidiu e quando                        | Destino opcional (`SetNull`)                                                                               |
 | `instrument_union_members`   | Instrumentos da proposta, como `MEMBER` (entra na união) ou `CANDIDATE` (destino possível)                                              | Posse da proposta (`Cascade`); referência obrigatória ao instrumento (`Restrict`)                          |
@@ -264,8 +264,8 @@ O nome e o lugar de cada unidade são bitemporais: renomear ou mover fecha o con
 
 | Tabela                  | O que guarda                                                                                         | Observação                                                                                                |
 | ----------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `org_units`             | A identidade da unidade: tipo (`grupo`, `gestora`, `area`, `mesa`) e slug (o valor de `?mesa=`)      | O slug é único e não muda com o nome                                                                      |
-| `org_unit_versions`     | Nome, unidade-mãe, CNPJ (gestora), tipo de área, especialidade e gestora ligada (mesa), descrição    | Bitemporal. Mãe é referência obrigatória quando existe (`Restrict`); gestora ligada, opcional (`SetNull`) |
+| `org_units`             | A identidade da unidade: tipo (`grupo`, `gestora`, `area`) e slug único, estável                     | O slug é único e não muda com o nome                                                                      |
+| `org_unit_versions`     | Nome, unidade-mãe, CNPJ (gestora), tipo de área, descrição (especialidade e gestora ligada: sem uso) | Bitemporal. Mãe é referência obrigatória quando existe (`Restrict`); gestora ligada, opcional (`SetNull`) |
 | `job_titles`            | Os cargos: nome, descrição, área típica, ordem e se está ativo                                       | Cargo fora de uso fica inativo; não se apaga                                                              |
 | `org_memberships`       | Pessoa × unidade × cargo, com início e fim                                                           | Uma pessoa pode estar em várias unidades. Posse do usuário (`Cascade`); unidade e cargo, `Restrict`       |
 | `desk_fund_assignments` | Mesa × fundo (ou uma classe dele), papel (`responsavel`, `participante`), parcela em %, início e fim | Um fundo pode ter várias mesas; as parcelas somam até 100%                                                |
@@ -284,7 +284,7 @@ O nome e o lugar de cada unidade são bitemporais: renomear ou mover fecha o con
 | `desk_asset_class_rules`     | A mesa padrão de uma classe de ativo ou subclasse                                                                     | Vale a do valor mais específico                                     |
 | `desk_position_overrides`    | A mesa de um ativo dentro de um fundo, quando foge da regra                                                           | Vence a regra; o mesmo ativo pode ser de mesas diferentes por fundo |
 
-A mesa de cada posição é calculada em `shared/domain/deskResolution.ts`: a exceção da posição, depois a regra da classe de ativo, depois o campo `mesa` herdado do instrumento.
+**A mesa saiu do sistema em 09/12/2026.** As tabelas `desk_fund_assignments`, `desk_asset_class_rules` e `desk_position_overrides`, as unidades `mesa` de `org_units`, o escopo `DESK` de `user_scopes`, os `desk_slugs` das atividades e das ocorrências da agenda, o `desk` do prospecto e o `desk` de `instrument_versions` (agora opcional, migration `20261209150000_instrument_desk_optional`) seguem no banco sem uso: corrigir não apaga, e o código não lê nem grava mais esses dados. A classe de ativo de cada posição é calculada em `shared/domain/assetClassResolution.ts`: a exceção do ativo e, na falta dela, o padrão da categoria.
 
 ### Esteira de operações e comitê (`investment/trading`, ADR 0012, fase 3)
 

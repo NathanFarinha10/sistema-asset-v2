@@ -17,7 +17,6 @@ function item(
     descricao: null,
     area: 'backoffice',
     area_nome: 'Backoffice',
-    mesas: [],
     qtd_documentos: 0,
     responsavel: owner,
     situacao: 'aberto',

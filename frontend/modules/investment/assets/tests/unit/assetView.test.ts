@@ -20,7 +20,6 @@ describe('ativos na tela', () => {
       nome: 'RECD11',
       categoria: 'cota_fii',
       molde: 'cota_de_fundo',
-      mesa: 'renda-variavel',
       emissor_cnpj: null,
       valor: 991420.4,
       quantidade: null,
@@ -32,7 +31,6 @@ describe('ativos na tela', () => {
       classe_de_ativo: 'Ativos reais',
       subclasse: 'Fundos imobiliários',
       origem_da_classe: 'padrao_da_categoria',
-      mesas: ['Real estate'],
     };
     const body = {
       data: '2026-11-05',

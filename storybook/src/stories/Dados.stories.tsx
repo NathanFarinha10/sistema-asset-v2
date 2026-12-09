@@ -80,7 +80,7 @@ export const FaixaDeNumeros: StoryObj = {
 interface ExampleRow {
   id: string;
   name: string;
-  desk: string;
+  assetClass: string;
   value: number;
   monthReturn: number;
 }
@@ -88,7 +88,7 @@ interface ExampleRow {
 const ROWS: ExampleRow[] = Array.from({ length: 1000 }, (_, index) => ({
   id: `ativo-${index + 1}`,
   name: `Ativo Exemplo ${String(index + 1).padStart(4, '0')}`,
-  desk: index % 2 === 0 ? 'Crédito privado' : 'Renda fixa e caixa',
+  assetClass: index % 2 === 0 ? 'Crédito privado' : 'Renda fixa e caixa',
   value: 1_000_000 + index * 7_315.5,
   monthReturn: ((index % 7) - 3) / 100,
 }));
@@ -107,7 +107,7 @@ export const TabelaDeDados: StoryObj = {
         maxHeight={420}
         columns={[
           { key: 'name', header: 'Ativo', render: (row) => row.name },
-          { key: 'desk', header: 'Mesa', render: (row) => row.desk },
+          { key: 'assetClass', header: 'Classe de ativo', render: (row) => row.assetClass },
           {
             key: 'value',
             header: 'Valor',
@@ -198,11 +198,11 @@ export const Proveniencia: StoryObj = {
 export const ListaDeParticipacoes: StoryObj = {
   render: () => (
     <div className="max-w-md">
-      <Card title="Exposição por mesa">
+      <Card title="Exposição por classe de ativo">
         <BarList
-          label="Exposição por mesa"
+          label="Exposição por classe de ativo"
           items={[
-            { key: 'real-estate', label: 'Real estate', value: formatCurrency(377_863_532.69), pct: 77 },
+            { key: 'real-estate', label: 'Ativos reais', value: formatCurrency(377_863_532.69), pct: 77 },
             { key: 'credito', label: 'Crédito privado', value: formatCurrency(66_117_738.79), pct: 13.5 },
             { key: 'rv', label: 'Renda variável e fundos', value: formatCurrency(43_159_251.95), pct: 8.8 },
             { key: 'rf', label: 'Renda fixa e caixa', value: formatCurrency(3_858_844.82), pct: 0.8 },

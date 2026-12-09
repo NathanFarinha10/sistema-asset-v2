@@ -38,18 +38,16 @@ describe('estado de Usuários e acessos na URL', () => {
 });
 
 describe('convite', () => {
-  it('exige e-mail válido e ao menos um papel; telefone vazio não vai', () => {
+  it('exige e-mail válido e ao menos uma atribuição', () => {
     const ok = inviteFormSchema.safeParse({
       nome: 'Ana',
       email: 'ana@highpar.com.br',
-      telefone: '',
       permissoes_ids: ['p1'],
     });
-    expect(ok.success && ok.data.telefone).toBeUndefined();
+    expect(ok.success).toBe(true);
     const bad = inviteFormSchema.safeParse({
       nome: 'Ana',
       email: 'ana',
-      telefone: '11 9999',
       permissoes_ids: [],
     });
     expect(bad.success).toBe(false);

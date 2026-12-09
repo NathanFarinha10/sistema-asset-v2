@@ -9,7 +9,6 @@ import { Field, FieldAction, Select, TextArea, TextInput } from '@/shared/compon
 import { Modal } from '@/shared/components/ui/Modal';
 import { Pill } from '@/shared/components/ui/Pill';
 import { SearchPicker, type PickerOption } from '@/shared/components/ui/SearchPicker';
-import { DESKS } from '@/shared/config/navigation';
 import { formatDate, formatNumber } from '@/shared/utils/format';
 
 import type { InstrumentDetail, InstrumentRecord } from '../schemas/instrument.schemas';
@@ -30,7 +29,6 @@ import {
 } from '../types/instrument.types';
 
 const label = (labels: Record<string, string>, value: string) => labels[value] ?? value;
-const deskLabel = (id: string) => DESKS.find((desk) => desk.id === id)?.label ?? id;
 const instant = (iso: string) =>
   new Date(iso).toLocaleString('pt-BR', {
     timeZone: 'America/Sao_Paulo',
@@ -199,8 +197,7 @@ export function HistorySection({ history }: { history: InstrumentRecord['histori
             className="flex flex-col gap-0.5 border-l-2 border-hairline pl-3"
           >
             <span className="text-body-md text-ink">
-              {version.nome} · {label(CATEGORY_LABELS, version.categoria)} ·{' '}
-              {deskLabel(version.mesa)}
+              {version.nome} · {label(CATEGORY_LABELS, version.categoria)}
               {version.conhecido_ate ? <span className="text-ink-mute"> (substituída)</span> : null}
             </span>
             <span className="tnum text-caption text-ink-mute">

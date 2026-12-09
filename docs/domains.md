@@ -72,7 +72,7 @@ liga ao Cadastro nem à esteira de Trading: aprovar o ativo é o fim do processo
 
 ## `investment` — Operação (o quinto domínio)
 
-O livro da gestora e tudo que lê dele: posições, fundos, ativos, lastros, portfólios, mesas,
+O livro da gestora e tudo que lê dele: posições, fundos, ativos, lastros, portfólios,
 trading, controle e backoffice. Os **motores de cálculo** são módulos daqui, puros e
 versionados (ADR 0008).
 
@@ -86,7 +86,7 @@ Módulos previstos: `positions`, `funds`, `assets`, `underlyings` (lastros), `po
 ## `management` — Gestão
 
 Quem usa a plataforma e como ela está regulada. Os módulos `auth`, `users` e `permissions`
-vieram do HighSDK; o escopo por fundo e por mesa foi acrescentado ao usuário.
+vieram do HighSDK; o escopo por fundo foi acrescentado ao usuário.
 
 Módulos: `access` (hoje `auth`, `users`, `permissions` e o acesso editável em `access`), `audit`, `people-org` e
 `metrics-catalog` (só API). Metodologias, relatórios e configurações não têm tela em Gestão.

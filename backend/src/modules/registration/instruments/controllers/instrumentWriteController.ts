@@ -26,7 +26,6 @@ export const createInstrument: RequestHandler = async (req, res, next) => {
       {
         name: body.nome,
         category: body.categoria,
-        desk: body.mesa,
         issuerCnpj: body.emissor_cnpj,
         notes: body.observacoes,
         validFrom: body.vigente_desde,
@@ -48,7 +47,6 @@ export const updateInstrument: RequestHandler<{ id: string }> = async (req, res,
       {
         name: body.nome,
         category: body.categoria,
-        desk: body.mesa,
         issuerCnpj: body.emissor_cnpj,
         notes: body.observacoes,
       },
@@ -105,7 +103,6 @@ export const getRecord: RequestHandler<{ id: string }> = async (req, res, next) 
         historico: r.history.versions.map((v) => ({
           nome: v.name,
           categoria: v.category,
-          mesa: v.desk,
           emissor_cnpj: v.issuerCnpj,
           observacoes: v.notes,
           vigente_desde: day(v.validFrom),

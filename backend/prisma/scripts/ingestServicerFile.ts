@@ -88,7 +88,6 @@ async function main(): Promise<void> {
         {
           name: /^CCI\b/i.test(row.code) ? row.code : `CCI ${row.code}`,
           category: 'cci',
-          desk: 'credito',
           issuerCnpj: null,
           notes: null,
           validFrom: null,

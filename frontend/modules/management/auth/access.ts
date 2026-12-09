@@ -8,7 +8,7 @@ import { ROLE_NAMES, type Role } from './types/auth.types';
  * padrão vêm os ajustes do Administrador por papel (`PageOverrides`, guardados pela API).
  *
  * Esconder é só da tela: a página some do menu e da busca e abre como restrita. A API de leitura
- * não muda; o escopo (fundos e mesas) filtra o conteúdo depois, na API.
+ * não muda; o escopo (fundos) filtra o conteúdo depois, na API.
  */
 
 const ALL_ROLES: Role[] = [...ROLE_NAMES];

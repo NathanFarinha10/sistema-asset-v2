@@ -35,7 +35,7 @@ export function DraftPage({ page, searchParams, detailId, children }: DraftPageP
   const content =
     page.content ??
     (page.entity
-      ? `Lista-grade com agrupamento, totais e colunas escolhidas; cada linha abre a página da entidade. Obedece à mesa e à data da faixa.`
+      ? `Lista-grade com agrupamento, totais e colunas escolhidas; cada linha abre a página da entidade. Obedece à data da faixa.`
       : 'Conteúdo descrito em docs/referencia/arquitetura-de-paginas.md.');
 
   return (

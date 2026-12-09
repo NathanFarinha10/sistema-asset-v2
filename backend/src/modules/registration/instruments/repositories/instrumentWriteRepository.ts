@@ -31,7 +31,6 @@ const toRow = (v: {
   name: string;
   category: string;
   mold: string;
-  desk: string;
   issuerCnpj: string | null;
   notes: string | null;
   fieldSources: unknown;
@@ -47,7 +46,6 @@ const toRow = (v: {
     name: v.name,
     category: v.category as InstrumentFields['category'],
     mold: v.mold as InstrumentFields['mold'],
-    desk: v.desk as InstrumentFields['desk'],
     issuerCnpj: v.issuerCnpj,
     notes: v.notes,
     fieldSources: (v.fieldSources ?? {}) as Record<string, FieldSource>,
@@ -67,7 +65,6 @@ const versionCreate = (
   name: row.data.name,
   category: row.data.category,
   mold: row.data.mold,
-  desk: row.data.desk,
   issuerCnpj: row.data.issuerCnpj,
   notes: row.data.notes,
   fieldSources: toJson(row.data.fieldSources),
@@ -466,7 +463,6 @@ async function repoint(tx: Tx, originId: string, targetId: string) {
     trade_operations: await ids(tx.tradeOperation.findMany({ where, select: { id: true } })),
     committee_items: await ids(tx.committeeItem.findMany({ where, select: { id: true } })),
     instrument_classifications: [],
-    desk_position_overrides: [],
   };
   const data = { instrumentId: targetId };
   await tx.adminPositionLine.updateMany({ where, data });
@@ -474,8 +470,8 @@ async function repoint(tx: Tx, originId: string, targetId: string) {
   await tx.tradeOperation.updateMany({ where, data });
   await tx.committeeItem.updateMany({ where, data });
 
-  // Classificação e exceção de mesa: o destino mantém as suas; só vem da origem o que ele
-  // não tem (um eixo, ou um fundo, sem linha vigente).
+  // Classificação: o destino mantém as suas; só vem da origem o que ele não tem (um eixo sem
+  // linha vigente).
   const targetAxes = new Set(
     (
       await tx.instrumentClassification.findMany({
@@ -491,22 +487,6 @@ async function repoint(tx: Tx, originId: string, targetId: string) {
     if (targetAxes.has(row.axis)) continue;
     await tx.instrumentClassification.update({ where: { id: row.id }, data });
     moved.instrument_classifications.push(row.id);
-  }
-  const targetFunds = new Set(
-    (
-      await tx.deskPositionOverride.findMany({
-        where: { instrumentId: targetId, endedOn: null },
-        select: { fundId: true },
-      })
-    ).map((o) => o.fundId),
-  );
-  for (const row of await tx.deskPositionOverride.findMany({
-    where: { ...where, endedOn: null },
-    select: { id: true, fundId: true },
-  })) {
-    if (targetFunds.has(row.fundId)) continue;
-    await tx.deskPositionOverride.update({ where: { id: row.id }, data });
-    moved.desk_position_overrides.push(row.id);
   }
   return moved;
 }
@@ -687,10 +667,6 @@ export async function undoMerge(params: {
       await tx.committeeItem.updateMany({ where: back(r.committee_items ?? []), data });
       await tx.instrumentClassification.updateMany({
         where: back(r.instrument_classifications ?? []),
-        data,
-      });
-      await tx.deskPositionOverride.updateMany({
-        where: back(r.desk_position_overrides ?? []),
         data,
       });
 

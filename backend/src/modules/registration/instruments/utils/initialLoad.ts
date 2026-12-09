@@ -1,10 +1,8 @@
 import {
-  DESK_OF_CATEGORY,
   INSTRUMENT_CATEGORIES,
   MOLD_OF_CATEGORY,
   type AnbimaAssetClass,
   type DataSource,
-  type Desk,
   type IdentifierKind,
   type InstrumentCategory,
   type InstrumentMold,
@@ -73,7 +71,6 @@ export interface PlannedInstrument {
   name: string;
   category: InstrumentCategory;
   mold: InstrumentMold;
-  desk: Desk;
   issuerCnpj: string | null;
   /** De onde veio o CNPJ do emissor: do ativo no sistema anterior ou de uma aparição. */
   issuerSource: DataSource;
@@ -360,7 +357,6 @@ export function planInitialLoad(
       name: plannedName(item, category, identifiers, ignoredNames),
       category,
       mold: MOLD_OF_CATEGORY[category],
-      desk: DESK_OF_CATEGORY[category],
       issuerCnpj: issuer.cnpj,
       issuerSource: issuer.source,
       identifiers,

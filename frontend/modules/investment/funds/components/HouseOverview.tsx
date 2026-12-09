@@ -180,7 +180,7 @@ export function HouseOverview({ composition }: { composition?: ReactNode }) {
         ]}
       />
 
-      {/* As composições do AUM numa grade de 2 × 2: a quarta (a exposição por mesa) vem de outro
+      {/* As composições do AUM numa grade de 2 × 2: a quarta (a exposição por classe de ativo) vem de outro
           módulo e entra pelo `composition`, para o módulo dos fundos não importar o dos ativos. */}
       <div className="grid gap-6 lg:grid-cols-2">
         <Bars title="Por gestora" items={h.por_gestora} />

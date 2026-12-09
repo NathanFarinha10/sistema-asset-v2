@@ -192,7 +192,7 @@ export function ExecutionPanel({
         {status.etapa_rotulo}
         {status.dias_na_etapa !== null
           ? `: ${formatNumber(status.dias_na_etapa)} dias na etapa${
-              status.meta_dias !== null ? ` (meta da mesa: ${formatNumber(status.meta_dias)})` : ''
+              status.meta_dias !== null ? ` (meta: ${formatNumber(status.meta_dias)})` : ''
             }.`
           : '. Não há marco datado desta etapa: os dias na etapa são desconhecidos, e não 0.'}
       </p>
@@ -227,7 +227,7 @@ export function ExecutionPanel({
           },
           {
             key: 'meta',
-            header: 'Meta da mesa',
+            header: 'Meta',
             numeric: true,
             render: (row) => (row.meta_dias === null ? null : `${formatNumber(row.meta_dias)} d`),
           },
@@ -239,7 +239,7 @@ export function ExecutionPanel({
         ]}
       />
       <p className="text-caption text-ink-mute">
-        As metas são da mesa, em dias corridos, e não prazos legais: os da Lei 9.514/97 (depois da
+        As metas são internas, em dias corridos, e não prazos legais: os da Lei 9.514/97 (depois da
         Lei 14.711/2023) só entram quando o jurídico os confirmar.
       </p>
     </div>

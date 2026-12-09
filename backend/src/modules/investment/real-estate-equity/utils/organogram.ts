@@ -6,7 +6,7 @@ import {
 } from '@shared/domain/ownership';
 
 /**
- * O organograma da mesa de Real Estate (decisão do usuário de 24/11/2026): a cadeia de participação
+ * O organograma de Real Estate (decisão do usuário de 24/11/2026): a cadeia de participação
  * DESENHADA A PARTIR DO CADASTRO, não uma prancha livre. Quem detém quem vem do quadro societário
  * dos instrumentos (com vigência); corrigir o desenho é corrigir o quadro. Função pura.
  *

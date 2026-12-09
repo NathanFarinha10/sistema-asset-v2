@@ -25,7 +25,6 @@ const item = (over: Partial<QueueItemState> & { id?: string } = {}) => ({
   origin: 'pessoa' as const,
   status: 'OPEN' as const,
   areaSlug: 'backoffice',
-  deskSlugs: [] as string[],
   assigneeId: null,
   priority: 'MEDIUM' as const,
   dueDate: null,
@@ -477,70 +476,6 @@ describe('atribuição da tarefa criada à mão (27/11/2026)', () => {
     expect(dest({ assigneeId: 'u-bia', mine: true })).toMatchObject({
       code: 'ATRIBUICAO_AMBIGUA',
     });
-  });
-});
-
-describe('etiquetas de mesa (26/11/2026)', () => {
-  const tag = (deskSlugs: string[]) => ({ type: 'tag' as const, deskSlugs });
-  const withDesk = item({ areaSlug: 'monitoramento', deskSlugs: ['credito'], assigneeId: 'u-ana' });
-
-  it('troca as etiquetas, sem mudar a área nem o responsável, e registra o evento', () => {
-    const result = applyAction(withDesk, tag(['credito', 'real-estate']), ana, NOW);
-    expect(result).toMatchObject({
-      ok: true,
-      patch: { deskSlugs: ['credito', 'real-estate'] },
-      event: { kind: 'mesas_alteradas', fromValue: 'credito', toValue: 'credito,real-estate' },
-    });
-    // A mesa é só etiqueta: a fila e o responsável não mudam.
-    expect(result.ok && 'areaSlug' in result.patch).toBe(false);
-    expect(result.ok && 'assigneeId' in result.patch).toBe(false);
-  });
-
-  it('lista vazia tira todas, e o evento não carrega texto vazio', () => {
-    expect(applyAction(withDesk, tag([]), ana, NOW)).toMatchObject({
-      ok: true,
-      patch: { deskSlugs: [] },
-      event: { fromValue: 'credito', toValue: null },
-    });
-  });
-
-  it('a mesma lista, em qualquer ordem ou repetida, não é mudança', () => {
-    const two = item({ deskSlugs: ['credito', 'real-estate'] });
-    expect(applyAction(two, tag(['real-estate', 'credito', 'credito']), gestor, NOW)).toMatchObject(
-      {
-        ok: false,
-        code: 'SEM_MUDANCA',
-      },
-    );
-  });
-
-  it('quem etiqueta: o responsável, o criador, quem é da área, a gestão; os outros não', () => {
-    const open = item({ areaSlug: 'monitoramento', createdBy: 'u-criador' });
-    const fromArea: QueueActor = {
-      userId: 'u-m',
-      permissions: ['Operações'],
-      areas: ['monitoramento'],
-    };
-    expect(applyAction(open, tag(['credito']), fromArea, NOW).ok).toBe(true);
-    expect(applyAction(open, tag(['credito']), gestor, NOW).ok).toBe(true);
-    expect(
-      applyAction(open, tag(['credito']), { ...ana, userId: 'u-criador', areas: [] }, NOW).ok,
-    ).toBe(true);
-    expect(applyAction(open, tag(['credito']), ana, NOW)).toMatchObject({
-      ok: false,
-      code: 'SEM_PERMISSAO',
-    });
-  });
-
-  it('item fechado não se etiqueta', () => {
-    expect(applyAction(item({ status: 'RESOLVED' }), tag(['credito']), gestor, NOW)).toMatchObject({
-      ok: false,
-      code: 'ITEM_FECHADO',
-    });
-  });
-
-  it('a atividade da esteira aceita etiqueta: só resolver, cancelar e mover são bloqueados', () => {
-    expect(applyAction(item({ origin: 'esteira' }), tag(['credito']), gestor, NOW).ok).toBe(true);
   });
 });
 

@@ -13,7 +13,6 @@ import {
   getDocumentFile,
   getItem,
   getSummary,
-  listDesks,
   listItems,
   listPeople,
   postDocument,
@@ -93,7 +92,6 @@ queueRouter.post(
   withdrawDocument,
 );
 queueRouter.get('/people', authenticate, listPeople);
-queueRouter.get('/desks', authenticate, listDesks);
 queueRouter.post(
   '/recurrences/:id/stop',
   authenticate,

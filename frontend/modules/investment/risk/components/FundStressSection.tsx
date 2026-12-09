@@ -3,7 +3,7 @@ import { formatCurrency } from '@/shared/utils/format';
 
 import type {
   StressByCategory,
-  StressByDesk,
+  StressByAssetClass,
   StressLoss,
   StressResult,
 } from '../schemas/risk.schemas';
@@ -64,14 +64,18 @@ function ScenarioBlock({ item }: { item: StressResult }) {
       />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <DataTable<StressByDesk>
-          caption={`Resultado do cenário ${item.cenario} por mesa`}
-          rows={item.por_mesa}
-          getRowKey={(row) => row.mesa}
+        <DataTable<StressByAssetClass>
+          caption={`Resultado do cenário ${item.cenario} por classe de ativo`}
+          rows={item.por_classe_ativo}
+          getRowKey={(row) => row.classe_ativo}
           maxHeight={240}
-          emptyMessage="Nenhuma mesa atingida."
+          emptyMessage="Nenhuma classe de ativo atingida."
           columns={[
-            { key: 'mesa', header: 'Mesa', render: (row) => row.mesa_nome ?? row.mesa },
+            {
+              key: 'classe_ativo',
+              header: 'Classe de ativo',
+              render: (row) => row.classe_ativo_nome ?? row.classe_ativo,
+            },
             {
               key: 'valor',
               header: 'Valor',

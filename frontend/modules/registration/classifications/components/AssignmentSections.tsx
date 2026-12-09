@@ -2,21 +2,18 @@
 
 import { useState } from 'react';
 
-import { Button } from '@/shared/components/ui/Button';
 import { DataTable } from '@/shared/components/ui/DataTable';
-import { Field, Select } from '@/shared/components/ui/Field';
+import { Select } from '@/shared/components/ui/Field';
 import { Pill } from '@/shared/components/ui/Pill';
 import { SearchBox } from '@/shared/components/ui/SearchBox';
 import { CATEGORY_LABELS, vocabularyLabel } from '@/shared/config/instruments';
-import { formatCnpj, formatDate, formatNumber } from '@/shared/utils/format';
+import { formatCnpj, formatNumber } from '@/shared/utils/format';
 
 import type { Classification } from '../schemas/classification.schemas';
 import {
-  endDeskOverride,
   endFundClassification,
   endInstrumentClassification,
   setCategoryDefault,
-  setDeskOverride,
   setFundClassification,
   setInstrumentClassification,
 } from '../services/classification.service';
@@ -270,110 +267,6 @@ export function FundMandatesSection({ data, canEdit, onChanged }: SectionProps) 
           },
         ]}
       />
-      <ErrorLine error={action.error} />
-    </div>
-  );
-}
-
-/** As exceções de mesa: o ativo que, neste fundo, é de outra mesa que não a da regra. */
-export function DeskOverridesSection({ data, canEdit, onChanged }: SectionProps) {
-  const [pick, setPick] = useState({ fundo_id: '', instrumento_id: '', mesa_id: '' });
-  const action = useAction(() => {
-    setPick({ fundo_id: '', instrumento_id: '', mesa_id: '' });
-    onChanged();
-  });
-  const fundName = (id: string) => data.fundos.find((f) => f.id === id)?.nome ?? id;
-  const assetName = (id: string) => data.ativos.find((a) => a.id === id)?.nome ?? id;
-  const deskName = (id: string) => data.mesas.find((m) => m.id === id)?.nome ?? id;
-  const assets = [...data.ativos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-  return (
-    <div className="flex flex-col gap-4">
-      <DataTable
-        caption="Exceções de mesa por posição"
-        rows={data.excecoes_de_mesa}
-        getRowKey={(row) => row.id}
-        density="dense"
-        emptyMessage="Nenhuma exceção: toda posição segue a regra da classe de ativo."
-        columns={[
-          { key: 'fundo', header: 'Fundo', render: (row) => fundName(row.fundo_id) },
-          { key: 'ativo', header: 'Ativo', render: (row) => assetName(row.instrumento_id) },
-          { key: 'mesa', header: 'Mesa', render: (row) => deskName(row.mesa_id) },
-          {
-            key: 'desde',
-            header: 'Desde',
-            numeric: true,
-            render: (row) => formatDate(row.inicio),
-          },
-          ...(canEdit
-            ? [
-                {
-                  key: 'acao',
-                  header: '',
-                  render: (row: Classification['excecoes_de_mesa'][number]) => (
-                    <Button
-                      variant="ghost"
-                      disabled={action.busy}
-                      aria-label={`Tirar a exceção de ${assetName(row.instrumento_id)} em ${fundName(row.fundo_id)}`}
-                      onClick={() => void action.run(() => endDeskOverride(row.id))}
-                    >
-                      Tirar
-                    </Button>
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
-      {canEdit ? (
-        <div className="grid gap-3 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end">
-          <Field label="Fundo">
-            <Select
-              value={pick.fundo_id}
-              onChange={(e) => setPick({ ...pick, fundo_id: e.target.value })}
-            >
-              <option value="">Escolha</option>
-              {data.fundos.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.nome}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Ativo">
-            <Select
-              value={pick.instrumento_id}
-              onChange={(e) => setPick({ ...pick, instrumento_id: e.target.value })}
-            >
-              <option value="">Escolha</option>
-              {assets.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.nome}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Mesa neste fundo">
-            <Select
-              value={pick.mesa_id}
-              onChange={(e) => setPick({ ...pick, mesa_id: e.target.value })}
-            >
-              <option value="">Escolha</option>
-              {data.mesas.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.nome}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Button
-            variant="secondary"
-            disabled={action.busy || !pick.fundo_id || !pick.instrumento_id || !pick.mesa_id}
-            onClick={() => void action.run(() => setDeskOverride(pick))}
-          >
-            Pôr exceção
-          </Button>
-        </div>
-      ) : null}
       <ErrorLine error={action.error} />
     </div>
   );

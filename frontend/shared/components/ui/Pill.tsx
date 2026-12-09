@@ -5,7 +5,7 @@ import { cn } from '@/shared/utils/cn';
 /**
  * Etiqueta. `neutral` para categoria e situação; `gold` para destaque; `overdue` (terracota) para
  * atraso e quebra, nunca vermelho; `tag` (contorno discreto) para a etiqueta de classificação,
- * como a mesa de uma atividade; `example` marca dado de exemplo do rascunho, para nunca ser
+ * como a classe de um investidor; `example` marca dado de exemplo do rascunho, para nunca ser
  * confundido com dado real.
  */
 export type PillTone = 'neutral' | 'gold' | 'overdue' | 'tag' | 'example';

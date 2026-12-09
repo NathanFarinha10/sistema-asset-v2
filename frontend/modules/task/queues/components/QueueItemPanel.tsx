@@ -15,7 +15,6 @@ import { formatDate } from '@/shared/utils/format';
 
 import { taskCodeLabel } from '../utils/taskFilters';
 
-import { DeskTagPicker } from './DeskTagPicker';
 import { QueueItemDocuments } from './QueueItemDocuments';
 
 import type { QueueItemDetail } from '../schemas/queue.schemas';
@@ -129,27 +128,15 @@ function StatusTags({ item }: { item: QueueItemDetail }) {
           </span>
         </Pill>
       ) : null}
-      {item.mesas.map((desk) => (
-        <Pill key={desk.slug} tone="tag">
-          {desk.nome}
-        </Pill>
-      ))}
     </>
   );
 }
 
 function Body({
   item,
-  open,
-  busy,
-  onTag,
   onDocumentsChanged,
 }: {
   item: QueueItemDetail;
-  /** O item está aberto: as mesas se editam. */
-  open: boolean;
-  busy: boolean;
-  onTag: (slugs: string[]) => void;
   /** Anexou ou retirou um documento: a tarefa recarrega. */
   onDocumentsChanged: () => void;
 }) {
@@ -189,19 +176,6 @@ function Body({
         <div className="rounded-lg bg-canvas-soft px-4 py-3">
           <FactList items={known} />
         </div>
-      ) : null}
-
-      {open ? (
-        <PanelSection title="Mesas">
-          <DeskTagPicker
-            value={item.mesas.map((desk) => desk.slug)}
-            onChange={onTag}
-            disabled={busy}
-          />
-          <p className="text-caption text-ink-mute">
-            Etiqueta para o dashboard por mesa; não muda a fila do item.
-          </p>
-        </PanelSection>
       ) : null}
 
       {details.length > 0 ? (
@@ -292,19 +266,6 @@ export function QueueItemPanel({ id, fallbackTitle, onClose, onChanged }: QueueI
       });
       setComment('');
       setDelegateTo('');
-      setState({ busy: false, error: null });
-      setVersion((v) => v + 1);
-      onChanged();
-    } catch (error) {
-      setState({ busy: false, error: error instanceof Error ? error.message : 'A ação falhou.' });
-    }
-  };
-
-  /** Troca as etiquetas de mesa do item (a lista inteira); a fila e o responsável não mudam. */
-  const tag = async (slugs: string[]) => {
-    setState({ busy: true, error: null });
-    try {
-      await actOnItem(id, { acao: 'etiquetar', mesas: slugs });
       setState({ busy: false, error: null });
       setVersion((v) => v + 1);
       onChanged();
@@ -435,9 +396,6 @@ export function QueueItemPanel({ id, fallbackTitle, onClose, onChanged }: QueueI
       {item ? (
         <Body
           item={item}
-          open={open}
-          busy={state.busy}
-          onTag={(slugs) => void tag(slugs)}
           onDocumentsChanged={() => {
             setVersion((v) => v + 1);
             onChanged();

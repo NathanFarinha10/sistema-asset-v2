@@ -2,7 +2,7 @@
  * Fluxo de execução da garantia da CCI: cálculo puro (pacote gestao-de-ccis, seção 1.5).
  *
  * Reproduz o rito da Lei 9.514/97 (consolidação e leilão extrajudicial) na ordem em que as etapas
- * acontecem. O `targetDays` é a META da mesa, em dias corridos, e NÃO um prazo legal: serve para a
+ * acontecem. O `targetDays` é a META do crédito, em dias corridos, e NÃO um prazo legal: serve para a
  * etapa que está demorando aparecer. Os prazos da lei (e a redação vigente depois da Lei
  * 14.711/2023) não estão codificados; só entram quando o jurídico os confirmar.
  *
@@ -17,7 +17,7 @@
 export interface ExecutionStage {
   key: string;
   label: string;
-  /** Meta da mesa em dias corridos. Nulo no marco que fecha o ciclo. */
+  /** Meta do crédito em dias corridos. Nulo no marco que fecha o ciclo. */
   targetDays: number | null;
 }
 

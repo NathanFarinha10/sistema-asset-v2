@@ -5,7 +5,6 @@ import type { ReactNode } from 'react';
 
 import { FactList, PanelSection } from '@/shared/components/ui/FactList';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
-import { DESKS } from '@/shared/config/navigation';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatCnpj } from '@/shared/utils/format';
 
@@ -15,8 +14,6 @@ import { CATEGORY_LABELS, IDENTIFIER_KIND_LABELS } from '../types/instrument.typ
 import { formatProfileValue, summaryOf } from '../utils/profileView';
 
 const loadProfile = (key: string) => getInstrumentProfile(key.split('#')[0]);
-
-const deskLabel = (id: string) => DESKS.find((desk) => desk.id === id)?.label ?? id;
 
 /** Os identificadores mais fortes primeiro: é por eles que a pessoa reconhece o papel. */
 const KIND_ORDER = ['isin', 'cetip', 'ticker', 'selic_vencimento', 'matricula', 'rotulo_fonte'];
@@ -60,7 +57,6 @@ function Issuer({ instrument }: { instrument: InstrumentDetail }) {
 function GeneralInfo({ instrument }: { instrument: InstrumentDetail }) {
   const items: [string, ReactNode][] = [
     ['Categoria', CATEGORY_LABELS[instrument.categoria as keyof typeof CATEGORY_LABELS]],
-    ['Mesa', deskLabel(instrument.mesa)],
     ['Emissor', <Issuer key="emissor" instrument={instrument} />],
     ['Identificadores', <Identifiers key="ids" instrument={instrument} />],
   ];

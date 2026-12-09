@@ -18,7 +18,6 @@ export interface ExampleEntity {
   /** Acima desta entidade na cadeia Gestora › Fundo › Ativo › Lastro. */
   chain: ExampleEntityRef[];
   category: string;
-  desk?: string;
   status: DataStatus;
   figures: Figure[];
   holders: string[];
@@ -40,7 +39,6 @@ export interface ExampleAssetRow {
   id: string;
   name: string;
   category: string;
-  desk: string;
   issuer: string;
   value: number;
   status: DataStatus;

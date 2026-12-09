@@ -10,7 +10,6 @@ const userSchema = z.object({
   nome: z.string(),
   email: z.string(),
   status: z.string(),
-  telefone: z.string().nullable(),
   ultimo_login: z.string().nullable(),
   criado_em: z.string(),
   permissoes: z.array(z.string()),
@@ -38,15 +37,10 @@ export const permissionListResponseSchema = z.object({
 });
 export type PermissionView = z.infer<typeof permissionListResponseSchema>['permissoes'][number];
 
-/** O convite: nome, e-mail, telefone (só dígitos) e ao menos um papel. */
+/** O convite: nome, e-mail e ao menos uma atribuição. */
 export const inviteFormSchema = z.object({
   nome: z.string().trim().min(1, 'Informe o nome'),
   email: z.email('Informe um e-mail válido'),
-  telefone: z
-    .string()
-    .trim()
-    .regex(/^\d*$/, 'Só dígitos, sem máscara')
-    .transform((value) => (value === '' ? undefined : value)),
-  permissoes_ids: z.array(z.string()).min(1, 'Escolha ao menos um papel'),
+  permissoes_ids: z.array(z.string()).min(1, 'Escolha ao menos uma atribuição'),
 });
 export type InviteForm = z.input<typeof inviteFormSchema>;

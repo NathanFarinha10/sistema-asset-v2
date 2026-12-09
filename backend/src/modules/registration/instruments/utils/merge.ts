@@ -1,6 +1,6 @@
 /**
  * Unir cadastros (ADR 0005 e adendo de 10/11/2026; pacote cadastro-mestre, regra 11): os
- * identificadores da origem passam para o destino, que mantém nome, categoria e mesa; a origem
+ * identificadores da origem passam para o destino, que mantém nome e categoria; a origem
  * sai; e o que apontava para a origem passa a apontar para o destino. O registro da união
  * guarda o que moveu, para a separação desfazer exatamente isso.
  */

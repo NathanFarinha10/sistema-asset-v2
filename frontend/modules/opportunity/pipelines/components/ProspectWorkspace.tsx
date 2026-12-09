@@ -738,7 +738,7 @@ function ProspectPanel({
                 {stage === classes.sucesso ? (
                   <Field
                     label="Recomendação"
-                    hint="O que a mesa recomenda e por quê; vira a tese da operação na esteira."
+                    hint="A recomendação e o porquê; vira a tese da operação na esteira."
                   >
                     <TextArea
                       rows={3}

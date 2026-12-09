@@ -54,7 +54,7 @@ export const moveProspectBodySchema = z.object({
   /** A etapa é conferida contra o fluxo no service. */
   etapa: z.string().trim().min(1, 'Informe a etapa').max(40),
   motivo: z.string().trim().max(1000).optional(),
-  /** Ao aprovar: a recomendação da mesa, que vira a tese da operação. */
+  /** Ao aprovar: a recomendação de quem aprova, que vira a tese da operação. */
   recomendacao: z.string().trim().max(4000).optional(),
   nota: z.string().trim().max(1000).optional(),
 });

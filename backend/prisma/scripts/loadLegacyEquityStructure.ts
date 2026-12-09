@@ -140,7 +140,6 @@ async function main(): Promise<void> {
       {
         name: node.name,
         category: 'participacao',
-        desk: 'real-estate',
         issuerCnpj: null,
         notes: null,
         validFrom: null,

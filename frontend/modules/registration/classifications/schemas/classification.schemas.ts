@@ -18,14 +18,11 @@ export const classificationResponseSchema = z.object({
   eixos: z.array(z.object({ id: z.string(), label: z.string(), tree: z.boolean() })),
   nos: z.array(node),
   padroes: z.array(z.object({ categoria: z.string(), no_id: z.string() })),
-  regras_de_mesa: z.array(z.object({ no_id: z.string(), mesa_id: z.string() })),
-  mesas: z.array(z.object({ id: z.string(), slug: z.string(), nome: z.string() })),
   ativos: z.array(
     z.object({
       id: z.string(),
       nome: z.string(),
       categoria: z.string(),
-      mesa_herdada: z.string().nullable(),
       classe_de_ativo_id: z.string().nullable(),
       origem: z.enum(['excecao_do_ativo', 'padrao_da_categoria']).nullable(),
     })
@@ -56,16 +53,6 @@ export const classificationResponseSchema = z.object({
       classe_id: z.string().nullable(),
       eixo: z.string(),
       no_id: z.string(),
-    })
-  ),
-  excecoes_de_mesa: z.array(
-    z.object({
-      id: z.string(),
-      fundo_id: z.string(),
-      instrumento_id: z.string(),
-      mesa_id: z.string(),
-      observacao: z.string().nullable(),
-      inicio: z.string(),
     })
   ),
 });

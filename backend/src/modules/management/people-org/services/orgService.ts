@@ -3,7 +3,7 @@ import { type OrgUnitKind } from '@shared/domain/organization';
 import { AppError } from '@shared/errors';
 
 import * as repository from '../repositories/orgRepository';
-import { parentProblem, shareProblem, slugFrom, uniqueSlug } from '../utils/orgRules';
+import { parentProblem, slugFrom, uniqueSlug } from '../utils/orgRules';
 
 const badRequest = (message: string, code: string) => new AppError(message, 400, { code });
 const conflict = (message: string, code: string) => new AppError(message, 409, { code });
@@ -15,8 +15,6 @@ export interface UnitInput {
   parentId: string | null;
   cnpj: string | null;
   areaKind: string | null;
-  specialty: string | null;
-  managerUnitId: string | null;
   description: string | null;
 }
 
@@ -60,43 +58,28 @@ function checkFields(
   if (input.kind === 'area' && !input.areaKind) {
     throw badRequest('Diga que tipo de área é.', 'TIPO_DE_AREA_OBRIGATORIO');
   }
-  if (input.kind === 'mesa' && !input.specialty) {
-    throw badRequest('Escolha a especialidade da mesa.', 'ESPECIALIDADE_OBRIGATORIA');
-  }
-  if (input.kind === 'mesa' && input.managerUnitId) {
-    if (live.get(input.managerUnitId)?.kind !== 'gestora') {
-      throw badRequest('A mesa só se liga a uma gestora viva.', 'GESTORA_INEXISTENTE');
-    }
-  }
 
   return {
     name,
     parentId: input.parentId,
     cnpj: cnpj || null,
     areaKind: input.kind === 'area' ? input.areaKind : null,
-    specialty: input.kind === 'mesa' ? input.specialty : null,
-    managerUnitId: input.kind === 'mesa' ? input.managerUnitId : null,
     description: input.description?.trim() || null,
   };
 }
 
 export const orgService = {
-  /** A organização de hoje: unidades vivas, cargos, pessoas e fundos ligados. */
+  /** A organização de hoje: unidades vivas, cargos e pessoas ligadas às unidades. */
   async snapshot() {
-    const [units, titles, members, deskFunds] = await Promise.all([
+    const [units, titles, members] = await Promise.all([
       repository.currentUnits(),
       repository.jobTitles(),
       repository.activeMemberships(),
-      repository.activeDeskFunds(),
     ]);
-    return { units: units.filter((u) => !u.closed && u.version), titles, members, deskFunds };
-  },
-
-  /** As mesas vivas, para o seletor de mesa e os filtros. */
-  async desks() {
-    return (await repository.currentUnits()).filter(
-      (u) => u.kind === 'mesa' && !u.closed && u.version,
-    );
+    const live = units.filter((u) => !u.closed && u.version);
+    // Quem estava ligado a uma unidade antiga (mesa) não aparece: a unidade já não existe aqui.
+    const liveIds = new Set(live.map((u) => u.id));
+    return { units: live, titles, members: members.filter((m) => liveIds.has(m.unitId)) };
   },
 
   async createUnit(input: UnitInput, userId: string | null) {
@@ -126,9 +109,6 @@ export const orgService = {
       parentId: change.parentId !== undefined ? change.parentId : current.parentId,
       cnpj: change.cnpj !== undefined ? change.cnpj : current.cnpj,
       areaKind: change.areaKind !== undefined ? change.areaKind : current.areaKind,
-      specialty: change.specialty !== undefined ? change.specialty : current.specialty,
-      managerUnitId:
-        change.managerUnitId !== undefined ? change.managerUnitId : current.managerUnitId,
       description: change.description !== undefined ? change.description : current.description,
     };
     const fields = checkFields(merged, live, unitId);
@@ -136,7 +116,7 @@ export const orgService = {
     return unit;
   },
 
-  /** Encerra a unidade: só vazia (sem unidades dentro, sem pessoas, sem fundos). */
+  /** Encerra a unidade: só vazia (sem unidades dentro e sem pessoas). */
   async closeUnit(unitId: string, userId: string | null) {
     const live = await liveUnits();
     const unit = live.get(unitId);
@@ -147,11 +127,10 @@ export const orgService = {
     const pending = [
       children > 0 ? `${children} unidade(s) dentro dela` : null,
       links.people > 0 ? `${links.people} pessoa(s)` : null,
-      links.funds > 0 ? `${links.funds} fundo(s) ligado(s)` : null,
     ].filter(Boolean);
     if (pending.length > 0) {
       throw conflict(
-        `A unidade ainda tem ${pending.join(', ')}. Mova, tire ou desligue antes de encerrar.`,
+        `A unidade ainda tem ${pending.join(', ')}. Mova ou tire antes de encerrar.`,
         'UNIDADE_EM_USO',
       );
     }
@@ -232,53 +211,5 @@ export const orgService = {
       throw badRequest('A saída não pode ser antes da entrada.', 'DATA_INVALIDA');
     }
     return repository.endMembership(id, end, endedBy);
-  },
-
-  /* ------------------------------ fundos nas mesas ------------------------------ */
-
-  async addDeskFund(
-    input: {
-      deskId: string;
-      fundId: string;
-      classId: string | null;
-      role: string;
-      sharePct: number | null;
-      note: string | null;
-      startedOn?: string;
-    },
-    assignedBy: string | null,
-  ) {
-    const live = await liveUnits();
-    if (live.get(input.deskId)?.kind !== 'mesa') {
-      throw badRequest('Escolha uma mesa viva.', 'MESA_INEXISTENTE');
-    }
-    if (!(await repository.fundExists(input.fundId))) {
-      throw badRequest('O fundo não está no cadastro.', 'FUNDO_INEXISTENTE');
-    }
-    if (input.classId && !(await repository.classOfFund(input.classId, input.fundId))) {
-      throw badRequest('A classe não é deste fundo.', 'CLASSE_DE_OUTRO_FUNDO');
-    }
-    if (await repository.findActiveDeskFund(input.deskId, input.fundId, input.classId)) {
-      throw conflict('A mesa já está ligada a este fundo.', 'JA_LIGADO');
-    }
-    const problem = shareProblem(await repository.activeSharesOfFund(input.fundId), input.sharePct);
-    if (problem) throw badRequest(problem, 'PARCELA_ACIMA_DE_100');
-    return repository.createDeskFund({
-      ...input,
-      startedOn: input.startedOn ?? dayInSaoPaulo(new Date()),
-      assignedBy,
-    });
-  },
-
-  async endDeskFund(id: string, endedOn: string | undefined, endedBy: string | null) {
-    const link = await repository.findDeskFund(id);
-    if (!link || link.endedOn) {
-      throw notFound('Ligação não encontrada ou já encerrada.', 'LIGACAO_INEXISTENTE');
-    }
-    const end = endedOn ?? dayInSaoPaulo(new Date());
-    if (end < link.startedOn.toISOString().slice(0, 10)) {
-      throw badRequest('O fim não pode ser antes do início.', 'DATA_INVALIDA');
-    }
-    return repository.endDeskFund(id, end, endedBy);
   },
 };

@@ -93,11 +93,10 @@ export interface InstrumentInfo {
   name: string;
   category: string;
   mold: string;
-  desk: string;
   issuerCnpj: string | null;
 }
 
-/** O instrumento como o cadastro o vê hoje (nome, categoria, molde, mesa e emissor). */
+/** O instrumento como o cadastro o vê hoje (nome, categoria, molde e emissor). */
 export async function instruments(ids?: string[]): Promise<Map<string, InstrumentInfo>> {
   const versions = await prisma.instrumentVersion.findMany({
     where: { knownTo: null, validTo: null, ...(ids ? { instrumentId: { in: ids } } : {}) },
@@ -107,7 +106,6 @@ export async function instruments(ids?: string[]): Promise<Map<string, Instrumen
       name: true,
       category: true,
       mold: true,
-      desk: true,
       issuerCnpj: true,
     },
   });
@@ -119,66 +117,14 @@ export async function instruments(ids?: string[]): Promise<Map<string, Instrumen
       name: v.name,
       category: v.category,
       mold: v.mold,
-      desk: v.desk,
       issuerCnpj: v.issuerCnpj,
     });
   }
   return map;
 }
 
-export interface DeskInputs {
-  /** Categoria do instrumento → subclasse padrão. */
-  categoryDefault: Map<string, string>;
-  /** Instrumento → classe de ativo da exceção. */
-  assetClassException: Map<string, string>;
-  /** Nó → nó-pai (para subir da subclasse à classe de ativo). */
-  parentOf: Map<string, string | null>;
-  nodeName: Map<string, string>;
-  /** Nó → mesa padrão (id da unidade). */
-  rules: Map<string, string>;
-  /** `fundo|instrumento` → mesa da exceção. */
-  overrides: Map<string, string>;
-  /** Mesas vivas: id → slug e nome. */
-  desks: Map<string, { slug: string; name: string }>;
-}
-
-/**
- * O que o motor precisa para dizer a classe de ativo e a mesa de cada posição (ADR 0012, fase
- * 2), lido da classificação e da organização (só leitura; o módulo não importa outros).
- */
-export async function deskInputs(): Promise<DeskInputs> {
-  const [defaults, exceptions, nodes, rules, overrides, desks] = await Promise.all([
-    prisma.taxonomyCategoryDefault.findMany({ where: { endedOn: null } }),
-    prisma.instrumentClassification.findMany({
-      where: { endedOn: null, axis: 'classe_de_ativo' },
-    }),
-    prisma.taxonomyNodeVersion.findMany({
-      where: { knownTo: null, validTo: null, node: { axis: 'classe_de_ativo' } },
-      select: { nodeId: true, name: true, parentId: true },
-    }),
-    prisma.deskAssetClassRule.findMany({ where: { endedOn: null } }),
-    prisma.deskPositionOverride.findMany({ where: { endedOn: null } }),
-    prisma.orgUnit.findMany({
-      where: { kind: 'mesa' },
-      include: {
-        versions: { where: { knownTo: null, validTo: null }, select: { name: true }, take: 1 },
-      },
-    }),
-  ]);
-  return {
-    categoryDefault: new Map(defaults.map((d) => [d.category, d.nodeId])),
-    assetClassException: new Map(exceptions.map((e) => [e.instrumentId, e.nodeId])),
-    parentOf: new Map(nodes.map((n) => [n.nodeId, n.parentId])),
-    nodeName: new Map(nodes.map((n) => [n.nodeId, n.name])),
-    rules: new Map(rules.map((r) => [r.nodeId, r.deskId])),
-    overrides: new Map(overrides.map((o) => [`${o.fundId}|${o.instrumentId}`, o.deskId])),
-    desks: new Map(
-      desks
-        .filter((d) => d.versions[0])
-        .map((d) => [d.id, { slug: d.slug, name: d.versions[0].name }]),
-    ),
-  };
-}
+/** O que a resolução da classe de ativo precisa (ADR 0012): lido da classificação vigente. */
+export { assetClassInputs } from '@shared/database/assetClassInputs';
 
 /** Nomes dos fundos e das classes, como o cadastro os conhece hoje. */
 export async function fundAndClassNames(fundIds: string[], classIds: string[]) {

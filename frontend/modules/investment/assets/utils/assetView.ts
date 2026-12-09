@@ -21,13 +21,6 @@ export const SOURCE_LABELS: Record<string, string> = {
   memoria_de_calculo: 'Memória de cálculo',
 };
 
-/** De onde veio a mesa da posição (ADR 0012, fase 2). */
-export const DESK_ORIGIN_LABELS: Record<string, string> = {
-  excecao_da_posicao: 'Exceção neste fundo',
-  regra_da_classe: 'Regra da classe de ativo',
-  herdado_do_ativo: 'Herdada do cadastro',
-};
-
 export const EXPOSURE_LABELS: Record<string, string> = {
   propria: 'Própria',
   participacao_intra_fundo: 'Intra-fundo (fora do total)',

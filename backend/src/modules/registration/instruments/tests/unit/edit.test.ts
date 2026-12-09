@@ -11,11 +11,10 @@ const quota = {
   name: 'BRL Referenciado DI',
   category: 'cota_fundo' as const,
   mold: 'cota_de_fundo' as const,
-  desk: 'renda-variavel' as const,
   issuerCnpj: null,
   notes: null,
 };
-const sources = { name: load, category: load, mold: load, desk: load };
+const sources = { name: load, category: load, mold: load };
 
 describe('editar instrumento', () => {
   it('só o campo alterado muda de fonte; o resto mantém quem trouxe', () => {
@@ -30,11 +29,9 @@ describe('editar instrumento', () => {
     expect(r.fieldSources.name).toEqual(load);
   });
 
-  it('o molde acompanha a categoria; a mesa só muda quando a pessoa manda', () => {
+  it('o molde acompanha a categoria', () => {
     const r = applyEdit(quota, sources, { category: 'cri' }, by);
     expect(r.fields).toMatchObject({ category: 'cri', mold: 'fluxo_programado' });
-    // A mesa pode ter sido trocada à mão: trocar a categoria não a devolve ao padrão.
-    expect(r.fields.desk).toBe('renda-variavel');
     expect(r.changed).toEqual(['categoria', 'molde']);
   });
 
@@ -49,13 +46,14 @@ describe('editar instrumento', () => {
     expect(r.changed).toEqual(['emissor_cnpj', 'observacoes']);
   });
 
-  it('instrumento novo: molde e mesa partem da categoria, com fonte manual', () => {
+  it('instrumento novo: o molde parte da categoria, com fonte manual', () => {
     const r = newInstrumentFields(
       { name: 'CRI Exemplo', category: 'cri', issuerCnpj: null, notes: null },
       by,
     );
-    expect(r.fields).toMatchObject({ mold: 'fluxo_programado', desk: 'credito' });
-    expect(Object.keys(r.fieldSources).sort()).toEqual(['category', 'desk', 'mold', 'name']);
+    expect(r.fields).toMatchObject({ mold: 'fluxo_programado' });
+    expect(r.fields).not.toHaveProperty('desk');
+    expect(Object.keys(r.fieldSources).sort()).toEqual(['category', 'mold', 'name']);
     expect(r.fieldSources.name.fonte).toBe('manual');
   });
 });

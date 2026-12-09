@@ -7,9 +7,8 @@ export const STATUS_LABELS: Record<UserStatus, string> = {
 };
 
 /**
- * As áreas de equipe, cada uma com a sua fila em Atividades (divisão de 26/11/2026: as mesas
- * viraram etiqueta). Espelho de `backend/src/shared/domain/areas.ts`; a API recusa área que não
- * esteja lá.
+ * As áreas de equipe, cada uma com a sua fila em Atividades (divisão de 26/11/2026). Espelho de
+ * `backend/src/shared/domain/areas.ts`; a API recusa área que não esteja lá.
  */
 export const WORK_AREAS = [
   { slug: 'analise', label: 'Análise' },

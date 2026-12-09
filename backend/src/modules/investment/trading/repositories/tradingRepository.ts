@@ -113,7 +113,7 @@ export async function fundExists(fundId: string): Promise<boolean> {
 export async function instrumentInfo(instrumentId: string) {
   const version = await prisma.instrumentVersion.findFirst({
     where: { instrumentId, ...current },
-    select: { name: true, desk: true, category: true },
+    select: { name: true, category: true },
   });
   return version;
 }

@@ -17,7 +17,6 @@ const instrument = (overrides: Partial<PlannedInstrument>): PlannedInstrument =>
   name: 'HABT11',
   category: 'cota_fundo',
   mold: 'cota_de_fundo',
-  desk: 'renda-variavel',
   issuerCnpj: null,
   issuerSource: 'sistema_anterior',
   identifiers: [
@@ -92,7 +91,8 @@ describe('linhas da carga inicial', () => {
     const sources = rows.versions[0].fieldSources;
     expect(sources.name.fonte).toBe('gerado_na_carga');
     expect(sources.category.fonte).toBe('sistema_anterior');
-    expect(sources.desk.fonte).toBe('derivado_da_categoria');
+    expect(sources.mold.fonte).toBe('derivado_da_categoria');
+    expect(sources).not.toHaveProperty('desk');
     expect(sources.issuerCnpj).toBeUndefined();
   });
 

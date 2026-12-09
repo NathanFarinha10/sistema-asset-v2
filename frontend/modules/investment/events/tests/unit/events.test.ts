@@ -105,7 +105,7 @@ describe('query da URL', () => {
   });
 
   it('escreve parâmetros e remove os nulos, sem perder os demais', () => {
-    const context = 'data=2024-03-01&mesa=credito';
+    const context = 'data=2024-03-01&conhecido=2024-03-02';
     expect(updateQuery(context, { classe: 'c1' })).toBe(`${context}&classe=c1`);
     expect(updateQuery('classe=c1&tipo=rendimento', { classe: null, tipo: null })).toBe('');
     expect(updateQuery('tipo=rendimento', { tipo: 'grupamento' })).toBe('tipo=grupamento');

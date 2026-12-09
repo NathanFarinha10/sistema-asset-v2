@@ -5,7 +5,7 @@ import { prisma } from '@shared/database/prisma';
 import type { StoredEvent } from '../utils/realEstateFlow';
 
 /**
- * O que a mesa de imóveis lê: os imóveis do cadastro, o que a carteira conta deles (só leitura,
+ * O que o módulo de imóveis lê: os imóveis do cadastro, o que a carteira conta deles (só leitura,
  * sem importar esses módulos) e os fatos do ciclo comercial, que só se acrescentam.
  */
 

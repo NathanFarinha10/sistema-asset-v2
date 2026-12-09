@@ -1,11 +1,10 @@
 import type { RequestHandler } from 'express';
 
-import { AREA_KINDS, DESK_SPECIALTIES, ORG_UNIT_KINDS } from '@shared/domain/organization';
+import { AREA_KINDS, ORG_UNIT_KINDS } from '@shared/domain/organization';
 
 import type { CurrentUnit } from '../repositories/orgRepository';
 import type {
   CreateUnitBody,
-  DeskFundBody,
   EndBody,
   JobTitleBody,
   MembershipBody,
@@ -25,8 +24,6 @@ const presentUnit = (unit: CurrentUnit) => ({
   mae_id: unit.version?.parentId ?? null,
   cnpj: unit.version?.cnpj ?? null,
   tipo_area: unit.version?.areaKind ?? null,
-  especialidade: unit.version?.specialty ?? null,
-  gestora_id: unit.version?.managerUnitId ?? null,
   descricao: unit.version?.description ?? null,
   desde: unit.version?.validFrom.toISOString() ?? null,
 });
@@ -37,14 +34,12 @@ const unitChange = (body: UpdateUnitBody): Partial<Omit<UnitInput, 'kind'>> => (
   ...(body.mae_id !== undefined ? { parentId: body.mae_id } : {}),
   ...(body.cnpj !== undefined ? { cnpj: body.cnpj } : {}),
   ...(body.tipo_area !== undefined ? { areaKind: body.tipo_area } : {}),
-  ...(body.especialidade !== undefined ? { specialty: body.especialidade } : {}),
-  ...(body.gestora_id !== undefined ? { managerUnitId: body.gestora_id } : {}),
   ...(body.descricao !== undefined ? { description: body.descricao } : {}),
 });
 
 export const getOrganization: RequestHandler = async (_req, res, next) => {
   try {
-    const { units, titles, members, deskFunds } = await orgService.snapshot();
+    const { units, titles, members } = await orgService.snapshot();
     res.json({
       unidades: units.map(presentUnit),
       cargos: titles.map((t) => ({
@@ -64,40 +59,10 @@ export const getOrganization: RequestHandler = async (_req, res, next) => {
         cargo: m.jobTitle.name,
         inicio: day(m.startedOn),
       })),
-      fundos: deskFunds.map((f) => ({
-        id: f.id,
-        mesa_id: f.deskId,
-        fundo_id: f.fundId,
-        fundo_nome: f.fund.versions[0]?.name ?? f.fund.cnpj,
-        classe_id: f.classId,
-        classe_nome: f.fundClass?.versions[0]?.name ?? null,
-        papel: f.role,
-        parcela: f.sharePct === null ? null : Number(f.sharePct.toString()),
-        observacao: f.note,
-        inicio: day(f.startedOn),
-      })),
       catalogos: {
         tipos_de_unidade: ORG_UNIT_KINDS,
         tipos_de_area: AREA_KINDS,
-        especialidades: DESK_SPECIALTIES,
       },
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const listDesks: RequestHandler = async (_req, res, next) => {
-  try {
-    const desks = await orgService.desks();
-    res.json({
-      mesas: desks.map((d) => ({
-        id: d.id,
-        slug: d.slug,
-        nome: d.version?.name ?? d.slug,
-        especialidade: d.version?.specialty ?? null,
-        gestora_id: d.version?.managerUnitId ?? null,
-      })),
     });
   } catch (error) {
     next(error);
@@ -114,8 +79,6 @@ export const createUnit: RequestHandler = async (req, res, next) => {
         parentId: body.mae_id ?? null,
         cnpj: body.cnpj ?? null,
         areaKind: body.tipo_area ?? null,
-        specialty: body.especialidade ?? null,
-        managerUnitId: body.gestora_id ?? null,
         description: body.descricao ?? null,
       },
       userOf(req),
@@ -193,36 +156,6 @@ export const addMember: RequestHandler = async (req, res, next) => {
 export const endMember: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
     await orgService.endMember(req.params.id, (req.body as EndBody).fim, userOf(req));
-    res.status(204).send();
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const addDeskFund: RequestHandler = async (req, res, next) => {
-  try {
-    const body = req.body as DeskFundBody;
-    const link = await orgService.addDeskFund(
-      {
-        deskId: body.mesa_id,
-        fundId: body.fundo_id,
-        classId: body.classe_id ?? null,
-        role: body.papel,
-        sharePct: body.parcela ?? null,
-        note: body.observacao ?? null,
-        startedOn: body.inicio,
-      },
-      userOf(req),
-    );
-    res.status(201).json({ ligacao: { id: link.id } });
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const endDeskFund: RequestHandler<{ id: string }> = async (req, res, next) => {
-  try {
-    await orgService.endDeskFund(req.params.id, (req.body as EndBody).fim, userOf(req));
     res.status(204).send();
   } catch (error) {
     next(error);

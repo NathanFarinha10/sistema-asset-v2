@@ -14,7 +14,7 @@ export interface BarListProps {
 }
 
 /**
- * Lista de participações com barra horizontal: a composição de um total (por gestora, por mesa,
+ * Lista de participações com barra horizontal: a composição de um total (por gestora, por classe de ativo,
  * por tipo). A barra é decorativa; o número está no texto. A tela não calcula o %: ele vem da
  * API.
  */

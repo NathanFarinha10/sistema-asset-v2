@@ -13,7 +13,7 @@ Módulos previstos (ADR 0006). Cada um nasce pelo protocolo de migração (`docs
 | `metrics-catalog` | Catálogo de métricas (ADR 0008)                                                | — (só API; vira explicação no ponto de uso) |
 | `panels`          | Painéis salvos, montados com métricas do catálogo                              | Dashboard Geral › Painéis salvos            |
 | `audit`           | Trilha de ações e acessos                                                      | Gestão › Auditoria (já existe)              |
-| `people-org`      | Estrutura, áreas e mesas                                                       | Gestão › Organização (já existe)            |
+| `people-org`      | Estrutura (grupo, gestoras e áreas)                                            | Gestão › Organização (já existe)            |
 
 ## Permissão por capacidade
 
@@ -45,33 +45,32 @@ recebe 403 com `SEM_PERMISSAO`.
   botões; quem decide é a API.
 - A tela Gestão › Usuários e acessos gerencia pessoas, papéis e áreas e tem as abas de edição e de visualização por papel (módulo `access`, abaixo). Só o
   Administrador a usa, porque as rotas de usuários pedem esse papel.
-- Ainda falta o escopo por fundo e mesa (`user_scopes`), que não tem rota.
+- Ainda falta o escopo por fundo (`user_scopes`), que não tem rota. O escopo por mesa (`DESK`) não será feito: a mesa saiu do sistema.
 
 ## Organização (`people-org`, ADR 0012)
 
 A tela Gestão › Organização (`/gestao/organizacao`) e a API `/management/organization`.
 
-- **O organograma:** grupo, gestoras, áreas e mesas; nome e lugar editáveis, com histórico.
-- **Mesa:** nome livre e uma especialidade (`shared/domain/organization.ts`), que traz as
-  ferramentas da mesa.
+- **O organograma:** grupo, gestoras e áreas (a área é a folha); nome e lugar editáveis, com
+  histórico.
 - **Pessoas:** cada pessoa entra numa unidade com cargo e período, e pode estar em várias.
-- **Fundos:** cada fundo se liga a uma ou mais mesas, como responsável ou participante, com
-  parcela opcional (até 100% no total).
 - **Cargos:** cadastro editável; o cargo fora de uso fica inativo.
 - **Quem edita:** a capacidade `editar_organizacao` (Administrador e Diretor de gestão); ler é
   livre para quem está logado.
-- **Mesas na Operação:** o seletor de mesa lê as mesas cadastradas
-  (`GET /management/organization/desks`), e a faixa mostra as ferramentas pela especialidade.
 - **Carga inicial:** `npm run org:seed`.
+
+**A mesa saiu do sistema (09/12/2026):** não há mais unidade do tipo `mesa`, fundos ligados a
+mesas, regra de mesa por classe de ativo nem exceção de mesa por posição. O que já estava gravado
+(unidades `mesa`, `desk_fund_assignments`, `desk_asset_class_rules`, `desk_position_overrides`,
+escopo `DESK`) fica no banco sem uso, porque corrigir não apaga; a leitura ignora as unidades
+`mesa` e as pessoas ligadas a elas. A exposição por posição passou a ser por **classe de ativo**
+(Cadastro › Classificações).
 
 **Papéis (ADR 0012):** os papéis passaram a ser os dez de `shared/domain/roles.ts`; o
 `npm run prisma:seed` renomeia os antigos (Gestão, Mesa, Risco e compliance, Backoffice).
 
-**Fase 2 (feita):** a mesa de cada posição sai da classificação (Cadastro › Classificações): exceção da posição, regra da classe de ativo ou o valor herdado. Operação › Ativos já filtra e mostra a mesa por posição.
-
 **Ainda não feito:**
 
-- as páginas de trabalho de mesa criada depois da carga (hoje só as cinco primeiras abrem);
 - as filas de Atividades seguindo o organograma (ainda é a lista fixa de
   `shared/domain/areas.ts`).
 

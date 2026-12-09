@@ -68,8 +68,8 @@ const findNode = (nodes: UnitNode[], id: string): UnitNode | null => {
 };
 
 /**
- * Gestão › Organização (ADR 0012): o organograma do grupo, com gestoras, áreas, mesas, pessoas
- * e fundos de cada mesa, e os cargos. Quem tem `editar_organizacao` muda tudo na própria tela.
+ * Gestão › Organização (ADR 0012): o organograma do grupo, com gestoras, áreas, pessoas e os
+ * cargos. Quem tem `editar_organizacao` muda tudo na própria tela.
  */
 export function OrgWorkspace({ canEdit }: { canEdit: boolean }) {
   const { unitId, creating, openUnit, setCreating } = useOrgUrl();
@@ -93,8 +93,8 @@ export function OrgWorkspace({ canEdit }: { canEdit: boolean }) {
   if (!group) {
     return (
       <EmptyState title="A organização ainda não foi carregada">
-        Rode a carga inicial (npm run org:seed no backend) para criar o grupo, as gestoras, as áreas
-        e as mesas de hoje.
+        Rode a carga inicial (npm run org:seed no backend) para criar o grupo, as gestoras e as
+        áreas de hoje.
       </EmptyState>
     );
   }
@@ -105,7 +105,6 @@ export function OrgWorkspace({ canEdit }: { canEdit: boolean }) {
       <OrgChart
         group={group}
         orphans={orphans}
-        specialties={org.catalogos.especialidades}
         areaKinds={org.catalogos.tipos_de_area}
         selectedId={unitId}
         onOpen={(id) => openUnit(id)}

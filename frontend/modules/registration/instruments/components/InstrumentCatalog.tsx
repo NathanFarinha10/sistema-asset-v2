@@ -10,10 +10,8 @@ import { DataTable } from '@/shared/components/ui/DataTable';
 import { Field, FieldAction, Select } from '@/shared/components/ui/Field';
 import { FilterChips } from '@/shared/components/ui/FilterChips';
 import { PendencyTags } from '@/shared/components/ui/PendencyTags';
-import { Pill } from '@/shared/components/ui/Pill';
 import { SearchBox } from '@/shared/components/ui/SearchBox';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
-import { DESKS } from '@/shared/config/navigation';
 import { parseUrlContext, toSearchParams } from '@/shared/lib/urlContext';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatCnpj, formatNumber } from '@/shared/utils/format';
@@ -44,8 +42,6 @@ const loadDraft = (key: string) => {
   const [positionId, line] = key.split('#');
   return getLineDraft(positionId, Number(line));
 };
-
-const deskLabel = (id: string) => DESKS.find((desk) => desk.id === id)?.label ?? id;
 
 /** Os identificadores mais fortes primeiro: é por eles que a pessoa reconhece o papel. */
 const KIND_ORDER = ['isin', 'cetip', 'ticker', 'selic_vencimento', 'matricula', 'rotulo_fonte'];
@@ -218,11 +214,6 @@ export function InstrumentCatalog({ canEdit }: InstrumentCatalogProps) {
                   header: 'Categoria',
                   render: (row) =>
                     CATEGORY_LABELS[row.categoria as keyof typeof CATEGORY_LABELS] ?? row.categoria,
-                },
-                {
-                  key: 'mesa',
-                  header: 'Mesa',
-                  render: (row) => <Pill>{deskLabel(row.mesa)}</Pill>,
                 },
                 {
                   key: 'id',

@@ -12,7 +12,6 @@ export interface InstrumentSnapshot {
   name: string;
   category: string;
   mold: string;
-  desk: string;
   issuerCnpj: string | null;
   notes: string | null;
   fieldSources: unknown;
@@ -43,7 +42,6 @@ const versionSelect = {
   name: true,
   category: true,
   mold: true,
-  desk: true,
   issuerCnpj: true,
   notes: true,
   fieldSources: true,
@@ -97,7 +95,6 @@ async function snapshots(asOf: AsOf, instrumentIds?: string[]): Promise<Instrume
     name: version.name,
     category: version.category,
     mold: version.mold,
-    desk: version.desk,
     issuerCnpj: version.issuerCnpj,
     notes: version.notes,
     fieldSources: version.fieldSources,

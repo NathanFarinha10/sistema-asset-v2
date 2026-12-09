@@ -69,7 +69,7 @@ export type Concentration = z.infer<typeof concentration>;
 
 const exposureLine = z.object({
   segmento: z.string().nullish(),
-  mesa: z.string().nullish(),
+  classe_ativo: z.string().nullish(),
   nome: z.string(),
   valor: z.number().nullish(),
   pct_pl: z.number().nullish(),
@@ -80,7 +80,8 @@ const exposure = z.object({
   bruta: z.number().nullish(),
   bruta_pct_pl: z.number().nullish(),
   por_segmento: z.array(exposureLine).default([]),
-  por_mesa: z.array(exposureLine).default([]),
+  // Execuções gravadas antes da mudança não trazem `por_classe_ativo`.
+  por_classe_ativo: z.array(exposureLine).default([]),
 });
 export type Exposure = z.infer<typeof exposure>;
 
@@ -91,9 +92,9 @@ const stressByCategory = z.object({
   valor: z.number().nullish(),
   resultado: z.number().nullish(),
 });
-const stressByDesk = z.object({
-  mesa: z.string(),
-  mesa_nome: z.string().nullish(),
+const stressByAssetClass = z.object({
+  classe_ativo: z.string(),
+  classe_ativo_nome: z.string().nullish(),
   valor: z.number().nullish(),
   resultado: z.number().nullish(),
 });
@@ -111,13 +112,13 @@ const stress = z.object({
   resultado: z.number().nullish(),
   resultado_pct_pl: z.number().nullish(),
   por_categoria: z.array(stressByCategory).default([]),
-  por_mesa: z.array(stressByDesk).default([]),
+  por_classe_ativo: z.array(stressByAssetClass).default([]),
   maiores_perdas: z.array(stressLoss).default([]),
   sem_choque: z.object({ valor: z.number().nullish(), pct_pl: z.number().nullish() }).nullish(),
 });
 export type StressResult = z.infer<typeof stress>;
 export type StressByCategory = z.infer<typeof stressByCategory>;
-export type StressByDesk = z.infer<typeof stressByDesk>;
+export type StressByAssetClass = z.infer<typeof stressByAssetClass>;
 export type StressLoss = z.infer<typeof stressLoss>;
 
 const warning = z.object({ tipo: z.string(), texto: z.string() });
@@ -163,12 +164,12 @@ const fundRow = z.object({
 });
 export type FundRow = z.infer<typeof fundRow>;
 
-const houseDesk = z.object({
-  mesa: z.string(),
-  mesa_nome: z.string().nullish(),
+const houseAssetClass = z.object({
+  classe_ativo: z.string(),
+  classe_ativo_nome: z.string().nullish(),
   resultado: z.number().nullish(),
 });
-export type HouseDesk = z.infer<typeof houseDesk>;
+export type HouseAssetClass = z.infer<typeof houseAssetClass>;
 
 const house = z.object({
   cenario_id: z.string(),
@@ -176,7 +177,7 @@ const house = z.object({
   fundos: z.number().default(0),
   resultado: z.number().nullish(),
   resultado_pct_pl: z.number().nullish(),
-  por_mesa: z.array(houseDesk).default([]),
+  por_classe_ativo: z.array(houseAssetClass).default([]),
 });
 export type HouseScenario = z.infer<typeof house>;
 
@@ -186,7 +187,6 @@ const overview = z.object({
   minimo_de_observacoes: z.number().default(60),
   lacuna_maxima_dias_uteis: z.number().default(5),
   categorias: z.array(option).default([]),
-  mesas: z.array(option).default([]),
   metricas: z.array(metric).default([]),
   fundos: z.array(fundRow).default([]),
   casa: z.array(house).default([]),

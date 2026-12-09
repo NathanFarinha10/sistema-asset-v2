@@ -1,20 +1,19 @@
-import type { DeskFund, OrgMember, OrgUnit, Organization } from '../schemas/org.schemas';
+import type { OrgMember, OrgUnit, Organization } from '../schemas/org.schemas';
 
 /**
  * A organização arrumada para a tela: o grupo, as gestoras, as áreas (as do grupo e as de
- * cada gestora) e as mesas de cada área, com as pessoas e os fundos de cada unidade. Função
+ * cada gestora), com as pessoas de cada unidade. Função
  * pura: só arruma o que a API mandou, sem calcular nada.
  */
 export interface UnitNode {
   unit: OrgUnit;
   people: OrgMember[];
-  funds: DeskFund[];
   children: UnitNode[];
 }
 
 const byName = (a: UnitNode, b: UnitNode) => a.unit.nome.localeCompare(b.unit.nome, 'pt-BR');
 
-export function buildTree(org: Pick<Organization, 'unidades' | 'pessoas' | 'fundos'>): {
+export function buildTree(org: Pick<Organization, 'unidades' | 'pessoas'>): {
   group: UnitNode | null;
   orphans: UnitNode[];
 } {
@@ -24,7 +23,6 @@ export function buildTree(org: Pick<Organization, 'unidades' | 'pessoas' | 'fund
       {
         unit,
         people: org.pessoas.filter((p) => p.unidade_id === unit.id),
-        funds: org.fundos.filter((f) => f.mesa_id === unit.id),
         children: [],
       },
     ])
@@ -45,14 +43,12 @@ export const PARENT_KINDS: Record<OrgUnit['tipo'], OrgUnit['tipo'][]> = {
   grupo: [],
   gestora: ['grupo'],
   area: ['grupo', 'gestora'],
-  mesa: ['area'],
 };
 
 export const KIND_LABELS: Record<OrgUnit['tipo'], string> = {
   grupo: 'Grupo',
   gestora: 'Gestora',
   area: 'Área',
-  mesa: 'Mesa',
 };
 
 /** Todas as pessoas de uma unidade e das que estão dentro dela, sem repetir. */

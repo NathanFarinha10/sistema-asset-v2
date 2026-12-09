@@ -63,7 +63,7 @@ const upload = uploadSingleFile('arquivo', {
 
 pipelineRouter.get('/options', authenticate, c.getOptions);
 
-/* Novos Ativos: escrever pede `analisar_novos_ativos` (as mesas e a gestão, 17/11/2026). */
+/* Novos Ativos: escrever pede `analisar_novos_ativos` (a gestão e quem analisa, 17/11/2026). */
 const canAnalyze = [authenticate, requireCapability('analisar_novos_ativos')] as const;
 pipelineRouter.get('/prospects/classes', authenticate, p.getClasses);
 pipelineRouter.get(

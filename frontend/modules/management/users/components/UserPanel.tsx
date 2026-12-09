@@ -23,7 +23,7 @@ const dateTime = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : 'Nunca entrou';
 
 /**
- * A pessoa aberta sobre a lista: dados e situação (salvar), papéis e áreas (cada marcação
+ * A pessoa aberta sobre a lista: dados e situação (salvar), atribuições e áreas (cada marcação
  * grava na hora). Ninguém se apaga: quem sai fica inativo.
  */
 export function UserPanel({
@@ -39,7 +39,6 @@ export function UserPanel({
 }) {
   const [draft, setDraft] = useState({
     nome: user.nome,
-    telefone: user.telefone ?? '',
     status: user.status as UserStatus,
   });
   const [state, setState] = useState<{ busy: boolean; error: string | null; saved: boolean }>({
@@ -63,12 +62,7 @@ export function UserPanel({
     }
   };
 
-  const phone = draft.telefone.trim();
-  const phoneInvalid = phone !== '' && !/^\d+$/.test(phone);
-  const dirty =
-    draft.nome.trim() !== user.nome ||
-    phone !== (user.telefone ?? '') ||
-    draft.status !== user.status;
+  const dirty = draft.nome.trim() !== user.nome || draft.status !== user.status;
   const roleIds = new Set(roles.filter((r) => user.permissoes.includes(r.nome)).map((r) => r.id));
 
   return (
@@ -87,12 +81,11 @@ export function UserPanel({
           ) : null}
           <Button
             variant="secondary"
-            disabled={state.busy || !dirty || !draft.nome.trim() || phoneInvalid}
+            disabled={state.busy || !dirty || !draft.nome.trim()}
             onClick={() =>
               void act(() =>
                 updateUser(user.id, {
                   nome: draft.nome.trim(),
-                  telefone: phone === '' ? null : phone,
                   status: draft.status,
                 })
               )
@@ -110,18 +103,6 @@ export function UserPanel({
               <TextInput
                 value={draft.nome}
                 onChange={(event) => setDraft({ ...draft, nome: event.target.value })}
-              />
-            </Field>
-            <Field
-              label="Telefone"
-              hint="Só dígitos, com DDD"
-              error={phoneInvalid ? 'Só dígitos, sem máscara' : undefined}
-            >
-              <TextInput
-                inputMode="numeric"
-                value={draft.telefone}
-                aria-invalid={phoneInvalid}
-                onChange={(event) => setDraft({ ...draft, telefone: event.target.value })}
               />
             </Field>
             <Field label="Situação">
@@ -157,9 +138,9 @@ export function UserPanel({
             />
           </div>
         </PanelSection>
-        <PanelSection title="Papéis">
+        <PanelSection title="Atribuições">
           <CheckList
-            legend={`Papéis de ${user.nome}`}
+            legend={`Atribuições de ${user.nome}`}
             options={roles.map((role) => ({
               id: role.id,
               label: role.nome,

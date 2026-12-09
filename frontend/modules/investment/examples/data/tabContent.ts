@@ -21,11 +21,12 @@ const FUND: TabContent = {
 
 export const TAB_CONTENT: Record<EntityTypeId, TabContent> = {
   gestora: {
-    panorama: 'AUM, receita, captação, AUM por mesa e por tipo; o que mudou desde ontem.',
-    carteira: 'Fundos e classes com PL; matriz de exposição fundo × mesa.',
-    analise: 'Alocação por mesa, categoria e portfólio contra a política.',
-    resultados: 'Receita da gestora; retorno ponderado; atribuição por mesa.',
-    risco: 'Concentração por emissor e mesa entre fundos; limites da casa.',
+    panorama:
+      'AUM, receita, captação, AUM por classe de ativo e por tipo; o que mudou desde ontem.',
+    carteira: 'Fundos e classes com PL; matriz de exposição fundo × classe de ativo.',
+    analise: 'Alocação por classe de ativo, categoria e portfólio contra a política.',
+    resultados: 'Receita da gestora; retorno ponderado; atribuição por classe de ativo.',
+    risco: 'Concentração por emissor e classe de ativo entre fundos; limites da casa.',
     governanca: 'Políticas, comitês e contratos da gestora.',
     cadastro: 'Resumo de leitura: CNPJ, prestadores e pessoas. Editar no Cadastro.',
   },
@@ -39,7 +40,7 @@ export const TAB_CONTENT: Record<EntityTypeId, TabContent> = {
     risco: 'Peso no PL de cada fundo, emissor, garantia e prazo.',
     governanca: 'Operações da esteira, atas do comitê, correções manuais e documentos do papel.',
     cadastro:
-      'Resumo de leitura: identificadores, emissor, molde, categoria, mesa e ligações. Editar no Cadastro.',
+      'Resumo de leitura: identificadores, emissor, molde, categoria e ligações. Editar no Cadastro.',
   },
   lastro: {
     panorama: 'Saldo, atraso, LTV e etapa de cobrança; no imóvel, obra e vendas.',

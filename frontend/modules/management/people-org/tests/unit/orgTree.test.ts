@@ -11,8 +11,6 @@ const unit = (id: string, tipo: OrgUnit['tipo'], nome: string, mae_id: string | 
   mae_id,
   cnpj: null,
   tipo_area: null,
-  especialidade: null,
-  gestora_id: null,
   descricao: null,
   desde: null,
 });
@@ -31,35 +29,29 @@ const unidades = [
   unit('g', 'grupo', 'Grupo Highpar', null),
   unit('inv', 'area', 'Investimentos', 'g'),
   unit('ha', 'gestora', 'HIGH ASSET', 'g'),
-  unit('re', 'mesa', 'Real estate', 'inv'),
-  unit('cr', 'mesa', 'Crédito privado', 'inv'),
-  unit('solta', 'mesa', 'Mesa sem área', 'apagada'),
+  unit('re', 'area', 'Real estate', 'ha'),
+  unit('cr', 'area', 'Crédito privado', 'ha'),
+  unit('solta', 'area', 'Área sem mãe', 'apagada'),
 ];
 
 describe('organograma', () => {
-  it('monta grupo › áreas e gestoras › mesas, em ordem de nome', () => {
-    const { group } = buildTree({ unidades, pessoas: [], fundos: [] });
+  it('monta grupo › áreas e gestoras › áreas da gestora, em ordem de nome', () => {
+    const { group } = buildTree({ unidades, pessoas: [] });
     expect(group?.children.map((c) => c.unit.nome)).toEqual(['HIGH ASSET', 'Investimentos']);
-    const investimentos = group?.children.find((c) => c.unit.id === 'inv');
-    expect(investimentos?.children.map((c) => c.unit.nome)).toEqual([
-      'Crédito privado',
-      'Real estate',
-    ]);
+    const gestora = group?.children.find((c) => c.unit.id === 'ha');
+    expect(gestora?.children.map((c) => c.unit.nome)).toEqual(['Crédito privado', 'Real estate']);
   });
 
   it('unidade cuja mãe não veio aparece à parte, não some', () => {
-    expect(buildTree({ unidades, pessoas: [], fundos: [] }).orphans.map((n) => n.unit.id)).toEqual([
-      'solta',
-    ]);
+    expect(buildTree({ unidades, pessoas: [] }).orphans.map((n) => n.unit.id)).toEqual(['solta']);
   });
 
-  it('conta cada pessoa uma vez, mesmo estando em duas mesas', () => {
+  it('conta cada pessoa uma vez, mesmo estando em duas áreas', () => {
     const { group } = buildTree({
       unidades,
       pessoas: [member('ana', 're'), member('ana', 'cr'), member('bia', 'cr')],
-      fundos: [],
     });
-    const investimentos = group?.children.find((c) => c.unit.id === 'inv');
-    expect(investimentos && peopleUnder(investimentos)).toBe(2);
+    const gestora = group?.children.find((c) => c.unit.id === 'ha');
+    expect(gestora && peopleUnder(gestora)).toBe(2);
   });
 });

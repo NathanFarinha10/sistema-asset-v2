@@ -25,11 +25,7 @@ const actorOf = (req: Request): QueueActor => ({
   areas: [],
 });
 
-/** O nome de hoje de cada mesa da organização, pelo slug (a etiqueta guarda só o slug). */
-const deskNamesOf = async (): Promise<Map<string, string>> =>
-  new Map((await queueService.desks()).map((desk) => [desk.slug, desk.name]));
-
-const toItem = (row: QueueItemRow, now: Date, deskNames: ReadonlyMap<string, string>) => ({
+const toItem = (row: QueueItemRow, now: Date) => ({
   id: row.id,
   /** O código sistêmico: número sequencial único, que a tela mostra como `#123`. */
   codigo: row.code,
@@ -39,8 +35,6 @@ const toItem = (row: QueueItemRow, now: Date, deskNames: ReadonlyMap<string, str
   descricao: row.description,
   area: row.areaSlug,
   area_nome: row.areaSlug ? areaLabel(row.areaSlug) : null,
-  /** As mesas da atividade, como etiqueta (não é fila). */
-  mesas: row.deskSlugs.map((slug) => ({ slug, nome: deskNames.get(slug) ?? slug })),
   /** Quantos documentos vigentes (não retirados) a tarefa tem. */
   qtd_documentos: row._count.documents,
   responsavel: row.assignee ? { id: row.assignee.id, nome: row.assignee.name } : null,
@@ -102,8 +96,6 @@ const ACTION_FROM_PT = (body: ActionBody): QueueAction => {
       return { type: 'move', areaSlug: body.area ?? '', comment };
     case 'delegar':
       return { type: 'assign', assigneeId: body.pessoa_id ?? '', targetAreas: [], comment };
-    case 'etiquetar':
-      return { type: 'tag', deskSlugs: body.mesas ?? [], comment };
     case 'comentar':
       return { type: 'comment', comment };
   }
@@ -112,7 +104,7 @@ const ACTION_FROM_PT = (body: ActionBody): QueueAction => {
 const toDetail = async (id: string, now: Date) => {
   const item = await queueService.detail(id);
   return {
-    ...toItem(item, now, await deskNamesOf()),
+    ...toItem(item, now),
     referencia: item.sourceRef,
     documentos: item.documents.map((doc) => ({
       id: doc.id,
@@ -148,9 +140,8 @@ export const listItems: RequestHandler = async (req, res, next) => {
       fundId: query.fundo,
       userId: req.auth?.userId ?? '',
     });
-    const deskNames = await deskNamesOf();
     res.json({
-      itens: result.items.map((row) => toItem(row, now, deskNames)),
+      itens: result.items.map((row) => toItem(row, now)),
       hoje: result.today,
       limite: result.limit,
     });
@@ -163,7 +154,6 @@ export const getSummary: RequestHandler = async (_req, res, next) => {
   try {
     const now = new Date();
     const summary = await queueService.summary(now);
-    const deskNames = await deskNamesOf();
     res.json({
       filas: summary.map((area) => ({
         area: area.area,
@@ -174,7 +164,7 @@ export const getSummary: RequestHandler = async (_req, res, next) => {
         espera_max_dias: area.maxWaitDays,
         espera_media_dias:
           area.avgWaitDays === null ? null : Math.round(area.avgWaitDays * 10) / 10,
-        proximos: area.inQueue.slice(0, 5).map((state) => toItem(state.row, now, deskNames)),
+        proximos: area.inQueue.slice(0, 5).map((state) => toItem(state.row, now)),
       })),
     });
   } catch (error) {
@@ -199,7 +189,6 @@ export const createItem: RequestHandler = async (req, res, next) => {
         title: body.titulo,
         description: body.descricao ?? null,
         areaSlug: body.area ?? null,
-        deskSlugs: body.mesas ?? [],
         priority: PRIORITY_FROM_PT[body.prioridade],
         dueDate: body.prazo ?? null,
         fundId: body.fundo_id ?? null,
@@ -308,16 +297,6 @@ export const withdrawDocument: RequestHandler<{ docId: string }> = async (req, r
       now,
     );
     res.json({ item: await toDetail(item.id, now) });
-  } catch (error) {
-    next(error);
-  }
-};
-
-/** As mesas da organização que se pode usar como etiqueta, com o nome de hoje. */
-export const listDesks: RequestHandler = async (_req, res, next) => {
-  try {
-    const desks = await queueService.desks();
-    res.json({ mesas: desks.map((desk) => ({ slug: desk.slug, nome: desk.name })) });
   } catch (error) {
     next(error);
   }

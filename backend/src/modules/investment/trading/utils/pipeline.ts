@@ -187,7 +187,7 @@ export interface StageTask {
 /**
  * A atividade que a etapa abre na fila da área. O título começa por "Esteira ·" para se
  * reconhecer no quadro; a aprovação que vai ao comitê sai com prioridade alta, porque é a que
- * mais trava. A área vem da etapa (`STAGE_AREAS`); a mesa do ativo é etiqueta, não fila.
+ * mais trava. A área vem da etapa (`STAGE_AREAS`).
  */
 export function stageTask(
   operation: { side: Side; assetLabel: string; fundName: string; amount: number },

@@ -5,8 +5,6 @@ import { TAXONOMY_AXES } from '@shared/domain/classification';
 import type {
   CategoryDefaultBody,
   CreateNodeBody,
-  DeskOverrideBody,
-  DeskRuleBody,
   FundClassificationBody,
   InstrumentClassificationBody,
   UpdateNodeBody,
@@ -43,13 +41,10 @@ export const getClassification: RequestHandler = async (_req, res, next) => {
         ativos: s.counts.get(n.id) ?? 0,
       })),
       padroes: s.defaults.map((d) => ({ categoria: d.category, no_id: d.nodeId })),
-      regras_de_mesa: s.rules.map((r) => ({ no_id: r.nodeId, mesa_id: r.deskId })),
-      mesas: s.desks.map((d) => ({ id: d.id, slug: d.slug, nome: d.name })),
       ativos: s.resolved.map((i) => ({
         id: i.instrumentId,
         nome: i.name,
         categoria: i.category,
-        mesa_herdada: i.desk,
         classe_de_ativo_id: i.nodeId,
         origem: i.source,
       })),
@@ -74,14 +69,6 @@ export const getClassification: RequestHandler = async (_req, res, next) => {
         classe_id: m.classId,
         eixo: m.axis,
         no_id: m.nodeId,
-      })),
-      excecoes_de_mesa: s.overrides.map((o) => ({
-        id: o.id,
-        fundo_id: o.fundId,
-        instrumento_id: o.instrumentId,
-        mesa_id: o.deskId,
-        observacao: o.note,
-        inicio: o.startedOn.toISOString().slice(0, 10),
       })),
     });
   } catch (error) {
@@ -152,26 +139,4 @@ export const setFundClassification = noContent((req) => {
 
 export const endFundClassification = noContent((req) =>
   classificationService.endFundClassification(String(req.params.id), userOf(req)),
-);
-
-export const setDeskRule = noContent((req) => {
-  const body = req.body as DeskRuleBody;
-  return classificationService.setDeskRule(body.no_id, body.mesa_id, userOf(req));
-});
-
-export const setDeskOverride = noContent((req) => {
-  const body = req.body as DeskOverrideBody;
-  return classificationService.setDeskOverride(
-    {
-      fundId: body.fundo_id,
-      instrumentId: body.instrumento_id,
-      deskId: body.mesa_id,
-      note: body.observacao ?? null,
-    },
-    userOf(req),
-  );
-});
-
-export const endDeskOverride = noContent((req) =>
-  classificationService.endDeskOverride(String(req.params.id), userOf(req)),
 );

@@ -125,7 +125,6 @@ export const prospectDetailSchema = z.object({
     vencimento: z.string().nullable(),
     valor: z.number().nullable(),
     ficha: z.record(z.string(), fichaValue),
-    mesa: z.string().nullable(),
     responsavel: z.object({ id: z.string(), nome: z.string().nullable() }).nullable(),
     fila: z.object({ id: z.string(), nome: z.string() }).nullable(),
     etapa: z.string(),

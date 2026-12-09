@@ -44,17 +44,3 @@ export const fundClassificationBodySchema = z.object({
   no_id: z.uuid('Informe o valor'),
 });
 export type FundClassificationBody = z.output<typeof fundClassificationBodySchema>;
-
-export const deskRuleBodySchema = z.object({
-  no_id: z.uuid('Informe a classe de ativo'),
-  mesa_id: z.uuid('Informe um id válido').nullable(),
-});
-export type DeskRuleBody = z.output<typeof deskRuleBodySchema>;
-
-export const deskOverrideBodySchema = z.object({
-  fundo_id: z.uuid('Informe o fundo'),
-  instrumento_id: z.uuid('Informe o ativo'),
-  mesa_id: z.uuid('Informe a mesa'),
-  observacao: optionalText,
-});
-export type DeskOverrideBody = z.output<typeof deskOverrideBodySchema>;

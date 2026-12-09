@@ -15,7 +15,7 @@ Uma decisão estrutural por arquivo, numerada e nunca reescrita. Mudar de ideia 
 | [0009](0009-rotas-e-navegacao.md) | Rotas, faixa da seção e contexto na URL | Aceita |
 | [0010](0010-design.md) | Gramática da Stripe com a paleta Highpar | Aceita |
 | [0011](0011-migracao-por-pacotes.md) | Migração por pacotes pedidos ao sistema anterior | Aceita |
-| [0012](0012-organizacao-e-classificacao.md) | Organização, mesas, classes de ativo e papéis como dado | Aceita |
+| [0012](0012-organizacao-e-classificacao.md) | Organização, classes de ativo e papéis como dado (a mesa saiu em 09/12/2026) | Aceita |
 
 Modelo de um ADR novo:
 

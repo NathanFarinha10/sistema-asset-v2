@@ -54,8 +54,7 @@ export const STAGE_DUE_BUSINESS_DAYS: Record<QueuedStage, number> = {
 };
 
 /**
- * A fila (área de `shared/domain/areas.ts`) de cada etapa (divisão de 26/11/2026). A mesa do
- * ativo não é mais fila: acompanha cada atividade da operação como etiqueta.
+ * A fila (área de `shared/domain/areas.ts`) de cada etapa (divisão de 26/11/2026).
  */
 export const STAGE_AREAS: Record<QueuedStage, string> = {
   analise: 'analise',

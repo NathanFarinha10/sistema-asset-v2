@@ -5,13 +5,10 @@ import { authenticate, requireCapability, validateRequest } from '../../../api/m
 import {
   closeNode,
   createNode,
-  endDeskOverride,
   endFundClassification,
   endInstrumentClassification,
   getClassification,
   setCategoryDefault,
-  setDeskOverride,
-  setDeskRule,
   setFundClassification,
   setInstrumentClassification,
   updateNode,
@@ -19,8 +16,6 @@ import {
 import {
   categoryDefaultBodySchema,
   createNodeBodySchema,
-  deskOverrideBodySchema,
-  deskRuleBodySchema,
   fundClassificationBodySchema,
   idParamsSchema,
   instrumentClassificationBodySchema,
@@ -29,9 +24,8 @@ import {
 
 /**
  * Cadastro › Classificações (ADR 0012, fase 2): classes de ativo e os outros eixos, o padrão
- * de cada categoria, as exceções por ativo, o mandato dos fundos, a mesa padrão de cada classe
- * de ativo e a exceção de mesa por posição. Ler é livre para quem está logado; mudar pede
- * `editar_classificacao`.
+ * de cada categoria, as exceções por ativo e o mandato dos fundos. Ler é livre para quem está
+ * logado; mudar pede `editar_classificacao`.
  */
 export const classificationRouter = Router();
 
@@ -81,18 +75,3 @@ classificationRouter.post(
   setFundClassification,
 );
 classificationRouter.post('/fund-classifications/:id/end', ...canEdit, byId, endFundClassification);
-
-classificationRouter.post(
-  '/desk-rules',
-  ...canEdit,
-  validateRequest({ body: deskRuleBodySchema }),
-  setDeskRule,
-);
-
-classificationRouter.post(
-  '/desk-overrides',
-  ...canEdit,
-  validateRequest({ body: deskOverrideBodySchema }),
-  setDeskOverride,
-);
-classificationRouter.post('/desk-overrides/:id/end', ...canEdit, byId, endDeskOverride);

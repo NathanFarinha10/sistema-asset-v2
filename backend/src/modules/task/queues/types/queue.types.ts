@@ -57,7 +57,10 @@ export const PRIORITY_ORDER: Record<QueuePriority, number> = {
   LOW: 3,
 };
 
-/** O que fica registrado em cada mudança. */
+/**
+ * O que fica registrado em cada mudança. O evento `mesas_alteradas` deixou de ser criado em
+ * 09/12/2026 (a mesa saiu do sistema); os já gravados continuam sendo lidos como texto.
+ */
 export const QUEUE_EVENT_KINDS = [
   'criado',
   'reencontrado',
@@ -69,8 +72,6 @@ export const QUEUE_EVENT_KINDS = [
   'cancelado',
   'reaberto',
   'area_alterada',
-  /** As etiquetas de mesa mudaram (a mesa não é fila). */
-  'mesas_alteradas',
   /** Um documento foi anexado à tarefa (o nome do arquivo vai em `toValue`). */
   'documento_anexado',
   /** Um documento foi retirado da tarefa, com motivo (o nome do arquivo vai em `fromValue`). */

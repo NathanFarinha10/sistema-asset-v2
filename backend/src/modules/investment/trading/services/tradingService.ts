@@ -63,16 +63,6 @@ export const toStageRecords = (events: repository.OperationRow['events']): Stage
 const label = (op: { side: string; assetLabel: string }, fundName: string) =>
   `${SIDE_LABELS[op.side as Side]} ${op.assetLabel} — ${fundName}`;
 
-/**
- * A etiqueta de mesa das atividades da operação: a mesa do ativo, pelo cadastro. A mesa não é
- * mais fila (divisão de 26/11/2026); a operação sem ativo no cadastro fica sem etiqueta.
- */
-async function deskTagsOf(instrumentId: string | null): Promise<string[]> {
-  if (!instrumentId) return [];
-  const info = await repository.instrumentInfo(instrumentId);
-  return info?.desk ? [info.desk] : [];
-}
-
 function workItem(
   op: {
     id: string;
@@ -85,7 +75,6 @@ function workItem(
   fundName: string,
   stage: QueuedStage,
   today: string,
-  deskSlugs: string[],
 ): WorkItemDraft {
   const task = stageTask(
     { side: op.side, assetLabel: op.assetLabel, fundName, amount: op.amount },
@@ -99,7 +88,6 @@ function workItem(
     title: task.title,
     description: task.description,
     areaSlug: task.area,
-    deskSlugs,
     priority: task.priority,
     dueDate: task.dueDate,
     subjectType: 'operacao',
@@ -174,7 +162,6 @@ export const tradingService = {
     const limit = await limitAt(info.fundId, today);
     const committee = requiresCommittee(input.amount, base?.netAssets ?? null, limit.pct);
     const first = nextStage(input.side, input.privateCredit, 'solicitacao') as QueuedStage;
-    const deskSlugs = await deskTagsOf(input.instrumentId);
 
     const id = await repository.createOperation(
       {
@@ -202,7 +189,6 @@ export const tradingService = {
           info.fundName,
           first,
           today,
-          deskSlugs,
         ),
       now,
     );
@@ -434,7 +420,6 @@ export const tradingService = {
           fundName,
           outcome.open,
           today,
-          await deskTagsOf(row.instrumentId),
         )
       : null;
 

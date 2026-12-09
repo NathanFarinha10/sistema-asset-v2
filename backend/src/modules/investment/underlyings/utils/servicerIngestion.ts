@@ -28,9 +28,8 @@ import { stableStringify } from './stableJson';
 export const SERVICER_INGESTION_VERSION = '1.0.0';
 
 export const SERVICER_QUEUE_ORIGIN = 'credito';
-/** Acompanhar o lastro da carteira é Monitoramento; a mesa de crédito é só a etiqueta. */
+/** Acompanhar o lastro da carteira é Monitoramento. */
 export const SERVICER_QUEUE_AREA = 'monitoramento';
-export const SERVICER_QUEUE_DESKS = ['credito'];
 
 /** O que o sistema sabe de uma CCI do cadastro. */
 export interface KnownCredit {

@@ -2271,15 +2271,6 @@
             }
           },
           {
-            "name": "mesa",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": ["credito", "real-estate", "renda-fixa", "renda-variavel", "derivativos"]
-            }
-          },
-          {
             "name": "emissor",
             "in": "query",
             "required": false,
@@ -2375,16 +2366,6 @@
                               "derivativo",
                               "ativo_real_e_privado",
                               "caixa_e_financiamento"
-                            ]
-                          },
-                          "mesa": {
-                            "type": "string",
-                            "enum": [
-                              "credito",
-                              "real-estate",
-                              "renda-fixa",
-                              "renda-variavel",
-                              "derivativos"
                             ]
                           },
                           "emissor_cnpj": {
@@ -2507,7 +2488,7 @@
       },
       "post": {
         "summary": "Cria um instrumento",
-        "description": "O molde sai da categoria e a mesa parte dela. Os identificadores passam pelas regras da identidade (preenchimento não identifica; o código SELIC do tipo não é código do título; o caixa não casa por ISIN nem por código) e não podem ter dono. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `nome`, `categoria`.\n\n**Campos opcionais:** `mesa`, `emissor_cnpj`, `observacoes`, `vigente_desde` (padrão: agora), `identificadores`.",
+        "description": "O molde sai da categoria. Os identificadores passam pelas regras da identidade (preenchimento não identifica; o código SELIC do tipo não é código do título; o caixa não casa por ISIN nem por código) e não podem ter dono. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** `nome`, `categoria`.\n\n**Campos opcionais:** `emissor_cnpj`, `observacoes`, `vigente_desde` (padrão: agora), `identificadores`.",
         "tags": ["Cadastro › Instrumentos"],
         "security": [
           {
@@ -2538,16 +2519,6 @@
                   },
                   "categoria": {
                     "type": "string"
-                  },
-                  "mesa": {
-                    "type": "string",
-                    "enum": [
-                      "credito",
-                      "real-estate",
-                      "renda-fixa",
-                      "renda-variavel",
-                      "derivativos"
-                    ]
                   },
                   "emissor_cnpj": {
                     "type": "string",
@@ -5873,16 +5844,6 @@
                                 "caixa_e_financiamento"
                               ]
                             },
-                            "mesa": {
-                              "type": "string",
-                              "enum": [
-                                "credito",
-                                "real-estate",
-                                "renda-fixa",
-                                "renda-variavel",
-                                "derivativos"
-                              ]
-                            },
                             "emissor_cnpj": {
                               "type": "string",
                               "nullable": true,
@@ -6076,7 +6037,7 @@
       },
       "patch": {
         "summary": "Edita os campos do instrumento",
-        "description": "Merge parcial: campo ausente não muda; `null` limpa (só emissor e observações). A mudança vale a partir de `vigente_desde` e fica no histórico bitemporal; só o campo alterado muda de fonte. Trocar a categoria muda o molde, não a mesa. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum (ao menos um campo tem de mudar).\n\n**Campos opcionais:** `nome`, `categoria`, `mesa`, `emissor_cnpj`, `observacoes`, `vigente_desde` (padrão: agora).",
+        "description": "Merge parcial: campo ausente não muda; `null` limpa (só emissor e observações). A mudança vale a partir de `vigente_desde` e fica no histórico bitemporal; só o campo alterado muda de fonte. Trocar a categoria muda o molde. Requer `editar_cadastro`.\n\n**Campos obrigatórios:** nenhum (ao menos um campo tem de mudar).\n\n**Campos opcionais:** `nome`, `categoria`, `emissor_cnpj`, `observacoes`, `vigente_desde` (padrão: agora).",
         "tags": ["Cadastro › Instrumentos"],
         "security": [
           {
@@ -6118,16 +6079,6 @@
                   },
                   "categoria": {
                     "type": "string"
-                  },
-                  "mesa": {
-                    "type": "string",
-                    "enum": [
-                      "credito",
-                      "real-estate",
-                      "renda-fixa",
-                      "renda-variavel",
-                      "derivativos"
-                    ]
                   },
                   "emissor_cnpj": {
                     "type": "string",
@@ -8571,7 +8522,7 @@
     "/task/queues/items": {
       "get": {
         "summary": "Lista itens de fila",
-        "description": "Nas visões de itens abertos, na ordem da fila: prioridade, prazo (sem prazo por último) e chegada. Cada item traz `codigo` (o código sistêmico: número inteiro sequencial e único, dado na criação e nunca reaproveitado; a tela mostra só o número), `area` (uma das quatro áreas de equipe) `mesas` (a lista de etiquetas de mesa, `{ slug, nome }`; a mesa não é fila) e `qtd_documentos` (quantos documentos vigentes a tarefa tem; a lista completa vem no detalhe, em `documentos`). O mesmo vale para o resumo, o detalhe e a resposta das ações.",
+        "description": "Nas visões de itens abertos, na ordem da fila: prioridade, prazo (sem prazo por último) e chegada. Cada item traz `codigo` (o código sistêmico: número inteiro sequencial e único, dado na criação e nunca reaproveitado; a tela mostra só o número), `area` (uma das quatro áreas de equipe) e `qtd_documentos` (quantos documentos vigentes a tarefa tem; a lista completa vem no detalhe, em `documentos`). O mesmo vale para o resumo, o detalhe e a resposta das ações.",
         "tags": ["Atividades › Filas e pendências"],
         "security": [
           {
@@ -8774,7 +8725,7 @@
       },
       "post": {
         "summary": "Cria uma atividade",
-        "description": "Cria uma atividade de pessoa, com uma de três atribuições: fica com quem cria (`para_mim`), vai para a fila de uma área (`area`) ou vai direto para um usuário (`responsavel_id`, sem fila). O usuário não vale junto de `area` nem de `para_mim` (`ATRIBUICAO_AMBIGUA`), e tem de estar no cadastro (`PESSOA_INVALIDA`). Com `recorrencia`, o prazo é a primeira ocorrência e resolver abre a próxima pela regra (a de uma área volta para a fila).\n\n**Campos obrigatórios:** `titulo`.\n\n**Campos opcionais:** `descricao`, `area` (uma das quatro áreas de equipe), `mesas` (as mesas da atividade, como etiqueta; cada uma tem de existir na organização, senão `MESA_INVALIDA`), `prioridade`, `prazo` (obrigatório com recorrência), `fundo_id`, `para_mim` (sem área nem usuário, é sempre verdadeiro), `responsavel_id` (o usuário que recebe a tarefa), `recorrencia` (`regra`, `fim`).",
+        "description": "Cria uma atividade de pessoa, com uma de três atribuições: fica com quem cria (`para_mim`), vai para a fila de uma área (`area`) ou vai direto para um usuário (`responsavel_id`, sem fila). O usuário não vale junto de `area` nem de `para_mim` (`ATRIBUICAO_AMBIGUA`), e tem de estar no cadastro (`PESSOA_INVALIDA`). Com `recorrencia`, o prazo é a primeira ocorrência e resolver abre a próxima pela regra (a de uma área volta para a fila).\n\n**Campos obrigatórios:** `titulo`.\n\n**Campos opcionais:** `descricao`, `area` (uma das quatro áreas de equipe), `prioridade`, `prazo` (obrigatório com recorrência), `fundo_id`, `para_mim` (sem área nem usuário, é sempre verdadeiro), `responsavel_id` (o usuário que recebe a tarefa), `recorrencia` (`regra`, `fim`).",
         "tags": ["Atividades › Filas e pendências"],
         "security": [
           {
@@ -8802,14 +8753,6 @@
                     "type": "string",
                     "nullable": true,
                     "enum": ["analise", "monitoramento", "gestao", "backoffice"]
-                  },
-                  "mesas": {
-                    "type": "array",
-                    "description": "As mesas da atividade, como etiqueta (slug da mesa na organização). Não é fila.",
-                    "items": {
-                      "type": "string"
-                    },
-                    "example": ["credito"]
                   },
                   "prioridade": {
                     "type": "string",
@@ -9233,7 +9176,7 @@
     "/task/queues/items/{id}/actions": {
       "post": {
         "summary": "Age sobre um item",
-        "description": "Puxar, devolver, aguardar, retomar, resolver, cancelar, reabrir, mover de área, delegar a uma pessoa, etiquetar com mesas e comentar. Item da esteira e da agenda não se resolve nem se cancela aqui (`ITEM_DA_ESTEIRA`, `ITEM_DA_AGENDA`). Delegar fora da área do item é só da gestão ou do administrador. `etiquetar` troca a lista inteira de mesas do item aberto (a mesa não é fila: a área e o responsável não mudam); pode quem está com o item, quem o criou, quem é da área, a gestão ou o administrador, e repetir a mesma lista dá `SEM_MUDANCA`.\n\n**Campos obrigatórios:** `acao`.\n\n**Campos opcionais:** `comentario` (obrigatório para aguardar, cancelar, reabrir e comentar), `area` (obrigatória para mover), `pessoa_id` (obrigatório para delegar), `mesas` (obrigatório para etiquetar; lista vazia tira todas).",
+        "description": "Puxar, devolver, aguardar, retomar, resolver, cancelar, reabrir, mover de área, delegar a uma pessoa e comentar. Item da esteira e da agenda não se resolve nem se cancela aqui (`ITEM_DA_ESTEIRA`, `ITEM_DA_AGENDA`). Delegar fora da área do item é só da gestão ou do administrador.\n\n**Campos obrigatórios:** `acao`.\n\n**Campos opcionais:** `comentario` (obrigatório para aguardar, cancelar, reabrir e comentar), `area` (obrigatória para mover), `pessoa_id` (obrigatório para delegar).",
         "tags": ["Atividades › Filas e pendências"],
         "security": [
           {
@@ -9272,8 +9215,7 @@
                       "reabrir",
                       "mover",
                       "comentar",
-                      "delegar",
-                      "etiquetar"
+                      "delegar"
                     ]
                   },
                   "comentario": {
@@ -9286,13 +9228,6 @@
                   "pessoa_id": {
                     "type": "string",
                     "format": "uuid"
-                  },
-                  "mesas": {
-                    "type": "array",
-                    "description": "Para `etiquetar`: a lista inteira de mesas do item; vazia tira todas.",
-                    "items": {
-                      "type": "string"
-                    }
                   }
                 }
               }
@@ -10434,15 +10369,6 @@
             "description": "Como sabíamos em (AAAA-MM-DD). Ausente = agora."
           },
           {
-            "name": "mesa",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Mesa do instrumento (credito, real-estate, renda-fixa, renda-variavel, derivativos)"
-          },
-          {
             "name": "busca",
             "in": "query",
             "required": false,
@@ -10909,7 +10835,7 @@
       },
       "post": {
         "summary": "Enviar o arquivo mensal da servicer",
-        "description": "Guarda o arquivo bruto pelo hash e grava o lote numa transação: o fato de cada CCI na data-base, os veículos novos e as pendências na fila da mesa de crédito (CCI sem cadastro, CCI que sumiu do arquivo, CETIP novo, servicer que discorda de uma correção do analista). Uma regra só para o campo em branco: nunca apaga o preenchido, herda o do fato anterior e fica marcado como herdado. O mapeamento das colunas precisa ter sido confirmado (peça a prévia). Reenviar o mesmo arquivo não muda nada (`situacao: sem_mudanca`, 200); um envio novo responde 201. Pede a capacidade `enviar_arquivo`. **Campos obrigatórios:** `arquivo`, `mapeamento`. **Campos opcionais:** `data_base` (AAAA-MM-DD), `veiculo_padrao`.",
+        "description": "Guarda o arquivo bruto pelo hash e grava o lote numa transação: o fato de cada CCI na data-base, os veículos novos e as pendências na fila de Monitoramento (CCI sem cadastro, CCI que sumiu do arquivo, CETIP novo, servicer que discorda de uma correção do analista). Uma regra só para o campo em branco: nunca apaga o preenchido, herda o do fato anterior e fica marcado como herdado. O mapeamento das colunas precisa ter sido confirmado (peça a prévia). Reenviar o mesmo arquivo não muda nada (`situacao: sem_mudanca`, 200); um envio novo responde 201. Pede a capacidade `enviar_arquivo`. **Campos obrigatórios:** `arquivo`, `mapeamento`. **Campos opcionais:** `data_base` (AAAA-MM-DD), `veiculo_padrao`.",
         "tags": ["Operação › Monitoramento › CCIs"],
         "security": [
           {
@@ -12333,7 +12259,7 @@
     "/investment/underlyings/{id}": {
       "get": {
         "summary": "Ficha de um lastro de crédito (CCI)",
-        "description": "O fato da fonte com as correções por cima, o fluxo e os marcos da execução 9.514 (dias na etapa só quando o marco tem data), os detalhes que a fonte traz (referência, id da emissão, cedente), as correções do analista (campo, valor, motivo, fonte) o histórico dos fatos por data-base e por conhecimento (o que o sistema sabia em cada momento) a `avaliacao` da última execução do motor (rating, nota por pilar e critério, tetos, provisão, LTV), como cada fonte chama a CCI (`identificadores`) e as pendências abertas dela na fila da mesa de crédito. Traz também as decisões de análise (`decisoes`: vigentes, histórico com autor e aprovador e os pedidos que aguardam o segundo olho), o colateral retido com o extrato de repasses (`lastro.colateral`) e os dados do imóvel e do laudo (`lastro.imovel`). O documento do devedor (`lastro.documento_devedor`, dado pessoal) só vem para quem tem `gerir_credito`. Só leitura.",
+        "description": "O fato da fonte com as correções por cima, o fluxo e os marcos da execução 9.514 (dias na etapa só quando o marco tem data), os detalhes que a fonte traz (referência, id da emissão, cedente), as correções do analista (campo, valor, motivo, fonte) o histórico dos fatos por data-base e por conhecimento (o que o sistema sabia em cada momento) a `avaliacao` da última execução do motor (rating, nota por pilar e critério, tetos, provisão, LTV), como cada fonte chama a CCI (`identificadores`) e as pendências abertas dela na fila de Monitoramento. Traz também as decisões de análise (`decisoes`: vigentes, histórico com autor e aprovador e os pedidos que aguardam o segundo olho), o colateral retido com o extrato de repasses (`lastro.colateral`) e os dados do imóvel e do laudo (`lastro.imovel`). O documento do devedor (`lastro.documento_devedor`, dado pessoal) só vem para quem tem `gerir_credito`. Só leitura.",
         "tags": ["Operação › Monitoramento › CCIs"],
         "security": [
           {
@@ -15129,7 +15055,7 @@
     "/management/organization": {
       "get": {
         "summary": "A organização de hoje",
-        "description": "As unidades vivas (grupo, gestoras, áreas, mesas), os cargos, as pessoas em cada unidade, os fundos de cada mesa e os catálogos fixos (tipos de unidade, tipos de área, especialidades de mesa).",
+        "description": "As unidades vivas (grupo, gestoras e áreas), os cargos, as pessoas em cada unidade e os catálogos fixos (`catalogos.tipos_de_unidade`: grupo, gestora e area; `catalogos.tipos_de_area`). Cada unidade traz `id`, `slug`, `tipo`, `nome`, `mae_id`, `cnpj`, `tipo_area`, `descricao` e `desde`. Unidades antigas do tipo mesa e as pessoas ligadas a elas não aparecem.",
         "tags": ["Gestão › Organização"],
         "security": [
           {
@@ -15162,56 +15088,8 @@
                         "type": "object"
                       }
                     },
-                    "fundos": {
-                      "type": "array",
-                      "items": {
-                        "type": "object"
-                      }
-                    },
                     "catalogos": {
                       "type": "object"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Não autenticado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/management/organization/desks": {
-      "get": {
-        "summary": "As mesas vivas",
-        "description": "Para o seletor de mesa e os filtros: id, slug (o valor de `?mesa=`), nome, especialidade e gestora ligada.",
-        "tags": ["Gestão › Organização"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Mesas",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "mesas": {
-                      "type": "array",
-                      "items": {
-                        "type": "object"
-                      }
                     }
                   }
                 }
@@ -15234,7 +15112,7 @@
     "/management/organization/units": {
       "post": {
         "summary": "Cria uma unidade",
-        "description": "Grupo (só um), gestora (no grupo), área (no grupo ou numa gestora) ou mesa (numa área). O slug sai do nome.\n\n**Campos obrigatórios:** `tipo`, `nome`; `mae_id` (exceto o grupo); `tipo_area` na área; `especialidade` na mesa.\n\n**Campos opcionais:** `cnpj` (gestora), `gestora_id` (mesa ligada a uma gestora), `descricao`.",
+        "description": "Grupo (só um), gestora (no grupo) ou área (no grupo ou numa gestora; a área é a folha do organograma). O slug sai do nome.\n\n**Campos obrigatórios:** `tipo`, `nome`; `mae_id` (exceto o grupo); `tipo_area` na área.\n\n**Campos opcionais:** `cnpj` (gestora), `descricao`.",
         "tags": ["Gestão › Organização"],
         "security": [
           {
@@ -15251,7 +15129,7 @@
                 "properties": {
                   "tipo": {
                     "type": "string",
-                    "enum": ["grupo", "gestora", "area", "mesa"]
+                    "enum": ["grupo", "gestora", "area"]
                   },
                   "nome": {
                     "type": "string"
@@ -15274,24 +15152,6 @@
                       "comercial_ri",
                       "corporativo"
                     ],
-                    "nullable": true
-                  },
-                  "especialidade": {
-                    "type": "string",
-                    "enum": [
-                      "credito",
-                      "real-estate",
-                      "renda-fixa",
-                      "renda-variavel",
-                      "derivativos",
-                      "private-equity",
-                      "multiestrategia"
-                    ],
-                    "nullable": true
-                  },
-                  "gestora_id": {
-                    "type": "string",
-                    "format": "uuid",
                     "nullable": true
                   },
                   "descricao": {
@@ -15320,7 +15180,7 @@
             }
           },
           "400": {
-            "description": "Dado inválido (REQUEST_VALIDATION_ERROR, LUGAR_INVALIDO, MAE_INEXISTENTE, CNPJ_INVALIDO, TIPO_DE_AREA_OBRIGATORIO, ESPECIALIDADE_OBRIGATORIA, GESTORA_INEXISTENTE)",
+            "description": "Dado inválido (REQUEST_VALIDATION_ERROR, LUGAR_INVALIDO, MAE_INEXISTENTE, CNPJ_INVALIDO, TIPO_DE_AREA_OBRIGATORIO)",
             "content": {
               "application/json": {
                 "schema": {
@@ -15365,7 +15225,7 @@
     "/management/organization/units/{id}": {
       "patch": {
         "summary": "Muda uma unidade",
-        "description": "Renomeia, move ou muda os campos a partir de agora; a versão anterior continua no histórico. Ausente não muda; nulo limpa.\n\n**Campos obrigatórios:** ao menos um.\n\n**Campos opcionais:** `nome`, `mae_id`, `cnpj`, `tipo_area`, `especialidade`, `gestora_id`, `descricao`.",
+        "description": "Renomeia, move ou muda os campos a partir de agora; a versão anterior continua no histórico. Ausente não muda; nulo limpa.\n\n**Campos obrigatórios:** ao menos um.\n\n**Campos opcionais:** `nome`, `mae_id`, `cnpj`, `tipo_area`, `descricao`.",
         "tags": ["Gestão › Organização"],
         "security": [
           {
@@ -15413,24 +15273,6 @@
                       "comercial_ri",
                       "corporativo"
                     ],
-                    "nullable": true
-                  },
-                  "especialidade": {
-                    "type": "string",
-                    "enum": [
-                      "credito",
-                      "real-estate",
-                      "renda-fixa",
-                      "renda-variavel",
-                      "derivativos",
-                      "private-equity",
-                      "multiestrategia"
-                    ],
-                    "nullable": true
-                  },
-                  "gestora_id": {
-                    "type": "string",
-                    "format": "uuid",
                     "nullable": true
                   },
                   "descricao": {
@@ -15492,7 +15334,7 @@
     "/management/organization/units/{id}/close": {
       "post": {
         "summary": "Encerra uma unidade",
-        "description": "Só a unidade vazia: sem unidades dentro, sem pessoas e sem fundos ligados. O grupo não se encerra.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "description": "Só a unidade vazia: sem unidades dentro e sem pessoas. O grupo não se encerra.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
         "tags": ["Gestão › Organização"],
         "security": [
           {
@@ -15950,206 +15792,10 @@
         }
       }
     },
-    "/management/organization/desk-funds": {
-      "post": {
-        "summary": "Liga um fundo a uma mesa",
-        "description": "Um fundo pode ter várias mesas, cada uma `responsavel` ou `participante`, com a parcela que gere quando houver. A soma das parcelas de um fundo vai até 100%.\n\n**Campos obrigatórios:** `mesa_id`, `fundo_id`, `papel`.\n\n**Campos opcionais:** `classe_id` (só uma classe do fundo), `parcela` (%), `observacao`, `inicio` (padrão hoje).",
-        "tags": ["Gestão › Organização"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": ["mesa_id", "fundo_id", "papel"],
-                "properties": {
-                  "mesa_id": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "fundo_id": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "classe_id": {
-                    "type": "string",
-                    "format": "uuid",
-                    "nullable": true
-                  },
-                  "papel": {
-                    "type": "string",
-                    "enum": ["responsavel", "participante"]
-                  },
-                  "parcela": {
-                    "type": "number",
-                    "nullable": true
-                  },
-                  "observacao": {
-                    "type": "string",
-                    "nullable": true
-                  },
-                  "inicio": {
-                    "type": "string",
-                    "format": "date"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Ligado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ligacao": {
-                      "type": "object"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Dado inválido (MESA_INEXISTENTE, FUNDO_INEXISTENTE, CLASSE_DE_OUTRO_FUNDO, PARCELA_ACIMA_DE_100)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Não autenticado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Papel sem a capacidade editar_organizacao (SEM_PERMISSAO). Pode: Administrador, Diretor de gestão.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Já ligado (JA_LIGADO)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/management/organization/desk-funds/{id}/end": {
-      "post": {
-        "summary": "Desliga um fundo de uma mesa",
-        "description": "Fecha o período; a ligação fica no histórico.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `fim` (padrão hoje).",
-        "tags": ["Gestão › Organização"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "Id da ligação"
-          }
-        ],
-        "requestBody": {
-          "required": false,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "fim": {
-                    "type": "string",
-                    "format": "date"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Encerrada"
-          },
-          "400": {
-            "description": "Fim antes do início (DATA_INVALIDA)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Não autenticado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Papel sem a capacidade editar_organizacao (SEM_PERMISSAO). Pode: Administrador, Diretor de gestão.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Ligação não encontrada (LIGACAO_INEXISTENTE)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/registration/classifications": {
       "get": {
         "summary": "A classificação de hoje",
-        "description": "Os eixos, os valores vivos (com quantos ativos caem em cada um), o padrão de cada categoria, a mesa padrão de cada classe de ativo, as mesas, cada ativo com a classe de ativo que resulta e a origem (`excecao_do_ativo` ou `padrao_da_categoria`), as exceções por ativo, os fundos com o tipo ANBIMA, os mandatos e as exceções de mesa por posição.",
+        "description": "Os eixos, os valores vivos (com quantos ativos caem em cada um), o padrão de cada categoria, cada ativo com a classe de ativo que resulta e a origem (`excecao_do_ativo` ou `padrao_da_categoria`), as exceções por ativo, os fundos com o tipo ANBIMA e os mandatos. Chaves da resposta: `eixos`, `nos`, `padroes`, `ativos`, `excecoes`, `fundos`, `mandatos`.",
         "tags": ["Cadastro › Classificações"],
         "security": [
           {
@@ -16381,7 +16027,7 @@
     "/registration/classifications/nodes/{id}/close": {
       "post": {
         "summary": "Encerra um valor",
-        "description": "Só o valor sem subclasses vivas e sem nenhuma ligação aberta (padrão, exceção, mandato, regra de mesa).\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
+        "description": "Só o valor sem subclasses vivas e sem nenhuma ligação aberta (padrão, exceção ou mandato).\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
         "tags": ["Cadastro › Classificações"],
         "security": [
           {
@@ -16761,210 +16407,6 @@
               "format": "uuid"
             },
             "description": "Id da classificação"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Feito"
-          },
-          "401": {
-            "description": "Não autenticado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Papel sem a capacidade editar_classificacao (SEM_PERMISSAO). Pode: Administrador, Diretor de gestão.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Não encontrada (LIGACAO_INEXISTENTE)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/registration/classifications/desk-rules": {
-      "post": {
-        "summary": "Define a mesa padrão de uma classe de ativo",
-        "description": "Vale a regra do valor mais específico (a subclasse vence a classe de ativo). Fecha a regra anterior; `mesa_id` nulo tira a regra.\n\n**Campos obrigatórios:** `no_id`, `mesa_id` (pode ser nulo).\n\n**Campos opcionais:** nenhum.",
-        "tags": ["Cadastro › Classificações"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": ["no_id", "mesa_id"],
-                "properties": {
-                  "no_id": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "mesa_id": {
-                    "type": "string",
-                    "format": "uuid",
-                    "nullable": true
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Feito"
-          },
-          "400": {
-            "description": "Dado inválido (VALOR_INEXISTENTE, EIXO_DIFERENTE, MESA_INEXISTENTE)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Não autenticado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Papel sem a capacidade editar_classificacao (SEM_PERMISSAO). Pode: Administrador, Diretor de gestão.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/registration/classifications/desk-overrides": {
-      "post": {
-        "summary": "Põe a exceção de mesa de um ativo num fundo",
-        "description": "O mesmo ativo pode ser de mesas diferentes em fundos diferentes. Fecha a exceção aberta do mesmo par.\n\n**Campos obrigatórios:** `fundo_id`, `instrumento_id`, `mesa_id`.\n\n**Campos opcionais:** `observacao`.",
-        "tags": ["Cadastro › Classificações"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": ["fundo_id", "instrumento_id", "mesa_id"],
-                "properties": {
-                  "fundo_id": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "instrumento_id": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "mesa_id": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "observacao": {
-                    "type": "string",
-                    "nullable": true
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Feito"
-          },
-          "400": {
-            "description": "Dado inválido (FUNDO_INEXISTENTE, ATIVO_INEXISTENTE, MESA_INEXISTENTE)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Não autenticado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Papel sem a capacidade editar_classificacao (SEM_PERMISSAO). Pode: Administrador, Diretor de gestão.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/registration/classifications/desk-overrides/{id}/end": {
-      "post": {
-        "summary": "Tira a exceção de mesa",
-        "description": "A posição volta à regra da classe de ativo.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** nenhum.",
-        "tags": ["Cadastro › Classificações"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "Id da exceção"
           }
         ],
         "responses": {
@@ -19502,10 +18944,10 @@
         }
       }
     },
-    "/investment/assets/desks": {
+    "/investment/assets/asset-classes": {
       "get": {
-        "summary": "Exposição por mesa",
-        "description": "A soma das posições próprias da carteira vigente de cada classe, pela mesa de cada posição (regra da classe de ativo ou exceção). Linhas sem ativo no cadastro ficam fora e são declaradas.",
+        "summary": "Exposição por classe de ativo",
+        "description": "A soma das posições próprias da carteira vigente de cada classe do fundo, pela classe de ativo de cada posição (exceção do ativo ou padrão da categoria; ADR 0012). Resposta: `exposicao` com `data`, `janela` (`de`, `ate`), `classes_ativo` (cada uma com `classe_ativo`, `nome`, `valor`, `posicoes`, `pct`; `classe_ativo` é `sem_classe` para o ativo sem classe de ativo) e `sem_ativo` (`linhas`, `valor`: linhas sem ativo no cadastro, que ficam fora da soma e são declaradas).",
         "tags": ["Dashboard"],
         "security": [
           {
@@ -19536,7 +18978,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Exposição por mesa",
+            "description": "Exposição por classe de ativo",
             "content": {
               "application/json": {
                 "schema": {
@@ -21476,51 +20918,6 @@
           },
           "409": {
             "description": "O documento já foi retirado (DOCUMENTO_RETIRADO)"
-          }
-        }
-      }
-    },
-    "/task/queues/desks": {
-      "get": {
-        "summary": "Mesas que se pode usar como etiqueta",
-        "description": "As mesas da organização (unidade do tipo `mesa`), com o nome de hoje. O `slug` é a chave guardada na etiqueta de cada atividade (`mesas`); a mesa não é fila.",
-        "tags": ["Atividades › Filas e pendências"],
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "mesas": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "slug": {
-                            "type": "string",
-                            "example": "credito"
-                          },
-                          "nome": {
-                            "type": "string",
-                            "example": "Crédito"
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Não autenticado"
           }
         }
       }
@@ -27464,7 +26861,7 @@
     "/investment/risk/overview": {
       "get": {
         "summary": "Os fundos e a última avaliação de cada um",
-        "description": "Para cada fundo, a última execução e o resumo da última Liquidez; o total da casa em cada cenário vigente, por mesa; os catálogos da tela (categorias de choque, mesas, métricas).",
+        "description": "Para cada fundo, a última execução e o resumo da última Liquidez; o total da casa em cada cenário vigente, por classe de ativo (`casa[].por_classe_ativo`, com `classe_ativo`, `classe_ativo_nome` e `resultado`); os catálogos da tela (categorias de choque e métricas).",
         "tags": ["Operação › Risco"],
         "security": [
           {
@@ -28193,11 +27590,11 @@
     },
     {
       "name": "Gestão › Organização",
-      "description": "O organograma do grupo (ADR 0012): gestoras, áreas, mesas, cargos, pessoas em cada unidade e fundos de cada mesa. O nome e o lugar das unidades são bitemporais; as ligações têm período e se encerram, não se apagam."
+      "description": "O organograma do grupo (ADR 0012): gestoras, áreas, cargos e pessoas em cada unidade. O nome e o lugar das unidades são bitemporais; as ligações têm período e se encerram, não se apagam."
     },
     {
       "name": "Cadastro › Classificações",
-      "description": "A classificação de investimento (ADR 0012, fase 2). \"Classe de ativo\" é sempre por extenso; \"classe\" sozinha é a classe do fundo. Os valores são bitemporais; padrões, exceções, mandatos e regras de mesa têm período."
+      "description": "A classificação de investimento (ADR 0012, fase 2). \"Classe de ativo\" é sempre por extenso; \"classe\" sozinha é a classe do fundo. Os valores são bitemporais; padrões, exceções e mandatos têm período."
     },
     {
       "name": "Operação › Trading › Esteira",
@@ -28209,7 +27606,7 @@
     },
     {
       "name": "Dashboard",
-      "description": "Os números do Dashboard (pacote dashboard-geral), cada um no módulo que o calcula e no catálogo de métricas: Big Numbers (investment/funds), exposição por mesa (investment/assets) e o dia da operação (investment/closing). Só leitura."
+      "description": "Os números do Dashboard (pacote dashboard-geral), cada um no módulo que o calcula e no catálogo de métricas: Big Numbers (investment/funds), exposição por classe de ativo (investment/assets) e o dia da operação (investment/closing). Só leitura."
     },
     {
       "name": "Gestão › Catálogo de métricas",
@@ -28265,7 +27662,7 @@
     },
     {
       "name": "Operação › Risco",
-      "description": "Por fundo: as estatísticas da cota de cada classe (volatilidade, VaR histórico e paramétrico, CVaR, pior dia, drawdown) numa janela de 252 dias úteis, a concentração por emissor (HHI, maiores emissores), a exposição por segmento e por mesa, o resultado de cada cenário de stress cadastrado e o resumo da última Liquidez. A execução é gravada."
+      "description": "Por fundo: as estatísticas da cota de cada classe (volatilidade, VaR histórico e paramétrico, CVaR, pior dia, drawdown) numa janela de 252 dias úteis, a concentração por emissor (HHI, maiores emissores), a exposição por segmento e por classe de ativo (`por_classe_ativo`), o resultado de cada cenário de stress cadastrado e o resumo da última Liquidez. A execução é gravada."
     },
     {
       "name": "Operação › Passivo",

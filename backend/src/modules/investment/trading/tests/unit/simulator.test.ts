@@ -32,8 +32,8 @@ const line = (over: Partial<SimLine>): SimLine => ({
 });
 
 const instruments = new Map<string, SimInstrument>([
-  ['cri-a', { name: 'CRI A', category: 'cri', issuerCnpj: '11111111000111', desk: 'credito' }],
-  ['cri-b', { name: 'CRI B', category: 'cri', issuerCnpj: '22222222000122', desk: 'credito' }],
+  ['cri-a', { name: 'CRI A', category: 'cri', issuerCnpj: '11111111000111' }],
+  ['cri-b', { name: 'CRI B', category: 'cri', issuerCnpj: '22222222000122' }],
 ]);
 
 const baseLines: SimLine[] = [

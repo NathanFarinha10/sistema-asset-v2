@@ -18,7 +18,6 @@ export type * from './navigation.types';
  * entra lá primeiro (ADR 0009).
  */
 export const SECTIONS: NavSection[] = NAVIGATION_DATA.sections;
-export const DESKS = NAVIGATION_DATA.desks;
 export const TABS: NavTab[] = NAVIGATION_DATA.tabs;
 export const ENTITIES: NavEntity[] = NAVIGATION_DATA.entities;
 export const FLOWS: NavFlow[] = NAVIGATION_DATA.flows;

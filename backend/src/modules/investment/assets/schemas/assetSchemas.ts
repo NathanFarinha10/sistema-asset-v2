@@ -5,7 +5,6 @@ const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a data no formato AA
 export const assetListQuerySchema = z.object({
   data: isoDay.optional(),
   conhecido: isoDay.optional(),
-  mesa: z.string().trim().max(40).optional(),
   busca: z.string().trim().max(120).optional(),
 });
 export type AssetListQuery = z.output<typeof assetListQuerySchema>;

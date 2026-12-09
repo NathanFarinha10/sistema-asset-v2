@@ -4,6 +4,7 @@ import { prisma } from '@shared/database/prisma';
 import type { PortfolioLine } from '@shared/domain/portfolioPositions';
 import type { QuotaEvent, QuotaEventKind } from '@shared/domain/quotaEvents';
 
+export { assetClassInputs } from '@shared/database/assetClassInputs';
 export { quotaSeries } from '@shared/database/classQuotaSeries';
 
 /**
@@ -66,7 +67,6 @@ export interface InstrumentRow {
   name: string;
   category: string;
   issuerCnpj: string | null;
-  desk: string;
 }
 
 export async function instrumentInfos(ids: (string | null)[]) {
@@ -76,15 +76,10 @@ export async function instrumentInfos(ids: (string | null)[]) {
   const rows = await prisma.instrumentVersion.findMany({
     where: { instrumentId: { in: wanted }, knownTo: null },
     orderBy: { validFrom: 'asc' },
-    select: { instrumentId: true, name: true, category: true, issuerCnpj: true, desk: true },
+    select: { instrumentId: true, name: true, category: true, issuerCnpj: true },
   });
   for (const r of rows) {
-    map.set(r.instrumentId, {
-      name: r.name,
-      category: r.category,
-      issuerCnpj: r.issuerCnpj,
-      desk: r.desk,
-    });
+    map.set(r.instrumentId, { name: r.name, category: r.category, issuerCnpj: r.issuerCnpj });
   }
   return map;
 }

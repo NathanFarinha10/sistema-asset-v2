@@ -17,7 +17,7 @@ import {
   MOLD_LABELS,
   vocabularyLabel,
 } from '@/shared/config/instruments';
-import { DESKS, entityHref, findEntity, tabsForEntity } from '@/shared/config/navigation';
+import { entityHref, findEntity, tabsForEntity } from '@/shared/config/navigation';
 import { parseUrlContext, toSearchParams } from '@/shared/lib/urlContext';
 import { useRemote } from '@/shared/lib/useRemote';
 import {
@@ -31,7 +31,6 @@ import {
 import type { AssetDetail, AssetHolder } from '../schemas/assets.schemas';
 import { getAsset, getInstrumentRegistry } from '../services/assets.service';
 import {
-  DESK_ORIGIN_LABELS,
   EXPOSURE_LABELS,
   isAssetTab,
   positionWindow,
@@ -125,20 +124,6 @@ function Holders({ asset, full }: { asset: AssetDetail; full: boolean }) {
           render: (row) => formatCurrency(row.valor),
         },
         {
-          key: 'mesa',
-          header: 'Mesa',
-          render: (row) => (
-            <span className="flex flex-col">
-              <span>{row.mesa.nome ?? '—'}</span>
-              {row.mesa.origem ? (
-                <span className="text-caption text-ink-mute">
-                  {DESK_ORIGIN_LABELS[row.mesa.origem]}
-                </span>
-              ) : null}
-            </span>
-          ),
-        },
-        {
           key: 'exposicao',
           header: 'Exposição',
           render: (row) =>
@@ -178,7 +163,6 @@ function Registry({ id, query }: { id: string; query: string }) {
             ['Nome', instrument.nome],
             ['Categoria', vocabularyLabel(CATEGORY_LABELS, instrument.categoria)],
             ['Molde', vocabularyLabel(MOLD_LABELS, instrument.molde)],
-            ['Mesa', DESKS.find((d) => d.id === instrument.mesa)?.label ?? instrument.mesa],
             [
               'Emissor',
               instrument.emissor_cnpj ? (

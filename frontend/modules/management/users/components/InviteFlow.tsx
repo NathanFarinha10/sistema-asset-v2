@@ -11,9 +11,9 @@ import { inviteUser } from '../services/users.service';
 
 import { CheckList } from './CheckList';
 
-const EMPTY = { nome: '', email: '', telefone: '', permissoes_ids: [] as string[] };
+const EMPTY = { nome: '', email: '', permissoes_ids: [] as string[] };
 
-/** "Convidar": a pessoa recebe por e-mail uma senha provisória e entra com os papéis marcados. */
+/** "Convidar": a pessoa recebe por e-mail uma senha provisória e entra com as atribuições marcadas. */
 export function InviteFlow({
   open,
   roles,
@@ -101,18 +101,10 @@ export function InviteFlow({
             onChange={(event) => setForm({ ...form, email: event.target.value })}
           />
         </Field>
-        <Field label="Telefone" hint="Só dígitos, com DDD (opcional)" error={errors.telefone}>
-          <TextInput
-            inputMode="numeric"
-            value={form.telefone}
-            aria-invalid={!!errors.telefone}
-            onChange={(event) => setForm({ ...form, telefone: event.target.value })}
-          />
-        </Field>
         <div className="flex flex-col gap-2">
-          <span className="text-body-md font-medium text-ink-secondary">Papéis</span>
+          <span className="text-body-md font-medium text-ink-secondary">Atribuições</span>
           <CheckList
-            legend="Papéis"
+            legend="Atribuições"
             options={roles.map((role) => ({
               id: role.id,
               label: role.nome,

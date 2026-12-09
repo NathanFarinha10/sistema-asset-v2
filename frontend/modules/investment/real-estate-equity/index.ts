@@ -1,6 +1,6 @@
 /**
  * Contrato público do módulo Real Estate Equity (domínio `investment`): o dashboard, a lista e a
- * página do empreendimento, os books e o organograma da mesa de Real Estate. Ver
+ * página do empreendimento, os books e o organograma de Real Estate. Ver
  * `docs/migracao/pacotes/real-estate-equity.md`.
  */
 export { EquityBooks } from './components/EquityBooks';

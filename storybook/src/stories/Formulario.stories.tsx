@@ -30,7 +30,7 @@ export const Campos: StoryObj = {
       <Field label="Instrumento" hint="Nome, ISIN ou código CETIP">
         <TextInput placeholder="CRI Exemplo" />
       </Field>
-      <Field label="Mesa">
+      <Field label="Classe de ativo">
         <Select defaultValue="credito">
           <option value="credito">Crédito privado</option>
           <option value="renda-fixa">Renda fixa e caixa</option>

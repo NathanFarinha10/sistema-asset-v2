@@ -1,6 +1,6 @@
 /**
  * Carrega as CCIs do sistema anterior (pacote gestao-de-ccis, etapa 1): o cadastro de cada CCI
- * (instrumento `cci`, mesa de crédito, com o rótulo da servicer e o CETIP quando há), o fato datado
+ * (instrumento `cci`, com o rótulo da servicer e o CETIP quando há), o fato datado
  * da servicer, as correções do analista, a etapa de execução e os veículos com o vínculo ao fundo.
  * Rating, provisão e indicadores NÃO entram: são derivados e nascem do motor de crédito (ver
  * `modules/investment/underlyings/utils/legacyCreditLoad.ts`).
@@ -98,7 +98,6 @@ async function main(): Promise<void> {
       {
         name: contract.name,
         category: 'cci',
-        desk: 'credito',
         issuerCnpj: null,
         notes: null,
         validFrom: null,

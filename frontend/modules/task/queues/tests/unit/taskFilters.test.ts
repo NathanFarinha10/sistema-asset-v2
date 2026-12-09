@@ -7,7 +7,6 @@ import {
   filterTasks,
   matchesSearch,
   NO_AREA,
-  NO_DESK,
   parseTaskFilters,
   taskCodeLabel,
   taskFilterOptions,
@@ -23,7 +22,6 @@ function item(over: Partial<QueueItem> & { codigo: number }): QueueItem {
     descricao: null,
     area: 'backoffice',
     area_nome: 'Backoffice',
-    mesas: [],
     qtd_documentos: 0,
     responsavel: null,
     situacao: 'em_andamento',
@@ -46,8 +44,6 @@ function item(over: Partial<QueueItem> & { codigo: number }): QueueItem {
   };
 }
 
-const credito = { slug: 'credito', nome: 'Crédito privado' };
-
 const items = [
   item({
     codigo: 1,
@@ -60,7 +56,6 @@ const items = [
     titulo: 'Revisar a política de liquidez',
     area: 'gestao',
     area_nome: 'Gestão',
-    mesas: [credito],
     faixa_prazo: 'atrasado',
     atrasado: true,
     situacao: 'aguardando_terceiro',
@@ -118,18 +113,14 @@ describe('filtros de escolha', () => {
     expect(ids(filterTasks(items, { ...EMPTY_TASK_FILTERS, prioridade: 'alta' }))).toEqual([1]);
     expect(ids(filterTasks(items, { ...EMPTY_TASK_FILTERS, origem: 'cadastro' }))).toEqual([1]);
     expect(ids(filterTasks(items, { ...EMPTY_TASK_FILTERS, fila: 'gestao' }))).toEqual([12]);
-    expect(ids(filterTasks(items, { ...EMPTY_TASK_FILTERS, mesa: 'credito' }))).toEqual([12]);
     expect(ids(filterTasks(items, { ...EMPTY_TASK_FILTERS, prazo: 'atrasado' }))).toEqual([12]);
     expect(
       ids(filterTasks(items, { ...EMPTY_TASK_FILTERS, situacao: 'aguardando_terceiro' }))
     ).toEqual([12]);
   });
 
-  it('"sem área" e "sem mesa" pegam a tarefa que não tem', () => {
+  it('"sem área" pega a tarefa que não tem', () => {
     expect(ids(filterTasks(items, { ...EMPTY_TASK_FILTERS, fila: NO_AREA }))).toEqual([120]);
-    expect(ids(filterTasks(items, { ...EMPTY_TASK_FILTERS, mesa: NO_DESK }))).toEqual([
-      1, 120, 121,
-    ]);
   });
 
   it('os filtros se somam: só passa quem atende a todos', () => {
@@ -153,16 +144,10 @@ describe('opções dos filtros', () => {
     ]);
   });
 
-  it('origem, área, mesa e situação são só as que existem, com os nomes', () => {
+  it('origem, área e situação são só as que existem, com os nomes', () => {
     expect(options.origem.map((o) => o.label)).toEqual(['Atividade', 'Cadastro']);
     expect(options.fila.map((o) => o.label)).toEqual(['Backoffice', 'Gestão', 'Sem área']);
-    expect(options.mesa.map((o) => o.label)).toEqual(['Crédito privado', 'Sem mesa']);
     expect(options.situacao.map((o) => o.label)).toEqual(['Aguardando terceiro', 'Em andamento']);
-  });
-
-  it('não oferece "sem mesa" quando toda tarefa tem mesa', () => {
-    const tagged = taskFilterOptions([item({ codigo: 1, mesas: [credito] })], EMPTY_TASK_FILTERS);
-    expect(tagged.mesa.map((o) => o.id)).toEqual(['credito']);
   });
 
   it('o filtro já ligado continua na lista, mesmo sem item com ele', () => {
@@ -185,8 +170,9 @@ describe('filtros na URL', () => {
       prioridade: 'alta',
       origem: '',
       fila: 'gestao',
-      mesa: 'real-estate',
     });
+    // Link antigo com ?mesa= não quebra: o parâmetro é ignorado.
+    expect(parsed).not.toHaveProperty('mesa');
   });
 
   it('troca os filtros sem mexer no resto da URL', () => {
@@ -204,7 +190,7 @@ describe('filtros na URL', () => {
     expect(countActiveFilters(EMPTY_TASK_FILTERS)).toBe(0);
     expect(countActiveFilters({ ...EMPTY_TASK_FILTERS, q: ' ', prioridade: 'alta' })).toBe(1);
     expect(
-      countActiveFilters({ ...EMPTY_TASK_FILTERS, q: 'x', prioridade: 'alta', mesa: 'credito' })
+      countActiveFilters({ ...EMPTY_TASK_FILTERS, q: 'x', prioridade: 'alta', fila: 'gestao' })
     ).toBe(3);
   });
 });

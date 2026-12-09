@@ -3,15 +3,17 @@
  * são dado (Gestão › Organização); aqui ficam só os tipos fixos, que o código interpreta.
  */
 
-export const ORG_UNIT_KINDS = ['grupo', 'gestora', 'area', 'mesa'] as const;
+export const ORG_UNIT_KINDS = ['grupo', 'gestora', 'area'] as const;
 export type OrgUnitKind = (typeof ORG_UNIT_KINDS)[number];
 
-/** Onde cada tipo de unidade pode ficar. */
+/**
+ * Onde cada tipo de unidade pode ficar. A área é a folha da árvore. Unidades antigas do tipo
+ * `mesa`, que seguem no banco sem uso, são ignoradas na leitura.
+ */
 export const ALLOWED_PARENTS: Record<OrgUnitKind, OrgUnitKind[]> = {
   grupo: [],
   gestora: ['grupo'],
   area: ['grupo', 'gestora'],
-  mesa: ['area'],
 };
 
 export const AREA_KINDS = [
@@ -23,29 +25,6 @@ export const AREA_KINDS = [
 ] as const;
 export type AreaKind = (typeof AREA_KINDS)[number]['id'];
 export const AREA_KIND_IDS = AREA_KINDS.map((a) => a.id) as [AreaKind, ...AreaKind[]];
-
-/**
- * As especialidades de mesa; o nome da mesa é livre. A mesa é dado (taxonomia e escopo) e não
- * abre página de trabalho: a Visão das Mesas saiu da navegação em 24/11/2026. Os ids das cinco primeiras
- * são os das mesas da navegação de antes do ADR 0012.
- */
-export const DESK_SPECIALTIES = [
-  { id: 'credito', label: 'Crédito privado e estruturado' },
-  { id: 'real-estate', label: 'Real estate' },
-  { id: 'renda-fixa', label: 'Renda fixa e caixa' },
-  { id: 'renda-variavel', label: 'Ações e fundos listados' },
-  { id: 'derivativos', label: 'Derivativos e hedge' },
-  { id: 'private-equity', label: 'Private equity e participações' },
-  { id: 'multiestrategia', label: 'Multiestratégia e alocação' },
-] as const;
-export type DeskSpecialty = (typeof DESK_SPECIALTIES)[number]['id'];
-export const DESK_SPECIALTY_IDS = DESK_SPECIALTIES.map((s) => s.id) as [
-  DeskSpecialty,
-  ...DeskSpecialty[],
-];
-
-export const DESK_FUND_ROLES = ['responsavel', 'participante'] as const;
-export type DeskFundRole = (typeof DESK_FUND_ROLES)[number];
 
 /** Os cargos da carga inicial; depois, são editados na tela. */
 export const INITIAL_JOB_TITLES: { name: string; areaKind: AreaKind | null }[] = [

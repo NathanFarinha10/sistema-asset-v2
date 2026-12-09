@@ -61,7 +61,7 @@ export const Ficha: StoryObj = {
         <FactList
           items={[
             ["Categoria", "Cota de FII"],
-            ["Mesa", "Real estate"],
+            ["Classe de ativo", "Ativos reais"],
             [
               "Emissor (CNPJ)",
               <span key="cnpj" className="tnum">

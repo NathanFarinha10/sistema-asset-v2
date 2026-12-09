@@ -11,32 +11,24 @@ import type { Classification } from '../schemas/classification.schemas';
 import { getClassification } from '../services/classification.service';
 import { isSection, SECTIONS, type SectionId } from '../utils/classificationView';
 
-import {
-  AssetsSection,
-  CategoryDefaultsSection,
-  DeskOverridesSection,
-  FundMandatesSection,
-} from './AssignmentSections';
+import { AssetsSection, CategoryDefaultsSection, FundMandatesSection } from './AssignmentSections';
 import { AssetClassesSection, OtherAxesSection } from './TaxonomySections';
 
 const loadClassification = () => getClassification();
 
 const INTROS: Record<SectionId, string> = {
-  classes:
-    'A árvore de classes de ativo e subclasses, cada uma com a mesa padrão. A regra da subclasse vence a da classe de ativo; sem regra, a posição fica com a mesa de antes.',
+  classes: 'A árvore de classes de ativo e subclasses, cada subclasse dentro da sua classe.',
   eixos: 'Os outros eixos da classificação: listas de valores, sem árvore.',
   categorias:
     'A classe de ativo que cada categoria de instrumento recebe por padrão. O ativo que fugir do padrão ganha uma exceção.',
   ativos:
     'Cada ativo com a classe de ativo que resulta e de onde ela veio. A exceção vence o padrão da categoria.',
   fundos: 'A classe de ativo do mandato de cada fundo, ao lado do tipo ANBIMA.',
-  mesas:
-    'O ativo que, num fundo, é de outra mesa que não a da regra da classe de ativo. O mesmo ativo pode ser de mesas diferentes em fundos diferentes.',
 };
 
 /**
  * Cadastro › Classificações (ADR 0012, fase 2): classes de ativo e os outros eixos, os padrões,
- * as exceções, os mandatos e as regras de mesa. "Classe de ativo" é sempre por extenso.
+ * as exceções, e os mandatos. "Classe de ativo" é sempre por extenso.
  */
 export function ClassificationWorkspace({ canEdit }: { canEdit: boolean }) {
   const router = useRouter();
@@ -84,7 +76,6 @@ export function ClassificationWorkspace({ canEdit }: { canEdit: boolean }) {
       {section === 'categorias' ? <CategoryDefaultsSection {...props} /> : null}
       {section === 'ativos' ? <AssetsSection {...props} /> : null}
       {section === 'fundos' ? <FundMandatesSection {...props} /> : null}
-      {section === 'mesas' ? <DeskOverridesSection {...props} /> : null}
     </section>
   );
 }

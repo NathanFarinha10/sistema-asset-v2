@@ -2,12 +2,6 @@ import { z } from 'zod';
 
 /** Respostas de `/task/queues`, validadas na borda. */
 
-/** Uma mesa da organização, usada como etiqueta da atividade (não é fila). */
-export const deskTagSchema = z.object({ slug: z.string(), nome: z.string() });
-export type DeskTag = z.infer<typeof deskTagSchema>;
-
-export const desksResponseSchema = z.object({ mesas: z.array(deskTagSchema) });
-
 export const itemSchema = z.object({
   id: z.string(),
   /** O código sistêmico: número sequencial único, mostrado só como número. */
@@ -18,8 +12,6 @@ export const itemSchema = z.object({
   descricao: z.string().nullable(),
   area: z.string().nullable(),
   area_nome: z.string().nullable(),
-  /** As mesas da atividade, como etiqueta. */
-  mesas: z.array(deskTagSchema),
   /** Quantos documentos vigentes (não retirados) a tarefa tem. */
   qtd_documentos: z.number().int(),
   responsavel: z.object({ id: z.string(), nome: z.string() }).nullable(),
@@ -129,8 +121,6 @@ export const newTaskSchema = z
     area: z.string(),
     /** O usuário que recebe a tarefa, quando a atribuição é `usuario`. */
     usuario: z.string(),
-    /** As mesas da atividade, como etiqueta (opcional). */
-    mesas: z.array(z.string()),
     prioridade: z.enum(['urgente', 'alta', 'media', 'baixa']),
     prazo: z.string(),
     repete: z.boolean(),

@@ -25,7 +25,7 @@ const columnsFor = (firstHeader: string): DataTableColumn<ExposureLine>[] => [
   },
 ];
 
-/** Exposição bruta, por segmento e por mesa; a barra só desenha o que a tabela já diz. */
+/** Exposição bruta, por segmento e por classe de ativo; a barra só desenha o que a tabela já diz. */
 export function ExposureSection({ exposure }: ExposureSectionProps) {
   if (!exposure) return null;
   return (
@@ -45,12 +45,12 @@ export function ExposureSection({ exposure }: ExposureSectionProps) {
           columns={columnsFor('Segmento')}
         />
         <DataTable<ExposureLine>
-          caption="Exposição por mesa em R$ e em % do PL"
-          rows={exposure.por_mesa}
-          getRowKey={(item) => item.mesa ?? item.nome}
+          caption="Exposição por classe de ativo em R$ e em % do PL"
+          rows={exposure.por_classe_ativo}
+          getRowKey={(item) => item.classe_ativo ?? item.nome}
           maxHeight={320}
-          emptyMessage="Sem exposição por mesa."
-          columns={columnsFor('Mesa')}
+          emptyMessage="Sem exposição por classe de ativo."
+          columns={columnsFor('Classe de ativo')}
         />
       </div>
     </section>

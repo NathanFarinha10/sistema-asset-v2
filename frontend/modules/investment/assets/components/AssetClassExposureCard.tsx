@@ -9,15 +9,16 @@ import { parseUrlContext } from '@/shared/lib/urlContext';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatCurrency, formatNumber } from '@/shared/utils/format';
 
-import { getDeskExposure } from '../services/assets.service';
+import { getAssetClassExposure } from '../services/assets.service';
 
-const load = (key: string) => getDeskExposure(new URLSearchParams(key));
+const load = (key: string) => getAssetClassExposure(new URLSearchParams(key));
 
 /**
- * Exposição por mesa (catálogo: `exposicao_por_mesa`): a carteira própria dos fundos pela mesa
- * de cada posição. É soma de posições, não de PL, e por isso não bate com o AUM.
+ * Exposição por classe de ativo (catálogo: `exposicao_por_classe_ativo`): a carteira própria dos
+ * fundos pela classe de ativo de cada posição. É soma de posições, não de PL, e por isso não bate
+ * com o AUM.
  */
-export function DeskExposureCard({ date }: { date?: string | null }) {
+export function AssetClassExposureCard({ date }: { date?: string | null }) {
   const params = useSearchParams();
   const context = parseUrlContext(params);
   const query = new URLSearchParams();
@@ -32,14 +33,14 @@ export function DeskExposureCard({ date }: { date?: string | null }) {
   const e = remote.data;
 
   return (
-    <Card title="Exposição por mesa (Ativos)">
+    <Card title="Exposição por classe de ativo (Ativos)">
       <BarList
-        label="Exposição por mesa"
-        items={e.mesas.map((m) => ({
-          key: m.mesa,
-          label: m.nome,
-          value: formatCurrency(m.valor),
-          pct: m.pct,
+        label="Exposição por classe de ativo"
+        items={e.classes_ativo.map((c) => ({
+          key: c.classe_ativo,
+          label: c.nome,
+          value: formatCurrency(c.valor),
+          pct: c.pct,
         }))}
       />
       {e.sem_ativo.linhas > 0 ? (

@@ -187,25 +187,43 @@ describe('stress por cenário', () => {
     key: 'k',
     label: 'Ativo',
     category: 'acao',
-    desk: 'renda-variavel',
+    assetClass: { id: 'acoes', name: 'Ações' },
     marketValue: 0,
     ...over,
   });
 
-  it('cada posição sofre o choque da sua categoria, por categoria e por mesa', () => {
+  it('cada posição sofre o choque da sua categoria, por categoria e por classe de ativo', () => {
     const r = applyStress(
       [
-        p({ key: 'a', category: 'acao', desk: 'renda-variavel', marketValue: 100 }),
-        p({ key: 'b', category: 'cota_fii', desk: 'real-estate', marketValue: 200 }),
-        p({ key: 'c', category: 'cri', desk: 'credito', marketValue: 300 }),
+        p({ key: 'a', category: 'acao', marketValue: 100 }),
+        p({
+          key: 'b',
+          category: 'cota_fii',
+          assetClass: { id: 'ativos-reais', name: 'Ativos reais' },
+          marketValue: 200,
+        }),
+        p({
+          key: 'c',
+          category: 'cri',
+          assetClass: { id: 'credito-privado', name: 'Crédito privado' },
+          marketValue: 300,
+        }),
+        p({ key: 'd', category: 'cri', assetClass: null, marketValue: 100 }),
       ],
       { acao: -30, cota_fii: -20, cri: -5 },
       1000,
     );
-    expect(r.pnl).toBeCloseTo(-30 - 40 - 15, 10);
-    expect(r.pctNetAssets).toBeCloseTo(-8.5, 10);
+    expect(r.pnl).toBeCloseTo(-30 - 40 - 15 - 5, 10);
+    expect(r.pctNetAssets).toBeCloseTo(-9, 10);
     expect(r.byCategory.map((c) => c.category)).toEqual(['cota_fii', 'acao', 'cri']);
-    expect(r.byDesk.find((d) => d.desk === 'credito')?.pnl).toBeCloseTo(-15, 10);
+    const credit = r.byAssetClass.find((d) => d.assetClass === 'credito-privado');
+    expect(credit).toMatchObject({ name: 'Crédito privado', value: 300 });
+    expect(credit?.pnl).toBeCloseTo(-15, 10);
+    // A posição sem classe de ativo cai em "Sem classe", e não some do total.
+    expect(r.byAssetClass.find((d) => d.assetClass === 'sem_classe')).toMatchObject({
+      name: 'Sem classe',
+      value: 100,
+    });
     expect(r.contributors[0]).toMatchObject({ key: 'b' });
   });
 

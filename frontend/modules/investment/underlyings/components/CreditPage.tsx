@@ -70,7 +70,7 @@ function Panorama({ detail }: { detail: CreditDetail }) {
                 <span className="tnum font-medium text-ink">
                   {formatNumber(detail.pendencias.length)}
                 </span>{' '}
-                pendência(s) aberta(s) na fila da mesa de crédito. Estão na aba Governança.
+                pendência(s) aberta(s) na fila de Monitoramento. Estão na aba Governança.
               </li>
             ) : null}
           </ul>
@@ -332,8 +332,7 @@ function Governance({ detail, canManage, onChanged }: { detail: CreditDetail } &
           ]}
         />
         <p className="text-caption text-ink-mute">
-          A fila de Monitoramento, em Atividades, é onde elas se resolvem (a mesa de crédito é a
-          etiqueta).{' '}
+          A fila de Monitoramento, em Atividades, é onde elas se resolvem.{' '}
           <Link
             href="/atividades/filas?area=monitoramento"
             className="text-primary underline-offset-2 hover:underline"

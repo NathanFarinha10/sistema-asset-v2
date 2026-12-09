@@ -1,6 +1,6 @@
 import { type TaxonomyAxis } from '@shared/domain/classification';
 import { dayInSaoPaulo } from '@shared/domain/calendar';
-import { pathToRoot, resolveAssetClass } from '@shared/domain/deskResolution';
+import { pathToRoot, resolveAssetClass } from '@shared/domain/assetClassResolution';
 import { AppError } from '@shared/errors';
 
 import * as repository from '../repositories/classificationRepository';
@@ -29,22 +29,18 @@ async function nodeOf(nodeId: string, axis: TaxonomyAxis | null) {
 
 export const classificationService = {
   /**
-   * A classificação de hoje: os nós, os padrões por categoria, as regras de mesa, as exceções e
-   * os mandatos, e cada instrumento com a classe de ativo que resulta e de onde ela veio.
+   * A classificação de hoje: os nós, os padrões por categoria, as exceções e os mandatos, e cada
+   * instrumento com a classe de ativo que resulta e de onde ela veio.
    */
   async snapshot() {
-    const [nodes, defaults, exceptions, fundClasses, rules, overrides, desks, instruments, funds] =
-      await Promise.all([
-        repository.currentNodes(),
-        repository.openCategoryDefaults(),
-        repository.openInstrumentClassifications(),
-        repository.openFundClassifications(),
-        repository.openDeskRules(),
-        repository.openDeskOverrides(),
-        repository.liveDesks(),
-        repository.currentInstruments(),
-        repository.currentFunds(),
-      ]);
+    const [nodes, defaults, exceptions, fundClasses, instruments, funds] = await Promise.all([
+      repository.currentNodes(),
+      repository.openCategoryDefaults(),
+      repository.openInstrumentClassifications(),
+      repository.openFundClassifications(),
+      repository.currentInstruments(),
+      repository.currentFunds(),
+    ]);
     const live = nodes.filter((n) => n.version);
     const defaultOf = new Map(defaults.map((d) => [d.category, d.nodeId]));
     const assetClassException = new Map(
@@ -69,9 +65,6 @@ export const classificationService = {
       defaults,
       exceptions,
       fundClasses,
-      rules,
-      overrides,
-      desks,
       resolved,
       funds,
       counts,
@@ -146,7 +139,6 @@ export const classificationService = {
       usage.defaults ? `${usage.defaults} categoria(s) com este padrão` : null,
       usage.instruments ? `${usage.instruments} ativo(s) com exceção` : null,
       usage.funds ? `${usage.funds} fundo(s) com este mandato` : null,
-      usage.rules ? 'uma regra de mesa' : null,
     ].filter(Boolean);
     if (pending.length > 0) {
       throw conflict(
@@ -201,37 +193,5 @@ export const classificationService = {
       throw notFound('Classificação não encontrada ou já encerrada.', 'LIGACAO_INEXISTENTE');
     }
     return repository.endFundClassification(id, today(), userId);
-  },
-
-  async setDeskRule(nodeId: string, deskId: string | null, userId: string | null) {
-    await nodeOf(nodeId, 'classe_de_ativo');
-    if (deskId && !(await repository.liveDesks()).some((d) => d.id === deskId)) {
-      throw badRequest('Escolha uma mesa viva.', 'MESA_INEXISTENTE');
-    }
-    await repository.setDeskRule(nodeId, deskId, today(), userId);
-  },
-
-  async setDeskOverride(
-    input: { fundId: string; instrumentId: string; deskId: string; note: string | null },
-    userId: string | null,
-  ) {
-    if (!(await repository.fundExists(input.fundId))) {
-      throw badRequest('O fundo não está no cadastro.', 'FUNDO_INEXISTENTE');
-    }
-    if (!(await repository.instrumentExists(input.instrumentId))) {
-      throw badRequest('O ativo não está no cadastro.', 'ATIVO_INEXISTENTE');
-    }
-    if (!(await repository.liveDesks()).some((d) => d.id === input.deskId)) {
-      throw badRequest('Escolha uma mesa viva.', 'MESA_INEXISTENTE');
-    }
-    return repository.setDeskOverride({ ...input, today: today(), userId });
-  },
-
-  async endDeskOverride(id: string, userId: string | null) {
-    const row = await repository.findDeskOverride(id);
-    if (!row || row.endedOn) {
-      throw notFound('Exceção não encontrada ou já encerrada.', 'LIGACAO_INEXISTENTE');
-    }
-    return repository.endDeskOverride(id, today(), userId);
   },
 };

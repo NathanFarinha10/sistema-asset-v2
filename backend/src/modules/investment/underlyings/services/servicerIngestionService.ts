@@ -30,7 +30,7 @@ import {
  * reprocessar roda de novo sobre o mesmo bruto (depois de a CCI ganhar cadastro, por exemplo).
  */
 
-/** O prazo das pendências, em dias úteis (a mesa de crédito responde). */
+/** O prazo das pendências, em dias úteis (o Monitoramento responde). */
 const PENDENCY_BUSINESS_DAYS = 5;
 
 export interface ServicerOptions {

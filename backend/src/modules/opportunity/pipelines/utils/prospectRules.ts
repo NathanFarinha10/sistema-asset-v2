@@ -86,8 +86,6 @@ export interface ClassSpec {
   counterparty: string;
   /** O que é o código: o do papel, o ticker, o CNPJ do fundo… */
   code: string;
-  /** A mesa que acompanha o ativo (slug de mesa do Cadastro). */
-  desk: string;
   /** Dos campos gerais, os que a classe usa além da contraparte, do código e do valor. */
   base: BaseField[];
   /** Os dados que a aprovação exige, além da contraparte e do valor. */
@@ -126,7 +124,6 @@ export const CLASS_SPECS: Record<AssetClass, ClassSpec> = {
     ],
     counterparty: 'Emissor',
     code: 'Código ou ISIN do título',
-    desk: 'renda-fixa',
     base: ['indexador', 'taxa', 'vencimento'],
     required: ['indexador', 'taxa', 'vencimento'],
     fields: [
@@ -151,7 +148,6 @@ export const CLASS_SPECS: Record<AssetClass, ClassSpec> = {
     ],
     counterparty: 'Emissor ou devedor',
     code: 'Código do papel (CETIP ou ISIN)',
-    desk: 'credito',
     base: ['indexador', 'taxa', 'vencimento'],
     required: ['indexador', 'taxa', 'vencimento'],
     fields: [
@@ -179,7 +175,6 @@ export const CLASS_SPECS: Record<AssetClass, ClassSpec> = {
     categories: [{ id: 'acao', label: 'Ação' }],
     counterparty: 'Companhia',
     code: 'Ticker',
-    desk: 'renda-variavel',
     base: [],
     required: [],
     fields: [
@@ -220,7 +215,6 @@ export const CLASS_SPECS: Record<AssetClass, ClassSpec> = {
     ],
     counterparty: 'Gestor ou proprietário',
     code: 'CNPJ do fundo ou matrícula',
-    desk: 'real-estate',
     base: [],
     required: [],
     fields: [
@@ -248,7 +242,6 @@ export const CLASS_SPECS: Record<AssetClass, ClassSpec> = {
     categories: [{ id: 'participacao', label: 'Participação societária' }],
     counterparty: 'Empresa ou empreendimento',
     code: 'CNPJ da empresa',
-    desk: 'real-estate',
     base: [],
     required: [],
     fields: [
@@ -277,7 +270,6 @@ export const CLASS_SPECS: Record<AssetClass, ClassSpec> = {
     categories: [{ id: 'cota_fundo', label: 'Cota de fundo' }],
     counterparty: 'Gestor',
     code: 'CNPJ do fundo',
-    desk: 'renda-variavel',
     base: [],
     required: ['codigo'],
     fields: [
@@ -320,7 +312,6 @@ export const CLASS_SPECS: Record<AssetClass, ClassSpec> = {
     ],
     counterparty: 'Instituição ou gestor',
     code: 'Conta ou CNPJ do fundo',
-    desk: 'renda-fixa',
     base: [],
     required: [],
     fields: [
@@ -346,7 +337,6 @@ export const CLASS_SPECS: Record<AssetClass, ClassSpec> = {
     ],
     counterparty: 'Contraparte',
     code: 'Contrato ou código de referência',
-    desk: 'derivativos',
     base: ['vencimento'],
     required: ['vencimento'],
     fields: [

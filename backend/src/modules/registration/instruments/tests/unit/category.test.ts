@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  DESK_OF_CATEGORY,
-  INSTRUMENT_CATEGORIES,
-  MOLD_OF_CATEGORY,
-} from '../../types/instrument.types';
+import { INSTRUMENT_CATEGORIES, MOLD_OF_CATEGORY } from '../../types/instrument.types';
 import { suggestCategory, type CategoryEvidence } from '../../utils/category';
 
 const credit = (description: string, extra: Partial<CategoryEvidence> = {}): CategoryEvidence => ({
@@ -66,17 +62,16 @@ describe('categoria sugerida (inferirCategoria, §29)', () => {
   });
 });
 
-describe('molde e mesa', () => {
-  it('toda categoria tem molde e mesa de partida', () => {
+describe('molde', () => {
+  it('toda categoria tem molde', () => {
     for (const category of INSTRUMENT_CATEGORIES) {
       expect(MOLD_OF_CATEGORY[category]).toBeTruthy();
-      expect(DESK_OF_CATEGORY[category]).toBeTruthy();
     }
   });
 
-  it('participação vai para real estate; opção e derivativo, para a mesa de derivativos', () => {
-    expect(DESK_OF_CATEGORY.participacao).toBe('real-estate');
-    expect(DESK_OF_CATEGORY.opcao).toBe('derivativos');
-    expect(DESK_OF_CATEGORY.derivativo).toBe('derivativos');
+  it('opção e derivativo têm o molde de derivativo; participação, o de ativo real e privado', () => {
+    expect(MOLD_OF_CATEGORY.opcao).toBe('derivativo');
+    expect(MOLD_OF_CATEGORY.derivativo).toBe('derivativo');
+    expect(MOLD_OF_CATEGORY.participacao).toBe('ativo_real_e_privado');
   });
 });

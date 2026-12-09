@@ -56,7 +56,6 @@ export const instrumentService = {
     return catalogPage(instruments, {
       search: query.busca,
       category: query.categoria,
-      desk: query.mesa,
       issuerCnpj: query.emissor,
       issue: query.pendencia,
       page: query.pagina,

@@ -1,4 +1,5 @@
 import { businessDaysBetween, dayInSaoPaulo } from '@shared/domain/calendar';
+import { describeAssetClass, type AssetClassInputs } from '@shared/domain/assetClassResolution';
 import { buildPositions } from '@shared/domain/portfolioPositions';
 import { adjustQuota } from '@shared/domain/quotaEvents';
 import { SEGMENT_LABELS, type Segment } from '@shared/domain/segments';
@@ -7,9 +8,10 @@ import { AppError } from '@shared/errors';
 import * as repository from '../repositories/riskRepository';
 import {
   BLOCK_CATEGORIES,
-  DESK_LABELS,
   MAX_GAP_BUSINESS_DAYS,
   MIN_OBSERVATIONS,
+  NO_ASSET_CLASS,
+  NO_ASSET_CLASS_LABEL,
   RISK_METHOD_VERSION,
   STRESS_CATEGORIES,
   STRESS_CATEGORY_LABELS,
@@ -28,8 +30,8 @@ import {
 /**
  * Operação › Controle › Risco (pacote controle; decisões do usuário de 13/11/2026). Por fundo:
  * as estatísticas da cota de cada classe numa janela de 252 dias úteis, a concentração e a
- * exposição por segmento e por mesa da carteira do fundo, o stress de cada cenário cadastrado e
- * o resumo da última Liquidez. A execução é gravada; a tela só lê.
+ * exposição por segmento e por classe de ativo da carteira do fundo, o stress de cada cenário
+ * cadastrado e o resumo da última Liquidez. A execução é gravada; a tela só lê.
  */
 
 const round = (value: number, digits = 2) => Math.round(value * 10 ** digits) / 10 ** digits;
@@ -88,7 +90,12 @@ async function marketOf(classId: string, className: string, asOf: string, netAss
   };
 }
 
-async function evaluate(fund: repository.FundRow, date: string, scenarios: Scenario[]) {
+async function evaluate(
+  fund: repository.FundRow,
+  date: string,
+  scenarios: Scenario[],
+  taxonomy: AssetClassInputs,
+) {
   const loaded = await Promise.all(
     fund.classes.map((c) => repository.latestPortfolio(c.classId, date)),
   );
@@ -107,16 +114,19 @@ async function evaluate(fund: repository.FundRow, date: string, scenarios: Scena
   const className = (classId: string) =>
     fund.classes.find((c) => c.classId === classId)?.className ?? 'Classe';
 
-  // Exposição e stress: uma posição por linha, com a categoria e a mesa do cadastro.
+  // Exposição e stress: uma posição por linha, com a categoria e a classe de ativo do cadastro.
   const stressPositions: StressPosition[] = lines.map((line, index) => {
     const info = line.instrumentId ? instruments.get(line.instrumentId) : undefined;
     const category =
       info && isCategory(info.category) ? info.category : (BLOCK_CATEGORIES[line.block] ?? null);
+    const described = line.instrumentId
+      ? describeAssetClass(taxonomy, { id: line.instrumentId, category: info?.category ?? null })
+      : null;
     return {
       key: line.instrumentId ?? `linha:${index}`,
       label: info?.name ?? line.description,
       category,
-      desk: info?.desk ?? 'sem_mesa',
+      assetClass: described?.top ?? null,
       marketValue: line.marketValue,
     };
   });
@@ -131,10 +141,10 @@ async function evaluate(fund: repository.FundRow, date: string, scenarios: Scena
     (p) => SEGMENT_LABELS[p.segment as Segment] ?? p.segment,
     netAssets,
   );
-  const byDesk = groupExposure(
+  const byAssetClass = groupExposure(
     stressPositions,
-    (p) => p.desk,
-    (p) => DESK_LABELS[p.desk] ?? p.desk,
+    (p) => p.assetClass?.id ?? NO_ASSET_CLASS,
+    (p) => p.assetClass?.name ?? NO_ASSET_CLASS_LABEL,
     netAssets,
   );
   const gross = lines.reduce((s, l) => s + Math.abs(l.marketValue), 0);
@@ -152,9 +162,9 @@ async function evaluate(fund: repository.FundRow, date: string, scenarios: Scena
         valor: round(c.value),
         resultado: round(c.pnl),
       })),
-      por_mesa: r.byDesk.map((d) => ({
-        mesa: d.desk,
-        mesa_nome: DESK_LABELS[d.desk] ?? d.desk,
+      por_classe_ativo: r.byAssetClass.map((d) => ({
+        classe_ativo: d.assetClass,
+        classe_ativo_nome: d.name,
         valor: round(d.value),
         resultado: round(d.pnl),
       })),
@@ -253,8 +263,8 @@ async function evaluate(fund: repository.FundRow, date: string, scenarios: Scena
           valor: round(g.value),
           pct_pl: round(g.pct, 4),
         })),
-        por_mesa: byDesk.map((g) => ({
-          mesa: g.key,
+        por_classe_ativo: byAssetClass.map((g) => ({
+          classe_ativo: g.key,
           nome: g.label,
           valor: round(g.value),
           pct_pl: round(g.pct, 4),
@@ -285,14 +295,19 @@ export const riskService = {
       let pnl = 0;
       let netAssets = 0;
       let funds = 0;
-      const byDesk = new Map<string, number>();
+      const byAssetClass = new Map<string, { name: string; value: number }>();
       for (const { run } of rows) {
         const result = run?.result as
           | {
               stress?: {
                 cenario_id: string;
                 resultado: number;
-                por_mesa: { mesa: string; resultado: number }[];
+                // Execuções gravadas antes de 09/12/2026 trazem `por_mesa` e não esta lista.
+                por_classe_ativo?: {
+                  classe_ativo: string;
+                  classe_ativo_nome: string;
+                  resultado: number;
+                }[];
               }[];
             }
           | undefined;
@@ -301,15 +316,19 @@ export const riskService = {
         funds += 1;
         pnl += s.resultado;
         netAssets += Number(run.netAssets);
-        for (const d of s.por_mesa) byDesk.set(d.mesa, (byDesk.get(d.mesa) ?? 0) + d.resultado);
+        for (const d of s.por_classe_ativo ?? []) {
+          const group = byAssetClass.get(d.classe_ativo) ?? { name: d.classe_ativo_nome, value: 0 };
+          group.value += d.resultado;
+          byAssetClass.set(d.classe_ativo, group);
+        }
       }
       return {
         scenario,
         funds,
         pnl,
         netAssets,
-        byDesk: [...byDesk.entries()]
-          .map(([desk, value]) => ({ desk, value }))
+        byAssetClass: [...byAssetClass.entries()]
+          .map(([assetClass, group]) => ({ assetClass, name: group.name, value: group.value }))
           .sort((a, b) => a.value - b.value),
       };
     });
@@ -324,16 +343,17 @@ export const riskService = {
     now = new Date(),
   ) {
     const reference = date ?? dayInSaoPaulo(now);
-    const [all, scenarios] = await Promise.all([
+    const [all, scenarios, taxonomy] = await Promise.all([
       repository.funds(now),
       repository.scenariosAt(reference),
+      repository.assetClassInputs(),
     ]);
     // Disparada por uma carteira publicada, a avaliação é só dos fundos dela.
     const funds = options.fundIds ? all.filter((f) => options.fundIds?.includes(f.fundId)) : all;
     const runs: repository.RunToSave[] = [];
     let withoutPortfolio = 0;
     for (const fund of funds) {
-      const evaluated = await evaluate(fund, reference, scenarios);
+      const evaluated = await evaluate(fund, reference, scenarios, taxonomy);
       if (!evaluated) {
         withoutPortfolio += 1;
         continue;

@@ -5,7 +5,6 @@ import { useState } from 'react';
 import { Button } from '@/shared/components/ui/Button';
 import { DateInput, Field, Select, TextArea, TextInput } from '@/shared/components/ui/Field';
 import { Modal } from '@/shared/components/ui/Modal';
-import { DESKS } from '@/shared/config/navigation';
 import { formatDate, formatCurrency } from '@/shared/utils/format';
 
 import {
@@ -104,7 +103,6 @@ export function InstrumentFormModal({
   const [form, setForm] = useState<InstrumentForm>({
     nome: instrument?.nome ?? draft?.rascunho.nome ?? '',
     categoria: instrument?.categoria ?? draft?.rascunho.categoria ?? '',
-    mesa: instrument?.mesa ?? '',
     emissor_cnpj: instrument?.emissor_cnpj ?? draft?.rascunho.emissor_cnpj ?? '',
     observacoes: instrument?.observacoes ?? '',
     vigente_desde: '',
@@ -135,7 +133,6 @@ export function InstrumentFormModal({
         const payload: InstrumentPayload = {};
         if (data.nome !== instrument.nome) payload.nome = data.nome;
         if (data.categoria !== instrument.categoria) payload.categoria = data.categoria;
-        if (data.mesa && data.mesa !== instrument.mesa) payload.mesa = data.mesa;
         if (data.emissor_cnpj !== (instrument.emissor_cnpj ?? '')) {
           payload.emissor_cnpj = data.emissor_cnpj || null;
         }
@@ -155,7 +152,6 @@ export function InstrumentFormModal({
         const id = await createInstrument({
           nome: data.nome,
           categoria: data.categoria,
-          ...(data.mesa ? { mesa: data.mesa } : {}),
           emissor_cnpj: data.emissor_cnpj || null,
           observacoes: data.observacoes || null,
           vigente_desde: data.vigente_desde || null,
@@ -216,16 +212,6 @@ export function InstrumentFormModal({
               {INSTRUMENT_CATEGORIES.map((category) => (
                 <option key={category} value={category}>
                   {CATEGORY_LABELS[category]}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Mesa" hint={editing ? undefined : 'Em branco, a mesa da categoria.'}>
-            <Select value={form.mesa} onChange={(event) => set({ mesa: event.target.value })}>
-              {editing ? null : <option value="">Pela categoria</option>}
-              {DESKS.map((desk) => (
-                <option key={desk.id} value={desk.id}>
-                  {desk.label}
                 </option>
               ))}
             </Select>

@@ -1,5 +1,5 @@
 {
-  "$comentario": "Mapa de navegação da plataforma (ADR 0009). Fonte única: a configuração tipada do frontend é gerada daqui. Rotas em português, sem acento. 'emBreve' = página prevista mas ainda sem conteúdo. 'mesa' = ferramenta que só aparece com aquela mesa escolhida.",
+  "$comentario": "Mapa de navegação da plataforma (ADR 0009). Fonte única: a configuração tipada do frontend é gerada daqui. Rotas em português, sem acento. 'emBreve' = página prevista mas ainda sem conteúdo.",
   "versao": "2026-11-19",
   "abas": [
     { "id": "panorama", "label": "Panorama", "pergunta": "Como está agora?" },
@@ -13,13 +13,6 @@
       "pergunta": "O que foi decidido?"
     },
     { "id": "cadastro", "label": "Cadastro", "pergunta": "Quem é?" }
-  ],
-  "mesas": [
-    { "id": "credito", "label": "Crédito Privado" },
-    { "id": "real-estate", "label": "Real Estate" },
-    { "id": "renda-fixa", "label": "Renda Fixa e Caixa" },
-    { "id": "renda-variavel", "label": "Renda Variável e Fundos" },
-    { "id": "derivativos", "label": "Derivativos" }
   ],
   "secoes": [
     {
@@ -38,7 +31,7 @@
               "label": "Asset",
               "rota": "/inicio",
               "pergunta": "Como está a casa hoje, e o que mudou desde ontem?",
-              "conteudo": "AUM total e por gestora, mesa e tipo de fundo; receita de gestão; captação líquida; maiores variações do dia; contadores de pendência",
+              "conteudo": "AUM total e por gestora, classe de ativo e tipo de fundo; receita de gestão; captação líquida; maiores variações do dia; contadores de pendência",
               "acoes": ["Trocar gestora e data", "Exportar"]
             },
             {
@@ -141,7 +134,7 @@
               "label": "Ativos",
               "rota": "/cadastro/instrumentos",
               "pergunta": "O que é cada papel?",
-              "conteudo": "Ativos por molde e categoria, identificadores, emissor, mesa, qualidade do cadastro",
+              "conteudo": "Ativos por molde e categoria, identificadores, emissor, qualidade do cadastro",
               "acoes": ["Novo Ativo", "Unir", "Separar"]
             },
             {
@@ -250,7 +243,7 @@
               "label": "Risco",
               "rota": "/operacao/controle/risco",
               "pergunta": "Quanto podemos perder, e onde?",
-              "conteudo": "VaR e stress por fundo e mesa; maiores contribuições; cenários"
+              "conteudo": "VaR e stress por fundo e classe de ativo; maiores contribuições; cenários"
             },
             {
               "id": "enquadramento",
@@ -274,7 +267,7 @@
               "label": "Performance",
               "rota": "/operacao/controle/performance",
               "pergunta": "Quem rendeu quanto contra o benchmark?",
-              "conteudo": "Ranking de fundos por janela; atribuição por mesa e por classe de ativo"
+              "conteudo": "Ranking de fundos por janela; atribuição por classe de ativo"
             }
           ]
         },
@@ -304,7 +297,7 @@
               "label": "Ideias",
               "rota": "/operacao/trading/ideias",
               "dentroDe": "esteira",
-              "pergunta": "O que a mesa quer fazer?",
+              "pergunta": "O que a gestão quer fazer?",
               "conteudo": "Teses ainda sem operação, com instrumento, fundo-alvo e dono",
               "acoes": ["Nova ideia", "Abrir operação"]
             },
@@ -346,7 +339,7 @@
               "label": "Ativos",
               "rota": "/operacao/ativos",
               "entidade": "ativo",
-              "pergunta": "O que os fundos têm, por mesa, categoria e emissor?"
+              "pergunta": "O que os fundos têm, por classe de ativo, categoria e emissor?"
             },
             {
               "id": "emissores-carteira",
@@ -460,7 +453,7 @@
               "label": "Usuários e Acessos",
               "rota": "/gestao/usuarios",
               "pergunta": "",
-              "conteudo": "Pessoas (papéis, áreas das filas e exceções de permissão por pessoa) e, por papel, o que cada um edita (capacidades) e quais páginas vê; só o Administrador abre; escopo (fundos e mesas) ainda por vir",
+              "conteudo": "Pessoas (papéis, áreas das filas e exceções de permissão por pessoa) e, por papel, o que cada um edita (capacidades) e quais páginas vê; só o Administrador abre; escopo (fundos) ainda por vir",
               "acoes": [
                 "Convidar",
                 "Mudar papel",
@@ -481,8 +474,8 @@
               "label": "Organização",
               "rota": "/gestao/organizacao",
               "pergunta": "",
-              "conteudo": "Organograma do grupo: gestoras, áreas, mesas, cargos e pessoas; o que é de cada mesa (fundos, classes de ativo, posições)",
-              "acoes": ["Editar estrutura", "Atribuir à mesa"]
+              "conteudo": "Organograma do grupo: gestoras, áreas, cargos e pessoas",
+              "acoes": ["Editar estrutura"]
             }
           ]
         }
@@ -659,8 +652,7 @@
         "Molde",
         "Identificadores",
         "Emissor",
-        "Características do molde",
-        "Mesa"
+        "Características do molde"
       ]
     },
     {

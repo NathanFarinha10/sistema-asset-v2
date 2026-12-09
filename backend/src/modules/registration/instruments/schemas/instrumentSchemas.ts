@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { DATA_SOURCES, IDENTIFIER_KINDS } from '@shared/domain/identity';
 
-import { DESKS, INSTRUMENT_CATEGORIES, INSTRUMENT_DOCUMENT_TYPES } from '../types/instrument.types';
+import { INSTRUMENT_CATEGORIES, INSTRUMENT_DOCUMENT_TYPES } from '../types/instrument.types';
 import { QUALITY_ISSUES } from '../utils/catalog';
 
 const isoDay = z
@@ -20,7 +20,6 @@ export const listInstrumentsQuerySchema = z.object({
   ...asOfQuery,
   busca: z.string().trim().max(120, 'A busca tem no máximo 120 caracteres').optional(),
   categoria: z.enum(INSTRUMENT_CATEGORIES, { message: 'Categoria inválida' }).optional(),
-  mesa: z.enum(DESKS, { message: 'Mesa inválida' }).optional(),
   emissor: z
     .string()
     .regex(/^\d{14}$/, 'Informe o CNPJ do emissor com 14 dígitos, sem pontuação')
@@ -84,7 +83,6 @@ export type IdentifierBody = z.output<typeof identifierSchema>;
 export const createInstrumentBodySchema = z.object({
   nome: z.string().trim().min(2, 'Dê um nome ao instrumento').max(200),
   categoria: z.enum(INSTRUMENT_CATEGORIES, { message: 'Categoria inválida' }),
-  mesa: z.enum(DESKS, { message: 'Mesa inválida' }).optional(),
   emissor_cnpj: cnpj.nullish().transform((v) => v ?? null),
   observacoes: z
     .string()
@@ -101,7 +99,6 @@ export type CreateInstrumentBody = z.output<typeof createInstrumentBodySchema>;
 export const updateInstrumentBodySchema = z.object({
   nome: z.string().trim().min(2, 'Dê um nome ao instrumento').max(200).optional(),
   categoria: z.enum(INSTRUMENT_CATEGORIES, { message: 'Categoria inválida' }).optional(),
-  mesa: z.enum(DESKS, { message: 'Mesa inválida' }).optional(),
   emissor_cnpj: cnpj.nullable().optional(),
   observacoes: z
     .string()

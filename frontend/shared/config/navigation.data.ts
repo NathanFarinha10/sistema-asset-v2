@@ -41,28 +41,6 @@ export const NAVIGATION_DATA: NavigationData = {
       question: 'Quem é?',
     },
   ],
-  desks: [
-    {
-      id: 'credito',
-      label: 'Crédito Privado',
-    },
-    {
-      id: 'real-estate',
-      label: 'Real Estate',
-    },
-    {
-      id: 'renda-fixa',
-      label: 'Renda Fixa e Caixa',
-    },
-    {
-      id: 'renda-variavel',
-      label: 'Renda Variável e Fundos',
-    },
-    {
-      id: 'derivativos',
-      label: 'Derivativos',
-    },
-  ],
   sections: [
     {
       id: 'dashboard',
@@ -81,7 +59,7 @@ export const NAVIGATION_DATA: NavigationData = {
               route: '/inicio',
               question: 'Como está a casa hoje, e o que mudou desde ontem?',
               content:
-                'AUM total e por gestora, mesa e tipo de fundo; receita de gestão; captação líquida; maiores variações do dia; contadores de pendência',
+                'AUM total e por gestora, classe de ativo e tipo de fundo; receita de gestão; captação líquida; maiores variações do dia; contadores de pendência',
               actions: ['Trocar gestora e data', 'Exportar'],
             },
             {
@@ -190,7 +168,7 @@ export const NAVIGATION_DATA: NavigationData = {
               route: '/cadastro/instrumentos',
               question: 'O que é cada papel?',
               content:
-                'Ativos por molde e categoria, identificadores, emissor, mesa, qualidade do cadastro',
+                'Ativos por molde e categoria, identificadores, emissor, qualidade do cadastro',
               actions: ['Novo Ativo', 'Unir', 'Separar'],
             },
             {
@@ -300,7 +278,7 @@ export const NAVIGATION_DATA: NavigationData = {
               label: 'Risco',
               route: '/operacao/controle/risco',
               question: 'Quanto podemos perder, e onde?',
-              content: 'VaR e stress por fundo e mesa; maiores contribuições; cenários',
+              content: 'VaR e stress por fundo e classe de ativo; maiores contribuições; cenários',
               actions: [],
             },
             {
@@ -327,7 +305,7 @@ export const NAVIGATION_DATA: NavigationData = {
               label: 'Performance',
               route: '/operacao/controle/performance',
               question: 'Quem rendeu quanto contra o benchmark?',
-              content: 'Ranking de fundos por janela; atribuição por mesa e por classe de ativo',
+              content: 'Ranking de fundos por janela; atribuição por classe de ativo',
               actions: [],
               parent: 'risco',
             },
@@ -360,7 +338,7 @@ export const NAVIGATION_DATA: NavigationData = {
               id: 'ideias',
               label: 'Ideias',
               route: '/operacao/trading/ideias',
-              question: 'O que a mesa quer fazer?',
+              question: 'O que a gestão quer fazer?',
               content: 'Teses ainda sem operação, com instrumento, fundo-alvo e dono',
               actions: ['Nova ideia', 'Abrir operação'],
               parent: 'esteira',
@@ -402,7 +380,7 @@ export const NAVIGATION_DATA: NavigationData = {
               id: 'ativos',
               label: 'Ativos',
               route: '/operacao/ativos',
-              question: 'O que os fundos têm, por mesa, categoria e emissor?',
+              question: 'O que os fundos têm, por classe de ativo, categoria e emissor?',
               actions: [],
               entity: 'ativo',
             },
@@ -526,7 +504,7 @@ export const NAVIGATION_DATA: NavigationData = {
               route: '/gestao/usuarios',
               question: '',
               content:
-                'Pessoas (papéis, áreas das filas e exceções de permissão por pessoa) e, por papel, o que cada um edita (capacidades) e quais páginas vê; só o Administrador abre; escopo (fundos e mesas) ainda por vir',
+                'Pessoas (papéis, áreas das filas e exceções de permissão por pessoa) e, por papel, o que cada um edita (capacidades) e quais páginas vê; só o Administrador abre; escopo (fundos) ainda por vir',
               actions: ['Convidar', 'Mudar papel', 'Editar permissões', 'Abrir exceção'],
             },
             {
@@ -543,9 +521,8 @@ export const NAVIGATION_DATA: NavigationData = {
               label: 'Organização',
               route: '/gestao/organizacao',
               question: '',
-              content:
-                'Organograma do grupo: gestoras, áreas, mesas, cargos e pessoas; o que é de cada mesa (fundos, classes de ativo, posições)',
-              actions: ['Editar estrutura', 'Atribuir à mesa'],
+              content: 'Organograma do grupo: gestoras, áreas, cargos e pessoas',
+              actions: ['Editar estrutura'],
             },
           ],
         },
@@ -679,7 +656,7 @@ export const NAVIGATION_DATA: NavigationData = {
     {
       id: 'novo-instrumento',
       label: 'Novo Instrumento',
-      steps: ['Molde', 'Identificadores', 'Emissor', 'Características do molde', 'Mesa'],
+      steps: ['Molde', 'Identificadores', 'Emissor', 'Características do molde'],
     },
     {
       id: 'enviar-arquivo',

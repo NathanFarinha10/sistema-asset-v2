@@ -1,16 +1,14 @@
 /**
  * Carga inicial da classificação de investimento (ADR 0012, fase 2): as classes de ativo e
- * subclasses, os valores dos outros eixos, a subclasse padrão de cada categoria de instrumento
- * e a mesa padrão de cada classe de ativo. Depois disso, tudo se edita em Cadastro ›
- * Classificações. Rodar de novo não duplica (o nó se acha pelo código; o padrão e a regra,
- * pela ligação aberta).
+ * subclasses, os valores dos outros eixos e a subclasse padrão de cada categoria de
+ * instrumento. Depois disso, tudo se edita em Cadastro › Classificações. Rodar de novo não
+ * duplica (o nó se acha pelo código; o padrão, pela ligação aberta).
  *
- * Uso: npm run taxonomy:seed (depois de npm run org:seed, que cria as mesas).
+ * Uso: npm run taxonomy:seed
  */
 import { prisma } from '../../src/shared/database/prisma';
 import {
   INITIAL_CATEGORY_DEFAULTS,
-  INITIAL_DESK_RULES,
   INITIAL_TAXONOMY,
   TAXONOMY_AXIS_IDS,
 } from '../../src/shared/domain/classification';
@@ -86,30 +84,7 @@ async function main(): Promise<void> {
     defaults += 1;
   }
 
-  let rules = 0;
-  const missingDesks: string[] = [];
-  for (const [code, deskSlug] of Object.entries(INITIAL_DESK_RULES)) {
-    const nodeId = ids.get(code);
-    const desk = await prisma.orgUnit.findUnique({ where: { slug: deskSlug } });
-    if (!desk) {
-      missingDesks.push(deskSlug);
-      continue;
-    }
-    if (!nodeId) continue;
-    const open = await prisma.deskAssetClassRule.findFirst({ where: { nodeId, endedOn: null } });
-    if (open) continue;
-    await prisma.deskAssetClassRule.create({
-      data: { deskId: desk.id, nodeId, startedOn: TODAY },
-    });
-    rules += 1;
-  }
-
-  console.log(
-    `Classificação: ${nodes} nó(s), ${defaults} padrão(ões) por categoria e ${rules} regra(s) de mesa criados.`,
-  );
-  if (missingDesks.length > 0) {
-    console.log(`Mesas ausentes (rode npm run org:seed antes): ${missingDesks.join(', ')}.`);
-  }
+  console.log(`Classificação: ${nodes} nó(s) e ${defaults} padrão(ões) por categoria criados.`);
 }
 
 main()

@@ -113,7 +113,6 @@ export const FaixaDaSecao: StoryObj = {
               { id: 'cotistas', label: 'Cotistas', href: '#' },
             ],
           },
-          { label: 'Mesas', pages: [{ id: 'mesas', label: 'Visão das Mesas', href: '#' }] },
           {
             label: 'Backoffice',
             pages: [

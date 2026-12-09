@@ -19,11 +19,12 @@ describe('query da lista de instrumentos', () => {
       pendencia: 'com_pendencia',
       pagina: '2',
     });
-    expect(query).toMatchObject({ mesa: 'real-estate', pagina: 2 });
+    expect(query).toMatchObject({ categoria: 'participacao', pagina: 2 });
+    // A mesa saiu do contrato: o filtro antigo é ignorado, e não recusado.
+    expect(query).not.toHaveProperty('mesa');
   });
 
-  it('recusa mesa, categoria, pendência e data fora do catálogo', () => {
-    expect(listInstrumentsQuerySchema.safeParse({ mesa: 'credito_privado' }).success).toBe(false);
+  it('recusa categoria, pendência e data fora do catálogo', () => {
     expect(listInstrumentsQuerySchema.safeParse({ categoria: 'bond' }).success).toBe(false);
     expect(listInstrumentsQuerySchema.safeParse({ pendencia: 'qualquer' }).success).toBe(false);
     expect(listInstrumentsQuerySchema.safeParse({ data: '30/09/2026' }).success).toBe(false);

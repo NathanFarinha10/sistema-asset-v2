@@ -3,11 +3,11 @@ import { apiFetch } from '@/shared/lib/api';
 import {
   assetDetailResponseSchema,
   assetListResponseSchema,
-  deskExposureResponseSchema,
+  assetClassExposureResponseSchema,
   instrumentRegistrySchema,
   type AssetDetail,
   type AssetList,
-  type DeskExposure,
+  type AssetClassExposure,
   type InstrumentRegistry,
 } from '../schemas/assets.schemas';
 
@@ -37,10 +37,10 @@ export async function getInstrumentRegistry(
   return instrumentRegistrySchema.parse(body).instrumento;
 }
 
-/** A exposição própria de cada mesa na data. */
-export async function getDeskExposure(query: URLSearchParams): Promise<DeskExposure> {
-  const body = await apiFetch<unknown>(`/investment/assets/desks${suffix(query)}`, {
-    fallbackError: 'Não foi possível carregar a exposição por mesa.',
+/** A exposição própria de cada classe de ativo na data. */
+export async function getAssetClassExposure(query: URLSearchParams): Promise<AssetClassExposure> {
+  const body = await apiFetch<unknown>(`/investment/assets/asset-classes${suffix(query)}`, {
+    fallbackError: 'Não foi possível carregar a exposição por classe de ativo.',
   });
-  return deskExposureResponseSchema.parse(body).exposicao;
+  return assetClassExposureResponseSchema.parse(body).exposicao;
 }

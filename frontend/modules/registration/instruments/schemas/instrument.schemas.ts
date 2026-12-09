@@ -15,7 +15,6 @@ const listItemSchema = z.object({
   nome: z.string(),
   categoria: z.string(),
   molde: z.string(),
-  mesa: z.string(),
   emissor_cnpj: z.string().nullable(),
   identificadores: z.array(identifierSchema),
   pendencias: z.array(z.string()),
@@ -89,7 +88,6 @@ export const instrumentRecordResponseSchema = z.object({
       z.object({
         nome: z.string(),
         categoria: z.string(),
-        mesa: z.string(),
         emissor_cnpj: z.string().nullable(),
         observacoes: z.string().nullable(),
         ...historyRow,
@@ -127,7 +125,6 @@ export type InstrumentRecord = z.infer<typeof instrumentRecordResponseSchema>['f
 export const instrumentFormSchema = z.object({
   nome: z.string().trim().min(2, 'Dê um nome ao instrumento'),
   categoria: z.string().min(1, 'Escolha a categoria'),
-  mesa: z.string(),
   emissor_cnpj: z
     .string()
     .transform((v) => v.replace(/\D/g, ''))

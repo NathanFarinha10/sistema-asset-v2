@@ -8,7 +8,7 @@ import { CREDIT_EXECUTION_STAGE_KEYS, daysBetween } from './execution';
  * e os veículos. Nada se grava aqui.
  *
  * O que entra e o que não entra:
- * - **Entra:** o cadastro da CCI (instrumento `cci`, mesa de crédito), com o código da servicer
+ * - **Entra:** o cadastro da CCI (instrumento `cci`), com o código da servicer
  *   como rótulo da fonte e o CETIP quando o código tem essa forma; o fato da servicer na data-base
  *   da CCI; as três correções que o analista fixou (`manual_keys`), agora com vigência; a etapa de
  *   execução; o veículo e o vínculo dele com o fundo; a análise que o analista fixou (DSCR, notas

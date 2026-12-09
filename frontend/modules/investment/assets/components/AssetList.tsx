@@ -99,12 +99,6 @@ export function AssetList() {
                     ),
                 },
                 {
-                  key: 'mesa',
-                  header: 'Mesa',
-                  // A mesa é da posição: o mesmo ativo pode ser de mesas diferentes por fundo.
-                  render: (row) => (row.mesas.length > 0 ? row.mesas.join(' · ') : '—'),
-                },
-                {
                   key: 'valor',
                   header: 'Valor',
                   numeric: true,
