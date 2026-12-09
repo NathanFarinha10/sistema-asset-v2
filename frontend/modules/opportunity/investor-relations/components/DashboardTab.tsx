@@ -97,7 +97,7 @@ export function DashboardTab({
       />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card title="Funil de prospecção" description="Relações abertas por etapa.">
+        <Card title="Funil de prospecção">
           {d.em_prospeccao.quantidade === 0 ? (
             <p className="text-body-md text-ink-mute">Nenhuma relação em prospecção.</p>
           ) : (
@@ -112,10 +112,7 @@ export function DashboardTab({
             />
           )}
         </Card>
-        <Card
-          title="Paradas há mais de 30 dias"
-          description="As mais antigas primeiro. Registre uma interação para tirar da lista."
-        >
+        <Card title="Paradas há mais de 30 dias">
           {d.paradas.relacoes.length === 0 ? (
             <EmptyState title="Nada parado">Toda relação aberta teve contato recente.</EmptyState>
           ) : (
