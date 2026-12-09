@@ -334,13 +334,16 @@ As listas que levam às páginas de entidade. Todas são listas-grade com agrupa
 
 | Página     | Rota da lista          | Rota da entidade                                                                     | Pergunta da lista                                                     |
 | ---------- | ---------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| Gestoras   | `/operacao/gestoras`   | `/operacao/gestoras/:id/<aba>`                                                       | Quanto cada gestora da casa administra?                               |
+| Gestoras   | `/operacao/gestoras`   | `/operacao/gestoras/:id/<aba>`                                                       | — (sem pergunta no cabeçalho)                                         |
 | Fundos     | `/operacao/fundos`     | `/operacao/fundos/:id/<aba>`; classe em `/operacao/fundos/:id/classes/:classe/<aba>` | Como está cada fundo hoje (PL, cota, retorno, estado do dia)?         |
 | Ativos     | `/operacao/ativos`     | `/operacao/ativos/:id/<aba>`                                                         | O que os fundos têm, por classe de ativo, categoria e emissor?                   |
 | CCIs       | `/operacao/ccis`       | `/operacao/ccis/:id/<aba>`                                                           | Como estão as CCIs que os fundos carregam e o que precisa de atenção? |
 | Emissores  | `/operacao/emissores`  | `/operacao/emissores/:id/<aba>`                                                      | Quanto devemos a cada emissor e grupo, somando todos os fundos?       |
 | Portfólios | `/operacao/portfolios` | `/operacao/portfolios/:id/<aba>`                                                     | Como vão as teses e os books?                                         |
 | Cotistas   | `/operacao/cotistas`   | `/operacao/cotistas/:id/<aba>`                                                       | Quem investe em quê, e quanto?                                        |
+
+**Gestoras** (9/12/2026): a lista mostra o AUM Total, o número de gestoras e de fundos, e cada gestora com fundos, AUM e % do AUM Total (sem selo de estado, sem a data da posição e sem o número de classes); a linha abre a página da gestora, que é chave por CNPJ (ou 
+ao_informada, o agrupamento dos fundos sem gestora no cadastro). A página reaproveita o motor dos Big Numbers da casa filtrado pela gestora (/investment/funds/house?gestora=): o cabeçalho traz o AUM, a fatia no AUM Total, os fundos e a última carteira. **Panorama** (variações em 30 dias, no ano e em 12 meses; receita de gestão estimada; captação registrada; AUM por tipo de fundo e por administrador; maiores variações de cota), **Carteira** (os fundos que ela gere, com PL, última carteira e % do AUM, cada um abrindo a página do fundo) e **Cadastro** (a ficha resumida; responsáveis, documentos e histórico ficam em Cadastro › Gestoras). Análise, Resultados, Risco e Governança só aparecem quando houver o que mostrar.
 
 ### CCIs: aba de Monitoramento (17/11 a 24/11/2026)
 

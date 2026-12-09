@@ -1,6 +1,10 @@
 import { apiFetch } from '@/shared/lib/api';
 
 import { houseResponseSchema, type HouseOverview } from '../schemas/house.schemas';
+import {
+  managerRegistryResponseSchema,
+  type ManagerRegistryItem,
+} from '../schemas/manager.schemas';
 
 import {
   analysisResponseSchema,
@@ -119,4 +123,13 @@ export async function getClassDifferences(
     { fallbackError: 'Não foi possível listar as diferenças entre carteiras.' }
   );
   return classDifferencesResponseSchema.parse(body);
+}
+
+/** A gestora no Cadastro, pelo CNPJ; nula quando ainda não foi cadastrada. */
+export async function getManagerRegistry(cnpj: string): Promise<ManagerRegistryItem | null> {
+  const body = await apiFetch<unknown>(`/registration/managers?busca=${encodeURIComponent(cnpj)}`, {
+    fallbackError: 'Não foi possível carregar o cadastro da gestora.',
+  });
+  const { gestoras } = managerRegistryResponseSchema.parse(body);
+  return gestoras.find((g) => g.cnpj === cnpj) ?? null;
 }

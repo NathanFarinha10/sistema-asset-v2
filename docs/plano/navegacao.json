@@ -224,7 +224,7 @@
               "label": "Gestoras",
               "rota": "/operacao/gestoras",
               "entidade": "gestora",
-              "pergunta": "Quanto cada gestora da casa administra?"
+              "pergunta": ""
             }
           ]
         },

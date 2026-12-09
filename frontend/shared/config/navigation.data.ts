@@ -256,7 +256,7 @@ export const NAVIGATION_DATA: NavigationData = {
               id: 'gestoras',
               label: 'Gestoras',
               route: '/operacao/gestoras',
-              question: 'Quanto cada gestora da casa administra?',
+              question: '',
               actions: [],
               entity: 'gestora',
             },

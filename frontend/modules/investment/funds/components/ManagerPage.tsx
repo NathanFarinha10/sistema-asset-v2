@@ -1,0 +1,231 @@
+'use client';
+
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+
+import { Card } from '@/shared/components/ui/Card';
+import { ContextDateControl } from '@/shared/components/ui/ContextDateControl';
+import { EntityHeader } from '@/shared/components/ui/EntityHeader';
+import { FactList } from '@/shared/components/ui/FactList';
+import { FiguresBand } from '@/shared/components/ui/FiguresBand';
+import { Pill } from '@/shared/components/ui/Pill';
+import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
+import { Tabs } from '@/shared/components/ui/Tabs';
+import { entityHref, findEntity, tabsForEntity } from '@/shared/config/navigation';
+import { parseUrlContext, toSearchParams } from '@/shared/lib/urlContext';
+import { useRemote } from '@/shared/lib/useRemote';
+import {
+  formatCnpj,
+  formatCurrency,
+  formatDate,
+  formatNumber,
+  formatMillions,
+} from '@/shared/utils/format';
+
+import { getHouse, getManagerRegistry } from '../services/funds.service';
+import {
+  isManagerTab,
+  MANAGER_CATEGORY_LABELS,
+  MANAGER_ISSUE_LABELS,
+  MANAGER_STATUS_LABELS,
+  managerShare,
+  tabsOfManager,
+  UNKNOWN_MANAGER,
+  type ManagerTab,
+} from '../utils/managerView';
+
+import {
+  Bars,
+  comparisonFigures,
+  FundsCard,
+  MonthlyCaptureCard,
+  revenueFigures,
+  VariationsCard,
+} from './HousePanels';
+
+const loadHouse = (key: string) => {
+  const [id, query = ''] = key.split('?');
+  const params = new URLSearchParams(query);
+  params.set('gestora', id);
+  return getHouse(params);
+};
+
+const loadRegistry = (cnpj: string) => getManagerRegistry(cnpj);
+
+export interface ManagerPageProps {
+  /** A chave da gestora: o CNPJ (14 dígitos) ou "nao_informada". */
+  id: string;
+  tab: ManagerTab;
+}
+
+/** A aba Cadastro: a ficha resumida da gestora; a completa e a edição ficam em Cadastro › Gestoras. */
+function ManagerRegistryTab({ cnpj }: { cnpj: string }) {
+  const remote = useRemote(cnpj, loadRegistry);
+  if (!remote || remote.status === 'loading') return <LoadingSkeleton variant="table" rows={4} />;
+  if (remote.status === 'error') {
+    return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
+  }
+  const manager = remote.data;
+  if (!manager) {
+    return (
+      <EmptyState title="Gestora ainda fora do Cadastro">
+        Os fundos citam este CNPJ, mas a gestora não foi cadastrada em Cadastro › Gestoras.
+      </EmptyState>
+    );
+  }
+  return (
+    <Card title="Ficha da gestora">
+      <div className="flex flex-col gap-4">
+        <FactList
+          items={[
+            ['Razão social', manager.razao_social],
+            ['Situação', MANAGER_STATUS_LABELS[manager.situacao] ?? manager.situacao],
+            [
+              'Categoria na CVM',
+              manager.categoria_cvm
+                ? (MANAGER_CATEGORY_LABELS[manager.categoria_cvm] ?? manager.categoria_cvm)
+                : null,
+            ],
+            ['Código CVM', manager.codigo_cvm],
+            ['Código ANBIMA', manager.codigo_anbima],
+            ['Diretor de gestão', manager.diretor_gestao],
+            [
+              'Fundos no Cadastro',
+              <span key="f" className="tnum">
+                {formatNumber(manager.fundos)} ({formatNumber(manager.classes_ativas)} classes
+                ativas)
+              </span>,
+            ],
+            [
+              'Pendências',
+              manager.pendencias.length > 0
+                ? manager.pendencias.map((p) => MANAGER_ISSUE_LABELS[p] ?? p).join(', ')
+                : 'Nenhuma',
+            ],
+          ]}
+        />
+        <p className="text-body-md text-ink-secondary">
+          Responsáveis, documentos e histórico estão na{' '}
+          <Link
+            href={`/cadastro/gestoras?gestora=${manager.id}`}
+            className="text-primary underline-offset-2 hover:underline"
+          >
+            ficha da gestora no Cadastro
+          </Link>
+          .
+        </p>
+      </div>
+    </Card>
+  );
+}
+
+/**
+ * A página da gestora (arquitetura de páginas › Página de entidade): o AUM dela na data, a fatia
+ * no AUM Total da casa, as variações, a receita de gestão estimada, a captação registrada e os
+ * fundos que ela gere. Os números vêm do mesmo motor dos Big Numbers da casa, filtrados pela
+ * gestora; a tela só mostra. As abas sem conteúdo ainda não aparecem.
+ */
+export function ManagerPage({ id, tab }: ManagerPageProps) {
+  const params = useSearchParams();
+  const context = parseUrlContext(params);
+  const contextQuery = toSearchParams({
+    referenceDate: context.referenceDate,
+    knownAt: context.knownAt,
+  }).toString();
+  const remote = useRemote(`${id}?${contextQuery}`, loadHouse);
+
+  if (!remote || remote.status === 'loading') return <LoadingSkeleton variant="page" rows={6} />;
+  if (remote.status === 'error') {
+    return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
+  }
+  const h = remote.data;
+  const mine = h?.gestoras.find((g) => g.chave === id) ?? null;
+  const suffix = contextQuery ? `?${contextQuery}` : '';
+  if (!h || !mine) {
+    return (
+      <EmptyState title="Gestora sem carteira nesta data">
+        Esta gestora não tem fundo com carteira até a data escolhida.{' '}
+        <Link
+          href={`/operacao/gestoras${suffix}`}
+          className="text-primary underline-offset-2 hover:underline"
+        >
+          Voltar às gestoras
+        </Link>
+      </EmptyState>
+    );
+  }
+
+  const share = managerShare(h.gestoras, id);
+  const available = tabsOfManager(id);
+  const definition = findEntity('gestora');
+  const tabs = (definition ? tabsForEntity(definition) : [])
+    .filter((item) => isManagerTab(item.id) && available.includes(item.id))
+    .map((item) => ({
+      id: item.id,
+      label: item.label,
+      href: `${entityHref({ entityType: 'gestora', id, tab: item.id })}${suffix}`,
+    }));
+
+  return (
+    <div className="flex flex-col gap-6">
+      <EntityHeader
+        path={[
+          { label: 'Operação', href: '/operacao' },
+          { label: 'Gestoras', href: `/operacao/gestoras${suffix}` },
+          { label: mine.nome },
+        ]}
+        name={mine.nome}
+        secondaryActions={<ContextDateControl />}
+        seals={
+          <>
+            <Pill>Gestora</Pill>
+            {id !== UNKNOWN_MANAGER ? (
+              <span className="tnum text-caption text-ink-mute">{formatCnpj(id)}</span>
+            ) : null}
+          </>
+        }
+      />
+      <FiguresBand
+        figures={[
+          {
+            label: 'AUM',
+            value: formatMillions(h.aum_bruto),
+            context:
+              share === null
+                ? formatCurrency(h.aum_bruto)
+                : `${formatCurrency(h.aum_bruto)} · ${formatNumber(share, 1)}% do AUM Total`,
+          },
+          {
+            label: 'Fundos',
+            value: formatNumber(h.fundos),
+            context: `${formatNumber(h.classes)} classes`,
+          },
+          {
+            label: 'Última carteira',
+            value: h.janela.ate ? formatDate(h.janela.ate) : '—',
+          },
+        ]}
+      />
+      <Tabs items={tabs} activeId={tab} label={`Abas de ${mine.nome}`} />
+
+      {tab === 'panorama' ? (
+        <div className="flex flex-col gap-6">
+          <FiguresBand figures={comparisonFigures(h)} />
+          <FiguresBand figures={revenueFigures(h)} />
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Bars title="Por tipo de fundo (Anbima)" items={h.por_tipo} />
+            <Bars title="Por administrador" items={h.por_administrador} />
+          </div>
+          <div className="grid gap-6 lg:grid-cols-2">
+            <MonthlyCaptureCard h={h} />
+            <VariationsCard h={h} />
+          </div>
+        </div>
+      ) : null}
+      {tab === 'carteira' ? (
+        <FundsCard h={h} showManager={false} link title="Fundos geridos" />
+      ) : null}
+      {tab === 'cadastro' && id !== UNKNOWN_MANAGER ? <ManagerRegistryTab cnpj={id} /> : null}
+    </div>
+  );
+}

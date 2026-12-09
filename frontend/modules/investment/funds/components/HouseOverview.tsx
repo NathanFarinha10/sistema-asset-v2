@@ -3,55 +3,28 @@
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { ReactNode } from 'react';
 
-import { BarList } from '@/shared/components/ui/BarList';
 import { Button } from '@/shared/components/ui/Button';
-import { Card } from '@/shared/components/ui/Card';
 import { DateInput, Field, Select } from '@/shared/components/ui/Field';
 import { FiguresBand } from '@/shared/components/ui/FiguresBand';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { parseUrlContext } from '@/shared/lib/urlContext';
 import { useRemote } from '@/shared/lib/useRemote';
-import {
-  formatCurrency,
-  formatDate,
-  formatMillions,
-  formatNumber,
-  formatPercent,
-} from '@/shared/utils/format';
+import { formatCurrency, formatMillions, formatNumber } from '@/shared/utils/format';
 
-import type { Bucket, Comparison, HouseOverview as House } from '../schemas/house.schemas';
+import type { HouseOverview as House } from '../schemas/house.schemas';
 import { getHouse } from '../services/funds.service';
-import { houseCsv, signedPct } from '../utils/houseView';
+import { houseCsv } from '../utils/houseView';
+
+import {
+  Bars,
+  comparisonFigures,
+  FundsCard,
+  MonthlyCaptureCard,
+  revenueFigures,
+  VariationsCard,
+} from './HousePanels';
 
 const load = (key: string) => getHouse(new URLSearchParams(key));
-
-const comparisonFigure = (label: string, c: Comparison) => ({
-  label,
-  value:
-    c.variacao === null
-      ? '—'
-      : `${c.variacao >= 0 ? '+' : '−'}${formatMillions(Math.abs(c.variacao))}`,
-  context:
-    c.aum === null
-      ? 'antes da primeira carteira'
-      : `${signedPct(c.variacao_pct)} · era ${formatCurrency(c.aum)}`,
-});
-
-function Bars({ title, items, caption }: { title: string; items: Bucket[]; caption?: string }) {
-  return (
-    <Card title={title} description={caption}>
-      <BarList
-        label={title}
-        items={items.map((b) => ({
-          key: b.chave,
-          label: b.nome,
-          value: formatCurrency(b.valor),
-          pct: b.pct,
-        }))}
-      />
-    </Card>
-  );
-}
 
 function download(h: House) {
   const blob = new Blob([`﻿${houseCsv(h)}`], { type: 'text/csv;charset=utf-8' });
@@ -111,8 +84,6 @@ export function HouseOverview({ composition }: { composition?: ReactNode }) {
     );
   }
 
-  const capture = h.captacao_12_meses;
-
   return (
     <section className="flex flex-col gap-6" aria-label="Visão da gestora">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -149,36 +120,11 @@ export function HouseOverview({ composition }: { composition?: ReactNode }) {
             value: formatNumber(h.fundos),
             context: `${formatNumber(h.classes)} classes`,
           },
-          comparisonFigure('Em 30 dias', h.comparacao.dias_30),
-          comparisonFigure('Year to Date', h.comparacao.fim_do_ano),
-          comparisonFigure('Em 12 meses', h.comparacao.meses_12),
+          ...comparisonFigures(h),
         ]}
       />
 
-      <FiguresBand
-        figures={[
-          {
-            label: 'Receita de gestão estimada (ano)',
-            value: formatMillions(h.receita_gestao.anual),
-          },
-          {
-            label: 'Taxa média',
-            value:
-              h.receita_gestao.taxa_media_aa === null
-                ? '—'
-                : `${formatNumber(h.receita_gestao.taxa_media_aa, 2)}% a.a.`,
-          },
-          {
-            label: 'Captação líquida registrada (12 meses)',
-            // Sem lançamento, o número é "sem registro", e não captação zero.
-            value: capture.fundos_com_lancamento === 0 ? '—' : formatMillions(capture.liquida),
-            context:
-              capture.fundos_com_lancamento === 0
-                ? undefined
-                : `entradas ${formatCurrency(capture.entradas)}; saídas ${formatCurrency(Math.abs(capture.saidas))} · ${formatNumber(capture.fundos_com_lancamento)} de ${formatNumber(capture.fundos)} fundos com lançamento`,
-          },
-        ]}
-      />
+      <FiguresBand figures={revenueFigures(h)} />
 
       {/* As composições do AUM numa grade de 2 × 2: a quarta (a exposição por classe de ativo) vem de outro
           módulo e entra pelo `composition`, para o módulo dos fundos não importar o dos ativos. */}
@@ -190,90 +136,11 @@ export function HouseOverview({ composition }: { composition?: ReactNode }) {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Captação líquida por mês">
-          <table className="w-full text-body-md">
-            <caption className="sr-only">Captação líquida por mês</caption>
-            <thead>
-              <tr className="border-b border-hairline text-left text-caption text-ink-mute">
-                <th className="py-1 font-normal">Mês</th>
-                <th className="py-1 text-right font-normal">Entradas</th>
-                <th className="py-1 text-right font-normal">Saídas</th>
-                <th className="py-1 text-right font-normal">Líquida</th>
-              </tr>
-            </thead>
-            <tbody>
-              {h.captacao_mensal.map((m) => (
-                <tr key={m.mes} className="border-b border-hairline/60">
-                  <td className="tnum py-1">{m.mes.split('-').reverse().join('/')}</td>
-                  <td className="tnum py-1 text-right">{formatCurrency(m.entradas)}</td>
-                  <td className="tnum py-1 text-right">{formatCurrency(m.saidas)}</td>
-                  <td className="tnum py-1 text-right">{formatCurrency(m.liquida)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {capture.fundos_sem_condominio > 0 ? (
-            <p className="mt-3 text-caption text-ink-mute">
-              {formatNumber(capture.fundos_sem_condominio)} fundo(s) sem condomínio no Cadastro
-              (aberto ou fechado) ainda não aceitam lançamento de captação.
-            </p>
-          ) : null}
-        </Card>
-
-        <Card title="Maiores variações de cota" description="Contra a carteira anterior.">
-          {h.maiores_variacoes.length === 0 ? (
-            <p className="text-body-md text-ink-mute">Sem duas carteiras da mesma fonte.</p>
-          ) : (
-            <ul className="flex flex-col gap-2 text-body-md">
-              {h.maiores_variacoes.map((v) => (
-                <li key={`${v.fundo_id}-${v.classe_nome}`} className="flex justify-between gap-3">
-                  <span className="flex flex-col">
-                    <span>{v.fundo_nome}</span>
-                    <span className="tnum text-caption text-ink-mute">
-                      {v.classe_nome ? `${v.classe_nome} · ` : ''}
-                      {formatDate(v.de)} → {formatDate(v.ate)}
-                    </span>
-                  </span>
-                  <span className="tnum">{formatPercent(v.variacao, 2, true)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
+        <MonthlyCaptureCard h={h} />
+        <VariationsCard h={h} />
       </div>
 
-      <Card title="Fundos e Carteiras">
-        <table className="w-full text-body-md">
-          <caption className="sr-only">Fundos somados no AUM, com as classes juntas</caption>
-          <thead>
-            <tr className="border-b border-hairline text-left text-caption text-ink-mute">
-              <th className="py-1 font-normal">Fundo</th>
-              <th className="py-1 font-normal">Gestora</th>
-              <th className="py-1 text-right font-normal">Última Carteira</th>
-              <th className="py-1 text-right font-normal">PL</th>
-              <th className="py-1 text-right font-normal">% do AUM</th>
-            </tr>
-          </thead>
-          <tbody>
-            {h.fundos_no_aum.map((f) => (
-              <tr key={f.fundo_id} className="border-b border-hairline/60">
-                <td className="py-1">
-                  {f.fundo_nome.toLocaleUpperCase('pt-BR')}
-                  {f.classes > 1 ? (
-                    <span className="text-caption text-ink-mute"> · {f.classes} classes</span>
-                  ) : null}
-                </td>
-                <td className="py-1 text-ink-secondary">{f.gestora ?? '—'}</td>
-                <td className={`tnum py-1 text-right ${f.parada ? 'text-overdue' : ''}`}>
-                  {formatDate(f.data)}
-                </td>
-                <td className="tnum py-1 text-right">{formatCurrency(f.pl)}</td>
-                <td className="tnum py-1 text-right">{formatNumber(f.pct_aum, 1)}%</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Card>
+      <FundsCard h={h} />
     </section>
   );
 }

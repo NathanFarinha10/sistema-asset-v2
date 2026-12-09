@@ -1,13 +1,14 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 
 import { DataTable } from '@/shared/components/ui/DataTable';
 import { FiguresBand } from '@/shared/components/ui/FiguresBand';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
-import { parseUrlContext } from '@/shared/lib/urlContext';
+import { entityHref } from '@/shared/config/navigation';
+import { parseUrlContext, withContext } from '@/shared/lib/urlContext';
 import { useRemote } from '@/shared/lib/useRemote';
-import { formatCnpj, formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
+import { formatCnpj, formatCurrency, formatNumber } from '@/shared/utils/format';
 
 import { getHouse } from '../services/funds.service';
 
@@ -19,6 +20,7 @@ const load = (key: string) => getHouse(new URLSearchParams(key));
  * Geral); a tela só mostra.
  */
 export function ManagerList() {
+  const router = useRouter();
   const params = useSearchParams();
   const context = parseUrlContext(params);
   const query = new URLSearchParams();
@@ -47,15 +49,9 @@ export function ManagerList() {
     <section className="flex flex-col gap-4" aria-label="Gestoras">
       <FiguresBand
         figures={[
-          {
-            label: 'AUM da casa',
-            value: formatCurrency(house.aum_bruto),
-            context: `Posição de ${formatDate(house.data)}`,
-            status: 'official',
-          },
+          { label: 'AUM Total', value: formatCurrency(house.aum_bruto) },
           { label: 'Gestoras', value: formatNumber(rows.length) },
           { label: 'Fundos', value: formatNumber(house.fundos) },
-          { label: 'Classes', value: formatNumber(house.classes) },
         ]}
       />
       {rows.length === 0 ? (
@@ -67,6 +63,9 @@ export function ManagerList() {
           caption="Gestoras da casa"
           rows={rows}
           getRowKey={(row) => row.chave}
+          onRowClick={(row) =>
+            router.push(withContext(entityHref({ entityType: 'gestora', id: row.chave }), context))
+          }
           columns={[
             {
               key: 'gestora',
@@ -97,7 +96,7 @@ export function ManagerList() {
             },
             {
               key: 'pct',
-              header: '% do AUM da casa',
+              header: '% do AUM Total',
               numeric: true,
               render: (row) => `${formatNumber(share.get(row.chave) ?? null, 1)}%`,
             },
