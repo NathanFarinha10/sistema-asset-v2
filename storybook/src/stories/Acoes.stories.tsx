@@ -1,19 +1,22 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Plus } from 'lucide-react';
-import { useState } from 'react';
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { Plus } from "lucide-react";
+import { useState } from "react";
 
-import { Button } from '@/shared/components/ui/Button';
-import { Modal } from '@/shared/components/ui/Modal';
-import { Pill } from '@/shared/components/ui/Pill';
-import { SidePanel } from '@/shared/components/ui/SidePanel';
+import { Button } from "@/shared/components/ui/Button";
+import { Modal } from "@/shared/components/ui/Modal";
+import { Pill } from "@/shared/components/ui/Pill";
+import { SidePanel } from "@/shared/components/ui/SidePanel";
 
 const meta: Meta<typeof Button> = {
-  title: 'Componentes/Ações/Button',
+  title: "Componentes/Ações/Button",
   component: Button,
-  args: { children: 'Nova boleta', variant: 'primary', size: 'md' },
+  args: { children: "Nova boleta", variant: "primary", size: "md" },
   argTypes: {
-    variant: { control: 'inline-radio', options: ['primary', 'secondary', 'ghost', 'destructive'] },
-    size: { control: 'inline-radio', options: ['sm', 'md'] },
+    variant: {
+      control: "inline-radio",
+      options: ["primary", "secondary", "ghost", "destructive"],
+    },
+    size: { control: "inline-radio", options: ["sm", "md"] },
   },
 };
 export default meta;
@@ -44,14 +47,37 @@ export const Variantes: Story = {
         </Button>
       </div>
       <p className="text-caption text-ink-mute">
-        Uma ação primária por tela. O destrutivo só aparece dentro de uma confirmação.
+        Uma ação primária por tela. O destrutivo só aparece dentro de uma
+        confirmação.
       </p>
     </div>
   ),
 };
 
+export const LinkComCaraDeBotao: Story = {
+  name: "ButtonLink",
+  render: () => (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <ButtonLink href="#cadastro" variant="secondary" size="sm">
+          Editar cadastro
+        </ButtonLink>
+        <ButtonLink href="#cadastro" variant="primary">
+          Abrir ficha
+        </ButtonLink>
+        <ButtonLink href="#cadastro" variant="ghost" size="sm">
+          Ver no cadastro
+        </ButtonLink>
+      </div>
+      <p className="text-caption text-ink-mute">
+        O que leva a outra tela é link com a cara do botão, não botão que
+        navega.
+      </p>
+    </div>
+  ),
+};
 export const ModalDeConfirmacao: StoryObj = {
-  name: 'Modal',
+  name: "Modal",
   render: () => {
     const [open, setOpen] = useState(true);
     return (
@@ -73,7 +99,9 @@ export const ModalDeConfirmacao: StoryObj = {
             </>
           }
         >
-          <p className="text-body-md text-ink">Confirme o motivo do estorno antes de seguir.</p>
+          <p className="text-body-md text-ink">
+            Confirme o motivo do estorno antes de seguir.
+          </p>
         </Modal>
       </>
     );
@@ -82,7 +110,7 @@ export const ModalDeConfirmacao: StoryObj = {
 
 /** Um item aberto sobre a lista: etiquetas sob o título e uma só ação principal no rodapé. */
 export const PainelDeItem: StoryObj = {
-  name: 'SidePanel (item com etiquetas)',
+  name: "SidePanel (item com etiquetas)",
   render: () => {
     const [open, setOpen] = useState(true);
     return (
@@ -108,7 +136,9 @@ export const PainelDeItem: StoryObj = {
             </div>
           }
         >
-          <p className="text-body-md text-ink-secondary">O arquivo de 24/11 não chegou até as 18h.</p>
+          <p className="text-body-md text-ink-secondary">
+            O arquivo de 24/11 não chegou até as 18h.
+          </p>
         </SidePanel>
       </>
     );
@@ -116,7 +146,7 @@ export const PainelDeItem: StoryObj = {
 };
 
 export const PainelDeFluxo: StoryObj = {
-  name: 'SidePanel (fluxo guiado)',
+  name: "SidePanel (fluxo guiado)",
   render: () => {
     const [open, setOpen] = useState(true);
     return (
@@ -126,7 +156,12 @@ export const PainelDeFluxo: StoryObj = {
           open={open}
           onClose={() => setOpen(false)}
           title="Boleta e rateio"
-          steps={['Ordem-mãe', 'Execuções', 'Regra de rateio', 'Conferência por fundo']}
+          steps={[
+            "Ordem-mãe",
+            "Execuções",
+            "Regra de rateio",
+            "Conferência por fundo",
+          ]}
           currentStep={1}
           footer={
             <>

@@ -3,11 +3,13 @@ import { Router } from 'express';
 import { authenticate, requireCapability, validateRequest } from '../../../api/middlewares';
 
 import {
+  getLedger,
   getOverview,
   getProperty,
   listProposals,
   postAdvance,
   postBlock,
+  postLedger,
   postNote,
   postProposal,
   postRecuse,
@@ -20,6 +22,7 @@ import {
   blockBodySchema,
   createProposalBodySchema,
   eventParamsSchema,
+  ledgerBodySchema,
   noteBodySchema,
   overviewQuerySchema,
   propertyParamsSchema,
@@ -56,6 +59,18 @@ realEstateRouter.get(
   authenticate,
   validateRequest({ params: propertyParamsSchema }),
   getProperty,
+);
+realEstateRouter.get(
+  '/properties/:id/ledger',
+  authenticate,
+  validateRequest({ params: propertyParamsSchema }),
+  getLedger,
+);
+realEstateRouter.post(
+  '/properties/:id/ledger',
+  ...canManage,
+  validateRequest({ params: propertyParamsSchema, body: ledgerBodySchema }),
+  postLedger,
 );
 realEstateRouter.post(
   '/properties/:id/proposals',

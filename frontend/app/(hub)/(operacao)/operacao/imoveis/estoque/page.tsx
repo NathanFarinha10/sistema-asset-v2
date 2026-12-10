@@ -20,7 +20,6 @@ export default async function Page() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={page.label}
-        question={page.question}
         actions={
           <Suspense>
             <ContextDateControl />
@@ -28,7 +27,10 @@ export default async function Page() {
         }
       />
       <Suspense>
-        <RealEstateStock canManage={canDo(role, 'gerir_imoveis')} />
+        <RealEstateStock
+          canManage={canDo(role, 'gerir_imoveis')}
+          canEditRegistry={canDo(role, 'editar_cadastro')}
+        />
       </Suspense>
     </div>
   );

@@ -6,12 +6,14 @@ import { dayInSaoPaulo } from '@shared/domain/calendar';
 import type {
   AdvanceProposalBody,
   CreateProposalBody,
+  LedgerBody,
   OverviewQuery,
   SaleBody,
 } from '../schemas/realEstateSchemas';
 import { realEstateService } from '../services/realEstateService';
 import { COMMERCIAL_STATES } from '../types/realEstate.types';
 import type { Proposal } from '../utils/realEstateFlow';
+import { LEDGER_VERSION } from '../utils/realEstateLedger';
 
 const userId = (req: { auth?: { userId?: string } }) => req.auth?.userId ?? null;
 
@@ -153,6 +155,67 @@ export const getProperty: RequestHandler<{ id: string }> = async (req, res, next
         aprovado_por: t.approvedBy,
       })),
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** As despesas, os custos e as receitas realizados do imóvel, com o fluxo de caixa por mês. */
+export const getLedger: RequestHandler<{ id: string }> = async (req, res, next) => {
+  try {
+    const d = await realEstateService.ledger(req.params.id);
+    res.json({
+      imovel: { id: req.params.id, nome: d.name },
+      versao: LEDGER_VERSION,
+      lancamentos: d.entries.map((e) => ({
+        id: e.eventId,
+        data: e.date,
+        tipo: e.kind,
+        categoria: e.category,
+        descricao: e.description,
+        valor: e.amount,
+        nota: e.note,
+        registrado_em: e.recordedAt,
+        registrado_por: e.by,
+        estornado: e.reversed,
+        motivo_do_estorno: e.reversalReason,
+      })),
+      fluxo: {
+        meses: d.flow.months.map((m) => ({
+          mes: m.month,
+          receitas: m.receitas,
+          despesas: m.despesas,
+          custos: m.custos,
+          saldo: m.balance,
+          acumulado: m.accumulated,
+        })),
+        total_receitas: d.flow.totalReceitas,
+        total_despesas: d.flow.totalDespesas,
+        total_custos: d.flow.totalCustos,
+        saldo: d.flow.balance,
+        saida_media_mensal: d.flow.averageMonthlyOutflow,
+        por_categoria: d.flow.byCategory.map((c) => ({
+          categoria: c.category,
+          tipo: c.kind,
+          total: c.total,
+        })),
+        primeiro_mes: d.flow.first,
+        ultimo_mes: d.flow.last,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const postLedger: RequestHandler<{ id: string }> = async (req, res, next) => {
+  try {
+    const r = await realEstateService.addLedgerEntry(
+      req.params.id,
+      req.body as LedgerBody,
+      userId(req),
+    );
+    res.status(201).json({ lancamento: { id: r.eventId } });
   } catch (error) {
     next(error);
   }

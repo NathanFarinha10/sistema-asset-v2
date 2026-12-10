@@ -6,9 +6,22 @@ import { Button } from '@/shared/components/ui/Button';
 import { DateInput, Field, Select, TextArea, TextInput } from '@/shared/components/ui/Field';
 import { Modal } from '@/shared/components/ui/Modal';
 
-import type { Proposal } from '../schemas/realEstate.schemas';
-import { createProposal, requestSale, type ProposalInput } from '../services/realEstate.service';
-import { parseMoney, STAGE_LABELS } from '../utils/realEstateView';
+import { LEDGER_KINDS, type Proposal } from '../schemas/realEstate.schemas';
+import {
+  addLedgerEntry,
+  createProposal,
+  requestSale,
+  type ProposalInput,
+} from '../services/realEstate.service';
+import {
+  LEDGER_CATEGORIES,
+  LEDGER_KIND_HINTS,
+  LEDGER_KIND_LABELS,
+  parseLedgerForm,
+  parseMoney,
+  STAGE_LABELS,
+  type LedgerForm,
+} from '../utils/realEstateView';
 
 interface FormShellProps {
   title: string;
@@ -295,6 +308,104 @@ export function SaleDialog({
       </Field>
       <Field label="Motivo do pedido" hint="Aparece para quem vai aprovar.">
         <TextArea value={reason} onChange={(e) => setReason(e.target.value)} />
+      </Field>
+    </FormShell>
+  );
+}
+
+const todayInSaoPaulo = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+
+/**
+ * Lançar uma despesa, um custo ou uma receita realizados. Vale na hora: é o registro do que já
+ * aconteceu. Errou, estorna e lança de novo; nada se edita nem se apaga.
+ */
+export function LedgerDialog({
+  propertyId,
+  propertyName,
+  onDone,
+  onClose,
+}: {
+  propertyId: string;
+  propertyName: string;
+  onDone: () => void;
+  onClose: () => void;
+}) {
+  const [form, setForm] = useState<LedgerForm>(() => ({
+    tipo: 'despesa',
+    categoria: '',
+    descricao: '',
+    valor: '',
+    data: todayInSaoPaulo(),
+    nota: '',
+  }));
+  const set = <K extends keyof LedgerForm>(key: K, value: LedgerForm[K]) =>
+    setForm((current) => ({ ...current, [key]: value }));
+
+  return (
+    <FormShell
+      title="Lançar despesa, custo ou receita"
+      subtitle={propertyName}
+      submitLabel="Lançar"
+      onClose={onClose}
+      onSubmit={async () => {
+        const parsed = parseLedgerForm(form, todayInSaoPaulo());
+        if (!parsed.ok) throw new Error(parsed.message);
+        await addLedgerEntry(propertyId, parsed.value);
+        onDone();
+      }}
+    >
+      <div className="grid grid-cols-2 gap-4">
+        <Field label="Tipo" hint={LEDGER_KIND_HINTS[form.tipo]}>
+          <Select
+            value={form.tipo}
+            onChange={(event) => {
+              const kind = LEDGER_KINDS.find((item) => item === event.target.value);
+              if (kind) set('tipo', kind);
+            }}
+          >
+            {LEDGER_KINDS.map((kind) => (
+              <option key={kind} value={kind}>
+                {LEDGER_KIND_LABELS[kind]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Data" hint="Quando foi pago ou recebido.">
+          <DateInput value={form.data} onChange={(event) => set('data', event.target.value)} />
+        </Field>
+      </div>
+      <Field label="Descrição">
+        <TextInput
+          value={form.descricao}
+          onChange={(event) => set('descricao', event.target.value)}
+          autoFocus
+        />
+      </Field>
+      <div className="grid grid-cols-2 gap-4">
+        <Field label="Valor (R$)" hint="Sempre positivo: o tipo diz se entra ou sai.">
+          <TextInput
+            inputMode="decimal"
+            value={form.valor}
+            onChange={(event) => set('valor', event.target.value)}
+            placeholder="1.250,00"
+          />
+        </Field>
+        <Field label="Categoria" hint="Opcional; agrupa o gasto.">
+          <TextInput
+            list="real-estate-ledger-categories"
+            value={form.categoria}
+            onChange={(event) => set('categoria', event.target.value)}
+          />
+          <datalist id="real-estate-ledger-categories">
+            {LEDGER_CATEGORIES.map((category) => (
+              <option key={category} value={category} />
+            ))}
+          </datalist>
+        </Field>
+      </div>
+      <Field label="Nota">
+        <TextArea value={form.nota} onChange={(event) => set('nota', event.target.value)} />
       </Field>
     </FormShell>
   );

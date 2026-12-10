@@ -1,9 +1,12 @@
 import { apiFetch } from '@/shared/lib/api';
 
 import {
+  ledgerResponseSchema,
   overviewResponseSchema,
   propertyResponseSchema,
   proposalsResponseSchema,
+  type Ledger,
+  type LedgerKind,
   type PropertyDetail,
   type ProposalRow,
   type RealEstate,
@@ -25,6 +28,14 @@ export async function getProperty(id: string): Promise<PropertyDetail> {
     fallbackError: 'Não foi possível carregar o imóvel.',
   });
   return propertyResponseSchema.parse(body);
+}
+
+/** As despesas, os custos e as receitas realizados do imóvel e o fluxo de caixa. */
+export async function getLedger(id: string): Promise<Ledger> {
+  const body = await apiFetch<unknown>(`${BASE}/properties/${id}/ledger`, {
+    fallbackError: 'Não foi possível carregar as despesas do imóvel.',
+  });
+  return ledgerResponseSchema.parse(body);
 }
 
 export async function listProposals(): Promise<ProposalRow[]> {
@@ -119,6 +130,20 @@ export async function addNote(propertyId: string, texto: string): Promise<void> 
     { texto, data: null },
     'Não foi possível registrar a anotação.'
   );
+}
+
+export interface LedgerInput {
+  tipo: LedgerKind;
+  categoria: string | null;
+  descricao: string;
+  valor: number;
+  data: string;
+  nota: string | null;
+}
+
+/** Lança uma despesa, um custo ou uma receita realizados; vale na hora. */
+export async function addLedgerEntry(propertyId: string, input: LedgerInput): Promise<void> {
+  await post(`/properties/${propertyId}/ledger`, input, 'Não foi possível registrar o lançamento.');
 }
 
 /** Estorna um fato. O da venda abre pedido de aprovação; os demais valem na hora. */

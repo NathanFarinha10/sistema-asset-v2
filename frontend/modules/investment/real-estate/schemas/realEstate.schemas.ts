@@ -161,3 +161,51 @@ export const proposalFormSchema = z.object({
   nota: z.string().trim(),
 });
 export type ProposalForm = z.infer<typeof proposalFormSchema>;
+
+export const LEDGER_KINDS = ['despesa', 'custo', 'receita'] as const;
+export type LedgerKind = (typeof LEDGER_KINDS)[number];
+
+/** `/investment/real-estate/properties/:id/ledger`: o realizado do imóvel e o fluxo de caixa. */
+export const ledgerResponseSchema = z.object({
+  imovel: z.object({ id: z.string(), nome: z.string() }),
+  versao: z.string(),
+  lancamentos: z.array(
+    z.object({
+      id: z.string(),
+      data: z.string(),
+      tipo: z.enum(LEDGER_KINDS),
+      categoria: z.string().nullable(),
+      descricao: z.string(),
+      valor: z.number(),
+      nota: z.string().nullable(),
+      registrado_em: z.string(),
+      registrado_por: z.string().nullable(),
+      estornado: z.boolean(),
+      motivo_do_estorno: z.string().nullable(),
+    })
+  ),
+  fluxo: z.object({
+    meses: z.array(
+      z.object({
+        mes: z.string(),
+        receitas: z.number(),
+        despesas: z.number(),
+        custos: z.number(),
+        saldo: z.number(),
+        acumulado: z.number(),
+      })
+    ),
+    total_receitas: z.number(),
+    total_despesas: z.number(),
+    total_custos: z.number(),
+    saldo: z.number(),
+    saida_media_mensal: z.number(),
+    por_categoria: z.array(
+      z.object({ categoria: z.string(), tipo: z.enum(LEDGER_KINDS), total: z.number() })
+    ),
+    primeiro_mes: z.string().nullable(),
+    ultimo_mes: z.string().nullable(),
+  }),
+});
+export type Ledger = z.infer<typeof ledgerResponseSchema>;
+export type LedgerEntry = Ledger['lancamentos'][number];

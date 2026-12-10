@@ -31,6 +31,7 @@ export function useOpenProperty() {
     const next = new URLSearchParams(params.toString());
     if (id) next.set('imovel', id);
     else next.delete('imovel');
+    next.delete('aba');
     router.replace(next.toString() ? `${pathname}?${next.toString()}` : pathname, {
       scroll: false,
     });
@@ -43,7 +44,13 @@ export function useOpenProperty() {
  * carteira conta e o estado comercial dos fatos. A linha abre o imóvel, onde se edita o que não é
  * cadastro.
  */
-export function RealEstateStock({ canManage }: { canManage: boolean }) {
+export function RealEstateStock({
+  canManage,
+  canEditRegistry,
+}: {
+  canManage: boolean;
+  canEditRegistry: boolean;
+}) {
   const [version, setVersion] = useState(0);
   const remote = useRealEstate(version);
   const { open, set } = useOpenProperty();
@@ -168,6 +175,7 @@ export function RealEstateStock({ canManage }: { canManage: boolean }) {
         <PropertyPanel
           id={open}
           canManage={canManage}
+          canEditRegistry={canEditRegistry}
           onClose={() => set(null)}
           onChanged={() => setVersion((value) => value + 1)}
         />

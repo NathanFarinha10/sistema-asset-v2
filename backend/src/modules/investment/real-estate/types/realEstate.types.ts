@@ -8,6 +8,7 @@ export const REAL_ESTATE_EVENT_KINDS = [
   'bloqueio',
   'desbloqueio',
   'anotacao',
+  'lancamento',
   'estorno',
 ] as const;
 export type RealEstateEventKind = (typeof REAL_ESTATE_EVENT_KINDS)[number];
@@ -20,6 +21,7 @@ export const REAL_ESTATE_EVENT_LABELS: Record<RealEstateEventKind, string> = {
   bloqueio: 'Bloqueio',
   desbloqueio: 'Desbloqueio',
   anotacao: 'Anotação',
+  lancamento: 'Lançamento',
   estorno: 'Estorno',
 };
 

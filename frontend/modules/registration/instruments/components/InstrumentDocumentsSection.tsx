@@ -275,10 +275,13 @@ export function InstrumentDocumentsSection({
   instrumentId,
   instrumentName,
   canEdit,
+  emptyHint = 'Termo de securitização, escrituras, contratos de garantia, laudos e relatórios de rating ficam aqui.',
 }: {
   instrumentId: string;
   instrumentName: string;
   canEdit: boolean;
+  /** O que ficaria aqui, para a lista vazia; muda conforme o tipo do instrumento. */
+  emptyHint?: string;
 }) {
   const [version, setVersion] = useState(0);
   const [adding, setAdding] = useState(false);
@@ -299,10 +302,7 @@ export function InstrumentDocumentsSection({
         </div>
       ) : null}
       {docs.length === 0 ? (
-        <EmptyState title="Nenhum documento">
-          Termo de securitização, escrituras, contratos de garantia, laudos e relatórios de rating
-          ficam aqui.
-        </EmptyState>
+        <EmptyState title="Nenhum documento">{emptyHint}</EmptyState>
       ) : (
         <ul className="flex flex-col gap-4">
           {docs.map((doc) => (

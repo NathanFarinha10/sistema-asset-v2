@@ -7,8 +7,11 @@ import {
   filterProperties,
   isOpenProposal,
   isReversible,
+  monthLabel,
+  parseLedgerForm,
   parseMoney,
   registrationLabel,
+  type LedgerForm,
 } from '../../utils/realEstateView';
 
 const property = (over: Partial<RealEstateProperty> & { nome: string }): RealEstateProperty => ({
@@ -120,5 +123,60 @@ describe('linha do tempo', () => {
     expect(isReversible('anotacao')).toBe(true);
     expect(isReversible('proposta_criada')).toBe(false);
     expect(isReversible('proposta_etapa')).toBe(false);
+  });
+});
+
+describe('despesas do imóvel', () => {
+  const form = (over: Partial<LedgerForm> = {}): LedgerForm => ({
+    tipo: 'despesa',
+    categoria: ' Condomínio ',
+    descricao: ' Condomínio de setembro ',
+    valor: '1.250,50',
+    data: '2026-09-10',
+    nota: '',
+    ...over,
+  });
+
+  it('o formulário vira o corpo da API, com o texto aparado e o vazio em nulo', () => {
+    expect(parseLedgerForm(form(), '2026-12-10')).toEqual({
+      ok: true,
+      value: {
+        tipo: 'despesa',
+        categoria: 'Condomínio',
+        descricao: 'Condomínio de setembro',
+        valor: 1250.5,
+        data: '2026-09-10',
+        nota: null,
+      },
+    });
+  });
+
+  it.each([
+    [{ descricao: '  ' }, 'Descreva o lançamento.'],
+    [{ valor: '' }, 'maior que zero'],
+    [{ valor: 'abc' }, 'maior que zero'],
+    [{ valor: '-5' }, 'maior que zero'],
+    [{ valor: '0' }, 'maior que zero'],
+    [{ data: '' }, 'data em que o valor'],
+    [{ data: '2026-12-11' }, 'não pode ser futura'],
+  ])('recusa %j', (change, message) => {
+    const result = parseLedgerForm(form(change), '2026-12-10');
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.message).toContain(message);
+  });
+
+  it('a data de hoje vale', () => {
+    expect(parseLedgerForm(form({ data: '2026-12-10' }), '2026-12-10').ok).toBe(true);
+  });
+
+  it('o lançamento aparece na linha do tempo e se estorna', () => {
+    expect(
+      eventSummary('lancamento', { tipo: 'custo', descricao: 'ITBI', valor: 5000 }, money)
+    ).toBe('Custo · ITBI · R$ 5000');
+    expect(isReversible('lancamento')).toBe(true);
+  });
+
+  it('lê o mês como mm/aaaa', () => {
+    expect(monthLabel('2026-09')).toBe('09/2026');
   });
 });

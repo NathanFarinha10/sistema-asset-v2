@@ -92,6 +92,10 @@ export const INSTRUMENT_DOCUMENT_TYPES = [
   'relatorio_rating',
   'relatorio_agente_fiduciario',
   'ata_assembleia',
+  'matricula_imovel',
+  'certidao_onus',
+  'iptu',
+  'contrato_imovel',
   'outro',
 ] as const;
 export type InstrumentDocumentType = (typeof INSTRUMENT_DOCUMENT_TYPES)[number];
@@ -106,6 +110,10 @@ export const INSTRUMENT_DOCUMENT_TYPE_LABELS: Record<InstrumentDocumentType, str
   relatorio_rating: 'Relatório de rating',
   relatorio_agente_fiduciario: 'Relatório do agente fiduciário',
   ata_assembleia: 'Ata de assembleia',
+  matricula_imovel: 'Matrícula do imóvel',
+  certidao_onus: 'Certidão de ônus',
+  iptu: 'IPTU',
+  contrato_imovel: 'Contrato de compra e venda',
   outro: 'Outro',
 };
 

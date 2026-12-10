@@ -356,7 +356,8 @@
           "paginas": [
             {
               "id": "imoveis",
-              "label": "Imóveis",
+              "label": "Dashboard",
+              "rotuloNaFaixa": "Imóveis",
               "rota": "/operacao/imoveis",
               "pergunta": "Como estão os imóveis e o que falta vender?",
               "conteudo": "Visão geral dos imóveis pela carteira: em carteira à venda, em negociação, vendidos e bloqueados, valor na carteira e quebra por empreendimento",
@@ -368,7 +369,7 @@
               "rota": "/operacao/imoveis/estoque",
               "dentroDe": "imoveis",
               "pergunta": "Que imóveis temos, onde estão e em que estado?",
-              "conteudo": "Um imóvel por linha, com o valor e a situação que a carteira conta e o estado comercial dos fatos; o imóvel abre com propostas, linha do tempo e as ações (proposta, venda, bloqueio, anotação, estorno)",
+              "conteudo": "Um imóvel por linha, com o valor e a situação que a carteira conta e o estado comercial dos fatos; o imóvel abre com as abas Resumo (propostas, linha do tempo e as ações: proposta, venda, bloqueio, anotação, estorno), Despesas (lançamentos de despesa, custo e receita, com o fluxo de caixa por mês e a saída média) e Documentos, e leva ao cadastro pelo botão Editar cadastro",
               "acoes": [
                 "Nova proposta",
                 "Registrar venda",

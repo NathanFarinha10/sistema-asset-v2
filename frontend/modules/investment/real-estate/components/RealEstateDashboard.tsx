@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 
 import { DataTable } from '@/shared/components/ui/DataTable';
@@ -39,7 +38,7 @@ export function RealEstateDashboard() {
   if (remote?.status === 'error')
     return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
   if (remote?.status !== 'ready') return null;
-  const { resumo, empreendimentos, imoveis } = remote.data;
+  const { resumo, empreendimentos } = remote.data;
 
   if (resumo.imoveis === 0) {
     return (
@@ -50,7 +49,6 @@ export function RealEstateDashboard() {
   }
 
   const state = (key: string) => resumo.por_estado[key] ?? 0;
-  const outside = imoveis.filter((p) => p.estado === 'fora_da_carteira');
 
   return (
     <div className="flex flex-col gap-6">
@@ -97,38 +95,6 @@ export function RealEstateDashboard() {
           },
         ]}
       />
-
-      {outside.length > 0 || resumo.sem_matricula > 0 ? (
-        <div className="flex flex-col gap-2 rounded-lg border border-hairline bg-canvas p-4">
-          <h3 className="text-heading-md text-ink-heading">A olhar</h3>
-          <ul className="flex flex-col gap-1 text-body-md text-ink-secondary">
-            {resumo.sem_matricula > 0 ? (
-              <li>
-                <span className="tnum font-medium text-ink">
-                  {formatNumber(resumo.sem_matricula)}
-                </span>{' '}
-                imóveis sem matrícula no cadastro.
-              </li>
-            ) : null}
-            {outside.length > 0 ? (
-              <li>
-                <span className="tnum font-medium text-ink">{formatNumber(outside.length)}</span>{' '}
-                imóveis saíram da carteira sem venda registrada (último valor somando{' '}
-                <span className="tnum">
-                  {formatCurrency(outside.reduce((sum, p) => sum + (p.valor_atual ?? 0), 0))}
-                </span>
-                ).{' '}
-                <Link
-                  href="/operacao/imoveis/estoque"
-                  className="text-primary underline-offset-2 hover:underline"
-                >
-                  Ver no estoque
-                </Link>
-              </li>
-            ) : null}
-          </ul>
-        </div>
-      ) : null}
     </div>
   );
 }

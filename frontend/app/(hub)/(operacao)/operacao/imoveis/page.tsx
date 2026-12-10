@@ -17,7 +17,6 @@ export default function Page() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={page.label}
-        question={page.question}
         actions={
           <Suspense>
             <ContextDateControl />

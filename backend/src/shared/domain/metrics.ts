@@ -771,6 +771,41 @@ export const METRICS: Metric[] = [
     ],
   },
   {
+    id: 'fluxo_de_caixa_do_imovel',
+    name: 'Fluxo de caixa realizado do imóvel',
+    definition:
+      'O que o imóvel gastou e recebeu de fato, por mês: despesas, custos e receitas lançados, o saldo e o acumulado.',
+    formula:
+      'Por mês: receitas − (despesas + custos), dos lançamentos que valem (sem os estornados), pela data em que o valor foi pago ou recebido. Os meses sem lançamento entre o primeiro e o último aparecem zerados. Soma em centavos.',
+    unit: 'BRL',
+    source: 'Lançamentos registrados no imóvel (Monitoramento › Imóveis › Despesas)',
+    owner: 'Gestor de portfólio',
+    engine: 'investment/real-estate › realEstateLedger 1.0.0',
+    seal: 'manual',
+    screens: ['Operação › Monitoramento › Imóveis › Despesas'],
+    notes: [
+      'É o realizado, lançado à mão: não há projeção. A série "projetada" do dashboard do sistema anterior (média × 1,08) era inventada e não veio.',
+      'Despesa é o que se repete enquanto o imóvel está na carteira (condomínio, IPTU); custo é gasto pontual (ITBI, reforma, corretagem); receita é o que entra (aluguel).',
+    ],
+  },
+  {
+    id: 'saida_media_mensal_do_imovel',
+    name: 'Saída média mensal do imóvel',
+    definition: 'Quanto o imóvel custa por mês, em média, entre o primeiro e o último lançamento.',
+    formula:
+      '(Σ despesas + Σ custos) ÷ número de meses entre o primeiro e o último lançamento, os dois contados e os meses sem gasto também. Sem os estornados.',
+    unit: 'BRL',
+    source: 'Lançamentos registrados no imóvel',
+    owner: 'Gestor de portfólio',
+    engine: 'investment/real-estate › realEstateLedger 1.0.0',
+    seal: 'manual',
+    screens: ['Operação › Monitoramento › Imóveis › Despesas'],
+    notes: [
+      'Com um só mês de lançamento, a média é o gasto desse mês: não diz nada sobre o ritmo.',
+      'O carrego previsto (despesas recorrentes × periodicidade, só a parte paga pelo fundo) do sistema anterior não foi implantado: aqui só há o realizado.',
+    ],
+  },
+  {
     id: 'pdd_estimada',
     name: 'PDD estimada da classe',
     definition: 'Quanto a marcação de crédito da carteira provisiona, somando os ativos.',

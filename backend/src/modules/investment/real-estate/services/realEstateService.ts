@@ -12,6 +12,7 @@ import {
   type ProposalStage,
 } from '../types/realEstate.types';
 import { buildRealEstateView, type PropertyRow } from '../utils/realEstateView';
+import { cashflow, checkLedgerEntry, deriveLedger } from '../utils/realEstateLedger';
 import {
   checkAdvance,
   checkBlock,
@@ -30,7 +31,7 @@ import {
   type Proposal,
   type StoredEvent,
 } from '../utils/realEstateFlow';
-import type { CreateProposalBody, SaleBody } from '../schemas/realEstateSchemas';
+import type { CreateProposalBody, LedgerBody, SaleBody } from '../schemas/realEstateSchemas';
 
 /**
  * Operação › Monitoramento › Imóveis: a visão dos imóveis pela carteira e o ciclo comercial deles
@@ -140,6 +141,23 @@ export const realEstateService = {
           approvedBy: e.approvedBy ? (names.get(e.approvedBy) ?? null) : null,
         }))
         .sort((a, b) => b.event.recordedAt.localeCompare(a.event.recordedAt)),
+    };
+  },
+
+  /** Os lançamentos do imóvel (despesas, custos e receitas realizados) e o fluxo de caixa deles. */
+  async ledger(instrumentId: string, now = new Date()) {
+    const name = await repository.propertyName(instrumentId);
+    if (!name) throw notFound();
+    const events = await repository.eventsOf(instrumentId, now);
+    const entries = deriveLedger(events);
+    const names = await repository.userNames(entries.map((e) => e.recordedBy));
+    return {
+      name,
+      entries: entries.map((entry) => ({
+        ...entry,
+        by: entry.recordedBy ? (names.get(entry.recordedBy) ?? null) : null,
+      })),
+      flow: cashflow(entries),
     };
   },
 
@@ -370,8 +388,42 @@ export const realEstateService = {
   },
 
   /**
-   * Estorna um fato (nada se apaga). A venda passa pelo segundo olho; bloqueio, desbloqueio e
-   * anotação se estornam direto.
+   * Lança uma despesa, um custo ou uma receita realizados. Vale na hora (é o registro do que já
+   * aconteceu); corrigir é estornar e lançar de novo.
+   */
+  async addLedgerEntry(instrumentId: string, input: LedgerBody, by: string | null) {
+    if (!by) throw unauthenticated();
+    const name = await repository.propertyName(instrumentId);
+    if (!name) throw notFound();
+    const today = dayInSaoPaulo(new Date());
+    assertOk(
+      checkLedgerEntry(
+        { date: input.data, kind: input.tipo, amount: input.valor, description: input.descricao },
+        today,
+      ),
+      400,
+    );
+    const [id] = await repository.createEvents([
+      {
+        instrumentId,
+        kind: 'lancamento',
+        occurredOn: input.data,
+        data: {
+          tipo: input.tipo,
+          categoria: input.categoria,
+          descricao: input.descricao,
+          valor: input.valor,
+          nota: input.nota,
+        },
+        recordedBy: by,
+      },
+    ]);
+    return { eventId: id };
+  },
+
+  /**
+   * A venda passa pelo segundo olho; bloqueio, desbloqueio, anotação e lançamento se estornam
+   * direto.
    */
   async reverse(eventId: string, reason: string, by: string | null) {
     if (!by) throw unauthenticated();

@@ -5664,6 +5664,10 @@
                       "relatorio_rating",
                       "relatorio_agente_fiduciario",
                       "ata_assembleia",
+                      "matricula_imovel",
+                      "certidao_onus",
+                      "iptu",
+                      "contrato_imovel",
                       "outro"
                     ]
                   },
@@ -14008,6 +14012,110 @@
         }
       }
     },
+    "/investment/real-estate/properties/{id}/ledger": {
+      "get": {
+        "summary": "Despesas, custos e receitas do imóvel",
+        "description": "Os lançamentos realizados do imóvel (o mais recente primeiro; os estornados continuam na lista, marcados) e o fluxo de caixa por mês, do primeiro ao último mês com lançamento, os sem lançamento zerados (`fluxo.meses`, `fluxo.total_*`, `fluxo.saldo`, `fluxo.saida_media_mensal` e `fluxo.por_categoria`). O estornado fica fora do fluxo. Motor `realEstateLedger` (versão em `versao`).",
+        "tags": ["Operação › Imóveis"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" },
+            "description": "Id do imóvel (instrumento da categoria imovel)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lançamentos e fluxo de caixa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "imovel": { "type": "object" },
+                    "versao": { "type": "string" },
+                    "lancamentos": { "type": "array", "items": { "type": "object" } },
+                    "fluxo": { "type": "object" }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "404": {
+            "description": "Imóvel não encontrado (IMOVEL_NAO_ENCONTRADO)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          }
+        }
+      },
+      "post": {
+        "summary": "Lançar despesa, custo ou receita no imóvel",
+        "description": "Registra o que o imóvel gastou ou recebeu de fato. Vale na hora (é o registro do que já aconteceu); corrigir é estornar em `POST /investment/real-estate/events/{eventId}/reverse` e lançar de novo, nada se edita nem se apaga. **Campos obrigatórios:** `tipo` (`despesa`, `custo` ou `receita`), `descricao`, `valor` (maior que zero; o tipo diz se entra ou sai) e `data` (quando foi pago ou recebido; não pode ser futura). **Campos opcionais:** `categoria` (livre; ex.: Condomínio, IPTU, ITBI) e `nota`. Pede a capacidade `gerir_imoveis`.",
+        "tags": ["Operação › Imóveis"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" },
+            "description": "Id do imóvel (instrumento da categoria imovel)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "tipo, descricao, valor, data; opcionais: categoria, nota"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Lançamento registrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lancamento": { "type": "object", "properties": { "id": { "type": "string" } } }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "403": {
+            "description": "Sem a capacidade gerir_imoveis",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "404": {
+            "description": "Imóvel não encontrado (IMOVEL_NAO_ENCONTRADO)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          }
+        }
+      }
+    },
     "/investment/real-estate/properties/{id}/notes": {
       "post": {
         "summary": "Anotar no imóvel",
@@ -14098,7 +14206,7 @@
     "/investment/real-estate/events/{eventId}/reverse": {
       "post": {
         "summary": "Estornar um fato",
-        "description": "Estorna a venda (abre pedido de aprovação, 202), o bloqueio, o desbloqueio ou a anotação (na hora, 201). Nada se apaga: o fato fica na linha do tempo como estornado, com o motivo. A proposta não se estorna: corrija recusando-a. **Campos obrigatórios:** `motivo`. **Campos opcionais:** nenhum.",
+        "description": "Estorna a venda (abre pedido de aprovação, 202), o bloqueio, o desbloqueio, a anotação ou um lançamento de despesa, custo ou receita (na hora, 201). Nada se apaga: o fato fica na linha do tempo como estornado, com o motivo. A proposta não se estorna: corrija recusando-a. **Campos obrigatórios:** `motivo`. **Campos opcionais:** nenhum.",
         "tags": ["Operação › Imóveis"],
         "security": [
           {

@@ -466,3 +466,15 @@ Decisão do usuário: a visão dos imóveis **não fica dentro da Mesa de Real E
 - **Frontend:** `modules/investment/real-estate` (dashboard, estoque com painel lateral do imóvel, propostas).
 - **Conferência com o pacote (aceitação 6 e 7):** em 23/11/2026 a tela dá 47 imóveis, 27 na carteira e R$ 112.521.580,87, que é o HGI ATIV em 03/07/2026 (26 imóveis, R$ 11.321.580,87) mais Brookfield Towers (R$ 101.200.000,00).
 - **Ainda em aberto (perguntas da seção 9):** data e preço de cada unidade já vendida, escala do `pagamento_final`, custo de aquisição real, comissão, locação, CCI para imóvel, alçadas de aprovação por valor, e garagem e escaninho como lastros.
+
+### Ajustes da aba Imóveis, de 10/12/2026
+
+Pedido do usuário sobre Operação › Monitoramento › Imóveis:
+
+- **Saíram** o cartão "A olhar" do dashboard e as perguntas do cabeçalho das três visões.
+- **Rótulo:** a visão inicial passa a se chamar **Dashboard**; a página segue como **Imóveis** na faixa.
+- **Editar cadastro:** o painel do imóvel leva direto à ficha do instrumento (aba Características); quem não tem `editar_cadastro` vê "Ver cadastro".
+- **Documentos no painel:** aba própria, sobre o mesmo registro de documentos do instrumento (sem cópia), com quatro tipos novos: `matricula_imovel`, `certidao_onus`, `iptu` e `contrato_imovel`. Substitui `real_estate_unit_docs` do sistema anterior.
+- **Despesas e custos (seção 1.4 e `real_estate_unit_ledger`):** aba Despesas com lançamentos de despesa, custo e receita, estorno e fluxo de caixa por mês (`cashflowMensal`: meses sem lançamento zerados, acumulado, saída média = (despesas + custos) ÷ meses cobertos, por categoria). Sem migration: o lançamento é um fato `lancamento` em `real_estate_events`, e corrigir é estornar (evento `estorno`, direto, sem segundo olho). Motor `realEstateLedger` 1.0.0; métricas `fluxo_de_caixa_do_imovel` e `saida_media_mensal_do_imovel`.
+- **Divergências em relação ao sistema anterior:** o valor é sempre positivo e o tipo dá o sinal; a data é a do pagamento e não pode ser futura; o lançamento não se edita nem se apaga; não veio a projeção "média × 1,08" do dashboard antigo.
+- **Fica de fora (a decidir):** despesas recorrentes e o carrego previsto (periodicidade e parte paga pelo fundo) e os débitos do imóvel.

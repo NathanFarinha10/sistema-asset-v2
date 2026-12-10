@@ -17,9 +17,12 @@ export default async function Page() {
   const { role } = await getHubContext();
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={page.label} question={page.question} />
+      <PageHeader title={page.label} />
       <Suspense>
-        <RealEstateProposals canManage={canDo(role, 'gerir_imoveis')} />
+        <RealEstateProposals
+          canManage={canDo(role, 'gerir_imoveis')}
+          canEditRegistry={canDo(role, 'editar_cadastro')}
+        />
       </Suspense>
     </div>
   );

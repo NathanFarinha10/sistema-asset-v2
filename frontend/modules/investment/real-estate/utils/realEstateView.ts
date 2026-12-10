@@ -1,5 +1,6 @@
 import type {
   CommercialState,
+  LedgerKind,
   ProposalStatus,
   RealEstateProperty,
 } from '../schemas/realEstate.schemas';
@@ -120,6 +121,16 @@ export function eventSummary(
     case 'anotacao':
       parts.push(asText(details.texto));
       break;
+    case 'lancamento': {
+      const kind = asText(details.tipo) as LedgerKind | null;
+      const value = asNumber(details.valor);
+      parts.push(
+        kind ? LEDGER_KIND_LABELS[kind] : null,
+        asText(details.descricao),
+        value === null ? null : money(value)
+      );
+      break;
+    }
     default:
       break;
   }
@@ -128,4 +139,93 @@ export function eventSummary(
 
 /** O fato se pode estornar na tela (a proposta se corrige recusando). */
 export const isReversible = (kind: string) =>
-  ['venda', 'bloqueio', 'desbloqueio', 'anotacao'].includes(kind);
+  ['venda', 'bloqueio', 'desbloqueio', 'anotacao', 'lancamento'].includes(kind);
+
+export const LEDGER_KIND_LABELS: Record<LedgerKind, string> = {
+  despesa: 'Despesa',
+  custo: 'Custo',
+  receita: 'Receita',
+};
+
+/** Quem lê o tipo: o que sai (despesa e custo) e o que entra (receita). */
+export const LEDGER_KIND_HINTS: Record<LedgerKind, string> = {
+  despesa: 'Repete-se enquanto o imóvel está na carteira: condomínio, IPTU, água, seguro.',
+  custo: 'Gasto pontual: ITBI, reforma, corretagem, regularização.',
+  receita: 'O que entra: aluguel, indenização.',
+};
+
+/** Sugestões de categoria (a pessoa pode digitar qualquer outra). */
+export const LEDGER_CATEGORIES = [
+  'Condomínio',
+  'IPTU',
+  'Água',
+  'Energia elétrica',
+  'Seguro',
+  'Manutenção',
+  'Reforma',
+  'ITBI',
+  'Corretagem',
+  'Regularização',
+  'Aluguel',
+] as const;
+
+export interface LedgerForm {
+  tipo: LedgerKind;
+  categoria: string;
+  descricao: string;
+  valor: string;
+  data: string;
+  nota: string;
+}
+
+/**
+ * O formulário do lançamento vira o corpo da API, ou diz o que está errado. A conferência de
+ * verdade é a do servidor (a data não pode ser futura, o valor é positivo); aqui só se evita a ida
+ * e volta com o erro mais comum.
+ */
+export function parseLedgerForm(
+  form: LedgerForm,
+  today: string
+):
+  | {
+      ok: true;
+      value: {
+        tipo: LedgerKind;
+        categoria: string | null;
+        descricao: string;
+        valor: number;
+        data: string;
+        nota: string | null;
+      };
+    }
+  | { ok: false; message: string } {
+  if (form.descricao.trim() === '') return { ok: false, message: 'Descreva o lançamento.' };
+  const value = parseMoney(form.valor);
+  if (value === null || Number.isNaN(value) || !(value > 0)) {
+    return {
+      ok: false,
+      message: 'O valor tem de ser um número maior que zero; o tipo diz se entra ou sai.',
+    };
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(form.data)) {
+    return { ok: false, message: 'Informe a data em que o valor foi pago ou recebido.' };
+  }
+  if (form.data > today) return { ok: false, message: 'A data não pode ser futura.' };
+  return {
+    ok: true,
+    value: {
+      tipo: form.tipo,
+      categoria: form.categoria.trim() || null,
+      descricao: form.descricao.trim(),
+      valor: value,
+      data: form.data,
+      nota: form.nota.trim() || null,
+    },
+  };
+}
+
+/** AAAA-MM como se lê: mm/aaaa. */
+export const monthLabel = (month: string): string => {
+  const [year, number] = month.split('-');
+  return `${number}/${year}`;
+};

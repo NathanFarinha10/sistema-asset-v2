@@ -329,9 +329,9 @@ export function checkUnblock(view: Pick<CommercialView, 'state'>): Check {
   return view.state === 'bloqueado' ? ok : refuse('NAO_BLOQUEADO', 'O imóvel não está bloqueado.');
 }
 
-/** Só se estorna venda, bloqueio, desbloqueio e anotação; a proposta se corrige recusando. */
+/** Só se estorna venda, bloqueio, desbloqueio, anotação e lançamento; a proposta se corrige recusando. */
 export function checkReverse(event: StoredEvent, all: StoredEvent[]): Check {
-  if (!['venda', 'bloqueio', 'desbloqueio', 'anotacao'].includes(event.kind)) {
+  if (!['venda', 'bloqueio', 'desbloqueio', 'anotacao', 'lancamento'].includes(event.kind)) {
     return refuse('NAO_ESTORNAVEL', 'Este fato não se estorna: corrija a proposta recusando-a.');
   }
   if (all.some((e) => e.reversesId === event.id)) {

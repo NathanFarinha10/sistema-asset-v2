@@ -28,6 +28,26 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
   md: 'h-9 px-4 text-button-md',
 };
 
+/** As classes do botão, para o link que tem a mesma cara (`ButtonLink`). */
+export function buttonClasses({
+  variant = 'secondary',
+  size = 'md',
+  className,
+}: {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  className?: string;
+}): string {
+  return cn(
+    'inline-flex cursor-pointer items-center justify-center gap-2 rounded-full whitespace-nowrap transition-colors',
+    'disabled:cursor-not-allowed disabled:opacity-50',
+    variant === 'ghost' && size === 'md' && 'px-3',
+    VARIANT_CLASSES[variant],
+    SIZE_CLASSES[size],
+    className
+  );
+}
+
 export function Button({
   variant = 'secondary',
   size = 'md',
@@ -38,18 +58,7 @@ export function Button({
   ...props
 }: ButtonProps) {
   return (
-    <button
-      type={type}
-      className={cn(
-        'inline-flex cursor-pointer items-center justify-center gap-2 rounded-full whitespace-nowrap transition-colors',
-        'disabled:cursor-not-allowed disabled:opacity-50',
-        variant === 'ghost' && size === 'md' && 'px-3',
-        VARIANT_CLASSES[variant],
-        SIZE_CLASSES[size],
-        className
-      )}
-      {...props}
-    >
+    <button type={type} className={buttonClasses({ variant, size, className })} {...props}>
       {icon}
       {children}
     </button>

@@ -201,9 +201,12 @@ describe('faixa da seção', () => {
     ]);
   });
 
-  it('Imóveis reúne Estoque e Propostas como visões (decisão de 23/11/2026)', () => {
+  it('Imóveis reúne Dashboard, Estoque e Propostas como visões (23/11 e 10/12/2026)', () => {
     const views = pageViews(findPageByPath('/operacao/imoveis/estoque')!.page).map((p) => p.label);
-    expect(views).toEqual(['Imóveis', 'Estoque', 'Propostas']);
+    expect(views).toEqual(['Dashboard', 'Estoque', 'Propostas']);
+    // Na faixa, a página-mãe segue se chamando Imóveis (rótulo próprio da faixa).
+    const mother = findPageByPath('/operacao/imoveis')!.page;
+    expect(mother.bandLabel).toBe('Imóveis');
   });
 
   it('Real Estate Equity reúne Empreendimentos, Books e Organograma como visões (24/11/2026)', () => {

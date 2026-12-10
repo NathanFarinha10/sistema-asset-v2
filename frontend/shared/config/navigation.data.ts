@@ -400,12 +400,13 @@ export const NAVIGATION_DATA: NavigationData = {
           pages: [
             {
               id: 'imoveis',
-              label: 'Imóveis',
+              label: 'Dashboard',
               route: '/operacao/imoveis',
               question: 'Como estão os imóveis e o que falta vender?',
               content:
                 'Visão geral dos imóveis pela carteira: em carteira à venda, em negociação, vendidos e bloqueados, valor na carteira e quebra por empreendimento',
               actions: ['Nova proposta', 'Registrar venda'],
+              bandLabel: 'Imóveis',
             },
             {
               id: 'imoveis-estoque',
@@ -413,7 +414,7 @@ export const NAVIGATION_DATA: NavigationData = {
               route: '/operacao/imoveis/estoque',
               question: 'Que imóveis temos, onde estão e em que estado?',
               content:
-                'Um imóvel por linha, com o valor e a situação que a carteira conta e o estado comercial dos fatos; o imóvel abre com propostas, linha do tempo e as ações (proposta, venda, bloqueio, anotação, estorno)',
+                'Um imóvel por linha, com o valor e a situação que a carteira conta e o estado comercial dos fatos; o imóvel abre com as abas Resumo (propostas, linha do tempo e as ações: proposta, venda, bloqueio, anotação, estorno), Despesas (lançamentos de despesa, custo e receita, com o fluxo de caixa por mês e a saída média) e Documentos, e leva ao cadastro pelo botão Editar cadastro',
               actions: ['Nova proposta', 'Registrar venda', 'Bloquear', 'Anotar'],
               parent: 'imoveis',
             },

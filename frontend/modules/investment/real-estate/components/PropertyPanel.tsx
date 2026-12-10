@@ -1,12 +1,16 @@
 'use client';
 
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
+import { InstrumentDocumentsSection } from '@/modules/registration/instruments';
 import { Button } from '@/shared/components/ui/Button';
+import { ButtonLink } from '@/shared/components/ui/ButtonLink';
 import { FactList, PanelSection } from '@/shared/components/ui/FactList';
 import { Pill } from '@/shared/components/ui/Pill';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
+import { Tabs } from '@/shared/components/ui/Tabs';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatCurrency, formatDate, formatPercent } from '@/shared/utils/format';
 
@@ -31,6 +35,7 @@ import {
 } from '../utils/realEstateView';
 
 import { ProposalDialog, ReasonDialog, SaleDialog } from './PropertyDialogs';
+import { PropertyLedger } from './PropertyLedger';
 
 const load = (key: string) => getProperty(key.split('|')[0]);
 
@@ -43,22 +48,29 @@ type Dialog =
   | { kind: 'recuse'; proposal: Proposal }
   | { kind: 'reverse'; eventId: string; label: string; approval: boolean };
 
+type PropertyTab = 'resumo' | 'despesas' | 'documentos';
+
 const APPROVAL_NOTICE =
   'Pedido enviado: outra pessoa precisa aprovar em Atividades › Aprovações. Quem pede não aprova.';
 
 /**
  * O imóvel aberto sobre a lista: o que a carteira conta, o estado comercial que os fatos dão, as
  * propostas e a linha do tempo. Aqui se edita o que não é cadastro (proposta, venda, bloqueio,
- * anotação); matrícula e ficha ficam no Cadastro.
+ * anotação). A matrícula e a ficha se editam no Cadastro, a um clique (Editar cadastro); os
+ * documentos do imóvel (matrícula, certidão, IPTU, contrato, laudo) se veem e se anexam aqui mesmo,
+ * na aba Documentos, e ficam guardados na ficha do instrumento.
  */
 export function PropertyPanel({
   id,
   canManage,
+  canEditRegistry,
   onClose,
   onChanged,
 }: {
   id: string;
   canManage: boolean;
+  /** Editar o cadastro e os documentos (editar_cadastro). */
+  canEditRegistry: boolean;
   onClose: () => void;
   onChanged: () => void;
 }) {
@@ -67,6 +79,16 @@ export function PropertyPanel({
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const aba = params.get('aba');
+  const tab: PropertyTab = aba === 'documentos' || aba === 'despesas' ? aba : 'resumo';
+  const tabHref = (next: PropertyTab) => {
+    const query = new URLSearchParams(params.toString());
+    if (next === 'resumo') query.delete('aba');
+    else query.set('aba', next);
+    return query.toString() ? `${pathname}?${query.toString()}` : pathname;
+  };
 
   const changed = (message: string | null = null) => {
     setDialog(null);
@@ -90,7 +112,21 @@ export function PropertyPanel({
   const state = property?.estado;
 
   return (
-    <SidePanel title={property?.nome ?? 'Imóvel'} open onClose={onClose}>
+    <SidePanel
+      title={property?.nome ?? 'Imóvel'}
+      open
+      onClose={onClose}
+      footer={
+        property ? (
+          <ButtonLink
+            href={`/cadastro/instrumentos?instrumento=${id}&ficha=caracteristicas`}
+            variant="secondary"
+          >
+            {canEditRegistry ? 'Editar cadastro' : 'Ver cadastro'}
+          </ButtonLink>
+        ) : null
+      }
+    >
       {remote?.status === 'loading' ? <LoadingSkeleton variant="page" rows={5} /> : null}
       {remote?.status === 'error' ? (
         <ErrorState code={remote.code}>{remote.message}</ErrorState>
@@ -120,186 +156,226 @@ export function PropertyPanel({
             </p>
           ) : null}
 
-          <FactList
+          <Tabs
+            label="Ficha do imóvel"
+            activeId={tab}
             items={[
-              [
-                'Empreendimento',
-                [property.empreendimento, property.torre].filter(Boolean).join(' · ') || null,
-              ],
-              ['Matrícula', registrationLabel(property.matricula)],
-              ['Cartório', property.cartorio],
-              ['Fundo', property.fundo_nome],
-              ['Última carteira', formatDate(property.ultima_carteira)],
-              [
-                'Valor na carteira',
-                property.valor_atual === null ? null : formatCurrency(property.valor_atual),
-              ],
-              [
-                'Variação desde a primeira',
-                property.variacao_pct === null
-                  ? null
-                  : formatPercent(property.variacao_pct, 1, true),
-              ],
-              ...(property.venda
-                ? ([
-                    ['Venda', formatDate(property.venda.data)],
-                    [
-                      'Preço de venda',
-                      property.venda.preco === null ? null : formatCurrency(property.venda.preco),
-                    ],
-                    ['Comprador', property.venda.comprador],
-                  ] as [string, string | null][])
-                : []),
+              { id: 'resumo', label: 'Resumo', href: tabHref('resumo') },
+              { id: 'despesas', label: 'Despesas', href: tabHref('despesas') },
+              { id: 'documentos', label: 'Documentos', href: tabHref('documentos') },
             ]}
           />
 
-          {canManage && state !== 'vendido' ? (
-            <div className="flex flex-wrap gap-2">
-              {state !== 'bloqueado' ? (
-                <Button variant="primary" size="sm" onClick={() => setDialog({ kind: 'proposal' })}>
-                  Nova proposta
-                </Button>
-              ) : null}
-              {state !== 'bloqueado' ? (
-                <Button size="sm" onClick={() => setDialog({ kind: 'sale' })}>
-                  Registrar venda
-                </Button>
-              ) : null}
-              {state === 'bloqueado' ? (
-                <Button size="sm" onClick={() => setDialog({ kind: 'unblock' })}>
-                  Desbloquear
-                </Button>
-              ) : (
-                <Button size="sm" onClick={() => setDialog({ kind: 'block' })}>
-                  Bloquear
-                </Button>
-              )}
-              <Button variant="ghost" size="sm" onClick={() => setDialog({ kind: 'note' })}>
-                Anotar
-              </Button>
-            </div>
-          ) : null}
-          {canManage && state === 'vendido' ? (
-            <Button variant="ghost" size="sm" onClick={() => setDialog({ kind: 'note' })}>
-              Anotar
-            </Button>
-          ) : null}
+          {tab === 'despesas' ? (
+            <PropertyLedger
+              propertyId={id}
+              propertyName={property.nome}
+              canManage={canManage}
+              onChanged={onChanged}
+            />
+          ) : tab === 'documentos' ? (
+            <InstrumentDocumentsSection
+              instrumentId={id}
+              instrumentName={property.nome}
+              canEdit={canEditRegistry}
+              emptyHint="Matrícula, certidão de ônus, IPTU, contrato de compra e venda e laudos do imóvel ficam aqui."
+            />
+          ) : (
+            <>
+              <FactList
+                items={[
+                  [
+                    'Empreendimento',
+                    [property.empreendimento, property.torre].filter(Boolean).join(' · ') || null,
+                  ],
+                  ['Matrícula', registrationLabel(property.matricula)],
+                  ['Cartório', property.cartorio],
+                  ['Fundo', property.fundo_nome],
+                  ['Última carteira', formatDate(property.ultima_carteira)],
+                  [
+                    'Valor na carteira',
+                    property.valor_atual === null ? null : formatCurrency(property.valor_atual),
+                  ],
+                  [
+                    'Variação desde a primeira',
+                    property.variacao_pct === null
+                      ? null
+                      : formatPercent(property.variacao_pct, 1, true),
+                  ],
+                  ...(property.venda
+                    ? ([
+                        ['Venda', formatDate(property.venda.data)],
+                        [
+                          'Preço de venda',
+                          property.venda.preco === null
+                            ? null
+                            : formatCurrency(property.venda.preco),
+                        ],
+                        ['Comprador', property.venda.comprador],
+                      ] as [string, string | null][])
+                    : []),
+                ]}
+              />
 
-          <PanelSection title="Propostas">
-            {detail.propostas.length === 0 ? (
-              <p className="text-body-md text-ink-mute">Nenhuma proposta neste imóvel.</p>
-            ) : (
-              <ul className="flex flex-col gap-3">
-                {detail.propostas.map((proposal) => {
-                  const open = isOpenProposal(proposal.etapa, proposal.vencida);
-                  const target = advanceTarget(proposal.etapa);
-                  return (
-                    <li
-                      key={proposal.id}
-                      className="flex flex-col gap-2 rounded-lg border border-hairline p-3"
+              {canManage && state !== 'vendido' ? (
+                <div className="flex flex-wrap gap-2">
+                  {state !== 'bloqueado' ? (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => setDialog({ kind: 'proposal' })}
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-body-md text-ink">
-                          {proposal.cliente}
-                          <span className="tnum text-ink-mute">
-                            {' '}
-                            · {formatCurrency(proposal.valor)}
-                          </span>
-                        </span>
-                        <Pill tone={proposal.etapa === 'recusada' ? 'neutral' : 'gold'}>
-                          {proposal.vencida ? 'Vencida' : STAGE_LABELS[proposal.etapa]}
-                        </Pill>
-                      </div>
-                      <p className="text-caption text-ink-mute">
-                        {[
-                          proposal.corretor ? `Corretor ${proposal.corretor}` : null,
-                          proposal.validade ? `válida até ${formatDate(proposal.validade)}` : null,
-                          proposal.motivo_da_recusa,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ') || ' '}
-                      </p>
-                      {canManage && open && state !== 'bloqueado' ? (
-                        <div className="flex flex-wrap gap-2">
-                          {target ? (
-                            <Button
-                              size="sm"
-                              onClick={() =>
-                                void run(async () => {
-                                  const result = await advanceProposal(proposal.id, target, null);
-                                  return result.registrado ? null : APPROVAL_NOTICE;
-                                })
-                              }
-                            >
-                              {target === 'aprovada'
-                                ? 'Pedir aprovação'
-                                : `Avançar: ${STAGE_LABELS[target]}`}
-                            </Button>
-                          ) : null}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setDialog({ kind: 'recuse', proposal })}
-                          >
-                            Recusar
-                          </Button>
-                        </div>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </PanelSection>
+                      Nova proposta
+                    </Button>
+                  ) : null}
+                  {state !== 'bloqueado' ? (
+                    <Button size="sm" onClick={() => setDialog({ kind: 'sale' })}>
+                      Registrar venda
+                    </Button>
+                  ) : null}
+                  {state === 'bloqueado' ? (
+                    <Button size="sm" onClick={() => setDialog({ kind: 'unblock' })}>
+                      Desbloquear
+                    </Button>
+                  ) : (
+                    <Button size="sm" onClick={() => setDialog({ kind: 'block' })}>
+                      Bloquear
+                    </Button>
+                  )}
+                  <Button variant="ghost" size="sm" onClick={() => setDialog({ kind: 'note' })}>
+                    Anotar
+                  </Button>
+                </div>
+              ) : null}
+              {canManage && state === 'vendido' ? (
+                <Button variant="ghost" size="sm" onClick={() => setDialog({ kind: 'note' })}>
+                  Anotar
+                </Button>
+              ) : null}
 
-          <PanelSection title="Linha do tempo">
-            {detail.linha_do_tempo.length === 0 ? (
-              <p className="text-body-md text-ink-mute">Nenhum fato registrado.</p>
-            ) : (
-              <ol className="flex flex-col gap-3">
-                {detail.linha_do_tempo.map((item) => (
-                  <li
-                    key={item.id}
-                    className={`flex flex-col gap-0.5 border-l-2 pl-3 ${
-                      item.estornado ? 'border-hairline opacity-60' : 'border-gold'
-                    }`}
-                  >
-                    <span className="text-body-md text-ink">
-                      {item.rotulo}
-                      {item.estornado ? (
-                        <span className="text-caption text-ink-mute"> · estornado</span>
-                      ) : null}
-                    </span>
-                    <span className="text-caption text-ink-secondary">
-                      {eventSummary(item.tipo, item.detalhes, formatCurrency)}
-                    </span>
-                    <span className="tnum text-caption text-ink-mute">
-                      {formatDate(item.data ?? item.registrado_em)}
-                      {item.registrado_por ? ` · ${item.registrado_por}` : ''}
-                      {item.aprovado_por ? ` · aprovado por ${item.aprovado_por}` : ''}
-                      {item.motivo_do_estorno ? ` · ${item.motivo_do_estorno}` : ''}
-                    </span>
-                    {canManage && !item.estornado && isReversible(item.tipo) ? (
-                      <button
-                        type="button"
-                        className="self-start text-caption text-primary underline-offset-2 hover:underline"
-                        onClick={() =>
-                          setDialog({
-                            kind: 'reverse',
-                            eventId: item.id,
-                            label: item.rotulo,
-                            approval: item.tipo === 'venda',
-                          })
-                        }
+              <PanelSection title="Propostas">
+                {detail.propostas.length === 0 ? (
+                  <p className="text-body-md text-ink-mute">Nenhuma proposta neste imóvel.</p>
+                ) : (
+                  <ul className="flex flex-col gap-3">
+                    {detail.propostas.map((proposal) => {
+                      const open = isOpenProposal(proposal.etapa, proposal.vencida);
+                      const target = advanceTarget(proposal.etapa);
+                      return (
+                        <li
+                          key={proposal.id}
+                          className="flex flex-col gap-2 rounded-lg border border-hairline p-3"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-body-md text-ink">
+                              {proposal.cliente}
+                              <span className="tnum text-ink-mute">
+                                {' '}
+                                · {formatCurrency(proposal.valor)}
+                              </span>
+                            </span>
+                            <Pill tone={proposal.etapa === 'recusada' ? 'neutral' : 'gold'}>
+                              {proposal.vencida ? 'Vencida' : STAGE_LABELS[proposal.etapa]}
+                            </Pill>
+                          </div>
+                          <p className="text-caption text-ink-mute">
+                            {[
+                              proposal.corretor ? `Corretor ${proposal.corretor}` : null,
+                              proposal.validade
+                                ? `válida até ${formatDate(proposal.validade)}`
+                                : null,
+                              proposal.motivo_da_recusa,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ') || ' '}
+                          </p>
+                          {canManage && open && state !== 'bloqueado' ? (
+                            <div className="flex flex-wrap gap-2">
+                              {target ? (
+                                <Button
+                                  size="sm"
+                                  onClick={() =>
+                                    void run(async () => {
+                                      const result = await advanceProposal(
+                                        proposal.id,
+                                        target,
+                                        null
+                                      );
+                                      return result.registrado ? null : APPROVAL_NOTICE;
+                                    })
+                                  }
+                                >
+                                  {target === 'aprovada'
+                                    ? 'Pedir aprovação'
+                                    : `Avançar: ${STAGE_LABELS[target]}`}
+                                </Button>
+                              ) : null}
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setDialog({ kind: 'recuse', proposal })}
+                              >
+                                Recusar
+                              </Button>
+                            </div>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </PanelSection>
+
+              <PanelSection title="Linha do tempo">
+                {detail.linha_do_tempo.length === 0 ? (
+                  <p className="text-body-md text-ink-mute">Nenhum fato registrado.</p>
+                ) : (
+                  <ol className="flex flex-col gap-3">
+                    {detail.linha_do_tempo.map((item) => (
+                      <li
+                        key={item.id}
+                        className={`flex flex-col gap-0.5 border-l-2 pl-3 ${
+                          item.estornado ? 'border-hairline opacity-60' : 'border-gold'
+                        }`}
                       >
-                        Estornar
-                      </button>
-                    ) : null}
-                  </li>
-                ))}
-              </ol>
-            )}
-          </PanelSection>
+                        <span className="text-body-md text-ink">
+                          {item.rotulo}
+                          {item.estornado ? (
+                            <span className="text-caption text-ink-mute"> · estornado</span>
+                          ) : null}
+                        </span>
+                        <span className="text-caption text-ink-secondary">
+                          {eventSummary(item.tipo, item.detalhes, formatCurrency)}
+                        </span>
+                        <span className="tnum text-caption text-ink-mute">
+                          {formatDate(item.data ?? item.registrado_em)}
+                          {item.registrado_por ? ` · ${item.registrado_por}` : ''}
+                          {item.aprovado_por ? ` · aprovado por ${item.aprovado_por}` : ''}
+                          {item.motivo_do_estorno ? ` · ${item.motivo_do_estorno}` : ''}
+                        </span>
+                        {canManage && !item.estornado && isReversible(item.tipo) ? (
+                          <button
+                            type="button"
+                            className="self-start text-caption text-primary underline-offset-2 hover:underline"
+                            onClick={() =>
+                              setDialog({
+                                kind: 'reverse',
+                                eventId: item.id,
+                                label: item.rotulo,
+                                approval: item.tipo === 'venda',
+                              })
+                            }
+                          >
+                            Estornar
+                          </button>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </PanelSection>
+            </>
+          )}
         </div>
       ) : null}
 

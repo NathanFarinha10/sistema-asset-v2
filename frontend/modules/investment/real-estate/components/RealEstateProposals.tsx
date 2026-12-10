@@ -26,7 +26,13 @@ const load = (key: string) => {
  * Operação › Monitoramento › Imóveis › Propostas: o funil de todos os imóveis. A linha abre o
  * imóvel, onde se avança, recusa ou se pede a venda.
  */
-export function RealEstateProposals({ canManage }: { canManage: boolean }) {
+export function RealEstateProposals({
+  canManage,
+  canEditRegistry,
+}: {
+  canManage: boolean;
+  canEditRegistry: boolean;
+}) {
   const [version, setVersion] = useState(0);
   const remote = useRemote(`propostas|${version}`, load);
   const { open, set } = useOpenProperty();
@@ -109,6 +115,7 @@ export function RealEstateProposals({ canManage }: { canManage: boolean }) {
         <PropertyPanel
           id={open}
           canManage={canManage}
+          canEditRegistry={canEditRegistry}
           onClose={() => set(null)}
           onChanged={() => setVersion((value) => value + 1)}
         />

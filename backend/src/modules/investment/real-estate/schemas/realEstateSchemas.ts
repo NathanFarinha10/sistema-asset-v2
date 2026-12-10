@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { LEDGER_KINDS } from '../utils/realEstateLedger';
+
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a data no formato AAAA-MM-DD');
 const text = (max: number) => z.string().trim().min(1).max(max);
 const optionalText = (max: number) =>
@@ -76,3 +78,14 @@ export const noteBodySchema = z.object({
   data: isoDay.nullish().transform((v) => v ?? null),
 });
 export const reverseBodySchema = z.object({ motivo: text(1000) });
+
+/** Um lançamento realizado: o valor é positivo e o tipo diz se entra ou sai. */
+export const ledgerBodySchema = z.object({
+  tipo: z.enum(LEDGER_KINDS),
+  categoria: optionalText(80),
+  descricao: text(300),
+  valor: z.number().positive('O valor tem de ser maior que zero').max(1e12),
+  data: isoDay,
+  nota: optionalText(2000),
+});
+export type LedgerBody = z.output<typeof ledgerBodySchema>;
