@@ -50,9 +50,14 @@ const data: DayPortfolio = {
       instrumento_id: null,
     },
   ],
-  provisoes: [{ codigo: '999', sentido: 'D', data: '2026-10-01', valor: 167_054.35, nova: true }],
-  provisoes_por_codigo: [
-    { codigo: '999', sentido: 'D', quantidade: 1, total: 167_054.35, novas: 1 },
+  provisoes: [
+    {
+      codigo: '999',
+      apelido: 'Taxa de gestão',
+      sentido: 'D',
+      data: '2026-10-01',
+      valor: 167_054.35,
+    },
   ],
 };
 
@@ -70,7 +75,7 @@ describe('carteira do dia em Excel', () => {
     expect(ws.getRow(6).getCell(2).value).toBe(6_832_945.65);
   });
 
-  it('o valor e a taxa vão como número; a provisão nova vem marcada', async () => {
+  it('o valor e a taxa vão como número; a provisão leva a identificação do código', async () => {
     const wb = await buildWorkbook(
       dayPortfolioSheets(data, { fundName: 'F', className: 'C' }).sheets
     );
@@ -81,6 +86,8 @@ describe('carteira do dia em Excel', () => {
     expect(row.getCell(9).value).toBe(100_000);
     expect(row.getCell(12).value).toBe(80.86);
     const provisions = wb.getWorksheet('Provisões')!;
-    expect(provisions.getRow(9).getCell(5).value).toBe('Sim');
+    expect(provisions.getRow(9).getCell(1).value).toBe('999');
+    expect(provisions.getRow(9).getCell(2).value).toBe('Taxa de gestão');
+    expect(provisions.getRow(9).getCell(5).value).toBe(167_054.35);
   });
 });

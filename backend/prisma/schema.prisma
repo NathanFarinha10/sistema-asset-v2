@@ -449,6 +449,7 @@ model Fund {
   accounts             FundAccount[]
   creditVehicles       CreditVehicleVersion[]
   fees                 FundFee[]
+  provisionAliases     FundProvisionAlias[]
   extraProviders       FundExtraProvider[]
   providerContracts    ProviderContract[]
 
@@ -1113,6 +1114,28 @@ model AdminPositionLine {
   @@index([instrumentId])
   @@index([isin])
   @@map("admin_position_lines")
+}
+
+/// A identificação que o analista dá a um código de provisão dentro de um fundo (pacote
+/// taxas-provisoes-extrato, regra 14). O código tem outro significado em cada administrador e não
+/// há tabela de categoria; a identificação vale para o código do fundo em todas as datas, então não tem
+/// vigência. Renomear fecha a identificação atual (`ended_at`) e abre outra; limpar só fecha. O
+/// histórico fica: quem deu o nome, quando e quem o trocou.
+model FundProvisionAlias {
+  id        String    @id @default(uuid())
+  fundId    String    @map("fund_id")
+  fund      Fund      @relation(fields: [fundId], references: [id], onDelete: Cascade)
+  /// O código da `<provisao>` como o arquivo traz.
+  code      String
+  alias     String
+  createdBy String?   @map("created_by")
+  createdAt DateTime  @default(now()) @map("created_at")
+  endedBy   String?   @map("ended_by")
+  /// Nulo = a identificação de agora.
+  endedAt   DateTime? @map("ended_at")
+
+  @@index([fundId, code, endedAt])
+  @@map("fund_provision_aliases")
 }
 
 /// Uma `<provisao>` da carteira: código, sentido (C a receber, D a pagar), data e

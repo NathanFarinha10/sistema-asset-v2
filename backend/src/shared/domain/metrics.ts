@@ -83,6 +83,44 @@ export const METRICS: Metric[] = [
     ],
   },
   {
+    id: 'variacao_provisao',
+    name: 'Variação da provisão',
+    definition:
+      'Quanto a provisão (por código e sentido, ou linha a linha) mudou contra a carteira anterior da mesma classe.',
+    formula:
+      'Valor da provisão hoje − valor na carteira anterior; em %, sobre o valor da anterior. A linha casa pela chave código + sentido + vencimento e, na mesma chave, pelo valor mais próximo.',
+    unit: 'BRL',
+    source: 'Carteiras do administrador (bloco de provisões do XML)',
+    owner: 'Controller',
+    engine: 'investment/funds › provisionComparison 1.0.0',
+    seal: 'oficial',
+    screens: ['Operação › Fundos › Carteira › Provisões'],
+    notes: [
+      'A provisão que sumiu aparece como "saiu": pode ser pagamento, baixa ou o fim de um vencimento, e o arquivo não diz qual. Não é deduzida como movimentação.',
+      'O código tem outro significado em cada administrador; quem dá o nome é a identificação do código no fundo.',
+      'Tolerância absoluta de 0,000001. Sem carteira anterior da classe não há variação.',
+    ],
+  },
+  {
+    id: 'taxas_apropriadas_no_mes',
+    name: 'Taxas apropriadas no mês (previsão)',
+    definition:
+      'Quanto a classe deveria pagar de administração e de gestão num mês, pelas taxas cadastradas e pelo PL.',
+    formula:
+      'Σ por dia: PL do dia anterior × taxa a.a. ÷ base (252, 360 ou 365), linear, acumulada na competência. A taxa vale como estava no fim do mês.',
+    unit: 'BRL',
+    source: 'Taxas cadastradas do fundo e da classe; PL das carteiras da classe',
+    owner: 'Controller',
+    engine: 'shared/domain › feeEngine 1.1.1',
+    seal: 'estimado',
+    screens: ['Operação › Fundos › Carteira › Previsão de Taxas'],
+    notes: [
+      'É simulação, não dado realizado: não vem de pagamento, de lançamento do administrador nem de extrato.',
+      'Nas bases 360 e 365 o fim do mês só entra se há PL até perto dele; mês com a carteira cortada no meio não apropria os dias sem PL.',
+      'Não é a receita de gestão da casa (`receita_gestao_estimada`): aquela soma as classes da gestora por período.',
+    ],
+  },
+  {
     id: 'concentracao_aum',
     name: 'Concentração do AUM',
     definition: 'Quanto do AUM está no maior fundo e nos três maiores, e na maior gestora.',
@@ -741,7 +779,7 @@ export const METRICS: Metric[] = [
     unit: 'BRL',
     source: 'Carteira do administrador (XML ANBIMA); a memória de cálculo não traz a provisão',
     owner: 'Diretor de risco e compliance',
-    engine: 'investment/funds › fundAnalysis.computeComposition 1.0.0',
+    engine: 'investment/funds › fundAnalysis.computeComposition 1.1.0',
     seal: 'oficial',
     screens: ['Operação › Fundo › Análise › Composição'],
     notes: [
@@ -758,7 +796,7 @@ export const METRICS: Metric[] = [
     unit: 'pct',
     source: 'Carteira do administrador ou memória de cálculo',
     owner: 'Diretor de risco e compliance',
-    engine: 'investment/funds › fundAnalysis.computeComposition 1.0.0',
+    engine: 'investment/funds › fundAnalysis.computeComposition 1.1.0',
     seal: 'oficial',
     screens: ['Operação › Fundo › Análise › Composição'],
     notes: ['Xeque-Mate em 28/09/2026: 148,46% do PL, aluguel de 27,55% (pacote pagina-fundo).'],
@@ -772,7 +810,7 @@ export const METRICS: Metric[] = [
     unit: 'dias',
     source: 'Carteira do administrador (vencimento do XML)',
     owner: 'Diretor de risco e compliance',
-    engine: 'investment/funds › fundAnalysis.computeMaturities 1.0.0',
+    engine: 'investment/funds › fundAnalysis.computeMaturities 1.1.0',
     seal: 'oficial',
     screens: ['Operação › Fundo › Análise › Vencimentos'],
     notes: ['FIDC HIGH em 25/09/2026: 1.640 dias (pacote pagina-fundo).'],
@@ -786,11 +824,81 @@ export const METRICS: Metric[] = [
     unit: 'pct_aa',
     source: 'Carteira do administrador (`coupom` e `percindex` do XML)',
     owner: 'Diretor de risco e compliance',
-    engine: 'investment/funds › fundAnalysis.computeRateSummary 1.0.0',
+    engine: 'investment/funds › fundAnalysis.computeRateSummary 1.1.0',
     seal: 'oficial',
     screens: ['Operação › Fundo › Análise › Vencimentos'],
     notes: [
       'O sistema anterior não filtrava: o HGI ATIV mostrava "146,44%", e o FIDC HIGH "IPCA + 7,09%" com uma linha de cupom 80,86 (aqui, "IPCA + 6,21%").',
+    ],
+  },
+  {
+    id: 'perfil_da_carteira',
+    name: 'Perfil da carteira',
+    definition:
+      'O que a carteira é, pelo segmento que passa de metade dos ativos: crédito, fundos, imóveis, renda variável ou liquidez. Sem segmento acima de metade, é mista.',
+    formula:
+      'Segmento de maior Σ valor de mercado das posições compradas (sem vendido e sem aluguel); precisa passar de 50% desse total. O segmento é o da categoria do cadastro e, sem cadastro, o do bloco do arquivo.',
+    unit: 'pct',
+    source: 'Carteira do administrador ou memória de cálculo; categoria do cadastro',
+    owner: 'Diretor de risco e compliance',
+    engine: 'investment/funds › fundAnalysis.computeInsights 1.1.0',
+    seal: 'oficial',
+    screens: ['Operação › Fundo › Análise › Composição'],
+    notes: [
+      'Decide quais indicadores abrem a página: o DAMA (só cotas de outros FIIs) é lido como carteira de fundos, mesmo sendo um FII, e não como de crédito.',
+    ],
+  },
+  {
+    id: 'concentracao_por_ativo',
+    name: 'Concentração por ativo',
+    definition:
+      'Quanto do PL está nas maiores posições, e quantos ativos do mesmo tamanho dariam a mesma concentração.',
+    formula:
+      'Top 1, 5 e 10: Σ valor das maiores posições ÷ PL da classe. HHI = Σ (valor ÷ total dos ativos sem caixa)²; número efetivo de ativos = 1 ÷ HHI. A posição é o ativo pelo código; a cota de ISIN de preenchimento (BR0000000000) leva o nome do fundo investido.',
+    unit: 'pct',
+    source: 'Carteira do administrador ou memória de cálculo',
+    owner: 'Diretor de risco e compliance',
+    engine: 'investment/funds › fundAnalysis.computeInsights 1.1.0',
+    seal: 'oficial',
+    screens: ['Operação › Fundo › Análise › Composição'],
+    notes: [
+      'Não é a concentração por emissor (`concentracao_aum` e Maiores emissores): aqui é por ativo, sem consolidar o emissor.',
+    ],
+  },
+  {
+    id: 'liquidez_imediata',
+    name: 'Liquidez imediata e cobertura do a pagar',
+    definition:
+      'Quanto da carteira se transforma em caixa de imediato (caixa, títulos públicos e o que se vende em bolsa) e quantas vezes isso cobre o que a carteira tem a pagar.',
+    formula:
+      'Liquidez imediata = caixa + títulos públicos + ações e cotas do bloco de ações (listadas). Cobertura = liquidez imediata ÷ Σ provisões a pagar (sentido D), sem olhar a data; sem a pagar, não há cobertura.',
+    unit: 'razao',
+    source: 'Carteira do administrador ou memória de cálculo; provisões da carteira',
+    owner: 'Diretor de risco e compliance',
+    engine: 'investment/funds › fundAnalysis.computeInsights 1.1.0',
+    seal: 'oficial',
+    screens: ['Operação › Fundo › Análise › Composição'],
+    notes: [
+      'É um retrato do dia, não o prazo de liquidação do passivo nem o de resgate: a liquidez de resgate é a do módulo de Liquidez.',
+      'A memória de cálculo não traz provisões linha a linha: sem elas, a cobertura não é medida.',
+    ],
+  },
+  {
+    id: 'maiores_devedores',
+    name: 'Maiores devedores',
+    definition:
+      'Quanto do PL está exposto a cada devedor final do crédito, que pode ser outro que o emissor (cedente, locatário, tomador).',
+    formula:
+      'Σ valor de mercado das posições de crédito por devedor da ficha do instrumento (CNPJ; sem CNPJ, o nome sem acento nem caixa) ÷ PL da classe. O ativo sem devedor no cadastro não entra e é contado à parte, com o valor.',
+    unit: 'pct',
+    source:
+      'Ficha do instrumento no Cadastro (devedor ou cedente); na falta, o devedor da última data-base do contrato de crédito',
+    owner: 'Diretor de risco e compliance',
+    engine: 'investment/funds › fundAnalysis.computeInsights 1.1.0',
+    seal: 'manual',
+    screens: ['Operação › Fundo › Análise › Composição'],
+    notes: [
+      'Depende do cadastro de cada ativo: o que não tem devedor não aparece nas maiores posições, e a tela diz quantos ativos e quanto valor ficaram de fora.',
     ],
   },
   {

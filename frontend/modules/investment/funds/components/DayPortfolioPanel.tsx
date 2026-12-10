@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { Button } from '@/shared/components/ui/Button';
 import { DataTable } from '@/shared/components/ui/DataTable';
 import { FiguresBand } from '@/shared/components/ui/FiguresBand';
+import { Pill } from '@/shared/components/ui/Pill';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { downloadXlsx } from '@/shared/lib/exportXlsx';
 import { useRemote } from '@/shared/lib/useRemote';
@@ -254,6 +255,11 @@ export function DayPortfolioPanel({
                 key: 'codigo',
                 header: 'Código',
                 render: (row) => <span className="tnum">{row.codigo ?? '—'}</span>,
+              },
+              {
+                key: 'apelido',
+                header: 'Identificação',
+                render: (row) => (row.apelido ? <Pill tone="tag">{row.apelido}</Pill> : '—'),
               },
               {
                 key: 'sentido',

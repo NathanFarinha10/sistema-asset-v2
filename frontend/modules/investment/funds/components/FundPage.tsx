@@ -55,6 +55,9 @@ export interface FundPageProps {
   canWriteCompliance?: boolean;
   /** Lançar e anular aporte e resgate do fundo (`gerir_passivo`). */
   canWriteCapital?: boolean;
+  /** Dar a identificação ao código de provisão do fundo (editar_cadastro). */
+  canEditProvisionAlias?: boolean;
+  /** Corrigir o valor das taxas de um mês do histórico da Previsão de Taxas (editar_cadastro). */
 }
 
 /**
@@ -69,6 +72,7 @@ export function FundPage({
   canWriteLiquidity = false,
   canWriteCompliance = false,
   canWriteCapital = false,
+  canEditProvisionAlias = false,
 }: FundPageProps) {
   const params = useSearchParams();
   const router = useRouter();
@@ -198,6 +202,7 @@ export function FundPage({
           query={contextQuery}
           sub={activeSub ?? 'posicao'}
           canWriteCapital={canWriteCapital}
+          canEditAlias={canEditProvisionAlias}
         />
       ) : null}
       {tab === 'cadastro' ? <FundRegistryTab fundId={fund.id} query={contextQuery} /> : null}

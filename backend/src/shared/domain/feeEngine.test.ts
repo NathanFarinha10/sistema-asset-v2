@@ -118,4 +118,28 @@ describe('taxas em dias corridos (bases 360 e 365)', () => {
   it('o custo efetivo anualizado volta à taxa do regulamento', () => {
     expect(monthFees(flat, '2026-10', config).effectiveAnnualPct).toBeCloseTo(1, 8);
   });
+
+  it('mês com a carteira cortada no início não apropria os dias sem PL no último dia', () => {
+    // FII HGI ATIV, julho/2026: PL só até o dia 3. Antes, o dia 3 levava 29 dias corridos.
+    const partial = ['2026-06-30', '2026-07-01', '2026-07-02', '2026-07-03'].map((date) => ({
+      date,
+      netAssets: 3_650_000,
+    }));
+    const result = monthFees(partial, '2026-07', config);
+    expect(result.days.map((d) => d.accrualDays)).toEqual([1, 1, 1]);
+    expect(result.accrualDays).toBe(3);
+    expect(result.administrationTotal).toBeCloseTo((3_650_000 * 0.01 * 3) / 365, 8);
+    expect(result.effectiveAnnualPct).toBeCloseTo(1, 8);
+  });
+
+  it('o intervalo de até 4 dias no fim do mês ainda é apropriado', () => {
+    // Agosto/2026 termina numa segunda (31); o último PL é a sexta 28: sábado, domingo e segunda.
+    const closing = ['2026-07-31', '2026-08-03', '2026-08-04', '2026-08-28'].map((date) => ({
+      date,
+      netAssets: 3_650_000,
+    }));
+    const result = monthFees(closing, '2026-08', config);
+    expect(result.days.at(-1)).toMatchObject({ date: '2026-08-28', accrualDays: 27 });
+    expect(result.accrualDays).toBe(31);
+  });
 });

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   computeComposition,
+  computeInsights,
   computeMaturities,
   computeRateSummary,
   fundProfile,
@@ -173,5 +174,260 @@ describe('taxa média por família (regra 15)', () => {
     ]);
     expect(r.headline).toBeNull();
     expect(r.excluded.map((e) => e.description)).toEqual(['CRI 23E2052806', 'CRI 22J1206765']);
+  });
+});
+
+describe('Análise › indicadores que seguem a carteira', () => {
+  // DAMA em 03/11/2026: só cotas de outros FIIs, listadas (bloco de ações) e não listadas (bloco de
+  // cotas, com o ISIN de preenchimento).
+  const fundOfFunds = [
+    line({
+      block: 'acoes',
+      category: 'cota_fundo',
+      description: 'ARRI11',
+      code: 'ARRI11',
+      marketValue: 4_000_000,
+    }),
+    line({
+      block: 'acoes',
+      category: 'cota_fundo',
+      description: 'TGAR11',
+      code: 'TGAR11',
+      marketValue: 2_000_000,
+    }),
+    line({
+      block: 'cotas',
+      description: 'BR0000000000',
+      issuerCnpj: '41778415000178',
+      issuerLabel: 'Fundo Investido Alfa',
+      marketValue: 3_000_000,
+    }),
+    line({ block: 'caixa', description: 'Caixa', marketValue: 1_000_000 }),
+  ];
+
+  it('a carteira de cotas de fundos é lida como de fundos, e não como de crédito', () => {
+    const a = computeInsights(fundOfFunds, [], 10_000_000);
+    expect(a.character.key).toBe('fundos');
+    expect(a.character.pctPl).toBeCloseTo(90);
+    expect(a.credit).toBeNull();
+    expect(a.realEstate).toBeNull();
+    expect(a.funds?.count).toBe(3);
+    expect(a.funds?.pctPl).toBeCloseTo(90);
+  });
+
+  it('separa as cotas listadas das não listadas e nomeia a cota de ISIN de preenchimento pelo emissor', () => {
+    const a = computeInsights(fundOfFunds, [], 10_000_000);
+    expect(a.funds?.listedValue).toBe(6_000_000);
+    expect(a.funds?.unlistedValue).toBe(3_000_000);
+    expect(a.funds?.listedPctFunds).toBeCloseTo(66.67, 2);
+    expect(a.funds?.holdings.map((h) => h.description)).toEqual([
+      'ARRI11',
+      'Fundo Investido Alfa',
+      'TGAR11',
+    ]);
+    // Sem ficha de gestor no cadastro, a tela precisa saber quantas faltam.
+    expect(a.funds?.withoutManager).toBe(3);
+    expect(a.funds?.byManager).toEqual([]);
+  });
+
+  it('o gestor e o segmento do cadastro agrupam os fundos investidos', () => {
+    const a = computeInsights(
+      [
+        line({
+          block: 'cotas',
+          category: 'cota_fii',
+          description: 'A',
+          marketValue: 6_000_000,
+          profile: { gestor: 'Gestora X', segmento: 'Papel' },
+        }),
+        line({
+          block: 'cotas',
+          category: 'cota_fii',
+          description: 'B',
+          marketValue: 3_000_000,
+          profile: { gestor: 'Gestora X', segmento: 'Logística' },
+        }),
+        line({ block: 'cotas', category: 'cota_fii', description: 'C', marketValue: 1_000_000 }),
+      ],
+      [],
+      10_000_000,
+    );
+    expect(a.funds?.byManager).toMatchObject([{ label: 'Gestora X', value: 9_000_000, count: 2 }]);
+    expect(a.funds?.bySegment.map((b) => b.label)).toEqual(['Papel', 'Logística']);
+    expect(a.funds?.withoutManager).toBe(1);
+  });
+
+  it('concentração por ativo, sem o caixa: top 1, top 5 e o número efetivo de ativos', () => {
+    const a = computeInsights(fundOfFunds, [], 10_000_000);
+    expect(a.concentration.top1PctPl).toBeCloseTo(40);
+    expect(a.concentration.top5PctPl).toBeCloseTo(90);
+    // Pesos 4/9, 3/9 e 2/9: HHI = (16 + 9 + 4) / 81.
+    expect(a.concentration.hhi).toBeCloseTo(29 / 81, 8);
+    expect(a.concentration.effectiveCount).toBeCloseTo(81 / 29, 8);
+    expect(a.concentration.positions[0]).toMatchObject({
+      description: 'ARRI11',
+      type: 'Cotas de fundos',
+    });
+  });
+
+  it('liquidez imediata: caixa, títulos públicos e cotas e ações listadas; cobertura do a pagar', () => {
+    const a = computeInsights(
+      [...fundOfFunds, line({ block: 'titpublico', description: 'LFT', marketValue: 500_000 })],
+      [
+        { code: '1', direction: 'D', date: null, value: 600_000 },
+        { code: '2', direction: 'D', date: '2026-12-01', value: 400_000 },
+        { code: '3', direction: 'C', date: null, value: 50_000 },
+      ],
+      10_500_000,
+    );
+    expect(a.liquidity).toMatchObject({
+      cash: 1_000_000,
+      publicSecurities: 500_000,
+      listed: 6_000_000,
+      immediate: 7_500_000,
+      payable: 1_000_000,
+      receivable: 50_000,
+    });
+    expect(a.liquidity.immediatePctPl).toBeCloseTo(71.43, 2);
+    expect(a.liquidity.coverage).toBeCloseTo(7.5);
+  });
+
+  it('sem a pagar não há cobertura; o vendido e o aluguel não entram como posição', () => {
+    const a = computeInsights(
+      [
+        line({ block: 'acoes', description: 'PETR4', marketValue: 1_000_000 }),
+        line({ block: 'acoes', description: 'VALE3', marketValue: -500_000, operation: 'V' }),
+        line({
+          block: 'acoes',
+          description: 'Aluguel',
+          marketValue: 0,
+          operation: 'T',
+          notional: 300_000,
+        }),
+      ],
+      [],
+      1_000_000,
+    );
+    expect(a.liquidity.coverage).toBeNull();
+    expect(a.concentration.positions).toHaveLength(1);
+  });
+
+  it('devedores: o CNPJ junta o que o cadastro grafou de dois jeitos; sem devedor fica contado', () => {
+    const a = computeInsights(
+      [
+        line({
+          category: 'cri',
+          description: 'CRI 1',
+          marketValue: 4_000_000,
+          profile: {
+            devedor: 'Construtora Alfa S.A.',
+            devedor_cnpj: '12.345.678/0001-90',
+            rating_nota: 'aa',
+          },
+        }),
+        line({
+          category: 'cri',
+          description: 'CRI 2',
+          marketValue: 2_000_000,
+          profile: { devedor: 'Alfa Construtora', devedor_cnpj: '12345678000190' },
+        }),
+        line({
+          category: 'cci',
+          description: 'CCI 1',
+          marketValue: 1_000_000,
+          profile: { devedor: 'Maria da Silva' },
+        }),
+        line({ category: 'ccb', description: 'CCB 1', marketValue: 3_000_000 }),
+      ],
+      [],
+      10_000_000,
+    );
+    expect(a.character.key).toBe('credito');
+    expect(a.credit?.debtors.count).toBe(2);
+    expect(a.credit?.debtors.top[0]).toMatchObject({
+      cnpj: '12345678000190',
+      value: 6_000_000,
+      assets: 2,
+    });
+    expect(a.credit?.debtors.largestPctPl).toBeCloseTo(60);
+    expect(a.credit?.debtors.withoutDebtor).toEqual({ count: 1, value: 3_000_000 });
+    expect(a.credit?.byRating.map((b) => b.label)).toContain('AA');
+    expect(a.credit?.byRating.map((b) => b.label)).toContain('Sem rating');
+  });
+
+  it('o nome do devedor sem CNPJ agrupa sem acento nem caixa', () => {
+    const a = computeInsights(
+      [
+        line({ category: 'cci', marketValue: 1_000_000, profile: { devedor: 'João  da Silva' } }),
+        line({ category: 'cci', marketValue: 1_000_000, profile: { devedor: 'JOAO DA SILVA' } }),
+      ],
+      [],
+      2_000_000,
+    );
+    expect(a.credit?.debtors.count).toBe(1);
+    expect(a.credit?.debtors.top[0].assets).toBe(2);
+  });
+
+  it('imóveis por empreendimento, com as unidades, a área e as cidades do cadastro', () => {
+    const a = computeInsights(
+      [
+        line({
+          block: 'imoveis',
+          category: 'imovel',
+          marketValue: 1_000_000,
+          profile: {
+            empreendimento: 'Bella',
+            cidade: 'Itumbiara',
+            area_total: 80,
+            tipo_unidade: 'Apartamento',
+          },
+        }),
+        line({
+          block: 'imoveis',
+          category: 'imovel',
+          marketValue: 1_500_000,
+          profile: {
+            empreendimento: 'Bella',
+            cidade: 'Itumbiara',
+            area_total: '120,5',
+            tipo_unidade: 'Apartamento',
+          },
+        }),
+        line({ block: 'imoveis', category: 'imovel', marketValue: 500_000 }),
+      ],
+      [],
+      4_000_000,
+    );
+    expect(a.character.key).toBe('imoveis');
+    expect(a.realEstate?.units).toBe(3);
+    expect(a.realEstate?.byDevelopment[0]).toMatchObject({
+      label: 'Bella',
+      units: 2,
+      value: 2_500_000,
+      cities: ['Itumbiara'],
+    });
+    expect(a.realEstate?.byDevelopment[0].area).toBeCloseTo(200.5);
+    expect(a.realEstate?.byDevelopment[1].label).toBe('Sem empreendimento no cadastro');
+  });
+
+  it('sem segmento acima de metade dos ativos, a carteira é mista', () => {
+    const a = computeInsights(
+      [
+        line({ block: 'titprivado', marketValue: 4_000_000 }),
+        line({ block: 'cotas', marketValue: 3_000_000 }),
+        line({ block: 'acoes', marketValue: 3_000_000 }),
+      ],
+      [],
+      10_000_000,
+    );
+    expect(a.character).toEqual({ key: 'misto', pctPl: 0 });
+  });
+
+  it('carteira vazia não quebra', () => {
+    const a = computeInsights([], [], 0);
+    expect(a.character.key).toBe('misto');
+    expect(a.concentration.effectiveCount).toBe(0);
+    expect(a.byType).toEqual([]);
+    expect(a.funds).toBeNull();
   });
 });

@@ -246,6 +246,103 @@ export const analysisResponseSchema = z.object({
           credito_sem_emissor: z.number(),
         }),
       }),
+      indicadores: z.object({
+        perfil_da_carteira: z.object({ chave: z.string(), pct_pl: z.number() }),
+        concentracao: z.object({
+          top1_pct_pl: z.number(),
+          top5_pct_pl: z.number(),
+          top10_pct_pl: z.number(),
+          hhi: z.number(),
+          numero_efetivo: z.number(),
+          maiores: z.array(
+            z.object({
+              descricao: z.string(),
+              codigo: z.string().nullable(),
+              tipo: z.string(),
+              valor: z.number(),
+              pct_pl: z.number(),
+            })
+          ),
+        }),
+        liquidez: z.object({
+          caixa: z.number(),
+          titulos_publicos: z.number(),
+          listados: z.number(),
+          imediata: z.number(),
+          imediata_pct_pl: z.number(),
+          a_pagar: z.number(),
+          a_receber: z.number(),
+          cobertura: z.number().nullable(),
+        }),
+        por_tipo: z.array(bucketSchema),
+        fundos: z
+          .object({
+            quantidade: z.number(),
+            valor: z.number(),
+            pct_pl: z.number(),
+            listados_valor: z.number(),
+            listados_pct_fundos: z.number(),
+            nao_listados_valor: z.number(),
+            posicoes: z.array(
+              z.object({
+                descricao: z.string(),
+                codigo: z.string().nullable(),
+                tipo: z.string(),
+                emissor: z.string().nullable(),
+                valor: z.number(),
+                pct_pl: z.number(),
+                listado: z.boolean(),
+                gestor: z.string().nullable(),
+                segmento: z.string().nullable(),
+              })
+            ),
+            por_gestor: z.array(bucketSchema),
+            por_segmento: z.array(bucketSchema),
+            sem_gestor: z.number(),
+          })
+          .nullable(),
+        credito: z
+          .object({
+            devedores: z.object({
+              quantidade: z.number(),
+              maior_pct_pl: z.number(),
+              cinco_maiores_pct_pl: z.number(),
+              maiores: z.array(
+                z.object({
+                  chave: z.string(),
+                  nome: z.string(),
+                  cnpj: z.string().nullable(),
+                  valor: z.number(),
+                  pct_pl: z.number(),
+                  ativos: z.number(),
+                })
+              ),
+              sem_devedor: z.object({ quantidade: z.number(), valor: z.number() }),
+            }),
+            por_rating: z.array(bucketSchema),
+          })
+          .nullable(),
+        imoveis: z
+          .object({
+            unidades: z.number(),
+            valor: z.number(),
+            pct_pl: z.number(),
+            area_total: z.number(),
+            por_empreendimento: z.array(
+              z.object({
+                chave: z.string(),
+                rotulo: z.string(),
+                valor: z.number(),
+                pct_pl: z.number(),
+                unidades: z.number(),
+                area: z.number(),
+                cidades: z.array(z.string()),
+              })
+            ),
+            por_tipo: z.array(bucketSchema),
+          })
+          .nullable(),
+      }),
       vencimentos: z.object({
         faixas: z.array(
           z.object({
@@ -355,23 +452,80 @@ export const dayPortfolioResponseSchema = z.object({
   provisoes: z.array(
     z.object({
       codigo: z.string().nullable(),
+      /** A identificação que o analista deu ao código dentro do fundo; nulo sem identificação. */
+      apelido: z.string().nullable(),
       sentido: z.string().nullable(),
       data: z.string().nullable(),
       valor: z.number(),
-      nova: z.boolean(),
-    })
-  ),
-  provisoes_por_codigo: z.array(
-    z.object({
-      codigo: z.string().nullable(),
-      sentido: z.string().nullable(),
-      quantidade: z.number(),
-      total: z.number(),
-      novas: z.number(),
     })
   ),
 });
 export type DayPortfolio = z.infer<typeof dayPortfolioResponseSchema>;
+
+const provisionStatusSchema = z.enum(['entrou', 'saiu', 'alterado', 'igual']);
+const provisionTotalsSchema = z.object({
+  hoje: z.number(),
+  anterior: z.number().nullable(),
+  variacao: z.number().nullable(),
+});
+
+/**
+ * /investment/funds/:id/positions/:carteiraId/provisions: as provisões contra as da carteira
+ * anterior da mesma classe. Sem carteira anterior, nterior é nulo e a situação e a variação
+ * vêm nulas.
+ */
+export const provisionsResponseSchema = z.object({
+  carteira: z.object({ id: z.string(), data: z.string(), fonte: z.string() }),
+  anterior: z.object({ id: z.string(), data: z.string() }).nullable(),
+  versao: z.string(),
+  totais: z.object({ a_pagar: provisionTotalsSchema, a_receber: provisionTotalsSchema }),
+  quantidades: z.object({
+    entrou: z.number(),
+    saiu: z.number(),
+    alterado: z.number(),
+    igual: z.number(),
+  }),
+  por_codigo: z.array(
+    z.object({
+      chave: z.string(),
+      codigo: z.string().nullable(),
+      apelido: z.string().nullable(),
+      sentido: z.string().nullable(),
+      quantidade: z.number(),
+      quantidade_anterior: z.number().nullable(),
+      total: z.number(),
+      total_anterior: z.number().nullable(),
+      variacao: z.number().nullable(),
+      variacao_pct: z.number().nullable(),
+      situacao: provisionStatusSchema.nullable(),
+    })
+  ),
+  linhas: z.array(
+    z.object({
+      chave: z.string(),
+      codigo: z.string().nullable(),
+      apelido: z.string().nullable(),
+      sentido: z.string().nullable(),
+      data: z.string().nullable(),
+      /** Nulo no que saiu. */
+      valor: z.number().nullable(),
+      valor_anterior: z.number().nullable(),
+      variacao: z.number().nullable(),
+      variacao_pct: z.number().nullable(),
+      situacao: provisionStatusSchema.nullable(),
+    })
+  ),
+});
+export type ProvisionsView = z.infer<typeof provisionsResponseSchema>;
+export type ProvisionCodeRow = ProvisionsView['por_codigo'][number];
+export type ProvisionLineRow = ProvisionsView['linhas'][number];
+export type ProvisionStatus = z.infer<typeof provisionStatusSchema>;
+
+/** PUT /investment/funds/:id/provision-aliases/:codigo: a identificação de agora (nulo = limpo). */
+export const provisionAliasResponseSchema = z.object({
+  codigo: z.string(),
+  apelido: z.string().nullable(),
+});
 
 const comparisonSideSchema = z.object({
   lotes: z.number(),
@@ -419,7 +573,7 @@ export const comparisonResponseSchema = z.object({
 export type PortfolioComparison = z.infer<typeof comparisonResponseSchema>;
 export type ComparisonRow = NonNullable<PortfolioComparison['comparacao']>['linhas'][number];
 
-/** `/investment/funds/:id/classes/:classId/fees`: taxas apropriadas e conferência. */
+/** `/investment/funds/:id/classes/:classId/fees`: a simulação das taxas apropriadas no mês. */
 export const classFeesResponseSchema = z.object({
   competencia: z.string(),
   base: z.number(),
@@ -427,7 +581,6 @@ export const classFeesResponseSchema = z.object({
     administracao: z.number().nullable(),
     gestao: z.number().nullable(),
     custodia: z.number().nullable(),
-    administracao_mais_gestao: z.number().nullable(),
   }),
   apropriacao: z.object({
     versao: z.string(),
@@ -447,19 +600,9 @@ export const classFeesResponseSchema = z.object({
         administracao: z.number(),
         gestao: z.number(),
         total: z.number(),
+        administracao_acumulada: z.number(),
+        gestao_acumulada: z.number(),
         total_acumulado: z.number(),
-      })
-    ),
-  }),
-  conferencia: z.object({
-    versao: z.string(),
-    data_xml: z.string().nullable(),
-    codigos: z.array(
-      z.object({
-        codigo: z.string().nullable(),
-        valor: z.number(),
-        taxa_implicita_aa: z.number().nullable(),
-        diferenca: z.number().nullable(),
       })
     ),
   }),

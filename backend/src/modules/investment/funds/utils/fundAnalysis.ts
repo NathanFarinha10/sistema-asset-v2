@@ -1,3 +1,4 @@
+import { isPlaceholderIsin } from '@shared/domain/isin';
 import { isPlausibleIndexPct, isPlausibleRate } from '@shared/domain/plausibleRate';
 import { BLOCK_SEGMENTS, CATEGORY_SEGMENTS, type Segment } from '@shared/domain/segments';
 
@@ -5,9 +6,13 @@ import { BLOCK_SEGMENTS, CATEGORY_SEGMENTS, type Segment } from '@shared/domain/
  * Análise › Composição e Vencimentos de uma classe (pacote pagina-fundo, regras 12 a 15, com a
  * decisão de filtrar a taxa implausível). Motor puro e versionado (ADR 0008): recebe as linhas
  * da carteira e devolve os números prontos; a tela só lê.
+ *
+ * 1.1.0: os indicadores que seguem o que a carteira tem (`computeInsights`): o perfil da carteira
+ * pelo segmento dominante, concentração por ativo, liquidez, tipo de ativo, fundos investidos,
+ * devedores e rating do crédito e imóveis por empreendimento.
  */
 
-export const FUND_ANALYSIS_VERSION = '1.0.0';
+export const FUND_ANALYSIS_VERSION = '1.1.0';
 
 export interface AnalysisLine {
   /** Bloco do XML (`titprivado`, `cotas`, `acoes`, `opcoesacoes`, `caixa`…). */
@@ -32,6 +37,11 @@ export interface AnalysisLine {
   riskLevel: string | null;
   /** Os campos do bloco como vieram (`coupom`, `percindex`, `ativobase`…). */
   fields: Record<string, unknown>;
+  /**
+   * A ficha do instrumento no cadastro, só dos campos que a análise lê (`devedor`, `devedor_cnpj`,
+   * `gestor`, `segmento`, `empreendimento`…). Ausente = o ativo não tem cadastro ou ficha.
+   */
+  profile?: Record<string, unknown>;
 }
 
 export interface AnalysisProvision {
@@ -538,5 +548,409 @@ export function computeMaturities(
     cashflow,
     receivable: ahead.filter((e) => e.direction === 'C').reduce((s, e) => s + e.value, 0),
     payable: ahead.filter((e) => e.direction === 'D').reduce((s, e) => s + e.value, 0),
+  };
+}
+
+/* ------------------------------------ indicadores da carteira ------------------------------------ */
+
+/** O rótulo de cada categoria do cadastro, para o "por tipo de ativo". */
+const CATEGORY_LABELS: Record<string, string> = {
+  cri: 'CRI',
+  cra: 'CRA',
+  debenture: 'Debêntures',
+  ccb: 'CCB',
+  cci: 'CCI',
+  nota_comercial: 'Notas comerciais',
+  titulo_bancario: 'Títulos bancários',
+  credito_outro: 'Outros créditos',
+  titulo_publico: 'Títulos públicos',
+  cota_fidc: 'Cotas de FIDC',
+  cota_fii: 'Cotas de FII',
+  cota_fundo: 'Cotas de fundos',
+  acao: 'Ações',
+  participacao: 'Participações',
+  opcao: 'Opções',
+  derivativo: 'Derivativos',
+  imovel: 'Imóveis',
+  caixa: 'Caixa',
+};
+
+const BLOCK_LABELS: Record<string, string> = {
+  titprivado: 'Crédito privado',
+  titpublico: 'Títulos públicos',
+  cotas: 'Cotas de fundos',
+  acoes: 'Ações e cotas listadas',
+  opcoesacoes: 'Opções',
+  imoveis: 'Imóveis',
+  caixa: 'Caixa',
+};
+
+const typeLabel = (l: Pick<AnalysisLine, 'block' | 'category'>): string =>
+  (l.category && CATEGORY_LABELS[l.category]) || BLOCK_LABELS[l.block] || 'Outros';
+
+/**
+ * O que a carteira é, pelo segmento de maior valor (se passa de metade dos ativos); senão, mista.
+ * A tela usa a chave para escolher os indicadores que abrem a página.
+ */
+export type PortfolioCharacter =
+  'credito' | 'fundos' | 'imoveis' | 'renda_variavel' | 'liquidez' | 'misto';
+
+const CHARACTER_OF_SEGMENT: Record<Segment, PortfolioCharacter> = {
+  credito_privado: 'credito',
+  fundos: 'fundos',
+  imoveis: 'imoveis',
+  renda_variavel: 'renda_variavel',
+  titulos_publicos: 'liquidez',
+  caixa: 'liquidez',
+};
+
+/** A posição que a tela lista: o ativo pelo nome que o analista reconhece. */
+const positionName = (l: AnalysisLine): string =>
+  isPlaceholderIsin(l.description)
+    ? (l.issuerLabel ?? l.issuerCnpj ?? l.code ?? l.description)
+    : l.description;
+
+const profileText = (l: AnalysisLine, key: string): string | null => text(l.profile ?? {}, key);
+
+const normalizeName = (name: string): string =>
+  name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+export interface PositionRow {
+  description: string;
+  code: string | null;
+  type: string;
+  value: number;
+  pctPl: number;
+}
+
+export interface FundHolding extends PositionRow {
+  issuer: string | null;
+  /** Cotas negociadas em bolsa (bloco de ações do arquivo), as que se vendem no pregão. */
+  listed: boolean;
+  manager: string | null;
+  segment: string | null;
+}
+
+export interface Debtor {
+  key: string;
+  name: string;
+  cnpj: string | null;
+  value: number;
+  pctPl: number;
+  assets: number;
+}
+
+export interface DevelopmentRow {
+  key: string;
+  label: string;
+  value: number;
+  pctPl: number;
+  units: number;
+  area: number;
+  cities: string[];
+}
+
+export interface Insights {
+  character: { key: PortfolioCharacter; pctPl: number };
+  concentration: {
+    top1PctPl: number;
+    top5PctPl: number;
+    top10PctPl: number;
+    /** Σ (peso do ativo na carteira sem caixa)²: de 0 a 1; quanto mais alto, mais concentrado. */
+    hhi: number;
+    /** 1 ÷ HHI: quantos ativos do mesmo tamanho dariam a mesma concentração. */
+    effectiveCount: number;
+    positions: PositionRow[];
+  };
+  liquidity: {
+    cash: number;
+    publicSecurities: number;
+    listed: number;
+    immediate: number;
+    immediatePctPl: number;
+    payable: number;
+    receivable: number;
+    /** Liquidez imediata ÷ a pagar; nulo sem a pagar. */
+    coverage: number | null;
+  };
+  byType: Bucket[];
+  funds: null | {
+    count: number;
+    value: number;
+    pctPl: number;
+    listedValue: number;
+    listedPctFunds: number;
+    unlistedValue: number;
+    holdings: FundHolding[];
+    byManager: Bucket[];
+    bySegment: Bucket[];
+    withoutManager: number;
+  };
+  credit: null | {
+    debtors: {
+      count: number;
+      largestPctPl: number;
+      top5PctPl: number;
+      top: Debtor[];
+      withoutDebtor: { count: number; value: number };
+    };
+    byRating: Bucket[];
+  };
+  realEstate: null | {
+    units: number;
+    value: number;
+    pctPl: number;
+    totalArea: number;
+    byDevelopment: DevelopmentRow[];
+    byUnitType: Bucket[];
+  };
+}
+
+/**
+ * Os indicadores que seguem o que a carteira tem (pedido do usuário de 10/12/2026): um fundo de
+ * cotas de FII não é lido como um FIDC. O que depende do cadastro do ativo (devedor, gestor,
+ * segmento, empreendimento) só sai quando o cadastro tem o dado, e a contagem do que falta vai
+ * junto, para a tela dizer onde completar.
+ */
+export function computeInsights(
+  lines: AnalysisLine[],
+  provisions: AnalysisProvision[],
+  netAssets: number,
+): Insights {
+  const pctPl = (v: number) => (netAssets ? (v / netAssets) * 100 : 0);
+  const rows = lines.map((l) => ({ line: l, segment: segmentOf(l) }));
+  // O que é posição comprada: sem o vendido e sem o aluguel (que não compõe os ativos).
+  const held = rows.filter((r) => r.line.marketValue > 0 && r.line.operation !== 'T');
+  const heldTotal = held.reduce((s, r) => s + r.line.marketValue, 0);
+
+  // O perfil da carteira.
+  const bySegmentValue = new Map<Segment, number>();
+  for (const r of held) {
+    if (r.segment)
+      bySegmentValue.set(r.segment, (bySegmentValue.get(r.segment) ?? 0) + r.line.marketValue);
+  }
+  const dominant = [...bySegmentValue.entries()].sort((a, b) => b[1] - a[1])[0];
+  const character: Insights['character'] =
+    dominant && heldTotal > 0 && dominant[1] / heldTotal > 0.5
+      ? { key: CHARACTER_OF_SEGMENT[dominant[0]], pctPl: pctPl(dominant[1]) }
+      : { key: 'misto', pctPl: 0 };
+
+  // Concentração por ativo, sem o caixa.
+  const assets = new Map<string, PositionRow>();
+  for (const r of held) {
+    if (r.segment === 'caixa') continue;
+    const description = positionName(r.line);
+    const key = r.line.code ?? description;
+    const current = assets.get(key) ?? {
+      description,
+      code: r.line.code,
+      type: typeLabel(r.line),
+      value: 0,
+      pctPl: 0,
+    };
+    current.value += r.line.marketValue;
+    assets.set(key, current);
+  }
+  const positions = [...assets.values()]
+    .map((a) => ({ ...a, pctPl: pctPl(a.value) }))
+    .sort((a, b) => b.value - a.value);
+  const assetsTotal = positions.reduce((s, p) => s + p.value, 0);
+  const hhi = assetsTotal ? positions.reduce((s, p) => s + (p.value / assetsTotal) ** 2, 0) : 0;
+  const sumTop = (n: number) => pctPl(positions.slice(0, n).reduce((s, p) => s + p.value, 0));
+
+  // Liquidez imediata: caixa, títulos públicos e o que se vende em bolsa.
+  const sumWhere = (fn: (r: (typeof held)[number]) => boolean) =>
+    held.filter(fn).reduce((s, r) => s + r.line.marketValue, 0);
+  const cash = sumWhere((r) => r.segment === 'caixa');
+  const publicSecurities = sumWhere((r) => r.segment === 'titulos_publicos');
+  const listed = sumWhere((r) => r.line.block === 'acoes');
+  const immediate = cash + publicSecurities + listed;
+  const payable = provisions.filter((p) => p.direction === 'D').reduce((s, p) => s + p.value, 0);
+  const receivable = provisions.filter((p) => p.direction === 'C').reduce((s, p) => s + p.value, 0);
+
+  const byType = bucketize(
+    held.map((r) => ({
+      key: typeLabel(r.line),
+      label: typeLabel(r.line),
+      value: r.line.marketValue,
+    })),
+    pctPl,
+  );
+
+  // Fundos investidos.
+  const fundRows = held.filter((r) => r.segment === 'fundos');
+  const funds: Insights['funds'] = fundRows.length
+    ? (() => {
+        const value = fundRows.reduce((s, r) => s + r.line.marketValue, 0);
+        const holdings = fundRows
+          .map((r): FundHolding => {
+            const description = positionName(r.line);
+            return {
+              description,
+              code: r.line.code,
+              type: typeLabel(r.line),
+              value: r.line.marketValue,
+              pctPl: pctPl(r.line.marketValue),
+              issuer: r.line.issuerLabel ?? r.line.issuerCnpj,
+              listed: r.line.block === 'acoes',
+              manager: profileText(r.line, 'gestor'),
+              segment: profileText(r.line, 'segmento'),
+            };
+          })
+          .sort((a, b) => b.value - a.value);
+        const listedValue = holdings.filter((h) => h.listed).reduce((s, h) => s + h.value, 0);
+        const bucketOf = (pick: (h: FundHolding) => string | null) =>
+          bucketize(
+            holdings.flatMap((h) => {
+              const label = pick(h);
+              return label ? [{ key: label, label, value: h.value }] : [];
+            }),
+            pctPl,
+          );
+        return {
+          count: holdings.length,
+          value,
+          pctPl: pctPl(value),
+          listedValue,
+          listedPctFunds: value ? (listedValue / value) * 100 : 0,
+          unlistedValue: value - listedValue,
+          holdings,
+          byManager: bucketOf((h) => h.manager),
+          bySegment: bucketOf((h) => h.segment),
+          withoutManager: holdings.filter((h) => !h.manager).length,
+        };
+      })()
+    : null;
+
+  // Crédito: devedores (do cadastro de cada ativo) e rating.
+  const creditRows = held.filter((r) => r.segment === 'credito_privado');
+  const credit: Insights['credit'] = creditRows.length
+    ? (() => {
+        const debtorMap = new Map<string, Debtor>();
+        let withoutCount = 0;
+        let withoutValue = 0;
+        for (const r of creditRows) {
+          const name = profileText(r.line, 'devedor');
+          const cnpj = (profileText(r.line, 'devedor_cnpj') ?? '').replace(/\D/g, '') || null;
+          if (!name && !cnpj) {
+            withoutCount += 1;
+            withoutValue += r.line.marketValue;
+            continue;
+          }
+          const key = cnpj ?? normalizeName(name ?? '');
+          const current = debtorMap.get(key) ?? {
+            key,
+            name: name ?? (cnpj as string),
+            cnpj,
+            value: 0,
+            pctPl: 0,
+            assets: 0,
+          };
+          current.value += r.line.marketValue;
+          current.assets += 1;
+          debtorMap.set(key, current);
+        }
+        const debtors = [...debtorMap.values()]
+          .map((d) => ({ ...d, pctPl: pctPl(d.value) }))
+          .sort((a, b) => b.value - a.value);
+        return {
+          debtors: {
+            count: debtors.length,
+            largestPctPl: debtors[0]?.pctPl ?? 0,
+            top5PctPl: pctPl(debtors.slice(0, 5).reduce((s, d) => s + d.value, 0)),
+            top: debtors.slice(0, 10),
+            withoutDebtor: { count: withoutCount, value: withoutValue },
+          },
+          byRating: bucketize(
+            creditRows.map((r) => {
+              const rating = profileText(r.line, 'rating_nota')?.toUpperCase() ?? 'Sem rating';
+              return { key: rating, label: rating, value: r.line.marketValue };
+            }),
+            pctPl,
+          ),
+        };
+      })()
+    : null;
+
+  // Imóveis, por empreendimento.
+  const propertyRows = held.filter((r) => r.segment === 'imoveis');
+  const realEstate: Insights['realEstate'] = propertyRows.length
+    ? (() => {
+        const map = new Map<string, DevelopmentRow & { citySet: Set<string> }>();
+        let totalArea = 0;
+        for (const r of propertyRows) {
+          const label = profileText(r.line, 'empreendimento') ?? 'Sem empreendimento no cadastro';
+          const area = number(r.line.profile ?? {}, 'area_total') ?? 0;
+          const city = profileText(r.line, 'cidade');
+          const current = map.get(label) ?? {
+            key: label,
+            label,
+            value: 0,
+            pctPl: 0,
+            units: 0,
+            area: 0,
+            cities: [],
+            citySet: new Set<string>(),
+          };
+          current.value += r.line.marketValue;
+          current.units += 1;
+          current.area += area;
+          totalArea += area;
+          if (city) current.citySet.add(city);
+          map.set(label, current);
+        }
+        const value = propertyRows.reduce((s, r) => s + r.line.marketValue, 0);
+        return {
+          units: propertyRows.length,
+          value,
+          pctPl: pctPl(value),
+          totalArea,
+          byDevelopment: [...map.values()]
+            .map(({ citySet, ...d }) => ({
+              ...d,
+              pctPl: pctPl(d.value),
+              cities: [...citySet].sort(),
+            }))
+            .sort((a, b) => b.value - a.value),
+          byUnitType: bucketize(
+            propertyRows.map((r) => {
+              const label = profileText(r.line, 'tipo_unidade') ?? 'Sem tipo no cadastro';
+              return { key: label, label, value: r.line.marketValue };
+            }),
+            pctPl,
+          ),
+        };
+      })()
+    : null;
+
+  return {
+    character,
+    concentration: {
+      top1PctPl: sumTop(1),
+      top5PctPl: sumTop(5),
+      top10PctPl: sumTop(10),
+      hhi,
+      effectiveCount: hhi > 0 ? 1 / hhi : 0,
+      positions: positions.slice(0, 10),
+    },
+    liquidity: {
+      cash,
+      publicSecurities,
+      listed,
+      immediate,
+      immediatePctPl: pctPl(immediate),
+      payable,
+      receivable,
+      coverage: payable > 0 ? immediate / payable : null,
+    },
+    byType,
+    funds,
+    credit,
+    realEstate,
   };
 }

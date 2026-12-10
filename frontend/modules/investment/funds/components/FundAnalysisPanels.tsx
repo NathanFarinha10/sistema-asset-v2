@@ -7,13 +7,19 @@ import { Card } from '@/shared/components/ui/Card';
 import { DataTable } from '@/shared/components/ui/DataTable';
 import { FiguresBand } from '@/shared/components/ui/FiguresBand';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
-import { StatusSeal } from '@/shared/components/ui/StatusSeal';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
 
 import type { FundAnalysis } from '../schemas/funds.schemas';
 import { getFundAnalysis } from '../services/funds.service';
-import { positionStatus, SOURCE_LABELS } from '../utils/fundView';
+import { analysisFigures, pct, portfolioSections } from '../utils/analysisView';
+
+import {
+  ByTypeCard,
+  ConcentrationCard,
+  LiquidityCard,
+  PortfolioSectionView,
+} from './FundAnalysisSections';
 
 /**
  * Análise › Composição e Vencimentos da classe da página (pacote pagina-fundo, regras 12 a 15).
@@ -26,14 +32,6 @@ const load = (key: string) => {
   const params = new URLSearchParams(query);
   params.set('classe', classId);
   return getFundAnalysis(fundId, params);
-};
-
-const pct = (value: number, digits = 2) => `${formatNumber(value, digits)}%`;
-
-const PROFILE_NOTES: Record<string, string> = {
-  FIDC: 'FIDC: o foco é a PDD e a concentração por emissor.',
-  FII: 'FII: o foco é imóveis, CRI e cotas de outros fundos.',
-  MULTIMERCADO: 'Multimercado: veja a exposição bruta, os vendidos e o aluguel.',
 };
 
 type Ready = NonNullable<FundAnalysis['analise']>;
@@ -75,19 +73,7 @@ function AnalysisFrame({
       </EmptyState>
     );
   }
-  return (
-    <div className="flex flex-col gap-6">
-      <p className="flex flex-wrap items-center gap-2 text-caption text-ink-mute">
-        <StatusSeal status={positionStatus(data.carteira)} compact />
-        Carteira de {formatDate(data.carteira.data)} ·{' '}
-        {SOURCE_LABELS[data.carteira.fonte] ?? data.carteira.fonte} ·{' '}
-        <span className="tnum">{formatNumber(data.analise.linhas)}</span> linhas · PL{' '}
-        <span className="tnum">{formatCurrency(data.carteira.pl)}</span> · motor{' '}
-        {data.analise.versao}
-      </p>
-      {children(data.analise, data)}
-    </div>
-  );
+  return <div className="flex flex-col gap-6">{children(data.analise, data)}</div>;
 }
 
 export function FundComposition(props: { fundId: string; classId: string | null; query: string }) {
@@ -98,36 +84,9 @@ export function FundComposition(props: { fundId: string; classId: string | null;
         const memory = data.carteira?.fonte !== 'xml_anbima';
         return (
           <>
-            {PROFILE_NOTES[c.perfil] ? (
-              <p className="text-body-md text-ink-secondary">{PROFILE_NOTES[c.perfil]}</p>
-            ) : null}
-            <FiguresBand
-              figures={[
-                {
-                  label: 'Crédito privado',
-                  value: pct(c.credito.pct_pl),
-                  context: `${formatCurrency(c.credito.exposicao)} do PL`,
-                },
-                {
-                  label: 'PDD estimada',
-                  value: c.credito.exposicao ? formatCurrency(c.credito.pdd_estimada) : '—',
-                  context: c.credito.exposicao
-                    ? `${pct(c.credito.pdd_pct_credito)} do crédito · ${pct(c.credito.provisionado_pct_credito)} do crédito com provisão`
-                    : 'Sem crédito na carteira',
-                },
-                {
-                  label: 'Maior emissor',
-                  value: c.emissores.quantidade ? pct(c.emissores.maior_pct_pl) : '—',
-                  context: `${formatNumber(c.emissores.quantidade)} emissores · 5 maiores ${pct(c.emissores.cinco_maiores_pct_pl)}`,
-                },
-                {
-                  label: 'Exposição bruta',
-                  value: pct(c.derivativos.exposicao_bruta_pct_pl),
-                  context: 'Sem caixa e sem aluguel',
-                },
-              ]}
-            />
-            {c.lacunas.credito_sem_pdd_no_arquivo || c.lacunas.credito_sem_emissor > 0 ? (
+            <FiguresBand figures={analysisFigures(a)} />
+            {a.indicadores.credito &&
+            (c.lacunas.credito_sem_pdd_no_arquivo || c.lacunas.credito_sem_emissor > 0) ? (
               <p className="rounded-md bg-canvas-cream px-4 py-3 text-body-md text-ink">
                 {c.lacunas.credito_sem_pdd_no_arquivo
                   ? `A carteira ${memory ? 'da memória de cálculo ' : ''}não traz o % de provisão do crédito: a PDD estimada não é medida aqui. `
@@ -137,7 +96,15 @@ export function FundComposition(props: { fundId: string; classId: string | null;
                   : ''}
               </p>
             ) : null}
+            {portfolioSections(a).map((section) => (
+              <PortfolioSectionView key={section} section={section} analysis={a} />
+            ))}
             <div className="grid gap-4 lg:grid-cols-2">
+              <ConcentrationCard analysis={a} />
+              <LiquidityCard analysis={a} />
+            </div>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <ByTypeCard buckets={a.indicadores.por_tipo} />
               <Card title="Por segmento" description="% do PL da classe">
                 <BarList
                   label="Composição por segmento"
@@ -149,22 +116,20 @@ export function FundComposition(props: { fundId: string; classId: string | null;
                   }))}
                 />
               </Card>
-              <Card title="Por indexador" description="% do PL da classe">
-                {c.por_indexador.length === 0 ? (
-                  <p className="text-body-md text-ink-mute">A carteira não traz indexador.</p>
-                ) : (
-                  <BarList
-                    label="Composição por indexador"
-                    items={c.por_indexador.map((b) => ({
-                      key: b.chave,
-                      label: b.rotulo,
-                      value: formatCurrency(b.valor),
-                      pct: b.pct_pl,
-                    }))}
-                  />
-                )}
-              </Card>
             </div>
+            {c.por_indexador.length > 0 ? (
+              <Card title="Por indexador" description="% do PL da classe">
+                <BarList
+                  label="Composição por indexador"
+                  items={c.por_indexador.map((b) => ({
+                    key: b.chave,
+                    label: b.rotulo,
+                    value: formatCurrency(b.valor),
+                    pct: b.pct_pl,
+                  }))}
+                />
+              </Card>
+            ) : null}
             {c.emissores.maiores.length > 0 ? (
               <Card title="Maiores emissores" description="% do PL da classe">
                 <DataTable
@@ -189,55 +154,7 @@ export function FundComposition(props: { fundId: string; classId: string | null;
                   ]}
                 />
               </Card>
-            ) : null}
-            {c.credito.maiores_pdd.length > 0 ? (
-              <Card title="Relatório de PDD" description="As 10 posições com maior provisão">
-                <DataTable
-                  caption="Posições com maior PDD"
-                  rows={c.credito.maiores_pdd}
-                  getRowKey={(row) => `${row.descricao}|${row.valor}`}
-                  density="dense"
-                  columns={[
-                    {
-                      key: 'ativo',
-                      header: 'Ativo',
-                      render: (row) => (
-                        <span className="flex flex-col">
-                          <span>{row.descricao}</span>
-                          {row.emissor ? (
-                            <span className="text-caption text-ink-mute">{row.emissor}</span>
-                          ) : null}
-                        </span>
-                      ),
-                    },
-                    {
-                      key: 'valor',
-                      header: 'Valor',
-                      numeric: true,
-                      render: (row) => formatCurrency(row.valor),
-                    },
-                    {
-                      key: 'pct',
-                      header: '% provisão',
-                      numeric: true,
-                      render: (row) => pct(row.pct_provisao),
-                    },
-                    {
-                      key: 'pdd',
-                      header: 'PDD',
-                      numeric: true,
-                      render: (row) => formatCurrency(row.provisao),
-                    },
-                    {
-                      key: 'venc',
-                      header: 'Vencimento',
-                      numeric: true,
-                      render: (row) => formatDate(row.vencimento),
-                    },
-                  ]}
-                />
-              </Card>
-            ) : null}
+            ) : null}{' '}
             {c.derivativos.tem ? (
               <Card
                 title="Vendidos, opções e aluguel"

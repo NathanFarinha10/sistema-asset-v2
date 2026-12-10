@@ -9,9 +9,12 @@ import type {
   FundAnalysisQuery,
   FundDetailQuery,
   FundOverviewQuery,
+  ProvisionAliasBody,
+  ProvisionAliasParams,
 } from '../schemas/fundOverviewSchemas';
 import { fundOverviewService } from '../services/fundOverviewService';
 import { provisionAmount } from '../utils/dayPortfolio';
+import type { Insights } from '../utils/fundAnalysis';
 import type { ClassPosition } from '../utils/fundSummary';
 
 type Overview = Awaited<ReturnType<typeof fundOverviewService.list>>[number];
@@ -250,6 +253,7 @@ export const getFundAnalysis: RequestHandler<{ id: string }> = async (req, res, 
                 credito_sem_emissor: a.composition.gaps.creditWithoutIssuer,
               },
             },
+            indicadores: insightsOut(a.insights),
             vencimentos: {
               faixas: a.maturities.buckets.map((b) => ({
                 chave: b.key,
@@ -304,6 +308,94 @@ export const getFundAnalysis: RequestHandler<{ id: string }> = async (req, res, 
   }
 };
 
+/** Os indicadores que seguem a carteira (Análise › Composição), no contrato externo. */
+const insightsOut = (i: Insights) => ({
+  perfil_da_carteira: { chave: i.character.key, pct_pl: i.character.pctPl },
+  concentracao: {
+    top1_pct_pl: i.concentration.top1PctPl,
+    top5_pct_pl: i.concentration.top5PctPl,
+    top10_pct_pl: i.concentration.top10PctPl,
+    hhi: i.concentration.hhi,
+    numero_efetivo: i.concentration.effectiveCount,
+    maiores: i.concentration.positions.map((p) => ({
+      descricao: p.description,
+      codigo: p.code,
+      tipo: p.type,
+      valor: p.value,
+      pct_pl: p.pctPl,
+    })),
+  },
+  liquidez: {
+    caixa: i.liquidity.cash,
+    titulos_publicos: i.liquidity.publicSecurities,
+    listados: i.liquidity.listed,
+    imediata: i.liquidity.immediate,
+    imediata_pct_pl: i.liquidity.immediatePctPl,
+    a_pagar: i.liquidity.payable,
+    a_receber: i.liquidity.receivable,
+    cobertura: i.liquidity.coverage,
+  },
+  por_tipo: i.byType.map(bucketOut),
+  fundos: i.funds && {
+    quantidade: i.funds.count,
+    valor: i.funds.value,
+    pct_pl: i.funds.pctPl,
+    listados_valor: i.funds.listedValue,
+    listados_pct_fundos: i.funds.listedPctFunds,
+    nao_listados_valor: i.funds.unlistedValue,
+    posicoes: i.funds.holdings.map((h) => ({
+      descricao: h.description,
+      codigo: h.code,
+      tipo: h.type,
+      emissor: h.issuer,
+      valor: h.value,
+      pct_pl: h.pctPl,
+      listado: h.listed,
+      gestor: h.manager,
+      segmento: h.segment,
+    })),
+    por_gestor: i.funds.byManager.map(bucketOut),
+    por_segmento: i.funds.bySegment.map(bucketOut),
+    sem_gestor: i.funds.withoutManager,
+  },
+  credito: i.credit && {
+    devedores: {
+      quantidade: i.credit.debtors.count,
+      maior_pct_pl: i.credit.debtors.largestPctPl,
+      cinco_maiores_pct_pl: i.credit.debtors.top5PctPl,
+      maiores: i.credit.debtors.top.map((d) => ({
+        chave: d.key,
+        nome: d.name,
+        cnpj: d.cnpj,
+        valor: d.value,
+        pct_pl: d.pctPl,
+        ativos: d.assets,
+      })),
+      sem_devedor: {
+        quantidade: i.credit.debtors.withoutDebtor.count,
+        valor: i.credit.debtors.withoutDebtor.value,
+      },
+    },
+    por_rating: i.credit.byRating.map(bucketOut),
+  },
+  imoveis: i.realEstate && {
+    unidades: i.realEstate.units,
+    valor: i.realEstate.value,
+    pct_pl: i.realEstate.pctPl,
+    area_total: i.realEstate.totalArea,
+    por_empreendimento: i.realEstate.byDevelopment.map((d) => ({
+      chave: d.key,
+      rotulo: d.label,
+      valor: d.value,
+      pct_pl: d.pctPl,
+      unidades: d.units,
+      area: d.area,
+      cidades: d.cities,
+    })),
+    por_tipo: i.realEstate.byUnitType.map(bucketOut),
+  },
+});
+
 const bucketOut = (b: {
   key: string;
   label: string;
@@ -318,7 +410,7 @@ const bucketOut = (b: {
   quantidade: b.count,
 });
 
-/** A carteira do dia: totais, identidade do PL e provisões (com as novas marcadas). */
+/** A carteira do dia: totais, identidade do PL, linhas e provisões (com a identificação do código). */
 export const getDayPortfolio: RequestHandler<{ id: string; carteiraId: string }> = async (
   req,
   res,
@@ -382,17 +474,10 @@ export const getDayPortfolio: RequestHandler<{ id: string; carteiraId: string }>
       })),
       provisoes: r.provisions.map((p) => ({
         codigo: p.code,
+        apelido: p.code === null ? null : (r.aliases.get(p.code) ?? null),
         sentido: p.direction,
         data: p.date,
         valor: p.value,
-        nova: p.isNew,
-      })),
-      provisoes_por_codigo: r.provisionGroups.map((g) => ({
-        codigo: g.code,
-        sentido: g.direction,
-        quantidade: g.count,
-        total: g.total,
-        novas: g.newCount,
       })),
     });
   } catch (error) {
@@ -474,7 +559,7 @@ export const getComparison: RequestHandler<{ id: string; carteiraId: string }> =
   }
 };
 
-/** Taxas apropriadas na competência da classe e a taxa implícita nas provisões do XML. */
+/** A simulação das taxas apropriadas na competência da classe (taxa cadastrada × PL de base). */
 export const getClassFees: RequestHandler<{ id: string; classId: string }> = async (
   req,
   res,
@@ -498,7 +583,6 @@ export const getClassFees: RequestHandler<{ id: string; classId: string }> = asy
         administracao: r.fees.administrationPct,
         gestao: r.fees.managementPct,
         custodia: r.fees.custodyPct,
-        administracao_mais_gestao: r.registeredPct,
       },
       apropriacao: {
         versao: r.result.methodVersion,
@@ -517,17 +601,9 @@ export const getClassFees: RequestHandler<{ id: string; classId: string }> = asy
           administracao: d.administration,
           gestao: d.management,
           total: d.total,
+          administracao_acumulada: d.administrationAccrued,
+          gestao_acumulada: d.managementAccrued,
           total_acumulado: d.totalAccrued,
-        })),
-      },
-      conferencia: {
-        versao: r.conferenceVersion,
-        data_xml: r.xmlDate,
-        codigos: r.conference.map((c) => ({
-          codigo: c.code,
-          valor: c.value,
-          taxa_implicita_aa: c.impliedPct,
-          diferenca: c.differencePct,
         })),
       },
     });
@@ -573,6 +649,81 @@ export const getClassDifferences: RequestHandler<{ id: string; classId: string }
         })),
       })),
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * As provisões da carteira contra as da anterior da mesma classe: por código e linha a linha, com
+ * a identificação de cada código. O que sumiu não é dito pagamento: é só a diferença entre duas carteiras.
+ */
+export const getProvisions: RequestHandler<{ id: string; carteiraId: string }> = async (
+  req,
+  res,
+  next,
+) => {
+  try {
+    const r = await fundOverviewService.provisions({
+      fundId: req.params.id,
+      positionId: req.params.carteiraId,
+      knownAt: new Date(),
+    });
+    const aliasOf = (code: string | null) => (code === null ? null : (r.aliases.get(code) ?? null));
+    const c = r.comparison;
+    const totals = (t: { today: number; previous: number | null; delta: number | null }) => ({
+      hoje: t.today,
+      anterior: t.previous,
+      variacao: t.delta,
+    });
+    res.json({
+      carteira: { id: r.header.id, data: r.header.date, fonte: r.header.source },
+      anterior: r.previous ? { id: r.previous.id, data: r.previous.date } : null,
+      versao: c.version,
+      totais: { a_pagar: totals(c.totals.payable), a_receber: totals(c.totals.receivable) },
+      quantidades: c.counts,
+      por_codigo: c.groups.map((g) => ({
+        chave: g.key,
+        codigo: g.code,
+        apelido: aliasOf(g.code),
+        sentido: g.direction,
+        quantidade: g.count,
+        quantidade_anterior: g.previousCount,
+        total: g.total,
+        total_anterior: g.previousTotal,
+        variacao: g.delta,
+        variacao_pct: g.deltaPct,
+        situacao: g.status,
+      })),
+      linhas: c.rows.map((row) => ({
+        chave: row.key,
+        codigo: row.code,
+        apelido: aliasOf(row.code),
+        sentido: row.direction,
+        data: row.date,
+        valor: row.value,
+        valor_anterior: row.previousValue,
+        variacao: row.delta,
+        variacao_pct: row.deltaPct,
+        situacao: row.status,
+      })),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** Dá, troca ou limpa a identificação de um código de provisão do fundo (`editar_cadastro`). */
+export const putProvisionAlias: RequestHandler<ProvisionAliasParams> = async (req, res, next) => {
+  try {
+    const body = req.body as ProvisionAliasBody;
+    const saved = await fundOverviewService.setProvisionAlias({
+      fundId: req.params.id,
+      code: req.params.codigo,
+      alias: body.apelido,
+      by: req.auth?.userId ?? null,
+    });
+    res.json({ codigo: saved.code, apelido: saved.alias });
   } catch (error) {
     next(error);
   }

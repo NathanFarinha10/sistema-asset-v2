@@ -20,6 +20,8 @@ import {
   evolutionResponseSchema,
   fundDetailResponseSchema,
   fundListResponseSchema,
+  provisionAliasResponseSchema,
+  provisionsResponseSchema,
   registryResponseSchema,
   type ClassDifferences,
   type ClassFees,
@@ -30,6 +32,7 @@ import {
   type FundEvolution,
   type FundOverview,
   type FundRegistry,
+  type ProvisionsView,
 } from '../schemas/funds.schemas';
 
 const suffix = (query: URLSearchParams) => (query.toString() ? `?${query.toString()}` : '');
@@ -64,7 +67,7 @@ export async function getFundAnalysis(id: string, query: URLSearchParams): Promi
   return analysisResponseSchema.parse(body);
 }
 
-/** A carteira do dia: totais, identidade do PL, linhas e provisões (com as novas). */
+/** A carteira do dia: totais, identidade do PL, linhas e provisões (com a identificação do código). */
 export async function getDayPortfolio(
   fundId: string,
   positionId: string,
@@ -104,7 +107,33 @@ export async function getComparison(
   return comparisonResponseSchema.parse(body);
 }
 
-/** As taxas apropriadas da classe na competência e a conferência com as provisões do XML. */
+/** As provisões da carteira contra as da anterior da mesma classe, com a identificação de cada código. */
+export async function getProvisions(fundId: string, positionId: string): Promise<ProvisionsView> {
+  const body = await apiFetch<unknown>(
+    `/investment/funds/${fundId}/positions/${positionId}/provisions`,
+    { fallbackError: 'Não foi possível carregar as provisões da carteira.' }
+  );
+  return provisionsResponseSchema.parse(body);
+}
+
+/** Dá, troca ou limpa a identificação de um código de provisão do fundo (texto vazio limpa). */
+export async function saveProvisionAlias(
+  fundId: string,
+  code: string,
+  alias: string
+): Promise<string | null> {
+  const body = await apiFetch<unknown>(
+    `/investment/funds/${fundId}/provision-aliases/${encodeURIComponent(code)}`,
+    {
+      method: 'PUT',
+      body: JSON.stringify({ apelido: alias.trim() === '' ? null : alias.trim() }),
+      fallbackError: 'Não foi possível salvar a identificação.',
+    }
+  );
+  return provisionAliasResponseSchema.parse(body).apelido;
+}
+
+/** A previsão das taxas da classe na competência (taxa cadastrada × PL de base). */
 export async function getClassFees(
   fundId: string,
   classId: string,

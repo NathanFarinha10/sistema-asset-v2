@@ -44,6 +44,25 @@ export const fundPositionParamsSchema = z.object({
 });
 
 export const comparisonParamsSchema = fundPositionParamsSchema;
+export const provisionsParamsSchema = fundPositionParamsSchema;
+
+/** O código da provisão como o arquivo traz (os do BTG e da Vórtx são números curtos). */
+export const provisionAliasParamsSchema = z.object({
+  id: z.uuid('Informe um id de fundo válido'),
+  codigo: z.string().trim().min(1, 'Informe o código da provisão').max(40),
+});
+export type ProvisionAliasParams = z.output<typeof provisionAliasParamsSchema>;
+
+/** `apelido` vazio ou nulo limpa a identificação do código. */
+export const provisionAliasBodySchema = z.object({
+  apelido: z
+    .string()
+    .trim()
+    .max(60, 'A identificação tem no máximo 60 caracteres')
+    .nullable()
+    .transform((value) => (value === null || value === '' ? null : value)),
+});
+export type ProvisionAliasBody = z.output<typeof provisionAliasBodySchema>;
 
 export const classFeesParamsSchema = z.object({
   id: z.uuid('Informe um id de fundo válido'),

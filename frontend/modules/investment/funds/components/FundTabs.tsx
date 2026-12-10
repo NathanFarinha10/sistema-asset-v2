@@ -24,10 +24,10 @@ import { FundClassesCard, FundEvolutionCharts, FundSheet } from './FundPanoramaP
 import {
   ComparisonPanel,
   FeesPanel,
-  ProvisionsPanel,
   QuantityDifferencesPanel,
   ToolHeader,
 } from './FundPortfolioTools';
+import { ProvisionsPanel } from './ProvisionsPanel';
 
 /**
  * Panorama: a evolução do PL e da cota patrimonial, a última carteira de cada classe e a
@@ -63,6 +63,7 @@ export function FundPortfolio({
   query,
   sub,
   canWriteCapital = false,
+  canEditAlias = false,
 }: {
   fund: FundDetail;
   classId: string | null;
@@ -70,6 +71,9 @@ export function FundPortfolio({
   sub: string;
   /** Lançar e anular captação do fundo (`gerir_passivo`). */
   canWriteCapital?: boolean;
+  /** Dar a identificação ao código de provisão (editar_cadastro). */
+  canEditAlias?: boolean;
+  /** Corrigir o valor das taxas de um mês do histórico (editar_cadastro). */
 }) {
   // A classe é a da página (barra de classes); a encerrada não entra na barra.
   const chosen = fund.classes.find((c) => c.id === classId) ?? null;
@@ -133,6 +137,7 @@ export function FundPortfolio({
           fundId={fund.id}
           positionId={selected.carteira_id}
           dateControl={dateControl}
+          canEditAlias={canEditAlias}
         />
       ) : sub === 'taxas' ? (
         <FeesPanel

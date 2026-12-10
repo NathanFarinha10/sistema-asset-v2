@@ -18563,7 +18563,7 @@
     "/investment/funds/{id}/positions/{carteiraId}": {
       "get": {
         "summary": "Carteira do dia",
-        "description": "Uma carteira do fundo (aba Carteira): os totais (PL, cota, quantidade, total de ativos, a receber, a pagar), a identidade do PL (ativos + a receber − a pagar = PL, com a diferença quando não fecha), a variação do PL contra a carteira anterior da mesma classe (`variacao_pl_pct`, em %; nula sem carteira anterior; muda também com aporte e resgate), as linhas (indexador, cupom do arquivo em `taxa`, vencimento, quantidade, PU, valor, `% do PL`, PDD em % (`pdd_pct`, o do arquivo) e em reais (`pdd_valor` = valor × `pdd_pct`; nulo sem PDD) e `classe_ativo`: a classe de ativo de topo do instrumento, com `id` e `nome`, `sem_classe` quando o cadastro não a resolve, nula para a linha sem instrumento) e as provisões, com `nova` = não existia na carteira anterior da mesma classe por código e sentido (sem carteira anterior, nenhuma é nova). `provisoes_por_codigo` soma as provisões por código e sentido (a pagar antes de a receber, o maior valor primeiro); o código tem outro significado em cada administrador, e não há tabela de categoria. A carteira tem de ser do fundo (404 se não for).",
+        "description": "Uma carteira do fundo (aba Carteira): os totais (PL, cota, quantidade, total de ativos, a receber, a pagar), a identidade do PL (ativos + a receber − a pagar = PL, com a diferença quando não fecha), a variação do PL contra a carteira anterior da mesma classe (`variacao_pl_pct`, em %; nula sem carteira anterior; muda também com aporte e resgate), as linhas (indexador, cupom do arquivo em `taxa`, vencimento, quantidade, PU, valor, `% do PL`, PDD em % (`pdd_pct`, o do arquivo) e em reais (`pdd_valor` = valor × `pdd_pct`; nulo sem PDD) e `classe_ativo`: a classe de ativo de topo do instrumento, com `id` e `nome`, `sem_classe` quando o cadastro não a resolve, nula para a linha sem instrumento) e as provisões, cada uma com a identificação (campo `apelido`) que o analista deu ao código dentro do fundo (nulo sem apelido; o código tem outro significado em cada administrador e não há tabela de categoria). A comparação das provisões com as da anterior é de `/provisions`. A carteira tem de ser do fundo (404 se não for).",
         "tags": ["Operação › Fundos"],
         "security": [{ "cookieAuth": [] }],
         "parameters": [
@@ -18631,23 +18631,10 @@
                         "type": "object",
                         "properties": {
                           "codigo": { "type": "string", "nullable": true },
+                          "apelido": { "type": "string", "nullable": true },
                           "sentido": { "type": "string", "nullable": true },
                           "data": { "type": "string", "nullable": true },
-                          "valor": { "type": "number" },
-                          "nova": { "type": "boolean" }
-                        }
-                      }
-                    },
-                    "provisoes_por_codigo": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "codigo": { "type": "string", "nullable": true },
-                          "sentido": { "type": "string", "nullable": true },
-                          "quantidade": { "type": "integer" },
-                          "total": { "type": "number" },
-                          "novas": { "type": "integer" }
+                          "valor": { "type": "number" }
                         }
                       }
                     }
@@ -18733,10 +18720,135 @@
         }
       }
     },
+    "/investment/funds/{id}/positions/{carteiraId}/provisions": {
+      "get": {
+        "summary": "Provisões da carteira contra a anterior da mesma classe",
+        "description": "As provisões do XML da carteira comparadas com as da carteira anterior da mesma classe (motor `provisionComparison`, versão 1.0.0). `por_codigo` soma por código e sentido (a pagar antes de a receber, o maior valor primeiro); `linhas` traz cada provisão, casada pela chave código + sentido + vencimento e, na mesma chave, pelo valor mais próximo. `situacao` é `entrou`, `saiu`, `alterado` ou `igual` (tolerância absoluta de 0,000001); a provisão que sumiu é `saiu` e não se diz pagamento: o arquivo não traz a causa. `variacao_pct` é sobre o valor da anterior (nula para o que entrou). `totais` traz o a pagar (D) e o a receber (C) de hoje e da anterior. `apelido` é a identificação do código dentro do fundo (nulo sem apelido). Sem carteira anterior da classe, `anterior` é nulo e os campos de variação e de situação vêm nulos. A carteira tem de ser do fundo (404 se não for).",
+        "tags": ["Operação › Fundos"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" },
+            "description": "Id do fundo"
+          },
+          {
+            "name": "carteiraId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" },
+            "description": "Id da carteira de hoje (a comparada com a anterior)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Provisões e a variação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "carteira": { "type": "object" },
+                    "anterior": { "type": "object", "nullable": true },
+                    "versao": { "type": "string" },
+                    "totais": { "type": "object" },
+                    "quantidades": { "type": "object" },
+                    "por_codigo": { "type": "array", "items": { "type": "object" } },
+                    "linhas": { "type": "array", "items": { "type": "object" } }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "404": {
+            "description": "Carteira não encontrada neste fundo (CARTEIRA_NAO_ENCONTRADA)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          }
+        }
+      }
+    },
+    "/investment/funds/{id}/provision-aliases/{codigo}": {
+      "put": {
+        "summary": "Dar, trocar ou limpar a identificação de um código de provisão",
+        "description": "A identificação vale para o código da provisão dentro do fundo, em todas as datas (o código tem outro significado em cada administrador). Troca fecha a identificação de agora e abre a nova, na mesma transação; o histórico fica (quem e quando). Identificação igual à de agora não escreve nada. Exige `editar_cadastro`.\n\n**Campos obrigatórios:** `apelido` (texto de até 60 caracteres; vazio ou `null` limpa a identificação).\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Operação › Fundos"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" },
+            "description": "Id do fundo"
+          },
+          {
+            "name": "codigo",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "maxLength": 40 },
+            "description": "O código da provisão, como o arquivo traz"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["apelido"],
+                "properties": { "apelido": { "type": "string", "nullable": true, "maxLength": 60 } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A identificação de agora do código (nulo quando foi limpo)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": { "type": "string" },
+                    "apelido": { "type": "string", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro ou corpo inválido (REQUEST_VALIDATION_ERROR)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "403": {
+            "description": "Sem a capacidade `editar_cadastro`",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "404": {
+            "description": "Fundo não encontrado (FUNDO_NAO_ENCONTRADO)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          }
+        }
+      }
+    },
     "/investment/funds/{id}/classes/{classId}/fees": {
       "get": {
-        "summary": "Taxas apropriadas da classe e conferência com as provisões do XML",
-        "description": "Administração e gestão apropriadas dia a dia na competência (`mes`, AAAA-MM; padrão o mês de hoje), pelo motor `feeEngine` (versão em `apropriacao.versao`): linear sobre o PL do dia anterior, base explícita (`base` 252, 360 ou 365), o primeiro dia sobre o fechamento do mês anterior, dia sem PL de base reportado em `dias_sem_base`, custo efetivo anualizado de volta à taxa. As taxas cadastradas são as vigentes da classe, e as do fundo valem na falta. `conferencia` traz, para cada código de provisão de débito do último XML do mês, a taxa anual implícita (provisão ÷ Σ PL do dia anterior ÷ base) e a diferença contra administração + gestão cadastradas. O código tem outro significado em cada administrador, e não há tabela de categoria: o sistema não diz a que taxa o código corresponde. Taxa de performance não é calculada. A classe tem de ser do fundo (404 se não for).",
+        "summary": "Previsão de taxas da classe: administração e gestão apropriadas no mês",
+        "description": "Administração e gestão apropriadas dia a dia na competência (`mes`, AAAA-MM; padrão o mês de hoje), pelo motor `feeEngine` (versão em `apropriacao.versao`): linear sobre o PL do dia anterior, base explícita (`base` 252, 360 ou 365), o primeiro dia sobre o fechamento do mês anterior, dia sem PL de base reportado em `dias_sem_base`, custo efetivo anualizado de volta à taxa. As taxas cadastradas são as vigentes da classe, e as do fundo valem na falta. Cada dia traz a administração, a gestão e os acumulados do mês (`administracao_acumulada`, `gestao_acumulada`, `total_acumulado`). É simulação (taxa cadastrada × PL), não dado realizado: não lê provisão nem extrato. Taxa de performance não é calculada. A classe tem de ser do fundo (404 se não for).",
         "tags": ["Operação › Fundos"],
         "security": [{ "cookieAuth": [] }],
         "parameters": [
@@ -18771,7 +18883,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Taxas e conferência",
+            "description": "A simulação das taxas do mês",
             "content": {
               "application/json": {
                 "schema": {
@@ -18780,8 +18892,7 @@
                     "competencia": { "type": "string" },
                     "base": { "type": "integer" },
                     "taxas_cadastradas": { "type": "object" },
-                    "apropriacao": { "type": "object" },
-                    "conferencia": { "type": "object" }
+                    "apropriacao": { "type": "object" }
                   }
                 }
               }
@@ -18865,7 +18976,7 @@
     "/investment/funds/{id}/analysis": {
       "get": {
         "summary": "Análise da classe: Composição e Vencimentos",
-        "description": "A última carteira da classe até `data` (como sabíamos em `conhecido`), lida pelo motor `fundAnalysis` (versão em `analise.versao`). Composição: crédito privado (% do PL), PDD estimada = Σ valor × % de provisão do XML (média sobre o crédito), emissores (o do cadastro; sem cadastro, o do arquivo), segmento (pela categoria do cadastro; sem cadastro, pelo bloco), indexador, e exposição bruta sem caixa e sem aluguel, com vendidos, opções e aluguel. Vencimentos: faixas por dias corridos, prazo médio ponderado só dos não vencidos, taxa média por família de indexador só com taxa plausível (a implausível vem em `fora_da_media`), próximos 20 vencimentos e as provisões datadas. `analise` é nula sem carteira; `linhas` = 0 quando a classe não carrega a carteira. `lacunas` diz o que o arquivo não traz (PDD, emissor).",
+        "description": "A última carteira da classe até `data` (como sabíamos em `conhecido`), lida pelo motor `fundAnalysis` (versão em `analise.versao`). Composição: crédito privado (% do PL), PDD estimada = Σ valor × % de provisão do XML (média sobre o crédito), emissores (o do cadastro; sem cadastro, o do arquivo), segmento (pela categoria do cadastro; sem cadastro, pelo bloco), indexador, e exposição bruta sem caixa e sem aluguel, com vendidos, opções e aluguel. Vencimentos: faixas por dias corridos, prazo médio ponderado só dos não vencidos, taxa média por família de indexador só com taxa plausível (a implausível vem em `fora_da_media`), próximos 20 vencimentos e as provisões datadas. `analise` é nula sem carteira; `linhas` = 0 quando a classe não carrega a carteira. `lacunas` diz o que o arquivo não traz (PDD, emissor). `indicadores` (desde a 1.1.0) segue o que a carteira tem: `perfil_da_carteira` (o segmento acima de metade dos ativos, ou `misto`), `concentracao` (top 1, 5 e 10 ativos, HHI e número efetivo), `liquidez` (caixa, títulos públicos e listados; cobertura do a pagar), `por_tipo` (categoria do cadastro) e, só quando a carteira tem o segmento, `fundos` (posições, listadas e não listadas, gestor e segmento do cadastro), `credito` (maiores devedores pela ficha do instrumento, com o que ficou sem devedor, e rating) e `imoveis` (por empreendimento do cadastro).",
         "tags": ["Operação › Fundos"],
         "security": [{ "cookieAuth": [] }],
         "parameters": [
@@ -18919,6 +19030,7 @@
                         "versao": { "type": "string" },
                         "linhas": { "type": "integer" },
                         "composicao": { "type": "object" },
+                        "indicadores": { "type": "object" },
                         "vencimentos": { "type": "object" }
                       }
                     }

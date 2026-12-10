@@ -33,6 +33,7 @@ export default async function Page({
         canWriteLiquidity={canDo(role, 'gerir_liquidez')}
         canWriteCompliance={canDo(role, 'gerir_enquadramento')}
         canWriteCapital={canDo(role, 'gerir_passivo')}
+        canEditProvisionAlias={canDo(role, 'editar_cadastro')}
       />
     </Suspense>
   );

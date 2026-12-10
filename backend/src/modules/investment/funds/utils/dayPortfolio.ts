@@ -1,6 +1,7 @@
 /**
  * A carteira do dia na aba Carteira (pacote pagina-fundo, regra 8 e a "Composição do patrimônio
- * líquido"). Puro: a identidade do PL e as provisões novas em relação à carteira anterior.
+ * líquido"). Puro: a identidade do PL, a variação do PL e a classe de ativo de cada linha. As
+ * provisões (e a comparação com as da anterior) moram em `provisionComparison`.
  */
 
 import { describeAssetClass, type AssetClassInputs } from '@shared/domain/assetClassResolution';
@@ -37,72 +38,6 @@ export function plIdentity(input: {
     difference,
     closes: Math.abs(difference) < 0.01,
   };
-}
-
-export interface ProvisionLine {
-  code: string | null;
-  /** `C` (a receber) ou `D` (a pagar). */
-  direction: string | null;
-  date: string | null;
-  value: number;
-}
-
-const keyOf = (p: Pick<ProvisionLine, 'code' | 'direction'>) =>
-  `${p.code ?? ''}|${p.direction ?? ''}`;
-
-export interface ProvisionGroup {
-  code: string | null;
-  direction: string | null;
-  count: number;
-  total: number;
-  /** Quantas linhas do grupo são novas em relação à carteira anterior. */
-  newCount: number;
-}
-
-/**
- * As provisões por código e sentido, com a soma de cada grupo. O código tem outro significado em
- * cada administrador e não há tabela de categoria (pacote taxas-provisoes-extrato, armadilha 5):
- * por isso o agrupamento é pelo código, sem nomear o que ele é. A ordem: a pagar antes de a
- * receber, e dentro de cada sentido, o maior valor primeiro.
- */
-export function groupProvisions(
-  provisions: (ProvisionLine & { isNew: boolean })[],
-): ProvisionGroup[] {
-  const groups = new Map<string, ProvisionGroup>();
-  for (const p of provisions) {
-    const key = keyOf(p);
-    const found = groups.get(key) ?? {
-      code: p.code,
-      direction: p.direction,
-      count: 0,
-      total: 0,
-      newCount: 0,
-    };
-    found.count += 1;
-    found.total += p.value;
-    if (p.isNew) found.newCount += 1;
-    groups.set(key, found);
-  }
-  const rank = (direction: string | null) => (direction === 'D' ? 0 : direction === 'C' ? 1 : 2);
-  return [...groups.values()].sort(
-    (a, b) =>
-      rank(a.direction) - rank(b.direction) ||
-      Math.abs(b.total) - Math.abs(a.total) ||
-      (a.code ?? '').localeCompare(b.code ?? ''),
-  );
-}
-
-/**
- * Marca as provisões novas (regra 8): a que não existia na carteira anterior da mesma classe,
- * por código e sentido. Sem carteira anterior, nenhuma é nova (não há com o que comparar).
- */
-export function markNewProvisions(
-  current: ProvisionLine[],
-  previous: ProvisionLine[] | null,
-): (ProvisionLine & { isNew: boolean })[] {
-  if (previous === null) return current.map((p) => ({ ...p, isNew: false }));
-  const before = new Set(previous.map(keyOf));
-  return current.map((p) => ({ ...p, isNew: !before.has(keyOf(p)) }));
 }
 
 /**

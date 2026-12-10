@@ -92,7 +92,7 @@ export const FUND_SUB_TAB_LABELS: Record<string, string> = {
   posicao: 'Posição do dia',
   comparacao: 'Comparação Diária',
   provisoes: 'Provisões',
-  taxas: 'Taxas',
+  taxas: 'Previsão de Taxas',
   movimentacoes: 'Movimentações',
   composicao: 'Composição',
   vencimentos: 'Vencimentos',

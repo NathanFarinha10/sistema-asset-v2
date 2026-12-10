@@ -300,17 +300,70 @@ export async function positionContent(positionId: string) {
   };
 }
 
-/** A categoria e o emissor de cada instrumento do cadastro (o que vale hoje). */
+/** Os campos da ficha do instrumento que a Análise lê (devedor, gestor, segmento, empreendimento…). */
+const ANALYSIS_PROFILE_FIELDS = [
+  'devedor',
+  'devedor_cnpj',
+  'rating_nota',
+  'gestor',
+  'segmento',
+  'empreendimento',
+  'tipo_unidade',
+  'area_total',
+  'cidade',
+] as const;
+
+/**
+ * A categoria, o emissor e a ficha de cada instrumento do cadastro (o que vale hoje). Sem devedor
+ * na ficha, vale o da última data-base do contrato de crédito (CCI), que já está carregado.
+ */
 export async function instrumentInfos(ids: (string | null)[]) {
   const wanted = [...new Set(ids.filter((v): v is string => Boolean(v)))];
-  const map = new Map<string, { category: string; issuerCnpj: string | null }>();
+  const map = new Map<
+    string,
+    { category: string; issuerCnpj: string | null; profile: Record<string, unknown> }
+  >();
   if (wanted.length === 0) return map;
-  const rows = await prisma.instrumentVersion.findMany({
-    where: { instrumentId: { in: wanted }, knownTo: null },
-    orderBy: { validFrom: 'asc' },
-    select: { instrumentId: true, category: true, issuerCnpj: true },
-  });
-  for (const r of rows) map.set(r.instrumentId, { category: r.category, issuerCnpj: r.issuerCnpj });
+  const [rows, profiles, facts] = await Promise.all([
+    prisma.instrumentVersion.findMany({
+      where: { instrumentId: { in: wanted }, knownTo: null },
+      orderBy: { validFrom: 'asc' },
+      select: { instrumentId: true, category: true, issuerCnpj: true },
+    }),
+    prisma.instrumentProfile.findMany({
+      where: { instrumentId: { in: wanted }, knownTo: null },
+      orderBy: { validFrom: 'asc' },
+      select: { instrumentId: true, fields: true },
+    }),
+    prisma.creditContractFact.findMany({
+      where: { instrumentId: { in: wanted }, knownTo: null, debtorName: { not: null } },
+      orderBy: { dataBase: 'asc' },
+      select: { instrumentId: true, debtorName: true },
+    }),
+  ]);
+  const profileOf = new Map<string, Record<string, unknown>>();
+  for (const p of profiles) {
+    const fields = (p.fields ?? {}) as Record<string, unknown>;
+    const picked: Record<string, unknown> = {};
+    for (const key of ANALYSIS_PROFILE_FIELDS) {
+      if (fields[key] !== undefined && fields[key] !== null && fields[key] !== '') {
+        picked[key] = fields[key];
+      }
+    }
+    profileOf.set(p.instrumentId, picked);
+  }
+  for (const f of facts) {
+    const picked = profileOf.get(f.instrumentId) ?? {};
+    if (!picked.devedor && f.debtorName) picked.devedor = f.debtorName;
+    profileOf.set(f.instrumentId, picked);
+  }
+  for (const r of rows) {
+    map.set(r.instrumentId, {
+      category: r.category,
+      issuerCnpj: r.issuerCnpj,
+      profile: profileOf.get(r.instrumentId) ?? {},
+    });
+  }
   return map;
 }
 
@@ -378,6 +431,61 @@ export async function previousPosition(classId: string, before: string, knownAt:
   return row
     ? { id: row.id, date: iso(row.positionDate), netAssets: Number(row.netAssets.toString()) }
     : null;
+}
+
+/* ------------------------------- identificação de provisão ------------------------------- */
+
+/** O fundo existe no cadastro? */
+export async function fundExists(fundId: string): Promise<boolean> {
+  return (await prisma.fund.count({ where: { id: fundId } })) > 0;
+}
+
+/** As identificações de agora dos códigos de provisão do fundo: código → identificação. */
+export async function provisionAliases(fundId: string): Promise<Map<string, string>> {
+  const rows = await prisma.fundProvisionAlias.findMany({
+    where: { fundId, endedAt: null },
+    select: { code: true, alias: true },
+  });
+  return new Map(rows.map((r) => [r.code, r.alias]));
+}
+
+/**
+ * Dá, troca ou limpa a identificação de um código do fundo. A identificação de agora é fechado e, se houver
+ * um novo, aberto no lugar, na mesma transação: a história fica (quem deu o nome, quando e quem
+ * o trocou). Identificação igual à de agora não escreve nada.
+ */
+export async function setProvisionAlias(input: {
+  fundId: string;
+  code: string;
+  alias: string | null;
+  by: string | null;
+  now: Date;
+}): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const open = await tx.fundProvisionAlias.findMany({
+      where: { fundId: input.fundId, code: input.code, endedAt: null },
+      select: { id: true, alias: true },
+    });
+    if (open.length === 1 && open[0].alias === input.alias) return;
+    if (open.length === 0 && input.alias === null) return;
+    if (open.length > 0) {
+      await tx.fundProvisionAlias.updateMany({
+        where: { id: { in: open.map((o) => o.id) } },
+        data: { endedAt: input.now, endedBy: input.by },
+      });
+    }
+    if (input.alias !== null) {
+      await tx.fundProvisionAlias.create({
+        data: {
+          fundId: input.fundId,
+          code: input.code,
+          alias: input.alias,
+          createdBy: input.by,
+          createdAt: input.now,
+        },
+      });
+    }
+  });
 }
 
 /* ------------------------------ comparação, taxas e provisões ------------------------------ */
@@ -452,31 +560,6 @@ export async function classNetAssetsByDay(
     date: iso(r.positionDate),
     netAssets: Number(r.netAssets.toString()),
   }));
-}
-
-/**
- * A última carteira do administrador (XML) da classe na competência, com as provisões dela. O
- * XML é o único que traz provisão: a memória de cálculo não tem (pacote, regra 12).
- */
-export async function lastXmlPositionOfMonth(
-  classId: string,
-  from: string,
-  to: string,
-  knownAt: Date,
-) {
-  const row = await prisma.adminPosition.findFirst({
-    where: {
-      classId,
-      source: 'xml_anbima',
-      positionDate: { gte: day(from), lte: day(to) },
-      ...knownAtFilter(knownAt),
-    },
-    orderBy: [{ positionDate: 'desc' }, { knownFrom: 'desc' }],
-    select: { id: true, positionDate: true },
-  });
-  if (!row) return null;
-  const content = await positionContent(row.id);
-  return { id: row.id, date: iso(row.positionDate), provisions: content.provisions };
 }
 
 /**

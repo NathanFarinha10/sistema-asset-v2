@@ -7,17 +7,13 @@ import { DataTable } from '@/shared/components/ui/DataTable';
 import { FilterChips } from '@/shared/components/ui/FilterChips';
 import { Pill } from '@/shared/components/ui/Pill';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
+import { StatusSeal } from '@/shared/components/ui/StatusSeal';
 import { downloadXlsx } from '@/shared/lib/exportXlsx';
 import { useRemote } from '@/shared/lib/useRemote';
-import { formatCurrency, formatDate, formatNumber, formatPercent } from '@/shared/utils/format';
+import { formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
 
 import type { ComparisonRow } from '../schemas/funds.schemas';
-import {
-  getClassDifferences,
-  getClassFees,
-  getComparison,
-  getDayPortfolio,
-} from '../services/funds.service';
+import { getClassDifferences, getClassFees, getComparison } from '../services/funds.service';
 import { comparisonSheets } from '../utils/comparisonExport';
 import {
   byComparisonValueDesc,
@@ -29,20 +25,16 @@ import {
   type ComparisonFilter,
 } from '../utils/portfolioTools';
 
+import { deltaCell } from './deltaCell';
+
 const loadComparison = (key: string) => {
   const [fundId, positionId] = key.split('|');
   return getComparison(fundId, positionId);
-};
-const loadProvisions = (key: string) => {
-  const [fundId, positionId] = key.split('|');
-  return getDayPortfolio(fundId, positionId, new URLSearchParams());
 };
 const loadFees = (key: string) => {
   const [fundId, classId, month, base] = key.split('|');
   return getClassFees(fundId, classId, new URLSearchParams({ mes: month, base }));
 };
-
-const DIRECTION_LABELS: Record<string, string> = { C: 'A receber', D: 'A pagar' };
 
 const FILTER_LABELS: Record<ComparisonFilter, string> = {
   mudou: 'Todas as Alterações',
@@ -76,21 +68,6 @@ export function ToolHeader({
 const pu = (value: number | null) => (value === null ? '—' : formatNumber(value, 8));
 const qty = (value: number | null) => (value === null ? '—' : formatNumber(value, 6));
 
-/**
- * Uma variação com o percentual pequeno à frente do número, na mesma linha (nulo some). É função
- * e não componente para o texto ficar visível à tabela, que pinta o negativo de vermelho.
- */
-function deltaCell(amount: string | null, pct: number | null): ReactNode {
-  if (amount === null) return '—';
-  return (
-    <span className="inline-flex items-baseline justify-end gap-2 whitespace-nowrap">
-      {pct === null ? null : (
-        <span className="text-caption opacity-70">{formatPercent(pct / 100, 2, true)}</span>
-      )}
-      <span>{amount}</span>
-    </span>
-  );
-}
 /**
  * A carteira contra a anterior da mesma classe, linha a linha. O que entrou ou saiu não é
  * compra nem venda: é só a diferença entre duas carteiras.
@@ -326,128 +303,12 @@ export function ComparisonPanel({
   );
 }
 
-/** As provisões da carteira por código e sentido, e a lista que as compõe. */
-export function ProvisionsPanel({
-  fundId,
-  positionId,
-  dateControl,
-}: {
-  fundId: string;
-  positionId: string;
-  dateControl: ReactNode;
-}) {
-  const remote = useRemote(`${fundId}|${positionId}`, loadProvisions);
-  const header = <ToolHeader title="Provisões" dateControl={dateControl} />;
-
-  if (remote?.status === 'loading') {
-    return (
-      <section className="flex flex-col gap-4">
-        {header}
-        <LoadingSkeleton variant="table" rows={5} />
-      </section>
-    );
-  }
-  if (remote?.status === 'error') {
-    return (
-      <section className="flex flex-col gap-4">
-        {header}
-        <ErrorState code={remote.code}>{remote.message}</ErrorState>
-      </section>
-    );
-  }
-  if (remote?.status !== 'ready') return null;
-  const { provisoes, provisoes_por_codigo: groups } = remote.data;
-
-  if (provisoes.length === 0) {
-    return (
-      <section className="flex flex-col gap-4">
-        {header}
-        <EmptyState title="A carteira não traz provisões">
-          A memória de cálculo não tem provisões; só o XML do administrador.
-        </EmptyState>
-      </section>
-    );
-  }
-
-  return (
-    <section className="flex flex-col gap-4">
-      {header}
-      <DataTable
-        caption="Provisões por código"
-        rows={groups}
-        getRowKey={(row) => `${row.codigo}|${row.sentido}`}
-        density="dense"
-        columns={[
-          {
-            key: 'codigo',
-            header: 'Código',
-            render: (row) => <span className="tnum">{row.codigo ?? '—'}</span>,
-          },
-          {
-            key: 'sentido',
-            header: 'Sentido',
-            render: (row) => (row.sentido ? (DIRECTION_LABELS[row.sentido] ?? row.sentido) : '—'),
-          },
-          {
-            key: 'quantidade',
-            header: 'Linhas',
-            numeric: true,
-            render: (row) => formatNumber(row.quantidade),
-          },
-          {
-            key: 'novas',
-            header: 'Novas',
-            numeric: true,
-            render: (row) => (row.novas > 0 ? formatNumber(row.novas) : '—'),
-          },
-          {
-            key: 'total',
-            header: 'Total',
-            numeric: true,
-            render: (row) => formatCurrency(row.total),
-          },
-        ]}
-      />
-      <DataTable
-        caption="Provisões da carteira"
-        rows={provisoes}
-        getRowKey={(row) => `${row.codigo}|${row.sentido}|${row.data}|${row.valor}`}
-        density="dense"
-        maxHeight={320}
-        columns={[
-          {
-            key: 'codigo',
-            header: 'Código',
-            render: (row) => (
-              <span className="inline-flex items-center gap-2">
-                <span className="tnum">{row.codigo ?? '—'}</span>
-                {row.nova ? <Pill tone="gold">nova</Pill> : null}
-              </span>
-            ),
-          },
-          {
-            key: 'sentido',
-            header: 'Sentido',
-            render: (row) => (row.sentido ? (DIRECTION_LABELS[row.sentido] ?? row.sentido) : '—'),
-          },
-          { key: 'data', header: 'Data', numeric: true, render: (row) => formatDate(row.data) },
-          {
-            key: 'valor',
-            header: 'Valor',
-            numeric: true,
-            render: (row) => formatCurrency(row.valor),
-          },
-        ]}
-      />
-    </section>
-  );
-}
-
 const BASES = [252, 360, 365] as const;
 
 /**
- * As taxas de administração e gestão apropriadas na competência, dia a dia, e a taxa implícita em
- * cada código de provisão de débito do último XML do mês, ao lado da cadastrada.
+ * A previsão das taxas de administração e gestão da classe na competência, dia a dia: a taxa
+ * cadastrada × o PL do dia anterior ÷ a base. É simulação, não valor cobrado nem pago; quem
+ * compara com o que o administrador provisionou é o analista, na aba Provisões.
  */
 export function FeesPanel({
   fundId,
@@ -463,26 +324,31 @@ export function FeesPanel({
   const [base, setBase] = useState<(typeof BASES)[number]>(252);
   const remote = useRemote(`${fundId}|${classId}|${month}|${base}`, loadFees);
   const baseControl = (
-    <label className="flex items-center gap-2">
-      <span className="micro-cap text-ink-mute">Base</span>
-      <select
-        value={base}
-        onChange={(event) => setBase(Number(event.target.value) as (typeof BASES)[number])}
-        className="h-8 rounded-full border border-hairline-input bg-canvas px-3 text-button-sm text-ink focus:border-primary focus:outline-none"
-      >
-        {BASES.map((value) => (
-          <option key={value} value={value}>
-            {value}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className="flex items-center gap-3">
+      <StatusSeal status="estimated" />
+      <label className="flex items-center gap-2">
+        <span className="micro-cap text-ink-mute">Base</span>
+        <select
+          value={base}
+          onChange={(event) => setBase(Number(event.target.value) as (typeof BASES)[number])}
+          className="h-8 rounded-full border border-hairline-input bg-canvas px-3 text-button-sm text-ink focus:border-primary focus:outline-none"
+        >
+          {BASES.map((value) => (
+            <option key={value} value={value}>
+              {value}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
   );
-  const header = <ToolHeader title="Taxas" dateControl={dateControl} extra={baseControl} />;
+  const header = (
+    <ToolHeader title="Previsão de Taxas" dateControl={dateControl} extra={baseControl} />
+  );
 
   if (remote?.status === 'loading') {
     return (
-      <section className="flex flex-col gap-4">
+      <section className="flex flex-col gap-6">
         {header}
         <LoadingSkeleton variant="table" rows={6} />
       </section>
@@ -490,19 +356,19 @@ export function FeesPanel({
   }
   if (remote?.status === 'error') {
     return (
-      <section className="flex flex-col gap-4">
+      <section className="flex flex-col gap-6">
         {header}
         <ErrorState code={remote.code}>{remote.message}</ErrorState>
       </section>
     );
   }
   if (remote?.status !== 'ready') return null;
-  const { apropriacao: a, taxas_cadastradas: fees, conferencia } = remote.data;
+  const { apropriacao: a } = remote.data;
 
   if (a.dias.length === 0) {
     const noBase = a.dias_sem_base.length > 0;
     return (
-      <section className="flex flex-col gap-4">
+      <section className="flex flex-col gap-6">
         {header}
         <EmptyState
           title={noBase ? 'Sem PL anterior para apropriar' : 'Sem carteira na competência'}
@@ -516,122 +382,78 @@ export function FeesPanel({
   }
 
   return (
-    <section className="flex flex-col gap-4">
-      {header}
-      <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[
-          ['Administração apropriada', formatCurrency(a.administracao)],
-          ['Gestão apropriada', formatCurrency(a.gestao)],
-          ['Total no mês', formatCurrency(a.total)],
-          ['Custo efetivo anual', fundsRateLabel(a.custo_efetivo_aa)],
-        ].map(([term, value]) => (
-          <div key={term} className="flex flex-col gap-1">
-            <dt className="text-caption text-ink-mute">{term}</dt>
-            <dd className="tnum text-heading-md text-ink-heading">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="tnum text-body-md text-ink-secondary">
-        Taxas cadastradas: administração {fundsRateLabel(fees.administracao)}, gestão{' '}
-        {fundsRateLabel(fees.gestao)}, custódia {fundsRateLabel(fees.custodia)}.{' '}
-        {formatNumber(a.dias_apropriados)} dias apropriados na base {remote.data.base}.
-      </p>
-      {a.dias_sem_base.length > 0 ? (
-        <p role="alert" className="text-body-md text-overdue">
-          Sem PL anterior para apropriar: {a.dias_sem_base.map((d) => formatDate(d)).join(', ')}.
-        </p>
-      ) : null}
+    <section className="flex flex-col gap-6">
+      <div className="flex flex-col gap-4">
+        {header}
+        <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            ['Administração apropriada', formatCurrency(a.administracao)],
+            ['Gestão apropriada', formatCurrency(a.gestao)],
+            ['Total no mês', formatCurrency(a.total)],
+            ['Custo efetivo anual', fundsRateLabel(a.custo_efetivo_aa)],
+          ].map(([term, value]) => (
+            <div key={term} className="flex flex-col gap-1">
+              <dt className="text-caption text-ink-mute">{term}</dt>
+              <dd className="tnum text-heading-md text-ink-heading">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        {a.dias_sem_base.length > 0 ? (
+          <p role="alert" className="text-body-md text-overdue">
+            Sem PL anterior para apropriar: {a.dias_sem_base.map((d) => formatDate(d)).join(', ')}.
+          </p>
+        ) : null}
 
-      {conferencia.codigos.length > 0 ? (
-        <div className="flex flex-col gap-2">
-          <h3 className="text-heading-md text-ink-heading">
-            Provisões de débito do XML de {formatDate(conferencia.data_xml)}
-          </h3>
-          <DataTable
-            caption="Taxa implícita por código de provisão"
-            rows={conferencia.codigos}
-            getRowKey={(row) => row.codigo ?? '—'}
-            density="dense"
-            columns={[
-              {
-                key: 'codigo',
-                header: 'Código',
-                render: (row) => <span className="tnum">{row.codigo ?? '—'}</span>,
-              },
-              {
-                key: 'valor',
-                header: 'Provisionado',
-                numeric: true,
-                render: (row) => formatCurrency(row.valor),
-              },
-              {
-                key: 'implicita',
-                header: 'Taxa implícita a.a.',
-                numeric: true,
-                render: (row) => fundsRateLabel(row.taxa_implicita_aa, 3),
-              },
-              {
-                key: 'cadastrada',
-                header: 'Cadastrada (adm. + gestão)',
-                numeric: true,
-                render: () => fundsRateLabel(fees.administracao_mais_gestao, 3),
-              },
-              {
-                key: 'diferenca',
-                header: 'Diferença',
-                numeric: true,
-                render: (row) =>
-                  row.diferenca === null ? (
-                    '—'
-                  ) : (
-                    <span className={Math.abs(row.diferenca) > 0.05 ? 'text-overdue' : undefined}>
-                      {fundsRateLabel(row.diferenca, 3, true)}
-                    </span>
-                  ),
-              },
-            ]}
-          />
-        </div>
-      ) : null}
-
-      <DataTable
-        caption="Apropriação diária"
-        rows={a.dias}
-        getRowKey={(row) => row.data}
-        density="dense"
-        maxHeight={420}
-        columns={[
-          { key: 'data', header: 'Data', numeric: true, render: (row) => formatDate(row.data) },
-          {
-            key: 'base',
-            header: 'PL de base',
-            numeric: true,
-            render: (row) => formatCurrency(row.pl_base),
-          },
-          {
-            key: 'adm',
-            header: 'Administração',
-            numeric: true,
-            render: (row) => formatCurrency(row.administracao),
-          },
-          {
-            key: 'gestao',
-            header: 'Gestão',
-            numeric: true,
-            render: (row) => formatCurrency(row.gestao),
-          },
-          {
-            key: 'acumulado',
-            header: 'Acumulado',
-            numeric: true,
-            render: (row) => formatCurrency(row.total_acumulado),
-          },
-        ]}
-      />
+        <DataTable
+          caption="Apropriação diária"
+          rows={a.dias}
+          getRowKey={(row) => row.data}
+          density="dense"
+          maxHeight={420}
+          columns={[
+            { key: 'data', header: 'Data', numeric: true, render: (row) => formatDate(row.data) },
+            {
+              key: 'base',
+              header: 'PL de base',
+              numeric: true,
+              render: (row) => formatCurrency(row.pl_base),
+            },
+            {
+              key: 'adm',
+              header: 'Administração',
+              numeric: true,
+              render: (row) => formatCurrency(row.administracao),
+            },
+            {
+              key: 'adm_acumulada',
+              header: 'Adm. acumulada',
+              numeric: true,
+              render: (row) => formatCurrency(row.administracao_acumulada),
+            },
+            {
+              key: 'gestao',
+              header: 'Gestão',
+              numeric: true,
+              render: (row) => formatCurrency(row.gestao),
+            },
+            {
+              key: 'gestao_acumulada',
+              header: 'Gestão acumulada',
+              numeric: true,
+              render: (row) => formatCurrency(row.gestao_acumulada),
+            },
+            {
+              key: 'acumulado',
+              header: 'Total acumulado',
+              numeric: true,
+              render: (row) => formatCurrency(row.total_acumulado),
+            },
+          ]}
+        />
+      </div>
     </section>
   );
 }
-
 const loadDifferences = (key: string) => {
   const [fundId, classId, month] = key.split('|');
   return getClassDifferences(fundId, classId, month);

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 
-import { authenticate, validateRequest } from '../../../api/middlewares';
+import { authenticate, requireCapability, validateRequest } from '../../../api/middlewares';
 
 import {
   getClassDifferences,
@@ -10,7 +10,9 @@ import {
   getFundAnalysis,
   getFundEvolution,
   getFundOverview,
+  getProvisions,
   listFundOverview,
+  putProvisionAlias,
 } from './controllers/fundOverviewController';
 import { getHouse, getHouseEvolution } from './controllers/houseController';
 import {
@@ -24,11 +26,15 @@ import {
   fundOverviewQuerySchema,
   fundPositionParamsSchema,
   houseQuerySchema,
+  provisionAliasBodySchema,
+  provisionAliasParamsSchema,
+  provisionsParamsSchema,
 } from './schemas/fundOverviewSchemas';
 
 /**
  * Operação › Fundos: como está cada fundo no dia, com a última carteira de cada classe (do
- * administrador ou da reconstrução), a última oficial e a cota gerencial do livro. Só leitura.
+ * administrador ou da reconstrução), a última oficial e a cota gerencial do livro. Leitura, com uma
+ * escrita: a identificação que o analista dá ao código de provisão do fundo.
  */
 export const fundOverviewRouter = Router();
 
@@ -62,6 +68,19 @@ fundOverviewRouter.get(
   authenticate,
   validateRequest({ params: comparisonParamsSchema }),
   getComparison,
+);
+fundOverviewRouter.get(
+  '/:id/positions/:carteiraId/provisions',
+  authenticate,
+  validateRequest({ params: provisionsParamsSchema }),
+  getProvisions,
+);
+fundOverviewRouter.put(
+  '/:id/provision-aliases/:codigo',
+  authenticate,
+  requireCapability('editar_cadastro'),
+  validateRequest({ params: provisionAliasParamsSchema, body: provisionAliasBodySchema }),
+  putProvisionAlias,
 );
 fundOverviewRouter.get(
   '/:id/classes/:classId/fees',

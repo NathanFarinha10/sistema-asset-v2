@@ -13,10 +13,19 @@
  *   modo que a segunda-feira leva sábado, domingo e ela mesma. O fim de semana que fecha o
  *   mês fica no último dia com PL do mês, para não vazar de competência.
  *
+ * O fim da competência só entra se o mês tem PL até perto dele (no máximo `MAX_CLOSING_GAP_DAYS`
+ * dias corridos depois do último PL: fim de semana e feriado). Mês com a carteira cortada no
+ * meio (a série acaba no dia 3, por exemplo) não apropria os dias que não têm PL: antes, todos
+ * eles caíam no último dia com PL e o valor "estourava" nas bases 360 e 365.
+ *
  * 1.1.0: dias corridos nas bases 360 e 365 (antes, só dias úteis em qualquer base).
+ * 1.1.1: o fim do mês sem PL não é apropriado no último dia com PL.
  */
 
-export const FEE_METHOD_VERSION = '1.1.0';
+export const FEE_METHOD_VERSION = '1.1.1';
+
+/** O maior intervalo sem PL no fim do mês que ainda é fim de semana ou feriado. */
+const MAX_CLOSING_GAP_DAYS = 4;
 
 export type DayCountBase = 252 | 360 | 365;
 
@@ -88,9 +97,12 @@ export function monthFees(days: DayNetAssets[], month: string, config: FeeConfig
     for (const day of ofMonth) bookings.get(day.date)?.push(day.date);
   } else if (ofMonth.length > 0) {
     const last = ofMonth[ofMonth.length - 1].date;
-    for (const calendarDay of calendarDaysOf(month)) {
-      const bookedAt = ofMonth.find((d) => d.date >= calendarDay)?.date ?? last;
-      bookings.get(bookedAt)?.push(calendarDay);
+    const monthDays = calendarDaysOf(month);
+    const closingGap = monthDays.length - Number(last.slice(8, 10));
+    for (const calendarDay of monthDays) {
+      const bookedAt = ofMonth.find((d) => d.date >= calendarDay)?.date;
+      if (bookedAt) bookings.get(bookedAt)?.push(calendarDay);
+      else if (closingGap <= MAX_CLOSING_GAP_DAYS) bookings.get(last)?.push(calendarDay);
     }
   }
 

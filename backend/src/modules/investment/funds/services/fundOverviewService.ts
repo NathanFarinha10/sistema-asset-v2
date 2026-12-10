@@ -7,16 +7,10 @@ import { AppError } from '@shared/errors';
 
 import * as repository from '../repositories/fundOverviewRepository';
 import { carrierClassId, classStructure } from '../utils/classStructure';
-import {
-  assetClassesOfLines,
-  groupProvisions,
-  markNewProvisions,
-  plIdentity,
-  plVariationPct,
-} from '../utils/dayPortfolio';
-import { conferFees, FEE_CONFERENCE_VERSION } from '../utils/feeConference';
+import { assetClassesOfLines, plIdentity, plVariationPct } from '../utils/dayPortfolio';
 import {
   computeComposition,
+  computeInsights,
   computeMaturities,
   FUND_ANALYSIS_VERSION,
   type AnalysisLine,
@@ -24,7 +18,39 @@ import {
 import { evolutionPoints, payoutSummary } from '../utils/fundEvolution';
 import { daysBehind, fundTotal, type ClassPosition } from '../utils/fundSummary';
 import { comparePortfolios } from '../utils/portfolioComparison';
+import { compareProvisions } from '../utils/provisionComparison';
 import { DIFFERENCES_VERSION, groupDifferences } from '../utils/quantityDifferences';
+
+/** O último dia da competência (`AAAA-MM`), em ISO. */
+const monthEnd = (month: string): string => {
+  const [year, monthNumber] = month.split('-').map(Number);
+  return new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10);
+};
+
+/**
+ * O 1º dia do mês anterior à competência: o PL do fechamento do mês passado é a base do primeiro
+ * dia útil (regra 8), então a busca de PL começa nele.
+ */
+const monthBefore = (month: string): string => {
+  const [year, monthNumber] = month.split('-').map(Number);
+  return new Date(Date.UTC(year, monthNumber - 2, 1)).toISOString().slice(0, 10);
+};
+
+/** As taxas valem como estavam no fim da competência, ou hoje, se ela ainda não acabou. */
+const feeAsOf = (month: string, params: { today: string; knownAt: Date }): AsOf => {
+  const end = monthEnd(month);
+  const validAt = params.today < end ? params.today : end;
+  return { validAt: new Date(`${validAt}T00:00:00.000Z`), knownAt: params.knownAt };
+};
+
+/** A classe é do fundo? Senão, 404. */
+async function assertClassOfFund(classId: string, fundId: string): Promise<void> {
+  if (!(await repository.classBelongsToFund(classId, fundId))) {
+    throw new AppError('Classe não encontrada neste fundo.', 404, {
+      code: 'CLASSE_NAO_ENCONTRADA',
+    });
+  }
+}
 
 /**
  * Reconhece, pelo cadastro de hoje, a cota de fundo que o XML mandou com ISIN de preenchimento
@@ -209,6 +235,7 @@ export const fundOverviewService = {
         category: l.instrumentId ? (instruments.get(l.instrumentId)?.category ?? null) : null,
         issuerCnpj: issuer,
         issuerLabel: issuer ? (names.get(issuer) ?? null) : null,
+        profile: l.instrumentId ? instruments.get(l.instrumentId)?.profile : undefined,
       };
     });
     // O tipo do cadastro vale sobre o do arquivo (§24).
@@ -221,14 +248,15 @@ export const fundOverviewService = {
         version: FUND_ANALYSIS_VERSION,
         lineCount: lines.length,
         composition: computeComposition(lines, position.netAssets, fundTypeCode),
+        insights: computeInsights(lines, content.provisions, position.netAssets),
         maturities: computeMaturities(lines, content.provisions, position.date),
       },
     };
   },
 
   /**
-   * A carteira do dia (aba Carteira): os totais, a identidade do PL e as provisões, com as
-   * novas em relação à carteira anterior da classe. A carteira tem de ser do fundo.
+   * A carteira do dia (aba Carteira): os totais, a identidade do PL, as linhas e as provisões (com o
+   * identificação que o analista deu a cada código). A carteira tem de ser do fundo.
    */
   async dayPortfolio(params: { fundId: string; positionId: string; knownAt: Date }) {
     const header = await repository.positionHeader(params.positionId);
@@ -240,18 +268,15 @@ export const fundOverviewService = {
     const previous = header.classId
       ? await repository.previousPosition(header.classId, header.date, params.knownAt)
       : null;
-    const [current, before] = await Promise.all([
-      repository.positionContent(header.id),
-      previous ? repository.positionContent(previous.id) : Promise.resolve(null),
-    ]);
-    const provisions = markNewProvisions(current.provisions, before ? before.provisions : null);
+    const current = await repository.positionContent(header.id);
     const lines = await withQuotaInstruments(current.lines);
     const instrumentIds = [
       ...new Set(lines.flatMap((l) => (l.instrumentId ? [l.instrumentId] : []))),
     ];
-    const [categories, classInputs] = await Promise.all([
+    const [categories, classInputs, aliases] = await Promise.all([
       repository.instrumentCategories(instrumentIds),
       assetClassInputs(),
+      repository.provisionAliases(params.fundId),
     ]);
     return {
       header,
@@ -260,9 +285,62 @@ export const fundOverviewService = {
       lines,
       assetClasses: assetClassesOfLines(lines, categories, classInputs),
       identity: plIdentity(header),
-      provisions,
-      provisionGroups: groupProvisions(provisions),
+      provisions: current.provisions,
+      aliases,
     };
+  },
+
+  /**
+   * As provisões da carteira contra as da anterior da mesma classe, por código e linha a linha,
+   * com a identificação que o analista deu a cada código (pacote taxas-provisoes-extrato, regras 11 e
+   * 14). Pura: só compara, nunca deduz pagamento. Sem carteira anterior, vêm só as provisões do
+   * dia.
+   */
+  async provisions(params: { fundId: string; positionId: string; knownAt: Date }) {
+    const header = await repository.positionHeader(params.positionId);
+    if (!header || header.fundId !== params.fundId) {
+      throw new AppError('Carteira não encontrada neste fundo.', 404, {
+        code: 'CARTEIRA_NAO_ENCONTRADA',
+      });
+    }
+    const previous = header.classId
+      ? await repository.previousPosition(header.classId, header.date, params.knownAt)
+      : null;
+    const [current, before, aliases] = await Promise.all([
+      repository.positionContent(header.id),
+      previous ? repository.positionContent(previous.id) : Promise.resolve(null),
+      repository.provisionAliases(params.fundId),
+    ]);
+    return {
+      header,
+      previous,
+      aliases,
+      comparison: compareProvisions(current.provisions, before ? before.provisions : null),
+    };
+  },
+
+  /**
+   * Dá, troca ou limpa a identificação de um código de provisão do fundo. Texto vazio limpa. A
+   * identificação vale para o código dentro do fundo, em todas as datas (pacote, regra 14).
+   */
+  async setProvisionAlias(params: {
+    fundId: string;
+    code: string;
+    alias: string | null;
+    by: string | null;
+  }) {
+    if (!(await repository.fundExists(params.fundId))) {
+      throw new AppError('Fundo não encontrado.', 404, { code: 'FUNDO_NAO_ENCONTRADO' });
+    }
+    const alias = params.alias === null || params.alias.trim() === '' ? null : params.alias.trim();
+    await repository.setProvisionAlias({
+      fundId: params.fundId,
+      code: params.code,
+      alias,
+      by: params.by,
+      now: new Date(),
+    });
+    return { code: params.code, alias };
   },
 
   /**
@@ -305,9 +383,8 @@ export const fundOverviewService = {
   },
 
   /**
-   * As taxas de administração e gestão apropriadas na competência da classe, e a taxa implícita
-   * em cada código de provisão de débito do último XML do mês, ao lado da cadastrada. O motor é
-   * `@shared/domain/feeEngine`; aqui só se juntam as entradas.
+   * As taxas de administração e gestão apropriadas na competência da classe (a simulação: taxa
+   * cadastrada × PL de base). O motor é `@shared/domain/feeEngine`; aqui só se juntam as entradas.
    */
   async classFees(params: {
     fundId: string;
@@ -317,62 +394,22 @@ export const fundOverviewService = {
     knownAt: Date;
     today: string;
   }) {
-    if (!(await repository.classBelongsToFund(params.classId, params.fundId))) {
-      throw new AppError('Classe não encontrada neste fundo.', 404, {
-        code: 'CLASSE_NAO_ENCONTRADA',
-      });
-    }
-    const [year, monthNumber] = params.month.split('-').map(Number);
-    const monthStart = `${params.month}-01`;
-    const monthEnd = new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10);
-    // O PL do fechamento do mês anterior é a base do primeiro dia (regra 8): busca desde o 1º do
-    // mês passado.
-    const from = new Date(Date.UTC(year, monthNumber - 2, 1)).toISOString().slice(0, 10);
-    const validAt = params.today < monthEnd ? params.today : monthEnd;
-    const asOf: AsOf = { validAt: new Date(`${validAt}T00:00:00.000Z`), knownAt: params.knownAt };
-
-    const [fees, series, xml] = await Promise.all([
-      repository.classFees(params.classId, params.fundId, asOf),
-      repository.classNetAssetsByDay(params.classId, from, monthEnd, params.knownAt),
-      repository.lastXmlPositionOfMonth(params.classId, monthStart, monthEnd, params.knownAt),
+    await assertClassOfFund(params.classId, params.fundId);
+    const [fees, series] = await Promise.all([
+      repository.classFees(params.classId, params.fundId, feeAsOf(params.month, params)),
+      repository.classNetAssetsByDay(
+        params.classId,
+        monthBefore(params.month),
+        monthEnd(params.month),
+        params.knownAt,
+      ),
     ]);
     const result = monthFees(series, params.month, {
       administrationPct: fees.administrationPct,
       managementPct: fees.managementPct,
       base: params.base,
     });
-    const registeredPct =
-      fees.administrationPct === null && fees.managementPct === null
-        ? null
-        : (fees.administrationPct ?? 0) + (fees.managementPct ?? 0);
-
-    // As provisões de débito do último XML do mês, somadas por código (a taxa é a pagar).
-    const debits = new Map<string, number>();
-    for (const p of xml?.provisions ?? []) {
-      if (p.direction !== 'D') continue;
-      const key = p.code ?? '';
-      debits.set(key, (debits.get(key) ?? 0) + p.value);
-    }
-    const conference = xml
-      ? conferFees(
-          [...debits].map(([code, value]) => ({ code: code || null, value })),
-          result.days,
-          xml.date,
-          params.base,
-          registeredPct,
-        ).sort((a, b) => b.value - a.value)
-      : [];
-
-    return {
-      month: params.month,
-      base: params.base,
-      fees,
-      registeredPct,
-      result,
-      xmlDate: xml?.date ?? null,
-      conference,
-      conferenceVersion: FEE_CONFERENCE_VERSION,
-    };
+    return { month: params.month, base: params.base, fees, result };
   },
 
   /**
@@ -386,14 +423,9 @@ export const fundOverviewService = {
     month: string;
     knownAt: Date;
   }) {
-    if (!(await repository.classBelongsToFund(params.classId, params.fundId))) {
-      throw new AppError('Classe não encontrada neste fundo.', 404, {
-        code: 'CLASSE_NAO_ENCONTRADA',
-      });
-    }
-    const [year, monthNumber] = params.month.split('-').map(Number);
+    await assertClassOfFund(params.classId, params.fundId);
     const from = `${params.month}-01`;
-    const to = new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10);
+    const to = monthEnd(params.month);
     const positions = await repository.classPositionsOfPeriod(
       params.classId,
       from,

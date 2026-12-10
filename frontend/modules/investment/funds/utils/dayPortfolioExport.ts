@@ -54,13 +54,13 @@ export function dayPortfolioSheets(
     rows: data.provisoes,
     columns: [
       { title: 'Código', value: (p) => p.codigo },
+      { title: 'Identificação', value: (p) => p.apelido },
       {
         title: 'Sentido',
         value: (p) => (p.sentido === 'C' ? 'A receber' : p.sentido === 'D' ? 'A pagar' : null),
       },
       { title: 'Data', value: (p) => p.data, kind: 'data' },
       { title: 'Valor', value: (p) => p.valor, kind: 'moeda', width: 18 },
-      { title: 'Nova no dia', value: (p) => (p.nova ? 'Sim' : 'Não') },
     ],
   };
   return {

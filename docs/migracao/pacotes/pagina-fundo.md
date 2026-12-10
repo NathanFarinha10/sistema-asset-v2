@@ -15,7 +15,7 @@ monta). A Parte B é o pacote de migração só do que o inventário marca como
 `docs/plataforma/pacotes/` e o nome que vocês usam:
 
 | Pasta | Nome de vocês |
-| --- | --- |
+| ------------------------ | ---------------------- |
 | `cadastro-mestre` | cadastro-mestre |
 | `ingestao-xml` | ingestao-xml-anbima |
 | `carteiras-reconstrucao` | carteiras-reconstrucao |
@@ -33,6 +33,7 @@ monta). A Parte B é o pacote de migração só do que o inventário marca como
 ## Resumo honesto
 
 **O que ainda não tinha vindo:**
+
 - a estrutura de classes e a subordinação;
 - a ficha do fundo inteira (campos, ficha por classe, contas);
 - a tela da carteira do dia: exportação para Excel, apelido de provisão,
@@ -47,6 +48,7 @@ Quase tudo isso é **cálculo sobre a carteira**, sem teste. Este pacote traz **
 testes novos**, todos passando.
 
 **O dado manual é pouco:**
+
 - 7 fichas de fundo (a mais completa tem 5 campos);
 - 2 fichas de classe, **com o tipo das classes do FII HIGH invertido**;
 - 1 conta;
@@ -58,6 +60,7 @@ testes novos**, todos passando.
 repositório e nunca foi montada na página.** Ninguém a usou, e não há dado.
 
 **Três números da página saem errados hoje com o dado real:**
+
 1. **Subordinação do FII HIGH:** a tela mostra 26,27%; com as classes certas,
    são 50,14%.
 2. **Taxa média do HGI ATIV:** a tela mostra "146,44%", por um cupom do XML que
@@ -69,13 +72,13 @@ repositório e nunca foi montada na página.** Ninguém a usou, e não há dado.
 
 # Parte A — Inventário da página do fundo
 
-Legenda da coluna "Pacote": **—** = não veio (está na Parte B); *parcial* = a
+Legenda da coluna "Pacote": **—** = não veio (está na Parte B); _parcial_ = a
 regra veio, mas a tela, a action ou o dado deste item não.
 
 ## Cabeçalho e barra de classes (todas as abas)
 
 | Aba ou seção | Elemento | O que mostra ou faz | Componente e helper | Dado que lê | Pacote |
-| --- | --- | --- | --- | --- | --- |
+| ---------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------- |
 | Cabeçalho | Nome, CNPJ, tipo, ISIN, nº de posições, data da última | Nome do cadastro (§20), tipo da ficha sobre o arquivo (§24) | `fund-page.tsx` › `fetchFundOverview` | `portfolio_snapshots`, `fund_infos` | performance, dashboard-geral |
 | Cabeçalho | Selo "Conciliado" ou "Divergente" | Conciliação da última carteira | idem | `portfolio_snapshots.reconciled` | ingestao-xml, reconciliacao |
 | Cabeçalho | Selos "Carteira manual" e "Memória de cálculo" | Origem da última carteira | idem | `portfolio_snapshots.origin` | carteiras-reconstrucao |
@@ -88,7 +91,7 @@ regra veio, mas a tela, a action ou o dado deste item não.
 ## Panorama
 
 | Elemento | O que mostra ou faz | Componente e helper | Dado que lê | Pacote |
-| --- | --- | --- | --- | --- |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | Quatro cartões | PL, cota patrimonial ("não é a cotação em bolsa"), quantidade de cotas, **retorno acumulado** da série inteira (chamado "retorno total" quando há pagamentos) | `fund-page.tsx` › `computeReturnStats` | `portfolio_snapshots`, `fund_quota_events` | performance |
 | **Estrutura de classes e subordinação** | Tabela das classes (tipo, senioridade, PL, % do PL, cota, data), índice de subordinação, razão sênior, sobrecolateralização, colchão; **editar o tipo** da classe, a senioridade e o apelido | `fund-structure-card.tsx` › `fetchFundStructure`, `saveFundClassInfo` (`inferClassKind`) | `portfolio_snapshots`, `fund_class_infos.kind/seniority/apelido` | **—** |
 | Gráfico de PL | Área do PL por data | `fund-page.tsx` | `portfolio_snapshots.net_worth` | performance |
@@ -102,7 +105,7 @@ resumida e próximos eventos. O único alerta é o de conciliação, no cabeçal
 ## Carteira
 
 | Sub-aba | Elemento | O que mostra ou faz | Componente e helper | Dado que lê | Pacote |
-| --- | --- | --- | --- | --- | --- |
+| ------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------- |
 | Posição do dia | Seletor de data | Todas as carteiras da classe, com ✓/⚠ de conciliação, "validada", "manual" ou "memória" | `fund-page.tsx` › `CarteiraTab` | `portfolio_snapshots` | — (tela) |
 | Posição do dia | Botão **Remover posição** | Apaga a carteira do dia e as movimentações detectadas dela (§13), com `confirm` | `deleteSnapshot` | `portfolio_snapshots`, `asset_trades` | carteiras-reconstrucao |
 | Posição do dia | Seis cartões | PL, cota, quantidade, total de ativos, a receber, a pagar | `snapshot-view.tsx` › `fetchSnapshotDetail` | `portfolio_snapshots` | — (tela) |
@@ -119,6 +122,7 @@ resumida e próximos eventos. O único alerta é o de conciliação, no cabeçal
 | Histórico de movimentações | Extrato do mês | Lançamentos com sinal de caixa, navegação por mês, botão **CSV** | `fund-extrato.tsx` › `fetchExtrato` (`extrato-*`) | `asset_trades`, `portfolio_provisions`, `fund_quota_events` | reconciliacao |
 
 **Não existem:**
+
 - agrupamento por emissor, indexador ou vencimento dentro da Carteira (ficam em
   Análise);
 - comparação entre XML e memória (a emenda é automática; ver
@@ -128,7 +132,7 @@ resumida e próximos eventos. O único alerta é o de conciliação, no cabeçal
 ## Análise
 
 | Sub-aba | Elemento | O que mostra ou faz | Componente e helper | Dado que lê | Pacote |
-| --- | --- | --- | --- | --- | --- |
+| -------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------ |
 | Composição | Selo do perfil e nota | FIDC, FII, multimercado ou outro, com a frase de foco do perfil | `fund-analysis-tab.tsx` › `computeFundAnalysis` | `portfolio_snapshots.fund_type_code` | **—** |
 | Composição | Cartões de crédito | Exposição a crédito (% do PL), **PDD estimada (marcação)**, % do crédito provisionado, nº de emissores | idem | `portfolio_positions.provision_pct`, `issuer` | **—** |
 | Composição | "Relatório de PDD" | As 10 posições com maior PDD (valor, %, indexador, vencimento) | idem | idem | **—** |
@@ -147,7 +151,7 @@ resumida e próximos eventos. O único alerta é o de conciliação, no cabeçal
 ## Resultados
 
 | Sub-aba | Elemento | O que mostra ou faz | Componente e helper | Dado que lê | Pacote |
-| --- | --- | --- | --- | --- | --- |
+| ------------------ | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------- |
 | Performance | Atribuição de um dia | Retorno do fundo, explicado por ativos, resíduo, maiores contribuições e detratores, por segmento | `fund-attribution.tsx` › `computeAttribution` | `portfolio_positions` | performance |
 | Performance | Benchmark, janelas, cartões, gráfico, melhores e piores dias, alocação no tempo, performance por ativo | — | `fund-page.tsx` › `PerformanceTab`, `fund-asset-performance.tsx` | — | performance |
 | Performance | **Amortizações e rendimentos** | Lista dos eventos de cota; **Registrar** um; **Lista de eventos** (colar data e valor por cota); **Remover**; **Remover rendimentos lançados à mão** (`import_portfolio`) | `eventos-cota-card.tsx` › `eventos-cota-actions` | `fund_quota_events` | carteiras-reconstrucao e livro-piloto-dama (helpers e dado); **as actions, não** |
@@ -159,14 +163,14 @@ resumida e próximos eventos. O único alerta é o de conciliação, no cabeçal
 ## Risco
 
 | Sub-aba | Elemento | O que mostra ou faz | Componente e helper | Pacote |
-| --- | --- | --- | --- | --- |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------- | ------ |
 | Indicadores e limites | Nível e score, concentração, liquidez, resgate, VaR, limites com os ativos que os compõem; **Metodologia**; **Configurar limites** (`edit_risk_config`); **PDF do relatório de risco** | `fund-risk-tab.tsx` › `computeRiskReport`, `relatorio-risco-pdf` | controle |
 | Enquadramento | Regras e resultado; **Adicionar** regra do regulamento (`manage_compliance`) | `fund-enquadramento-tab.tsx` › `compliance-*` | controle |
 
 ## Governança
 
 | Seção | O que mostra ou faz | Componente e helper | Pacote |
-| --- | --- | --- | --- |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ---------- |
 | Destaques do regulamento | Por seção, com cláusula e versão; temas sugeridos pelo tipo; **Novo destaque**; baixar o regulamento vigente (`manage_fund_governance`) | `fund-regulamento.tsx` › `governanca-*` | atividades |
 | Comunicados e Documentos | Lista, **anexar**, **baixar**, editar, excluir; vigência de contrato | `fund-documentos.tsx` | atividades |
 | Agenda | Obrigações com recorrência e evidência (`manage_events`); atividades do fundo, **Nova atividade** (`manage_tasks`) | `fund-agenda.tsx` | atividades |
@@ -174,7 +178,7 @@ resumida e próximos eventos. O único alerta é o de conciliação, no cabeçal
 ## Cadastro
 
 | Sub-aba | Elemento | O que mostra ou faz | Componente e helper | Dado que lê | Pacote |
-| --- | --- | --- | --- | --- | --- |
+| ------------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- | -------------------- | -------------------------------------------------- |
 | Ficha | **Ficha operacional do fundo** (formulário, `edit_fund_info`) | Identificação (nome no sistema, gestora e CNPJ, tipo ANBIMA), taxas, condições e prazos, prestadores, observações; **Salvar** grava `fund_infos` | `fund-cadastro-tab.tsx` › `fetchFundInfo`, `saveFundInfo` | `fund_infos` | **—** (só nome, gestora e tipo em dashboard-geral) |
 | Ficha | **Ficha por classe** | Taxas, benchmark, prazos de resgate, público-alvo, tributação e observações da classe; **Salvar** grava `fund_class_infos` | `fetchFundClassFicha`, `saveFundClassFicha` | `fund_class_infos` | **—** |
 | Ficha | **Contas do fundo** | Lista; **Adicionar**, editar e excluir conta (rótulo, tipo, banco, agência, conta, dígito, moeda, identificador, principal) | `fetchFundBankAccounts`, `saveFundBankAccount`, `deleteFundBankAccount` | `fund_bank_accounts` | **—** |
@@ -183,7 +187,7 @@ resumida e próximos eventos. O único alerta é o de conciliação, no cabeçal
 ## O que depende de tipo de fundo
 
 | Onde | FII | FIDC | Multimercado | Várias classes |
-| --- | --- | --- | --- | --- |
+| ------------------------ | -------------------------------------------------------- | ------------------------------------------ | ---------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | Composição | Nota "imóveis e CRI" | Nota "PDD e concentração" | Bloco de derivativos, vendidos e aluguel (se houver) | Por classe; a classe que carrega a carteira (§22) mostra tudo e as outras ficam vazias |
 | Estrutura de classes | — | — | — | Subordinação, razão sênior e sobrecolateralização (com uma classe, "única") |
 | Regulamento e agenda | Temas e obrigações de FII (rendimentos, informes, laudo) | Subordinação, eventos de avaliação, rating | Liquidez e resgate, lâmina | — |
@@ -196,7 +200,7 @@ no módulo de imóveis, fora do fundo. A aba de FIDC não está montada.
 ## Permissões
 
 | Ação | Capacidade |
-| --- | --- |
+| ---------------------------------------------------------------------------------------------------- | ----------------------------------------- |
 | Carteira manual, eventos de cota | `import_portfolio` (gestor, operacional) |
 | Validar carteira | `validate_portfolio` |
 | Remover posição | `delete_portfolio` |
@@ -220,7 +224,7 @@ e recebe "sem permissão". Ver a armadilha 8.
 ## Arquivos que a página gera
 
 | Arquivo | Onde | Conteúdo | Pacote |
-| --- | --- | --- | --- |
+| ------------------------ | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
 | Relatório mensal (PDF) | Cabeçalho | Resumo, rentabilidade × CDI, alocação, posições, crédito, demonstrações do mês, liquidez, passivo, taxas | oportunidades |
 | Relatório de risco (PDF) | Risco › Indicadores | O `FundRiskReport` e a curva de desmonte | controle |
 | Carteira do dia (Excel) | Carteira › Posição do dia | Aba "Ativos" (identificação, quantidade, PU, valor, % do PL, indexador, taxa, vencimento, PDD) e aba "Provisões" (código, descrição, crédito ou débito, data, valor, "nova no dia"), com cabeçalho de contexto | **—** |
@@ -236,7 +240,7 @@ outras telas (pacotes oportunidades e cotistas).
 ## Arquivos que acompanham o pacote (pasta `pagina-fundo/`)
 
 | Arquivo | O que é |
-| --- | --- |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `codigo/carteiras-helpers-pagina-trecho.ts.txt` | `fundProfile`, `computeFundAnalysis`, `computeDerivatives`, a taxa por família (`formatRate`, `computeRateSummary`), `inferClassKind`, `CLASS_SENIORITY_ORDER`, `computeMaturities` |
 | `codigo/carteiras-actions-pagina-trecho.ts.txt` | 19 actions: classes, detalhe da carteira, estrutura, ficha de classe, apelidos, composição, vencimentos, ficha do fundo, previsão de taxas, contas, correção de preço e o histórico dela, resultado contábil |
 | `codigo/schema-pagina-fundo-trecho.prisma.txt` | Os 12 modelos envolvidos |
@@ -254,7 +258,7 @@ outras telas (pacotes oportunidades e cotistas).
 ## 1. Regras de negócio
 
 | # | Regra | Seção | Caso real |
-| --- | --- | --- | --- |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------- |
 | 1 | **A página é de uma classe por vez.** A barra de classes troca a classe de todas as abas. A padrão é a de **maior PL na última carteira**. | §18, §22 | FII HIGH: abre na Senior V (R$ 77,2 mi), que não tem posição; a carteira está na Subordinada |
 | 2 | **O tipo da classe é cadastrado; sem cadastro, é deduzido do nome** ("SUB", "MZ", "SENIOR"), e a tela marca "inferido". Classe única é "única". A senioridade padrão é sênior 1, mezanino 2, subordinada 3. | código | "FIDC HIGH BRAVE" não tem pista no nome; o cadastro é o único jeito |
 | 3 | **Subordinação = (mezanino + subordinada) ÷ PL total das classes**, na última carteira de cada uma. Sobrecolateralização = PL total ÷ sênior. | código | FII HIGH: 26,27% com o cadastro atual (invertido); 50,14% com as classes certas |
@@ -278,7 +282,7 @@ outras telas (pacotes oportunidades e cotistas).
 ## 2. Funções puras e testes
 
 | Função | Arquivo | Teste |
-| --- | --- | --- |
+| -------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------- |
 | `inferClassKind`, `fundProfile` | `carteiras-helpers` | `pagina-fundo-caracterizacao` (2, **novo**) |
 | `computeFundAnalysis`, `computeDerivatives` | `carteiras-helpers` | idem (3, **novo**) |
 | `computeMaturities`, `computeRateSummary`, `formatRate` | `carteiras-helpers` | idem (4, **novo**; 1 marca defeito) |
@@ -293,7 +297,7 @@ outras telas (pacotes oportunidades e cotistas).
 ## 3. Modelo de dados e o que é dado manual
 
 | Tabela | O que guarda | Linhas | Dado manual a trazer |
-| --- | --- | --- | --- |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ----------------------------------------- |
 | `fund_infos` | Ficha do fundo: 30 campos (abaixo) | **7** | Sim: o pouco preenchido |
 | `fund_class_infos` | Tipo, senioridade e apelido da classe, mais a ficha da classe | **2** (FII HIGH) | Sim, **corrigindo o tipo** |
 | `fund_bank_accounts` | Contas: rótulo, tipo (bancária, liquidação, margem, custódia, exterior, outra), banco, código COMPE, agência, conta, dígito, tipo de conta, moeda, identificador (IBAN, SWIFT, ISPB, conta B3), principal, notas | **1** (DAMA: "CETIP", liquidação, só o número) | Sim |
@@ -309,7 +313,7 @@ outras telas (pacotes oportunidades e cotistas).
 **A ficha do fundo, campo a campo** (7 fichas):
 
 | Campo | Preenchido em | Formato |
-| --- | --- | --- |
+| ---------------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | Taxa de administração | 2 (DAMA 0,20%, Xeque-Mate 0,20%) | % a.a. |
 | Taxa de gestão | 3 (HGI ATIV 1,00%, DAMA 1,00%, Xeque-Mate 1,80%) | % a.a. |
 | Taxa de custódia | 1 (Xeque-Mate 0,05%) | % a.a. |
@@ -334,7 +338,7 @@ tributação e rating. As contas têm 1 linha, sem banco nem agência.
 ## 4. Fontes
 
 | Dado | Fonte | Exemplo |
-| --- | --- | --- |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | Ficha do fundo e da classe | **Digitação** na aba Cadastro. Nada vem do regulamento, da CVM nem do administrador | DAMA: taxas 0,20% e 1,00%, digitadas em 31/08/2026 |
 | Contas | Digitação | DAMA "CETIP" |
 | Tipo da classe | Digitação no cartão de estrutura; sem ela, o nome da carteira | FII HIGH, 13/08/2026 |
@@ -352,7 +356,7 @@ tributação e rating. As contas têm 1 linha, sem banco nem agência.
 ### FII com uma classe: DAMA (53.866.872/0001-01), classe `BRDAMACTF007`, 24/09/2026
 
 | Número | Valor |
-| --- | --- |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | PL | R$ 38.050.621,75 (16 linhas, sem provisão) |
 | Perfil | **OUTRO** (tipo 431 não está no mapa) |
 | Segmentos | Renda variável 50,25%, fundos 49,75% (das linhas) |
@@ -364,7 +368,7 @@ tributação e rating. As contas têm 1 linha, sem banco nem agência.
 ### FIDC: Real Estate Related FIDC (57.620.020/0001-82), `BR0P5JCTF002`, 25/09/2026 (memória)
 
 | Número | Valor |
-| --- | --- |
+| --------------- | ------------------------------------------------------------------- |
 | PL | R$ 10.609.941,71 (9 linhas) |
 | Crédito privado | R$ 9.187.571,56 = **86,59% do PL** |
 | PDD estimada | **0** (a memória não traz % de provisão) |
@@ -374,7 +378,7 @@ tributação e rating. As contas têm 1 linha, sem banco nem agência.
 ### FIDC com XML: FIDC HIGH (66.940.344/0001-99), `BR0SKGCTF003`, 25/09/2026
 
 | Número | Valor |
-| --- | --- |
+| --------------------- | -------------------------------------------------------------------------------------------------------------- |
 | PL | R$ 6.832.945,65 |
 | Crédito | 300,36% do PL (a classe carrega a carteira do fundo) |
 | PDD estimada | **R$ 516.195,44**, 2,52% do crédito; 30,28% do crédito provisionado |
@@ -389,7 +393,7 @@ tributação e rating. As contas têm 1 linha, sem banco nem agência.
 **Estrutura como a tela mostra hoje** (cadastro invertido):
 
 | Classe | Tipo na tela | PL | % |
-| --- | --- | --- | --- |
+| ----------------------------- | -------------------------- | ----------------------------------- | ------ |
 | `MEMORIA-SENIOR-V` | sênior (pelo nome) | R$ 77.186.011,54 | 49,86% |
 | `BR0E33CTF018` "FII HIGH SUB" | **sênior** (cadastro) | R$ 36.947.116,37 | 23,87% |
 | `BR0E33CTF067` "FII HIGH MZ" | **subordinada** (cadastro) | R$ 40.670.843,55 | 26,27% |
@@ -406,7 +410,7 @@ vazios.
 ### Multimercado: Xeque-Mate (43.049.803/0001-43), 28/09/2026
 
 | Número | Valor |
-| --- | --- |
+| ------------------------- | ------------------------------------------------------------------------- |
 | PL | R$ 11.773.351,50 (50 linhas, 13 provisões) |
 | Exposição bruta | R$ 17.479.209,04 = **148,46% do PL** |
 | Exposição líquida | R$ 14.923.938,06 |
@@ -445,6 +449,7 @@ travaram.
 
    Nenhuma lê a ficha da **classe**, embora a ficha da classe "se sobreponha"
    na tela e o Big Numbers leia a taxa da classe (pacote dashboard-geral).
+
 6. **A sugestão automática da demonstração mistura datas:** o "resultado de
    marcação × custo" sugerido para **qualquer** competência é o da **carteira
    atual** (`fetchFundAccountingResult` sem data). O "resultado econômico" vem
@@ -474,7 +479,7 @@ travaram.
 ## 7. O que NÃO trazer
 
 | Não trazer | Por que existia | Trazer no lugar |
-| --- | --- | --- |
+| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | A classe padrão "maior PL" | Atalho | A classe que carrega a carteira (ou o fundo inteiro), escolhida por regra declarada; classe encerrada fora da barra |
 | O tipo da classe deduzido do nome | Não havia cadastro de classe | Tipo de classe no cadastro de Fundos e Classes, obrigatório quando há mais de uma classe |
 | A correção de preço por fundo × ativo **sem data**, e a "sincronização" | Remendo para quando o arquivo vinha errado | Preço manual datado, com aprovação (pacote atividades) |
@@ -487,6 +492,7 @@ travaram.
 | As contas sem conferência do fundo | — | Conta como dado de Pessoas (titular = classe), com a trava de que o fundo é o dono |
 
 **É regra e deve vir:**
+
 - a classe como unidade da página;
 - a subordinação, a razão sênior e a sobrecolateralização (com o tipo
   cadastrado);
@@ -511,6 +517,7 @@ travaram.
 Cadastro; nada vem de fonte externa. **Nenhum foi preenchido:** taxa de
 performance, taxa máxima, taxa de saída, classe ANBIMA, público-alvo,
 tributação, agência de rating. Formatos:
+
 - **Taxa de performance:** um percentual, mais o "benchmark" em texto e a "marca
   d'água" (booleano). Não há periodicidade nem método.
 - **Conta:** rótulo e tipo (bancária, liquidação, margem, custódia, exterior,
@@ -526,6 +533,7 @@ classes e subordinação**. **Não havia** retorno do mês, do ano ou de 12 mese
 composição resumida nem próximos eventos. O único alerta é o de conciliação.
 
 **Carteira.**
+
 - **Totais:** os seis cartões e a composição do PL.
 - **Comparação:** com o dia anterior que existe (D-1), com filtro "só
   mudanças".
@@ -536,7 +544,7 @@ composição resumida nem próximos eventos. O único alerta é o de conciliaç�
 **Análise e Resultados.**
 
 | Tela | Existe? | Pacote |
-| --- | --- | --- |
+| ------------------------------------------------------------------------------ | ------- | ------------------ |
 | Composição (crédito, PDD, emissores, indexador, segmento, blocos, derivativos) | Sim | este |
 | Vencimentos (prazo, taxa média, faixas, próximos, provisões datadas) | Sim | este |
 | Concentração | Sim | Composição e risco |
@@ -557,6 +565,7 @@ cadastro de assembleia. **Quem lança:** `manage_fund_governance` e
 destaque).
 
 **Passivo e cotistas dentro do fundo.** Além do pacote cotistas, a página mostra:
+
 - os **resgates programados** (pacote controle), na Análise;
 - a concentração e a cobertura dos cotistas, no Cadastro.
 
@@ -564,6 +573,7 @@ Não mostra as movimentações por cotista dentro do fundo (só no detalhe do
 cotista).
 
 **FIDC.** A aba existe em código e **não está montada**. Mostraria:
+
 - subordinação, inadimplência e PDD sobre a carteira, a carteira de direitos
   creditórios e os vencidos;
 - o aging (a vencer, 1–30, 31–60, 61–90, 91–180, 180+);
@@ -576,6 +586,7 @@ Os dados vêm de `fidc_reports`, **digitado à mão** (0 linhas). Fórmulas no
 pacote controle (`computeFidcMetrics`).
 
 **Por tipo de fundo.**
+
 - **FII:** muda só a nota da Composição, os temas do regulamento e da agenda, e
   o modelo de demonstração. **Não há** imóveis, rendimentos nem vacância na
   página. Os rendimentos entram em Performance › Amortizações e rendimentos;
@@ -627,6 +638,7 @@ Respostas às "Decisões pendentes" acima, tomadas na plataforma nova:
    - contas com uma principal só, numa transação.
 
    A migration é perguntada antes de ser aplicada.
+
 5. **Aba de FIDC:** **adiada** até haver fonte (relatório do administrador ou da
    servicer, pela ingestão). O covenant fica como regra do enquadramento (pacote
    controle).
@@ -644,6 +656,7 @@ Preenchido à medida que a construção avança.
    - por último, o maior PL.
 
    **Classe encerrada fora da barra.** No FII HIGH, a página abre na Subordinada (antes, na Senior V).
+
 2. **Tipo da classe:** só do cadastro, sem dedução pelo nome e sem o selo "inferido". Editar o tipo, a senioridade e o apelido no cartão não vem: o tipo muda em Cadastro › Fundos e classes. A senioridade é fixa pelo tipo (sênior e única 1, mezanino 2, subordinada 3).
 3. **Estrutura no backend:** é calculada lá (`classStructure`), e não na action.
    - **Três métricas novas no catálogo:** `indice_de_subordinacao`, `razao_senior` e `sobrecolateralizacao`.
@@ -715,3 +728,16 @@ Preenchido à medida que a construção avança.
      - a correção de preço sem data ("Não trazer");
      - a comparação D-1 (a Reconciliação já tem).
 4. **Limpeza:** a aba Carteira deixou de usar `/investment/ingestion/positions/:id` para as linhas, e o serviço do frontend que lia essa rota saiu.
+
+### Análise › Composição que segue a carteira, de 10/12/2026
+
+Pedido do usuário: a leitura do sistema anterior era a mesma para todo fundo e, no DAMA (só cotas de outros FIIs), mostrava quase só indicadores de crédito. Mudanças (motor `fundAnalysis` 1.1.0, `computeInsights`):
+
+1. **Saíram da tela** a linha "Carteira de dd/mm · fonte · linhas · PL · motor" e a frase por tipo de fundo ("FIDC: o foco é a PDD e a concentração por emissor"), que o perfil dinâmico substitui.
+2. **O perfil vem da carteira, não do tipo ANBIMA do fundo.** O segmento que passa de metade dos ativos (crédito, fundos, imóveis, renda variável ou liquidez; senão, mista) escolhe os quatro números que abrem a página e a seção que vem primeiro. O tipo ANBIMA (`perfil`) continua na API, mas a tela não o usa.
+3. **Maiores devedores** (novo): o devedor final de cada ativo de crédito, lido da ficha do instrumento no Cadastro (`devedor`, `devedor_cnpj`); na falta, o devedor da última data-base do contrato de crédito. É agrupado pelo CNPJ (sem CNPJ, pelo nome sem acento nem caixa). O ativo sem devedor fica fora da lista e é contado à parte, com o valor, e a tela diz onde preencher. **Hoje nenhum ativo das carteiras locais tem devedor preenchido**, então a lista aparece vazia com esse aviso.
+4. **Relatório de PDD:** o emissor passou a coluna própria.
+5. **Indicadores novos, para qualquer carteira:** concentração por ativo (top 1, 5 e 10, HHI e número efetivo de ativos), liquidez imediata (caixa, títulos públicos e o que se vende em bolsa) com a cobertura do a pagar e o por tipo de ativo (categoria do cadastro).
+6. **Indicadores por perfil:** fundos investidos (listadas e não listadas; gestor e segmento só com a ficha preenchida, com a contagem do que falta), rating do crédito (só quando há nota na ficha) e imóveis por empreendimento (unidades, área e cidades do cadastro).
+7. **Cota com ISIN de preenchimento** (`BR0000000000`, regra de dado 2) é nomeada pelo fundo investido (o emissor do cadastro), e não pelo ISIN.
+8. **Métricas novas no catálogo:** `perfil_da_carteira`, `concentracao_por_ativo`, `liquidez_imediata` e `maiores_devedores`.
