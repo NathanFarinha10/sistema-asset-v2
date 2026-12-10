@@ -144,6 +144,7 @@ export function DayPortfolioPanel({
         getRowKey={(row) => String(row.ordem)}
         density="dense"
         maxHeight="none"
+        stickyFirstColumn
         columns={[
           {
             key: 'ativo',

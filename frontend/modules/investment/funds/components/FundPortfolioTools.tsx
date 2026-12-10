@@ -2,10 +2,12 @@
 
 import { useState, type ReactNode } from 'react';
 
+import { Button } from '@/shared/components/ui/Button';
 import { DataTable } from '@/shared/components/ui/DataTable';
 import { FilterChips } from '@/shared/components/ui/FilterChips';
 import { Pill } from '@/shared/components/ui/Pill';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
+import { downloadXlsx } from '@/shared/lib/exportXlsx';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatCurrency, formatDate, formatNumber, formatPercent } from '@/shared/utils/format';
 
@@ -16,6 +18,7 @@ import {
   getComparison,
   getDayPortfolio,
 } from '../services/funds.service';
+import { comparisonSheets } from '../utils/comparisonExport';
 import {
   byComparisonValueDesc,
   CHANGE_LABELS,
@@ -41,6 +44,14 @@ const loadFees = (key: string) => {
 
 const DIRECTION_LABELS: Record<string, string> = { C: 'A receber', D: 'A pagar' };
 
+const FILTER_LABELS: Record<ComparisonFilter, string> = {
+  mudou: 'Todas as Alterações',
+  entrou: 'Entradas',
+  saiu: 'Saídas',
+  alterado: 'Variações',
+  todos: 'Todos',
+};
+
 /** O cabeçalho comum das ferramentas: o título à esquerda, a data da carteira à direita. */
 export function ToolHeader({
   title,
@@ -65,15 +76,15 @@ export function ToolHeader({
 const pu = (value: number | null) => (value === null ? '—' : formatNumber(value, 8));
 const qty = (value: number | null) => (value === null ? '—' : formatNumber(value, 6));
 
-/** Uma variação em duas linhas: o valor em cima e o percentual pequeno embaixo (nulo some). */
+/** Uma variação com o percentual pequeno à frente do número, na mesma linha (nulo some). */
 function DeltaCell({ amount, pct }: { amount: string | null; pct: number | null }) {
   if (amount === null) return '—';
   return (
-    <span className="flex flex-col items-end">
-      <span>{amount}</span>
+    <span className="inline-flex items-baseline justify-end gap-2 whitespace-nowrap">
       {pct === null ? null : (
         <span className="text-caption text-ink-mute">{formatPercent(pct / 100, 2, true)}</span>
       )}
+      <span>{amount}</span>
     </span>
   );
 }
@@ -84,16 +95,63 @@ function DeltaCell({ amount, pct }: { amount: string | null; pct: number | null 
  */
 export function ComparisonPanel({
   fundId,
+  fundName,
+  className,
   positionId,
   dateControl,
 }: {
   fundId: string;
+  fundName: string;
+  className: string;
   positionId: string;
   dateControl: ReactNode;
 }) {
   const remote = useRemote(`${fundId}|${positionId}`, loadComparison);
   const [filter, setFilter] = useState<ComparisonFilter>('mudou');
-  const header = <ToolHeader title="Comparação Diária" dateControl={dateControl} />;
+  const [exporting, setExporting] = useState<{ busy: boolean; error: string | null }>({
+    busy: false,
+    error: null,
+  });
+  const loaded = remote?.status === 'ready' ? remote.data : null;
+  const canExport = Boolean(loaded?.anterior && loaded.comparacao);
+
+  // Exporta o que a tela mostra: a visão escolhida, do maior valor para o menor.
+  const exportExcel = async () => {
+    if (!loaded?.anterior || !loaded.comparacao) return;
+    setExporting({ busy: true, error: null });
+    try {
+      const { name, sheets } = comparisonSheets(
+        { carteira: loaded.carteira, anterior: loaded.anterior, totais: loaded.comparacao.totais },
+        byComparisonValueDesc(filterComparison(loaded.comparacao.linhas, filter)),
+        { fundName, className, viewLabel: FILTER_LABELS[filter] }
+      );
+      await downloadXlsx(name, sheets);
+      setExporting({ busy: false, error: null });
+    } catch (error) {
+      setExporting({
+        busy: false,
+        error: error instanceof Error ? error.message : 'A planilha não foi gerada.',
+      });
+    }
+  };
+
+  const header = (
+    <ToolHeader
+      title="Comparação Diária"
+      dateControl={
+        <>
+          {dateControl}
+          <Button
+            variant="secondary"
+            onClick={() => void exportExcel()}
+            disabled={!canExport || exporting.busy}
+          >
+            {exporting.busy ? 'Gerando…' : 'Exportar Excel'}
+          </Button>
+        </>
+      }
+    />
+  );
 
   if (remote?.status === 'loading') {
     return (
@@ -131,17 +189,22 @@ export function ComparisonPanel({
   return (
     <section className="flex flex-col gap-4">
       {header}
+      {exporting.error ? (
+        <p role="alert" className="text-body-md text-destructive">
+          {exporting.error}
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <FilterChips<ComparisonFilter>
           label="Filtrar a comparação"
           value={filter}
           onChange={setFilter}
           options={[
-            { id: 'mudou', label: 'Todas as Alterações', count: q.entrou + q.saiu + q.alterado },
-            { id: 'entrou', label: 'Entradas', count: q.entrou },
-            { id: 'saiu', label: 'Saídas', count: q.saiu },
-            { id: 'alterado', label: 'Variações', count: q.alterado },
-            { id: 'todos', label: 'Todos', count: comparacao.linhas.length },
+            { id: 'mudou', label: FILTER_LABELS.mudou, count: q.entrou + q.saiu + q.alterado },
+            { id: 'entrou', label: FILTER_LABELS.entrou, count: q.entrou },
+            { id: 'saiu', label: FILTER_LABELS.saiu, count: q.saiu },
+            { id: 'alterado', label: FILTER_LABELS.alterado, count: q.alterado },
+            { id: 'todos', label: FILTER_LABELS.todos, count: comparacao.linhas.length },
           ]}
         />
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body-md text-ink-secondary">
@@ -165,21 +228,23 @@ export function ComparisonPanel({
           getRowKey={(row: ComparisonRow) => row.chave}
           density="dense"
           maxHeight="none"
+          stickyFirstColumn
           columns={[
-            { key: 'ativo', header: 'Ativo', render: (row) => row.descricao },
+            { key: 'ativo', header: 'Ativo', width: '18rem', render: (row) => row.descricao },
             {
               key: 'situacao',
               header: 'Situação',
+              // A etiqueta da situação e, ao lado, uma de contorno por grandeza que mudou; sem quebra.
               render: (row) => (
-                <span className="inline-flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center gap-1.5">
                   <Pill tone={row.categoria === 'igual' ? 'neutral' : 'gold'}>
                     {COMPARISON_LABELS[row.categoria]}
                   </Pill>
-                  {row.mudancas.length > 0 ? (
-                    <span className="text-caption text-ink-mute">
-                      {row.mudancas.map((m) => CHANGE_LABELS[m]).join(', ')}
-                    </span>
-                  ) : null}
+                  {row.mudancas.map((m) => (
+                    <Pill key={m} tone="tag">
+                      {CHANGE_LABELS[m]}
+                    </Pill>
+                  ))}
                 </span>
               ),
             },
@@ -200,16 +265,23 @@ export function ComparisonPanel({
               header: 'Δ quantidade',
               numeric: true,
               render: (row) =>
-                row.variacao_quantidade === null || row.variacao_quantidade === 0 ? (
+                row.variacao_quantidade === null || row.variacao_quantidade === 0
+                  ? '—'
+                  : qty(row.variacao_quantidade),
+            },
+            {
+              key: 'dqtd_valor',
+              header: 'Δ quantidade (R$)',
+              numeric: true,
+              // Uma ordem de grandeza (a variação × o PU), por isso o "≈".
+              render: (row) =>
+                row.variacao_quantidade === null ||
+                row.variacao_quantidade === 0 ||
+                row.valor_da_variacao_quantidade === null ? (
                   '—'
                 ) : (
-                  <span className="flex flex-col items-end">
-                    <span>{qty(row.variacao_quantidade)}</span>
-                    {row.valor_da_variacao_quantidade === null ? null : (
-                      <span className="text-caption text-ink-mute">
-                        ≈ {formatCurrency(row.valor_da_variacao_quantidade)}
-                      </span>
-                    )}
+                  <span className="whitespace-nowrap">
+                    ≈ {formatCurrency(row.valor_da_variacao_quantidade)}
                   </span>
                 ),
             },

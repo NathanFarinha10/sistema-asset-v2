@@ -11,6 +11,7 @@ export interface DataTableColumn<Row> {
   header: string;
   /** Número, moeda, data, percentual e documento: alinhados à direita, com `tnum`. */
   numeric?: boolean;
+  /** Largura da coluna; também a mínima: a tabela rola na horizontal em vez de espremê-la. */
   width?: string;
   render: (row: Row) => ReactNode;
   /** Valor do rodapé de totais, já calculado pelo motor. A tabela não soma. */
@@ -32,11 +33,21 @@ export interface DataTableProps<Row> {
    * todas elas: serve para a lista que se lê de cima a baixo (a carteira de um fundo).
    */
   maxHeight?: number | 'none';
+  /**
+   * Trava a primeira coluna à esquerda quando a tabela rola na horizontal, para a identificação
+   * da linha (o nome do ativo) nunca sair da tela.
+   */
+  stickyFirstColumn?: boolean;
   emptyMessage?: ReactNode;
   caption?: string;
 }
 
 const ROW_HEIGHT: Record<TableDensity, number> = { dense: 36, comfortable: 44 };
+
+// A primeira coluna travada: fundo opaco (o conteúdo passa por baixo) e um fio na borda direita.
+const STICKY_HEAD =
+  'sticky left-0 z-20 bg-canvas-soft shadow-[inset_-1px_0_0_var(--color-hairline)]';
+const STICKY_CELL = 'sticky left-0 z-[1] bg-canvas shadow-[inset_-1px_0_0_var(--color-hairline)]';
 
 // Abaixo disso a tabela desenha tudo; acima, só a janela visível.
 const VIRTUALIZE_FROM = 200;
@@ -58,6 +69,7 @@ export function DataTable<Row>({
   selectedKey,
   density = 'dense',
   maxHeight = 560,
+  stickyFirstColumn = false,
   emptyMessage = 'Nada para mostrar.',
   caption,
 }: DataTableProps<Row>) {
@@ -90,14 +102,15 @@ export function DataTable<Row>({
         {caption ? <caption className="sr-only">{caption}</caption> : null}
         <thead className="sticky top-0 z-10 bg-canvas-soft">
           <tr>
-            {columns.map((column) => (
+            {columns.map((column, index) => (
               <th
                 key={column.key}
                 scope="col"
-                style={{ width: column.width }}
+                style={{ width: column.width, minWidth: column.width }}
                 className={cn(
-                  'micro-cap border-b border-hairline px-3 py-2 text-ink-mute',
-                  column.numeric ? 'text-right' : 'text-left'
+                  'micro-cap border-b border-hairline px-3 py-2 whitespace-nowrap text-ink-mute',
+                  column.numeric ? 'text-right' : 'text-left',
+                  stickyFirstColumn && index === 0 && STICKY_HEAD
                 )}
               >
                 {column.header}
@@ -140,12 +153,13 @@ export function DataTable<Row>({
                   selected && 'shadow-[inset_3px_0_0_var(--color-gold)]'
                 )}
               >
-                {columns.map((column) => (
+                {columns.map((column, index) => (
                   <td
                     key={column.key}
                     className={cn(
                       'px-3 text-ink',
-                      column.numeric ? 'tnum text-right' : 'text-left'
+                      column.numeric ? 'tnum text-right' : 'text-left',
+                      stickyFirstColumn && index === 0 && STICKY_CELL
                     )}
                   >
                     {renderCell(column.render(row))}

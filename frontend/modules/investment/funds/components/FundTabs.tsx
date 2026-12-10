@@ -123,6 +123,8 @@ export function FundPortfolio({
       {sub === 'comparacao' ? (
         <ComparisonPanel
           fundId={fund.id}
+          fundName={fund.nome}
+          className={chosen.nome}
           positionId={selected.carteira_id}
           dateControl={dateControl}
         />

@@ -10,9 +10,9 @@ export const COMPARISON_LABELS: Record<ComparisonRow['categoria'], string> = {
 };
 
 export const CHANGE_LABELS: Record<ComparisonRow['mudancas'][number], string> = {
-  quantidade: 'quantidade',
-  preco: 'preço',
-  valor: 'valor',
+  quantidade: 'Quantidade',
+  preco: 'Preço',
+  valor: 'Valor',
 };
 
 /**
