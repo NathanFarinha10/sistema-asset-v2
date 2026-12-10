@@ -41,6 +41,7 @@
   --overdue-subdued: #f6e6e3;
   --destructive: #b43a2f;
   --destructive-subdued: #f6dfdc;
+  --negative: #b43a2f;
   --shadow-navy: #0e1d33;
   --chart-neutral: #94a3b8;
 
@@ -82,6 +83,7 @@
   --overdue-subdued: #3f2421;
   --destructive: #ee8a80;
   --destructive-subdued: #46201c;
+  --negative: #ee8a80;
 
   --sidebar: #0b1729;
   --sidebar-active: #1c3557;
@@ -123,6 +125,7 @@
   --color-overdue-subdued: var(--overdue-subdued);
   --color-destructive: var(--destructive);
   --color-destructive-subdued: var(--destructive-subdued);
+  --color-negative: var(--negative);
   --color-shadow-navy: var(--shadow-navy);
   --color-chart-neutral: var(--chart-neutral);
   --color-sidebar: var(--sidebar);

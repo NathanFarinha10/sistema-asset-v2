@@ -5,6 +5,7 @@ import { Pill } from '@/shared/components/ui/Pill';
 import { StatusSeal } from '@/shared/components/ui/StatusSeal';
 import { cn } from '@/shared/utils/cn';
 import { formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
+import { negativeClass } from '@/shared/utils/negativeNumber';
 
 import type { Simulation } from '../schemas/simulator.schemas';
 import {
@@ -225,8 +226,22 @@ export function SimulationResult({ simulation }: { simulation: Simulation }) {
             {simulation.metricas.map((metric) => (
               <tr key={metric.rotulo} className={ROW}>
                 <td className="py-1">{metric.rotulo}</td>
-                <td className="tnum py-1 text-right">{measure(metric.antes, metric.unidade)}</td>
-                <td className="tnum py-1 text-right">{measure(metric.depois, metric.unidade)}</td>
+                <td
+                  className={cn(
+                    'tnum py-1 text-right',
+                    negativeClass(measure(metric.antes, metric.unidade))
+                  )}
+                >
+                  {measure(metric.antes, metric.unidade)}
+                </td>
+                <td
+                  className={cn(
+                    'tnum py-1 text-right',
+                    negativeClass(measure(metric.depois, metric.unidade))
+                  )}
+                >
+                  {measure(metric.depois, metric.unidade)}
+                </td>
               </tr>
             ))}
           </Table>
@@ -324,10 +339,38 @@ export function SimulationResult({ simulation }: { simulation: Simulation }) {
               {risk.stress.map((scenario) => (
                 <tr key={scenario.cenario_id} className={ROW}>
                   <td className="py-1">{scenario.cenario}</td>
-                  <td className="tnum py-1 text-right">{formatCurrency(scenario.antes)}</td>
-                  <td className="tnum py-1 text-right">{formatCurrency(scenario.depois)}</td>
-                  <td className="tnum py-1 text-right">{percent(scenario.antes_pct_pl)}</td>
-                  <td className="tnum py-1 text-right">{percent(scenario.depois_pct_pl)}</td>
+                  <td
+                    className={cn(
+                      'tnum py-1 text-right',
+                      negativeClass(formatCurrency(scenario.antes))
+                    )}
+                  >
+                    {formatCurrency(scenario.antes)}
+                  </td>
+                  <td
+                    className={cn(
+                      'tnum py-1 text-right',
+                      negativeClass(formatCurrency(scenario.depois))
+                    )}
+                  >
+                    {formatCurrency(scenario.depois)}
+                  </td>
+                  <td
+                    className={cn(
+                      'tnum py-1 text-right',
+                      negativeClass(percent(scenario.antes_pct_pl))
+                    )}
+                  >
+                    {percent(scenario.antes_pct_pl)}
+                  </td>
+                  <td
+                    className={cn(
+                      'tnum py-1 text-right',
+                      negativeClass(percent(scenario.depois_pct_pl))
+                    )}
+                  >
+                    {percent(scenario.depois_pct_pl)}
+                  </td>
                 </tr>
               ))}
             </Table>

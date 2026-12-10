@@ -1,4 +1,6 @@
+import { cn } from '@/shared/utils/cn';
 import { formatPercent } from '@/shared/utils/format';
+import { isNegativeNumber } from '@/shared/utils/negativeNumber';
 
 import type { MonthlyRow } from '../schemas/performance.schemas';
 import { MONTH_LABELS, buildMonthlyMatrix, type MatrixCell } from '../utils/performance';
@@ -58,11 +60,26 @@ export function MonthlyMatrix({ months }: { months: MonthlyRow[] }) {
                   {row.year}
                 </th>
                 {row.cells.map((cell, index) => (
-                  <td key={MONTH_LABELS[index]} className="tnum px-3 py-2 text-right text-ink">
+                  <td
+                    key={MONTH_LABELS[index]}
+                    className={cn(
+                      'tnum px-3 py-2 text-right',
+                      cell && isNegativeNumber(formatPercent(cell.retorno, 2, true))
+                        ? 'text-negative'
+                        : 'text-ink'
+                    )}
+                  >
                     <Cell cell={cell} />
                   </td>
                 ))}
-                <td className="tnum px-3 py-2 text-right font-medium text-ink">
+                <td
+                  className={cn(
+                    'tnum px-3 py-2 text-right font-medium',
+                    isNegativeNumber(formatPercent(row.yearReturn, 2, true))
+                      ? 'text-negative'
+                      : 'text-ink'
+                  )}
+                >
                   {formatPercent(row.yearReturn, 2, true)}
                 </td>
               </tr>

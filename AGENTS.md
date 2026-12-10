@@ -138,8 +138,8 @@ Vale o `docs/design/DESIGN.md` inteiro. Os pontos que mais se erram:
 - **Nunca cor literal em componente.** Só tokens; a marca mora no `globals.css`.
 - **Uma ação primária por tela**, em pílula azul (`primary`). O dourado é acento, nunca
   fundo de botão com texto branco.
-- **Vermelho só para erro e exclusão.** Atraso e quebra usam terracota (`overdue`). Retorno
-  negativo é sinal, não cor.
+- **Vermelho de erro só para erro e exclusão.** Atraso e quebra usam terracota (`overdue`). O número
+  negativo, em tabela, leva o token `negative` além do sinal (`isNegativeNumber`).
 - **`tnum` em toda célula** de número, moeda, data, percentual e documento.
 - **Selo de estado do dado** (oficial, gerencial, estimado, manual, quebra) em todo número
   que pode ter mais de uma origem.

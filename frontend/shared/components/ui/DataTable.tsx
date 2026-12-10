@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 
 import { cn } from '@/shared/utils/cn';
 import { EMPTY_VALUE } from '@/shared/utils/format';
+import { isNegativeNumber } from '@/shared/utils/negativeNumber';
 import { computeVirtualWindow } from '@/shared/utils/virtualWindow';
 
 export interface DataTableColumn<Row> {
@@ -153,18 +154,22 @@ export function DataTable<Row>({
                   selected && 'shadow-[inset_3px_0_0_var(--color-gold)]'
                 )}
               >
-                {columns.map((column, index) => (
-                  <td
-                    key={column.key}
-                    className={cn(
-                      'px-3 text-ink',
-                      column.numeric ? 'tnum text-right' : 'text-left',
-                      stickyFirstColumn && index === 0 && STICKY_CELL
-                    )}
-                  >
-                    {renderCell(column.render(row))}
-                  </td>
-                ))}
+                {columns.map((column, index) => {
+                  const content = column.render(row);
+                  return (
+                    <td
+                      key={column.key}
+                      className={cn(
+                        'px-3',
+                        column.numeric && isNegativeNumber(content) ? 'text-negative' : 'text-ink',
+                        column.numeric ? 'tnum text-right' : 'text-left',
+                        stickyFirstColumn && index === 0 && STICKY_CELL
+                      )}
+                    >
+                      {renderCell(content)}
+                    </td>
+                  );
+                })}
               </tr>
             );
           })}
@@ -177,7 +182,8 @@ export function DataTable<Row>({
                 <td
                   key={column.key}
                   className={cn(
-                    'border-t border-hairline px-3 py-2 font-medium text-ink',
+                    'border-t border-hairline px-3 py-2 font-medium',
+                    column.numeric && isNegativeNumber(column.total) ? 'text-negative' : 'text-ink',
                     column.numeric ? 'tnum text-right' : 'text-left'
                   )}
                 >

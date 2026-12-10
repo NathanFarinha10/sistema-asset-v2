@@ -1,4 +1,5 @@
 import { formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
+import { negativeClass } from '@/shared/utils/negativeNumber';
 
 import type { FrozenImpact } from '../schemas/trading.schemas';
 
@@ -38,8 +39,12 @@ export function ImpactTable({ impact }: { impact: FrozenImpact }) {
           {impact.metrics.map((m) => (
             <tr key={m.label} className="border-b border-hairline/60">
               <td className="py-1">{m.label}</td>
-              <td className="tnum py-1 text-right">{value(m.before, m.unit)}</td>
-              <td className="tnum py-1 text-right">{value(m.after, m.unit)}</td>
+              <td className={`tnum py-1 text-right ${negativeClass(value(m.before, m.unit))}`}>
+                {value(m.before, m.unit)}
+              </td>
+              <td className={`tnum py-1 text-right ${negativeClass(value(m.after, m.unit))}`}>
+                {value(m.after, m.unit)}
+              </td>
             </tr>
           ))}
           {impact.compliance.map((c) => (

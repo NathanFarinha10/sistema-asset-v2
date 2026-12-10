@@ -33,6 +33,7 @@ colors:
   overdue-subdued: "#f6e6e3"
   destructive: "#b43a2f"
   destructive-subdued: "#f6dfdc"
+  negative: "#b43a2f"
   shadow-navy: "#0e1d33"
 
 typography:
@@ -339,7 +340,7 @@ A Stripe não tem paleta semântica no marketing; uma plataforma de investimento
 - **Sucesso** (`{colors.success}` — `#2E7D5B`): confirmado, reconciliado, oficial.
 - **Atraso e alerta** (`{colors.overdue}` — `#C26A5F`): terracota. Atraso, quebra de reconciliação, limite perto do teto.
 - **Destrutivo** (`{colors.destructive}` — `#B43A2F`): **só** erro e exclusão. Se tudo é vermelho, nada é.
-- Retorno negativo **não** é vermelho: é o número com sinal, em `{colors.ink}`. Vermelho em coluna de retorno faz parecer erro o que é mercado.
+- **Número negativo em tabela** (10/12/2026): sai em `{colors.negative}` (`#B43A2F`, claro; `#EE8A80`, escuro), além do sinal, em toda célula numérica do `DataTable` e nas tabelas montadas à mão. A cor só acompanha o sinal: o negativo continua sendo número com sinal, e não erro. Quem avalia a célula é `isNegativeNumber` (`shared/utils/negativeNumber.ts`); o texto sem número ("—", datas) não conta. `negative` é um token à parte do `destructive`, para o vermelho do negativo nunca virar o do erro e da exclusão.
 
 ### Estado do dado
 
@@ -501,7 +502,7 @@ Não entra atrás de tabela, de gráfico nem de formulário. O dado nunca disput
 ### Não faça
 
 - Não use dourado como fundo de botão com texto branco: o contraste reprova.
-- Não use vermelho para retorno negativo, atraso ou alerta: terracota para alerta, sinal para retorno.
+- Não use vermelho de erro (`destructive`) para atraso ou alerta: terracota para alerta. O número negativo usa `negative`, e só o número.
 - Não escreva cor literal em componente: só tokens.
 - Não use peso 300 abaixo de 26px.
 - Não troque a pílula por retângulo arredondado nos botões.

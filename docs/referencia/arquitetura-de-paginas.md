@@ -116,11 +116,11 @@ Na **Carteira do fundo** (17/11/2026), ao lado das carteiras recebidas pela clas
 
 Em **Carteira › Comparação Diária** (10/12/2026), a carteira contra a anterior da classe:
 
-- na mesma linha, os filtros (Todas as Alterações, Entradas, Saídas, Variações e Todos) e, à direita, a carteira de referência com a **variação das linhas** em destaque;
+- na mesma linha, os filtros (Todas as Alterações, Entradas, Saídas, Variações e Todos) e, à direita, o "Comparativo com a carteira de" dd/mm e a **Variação Total** em destaque (a soma das linhas; não inclui a receber e a pagar, então não é a variação do PL);
 - as linhas do maior valor para o menor, numa tabela que se estende enquanto houver ativos; ao rolar para o lado, a coluna do ativo fica travada à esquerda, e os títulos das colunas não quebram de linha;
 - a situação de cada linha traz, na mesma coluna, as etiquetas do que mudou (quantidade, preço, valor);
 - o **Δ PU** e a **variação do valor** trazem o percentual pequeno à frente do número (o PU só varia quando os dois lados têm PU; o que entrou não tem % de valor);
-- o botão **Exportar Excel** leva a visão escolhida, na ordem da tela, com o contexto em cima (fundo, classe, as duas datas e a variação das linhas).
+- o botão **Exportar Excel** leva a visão escolhida, na ordem da tela, com o contexto em cima (fundo, classe, as duas datas e a Variação Total).
 
 Em **Carteira › Movimentações** (26/11/2026) fica a **captação registrada** do fundo: o dinheiro que entrou e saiu de fato, lançado à mão (aporte e resgate, por classe, com data, valor e, se souber, as cotas), com o botão de anular (motivo obrigatório; nada se apaga). O **condomínio** do Cadastro decide o que se lança: o fundo **fechado** capta só em nova oferta (aporte com a oferta identificada; sem resgate); o **aberto**, em aplicação e resgate; sem condomínio, o painel pede a classificação em Cadastro › Fundos. Lançar e anular pedem `gerir_passivo`. A captação do Dashboard soma estes lançamentos; fundo sem lançamento é "sem registro", e não captação zero.
 

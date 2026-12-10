@@ -5,7 +5,9 @@ import { useState } from 'react';
 import { Card } from '@/shared/components/ui/Card';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
+import { cn } from '@/shared/utils/cn';
 import { formatNumber } from '@/shared/utils/format';
+import { isNegativeNumber } from '@/shared/utils/negativeNumber';
 
 import { getMarketMonthly } from '../services/market.service';
 import { MONTH_LABELS, monthlyRows, partialNote } from '../utils/monthlyView';
@@ -13,7 +15,7 @@ import { MONTH_LABELS, monthlyRows, partialNote } from '../utils/monthlyView';
 const load = (key: string) =>
   getMarketMonthly(key ? new URLSearchParams({ data: key }) : new URLSearchParams());
 
-/** A variação com o sinal, em %, com o menos tipográfico (o retorno negativo é sinal, e não cor). */
+/** A variação com o sinal, em %, com o menos tipográfico (o negativo também sai em `text-negative`). */
 const signed = (value: number) => `${value < 0 ? '−' : ''}${formatNumber(Math.abs(value), 2)}`;
 
 const chip = (active: boolean) =>
@@ -79,11 +81,24 @@ export function MarketMonthlyTable({ date }: { date: string }) {
                   {row.year}
                 </th>
                 {row.cells.map((cell, i) => (
-                  <td key={MONTH_LABELS[i]} className="tnum py-1 text-right">
+                  <td
+                    key={MONTH_LABELS[i]}
+                    className={cn(
+                      'tnum py-1 text-right',
+                      cell && isNegativeNumber(signed(cell.value)) && 'text-negative'
+                    )}
+                  >
                     {cell ? `${signed(cell.value)}${cell.partial ? '*' : ''}` : '—'}
                   </td>
                 ))}
-                <td className="tnum py-1 pl-3 text-right text-ink">
+                <td
+                  className={cn(
+                    'tnum py-1 pl-3 text-right',
+                    row.total && isNegativeNumber(signed(row.total.value))
+                      ? 'text-negative'
+                      : 'text-ink'
+                  )}
+                >
                   {row.total ? `${signed(row.total.value)}${row.total.partial ? '*' : ''}` : '—'}
                 </td>
               </tr>

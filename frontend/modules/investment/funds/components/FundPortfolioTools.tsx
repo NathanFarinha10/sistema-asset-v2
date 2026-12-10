@@ -76,19 +76,21 @@ export function ToolHeader({
 const pu = (value: number | null) => (value === null ? '—' : formatNumber(value, 8));
 const qty = (value: number | null) => (value === null ? '—' : formatNumber(value, 6));
 
-/** Uma variação com o percentual pequeno à frente do número, na mesma linha (nulo some). */
-function DeltaCell({ amount, pct }: { amount: string | null; pct: number | null }) {
+/**
+ * Uma variação com o percentual pequeno à frente do número, na mesma linha (nulo some). É função
+ * e não componente para o texto ficar visível à tabela, que pinta o negativo de vermelho.
+ */
+function deltaCell(amount: string | null, pct: number | null): ReactNode {
   if (amount === null) return '—';
   return (
     <span className="inline-flex items-baseline justify-end gap-2 whitespace-nowrap">
       {pct === null ? null : (
-        <span className="text-caption text-ink-mute">{formatPercent(pct / 100, 2, true)}</span>
+        <span className="text-caption opacity-70">{formatPercent(pct / 100, 2, true)}</span>
       )}
       <span>{amount}</span>
     </span>
   );
 }
-
 /**
  * A carteira contra a anterior da mesma classe, linha a linha. O que entrou ou saiu não é
  * compra nem venda: é só a diferença entre duas carteiras.
@@ -209,10 +211,10 @@ export function ComparisonPanel({
         />
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body-md text-ink-secondary">
           <span>
-            Contra a carteira de <span className="tnum">{formatDate(anterior.data)}</span>
+            Comparativo com a carteira de <span className="tnum">{formatDate(anterior.data)}</span>
           </span>
           <span className="rounded-full bg-canvas-cream px-3 py-1 text-ink">
-            Variação das linhas:{' '}
+            Variação Total:{' '}
             <span className="tnum font-medium text-ink-heading">
               {formatCurrency(comparacao.totais.variacao)}
             </span>
@@ -273,17 +275,13 @@ export function ComparisonPanel({
               key: 'dqtd_valor',
               header: 'Δ quantidade (R$)',
               numeric: true,
-              // Uma ordem de grandeza (a variação × o PU), por isso o "≈".
+              // A variação × o PU: uma ordem de grandeza, não um valor lançado.
               render: (row) =>
                 row.variacao_quantidade === null ||
                 row.variacao_quantidade === 0 ||
-                row.valor_da_variacao_quantidade === null ? (
-                  '—'
-                ) : (
-                  <span className="whitespace-nowrap">
-                    ≈ {formatCurrency(row.valor_da_variacao_quantidade)}
-                  </span>
-                ),
+                row.valor_da_variacao_quantidade === null
+                  ? '—'
+                  : formatCurrency(row.valor_da_variacao_quantidade),
             },
             { key: 'pu', header: 'PU', numeric: true, render: (row) => pu(row.hoje?.pu ?? null) },
             {
@@ -296,12 +294,11 @@ export function ComparisonPanel({
               key: 'dpu',
               header: 'Δ PU',
               numeric: true,
-              render: (row) => (
-                <DeltaCell
-                  amount={row.variacao_pu === null ? null : pu(row.variacao_pu)}
-                  pct={row.variacao_pu_pct}
-                />
-              ),
+              render: (row) =>
+                deltaCell(
+                  row.variacao_pu === null ? null : pu(row.variacao_pu),
+                  row.variacao_pu_pct
+                ),
             },
             {
               key: 'valor',
@@ -319,12 +316,8 @@ export function ComparisonPanel({
               key: 'variacao',
               header: 'Variação',
               numeric: true,
-              render: (row) => (
-                <DeltaCell
-                  amount={formatCurrency(row.variacao_valor)}
-                  pct={row.variacao_valor_pct}
-                />
-              ),
+              render: (row) =>
+                deltaCell(formatCurrency(row.variacao_valor), row.variacao_valor_pct),
             },
           ]}
         />

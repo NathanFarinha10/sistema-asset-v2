@@ -8,6 +8,7 @@ import { BarList } from '@/shared/components/ui/BarList';
 import { Card } from '@/shared/components/ui/Card';
 import type { Figure } from '@/shared/components/ui/FiguresBand';
 import { entityHref } from '@/shared/config/navigation';
+import { negativeClass } from '@/shared/utils/negativeNumber';
 import {
   formatCurrency,
   formatDate,
@@ -152,7 +153,11 @@ export function MonthlyCaptureCard({ h }: { h: HouseOverview }) {
                   <td className="tnum py-1">{m.mes.split('-').reverse().join('/')}</td>
                   <td className="tnum py-1 text-right">{formatCurrency(m.entradas)}</td>
                   <td className="tnum py-1 text-right">{formatCurrency(m.saidas)}</td>
-                  <td className="tnum py-1 text-right">{formatCurrency(m.liquida)}</td>
+                  <td
+                    className={`tnum py-1 text-right ${negativeClass(formatCurrency(m.liquida))}`}
+                  >
+                    {formatCurrency(m.liquida)}
+                  </td>
                 </tr>
               ))}
             </tbody>

@@ -11,6 +11,7 @@ import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { parseUrlContext } from '@/shared/lib/urlContext';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatDate, formatNumber, formatPercent } from '@/shared/utils/format';
+import { negativeClass } from '@/shared/utils/negativeNumber';
 
 import type { MarketOverview as Market, MarketSeries } from '../schemas/market.schemas';
 import { collectMarket, getMarket } from '../services/market.service';
@@ -23,6 +24,10 @@ const load = (key: string) => getMarket(new URLSearchParams(key.split('|')[0]));
 
 const pp = (v: number | null) =>
   v === null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${formatNumber(Math.abs(v), 2)} p.p.`;
+
+/** A variação em 12 meses da série: em pontos quando a série é em pontos, senão em %. */
+const twelveMonths = (s: MarketSeries) =>
+  s.em_pontos ? pp(s.doze_meses) : formatPercent(s.doze_meses, 2, s.tipo === 'indice_nivel');
 
 /** O valor publicado, com a unidade da série. */
 const value = (s: MarketSeries) => {
@@ -248,7 +253,10 @@ function MarketBody({ m }: { m: Market }) {
                     {m.focus[0].anos.map((col) => {
                       const y = f.anos.find((a) => a.ano === col.ano);
                       return (
-                        <td key={col.ano} className="tnum py-1 text-right">
+                        <td
+                          key={col.ano}
+                          className={`tnum py-1 text-right ${y ? negativeClass(formatNumber(y.mediana, 2)) : ''}`}
+                        >
                           {y ? formatNumber(y.mediana, 2) : '—'}
                           {y?.anterior != null ? (
                             <span className="block text-caption text-ink-mute">
@@ -287,11 +295,9 @@ function MarketBody({ m }: { m: Market }) {
                       {s.atrasada ? ' · atrasada' : ''} · {s.fonte}
                     </span>
                   </td>
-                  <td className="tnum py-1 text-right">{value(s)}</td>
-                  <td className="tnum py-1 text-right">
-                    {s.em_pontos
-                      ? pp(s.doze_meses)
-                      : formatPercent(s.doze_meses, 2, s.tipo === 'indice_nivel')}
+                  <td className={`tnum py-1 text-right ${negativeClass(value(s))}`}>{value(s)}</td>
+                  <td className={`tnum py-1 text-right ${negativeClass(twelveMonths(s))}`}>
+                    {twelveMonths(s)}
                   </td>
                 </tr>
               ))}
