@@ -368,7 +368,7 @@ export function FundMaturities(props: { fundId: string; classId: string | null; 
               <p className="rounded-md bg-canvas-cream px-4 py-3 text-body-md text-ink">
                 Fora da taxa média por não ser taxa plausível:{' '}
                 {v.taxas.fora_da_media
-                  .map((e) => `${e.descricao} (${formatNumber(e.taxa, 2)})`)
+                  .map((e) => `${e.descricao} (${formatNumber(e.taxa, 2)}%)`)
                   .join(', ')}
                 . O cupom do arquivo nem sempre é taxa.
               </p>

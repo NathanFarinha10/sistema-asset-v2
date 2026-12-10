@@ -90,7 +90,7 @@ export const FUND_SUB_TABS = {
 /** O rótulo de cada sub-aba com conteúdo. */
 export const FUND_SUB_TAB_LABELS: Record<string, string> = {
   posicao: 'Posição do dia',
-  comparacao: 'Comparação',
+  comparacao: 'Comparação Diária',
   provisoes: 'Provisões',
   taxas: 'Taxas',
   movimentacoes: 'Movimentações',

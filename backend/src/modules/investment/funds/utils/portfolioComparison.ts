@@ -52,6 +52,12 @@ export interface ComparisonRow {
   quantityDelta: number | null;
   /** A variação de quantidade × o PU (o de hoje; na falta, o da anterior): só uma ordem de grandeza. */
   quantityDeltaValue: number | null;
+  /** PU de hoje − PU da anterior; nulo quando um dos lados não tem PU (entrou, saiu, sem preço). */
+  unitPriceDelta: number | null;
+  /** A variação do PU sobre o PU da anterior, em %; nula sem PU anterior ou com PU anterior zero. */
+  unitPriceDeltaPct: number | null;
+  /** A variação do valor sobre o valor da anterior, em %; nula sem valor anterior (entrou) ou zero. */
+  valueDeltaPct: number | null;
 }
 
 export interface PortfolioComparison {
@@ -130,6 +136,24 @@ function quantityVariation(
   const price = a?.unitPrice ?? b?.unitPrice ?? null;
   return { quantityDelta: delta, quantityDeltaValue: price === null ? null : delta * price };
 }
+/** delta ÷ base em %, sem base não há percentual. */
+function pctOf(delta: number | null, base: number | null | undefined): number | null {
+  if (delta === null || base === null || base === undefined || base === 0) return null;
+  return (delta / Math.abs(base)) * 100;
+}
+
+/** A variação do PU, em valor e em %, só quando os dois lados trazem PU. */
+function unitPriceVariation(
+  a: Side | null,
+  b: Side | null,
+): Pick<ComparisonRow, 'unitPriceDelta' | 'unitPriceDeltaPct'> {
+  if (a?.unitPrice == null || b?.unitPrice == null) {
+    return { unitPriceDelta: null, unitPriceDeltaPct: null };
+  }
+  const delta = a.unitPrice - b.unitPrice;
+  return { unitPriceDelta: delta, unitPriceDeltaPct: pctOf(delta, b.unitPrice) };
+}
+
 /** Difere além da tolerância relativa (a tolerância é uma fração: 0,000001 = 0,0001%). */
 function differs(a: number | null, b: number | null, tolerance: number): boolean {
   if (a === null || b === null) return a !== b;
@@ -180,7 +204,9 @@ export function comparePortfolios(
       current: side(a),
       previous: side(b),
       valueDelta: (a?.value ?? 0) - (b?.value ?? 0),
+      valueDeltaPct: pctOf((a?.value ?? 0) - (b?.value ?? 0), b?.value),
       ...quantityVariation(a, b),
+      ...unitPriceVariation(a, b),
     };
   });
 

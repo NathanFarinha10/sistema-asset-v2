@@ -45,6 +45,7 @@ const data: DayPortfolio = {
       valor: 100_000,
       pct_pl: 1.46,
       pdd_pct: 2.5,
+      pdd_valor: 2500,
       operacao: null,
       instrumento_id: null,
     },

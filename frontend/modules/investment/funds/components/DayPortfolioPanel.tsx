@@ -143,7 +143,7 @@ export function DayPortfolioPanel({
         rows={byValueDesc(d.linhas)}
         getRowKey={(row) => String(row.ordem)}
         density="dense"
-        maxHeight={480}
+        maxHeight="none"
         columns={[
           {
             key: 'ativo',
@@ -185,7 +185,7 @@ export function DayPortfolioPanel({
               row.indexador ? (
                 <span className="tnum">
                   {row.indexador}
-                  {row.taxa !== null ? ` · ${formatNumber(row.taxa, 2)}` : ''}
+                  {row.taxa !== null ? ` · ${formatNumber(row.taxa, 2)}%` : ''}
                 </span>
               ) : (
                 '—'
@@ -218,9 +218,15 @@ export function DayPortfolioPanel({
           },
           {
             key: 'pdd',
-            header: 'PDD',
+            header: 'PDD (%)',
             numeric: true,
             render: (row) => (row.pdd_pct === null ? '—' : `${formatNumber(row.pdd_pct, 2)}%`),
+          },
+          {
+            key: 'pdd_valor',
+            header: 'PDD (R$)',
+            numeric: true,
+            render: (row) => (row.pdd_valor === null ? '—' : formatCurrency(row.pdd_valor)),
           },
         ]}
       />

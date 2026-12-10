@@ -42,9 +42,10 @@ export function dayPortfolioSheets(
       { title: 'Valor', value: (l) => l.valor, kind: 'moeda', width: 18 },
       { title: '% do PL', value: (l) => l.pct_pl, kind: 'percentual' },
       { title: 'Indexador', value: (l) => l.indexador },
-      { title: 'Taxa', value: (l) => l.taxa, kind: 'numero' },
+      { title: 'Taxa (%)', value: (l) => l.taxa, kind: 'numero' },
       { title: 'Vencimento', value: (l) => l.vencimento, kind: 'data' },
       { title: 'PDD (%)', value: (l) => l.pdd_pct, kind: 'percentual' },
+      { title: 'PDD (R$)', value: (l) => l.pdd_valor, kind: 'moeda', width: 18 },
     ],
   };
   const provisions: XlsxSheet<Provision> = {

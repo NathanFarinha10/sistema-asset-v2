@@ -6,6 +6,7 @@ import {
   markNewProvisions,
   plIdentity,
   plVariationPct,
+  provisionAmount,
 } from '../../utils/dayPortfolio';
 
 describe('identidade do PL', () => {
@@ -119,5 +120,16 @@ describe('classe de ativo das linhas da carteira', () => {
   it('ativo sem classe resolvida fica como "Sem classe"; linha sem instrumento não entra', () => {
     expect(result.get('c')).toEqual({ id: 'sem_classe', name: 'Sem classe' });
     expect(result.size).toBe(3);
+  });
+});
+
+describe('valor da PDD da linha', () => {
+  it('valor de mercado × % de provisão', () => {
+    expect(provisionAmount(200_000, 2.5)).toBeCloseTo(5000, 8);
+  });
+
+  it('sem % ou com zero a linha não tem PDD', () => {
+    expect(provisionAmount(200_000, null)).toBeNull();
+    expect(provisionAmount(200_000, 0)).toBeNull();
   });
 });

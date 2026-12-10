@@ -26,8 +26,12 @@ export interface DataTableProps<Row> {
   onRowClick?: (row: Row) => void;
   selectedKey?: string;
   density?: TableDensity;
-  /** Altura máxima da área rolável; a página nunca rola por causa da tabela. */
-  maxHeight?: number;
+  /**
+   * Altura máxima da área rolável; a página nunca rola por causa da tabela. Com 'none' a tabela
+   * se estende enquanto houver linhas, sem rolagem vertical própria (a página rola), e desenha
+   * todas elas: serve para a lista que se lê de cima a baixo (a carteira de um fundo).
+   */
+  maxHeight?: number | 'none';
   emptyMessage?: ReactNode;
   caption?: string;
 }
@@ -59,7 +63,8 @@ export function DataTable<Row>({
 }: DataTableProps<Row>) {
   const [scrollTop, setScrollTop] = useState(0);
   const rowHeight = ROW_HEIGHT[density];
-  const virtualize = rows.length > VIRTUALIZE_FROM;
+  const expanded = maxHeight === 'none';
+  const virtualize = !expanded && rows.length > VIRTUALIZE_FROM;
   const range = virtualize
     ? computeVirtualWindow({
         scrollTop,
@@ -74,8 +79,11 @@ export function DataTable<Row>({
 
   return (
     <div
-      className="overflow-auto rounded-lg border border-hairline bg-canvas shadow-level-1"
-      style={{ maxHeight }}
+      className={cn(
+        'rounded-lg border border-hairline bg-canvas shadow-level-1',
+        expanded ? 'overflow-x-auto' : 'overflow-auto'
+      )}
+      style={expanded ? undefined : { maxHeight }}
       onScroll={virtualize ? (event) => setScrollTop(event.currentTarget.scrollTop) : undefined}
     >
       <table className="w-full border-collapse text-body-tabular">

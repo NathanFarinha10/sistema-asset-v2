@@ -18,6 +18,8 @@ const COLORS: Record<TimeSeriesTone, string> = {
 export interface TimeSeriesPoint {
   data: string;
   value: number;
+  /** Um segundo valor da mesma data, só para a dica (a cota junto do PL); não é desenhado. */
+  extra?: number;
 }
 
 export interface TimeSeriesChartProps {
@@ -34,6 +36,9 @@ export interface TimeSeriesChartProps {
   formatValue: (value: number) => string;
   /** Nome do valor na dica ("PL", "Cota patrimonial"). */
   valueLabel: string;
+  /** Nome e formato do extra de cada ponto, mostrado na dica abaixo do valor. */
+  extraLabel?: string;
+  formatExtra?: (value: number) => string;
   /** Pontos desenhados no máximo; a série é amostrada, sempre com o primeiro e o último. */
   maxPoints?: number;
 }
@@ -48,7 +53,8 @@ function anchorFor(index: number, total: number): 'start' | 'middle' | 'end' {
 
 /**
  * Uma série no tempo, com eixo único, grade discreta e dica ao passar o cursor (data e valor).
- * Uma série só não tem legenda: o título do cartão a nomeia.
+ * Uma série só não tem legenda: o título do cartão a nomeia. Quando outra grandeza anda junto da
+ * série (a cota com o PL), ela entra como extra e aparece só na dica, sem segundo eixo.
  */
 export function TimeSeriesChart({
   points,
@@ -58,6 +64,8 @@ export function TimeSeriesChart({
   formatTick,
   formatValue,
   valueLabel,
+  extraLabel,
+  formatExtra,
   maxPoints = 400,
 }: TimeSeriesChartProps) {
   const gradientId = useId();
@@ -168,6 +176,11 @@ export function TimeSeriesChart({
           <p className="tnum text-ink-secondary">
             {valueLabel}: {formatValue(at.value)}
           </p>
+          {extraLabel && formatExtra && at.extra !== undefined ? (
+            <p className="tnum text-ink-secondary">
+              {extraLabel}: {formatExtra(at.extra)}
+            </p>
+          ) : null}
         </div>
       ) : null}
     </div>

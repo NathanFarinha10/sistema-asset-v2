@@ -7,7 +7,7 @@ import { FilterChips } from '@/shared/components/ui/FilterChips';
 import { Pill } from '@/shared/components/ui/Pill';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
-import { formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
+import { formatCurrency, formatDate, formatNumber, formatPercent } from '@/shared/utils/format';
 
 import type { ComparisonRow } from '../schemas/funds.schemas';
 import {
@@ -17,6 +17,7 @@ import {
   getDayPortfolio,
 } from '../services/funds.service';
 import {
+  byComparisonValueDesc,
   CHANGE_LABELS,
   COMPARISON_LABELS,
   filterComparison,
@@ -64,6 +65,19 @@ export function ToolHeader({
 const pu = (value: number | null) => (value === null ? '—' : formatNumber(value, 8));
 const qty = (value: number | null) => (value === null ? '—' : formatNumber(value, 6));
 
+/** Uma variação em duas linhas: o valor em cima e o percentual pequeno embaixo (nulo some). */
+function DeltaCell({ amount, pct }: { amount: string | null; pct: number | null }) {
+  if (amount === null) return '—';
+  return (
+    <span className="flex flex-col items-end">
+      <span>{amount}</span>
+      {pct === null ? null : (
+        <span className="text-caption text-ink-mute">{formatPercent(pct / 100, 2, true)}</span>
+      )}
+    </span>
+  );
+}
+
 /**
  * A carteira contra a anterior da mesma classe, linha a linha. O que entrou ou saiu não é
  * compra nem venda: é só a diferença entre duas carteiras.
@@ -79,7 +93,7 @@ export function ComparisonPanel({
 }) {
   const remote = useRemote(`${fundId}|${positionId}`, loadComparison);
   const [filter, setFilter] = useState<ComparisonFilter>('mudou');
-  const header = <ToolHeader title="Comparação" dateControl={dateControl} />;
+  const header = <ToolHeader title="Comparação Diária" dateControl={dateControl} />;
 
   if (remote?.status === 'loading') {
     return (
@@ -111,32 +125,37 @@ export function ComparisonPanel({
     );
   }
 
-  const rows = filterComparison(comparacao.linhas, filter);
+  const rows = byComparisonValueDesc(filterComparison(comparacao.linhas, filter));
   const q = comparacao.quantidades;
 
   return (
     <section className="flex flex-col gap-4">
       {header}
-      <p className="text-body-md text-ink-secondary">
-        Contra a carteira de <span className="tnum">{formatDate(anterior.data)}</span>. Variação das
-        linhas:{' '}
-        <span className="tnum font-medium text-ink">
-          {formatCurrency(comparacao.totais.variacao)}
-        </span>
-        .
-      </p>
-      <FilterChips<ComparisonFilter>
-        label="Filtrar a comparação"
-        value={filter}
-        onChange={setFilter}
-        options={[
-          { id: 'mudou', label: 'O que mudou', count: q.entrou + q.saiu + q.alterado },
-          { id: 'entrou', label: 'Entrou', count: q.entrou },
-          { id: 'saiu', label: 'Saiu', count: q.saiu },
-          { id: 'alterado', label: 'Alterado', count: q.alterado },
-          { id: 'todos', label: 'Todos', count: comparacao.linhas.length },
-        ]}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <FilterChips<ComparisonFilter>
+          label="Filtrar a comparação"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { id: 'mudou', label: 'Todas as Alterações', count: q.entrou + q.saiu + q.alterado },
+            { id: 'entrou', label: 'Entradas', count: q.entrou },
+            { id: 'saiu', label: 'Saídas', count: q.saiu },
+            { id: 'alterado', label: 'Variações', count: q.alterado },
+            { id: 'todos', label: 'Todos', count: comparacao.linhas.length },
+          ]}
+        />
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body-md text-ink-secondary">
+          <span>
+            Contra a carteira de <span className="tnum">{formatDate(anterior.data)}</span>
+          </span>
+          <span className="rounded-full bg-canvas-cream px-3 py-1 text-ink">
+            Variação das linhas:{' '}
+            <span className="tnum font-medium text-ink-heading">
+              {formatCurrency(comparacao.totais.variacao)}
+            </span>
+          </span>
+        </p>
+      </div>{' '}
       {rows.length === 0 ? (
         <EmptyState title="Nada nesta visão">Troque o filtro para ver as outras linhas.</EmptyState>
       ) : (
@@ -145,7 +164,7 @@ export function ComparisonPanel({
           rows={rows}
           getRowKey={(row: ComparisonRow) => row.chave}
           density="dense"
-          maxHeight={560}
+          maxHeight="none"
           columns={[
             { key: 'ativo', header: 'Ativo', render: (row) => row.descricao },
             {
@@ -202,6 +221,17 @@ export function ComparisonPanel({
               render: (row) => pu(row.anterior?.pu ?? null),
             },
             {
+              key: 'dpu',
+              header: 'Δ PU',
+              numeric: true,
+              render: (row) => (
+                <DeltaCell
+                  amount={row.variacao_pu === null ? null : pu(row.variacao_pu)}
+                  pct={row.variacao_pu_pct}
+                />
+              ),
+            },
+            {
               key: 'valor',
               header: 'Valor',
               numeric: true,
@@ -217,7 +247,12 @@ export function ComparisonPanel({
               key: 'variacao',
               header: 'Variação',
               numeric: true,
-              render: (row) => formatCurrency(row.variacao_valor),
+              render: (row) => (
+                <DeltaCell
+                  amount={formatCurrency(row.variacao_valor)}
+                  pct={row.variacao_valor_pct}
+                />
+              ),
             },
           ]}
         />

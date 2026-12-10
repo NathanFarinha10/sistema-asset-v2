@@ -15,7 +15,16 @@ export const CHANGE_LABELS: Record<ComparisonRow['mudancas'][number], string> = 
   valor: 'valor',
 };
 
-/** As linhas da comparação que a visão escolhida mostra; a ordem vem pronta da API. */
+/**
+ * A ordem de leitura da comparação: o maior valor primeiro (o de hoje; o que saiu vale o da
+ * anterior). Devolve uma cópia; valor igual mantém a ordem da API.
+ */
+export function byComparisonValueDesc(rows: ComparisonRow[]): ComparisonRow[] {
+  const valueOf = (row: ComparisonRow) => row.hoje?.valor ?? row.anterior?.valor ?? 0;
+  return [...rows].sort((a, b) => valueOf(b) - valueOf(a));
+}
+
+/** As linhas da comparação que a visão escolhida mostra, na ordem em que vieram. */
 export function filterComparison(rows: ComparisonRow[], filter: ComparisonFilter): ComparisonRow[] {
   if (filter === 'todos') return rows;
   if (filter === 'mudou') return rows.filter((row) => row.categoria !== 'igual');

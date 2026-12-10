@@ -346,6 +346,8 @@ export const dayPortfolioResponseSchema = z.object({
       valor: z.number(),
       pct_pl: z.number().nullable(),
       pdd_pct: z.number().nullable(),
+      /** O valor da PDD da linha em reais (valor × % de provisão); nulo sem PDD. */
+      pdd_valor: z.number().nullable(),
       operacao: z.string().nullable(),
       instrumento_id: z.string().nullable(),
     })
@@ -402,6 +404,11 @@ export const comparisonResponseSchema = z.object({
           hoje: comparisonSideSchema.nullable(),
           anterior: comparisonSideSchema.nullable(),
           variacao_valor: z.number(),
+          /** A variação do valor sobre o valor da anterior, em %; nula para o que entrou. */
+          variacao_valor_pct: z.number().nullable(),
+          /** O PU de hoje contra o da anterior, em valor e em %; nulos sem PU dos dois lados. */
+          variacao_pu: z.number().nullable(),
+          variacao_pu_pct: z.number().nullable(),
           variacao_quantidade: z.number().nullable(),
           valor_da_variacao_quantidade: z.number().nullable(),
         })

@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ComparisonRow } from '../../schemas/funds.schemas';
-import { filterComparison, fundsRateLabel, monthOf } from '../../utils/portfolioTools';
+import {
+  byComparisonValueDesc,
+  filterComparison,
+  fundsRateLabel,
+  monthOf,
+} from '../../utils/portfolioTools';
 
 const row = (categoria: ComparisonRow['categoria'], chave: string): ComparisonRow => ({
   chave,
@@ -12,6 +17,9 @@ const row = (categoria: ComparisonRow['categoria'], chave: string): ComparisonRo
   hoje: null,
   anterior: null,
   variacao_valor: 0,
+  variacao_valor_pct: null,
+  variacao_pu: null,
+  variacao_pu_pct: null,
   variacao_quantidade: null,
   valor_da_variacao_quantidade: null,
 });
@@ -28,6 +36,21 @@ describe('ferramentas da carteira do fundo', () => {
     expect(filterComparison(rows, 'entrou').map((r) => r.chave)).toEqual(['a']);
     expect(filterComparison(rows, 'saiu').map((r) => r.chave)).toEqual(['b']);
     expect(filterComparison(rows, 'alterado').map((r) => r.chave)).toEqual(['c']);
+  });
+
+  it('a ordem de leitura vai do maior valor ao menor; o que saiu vale o da anterior', () => {
+    const side = (valor: number) => ({ lotes: 1, quantidade: null, pu: null, valor });
+    const sized = [
+      { ...row('alterado', 'pequeno'), hoje: side(10), anterior: side(9) },
+      { ...row('saiu', 'saiu-grande'), anterior: side(500) },
+      { ...row('entrou', 'medio'), hoje: side(100) },
+    ];
+    expect(byComparisonValueDesc(sized).map((r) => r.chave)).toEqual([
+      'saiu-grande',
+      'medio',
+      'pequeno',
+    ]);
+    expect(sized.map((r) => r.chave)).toEqual(['pequeno', 'saiu-grande', 'medio']);
   });
 
   it('a taxa em % ao ano: três casas na conferência, sinal na diferença, traço sem valor', () => {

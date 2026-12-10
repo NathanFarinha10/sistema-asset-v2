@@ -97,7 +97,7 @@ A **página do fundo é de uma classe por vez** (pacote pagina-fundo, regra 1):
 
 No **Panorama do fundo** (17/11/2026, como no sistema anterior) ficam:
 
-- a evolução do PL e da cota patrimonial da classe **num gráfico só** (9/12/2026): o PL em área no eixo da esquerda e a cota em linha no da direita, e a dica mostra os dois valores na data; a classe vem do `?classe=` quando há mais de uma;
+- a evolução do PL da classe, com **eixo único** (10/12/2026): a cota patrimonial anda junto do PL e aparece só na dica, ao passar o mouse numa data; a classe vem do `?classe=` quando há mais de uma;
 - a **exposição por classe de ativo ao longo do tempo**, só do fundo (mês a mês, via `/investment/assets/asset-classes/evolution?fundos=`): soma de posições, não de PL, então não bate com o PL do gráfico acima;
 - o retorno acumulado da série inteira, sobre a cota ajustada; vira "retorno total" quando houve pagamento ao cotista;
 - a estrutura de classes, com mais de uma classe viva: índice de subordinação, razão sênior, sobrecolateralização e colchão, cada classe na sua última carteira;
@@ -110,9 +110,15 @@ Na **Carteira do fundo** (17/11/2026), ao lado das carteiras recebidas pela clas
 
 - seis números **em uma linha**, em fonte menor (9/12/2026): PL, cota, quantidade de cotas, total de ativos, a receber e a pagar; o PL traz a **variação contra a carteira anterior** da classe, em % (muda também com aporte e resgate; não é retorno);
 - a composição do PL (ativos + a receber − a pagar = PL, com a diferença quando não fecha);
-- as linhas, com o **tipo do ativo** (a classe de ativo do Cadastro, ADR 0012), indexador e taxa, vencimento, % do PL e PDD, **do maior valor para o menor**;
+- as linhas, com o **tipo do ativo** (a classe de ativo do Cadastro, ADR 0012), indexador e taxa, vencimento, % do PL e PDD (em % e em R$), **do maior valor para o menor**, e a tabela se estende enquanto houver ativos, sem rolagem própria;
 - as provisões, também do maior valor para o menor, com as novas em relação à carteira anterior marcadas;
 - o botão **Exportar Excel**, com as abas Ativos e Provisões. Número sai como número e data como data.
+
+Em **Carteira › Comparação Diária** (10/12/2026), a carteira contra a anterior da classe:
+
+- na mesma linha, os filtros (Todas as Alterações, Entradas, Saídas, Variações e Todos) e, à direita, a carteira de referência com a **variação das linhas** em destaque;
+- as linhas do maior valor para o menor, numa tabela que se estende enquanto houver ativos;
+- o **Δ PU** e a **variação do valor** trazem o percentual pequeno embaixo do valor (o PU só varia quando os dois lados têm PU; o que entrou não tem % de valor).
 
 Em **Carteira › Movimentações** (26/11/2026) fica a **captação registrada** do fundo: o dinheiro que entrou e saiu de fato, lançado à mão (aporte e resgate, por classe, com data, valor e, se souber, as cotas), com o botão de anular (motivo obrigatório; nada se apaga). O **condomínio** do Cadastro decide o que se lança: o fundo **fechado** capta só em nova oferta (aporte com a oferta identificada; sem resgate); o **aberto**, em aplicação e resgate; sem condomínio, o painel pede a classificação em Cadastro › Fundos. Lançar e anular pedem `gerir_passivo`. A captação do Dashboard soma estes lançamentos; fundo sem lançamento é "sem registro", e não captação zero.
 

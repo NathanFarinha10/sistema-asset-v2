@@ -5,10 +5,10 @@ import type { ReactNode } from 'react';
 
 import { Card } from '@/shared/components/ui/Card';
 import { DataTable } from '@/shared/components/ui/DataTable';
-import { DualAxisChart } from '@/shared/components/ui/DualAxisChart';
 import { FactList } from '@/shared/components/ui/FactList';
 import { Pill } from '@/shared/components/ui/Pill';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
+import { TimeSeriesChart } from '@/shared/components/ui/TimeSeriesChart';
 import {
   accountLabel,
   ANBIMA_CLASS_LABELS,
@@ -45,9 +45,9 @@ const loadEvolution = (key: string) => getFundEvolution(...splitKey(key));
 const loadRegistry = (key: string) => getFundRegistry(...splitKey(key));
 
 /**
- * Evolução do PL e da cota patrimonial da classe da página (Panorama do fundo), num gráfico só: o PL
- * em área no eixo da esquerda e a cota em linha no da direita. A classe vem da
- * barra de classes; sem ela, a primeira viva com série.
+ * Evolução do PL da classe da página (Panorama do fundo). A cota patrimonial anda com o PL e não
+ * tem eixo próprio: aparece na dica, ao passar o cursor numa data. A classe vem da barra de
+ * classes; sem ela, a primeira viva com série.
  */
 export function FundEvolutionCharts({
   fundId,
@@ -86,15 +86,15 @@ export function FundEvolutionCharts({
 
   return (
     <Card title="Patrimônio líquido e cota patrimonial">
-      <DualAxisChart
-        points={chosen.pontos.map((p) => ({ data: p.data, left: p.pl, right: p.cota }))}
-        label={`PL e cota patrimonial de ${chosen.nome}, ${period}`}
-        left={{ label: 'PL', formatTick: millionsTick, formatValue: formatCurrency }}
-        right={{
-          label: 'Cota patrimonial',
-          formatTick: (value, decimals) => formatNumber(value, decimals),
-          formatValue: (value) => formatNumber(value, 8),
-        }}
+      <TimeSeriesChart
+        points={chosen.pontos.map((p) => ({ data: p.data, value: p.pl, extra: p.cota }))}
+        label={`PL de ${chosen.nome}, ${period}`}
+        area
+        formatTick={millionsTick}
+        formatValue={formatCurrency}
+        valueLabel="PL"
+        extraLabel="Cota patrimonial"
+        formatExtra={(value) => formatNumber(value, 8)}
       />
     </Card>
   );

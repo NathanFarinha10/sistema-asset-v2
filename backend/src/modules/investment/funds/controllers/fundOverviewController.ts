@@ -11,6 +11,7 @@ import type {
   FundOverviewQuery,
 } from '../schemas/fundOverviewSchemas';
 import { fundOverviewService } from '../services/fundOverviewService';
+import { provisionAmount } from '../utils/dayPortfolio';
 import type { ClassPosition } from '../utils/fundSummary';
 
 type Overview = Awaited<ReturnType<typeof fundOverviewService.list>>[number];
@@ -375,6 +376,7 @@ export const getDayPortfolio: RequestHandler<{ id: string; carteiraId: string }>
         valor: l.marketValue,
         pct_pl: r.header.netAssets ? (l.marketValue / r.header.netAssets) * 100 : null,
         pdd_pct: l.provisionPct,
+        pdd_valor: provisionAmount(l.marketValue, l.provisionPct),
         operacao: l.operation,
         instrumento_id: l.instrumentId,
       })),
@@ -458,6 +460,9 @@ export const getComparison: RequestHandler<{ id: string; carteiraId: string }> =
                   }
                 : null,
               variacao_valor: row.valueDelta,
+              variacao_valor_pct: row.valueDeltaPct,
+              variacao_pu: row.unitPriceDelta,
+              variacao_pu_pct: row.unitPriceDeltaPct,
               variacao_quantidade: row.quantityDelta,
               valor_da_variacao_quantidade: row.quantityDeltaValue,
             })),

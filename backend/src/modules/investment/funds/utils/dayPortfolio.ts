@@ -114,6 +114,15 @@ export function plVariationPct(current: number, previous: number | null): number
   return (current / previous - 1) * 100;
 }
 
+/**
+ * O valor da PDD da linha: o valor de mercado × o % de provisão que o arquivo traz. Sem % (ou com
+ * zero), a linha não tem PDD. É a mesma conta da PDD estimada da Análise.
+ */
+export function provisionAmount(marketValue: number, provisionPct: number | null): number | null {
+  if (provisionPct === null || provisionPct === 0) return null;
+  return marketValue * (provisionPct / 100);
+}
+
 export interface LineAssetClass {
   id: string;
   name: string;

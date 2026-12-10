@@ -217,4 +217,34 @@ describe('variação de quantidade', () => {
     expect(c.rows[0].quantityDelta).toBeNull();
     expect(c.rows[0].quantityDeltaValue).toBeNull();
   });
+
+  it('o PU varia em valor e em %, e o valor varia em % sobre o anterior', () => {
+    const c = comparePortfolios(
+      [line({ description: 'CRI', quantity: 10, unitPrice: 105, marketValue: 1050 })],
+      [line({ description: 'CRI', quantity: 10, unitPrice: 100, marketValue: 1000 })],
+    );
+    expect(c.rows[0].unitPriceDelta).toBeCloseTo(5, 8);
+    expect(c.rows[0].unitPriceDeltaPct).toBeCloseTo(5, 8);
+    expect(c.rows[0].valueDeltaPct).toBeCloseTo(5, 8);
+  });
+
+  it('sem PU nos dois lados não há variação de PU; o que entrou não tem % de valor', () => {
+    const c = comparePortfolios(
+      [
+        line({ description: 'Novo', unitPrice: 50, marketValue: 500 }),
+        line({ description: 'Caixa', marketValue: 20 }),
+      ],
+      [line({ description: 'Caixa', marketValue: 10 })],
+    );
+    const rows = byDescription(c.rows);
+    expect(rows.get('Novo')?.unitPriceDelta).toBeNull();
+    expect(rows.get('Novo')?.valueDeltaPct).toBeNull();
+    expect(rows.get('Caixa')?.unitPriceDeltaPct).toBeNull();
+    expect(rows.get('Caixa')?.valueDeltaPct).toBeCloseTo(100, 8);
+  });
+
+  it('o que saiu varia −100% do valor', () => {
+    const c = comparePortfolios([], [line({ description: 'B', marketValue: 200 })]);
+    expect(c.rows[0].valueDeltaPct).toBeCloseTo(-100, 8);
+  });
 });
