@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { formatCurrency } from '@/shared/utils/format';
 
 import type { LiquiditySnapshot } from '../schemas/risk.schemas';
-import { formatPct, LIQUIDITY_ROUTE, liquidityChip } from '../utils/risk';
+import { formatPct, liquidityChip } from '../utils/risk';
 
 import { Item } from './Item';
 import { ToneBadge } from './ToneBadge';
@@ -13,7 +13,7 @@ export interface LiquiditySectionProps {
   liquidity: LiquiditySnapshot | null | undefined;
 }
 
-/** Resumo da liquidez gravada; a curva e a cobertura moram na página de Liquidez. */
+/** Resumo da liquidez gravada; a curva e a cobertura moram na sub-aba Liquidez. */
 export function LiquiditySection({ fundId, liquidity }: LiquiditySectionProps) {
   const chip = liquidityChip(liquidity);
   return (
@@ -35,7 +35,7 @@ export function LiquiditySection({ fundId, liquidity }: LiquiditySectionProps) {
       )}
       <p className="text-body-md">
         <Link
-          href={`${LIQUIDITY_ROUTE}?fundo=${encodeURIComponent(fundId)}`}
+          href={`/operacao/fundos/${encodeURIComponent(fundId)}/risco/liquidez`}
           className="text-primary underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           Ver a curva de liquidez do fundo

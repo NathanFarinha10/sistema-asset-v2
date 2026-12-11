@@ -80,8 +80,9 @@ describe('o mapa', () => {
   // 44: saiu Entidades e Emissores do Cadastro (4/12/2026).
   // 40: Gestão ficou com Usuários e Acessos, Auditoria e Organização (8/12/2026): saíram
   //     Metodologias, Catálogo de Métricas, Relatórios e Configurações.
-  it('tem 40 páginas e 8 tipos de entidade', () => {
-    expect(allPages()).toHaveLength(40);
+  // 37: Enquadramento, Liquidez e Performance ficam só dentro de cada fundo (11/12/2026).
+  it('tem 37 páginas e 8 tipos de entidade', () => {
+    expect(allPages()).toHaveLength(37);
     expect(ENTITIES).toHaveLength(8);
   });
 
@@ -170,8 +171,8 @@ describe('faixa da seção', () => {
   it('mostra só as páginas-mãe, na ordem pedida', () => {
     expect(band()).toEqual({
       Gestoras: ['Gestoras'],
-      Fundos: ['Fundos', 'Risco'],
-      Backoffice: ['Nova Carteira', 'Trading'],
+      Fundos: ['Fundos'],
+      Backoffice: ['Nova Carteira', 'Livro de Transações', 'Trading'],
       Ativos: ['Ativos'],
       Monitoramento: ['Imóveis', 'Real Estate Equity', 'CCIs'],
     });
@@ -184,14 +185,22 @@ describe('faixa da seção', () => {
     ]);
   });
 
-  it('Risco e Trading reúnem as outras páginas como subabas (visões)', () => {
+  it('Risco, Enquadramento, Liquidez e Performance moram só na página de cada fundo (11/12/2026)', () => {
+    for (const route of [
+      '/operacao/controle/risco',
+      '/operacao/controle/enquadramento',
+      '/operacao/controle/liquidez',
+      '/operacao/controle/performance',
+    ]) {
+      expect(findPageByPath(route)).toBeNull();
+    }
+    expect(
+      allPages().filter(({ page }) => page.route.startsWith('/operacao/controle/'))
+    ).toHaveLength(0);
+  });
+
+  it('Trading reúne as outras páginas como subabas (visões)', () => {
     const views = (path: string) => pageViews(findPageByPath(path)!.page).map((p) => p.label);
-    expect(views('/operacao/controle/risco')).toEqual([
-      'Risco',
-      'Enquadramento',
-      'Liquidez',
-      'Performance',
-    ]);
     expect(views('/operacao/trading/boletas')).toEqual([
       'Esteira',
       'Ideias',

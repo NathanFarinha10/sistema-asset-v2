@@ -34,8 +34,15 @@ export async function getOverview(): Promise<ComplianceOverview> {
   return overviewResponseSchema.parse(body).enquadramento;
 }
 
-export async function runAssessment(date: string | null): Promise<RunResult> {
-  const body = await post('/runs', date ? { data: date } : {}, 'A avaliação não rodou.');
+export async function runAssessment(
+  date: string | null,
+  fundId: string | null = null
+): Promise<RunResult> {
+  const body = await post(
+    '/runs',
+    { ...(date ? { data: date } : {}), ...(fundId ? { fundo_id: fundId } : {}) },
+    'A avaliação não rodou.'
+  );
   return runResultSchema.parse(body);
 }
 

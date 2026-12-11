@@ -3,11 +3,11 @@
 import Link from 'next/link';
 import { useState } from 'react';
 
-import { ActionModal, requireReason } from '@/shared/components/ui/ActionModal';
+import { ActionModal } from '@/shared/components/ui/ActionModal';
 import { Button } from '@/shared/components/ui/Button';
 import { DataTable } from '@/shared/components/ui/DataTable';
-import { DateInput, Field, Select, TextArea, TextInput } from '@/shared/components/ui/Field';
 import { PanelSection } from '@/shared/components/ui/FactList';
+import { FilterChips } from '@/shared/components/ui/FilterChips';
 import { FiguresBand } from '@/shared/components/ui/FiguresBand';
 import { Pill } from '@/shared/components/ui/Pill';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
@@ -15,19 +15,28 @@ import { formatCurrency, formatDate, formatNumber } from '@/shared/utils/format'
 
 import { useFundFlows } from '../hooks/useFundFlows';
 import type { CapitalFlow, FundFlows } from '../schemas/capitalFlows.schemas';
-import { annulFlow, registerFlow } from '../services/capitalFlows.service';
+import { registerFlow } from '../services/capitalFlows.service';
 import {
   activeClasses,
+  annulMotive,
   buildFlowBody,
-  CONDOMINIUM_LABELS,
+  DEFAULT_HISTORY_FILTER,
   emptyFlowForm,
+  filterHistory,
+  flowStatus,
   flowTotals,
+  FLOW_STATUS_LABELS,
+  PERIOD_LABELS,
   rulesText,
   splitFlows,
+  todayIso,
+  type HistoryFilter,
+  type KindFilter,
+  type PeriodFilter,
 } from '../utils/capitalFlows';
 
-/** Hoje na data local (AAAA-MM-DD): o `toISOString` viraria o dia no fim da tarde, em UTC. */
-const todayIso = () => new Date().toLocaleDateString('en-CA');
+import { FlowFormFields } from './FlowFormFields';
+import { FlowSheet } from './FlowSheet';
 
 function FlowModal({
   fundId,
@@ -71,92 +80,13 @@ function FlowModal({
       onDone={onDone}
       onClose={onClose}
     >
-      <Field label="Classe">
-        <Select value={form.classId} onChange={(event) => set('classId', event.target.value)}>
-          {classes.length === 0 ? <option value="">Sem classe ativa</option> : null}
-          {classes.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.nome}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      {closed ? (
-        <Field
-          label="Oferta"
-          hint='Identifique a oferta, por exemplo "5ª emissão" ou "Oferta restrita 2026".'
-        >
-          <TextInput
-            value={form.offering}
-            onChange={(event) => set('offering', event.target.value)}
-          />
-        </Field>
-      ) : null}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field
-          label={kind === 'resgate' ? 'Data de solicitação' : 'Data de solicitação (opcional)'}
-        >
-          <DateInput
-            value={form.requestDate}
-            max={todayIso()}
-            onChange={(event) => set('requestDate', event.target.value)}
-          />
-        </Field>
-        <Field label="Data de liquidação">
-          <DateInput
-            value={form.settlementDate}
-            min={form.requestDate || undefined}
-            onChange={(event) => set('settlementDate', event.target.value)}
-          />
-        </Field>
-      </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="Valor (R$)">
-          <TextInput
-            className="tnum"
-            inputMode="decimal"
-            value={form.amount}
-            onChange={(event) => set('amount', event.target.value)}
-          />
-        </Field>
-        <Field label="Cotas (opcional)">
-          <TextInput
-            className="tnum"
-            inputMode="decimal"
-            value={form.quotas}
-            onChange={(event) => set('quotas', event.target.value)}
-          />
-        </Field>
-      </div>
-      <Field label="Nota (opcional)">
-        <TextArea value={form.note} onChange={(event) => set('note', event.target.value)} />
-      </Field>
-    </ActionModal>
-  );
-}
-
-function AnnulModal({
-  flow,
-  onClose,
-  onDone,
-}: {
-  flow: CapitalFlow;
-  onClose: () => void;
-  onDone: () => void;
-}) {
-  const [reason, setReason] = useState('');
-  return (
-    <ActionModal
-      title={`Anular ${flow.tipo_rotulo.toLowerCase()} de ${formatDate(flow.data_liquidacao)}`}
-      subtitle="O lançamento continua no histórico, marcado como anulado, e sai da captação."
-      submitLabel="Anular"
-      onSubmit={async () => annulFlow(flow.id, requireReason(reason))}
-      onDone={onDone}
-      onClose={onClose}
-    >
-      <Field label="Motivo" hint="Por que o lançamento está errado. Pelo menos 5 caracteres.">
-        <TextArea value={reason} onChange={(event) => setReason(event.target.value)} />
-      </Field>
+      <FlowFormFields
+        form={form}
+        set={set}
+        kind={kind}
+        classes={classes}
+        offeringRequired={closed}
+      />
     </ActionModal>
   );
 }
@@ -164,7 +94,7 @@ function AnnulModal({
 const struck = (flow: CapitalFlow) => (flow.anulado_em ? 'text-ink-mute line-through' : undefined);
 
 /** As colunas das duas tabelas (a liquidar e realizados): a mesma leitura, em blocos separados. */
-function flowColumns(canManage: boolean, onAnnul: (flow: CapitalFlow) => void) {
+function flowColumns() {
   return [
     {
       key: 'solicitacao',
@@ -185,6 +115,11 @@ function flowColumns(canManage: boolean, onAnnul: (flow: CapitalFlow) => void) {
       render: (row: CapitalFlow) => <span className={struck(row)}>{row.tipo_rotulo}</span>,
     },
     { key: 'classe', header: 'Classe', render: (row: CapitalFlow) => row.classe_nome },
+    {
+      key: 'identificacao',
+      header: 'Identificação',
+      render: (row: CapitalFlow) => <span className={struck(row)}>{row.identificacao}</span>,
+    },
     {
       key: 'canal',
       header: 'Origem',
@@ -214,35 +149,16 @@ function flowColumns(canManage: boolean, onAnnul: (flow: CapitalFlow) => void) {
       render: (row: CapitalFlow) =>
         row.anulado_em ? (
           <span className="flex flex-col">
-            <Pill>Anulado</Pill>
-            <span className="text-caption text-ink-mute">{row.motivo_da_anulacao}</span>
+            <Pill>{FLOW_STATUS_LABELS[flowStatus(row)]}</Pill>
+            <span className="text-caption text-ink-mute">{annulMotive(row)}</span>
           </span>
         ) : (
           row.nota
         ),
     },
-    ...(canManage
-      ? [
-          {
-            key: 'acao',
-            header: 'Ação',
-            render: (row: CapitalFlow) =>
-              row.anulado_em ? null : (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-label={`Anular o lançamento de ${formatDate(row.data_liquidacao)}`}
-                  onClick={() => onAnnul(row)}
-                >
-                  Anular
-                </Button>
-              ),
-          },
-        ]
-      : []),
   ];
 }
-type Dialog = { kind: 'aporte' | 'resgate' } | { annul: CapitalFlow } | null;
+type Dialog = { kind: 'aporte' | 'resgate' } | { sheet: string } | null;
 
 /**
  * A captação registrada do fundo (Carteira › Movimentações): o dinheiro que entrou e saiu de fato,
@@ -262,28 +178,31 @@ export function CapitalFlowsPanel({
 }) {
   const { state, reload } = useFundFlows(fundId);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [history, setHistory] = useState<HistoryFilter>(DEFAULT_HISTORY_FILTER);
 
   if (state.status === 'loading') return <LoadingSkeleton variant="table" rows={3} />;
   if (state.status === 'error') return <ErrorState code={state.code}>{state.message}</ErrorState>;
   const fund = state.data;
   const { settled, upcoming } = splitFlows(fund.lancamentos);
+  const shown = filterHistory(settled, history, todayIso());
   const totals = flowTotals(settled);
   const pending = flowTotals(upcoming);
   const open = fund.fundo.condominio === 'aberto';
   const classified = fund.fundo.condominio !== null;
   const close = () => setDialog(null);
-  const columns = flowColumns(canManage, (flow) => setDialog({ annul: flow }));
+  const columns = flowColumns();
+  const sheetId = dialog && 'sheet' in dialog ? dialog.sheet : null;
+  const sheetFlow = sheetId ? (fund.lancamentos.find((f) => f.id === sheetId) ?? null) : null;
+  const relatedId = sheetFlow ? (sheetFlow.corrige_id ?? sheetFlow.corrigido_por_id) : null;
+  const relatedFlow = relatedId ? (fund.lancamentos.find((f) => f.id === relatedId) ?? null) : null;
+  const openSheet = (flow: CapitalFlow) => setDialog({ sheet: flow.id });
 
   return (
     <PanelSection title="Captação registrada">
-      {fund.fundo.condominio !== 'fechado' ? (
+      {!classified ? (
         <div className="flex flex-wrap items-center gap-2">
-          {fund.fundo.condominio ? (
-            <Pill>{CONDOMINIUM_LABELS[fund.fundo.condominio]}</Pill>
-          ) : (
-            <Pill tone="gold">Sem condomínio no Cadastro</Pill>
-          )}
-          <p className="text-body-md text-ink-secondary">{rulesText(fund.fundo.condominio)}</p>
+          <Pill tone="gold">Sem condomínio no Cadastro</Pill>
+          <p className="text-body-md text-ink-secondary">{rulesText(null)}</p>
         </div>
       ) : null}
 
@@ -354,6 +273,8 @@ export function CapitalFlowsPanel({
             caption="Aportes e resgates a liquidar"
             rows={upcoming}
             getRowKey={(row) => row.id}
+            onRowClick={openSheet}
+            selectedKey={sheetId ?? undefined}
             density="comfortable"
             emptyMessage="Nenhum aporte ou resgate a liquidar."
             columns={columns}
@@ -363,12 +284,52 @@ export function CapitalFlowsPanel({
 
       <section aria-label="Realizados" className="flex flex-col gap-3">
         <h3 className="text-heading-md text-ink-heading">Realizados</h3>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <FilterChips<PeriodFilter>
+            label="Período dos realizados"
+            value={history.period}
+            onChange={(period) => setHistory((current) => ({ ...current, period }))}
+            options={(Object.keys(PERIOD_LABELS) as PeriodFilter[]).map((id) => ({
+              id,
+              label: PERIOD_LABELS[id],
+            }))}
+          />
+          {open ? (
+            <FilterChips<KindFilter>
+              label="Tipo dos realizados"
+              value={history.kind}
+              onChange={(kind) => setHistory((current) => ({ ...current, kind }))}
+              options={[
+                { id: 'todos', label: 'Todos' },
+                { id: 'aporte', label: 'Aportes' },
+                { id: 'resgate', label: 'Resgates' },
+              ]}
+            />
+          ) : null}
+          <FilterChips<'vigentes' | 'todos'>
+            label="Situação dos realizados"
+            value={history.withRemoved ? 'todos' : 'vigentes'}
+            onChange={(id) =>
+              setHistory((current) => ({ ...current, withRemoved: id === 'todos' }))
+            }
+            options={[
+              { id: 'vigentes', label: 'Somente Ativas' },
+              { id: 'todos', label: 'Todas' },
+            ]}
+          />
+        </div>
         <DataTable
           caption="Lançamentos de captação já liquidados"
-          rows={settled}
+          rows={shown}
           getRowKey={(row) => row.id}
+          onRowClick={openSheet}
+          selectedKey={sheetId ?? undefined}
           density="comfortable"
-          emptyMessage="Nenhum aporte ou resgate lançado neste fundo."
+          emptyMessage={
+            settled.length === 0
+              ? 'Nenhum aporte ou resgate lançado neste fundo.'
+              : 'Nenhum lançamento neste recorte. Amplie o período para ver os mais antigos.'
+          }
           columns={columns}
         />
       </section>
@@ -382,8 +343,24 @@ export function CapitalFlowsPanel({
           onDone={reload}
         />
       ) : null}
-      {dialog && 'annul' in dialog ? (
-        <AnnulModal flow={dialog.annul} onClose={close} onDone={reload} />
+      {sheetFlow ? (
+        <FlowSheet
+          key={sheetFlow.id}
+          flow={sheetFlow}
+          fund={fund}
+          canManage={canManage}
+          related={
+            relatedFlow
+              ? {
+                  flow: relatedFlow,
+                  relation: sheetFlow.corrige_id ? 'corrige' : 'corrigido_por',
+                }
+              : null
+          }
+          onOpen={openSheet}
+          onClose={close}
+          onChanged={reload}
+        />
       ) : null}
     </PanelSection>
   );

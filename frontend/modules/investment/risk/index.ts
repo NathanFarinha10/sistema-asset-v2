@@ -1,2 +1,2 @@
 export { FundRiskPanel } from './components/FundRiskPanel';
-export { RiskWorkspace } from './components/RiskWorkspace';
+export { FundScenariosPanel } from './components/FundScenariosPanel';

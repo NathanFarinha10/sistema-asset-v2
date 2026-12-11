@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
 
 import { capitalFlowService } from '../services/capitalFlowService';
-import type { AnnulBody, FlowBody } from '../schemas/capitalFlowSchemas';
+import type { AnnulBody, CorrectBody, FlowBody } from '../schemas/capitalFlowSchemas';
 import { FLOW_KIND_LABELS, isCondominium, type FlowKind } from '@shared/domain/capitalFlows';
 
 /**
@@ -30,6 +30,7 @@ export const getFund: RequestHandler = async (req, res, next) => {
         tipo: f.kind,
         tipo_rotulo: FLOW_KIND_LABELS[f.kind as FlowKind] ?? f.kind,
         canal: f.channel,
+        identificacao: f.label,
         oferta: f.offering,
         data_liquidacao: f.date,
         data_solicitacao: f.requestDate,
@@ -42,6 +43,8 @@ export const getFund: RequestHandler = async (req, res, next) => {
         lancado_em: f.createdAt,
         anulado_em: f.annulledAt,
         motivo_da_anulacao: f.annulReason,
+        corrige_id: f.replacesId,
+        corrigido_por_id: f.correctedById,
       })),
     });
   } catch (error) {
@@ -62,6 +65,7 @@ export const postFlow: RequestHandler = async (req, res, next) => {
         amount: body.valor,
         quotas: body.cotas,
         offering: body.oferta,
+        label: body.identificacao,
         note: body.nota,
       },
       actor(req),
@@ -77,6 +81,30 @@ export const postAnnul: RequestHandler = async (req, res, next) => {
     const body = req.body as AnnulBody;
     const { id } = await capitalFlowService.annul(req.params.id as string, body.motivo, actor(req));
     res.json({ id });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const patchFlow: RequestHandler = async (req, res, next) => {
+  try {
+    const body = req.body as CorrectBody;
+    const { id, replacedId, changed } = await capitalFlowService.correct(
+      req.params.id as string,
+      {
+        classId: body.classe_id,
+        date: body.data_liquidacao,
+        requestDate: body.data_solicitacao,
+        amount: body.valor,
+        quotas: body.cotas,
+        offering: body.oferta,
+        label: body.identificacao,
+        note: body.nota,
+      },
+      body.motivo,
+      actor(req),
+    );
+    res.json({ id, substitui_id: replacedId, campos_alterados: changed });
   } catch (error) {
     next(error);
   }

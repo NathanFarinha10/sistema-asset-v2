@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
 import { formatDate, formatNumber, formatPercent } from '@/shared/utils/format';
@@ -22,7 +22,24 @@ const COLORS: Record<ChartKey, string> = {
   fundo: 'var(--color-primary)',
   benchmark: 'var(--color-gold)',
 };
-const FRAME: Frame = { width: 720, height: 300, left: 64, right: 16, top: 12, bottom: 36 };
+/** A moldura acompanha a largura real do quadro, para o texto sair no tamanho certo. */
+const FRAME_BASE = { height: 300, left: 52, right: 12, top: 12, bottom: 28 };
+const FALLBACK_WIDTH = 720;
+
+function useWidth() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(FALLBACK_WIDTH);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const read = () => setWidth(Math.max(320, Math.round(node.clientWidth)));
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return { ref, width };
+}
 
 function anchorFor(index: number, total: number): 'start' | 'middle' | 'end' {
   if (index === 0) return 'start';
@@ -37,6 +54,8 @@ export interface PerformanceChartProps {
 
 /** Retorno acumulado da classe contra o do benchmark, num eixo só. */
 export function PerformanceChart({ points, benchmarkName }: PerformanceChartProps) {
+  const { ref, width } = useWidth();
+  const FRAME: Frame = useMemo(() => ({ ...FRAME_BASE, width }), [width]);
   const start = comparableStart(points);
   const [mode, setMode] = useState<ChartMode>(start > 0 ? 'trecho' : 'inteira');
   const [hover, setHover] = useState<number | null>(null);
@@ -44,7 +63,7 @@ export function PerformanceChart({ points, benchmarkName }: PerformanceChartProp
     () => sampleSeries(buildChartPoints(points, mode), MAX_DRAWN_POINTS),
     [points, mode]
   );
-  const g = useMemo(() => chartGeometry(drawn, FRAME), [drawn]);
+  const g = useMemo(() => chartGeometry(drawn, FRAME), [drawn, FRAME]);
   const innerW = FRAME.width - FRAME.left - FRAME.right;
   const at = hover === null ? null : (drawn[hover] ?? null);
   const labels: Record<ChartKey, string> = {
@@ -102,10 +121,12 @@ export function PerformanceChart({ points, benchmarkName }: PerformanceChartProp
         ) : null}
       </div>
 
-      <div className="relative">
+      <div ref={ref} className="relative">
         <svg
           viewBox={`0 0 ${FRAME.width} ${FRAME.height}`}
-          className="h-auto w-full"
+          width={FRAME.width}
+          height={FRAME.height}
+          className="block max-w-full"
           role="img"
           aria-label={description}
         >
@@ -133,7 +154,7 @@ export function PerformanceChart({ points, benchmarkName }: PerformanceChartProp
             <text
               key={`${tick.label}-${index}`}
               x={tick.x}
-              y={FRAME.height - 10}
+              y={FRAME.height - 8}
               textAnchor={anchorFor(index, g.xTicks.length)}
               className="tnum fill-ink-mute text-caption"
             >
@@ -189,7 +210,7 @@ export function PerformanceChart({ points, benchmarkName }: PerformanceChartProp
         {at ? (
           <div
             role="status"
-            className="pointer-events-none absolute top-2 left-16 rounded-lg border border-hairline bg-canvas px-3 py-2 text-caption shadow-level-1"
+            className="pointer-events-none absolute top-2 left-14 rounded-lg border border-hairline bg-canvas px-3 py-2 text-caption shadow-level-1"
           >
             <p className="tnum text-ink">{formatDate(at.data)}</p>
             <p className="tnum text-ink-secondary">

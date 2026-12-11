@@ -5,7 +5,6 @@ import { useState, type ReactNode } from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
 import { DataTable } from '@/shared/components/ui/DataTable';
-import { StatusSeal } from '@/shared/components/ui/StatusSeal';
 import {
   EmptyState,
   ErrorState,
@@ -24,17 +23,14 @@ import type {
 import { getClassPerformance } from '../services/performance.service';
 import {
   classLabel,
-  comparisonReading,
   coverageNotice,
   detailKey,
-  drawdownText,
   eventsHref,
   gapText,
   parseDetailKey,
   plural,
 } from '../utils/performance';
 
-import { ProvisionalPill } from './AlertPill';
 import { ComparisonCell, WindowReturn } from './Cells';
 import { MonthlyMatrix } from './MonthlyMatrix';
 import { PerformanceChart } from './PerformanceChart';
@@ -50,8 +46,6 @@ export interface ClassDetailProps {
   asOf: string | null;
   version: number;
   canEdit: boolean;
-  /** Endereço do ranking ("← Ranking"). */
-  backHref?: string;
   /** Sem `onRegister`, o botão de cadastrar benchmark não aparece. */
   onRegister?: (classId: string) => void;
 }
@@ -73,13 +67,11 @@ function Figure({
   value,
   title,
   caption,
-  seal = true,
 }: {
   label: string;
   value: string;
   title?: string;
   caption?: string | null;
-  seal?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-hairline bg-canvas p-5 shadow-level-1">
@@ -88,11 +80,6 @@ function Figure({
         {value}
       </span>
       {caption ? <span className="tnum text-caption text-ink-mute">{caption}</span> : null}
-      {seal ? (
-        <span>
-          <StatusSeal status="managerial" />
-        </span>
-      ) : null}
     </div>
   );
 }
@@ -114,41 +101,15 @@ function DayList({ title, days }: { title: string; days: DayReturn[] }) {
 }
 
 /** A classe aberta: série inteira, gráfico, janelas, lâmina mensal, extremos e avisos. */
-export function ClassDetail({
-  classId,
-  asOf,
-  version,
-  canEdit,
-  backHref,
-  onRegister,
-}: ClassDetailProps) {
+export function ClassDetail({ classId, asOf, version, canEdit, onRegister }: ClassDetailProps) {
   const remote = useRemote(detailKey(classId, asOf, version), loadDetail);
   const detail = useLastReady(remote);
   const [view, setView] = useState<'chart' | 'table'>('chart');
 
-  // Sem `backHref`, o detalhe é a própria página e não há para onde voltar.
-  const back = backHref ? (
-    <Link href={backHref} className="text-body-md text-primary underline-offset-2 hover:underline">
-      ← Ranking
-    </Link>
-  ) : null;
-
   if (!detail && remote?.status === 'error') {
-    return (
-      <div className="flex flex-col gap-4">
-        {back}
-        <ErrorState code={remote.code}>{remote.message}</ErrorState>
-      </div>
-    );
+    return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
   }
-  if (!detail) {
-    return (
-      <div className="flex flex-col gap-4">
-        {back}
-        <LoadingSkeleton variant="page" rows={6} />
-      </div>
-    );
-  }
+  if (!detail) return <LoadingSkeleton variant="page" rows={6} />;
 
   const series = detail.serie_inteira;
   const benchmark = detail.benchmark;
@@ -159,19 +120,14 @@ export function ClassDetail({
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-2">
-          {back}
           <h2 className="text-heading-lg text-ink-heading">
             {classLabel(detail.fundo, detail.classe)}
           </h2>
-          <p className="tnum text-body-md text-ink-secondary">
-            Até {formatDate(detail.data_de_referencia)}, a última carteira até a data pedida.
-          </p>
           <p className="flex flex-wrap items-center gap-2 text-body-md text-ink-secondary">
             <span>Benchmark:</span>
             {benchmark ? (
               <>
                 <span className="font-medium text-ink">{benchmark.nome}</span>
-                {benchmark.provisorio ? <ProvisionalPill /> : null}
                 {benchmark.origem ? <span>· origem: {benchmark.origem}</span> : null}
                 {benchmark.vigente_desde ? (
                   <span className="tnum">
@@ -191,13 +147,6 @@ export function ClassDetail({
         ) : null}
       </div>
 
-      {benchmark?.provisorio ? (
-        <PartialDataBanner>
-          Esta classe ainda não tem benchmark cadastrado: a comparação usa o CDI, como referência
-          provisória.
-        </PartialDataBanner>
-      ) : null}
-
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Figure label="Retorno da série inteira" value={formatPercent(series.retorno, 2, true)} />
         <Figure
@@ -206,11 +155,7 @@ export function ClassDetail({
           title={series.anualizado === null ? 'menos de 21 dias úteis de série' : undefined}
         />
         <Figure label="Volatilidade" value={formatPercent(series.volatilidade, 2)} />
-        <Figure
-          label="Drawdown máximo"
-          value={formatPercent(series.drawdown_maximo, 2)}
-          caption={drawdownText(series)}
-        />
+        <Figure label="Drawdown máximo" value={formatPercent(series.drawdown_maximo, 2)} />
         <Figure
           label="Dias positivos × negativos"
           value={`${formatNumber(series.dias_positivos)} × ${formatNumber(series.dias_negativos)}`}
@@ -219,7 +164,6 @@ export function ClassDetail({
         <Figure
           label="Benchmark no trecho"
           value={formatPercent(series.comparacao?.benchmark, 2, true)}
-          caption={comparisonReading(benchmark, series.comparacao)}
         />
       </div>
       {notice ? <PartialDataBanner>{notice}</PartialDataBanner> : null}
@@ -267,7 +211,7 @@ export function ClassDetail({
               key: 'retorno',
               header: 'Retorno',
               numeric: true,
-              render: (row) => <WindowReturn item={row} />,
+              render: (row) => <WindowReturn item={row} seal={false} />,
             },
             {
               key: 'benchmark',

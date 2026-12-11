@@ -133,20 +133,37 @@ const asLedgerEntries = (drafts: EntryDraft[], classId: string, fundId: string):
     reconstruction: false,
   }));
 
+/**
+ * O livro de toda classe está aberto desde este dia (decisão do usuário de 11/12/2026). A classe
+ * sem saldo inicial carregado começa vazia nele: o extrato e a posição do livro abrem, sem erro
+ * de "livro não aberto". A classe com corte próprio (carga de saldo inicial) segue o seu. Lançar
+ * boleta e calcular cota ainda pedem o saldo inicial carregado.
+ */
+export const DEFAULT_CUTOFF_DATE = '2026-12-01';
+
 export const ledgerService = {
-  books: () => repository.listBooks(),
+  books: () => repository.listBooks(DEFAULT_CUTOFF_DATE),
 
   async openBookOrFail(classId: string) {
     const cutoff = await repository.findCutoff(classId);
     if (!cutoff) {
-      throw new AppError('O livro desta classe não foi aberto.', 404, { code: 'LIVRO_NAO_ABERTO' });
+      throw new AppError(
+        'O saldo inicial desta classe ainda não foi carregado: sem ele não há posição para lançar boleta.',
+        404,
+        { code: 'LIVRO_NAO_ABERTO' },
+      );
     }
     return cutoff;
   },
 
+  /** O corte para leitura: o da classe, ou o dia em que o livro de todas passou a estar aberto. */
+  async readCutoff(classId: string) {
+    const cutoff = await repository.findCutoff(classId);
+    return cutoff?.cutoffDate ?? new Date(`${DEFAULT_CUTOFF_DATE}T00:00:00.000Z`);
+  },
+
   /** O extrato, com o pedido de estorno pendente de cada lançamento (se houver). */
   async statement(classId: string) {
-    await this.openBookOrFail(classId);
     const [rows, pending] = await Promise.all([
       repository.statementOf(classId),
       pendingApprovalKeys(REVERSAL_KIND),
@@ -159,10 +176,10 @@ export const ledgerService = {
 
   /** O livro "vigente em `date`, como sabíamos em `knownAt`", com os nomes dos ativos. */
   async book(classId: string, date: string, knownAt: Date) {
-    const cutoff = await this.openBookOrFail(classId);
+    const cutoffDate = await this.readCutoff(classId);
     const book = bookAt(await repository.entriesOf(classId), date, knownAt);
     const names = await repository.instrumentNames([...book.holdings.keys()]);
-    return { cutoffDate: cutoff.cutoffDate.toISOString().slice(0, 10), book, names };
+    return { cutoffDate: cutoffDate.toISOString().slice(0, 10), book, names };
   },
 
   /**

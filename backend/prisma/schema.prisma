@@ -441,6 +441,7 @@ model Fund {
   riskRuns             RiskRun[]
   shareholderMovements ShareholderMovement[]
   capitalFlows         FundCapitalFlow[]
+  statementEntries     StatementEntry[]
   pretradeScenarios    PretradeScenario[]
   opportunities        Opportunity[]
   structuringFunds     StructuringFund[]
@@ -742,6 +743,8 @@ model FundClass {
   personRoles          PersonRole[]
   shareholderMovements ShareholderMovement[]
   capitalFlows         FundCapitalFlow[]
+  statementEntries     StatementEntry[]
+  statementAssignments StatementAssignment[]
   captureTargets       CaptureTarget[]
   pretradeScenarios    PretradeScenario[]
   fees                 FundFee[]
@@ -3307,37 +3310,193 @@ model ShareholderMovement {
 /// **aberto**, valem aplicação e resgate (canal `movimentacao`). O canal vem do condomínio do fundo na
 /// data do lançamento. Só se acrescenta: o erro se anula, com motivo.
 model FundCapitalFlow {
-  id          String    @id @default(uuid())
-  fundId      String    @map("fund_id")
-  fund        Fund      @relation(fields: [fundId], references: [id], onDelete: Restrict)
-  classId     String    @map("class_id")
-  fundClass   FundClass @relation(fields: [classId], references: [id], onDelete: Restrict)
+  id          String            @id @default(uuid())
+  fundId      String            @map("fund_id")
+  fund        Fund              @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  classId     String            @map("class_id")
+  fundClass   FundClass         @relation(fields: [classId], references: [id], onDelete: Restrict)
   /// `aporte` ou `resgate`.
   kind        String
   /// `oferta` (fundo fechado) ou `movimentacao` (fundo aberto).
   channel     String
   /// A identificação da oferta (por exemplo, "5ª emissão"); obrigatória no canal `oferta`.
   offering    String?
+  /// A que o lançamento se refere, em poucas palavras (por exemplo, "Resgate do cotista X"). Opcional.
+  label       String?
   /// A data de liquidação: o dia em que o dinheiro entra ou sai (a cotização, no fundo aberto). Pode ser futura: o lançamento a liquidar entra na análise de liquidez e só vira captação quando a data chega.
-  flowDate    DateTime  @map("flow_date") @db.Date
+  flowDate    DateTime          @map("flow_date") @db.Date
   /// A data de solicitação (quando o cotista pediu o aporte ou o resgate). Obrigatória no resgate; nula nos lançamentos anteriores a ela existir.
-  requestDate DateTime? @map("request_date") @db.Date
+  requestDate DateTime?         @map("request_date") @db.Date
   /// Valor financeiro, sempre positivo; o sinal vem do tipo.
-  amount      Decimal   @db.Decimal(30, 2)
+  amount      Decimal           @db.Decimal(30, 2)
   /// As cotas emitidas ou resgatadas, quando se sabe.
-  quotas      Decimal?  @db.Decimal(30, 10)
+  quotas      Decimal?          @db.Decimal(30, 10)
   /// `manual` (lançada aqui) ou, depois, o arquivo do escriturador.
   source      String
   note        String?
-  createdBy   String?   @map("created_by")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  annulledAt  DateTime? @map("annulled_at")
-  annulledBy  String?   @map("annulled_by")
-  annulReason String?   @map("annul_reason")
+  createdBy   String?           @map("created_by")
+  createdAt   DateTime          @default(now()) @map("created_at")
+  annulledAt  DateTime?         @map("annulled_at")
+  annulledBy  String?           @map("annulled_by")
+  annulReason String?           @map("annul_reason")
+  /// Quando este lançamento corrige outro: o id do que ele substituiu. O antigo fica anulado ("corrigido"), nunca apagado.
+  replacesId  String?           @map("replaces_id")
+  replaces    FundCapitalFlow?  @relation("FlowCorrection", fields: [replacesId], references: [id], onDelete: Restrict)
+  correctedBy FundCapitalFlow[] @relation("FlowCorrection")
 
   @@index([fundId, flowDate])
   @@index([classId, flowDate])
+  @@index([replacesId])
   @@map("fund_capital_flows")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// investment · demonstrações (Resultados › Demonstrações; pacote pagina-fundo). A gestão das
+// demonstrações do fundo que o sistema anterior tinha (DRE, fluxo de caixa e balanço apurados por
+// competência), pedida pelo usuário em 11/12/2026. O modelo tem versões (editar abre outra e
+// encerra a anterior), a apuração guarda as próprias linhas e a história do que se fez com ela, e
+// nada se apaga. A demonstração **oficial** continua sendo o documento do administrador; esta é a
+// apuração da gestora, e a migrada do sistema anterior leva a origem `sistema_anterior`.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Um modelo de demonstração: as linhas de DRE, fluxo de caixa e balanço de um tipo de fundo.
+/// Editar abre a versão seguinte (mesma `key`) e encerra a anterior; as apurações já feitas
+/// guardam as próprias linhas e não mudam.
+model StatementTemplate {
+  id          String                  @id @default(uuid())
+  /// A família do modelo: as versões dela repetem a chave. Nos modelos-base é o nome estável
+  /// (`credito_privado`, `multimercado`, `fii`); nos demais, um identificador gerado.
+  key         String
+  version     Int
+  name        String
+  description String?
+  /// Modelo-base do sistema: só se edita copiando.
+  isSystem    Boolean                 @default(false) @map("is_system")
+  createdBy   String?                 @map("created_by")
+  createdAt   DateTime                @default(now()) @map("created_at")
+  endedBy     String?                 @map("ended_by")
+  endedAt     DateTime?               @map("ended_at")
+  lines       StatementTemplateLine[]
+  assignments StatementAssignment[]
+  entries     StatementEntry[]
+
+  @@unique([key, version])
+  @@index([endedAt])
+  @@map("statement_templates")
+}
+
+/// Uma linha de modelo. A forma de cada linha: demonstração, seção, tipo e sinal.
+model StatementTemplateLine {
+  id         String            @id @default(uuid())
+  templateId String            @map("template_id")
+  template   StatementTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  /// `dre`, `dfc` ou `bp`.
+  statement  String
+  section    String
+  code       String?
+  label      String
+  /// `line`, `subtotal`, `total` ou `header`.
+  kind       String
+  /// `1` ou `-1`.
+  sign       Int
+  /// Uma das fontes automáticas (`AUTO_SOURCES`); nulo = digitada.
+  autoSource String?           @map("auto_source")
+  position   Int
+
+  @@index([templateId, position])
+  @@map("statement_template_lines")
+}
+
+/// O modelo que vale para uma classe. Trocar encerra a atribuição de agora e abre outra.
+model StatementAssignment {
+  id         String            @id @default(uuid())
+  classId    String            @map("class_id")
+  fundClass  FundClass         @relation(fields: [classId], references: [id], onDelete: Restrict)
+  templateId String            @map("template_id")
+  template   StatementTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  createdBy  String?           @map("created_by")
+  createdAt  DateTime          @default(now()) @map("created_at")
+  endedBy    String?           @map("ended_by")
+  endedAt    DateTime?         @map("ended_at")
+
+  @@index([classId, endedAt])
+  @@index([templateId])
+  @@map("statement_assignments")
+}
+
+/// A apuração de uma classe numa competência (`AAAA-MM`): uma só por classe e mês. Em `rascunho`
+/// se edita e recalcula; `fechado` não muda até ser reaberto, e só a fechada entra na
+/// consolidação. Nada se apaga: cada passo fica em `StatementEntryEvent`.
+model StatementEntry {
+  id           String                @id @default(uuid())
+  fundId       String                @map("fund_id")
+  fund         Fund                  @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  classId      String                @map("class_id")
+  fundClass    FundClass             @relation(fields: [classId], references: [id], onDelete: Restrict)
+  /// `AAAA-MM`.
+  period       String
+  /// O modelo de onde as linhas vieram; nulo na migrada do sistema anterior, que não tem modelo.
+  templateId   String?               @map("template_id")
+  template     StatementTemplate?    @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  templateName String                @map("template_name")
+  /// `rascunho` ou `fechado`.
+  status       String
+  /// `plataforma` ou `sistema_anterior` (dado manual migrado, só para consulta).
+  source       String
+  /// O id da apuração no sistema anterior; carregar duas vezes não duplica.
+  legacyId     String?               @unique @map("legacy_id")
+  createdBy    String?               @map("created_by")
+  createdAt    DateTime              @default(now()) @map("created_at")
+  updatedBy    String?               @map("updated_by")
+  updatedAt    DateTime              @default(now()) @updatedAt @map("updated_at")
+  closedBy     String?               @map("closed_by")
+  closedAt     DateTime?             @map("closed_at")
+  lines        StatementEntryLine[]
+  events       StatementEntryEvent[]
+
+  @@unique([classId, period])
+  @@index([fundId, period])
+  @@index([templateId])
+  @@map("statement_entries")
+}
+
+/// Uma linha da apuração: a forma do modelo no dia em que ela nasceu, o valor digitado (sem o
+/// sinal) e a sugestão automática ao lado, para o analista ver o que mudou.
+model StatementEntryLine {
+  id         String         @id @default(uuid())
+  entryId    String         @map("entry_id")
+  entry      StatementEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  statement  String
+  section    String
+  code       String?
+  label      String
+  kind       String
+  sign       Int
+  autoSource String?        @map("auto_source")
+  position   Int
+  autoValue  Decimal?       @map("auto_value") @db.Decimal(30, 2)
+  value      Decimal        @default(0) @db.Decimal(30, 2)
+  /// O analista mexeu no valor: a sugestão nova não o sobrescreve.
+  edited     Boolean        @default(false)
+  note       String?
+
+  @@index([entryId, position])
+  @@map("statement_entry_lines")
+}
+
+/// O que se fez com a apuração, só de acréscimo: `iniciada`, `editada`, `recalculada`, `fechada`,
+/// `reaberta`.
+model StatementEntryEvent {
+  id      String         @id @default(uuid())
+  entryId String         @map("entry_id")
+  entry   StatementEntry @relation(fields: [entryId], references: [id], onDelete: Restrict)
+  action  String
+  note    String?
+  by      String?
+  at      DateTime       @default(now())
+
+  @@index([entryId, at])
+  @@map("statement_entry_events")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

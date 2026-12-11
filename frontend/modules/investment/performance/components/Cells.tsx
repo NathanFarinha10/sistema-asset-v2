@@ -5,7 +5,14 @@ import type { Benchmark, Comparison, PerformanceWindow } from '../schemas/perfor
 import { comparisonReading, isTrimmed, partialTitle, trimTitle } from '../utils/performance';
 
 /** O retorno da janela, com o selo gerencial e a marca "parcial" quando a série começa tarde. */
-export function WindowReturn({ item }: { item: PerformanceWindow }) {
+export function WindowReturn({
+  item,
+  seal = true,
+}: {
+  item: PerformanceWindow;
+  /** Sem o selo, para a leitura da classe aberta, que é toda gerencial. */
+  seal?: boolean;
+}) {
   return (
     <span className="flex items-center justify-end gap-2">
       <span
@@ -19,7 +26,7 @@ export function WindowReturn({ item }: { item: PerformanceWindow }) {
           parcial
         </span>
       ) : null}
-      <StatusSeal status="managerial" compact />
+      {seal ? <StatusSeal status="managerial" compact /> : null}
     </span>
   );
 }

@@ -8,8 +8,7 @@ import { useState } from 'react';
 import { Button } from '@/shared/components/ui/Button';
 import { DataTable } from '@/shared/components/ui/DataTable';
 import { FactList, PanelSection } from '@/shared/components/ui/FactList';
-import { Field, TextArea } from '@/shared/components/ui/Field';
-import { FilterChips } from '@/shared/components/ui/FilterChips';
+import { Field, Select, TextArea } from '@/shared/components/ui/Field';
 import { Pill } from '@/shared/components/ui/Pill';
 import { SidePanel } from '@/shared/components/ui/SidePanel';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
@@ -331,16 +330,19 @@ export function LedgerWorkspace({ canPost, canReverse, canValue }: LedgerPermiss
   return (
     <section className="flex flex-col gap-6" aria-label="Livro de transações">
       {list.length > 1 ? (
-        <FilterChips<string>
-          label="Livro"
-          value={current.classe_id}
-          onChange={(classId) => go({ classId, entryId: null })}
-          options={list.map((b) => ({
-            id: b.classe_id,
-            label: b.classe_nome ?? b.fundo_nome,
-            count: b.lancamentos,
-          }))}
-        />
+        <Field label="Fundo">
+          <Select
+            value={current.classe_id}
+            onChange={(event) => go({ classId: event.target.value, entryId: null })}
+          >
+            {list.map((b) => (
+              <option key={b.classe_id} value={b.classe_id}>
+                {b.fundo_nome}
+                {b.classe_nome ? ` · ${b.classe_nome}` : ''}
+              </option>
+            ))}
+          </Select>
+        </Field>
       ) : null}
 
       <div className="flex flex-wrap items-baseline justify-between gap-2">

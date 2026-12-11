@@ -385,7 +385,7 @@ export const complianceService = {
       subjectId: id,
       subjectLabel: `${label}: ${row.ruleName}`,
       fundId: row.fundId,
-      payload: { breach_id: id, until },
+      payload: { breach_id: id, until, fund_id: row.fundId },
       before: {
         itens: [
           { rotulo: 'Regra', valor: row.ruleName },
@@ -528,7 +528,13 @@ export const breachExceptionExecutor: ApprovalExecutor = {
   kind: BREACH_EXCEPTION,
   label: 'Exceção de enquadramento',
   capability: 'gerir_enquadramento',
-  whereToSee: (request) => `/operacao/controle/enquadramento?rompimento=${request.subjectId}`,
+  // O enquadramento mora na aba Risco do fundo; pedido antigo, sem o fundo no conteúdo, abre a lista.
+  whereToSee: (request) => {
+    const fundId = (request.payload as { fund_id?: string } | null)?.fund_id;
+    return fundId
+      ? `/operacao/fundos/${fundId}/risco/enquadramento?rompimento=${request.subjectId}`
+      : '/operacao/fundos';
+  },
   async execute(request) {
     const payload = request.payload as { breach_id: string; until: string };
     const row = await repository.findBreach(payload.breach_id);

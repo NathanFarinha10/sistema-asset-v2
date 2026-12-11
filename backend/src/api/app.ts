@@ -33,6 +33,7 @@ import {
 } from '@modules/investment/prices/routes';
 import { liquidityRouter } from '@modules/investment/liquidity/routes';
 import { riskRouter } from '@modules/investment/risk/routes';
+import { statementsRouter } from '@modules/investment/statements/routes';
 import { ledgerRouter, reversalExecutor } from '@modules/investment/ledger/routes';
 import { performanceRouter } from '@modules/investment/performance/routes';
 import {
@@ -169,6 +170,7 @@ app.use('/investment/performance', performanceRouter);
 app.use('/investment/compliance', complianceRouter);
 app.use('/investment/liquidity', liquidityRouter);
 app.use('/investment/risk', riskRouter);
+app.use('/investment/statements', statementsRouter);
 app.use('/investment/liabilities', liabilitiesRouter);
 app.use('/investment/capital-flows', capitalFlowsRouter);
 app.use('/investment/prices', priceRouter);

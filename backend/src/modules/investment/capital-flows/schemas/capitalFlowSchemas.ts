@@ -27,6 +27,7 @@ export const flowBodySchema = z.object({
     .positive('As cotas têm de ser positivas')
     .nullish()
     .transform((value) => value ?? null),
+  identificacao: optionalText(120),
   oferta: optionalText(120),
   nota: optionalText(500),
 });
@@ -36,3 +37,29 @@ export const annulBodySchema = z.object({
   motivo: z.string().trim().min(5, 'Diga por que o lançamento é anulado').max(500),
 });
 export type AnnulBody = z.output<typeof annulBodySchema>;
+
+const patchText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .optional()
+    .transform((value) => (value === undefined ? undefined : value || null));
+
+/**
+ * `PATCH /flows/:id`: a correção, em merge parcial (ausente não muda, `null` limpa). O tipo não se
+ * corrige: aporte continua aporte. O motivo é obrigatório, porque corrigir é anular e lançar de novo.
+ */
+export const correctBodySchema = z.object({
+  classe_id: z.uuid('Escolha a classe').optional(),
+  data_liquidacao: isoDay.optional(),
+  data_solicitacao: isoDay.nullable().optional(),
+  valor: z.number().positive('O valor tem de ser positivo').optional(),
+  cotas: z.number().positive('As cotas têm de ser positivas').nullable().optional(),
+  identificacao: patchText(120),
+  oferta: patchText(120),
+  nota: patchText(500),
+  motivo: z.string().trim().min(5, 'Diga por que o lançamento é corrigido').max(500),
+});
+export type CorrectBody = z.output<typeof correctBodySchema>;

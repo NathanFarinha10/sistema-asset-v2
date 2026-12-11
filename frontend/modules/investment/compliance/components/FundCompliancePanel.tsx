@@ -1,8 +1,9 @@
 'use client';
 
-import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
+import { Button } from '@/shared/components/ui/Button';
 import { DataTable } from '@/shared/components/ui/DataTable';
 import { FilterChips } from '@/shared/components/ui/FilterChips';
 import { Pill } from '@/shared/components/ui/Pill';
@@ -11,15 +12,16 @@ import { StatusSeal, type DataStatus } from '@/shared/components/ui/StatusSeal';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatDate } from '@/shared/utils/format';
 
+import { useLastReady } from '../hooks/useLastReady';
 import type { Breach } from '../schemas/compliance.schemas';
-import { getOverview, listBreaches } from '../services/compliance.service';
-import { formatLimit, formatPct, sealFor, sortBreaches } from '../utils/compliance';
+import { getOverview, listBreaches, runAssessment } from '../services/compliance.service';
+import { formatLimit, formatPct, runSummary, sealFor, sortBreaches } from '../utils/compliance';
 
 import { BaseDetail } from './BaseDetail';
 import { BreachPanel } from './BreachPanel';
+import { RulesPane } from './RulesPane';
+import { SettingsPane } from './SettingsPane';
 import { ToneBadge } from './ToneBadge';
-
-const CONTROL_ROUTE = '/operacao/controle/enquadramento';
 
 const loadOverview = () => getOverview();
 
@@ -141,71 +143,124 @@ function BreachesTable({
   );
 }
 
+type Part = 'situacao' | 'regras' | 'configuracao';
+
+const PART_OPTIONS: { id: Part; label: string }[] = [
+  { id: 'situacao', label: 'Situação' },
+  { id: 'regras', label: 'Regras' },
+  { id: 'configuracao', label: 'Configuração' },
+];
+
 export interface FundCompliancePanelProps {
   fundId: string;
-  /** Pedir exceção a um rompimento (`gerir_enquadramento`). */
+  /** A data de referência do contexto da URL (`?data=`), usada ao avaliar. Nulo = hoje. */
+  asOf: string | null;
+  /** Avaliar, cadastrar e encerrar regras, configurar e pedir exceção (`gerir_enquadramento`). */
   canWrite: boolean;
 }
 
 /**
- * O enquadramento de um fundo na página dele (Fundo › Risco › Enquadramento): as bases do
- * fundo com a última avaliação gravada e os rompimentos. Avaliar e cadastrar regras ficam
- * em Operação › Controle › Enquadramento.
+ * O enquadramento de um fundo na página dele (Fundo › Risco › Enquadramento): a situação
+ * (bases avaliadas e rompimentos), as regras do fundo e a base e o perfil em que ele é avaliado.
  */
-export function FundCompliancePanel({ fundId, canWrite }: FundCompliancePanelProps) {
+export function FundCompliancePanel({ fundId, asOf, canWrite }: FundCompliancePanelProps) {
+  const params = useSearchParams();
   const [version, setVersion] = useState(0);
-  const [breachId, setBreachId] = useState('');
-  const remote = useRemote('overview', loadOverview);
+  const [part, setPart] = useState<Part>('situacao');
+  // O pedido de exceção abre o fundo já com o rompimento aberto (`?rompimento=`).
+  const [breachId, setBreachId] = useState(() => params.get('rompimento') ?? '');
+  const [run, setRun] = useState<{ busy: boolean; error: string | null; result: string | null }>({
+    busy: false,
+    error: null,
+    result: null,
+  });
+  const remote = useRemote(`overview#${version}`, loadOverview);
+  const overview = useLastReady(remote);
 
-  if (remote?.status === 'error') {
+  const reload = () => setVersion((v) => v + 1);
+  const assess = async () => {
+    setRun({ busy: true, error: null, result: null });
+    try {
+      const result = await runAssessment(asOf, fundId);
+      setRun({ busy: false, error: null, result: runSummary(result) });
+      reload();
+    } catch (error) {
+      setRun({
+        busy: false,
+        result: null,
+        error: error instanceof Error ? error.message : 'A avaliação não rodou.',
+      });
+    }
+  };
+
+  if (!overview && remote?.status === 'error') {
     return <ErrorState code={remote.code}>{remote.message}</ErrorState>;
   }
-  if (remote?.status !== 'ready') return <LoadingSkeleton variant="table" rows={6} />;
+  if (!overview) return <LoadingSkeleton variant="table" rows={6} />;
 
-  const overview = remote.data;
-  const bases = overview.linhas.filter((row) => row.fundo_id === fundId);
-  const evaluated = bases.filter((row) => row.ultima_execucao);
-
-  if (evaluated.length === 0) {
-    return (
-      <EmptyState
-        title="Sem avaliação de enquadramento"
-        action={
-          <Link
-            href={CONTROL_ROUTE}
-            className="text-body-md text-primary underline-offset-2 hover:underline"
-          >
-            Abrir Operação › Controle › Enquadramento
-          </Link>
-        }
-      >
-        Este fundo ainda não tem base avaliada. Avalie em Operação › Controle › Enquadramento.
-      </EmptyState>
-    );
-  }
-
+  const evaluated = overview.linhas.filter((row) => row.fundo_id === fundId && row.ultima_execucao);
   const metric = overview.metricas.find((item) => item.id === 'regras_fora_do_limite');
   const seal = (metric ? sealFor(metric.selo) : null) ?? 'managerial';
 
   return (
     <div className="flex flex-col gap-6">
-      {evaluated.map((row) => (
-        <BaseDetail key={row.base_id} row={row} seal={seal} />
-      ))}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <FilterChips<Part> label="Mostrar" value={part} onChange={setPart} options={PART_OPTIONS} />
+        {canWrite ? (
+          <Button variant="primary" disabled={run.busy} onClick={() => void assess()}>
+            {run.busy ? 'Avaliando…' : 'Avaliar agora'}
+          </Button>
+        ) : null}
+      </div>
+      {run.error ? (
+        <p role="alert" className="text-body-md text-destructive">
+          {run.error}
+        </p>
+      ) : null}
+      {run.result ? (
+        <p role="status" className="tnum text-body-md text-success">
+          {run.result}
+        </p>
+      ) : null}
 
-      <BreachesTable
-        fundId={fundId}
-        version={version}
-        seal={seal}
-        selectedId={breachId}
-        onOpen={setBreachId}
-      />
-
-      <p className="text-caption text-ink-mute">
-        <Link href={CONTROL_ROUTE} className="text-primary underline-offset-2 hover:underline">
-          Ver em Operação › Controle › Enquadramento
-        </Link>
-      </p>
+      {part === 'situacao' ? (
+        evaluated.length === 0 ? (
+          <EmptyState title="Sem avaliação de enquadramento">
+            Este fundo ainda não tem base avaliada.
+          </EmptyState>
+        ) : (
+          <>
+            {evaluated.map((row) => (
+              <BaseDetail key={row.base_id} row={row} seal={seal} />
+            ))}
+            <BreachesTable
+              fundId={fundId}
+              version={version}
+              seal={seal}
+              selectedId={breachId}
+              onOpen={setBreachId}
+            />
+          </>
+        )
+      ) : null}
+      {part === 'regras' ? (
+        <RulesPane
+          overview={overview}
+          fundId={fundId}
+          canWrite={canWrite}
+          version={version}
+          onChanged={reload}
+        />
+      ) : null}
+      {part === 'configuracao' ? (
+        <SettingsPane
+          overview={overview}
+          fundId={fundId}
+          canWrite={canWrite}
+          version={version}
+          onChanged={reload}
+        />
+      ) : null}
 
       {breachId ? (
         <BreachPanel
@@ -214,7 +269,7 @@ export function FundCompliancePanel({ fundId, canWrite }: FundCompliancePanelPro
           canWrite={canWrite}
           seal={seal}
           onClose={() => setBreachId('')}
-          onChanged={() => setVersion((v) => v + 1)}
+          onChanged={reload}
         />
       ) : null}
     </div>

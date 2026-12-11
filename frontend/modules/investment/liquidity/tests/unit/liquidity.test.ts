@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type {
-  AssetByTerm,
-  Coverage,
-  FundRow,
-  LiquidityResult,
-  Redemption,
-} from '../../schemas/liquidity.schemas';
+import type { AssetByTerm, Coverage, Redemption } from '../../schemas/liquidity.schemas';
 import {
   buildCancelReason,
   buildPolicyBody,
@@ -25,18 +19,15 @@ import {
   natureOptions,
   parseDecimal,
   parseSituationFilter,
-  parseTab,
   pressureChip,
   redemptionQueueHref,
   runSummary,
   sealFor,
   selectAssets,
-  sortFunds,
   sortPolicies,
   sortRedemptions,
   stepAt,
   stepLabel,
-  summarize,
   termLabel,
   toInputNumber,
 } from '../../utils/liquidity';
@@ -53,53 +44,6 @@ const coverage = (over: Partial<Coverage>): Coverage => ({
   razao: 1.25,
   cobre: true,
   ...over,
-});
-
-const result = (over: {
-  coverage?: Partial<Coverage>;
-  pressure?: boolean;
-  cash?: number;
-}): LiquidityResult => ({
-  carteiras: [],
-  curva: {
-    ativos: 1000,
-    pl: 500,
-    caixa_de_hoje: over.cash ?? 100,
-    origem_do_caixa: 'carteira',
-    pontos: [],
-    degraus: [],
-    iliquido: null,
-    liquidez_total_em: null,
-    cotas_no_prazo_padrao: 0,
-    ativos_por_prazo: [],
-  },
-  cobertura: coverage(over.coverage ?? {}),
-  caixa: { escada: [], meses: [] },
-  pressao: { sob_pressao: over.pressure ?? false, motivos: [], criterio: null },
-  avisos: [],
-});
-
-const fund = (name: string, planned: number, run: ReturnType<typeof result> | null): FundRow => ({
-  fundo_id: name,
-  fundo: name,
-  classes: [],
-  condominio: null,
-  prazo_cotizacao: null,
-  prazo_liquidacao: null,
-  contagem_de_dias: null,
-  falta_no_cadastro: [],
-  resgates_previstos: planned,
-  ultima_execucao: run
-    ? {
-        id: `run-${name}`,
-        data: '2026-11-13',
-        data_da_carteira: '2026-11-12',
-        em: null,
-        pl: 500,
-        sob_pressao: run.pressao.sob_pressao,
-        resultado: run,
-      }
-    : null,
 });
 
 const redemption = (over: Partial<Redemption>): Redemption => ({
@@ -136,18 +80,6 @@ const asset = (over: Partial<AssetByTerm>): AssetByTerm => ({
   dia: 0,
   iliquido: 0,
   ...over,
-});
-
-describe('parseTab', () => {
-  it('lê a aba da URL e cai em fundos', () => {
-    expect(parseTab('perfis')).toBe('perfis');
-    expect(parseTab('outra')).toBe('fundos');
-    expect(parseTab(null)).toBe('fundos');
-  });
-
-  it('o link antigo da aba resgates cai em fundos', () => {
-    expect(parseTab('resgates')).toBe('fundos');
-  });
 });
 
 describe('fila de resgates no Passivo', () => {
@@ -255,36 +187,6 @@ describe('pressureChip', () => {
   it('só existe sob pressão, em terracota', () => {
     expect(pressureChip(true)).toEqual({ tone: 'alert', label: 'sob pressão' });
     expect(pressureChip(false)).toBeNull();
-  });
-});
-
-describe('sortFunds e summarize', () => {
-  const rows = [
-    fund('Zeta', 0, result({})),
-    fund('Alfa', 0, null),
-    fund('Beta', 2, result({ coverage: { cobre: false } })),
-    fund('Gama', 1, result({ pressure: true, cash: 50 })),
-    fund('Delta', 0, result({ coverage: { situacao: 'nao_avaliada', cobre: null } })),
-  ];
-
-  it('sob pressão primeiro, depois não cobre, depois o resto, sem avaliação por último', () => {
-    expect(sortFunds(rows).map((row) => row.fundo)).toEqual([
-      'Gama',
-      'Beta',
-      'Delta',
-      'Zeta',
-      'Alfa',
-    ]);
-  });
-
-  it('só conta e soma o que veio gravado', () => {
-    expect(summarize(rows)).toEqual({
-      evaluated: 4,
-      underPressure: 1,
-      notAssessed: 1,
-      plannedRedemptions: 3,
-      cashToday: 350,
-    });
   });
 });
 

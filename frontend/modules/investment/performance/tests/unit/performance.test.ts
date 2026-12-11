@@ -2,34 +2,21 @@ import { describe, expect, it } from 'vitest';
 
 import type {
   Benchmark,
-  BenchmarkRow,
   Comparison,
   IndexOption,
   MonthlyRow,
-  PerformanceWindow,
-  RankingClass,
 } from '../../schemas/performance.schemas';
 import {
   benchmarkName,
   buildBenchmarkBody,
   buildChartPoints,
   buildMonthlyMatrix,
-  classesWithoutBenchmark,
   comparisonReading,
   coverageNotice,
   detailKey,
-  hrefWith,
   initialBenchmarkForm,
-  isLagging,
   parseDetailKey,
-  parseRankingKey,
-  parseView,
-  parseWindow,
-  rankClasses,
-  rankingKey,
-  referenceNotice,
   seriesTableRows,
-  updateQuery,
 } from '../../utils/performance';
 
 const CDI: Benchmark = {
@@ -84,70 +71,6 @@ describe('coverageNotice', () => {
     const text = coverageNotice(CDI, comparison({ recortada_inicio: true }), cover);
     expect(text).toContain('Comparado de 02/01/2025 a 30/06/2025.');
     expect(text).toContain('A série do CDI começa em 01/02/2025.');
-  });
-});
-
-function window(id: PerformanceWindow['janela'], retorno: number): PerformanceWindow {
-  return {
-    janela: id,
-    nome: id,
-    fronteira: null,
-    base: '2025-01-01',
-    cota_base: 1,
-    fim: '2025-06-30',
-    cota_fim: 1 + retorno,
-    retorno,
-    parcial: false,
-    comparacao: null,
-  };
-}
-
-function cls(id: string, windows: PerformanceWindow[]): RankingClass {
-  return {
-    classe_id: id,
-    classe: id,
-    encerrada: false,
-    fundo_id: 'f',
-    fundo: 'Fundo',
-    data_de_referencia: '2025-06-30',
-    primeira_carteira: null,
-    carteiras: 10,
-    benchmark: CDI,
-    janelas: windows,
-    eventos_fora_do_ajuste: 0,
-    candidatos_a_evento: 0,
-  };
-}
-
-describe('rankClasses', () => {
-  it('ordena do maior para o menor retorno e manda quem não tem a janela para o fim', () => {
-    const rows = rankClasses(
-      [
-        cls('B', [window('ano', 0.05)]),
-        cls('SEM', [window('mes', 0.9)]),
-        cls('A', [window('ano', 0.12)]),
-        cls('C', [window('ano', -0.02)]),
-      ],
-      'ano'
-    );
-    expect(rows.map((row) => row.cls.classe_id)).toEqual(['A', 'B', 'C', 'SEM']);
-    expect(rows.map((row) => row.position)).toEqual([1, 2, 3, null]);
-  });
-});
-
-describe('referenceNotice e isLagging', () => {
-  it('avisa só com mais de uma data', () => {
-    expect(referenceNotice(['2025-06-30'])).toBeNull();
-    expect(referenceNotice(['2025-06-30', '2025-06-12'])).toContain('(de 12/06/2025 a 30/06/2025)');
-  });
-  it('marca a classe mais de 10 dias atrás da mais recente, e não a encerrada', () => {
-    const dates = ['2025-06-12', '2025-06-27', '2025-06-30'];
-    expect(isLagging('2025-06-12', dates)).toBe(true);
-    // Um ou dois dias de diferença são o ritmo normal dos arquivos.
-    expect(isLagging('2025-06-27', dates)).toBe(false);
-    expect(isLagging('2025-06-30', dates)).toBe(false);
-    expect(isLagging('2025-06-12', dates, true)).toBe(false);
-    expect(isLagging(null, dates)).toBe(false);
   });
 });
 
@@ -286,24 +209,8 @@ describe('buildBenchmarkBody', () => {
   });
 });
 
-describe('query e chaves', () => {
-  it('preserva os parâmetros da faixa ao mudar os da tela', () => {
-    const search = 'data=2025-06-30&conhecido=2025-07-01&visao=benchmarks';
-    expect(updateQuery(search, { visao: null, classe: 'c1' })).toBe(
-      'data=2025-06-30&conhecido=2025-07-01&classe=c1'
-    );
-    expect(hrefWith('/p', 'data=2025-06-30', { classe: null })).toBe('/p?data=2025-06-30');
-    expect(hrefWith('/p', '', { classe: null })).toBe('/p');
-  });
-  it('lê visão e janela com padrão', () => {
-    expect(parseView('benchmarks')).toBe('benchmarks');
-    expect(parseView('x')).toBe('ranking');
-    expect(parseWindow('12m')).toBe('12m');
-    expect(parseWindow(null)).toBe('ano');
-  });
-  it('ida e volta das chaves de recurso', () => {
-    expect(parseRankingKey(rankingKey('2025-06-30', 2))).toBe('2025-06-30');
-    expect(parseRankingKey(rankingKey(null, 0))).toBeNull();
+describe('chave do recurso', () => {
+  it('ida e volta da chave do recurso', () => {
     expect(parseDetailKey(detailKey('abc', '2025-06-30', 1))).toEqual({
       classId: 'abc',
       asOf: '2025-06-30',
@@ -312,38 +219,11 @@ describe('query e chaves', () => {
   });
 });
 
-describe('seriesTableRows e classesWithoutBenchmark', () => {
+describe('seriesTableRows', () => {
   it('traz as 60 mais recentes, e até 400 com mostrar tudo', () => {
     const series = Array.from({ length: 500 }, (_, i) => i);
     expect(seriesTableRows(series, false).rows).toHaveLength(60);
     expect(seriesTableRows(series, false).rows[0]).toBe(499);
     expect(seriesTableRows(series, true).rows).toHaveLength(400);
-  });
-  it('lista as classes sem benchmark vigente', () => {
-    const row = (classId: string, until: string | null): BenchmarkRow => ({
-      id: classId + String(until),
-      classe_id: classId,
-      classe: null,
-      fundo: null,
-      nome: 'CDI',
-      tipo: 'indice',
-      indice: 'CDI',
-      percentual: null,
-      spread: null,
-      vigente_desde: '2025-01-01',
-      vigente_ate: until,
-      origem: 'regulamento',
-      cadastrado_por: null,
-      cadastrado_em: '2025-01-01T00:00:00Z',
-    });
-    const classes = [
-      { classe_id: 'a', classe: 'A', fundo: 'F' },
-      { classe_id: 'b', classe: 'B', fundo: 'F' },
-    ];
-    expect(
-      classesWithoutBenchmark(classes, [row('a', null), row('b', '2025-03-01')]).map(
-        (item) => item.classe_id
-      )
-    ).toEqual(['b']);
   });
 });

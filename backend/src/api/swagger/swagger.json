@@ -196,7 +196,13 @@
       "get": {
         "summary": "Catálogos e usuários dos formulários e filtros",
         "description": "Etapas do funil, status, cadastros (Investidores e Parceiros), situações (ativo e inativo), tipos de player, instituições, áreas de atuação, classificações, tipos de interação e os usuários ativos.",
-        "tags": ["Oportunidades › Relações com Investidores"],
+        "tags": [
+          {
+            "name": "Resultados › Demonstrações",
+            "description": "A gestão das demonstrações do fundo por classe: modelos de DRE, fluxo de caixa e balanço, apuração mensal com sugestão automática (carteira publicada e captação registrada), fechar e reabrir, e consolidação mensal, trimestral, semestral e anual. A demonstração oficial continua sendo a do administrador; esta é a apuração da gestora."
+          },
+          "Oportunidades › Relações com Investidores"
+        ],
         "security": [{ "cookieAuth": [] }],
         "responses": {
           "200": { "description": "Os catálogos" },
@@ -9638,8 +9644,8 @@
     },
     "/investment/ledger/books": {
       "get": {
-        "summary": "Lista os livros abertos",
-        "description": "Cada classe com dia de corte, o fundo e quantos lançamentos tem.",
+        "summary": "Lista os livros",
+        "description": "Toda classe em vigor, com o fundo e quantos lançamentos tem. A classe com saldo inicial carregado traz o corte dela; a sem corte traz 2026-12-01, o dia em que o livro de todas passou a valer (ADR 0003, adendo de 11/12/2026). Os livros com corte próprio vêm primeiro.",
         "tags": ["Operação › Backoffice › Livro de transações"],
         "security": [
           {
@@ -9728,16 +9734,6 @@
                 }
               }
             }
-          },
-          "404": {
-            "description": "Livro não aberto (LIVRO_NAO_ABERTO)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
           }
         }
       }
@@ -9812,16 +9808,6 @@
           },
           "401": {
             "description": "Não autenticado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Livro não aberto (LIVRO_NAO_ABERTO)",
             "content": {
               "application/json": {
                 "schema": {
@@ -12708,6 +12694,10 @@
                   "data_solicitacao": {
                     "type": "string",
                     "format": "date",
+                    "nullable": true
+                  },
+                  "identificacao": {
+                    "type": "string",
                     "nullable": true
                   },
                   "valor": {
@@ -26883,8 +26873,8 @@
     },
     "/investment/compliance/runs": {
       "post": {
-        "summary": "Avalia todas as bases numa data",
-        "description": "Para cada base, lê a carteira mais recente até a data, avalia as regras que valem (as cadastradas, mais os modelos que nenhuma cadastrada substitui) e grava a execução. A regra rompida abre um rompimento (ou atualiza o que já havia); a que voltou ao limite o resolve. Requer `gerir_enquadramento`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `data`.",
+        "summary": "Avalia as bases numa data",
+        "description": "Para cada base (ou só as do fundo, se `fundo_id` vier), lê a carteira mais recente até a data, avalia as regras que valem (as cadastradas, mais os modelos que nenhuma cadastrada substitui) e grava a execução. A regra rompida abre um rompimento (ou atualiza o que já havia); a que voltou ao limite o resolve. Requer `gerir_enquadramento`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `data`, `fundo_id`.",
         "tags": ["Operação › Enquadramento"],
         "security": [
           {
@@ -26910,6 +26900,11 @@
                   "data": {
                     "type": "string",
                     "description": "Data de referência (AAAA-MM-DD); padrão: hoje"
+                  },
+                  "fundo_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Só este fundo; sem ele, todos os fundos"
                   }
                 }
               }
@@ -27333,8 +27328,8 @@
     },
     "/investment/liquidity/runs": {
       "post": {
-        "summary": "Avalia a liquidez de todos os fundos numa data",
-        "description": "Lê a carteira mais recente de cada classe até a data (sem as cotas de classes do próprio fundo), monta a curva por ativo e grava a execução. O fundo sem condomínio ou sem prazos abre pendência no backoffice; preenchido o cadastro, a pendência fecha. Requer `gerir_liquidez`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `data`.",
+        "summary": "Avalia a liquidez dos fundos numa data",
+        "description": "Lê a carteira mais recente de cada classe até a data (sem as cotas de classes do próprio fundo), monta a curva por ativo e grava a execução, para todos os fundos ou só para o de `fundo_id`. O fundo sem condomínio ou sem prazos abre pendência no backoffice; preenchido o cadastro, a pendência fecha. Requer `gerir_liquidez`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `data`, `fundo_id`.",
         "tags": ["Operação › Liquidez"],
         "security": [
           {
@@ -27360,6 +27355,11 @@
                   "data": {
                     "type": "string",
                     "description": "Data de referência (AAAA-MM-DD); padrão: hoje"
+                  },
+                  "fundo_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Só este fundo; sem ele, todos os fundos"
                   }
                 }
               }
@@ -27879,6 +27879,685 @@
         }
       }
     },
+    "/investment/statements/templates": {
+      "get": {
+        "summary": "Lista os modelos de demonstração",
+        "description": "Os modelos vigentes (a última versão de cada um) com a contagem de linhas e de classes que os usam, e as fontes automáticas que uma linha aceita. Os três modelos-base (Crédito privado, Multimercado, FII) são criados na primeira consulta.",
+        "tags": ["Resultados › Demonstrações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`modelos`, `fontes_automaticas`, `versao`"
+          }
+        }
+      },
+      "post": {
+        "summary": "Cria um modelo de demonstração",
+        "description": "Um modelo novo, com as linhas dadas ou copiadas de outro. Cada subtotal precisa de ao menos uma linha na seção, e a demonstração tem no máximo um total. Requer `gerir_demonstracoes`.\n\n**Campos obrigatórios:** `nome` e (`linhas` ou `copiar_de`).\n\n**Campos opcionais:** `descricao`.",
+        "tags": ["Resultados › Demonstrações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["nome"],
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "description": "Nome do modelo"
+                  },
+                  "descricao": {
+                    "type": "string",
+                    "description": "Descrição"
+                  },
+                  "copiar_de": {
+                    "type": "string",
+                    "description": "Id do modelo a copiar, quando não se informam as linhas"
+                  },
+                  "linhas": {
+                    "type": "array",
+                    "description": "As linhas do modelo, na ordem",
+                    "items": {
+                      "type": "object",
+                      "required": ["demonstracao", "secao", "rotulo", "tipo", "sinal"],
+                      "properties": {
+                        "demonstracao": {
+                          "type": "string",
+                          "description": "`dre`, `dfc` ou `bp`"
+                        },
+                        "secao": {
+                          "type": "string",
+                          "description": "Seção da linha"
+                        },
+                        "codigo": {
+                          "type": "string",
+                          "description": "Código opcional"
+                        },
+                        "rotulo": {
+                          "type": "string",
+                          "description": "Nome da linha"
+                        },
+                        "tipo": {
+                          "type": "string",
+                          "description": "`line`, `subtotal`, `total` ou `header`"
+                        },
+                        "sinal": {
+                          "type": "integer",
+                          "description": "`1` ou `-1`"
+                        },
+                        "fonte_automatica": {
+                          "type": "string",
+                          "description": "Fonte da sugestão automática (ver GET /templates); nula = digitada"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "`modelo`"
+          },
+          "400": {
+            "description": "Modelo inválido"
+          }
+        }
+      }
+    },
+    "/investment/statements/templates/{id}": {
+      "get": {
+        "summary": "Detalha um modelo de demonstração",
+        "description": "O modelo com todas as linhas.",
+        "tags": ["Resultados › Demonstrações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`modelo`"
+          },
+          "404": {
+            "description": "Modelo não encontrado"
+          }
+        }
+      },
+      "put": {
+        "summary": "Edita um modelo de demonstração",
+        "description": "Abre a versão seguinte do modelo, encerra a anterior e passa as classes que a usavam para a nova. As apurações já feitas guardam as próprias linhas e não mudam. O modelo-base do sistema não se edita: copie. Requer `gerir_demonstracoes`.\n\n**Campos obrigatórios:** `nome`, `linhas`.\n\n**Campos opcionais:** `descricao`.",
+        "tags": ["Resultados › Demonstrações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["nome", "linhas"],
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "description": "Nome do modelo"
+                  },
+                  "descricao": {
+                    "type": "string",
+                    "description": "Descrição"
+                  },
+                  "linhas": {
+                    "type": "array",
+                    "description": "As linhas do modelo, na ordem",
+                    "items": {
+                      "type": "object",
+                      "required": ["demonstracao", "secao", "rotulo", "tipo", "sinal"],
+                      "properties": {
+                        "demonstracao": {
+                          "type": "string",
+                          "description": "`dre`, `dfc` ou `bp`"
+                        },
+                        "secao": {
+                          "type": "string",
+                          "description": "Seção da linha"
+                        },
+                        "codigo": {
+                          "type": "string",
+                          "description": "Código opcional"
+                        },
+                        "rotulo": {
+                          "type": "string",
+                          "description": "Nome da linha"
+                        },
+                        "tipo": {
+                          "type": "string",
+                          "description": "`line`, `subtotal`, `total` ou `header`"
+                        },
+                        "sinal": {
+                          "type": "integer",
+                          "description": "`1` ou `-1`"
+                        },
+                        "fonte_automatica": {
+                          "type": "string",
+                          "description": "Fonte da sugestão automática (ver GET /templates); nula = digitada"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`modelo` (a versão nova)"
+          },
+          "400": {
+            "description": "Modelo inválido"
+          },
+          "409": {
+            "description": "Modelo do sistema ou encerrado"
+          }
+        }
+      }
+    },
+    "/investment/statements/templates/{id}/end": {
+      "post": {
+        "summary": "Encerra um modelo de demonstração",
+        "description": "Encerra o modelo (nada se apaga). Falha se houver classe usando. Requer `gerir_demonstracoes`.",
+        "tags": ["Resultados › Demonstrações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Encerrado"
+          },
+          "409": {
+            "description": "Modelo do sistema, já encerrado ou em uso"
+          }
+        }
+      }
+    },
+    "/investment/statements/classes/{classId}/assignment": {
+      "get": {
+        "summary": "Lê o modelo de demonstração de uma classe",
+        "description": "O modelo que vale hoje para a classe, ou `null`.",
+        "tags": ["Resultados › Demonstrações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "classId",
+            "in": "path",
+            "required": true,
+            "description": "Id da classe",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`atribuicao`"
+          }
+        }
+      },
+      "put": {
+        "summary": "Atribui um modelo de demonstração a uma classe",
+        "description": "Troca o modelo da classe: encerra a atribuição de agora e abre outra. Requer `gerir_demonstracoes`.\n\n**Campos obrigatórios:** `modelo_id`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Resultados › Demonstrações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "classId",
+            "in": "path",
+            "required": true,
+            "description": "Id da classe",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["modelo_id"],
+                "properties": {
+                  "modelo_id": {
+                    "type": "string",
+                    "description": "Id do modelo"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`atribuicao`"
+          },
+          "404": {
+            "description": "Classe ou modelo não encontrado"
+          },
+          "409": {
+            "description": "Modelo encerrado"
+          }
+        }
+      }
+    },
+    "/investment/statements/classes/{classId}/periods": {
+      "get": {
+        "summary": "Lista as competências da classe",
+        "description": "As competências com carteira publicada, as já apuradas e o mês corrente, da mais nova para a mais antiga, com o status da apuração de cada uma (`sem_apuracao`, `rascunho` ou `fechado`).",
+        "tags": ["Resultados › Demonstrações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "classId",
+            "in": "path",
+            "required": true,
+            "description": "Id da classe",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`competencias`"
+          }
+        }
+      }
+    },
+    "/investment/statements/classes/{classId}/entries": {
+      "post": {
+        "summary": "Inicia a apuração de uma competência",
+        "description": "Cria o rascunho com as linhas do modelo da classe. A sugestão automática é calculada na data da competência (a última carteira publicada do mês e a anterior a ele, mais a captação registrada no mês). Requer `gerir_demonstracoes`.\n\n**Campos obrigatórios:** `competencia` (AAAA-MM).\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Resultados › Demonstrações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "classId",
+            "in": "path",
+            "required": true,
+            "description": "Id da classe",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["competencia"],
+                "properties": {
+                  "competencia": {
+                    "type": "string",
+                    "description": "AAAA-MM"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "`apuracao`"
+          },
+          "409": {
+            "description": "Mês já apurado ou classe sem modelo"
+          }
+        }
+      }
+    },
+    "/investment/statements/classes/{classId}/entries/{competencia}": {
+      "get": {
+        "summary": "Lê a apuração de uma competência",
+        "description": "A apuração com as demonstrações resolvidas (subtotais e totais), o balanço conferido e a história do que se fez com ela. `apuracao` é `null` quando o mês não foi apurado. O selo da linha é `manual` (digitada, editada ou migrada do sistema anterior) ou `estimado` (sugestão automática mantida).",
+        "tags": ["Resultados › Demonstrações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "classId",
+            "in": "path",
+            "required": true,
+            "description": "Id da classe",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "competencia",
+            "in": "path",
+            "required": true,
+            "description": "Competência, AAAA-MM",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`apuracao`"
+          }
+        }
+      }
+    },
+    "/investment/statements/classes/{classId}/consolidation": {
+      "get": {
+        "summary": "Consolida as apurações fechadas",
+        "description": "DRE e fluxo de caixa somam os meses; o balanço vale o do último mês. Só entra a apuração fechada. Cada período diz quantos meses fechados o compõem.",
+        "tags": ["Resultados › Demonstrações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "classId",
+            "in": "path",
+            "required": true,
+            "description": "Id da classe",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "granularidade",
+            "in": "query",
+            "required": false,
+            "description": "`mensal`, `trimestral` (padrão), `semestral` ou `anual`",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ano",
+            "in": "query",
+            "required": true,
+            "description": "Ano da consolidação",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`periodos`"
+          }
+        }
+      }
+    },
+    "/investment/statements/entries/{id}/recalculate": {
+      "post": {
+        "summary": "Recalcula a sugestão automática da apuração",
+        "description": "A linha que ninguém editou acompanha a sugestão nova; a editada mantém o valor e só a sugestão ao lado muda. Só em rascunho. Requer `gerir_demonstracoes`.",
+        "tags": ["Resultados › Demonstrações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`apuracao`"
+          },
+          "409": {
+            "description": "Apuração fechada"
+          }
+        }
+      }
+    },
+    "/investment/statements/entries/{id}/lines": {
+      "put": {
+        "summary": "Grava os valores da apuração",
+        "description": "Grava o valor e a nota das linhas enviadas (só as de tipo `line`; subtotal e total são calculados). Só em rascunho. Requer `gerir_demonstracoes`.\n\n**Campos obrigatórios:** `linhas` (cada uma com `id` e `valor`).\n\n**Campos opcionais:** `nota` em cada linha.",
+        "tags": ["Resultados › Demonstrações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["linhas"],
+                "properties": {
+                  "linhas": {
+                    "type": "array",
+                    "description": "As linhas alteradas",
+                    "items": {
+                      "type": "object",
+                      "required": ["id", "valor"],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Id da linha da apuração"
+                        },
+                        "valor": {
+                          "type": "number",
+                          "description": "Valor sem o sinal"
+                        },
+                        "nota": {
+                          "type": "string",
+                          "description": "Nota"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`apuracao`"
+          },
+          "400": {
+            "description": "Linha calculada ou de outra apuração"
+          },
+          "409": {
+            "description": "Apuração fechada"
+          }
+        }
+      }
+    },
+    "/investment/statements/entries/{id}/close": {
+      "post": {
+        "summary": "Fecha a apuração",
+        "description": "Fecha o mês: a apuração deixa de mudar e passa a entrar na consolidação. Requer `gerir_demonstracoes`.",
+        "tags": ["Resultados › Demonstrações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`apuracao`"
+          },
+          "409": {
+            "description": "Já fechada"
+          }
+        }
+      }
+    },
+    "/investment/statements/entries/{id}/reopen": {
+      "post": {
+        "summary": "Reabre a apuração",
+        "description": "Volta a apuração para rascunho. O motivo fica na história. Requer `gerir_demonstracoes`.\n\n**Campos obrigatórios:** `motivo`.\n\n**Campos opcionais:** nenhum.",
+        "tags": ["Resultados › Demonstrações"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "description": "Por que reabre (mínimo de 5 caracteres)"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`apuracao`"
+          },
+          "409": {
+            "description": "Já em rascunho"
+          }
+        }
+      }
+    },
     "/investment/risk/overview": {
       "get": {
         "summary": "Os fundos e a última avaliação de cada um",
@@ -27904,8 +28583,8 @@
     },
     "/investment/risk/runs": {
       "post": {
-        "summary": "Avalia o risco de todos os fundos numa data",
-        "description": "Lê a carteira mais recente de cada classe até a data (sem as cotas de classes do próprio fundo), a série da cota ajustada por eventos e os cenários vigentes na data, e grava a execução. Requer `gerir_risco`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `data`.",
+        "summary": "Avalia o risco dos fundos numa data",
+        "description": "Lê a carteira mais recente de cada classe até a data (sem as cotas de classes do próprio fundo), a série da cota ajustada por eventos e os cenários vigentes na data, e grava a execução, de todos os fundos ou só do `fundo_id`. Requer `gerir_risco`.\n\n**Campos obrigatórios:** nenhum.\n\n**Campos opcionais:** `data`, `fundo_id`.",
         "tags": ["Operação › Risco"],
         "security": [
           {
@@ -27931,6 +28610,10 @@
                   "data": {
                     "type": "string",
                     "description": "Data de referência (AAAA-MM-DD); padrão: hoje"
+                  },
+                  "fundo_id": {
+                    "type": "string",
+                    "description": "Avalia só este fundo; padrão: todos"
                   }
                 }
               }
@@ -28101,7 +28784,7 @@
     "/investment/capital-flows/funds/{fundoId}": {
       "get": {
         "summary": "Captação registrada de um fundo",
-        "description": "O fundo, o condomínio dele no Cadastro (`aberto`, `fechado` ou nulo), o que ele aceita lançar (`aceita`: o fechado só aporte em oferta, com a oferta obrigatória; o aberto, aporte e resgate; sem condomínio, nada), as classes (com a data de encerramento) e os lançamentos, vigentes e anulados, do mais novo para o mais antigo. Cada lançamento traz a data de liquidação (`data_liquidacao`), a de solicitação (`data_solicitacao`, nula nos antigos) e `futuro`: verdadeiro quando a liquidação é depois de hoje, isto é, o aporte ou resgate ainda está a liquidar. Só leitura.",
+        "description": "O fundo, o condomínio dele no Cadastro (`aberto`, `fechado` ou nulo), o que ele aceita lançar (`aceita`: o fechado só aporte em oferta, com a oferta obrigatória; o aberto, aporte e resgate; sem condomínio, nada), as classes (com a data de encerramento) e os lançamentos, vigentes e anulados, do mais novo para o mais antigo. Cada lançamento traz a data de liquidação (`data_liquidacao`), a de solicitação (`data_solicitacao`, nula nos antigos), a identificação (`identificacao`, a que o lançamento se refere; nula quando não informada) e `futuro`: verdadeiro quando a liquidação é depois de hoje, isto é, o aporte ou resgate ainda está a liquidar. Um lançamento corrigido traz `corrigido_por_id` (o que o substituiu); o que corrige outro traz `corrige_id`. Só leitura.",
         "tags": ["Operação › Fundos › Captação registrada"],
         "security": [
           {
@@ -28157,7 +28840,7 @@
     "/investment/capital-flows/funds/{fundoId}/flows": {
       "post": {
         "summary": "Registrar um aporte ou resgate do fundo",
-        "description": "O dinheiro que entrou ou saiu do fundo de fato, por classe. O canal vem do condomínio do Cadastro, não do corpo: no fundo fechado só vale aporte com a oferta identificada (canal `oferta`); no aberto, aporte e resgate (canal `movimentacao`); sem condomínio, `CONDOMINIO_NAO_INFORMADO` (422). Resgate em fundo fechado: `FECHADO_SO_CAPTA_EM_OFERTA`; sem oferta: `OFERTA_OBRIGATORIA`. A data de liquidação pode ser futura (lançamento a liquidar, que entra na análise de liquidez e só soma na captação quando a data chega), mas não posterior ao encerramento da classe (`CLASSE_ENCERRADA`). A data de solicitação é obrigatória no resgate (`SOLICITACAO_OBRIGATORIA`), não pode ser futura (`SOLICITACAO_FUTURA`) nem depois da liquidação (`LIQUIDACAO_ANTES_DA_SOLICITACAO`). A classe é do fundo (`CLASSE_DE_OUTRO_FUNDO`). Pede `gerir_passivo`. A captação do dashboard soma estes lançamentos e nada mais. **Campos obrigatórios:** `classe_id`, `tipo` (aporte ou resgate), `data_liquidacao`, `valor`. **Campos opcionais:** `data_solicitacao` (obrigatória no resgate), `cotas`, `oferta` (obrigatória no fundo fechado), `nota`.",
+        "description": "O dinheiro que entrou ou saiu do fundo de fato, por classe. O canal vem do condomínio do Cadastro, não do corpo: no fundo fechado só vale aporte com a oferta identificada (canal `oferta`); no aberto, aporte e resgate (canal `movimentacao`); sem condomínio, `CONDOMINIO_NAO_INFORMADO` (422). Resgate em fundo fechado: `FECHADO_SO_CAPTA_EM_OFERTA`; sem oferta: `OFERTA_OBRIGATORIA`. A data de liquidação pode ser futura (lançamento a liquidar, que entra na análise de liquidez e só soma na captação quando a data chega), mas não posterior ao encerramento da classe (`CLASSE_ENCERRADA`). A data de solicitação é obrigatória no resgate (`SOLICITACAO_OBRIGATORIA`), não pode ser futura (`SOLICITACAO_FUTURA`) nem depois da liquidação (`LIQUIDACAO_ANTES_DA_SOLICITACAO`). A classe é do fundo (`CLASSE_DE_OUTRO_FUNDO`). Pede `gerir_passivo`. A captação do dashboard soma estes lançamentos e nada mais. **Campos obrigatórios:** `classe_id`, `tipo` (aporte ou resgate), `data_liquidacao`, `valor`. **Campos opcionais:** `data_solicitacao` (obrigatória no resgate), `identificacao` (a que o lançamento se refere, até 120 caracteres), `cotas`, `oferta` (obrigatória no fundo fechado), `nota`.",
         "tags": ["Operação › Fundos › Captação registrada"],
         "security": [
           {
@@ -28199,6 +28882,10 @@
                   "data_solicitacao": {
                     "type": "string",
                     "format": "date",
+                    "nullable": true
+                  },
+                  "identificacao": {
+                    "type": "string",
                     "nullable": true
                   },
                   "valor": {
@@ -28282,6 +28969,75 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/investment/capital-flows/flows/{id}": {
+      "patch": {
+        "summary": "Corrigir um lançamento de captação",
+        "description": "Corrige sem apagar nada: grava o lançamento certo, ligado ao que ele substitui (`corrige_id`), e anula o antigo, que passa a constar como corrigido (`corrigido_por_id`) com o motivo. Merge parcial: o que não vem fica como está e `null` limpa. O tipo (aporte ou resgate) não se corrige. As mesmas conferências de lançar valem para o resultado (condomínio, oferta, datas, classe encerrada). Sem nenhuma mudança: `SEM_MUDANCA` (422). Lançamento já excluído ou corrigido: `LANCAMENTO_JA_ANULADO` (409). Pede `gerir_passivo`. **Campos obrigatórios:** `motivo` (mín. 5 caracteres). **Campos opcionais:** `classe_id`, `data_liquidacao`, `data_solicitacao`, `valor`, `cotas`, `identificacao`, `oferta`, `nota`.",
+        "tags": ["Operação › Fundos › Captação registrada"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" },
+            "description": "O lançamento em vigor a corrigir."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["motivo"],
+                "properties": {
+                  "classe_id": { "type": "string", "format": "uuid" },
+                  "data_liquidacao": { "type": "string", "format": "date" },
+                  "data_solicitacao": { "type": "string", "format": "date", "nullable": true },
+                  "valor": { "type": "number", "exclusiveMinimum": 0 },
+                  "cotas": { "type": "number", "exclusiveMinimum": 0, "nullable": true },
+                  "identificacao": { "type": "string", "maxLength": 120, "nullable": true },
+                  "oferta": { "type": "string", "maxLength": 120, "nullable": true },
+                  "nota": { "type": "string", "maxLength": 500, "nullable": true },
+                  "motivo": { "type": "string", "minLength": 5, "maxLength": 500 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Lançamento corrigido: o id do novo, o do que ele substitui e os campos alterados",
+            "content": { "application/json": { "schema": { "type": "object" } } }
+          },
+          "400": {
+            "description": "Corpo inválido",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "403": {
+            "description": "Sem a capacidade gerir_passivo",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "404": {
+            "description": "Lançamento não encontrado (LANCAMENTO_NAO_ENCONTRADO)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "409": {
+            "description": "Lançamento já excluído ou corrigido (LANCAMENTO_JA_ANULADO)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
+          },
+          "422": {
+            "description": "Regra de captação violada ou nada mudou (SEM_MUDANCA)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } }
           }
         }
       }
@@ -28685,6 +29441,10 @@
     {
       "name": "Operação › Liquidez",
       "description": "Uma escada só: a curva de desmonte por ativo, de onde saem os degraus (D0 a D+360), o caixa de hoje e a cobertura de resgate do fundo aberto contra o maior entre o stress de 20% do PL e a fila prevista. A projeção do caixa do passivo segue a data de liquidação. O fundo sem condomínio ou sem prazos no cadastro abre pendência no backoffice."
+    },
+    {
+      "name": "Resultados › Demonstrações",
+      "description": "A gestão das demonstrações do fundo por classe: modelos de DRE, fluxo de caixa e balanço, apuração mensal com sugestão automática (carteira publicada e captação registrada), fechar e reabrir, e consolidação mensal, trimestral, semestral e anual. A demonstração oficial continua sendo a do administrador; esta é a apuração da gestora."
     },
     {
       "name": "Operação › Risco",

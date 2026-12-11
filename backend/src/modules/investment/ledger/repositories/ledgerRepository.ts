@@ -107,31 +107,44 @@ const currentName = {
   select: { name: true },
 };
 
-/** Os livros abertos: cada classe com corte, com os nomes do cadastro. */
-export async function listBooks() {
-  const cutoffs = await prisma.ledgerCutoff.findMany({
-    orderBy: { createdAt: 'asc' },
-    include: {
-      fund: { select: { id: true, cnpj: true, versions: currentName } },
-      fundClass: { select: { id: true, versions: currentName } },
-    },
-  });
-  const counts = await prisma.ledgerEntry.groupBy({
-    by: ['classId'],
-    where: { classId: { in: cutoffs.map((c) => c.classId) } },
-    _count: true,
-  });
-  return cutoffs.map((cutoff) => ({
-    classId: cutoff.classId,
-    fundId: cutoff.fundId,
-    fundCnpj: cutoff.fund.cnpj,
-    fundName: cutoff.fund.versions[0]?.name ?? cutoff.fund.cnpj,
-    className: cutoff.fundClass.versions[0]?.name ?? null,
-    cutoffDate: cutoff.cutoffDate.toISOString().slice(0, 10),
-    entries: counts.find((c) => c.classId === cutoff.classId)?._count ?? 0,
-  }));
-}
+/**
+ * Os livros: toda classe em vigor, com os nomes do cadastro. A classe com saldo inicial
+ * carregado traz o corte dela; a sem corte traz `defaultCutoff`, o dia em que o livro de todas
+ * passou a valer. Os livros com corte próprio vêm primeiro.
+ */
+export async function listBooks(defaultCutoff: string) {
+  const [cutoffs, classes] = await Promise.all([
+    prisma.ledgerCutoff.findMany({ select: { classId: true, cutoffDate: true } }),
+    prisma.fundClass.findMany({
+      include: {
+        fund: { select: { id: true, cnpj: true, versions: currentName } },
+        versions: { where: { knownTo: null }, orderBy: { validFrom: 'desc' }, take: 1 },
+      },
+    }),
+  ]);
+  const counts = await prisma.ledgerEntry.groupBy({ by: ['classId'], _count: true });
+  const cutoffOf = new Map(
+    cutoffs.map((c) => [c.classId, c.cutoffDate.toISOString().slice(0, 10)]),
+  );
 
+  return classes
+    .filter((fundClass) => !fundClass.versions[0]?.validTo || cutoffOf.has(fundClass.id))
+    .map((fundClass) => ({
+      classId: fundClass.id,
+      fundId: fundClass.fundId,
+      fundCnpj: fundClass.fund.cnpj,
+      fundName: fundClass.fund.versions[0]?.name ?? fundClass.fund.cnpj,
+      className: fundClass.versions[0]?.name ?? null,
+      cutoffDate: cutoffOf.get(fundClass.id) ?? defaultCutoff,
+      hasOwnCutoff: cutoffOf.has(fundClass.id),
+      entries: counts.find((c) => c.classId === fundClass.id)?._count ?? 0,
+    }))
+    .sort(
+      (a, b) =>
+        Number(b.hasOwnCutoff) - Number(a.hasOwnCutoff) ||
+        a.fundName.localeCompare(b.fundName, 'pt-BR'),
+    );
+}
 /** O extrato da classe: lançamentos com pernas, nome do instrumento e quem anulou. */
 export async function statementOf(classId: string) {
   return prisma.ledgerEntry.findMany({

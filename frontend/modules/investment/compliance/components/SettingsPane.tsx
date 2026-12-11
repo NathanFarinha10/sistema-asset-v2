@@ -18,13 +18,21 @@ const loadSettings = () => getSettings();
 
 export interface SettingsPaneProps {
   overview: ComplianceOverview;
+  /** A configuração é só deste fundo. */
+  fundId: string;
   canWrite: boolean;
   version: number;
   onChanged: () => void;
 }
 
-/** Uma linha por fundo: em que base e com que perfil o enquadramento é avaliado. */
-export function SettingsPane({ overview, canWrite, version, onChanged }: SettingsPaneProps) {
+/** Em que base e com que perfil o enquadramento do fundo é avaliado. */
+export function SettingsPane({
+  overview,
+  fundId,
+  canWrite,
+  version,
+  onChanged,
+}: SettingsPaneProps) {
   const remote = useRemote(`settings#${version}`, loadSettings);
   const rows = useLastReady(remote);
   const [editing, setEditing] = useState<SettingRow | null>(null);
@@ -37,8 +45,9 @@ export function SettingsPane({ overview, canWrite, version, onChanged }: Setting
   const baseName = (id: string) => overview.bases.find((item) => item.id === id)?.nome ?? id;
   const profileName = (id: string) => overview.perfis.find((item) => item.id === id)?.nome ?? id;
 
+  const fundRows = rows.filter((row) => row.fundo_id === fundId);
+
   const columns: DataTableColumn<SettingRow>[] = [
-    { key: 'fundo', header: 'Fundo', render: (row) => row.fundo },
     { key: 'base', header: 'Base', render: (row) => baseName(row.base) },
     {
       key: 'perfil',
@@ -89,8 +98,8 @@ export function SettingsPane({ overview, canWrite, version, onChanged }: Setting
         o arquivo de uma classe traz a carteira de todas.
       </p>
       <DataTable<SettingRow>
-        caption="Base e perfil do enquadramento por fundo"
-        rows={rows}
+        caption="Base e perfil do enquadramento do fundo"
+        rows={fundRows}
         getRowKey={(row) => row.fundo_id}
         emptyMessage="Nenhum fundo cadastrado."
         columns={columns}

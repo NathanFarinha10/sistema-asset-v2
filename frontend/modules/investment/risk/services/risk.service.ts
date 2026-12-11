@@ -29,8 +29,16 @@ export async function getOverview(): Promise<RiskOverview> {
   return overviewResponseSchema.parse(body).risco;
 }
 
-export async function runAssessment(date: string | null): Promise<RunResult> {
-  const body = await post('/runs', date ? { data: date } : {}, 'A avaliação não rodou.');
+/** Avalia o risco na data (hoje, se nula); com undId, só aquele fundo. */
+export async function runAssessment(
+  date: string | null,
+  fundId: string | null = null
+): Promise<RunResult> {
+  const body = await post(
+    '/runs',
+    { ...(date ? { data: date } : {}), ...(fundId ? { fundo_id: fundId } : {}) },
+    'A avaliação não rodou.'
+  );
   return runResultSchema.parse(body);
 }
 

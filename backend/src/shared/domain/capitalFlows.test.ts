@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  applyFlowEdit,
   captureTotals,
   checkFlow,
   checkFlowDates,
@@ -157,5 +158,36 @@ describe('datas de solicitação e de liquidação', () => {
   it('a liquidação de hoje já é realizada; só a de amanhã em diante é a liquidar', () => {
     expect(isFutureFlow('2026-12-11', today)).toBe(false);
     expect(isFutureFlow('2026-12-12', today)).toBe(true);
+  });
+});
+
+describe('correção do lançamento', () => {
+  const current = {
+    classId: 'c1',
+    date: '2026-12-10',
+    requestDate: '2026-12-08' as string | null,
+    amount: 1000,
+    quotas: null as number | null,
+    offering: null as string | null,
+    label: 'Cotista X' as string | null,
+    note: null as string | null,
+  };
+
+  it('o que não veio fica como está e o que veio muda', () => {
+    const { next, changed } = applyFlowEdit(current, { amount: 1500, note: 'ajustado' });
+    expect(next).toEqual({ ...current, amount: 1500, note: 'ajustado' });
+    expect(changed).toEqual(['amount', 'note']);
+  });
+
+  it('null limpa o campo', () => {
+    const { next, changed } = applyFlowEdit(current, { label: null, requestDate: null });
+    expect(next.label).toBeNull();
+    expect(next.requestDate).toBeNull();
+    expect(changed).toEqual(['requestDate', 'label']);
+  });
+
+  it('valor igual ao atual não conta como mudança', () => {
+    const { changed } = applyFlowEdit(current, { amount: 1000, label: 'Cotista X' });
+    expect(changed).toEqual([]);
   });
 });

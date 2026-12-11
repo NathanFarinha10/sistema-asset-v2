@@ -1,4 +1,4 @@
-import type { FlowInput } from '../services/capitalFlows.service';
+import type { CorrectInput, FlowInput } from '../services/capitalFlows.service';
 
 import type { CapitalFlow, FundFlows } from '../schemas/capitalFlows.schemas';
 
@@ -20,6 +20,8 @@ export interface FlowForm {
   amount: string;
   quotas: string;
   offering: string;
+  /** A que o lançamento se refere (para o analista saber do que se trata). */
+  label: string;
   note: string;
 }
 
@@ -30,7 +32,26 @@ export const emptyFlowForm = (classId: string, today: string): FlowForm => ({
   amount: '',
   quotas: '',
   offering: '',
+  label: '',
   note: '',
+});
+
+/** Hoje na data local (AAAA-MM-DD): o `toISOString` viraria o dia no fim da tarde, em UTC. */
+export const todayIso = (): string => new Date().toLocaleDateString('en-CA');
+
+const asInput = (value: number | null): string =>
+  value === null ? '' : String(value).replace('.', ',');
+
+/** O formulário já preenchido com o lançamento, para corrigir. */
+export const flowToForm = (flow: CapitalFlow): FlowForm => ({
+  classId: flow.classe_id,
+  requestDate: flow.data_solicitacao ?? '',
+  settlementDate: flow.data_liquidacao,
+  amount: asInput(flow.valor),
+  quotas: asInput(flow.cotas),
+  offering: flow.oferta ?? '',
+  label: flow.identificacao ?? '',
+  note: flow.nota ?? '',
 });
 
 export type FlowBuild = { ok: true; body: FlowInput } | { ok: false; message: string };
@@ -81,10 +102,53 @@ export function buildFlowBody(
       valor: amount,
       cotas: quotas,
       oferta: rules.oferta_obrigatoria ? offering : null,
+      identificacao: form.label.trim() || null,
       nota: form.note.trim() || null,
     },
   };
 }
+
+export type CorrectionBuild = { ok: true; body: CorrectInput } | { ok: false; message: string };
+
+/**
+ * A correção a partir do formulário: as mesmas conferências de lançar, mais o motivo. Vai o
+ * lançamento inteiro como está no formulário; a API vê o que mudou e recusa se nada mudou.
+ */
+export function buildCorrectionBody(
+  kind: 'aporte' | 'resgate',
+  form: FlowForm,
+  rules: FundFlows['aceita'],
+  today: string,
+  reason: string
+): CorrectionBuild {
+  const built = buildFlowBody(kind, form, rules, today);
+  if (!built.ok) return built;
+  const motivo = reason.trim();
+  if (motivo.length < 5) {
+    return { ok: false, message: 'Diga o motivo da correção (pelo menos 5 caracteres).' };
+  }
+  const { tipo: _tipo, ...rest } = built.body;
+  return { ok: true, body: { ...rest, motivo } };
+}
+
+export type FlowStatus = 'ativo' | 'a_liquidar' | 'corrigido' | 'excluido';
+
+export const FLOW_STATUS_LABELS: Record<FlowStatus, string> = {
+  ativo: 'Ativo',
+  a_liquidar: 'A liquidar',
+  corrigido: 'Corrigido',
+  excluido: 'Excluído',
+};
+
+/** A situação do lançamento, pelo que o servidor marcou. */
+export function flowStatus(flow: CapitalFlow): FlowStatus {
+  if (flow.anulado_em) return flow.corrigido_por_id ? 'corrigido' : 'excluido';
+  return flow.futuro ? 'a_liquidar' : 'ativo';
+}
+
+/** O motivo da exclusão ou da correção, sem o prefixo que a API põe na correção. */
+export const annulMotive = (flow: CapitalFlow): string | null =>
+  flow.motivo_da_anulacao?.replace(/^Corrigido: /, '') ?? null;
 
 export interface FlowTotals {
   inflows: number;
@@ -129,6 +193,57 @@ export function splitFlows(flows: readonly CapitalFlow[]): SplitFlows {
       .filter((flow) => flow.futuro)
       .sort((a, b) => a.data_liquidacao.localeCompare(b.data_liquidacao)),
   };
+}
+
+/** O recorte dos realizados: por quanto tempo, que tipo e se os excluídos aparecem. */
+export type PeriodFilter = '30d' | '90d' | 'ano' | 'tudo';
+export type KindFilter = 'todos' | 'aporte' | 'resgate';
+export interface HistoryFilter {
+  period: PeriodFilter;
+  kind: KindFilter;
+  withRemoved: boolean;
+}
+
+/** O padrão: os últimos 30 dias, de todos os tipos, só o que está vigente. */
+export const DEFAULT_HISTORY_FILTER: HistoryFilter = {
+  period: '30d',
+  kind: 'todos',
+  withRemoved: false,
+};
+
+export const PERIOD_LABELS: Record<PeriodFilter, string> = {
+  '30d': 'Últimos 30 dias',
+  '90d': 'Últimos 90 dias',
+  ano: 'No ano',
+  tudo: 'Tudo',
+};
+
+/** O primeiro dia (AAAA-MM-DD) que o período alcança, ou null quando é tudo. */
+export function periodStart(period: PeriodFilter, today: string): string | null {
+  if (period === 'tudo') return null;
+  if (period === 'ano') return `${today.slice(0, 4)}-01-01`;
+  const days = period === '30d' ? 30 : 90;
+  const start = new Date(`${today}T00:00:00.000Z`);
+  start.setUTCDate(start.getUTCDate() - days);
+  return start.toISOString().slice(0, 10);
+}
+
+/**
+ * Recorta os lançamentos já liquidados para a tabela não crescer sem fim: só o período, o tipo e,
+ * se pedido, os excluídos. É filtro de leitura: os totais da faixa seguem somando tudo.
+ */
+export function filterHistory(
+  flows: readonly CapitalFlow[],
+  filter: HistoryFilter,
+  today: string
+): CapitalFlow[] {
+  const start = periodStart(filter.period, today);
+  return flows.filter(
+    (flow) =>
+      (start === null || flow.data_liquidacao >= start) &&
+      (filter.kind === 'todos' || flow.tipo === filter.kind) &&
+      (filter.withRemoved || !flow.anulado_em)
+  );
 }
 
 /** As classes em que se pode lançar: as que não foram encerradas. */

@@ -237,37 +237,6 @@
               "rota": "/operacao/fundos",
               "entidade": "fundo",
               "pergunta": "Como está cada fundo hoje (PL, cota, retorno, estado do dia)?"
-            },
-            {
-              "id": "risco",
-              "label": "Risco",
-              "rota": "/operacao/controle/risco",
-              "pergunta": "Quanto podemos perder, e onde?",
-              "conteudo": "VaR e stress por fundo e classe de ativo; maiores contribuições; cenários"
-            },
-            {
-              "id": "enquadramento",
-              "dentroDe": "risco",
-              "label": "Enquadramento",
-              "rota": "/operacao/controle/enquadramento",
-              "pergunta": "Alguém está fora das regras?",
-              "conteudo": "Violações ativas e alertas por fundo, regra e severidade; regras CVM, ANBIMA, regulamento e internas"
-            },
-            {
-              "id": "liquidez",
-              "dentroDe": "risco",
-              "label": "Liquidez",
-              "rota": "/operacao/controle/liquidez",
-              "pergunta": "Pagamos os resgates?",
-              "conteudo": "Escada de liquidez contra passivo programado por fundo; fundos sob pressão"
-            },
-            {
-              "id": "performance",
-              "dentroDe": "risco",
-              "label": "Performance",
-              "rota": "/operacao/controle/performance",
-              "pergunta": "Quem rendeu quanto contra o benchmark?",
-              "conteudo": "Ranking de fundos por janela; atribuição por classe de ativo"
             }
           ]
         },
@@ -281,6 +250,14 @@
               "pergunta": "Escolha o fundo e a data para conferir e publicar a carteira.",
               "conteudo": "Dias pendentes, XML, carteira paralela, ajustes do consolidado, validação e aprovação",
               "acoes": ["Ler XML", "Validar carteira", "Enviar para aprovação"]
+            },
+            {
+              "id": "livro",
+              "label": "Livro de Transações",
+              "rota": "/operacao/backoffice/lancamentos",
+              "pergunta": "Consulte os lançamentos por fundo e data.",
+              "conteudo": "A carteira que o livro calcula numa data, a cota gerencial e o extrato, com o detalhe de cada lançamento (pernas e estorno)",
+              "acoes": ["Lançar boleta", "Estornar lançamento", "Calcular cota"]
             },
             {
               "id": "esteira",
@@ -521,7 +498,7 @@
           "Movimentações"
         ],
         "analise": ["Composição", "Vencimentos", "Look-through"],
-        "resultados": ["Performance", "Contábil", "Gerencial"],
+        "resultados": ["Performance", "Demonstrações"],
         "risco": [
           "Indicadores",
           "Liquidez",

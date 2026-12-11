@@ -10,6 +10,8 @@ export const flowSchema = z.object({
   tipo_rotulo: z.string(),
   canal: z.string(),
   oferta: z.string().nullable(),
+  /** A que o lançamento se refere, escrito por quem lançou; nula quando não informada. */
+  identificacao: z.string().nullable(),
   /** A data de liquidação: o dia em que o dinheiro entra ou sai. */
   data_liquidacao: z.string(),
   /** Quando o cotista pediu; nula nos lançamentos de antes de ela existir. */
@@ -24,6 +26,10 @@ export const flowSchema = z.object({
   lancado_em: z.string(),
   anulado_em: z.string().nullable(),
   motivo_da_anulacao: z.string().nullable(),
+  /** O lançamento que este corrige (o antigo ficou anulado), quando é uma correção. */
+  corrige_id: z.string().nullable(),
+  /** O lançamento que corrigiu este, quando ele foi corrigido. */
+  corrigido_por_id: z.string().nullable(),
 });
 export type CapitalFlow = z.infer<typeof flowSchema>;
 

@@ -1,27 +1,20 @@
 import { formatDate, formatNumber, formatPercent } from '@/shared/utils/format';
 
 import {
-  WINDOW_IDS,
   createBenchmarkBodySchema,
   type Benchmark,
-  type BenchmarkRow,
   type BenchmarkType,
-  type CatalogClass,
   type Comparison,
   type CreateBenchmarkBody,
   type IndexOption,
   type MonthlyRow,
   type PerformanceWindow,
-  type RankingClass,
   type SeriesGap,
   type SeriesPoint,
-  type WholeSeries,
-  type WindowId,
 } from '../schemas/performance.schemas';
 
 import type { ChartPoint } from './performanceChart';
 
-export const ROUTE = '/operacao/controle/performance';
 export const EVENTS_ROUTE = '/operacao/backoffice/eventos';
 
 /** "Fundo › Classe". */
@@ -35,57 +28,6 @@ export function eventsHref(classId: string): string {
 }
 
 /* ------------------------------------------------------------------ URL */
-
-export type View = 'ranking' | 'benchmarks';
-export const VIEWS: View[] = ['ranking', 'benchmarks'];
-export const VIEW_LABELS: Record<View, string> = { ranking: 'Ranking', benchmarks: 'Benchmarks' };
-
-export const DEFAULT_WINDOW: WindowId = 'ano';
-
-/** Lê a visão da URL; valor desconhecido cai em "ranking". */
-export function parseView(raw: string | null): View {
-  return VIEWS.find((view) => view === raw) ?? 'ranking';
-}
-
-/** Lê a janela da URL; valor desconhecido cai em "no ano". */
-export function parseWindow(raw: string | null): WindowId {
-  return WINDOW_IDS.find((id) => id === raw) ?? DEFAULT_WINDOW;
-}
-
-/**
- * Aplica mudanças à query: valor vazio ou nulo remove o parâmetro. Tudo o que não é citado
- * (data, conhecido e fluxo da faixa) permanece como estava.
- */
-export function updateQuery(search: string, change: Record<string, string | null>): string {
-  const next = new URLSearchParams(search);
-  for (const [key, value] of Object.entries(change)) {
-    if (value) next.set(key, value);
-    else next.delete(key);
-  }
-  return next.toString();
-}
-
-/** Endereço da página com a query alterada. */
-export function hrefWith(
-  pathname: string,
-  search: string,
-  change: Record<string, string | null>
-): string {
-  const text = updateQuery(search, change);
-  return text ? `${pathname}?${text}` : pathname;
-}
-
-/** Chaves dos recursos: levam a data e a versão, para recarregar ao mudar a faixa ou escrever. */
-export function rankingKey(asOf: string | null, version: number): string {
-  return `ranking|${asOf ?? ''}#${version}`;
-}
-
-export function parseRankingKey(key: string): string | null {
-  const end = key.lastIndexOf('#');
-  const body = end < 0 ? key : key.slice(0, end);
-  const date = body.slice(body.indexOf('|') + 1);
-  return date === '' ? null : date;
-}
 
 export function detailKey(classId: string, asOf: string | null, version: number): string {
   return `class:${classId}|${asOf ?? ''}#${version}`;
@@ -155,76 +97,12 @@ export function partialTitle(item: Pick<PerformanceWindow, 'base'>): string {
   return `conta desde ${formatDate(item.base)}: a série começa depois do início da janela`;
 }
 
-/** Aviso do ranking quando as classes terminam em datas diferentes. */
-export function referenceNotice(dates: string[]): string | null {
-  if (dates.length < 2) return null;
-  const sorted = [...dates].sort();
-  const first = sorted[0];
-  const last = sorted[sorted.length - 1];
-  if (!first || !last) return null;
-  return `As classes estão em datas diferentes (de ${formatDate(first)} a ${formatDate(last)}): cada uma conta até a sua última carteira. O ranking compara retornos de janelas que terminam em dias diferentes.`;
-}
-
-/** Quantos dias corridos de atraso contra a classe mais recente já merecem a marca. */
-export const LAG_DAYS = 10;
-
-/**
- * A última carteira da classe está bem atrás da mais recente entre as classes. Um ou dois dias
- * de diferença são o ritmo normal de chegada dos arquivos, e a classe encerrada termina onde
- * terminou: nenhum dos dois é atraso.
- */
-export function isLagging(date: string | null, dates: string[], ended = false): boolean {
-  if (date === null || ended || dates.length < 2) return false;
-  const latest = [...dates].sort()[dates.length - 1];
-  if (latest === undefined) return false;
-  const gap = (Date.parse(`${latest}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86_400_000;
-  return gap > LAG_DAYS;
-}
-
 export function plural(count: number, one: string, many: string): string {
   return `${formatNumber(count)} ${count === 1 ? one : many}`;
 }
 
-/** "do pico de … ao vale de …; recuperado em …" ou "ainda não recuperado". */
-export function drawdownText(series: WholeSeries): string | null {
-  if (!series.drawdown_pico || !series.drawdown_vale) return null;
-  const path = `do pico de ${formatDate(series.drawdown_pico)} ao vale de ${formatDate(series.drawdown_vale)}`;
-  return series.drawdown_recuperacao
-    ? `${path}; recuperado em ${formatDate(series.drawdown_recuperacao)}`
-    : `${path}; ainda não recuperado`;
-}
-
 export function gapText(gap: SeriesGap): string {
   return `De ${formatDate(gap.ultima_antes)} a ${formatDate(gap.primeira_depois)}, ${plural(gap.dias_corridos, 'dia sem cota', 'dias sem cota')}: o retorno desse intervalo aparece como um dia só (${formatPercent(gap.variacao_da_cota, 2, true)}).`;
-}
-
-/* ---------------------------------------------------------------- ranking */
-
-export interface RankRow {
-  cls: RankingClass;
-  window: PerformanceWindow | null;
-  /** Posição entre as classes que têm a janela; nulo para as que não têm. */
-  position: number | null;
-}
-
-const compareLabel = (a: RankingClass, b: RankingClass) =>
-  classLabel(a.fundo, a.classe).localeCompare(classLabel(b.fundo, b.classe), 'pt-BR');
-
-/** Ordena pelo retorno da janela, do maior para o menor; sem a janela, vai para o fim. */
-export function rankClasses(classes: RankingClass[], windowId: WindowId): RankRow[] {
-  const ranked: { cls: RankingClass; window: PerformanceWindow }[] = [];
-  const rest: RankingClass[] = [];
-  for (const cls of classes) {
-    const found = cls.janelas.find((item) => item.janela === windowId);
-    if (found) ranked.push({ cls, window: found });
-    else rest.push(cls);
-  }
-  ranked.sort((a, b) => b.window.retorno - a.window.retorno || compareLabel(a.cls, b.cls));
-  rest.sort(compareLabel);
-  return [
-    ...ranked.map((row, index) => ({ cls: row.cls, window: row.window, position: index + 1 })),
-    ...rest.map((cls) => ({ cls, window: null, position: null })),
-  ];
 }
 
 /* ------------------------------------------------------------------- gráfico */
@@ -429,18 +307,4 @@ export function buildBenchmarkBody(
   });
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? 'Confira os campos.');
   return { ok: true, body: parsed.data };
-}
-
-/** Benchmark em vigor: o que não tem data de fim. */
-export function isCurrent(row: BenchmarkRow): boolean {
-  return row.vigente_ate === null;
-}
-
-/** Classes sem benchmark vigente: comparadas com o CDI, provisório. */
-export function classesWithoutBenchmark(
-  classes: CatalogClass[],
-  benchmarks: BenchmarkRow[]
-): CatalogClass[] {
-  const covered = new Set(benchmarks.filter(isCurrent).map((row) => row.classe_id));
-  return classes.filter((cls) => !covered.has(cls.classe_id));
 }

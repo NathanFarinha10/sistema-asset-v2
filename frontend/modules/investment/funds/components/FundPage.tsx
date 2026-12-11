@@ -5,7 +5,8 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { FundCompliancePanel } from '@/modules/investment/compliance';
 import { FundLiquidityPanel } from '@/modules/investment/liquidity';
 import { FundPerformancePanel } from '@/modules/investment/performance';
-import { FundRiskPanel } from '@/modules/investment/risk';
+import { FundRiskPanel, FundScenariosPanel } from '@/modules/investment/risk';
+import { FundStatementsPanel } from '@/modules/investment/statements';
 import { ContextDateControl } from '@/shared/components/ui/ContextDateControl';
 import { EntityHeader } from '@/shared/components/ui/EntityHeader';
 import { FiguresBand, type Figure } from '@/shared/components/ui/FiguresBand';
@@ -53,10 +54,16 @@ export interface FundPageProps {
   canWriteLiquidity?: boolean;
   /** Pedir exceção a um rompimento (`gerir_enquadramento`). */
   canWriteCompliance?: boolean;
+  /** Avaliar o risco do fundo e gerir os cenários de stress (`gerir_risco`). */
+  canWriteRisk?: boolean;
   /** Lançar e anular aporte e resgate do fundo (`gerir_passivo`). */
   canWriteCapital?: boolean;
   /** Dar a identificação ao código de provisão do fundo (editar_cadastro). */
   canEditProvisionAlias?: boolean;
+  /** Cadastrar e encerrar o benchmark das classes do fundo (editar_cadastro). */
+  canEditBenchmark?: boolean;
+  /** Gerir os modelos e as apurações das demonstrações da classe (gerir_demonstracoes). */
+  canManageStatements?: boolean;
   /** Corrigir o valor das taxas de um mês do histórico da Previsão de Taxas (editar_cadastro). */
 }
 
@@ -71,8 +78,11 @@ export function FundPage({
   subTab,
   canWriteLiquidity = false,
   canWriteCompliance = false,
+  canWriteRisk = false,
   canWriteCapital = false,
   canEditProvisionAlias = false,
+  canEditBenchmark = false,
+  canManageStatements = false,
 }: FundPageProps) {
   const params = useSearchParams();
   const router = useRouter();
@@ -184,14 +194,6 @@ export function FundPage({
           }))}
         />
       ) : null}
-      {tab !== 'carteira' ? (
-        <div className="flex flex-col gap-2">
-          <h2 className="text-heading-lg text-ink-heading">
-            {active?.label}
-            {activeSub ? ` › ${FUND_SUB_TAB_LABELS[activeSub] ?? activeSub}` : ''}
-          </h2>
-        </div>
-      ) : null}
       {tab === 'panorama' ? (
         <FundPanorama fund={fund} classId={classId} query={contextQuery} />
       ) : null}
@@ -206,12 +208,25 @@ export function FundPage({
         />
       ) : null}
       {tab === 'cadastro' ? <FundRegistryTab fundId={fund.id} query={contextQuery} /> : null}
-      {tab === 'risco' && activeSub === 'indicadores' ? <FundRiskPanel fundId={fund.id} /> : null}
+      {tab === 'risco' && activeSub === 'indicadores' ? (
+        <FundRiskPanel fundId={fund.id} asOf={context.referenceDate} canWrite={canWriteRisk} />
+      ) : null}
+      {tab === 'risco' && activeSub === 'cenarios' ? (
+        <FundScenariosPanel canWrite={canWriteRisk} />
+      ) : null}
       {tab === 'risco' && activeSub === 'liquidez' ? (
-        <FundLiquidityPanel fundId={fund.id} canWrite={canWriteLiquidity} />
+        <FundLiquidityPanel
+          fundId={fund.id}
+          asOf={context.referenceDate}
+          canWrite={canWriteLiquidity}
+        />
       ) : null}
       {tab === 'risco' && activeSub === 'enquadramento' ? (
-        <FundCompliancePanel fundId={fund.id} canWrite={canWriteCompliance} />
+        <FundCompliancePanel
+          fundId={fund.id}
+          asOf={context.referenceDate}
+          canWrite={canWriteCompliance}
+        />
       ) : null}
       {tab === 'analise' && activeSub === 'composicao' ? (
         <FundComposition fundId={fund.id} classId={classId} query={contextQuery} />
@@ -220,7 +235,18 @@ export function FundPage({
         <FundMaturities fundId={fund.id} classId={classId} query={contextQuery} />
       ) : null}
       {tab === 'resultados' && activeSub === 'performance' ? (
-        <FundPerformancePanel fundId={fund.id} asOf={context.referenceDate} />
+        <FundPerformancePanel
+          fundId={fund.id}
+          asOf={context.referenceDate}
+          canEdit={canEditBenchmark}
+        />
+      ) : null}
+      {tab === 'resultados' && activeSub === 'demonstracoes' ? (
+        <FundStatementsPanel
+          classId={classId}
+          className={chosen?.nome ?? fund.nome}
+          canWrite={canManageStatements}
+        />
       ) : null}
     </div>
   );

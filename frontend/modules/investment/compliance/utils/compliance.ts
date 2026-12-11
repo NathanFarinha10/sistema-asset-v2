@@ -4,7 +4,6 @@ import { EMPTY_VALUE, formatCnpj, formatNumber } from '@/shared/utils/format';
 import {
   breachDetailsSchema,
   ruleBodySchema,
-  type BaseRow,
   type Breach,
   type BreachEventType,
   type Option,
@@ -15,49 +14,10 @@ import {
   type RuleStatus,
 } from '../schemas/compliance.schemas';
 
-export const ROUTE = '/operacao/controle/enquadramento';
-
 /** "Fundo › Classe"; sem classe, o fundo inteiro. */
 export function baseLabel(fund: string | null, className: string | null): string {
   if (!fund && !className) return EMPTY_VALUE;
   return [fund, className].filter((part): part is string => Boolean(part)).join(' › ');
-}
-
-export type Tab = 'bases' | 'rompimentos' | 'regras' | 'configuracao';
-export const TABS: Tab[] = ['bases', 'rompimentos', 'regras', 'configuracao'];
-
-export const TAB_LABELS: Record<Tab, string> = {
-  bases: 'Bases',
-  rompimentos: 'Rompimentos',
-  regras: 'Regras',
-  configuracao: 'Configuração',
-};
-
-/** Lê a aba da URL; valor desconhecido cai em "bases". */
-export function parseTab(raw: string | null): Tab {
-  return TABS.find((tab) => tab === raw) ?? 'bases';
-}
-
-export type BreachFilter = 'aberto' | 'excecao' | 'resolvido' | 'todos';
-export const BREACH_FILTERS: BreachFilter[] = ['aberto', 'excecao', 'resolvido', 'todos'];
-
-export const BREACH_FILTER_LABELS: Record<BreachFilter, string> = {
-  aberto: 'Abertos',
-  excecao: 'Com exceção',
-  resolvido: 'Resolvidos',
-  todos: 'Todos',
-};
-
-/** Lê o filtro da URL; valor desconhecido cai em "aberto". */
-export function parseBreachFilter(raw: string | null): BreachFilter {
-  return BREACH_FILTERS.find((filter) => filter === raw) ?? 'aberto';
-}
-
-/** Consulta de `GET /breaches`; "todos" não filtra a situação. */
-export function buildBreachesQuery(filter: BreachFilter): URLSearchParams {
-  const query = new URLSearchParams();
-  if (filter !== 'todos') query.set('situacao', filter);
-  return query;
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -140,16 +100,6 @@ export function sortRules(rules: RuleResult[]): RuleResult[] {
   );
 }
 
-/** As bases com regra fora do limite primeiro; depois por nome. */
-export function sortBases(rows: BaseRow[]): BaseRow[] {
-  const broken = (row: BaseRow) => ((row.ultima_execucao?.rompidas ?? 0) > 0 ? 0 : 1);
-  return [...rows].sort(
-    (a, b) =>
-      broken(a) - broken(b) ||
-      baseLabel(a.fundo, a.classe).localeCompare(baseLabel(b.fundo, b.classe), 'pt-BR')
-  );
-}
-
 /** Bloqueantes primeiro, os mais antigos antes, depois por fundo. */
 export function sortBreaches(rows: Breach[]): Breach[] {
   const rank = (row: Breach) => (row.severidade === 'bloqueante' ? 0 : 1);
@@ -159,34 +109,6 @@ export function sortBreaches(rows: Breach[]): Breach[] {
       a.desde.localeCompare(b.desde) ||
       baseLabel(a.fundo, a.classe).localeCompare(baseLabel(b.fundo, b.classe), 'pt-BR')
   );
-}
-
-export interface OverviewSummary {
-  evaluated: number;
-  outOfLimit: number;
-  openBreaches: number;
-  blocking: number;
-  withException: number;
-}
-
-/** Só conta linhas do resultado gravado: a tela nunca recalcula regra. */
-export function summarize(rows: BaseRow[]): OverviewSummary {
-  const summary: OverviewSummary = {
-    evaluated: 0,
-    outOfLimit: 0,
-    openBreaches: 0,
-    blocking: 0,
-    withException: 0,
-  };
-  for (const row of rows) {
-    summary.openBreaches += row.abertos;
-    summary.withException += row.com_excecao;
-    if (!row.ultima_execucao) continue;
-    summary.evaluated += 1;
-    summary.blocking += row.ultima_execucao.bloqueantes;
-    if (row.ultima_execucao.rompidas > 0) summary.outOfLimit += 1;
-  }
-  return summary;
 }
 
 export const BREACH_EVENT_LABELS: Record<BreachEventType, string> = {

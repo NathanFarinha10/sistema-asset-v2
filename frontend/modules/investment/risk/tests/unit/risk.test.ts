@@ -1,25 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { overviewResponseSchema, type RiskOverview } from '../../schemas/risk.schemas';
 import {
   barWidth,
   buildEndDate,
   buildScenarioBody,
   formatPct,
-  fundsInScenario,
-  headlineVar,
-  headlineVol,
   initialScenarioForm,
   liquidityChip,
   parseDecimal,
-  parseTab,
-  pickScenarioId,
   runSummary,
   shocksSummary,
   signedCurrency,
   signedPct,
-  sortFunds,
-  summarize,
   validateShock,
 } from '../../utils/risk';
 
@@ -28,76 +20,6 @@ const categories = [
   { id: 'cota_fii', nome: 'Cota de FII' },
   { id: 'cdb', nome: 'CDB' },
 ];
-
-function run(
-  classes: { id: string; calculado: boolean; vol?: number; var95?: number }[],
-  extra: Record<string, unknown> = {}
-) {
-  return {
-    id: 'r',
-    data: '2026-09-24',
-    data_da_carteira: '2026-09-24',
-    pl: 1000,
-    resultado: {
-      mercado: classes.map((item) => ({
-        classe_id: item.id,
-        classe: item.id.toUpperCase(),
-        calculado: item.calculado,
-        vol_anual_pct: item.vol ?? null,
-        var_hist_95_pct: item.var95 ?? null,
-      })),
-      ...extra,
-    },
-  };
-}
-
-function stressOf(id: string, result: number | null) {
-  return { cenario_id: id, cenario: id, resultado: result, resultado_pct_pl: -1 };
-}
-
-function buildOverview(): RiskOverview {
-  return overviewResponseSchema.parse({
-    risco: {
-      fundos: [
-        { fundo_id: 'f1', fundo: 'Beta', ultima_execucao: null },
-        {
-          fundo_id: 'f2',
-          fundo: 'Alfa',
-          ultima_execucao: run([{ id: 'a', calculado: true, vol: 6.7, var95: 0.16 }], {
-            concentracao: { maior_emissor_pct: 19.6 },
-            stress: [stressOf('c1', -500), stressOf('c2', -10)],
-          }),
-        },
-        {
-          fundo_id: 'f3',
-          fundo: 'Gama',
-          ultima_execucao: run(
-            [
-              { id: 'a', calculado: true, vol: 3, var95: 0.9 },
-              { id: 'b', calculado: true, vol: 8, var95: 0.4 },
-              { id: 'c', calculado: false },
-            ],
-            {
-              concentracao: { maior_emissor_pct: 40 },
-              stress: [stressOf('c1', -900), stressOf('c2', null)],
-            }
-          ),
-        },
-        { fundo_id: 'f4', fundo: 'Delta', ultima_execucao: run([{ id: 'a', calculado: false }]) },
-      ],
-      casa: [
-        {
-          cenario_id: 'c1',
-          cenario: 'Crise',
-          fundos: 2,
-          resultado: -1400,
-          resultado_pct_pl: -14.6,
-        },
-        { cenario_id: 'c2', cenario: 'Alta de juros', fundos: 1, resultado: -10 },
-      ],
-    },
-  }).risco;
-}
 
 describe('formatação de percentuais', () => {
   it('usa vírgula e a quantidade de casas pedida, sem multiplicar por 100', () => {
@@ -135,73 +57,12 @@ describe('sinal do resultado', () => {
   });
 });
 
-describe('mercado do fundo', () => {
-  const funds = buildOverview().fundos;
-  const byId = (id: string) => funds.find((item) => item.fundo_id === id)?.ultima_execucao;
-
-  it('a vol. de várias classes é a maior entre as calculadas', () => {
-    expect(headlineVol(byId('f3'))).toEqual({ value: 8, classes: 2 });
-    expect(headlineVol(byId('f2'))).toEqual({ value: 6.7, classes: 1 });
-    expect(headlineVol(byId('f4'))).toBeNull();
-    expect(headlineVol(null)).toBeNull();
-  });
-
-  it('o VaR de destaque é o maior entre as classes, com o nome da classe', () => {
-    expect(headlineVar(byId('f3'))).toEqual({ value: 0.9, className: 'A' });
-    expect(headlineVar(byId('f4'))).toBeNull();
-  });
-});
-
-describe('ordenação de fundos', () => {
-  it('maior VaR primeiro, avaliado sem VaR depois, sem avaliação por último', () => {
-    const names = sortFunds(buildOverview().fundos).map((item) => item.fundo);
-    expect(names).toEqual(['Gama', 'Alfa', 'Delta', 'Beta']);
-  });
-});
-
-describe('resumo', () => {
-  it('escolhe o maior VaR, a maior concentração e o pior cenário sem refazer conta', () => {
-    const summary = summarize(buildOverview());
-    expect(summary.evaluated).toBe(3);
-    expect(summary.maxVar).toEqual({ value: 0.9, fund: 'Gama', className: 'A' });
-    expect(summary.maxIssuer).toEqual({ value: 40, fund: 'Gama' });
-    expect(summary.scenarios).toBe(2);
-    expect(summary.worst).toEqual({ name: 'Crise', result: -1400, pct: -14.6 });
-  });
-
-  it('sem cenário, não há pior resultado', () => {
-    const empty = overviewResponseSchema.parse({ risco: {} }).risco;
-    expect(summarize(empty).worst).toBeNull();
-    expect(summarize(empty).maxVar).toBeNull();
-  });
-
-  it('a frase de avaliar conta fundos, cenários e fundos sem carteira', () => {
+describe('avaliar agora', () => {
+  it('a frase conta fundos, cenários e fundos sem carteira', () => {
     expect(runSummary({ avaliados: 10, sem_carteira: 0, cenarios: 2 })).toBe(
       '10 fundos avaliados, 2 cenários usados.'
     );
     expect(runSummary({ avaliados: 9, sem_carteira: 1, cenarios: 2 })).toContain('1 sem carteira');
-  });
-});
-
-describe('stress', () => {
-  const overview = buildOverview();
-
-  it('o cenário da URL vale; se não existe, vale o primeiro da casa', () => {
-    expect(pickScenarioId(overview.casa, 'c2')).toBe('c2');
-    expect(pickScenarioId(overview.casa, 'xx')).toBe('c1');
-    expect(pickScenarioId(overview.casa, null)).toBe('c1');
-    expect(pickScenarioId([], null)).toBeNull();
-  });
-
-  it('os fundos do cenário vêm do pior para o melhor', () => {
-    expect(fundsInScenario(overview.fundos, 'c1').map((item) => item.fund)).toEqual([
-      'Gama',
-      'Alfa',
-    ]);
-    expect(fundsInScenario(overview.fundos, 'c2').map((item) => item.fund)).toEqual([
-      'Alfa',
-      'Gama',
-    ]);
   });
 });
 
@@ -214,15 +75,6 @@ describe('liquidez no resumo', () => {
     expect(liquidityChip({ cobertura: 'avaliada', sob_pressao: true }).tone).toBe('alert');
     expect(liquidityChip({ cobertura: 'nao_avaliada' }).tone).toBe('soft');
     expect(liquidityChip({ cobertura: 'avaliada' }).tone).toBe('neutral');
-  });
-});
-
-describe('abas', () => {
-  it('valor desconhecido cai em fundos', () => {
-    expect(parseTab('stress')).toBe('stress');
-    expect(parseTab('cenarios')).toBe('cenarios');
-    expect(parseTab('x')).toBe('fundos');
-    expect(parseTab(null)).toBe('fundos');
   });
 });
 

@@ -22,13 +22,15 @@ const loadRules = () => getRules();
 
 export interface RulesPaneProps {
   overview: ComplianceOverview;
+  /** As regras são só deste fundo. */
+  fundId: string;
   canWrite: boolean;
   version: number;
   onChanged: () => void;
 }
 
-/** As regras de regulamento cadastradas; as regras-modelo valem enquanto não houver uma delas. */
-export function RulesPane({ overview, canWrite, version, onChanged }: RulesPaneProps) {
+/** As regras de regulamento do fundo; as regras-modelo valem enquanto não houver uma delas. */
+export function RulesPane({ overview, fundId, canWrite, version, onChanged }: RulesPaneProps) {
   const remote = useRemote(`rules#${version}`, loadRules);
   const catalog = useLastReady(remote);
   const [creating, setCreating] = useState(false);
@@ -39,8 +41,9 @@ export function RulesPane({ overview, canWrite, version, onChanged }: RulesPaneP
   }
   if (!catalog) return <LoadingSkeleton variant="table" rows={6} />;
 
+  const rules = catalog.regras.filter((row) => row.fundo_id === fundId);
+
   const columns: DataTableColumn<RuleRow>[] = [
-    { key: 'fundo', header: 'Fundo', render: (row) => row.fundo },
     {
       key: 'classe',
       header: 'Classe',
@@ -109,7 +112,7 @@ export function RulesPane({ overview, canWrite, version, onChanged }: RulesPaneP
         <p className="max-w-3xl text-body-md text-ink-secondary">
           As regras-modelo (emissor até 20%, ativo até 20% e, no FIDC, ao menos 50% em crédito)
           valem enquanto o fundo não tiver uma regra do mesmo tipo e alvo. A origem delas está a
-          confirmar, e os limites do regulamento de cada fundo ainda não foram cadastrados.
+          confirmar, e os limites do regulamento do fundo ainda não foram cadastrados.
         </p>
         {canWrite ? (
           <Button variant="secondary" onClick={() => setCreating(true)}>
@@ -118,14 +121,14 @@ export function RulesPane({ overview, canWrite, version, onChanged }: RulesPaneP
         ) : null}
       </div>
 
-      {catalog.regras.length === 0 ? (
+      {rules.length === 0 ? (
         <EmptyState title="Nenhuma regra de regulamento cadastrada">
           Enquanto isso, valem só as regras-modelo, marcadas com origem a confirmar.
         </EmptyState>
       ) : (
         <DataTable<RuleRow>
-          caption="Regras de enquadramento cadastradas"
-          rows={catalog.regras}
+          caption="Regras de enquadramento cadastradas do fundo"
+          rows={rules}
           getRowKey={(row) => row.id}
           columns={columns}
         />
@@ -135,6 +138,7 @@ export function RulesPane({ overview, canWrite, version, onChanged }: RulesPaneP
         <RuleModal
           overview={overview}
           funds={catalog.fundos}
+          fundId={fundId}
           onClose={() => setCreating(false)}
           onDone={onChanged}
         />

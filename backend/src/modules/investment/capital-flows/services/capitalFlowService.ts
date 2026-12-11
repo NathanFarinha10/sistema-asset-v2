@@ -3,10 +3,12 @@ import { AppError } from '@shared/errors';
 
 import * as repository from '../repositories/capitalFlowRepository';
 import {
+  applyFlowEdit,
   checkFlow,
   checkFlowDates,
   isFutureFlow,
   type FlowKind,
+  type FlowPatch,
 } from '@shared/domain/capitalFlows';
 
 /**
@@ -24,6 +26,43 @@ async function requireFund(fundId: string) {
   return fund;
 }
 
+/** As conferências de um lançamento (as mesmas para lançar e para corrigir): devolve o canal e a oferta. */
+function validateFlow(
+  fund: repository.FundInfo,
+  input: {
+    classId: string;
+    kind: FlowKind;
+    /** A data de liquidação. */
+    date: string;
+    requestDate: string | null;
+    offering: string | null;
+  },
+  now: Date,
+) {
+  const cls = fund.classes.find((c) => c.id === input.classId);
+  if (!cls) {
+    throw new AppError('A classe não é deste fundo.', 422, { code: 'CLASSE_DE_OUTRO_FUNDO' });
+  }
+  const dates = checkFlowDates({
+    kind: input.kind,
+    requestDate: input.requestDate,
+    settlementDate: input.date,
+    today: dayInSaoPaulo(now),
+  });
+  if (!dates.ok) throw new AppError(dates.message, 422, { code: dates.code });
+  if (cls.closedOn && input.date > cls.closedOn) {
+    throw new AppError(`A classe foi encerrada em ${br(cls.closedOn)}.`, 422, {
+      code: 'CLASSE_ENCERRADA',
+    });
+  }
+  const check = checkFlow({
+    condominium: fund.condominium,
+    kind: input.kind,
+    offering: input.offering,
+  });
+  if (!check.ok) throw new AppError(check.message, 422, { code: check.code });
+  return check;
+}
 export const capitalFlowService = {
   /**
    * O fundo, o que ele aceita lançar e os lançamentos (vigentes e anulados). Cada lançamento diz se
@@ -51,6 +90,7 @@ export const capitalFlowService = {
       amount: number;
       quotas: number | null;
       offering: string | null;
+      label: string | null;
       note: string | null;
     },
     by: string | null,
@@ -58,34 +98,14 @@ export const capitalFlowService = {
   ) {
     if (!by) throw unauthenticated();
     const fund = await requireFund(fundId);
-    const cls = fund.classes.find((c) => c.id === input.classId);
-    if (!cls) {
-      throw new AppError('A classe não é deste fundo.', 422, { code: 'CLASSE_DE_OUTRO_FUNDO' });
-    }
-    const dates = checkFlowDates({
-      kind: input.kind,
-      requestDate: input.requestDate,
-      settlementDate: input.date,
-      today: dayInSaoPaulo(now),
-    });
-    if (!dates.ok) throw new AppError(dates.message, 422, { code: dates.code });
-    if (cls.closedOn && input.date > cls.closedOn) {
-      throw new AppError(`A classe foi encerrada em ${br(cls.closedOn)}.`, 422, {
-        code: 'CLASSE_ENCERRADA',
-      });
-    }
-    const check = checkFlow({
-      condominium: fund.condominium,
-      kind: input.kind,
-      offering: input.offering,
-    });
-    if (!check.ok) throw new AppError(check.message, 422, { code: check.code });
+    const check = validateFlow(fund, input, now);
     const id = await repository.createFlow({
       fundId,
       classId: input.classId,
       kind: input.kind,
       channel: check.channel,
       offering: check.offering,
+      label: input.label,
       date: input.date,
       requestDate: input.requestDate,
       amount: input.amount,
@@ -94,6 +114,62 @@ export const capitalFlowService = {
       createdBy: by,
     });
     return { id };
+  },
+
+  /**
+   * Corrige um lançamento (merge parcial: o que não vem fica, `null` limpa). Nada se apaga: grava
+   * o lançamento certo, ligado ao que ele substitui, e anula o antigo com o motivo.
+   */
+  async correct(id: string, patch: FlowPatch, reason: string, by: string | null, now = new Date()) {
+    if (!by) throw unauthenticated();
+    const flow = await repository.findFlow(id);
+    if (!flow) {
+      throw new AppError('Lançamento não encontrado.', 404, { code: 'LANCAMENTO_NAO_ENCONTRADO' });
+    }
+    if (flow.annulledAt) {
+      throw new AppError(
+        'O lançamento já foi excluído ou corrigido: corrija o que está em vigor.',
+        409,
+        { code: 'LANCAMENTO_JA_ANULADO' },
+      );
+    }
+    const { next, changed } = applyFlowEdit(flow.fields, patch);
+    if (changed.length === 0) {
+      throw new AppError('Nada mudou: altere pelo menos um campo.', 422, { code: 'SEM_MUDANCA' });
+    }
+    const fund = await requireFund(flow.fundId);
+    const check = validateFlow(
+      fund,
+      {
+        classId: next.classId,
+        kind: flow.kind as FlowKind,
+        date: next.date,
+        requestDate: next.requestDate,
+        offering: next.offering,
+      },
+      now,
+    );
+    const newId = await repository.correctFlow({
+      id,
+      create: {
+        fundId: flow.fundId,
+        classId: next.classId,
+        kind: flow.kind,
+        channel: check.channel,
+        offering: check.offering,
+        label: next.label,
+        date: next.date,
+        requestDate: next.requestDate,
+        amount: next.amount,
+        quotas: next.quotas,
+        note: next.note,
+        createdBy: by,
+      },
+      reason: `Corrigido: ${reason}`,
+      by,
+      now,
+    });
+    return { id: newId, replacedId: id, fundId: flow.fundId, changed };
   },
 
   async annul(id: string, reason: string, by: string | null, now = new Date()) {

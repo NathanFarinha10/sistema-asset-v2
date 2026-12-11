@@ -1,27 +1,22 @@
 import { describe, expect, it } from 'vitest';
 
-import type { BaseRow, Breach, LastRun, RuleResult } from '../../schemas/compliance.schemas';
+import type { Breach, RuleResult } from '../../schemas/compliance.schemas';
 import {
   baseLabel,
-  buildBreachesQuery,
   buildRuleBody,
   formatLimit,
   formatPct,
   initialRuleForm,
   isFutureDate,
-  parseBreachFilter,
   parseDecimal,
-  parseTab,
   readBreachDetails,
   ruleChipText,
   ruleStatusLabel,
   ruleTone,
   runSummary,
   sealFor,
-  sortBases,
   sortBreaches,
   sortRules,
-  summarize,
   targetText,
 } from '../../utils/compliance';
 
@@ -42,34 +37,6 @@ const rule = (over: Partial<RuleResult>): RuleResult => ({
   composicao: [],
   mede_securitizadora: false,
   ...over,
-});
-
-const base = (over: Partial<BaseRow>): BaseRow => ({
-  base_id: 'b',
-  fundo_id: 'f',
-  fundo: 'Fundo A',
-  classe_id: null,
-  classe: null,
-  base: 'fundo',
-  perfil: 'FII',
-  perfil_nome: 'FII',
-  perfil_sugerido: false,
-  ultima_execucao: null,
-  abertos: 0,
-  com_excecao: 0,
-  fora_desde: null,
-  ...over,
-});
-
-const run = (rompidas: number, bloqueantes: number): LastRun => ({
-  id: 'e',
-  data: '2026-11-13',
-  data_da_carteira: '2026-11-12',
-  em: '2026-11-13T10:00:00Z',
-  pl: 100,
-  rompidas,
-  bloqueantes,
-  resultado: { carteiras: [], regras: [], avisos: [] },
 });
 
 const breach = (over: Partial<Breach>): Breach => ({
@@ -143,13 +110,6 @@ describe('ordenação', () => {
     ]);
     expect(sorted.map((item) => item.regra_id)).toEqual(['d', 'c', 'a', 'b']);
   });
-  it('põe as bases fora do limite primeiro e depois por nome', () => {
-    const sorted = sortBases([
-      base({ base_id: '1', fundo: 'Alfa' }),
-      base({ base_id: '2', fundo: 'Zeta', ultima_execucao: run(1, 0) }),
-    ]);
-    expect(sorted.map((row) => row.base_id)).toEqual(['2', '1']);
-  });
   it('põe os rompimentos bloqueantes e mais antigos primeiro', () => {
     const sorted = sortBreaches([
       breach({ id: 'novo', desde: '2026-11-01' }),
@@ -160,37 +120,10 @@ describe('ordenação', () => {
   });
 });
 
-describe('resumo', () => {
-  it('só conta linhas do resultado gravado', () => {
-    const summary = summarize([
-      base({ base_id: '1', ultima_execucao: run(2, 1), abertos: 2, com_excecao: 0 }),
-      base({ base_id: '2', ultima_execucao: run(0, 0) }),
-      base({ base_id: '3', ultima_execucao: null, com_excecao: 1 }),
-    ]);
-    expect(summary).toEqual({
-      evaluated: 2,
-      outOfLimit: 1,
-      openBreaches: 2,
-      blocking: 1,
-      withException: 1,
-    });
-  });
-});
-
 describe('rótulos e leitura tolerante', () => {
   it('rotula a base, com o fundo inteiro quando não há classe', () => {
     expect(baseLabel('Fundo A', 'Sênior')).toBe('Fundo A › Sênior');
     expect(baseLabel('Fundo A', null)).toBe('Fundo A');
-  });
-  it('lê a aba e o filtro da URL com padrão seguro', () => {
-    expect(parseTab('regras')).toBe('regras');
-    expect(parseTab('x')).toBe('bases');
-    expect(parseBreachFilter('todos')).toBe('todos');
-    expect(parseBreachFilter(null)).toBe('aberto');
-  });
-  it('monta a consulta dos rompimentos', () => {
-    expect(buildBreachesQuery('excecao').toString()).toBe('situacao=excecao');
-    expect(buildBreachesQuery('todos').toString()).toBe('');
   });
   it('traduz o selo do catálogo', () => {
     expect(sealFor('gerencial')).toBe('managerial');

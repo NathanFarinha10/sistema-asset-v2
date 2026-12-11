@@ -20,8 +20,12 @@ export interface FlowInput {
   valor: number;
   cotas?: number | null;
   oferta?: string | null;
+  identificacao?: string | null;
   nota?: string | null;
 }
+
+/** A correção: merge parcial, com o motivo. O tipo não se corrige. */
+export type CorrectInput = Partial<Omit<FlowInput, 'tipo'>> & { motivo: string };
 
 export async function registerFlow(fundId: string, input: FlowInput): Promise<void> {
   await apiFetch<unknown>(`${BASE}/funds/${fundId}/flows`, {
@@ -35,6 +39,15 @@ export async function annulFlow(id: string, motivo: string): Promise<void> {
   await apiFetch<unknown>(`${BASE}/flows/${id}/annul`, {
     method: 'POST',
     body: JSON.stringify({ motivo }),
-    fallbackError: 'Não foi possível anular o lançamento.',
+    fallbackError: 'Não foi possível excluir o lançamento.',
+  });
+}
+
+/** Corrige um lançamento sem apagar: grava o certo, ligado ao antigo, e o antigo fica corrigido. */
+export async function correctFlow(id: string, input: CorrectInput): Promise<void> {
+  await apiFetch<unknown>(`${BASE}/flows/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+    fallbackError: 'Não foi possível corrigir o lançamento.',
   });
 }

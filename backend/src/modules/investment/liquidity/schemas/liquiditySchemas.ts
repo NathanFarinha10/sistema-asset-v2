@@ -14,7 +14,11 @@ const optionalText = (max: number) =>
 
 export const idParamsSchema = z.object({ id: z.uuid('Informe um id válido') });
 
-export const runBodySchema = z.object({ data: isoDay.optional() });
+export const runBodySchema = z.object({
+  data: isoDay.optional(),
+  /** Só este fundo; sem ele, todos os fundos. */
+  fundo_id: z.uuid('Informe um id válido').optional(),
+});
 export type RunBody = z.output<typeof runBodySchema>;
 
 export const suggestQuerySchema = z.object({

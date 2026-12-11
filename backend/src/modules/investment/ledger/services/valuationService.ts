@@ -24,7 +24,11 @@ export const valuationService = {
   }) {
     const cutoff = await ledger.findCutoff(input.classId);
     if (!cutoff) {
-      throw new AppError('O livro desta classe não foi aberto.', 404, { code: 'LIVRO_NAO_ABERTO' });
+      throw new AppError(
+        'O saldo inicial desta classe ainda não foi carregado: sem ele não há posição para calcular a cota.',
+        404,
+        { code: 'LIVRO_NAO_ABERTO' },
+      );
     }
     const cutoffDate = cutoff.cutoffDate.toISOString().slice(0, 10);
     if (input.date < cutoffDate) {

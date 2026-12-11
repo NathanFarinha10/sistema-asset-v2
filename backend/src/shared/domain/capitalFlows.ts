@@ -104,6 +104,50 @@ export function checkFlowDates(input: {
   return { ok: true };
 }
 
+/** Os campos de um lançamento que se corrigem (o tipo não: aporte continua aporte). */
+export interface FlowFields {
+  classId: string;
+  /** A data de liquidação. */
+  date: string;
+  requestDate: string | null;
+  amount: number;
+  quotas: number | null;
+  offering: string | null;
+  label: string | null;
+  note: string | null;
+}
+
+export type FlowPatch = { [K in keyof FlowFields]?: FlowFields[K] };
+
+const FLOW_FIELDS: (keyof FlowFields)[] = [
+  'classId',
+  'date',
+  'requestDate',
+  'amount',
+  'quotas',
+  'offering',
+  'label',
+  'note',
+];
+
+/**
+ * Aplica a correção ao lançamento (merge parcial): o que não veio fica como está, `null` limpa.
+ * Devolve o lançamento corrigido e quais campos mudaram de fato; sem mudança, não há o que corrigir.
+ */
+export function applyFlowEdit(
+  current: FlowFields,
+  patch: FlowPatch,
+): { next: FlowFields; changed: (keyof FlowFields)[] } {
+  const next: FlowFields = { ...current };
+  const changed: (keyof FlowFields)[] = [];
+  for (const key of FLOW_FIELDS) {
+    const value = patch[key];
+    if (value === undefined || value === current[key]) continue;
+    (next as unknown as Record<string, unknown>)[key] = value;
+    changed.push(key);
+  }
+  return { next, changed };
+}
 /** O lançamento ainda a liquidar: a data de liquidação é depois de hoje. */
 export const isFutureFlow = (settlementDate: string, today: string): boolean =>
   settlementDate > today;

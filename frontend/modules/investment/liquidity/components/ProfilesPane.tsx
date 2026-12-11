@@ -21,13 +21,15 @@ import { ToneBadge } from './ToneBadge';
 const loadProfiles = () => getProfiles();
 
 export interface ProfilesPaneProps {
+  /** O nome do fundo: só as cotas que ele detém entram. */
+  fundName: string;
   canWrite: boolean;
   version: number;
   onChanged: () => void;
 }
 
-/** O perfil de liquidez das cotas que os fundos detêm: giro diário e prazo de resgate. */
-export function ProfilesPane({ canWrite, version, onChanged }: ProfilesPaneProps) {
+/** O perfil de liquidez das cotas que o fundo detém: giro diário e prazo de resgate. */
+export function ProfilesPane({ fundName, canWrite, version, onChanged }: ProfilesPaneProps) {
   const remote = useRemote(`profiles#${version}`, loadProfiles);
   const catalog = useLastReady(remote);
   const [informing, setInforming] = useState<ShareHolding | null>(null);
@@ -38,6 +40,10 @@ export function ProfilesPane({ canWrite, version, onChanged }: ProfilesPaneProps
   }
   if (!catalog) return <LoadingSkeleton variant="table" rows={6} />;
 
+  const holdings = catalog.cotas_nas_carteiras.filter((row) => row.fundos.includes(fundName));
+  const heldIds = new Set(holdings.map((row) => row.instrumento_id));
+  const profiles = catalog.perfis.filter((row) => heldIds.has(row.instrumento_id));
+
   const holdingColumns: DataTableColumn<ShareHolding>[] = [
     { key: 'instrumento', header: 'Instrumento', render: (row) => row.instrumento },
     {
@@ -46,7 +52,6 @@ export function ProfilesPane({ canWrite, version, onChanged }: ProfilesPaneProps
       numeric: true,
       render: (row) => formatCurrency(row.valor_nas_carteiras),
     },
-    { key: 'fundos', header: 'Fundos que detêm', render: (row) => row.fundos.join(', ') },
     {
       key: 'perfil',
       header: 'Tem perfil',
@@ -138,11 +143,11 @@ export function ProfilesPane({ canWrite, version, onChanged }: ProfilesPaneProps
       <section aria-label="Cotas nas carteiras" className="flex flex-col gap-3">
         <h4 className="text-heading-md text-ink-heading">Cotas nas carteiras</h4>
         <DataTable<ShareHolding>
-          caption="Cotas de outros fundos que as carteiras detêm e se têm perfil de liquidez"
-          rows={catalog.cotas_nas_carteiras}
+          caption="Cotas de outros fundos que o fundo detém e se têm perfil de liquidez"
+          rows={holdings}
           getRowKey={(row) => row.instrumento_id}
           maxHeight={420}
-          emptyMessage="Nenhuma cota de fundo nas carteiras lidas."
+          emptyMessage="Este fundo não detém cotas de outros fundos."
           columns={holdingColumns}
         />
       </section>
@@ -150,11 +155,11 @@ export function ProfilesPane({ canWrite, version, onChanged }: ProfilesPaneProps
       <section aria-label="Perfis de liquidez" className="flex flex-col gap-3">
         <h4 className="text-heading-md text-ink-heading">Perfis de liquidez</h4>
         <DataTable<Profile>
-          caption="Perfis de liquidez cadastrados"
-          rows={catalog.perfis}
+          caption="Perfis de liquidez cadastrados das cotas do fundo"
+          rows={profiles}
           getRowKey={(row) => row.id}
           maxHeight={420}
-          emptyMessage="Nenhum perfil cadastrado."
+          emptyMessage="Nenhum perfil cadastrado para as cotas do fundo."
           columns={profileColumns}
         />
       </section>

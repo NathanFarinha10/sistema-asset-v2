@@ -121,7 +121,11 @@ export const getOverview: RequestHandler = async (_req, res, next) => {
 export const postRun: RequestHandler = async (req, res, next) => {
   try {
     const b = req.body as RunBody;
-    const r = await complianceService.runAll(b.data ?? null, actor(req));
+    const r = await complianceService.runAll(
+      b.data ?? null,
+      actor(req),
+      b.fundo_id ? { fundIds: [b.fundo_id] } : {},
+    );
     res.status(201).json({
       data: r.date,
       avaliadas: r.evaluated,

@@ -76,7 +76,7 @@ export function ScenariosPane({ categories, canWrite, version, onChanged }: Scen
       <p className="max-w-3xl text-body-md text-ink-secondary">
         Um cenário é um choque em % do valor por categoria do cadastro: −30 faz a categoria cair
         30%. A categoria sem choque fica parada. Nenhum cenário vem de fábrica: os números são do
-        risco. Depois de cadastrar ou encerrar, avalie de novo para o risco usar a mudança.
+        risco.
       </p>
 
       {canWrite ? (

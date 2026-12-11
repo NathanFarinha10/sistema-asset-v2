@@ -21,12 +21,7 @@ import { ClassStatement } from '@/modules/investment/ledger';
 
 import { DayPortfolioPanel } from './DayPortfolioPanel';
 import { FundClassesCard, FundEvolutionCharts, FundSheet } from './FundPanoramaPanels';
-import {
-  ComparisonPanel,
-  FeesPanel,
-  QuantityDifferencesPanel,
-  ToolHeader,
-} from './FundPortfolioTools';
+import { ComparisonPanel, FeesPanel, ToolHeader } from './FundPortfolioTools';
 import { ProvisionsPanel } from './ProvisionsPanel';
 
 /**
@@ -151,11 +146,6 @@ export function FundPortfolio({
           <CapitalFlowsPanel fundId={fund.id} classId={chosen.id} canManage={canWriteCapital} />
           <ToolHeader title="Movimentações" dateControl={dateControl} />
           <ClassStatement classId={chosen.id} month={monthOf(selected.data)} />
-          <QuantityDifferencesPanel
-            fundId={fund.id}
-            classId={chosen.id}
-            month={monthOf(selected.data)}
-          />
         </div>
       ) : (
         <DayPortfolioPanel
@@ -193,15 +183,16 @@ export function FundRegistryTab({ fundId, query }: { fundId: string; query: stri
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex justify-end">
-        <Link
-          href={`/cadastro/fundos?fundo=${fund.id}`}
-          className="inline-flex min-h-9 items-center rounded-full border border-hairline-input px-4 text-body-md text-ink hover:bg-canvas-soft"
-        >
-          Editar no Cadastro
-        </Link>
-      </div>
-      <PanelSection title="Ficha">
+      <section className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-4">
+          <h3 className="text-heading-md text-ink-heading">Ficha</h3>
+          <Link
+            href={`/cadastro/fundos?fundo=${fund.id}`}
+            className="inline-flex min-h-9 items-center rounded-full border border-hairline-input px-4 text-body-md text-ink hover:bg-canvas-soft"
+          >
+            Editar no Cadastro
+          </Link>
+        </div>
         <FactList
           items={[
             [
@@ -224,7 +215,7 @@ export function FundRegistryTab({ fundId, query }: { fundId: string; query: stri
             ['Taxa de custódia', fee(fund.taxas.custodia)],
           ]}
         />
-      </PanelSection>
+      </section>
       <PanelSection title="Classes">
         <DataTable
           caption="Classes do cadastro"

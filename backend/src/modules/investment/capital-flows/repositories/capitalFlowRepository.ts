@@ -60,6 +60,7 @@ export interface FlowRow {
   kind: string;
   channel: string;
   offering: string | null;
+  label: string | null;
   /** A data de liquidação. */
   date: string;
   requestDate: string | null;
@@ -71,11 +72,19 @@ export interface FlowRow {
   createdAt: string;
   annulledAt: string | null;
   annulReason: string | null;
+  /** O lançamento que este corrige (o antigo fica anulado), se for uma correção. */
+  replacesId: string | null;
+  /** O lançamento que corrigiu este, se ele foi corrigido. */
+  correctedById: string | null;
 }
 
 type Row = Awaited<ReturnType<typeof prisma.fundCapitalFlow.findMany>>[number];
 
-const toRow = (row: Row, classNames: ReadonlyMap<string, string>): FlowRow => ({
+const toRow = (
+  row: Row,
+  classNames: ReadonlyMap<string, string>,
+  correctedById: string | null,
+): FlowRow => ({
   id: row.id,
   fundId: row.fundId,
   classId: row.classId,
@@ -83,6 +92,7 @@ const toRow = (row: Row, classNames: ReadonlyMap<string, string>): FlowRow => ({
   kind: row.kind,
   channel: row.channel,
   offering: row.offering,
+  label: row.label,
   date: isoDay(row.flowDate),
   requestDate: row.requestDate ? isoDay(row.requestDate) : null,
   amount: row.amount.toNumber(),
@@ -93,6 +103,8 @@ const toRow = (row: Row, classNames: ReadonlyMap<string, string>): FlowRow => ({
   createdAt: row.createdAt.toISOString(),
   annulledAt: row.annulledAt ? row.annulledAt.toISOString() : null,
   annulReason: row.annulReason,
+  replacesId: row.replacesId,
+  correctedById,
 });
 
 /** Os lançamentos do fundo, do mais novo para o mais antigo, com os anulados marcados. */
@@ -104,7 +116,10 @@ export async function flowsOfFund(
     where: { fundId },
     orderBy: [{ flowDate: 'desc' }, { createdAt: 'desc' }],
   });
-  return rows.map((row) => toRow(row, classNames));
+  const correctedBy = new Map(
+    rows.flatMap((row) => (row.replacesId ? [[row.replacesId, row.id] as const] : [])),
+  );
+  return rows.map((row) => toRow(row, classNames, correctedBy.get(row.id) ?? null));
 }
 
 export async function findFlow(id: string) {
@@ -115,18 +130,26 @@ export async function findFlow(id: string) {
         fundId: row.fundId,
         annulledAt: row.annulledAt,
         kind: row.kind,
-        date: isoDay(row.flowDate),
-        amount: row.amount.toNumber(),
+        fields: {
+          classId: row.classId,
+          date: isoDay(row.flowDate),
+          requestDate: row.requestDate ? isoDay(row.requestDate) : null,
+          amount: row.amount.toNumber(),
+          quotas: row.quotas ? row.quotas.toNumber() : null,
+          offering: row.offering,
+          label: row.label,
+          note: row.note,
+        },
       }
     : null;
 }
-
 export async function createFlow(input: {
   fundId: string;
   classId: string;
   kind: string;
   channel: string;
   offering: string | null;
+  label: string | null;
   date: string;
   requestDate: string | null;
   amount: number;
@@ -141,6 +164,7 @@ export async function createFlow(input: {
       kind: input.kind,
       channel: input.channel,
       offering: input.offering,
+      label: input.label,
       flowDate: day(input.date),
       requestDate: input.requestDate ? day(input.requestDate) : null,
       amount: input.amount,
@@ -158,5 +182,44 @@ export async function annulFlow(id: string, reason: string, by: string | null, n
   await prisma.fundCapitalFlow.update({
     where: { id },
     data: { annulledAt: now, annulledBy: by, annulReason: reason },
+  });
+}
+
+/**
+ * Corrige um lançamento sem apagar nada: numa transação, grava o lançamento certo (com o vínculo
+ * ao que ele substitui) e anula o antigo, com o motivo da correção.
+ */
+export async function correctFlow(input: {
+  id: string;
+  create: Parameters<typeof createFlow>[0];
+  reason: string;
+  by: string;
+  now: Date;
+}): Promise<string> {
+  return prisma.$transaction(async (tx) => {
+    const created = await tx.fundCapitalFlow.create({
+      data: {
+        fundId: input.create.fundId,
+        classId: input.create.classId,
+        kind: input.create.kind,
+        channel: input.create.channel,
+        offering: input.create.offering,
+        label: input.create.label,
+        flowDate: day(input.create.date),
+        requestDate: input.create.requestDate ? day(input.create.requestDate) : null,
+        amount: input.create.amount,
+        quotas: input.create.quotas,
+        source: 'manual',
+        note: input.create.note,
+        createdBy: input.by,
+        replacesId: input.id,
+      },
+      select: { id: true },
+    });
+    await tx.fundCapitalFlow.update({
+      where: { id: input.id },
+      data: { annulledAt: input.now, annulledBy: input.by, annulReason: input.reason },
+    });
+    return created.id;
   });
 }

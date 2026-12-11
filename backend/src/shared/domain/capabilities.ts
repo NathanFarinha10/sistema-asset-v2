@@ -233,6 +233,12 @@ export const CAPABILITIES = {
     'Analista de risco e compliance',
   ],
   /**
+   * Gerir as demonstrações do fundo (Resultados › Demonstrações): criar e editar modelos de DRE,
+   * fluxo de caixa e balanço, atribuí-los às classes, apurar o mês, fechar e reabrir. No sistema
+   * anterior era `manage_statements`. Matriz proposta em 11/12/2026, a confirmar.
+   */
+  gerir_demonstracoes: ['Administrador', 'Operações', 'Controller', 'Diretor de gestão'],
+  /**
    * Abrir a trilha de auditoria (Gestão › Auditoria): o que cada pessoa fez e quando entrou.
    * Decisão do usuário de 08/12/2026: quem governa o acesso e quem fiscaliza.
    */
@@ -276,6 +282,7 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   gerir_imoveis: 'gerir o ciclo comercial dos imóveis e aprovar o que o outro pediu',
   gerir_books_equity: 'criar e editar os books do Real Estate Equity',
   gerir_credito: 'rodar o motor de crédito e gravar a execução',
+  gerir_demonstracoes: 'gerir os modelos e as apurações das demonstrações do fundo',
   ver_auditoria: 'ver a trilha de auditoria',
 };
 

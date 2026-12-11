@@ -10,14 +10,11 @@ import {
   type AssetByTerm,
   type Coverage,
   type CurveStep,
-  type FundRow,
   type PolicyBody,
   type ProfileBody,
   type Redemption,
   type RedemptionBody,
 } from '../schemas/liquidity.schemas';
-
-export const ROUTE = '/operacao/controle/liquidez';
 
 /** A página do cadastro onde os prazos e o condomínio do fundo se preenchem. */
 export const REGISTRATION_FUNDS_ROUTE = '/cadastro/fundos';
@@ -27,19 +24,6 @@ export const REDEMPTION_QUEUE_ROUTE = '/operacao/backoffice/passivo?aba=fila';
 
 /** A página do Passivo, onde os cotistas se lançam. */
 export const LIABILITIES_ROUTE = '/operacao/backoffice/passivo';
-
-export type Tab = 'fundos' | 'perfis';
-export const TABS: Tab[] = ['fundos', 'perfis'];
-
-export const TAB_LABELS: Record<Tab, string> = {
-  fundos: 'Fundos',
-  perfis: 'Perfis',
-};
-
-/** Lê a aba da URL; valor desconhecido (inclusive o antigo "resgates") cai em "fundos". */
-export function parseTab(raw: string | null): Tab {
-  return TABS.find((tab) => tab === raw) ?? 'fundos';
-}
 
 /** O link para a fila de resgates de um fundo, no Passivo. */
 export function redemptionQueueHref(fundId: string): string {
@@ -133,50 +117,6 @@ export function coverageChip(coverage: Coverage | null | undefined): Chip {
 /** A pressão de caixa: só aparece quando existe, em terracota. */
 export function pressureChip(underPressure: boolean | null | undefined): Chip | null {
   return underPressure ? { tone: 'alert', label: 'sob pressão' } : null;
-}
-
-const fundRank = (fund: FundRow): number => {
-  const run = fund.ultima_execucao;
-  if (!run) return 3;
-  if (run.resultado.pressao.sob_pressao) return 0;
-  if (run.resultado.cobertura.cobre === false) return 1;
-  return 2;
-};
-
-/** Sob pressão primeiro, depois os que não cobrem, depois os demais, os sem avaliação por último. */
-export function sortFunds(rows: FundRow[]): FundRow[] {
-  return [...rows].sort(
-    (a, b) => fundRank(a) - fundRank(b) || a.fundo.localeCompare(b.fundo, 'pt-BR')
-  );
-}
-
-export interface OverviewSummary {
-  evaluated: number;
-  underPressure: number;
-  notAssessed: number;
-  plannedRedemptions: number;
-  cashToday: number;
-}
-
-/** Só conta e soma o que já veio gravado: a tela nunca refaz a avaliação. */
-export function summarize(rows: FundRow[]): OverviewSummary {
-  const summary: OverviewSummary = {
-    evaluated: 0,
-    underPressure: 0,
-    notAssessed: 0,
-    plannedRedemptions: 0,
-    cashToday: 0,
-  };
-  for (const row of rows) {
-    summary.plannedRedemptions += row.resgates_previstos;
-    const run = row.ultima_execucao;
-    if (!run) continue;
-    summary.evaluated += 1;
-    if (run.resultado.pressao.sob_pressao) summary.underPressure += 1;
-    if (run.resultado.cobertura.situacao === 'nao_avaliada') summary.notAssessed += 1;
-    summary.cashToday += run.resultado.curva.caixa_de_hoje ?? 0;
-  }
-  return summary;
 }
 
 /** Frase do resultado de "Avaliar agora". */

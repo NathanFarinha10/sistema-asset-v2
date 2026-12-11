@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useState } from 'react';
 
 import { FilterChips } from '@/shared/components/ui/FilterChips';
@@ -9,9 +8,8 @@ import { useRemote } from '@/shared/lib/useRemote';
 
 import { getRanking } from '../services/performance.service';
 
+import { BenchmarkModal } from './BenchmarkModal';
 import { ClassDetail } from './ClassDetail';
-
-const CONTROL_ROUTE = '/operacao/controle/performance';
 
 /** A chave leva a data de referência (vazia = hoje). */
 const loadRanking = (key: string) => getRanking(key === '' ? null : key);
@@ -20,15 +18,18 @@ export interface FundPerformancePanelProps {
   fundId: string;
   /** A data de referência do contexto da URL (`?data=`). Nulo = hoje. */
   asOf: string | null;
+  /** Cadastrar benchmark. */
+  canEdit: boolean;
 }
 
 /**
  * A performance das classes de um fundo na página dele (Fundo › Resultados › Performance):
- * a mesma leitura de Operação › Controle › Performance, filtrada pelo fundo. O cadastro de
- * benchmark fica lá.
+ * o desempenho de cada classe contra o benchmark, com o cadastro de um novo benchmark.
  */
-export function FundPerformancePanel({ fundId, asOf }: FundPerformancePanelProps) {
+export function FundPerformancePanel({ fundId, asOf, canEdit }: FundPerformancePanelProps) {
   const [chosen, setChosen] = useState('');
+  const [version, setVersion] = useState(0);
+  const [modalClass, setModalClass] = useState<string | null>(null);
   const remote = useRemote(asOf ?? '', loadRanking);
 
   if (remote?.status === 'error') {
@@ -43,17 +44,7 @@ export function FundPerformancePanel({ fundId, asOf }: FundPerformancePanelProps
 
   if (classes.length === 0) {
     return (
-      <EmptyState
-        title="Sem série de cotas"
-        action={
-          <Link
-            href={CONTROL_ROUTE}
-            className="text-body-md text-primary underline-offset-2 hover:underline"
-          >
-            Abrir Operação › Controle › Performance
-          </Link>
-        }
-      >
+      <EmptyState title="Sem série de cotas">
         Nenhuma classe deste fundo tem carteiras importadas ainda. A performance aparece quando
         houver série de cotas.
       </EmptyState>
@@ -62,6 +53,7 @@ export function FundPerformancePanel({ fundId, asOf }: FundPerformancePanelProps
 
   const selected = classes.find((item) => item.classe_id === chosen) ?? classes[0];
   if (!selected) return null;
+  const reload = () => setVersion((v) => v + 1);
 
   return (
     <div className="flex flex-col gap-4">
@@ -77,14 +69,13 @@ export function FundPerformancePanel({ fundId, asOf }: FundPerformancePanelProps
         key={selected.classe_id}
         classId={selected.classe_id}
         asOf={asOf}
-        version={0}
-        canEdit={false}
+        version={version}
+        canEdit={canEdit}
+        onRegister={setModalClass}
       />
-      <p className="text-caption text-ink-mute">
-        <Link href={CONTROL_ROUTE} className="text-primary underline-offset-2 hover:underline">
-          Ver em Operação › Controle › Performance
-        </Link>
-      </p>
+      {canEdit && modalClass !== null ? (
+        <BenchmarkModal classId={modalClass} onClose={() => setModalClass(null)} onDone={reload} />
+      ) : null}
     </div>
   );
 }

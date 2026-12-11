@@ -273,42 +273,6 @@ export const NAVIGATION_DATA: NavigationData = {
               actions: [],
               entity: 'fundo',
             },
-            {
-              id: 'risco',
-              label: 'Risco',
-              route: '/operacao/controle/risco',
-              question: 'Quanto podemos perder, e onde?',
-              content: 'VaR e stress por fundo e classe de ativo; maiores contribuições; cenários',
-              actions: [],
-            },
-            {
-              id: 'enquadramento',
-              label: 'Enquadramento',
-              route: '/operacao/controle/enquadramento',
-              question: 'Alguém está fora das regras?',
-              content:
-                'Violações ativas e alertas por fundo, regra e severidade; regras CVM, ANBIMA, regulamento e internas',
-              actions: [],
-              parent: 'risco',
-            },
-            {
-              id: 'liquidez',
-              label: 'Liquidez',
-              route: '/operacao/controle/liquidez',
-              question: 'Pagamos os resgates?',
-              content: 'Escada de liquidez contra passivo programado por fundo; fundos sob pressão',
-              actions: [],
-              parent: 'risco',
-            },
-            {
-              id: 'performance',
-              label: 'Performance',
-              route: '/operacao/controle/performance',
-              question: 'Quem rendeu quanto contra o benchmark?',
-              content: 'Ranking de fundos por janela; atribuição por classe de ativo',
-              actions: [],
-              parent: 'risco',
-            },
           ],
         },
         {
@@ -322,6 +286,15 @@ export const NAVIGATION_DATA: NavigationData = {
               content:
                 'Dias pendentes, XML, carteira paralela, ajustes do consolidado, validação e aprovação',
               actions: ['Ler XML', 'Validar carteira', 'Enviar para aprovação'],
+            },
+            {
+              id: 'livro',
+              label: 'Livro de Transações',
+              route: '/operacao/backoffice/lancamentos',
+              question: 'Consulte os lançamentos por fundo e data.',
+              content:
+                'A carteira que o livro calcula numa data, a cota gerencial e o extrato, com o detalhe de cada lançamento (pernas e estorno)',
+              actions: ['Lançar boleta', 'Estornar lançamento', 'Calcular cota'],
             },
             {
               id: 'esteira',
@@ -553,7 +526,7 @@ export const NAVIGATION_DATA: NavigationData = {
           'Movimentações',
         ],
         analise: ['Composição', 'Vencimentos', 'Look-through'],
-        resultados: ['Performance', 'Contábil', 'Gerencial'],
+        resultados: ['Performance', 'Demonstrações'],
         risco: ['Indicadores', 'Liquidez', 'Enquadramento', 'Subordinação e covenants (FIDC)'],
       },
     },

@@ -20,6 +20,8 @@ import {
 export interface RuleModalProps {
   overview: ComplianceOverview;
   funds: FundOption[];
+  /** Quando vem, a regra é deste fundo e a escolha do fundo fica travada. */
+  fundId?: string;
   onClose: () => void;
   /** A regra foi cadastrada: a aba recarrega. */
   onDone: () => void;
@@ -32,8 +34,11 @@ interface SubmitState {
 }
 
 /** Cadastra uma regra de regulamento, com a fonte e a cláusula de onde o limite vem. */
-export function RuleModal({ overview, funds, onClose, onDone }: RuleModalProps) {
-  const [form, setForm] = useState<RuleForm>(() => initialRuleForm(todayIso()));
+export function RuleModal({ overview, funds, fundId, onClose, onDone }: RuleModalProps) {
+  const [form, setForm] = useState<RuleForm>(() => ({
+    ...initialRuleForm(todayIso()),
+    fundId: fundId ?? '',
+  }));
   const [state, setState] = useState<SubmitState>({ busy: false, error: null, done: false });
 
   const set = <K extends keyof RuleForm>(key: K, value: RuleForm[K]) =>
@@ -87,7 +92,7 @@ export function RuleModal({ overview, funds, onClose, onDone }: RuleModalProps) 
           <Field label="Fundo">
             <Select
               value={form.fundId}
-              disabled={state.done}
+              disabled={state.done || fundId !== undefined}
               onChange={(event) =>
                 setForm((current) => ({ ...current, fundId: event.target.value, classId: '' }))
               }

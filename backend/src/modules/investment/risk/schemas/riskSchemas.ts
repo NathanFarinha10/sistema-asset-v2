@@ -6,7 +6,11 @@ const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a data no formato AA
 
 export const idParamsSchema = z.object({ id: z.uuid('Informe um id válido') });
 
-export const runBodySchema = z.object({ data: isoDay.optional() });
+export const runBodySchema = z.object({
+  data: isoDay.optional(),
+  /** Só este fundo; sem ele, todos os fundos. */
+  fundo_id: z.uuid('Informe um id válido').optional(),
+});
 export type RunBody = z.output<typeof runBodySchema>;
 
 const shock = z

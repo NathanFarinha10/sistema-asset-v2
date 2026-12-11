@@ -60,3 +60,11 @@ gerencial; híbrido):
 A projeção parte da última carteira publicada anterior à data e aplica a variação
 dos lançamentos conhecidos no livro. O XML e essa projeção são os dois lados da
 comparação. A publicação do consolidado revisado segue a aprovação do ADR 0007.
+
+## Adendo de 11/12/2026 — o livro de toda classe está aberto
+
+O livro de toda classe vale desde **01/12/2026**, sem exigir carga de saldo inicial para ler:
+o extrato e a posição do livro de uma classe sem corte próprio abrem vazios, em vez de errar
+com `LIVRO_NAO_ABERTO`. A classe que teve o saldo inicial carregado (piloto DAMA, corte de
+24/09/2026) segue o corte dela. Lançar boleta e calcular a cota gerencial continuam pedindo o
+saldo inicial carregado, porque sem ele o livro não tem posição para vender nem valorizar.

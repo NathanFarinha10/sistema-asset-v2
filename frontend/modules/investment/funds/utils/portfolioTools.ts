@@ -43,14 +43,3 @@ export function fundsRateLabel(value: number | null, digits = 2, signed = false)
 
 /** A competência (AAAA-MM) de uma data ISO. */
 export const monthOf = (isoDate: string): string => isoDate.slice(0, 7);
-
-/** "ter., 03/11/2026": o dia da semana e a data, sem passar por fuso horário. */
-export function weekdayDate(isoDate: string): string {
-  const [year, month, day] = isoDate.split('-').map(Number);
-  const weekday = new Date(Date.UTC(year, month - 1, day, 12)).toLocaleDateString('pt-BR', {
-    weekday: 'short',
-    timeZone: 'UTC',
-  });
-  const text = `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
-  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${text}`;
-}

@@ -49,12 +49,3 @@ export async function createBenchmark(body: CreateBenchmarkBody): Promise<string
   });
   return createBenchmarkResponseSchema.parse(result).id;
 }
-
-/** Encerra o benchmark vigente (hoje, quando não se informa a data). */
-export async function endBenchmark(id: string): Promise<void> {
-  await apiFetch<unknown>(`${BASE}/benchmarks/${encodeURIComponent(id)}/end`, {
-    method: 'POST',
-    body: JSON.stringify({}),
-    fallbackError: 'O benchmark não foi encerrado.',
-  });
-}

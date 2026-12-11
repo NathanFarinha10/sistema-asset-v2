@@ -5,35 +5,15 @@ import {
   endScenarioFormSchema,
   scenarioBodySchema,
   shockSchema,
-  type FundRow,
   type LiquiditySnapshot,
   type Option,
-  type RiskOverview,
-  type RiskRun,
   type Scenario,
   type ScenarioBody,
   type ScenarioShock,
-  type StressResult,
 } from '../schemas/risk.schemas';
-
-export const ROUTE = '/operacao/controle/risco';
 
 /** A página irmã onde o fundo aparece com a curva de liquidez; só um endereço, nunca um import. */
 export const LIQUIDITY_ROUTE = '/operacao/controle/liquidez';
-
-export type Tab = 'fundos' | 'stress' | 'cenarios';
-export const TABS: Tab[] = ['fundos', 'stress', 'cenarios'];
-
-export const TAB_LABELS: Record<Tab, string> = {
-  fundos: 'Fundos',
-  stress: 'Stress',
-  cenarios: 'Cenários',
-};
-
-/** Lê a aba da URL; valor desconhecido cai em "fundos". */
-export function parseTab(raw: string | null): Tab {
-  return TABS.find((tab) => tab === raw) ?? 'fundos';
-}
 
 const SEAL_BY_NAME: Record<string, DataStatus> = {
   oficial: 'official',
@@ -90,43 +70,6 @@ export function barWidth(pct: number | null | undefined): number {
   return Math.min(100, Math.max(0, pct));
 }
 
-/** Mercado */
-
-export interface HeadlineVol {
-  /** A maior volatilidade anualizada entre as classes calculadas, em %. */
-  value: number;
-  /** Quantas classes tiveram volatilidade calculada. */
-  classes: number;
-}
-
-/** A vol. 252 do fundo: a da classe única ou, com várias classes, a maior entre elas. */
-export function headlineVol(run: RiskRun | null | undefined): HeadlineVol | null {
-  if (!run) return null;
-  const values = run.resultado.mercado.flatMap((item) =>
-    item.calculado && typeof item.vol_anual_pct === 'number' ? [item.vol_anual_pct] : []
-  );
-  if (values.length === 0) return null;
-  return { value: Math.max(...values), classes: values.length };
-}
-
-export interface HeadlineVar {
-  value: number;
-  className: string;
-}
-
-/** O maior VaR histórico 95% de 1 dia entre as classes calculadas do fundo. */
-export function headlineVar(run: RiskRun | null | undefined): HeadlineVar | null {
-  if (!run) return null;
-  let best: HeadlineVar | null = null;
-  for (const item of run.resultado.mercado) {
-    if (!item.calculado || typeof item.var_hist_95_pct !== 'number') continue;
-    if (best === null || item.var_hist_95_pct > best.value) {
-      best = { value: item.var_hist_95_pct, className: item.classe ?? item.classe_id };
-    }
-  }
-  return best;
-}
-
 /** O que a pessoa lê da cobertura de liquidez de um fundo. */
 export type ChipTone = 'neutral' | 'alert' | 'soft' | 'muted';
 
@@ -151,66 +94,6 @@ export function liquidityChip(snapshot: LiquiditySnapshot | null | undefined): C
   }
 }
 
-const fundRank = (fund: FundRow): number => {
-  if (!fund.ultima_execucao) return 2;
-  return headlineVar(fund.ultima_execucao) ? 0 : 1;
-};
-
-/** O maior VaR primeiro; fundo avaliado sem VaR depois; sem avaliação por último; empate por nome. */
-export function sortFunds(rows: FundRow[]): FundRow[] {
-  return [...rows].sort((a, b) => {
-    const byRank = fundRank(a) - fundRank(b);
-    if (byRank !== 0) return byRank;
-    const varA = headlineVar(a.ultima_execucao)?.value ?? 0;
-    const varB = headlineVar(b.ultima_execucao)?.value ?? 0;
-    return varB - varA || a.fundo.localeCompare(b.fundo, 'pt-BR');
-  });
-}
-
-export interface OverviewSummary {
-  evaluated: number;
-  maxVar: { value: number; fund: string; className: string } | null;
-  maxIssuer: { value: number; fund: string } | null;
-  scenarios: number;
-  worst: { name: string; result: number; pct: number | null } | null;
-}
-
-/** Só escolhe e conta o que já veio gravado: a tela nunca refaz a conta. */
-export function summarize(overview: RiskOverview): OverviewSummary {
-  const summary: OverviewSummary = {
-    evaluated: 0,
-    maxVar: null,
-    maxIssuer: null,
-    scenarios: overview.casa.length,
-    worst: null,
-  };
-  for (const row of overview.fundos) {
-    const run = row.ultima_execucao;
-    if (!run) continue;
-    summary.evaluated += 1;
-    const top = headlineVar(run);
-    if (top && (summary.maxVar === null || top.value > summary.maxVar.value)) {
-      summary.maxVar = { value: top.value, fund: row.fundo, className: top.className };
-    }
-    const issuer = run.resultado.concentracao?.maior_emissor_pct;
-    if (typeof issuer !== 'number') continue;
-    if (summary.maxIssuer === null || issuer > summary.maxIssuer.value) {
-      summary.maxIssuer = { value: issuer, fund: row.fundo };
-    }
-  }
-  for (const item of overview.casa) {
-    if (typeof item.resultado !== 'number') continue;
-    if (summary.worst === null || item.resultado < summary.worst.result) {
-      summary.worst = {
-        name: item.cenario,
-        result: item.resultado,
-        pct: item.resultado_pct_pl ?? null,
-      };
-    }
-  }
-  return summary;
-}
-
 /** Frase do resultado de "Avaliar agora". */
 export function runSummary(result: {
   avaliados: number;
@@ -229,37 +112,6 @@ const SOURCE_LABELS: Record<string, string> = {
 /** A fonte da carteira lida, como a pessoa a lê. */
 export function portfolioSourceLabel(source: string): string {
   return SOURCE_LABELS[source] ?? source;
-}
-
-/** Stress */
-
-/** O cenário da aba Stress: o da URL se ainda existe; senão o primeiro da casa. */
-export function pickScenarioId(casa: { cenario_id: string }[], raw: string | null): string | null {
-  return casa.find((item) => item.cenario_id === raw)?.cenario_id ?? casa[0]?.cenario_id ?? null;
-}
-
-export interface FundStress {
-  fundId: string;
-  fund: string;
-  stress: StressResult;
-}
-
-/** O resultado de cada fundo no cenário, do pior (maior perda em R$) para o melhor. */
-export function fundsInScenario(fundos: FundRow[], scenarioId: string): FundStress[] {
-  const rows: FundStress[] = [];
-  for (const row of fundos) {
-    const stress = row.ultima_execucao?.resultado.stress.find(
-      (item) => item.cenario_id === scenarioId
-    );
-    if (stress) rows.push({ fundId: row.fundo_id, fund: row.fundo, stress });
-  }
-  const worstFirst = (item: FundStress) => item.stress.resultado ?? Number.POSITIVE_INFINITY;
-  return rows.sort((a, b) => {
-    const byResult = worstFirst(a) - worstFirst(b);
-    return Number.isNaN(byResult) || byResult === 0
-      ? a.fund.localeCompare(b.fund, 'pt-BR')
-      : byResult;
-  });
 }
 
 /** Cenários */

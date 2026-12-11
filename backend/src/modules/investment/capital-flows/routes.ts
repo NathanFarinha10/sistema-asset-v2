@@ -2,17 +2,18 @@ import { Router } from 'express';
 
 import { authenticate, requireCapability, validateRequest } from '../../../api/middlewares';
 
-import { getFund, postAnnul, postFlow } from './controllers/capitalFlowController';
+import { getFund, patchFlow, postAnnul, postFlow } from './controllers/capitalFlowController';
 import {
   annulBodySchema,
+  correctBodySchema,
   flowBodySchema,
   flowParamsSchema,
   fundParamsSchema,
 } from './schemas/capitalFlowSchemas';
 
 /**
- * Captação registrada de um fundo (aba Carteira › Movimentações do fundo). Todos leem; lançar e
- * anular pedem `gerir_passivo`. O dashboard soma estes lançamentos: a captação não se deduz do
+ * Captação registrada de um fundo (aba Carteira › Movimentações do fundo). Todos leem; lançar,
+ * corrigir e anular pedem `gerir_passivo`. O dashboard soma estes lançamentos: a captação não se deduz do
  * crescimento do PL.
  */
 export const capitalFlowsRouter = Router();
@@ -36,4 +37,10 @@ capitalFlowsRouter.post(
   ...canWrite,
   validateRequest({ params: flowParamsSchema, body: annulBodySchema }),
   postAnnul,
+);
+capitalFlowsRouter.patch(
+  '/flows/:id',
+  ...canWrite,
+  validateRequest({ params: flowParamsSchema, body: correctBodySchema }),
+  patchFlow,
 );

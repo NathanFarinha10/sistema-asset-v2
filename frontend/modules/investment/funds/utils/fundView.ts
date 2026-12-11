@@ -83,8 +83,8 @@ export const isFundTab = (tab: string): tab is FundTab =>
 export const FUND_SUB_TABS = {
   carteira: ['posicao', 'comparacao', 'provisoes', 'taxas', 'movimentacoes'],
   analise: ['composicao', 'vencimentos'],
-  risco: ['indicadores', 'liquidez', 'enquadramento'],
-  resultados: ['performance'],
+  risco: ['indicadores', 'liquidez', 'enquadramento', 'cenarios'],
+  resultados: ['performance', 'demonstracoes'],
 } as const satisfies Partial<Record<FundTab, readonly string[]>>;
 
 /** O rótulo de cada sub-aba com conteúdo. */
@@ -99,7 +99,9 @@ export const FUND_SUB_TAB_LABELS: Record<string, string> = {
   indicadores: 'Indicadores',
   liquidez: 'Liquidez',
   enquadramento: 'Enquadramento',
+  cenarios: 'Cenários de stress',
   performance: 'Performance',
+  demonstracoes: 'Demonstrações',
 };
 
 /** As sub-abas com conteúdo da aba; vazio quando a aba não as tem. */
