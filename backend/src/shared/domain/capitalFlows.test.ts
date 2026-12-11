@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { captureTotals, checkFlow, monthlyCapture, suggestCondominium } from './capitalFlows';
+import {
+  captureTotals,
+  checkFlow,
+  checkFlowDates,
+  isFutureFlow,
+  monthlyCapture,
+  suggestCondominium,
+} from './capitalFlows';
 
 describe('o que se lança em cada tipo de fundo', () => {
   it('sem condomínio no Cadastro, nada se lança', () => {
@@ -94,5 +101,61 @@ describe('sugestão de condomínio pelo perfil', () => {
     expect(suggestCondominium('FIP')).toBe('fechado');
     expect(suggestCondominium('FIM')).toBe('aberto');
     expect(suggestCondominium('outro')).toBeNull();
+  });
+});
+
+describe('datas de solicitação e de liquidação', () => {
+  const today = '2026-12-11';
+
+  it('o resgate exige a data de solicitação; o aporte, não', () => {
+    expect(
+      checkFlowDates({ kind: 'resgate', requestDate: null, settlementDate: today, today }),
+    ).toMatchObject({ ok: false, code: 'SOLICITACAO_OBRIGATORIA' });
+    expect(
+      checkFlowDates({ kind: 'aporte', requestDate: null, settlementDate: today, today }),
+    ).toEqual({ ok: true });
+  });
+
+  it('a liquidação pode ser futura (a liquidar), a solicitação não', () => {
+    expect(
+      checkFlowDates({
+        kind: 'resgate',
+        requestDate: '2026-12-10',
+        settlementDate: '2027-01-15',
+        today,
+      }),
+    ).toEqual({ ok: true });
+    expect(
+      checkFlowDates({
+        kind: 'resgate',
+        requestDate: '2026-12-12',
+        settlementDate: '2027-01-15',
+        today,
+      }),
+    ).toMatchObject({ ok: false, code: 'SOLICITACAO_FUTURA' });
+  });
+
+  it('a liquidação não vem antes da solicitação; no mesmo dia vale', () => {
+    expect(
+      checkFlowDates({
+        kind: 'resgate',
+        requestDate: '2026-12-10',
+        settlementDate: '2026-12-09',
+        today,
+      }),
+    ).toMatchObject({ ok: false, code: 'LIQUIDACAO_ANTES_DA_SOLICITACAO' });
+    expect(
+      checkFlowDates({
+        kind: 'resgate',
+        requestDate: '2026-12-10',
+        settlementDate: '2026-12-10',
+        today,
+      }),
+    ).toEqual({ ok: true });
+  });
+
+  it('a liquidação de hoje já é realizada; só a de amanhã em diante é a liquidar', () => {
+    expect(isFutureFlow('2026-12-11', today)).toBe(false);
+    expect(isFutureFlow('2026-12-12', today)).toBe(true);
   });
 });

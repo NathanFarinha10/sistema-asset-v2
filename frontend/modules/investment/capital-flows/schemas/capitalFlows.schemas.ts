@@ -10,7 +10,12 @@ export const flowSchema = z.object({
   tipo_rotulo: z.string(),
   canal: z.string(),
   oferta: z.string().nullable(),
-  data: z.string(),
+  /** A data de liquidação: o dia em que o dinheiro entra ou sai. */
+  data_liquidacao: z.string(),
+  /** Quando o cotista pediu; nula nos lançamentos de antes de ela existir. */
+  data_solicitacao: z.string().nullable(),
+  /** A liquidação é depois de hoje: o lançamento ainda está a liquidar. */
+  futuro: z.boolean(),
   valor: z.number(),
   cotas: z.number().nullable(),
   fonte: z.string(),

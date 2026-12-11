@@ -2,7 +2,12 @@ import { dayInSaoPaulo } from '@shared/domain/calendar';
 import { AppError } from '@shared/errors';
 
 import * as repository from '../repositories/capitalFlowRepository';
-import { checkFlow, type FlowKind } from '@shared/domain/capitalFlows';
+import {
+  checkFlow,
+  checkFlowDates,
+  isFutureFlow,
+  type FlowKind,
+} from '@shared/domain/capitalFlows';
 
 /**
  * A captação registrada de um fundo (aba Carteira › Movimentações). O condomínio do Cadastro decide
@@ -20,11 +25,19 @@ async function requireFund(fundId: string) {
 }
 
 export const capitalFlowService = {
-  /** O fundo, o que ele aceita lançar e os lançamentos (vigentes e anulados). */
-  async overview(fundId: string) {
+  /**
+   * O fundo, o que ele aceita lançar e os lançamentos (vigentes e anulados). Cada lançamento diz se
+   * ainda está a liquidar (`future`): a data de liquidação é depois de hoje.
+   */
+  async overview(fundId: string, now = new Date()) {
     const fund = await requireFund(fundId);
     const names = new Map(fund.classes.map((c) => [c.id, c.name]));
-    return { fund, flows: await repository.flowsOfFund(fundId, names) };
+    const today = dayInSaoPaulo(now);
+    const flows = await repository.flowsOfFund(fundId, names);
+    return {
+      fund,
+      flows: flows.map((flow) => ({ ...flow, future: isFutureFlow(flow.date, today) })),
+    };
   },
 
   async register(
@@ -32,7 +45,9 @@ export const capitalFlowService = {
     input: {
       classId: string;
       kind: FlowKind;
+      /** A data de liquidação. */
       date: string;
+      requestDate: string | null;
       amount: number;
       quotas: number | null;
       offering: string | null;
@@ -47,11 +62,13 @@ export const capitalFlowService = {
     if (!cls) {
       throw new AppError('A classe não é deste fundo.', 422, { code: 'CLASSE_DE_OUTRO_FUNDO' });
     }
-    if (input.date > dayInSaoPaulo(now)) {
-      throw new AppError('A data do lançamento não pode ser futura.', 422, {
-        code: 'DATA_FUTURA',
-      });
-    }
+    const dates = checkFlowDates({
+      kind: input.kind,
+      requestDate: input.requestDate,
+      settlementDate: input.date,
+      today: dayInSaoPaulo(now),
+    });
+    if (!dates.ok) throw new AppError(dates.message, 422, { code: dates.code });
     if (cls.closedOn && input.date > cls.closedOn) {
       throw new AppError(`A classe foi encerrada em ${br(cls.closedOn)}.`, 422, {
         code: 'CLASSE_ENCERRADA',
@@ -70,6 +87,7 @@ export const capitalFlowService = {
       channel: check.channel,
       offering: check.offering,
       date: input.date,
+      requestDate: input.requestDate,
       amount: input.amount,
       quotas: input.quotas,
       note: input.note,

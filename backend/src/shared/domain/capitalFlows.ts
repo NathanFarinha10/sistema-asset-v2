@@ -66,6 +66,47 @@ export function checkFlow(input: {
   return { ok: true, channel: 'movimentacao', offering: null };
 }
 
+export type FlowDatesCheck = { ok: true } | { ok: false; code: string; message: string };
+
+/**
+ * Confere as datas do lançamento. A data de liquidação é a que o dinheiro entra ou sai e pode ser
+ * futura (aporte e resgate a liquidar entram na análise de liquidez). A de solicitação é quando o
+ * cotista pediu: já aconteceu, então não é futura, é obrigatória no resgate e não vem depois da
+ * liquidação.
+ */
+export function checkFlowDates(input: {
+  kind: FlowKind;
+  requestDate: string | null;
+  settlementDate: string;
+  today: string;
+}): FlowDatesCheck {
+  if (input.kind === 'resgate' && !input.requestDate) {
+    return {
+      ok: false,
+      code: 'SOLICITACAO_OBRIGATORIA',
+      message: 'Informe a data de solicitação do resgate.',
+    };
+  }
+  if (input.requestDate && input.requestDate > input.today) {
+    return {
+      ok: false,
+      code: 'SOLICITACAO_FUTURA',
+      message: 'A data de solicitação não pode ser futura: o pedido já foi feito.',
+    };
+  }
+  if (input.requestDate && input.settlementDate < input.requestDate) {
+    return {
+      ok: false,
+      code: 'LIQUIDACAO_ANTES_DA_SOLICITACAO',
+      message: 'A data de liquidação não pode ser anterior à de solicitação.',
+    };
+  }
+  return { ok: true };
+}
+
+/** O lançamento ainda a liquidar: a data de liquidação é depois de hoje. */
+export const isFutureFlow = (settlementDate: string, today: string): boolean =>
+  settlementDate > today;
 export interface CapturedFlow {
   /** `AAAA-MM-DD`. */
   date: string;

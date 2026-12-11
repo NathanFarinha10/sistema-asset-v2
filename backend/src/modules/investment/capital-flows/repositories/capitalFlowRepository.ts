@@ -60,7 +60,9 @@ export interface FlowRow {
   kind: string;
   channel: string;
   offering: string | null;
+  /** A data de liquidação. */
   date: string;
+  requestDate: string | null;
   amount: number;
   quotas: number | null;
   source: string;
@@ -82,6 +84,7 @@ const toRow = (row: Row, classNames: ReadonlyMap<string, string>): FlowRow => ({
   channel: row.channel,
   offering: row.offering,
   date: isoDay(row.flowDate),
+  requestDate: row.requestDate ? isoDay(row.requestDate) : null,
   amount: row.amount.toNumber(),
   quotas: row.quotas ? row.quotas.toNumber() : null,
   source: row.source,
@@ -125,6 +128,7 @@ export async function createFlow(input: {
   channel: string;
   offering: string | null;
   date: string;
+  requestDate: string | null;
   amount: number;
   quotas: number | null;
   note: string | null;
@@ -138,6 +142,7 @@ export async function createFlow(input: {
       channel: input.channel,
       offering: input.offering,
       flowDate: day(input.date),
+      requestDate: input.requestDate ? day(input.requestDate) : null,
       amount: input.amount,
       quotas: input.quotas,
       source: 'manual',

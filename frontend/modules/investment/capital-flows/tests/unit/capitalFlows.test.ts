@@ -8,9 +8,10 @@ import {
   flowTotals,
   parseAmount,
   rulesText,
+  splitFlows,
 } from '../../utils/capitalFlows';
 
-const TODAY = '2026-11-26';
+const TODAY = '2026-12-11';
 const closedRules = { aporte: true, resgate: false, oferta_obrigatoria: true };
 const openRules = { aporte: true, resgate: true, oferta_obrigatoria: false };
 
@@ -37,7 +38,8 @@ describe('corpo do lançamento', () => {
       body: {
         classe_id: 'c1',
         tipo: 'aporte',
-        data: TODAY,
+        data_liquidacao: TODAY,
+        data_solicitacao: TODAY,
         valor: 1500000.5,
         cotas: null,
         oferta: null,
@@ -55,10 +57,9 @@ describe('corpo do lançamento', () => {
     expect(ok.ok && ok.body.oferta).toBe('5ª emissão');
   });
 
-  it('recusa data futura, valor zero ou ilegível, classe vazia e cotas inválidas', () => {
+  it('recusa valor zero ou ilegível, classe vazia e cotas inválidas', () => {
     const fails = (form: ReturnType<typeof filled>) =>
       buildFlowBody('aporte', form, openRules, TODAY).ok;
-    expect(fails(filled({ date: '2026-12-01' }))).toBe(false);
     expect(fails(filled({ amount: '0' }))).toBe(false);
     expect(fails(filled({ amount: 'x' }))).toBe(false);
     expect(fails(filled({ classId: '' }))).toBe(false);
@@ -76,7 +77,9 @@ describe('totais dos lançamentos', () => {
     tipo_rotulo: 'Aporte',
     canal: 'movimentacao',
     oferta: null,
-    data: '2026-11-01',
+    data_liquidacao: '2026-11-01',
+    data_solicitacao: null,
+    futuro: false,
     valor: 100,
     cotas: null,
     fonte: 'manual',
@@ -117,5 +120,64 @@ describe('classes e regras', () => {
     expect(rulesText('fechado')).toContain('nova oferta');
     expect(rulesText('aberto')).toContain('resgate');
     expect(rulesText(null)).toContain('não está classificado');
+  });
+});
+
+describe('datas de solicitação e liquidação', () => {
+  const resgate = (over: Partial<ReturnType<typeof emptyFlowForm>> = {}) =>
+    buildFlowBody('resgate', filled(over), openRules, TODAY);
+
+  it('a liquidação pode ser futura; o resgate a liquidar leva as duas datas', () => {
+    const result = resgate({ requestDate: '2026-12-10', settlementDate: '2027-01-15' });
+    expect(result).toMatchObject({
+      ok: true,
+      body: { tipo: 'resgate', data_solicitacao: '2026-12-10', data_liquidacao: '2027-01-15' },
+    });
+  });
+
+  it('o resgate exige a solicitação; o aporte pode ir sem ela', () => {
+    expect(resgate({ requestDate: '' })).toMatchObject({
+      ok: false,
+      message: expect.stringContaining('solicitação'),
+    });
+    const aporte = buildFlowBody('aporte', filled({ requestDate: '' }), openRules, TODAY);
+    expect(aporte.ok && aporte.body.data_solicitacao).toBeNull();
+  });
+
+  it('a solicitação não é futura e a liquidação não vem antes dela', () => {
+    expect(resgate({ requestDate: '2026-12-12', settlementDate: '2027-01-15' }).ok).toBe(false);
+    expect(resgate({ requestDate: '2026-12-10', settlementDate: '2026-12-09' }).ok).toBe(false);
+    expect(resgate({ requestDate: '2026-12-10', settlementDate: '2026-12-10' }).ok).toBe(true);
+  });
+});
+
+describe('passado e futuro', () => {
+  const base = {
+    id: 'x',
+    classe_id: 'c1',
+    classe_nome: 'Classe única',
+    tipo: 'resgate',
+    tipo_rotulo: 'Resgate',
+    canal: 'movimentacao',
+    oferta: null,
+    data_solicitacao: null,
+    cotas: null,
+    fonte: 'manual',
+    nota: null,
+    lancado_por: null,
+    lancado_em: '2026-12-01T00:00:00Z',
+    anulado_em: null,
+    motivo_da_anulacao: null,
+    valor: 10,
+  };
+
+  it('separa o liquidado do a liquidar pelo que o servidor marcou, e ordena o futuro pela liquidação mais próxima', () => {
+    const { settled, upcoming } = splitFlows([
+      { ...base, id: 'a', data_liquidacao: '2026-12-01', futuro: false },
+      { ...base, id: 'b', data_liquidacao: '2027-02-01', futuro: true },
+      { ...base, id: 'c', data_liquidacao: '2027-01-10', futuro: true },
+    ]);
+    expect(settled.map((f) => f.id)).toEqual(['a']);
+    expect(upcoming.map((f) => f.id)).toEqual(['c', 'b']);
   });
 });

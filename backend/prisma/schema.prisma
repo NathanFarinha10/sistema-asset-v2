@@ -3318,8 +3318,10 @@ model FundCapitalFlow {
   channel     String
   /// A identificação da oferta (por exemplo, "5ª emissão"); obrigatória no canal `oferta`.
   offering    String?
-  /// O dia em que o dinheiro entrou ou saiu (a cotização, no fundo aberto).
+  /// A data de liquidação: o dia em que o dinheiro entra ou sai (a cotização, no fundo aberto). Pode ser futura: o lançamento a liquidar entra na análise de liquidez e só vira captação quando a data chega.
   flowDate    DateTime  @map("flow_date") @db.Date
+  /// A data de solicitação (quando o cotista pediu o aporte ou o resgate). Obrigatória no resgate; nula nos lançamentos anteriores a ela existir.
+  requestDate DateTime? @map("request_date") @db.Date
   /// Valor financeiro, sempre positivo; o sinal vem do tipo.
   amount      Decimal   @db.Decimal(30, 2)
   /// As cotas emitidas ou resgatadas, quando se sabe.

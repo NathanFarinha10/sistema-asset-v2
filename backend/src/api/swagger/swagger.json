@@ -12701,9 +12701,14 @@
                 "type": "object",
                 "required": ["data", "valor"],
                 "properties": {
-                  "data": {
+                  "data_liquidacao": {
                     "type": "string",
                     "format": "date"
+                  },
+                  "data_solicitacao": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
                   },
                   "valor": {
                     "type": "number",
@@ -28096,7 +28101,7 @@
     "/investment/capital-flows/funds/{fundoId}": {
       "get": {
         "summary": "Captação registrada de um fundo",
-        "description": "O fundo, o condomínio dele no Cadastro (`aberto`, `fechado` ou nulo), o que ele aceita lançar (`aceita`: o fechado só aporte em oferta, com a oferta obrigatória; o aberto, aporte e resgate; sem condomínio, nada), as classes (com a data de encerramento) e os lançamentos, vigentes e anulados, do mais novo para o mais antigo. Só leitura.",
+        "description": "O fundo, o condomínio dele no Cadastro (`aberto`, `fechado` ou nulo), o que ele aceita lançar (`aceita`: o fechado só aporte em oferta, com a oferta obrigatória; o aberto, aporte e resgate; sem condomínio, nada), as classes (com a data de encerramento) e os lançamentos, vigentes e anulados, do mais novo para o mais antigo. Cada lançamento traz a data de liquidação (`data_liquidacao`), a de solicitação (`data_solicitacao`, nula nos antigos) e `futuro`: verdadeiro quando a liquidação é depois de hoje, isto é, o aporte ou resgate ainda está a liquidar. Só leitura.",
         "tags": ["Operação › Fundos › Captação registrada"],
         "security": [
           {
@@ -28152,7 +28157,7 @@
     "/investment/capital-flows/funds/{fundoId}/flows": {
       "post": {
         "summary": "Registrar um aporte ou resgate do fundo",
-        "description": "O dinheiro que entrou ou saiu do fundo de fato, por classe. O canal vem do condomínio do Cadastro, não do corpo: no fundo fechado só vale aporte com a oferta identificada (canal `oferta`); no aberto, aporte e resgate (canal `movimentacao`); sem condomínio, `CONDOMINIO_NAO_INFORMADO` (422). Resgate em fundo fechado: `FECHADO_SO_CAPTA_EM_OFERTA`; sem oferta: `OFERTA_OBRIGATORIA`. A data não pode ser futura (`DATA_FUTURA`) nem posterior ao encerramento da classe (`CLASSE_ENCERRADA`), e a classe é do fundo (`CLASSE_DE_OUTRO_FUNDO`). Pede `gerir_passivo`. A captação do dashboard soma estes lançamentos e nada mais. **Campos obrigatórios:** `classe_id`, `tipo` (aporte ou resgate), `data`, `valor`. **Campos opcionais:** `cotas`, `oferta` (obrigatória no fundo fechado), `nota`.",
+        "description": "O dinheiro que entrou ou saiu do fundo de fato, por classe. O canal vem do condomínio do Cadastro, não do corpo: no fundo fechado só vale aporte com a oferta identificada (canal `oferta`); no aberto, aporte e resgate (canal `movimentacao`); sem condomínio, `CONDOMINIO_NAO_INFORMADO` (422). Resgate em fundo fechado: `FECHADO_SO_CAPTA_EM_OFERTA`; sem oferta: `OFERTA_OBRIGATORIA`. A data de liquidação pode ser futura (lançamento a liquidar, que entra na análise de liquidez e só soma na captação quando a data chega), mas não posterior ao encerramento da classe (`CLASSE_ENCERRADA`). A data de solicitação é obrigatória no resgate (`SOLICITACAO_OBRIGATORIA`), não pode ser futura (`SOLICITACAO_FUTURA`) nem depois da liquidação (`LIQUIDACAO_ANTES_DA_SOLICITACAO`). A classe é do fundo (`CLASSE_DE_OUTRO_FUNDO`). Pede `gerir_passivo`. A captação do dashboard soma estes lançamentos e nada mais. **Campos obrigatórios:** `classe_id`, `tipo` (aporte ou resgate), `data_liquidacao`, `valor`. **Campos opcionais:** `data_solicitacao` (obrigatória no resgate), `cotas`, `oferta` (obrigatória no fundo fechado), `nota`.",
         "tags": ["Operação › Fundos › Captação registrada"],
         "security": [
           {
@@ -28177,7 +28182,7 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["classe_id", "tipo", "data", "valor"],
+                "required": ["classe_id", "tipo", "data_liquidacao", "valor"],
                 "properties": {
                   "classe_id": {
                     "type": "string",
@@ -28187,9 +28192,14 @@
                     "type": "string",
                     "enum": ["aporte", "resgate"]
                   },
-                  "data": {
+                  "data_liquidacao": {
                     "type": "string",
                     "format": "date"
+                  },
+                  "data_solicitacao": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
                   },
                   "valor": {
                     "type": "number",

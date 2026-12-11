@@ -19,7 +19,8 @@ const optionalText = (max: number) =>
 export const flowBodySchema = z.object({
   classe_id: z.uuid('Escolha a classe'),
   tipo: z.enum(FLOW_KINDS, { message: 'Escolha aporte ou resgate' }),
-  data: isoDay,
+  data_liquidacao: isoDay,
+  data_solicitacao: isoDay.nullish().transform((value) => value ?? null),
   valor: z.number({ message: 'Informe o valor em R$' }).positive('O valor tem de ser positivo'),
   cotas: z
     .number()

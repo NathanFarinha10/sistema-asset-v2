@@ -15,7 +15,8 @@ export async function getFundFlows(fundId: string): Promise<FundFlows> {
 export interface FlowInput {
   classe_id: string;
   tipo: 'aporte' | 'resgate';
-  data: string;
+  data_liquidacao: string;
+  data_solicitacao?: string | null;
   valor: number;
   cotas?: number | null;
   oferta?: string | null;

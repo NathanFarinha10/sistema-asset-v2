@@ -23,9 +23,11 @@ import {
   emptyFlowForm,
   flowTotals,
   rulesText,
+  splitFlows,
 } from '../utils/capitalFlows';
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+/** Hoje na data local (AAAA-MM-DD): o `toISOString` viraria o dia no fim da tarde, em UTC. */
+const todayIso = () => new Date().toLocaleDateString('en-CA');
 
 function FlowModal({
   fundId,
@@ -60,14 +62,9 @@ function FlowModal({
       title={
         kind === 'aporte'
           ? closed
-            ? 'Registrar captação em oferta'
-            : 'Registrar aporte'
-          : 'Registrar resgate'
-      }
-      subtitle={
-        closed
-          ? 'Fundo fechado: só nova oferta capta. O lançamento entra na captação do dashboard.'
-          : 'O dinheiro que entrou ou saiu do fundo. O lançamento entra na captação do dashboard.'
+            ? 'Registrar Captação em Oferta'
+            : 'Registrar Aporte'
+          : 'Registrar Resgate'
       }
       submitLabel="Registrar"
       onSubmit={submit}
@@ -96,14 +93,25 @@ function FlowModal({
         </Field>
       ) : null}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="Data" hint="O dia em que o dinheiro entrou ou saiu. Não pode ser futuro.">
+        <Field
+          label={kind === 'resgate' ? 'Data de solicitação' : 'Data de solicitação (opcional)'}
+        >
           <DateInput
-            value={form.date}
+            value={form.requestDate}
             max={todayIso()}
-            onChange={(event) => set('date', event.target.value)}
+            onChange={(event) => set('requestDate', event.target.value)}
           />
         </Field>
-        <Field label="Valor (R$)" hint="Aceita vírgula decimal.">
+        <Field label="Data de liquidação">
+          <DateInput
+            value={form.settlementDate}
+            min={form.requestDate || undefined}
+            onChange={(event) => set('settlementDate', event.target.value)}
+          />
+        </Field>
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label="Valor (R$)">
           <TextInput
             className="tnum"
             inputMode="decimal"
@@ -111,15 +119,15 @@ function FlowModal({
             onChange={(event) => set('amount', event.target.value)}
           />
         </Field>
+        <Field label="Cotas (opcional)">
+          <TextInput
+            className="tnum"
+            inputMode="decimal"
+            value={form.quotas}
+            onChange={(event) => set('quotas', event.target.value)}
+          />
+        </Field>
       </div>
-      <Field label="Cotas (opcional)" hint="As cotas emitidas ou resgatadas, se souber.">
-        <TextInput
-          className="tnum"
-          inputMode="decimal"
-          value={form.quotas}
-          onChange={(event) => set('quotas', event.target.value)}
-        />
-      </Field>
       <Field label="Nota (opcional)">
         <TextArea value={form.note} onChange={(event) => set('note', event.target.value)} />
       </Field>
@@ -139,7 +147,7 @@ function AnnulModal({
   const [reason, setReason] = useState('');
   return (
     <ActionModal
-      title={`Anular ${flow.tipo_rotulo.toLowerCase()} de ${formatDate(flow.data)}`}
+      title={`Anular ${flow.tipo_rotulo.toLowerCase()} de ${formatDate(flow.data_liquidacao)}`}
       subtitle="O lançamento continua no histórico, marcado como anulado, e sai da captação."
       submitLabel="Anular"
       onSubmit={async () => annulFlow(flow.id, requireReason(reason))}
@@ -153,6 +161,87 @@ function AnnulModal({
   );
 }
 
+const struck = (flow: CapitalFlow) => (flow.anulado_em ? 'text-ink-mute line-through' : undefined);
+
+/** As colunas das duas tabelas (a liquidar e realizados): a mesma leitura, em blocos separados. */
+function flowColumns(canManage: boolean, onAnnul: (flow: CapitalFlow) => void) {
+  return [
+    {
+      key: 'solicitacao',
+      header: 'Solicitação',
+      numeric: true,
+      render: (row: CapitalFlow) =>
+        row.data_solicitacao ? formatDate(row.data_solicitacao) : null,
+    },
+    {
+      key: 'liquidacao',
+      header: 'Liquidação',
+      numeric: true,
+      render: (row: CapitalFlow) => formatDate(row.data_liquidacao),
+    },
+    {
+      key: 'tipo',
+      header: 'Tipo',
+      render: (row: CapitalFlow) => <span className={struck(row)}>{row.tipo_rotulo}</span>,
+    },
+    { key: 'classe', header: 'Classe', render: (row: CapitalFlow) => row.classe_nome },
+    {
+      key: 'canal',
+      header: 'Origem',
+      render: (row: CapitalFlow) =>
+        row.canal === 'oferta' ? (row.oferta ?? 'Oferta') : 'Movimentação',
+    },
+    {
+      key: 'valor',
+      header: 'Valor',
+      numeric: true,
+      render: (row: CapitalFlow) => (
+        <span className={struck(row)}>
+          {row.tipo === 'resgate' ? '−' : ''}
+          {formatCurrency(row.valor)}
+        </span>
+      ),
+    },
+    {
+      key: 'cotas',
+      header: 'Cotas',
+      numeric: true,
+      render: (row: CapitalFlow) => (row.cotas === null ? null : formatNumber(row.cotas, 6)),
+    },
+    {
+      key: 'nota',
+      header: 'Nota',
+      render: (row: CapitalFlow) =>
+        row.anulado_em ? (
+          <span className="flex flex-col">
+            <Pill>Anulado</Pill>
+            <span className="text-caption text-ink-mute">{row.motivo_da_anulacao}</span>
+          </span>
+        ) : (
+          row.nota
+        ),
+    },
+    ...(canManage
+      ? [
+          {
+            key: 'acao',
+            header: 'Ação',
+            render: (row: CapitalFlow) =>
+              row.anulado_em ? null : (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label={`Anular o lançamento de ${formatDate(row.data_liquidacao)}`}
+                  onClick={() => onAnnul(row)}
+                >
+                  Anular
+                </Button>
+              ),
+          },
+        ]
+      : []),
+  ];
+}
 type Dialog = { kind: 'aporte' | 'resgate' } | { annul: CapitalFlow } | null;
 
 /**
@@ -177,22 +266,28 @@ export function CapitalFlowsPanel({
   if (state.status === 'loading') return <LoadingSkeleton variant="table" rows={3} />;
   if (state.status === 'error') return <ErrorState code={state.code}>{state.message}</ErrorState>;
   const fund = state.data;
-  const totals = flowTotals(fund.lancamentos);
+  const { settled, upcoming } = splitFlows(fund.lancamentos);
+  const totals = flowTotals(settled);
+  const pending = flowTotals(upcoming);
   const open = fund.fundo.condominio === 'aberto';
+  const classified = fund.fundo.condominio !== null;
   const close = () => setDialog(null);
+  const columns = flowColumns(canManage, (flow) => setDialog({ annul: flow }));
 
   return (
     <PanelSection title="Captação registrada">
-      <div className="flex flex-wrap items-center gap-2">
-        {fund.fundo.condominio ? (
-          <Pill>{CONDOMINIUM_LABELS[fund.fundo.condominio]}</Pill>
-        ) : (
-          <Pill tone="gold">Sem condomínio no Cadastro</Pill>
-        )}
-        <p className="text-body-md text-ink-secondary">{rulesText(fund.fundo.condominio)}</p>
-      </div>
+      {fund.fundo.condominio !== 'fechado' ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {fund.fundo.condominio ? (
+            <Pill>{CONDOMINIUM_LABELS[fund.fundo.condominio]}</Pill>
+          ) : (
+            <Pill tone="gold">Sem condomínio no Cadastro</Pill>
+          )}
+          <p className="text-body-md text-ink-secondary">{rulesText(fund.fundo.condominio)}</p>
+        </div>
+      ) : null}
 
-      {fund.fundo.condominio === null ? (
+      {!classified ? (
         <p className="text-body-md">
           <Link
             href={`/cadastro/fundos?fundo=${fund.fundo.id}`}
@@ -204,43 +299,41 @@ export function CapitalFlowsPanel({
       ) : (
         <FiguresBand
           figures={[
-            {
-              label: 'Aportes registrados',
-              value: formatCurrency(totals.inflows),
-              context: open ? 'Aplicações de cotistas' : 'Ofertas',
-              status: 'manual',
-            },
+            { label: 'Aportes registrados', value: formatCurrency(totals.inflows) },
             ...(open
-              ? [
-                  {
-                    label: 'Resgates registrados',
-                    value: formatCurrency(totals.outflows),
-                    context: 'Resgates de cotistas',
-                    status: 'manual' as const,
-                  },
-                ]
+              ? [{ label: 'Resgates registrados', value: formatCurrency(totals.outflows) }]
               : []),
             {
               label: 'Captação líquida',
               value: totals.count === 0 ? '—' : formatCurrency(totals.net),
               context:
                 totals.count === 0
-                  ? 'Nenhum lançamento: sem registro, e não captação zero'
+                  ? undefined
                   : `${formatNumber(totals.count)} lançamento(s) vigente(s)`,
-              status: 'manual',
             },
+            ...(upcoming.length > 0
+              ? [
+                  {
+                    label: 'Aportes a liquidar',
+                    value: formatCurrency(pending.inflows),
+                  },
+                  ...(open
+                    ? [{ label: 'Resgates a liquidar', value: formatCurrency(pending.outflows) }]
+                    : []),
+                ]
+              : []),
           ]}
         />
       )}
 
-      {canManage && fund.fundo.condominio !== null ? (
+      {canManage && classified ? (
         <div className="flex flex-wrap justify-end gap-2">
           <Button
             variant="secondary"
             disabled={activeClasses(fund).length === 0}
             onClick={() => setDialog({ kind: 'aporte' })}
           >
-            {open ? 'Registrar aporte' : 'Registrar captação em oferta'}
+            {open ? 'Registrar Aporte' : 'Registrar Captação em Oferta'}
           </Button>
           {open ? (
             <Button
@@ -248,91 +341,37 @@ export function CapitalFlowsPanel({
               disabled={activeClasses(fund).length === 0}
               onClick={() => setDialog({ kind: 'resgate' })}
             >
-              Registrar resgate
+              Registrar Resgate
             </Button>
           ) : null}
         </div>
       ) : null}
 
-      <DataTable
-        caption="Lançamentos de captação do fundo"
-        rows={fund.lancamentos}
-        getRowKey={(row) => row.id}
-        density="comfortable"
-        emptyMessage="Nenhum aporte ou resgate lançado neste fundo."
-        columns={[
-          { key: 'data', header: 'Data', numeric: true, render: (row) => formatDate(row.data) },
-          {
-            key: 'tipo',
-            header: 'Tipo',
-            render: (row) => (
-              <span className={row.anulado_em ? 'text-ink-mute line-through' : undefined}>
-                {row.tipo_rotulo}
-              </span>
-            ),
-          },
-          { key: 'classe', header: 'Classe', render: (row) => row.classe_nome },
-          {
-            key: 'canal',
-            header: 'Origem',
-            render: (row) => (row.canal === 'oferta' ? (row.oferta ?? 'Oferta') : 'Movimentação'),
-          },
-          {
-            key: 'valor',
-            header: 'Valor',
-            numeric: true,
-            render: (row) => (
-              <span className={row.anulado_em ? 'text-ink-mute line-through' : undefined}>
-                {row.tipo === 'resgate' ? '−' : ''}
-                {formatCurrency(row.valor)}
-              </span>
-            ),
-          },
-          {
-            key: 'cotas',
-            header: 'Cotas',
-            numeric: true,
-            render: (row) => (row.cotas === null ? null : formatNumber(row.cotas, 6)),
-          },
-          {
-            key: 'nota',
-            header: 'Nota',
-            render: (row) =>
-              row.anulado_em ? (
-                <span className="flex flex-col">
-                  <Pill>Anulado</Pill>
-                  <span className="text-caption text-ink-mute">{row.motivo_da_anulacao}</span>
-                </span>
-              ) : (
-                row.nota
-              ),
-          },
-          ...(canManage
-            ? [
-                {
-                  key: 'acao',
-                  header: 'Ação',
-                  render: (row: CapitalFlow) =>
-                    row.anulado_em ? null : (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label={`Anular o lançamento de ${formatDate(row.data)}`}
-                        onClick={() => setDialog({ annul: row })}
-                      >
-                        Anular
-                      </Button>
-                    ),
-                },
-              ]
-            : []),
-        ]}
-      />
-      <p className="text-caption text-ink-mute">
-        Lançado à mão, com autor e data. Nada se apaga: o erro se anula, com motivo. A captação do
-        Dashboard soma estes lançamentos; ela não é deduzida do crescimento do PL.
-      </p>
+      {classified ? (
+        <section aria-label="A liquidar" className="flex flex-col gap-3">
+          <h3 className="text-heading-md text-ink-heading">A liquidar</h3>
+          <DataTable
+            caption="Aportes e resgates a liquidar"
+            rows={upcoming}
+            getRowKey={(row) => row.id}
+            density="comfortable"
+            emptyMessage="Nenhum aporte ou resgate a liquidar."
+            columns={columns}
+          />
+        </section>
+      ) : null}
 
+      <section aria-label="Realizados" className="flex flex-col gap-3">
+        <h3 className="text-heading-md text-ink-heading">Realizados</h3>
+        <DataTable
+          caption="Lançamentos de captação já liquidados"
+          rows={settled}
+          getRowKey={(row) => row.id}
+          density="comfortable"
+          emptyMessage="Nenhum aporte ou resgate lançado neste fundo."
+          columns={columns}
+        />
+      </section>
       {dialog && 'kind' in dialog ? (
         <FlowModal
           fundId={fundId}

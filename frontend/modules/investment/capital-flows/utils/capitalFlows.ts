@@ -13,7 +13,10 @@ export function parseAmount(text: string): number | null {
 
 export interface FlowForm {
   classId: string;
-  date: string;
+  /** A data de solicitação (quando o cotista pediu). */
+  requestDate: string;
+  /** A data de liquidação (quando o dinheiro entra ou sai); pode ser futura. */
+  settlementDate: string;
   amount: string;
   quotas: string;
   offering: string;
@@ -22,7 +25,8 @@ export interface FlowForm {
 
 export const emptyFlowForm = (classId: string, today: string): FlowForm => ({
   classId,
-  date: today,
+  requestDate: today,
+  settlementDate: today,
   amount: '',
   quotas: '',
   offering: '',
@@ -42,8 +46,16 @@ export function buildFlowBody(
   today: string
 ): FlowBuild {
   if (!form.classId) return { ok: false, message: 'Escolha a classe.' };
-  if (!form.date) return { ok: false, message: 'Informe a data do lançamento.' };
-  if (form.date > today) return { ok: false, message: 'A data não pode ser futura.' };
+  if (!form.settlementDate) return { ok: false, message: 'Informe a data de liquidação.' };
+  if (kind === 'resgate' && !form.requestDate) {
+    return { ok: false, message: 'Informe a data de solicitação do resgate.' };
+  }
+  if (form.requestDate && form.requestDate > today) {
+    return { ok: false, message: 'A data de solicitação não pode ser futura.' };
+  }
+  if (form.requestDate && form.settlementDate < form.requestDate) {
+    return { ok: false, message: 'A liquidação não pode ser anterior à solicitação.' };
+  }
   const amount = parseAmount(form.amount);
   if (amount === null || amount <= 0) {
     return { ok: false, message: 'Informe o valor em R$, maior que zero.' };
@@ -64,7 +76,8 @@ export function buildFlowBody(
     body: {
       classe_id: form.classId,
       tipo: kind,
-      data: form.date,
+      data_liquidacao: form.settlementDate,
+      data_solicitacao: form.requestDate || null,
       valor: amount,
       cotas: quotas,
       oferta: rules.oferta_obrigatoria ? offering : null,
@@ -101,6 +114,23 @@ export function flowTotals(flows: readonly CapitalFlow[]): FlowTotals {
   };
 }
 
+export interface SplitFlows {
+  /** Já liquidados (liquidação até hoje), do mais novo para o mais antigo. */
+  settled: CapitalFlow[];
+  /** A liquidar (liquidação depois de hoje), da liquidação mais próxima para a mais distante. */
+  upcoming: CapitalFlow[];
+}
+
+/** Separa o passado do futuro pelo que o servidor marcou (`futuro`); a tela não compara datas. */
+export function splitFlows(flows: readonly CapitalFlow[]): SplitFlows {
+  return {
+    settled: flows.filter((flow) => !flow.futuro),
+    upcoming: flows
+      .filter((flow) => flow.futuro)
+      .sort((a, b) => a.data_liquidacao.localeCompare(b.data_liquidacao)),
+  };
+}
+
 /** As classes em que se pode lançar: as que não foram encerradas. */
 export const activeClasses = (fund: FundFlows) => fund.classes.filter((c) => !c.encerrada_em);
 
@@ -112,7 +142,7 @@ export function rulesText(condominium: FundFlows['fundo']['condominio']): string
     return 'Fundo fechado: só nova oferta capta. Lance o aporte com a oferta identificada; não há resgate (a devolução do capital é amortização).';
   }
   if (condominium === 'aberto') {
-    return 'Fundo aberto: lance a aplicação (aporte) e o resgate de cotistas, na data em que o dinheiro entrou ou saiu.';
+    return 'Fundo aberto: lance a aplicação (aporte) e o resgate de cotistas, com a data de solicitação e a de liquidação. O que liquida no futuro fica em A liquidar.';
   }
   return 'Este fundo ainda não está classificado como aberto ou fechado, e é o condomínio que define o que capta.';
 }
