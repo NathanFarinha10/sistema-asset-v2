@@ -10914,6 +10914,474 @@
         }
       }
     },
+    "/investment/underlyings/payments/template": {
+      "get": {
+        "summary": "Modelo do arquivo de pagamentos",
+        "description": "Um CSV de exemplo com as colunas do formato escolhido (por parcela ou mensal por veículo). Só leitura.",
+        "tags": ["Operação › Monitoramento › CCIs"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["parcelas", "mensal"],
+              "default": "parcelas"
+            },
+            "description": "O formato do modelo."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/underlyings/payments/series": {
+      "get": {
+        "summary": "Recebimentos, rastro de inadimplência e cobertura",
+        "description": "As séries do painel de CCIs, calculadas pelo motor de séries de pagamento (versão no corpo): o recebido por mês com a média dos últimos 12 meses apurados, o rastro por safra de vencimento (pago e em aberto) e a cobertura do histórico por veículo. O mês sem dado sai com `conhecido: false`, nunca como zero. Só leitura.",
+        "tags": ["Operação › Monitoramento › CCIs"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "veiculo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "O veículo (nome como no cadastro). Sem ele, a soma de todos."
+          },
+          {
+            "name": "meses",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 3,
+              "maximum": 60,
+              "default": 15
+            },
+            "description": "Quantos meses mostrar, até o último com dado."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Séries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Veículo sem pagamentos registrados (VEICULO_SEM_DADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/underlyings/payments/files": {
+      "get": {
+        "summary": "Lotes do arquivo de pagamentos",
+        "description": "O histórico dos arquivos de pagamentos ingeridos, do mais recente para o mais antigo: o arquivo (nome, hash, formato, mapeamento confirmado), os totais e os achados de cada lote. Só leitura.",
+        "tags": ["Operação › Monitoramento › CCIs"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 30
+            },
+            "description": "Quantos lotes devolver."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lotes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Enviar o arquivo de pagamentos",
+        "description": "Guarda o arquivo bruto pelo hash e grava, numa transação, o fato de cada veículo e mês (recebido e safra de vencimento). Só se acrescenta: um mês que o arquivo traz de novo fecha o conhecimento da linha e abre outra. Campo em branco nunca apaga o preenchido: herda o valor conhecido. O veículo que o cadastro não conhece fica de fora e vira achado; o arquivo não cria veículo. O formato e o mapeamento precisam ter sido confirmados (peça a prévia). Reenviar o mesmo arquivo não muda nada (`situacao: sem_mudanca`, 200); um envio novo responde 201. Pede a capacidade `enviar_arquivo`. **Campos obrigatórios:** `arquivo`, `formato`, `mapeamento`. **Campos opcionais:** `data_base` (AAAA-MM-DD).",
+        "tags": ["Operação › Monitoramento › CCIs"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["arquivo", "formato", "mapeamento"],
+                "properties": {
+                  "arquivo": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "CSV com ponto e vírgula (o Excel não é lido)."
+                  },
+                  "formato": {
+                    "type": "string",
+                    "enum": ["parcelas", "mensal"],
+                    "description": "O formato do arquivo; na prévia, se ausente, é reconhecido pelas colunas."
+                  },
+                  "mapeamento": {
+                    "type": "string",
+                    "description": "JSON { campo: \"nome da coluna\" }. Por parcela: codigo, veiculo, vencimento, valor_devido, valor_pago, data_pagamento, data_base. Mensal: veiculo, mes, recebimentos, safra_recebido, safra_inadimplente."
+                  },
+                  "data_base": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "A data-base de quem não a traz no arquivo."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Nada mudou (situacao: sem_mudanca)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Lote gravado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Arquivo ausente ou corpo inválido (ARQUIVO_AUSENTE, REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Falta a capacidade enviar_arquivo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Mapeamento não confirmado, inválido ou arquivo recusado (MAPEAMENTO_NAO_CONFIRMADO, MAPEAMENTO_INVALIDO, ARQUIVO_RECUSADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/underlyings/payments/files/preview": {
+      "post": {
+        "summary": "Prévia do arquivo de pagamentos",
+        "description": "Lê o arquivo sem gravar nada: reconhece o formato pelas colunas, sugere (ou lembra do último envio) o mapeamento e mostra o que a gravação faria. **Campos obrigatórios:** `arquivo`. **Campos opcionais:** `formato`, `mapeamento`, `data_base` (AAAA-MM-DD).",
+        "tags": ["Operação › Monitoramento › CCIs"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["arquivo"],
+                "properties": {
+                  "arquivo": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "CSV com ponto e vírgula (o Excel não é lido)."
+                  },
+                  "formato": {
+                    "type": "string",
+                    "enum": ["parcelas", "mensal"],
+                    "description": "O formato do arquivo; na prévia, se ausente, é reconhecido pelas colunas."
+                  },
+                  "mapeamento": {
+                    "type": "string",
+                    "description": "JSON { campo: \"nome da coluna\" }. Por parcela: codigo, veiculo, vencimento, valor_devido, valor_pago, data_pagamento, data_base. Mensal: veiculo, mes, recebimentos, safra_recebido, safra_inadimplente."
+                  },
+                  "data_base": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "A data-base de quem não a traz no arquivo."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Prévia",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Arquivo ausente ou corpo inválido (ARQUIVO_AUSENTE, REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Falta a capacidade enviar_arquivo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Arquivo sem cabeçalho (ARQUIVO_SEM_CABECALHO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/underlyings/payments/files/{id}/reprocess": {
+      "post": {
+        "summary": "Reprocessar um lote de pagamentos",
+        "description": "Roda de novo sobre o arquivo bruto do lote, com o formato, o mapeamento e a data-base que valeram nele. O bruto é imutável. Pede a capacidade `enviar_arquivo`. **Campos obrigatórios:** nenhum. **Campos opcionais:** nenhum.",
+        "tags": ["Operação › Monitoramento › CCIs"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "O lote."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Nada mudou",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Lote gravado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Falta a capacidade enviar_arquivo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Lote ou arquivo bruto não encontrado (LOTE_NAO_ENCONTRADO, BRUTO_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/investment/underlyings/servicer-files/template": {
       "get": {
         "summary": "Modelo do arquivo da servicer",

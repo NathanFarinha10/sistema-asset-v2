@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
+import { Button } from '@/shared/components/ui/Button';
 import { DataTable } from '@/shared/components/ui/DataTable';
 import { FilterChips } from '@/shared/components/ui/FilterChips';
 import { FiguresBand, type Figure } from '@/shared/components/ui/FiguresBand';
@@ -25,6 +26,9 @@ import {
   vehiclesOf,
 } from '../utils/creditView';
 
+import { CreditCashPanel } from './CreditCashPanel';
+import { CreditUpload } from './CreditUpload';
+
 const loadList = () => listCredits(new URLSearchParams());
 const loadLatest = () => getLatestAssessment();
 const loadSeries = () => getCreditSeries(new URLSearchParams());
@@ -36,13 +40,23 @@ const ALL = '__todos__';
  * data-base), e o rating e a provisão, da última execução do motor de crédito: a tela lê o resultado
  * e não refaz a conta (ADR 0008). A linha abre a página do lastro.
  */
-export function CreditList() {
+export function CreditList({ canSend = false }: { canSend?: boolean }) {
   const router = useRouter();
-  const list = useRemote('lista', loadList);
-  const latest = useRemote('ultima', loadLatest);
-  const series = useRemote('serie', loadSeries);
+  // Gravar um arquivo muda os números: a chave nova recarrega tudo.
+  const [refresh, setRefresh] = useState(0);
+  const [uploading, setUploading] = useState(false);
+  const list = useRemote(`lista:${refresh}`, loadList);
+  const latest = useRemote(`ultima:${refresh}`, loadLatest);
+  const series = useRemote(`serie:${refresh}`, loadSeries);
   const [search, setSearch] = useState('');
   const [vehicle, setVehicle] = useState<string>(ALL);
+
+  const uploadPanel = uploading ? (
+    <CreditUpload
+      onClose={() => setUploading(false)}
+      onSent={() => setRefresh((value) => value + 1)}
+    />
+  ) : null;
 
   if (list?.status === 'loading') return <LoadingSkeleton variant="figures" rows={2} />;
   if (list?.status === 'error') return <ErrorState code={list.code}>{list.message}</ErrorState>;
@@ -51,9 +65,19 @@ export function CreditList() {
   const { lastros, totais, execucao } = list.data;
   if (lastros.length === 0) {
     return (
-      <EmptyState title="Nenhum lastro de crédito">
-        As CCIs entram pela carga do sistema anterior e pelo arquivo mensal da servicer.
-      </EmptyState>
+      <div className="flex flex-col gap-4">
+        <EmptyState title="Nenhum lastro de crédito">
+          As CCIs entram pela carga do sistema anterior e pelo arquivo mensal da servicer.
+        </EmptyState>
+        {canSend ? (
+          <div>
+            <Button variant="primary" onClick={() => setUploading(true)}>
+              Enviar arquivo
+            </Button>
+          </div>
+        ) : null}
+        {uploadPanel}
+      </div>
     );
   }
 
@@ -126,6 +150,13 @@ export function CreditList() {
 
   return (
     <div className="flex flex-col gap-6">
+      {canSend ? (
+        <div className="flex justify-end">
+          <Button variant="primary" onClick={() => setUploading(true)}>
+            Enviar arquivo
+          </Button>
+        </div>
+      ) : null}
       {execucao ? (
         <p className="rounded-md bg-canvas-cream px-4 py-3 text-body-md text-ink">
           Rating e provisão da execução do motor de {formatDate(execucao.data_referencia)}, com a
@@ -195,6 +226,8 @@ export function CreditList() {
           />
         </section>
       ) : null}
+
+      <CreditCashPanel refresh={refresh} />
 
       <div className="flex flex-col gap-4">
         <SearchBox
@@ -329,6 +362,7 @@ export function CreditList() {
           data-base de cada CCI; o rating e a provisão vêm da execução do motor.
         </p>
       </div>
+      {uploadPanel}
     </div>
   );
 }

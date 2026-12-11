@@ -30,6 +30,14 @@ import {
   putCollateral,
 } from './controllers/decisionController';
 import {
+  getPaymentsSeries,
+  getPaymentsTemplate,
+  listPaymentBatches,
+  postPaymentsFile,
+  previewPaymentsFile,
+  reprocessPaymentsBatch,
+} from './controllers/paymentsController';
+import {
   getServicerTemplate,
   listServicerBatches,
   postServicerFile,
@@ -56,6 +64,13 @@ import {
   stageBodySchema,
   transferBodySchema,
 } from './schemas/decisionSchemas';
+import {
+  paymentsBatchParamsSchema,
+  paymentsListQuerySchema,
+  paymentsSeriesQuerySchema,
+  paymentsTemplateQuerySchema,
+  paymentsUploadBodySchema,
+} from './schemas/paymentsSchemas';
 import {
   servicerBatchParamsSchema,
   servicerListQuerySchema,
@@ -150,6 +165,53 @@ underlyingsRouter.post(
   canSend,
   validateRequest({ params: servicerBatchParamsSchema }),
   reprocessServicerBatch,
+);
+
+/* Os pagamentos da carteira (recebido por mês e safra de vencimento): o arquivo por parcela, ou o mensal por veículo. */
+const paymentsUpload = uploadSingleFile('arquivo', {
+  maxBytes: 10 * 1024 * 1024,
+  extensions: ['.csv', '.txt'],
+});
+underlyingsRouter.get(
+  '/payments/template',
+  authenticate,
+  validateRequest({ query: paymentsTemplateQuerySchema }),
+  getPaymentsTemplate,
+);
+underlyingsRouter.get(
+  '/payments/series',
+  authenticate,
+  validateRequest({ query: paymentsSeriesQuerySchema }),
+  getPaymentsSeries,
+);
+underlyingsRouter.get(
+  '/payments/files',
+  authenticate,
+  validateRequest({ query: paymentsListQuerySchema }),
+  listPaymentBatches,
+);
+underlyingsRouter.post(
+  '/payments/files/preview',
+  authenticate,
+  canSend,
+  paymentsUpload,
+  validateRequest({ body: paymentsUploadBodySchema }),
+  previewPaymentsFile,
+);
+underlyingsRouter.post(
+  '/payments/files',
+  authenticate,
+  canSend,
+  paymentsUpload,
+  validateRequest({ body: paymentsUploadBodySchema }),
+  postPaymentsFile,
+);
+underlyingsRouter.post(
+  '/payments/files/:id/reprocess',
+  authenticate,
+  canSend,
+  validateRequest({ params: paymentsBatchParamsSchema }),
+  reprocessPaymentsBatch,
 );
 
 /* A metodologia nova, o que o analista decide e o que muda um número: tudo pede `gerir_credito`. */

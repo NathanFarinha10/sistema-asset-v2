@@ -4050,7 +4050,8 @@ model CreditImportBatch {
   importedAt    DateTime @default(now()) @map("imported_at")
   importedBy    String?  @map("imported_by")
 
-  facts CreditContractFact[]
+  facts     CreditContractFact[]
+  cashFacts CreditCashFact[]
 
   @@map("credit_import_batches")
 }
@@ -4062,8 +4063,9 @@ model CreditVehicle {
   createdBy String?  @map("created_by")
   createdAt DateTime @default(now()) @map("created_at")
 
-  versions CreditVehicleVersion[]
-  facts    CreditContractFact[]
+  versions  CreditVehicleVersion[]
+  facts     CreditContractFact[]
+  cashFacts CreditCashFact[]
 
   @@map("credit_vehicles")
 }
@@ -4334,6 +4336,36 @@ model CreditCollateralTransfer {
 
   @@index([instrumentId, occurredOn])
   @@map("credit_collateral_transfers")
+}
+
+/// O que entrou e o que está em aberto por veículo e mês: a base das séries de recebimento e de rastro
+/// de inadimplência (no sistema anterior, constantes digitadas no código até 06/2026). Uma linha por
+/// veículo e mês; um arquivo que traz o mês de novo fecha o conhecimento da linha e abre outra, e
+/// reenviar o mesmo arquivo não muda nada (ADR 0004). Campo que o arquivo não disse é nulo, nunca zero.
+model CreditCashFact {
+  id             String            @id @default(uuid())
+  vehicleId      String            @map("vehicle_id")
+  vehicle        CreditVehicle     @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  batchId        String            @map("batch_id")
+  batch          CreditImportBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  /// O mês a que o número se refere, no primeiro dia.
+  month          DateTime          @db.Date
+  /// O que entrou no caixa no mês (pelo mês do pagamento).
+  received       Decimal?          @db.Decimal(18, 2)
+  /// Das parcelas que venciam no mês, quanto foi pago até a data-base.
+  vintagePaid    Decimal?          @map("vintage_paid") @db.Decimal(18, 2)
+  /// Das parcelas que venciam no mês, quanto segue em aberto na data-base.
+  vintageOverdue Decimal?          @map("vintage_overdue") @db.Decimal(18, 2)
+  /// A data até a qual o arquivo vale (arquivo por parcela); nulo no arquivo mensal já somado.
+  asOf           DateTime?         @map("as_of") @db.Date
+  /// `pagamentos_parcelas` ou `pagamentos_mensal`.
+  source         String
+  knownFrom      DateTime          @map("known_from")
+  knownTo        DateTime?         @map("known_to")
+
+  @@index([vehicleId, knownTo, month])
+  @@index([batchId])
+  @@map("credit_cash_facts")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

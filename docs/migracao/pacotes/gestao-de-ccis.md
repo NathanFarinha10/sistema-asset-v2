@@ -530,3 +530,20 @@ Ficam pendentes as perguntas 2, 4, 5, 7 a 13 e 15. Nenhuma delas bloqueia a prim
 2. **Prospecção** de CCIs em Oportunidades › Prospecção de ativos: a CCI em prospecção (situação `prospeccao`) ainda não tem ligação com o funil.
 3. **Resultados** e **Carteira › Unidades** da CCI: sem conteúdo a mostrar.
 4. As perguntas 2, 5, 7 a 13 e 15 da seção 9 seguem sem resposta; nenhuma bloqueou o que foi construído.
+
+
+## Implantação: o painel descritivo e a alimentação contínua (10/12/2026)
+
+O painel antigo (`painel-credito_v43`) mostrava recebimentos por mês, rastro de inadimplência por safra e saldos por faixa de atraso, mas **só o arquivo mensal da servicer era alimentado por planilha**; as séries de recebimento e de rastro eram **constantes digitadas no código** (até 06/2026) e uma planilha de histórico que reescrevia tudo. O cálculo de TIR ficou como código morto.
+
+O que entrou:
+
+- **Arquivo de pagamentos**, com dois formatos: **por parcela** (código da CCI, vencimento, valor devido, valor pago, data do pagamento, data-base) e **mensal por veículo** (veículo, mês, recebimentos, safra recebida, safra inadimplente). Os dois viram o mesmo fato (`credit_cash_facts`, bitemporal): recebido, safra paga e safra em aberto por veículo e mês.
+- **Regras:** coluna pelo nome; o mapeamento é confirmado por quem envia e lembrado no próximo envio; campo em branco herda o conhecido e nunca apaga; zero é valor, não ausência; o veículo desconhecido fica de fora e vira achado; reenviar o mesmo arquivo não muda nada; o bruto é imutável (hash). O mês sem dado é lacuna, não zero.
+- **Telas:** o envio (mensal da servicer e pagamentos) em Operação › CCIs, que **não existia** (só havia o endpoint), e os gráficos de recebido, rastro e cobertura.
+
+Divergências e pendências:
+
+- **TIR fica de fora.** Precisa de emissões, recebimentos e saldo terminal por CCI; entra quando o arquivo por parcela estiver rodando e houver o conjunto-ouro para conferir.
+- **Histórico até 06/2026 do painel antigo não foi carregado.** Os números dele são digitados, sem fonte; se forem carregados, entram como "sistema anterior, não conferido" e nunca como oficial.
+- **Planilha do originador, colunas de região e tipologia e calendário de dados com pendência por mês sem arquivo** ficam para depois.

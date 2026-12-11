@@ -36,7 +36,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
         <CreditMethodology canManage={canDo(role, 'gerir_credito')} />
       ) : (
         <Suspense fallback={<LoadingSkeleton variant="figures" rows={2} />}>
-          <CreditList />
+          <CreditList canSend={canDo(role, 'enviar_arquivo')} />
         </Suspense>
       )}
     </div>
