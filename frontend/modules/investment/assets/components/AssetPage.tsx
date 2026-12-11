@@ -9,7 +9,6 @@ import { FactList, PanelSection } from '@/shared/components/ui/FactList';
 import { FiguresBand, type Figure } from '@/shared/components/ui/FiguresBand';
 import { Pill } from '@/shared/components/ui/Pill';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
-import { StatusSeal } from '@/shared/components/ui/StatusSeal';
 import { Tabs } from '@/shared/components/ui/Tabs';
 import {
   CATEGORY_LABELS,
@@ -30,13 +29,9 @@ import {
 
 import type { AssetDetail, AssetHolder } from '../schemas/assets.schemas';
 import { getAsset, getInstrumentRegistry } from '../services/assets.service';
-import {
-  EXPOSURE_LABELS,
-  isAssetTab,
-  positionWindow,
-  SOURCE_LABELS,
-  type AssetTab,
-} from '../utils/assetView';
+import { ASSET_TAB_LABELS, isAssetTab, SOURCE_LABELS, type AssetTab } from '../utils/assetView';
+
+import { AssetPanorama } from './AssetPanorama';
 
 const splitKey = (key: string) => {
   const [id, query = ''] = key.split('?');
@@ -48,8 +43,8 @@ const loadRegistry = (key: string) => getInstrumentRegistry(...splitKey(key));
 const fundCarteiraHref = (holder: AssetHolder) =>
   `${entityHref({ entityType: 'fundo', id: holder.fundo_id, tab: 'carteira' })}?classe=${holder.classe_id}`;
 
-/** Detido por: cada classe que tem o ativo, com a carteira de onde veio. */
-function Holders({ asset, full }: { asset: AssetDetail; full: boolean }) {
+/** Posições: cada classe que tem o ativo, com a carteira de onde veio. */
+function Holders({ asset }: { asset: AssetDetail }) {
   if (asset.detentores.length === 0) {
     return (
       <EmptyState title="Nenhum fundo detém este ativo">
@@ -59,85 +54,54 @@ function Holders({ asset, full }: { asset: AssetDetail; full: boolean }) {
   }
   return (
     <DataTable
-      caption="Detido por"
+      caption="Posições do ativo"
       rows={asset.detentores}
       getRowKey={(row) => `${row.carteira_id}-${row.descricao_na_carteira}-${row.valor}`}
       columns={[
         {
           key: 'fundo',
-          header: 'Fundo e classe',
+          header: 'Fundo',
           render: (row) => (
             <Link
               href={fundCarteiraHref(row)}
-              className="flex flex-col text-primary underline-offset-2 hover:underline"
+              className="text-primary underline-offset-2 hover:underline"
             >
-              <span>{row.fundo_nome}</span>
-              {row.classe_nome ? (
-                <span className="text-caption text-ink-mute">{row.classe_nome}</span>
-              ) : null}
+              {row.fundo_nome}
             </Link>
           ),
         },
+        { key: 'classe', header: 'Classe', render: (row) => row.classe_nome ?? '—' },
         {
-          key: 'carteira',
-          header: 'Carteira',
+          key: 'data',
+          header: 'Data da posição',
           numeric: true,
-          render: (row) => (
-            <span className="inline-flex items-center gap-2">
-              <span className="tnum">{formatDate(row.data)}</span>
-              <StatusSeal status={row.fonte === 'xml_anbima' ? 'official' : 'manual'} compact />
-            </span>
-          ),
+          render: (row) => formatDate(row.data),
         },
-        ...(full
-          ? [
-              {
-                key: 'descricao',
-                header: 'Como está na carteira',
-                render: (row: AssetHolder) => (
-                  <span className="flex flex-col">
-                    <span>{row.descricao_na_carteira}</span>
-                    <span className="text-caption text-ink-mute">
-                      {SOURCE_LABELS[row.fonte] ?? row.fonte}
-                    </span>
-                  </span>
-                ),
-              },
-              {
-                key: 'quantidade',
-                header: 'Quantidade',
-                numeric: true,
-                render: (row: AssetHolder) => formatNumber(row.quantidade, 6),
-              },
-              {
-                key: 'pu',
-                header: 'PU',
-                numeric: true,
-                render: (row: AssetHolder) => formatNumber(row.pu, 8),
-              },
-            ]
-          : []),
+        {
+          key: 'quantidade',
+          header: 'Quantidade',
+          numeric: true,
+          render: (row) => formatNumber(row.quantidade, 6),
+        },
+        { key: 'pu', header: 'PU', numeric: true, render: (row) => formatNumber(row.pu, 8) },
         {
           key: 'valor',
           header: 'Valor',
           numeric: true,
-          render: (row) => formatCurrency(row.valor),
-        },
-        {
-          key: 'exposicao',
-          header: 'Exposição',
           render: (row) =>
             row.exposicao === 'propria' ? (
-              EXPOSURE_LABELS.propria
+              formatCurrency(row.valor)
             ) : (
-              <Pill>{EXPOSURE_LABELS[row.exposicao] ?? row.exposicao}</Pill>
+              <span className="inline-flex items-center gap-2">
+                {formatCurrency(row.valor)}
+                <Pill>intra-fundo</Pill>
+              </span>
             ),
         },
       ]}
     />
   );
 }
-
 /** Cadastro: resumo de leitura; a edição fica em Cadastro › Instrumentos. */
 function Registry({ id, query }: { id: string; query: string }) {
   const remote = useRemote(`${id}?${query}`, loadRegistry);
@@ -149,15 +113,17 @@ function Registry({ id, query }: { id: string; query: string }) {
   const instrument = remote.data;
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex justify-end">
-        <Link
-          href={`/cadastro/instrumentos?instrumento=${instrument.id}`}
-          className="inline-flex min-h-9 items-center rounded-full border border-hairline-input px-4 text-body-md text-ink hover:bg-canvas-soft"
-        >
-          Editar no Cadastro
-        </Link>
-      </div>
-      <PanelSection title="Ficha">
+      <PanelSection
+        title="Ficha"
+        actions={
+          <Link
+            href={`/cadastro/instrumentos?instrumento=${instrument.id}`}
+            className="inline-flex min-h-9 items-center rounded-full border border-hairline-input px-4 text-body-md text-ink hover:bg-canvas-soft"
+          >
+            Editar no Cadastro
+          </Link>
+        }
+      >
         <FactList
           items={[
             ['Nome', instrument.nome],
@@ -214,7 +180,16 @@ function Registry({ id, query }: { id: string; query: string }) {
  * A página do ativo (arquitetura de páginas › Página de entidade): caminho, cabeçalho,
  * números-chave e as abas com conteúdo (Panorama, Carteira › Detido por, Cadastro).
  */
-export function AssetPage({ id, tab }: { id: string; tab: AssetTab }) {
+export function AssetPage({
+  id,
+  tab,
+  canEditRegistry = false,
+}: {
+  id: string;
+  tab: AssetTab;
+  /** Anexar e retirar documentos do ativo (editar_cadastro). */
+  canEditRegistry?: boolean;
+}) {
   const params = useSearchParams();
   const context = parseUrlContext(params);
   const contextQuery = toSearchParams({
@@ -237,18 +212,16 @@ export function AssetPage({ id, tab }: { id: string; tab: AssetTab }) {
     .filter((item) => isAssetTab(item.id))
     .map((item) => ({
       id: item.id,
-      label: item.label,
+      label: ASSET_TAB_LABELS[item.id as AssetTab] ?? item.label,
       href: `${entityHref({ entityType: 'ativo', id: asset.id, tab: item.id })}${suffix}`,
     }));
-  const active = definition ? tabsForEntity(definition).find((item) => item.id === tab) : null;
+  const activeLabel = tabs.find((item) => item.id === tab)?.label;
 
   const figures: Figure[] = [
     {
       label: 'Posição total',
       value: summary ? formatMillions(summary.valor) : '—',
-      context: summary
-        ? `${formatCurrency(summary.valor)} · ${positionWindow(summary.carteira_mais_antiga, summary.carteira_mais_nova)}`
-        : 'Nenhum fundo detém na data',
+      context: summary ? undefined : 'Nenhum fundo detém na data',
     },
     {
       label: 'Fundos que detêm',
@@ -290,15 +263,11 @@ export function AssetPage({ id, tab }: { id: string; tab: AssetTab }) {
       />
       <FiguresBand figures={figures} />
       <Tabs items={tabs} activeId={tab} label={`Abas de ${asset.nome ?? 'ativo'}`} />
-      <div className="flex flex-col gap-2">
-        <h2 className="text-heading-lg text-ink-heading">
-          {active?.label}
-          {tab === 'carteira' ? ' › Detido por' : ''}
-        </h2>
-        {active?.question ? <p className="text-body-lg text-ink-mute">{active.question}</p> : null}
-      </div>
-      {tab === 'panorama' ? <Holders asset={asset} full={false} /> : null}
-      {tab === 'carteira' ? <Holders asset={asset} full /> : null}
+      <h2 className="text-heading-lg text-ink-heading">{activeLabel}</h2>
+      {tab === 'panorama' ? (
+        <AssetPanorama asset={asset} query={contextQuery} canEditRegistry={canEditRegistry} />
+      ) : null}
+      {tab === 'carteira' ? <Holders asset={asset} /> : null}
       {tab === 'cadastro' ? <Registry id={asset.id} query={contextQuery} /> : null}
       {summary?.tem_intra_fundo ? (
         <p className="text-caption text-ink-mute">

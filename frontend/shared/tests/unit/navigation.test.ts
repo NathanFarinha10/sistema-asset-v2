@@ -81,9 +81,10 @@ describe('o mapa', () => {
   // 40: Gestão ficou com Usuários e Acessos, Auditoria e Organização (8/12/2026): saíram
   //     Metodologias, Catálogo de Métricas, Relatórios e Configurações.
   // 37: Enquadramento, Liquidez e Performance ficam só dentro de cada fundo (11/12/2026).
-  it('tem 37 páginas e 8 tipos de entidade', () => {
-    expect(allPages()).toHaveLength(37);
-    expect(ENTITIES).toHaveLength(8);
+  // 36 páginas e 7 tipos: saiu Ativos › Emissores, com o tipo Emissor (11/12/2026).
+  it('tem 36 páginas e 7 tipos de entidade', () => {
+    expect(allPages()).toHaveLength(36);
+    expect(ENTITIES).toHaveLength(7);
   });
 
   it('não repete rota nem id de página', () => {
@@ -246,9 +247,9 @@ describe('faixa da seção', () => {
   });
 
   it('a visão acende a mãe na faixa e mostra a troca de visão', () => {
-    const emissores = findPageByPath('/operacao/emissores')!.page;
-    expect(bandPageId(emissores)).toBe('ativos');
-    expect(pageViews(emissores).map((page) => page.label)).toEqual(['Ativos', 'Emissores']);
+    const ideias = findPageByPath('/operacao/trading/ideias')!.page;
+    expect(bandPageId(ideias)).toBe('esteira');
+    expect(pageViews(ideias).map((page) => page.label)).toContain('Ideias');
     expect(pageViews(findPageByPath('/operacao/trading/esteira')!.page).map((p) => p.id)).toEqual([
       'esteira',
       'ideias',

@@ -114,23 +114,6 @@ export const EXAMPLE_ENTITIES: ExampleEntity[] = [
     lastOperations: [],
   },
   {
-    type: 'emissor',
-    id: 'emissor-exemplo',
-    name: 'Emissor Exemplo',
-    chain: [],
-    category: 'Securitizadora',
-    status: 'managerial',
-    figures: [
-      { label: 'Exposição total', value: 'R$ 22,7 mi', context: '3 fundos', status: 'managerial' },
-      { label: 'Exposição do grupo', value: 'R$ 31,0 mi' },
-      { label: 'Rating interno', value: 'A-', status: 'manual' },
-    ],
-    holders: ['Fundo Exemplo FIM'],
-    upcomingEvents: [],
-    pending: [],
-    lastOperations: [],
-  },
-  {
     type: 'portfolio',
     id: 'portfolio-exemplo',
     name: 'Portfólio Exemplo',

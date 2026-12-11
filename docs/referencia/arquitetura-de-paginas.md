@@ -4,7 +4,7 @@ Nov 3, 2026 · @Nathan
 
 ## Resumo
 
-A plataforma tem **6 seções, 58 páginas de lista ou painel, 8 tipos de página de entidade e 12 fluxos guiados**. A barra lateral mostra só as seções. Cada seção abre as suas páginas numa faixa no topo da tela.
+A plataforma tem **6 seções, 58 páginas de lista ou painel, 7 tipos de página de entidade e 12 fluxos guiados**. A barra lateral mostra só as seções. Cada seção abre as suas páginas numa faixa no topo da tela.
 
 A profundidade não vem do menu, e sim da **página de entidade**: gestora, fundo, ativo e lastro usam o mesmo esqueleto de sete abas, e navegar é descer pelos números. Este documento complementa a [arquitetura-alvo](https://claude.ai/artifact/6prKGJTAwA6kYopNHGggWk) e segue o `docs/design/DESIGN.md`.
 
@@ -58,15 +58,15 @@ flowchart LR
   C[Cadastro · 4] --- C1[Gestoras · Fundos · Ativos · Prestadores]
   O[Oportunidades · 4] --- O1[Investment Solutions · Fundos Discricionários · Novos Ativos · Relações com Investidores]
   P[Operação · 9 na faixa] --- P1[Gestoras 1 · Fundos 2 · Backoffice 2 · Ativos 1 · Monitoramento 3]
-  P1 --> E[Entidades, sete abas cada: Gestora · Fundo · Classe · Ativo · Lastro · Emissor · Portfólio · Cotista]
+  P1 --> E[Entidades, sete abas cada: Gestora · Fundo · Classe · Ativo · Lastro · Portfólio · Cotista]
   G[Gestão · 3] --- G1[Usuários e Acessos · Auditoria · Organização]
 ```
 
-Operação concentra metade das páginas porque é onde a gestora trabalha. A faixa mostra 16 páginas, com até cinco por grupo. As **visões** de uma página da faixa (`dentroDe` no `navegacao.json`) acendem a página-mãe e são trocadas por pílulas no topo do conteúdo (Fundos · Gestoras; Ativos · Emissores; Esteira · Ideias · Simulador; Dashboard (na faixa, Imóveis) · Estoque · Propostas; Real Estate Equity · Empreendimentos · Books · Organograma).
+Operação concentra metade das páginas porque é onde a gestora trabalha. A faixa mostra 16 páginas, com até cinco por grupo. As **visões** de uma página da faixa (`dentroDe` no `navegacao.json`) acendem a página-mãe e são trocadas por pílulas no topo do conteúdo (Fundos · Gestoras; Esteira · Ideias · Simulador; Dashboard (na faixa, Imóveis) · Estoque · Propostas; Real Estate Equity · Empreendimentos · Books · Organograma).
 
 ## Página de entidade
 
-Oito tipos de entidade usam o mesmo esqueleto, sempre na mesma ordem:
+Sete tipos de entidade usam o mesmo esqueleto, sempre na mesma ordem:
 
 1. Caminho na cadeia (Gestora › Fundo › Ativo › Lastro).
 2. Cabeçalho com nome, selos (categoria, estado do dado) e a ação principal.
@@ -151,14 +151,13 @@ Os números saem do motor `fundAnalysis`. Quando o arquivo não traz o dado (a m
 
 A aba Cadastro da entidade é um **resumo de leitura** com o botão "Editar no Cadastro". Quem altera dado mestre faz isso na seção Cadastro, onde ficam a procedência por campo, o histórico e a união de cadastros.
 
-### As outras quatro entidades
+### As outras três entidades
 
-| Entidade                      | Rota                                               | Abas que existem                                                                                 | Particularidade                                                                           |
-| ----------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| **Emissor** e grupo econômico | `/operacao/emissores/:id`                          | Panorama, Carteira (todos os papéis do emissor, por fundo), Análise, Risco, Governança, Cadastro | A exposição do grupo soma a de todos os emissores do grupo                                |
-| **Portfólio** (tese, book)    | `/operacao/portfolios/:id`                         | Panorama, Carteira, Resultados, Risco, Governança                                                | Lista escolhida à mão; o consolidado soma fluxos mês a mês, não métricas                  |
-| **Cotista**                   | `/operacao/cotistas/:id`                           | Panorama, Carteira (posição por fundo e classe), Resultados, Governança, Cadastro                | Dado pessoal mascarado fora do escopo de quem vê                                          |
-| **Empreendimento** (Equity)   | `/operacao/real-estate-equity/empreendimentos/:id` | Panorama, Carteira, Análise, Resultados, Cadastro (Risco e Governança só com conteúdo)           | NAV a 100% do projeto; capital modelado, não caixa; detalhado em Operação › Monitoramento |
+| Entidade                    | Rota                                               | Abas que existem                                                                       | Particularidade                                                                           |
+| --------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| **Portfólio** (tese, book)  | `/operacao/portfolios/:id`                         | Panorama, Carteira, Resultados, Risco, Governança                                      | Lista escolhida à mão; o consolidado soma fluxos mês a mês, não métricas                  |
+| **Cotista**                 | `/operacao/cotistas/:id`                           | Panorama, Carteira (posição por fundo e classe), Resultados, Governança, Cadastro      | Dado pessoal mascarado fora do escopo de quem vê                                          |
+| **Empreendimento** (Equity) | `/operacao/real-estate-equity/empreendimentos/:id` | Panorama, Carteira, Análise, Resultados, Cadastro (Risco e Governança só com conteúdo) | NAV a 100% do projeto; capital modelado, não caixa; detalhado em Operação › Monitoramento |
 
 ## Dashboard
 
@@ -183,7 +182,7 @@ Seis páginas, todas sobre o mesmo objeto: a **atividade**, que tem dono ou fila
 
 ## Cadastro
 
-A bancada do dado mestre. Quatro páginas, na ordem **Gestoras · Fundos · Ativos · Prestadores** (reorganização de 27/11/2026: a seção abre em Gestoras; Fundos e Classes virou Fundos, Instrumentos virou Ativos; **Pessoas saiu** do Cadastro. Em 4/12/2026 **Entidades e Emissores saiu** — a rota `/cadastro/emissores` deixou de existir; o emissor segue em Operação › Emissores — e **Prestadores** foi construída). As rotas das páginas antigas ficaram (`/cadastro/fundos`, `/cadastro/instrumentos`): só o nome mudou. Classificações, Índices e Fontes foram para o Painel de Desenvolvimento em 16/11/2026. Cada registro tem a mesma ficha:
+A bancada do dado mestre. Quatro páginas, na ordem **Gestoras · Fundos · Ativos · Prestadores** (reorganização de 27/11/2026: a seção abre em Gestoras; Fundos e Classes virou Fundos, Instrumentos virou Ativos; **Pessoas saiu** do Cadastro. Em 4/12/2026 **Entidades e Emissores saiu** — a rota `/cadastro/emissores` deixou de existir; o emissor seguiu em Operação › Emissores até 11/12/2026, quando essa visão também saiu e nenhuma tela passou a listar ou editar emissores — e **Prestadores** foi construída). As rotas das páginas antigas ficaram (`/cadastro/fundos`, `/cadastro/instrumentos`): só o nome mudou. Classificações, Índices e Fontes foram para o Painel de Desenvolvimento em 16/11/2026. Cada registro tem a mesma ficha:
 
 - **Campos:** cada campo mostra a fonte, e a precedência entre fontes é editável por campo.
 - **Identificadores:** o código de cada fonte, com vigência.
@@ -357,7 +356,7 @@ validação do consolidado, aprovação e publicação. A aprovação acontece e
 Aprovações**. **Histórico de arquivos** abre `/operacao/backoffice/ingestao` para consulta.
 As posições publicadas ficam em **Fundos → Carteira**, por classe e data.
 
-As listas que levam às páginas de entidade. Todas são listas-grade com agrupamento, totais e colunas escolhidas, e todas obedecem à data. Na faixa ficam Fundos, Ativos, Portfólios e Cotistas; Gestoras é visão de Fundos e Emissores é visão de Ativos; a CCI tem página própria em Monitoramento (abaixo). As páginas de entidade das sete continuam iguais.
+As listas que levam às páginas de entidade. Todas são listas-grade com agrupamento, totais e colunas escolhidas, e todas obedecem à data. Na faixa ficam Fundos, Ativos, Portfólios e Cotistas; Gestoras é visão de Fundos (Emissores era visão de Ativos e saiu em 11/12/2026); a CCI tem página própria em Monitoramento (abaixo). As páginas de entidade das sete continuam iguais.
 
 | Página     | Rota da lista          | Rota da entidade                                                                     | Pergunta da lista                                                     |
 | ---------- | ---------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
@@ -365,12 +364,13 @@ As listas que levam às páginas de entidade. Todas são listas-grade com agrupa
 | Fundos     | `/operacao/fundos`     | `/operacao/fundos/:id/<aba>`; classe em `/operacao/fundos/:id/classes/:classe/<aba>` | Como está cada fundo hoje (PL, cota, retorno, estado do dia)?         |
 | Ativos     | `/operacao/ativos`     | `/operacao/ativos/:id/<aba>`                                                         | O que os fundos têm, por classe de ativo, categoria e emissor?        |
 | CCIs       | `/operacao/ccis`       | `/operacao/ccis/:id/<aba>`                                                           | Como estão as CCIs que os fundos carregam e o que precisa de atenção? |
-| Emissores  | `/operacao/emissores`  | `/operacao/emissores/:id/<aba>`                                                      | Quanto devemos a cada emissor e grupo, somando todos os fundos?       |
 | Portfólios | `/operacao/portfolios` | `/operacao/portfolios/:id/<aba>`                                                     | Como vão as teses e os books?                                         |
 | Cotistas   | `/operacao/cotistas`   | `/operacao/cotistas/:id/<aba>`                                                       | Quem investe em quê, e quanto?                                        |
 
 **Gestoras** (9/12/2026): a lista mostra o AUM Total, o número de gestoras e de fundos, e cada gestora com nome, CNPJ (coluna própria), fundos, AUM e % do AUM Total (sem selo de estado, sem a data da posição e sem o número de classes). A lista também mostra a variação de cada gestora **em 12 meses** e, no topo, a **maior gestora** (em % do AUM Total) e a **taxa de gestão média** (com a receita estimada ao ano). Abaixo dela, o que é contínuo e estratégico: o crescimento do AUM no ano e em 12 meses, a concentração em poucos fundos (maior fundo e os três maiores), o gráfico de **AUM por gestora** (área empilhada, mês a mês; as sete maiores e "Outras gestoras") e a **exposição por classe de ativo ao longo do tempo**; depois a **composição do AUM Total**: por tipo de fundo, por administrador e a exposição por classe de ativo do dia. O Dashboard Geral fica com o que se olha no dia (números do AUM, evolução, captação, maiores variações de cota, fundos e carteiras). A linha abre a página da gestora, que é chave por CNPJ (ou `nao_informada`, o agrupamento dos fundos sem gestora no cadastro). A página reaproveita o motor dos Big Numbers da casa filtrado pela gestora (`/investment/funds/house?gestora=`): o cabeçalho traz o AUM, a fatia no AUM Total, os fundos e a última carteira. **Panorama** (crescimento no ano e em 12 meses e a concentração em poucos fundos; a **evolução do AUM** da gestora em área, via `/investment/funds/house/evolution?gestora=`; a **exposição por classe de ativo ao longo do tempo** só dos fundos dela, via `/investment/assets/asset-classes/evolution?fundos=`; **a composição do AUM da gestora**: tipo de fundo, administrador e a exposição por classe de ativo do dia; o movimento do dia, como variações de cota e captação, fica no Dashboard), **Fundos Geridos** (a aba Carteira do modelo: os fundos que ela gere, com PL, última carteira e % do AUM, cada um abrindo a página do fundo), **Documentos** (a aba Governança do modelo, com o nome que a gestora lê: os documentos do Cadastro, com baixar, retirar e anexar novos para quem edita o cadastro) e **Cadastro** (a ficha resumida; responsáveis e histórico ficam em Cadastro › Gestoras). Análise, Resultados e Risco só aparecem quando houver o que mostrar. Os nomes das abas valem só para a gestora; as outras entidades seguem os nomes do modelo de sete abas.
 ao_informada, o agrupamento dos fundos sem gestora no cadastro). A página reaproveita o motor dos Big Numbers da casa filtrado pela gestora (/investment/funds/house?gestora=): o cabeçalho traz o AUM, a fatia no AUM Total, os fundos e a última carteira. **Panorama** (variações em 30 dias, no ano e em 12 meses; receita de gestão estimada; captação registrada; AUM por tipo de fundo e por administrador; maiores variações de cota), **Carteira** (os fundos que ela gere, com PL, última carteira e % do AUM, cada um abrindo a página do fundo) e **Cadastro** (a ficha resumida; responsáveis, documentos e histórico ficam em Cadastro › Gestoras). Análise, Resultados, Risco e Governança só aparecem quando houver o que mostrar.
+
+**Ativos** (11/12/2026): a lista fecha só com o número de ativos. A página do ativo tem três abas: **Panorama**, **Posições** (a aba Carteira do modelo, com o nome que o ativo lê, sem pergunta nem "Detido por" no título) e **Cadastro**. O título de cada aba vem sozinho, sem a pergunta embaixo; o número "Posição total" não traz mais a janela de carteiras. **Panorama** lê a evolução da posição (`/investment/assets/:id/evolution`, motor `positionEvolution`, métrica `evolucao_da_posicao_do_ativo`): resumo (PU médio, variação do último mês e desde a primeira posição, dividida em efeito da quantidade e efeito do preço), o gráfico do valor mês a mês e a tabela mensal com valor, quantidade, PU médio e variação; e a seção **Documentos**, que é a do Cadastro do instrumento (baixar, retirar e anexar para quem tem `editar_cadastro`; o botão "Abrir no Cadastro" leva à ficha). **Posições** lista fundo, classe (colunas separadas), data da posição, quantidade, PU e valor, sem selo de estado e sem a descrição na carteira nem a exposição (a participação intra-fundo continua marcada no valor). **Cadastro** traz a ficha com "Editar no Cadastro" na linha do título e os identificadores.
 
 ### CCIs: aba de Monitoramento (17/11 a 24/11/2026)
 

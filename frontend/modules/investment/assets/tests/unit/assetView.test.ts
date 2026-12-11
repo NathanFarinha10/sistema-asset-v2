@@ -1,12 +1,24 @@
 import { describe, expect, it } from 'vitest';
 
 import { assetListResponseSchema } from '../../schemas/assets.schemas';
-import { isAssetTab, positionWindow } from '../../utils/assetView';
+import { isAssetTab, newestFirst, totalChange } from '../../utils/assetView';
 
 describe('ativos na tela', () => {
-  it('diz de quando são as carteiras somadas', () => {
-    expect(positionWindow('2026-09-24', '2026-09-24')).toBe('Carteiras de 24/09/2026');
-    expect(positionWindow('2026-07-03', '2026-09-24')).toBe('Carteiras de 03/07/2026 a 24/09/2026');
+  it('a série abre no mês mais recente e a variação total vai do primeiro ao último ponto', () => {
+    const point = (data: string, valor: number) => ({
+      data,
+      valor,
+      quantidade: null,
+      pu_medio: null,
+      fundos: 1,
+      variacao: null,
+    });
+    const series = [point('2026-01-31', 1000), point('2026-02-28', 1500)];
+    expect(newestFirst(series).map((p) => p.data)).toEqual(['2026-02-28', '2026-01-31']);
+    expect(series[0].data).toBe('2026-01-31');
+    expect(totalChange(series)).toEqual({ value: 500, pct: 0.5 });
+    expect(totalChange([series[0]])).toBeNull();
+    expect(totalChange([point('a', 0), point('b', 10)])).toEqual({ value: 10, pct: null });
   });
 
   it('só as abas com conteúdo existem', () => {

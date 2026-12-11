@@ -157,6 +157,39 @@ export async function linesOfPositions(positionIds: string[]): Promise<PositionL
       : [],
   );
 }
+export interface InstrumentLine {
+  positionId: string;
+  quantity: number | null;
+  unitPrice: number | null;
+  marketValue: number;
+  exposure: string;
+}
+
+/** As linhas de um ativo nas carteiras pedidas, com quantidade, PU e valor. */
+export async function linesOfInstrument(
+  positionIds: string[],
+  instrumentId: string,
+): Promise<InstrumentLine[]> {
+  if (positionIds.length === 0) return [];
+  const lines = await prisma.adminPositionLine.findMany({
+    where: { positionId: { in: positionIds }, instrumentId },
+    select: {
+      positionId: true,
+      quantity: true,
+      unitPrice: true,
+      marketValue: true,
+      exposure: true,
+    },
+  });
+  return lines.map((l) => ({
+    positionId: l.positionId,
+    quantity: num(l.quantity),
+    unitPrice: num(l.unitPrice),
+    marketValue: Number(l.marketValue.toString()),
+    exposure: l.exposure,
+  }));
+}
+
 export interface InstrumentInfo {
   id: string;
   name: string;

@@ -14753,6 +14753,70 @@
         }
       }
     },
+    "/investment/assets/{id}/evolution": {
+      "get": {
+        "summary": "Evolução da posição de um ativo",
+        "description": "A posição própria do ativo mês a mês até `data` (até 36 pontos, o último na própria data): valor, quantidade, PU médio ponderado e fundos que o detêm, com a variação contra o ponto anterior dividida em efeito da quantidade e efeito do preço (os dois somam a variação do valor). Cada ponto usa a carteira vigente de cada classe até a data e só a exposição própria. Sem quantidade em alguma posição, `quantidade`, `pu_medio` e os efeitos vêm nulos. Resposta: `evolucao` com `data`, `metodo` e `pontos`.",
+        "tags": ["Operação › Ativos"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do instrumento"
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Vigente em (AAAA-MM-DD). Ausente = hoje."
+          },
+          {
+            "name": "conhecido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Como sabíamos em (AAAA-MM-DD). Ausente = agora."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Evolução",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "evolucao": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ativo não encontrado no cadastro"
+          }
+        }
+      }
+    },
     "/investment/assets/{id}": {
       "get": {
         "summary": "Um ativo e quem o detém",

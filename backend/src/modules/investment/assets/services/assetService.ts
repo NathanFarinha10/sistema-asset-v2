@@ -7,6 +7,7 @@ import * as repository from '../repositories/assetRepository';
 import { exposureByAssetClass } from '../utils/assetClassExposure';
 import { summarizeHoldings } from '../utils/holdings';
 import { latestPositionIdsAt } from '../utils/latestPositions';
+import { positionEvolution } from '../utils/positionEvolution';
 
 /** Sem acento e em minúsculas, para a busca achar "Imobiliário" digitando "imobiliario". */
 const normalize = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -127,6 +128,30 @@ export const assetService = {
       .filter(({ instrument }) => !term || normalize(instrument?.name ?? '').includes(term))
       .sort((a, b) => b.summary.marketValue - a.summary.marketValue);
     return { items, unmatched };
+  },
+
+  /**
+   * A evolução da posição de um ativo mês a mês até a data: valor, quantidade, PU médio e a
+   * variação dividida em efeito de quantidade e efeito de preço (`positionEvolution`).
+   */
+  async evolution(params: { instrumentId: string; date: string; knownAt: Date }) {
+    const info = await repository.instruments([params.instrumentId]);
+    if (!info.get(params.instrumentId)) {
+      throw new AppError('Ativo não encontrado no cadastro.', 404, {
+        code: 'ATIVO_NAO_ENCONTRADO',
+      });
+    }
+    const positions = await repository.positionsUpTo(params.date, params.knownAt);
+    const lines = await repository.linesOfInstrument(
+      positions.map((p) => p.id),
+      params.instrumentId,
+    );
+    if (lines.length === 0) return [];
+    const held = new Set(lines.map((l) => l.positionId));
+    const first = positions
+      .filter((p) => held.has(p.id))
+      .reduce((min, p) => (p.date < min ? p.date : min), params.date);
+    return positionEvolution(positions, lines, monthEndDates(first, params.date));
   },
 
   /** Um ativo: o cadastro de hoje e cada classe que o detém, com a carteira. */

@@ -53,14 +53,6 @@ export const TAB_CONTENT: Record<EntityTypeId, TabContent> = {
     cadastro:
       'Resumo de leitura: devedor, ficha do imóvel, dados da servicer e campos protegidos. Editar no Cadastro.',
   },
-  emissor: {
-    panorama: 'Exposição total ao emissor e ao grupo, somando todos os fundos.',
-    carteira: 'Todos os papéis do emissor, por fundo.',
-    analise: 'Ficha do emissor, rating público e interno, notas de research.',
-    risco: 'Concentração do emissor e do grupo contra os limites.',
-    governanca: 'Documentos, atas e decisões sobre o emissor.',
-    cadastro: 'Resumo de leitura: CNPJ, grupo econômico e setor. Editar no Cadastro.',
-  },
   portfolio: {
     panorama: 'Situação da tese ou do book: capital, valor e marcos.',
     carteira: 'A lista escolhida à mão de ativos e lastros que formam o portfólio.',

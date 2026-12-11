@@ -5,7 +5,7 @@ import { apiFetch } from '@/shared/lib/api';
 import type { SearchItem } from '@/shared/utils/search';
 
 /**
- * A busca global nos dados do Cadastro (Ctrl+K): gestoras, fundos, ativos, CCIs e emissores, pelo
+ * A busca global nos dados do Cadastro (Ctrl+K): gestoras, fundos, ativos e CCIs, pelo
  * parâmetro `busca` que cada lista da API já tem. Cada consulta é independente: a que falha (sem
  * permissão, fora do ar) some, e as outras seguem. A permissão é a da própria API, então ninguém
  * encontra o que não pode abrir. Vive na casca (`app/`) porque junta módulos de domínios diferentes.
@@ -25,9 +25,6 @@ const instruments = z.object({
       identificadores: z.array(z.object({ valor: z.string() })).default([]),
     })
   ),
-});
-const issuers = z.object({
-  emissores: z.array(z.object({ id: z.string(), nome: z.string().nullable(), cnpj: z.string() })),
 });
 const managers = z.object({
   gestoras: z.array(z.object({ id: z.string(), nome: z.string(), cnpj: z.string().nullable() })),
@@ -64,17 +61,6 @@ const instrumentsOf = async (text: string): Promise<SearchItem[]> => {
   }));
 };
 
-const issuersOf = async (text: string): Promise<SearchItem[]> => {
-  const body = issuers.parse(await apiFetch<unknown>(`/registration/issuers?${query(text)}`));
-  return body.emissores.slice(0, PER_GROUP).map((issuer) => ({
-    id: `emissor-${issuer.id}`,
-    label: issuer.nome ?? issuer.cnpj,
-    group: 'Emissores',
-    href: `/operacao/emissores/${issuer.id}`,
-    keywords: issuer.cnpj,
-  }));
-};
-
 const managersOf = async (text: string): Promise<SearchItem[]> => {
   const body = managers.parse(await apiFetch<unknown>(`/registration/managers?${query(text)}`));
   return body.gestoras.slice(0, PER_GROUP).map((manager) => ({
@@ -86,15 +72,10 @@ const managersOf = async (text: string): Promise<SearchItem[]> => {
   }));
 };
 
-/** Os resultados dos quatro grupos, na ordem fixa; o que falhar fica de fora. */
+/** Os resultados dos três grupos, na ordem fixa; o que falhar fica de fora. */
 export async function searchRegistry(text: string): Promise<SearchItem[]> {
   const term = text.trim();
   if (term.length < 2) return [];
-  const settled = await Promise.allSettled([
-    managersOf(term),
-    fundsOf(term),
-    instrumentsOf(term),
-    issuersOf(term),
-  ]);
+  const settled = await Promise.allSettled([managersOf(term), fundsOf(term), instrumentsOf(term)]);
   return settled.flatMap((result) => (result.status === 'fulfilled' ? result.value : []));
 }

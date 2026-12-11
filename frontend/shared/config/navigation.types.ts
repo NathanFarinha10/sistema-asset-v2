@@ -4,7 +4,7 @@ export type SectionId =
   'dashboard' | 'atividades' | 'cadastro' | 'oportunidades' | 'operacao' | 'gestao';
 
 export type EntityTypeId =
-  'gestora' | 'fundo' | 'classe' | 'ativo' | 'lastro' | 'emissor' | 'portfolio' | 'cotista';
+  'gestora' | 'fundo' | 'classe' | 'ativo' | 'lastro' | 'portfolio' | 'cotista';
 
 export type TabId =
   'panorama' | 'carteira' | 'analise' | 'resultados' | 'risco' | 'governanca' | 'cadastro';

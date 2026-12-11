@@ -193,6 +193,28 @@ export const METRICS: Metric[] = [
     ],
   },
   {
+    id: 'evolucao_da_posicao_do_ativo',
+    name: 'Evolução da posição do ativo',
+    definition:
+      'Como a posição própria de um ativo mudou de um mês para o outro: valor, quantidade, PU médio e quanto da variação veio da quantidade e quanto veio do preço.',
+    formula:
+      'Valor = Σ valor das posições próprias na carteira vigente de cada classe na data. PU médio = valor ÷ quantidade. Efeito da quantidade = (quantidade agora − antes) × PU antes. Efeito do preço = (PU agora − antes) × quantidade agora. Os dois somam a variação do valor.',
+    unit: 'BRL',
+    source:
+      'Carteiras do administrador (XML ANBIMA) e memória de cálculo, pelo ativo casado no cadastro',
+    owner: 'Diretor de gestão',
+    engine: 'investment/assets › positionEvolution 1.0.0',
+    seal: 'gerencial',
+    screens: ['Operação › Ativos › Ativo › Panorama'],
+    notes: [
+      'A série usa a carteira vigente de cada classe em cada data (a mesma regra da exposição por classe de ativo), de um ponto por mês e da data pedida.',
+      'Só conta a exposição própria; a participação intra-fundo fica fora.',
+      'Sem quantidade em alguma posição, não há PU médio nem divisão do efeito: a tela mostra só o valor.',
+      'Não é rentabilidade nem cota: a variação mistura compra, venda e preço, e o efeito do preço é a conta sobre o PU médio, não marcação de uma operação.',
+      'Nada se deduz da diferença entre fotos (regra de dado 1): a divisão é conta sobre as duas posições, sem inferir operação.',
+    ],
+  },
+  {
     id: 'variacao_cota',
     name: 'Variação da cota',
     definition: 'Quanto a cota de cada classe mudou desde a carteira anterior da mesma fonte.',

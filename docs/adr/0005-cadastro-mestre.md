@@ -408,3 +408,20 @@ distribuidor e a agência de rating como CNPJ e nome.
 - Ligar o fundo ao `providers` por chave estrangeira (em vez de CNPJ e nome no próprio fundo) segue
   pendente; o CNPJ faz a ligação.
 - Contrato por fundo já aparece na ficha do prestador; a ficha do fundo ainda não o mostra.
+
+## Adendo de 11/12/2026: Ativos › Emissores sai da Operação
+
+**Contexto.** Depois do adendo de 04/12/2026, o emissor só tinha tela em Operação › Ativos ›
+Emissores, como visão da página Ativos. O usuário pediu para tirar a visão e o seletor Ativos ·
+Emissores, deixando o emissor "só no Cadastro". O Cadastro, porém, já não tinha a página. Perguntado,
+o usuário escolheu **ficar sem tela de emissor por ora**, em vez de recriá-la no Cadastro.
+
+**Decisão.**
+
+- **Saem a visão Emissores, as rotas `/operacao/emissores` e `/operacao/emissores/:id/:aba`, o tipo de
+  entidade Emissor e o grupo "Emissores" da busca global.** A página Ativos abre direto na lista.
+- **A API (`/registration/issuers`) e os dados ficam**, assim como a regra de que todo CNPJ de emissor
+  gravado num instrumento existe no cadastro e abre a pendência "Emissor sem nome".
+- **Fica sem tela a leitura e a edição do emissor** (nome, grupo, setor, rating), e a pendência
+  "Emissor sem nome" passa a abrir a lista de Ativos, sem lugar onde resolver. Volta quando houver
+  quem a use, provavelmente como página de Cadastro.

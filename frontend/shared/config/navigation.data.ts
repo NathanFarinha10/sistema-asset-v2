@@ -357,15 +357,6 @@ export const NAVIGATION_DATA: NavigationData = {
               actions: [],
               entity: 'ativo',
             },
-            {
-              id: 'emissores-carteira',
-              label: 'Emissores',
-              route: '/operacao/emissores',
-              question: 'Quanto devemos a cada emissor e grupo, somando todos os fundos?',
-              actions: [],
-              entity: 'emissor',
-              parent: 'ativos',
-            },
           ],
         },
         {
@@ -557,13 +548,6 @@ export const NAVIGATION_DATA: NavigationData = {
         risco: ['Inadimplência e PDD', 'Simulador de PDD', 'Execução 9.514 (CCI)'],
         carteira: ['Unidades', 'Extrato do colateral', 'Quem carrega'],
       },
-    },
-    {
-      id: 'emissor',
-      label: 'Emissor',
-      route: '/operacao/emissores/:id/:aba',
-      tabs: ['panorama', 'carteira', 'analise', 'risco', 'governanca', 'cadastro'],
-      subTabs: {},
     },
     {
       id: 'portfolio',

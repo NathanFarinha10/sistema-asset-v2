@@ -11,7 +11,7 @@ import { CATEGORY_LABELS, vocabularyLabel } from '@/shared/config/instruments';
 import { entityHref } from '@/shared/config/navigation';
 import { parseUrlContext, withContext } from '@/shared/lib/urlContext';
 import { useRemote } from '@/shared/lib/useRemote';
-import { formatCurrency, formatDate, formatNumber } from '@/shared/utils/format';
+import { formatCurrency, formatNumber } from '@/shared/utils/format';
 
 import { listAssets } from '../services/assets.service';
 
@@ -51,7 +51,6 @@ export function AssetList() {
         key={search}
         initial={search}
         onSubmit={setSearch}
-        hint="Parte do nome, com ou sem acento"
         placeholder="Ex.: RECD11, Golden Laghetto"
       />
       {remote?.status === 'loading' ? <LoadingSkeleton variant="table" rows={8} /> : null}
@@ -74,29 +73,26 @@ export function AssetList() {
                 {
                   key: 'ativo',
                   header: 'Ativo',
-                  render: (row) => (
-                    <span className="flex flex-col">
-                      <span>{row.nome ?? row.id}</span>
-                      <span className="text-caption text-ink-mute">
-                        {row.categoria ? vocabularyLabel(CATEGORY_LABELS, row.categoria) : '—'}
-                      </span>
-                    </span>
-                  ),
+                  render: (row) => row.nome ?? row.id,
+                },
+                {
+                  key: 'categoria',
+                  header: 'Categoria',
+                  render: (row) =>
+                    row.categoria ? vocabularyLabel(CATEGORY_LABELS, row.categoria) : '—',
                 },
                 {
                   key: 'classe',
                   header: 'Classe de ativo',
                   render: (row) =>
-                    row.classe_de_ativo ? (
-                      <span className="flex flex-col">
-                        <span>{row.classe_de_ativo}</span>
-                        {row.subclasse ? (
-                          <span className="text-caption text-ink-mute">{row.subclasse}</span>
-                        ) : null}
-                      </span>
-                    ) : (
+                    row.classe_de_ativo ?? (
                       <span className="text-overdue">Sem classe de ativo</span>
                     ),
+                },
+                {
+                  key: 'subclasse',
+                  header: 'Subclasse',
+                  render: (row) => row.subclasse ?? '—',
                 },
                 {
                   key: 'valor',
@@ -115,20 +111,10 @@ export function AssetList() {
                     </span>
                   ),
                 },
-                {
-                  key: 'carteira',
-                  header: 'Carteiras',
-                  numeric: true,
-                  render: (row) =>
-                    row.carteira_mais_antiga === row.carteira_mais_nova
-                      ? formatDate(row.carteira_mais_nova)
-                      : `${formatDate(row.carteira_mais_antiga)} a ${formatDate(row.carteira_mais_nova)}`,
-                },
               ]}
             />
             <p className="tnum text-body-md text-ink-secondary">
-              {formatNumber(data.ativos.length)} ativos, cada um somando a última carteira de cada
-              classe até {formatDate(data.data)}.
+              {formatNumber(data.ativos.length)} {data.ativos.length === 1 ? 'ativo' : 'ativos'}
             </p>
             {data.sem_cadastro.linhas > 0 ? (
               <p className="rounded-md bg-overdue-subdued px-4 py-3 text-body-md text-overdue">

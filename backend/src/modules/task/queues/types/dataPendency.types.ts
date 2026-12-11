@@ -65,7 +65,9 @@ export const PENDENCY_KINDS = {
   emissor_sem_nome: {
     label: 'Emissor sem nome',
     subjectType: 'emissor',
-    resolvedAt: '/operacao/emissores',
+    // Nenhuma tela edita o emissor desde 11/12/2026 (saiu Ativos › Emissores, e o Cadastro já não
+    // tinha a página): o link leva à lista de Ativos até a edição voltar a ter casa.
+    resolvedAt: '/operacao/ativos',
     family: 'cadastro',
   },
   gestora_pelo_nome: {

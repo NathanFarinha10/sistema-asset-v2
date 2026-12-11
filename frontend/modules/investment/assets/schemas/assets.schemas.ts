@@ -67,6 +67,33 @@ export const assetDetailResponseSchema = z.object({
 export type AssetDetail = z.infer<typeof assetDetailResponseSchema>['ativo'];
 export type AssetHolder = AssetDetail['detentores'][number];
 
+/** Resposta de `/investment/assets/:id/evolution`: a posição do ativo mês a mês. */
+export const assetEvolutionResponseSchema = z.object({
+  evolucao: z.object({
+    data: z.string(),
+    metodo: z.string(),
+    pontos: z.array(
+      z.object({
+        data: z.string(),
+        valor: z.number(),
+        quantidade: z.number().nullable(),
+        pu_medio: z.number().nullable(),
+        fundos: z.number(),
+        variacao: z
+          .object({
+            valor: z.number(),
+            pct: z.number().nullable(),
+            efeito_quantidade: z.number().nullable(),
+            efeito_preco: z.number().nullable(),
+          })
+          .nullable(),
+      })
+    ),
+  }),
+});
+export type AssetEvolution = z.infer<typeof assetEvolutionResponseSchema>['evolucao'];
+export type EvolutionPoint = AssetEvolution['pontos'][number];
+
 /** O mínimo do cadastro do instrumento que a aba Cadastro mostra. */
 export const instrumentRegistrySchema = z.object({
   instrumento: z.object({

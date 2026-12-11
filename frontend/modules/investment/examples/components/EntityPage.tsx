@@ -34,7 +34,6 @@ const PRIMARY_ACTION: Record<EntityTypeId, string> = {
   classe: 'Aplicação ou resgate',
   ativo: 'Nova operação',
   lastro: 'Lançar evento',
-  emissor: 'Exportar',
   portfolio: 'Exportar',
   cotista: 'Aplicação ou resgate',
 };

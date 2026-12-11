@@ -108,7 +108,7 @@
       "descricao": "O dado mestre: gestoras, fundos, ativos e prestadores.",
       "dominio": "registration",
       "abreEm": "/cadastro/gestoras",
-      "$comentario": "Reorganizada em 27/11/2026: Gestoras, Fundos, Ativos, Entidades e Emissores, Prestadores. Os ids das páginas antigas ficam (instrumentos, fundos-classes) e as rotas também; só o nome mudou. Pessoas saiu da seção. Em 4/12/2026 saiu Entidades e Emissores (a tela; a API e os dados ficam, e o emissor segue em Operação › Ativos › Emissores) e Prestadores deixou de ser 'em breve'.",
+      "$comentario": "Reorganizada em 27/11/2026: Gestoras, Fundos, Ativos, Entidades e Emissores, Prestadores. Os ids das páginas antigas ficam (instrumentos, fundos-classes) e as rotas também; só o nome mudou. Pessoas saiu da seção. Em 4/12/2026 saiu Entidades e Emissores (a tela; a API e os dados ficam, e o emissor seguia em Operação › Ativos › Emissores, que saiu em 11/12/2026: hoje nenhuma tela lista emissores) e Prestadores deixou de ser 'em breve'.",
       "grupos": [
         {
           "label": null,
@@ -317,14 +317,6 @@
               "rota": "/operacao/ativos",
               "entidade": "ativo",
               "pergunta": "O que os fundos têm, por classe de ativo, categoria e emissor?"
-            },
-            {
-              "id": "emissores-carteira",
-              "label": "Emissores",
-              "rota": "/operacao/emissores",
-              "entidade": "emissor",
-              "dentroDe": "ativos",
-              "pergunta": "Quanto devemos a cada emissor e grupo, somando todos os fundos?"
             }
           ]
         },
@@ -559,19 +551,6 @@
         ],
         "carteira": ["Unidades", "Extrato do colateral", "Quem carrega"]
       }
-    },
-    {
-      "id": "emissor",
-      "label": "Emissor",
-      "rota": "/operacao/emissores/:id/:aba",
-      "abas": [
-        "panorama",
-        "carteira",
-        "analise",
-        "risco",
-        "governanca",
-        "cadastro"
-      ]
     },
     {
       "id": "portfolio",

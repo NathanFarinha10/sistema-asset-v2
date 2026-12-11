@@ -4,6 +4,7 @@ import { authenticate, validateRequest } from '../../../api/middlewares';
 
 import {
   getAsset,
+  getAssetEvolution,
   listAssetClassEvolution,
   listAssetClassExposure,
   listAssets,
@@ -33,6 +34,12 @@ assetRouter.get(
   authenticate,
   validateRequest({ query: assetExposureQuerySchema }),
   listAssetClassEvolution,
+);
+assetRouter.get(
+  '/:id/evolution',
+  authenticate,
+  validateRequest({ params: assetIdParamsSchema, query: assetDetailQuerySchema }),
+  getAssetEvolution,
 );
 assetRouter.get(
   '/:id',

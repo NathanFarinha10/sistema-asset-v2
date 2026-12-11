@@ -23,11 +23,26 @@ export function FactList({ items }: FactListProps) {
   );
 }
 
-/** Uma seção de painel lateral, com título. */
-export function PanelSection({ title, children }: { title: string; children: ReactNode }) {
+/** Uma seção de painel lateral, com título e, à direita dele, as ações da seção. */
+export function PanelSection({
+  title,
+  actions,
+  children,
+}: {
+  title: string;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <section className="flex flex-col gap-3">
-      <h3 className="text-heading-md text-ink-heading">{title}</h3>
+      {actions ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-heading-md text-ink-heading">{title}</h3>
+          {actions}
+        </div>
+      ) : (
+        <h3 className="text-heading-md text-ink-heading">{title}</h3>
+      )}
       {children}
     </section>
   );

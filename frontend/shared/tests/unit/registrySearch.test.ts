@@ -17,7 +17,6 @@ const answers: Record<string, unknown> = {
       { id: 'i2', nome: 'CRI X', categoria: 'cri', identificadores: [] },
     ],
   },
-  '/registration/issuers': { emissores: [{ id: 'e1', nome: null, cnpj: '11222333000181' }] },
   '/registration/managers': {
     gestoras: [{ id: 'g1', nome: 'HIGH ASSET', cnpj: '45036300000169' }],
   },
@@ -31,25 +30,23 @@ beforeEach(() => {
 });
 
 describe('busca global nos dados do Cadastro', () => {
-  it('junta gestoras, fundos, ativos, CCIs e emissores, cada um com o seu destino', async () => {
+  it('junta gestoras, fundos, ativos e CCIs, cada um com o seu destino', async () => {
     const items = await searchRegistry('high');
     expect(items.map((item) => [item.group, item.label])).toEqual([
       ['Gestoras', 'HIGH ASSET'],
       ['Fundos', 'FIDC HIGH BRAVE'],
       ['CCIs', 'CCI HB 1'],
       ['Ativos', 'CRI X'],
-      ['Emissores', '11222333000181'],
     ]);
     expect(items[0].href).toBe('/cadastro/gestoras?gestora=g1');
     expect(items[1].href).toBe('/operacao/fundos/f1/panorama');
     expect(items[2].href).toBe('/cadastro/instrumentos?instrumento=i1');
-    expect(items[4].href).toBe('/operacao/emissores/e1');
   });
 
   it('manda o termo na chamada de cada lista', async () => {
     await searchRegistry('  high  ');
     const urls = api.mock.calls.map(([url]) => String(url));
-    expect(urls).toHaveLength(4);
+    expect(urls).toHaveLength(3);
     for (const url of urls) expect(url).toContain('busca=high');
   });
 

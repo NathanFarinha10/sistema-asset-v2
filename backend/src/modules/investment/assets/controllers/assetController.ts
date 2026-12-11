@@ -6,6 +6,7 @@ import { dayInSaoPaulo } from '@shared/domain/calendar';
 import type { InstrumentInfo } from '../repositories/assetRepository';
 import type { AssetDetailQuery, AssetExposureQuery, AssetListQuery } from '../schemas/assetSchemas';
 import { assetService } from '../services/assetService';
+import { POSITION_EVOLUTION_METHOD_VERSION } from '../utils/positionEvolution';
 import type { AssetSummary } from '../utils/holdings';
 
 const instrument = (info: InstrumentInfo | null, id: string) => ({
@@ -92,6 +93,47 @@ export const getAsset: RequestHandler<{ id: string }> = async (req, res, next) =
           pu: h.unitPrice,
           valor: h.marketValue,
           exposicao: h.exposure,
+        })),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * A evolução da posição do ativo mês a mês (catálogo: `evolucao_da_posicao_do_ativo`): valor,
+ * quantidade, PU médio e a variação dividida em efeito de quantidade e de preço.
+ */
+export const getAssetEvolution: RequestHandler<{ id: string }> = async (req, res, next) => {
+  try {
+    const query = req.query as unknown as AssetDetailQuery;
+    const now = new Date();
+    const date = query.data ?? dayInSaoPaulo(now);
+    const asOf = asOfFromDates(date, query.conhecido, now);
+    const points = await assetService.evolution({
+      instrumentId: req.params.id,
+      date,
+      knownAt: asOf.knownAt,
+    });
+    res.json({
+      evolucao: {
+        data: date,
+        metodo: POSITION_EVOLUTION_METHOD_VERSION,
+        pontos: points.map((point) => ({
+          data: point.date,
+          valor: point.value,
+          quantidade: point.quantity,
+          pu_medio: point.unitPrice,
+          fundos: point.funds,
+          variacao: point.change
+            ? {
+                valor: point.change.value,
+                pct: point.change.pct,
+                efeito_quantidade: point.change.quantityEffect,
+                efeito_preco: point.change.priceEffect,
+              }
+            : null,
         })),
       },
     });

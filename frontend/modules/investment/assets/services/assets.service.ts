@@ -2,11 +2,13 @@ import { apiFetch } from '@/shared/lib/api';
 
 import {
   assetDetailResponseSchema,
+  assetEvolutionResponseSchema,
   assetListResponseSchema,
   assetClassEvolutionResponseSchema,
   assetClassExposureResponseSchema,
   instrumentRegistrySchema,
   type AssetDetail,
+  type AssetEvolution,
   type AssetList,
   type AssetClassEvolution,
   type AssetClassExposure,
@@ -27,6 +29,17 @@ export async function getAsset(id: string, query: URLSearchParams): Promise<Asse
     fallbackError: 'Não foi possível carregar o ativo.',
   });
   return assetDetailResponseSchema.parse(body).ativo;
+}
+
+/** A posição do ativo mês a mês: valor, quantidade, PU médio e a variação por quantidade e preço. */
+export async function getAssetEvolution(
+  id: string,
+  query: URLSearchParams
+): Promise<AssetEvolution> {
+  const body = await apiFetch<unknown>(`/investment/assets/${id}/evolution${suffix(query)}`, {
+    fallbackError: 'Não foi possível carregar a evolução da posição.',
+  });
+  return assetEvolutionResponseSchema.parse(body).evolucao;
 }
 
 export async function getInstrumentRegistry(

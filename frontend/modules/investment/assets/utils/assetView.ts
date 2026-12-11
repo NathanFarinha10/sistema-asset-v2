@@ -1,4 +1,4 @@
-import { formatDate } from '@/shared/utils/format';
+import type { EvolutionPoint } from '../schemas/assets.schemas';
 
 /** As abas do ativo que já têm conteúdo (a aba sem conteúdo não aparece). */
 export const ASSET_TABS = ['panorama', 'carteira', 'cadastro'] as const;
@@ -6,22 +6,27 @@ export type AssetTab = (typeof ASSET_TABS)[number];
 export const isAssetTab = (tab: string): tab is AssetTab =>
   (ASSET_TABS as readonly string[]).includes(tab);
 
-/**
- * De quando são as carteiras somadas: um dia só, ou o intervalo. A soma de carteiras de dias
- * diferentes não é foto de um dia, e a tela diz isso.
- */
-export function positionWindow(oldest: string, newest: string): string {
-  return oldest === newest
-    ? `Carteiras de ${formatDate(oldest)}`
-    : `Carteiras de ${formatDate(oldest)} a ${formatDate(newest)}`;
-}
+/** Na página do ativo, a aba "Carteira" chama-se "Posições": o ativo não tem carteira, tem posições. */
+export const ASSET_TAB_LABELS: Partial<Record<AssetTab, string>> = { carteira: 'Posições' };
 
 export const SOURCE_LABELS: Record<string, string> = {
   xml_anbima: 'XML do administrador',
   memoria_de_calculo: 'Memória de cálculo',
 };
 
-export const EXPOSURE_LABELS: Record<string, string> = {
-  propria: 'Própria',
-  participacao_intra_fundo: 'Intra-fundo (fora do total)',
-};
+/**
+ * Do mais novo para o mais antigo, para a tabela de variação abrir no mês mais recente. A série
+ * vem em ordem crescente (o gráfico lê assim).
+ */
+export const newestFirst = (points: EvolutionPoint[]): EvolutionPoint[] => [...points].reverse();
+
+/** Quanto a posição mudou entre o primeiro e o último ponto da série, em valor e em fração. */
+export function totalChange(
+  points: EvolutionPoint[]
+): { value: number; pct: number | null } | null {
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (!first || !last || first === last) return null;
+  const value = last.valor - first.valor;
+  return { value, pct: first.valor !== 0 ? value / Math.abs(first.valor) : null };
+}
