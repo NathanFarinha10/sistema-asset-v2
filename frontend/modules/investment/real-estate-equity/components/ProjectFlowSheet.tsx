@@ -62,14 +62,7 @@ export function ProjectFlowSheet({
 
   return (
     <>
-      <Card
-        title="Planilha do projeto"
-        description={
-          canAdjust
-            ? 'O fluxo mensal por rubrica. Clique numa célula para ajustar o valor: o ajuste fica com seu motivo e autor, vale por cima da planilha e sobrevive à reimportação.'
-            : 'O fluxo mensal por rubrica, com os ajustes do analista por cima da planilha.'
-        }
-      >
+      <Card title="Planilha do projeto">
         <div className="flex flex-col gap-4">
           <FilterChips
             label="Grupo de rubricas"
@@ -122,10 +115,7 @@ export function ProjectFlowSheet({
         </div>
       </Card>
 
-      <Card
-        title="Ajustes do analista"
-        description="O que o analista pôs por cima da planilha. A célula volta ao valor da planilha quando o ajuste é solto; o histórico fica."
-      >
+      <Card title="Ajustes do analista">
         <DataTable
           caption="Ajustes do analista"
           rows={project.ajustes}
