@@ -35,6 +35,7 @@ import {
   checkRecuse,
   checkReverse,
   checkSale,
+  checkSetStatus,
   checkUnblock,
   deriveCommercialState,
   deriveProposals,
@@ -55,6 +56,7 @@ import type {
   LawsuitBody,
   LedgerBody,
   PremisesBody,
+  StatusBody,
   RecurringBody,
   SaleBody,
 } from '../schemas/realEstateSchemas';
@@ -398,6 +400,26 @@ export const realEstateService = {
         recordedBy: by,
       },
     ]);
+  },
+
+  /**
+   * Define o status à mão: vale por cima dos fatos e da carteira, com a justificativa, e fica
+   * valendo até ser estornado (voltar ao automático). Não apaga a locação, a venda nem as propostas.
+   */
+  async setStatus(instrumentId: string, input: StatusBody, by: string | null) {
+    if (!by) throw unauthenticated();
+    const { today, view } = await context(instrumentId);
+    assertOk(checkSetStatus(view, input.estado, input.justificativa));
+    const [id] = await repository.createEvents([
+      {
+        instrumentId,
+        kind: 'estado_manual',
+        occurredOn: today,
+        data: { estado: input.estado, justificativa: input.justificativa },
+        recordedBy: by,
+      },
+    ]);
+    return { eventId: id };
   },
 
   async unblock(instrumentId: string, note: string | null, by: string | null) {

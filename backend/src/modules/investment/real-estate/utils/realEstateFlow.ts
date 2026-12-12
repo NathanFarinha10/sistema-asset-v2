@@ -20,6 +20,8 @@ import {
   type ProposalStage,
   type ProposalStatus,
   type RealEstateEventKind,
+  MANUAL_STATES,
+  type ManualState,
   type SoldBy,
 } from '../types/realEstate.types';
 
@@ -181,8 +183,18 @@ export interface Lease {
   note: string | null;
 }
 
+/** O status definido à mão: vale por cima do que os fatos e a carteira dão, até ser estornado. */
+export interface ManualStatus {
+  eventId: string;
+  state: ManualState;
+  justification: string;
+  date: string | null;
+}
+
 export interface CommercialView {
   state: CommercialState;
+  /** O status definido à mão que está valendo, se houver. */
+  manual: ManualStatus | null;
   sale: Sale | null;
   /** O que faz o imóvel contar como vendido: o fato registrado ou a saída da carteira. */
   soldBy: SoldBy | null;
@@ -232,6 +244,18 @@ export function deriveCommercialState(
         }
       : null;
 
+  const lastManual = [...live].reverse().find((e) => e.kind === 'estado_manual') ?? null;
+  const manualState = lastManual ? text(lastManual.data, 'estado') : null;
+  const manual: ManualStatus | null =
+    lastManual && manualState && MANUAL_STATES.includes(manualState as ManualState)
+      ? {
+          eventId: lastManual.id,
+          state: manualState as ManualState,
+          justification: text(lastManual.data, 'justificativa') ?? '',
+          date: lastManual.occurredOn,
+        }
+      : null;
+
   let state: CommercialState;
   let soldBy: SoldBy | null = null;
   if (sale) {
@@ -246,8 +270,14 @@ export function deriveCommercialState(
     soldBy = 'saida_da_carteira';
   } else state = 'sem_carteira';
 
+  if (manual) {
+    state = manual.state;
+    if (state !== 'vendido') soldBy = null;
+  }
+
   return {
     state,
+    manual,
     soldBy,
     lease,
     sale,
@@ -367,13 +397,13 @@ export function checkBlock(view: Pick<CommercialView, 'state'>, justification: s
 
 /** A locação começa num imóvel que está à venda ou em negociação; vendido e bloqueado não alugam. */
 export function checkLease(
-  view: Pick<CommercialView, 'state'>,
+  view: Pick<CommercialView, 'state' | 'lease'>,
   input: { start: string; plannedEnd: string | null; rent: number | null },
   today: string,
 ): Check {
   if (view.state === 'vendido') return refuse('IMOVEL_VENDIDO', 'O imóvel já foi vendido.');
   if (view.state === 'bloqueado') return refuse('IMOVEL_BLOQUEADO', 'O imóvel está bloqueado.');
-  if (view.state === 'alugado') return refuse('JA_ALUGADO', 'O imóvel já está alugado.');
+  if (view.lease) return refuse('JA_ALUGADO', 'O imóvel já está alugado.');
   if (!isoDay.test(input.start) || input.start > today) {
     return refuse('DATA_INVALIDA', 'O início da locação não pode ser futuro.');
   }
@@ -404,6 +434,29 @@ export function checkEndLease(
   return ok;
 }
 
+/**
+ * Definir o status à mão: um dos quatro status que se escolhem, com a justificativa, e diferente do
+ * que já vale. O fato não apaga nada (a locação, a venda e as propostas seguem como estão); voltar
+ * ao automático é estornar este fato.
+ */
+export function checkSetStatus(
+  view: Pick<CommercialView, 'state'>,
+  state: string,
+  justification: string,
+): Check {
+  if (!MANUAL_STATES.includes(state as ManualState)) {
+    return refuse(
+      'STATUS_INVALIDO',
+      'Escolha disponível, em negociação, alugado ou vendido. Para bloquear, use Bloquear.',
+    );
+  }
+  if (justification.trim() === '') {
+    return refuse('JUSTIFICATIVA_OBRIGATORIA', 'Diga por que o status é definido à mão.');
+  }
+  if (view.state === state) return refuse('SEM_MUDANCA', 'O imóvel já está nesse status.');
+  return ok;
+}
+
 export function checkUnblock(view: Pick<CommercialView, 'state'>): Check {
   return view.state === 'bloqueado' ? ok : refuse('NAO_BLOQUEADO', 'O imóvel não está bloqueado.');
 }
@@ -424,6 +477,7 @@ export const REVERSIBLE_KINDS = [
   'debito_situacao',
   'demanda_judicial',
   'demanda_situacao',
+  'estado_manual',
 ];
 
 export function checkReverse(event: StoredEvent, all: StoredEvent[]): Check {

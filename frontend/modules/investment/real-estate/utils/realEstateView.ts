@@ -196,6 +196,11 @@ export function eventSummary(
         break;
       }
       break;
+    case 'estado_manual': {
+      const state = asText(details.estado) as CommercialState | null;
+      parts.push(state ? STATE_LABELS[state] : null, asText(details.justificativa));
+      break;
+    }
     case 'locacao': {
       const rent = asNumber(details.aluguel);
       parts.push(
@@ -309,6 +314,7 @@ export const isReversible = (kind: string) =>
     'parcela',
     'demanda_judicial',
     'demanda_situacao',
+    'estado_manual',
   ].includes(kind);
 
 /** Os campos das premissas, na ordem em que a ficha os mostra. */

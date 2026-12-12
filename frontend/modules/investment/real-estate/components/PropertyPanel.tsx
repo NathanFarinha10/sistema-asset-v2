@@ -32,7 +32,7 @@ import {
 } from '../utils/realEstateView';
 
 import { ProposalDialog, ReasonDialog, SaleDialog } from './PropertyDialogs';
-import { EndLeaseDialog, LeaseDialog, NoteDialog } from './PropertyFinanceDialogs';
+import { EndLeaseDialog, LeaseDialog, NoteDialog, StatusDialog } from './PropertyFinanceDialogs';
 import { PropertyFinance } from './PropertyFinance';
 import { PropertyTimeline } from './PropertyTimeline';
 import { PropertyLedger } from './PropertyLedger';
@@ -45,6 +45,7 @@ type Dialog =
   | { kind: 'block' }
   | { kind: 'unblock' }
   | { kind: 'note' }
+  | { kind: 'status' }
   | { kind: 'lease' }
   | { kind: 'endLease' }
   | { kind: 'recuse'; proposal: Proposal }
@@ -230,6 +231,14 @@ export function PropertyPanel({
                       ? null
                       : formatPercent(property.variacao_pct, 1, true),
                   ],
+                  ...(property.estado_manual
+                    ? ([
+                        [
+                          'Status à mão',
+                          `${formatDate(property.estado_manual.data)} · ${property.estado_manual.justificativa}`,
+                        ],
+                      ] as [string, string | null][])
+                    : []),
                   ...(property.locacao
                     ? ([
                         ['Inquilino', property.locacao.inquilino],
@@ -280,12 +289,12 @@ export function PropertyPanel({
                       Registrar venda
                     </Button>
                   ) : null}
-                  {state === 'alugado' ? (
+                  {property.locacao ? (
                     <Button size="sm" onClick={() => setDialog({ kind: 'endLease' })}>
                       Encerrar locação
                     </Button>
                   ) : null}
-                  {state === 'disponivel' || state === 'em_negociacao' ? (
+                  {property.locacao === null && state !== 'vendido' && state !== 'bloqueado' ? (
                     <Button size="sm" onClick={() => setDialog({ kind: 'lease' })}>
                       Registrar locação
                     </Button>
@@ -297,6 +306,27 @@ export function PropertyPanel({
                   ) : state !== 'vendido' ? (
                     <Button size="sm" onClick={() => setDialog({ kind: 'block' })}>
                       Bloquear
+                    </Button>
+                  ) : null}
+                  <Button size="sm" onClick={() => setDialog({ kind: 'status' })}>
+                    Alterar status
+                  </Button>
+                  {property.estado_manual ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        const manual = property.estado_manual;
+                        if (!manual) return;
+                        setDialog({
+                          kind: 'reverse',
+                          eventId: manual.fato_id,
+                          label: 'status à mão',
+                          approval: false,
+                        });
+                      }}
+                    >
+                      Voltar ao automático
                     </Button>
                   ) : null}
                 </div>
@@ -424,6 +454,15 @@ export function PropertyPanel({
         <NoteDialog
           propertyId={id}
           propertyName={property.nome}
+          onDone={() => changed()}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog?.kind === 'status' && property ? (
+        <StatusDialog
+          propertyId={id}
+          propertyName={property.nome}
+          current={property.estado}
           onDone={() => changed()}
           onClose={() => setDialog(null)}
         />

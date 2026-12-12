@@ -18,6 +18,7 @@ export const REAL_ESTATE_EVENT_KINDS = [
   'debito_situacao',
   'demanda_judicial',
   'demanda_situacao',
+  'estado_manual',
   'estorno',
 ] as const;
 export type RealEstateEventKind = (typeof REAL_ESTATE_EVENT_KINDS)[number];
@@ -40,6 +41,7 @@ export const REAL_ESTATE_EVENT_LABELS: Record<RealEstateEventKind, string> = {
   debito_situacao: 'Situação do débito',
   demanda_judicial: 'Demanda judicial',
   demanda_situacao: 'Situação da demanda',
+  estado_manual: 'Status definido manualmente',
   estorno: 'Estorno',
 };
 
@@ -88,6 +90,13 @@ export const COMMERCIAL_STATE_LABELS: Record<CommercialState, string> = {
 
 /** De onde vem o estado `vendido`: o fato registrado ou o que a carteira conta. */
 export type SoldBy = 'venda_registrada' | 'saida_da_carteira';
+
+/**
+ * Os status que se definem à mão. Bloqueado tem o seu fluxo (Bloquear e Desbloquear, com a
+ * justificativa) e sem carteira é o que a carteira conta; nenhum dos dois se escolhe aqui.
+ */
+export const MANUAL_STATES = ['disponivel', 'em_negociacao', 'alugado', 'vendido'] as const;
+export type ManualState = (typeof MANUAL_STATES)[number];
 
 /** Quantas vezes por ano cada periodicidade cai: é o que põe as despesas na régua mensal. */
 export const PERIODICITIES = ['mensal', 'bimestral', 'trimestral', 'semestral', 'anual'] as const;

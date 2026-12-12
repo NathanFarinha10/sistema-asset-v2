@@ -26,6 +26,7 @@ const property = (over: Partial<RealEstateProperty> & { nome: string }): RealEst
   situacao: 'na_carteira',
   estado: 'disponivel',
   vendido_por: null,
+  estado_manual: null,
   propostas_abertas: 0,
   venda: null,
   locacao: null,
@@ -239,6 +240,17 @@ describe('ficha financeira na tela', () => {
     expect(eventSummary('carteira_primeira', { valor: 480000 }, money)).toBe('R$ 480000');
     expect(isReversible('carteira_primeira')).toBe(false);
     expect(isReversible('carteira_ultima')).toBe(false);
+  });
+
+  it('o status definido à mão aparece na linha do tempo com a justificativa e se estorna', () => {
+    expect(
+      eventSummary(
+        'estado_manual',
+        { estado: 'alugado', justificativa: 'contrato fora do sistema' },
+        money
+      )
+    ).toBe('Alugado · contrato fora do sistema');
+    expect(isReversible('estado_manual')).toBe(true);
   });
 
   it('a anotação mostra o tipo', () => {

@@ -25,6 +25,7 @@ import {
   postRecurring,
   postReverse,
   postSale,
+  postStatus,
   postUnblock,
 } from './controllers/realEstateController';
 import {
@@ -44,6 +45,7 @@ import {
   ledgerBodySchema,
   noteBodySchema,
   overviewQuerySchema,
+  statusBodySchema,
   premisesBodySchema,
   propertyParamsSchema,
   proposalParamsSchema,
@@ -170,6 +172,12 @@ realEstateRouter.post(
   ...canManage,
   validateRequest({ params: propertyParamsSchema, body: blockBodySchema }),
   postBlock,
+);
+realEstateRouter.post(
+  '/properties/:id/status',
+  ...canManage,
+  validateRequest({ params: propertyParamsSchema, body: statusBodySchema }),
+  postStatus,
 );
 realEstateRouter.post(
   '/properties/:id/unblock',

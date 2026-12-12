@@ -13893,7 +13893,7 @@
     "/investment/real-estate": {
       "get": {
         "summary": "Imóveis pela carteira, com o estado comercial",
-        "description": "Os imóveis do cadastro mestre (categoria `imovel`) com o que a carteira conta de cada um (primeira e última carteira, valor, variação, fundo, situação: `na_carteira`, `fora_da_carteira` ou `nunca_em_carteira`) e o **estado comercial** que os fatos registrados dão: `disponivel` (na última carteira, sem proposta), `em_negociacao` (há proposta em curso), `bloqueado`, `alugado` (locação em vigor), `vendido` (pelo fato de venda ou porque saiu da última carteira; `vendido_por` diz qual: `venda_registrada` ou `saida_da_carteira`) e `sem_carteira`. O estado deriva dos fatos e da carteira, nunca de campo digitado. O valor vem da carteira e só a exposição própria entra nos totais. Cada imóvel traz `locacao` e os números da ficha financeira (`dias_em_estoque`, `lucro_projetado`, `carrego_mensal`, `debitos_em_aberto`). Métricas: `valor_dos_imoveis`, `imoveis_na_carteira`, `variacao_do_imovel`.",
+        "description": "Os imóveis do cadastro mestre (categoria `imovel`) com o que a carteira conta de cada um (primeira e última carteira, valor, variação, fundo, situação: `na_carteira`, `fora_da_carteira` ou `nunca_em_carteira`) e o **estado comercial** que os fatos registrados dão: `disponivel` (na última carteira, sem proposta), `em_negociacao` (há proposta em curso), `bloqueado`, `alugado` (locação em vigor), `vendido` (pelo fato de venda ou porque saiu da última carteira; `vendido_por` diz qual: `venda_registrada` ou `saida_da_carteira`) e `sem_carteira`. O estado deriva dos fatos e da carteira, e um status definido à mão (`POST /properties/{id}/status`) vale por cima até ser estornado: `estado_manual` traz o fato, a justificativa e a data. O valor vem da carteira e só a exposição própria entra nos totais. Cada imóvel traz `locacao` e os números da ficha financeira (`dias_em_estoque`, `lucro_projetado`, `carrego_mensal`, `debitos_em_aberto`). Métricas: `valor_dos_imoveis`, `imoveis_na_carteira`, `variacao_do_imovel`.",
         "tags": ["Operação › Imóveis"],
         "security": [
           {
@@ -13979,7 +13979,7 @@
     "/investment/real-estate/properties/{id}": {
       "get": {
         "summary": "Um imóvel: propostas e linha do tempo",
-        "description": "O imóvel com o estado comercial, as propostas (etapa atual, histórico de etapas, validade, vencida) e a linha do tempo, do mais novo ao mais antigo pela data do fato, com quem registrou, quem aprovou e se foi estornado. Ela traz todos os fatos do imóvel (propostas, venda, bloqueio, locação, lançamentos, débitos, demandas judiciais, parcelas, anotações) e, sem ninguém registrar, o que a carteira conta: `carteira_primeira` (entrou na carteira) e, se saiu, `carteira_ultima`. Esses não se estornam e não deduzem venda.",
+        "description": "O imóvel com o estado comercial, as propostas (etapa atual, histórico de etapas, validade, vencida) e a linha do tempo, do mais novo ao mais antigo pela data do fato, com quem registrou, quem aprovou e se foi estornado. Ela traz todos os fatos do imóvel (propostas, venda, bloqueio, locação, lançamentos, débitos, demandas judiciais, parcelas, anotações) e, sem ninguém registrar, o que a carteira conta: `carteira_primeira` (entrou na carteira) e, se saiu, `carteira_ultima`. Esses não se estornam e não deduzem venda. O imóvel traz `estado_manual` (o status definido à mão que está valendo, ou nulo).",
         "tags": ["Operação › Imóveis"],
         "security": [
           {
@@ -14573,6 +14573,113 @@
         }
       }
     },
+    "/investment/real-estate/properties/{id}/status": {
+      "post": {
+        "summary": "Definir o status do imóvel à mão",
+        "description": "Põe o imóvel num dos status que se escolhem (`disponivel`, `em_negociacao`, `alugado` ou `vendido`) por cima do que os fatos e a carteira dão. Fica valendo até outro status à mão ou até o estorno do fato (volta ao automático). Não apaga nada: a locação, a venda e as propostas seguem como estão, e `vendido` à mão não é uma venda (sem preço, comprador nem aprovação; a venda se registra à parte). Bloqueado não se escolhe aqui (use Bloquear). Recusa status igual ao atual (SEM_MUDANCA) e status que não se escolhe (STATUS_INVALIDO). Vale na hora; entra na linha do tempo como `estado_manual`. **Campos obrigatórios:** `estado` e `justificativa`. **Campos opcionais:** nenhum. Pede a capacidade `gerir_imoveis`.",
+        "tags": ["Operação › Imóveis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do imóvel (instrumento da categoria imovel)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "estado (disponivel, em_negociacao, alugado ou vendido) e justificativa"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Status registrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "estado_manual": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem a capacidade gerir_imoveis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Imóvel não encontrado (IMOVEL_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A regra recusou o comando (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/investment/real-estate/properties/{id}/unblock": {
       "post": {
         "summary": "Desbloquear o imóvel",
@@ -14952,7 +15059,7 @@
     "/investment/real-estate/properties/{id}/lease": {
       "post": {
         "summary": "Registrar a locação do imóvel",
-        "description": "Põe o imóvel como alugado a partir do início. Vale na hora; corrigir é estornar. Não vale em imóvel vendido, bloqueado ou já alugado (IMOVEL_VENDIDO, IMOVEL_BLOQUEADO, JA_ALUGADO). Proposta em curso e bloqueio vencem a locação no estado. **Campos obrigatórios:** `inicio` (não futuro). **Campos opcionais:** `inquilino`, `aluguel` (mensal, não negativo), `fim_previsto` (não antes do início) e `nota`. Pede a capacidade `gerir_imoveis`.",
+        "description": "Põe o imóvel como alugado a partir do início. Vale na hora; corrigir é estornar. Não vale em imóvel vendido, bloqueado ou com locação em vigor (IMOVEL_VENDIDO, IMOVEL_BLOQUEADO, JA_ALUGADO). Proposta em curso e bloqueio vencem a locação no estado, e um status à mão vence os dois. **Campos obrigatórios:** `inicio` (não futuro). **Campos opcionais:** `inquilino`, `aluguel` (mensal, não negativo), `fim_previsto` (não antes do início) e `nota`. Pede a capacidade `gerir_imoveis`.",
         "tags": ["Operação › Imóveis"],
         "security": [
           {

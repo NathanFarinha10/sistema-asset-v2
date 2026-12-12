@@ -14,6 +14,7 @@ import type {
   LedgerBody,
   OverviewQuery,
   PremisesBody,
+  StatusBody,
   RecurringBody,
   SaleBody,
 } from '../schemas/realEstateSchemas';
@@ -57,6 +58,15 @@ const presentLease = (lease: CommercialView['lease']) =>
         inicio: lease.start,
         fim_previsto: lease.plannedEnd,
         nota: lease.note,
+      }
+    : null;
+
+const presentManual = (manual: CommercialView['manual']) =>
+  manual
+    ? {
+        fato_id: manual.eventId,
+        justificativa: manual.justification,
+        data: manual.date,
       }
     : null;
 
@@ -179,6 +189,7 @@ export const getOverview: RequestHandler = async (req, res, next) => {
         situacao: row.situation,
         estado: commercial.state,
         vendido_por: commercial.soldBy,
+        estado_manual: presentManual(commercial.manual),
         propostas_abertas: commercial.openProposals,
         venda: presentSale(commercial.sale),
         locacao: presentLease(commercial.lease),
@@ -274,6 +285,7 @@ export const getProperty: RequestHandler<{ id: string }> = async (req, res, next
         situacao: d.row.situation,
         estado: d.view.state,
         vendido_por: d.view.soldBy,
+        estado_manual: presentManual(d.view.manual),
         propostas_abertas: d.view.openProposals,
         motivo_do_bloqueio: d.view.blockedReason,
         venda: presentSale(d.view.sale),
@@ -384,6 +396,9 @@ const created =
     }
   };
 
+export const postStatus = created<StatusBody>((id, b, by) =>
+  realEstateService.setStatus(id, b, by),
+)('estado_manual');
 export const postLease = created<LeaseBody>((id, b, by) =>
   realEstateService.registerLease(id, b, by),
 )('locacao');

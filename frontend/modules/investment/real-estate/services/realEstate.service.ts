@@ -13,6 +13,7 @@ import {
   type LawsuitStatus,
   type Ledger,
   type LedgerKind,
+  type ManualState,
   type NoteKind,
   type Periodicity,
   type PropertyDetail,
@@ -150,6 +151,19 @@ export async function getFinance(id: string): Promise<Finance> {
     fallbackError: 'Não foi possível carregar a ficha financeira do imóvel.',
   });
   return financeResponseSchema.parse(body);
+}
+
+/** Define o status à mão, por cima dos fatos e da carteira. O estorno do fato volta ao automático. */
+export async function setPropertyStatus(
+  propertyId: string,
+  estado: ManualState,
+  justificativa: string
+): Promise<void> {
+  await post(
+    `/properties/${propertyId}/status`,
+    { estado, justificativa },
+    'Não foi possível alterar o status do imóvel.'
+  );
 }
 
 export interface LeaseInput {

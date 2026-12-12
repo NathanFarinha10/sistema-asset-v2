@@ -5,6 +5,7 @@ import {
   LAWSUIT_KINDS,
   LAWSUIT_ROLES,
   LAWSUIT_STATUSES,
+  MANUAL_STATES,
   NOTE_KINDS,
   PERIODICITIES,
 } from '../types/realEstate.types';
@@ -81,6 +82,12 @@ export const saleBodySchema = z.object({
 export type SaleBody = z.output<typeof saleBodySchema>;
 
 export const blockBodySchema = z.object({ justificativa: text(1000) });
+/** Definir o status à mão: um dos que se escolhem, com a justificativa. */
+export const statusBodySchema = z.object({
+  estado: z.enum(MANUAL_STATES),
+  justificativa: text(1000),
+});
+export type StatusBody = z.output<typeof statusBodySchema>;
 export const unblockBodySchema = z.object({ nota: optionalText(1000) });
 export const noteBodySchema = z.object({
   tipo: z.enum(NOTE_KINDS).default('outro'),

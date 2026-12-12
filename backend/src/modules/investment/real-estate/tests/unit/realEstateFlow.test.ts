@@ -9,6 +9,7 @@ import {
   checkEndLease,
   checkLease,
   checkSale,
+  checkSetStatus,
   checkUnblock,
   deriveCommercialState,
   deriveProposals,
@@ -306,18 +307,34 @@ describe('comandos conferidos antes de virar fato', () => {
 
   it('locação: não vale em imóvel vendido, bloqueado ou já alugado; o início não é futuro', () => {
     const input = { start: '2026-09-01', plannedEnd: null, rent: 2_000 };
-    expect(checkLease(available, input, TODAY).ok).toBe(true);
-    expect(checkLease({ state: 'vendido' }, input, TODAY)).toMatchObject({
+    expect(checkLease({ ...available, lease: null }, input, TODAY).ok).toBe(true);
+    expect(checkLease({ state: 'vendido', lease: null }, input, TODAY)).toMatchObject({
       code: 'IMOVEL_VENDIDO',
     });
-    expect(checkLease({ state: 'bloqueado' }, input, TODAY)).toMatchObject({
+    expect(checkLease({ state: 'bloqueado', lease: null }, input, TODAY)).toMatchObject({
       code: 'IMOVEL_BLOQUEADO',
     });
-    expect(checkLease({ state: 'alugado' }, input, TODAY)).toMatchObject({ code: 'JA_ALUGADO' });
-    expect(checkLease(available, { ...input, start: '2027-05-01' }, TODAY)).toMatchObject({
+    const lease = {
+      eventId: 'l',
+      tenant: null,
+      rent: null,
+      start: '2026-09-01',
+      plannedEnd: null,
+      note: null,
+    };
+    expect(checkLease({ state: 'alugado', lease }, input, TODAY)).toMatchObject({
+      code: 'JA_ALUGADO',
+    });
+    // Status "alugado" definido à mão, sem locação registrada: ainda se pode registrar a locação.
+    expect(checkLease({ state: 'alugado', lease: null }, input, TODAY).ok).toBe(true);
+    expect(
+      checkLease({ ...available, lease: null }, { ...input, start: '2027-05-01' }, TODAY),
+    ).toMatchObject({
       code: 'DATA_INVALIDA',
     });
-    expect(checkLease(available, { ...input, plannedEnd: '2026-01-01' }, TODAY)).toMatchObject({
+    expect(
+      checkLease({ ...available, lease: null }, { ...input, plannedEnd: '2026-01-01' }, TODAY),
+    ).toMatchObject({
       code: 'FIM_INVALIDO',
     });
   });
@@ -348,6 +365,61 @@ describe('comandos conferidos antes de virar fato', () => {
     expect(checkBlock({ state: 'bloqueado' }, 'x')).toMatchObject({ code: 'JA_BLOQUEADO' });
     expect(checkUnblock(available)).toMatchObject({ code: 'NAO_BLOQUEADO' });
     expect(checkUnblock({ state: 'bloqueado' }).ok).toBe(true);
+  });
+
+  it('status à mão: vale por cima dos fatos e da carteira, o último vence e o estorno devolve o automático', () => {
+    const manual = (estado: string, justificativa = 'conferido com o jurídico') =>
+      event({ kind: 'estado_manual', occurredOn: '2026-11-20', data: { estado, justificativa } });
+    const auto = deriveCommercialState([], [], 'fora_da_carteira');
+    expect(auto).toMatchObject({ state: 'vendido', soldBy: 'saida_da_carteira', manual: null });
+
+    const m = manual('disponivel');
+    const view = deriveCommercialState([m], [], 'fora_da_carteira');
+    expect(view).toMatchObject({
+      state: 'disponivel',
+      soldBy: null,
+      manual: { eventId: m.id, state: 'disponivel', justification: 'conferido com o jurídico' },
+    });
+
+    // Vale por cima de proposta em curso; o último fato à mão vence.
+    const [open] = deriveProposals([created('p1')], TODAY);
+    expect(deriveCommercialState([manual('alugado')], [open], 'na_carteira').state).toBe('alugado');
+    const first = manual('alugado');
+    const second = event({ ...manual('em_negociacao'), recordedAt: '2099-01-01T00:00:00.000Z' });
+    expect(deriveCommercialState([first, second], [], 'na_carteira').state).toBe('em_negociacao');
+
+    // Estornado, volta ao que os fatos e a carteira dão.
+    const undone = deriveCommercialState(
+      [m, event({ kind: 'estorno', reversesId: m.id })],
+      [],
+      'fora_da_carteira',
+    );
+    expect(undone).toMatchObject({ state: 'vendido', soldBy: 'saida_da_carteira', manual: null });
+
+    // Os fatos continuam lá: a venda registrada segue como venda, mesmo com outro status à mão.
+    const s = sale({ preco: 1 });
+    expect(deriveCommercialState([s, manual('disponivel')], [], 'na_carteira')).toMatchObject({
+      state: 'disponivel',
+      sale: { eventId: s.id },
+    });
+
+    // Status que não se escolhe à mão é ignorado.
+    expect(deriveCommercialState([manual('bloqueado')], [], 'na_carteira').state).toBe(
+      'disponivel',
+    );
+  });
+
+  it('definir o status à mão: um dos quatro, com justificativa e diferente do atual', () => {
+    expect(checkSetStatus(available, 'alugado', 'contrato assinado fora do sistema').ok).toBe(true);
+    expect(checkSetStatus(available, 'bloqueado', 'x')).toMatchObject({ code: 'STATUS_INVALIDO' });
+    expect(checkSetStatus(available, 'sem_carteira', 'x')).toMatchObject({
+      code: 'STATUS_INVALIDO',
+    });
+    expect(checkSetStatus(available, 'alugado', '  ')).toMatchObject({
+      code: 'JUSTIFICATIVA_OBRIGATORIA',
+    });
+    expect(checkSetStatus(available, 'disponivel', 'x')).toMatchObject({ code: 'SEM_MUDANCA' });
+    expect(checkReverse(event({ kind: 'estado_manual' }), []).ok).toBe(true);
   });
 
   it('estorna venda, bloqueio, desbloqueio e anotação; proposta se corrige recusando; só uma vez', () => {

@@ -16,6 +16,18 @@ export type CommercialState = (typeof COMMERCIAL_STATES)[number];
 /** De onde vem o estado vendido: o fato registrado ou a saída da última carteira. */
 export const SOLD_BY = ['venda_registrada', 'saida_da_carteira'] as const;
 
+/** Os status que se definem à mão (Bloqueado tem o seu fluxo: Bloquear e Desbloquear). */
+export const MANUAL_STATES = ['disponivel', 'em_negociacao', 'alugado', 'vendido'] as const;
+export type ManualState = (typeof MANUAL_STATES)[number];
+
+const manualStatusSchema = z
+  .object({
+    fato_id: z.string(),
+    justificativa: z.string(),
+    data: z.string().nullable(),
+  })
+  .nullable();
+
 export const PERIODICITIES = ['mensal', 'bimestral', 'trimestral', 'semestral', 'anual'] as const;
 export type Periodicity = (typeof PERIODICITIES)[number];
 
@@ -133,6 +145,7 @@ export const overviewResponseSchema = z.object({
       situacao: z.enum(SITUATIONS),
       estado: z.enum(COMMERCIAL_STATES),
       vendido_por: z.enum(SOLD_BY).nullable(),
+      estado_manual: manualStatusSchema,
       propostas_abertas: z.number(),
       venda: saleSchema,
       locacao: leaseSchema,
@@ -189,6 +202,7 @@ export const propertyResponseSchema = z.object({
     situacao: z.enum(SITUATIONS),
     estado: z.enum(COMMERCIAL_STATES),
     vendido_por: z.enum(SOLD_BY).nullable(),
+    estado_manual: manualStatusSchema,
     propostas_abertas: z.number(),
     motivo_do_bloqueio: z.string().nullable(),
     venda: saleSchema,

@@ -9,6 +9,7 @@ import {
   LAWSUIT_KINDS,
   LAWSUIT_ROLES,
   LAWSUIT_STATUSES,
+  MANUAL_STATES,
   NOTE_KINDS,
   PERIODICITIES,
   type Finance,
@@ -22,6 +23,7 @@ import {
   endLease,
   registerLease,
   savePremises,
+  setPropertyStatus,
 } from '../services/realEstate.service';
 import {
   DEBT_SITUATION_LABELS,
@@ -33,6 +35,7 @@ import {
   parsePremisesForm,
   PERIODICITY_LABELS,
   RECURRING_SUGGESTIONS,
+  STATE_LABELS,
 } from '../utils/realEstateView';
 
 import { FormShell } from './PropertyDialogs';
@@ -53,6 +56,54 @@ interface DialogProps {
   propertyName: string;
   onDone: () => void;
   onClose: () => void;
+}
+
+/**
+ * Alterar o status à mão: o escolhido vale por cima dos fatos e da carteira, com a justificativa,
+ * até ser desfeito (Voltar ao automático). Não apaga a locação, a venda nem as propostas.
+ */
+export function StatusDialog({
+  propertyId,
+  propertyName,
+  current,
+  onDone,
+  onClose,
+}: DialogProps & { current: string }) {
+  const options = MANUAL_STATES.filter((item) => item !== current);
+  const [state, setState] = useState<(typeof MANUAL_STATES)[number]>(options[0] ?? 'disponivel');
+  const [reason, setReason] = useState('');
+  return (
+    <FormShell
+      title="Alterar o status"
+      subtitle={propertyName}
+      submitLabel="Alterar"
+      onClose={onClose}
+      onSubmit={async () => {
+        if (reason.trim() === '') throw new Error('Justificativa: diga por que o status muda.');
+        await setPropertyStatus(propertyId, state, reason.trim());
+        onDone();
+      }}
+    >
+      <Field label="Novo status">
+        <Select
+          value={state}
+          onChange={(e) => {
+            const next = MANUAL_STATES.find((item) => item === e.target.value);
+            if (next) setState(next);
+          }}
+        >
+          {options.map((item) => (
+            <option key={item} value={item}>
+              {STATE_LABELS[item]}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Justificativa">
+        <TextArea value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
+      </Field>
+    </FormShell>
+  );
 }
 
 /** Registrar a locação: o imóvel passa a alugado a partir do início. */
