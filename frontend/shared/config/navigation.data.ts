@@ -368,7 +368,7 @@ export const NAVIGATION_DATA: NavigationData = {
               route: '/operacao/imoveis',
               question: 'Como estão os imóveis e o que falta vender?',
               content:
-                'Visão geral dos imóveis pela carteira: em carteira à venda, em negociação, vendidos e bloqueados, valor na carteira e quebra por empreendimento',
+                'Visão geral dos imóveis pela carteira: disponíveis, em negociação, alugados, vendidos e bloqueados, valor na carteira carrego mensal, débitos em aberto, lucro projetado e quebra por empreendimento',
               actions: ['Nova proposta', 'Registrar venda'],
               bandLabel: 'Imóveis',
             },

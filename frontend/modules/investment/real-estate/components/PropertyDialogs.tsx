@@ -15,7 +15,6 @@ import {
 } from '../services/realEstate.service';
 import {
   LEDGER_CATEGORIES,
-  LEDGER_KIND_HINTS,
   LEDGER_KIND_LABELS,
   parseLedgerForm,
   parseMoney,
@@ -23,7 +22,7 @@ import {
   type LedgerForm,
 } from '../utils/realEstateView';
 
-interface FormShellProps {
+export interface FormShellProps {
   title: string;
   subtitle?: string;
   submitLabel: string;
@@ -33,7 +32,14 @@ interface FormShellProps {
 }
 
 /** A casca de um formulário em modal: envia, mostra o erro e fecha quando dá certo. */
-function FormShell({ title, subtitle, submitLabel, onClose, onSubmit, children }: FormShellProps) {
+export function FormShell({
+  title,
+  subtitle,
+  submitLabel,
+  onClose,
+  onSubmit,
+  children,
+}: FormShellProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -356,7 +362,7 @@ export function LedgerDialog({
       }}
     >
       <div className="grid grid-cols-2 gap-4">
-        <Field label="Tipo" hint={LEDGER_KIND_HINTS[form.tipo]}>
+        <Field label="Tipo">
           <Select
             value={form.tipo}
             onChange={(event) => {
@@ -371,7 +377,7 @@ export function LedgerDialog({
             ))}
           </Select>
         </Field>
-        <Field label="Data" hint="Quando foi pago ou recebido.">
+        <Field label="Data">
           <DateInput value={form.data} onChange={(event) => set('data', event.target.value)} />
         </Field>
       </div>
@@ -383,7 +389,7 @@ export function LedgerDialog({
         />
       </Field>
       <div className="grid grid-cols-2 gap-4">
-        <Field label="Valor (R$)" hint="Sempre positivo: o tipo diz se entra ou sai.">
+        <Field label="Valor (R$)">
           <TextInput
             inputMode="decimal"
             value={form.valor}
@@ -391,7 +397,7 @@ export function LedgerDialog({
             placeholder="1.250,00"
           />
         </Field>
-        <Field label="Categoria" hint="Opcional; agrupa o gasto.">
+        <Field label="Categoria">
           <TextInput
             list="real-estate-ledger-categories"
             value={form.categoria}

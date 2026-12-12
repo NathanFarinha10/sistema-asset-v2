@@ -6,13 +6,20 @@ import { dayInSaoPaulo } from '@shared/domain/calendar';
 import type {
   AdvanceProposalBody,
   CreateProposalBody,
+  DebtBody,
+  EndLeaseBody,
+  InstallmentBody,
+  LeaseBody,
   LedgerBody,
   OverviewQuery,
+  PremisesBody,
+  RecurringBody,
   SaleBody,
 } from '../schemas/realEstateSchemas';
 import { realEstateService } from '../services/realEstateService';
-import { COMMERCIAL_STATES } from '../types/realEstate.types';
-import type { Proposal } from '../utils/realEstateFlow';
+import { COMMERCIAL_STATES, type NoteKind } from '../types/realEstate.types';
+import { FINANCE_VERSION, type Finance } from '../utils/realEstateFinance';
+import type { CommercialView, Proposal } from '../utils/realEstateFlow';
 import { LEDGER_VERSION } from '../utils/realEstateLedger';
 
 const userId = (req: { auth?: { userId?: string } }) => req.auth?.userId ?? null;
@@ -35,6 +42,72 @@ const presentProposal = (p: Proposal) => ({
   historico: p.history.map((h) => ({ etapa: h.stage, em: h.on, nota: h.note })),
 });
 
+const presentSale = (sale: CommercialView['sale']) =>
+  sale
+    ? { fato_id: sale.eventId, data: sale.date, preco: sale.price, comprador: sale.buyer }
+    : null;
+
+const presentLease = (lease: CommercialView['lease']) =>
+  lease
+    ? {
+        fato_id: lease.eventId,
+        inquilino: lease.tenant,
+        aluguel: lease.rent,
+        inicio: lease.start,
+        fim_previsto: lease.plannedEnd,
+        nota: lease.note,
+      }
+    : null;
+
+const presentFinance = (f: Finance) => ({
+  versao: FINANCE_VERSION,
+  premissas: {
+    data_aquisicao: f.premises.acquisitionDate,
+    valor_aquisicao: f.premises.acquisitionValue,
+    valor_contabil: f.premises.bookValue,
+    valor_mercado: f.premises.marketValue,
+    preco_pedido: f.premises.askingPrice,
+    comissao_pct: f.premises.commissionPct,
+    valor_liquido_fundo: f.premises.netToFund,
+    data_estoque: f.premises.stockDate,
+    data_desligamento: f.premises.exitDate,
+    retomado: f.premises.retaken,
+  },
+  despesas_recorrentes: f.recurring.map((r) => ({
+    id: r.eventId,
+    descricao: r.description,
+    valor: r.amount,
+    periodicidade: r.periodicity,
+    pago_pelo_fundo: r.paidByFund,
+    valor_mensal: r.monthly,
+  })),
+  debitos: f.debts.map((d) => ({
+    id: d.eventId,
+    descricao: d.description,
+    valor: d.amount,
+    situacao: d.situation,
+    vencimento: d.dueDate,
+    desde: d.since,
+  })),
+  parcelas: f.installments.map((i) => ({
+    id: i.eventId,
+    descricao: i.description,
+    valor: i.amount,
+    vencimento: i.dueDate,
+  })),
+  metricas: {
+    valor_liquido_fundo: f.metrics.netToFund,
+    custo_total: f.metrics.totalCost,
+    roi: f.metrics.roi,
+    excedente: f.metrics.surplus,
+    lucro_projetado: f.metrics.projectedProfit,
+    dias_em_estoque: f.metrics.daysInStock,
+    carrego_mensal: f.metrics.monthlyCarry,
+    debitos_em_aberto: f.metrics.openDebts,
+    total_do_fluxo: f.metrics.installmentsTotal,
+  },
+});
+
 /** A visão dos imóveis: o que a carteira conta e o estado comercial que os fatos dão. */
 export const getOverview: RequestHandler = async (req, res, next) => {
   try {
@@ -53,6 +126,8 @@ export const getOverview: RequestHandler = async (req, res, next) => {
       number
     >;
     for (const { view: commercial } of rows) byState[commercial.state] += 1;
+    const sum = (pick: (f: Finance) => number | null) =>
+      rows.reduce((total, r) => total + (pick(r.finance) ?? 0), 0);
     res.json({
       data: date,
       versao: view.methodVersion,
@@ -64,7 +139,11 @@ export const getOverview: RequestHandler = async (req, res, next) => {
         sem_matricula: view.summary.withoutRegistration,
         valor: view.summary.value,
         por_estado: byState,
-        propostas_abertas: rows.reduce((sum, r) => sum + r.view.openProposals, 0),
+        propostas_abertas: rows.reduce((total, r) => total + r.view.openProposals, 0),
+        carrego_mensal: sum((f) => f.metrics.monthlyCarry),
+        debitos_em_aberto: sum((f) => f.metrics.openDebts),
+        lucro_projetado: sum((f) => f.metrics.projectedProfit),
+        imoveis_sem_preco: rows.filter((r) => r.finance.metrics.netToFund === null).length,
       },
       empreendimentos: view.developments.map((d) => ({
         empreendimento: d.development,
@@ -72,7 +151,7 @@ export const getOverview: RequestHandler = async (req, res, next) => {
         na_carteira: d.inPortfolio,
         valor: d.value,
       })),
-      imoveis: rows.map(({ row, view: commercial }) => ({
+      imoveis: rows.map(({ row, view: commercial, finance }) => ({
         id: row.instrumentId,
         nome: row.name,
         empreendimento: row.development,
@@ -82,15 +161,14 @@ export const getOverview: RequestHandler = async (req, res, next) => {
         cartorio: row.registry,
         situacao: row.situation,
         estado: commercial.state,
+        vendido_por: commercial.soldBy,
         propostas_abertas: commercial.openProposals,
-        venda: commercial.sale
-          ? {
-              fato_id: commercial.sale.eventId,
-              data: commercial.sale.date,
-              preco: commercial.sale.price,
-              comprador: commercial.sale.buyer,
-            }
-          : null,
+        venda: presentSale(commercial.sale),
+        locacao: presentLease(commercial.lease),
+        dias_em_estoque: finance.metrics.daysInStock,
+        lucro_projetado: finance.metrics.projectedProfit,
+        carrego_mensal: finance.metrics.monthlyCarry,
+        debitos_em_aberto: finance.metrics.openDebts,
         motivo_do_bloqueio: commercial.blockedReason,
         fundo_id: row.fundId,
         fundo_nome: row.fundId ? (fundNames.get(row.fundId) ?? null) : null,
@@ -122,16 +200,11 @@ export const getProperty: RequestHandler<{ id: string }> = async (req, res, next
         cartorio: d.row.registry,
         situacao: d.row.situation,
         estado: d.view.state,
+        vendido_por: d.view.soldBy,
         propostas_abertas: d.view.openProposals,
         motivo_do_bloqueio: d.view.blockedReason,
-        venda: d.view.sale
-          ? {
-              fato_id: d.view.sale.eventId,
-              data: d.view.sale.date,
-              preco: d.view.sale.price,
-              comprador: d.view.sale.buyer,
-            }
-          : null,
+        venda: presentSale(d.view.sale),
+        locacao: presentLease(d.view.lease),
         fundo_nome: d.fundName,
         primeira_carteira: d.row.firstDate,
         valor_inicial: d.row.firstValue,
@@ -203,6 +276,65 @@ export const getLedger: RequestHandler<{ id: string }> = async (req, res, next) 
         ultimo_mes: d.flow.last,
       },
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** A ficha financeira: premissas, despesas recorrentes, débitos, fluxo a receber e métricas. */
+export const getFinance: RequestHandler<{ id: string }> = async (req, res, next) => {
+  try {
+    const d = await realEstateService.finance(req.params.id);
+    res.json({ imovel: { id: req.params.id, nome: d.name }, ...presentFinance(d.finance) });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const created =
+  <B>(run: (id: string, body: B, by: string | null) => Promise<{ eventId: string }>) =>
+  (key: string): RequestHandler<{ id: string }> =>
+  async (req, res, next) => {
+    try {
+      const r = await run(req.params.id, req.body as B, userId(req));
+      res.status(201).json({ [key]: { id: r.eventId } });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+export const postLease = created<LeaseBody>((id, b, by) =>
+  realEstateService.registerLease(id, b, by),
+)('locacao');
+export const postEndLease = created<EndLeaseBody>((id, b, by) =>
+  realEstateService.endLease(id, b, by),
+)('fim_locacao');
+export const postPremises = created<PremisesBody>((id, b, by) =>
+  realEstateService.setPremises(id, b, by),
+)('premissas');
+export const postRecurring = created<RecurringBody>((id, b, by) =>
+  realEstateService.addRecurring(id, b, by),
+)('despesa_recorrente');
+export const postDebt = created<DebtBody>((id, b, by) => realEstateService.addDebt(id, b, by))(
+  'debito',
+);
+export const postInstallment = created<InstallmentBody>((id, b, by) =>
+  realEstateService.addInstallment(id, b, by),
+)('parcela');
+
+export const postDebtSituation: RequestHandler<{ id: string; debtId: string }> = async (
+  req,
+  res,
+  next,
+) => {
+  try {
+    const r = await realEstateService.changeDebtSituation(
+      req.params.id,
+      req.params.debtId,
+      (req.body as { situacao: string }).situacao,
+      userId(req),
+    );
+    res.status(201).json({ situacao: { id: r.eventId } });
   } catch (error) {
     next(error);
   }
@@ -322,8 +454,12 @@ export const postUnblock: RequestHandler<{ id: string }> = async (req, res, next
 
 export const postNote: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
-    const body = req.body as { texto: string; data: string | null };
-    await realEstateService.addNote(req.params.id, body.texto, body.data, userId(req));
+    const body = req.body as { tipo: NoteKind; texto: string; data: string | null };
+    await realEstateService.addNote(
+      req.params.id,
+      { kind: body.tipo, text: body.texto, date: body.data },
+      userId(req),
+    );
     res.status(201).json({ registrado: true });
   } catch (error) {
     next(error);

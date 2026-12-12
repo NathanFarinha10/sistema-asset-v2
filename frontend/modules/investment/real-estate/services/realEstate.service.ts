@@ -1,12 +1,17 @@
 import { apiFetch } from '@/shared/lib/api';
 
 import {
+  financeResponseSchema,
   ledgerResponseSchema,
   overviewResponseSchema,
   propertyResponseSchema,
   proposalsResponseSchema,
+  type DebtSituation,
+  type Finance,
   type Ledger,
   type LedgerKind,
+  type NoteKind,
+  type Periodicity,
   type PropertyDetail,
   type ProposalRow,
   type RealEstate,
@@ -124,11 +129,106 @@ export async function unblockProperty(propertyId: string, nota: string | null): 
   );
 }
 
-export async function addNote(propertyId: string, texto: string): Promise<void> {
+export async function addNote(
+  propertyId: string,
+  texto: string,
+  tipo: NoteKind = 'outro'
+): Promise<void> {
   await post(
     `/properties/${propertyId}/notes`,
-    { texto, data: null },
+    { tipo, texto, data: null },
     'Não foi possível registrar a anotação.'
+  );
+}
+
+/** A ficha financeira: premissas, despesas recorrentes, débitos, parcelas e as métricas. */
+export async function getFinance(id: string): Promise<Finance> {
+  const body = await apiFetch<unknown>(`${BASE}/properties/${id}/finance`, {
+    fallbackError: 'Não foi possível carregar a ficha financeira do imóvel.',
+  });
+  return financeResponseSchema.parse(body);
+}
+
+export interface LeaseInput {
+  inicio: string;
+  inquilino: string | null;
+  aluguel: number | null;
+  fim_previsto: string | null;
+  nota: string | null;
+}
+
+/** Registra a locação: o imóvel passa a alugado. Vale na hora. */
+export async function registerLease(propertyId: string, input: LeaseInput): Promise<void> {
+  await post(`/properties/${propertyId}/lease`, input, 'Não foi possível registrar a locação.');
+}
+
+export async function endLease(
+  propertyId: string,
+  input: { data: string; nota: string | null }
+): Promise<void> {
+  await post(`/properties/${propertyId}/lease/end`, input, 'Não foi possível encerrar a locação.');
+}
+
+/** Cada campo informado vale por cima do anterior; o ausente não muda. */
+export async function savePremises(
+  propertyId: string,
+  input: Record<string, string | number | boolean>
+): Promise<void> {
+  await post(
+    `/properties/${propertyId}/premises`,
+    input,
+    'Não foi possível registrar as premissas.'
+  );
+}
+
+export async function addRecurringExpense(
+  propertyId: string,
+  input: {
+    descricao: string;
+    valor: number;
+    periodicidade: Periodicity;
+    pago_pelo_fundo: boolean;
+  }
+): Promise<void> {
+  await post(
+    `/properties/${propertyId}/recurring-expenses`,
+    input,
+    'Não foi possível registrar a despesa recorrente.'
+  );
+}
+
+export async function addDebt(
+  propertyId: string,
+  input: {
+    descricao: string;
+    valor: number;
+    situacao: DebtSituation;
+    vencimento: string | null;
+  }
+): Promise<void> {
+  await post(`/properties/${propertyId}/debts`, input, 'Não foi possível registrar o débito.');
+}
+
+export async function changeDebtSituation(
+  propertyId: string,
+  debtId: string,
+  situacao: DebtSituation
+): Promise<void> {
+  await post(
+    `/properties/${propertyId}/debts/${debtId}/situation`,
+    { situacao },
+    'Não foi possível mudar a situação do débito.'
+  );
+}
+
+export async function addInstallment(
+  propertyId: string,
+  input: { vencimento: string; valor: number; descricao: string | null }
+): Promise<void> {
+  await post(
+    `/properties/${propertyId}/installments`,
+    input,
+    'Não foi possível registrar a parcela.'
   );
 }
 

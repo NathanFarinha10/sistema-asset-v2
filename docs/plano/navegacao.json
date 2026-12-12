@@ -329,7 +329,7 @@
               "rotuloNaFaixa": "Imóveis",
               "rota": "/operacao/imoveis",
               "pergunta": "Como estão os imóveis e o que falta vender?",
-              "conteudo": "Visão geral dos imóveis pela carteira: em carteira à venda, em negociação, vendidos e bloqueados, valor na carteira e quebra por empreendimento",
+              "conteudo": "Visão geral dos imóveis pela carteira: disponíveis, em negociação, alugados, vendidos e bloqueados, valor na carteira carrego mensal, débitos em aberto, lucro projetado e quebra por empreendimento",
               "acoes": ["Nova proposta", "Registrar venda"]
             },
             {

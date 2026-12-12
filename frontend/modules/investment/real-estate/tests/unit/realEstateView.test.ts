@@ -10,7 +10,9 @@ import {
   monthLabel,
   parseLedgerForm,
   parseMoney,
+  parsePremisesForm,
   registrationLabel,
+  STATE_LABELS,
   type LedgerForm,
 } from '../../utils/realEstateView';
 
@@ -23,8 +25,14 @@ const property = (over: Partial<RealEstateProperty> & { nome: string }): RealEst
   cartorio: null,
   situacao: 'na_carteira',
   estado: 'disponivel',
+  vendido_por: null,
   propostas_abertas: 0,
   venda: null,
+  locacao: null,
+  dias_em_estoque: null,
+  lucro_projetado: null,
+  carrego_mensal: 0,
+  debitos_em_aberto: 0,
   motivo_do_bloqueio: null,
   fundo_id: null,
   fundo_nome: 'FII HGI ATIV',
@@ -42,7 +50,7 @@ const money = (value: number) => `R$ ${value}`;
 describe('estoque de imóveis', () => {
   const rows = [
     property({ nome: 'Bella Aurora 101', matricula: '29520' }),
-    property({ nome: 'Bella Aurora 1403', estado: 'fora_da_carteira' }),
+    property({ nome: 'Bella Aurora 1403', estado: 'vendido', vendido_por: 'saida_da_carteira' }),
     property({
       nome: 'Imóvel - Brookfield Towers',
       empreendimento: null,
@@ -52,9 +60,7 @@ describe('estoque de imóveis', () => {
   ];
 
   it('filtra pelo estado comercial', () => {
-    expect(filterProperties(rows, 'fora_da_carteira', '').map((r) => r.nome)).toEqual([
-      'Bella Aurora 1403',
-    ]);
+    expect(filterProperties(rows, 'vendido', '').map((r) => r.nome)).toEqual(['Bella Aurora 1403']);
     expect(filterProperties(rows, 'em_negociacao', '')).toHaveLength(1);
     expect(filterProperties(rows, 'todos', '')).toHaveLength(3);
   });
@@ -123,6 +129,82 @@ describe('linha do tempo', () => {
     expect(isReversible('anotacao')).toBe(true);
     expect(isReversible('proposta_criada')).toBe(false);
     expect(isReversible('proposta_etapa')).toBe(false);
+  });
+});
+
+describe('ficha financeira na tela', () => {
+  const full = {
+    data_aquisicao: '2023-12-01',
+    valor_aquisicao: '500.000,00',
+    preco_pedido: '500000',
+    comissao_pct: '6',
+    data_estoque: '',
+    retomado: '',
+  };
+
+  it('os rótulos dos estados são os da operação', () => {
+    expect(STATE_LABELS.vendido).toBe('Vendido');
+    expect(STATE_LABELS.alugado).toBe('Alugado');
+    expect(STATE_LABELS.disponivel).toBe('Disponível');
+  });
+
+  it('as premissas vão só com o que foi preenchido: campo vazio nunca apaga', () => {
+    expect(parsePremisesForm(full, '2026-12-12')).toEqual({
+      ok: true,
+      value: {
+        data_aquisicao: '2023-12-01',
+        valor_aquisicao: 500000,
+        preco_pedido: 500000,
+        comissao_pct: 6,
+      },
+    });
+  });
+
+  it.each([
+    [{}, 'ao menos uma premissa'],
+    [{ valor_mercado: 'abc' }, 'números'],
+    [{ valor_mercado: '-1' }, 'números'],
+    [{ comissao_pct: '120' }, 'de 0 a 100'],
+    [{ data_aquisicao: '2027-01-01' }, 'futuras'],
+  ])('recusa %j', (change, message) => {
+    const result = parsePremisesForm(change, '2026-12-12');
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.message).toContain(message);
+  });
+
+  it('a locação, a despesa recorrente e o débito aparecem na linha do tempo e se estornam', () => {
+    expect(eventSummary('locacao', { inquilino: 'Ana', aluguel: 2500 }, money)).toBe(
+      'Ana · R$ 2500 por mês'
+    );
+    expect(
+      eventSummary(
+        'despesa_recorrente',
+        { descricao: 'IPTU', valor: 2400, periodicidade: 'anual' },
+        money
+      )
+    ).toBe('IPTU · R$ 2400 · anual');
+    expect(
+      eventSummary('debito', { descricao: 'IPTU 2025', valor: 3000, situacao: 'judicial' }, money)
+    ).toBe('IPTU 2025 · R$ 3000 · Judicial');
+    expect(eventSummary('premissas', { valor_aquisicao: 1, comissao_pct: 6 }, money)).toBe(
+      'valor de aquisição, comissão'
+    );
+    for (const kind of [
+      'locacao',
+      'fim_locacao',
+      'premissas',
+      'despesa_recorrente',
+      'debito',
+      'parcela',
+    ]) {
+      expect(isReversible(kind)).toBe(true);
+    }
+  });
+
+  it('a anotação mostra o tipo', () => {
+    expect(eventSummary('anotacao', { tipo: 'juridico', texto: 'ação' }, money)).toBe(
+      'Jurídico · ação'
+    );
   });
 });
 

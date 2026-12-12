@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { DEBT_SITUATIONS, NOTE_KINDS, PERIODICITIES } from '../types/realEstate.types';
 import { LEDGER_KINDS } from '../utils/realEstateLedger';
 
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a data no formato AAAA-MM-DD');
@@ -74,6 +75,7 @@ export type SaleBody = z.output<typeof saleBodySchema>;
 export const blockBodySchema = z.object({ justificativa: text(1000) });
 export const unblockBodySchema = z.object({ nota: optionalText(1000) });
 export const noteBodySchema = z.object({
+  tipo: z.enum(NOTE_KINDS).default('outro'),
   texto: text(4000),
   data: isoDay.nullish().transform((v) => v ?? null),
 });
@@ -89,3 +91,69 @@ export const ledgerBodySchema = z.object({
   nota: optionalText(2000),
 });
 export type LedgerBody = z.output<typeof ledgerBodySchema>;
+
+const money = z.number().min(0, 'O valor não pode ser negativo').max(1e12);
+const nullableMoney = money.nullish().transform((v) => v ?? null);
+
+/** A locação em vigor: início, quem aluga, quanto e até quando está combinado. */
+export const leaseBodySchema = z.object({
+  inicio: isoDay,
+  inquilino: optionalText(200),
+  aluguel: nullableMoney,
+  fim_previsto: isoDay.nullish().transform((v) => v ?? null),
+  nota: optionalText(2000),
+});
+export type LeaseBody = z.output<typeof leaseBodySchema>;
+
+export const endLeaseBodySchema = z.object({ data: isoDay, nota: optionalText(2000) });
+export type EndLeaseBody = z.output<typeof endLeaseBodySchema>;
+
+/**
+ * As premissas financeiras: cada campo ausente fica como está; o que se informa vale por cima.
+ * Para desfazer um valor, estorna-se o fato que o pôs.
+ */
+export const premisesBodySchema = z
+  .object({
+    data_aquisicao: isoDay,
+    valor_aquisicao: money,
+    valor_contabil: money,
+    valor_mercado: money,
+    preco_pedido: money,
+    comissao_pct: z.number().min(0).max(100),
+    valor_liquido_fundo: money,
+    data_estoque: isoDay,
+    data_desligamento: isoDay,
+    retomado: z.boolean(),
+  })
+  .partial()
+  .extend({ nota: optionalText(2000) });
+export type PremisesBody = z.output<typeof premisesBodySchema>;
+
+export const recurringBodySchema = z.object({
+  descricao: text(200),
+  valor: z.number().positive('O valor tem de ser maior que zero').max(1e12),
+  periodicidade: z.enum(PERIODICITIES),
+  pago_pelo_fundo: z.boolean().default(true),
+});
+export type RecurringBody = z.output<typeof recurringBodySchema>;
+
+export const debtBodySchema = z.object({
+  descricao: text(200),
+  valor: z.number().positive('O valor tem de ser maior que zero').max(1e12),
+  situacao: z.enum(DEBT_SITUATIONS).default('em_aberto'),
+  vencimento: isoDay.nullish().transform((v) => v ?? null),
+});
+export type DebtBody = z.output<typeof debtBodySchema>;
+
+export const debtParamsSchema = z.object({
+  id: z.uuid('Informe um imóvel válido'),
+  debtId: z.uuid('Informe um débito válido'),
+});
+export const debtSituationBodySchema = z.object({ situacao: z.enum(DEBT_SITUATIONS) });
+
+export const installmentBodySchema = z.object({
+  vencimento: isoDay,
+  valor: z.number().positive('O valor tem de ser maior que zero').max(1e12),
+  descricao: optionalText(200),
+});
+export type InstallmentBody = z.output<typeof installmentBodySchema>;

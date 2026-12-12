@@ -13893,7 +13893,7 @@
     "/investment/real-estate": {
       "get": {
         "summary": "Imóveis pela carteira, com o estado comercial",
-        "description": "Os imóveis do cadastro mestre (categoria `imovel`) com o que a carteira conta de cada um (primeira e última carteira, valor, variação, fundo, situação: `na_carteira`, `fora_da_carteira` ou `nunca_em_carteira`) e o **estado comercial** que os fatos registrados dão: `disponivel` (em carteira, à venda), `em_negociacao` (há proposta em curso), `bloqueado`, `vendido`, `fora_da_carteira` e `sem_carteira`. O estado deriva dos fatos e da carteira, nunca de campo digitado. O valor vem da carteira e só a exposição própria entra nos totais. Fora da carteira não quer dizer vendido. Métricas: `valor_dos_imoveis`, `imoveis_na_carteira`, `variacao_do_imovel`.",
+        "description": "Os imóveis do cadastro mestre (categoria `imovel`) com o que a carteira conta de cada um (primeira e última carteira, valor, variação, fundo, situação: `na_carteira`, `fora_da_carteira` ou `nunca_em_carteira`) e o **estado comercial** que os fatos registrados dão: `disponivel` (na última carteira, sem proposta), `em_negociacao` (há proposta em curso), `bloqueado`, `alugado` (locação em vigor), `vendido` (pelo fato de venda ou porque saiu da última carteira; `vendido_por` diz qual: `venda_registrada` ou `saida_da_carteira`) e `sem_carteira`. O estado deriva dos fatos e da carteira, nunca de campo digitado. O valor vem da carteira e só a exposição própria entra nos totais. Cada imóvel traz `locacao` e os números da ficha financeira (`dias_em_estoque`, `lucro_projetado`, `carrego_mensal`, `debitos_em_aberto`). Métricas: `valor_dos_imoveis`, `imoveis_na_carteira`, `variacao_do_imovel`.",
         "tags": ["Operação › Imóveis"],
         "security": [
           {
@@ -14767,7 +14767,7 @@
     "/investment/real-estate/properties/{id}/notes": {
       "post": {
         "summary": "Anotar no imóvel",
-        "description": "Registra uma anotação na linha do tempo. **Campos obrigatórios:** `texto`. **Campos opcionais:** `data` (não futura; padrão hoje).",
+        "description": "Registra uma anotação na linha do tempo. **Campos obrigatórios:** `texto`. **Campos opcionais:** `tipo` (`juridico`, `obra`, `comercial`, `financeiro`, `documental`, `vistoria` ou `outro`, o padrão) e `data` (não futura; padrão hoje).",
         "tags": ["Operação › Imóveis"],
         "security": [
           {
@@ -14792,7 +14792,7 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "description": "texto; opcional: data"
+                "description": "texto; opcionais: tipo, data"
               }
             }
           }
@@ -14851,10 +14851,867 @@
         }
       }
     },
+    "/investment/real-estate/properties/{id}/finance": {
+      "get": {
+        "summary": "Ficha financeira do imóvel",
+        "description": "Premissas (aquisição, valor contábil, de mercado, preço pedido, comissão, líquido do fundo, entrada em estoque, desligamento, retomado), despesas recorrentes, débitos, parcelas a receber e as métricas calculadas pelo motor `realEstateFinance` (versão em `versao`): `valor_liquido_fundo`, `custo_total`, `roi`, `excedente`, `lucro_projetado`, `dias_em_estoque`, `carrego_mensal`, `debitos_em_aberto` e `total_do_fluxo`. Sem preço ou sem custo a métrica vem `null`: não é −100% nem lucro zero.",
+        "tags": ["Operação › Imóveis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do imóvel (instrumento da categoria imovel)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ficha financeira",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "imovel": {
+                      "type": "object"
+                    },
+                    "versao": {
+                      "type": "string"
+                    },
+                    "premissas": {
+                      "type": "object"
+                    },
+                    "despesas_recorrentes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "debitos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "parcelas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "metricas": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Imóvel não encontrado (IMOVEL_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/real-estate/properties/{id}/lease": {
+      "post": {
+        "summary": "Registrar a locação do imóvel",
+        "description": "Põe o imóvel como alugado a partir do início. Vale na hora; corrigir é estornar. Não vale em imóvel vendido, bloqueado ou já alugado (IMOVEL_VENDIDO, IMOVEL_BLOQUEADO, JA_ALUGADO). Proposta em curso e bloqueio vencem a locação no estado. **Campos obrigatórios:** `inicio` (não futuro). **Campos opcionais:** `inquilino`, `aluguel` (mensal, não negativo), `fim_previsto` (não antes do início) e `nota`. Pede a capacidade `gerir_imoveis`.",
+        "tags": ["Operação › Imóveis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do imóvel (instrumento da categoria imovel)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "inicio; opcionais: inquilino, aluguel, fim_previsto, nota"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Locação registrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "locacao": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem a capacidade gerir_imoveis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Imóvel não encontrado (IMOVEL_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A regra recusou o comando (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/real-estate/properties/{id}/lease/end": {
+      "post": {
+        "summary": "Encerrar a locação do imóvel",
+        "description": "Encerra a locação em vigor; o imóvel volta ao que a carteira e as propostas contam. Recusa se não há locação (NAO_ALUGADO). **Campos obrigatórios:** `data` (não futura nem antes do início da locação). **Campos opcionais:** `nota`. Pede a capacidade `gerir_imoveis`.",
+        "tags": ["Operação › Imóveis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do imóvel (instrumento da categoria imovel)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "data; opcional: nota"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Fim da locação registrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "fim_locacao": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem a capacidade gerir_imoveis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Imóvel não encontrado (IMOVEL_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A regra recusou o comando (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/real-estate/properties/{id}/premises": {
+      "post": {
+        "summary": "Informar as premissas financeiras do imóvel",
+        "description": "Cada campo informado vale por cima do anterior; o ausente não muda e o vazio nunca apaga o preenchido. Para desfazer, estorne o fato. **Campos obrigatórios:** ao menos um entre `data_aquisicao`, `valor_aquisicao`, `valor_contabil`, `valor_mercado`, `preco_pedido`, `comissao_pct` (0 a 100), `valor_liquido_fundo`, `data_estoque`, `data_desligamento` (datas não futuras) e `retomado`. **Campos opcionais:** `nota`. Pede a capacidade `gerir_imoveis`.",
+        "tags": ["Operação › Imóveis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do imóvel (instrumento da categoria imovel)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "ao menos um campo de premissa; opcional: nota"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Premissas registradas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "premissas": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem a capacidade gerir_imoveis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Imóvel não encontrado (IMOVEL_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A regra recusou o comando (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/real-estate/properties/{id}/recurring-expenses": {
+      "post": {
+        "summary": "Cadastrar despesa recorrente do imóvel",
+        "description": "Despesa que se repete (condomínio, IPTU, água, seguro). O carrego mensal soma só as que o fundo paga, na régua mensal. **Campos obrigatórios:** `descricao`, `valor` (maior que zero) e `periodicidade` (`mensal`, `bimestral`, `trimestral`, `semestral` ou `anual`). **Campos opcionais:** `pago_pelo_fundo` (padrão verdadeiro). Pede a capacidade `gerir_imoveis`.",
+        "tags": ["Operação › Imóveis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do imóvel (instrumento da categoria imovel)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "descricao, valor, periodicidade; opcional: pago_pelo_fundo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Despesa recorrente registrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "despesa_recorrente": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem a capacidade gerir_imoveis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Imóvel não encontrado (IMOVEL_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A regra recusou o comando (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/real-estate/properties/{id}/debts": {
+      "post": {
+        "summary": "Registrar débito do imóvel",
+        "description": "Débito que pesa sobre o imóvel (IPTU atrasado, condomínio, ação). **Campos obrigatórios:** `descricao` e `valor` (maior que zero). **Campos opcionais:** `situacao` (`em_aberto` padrão, `parcelado`, `em_negociacao`, `judicial` ou `quitado`) e `vencimento`. Pede a capacidade `gerir_imoveis`.",
+        "tags": ["Operação › Imóveis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do imóvel (instrumento da categoria imovel)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "descricao, valor; opcionais: situacao, vencimento"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Débito registrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "debito": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem a capacidade gerir_imoveis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Imóvel não encontrado (IMOVEL_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A regra recusou o comando (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/real-estate/properties/{id}/debts/{debtId}/situation": {
+      "post": {
+        "summary": "Mudar a situação de um débito",
+        "description": "Acrescenta um fato com a nova situação; o histórico fica. Recusa se o débito não existe ou já está nessa situação (DEBITO_NAO_ENCONTRADO, SEM_MUDANCA). **Campos obrigatórios:** `situacao`. **Campos opcionais:** nenhum. Pede a capacidade `gerir_imoveis`.",
+        "tags": ["Operação › Imóveis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do imóvel (instrumento da categoria imovel)"
+          },
+          {
+            "name": "debtId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do débito (fato de registro do débito)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "situacao"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Situação registrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "situacao": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem a capacidade gerir_imoveis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Imóvel não encontrado (IMOVEL_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A regra recusou o comando (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/real-estate/properties/{id}/installments": {
+      "post": {
+        "summary": "Cadastrar parcela a receber do imóvel",
+        "description": "Parcela do fluxo de recebimento da venda, com o vencimento. O total do fluxo soma as que valem. **Campos obrigatórios:** `vencimento` e `valor` (maior que zero). **Campos opcionais:** `descricao`. Pede a capacidade `gerir_imoveis`.",
+        "tags": ["Operação › Imóveis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do imóvel (instrumento da categoria imovel)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "vencimento, valor; opcional: descricao"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Parcela registrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "parcela": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem a capacidade gerir_imoveis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Imóvel não encontrado (IMOVEL_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A regra recusou o comando (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/investment/real-estate/events/{eventId}/reverse": {
       "post": {
         "summary": "Estornar um fato",
-        "description": "Estorna a venda (abre pedido de aprovação, 202), o bloqueio, o desbloqueio, a anotação ou um lançamento de despesa, custo ou receita (na hora, 201). Nada se apaga: o fato fica na linha do tempo como estornado, com o motivo. A proposta não se estorna: corrija recusando-a. **Campos obrigatórios:** `motivo`. **Campos opcionais:** nenhum.",
+        "description": "Estorna a venda (abre pedido de aprovação, 202), o bloqueio, o desbloqueio, a anotação, um lançamento, a locação, o fim da locação, as premissas, uma despesa recorrente, um débito, a mudança de situação dele ou uma parcela (na hora, 201). Nada se apaga: o fato fica na linha do tempo como estornado, com o motivo. A proposta não se estorna: corrija recusando-a. **Campos obrigatórios:** `motivo`. **Campos opcionais:** nenhum.",
         "tags": ["Operação › Imóveis"],
         "security": [
           {

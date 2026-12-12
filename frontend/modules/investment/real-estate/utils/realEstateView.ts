@@ -1,6 +1,9 @@
 import type {
   CommercialState,
+  DebtSituation,
   LedgerKind,
+  NoteKind,
+  Periodicity,
   ProposalStatus,
   RealEstateProperty,
 } from '../schemas/realEstate.schemas';
@@ -9,12 +12,50 @@ export type StockFilter = 'todos' | CommercialState;
 
 export const STATE_LABELS: Record<CommercialState, string> = {
   vendido: 'Vendido',
+  alugado: 'Alugado',
   bloqueado: 'Bloqueado',
   em_negociacao: 'Em negociação',
-  disponivel: 'Em carteira, à venda',
-  fora_da_carteira: 'Fora da carteira',
+  disponivel: 'Disponível',
   sem_carteira: 'Sem carteira',
 };
+
+export const PERIODICITY_LABELS: Record<Periodicity, string> = {
+  mensal: 'Mensal',
+  bimestral: 'Bimestral',
+  trimestral: 'Trimestral',
+  semestral: 'Semestral',
+  anual: 'Anual',
+};
+
+export const DEBT_SITUATION_LABELS: Record<DebtSituation, string> = {
+  em_aberto: 'Em aberto',
+  parcelado: 'Parcelado',
+  em_negociacao: 'Em negociação',
+  judicial: 'Judicial',
+  quitado: 'Quitado',
+};
+
+export const NOTE_KIND_LABELS: Record<NoteKind, string> = {
+  juridico: 'Jurídico',
+  obra: 'Obra e reforma',
+  comercial: 'Comercial',
+  financeiro: 'Financeiro',
+  documental: 'Documental',
+  vistoria: 'Vistoria',
+  outro: 'Outro',
+};
+
+/** Sugestões de despesa recorrente (a pessoa pode digitar qualquer outra). */
+export const RECURRING_SUGGESTIONS = [
+  'Condomínio',
+  'IPTU',
+  'Água',
+  'Energia elétrica',
+  'Gás',
+  'Seguro',
+  'Internet',
+  'Segurança',
+] as const;
 
 export const STAGE_LABELS: Record<ProposalStatus, string> = {
   recebida: 'Proposta recebida',
@@ -119,8 +160,62 @@ export function eventSummary(
       parts.push(asText(details.nota));
       break;
     case 'anotacao':
-      parts.push(asText(details.texto));
+      {
+        const noteKind = asText(details.tipo) as NoteKind | null;
+        parts.push(noteKind ? NOTE_KIND_LABELS[noteKind] : null, asText(details.texto));
+        break;
+      }
       break;
+    case 'locacao': {
+      const rent = asNumber(details.aluguel);
+      parts.push(
+        asText(details.inquilino),
+        rent === null ? null : `${money(rent)} por mês`,
+        asText(details.nota)
+      );
+      break;
+    }
+    case 'fim_locacao':
+      parts.push(asText(details.nota));
+      break;
+    case 'premissas':
+      parts.push(
+        PREMISE_LABELS.filter(([key]) => details[key] !== undefined && details[key] !== null)
+          .map(([, label]) => label)
+          .join(', ') || null,
+        asText(details.nota)
+      );
+      break;
+    case 'despesa_recorrente': {
+      const value = asNumber(details.valor);
+      const periodicity = asText(details.periodicidade) as Periodicity | null;
+      parts.push(
+        asText(details.descricao),
+        value === null ? null : money(value),
+        periodicity ? PERIODICITY_LABELS[periodicity].toLowerCase() : null
+      );
+      break;
+    }
+    case 'debito': {
+      const value = asNumber(details.valor);
+      const situation = asText(details.situacao) as DebtSituation | null;
+      parts.push(
+        asText(details.descricao),
+        value === null ? null : money(value),
+        situation ? DEBT_SITUATION_LABELS[situation] : null
+      );
+      break;
+    }
+    case 'debito_situacao': {
+      const situation = asText(details.situacao) as DebtSituation | null;
+      parts.push(situation ? DEBT_SITUATION_LABELS[situation] : null);
+      break;
+    }
+    case 'parcela': {
+      const value = asNumber(details.valor);
+      parts.push(asText(details.descricao), value === null ? null : money(value));
+      break;
+    }
     case 'lancamento': {
       const kind = asText(details.tipo) as LedgerKind | null;
       const value = asNumber(details.valor);
@@ -139,19 +234,85 @@ export function eventSummary(
 
 /** O fato se pode estornar na tela (a proposta se corrige recusando). */
 export const isReversible = (kind: string) =>
-  ['venda', 'bloqueio', 'desbloqueio', 'anotacao', 'lancamento'].includes(kind);
+  [
+    'venda',
+    'bloqueio',
+    'desbloqueio',
+    'anotacao',
+    'lancamento',
+    'locacao',
+    'fim_locacao',
+    'premissas',
+    'despesa_recorrente',
+    'debito',
+    'debito_situacao',
+    'parcela',
+  ].includes(kind);
+
+/** Os campos das premissas, na ordem em que a ficha os mostra. */
+export const PREMISE_LABELS: [string, string][] = [
+  ['data_aquisicao', 'data de aquisição'],
+  ['valor_aquisicao', 'valor de aquisição'],
+  ['valor_contabil', 'valor contábil'],
+  ['valor_mercado', 'valor de mercado'],
+  ['preco_pedido', 'preço pedido'],
+  ['comissao_pct', 'comissão'],
+  ['valor_liquido_fundo', 'líquido do fundo'],
+  ['data_estoque', 'entrada em estoque'],
+  ['data_desligamento', 'desligamento'],
+  ['retomado', 'retomado'],
+];
+
+/**
+ * O formulário das premissas vira o corpo da API: só os campos preenchidos vão (campo vazio nunca
+ * apaga o que já estava). Texto que não é número ou data inválida volta como erro.
+ */
+export function parsePremisesForm(
+  form: Record<string, string>,
+  today: string
+): { ok: true; value: Record<string, string | number | boolean> } | { ok: false; message: string } {
+  const value: Record<string, string | number | boolean> = {};
+  for (const key of ['valor_aquisicao', 'valor_contabil', 'valor_mercado', 'preco_pedido']) {
+    const parsed = parseMoney(form[key] ?? '');
+    if (parsed === null) continue;
+    if (Number.isNaN(parsed) || parsed < 0) {
+      return { ok: false, message: 'Os valores têm de ser números, sem negativos.' };
+    }
+    value[key] = parsed;
+  }
+  const net = parseMoney(form.valor_liquido_fundo ?? '');
+  if (net !== null) {
+    if (Number.isNaN(net) || net < 0) {
+      return { ok: false, message: 'O líquido do fundo tem de ser um número, sem negativo.' };
+    }
+    value.valor_liquido_fundo = net;
+  }
+  const commission = parseMoney(form.comissao_pct ?? '');
+  if (commission !== null) {
+    if (Number.isNaN(commission) || commission < 0 || commission > 100) {
+      return { ok: false, message: 'A comissão vai de 0 a 100%.' };
+    }
+    value.comissao_pct = commission;
+  }
+  for (const key of ['data_aquisicao', 'data_estoque', 'data_desligamento']) {
+    const date = form[key] ?? '';
+    if (date === '') continue;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today) {
+      return { ok: false, message: 'As datas não podem ser futuras.' };
+    }
+    value[key] = date;
+  }
+  if (form.retomado === 'sim') value.retomado = true;
+  if (Object.keys(value).length === 0) {
+    return { ok: false, message: 'Informe ao menos uma premissa.' };
+  }
+  return { ok: true, value };
+}
 
 export const LEDGER_KIND_LABELS: Record<LedgerKind, string> = {
   despesa: 'Despesa',
   custo: 'Custo',
   receita: 'Receita',
-};
-
-/** Quem lê o tipo: o que sai (despesa e custo) e o que entra (receita). */
-export const LEDGER_KIND_HINTS: Record<LedgerKind, string> = {
-  despesa: 'Repete-se enquanto o imóvel está na carteira: condomínio, IPTU, água, seguro.',
-  custo: 'Gasto pontual: ITBI, reforma, corretagem, regularização.',
-  receita: 'O que entra: aluguel, indenização.',
 };
 
 /** Sugestões de categoria (a pessoa pode digitar qualquer outra). */

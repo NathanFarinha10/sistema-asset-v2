@@ -5,14 +5,50 @@ export type PropertySituation = (typeof SITUATIONS)[number];
 
 export const COMMERCIAL_STATES = [
   'vendido',
+  'alugado',
   'bloqueado',
   'em_negociacao',
   'disponivel',
-  'fora_da_carteira',
   'sem_carteira',
 ] as const;
 export type CommercialState = (typeof COMMERCIAL_STATES)[number];
 
+/** De onde vem o estado vendido: o fato registrado ou a saída da última carteira. */
+export const SOLD_BY = ['venda_registrada', 'saida_da_carteira'] as const;
+
+export const PERIODICITIES = ['mensal', 'bimestral', 'trimestral', 'semestral', 'anual'] as const;
+export type Periodicity = (typeof PERIODICITIES)[number];
+
+export const DEBT_SITUATIONS = [
+  'em_aberto',
+  'parcelado',
+  'em_negociacao',
+  'judicial',
+  'quitado',
+] as const;
+export type DebtSituation = (typeof DEBT_SITUATIONS)[number];
+
+export const NOTE_KINDS = [
+  'juridico',
+  'obra',
+  'comercial',
+  'financeiro',
+  'documental',
+  'vistoria',
+  'outro',
+] as const;
+export type NoteKind = (typeof NOTE_KINDS)[number];
+
+const leaseSchema = z
+  .object({
+    fato_id: z.string(),
+    inquilino: z.string().nullable(),
+    aluguel: z.number().nullable(),
+    inicio: z.string().nullable(),
+    fim_previsto: z.string().nullable(),
+    nota: z.string().nullable(),
+  })
+  .nullable();
 export const PROPOSAL_STATUSES = [
   'recebida',
   'em_analise',
@@ -45,6 +81,10 @@ export const overviewResponseSchema = z.object({
     valor: z.number(),
     por_estado: z.record(z.string(), z.number()),
     propostas_abertas: z.number(),
+    carrego_mensal: z.number(),
+    debitos_em_aberto: z.number(),
+    lucro_projetado: z.number(),
+    imoveis_sem_preco: z.number(),
   }),
   empreendimentos: z.array(
     z.object({
@@ -65,8 +105,14 @@ export const overviewResponseSchema = z.object({
       cartorio: z.string().nullable(),
       situacao: z.enum(SITUATIONS),
       estado: z.enum(COMMERCIAL_STATES),
+      vendido_por: z.enum(SOLD_BY).nullable(),
       propostas_abertas: z.number(),
       venda: saleSchema,
+      locacao: leaseSchema,
+      dias_em_estoque: z.number().nullable(),
+      lucro_projetado: z.number().nullable(),
+      carrego_mensal: z.number(),
+      debitos_em_aberto: z.number(),
       motivo_do_bloqueio: z.string().nullable(),
       fundo_id: z.string().nullable(),
       fundo_nome: z.string().nullable(),
@@ -115,9 +161,11 @@ export const propertyResponseSchema = z.object({
     cartorio: z.string().nullable(),
     situacao: z.enum(SITUATIONS),
     estado: z.enum(COMMERCIAL_STATES),
+    vendido_por: z.enum(SOLD_BY).nullable(),
     propostas_abertas: z.number(),
     motivo_do_bloqueio: z.string().nullable(),
     venda: saleSchema,
+    locacao: leaseSchema,
     fundo_nome: z.string().nullable(),
     primeira_carteira: z.string().nullable(),
     valor_inicial: z.number().nullable(),
@@ -209,3 +257,61 @@ export const ledgerResponseSchema = z.object({
 });
 export type Ledger = z.infer<typeof ledgerResponseSchema>;
 export type LedgerEntry = Ledger['lancamentos'][number];
+
+/** `/investment/real-estate/properties/:id/finance`: premissas, listas e métricas do imóvel. */
+export const financeResponseSchema = z.object({
+  imovel: z.object({ id: z.string(), nome: z.string() }),
+  versao: z.string(),
+  premissas: z.object({
+    data_aquisicao: z.string().nullable(),
+    valor_aquisicao: z.number().nullable(),
+    valor_contabil: z.number().nullable(),
+    valor_mercado: z.number().nullable(),
+    preco_pedido: z.number().nullable(),
+    comissao_pct: z.number().nullable(),
+    valor_liquido_fundo: z.number().nullable(),
+    data_estoque: z.string().nullable(),
+    data_desligamento: z.string().nullable(),
+    retomado: z.boolean(),
+  }),
+  despesas_recorrentes: z.array(
+    z.object({
+      id: z.string(),
+      descricao: z.string(),
+      valor: z.number(),
+      periodicidade: z.enum(PERIODICITIES),
+      pago_pelo_fundo: z.boolean(),
+      valor_mensal: z.number(),
+    })
+  ),
+  debitos: z.array(
+    z.object({
+      id: z.string(),
+      descricao: z.string(),
+      valor: z.number(),
+      situacao: z.enum(DEBT_SITUATIONS),
+      vencimento: z.string().nullable(),
+      desde: z.string().nullable(),
+    })
+  ),
+  parcelas: z.array(
+    z.object({
+      id: z.string(),
+      descricao: z.string(),
+      valor: z.number(),
+      vencimento: z.string(),
+    })
+  ),
+  metricas: z.object({
+    valor_liquido_fundo: z.number().nullable(),
+    custo_total: z.number().nullable(),
+    roi: z.number().nullable(),
+    excedente: z.number().nullable(),
+    lucro_projetado: z.number().nullable(),
+    dias_em_estoque: z.number().nullable(),
+    carrego_mensal: z.number(),
+    debitos_em_aberto: z.number(),
+    total_do_fluxo: z.number(),
+  }),
+});
+export type Finance = z.infer<typeof financeResponseSchema>;

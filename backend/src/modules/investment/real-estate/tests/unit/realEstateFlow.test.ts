@@ -6,6 +6,8 @@ import {
   checkCreateProposal,
   checkRecuse,
   checkReverse,
+  checkEndLease,
+  checkLease,
   checkSale,
   checkUnblock,
   deriveCommercialState,
@@ -109,9 +111,9 @@ describe('estado comercial do imóvel', () => {
     carteira: 'na_carteira' | 'fora_da_carteira' | 'nunca_em_carteira' = 'na_carteira',
   ) => deriveCommercialState(events, deriveProposals(events, TODAY), carteira).state;
 
-  it('na carteira e sem proposta é "em carteira, à venda" (decisão de 23/11/2026)', () => {
+  it('na carteira e sem proposta é disponível; quem saiu da carteira conta como vendido (12/12/2026)', () => {
     expect(state([])).toBe('disponivel');
-    expect(state([], 'fora_da_carteira')).toBe('fora_da_carteira');
+    expect(state([], 'fora_da_carteira')).toBe('vendido');
     expect(state([], 'nunca_em_carteira')).toBe('sem_carteira');
   });
 
@@ -142,6 +144,41 @@ describe('estado comercial do imóvel', () => {
     expect(dated.sale).toMatchObject({ price: 470_000, buyer: 'Maria', date: '2026-10-01' });
   });
 
+  it('a origem do vendido diz se foi o fato registrado ou a saída da carteira', () => {
+    expect(deriveCommercialState([], [], 'fora_da_carteira')).toMatchObject({
+      state: 'vendido',
+      soldBy: 'saida_da_carteira',
+      sale: null,
+    });
+    expect(deriveCommercialState([sale()], [], 'na_carteira')).toMatchObject({
+      soldBy: 'venda_registrada',
+    });
+    expect(deriveCommercialState([], [], 'na_carteira').soldBy).toBeNull();
+  });
+
+  it('locação em vigor põe o imóvel como alugado; o fim da locação o devolve à carteira', () => {
+    const lease = event({
+      kind: 'locacao',
+      occurredOn: '2026-09-01',
+      data: { inquilino: 'Ana', aluguel: 2_500, fim_previsto: '2027-08-31' },
+    });
+    const view = deriveCommercialState([lease], [], 'na_carteira');
+    expect(view.state).toBe('alugado');
+    expect(view.lease).toMatchObject({ tenant: 'Ana', rent: 2_500, start: '2026-09-01' });
+    expect(state([lease, event({ kind: 'fim_locacao', occurredOn: '2026-12-01' })])).toBe(
+      'disponivel',
+    );
+  });
+
+  it('proposta em curso e bloqueio vencem a locação; a venda vence tudo', () => {
+    const lease = event({ kind: 'locacao', occurredOn: '2026-09-01', data: {} });
+    expect(state([lease, created('p1')])).toBe('em_negociacao');
+    expect(state([lease, event({ kind: 'bloqueio', data: { justificativa: 'x' } })])).toBe(
+      'bloqueado',
+    );
+    expect(state([lease, sale()])).toBe('vendido');
+  });
+
   it('estornar a venda devolve o imóvel ao que a carteira conta', () => {
     const s = sale({}, { occurredOn: null });
     const reversal = event({ kind: 'estorno', reversesId: s.id });
@@ -151,7 +188,8 @@ describe('estado comercial do imóvel', () => {
 });
 
 describe('comandos conferidos antes de virar fato', () => {
-  const available = { state: 'disponivel' as const };
+  const available = { state: 'disponivel' as const, sale: null };
+  const soldView = deriveCommercialState([sale()], [], 'na_carteira');
 
   it('proposta: cliente, valor positivo e validade não vencida; imóvel vendido ou bloqueado não recebe', () => {
     expect(
@@ -251,15 +289,57 @@ describe('comandos conferidos antes de virar fato', () => {
       code: 'PROPOSTA_NAO_ENCONTRADA',
     });
     // Venda antiga, sem proposta, sem data nem preço: passa e fica em branco.
-    expect(
-      checkSale({ state: 'fora_da_carteira' }, [], { proposalId: null, date: null }, TODAY).ok,
-    ).toBe(true);
+    expect(checkSale(available, [], { proposalId: null, date: null }, TODAY).ok).toBe(true);
     expect(checkSale(available, [], { proposalId: null, date: '2027-01-01' }, TODAY)).toMatchObject(
       { code: 'DATA_INVALIDA' },
     );
+    expect(checkSale(soldView, [], { proposalId: null, date: null }, TODAY)).toMatchObject({
+      code: 'IMOVEL_VENDIDO',
+    });
+  });
+
+  it('quem saiu da carteira ainda pode ter a venda registrada, para completar data e preço', () => {
     expect(
-      checkSale({ state: 'vendido' }, [], { proposalId: null, date: null }, TODAY),
-    ).toMatchObject({ code: 'IMOVEL_VENDIDO' });
+      checkSale({ state: 'vendido', sale: null }, [], { proposalId: null, date: null }, TODAY).ok,
+    ).toBe(true);
+  });
+
+  it('locação: não vale em imóvel vendido, bloqueado ou já alugado; o início não é futuro', () => {
+    const input = { start: '2026-09-01', plannedEnd: null, rent: 2_000 };
+    expect(checkLease(available, input, TODAY).ok).toBe(true);
+    expect(checkLease({ state: 'vendido' }, input, TODAY)).toMatchObject({
+      code: 'IMOVEL_VENDIDO',
+    });
+    expect(checkLease({ state: 'bloqueado' }, input, TODAY)).toMatchObject({
+      code: 'IMOVEL_BLOQUEADO',
+    });
+    expect(checkLease({ state: 'alugado' }, input, TODAY)).toMatchObject({ code: 'JA_ALUGADO' });
+    expect(checkLease(available, { ...input, start: '2027-05-01' }, TODAY)).toMatchObject({
+      code: 'DATA_INVALIDA',
+    });
+    expect(checkLease(available, { ...input, plannedEnd: '2026-01-01' }, TODAY)).toMatchObject({
+      code: 'FIM_INVALIDO',
+    });
+  });
+
+  it('fim da locação: só com locação em vigor, depois do início e sem data futura', () => {
+    const rented = {
+      state: 'alugado' as const,
+      lease: {
+        eventId: 'l',
+        tenant: null,
+        rent: null,
+        start: '2026-09-01',
+        plannedEnd: null,
+        note: null,
+      },
+    };
+    expect(checkEndLease(rented, '2026-11-01', TODAY).ok).toBe(true);
+    expect(checkEndLease({ state: 'disponivel', lease: null }, '2026-11-01', TODAY)).toMatchObject({
+      code: 'NAO_ALUGADO',
+    });
+    expect(checkEndLease(rented, '2026-08-01', TODAY)).toMatchObject({ code: 'DATA_INVALIDA' });
+    expect(checkEndLease(rented, '2027-12-01', TODAY)).toMatchObject({ code: 'DATA_INVALIDA' });
   });
 
   it('bloqueio pede justificativa (o sistema anterior só pedia na tela); desbloquear só o bloqueado', () => {

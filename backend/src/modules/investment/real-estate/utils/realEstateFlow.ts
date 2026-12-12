@@ -20,6 +20,7 @@ import {
   type ProposalStage,
   type ProposalStatus,
   type RealEstateEventKind,
+  type SoldBy,
 } from '../types/realEstate.types';
 
 export const FLOW_VERSION = '1.0.0';
@@ -168,17 +169,32 @@ export interface Sale {
   proposalId: string | null;
 }
 
+/** A locação em vigor: do fato de locação até o fim da locação. */
+export interface Lease {
+  eventId: string;
+  tenant: string | null;
+  /** Aluguel mensal combinado. */
+  rent: number | null;
+  start: string | null;
+  /** O fim previsto do contrato (o encerramento de fato é o fato `fim_locacao`). */
+  plannedEnd: string | null;
+  note: string | null;
+}
+
 export interface CommercialView {
   state: CommercialState;
   sale: Sale | null;
+  /** O que faz o imóvel contar como vendido: o fato registrado ou a saída da carteira. */
+  soldBy: SoldBy | null;
+  lease: Lease | null;
   blockedReason: string | null;
   openProposals: number;
 }
 
 /**
- * O estado comercial do imóvel. A ordem de força: vendido, bloqueado, em negociação (há proposta
- * em curso) e, sem nada disso, o que a carteira conta: em carteira (à venda), fora dela ou sem
- * carteira.
+ * O estado comercial do imóvel. A ordem de força: vendido (pelo fato de venda), bloqueado, em
+ * negociação (há proposta em curso), alugado (há locação em vigor) e, sem nada disso, o que a
+ * carteira conta: disponível (na última carteira), vendido (saiu da carteira) ou sem carteira.
  */
 export function deriveCommercialState(
   events: StoredEvent[],
@@ -201,17 +217,39 @@ export function deriveCommercialState(
     .find((e) => e.kind === 'bloqueio' || e.kind === 'desbloqueio');
   const blocked = lastBlock?.kind === 'bloqueio';
   const openProposals = proposals.filter(isOpen).length;
+  const lastLease = [...live]
+    .reverse()
+    .find((e) => e.kind === 'locacao' || e.kind === 'fim_locacao');
+  const lease: Lease | null =
+    lastLease?.kind === 'locacao'
+      ? {
+          eventId: lastLease.id,
+          tenant: text(lastLease.data, 'inquilino'),
+          rent: num(lastLease.data, 'aluguel'),
+          start: lastLease.occurredOn,
+          plannedEnd: text(lastLease.data, 'fim_previsto'),
+          note: text(lastLease.data, 'nota'),
+        }
+      : null;
 
   let state: CommercialState;
-  if (sale) state = 'vendido';
-  else if (blocked) state = 'bloqueado';
+  let soldBy: SoldBy | null = null;
+  if (sale) {
+    state = 'vendido';
+    soldBy = 'venda_registrada';
+  } else if (blocked) state = 'bloqueado';
   else if (openProposals > 0) state = 'em_negociacao';
+  else if (lease) state = 'alugado';
   else if (carteira === 'na_carteira') state = 'disponivel';
-  else if (carteira === 'fora_da_carteira') state = 'fora_da_carteira';
-  else state = 'sem_carteira';
+  else if (carteira === 'fora_da_carteira') {
+    state = 'vendido';
+    soldBy = 'saida_da_carteira';
+  } else state = 'sem_carteira';
 
   return {
     state,
+    soldBy,
+    lease,
     sale,
     blockedReason: blocked && lastBlock ? text(lastBlock.data, 'justificativa') : null,
     openProposals,
@@ -293,12 +331,14 @@ export function checkRecuse(proposal: Proposal, reason: string): Check {
  * o preço são opcionais: o que não se sabe fica em branco.
  */
 export function checkSale(
-  view: Pick<CommercialView, 'state'>,
+  view: Pick<CommercialView, 'state' | 'sale'>,
   proposals: Proposal[],
   input: { proposalId: string | null; date: string | null },
   today: string,
 ): Check {
-  if (view.state === 'vendido') return refuse('IMOVEL_VENDIDO', 'O imóvel já está como vendido.');
+  // Quem saiu da carteira já conta como vendido, mas a venda ainda não tem data, preço nem
+  // comprador: registrá-la completa o fato. Só a venda já registrada fecha a porta.
+  if (view.sale) return refuse('IMOVEL_VENDIDO', 'O imóvel já está como vendido.');
   if (view.state === 'bloqueado') return refuse('IMOVEL_BLOQUEADO', 'O imóvel está bloqueado.');
   if (input.date !== null && (!isoDay.test(input.date) || input.date > today)) {
     return refuse('DATA_INVALIDA', 'A data da venda não pode ser futura.');
@@ -325,13 +365,67 @@ export function checkBlock(view: Pick<CommercialView, 'state'>, justification: s
   return ok;
 }
 
+/** A locação começa num imóvel que está à venda ou em negociação; vendido e bloqueado não alugam. */
+export function checkLease(
+  view: Pick<CommercialView, 'state'>,
+  input: { start: string; plannedEnd: string | null; rent: number | null },
+  today: string,
+): Check {
+  if (view.state === 'vendido') return refuse('IMOVEL_VENDIDO', 'O imóvel já foi vendido.');
+  if (view.state === 'bloqueado') return refuse('IMOVEL_BLOQUEADO', 'O imóvel está bloqueado.');
+  if (view.state === 'alugado') return refuse('JA_ALUGADO', 'O imóvel já está alugado.');
+  if (!isoDay.test(input.start) || input.start > today) {
+    return refuse('DATA_INVALIDA', 'O início da locação não pode ser futuro.');
+  }
+  if (
+    input.plannedEnd !== null &&
+    (!isoDay.test(input.plannedEnd) || input.plannedEnd < input.start)
+  ) {
+    return refuse('FIM_INVALIDO', 'O fim previsto não pode ser antes do início.');
+  }
+  if (input.rent !== null && !(input.rent >= 0)) {
+    return refuse('VALOR_INVALIDO', 'O aluguel não pode ser negativo.');
+  }
+  return ok;
+}
+
+export function checkEndLease(
+  view: Pick<CommercialView, 'state' | 'lease'>,
+  date: string,
+  today: string,
+): Check {
+  if (!view.lease) return refuse('NAO_ALUGADO', 'O imóvel não tem locação em vigor.');
+  if (!isoDay.test(date) || date > today) {
+    return refuse('DATA_INVALIDA', 'O fim da locação não pode ser futuro.');
+  }
+  if (view.lease.start !== null && date < view.lease.start) {
+    return refuse('DATA_INVALIDA', 'O fim da locação não pode ser antes do início.');
+  }
+  return ok;
+}
+
 export function checkUnblock(view: Pick<CommercialView, 'state'>): Check {
   return view.state === 'bloqueado' ? ok : refuse('NAO_BLOQUEADO', 'O imóvel não está bloqueado.');
 }
 
-/** Só se estorna venda, bloqueio, desbloqueio, anotação e lançamento; a proposta se corrige recusando. */
+/** O que se estorna: tudo o que a pessoa registra à mão; a proposta se corrige recusando. */
+export const REVERSIBLE_KINDS = [
+  'venda',
+  'bloqueio',
+  'desbloqueio',
+  'anotacao',
+  'lancamento',
+  'locacao',
+  'fim_locacao',
+  'parcela',
+  'premissas',
+  'despesa_recorrente',
+  'debito',
+  'debito_situacao',
+];
+
 export function checkReverse(event: StoredEvent, all: StoredEvent[]): Check {
-  if (!['venda', 'bloqueio', 'desbloqueio', 'anotacao', 'lancamento'].includes(event.kind)) {
+  if (!REVERSIBLE_KINDS.includes(event.kind)) {
     return refuse('NAO_ESTORNAVEL', 'Este fato não se estorna: corrija a proposta recusando-a.');
   }
   if (all.some((e) => e.reversesId === event.id)) {

@@ -9,14 +9,26 @@ import * as repository from '../repositories/realEstateRepository';
 import {
   PROPOSAL_STAGE_LABELS,
   REAL_ESTATE_EVENT_LABELS,
+  type NoteKind,
   type ProposalStage,
 } from '../types/realEstate.types';
+import {
+  checkDebt,
+  checkDebtSituation,
+  checkInstallment,
+  checkPremises,
+  checkRecurring,
+  deriveDebts,
+  deriveFinance,
+} from '../utils/realEstateFinance';
 import { buildRealEstateView, type PropertyRow } from '../utils/realEstateView';
 import { cashflow, checkLedgerEntry, deriveLedger } from '../utils/realEstateLedger';
 import {
   checkAdvance,
   checkBlock,
   checkCreateProposal,
+  checkEndLease,
+  checkLease,
   checkRecuse,
   checkReverse,
   checkSale,
@@ -31,7 +43,17 @@ import {
   type Proposal,
   type StoredEvent,
 } from '../utils/realEstateFlow';
-import type { CreateProposalBody, LedgerBody, SaleBody } from '../schemas/realEstateSchemas';
+import type {
+  CreateProposalBody,
+  DebtBody,
+  EndLeaseBody,
+  InstallmentBody,
+  LeaseBody,
+  LedgerBody,
+  PremisesBody,
+  RecurringBody,
+  SaleBody,
+} from '../schemas/realEstateSchemas';
 
 /**
  * Operação › Monitoramento › Imóveis: a visão dos imóveis pela carteira e o ciclo comercial deles
@@ -105,10 +127,15 @@ export const realEstateService = {
     const fundNames = await repository.fundNames([
       ...new Set(view.rows.flatMap((r) => (r.fundId ? [r.fundId] : []))),
     ]);
-    const rows = view.rows.map((row) => ({
-      row,
-      ...stateOf(byProperty.get(row.instrumentId) ?? [], row.situation, params.today),
-    }));
+    const rows = view.rows.map((row) => {
+      const events = byProperty.get(row.instrumentId) ?? [];
+      const state = stateOf(events, row.situation, params.today);
+      return {
+        row,
+        ...state,
+        finance: deriveFinance(events, state.view.sale?.date ?? null, params.today),
+      };
+    });
     return { view, rows, fundNames: fundNames.funds };
   },
 
@@ -159,6 +186,17 @@ export const realEstateService = {
       })),
       flow: cashflow(entries),
     };
+  },
+
+  /** A ficha financeira do imóvel: premissas, despesas recorrentes, débitos, fluxo a receber e métricas. */
+  async finance(instrumentId: string, now = new Date()) {
+    const name = await repository.propertyName(instrumentId);
+    if (!name) throw notFound();
+    const today = dayInSaoPaulo(now);
+    const events = await repository.eventsOf(instrumentId, now);
+    const row = await situationOf(instrumentId, today, now);
+    const { view } = stateOf(events, row.situation, today);
+    return { name, finance: deriveFinance(events, view.sale?.date ?? null, today) };
   },
 
   /** As propostas de todos os imóveis, as em curso primeiro. */
@@ -368,7 +406,12 @@ export const realEstateService = {
     ]);
   },
 
-  async addNote(instrumentId: string, textValue: string, date: string | null, by: string | null) {
+  async addNote(
+    instrumentId: string,
+    input: { kind: NoteKind; text: string; date: string | null },
+    by: string | null,
+  ) {
+    const { text: textValue, date, kind } = input;
     if (!by) throw unauthenticated();
     const name = await repository.propertyName(instrumentId);
     if (!name) throw notFound();
@@ -381,7 +424,7 @@ export const realEstateService = {
         instrumentId,
         kind: 'anotacao',
         occurredOn: date ?? today,
-        data: { texto: textValue },
+        data: { tipo: kind, texto: textValue },
         recordedBy: by,
       },
     ]);
@@ -421,9 +464,167 @@ export const realEstateService = {
     return { eventId: id };
   },
 
+  /** Registra a locação em vigor: o imóvel passa a alugado. É um fato direto; corrigir é estornar. */
+  async registerLease(instrumentId: string, input: LeaseBody, by: string | null) {
+    if (!by) throw unauthenticated();
+    const { today, view } = await context(instrumentId);
+    assertOk(
+      checkLease(
+        view,
+        { start: input.inicio, plannedEnd: input.fim_previsto, rent: input.aluguel },
+        today,
+      ),
+    );
+    const [id] = await repository.createEvents([
+      {
+        instrumentId,
+        kind: 'locacao',
+        occurredOn: input.inicio,
+        data: {
+          inquilino: input.inquilino,
+          aluguel: input.aluguel,
+          fim_previsto: input.fim_previsto,
+          nota: input.nota,
+        },
+        recordedBy: by,
+      },
+    ]);
+    return { eventId: id };
+  },
+
+  async endLease(instrumentId: string, input: EndLeaseBody, by: string | null) {
+    if (!by) throw unauthenticated();
+    const { today, view } = await context(instrumentId);
+    assertOk(checkEndLease(view, input.data, today));
+    const [id] = await repository.createEvents([
+      {
+        instrumentId,
+        kind: 'fim_locacao',
+        occurredOn: input.data,
+        data: { nota: input.nota },
+        recordedBy: by,
+      },
+    ]);
+    return { eventId: id };
+  },
+
+  /** As premissas financeiras: valem por cima das anteriores, campo a campo. */
+  async setPremises(instrumentId: string, input: PremisesBody, by: string | null) {
+    if (!by) throw unauthenticated();
+    const name = await repository.propertyName(instrumentId);
+    if (!name) throw notFound();
+    const today = dayInSaoPaulo(new Date());
+    const { nota, ...fields } = input;
+    assertOk(checkPremises(fields, today), 400);
+    const [id] = await repository.createEvents([
+      {
+        instrumentId,
+        kind: 'premissas',
+        occurredOn: today,
+        data: { ...fields, nota },
+        recordedBy: by,
+      },
+    ]);
+    return { eventId: id };
+  },
+
+  async addRecurring(instrumentId: string, input: RecurringBody, by: string | null) {
+    if (!by) throw unauthenticated();
+    const name = await repository.propertyName(instrumentId);
+    if (!name) throw notFound();
+    assertOk(
+      checkRecurring({
+        description: input.descricao,
+        amount: input.valor,
+        periodicity: input.periodicidade,
+      }),
+      400,
+    );
+    const [id] = await repository.createEvents([
+      {
+        instrumentId,
+        kind: 'despesa_recorrente',
+        occurredOn: dayInSaoPaulo(new Date()),
+        data: {
+          descricao: input.descricao,
+          valor: input.valor,
+          periodicidade: input.periodicidade,
+          pago_pelo_fundo: input.pago_pelo_fundo,
+        },
+        recordedBy: by,
+      },
+    ]);
+    return { eventId: id };
+  },
+
+  async addDebt(instrumentId: string, input: DebtBody, by: string | null) {
+    if (!by) throw unauthenticated();
+    const name = await repository.propertyName(instrumentId);
+    if (!name) throw notFound();
+    assertOk(
+      checkDebt({ description: input.descricao, amount: input.valor, situation: input.situacao }),
+      400,
+    );
+    const [id] = await repository.createEvents([
+      {
+        instrumentId,
+        kind: 'debito',
+        occurredOn: dayInSaoPaulo(new Date()),
+        data: {
+          descricao: input.descricao,
+          valor: input.valor,
+          situacao: input.situacao,
+          vencimento: input.vencimento,
+        },
+        recordedBy: by,
+      },
+    ]);
+    return { eventId: id };
+  },
+
+  async changeDebtSituation(
+    instrumentId: string,
+    debtId: string,
+    situation: string,
+    by: string | null,
+  ) {
+    if (!by) throw unauthenticated();
+    const name = await repository.propertyName(instrumentId);
+    if (!name) throw notFound();
+    const events = await repository.eventsOf(instrumentId, new Date());
+    assertOk(checkDebtSituation(deriveDebts(events), debtId, situation));
+    const [id] = await repository.createEvents([
+      {
+        instrumentId,
+        kind: 'debito_situacao',
+        occurredOn: dayInSaoPaulo(new Date()),
+        data: { debito_id: debtId, situacao: situation },
+        recordedBy: by,
+      },
+    ]);
+    return { eventId: id };
+  },
+
+  async addInstallment(instrumentId: string, input: InstallmentBody, by: string | null) {
+    if (!by) throw unauthenticated();
+    const name = await repository.propertyName(instrumentId);
+    if (!name) throw notFound();
+    assertOk(checkInstallment({ amount: input.valor, dueDate: input.vencimento }), 400);
+    const [id] = await repository.createEvents([
+      {
+        instrumentId,
+        kind: 'parcela',
+        occurredOn: input.vencimento,
+        data: { valor: input.valor, descricao: input.descricao },
+        recordedBy: by,
+      },
+    ]);
+    return { eventId: id };
+  },
+
   /**
-   * A venda passa pelo segundo olho; bloqueio, desbloqueio, anotação e lançamento se estornam
-   * direto.
+   * A venda passa pelo segundo olho; os demais fatos (bloqueio, desbloqueio, anotação, lançamento,
+   * locação, premissas, despesa recorrente, débito e parcela) se estornam direto.
    */
   async reverse(eventId: string, reason: string, by: string | null) {
     if (!by) throw unauthenticated();

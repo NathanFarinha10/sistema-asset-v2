@@ -55,9 +55,9 @@ export function RealEstateDashboard() {
       <FiguresBand
         figures={[
           { label: 'Imóveis', value: formatNumber(resumo.imoveis) },
-          { label: 'Em carteira, à venda', value: formatNumber(state('disponivel')) },
+          { label: 'Disponíveis', value: formatNumber(state('disponivel')) },
           { label: 'Em negociação', value: formatNumber(state('em_negociacao')) },
-          { label: 'Vendidos', value: formatNumber(state('vendido')) },
+          { label: 'Alugados', value: formatNumber(state('alugado')) },
         ]}
       />
       <FiguresBand
@@ -65,7 +65,15 @@ export function RealEstateDashboard() {
           { label: 'Valor na carteira', value: formatCurrency(resumo.valor) },
           { label: 'Propostas em curso', value: formatNumber(resumo.propostas_abertas) },
           { label: 'Bloqueados', value: formatNumber(state('bloqueado')) },
-          { label: 'Fora da carteira', value: formatNumber(state('fora_da_carteira')) },
+          { label: 'Vendidos', value: formatNumber(state('vendido')) },
+        ]}
+      />
+      <FiguresBand
+        figures={[
+          { label: 'Carrego mensal', value: formatCurrency(resumo.carrego_mensal) },
+          { label: 'Débitos em aberto', value: formatCurrency(resumo.debitos_em_aberto) },
+          { label: 'Lucro projetado', value: formatCurrency(resumo.lucro_projetado) },
+          { label: 'Sem preço informado', value: formatNumber(resumo.imoveis_sem_preco) },
         ]}
       />
 

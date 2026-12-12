@@ -3,16 +3,24 @@ import { Router } from 'express';
 import { authenticate, requireCapability, validateRequest } from '../../../api/middlewares';
 
 import {
+  getFinance,
   getLedger,
   getOverview,
   getProperty,
   listProposals,
   postAdvance,
   postBlock,
+  postDebt,
+  postDebtSituation,
+  postEndLease,
+  postInstallment,
+  postLease,
   postLedger,
   postNote,
+  postPremises,
   postProposal,
   postRecuse,
+  postRecurring,
   postReverse,
   postSale,
   postUnblock,
@@ -21,12 +29,20 @@ import {
   advanceProposalBodySchema,
   blockBodySchema,
   createProposalBodySchema,
+  debtBodySchema,
+  debtParamsSchema,
+  debtSituationBodySchema,
+  endLeaseBodySchema,
   eventParamsSchema,
+  installmentBodySchema,
+  leaseBodySchema,
   ledgerBodySchema,
   noteBodySchema,
   overviewQuerySchema,
+  premisesBodySchema,
   propertyParamsSchema,
   proposalParamsSchema,
+  recurringBodySchema,
   recuseProposalBodySchema,
   reverseBodySchema,
   saleBodySchema,
@@ -64,6 +80,7 @@ realEstateRouter.get(
   '/properties/:id/ledger',
   authenticate,
   validateRequest({ params: propertyParamsSchema }),
+  getFinance,
   getLedger,
 );
 realEstateRouter.post(
@@ -71,6 +88,54 @@ realEstateRouter.post(
   ...canManage,
   validateRequest({ params: propertyParamsSchema, body: ledgerBodySchema }),
   postLedger,
+);
+realEstateRouter.get(
+  '/properties/:id/finance',
+  authenticate,
+  validateRequest({ params: propertyParamsSchema }),
+  getFinance,
+);
+realEstateRouter.post(
+  '/properties/:id/lease',
+  ...canManage,
+  validateRequest({ params: propertyParamsSchema, body: leaseBodySchema }),
+  postLease,
+);
+realEstateRouter.post(
+  '/properties/:id/lease/end',
+  ...canManage,
+  validateRequest({ params: propertyParamsSchema, body: endLeaseBodySchema }),
+  postEndLease,
+);
+realEstateRouter.post(
+  '/properties/:id/premises',
+  ...canManage,
+  validateRequest({ params: propertyParamsSchema, body: premisesBodySchema }),
+  postPremises,
+);
+realEstateRouter.post(
+  '/properties/:id/recurring-expenses',
+  ...canManage,
+  validateRequest({ params: propertyParamsSchema, body: recurringBodySchema }),
+  postRecurring,
+);
+realEstateRouter.post(
+  '/properties/:id/debts',
+  ...canManage,
+  validateRequest({ params: propertyParamsSchema, body: debtBodySchema }),
+  postDebt,
+);
+realEstateRouter.post(
+  '/properties/:id/debts/:debtId/situation',
+  ...canManage,
+  validateRequest({ params: debtParamsSchema, body: debtSituationBodySchema }),
+  postDebtSituation,
+);
+realEstateRouter.post(
+  '/properties/:id/installments',
+  ...canManage,
+  validateRequest({ params: propertyParamsSchema, body: installmentBodySchema }),
+  postInstallment,
 );
 realEstateRouter.post(
   '/properties/:id/proposals',

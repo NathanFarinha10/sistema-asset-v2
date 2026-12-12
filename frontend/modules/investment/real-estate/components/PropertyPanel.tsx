@@ -16,7 +16,6 @@ import { formatCurrency, formatDate, formatPercent } from '@/shared/utils/format
 
 import type { Proposal } from '../schemas/realEstate.schemas';
 import {
-  addNote,
   advanceProposal,
   blockProperty,
   getProperty,
@@ -35,6 +34,8 @@ import {
 } from '../utils/realEstateView';
 
 import { ProposalDialog, ReasonDialog, SaleDialog } from './PropertyDialogs';
+import { EndLeaseDialog, LeaseDialog, NoteDialog } from './PropertyFinanceDialogs';
+import { PropertyFinance } from './PropertyFinance';
 import { PropertyLedger } from './PropertyLedger';
 
 const load = (key: string) => getProperty(key.split('|')[0]);
@@ -45,10 +46,12 @@ type Dialog =
   | { kind: 'block' }
   | { kind: 'unblock' }
   | { kind: 'note' }
+  | { kind: 'lease' }
+  | { kind: 'endLease' }
   | { kind: 'recuse'; proposal: Proposal }
   | { kind: 'reverse'; eventId: string; label: string; approval: boolean };
 
-type PropertyTab = 'resumo' | 'despesas' | 'documentos';
+type PropertyTab = 'resumo' | 'financeiro' | 'despesas' | 'documentos';
 
 const APPROVAL_NOTICE =
   'Pedido enviado: outra pessoa precisa aprovar em Atividades › Aprovações. Quem pede não aprova.';
@@ -82,7 +85,8 @@ export function PropertyPanel({
   const pathname = usePathname();
   const params = useSearchParams();
   const aba = params.get('aba');
-  const tab: PropertyTab = aba === 'documentos' || aba === 'despesas' ? aba : 'resumo';
+  const tab: PropertyTab =
+    aba === 'documentos' || aba === 'despesas' || aba === 'financeiro' ? aba : 'resumo';
   const tabHref = (next: PropertyTab) => {
     const query = new URLSearchParams(params.toString());
     if (next === 'resumo') query.delete('aba');
@@ -161,12 +165,20 @@ export function PropertyPanel({
             activeId={tab}
             items={[
               { id: 'resumo', label: 'Resumo', href: tabHref('resumo') },
-              { id: 'despesas', label: 'Despesas', href: tabHref('despesas') },
+              { id: 'financeiro', label: 'Financeiro', href: tabHref('financeiro') },
+              { id: 'despesas', label: 'Fluxo de Caixa', href: tabHref('despesas') },
               { id: 'documentos', label: 'Documentos', href: tabHref('documentos') },
             ]}
           />
 
-          {tab === 'despesas' ? (
+          {tab === 'financeiro' ? (
+            <PropertyFinance
+              propertyId={id}
+              propertyName={property.nome}
+              canManage={canManage}
+              onChanged={onChanged}
+            />
+          ) : tab === 'despesas' ? (
             <PropertyLedger
               propertyId={id}
               propertyName={property.nome}
@@ -202,6 +214,25 @@ export function PropertyPanel({
                       ? null
                       : formatPercent(property.variacao_pct, 1, true),
                   ],
+                  ...(property.locacao
+                    ? ([
+                        ['Inquilino', property.locacao.inquilino],
+                        [
+                          'Aluguel mensal',
+                          property.locacao.aluguel === null
+                            ? null
+                            : formatCurrency(property.locacao.aluguel),
+                        ],
+                        ['Locação desde', formatDate(property.locacao.inicio)],
+                        ['Fim previsto', formatDate(property.locacao.fim_previsto)],
+                      ] as [string, string | null][])
+                    : []),
+                  ...(property.vendido_por === 'saida_da_carteira'
+                    ? ([['Venda', 'Saiu da carteira; sem venda registrada']] as [
+                        string,
+                        string | null,
+                      ][])
+                    : []),
                   ...(property.venda
                     ? ([
                         ['Venda', formatDate(property.venda.data)],
@@ -217,9 +248,9 @@ export function PropertyPanel({
                 ]}
               />
 
-              {canManage && state !== 'vendido' ? (
+              {canManage ? (
                 <div className="flex flex-wrap gap-2">
-                  {state !== 'bloqueado' ? (
+                  {state !== 'vendido' && state !== 'bloqueado' ? (
                     <Button
                       variant="primary"
                       size="sm"
@@ -228,31 +259,35 @@ export function PropertyPanel({
                       Nova proposta
                     </Button>
                   ) : null}
-                  {state !== 'bloqueado' ? (
+                  {property.venda === null && state !== 'bloqueado' ? (
                     <Button size="sm" onClick={() => setDialog({ kind: 'sale' })}>
                       Registrar venda
+                    </Button>
+                  ) : null}
+                  {state === 'alugado' ? (
+                    <Button size="sm" onClick={() => setDialog({ kind: 'endLease' })}>
+                      Encerrar locação
+                    </Button>
+                  ) : null}
+                  {state === 'disponivel' || state === 'em_negociacao' ? (
+                    <Button size="sm" onClick={() => setDialog({ kind: 'lease' })}>
+                      Registrar locação
                     </Button>
                   ) : null}
                   {state === 'bloqueado' ? (
                     <Button size="sm" onClick={() => setDialog({ kind: 'unblock' })}>
                       Desbloquear
                     </Button>
-                  ) : (
+                  ) : state !== 'vendido' ? (
                     <Button size="sm" onClick={() => setDialog({ kind: 'block' })}>
                       Bloquear
                     </Button>
-                  )}
+                  ) : null}
                   <Button variant="ghost" size="sm" onClick={() => setDialog({ kind: 'note' })}>
                     Anotar
                   </Button>
                 </div>
               ) : null}
-              {canManage && state === 'vendido' ? (
-                <Button variant="ghost" size="sm" onClick={() => setDialog({ kind: 'note' })}>
-                  Anotar
-                </Button>
-              ) : null}
-
               <PanelSection title="Propostas">
                 {detail.propostas.length === 0 ? (
                   <p className="text-body-md text-ink-mute">Nenhuma proposta neste imóvel.</p>
@@ -378,7 +413,6 @@ export function PropertyPanel({
           )}
         </div>
       ) : null}
-
       {dialog?.kind === 'proposal' && property ? (
         <ProposalDialog
           propertyId={id}
@@ -422,18 +456,30 @@ export function PropertyPanel({
           onClose={() => setDialog(null)}
         />
       ) : null}
-      {dialog?.kind === 'note' ? (
-        <ReasonDialog
-          title="Anotar"
-          label="Anotação"
-          submitLabel="Registrar"
-          onSubmit={async (text) => {
-            await addNote(id, text);
-            changed();
-          }}
+      {dialog?.kind === 'note' && property ? (
+        <NoteDialog
+          propertyId={id}
+          propertyName={property.nome}
+          onDone={() => changed()}
           onClose={() => setDialog(null)}
         />
       ) : null}
+      {dialog?.kind === 'lease' && property ? (
+        <LeaseDialog
+          propertyId={id}
+          propertyName={property.nome}
+          onDone={() => changed()}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog?.kind === 'endLease' && property ? (
+        <EndLeaseDialog
+          propertyId={id}
+          propertyName={property.nome}
+          onDone={() => changed()}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}{' '}
       {dialog?.kind === 'recuse' ? (
         <ReasonDialog
           title="Recusar a proposta"

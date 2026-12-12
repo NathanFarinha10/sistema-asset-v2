@@ -9,7 +9,7 @@ import { FilterChips } from '@/shared/components/ui/FilterChips';
 import { Pill } from '@/shared/components/ui/Pill';
 import { SearchBox } from '@/shared/components/ui/SearchBox';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
-import { formatCurrency, formatDate, formatNumber, formatPercent } from '@/shared/utils/format';
+import { formatCurrency, formatNumber } from '@/shared/utils/format';
 
 import {
   filterProperties,
@@ -75,24 +75,20 @@ export function RealEstateStock({
         placeholder="Ex.: Bella Aurora, 29.520"
       />
       <FilterChips<StockFilter>
-        label="Filtrar por estado"
+        label="Filtrar por status"
         value={filter}
         onChange={setFilter}
         options={[
           { id: 'todos', label: 'Todos', count: resumo.imoveis },
           { id: 'disponivel', label: STATE_LABELS.disponivel, count: count('disponivel') },
           { id: 'em_negociacao', label: STATE_LABELS.em_negociacao, count: count('em_negociacao') },
+          { id: 'alugado', label: STATE_LABELS.alugado, count: count('alugado') },
           { id: 'vendido', label: STATE_LABELS.vendido, count: count('vendido') },
           { id: 'bloqueado', label: STATE_LABELS.bloqueado, count: count('bloqueado') },
-          {
-            id: 'fora_da_carteira',
-            label: STATE_LABELS.fora_da_carteira,
-            count: count('fora_da_carteira'),
-          },
         ]}
       />
       {rows.length === 0 ? (
-        <EmptyState title="Nenhum imóvel nesta busca">Mude a busca ou o estado.</EmptyState>
+        <EmptyState title="Nenhum imóvel nesta busca">Mude a busca ou o status.</EmptyState>
       ) : (
         <DataTable
           caption="Imóveis"
@@ -116,7 +112,7 @@ export function RealEstateStock({
             { key: 'fundo', header: 'Fundo', render: (row) => row.fundo_nome ?? '—' },
             {
               key: 'estado',
-              header: 'Estado',
+              header: 'Status',
               render: (row) => (
                 <span className="inline-flex items-center gap-1.5">
                   <Pill tone={row.estado === 'disponivel' ? 'neutral' : 'gold'}>
@@ -132,32 +128,10 @@ export function RealEstateStock({
               ),
             },
             {
-              key: 'ultima',
-              header: 'Última carteira',
-              numeric: true,
-              render: (row) => formatDate(row.ultima_carteira),
-            },
-            {
               key: 'valor',
               header: 'Valor',
               numeric: true,
               render: (row) => (row.valor_atual === null ? '—' : formatCurrency(row.valor_atual)),
-            },
-            {
-              key: 'variacao',
-              header: 'Variação',
-              numeric: true,
-              render: (row) =>
-                row.variacao_pct === null ? (
-                  '—'
-                ) : (
-                  <span className="flex flex-col items-end">
-                    <span>{formatPercent(row.variacao_pct, 1, true)}</span>
-                    <span className="text-caption text-ink-mute">
-                      {formatCurrency(row.variacao)}
-                    </span>
-                  </span>
-                ),
             },
           ]}
         />
