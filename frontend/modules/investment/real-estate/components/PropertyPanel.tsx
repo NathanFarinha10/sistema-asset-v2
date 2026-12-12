@@ -25,9 +25,7 @@ import {
 } from '../services/realEstate.service';
 import {
   advanceTarget,
-  eventSummary,
   isOpenProposal,
-  isReversible,
   registrationLabel,
   STAGE_LABELS,
   STATE_LABELS,
@@ -36,6 +34,7 @@ import {
 import { ProposalDialog, ReasonDialog, SaleDialog } from './PropertyDialogs';
 import { EndLeaseDialog, LeaseDialog, NoteDialog } from './PropertyFinanceDialogs';
 import { PropertyFinance } from './PropertyFinance';
+import { PropertyTimeline } from './PropertyTimeline';
 import { PropertyLedger } from './PropertyLedger';
 
 const load = (key: string) => getProperty(key.split('|')[0]);
@@ -51,7 +50,7 @@ type Dialog =
   | { kind: 'recuse'; proposal: Proposal }
   | { kind: 'reverse'; eventId: string; label: string; approval: boolean };
 
-type PropertyTab = 'resumo' | 'financeiro' | 'despesas' | 'documentos';
+type PropertyTab = 'resumo' | 'financeiro' | 'despesas' | 'documentos' | 'linha-do-tempo';
 
 const APPROVAL_NOTICE =
   'Pedido enviado: outra pessoa precisa aprovar em Atividades › Aprovações. Quem pede não aprova.';
@@ -86,7 +85,9 @@ export function PropertyPanel({
   const params = useSearchParams();
   const aba = params.get('aba');
   const tab: PropertyTab =
-    aba === 'documentos' || aba === 'despesas' || aba === 'financeiro' ? aba : 'resumo';
+    aba === 'documentos' || aba === 'despesas' || aba === 'financeiro' || aba === 'linha-do-tempo'
+      ? aba
+      : 'resumo';
   const tabHref = (next: PropertyTab) => {
     const query = new URLSearchParams(params.toString());
     if (next === 'resumo') query.delete('aba');
@@ -168,6 +169,7 @@ export function PropertyPanel({
               { id: 'financeiro', label: 'Financeiro', href: tabHref('financeiro') },
               { id: 'despesas', label: 'Fluxo de Caixa', href: tabHref('despesas') },
               { id: 'documentos', label: 'Documentos', href: tabHref('documentos') },
+              { id: 'linha-do-tempo', label: 'Linha do Tempo', href: tabHref('linha-do-tempo') },
             ]}
           />
 
@@ -184,6 +186,20 @@ export function PropertyPanel({
               propertyName={property.nome}
               canManage={canManage}
               onChanged={onChanged}
+            />
+          ) : tab === 'linha-do-tempo' ? (
+            <PropertyTimeline
+              items={detail.linha_do_tempo}
+              canManage={canManage}
+              onAdd={() => setDialog({ kind: 'note' })}
+              onReverse={(item) =>
+                setDialog({
+                  kind: 'reverse',
+                  eventId: item.id,
+                  label: item.rotulo,
+                  approval: item.tipo === 'venda',
+                })
+              }
             />
           ) : tab === 'documentos' ? (
             <InstrumentDocumentsSection
@@ -283,9 +299,6 @@ export function PropertyPanel({
                       Bloquear
                     </Button>
                   ) : null}
-                  <Button variant="ghost" size="sm" onClick={() => setDialog({ kind: 'note' })}>
-                    Anotar
-                  </Button>
                 </div>
               ) : null}
               <PanelSection title="Propostas">
@@ -358,55 +371,6 @@ export function PropertyPanel({
                       );
                     })}
                   </ul>
-                )}
-              </PanelSection>
-
-              <PanelSection title="Linha do tempo">
-                {detail.linha_do_tempo.length === 0 ? (
-                  <p className="text-body-md text-ink-mute">Nenhum fato registrado.</p>
-                ) : (
-                  <ol className="flex flex-col gap-3">
-                    {detail.linha_do_tempo.map((item) => (
-                      <li
-                        key={item.id}
-                        className={`flex flex-col gap-0.5 border-l-2 pl-3 ${
-                          item.estornado ? 'border-hairline opacity-60' : 'border-gold'
-                        }`}
-                      >
-                        <span className="text-body-md text-ink">
-                          {item.rotulo}
-                          {item.estornado ? (
-                            <span className="text-caption text-ink-mute"> · estornado</span>
-                          ) : null}
-                        </span>
-                        <span className="text-caption text-ink-secondary">
-                          {eventSummary(item.tipo, item.detalhes, formatCurrency)}
-                        </span>
-                        <span className="tnum text-caption text-ink-mute">
-                          {formatDate(item.data ?? item.registrado_em)}
-                          {item.registrado_por ? ` · ${item.registrado_por}` : ''}
-                          {item.aprovado_por ? ` · aprovado por ${item.aprovado_por}` : ''}
-                          {item.motivo_do_estorno ? ` · ${item.motivo_do_estorno}` : ''}
-                        </span>
-                        {canManage && !item.estornado && isReversible(item.tipo) ? (
-                          <button
-                            type="button"
-                            className="self-start text-caption text-primary underline-offset-2 hover:underline"
-                            onClick={() =>
-                              setDialog({
-                                kind: 'reverse',
-                                eventId: item.id,
-                                label: item.rotulo,
-                                approval: item.tipo === 'venda',
-                              })
-                            }
-                          >
-                            Estornar
-                          </button>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ol>
                 )}
               </PanelSection>
             </>

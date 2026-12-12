@@ -1,16 +1,22 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  addMonths,
   checkDebt,
   checkDebtSituation,
   checkInstallment,
+  checkLawsuit,
+  checkLawsuitStatus,
   checkPremises,
   checkRecurring,
   deriveDebts,
   deriveFinance,
+  deriveInstallments,
+  deriveLawsuits,
   derivePremises,
   deriveRecurring,
   monthlyAmount,
+  planDueDates,
 } from '../../utils/realEstateFinance';
 import type { StoredEvent } from '../../utils/realEstateFlow';
 
@@ -163,20 +169,156 @@ describe('débitos', () => {
 });
 
 describe('fluxo a receber', () => {
-  it('soma as parcelas e as ordena por vencimento', () => {
-    const events = [
+  it('um plano de parcelas de mesmo valor é um só fato: datas pelo intervalo, total = valor × quantidade', () => {
+    const plan = event({
+      kind: 'parcela',
+      occurredOn: '2027-01-31',
+      data: { valor: 1_000.5, quantidade: 4, periodicidade: 'mensal', descricao: 'Financiamento' },
+    });
+    const [p] = deriveFinance([plan], null, TODAY).installments;
+    expect(p).toMatchObject({
+      eventId: plan.id,
+      count: 4,
+      amount: 1_000.5,
+      total: 4_002,
+      firstDue: '2027-01-31',
+      lastDue: '2027-04-30',
+    });
+    expect(planDueDates(p)).toEqual(['2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30']);
+  });
+
+  it('a periodicidade põe o intervalo; sem quantidade é uma parcela só', () => {
+    expect(addMonths('2027-01-15', 12)).toBe('2028-01-15');
+    expect(addMonths('2026-11-30', 3)).toBe('2027-02-28');
+    const quarterly = event({
+      kind: 'parcela',
+      occurredOn: '2027-01-10',
+      data: { valor: 100, quantidade: 3, periodicidade: 'trimestral' },
+    });
+    expect(planDueDates(deriveInstallments([quarterly])[0])).toEqual([
+      '2027-01-10',
+      '2027-04-10',
+      '2027-07-10',
+    ]);
+    const single = deriveInstallments([
       event({ kind: 'parcela', occurredOn: '2027-02-01', data: { valor: 100 } }),
-      event({ kind: 'parcela', occurredOn: '2027-01-01', data: { valor: 250.5 } }),
-    ];
-    const finance = deriveFinance(events, null, TODAY);
-    expect(finance.installments.map((i) => i.dueDate)).toEqual(['2027-01-01', '2027-02-01']);
-    expect(finance.metrics.installmentsTotal).toBe(350.5);
-    expect(checkInstallment({ amount: 0, dueDate: '2027-01-01' })).toMatchObject({
-      code: 'VALOR_INVALIDO',
+    ])[0];
+    expect(single).toMatchObject({ count: 1, total: 100, lastDue: '2027-02-01' });
+  });
+
+  it('soma os planos e os ordena pelo primeiro vencimento; estornar desfaz o plano inteiro', () => {
+    const late = event({
+      kind: 'parcela',
+      occurredOn: '2027-06-01',
+      data: { valor: 100, quantidade: 2 },
+    });
+    const early = event({
+      kind: 'parcela',
+      occurredOn: '2027-01-01',
+      data: { valor: 250.5, quantidade: 3 },
+    });
+    const finance = deriveFinance([late, early], null, TODAY);
+    expect(finance.installments.map((i) => i.firstDue)).toEqual(['2027-01-01', '2027-06-01']);
+    expect(finance.metrics.installmentsTotal).toBe(951.5);
+    const reversed = deriveFinance(
+      [late, early, event({ kind: 'estorno', reversesId: early.id })],
+      null,
+      TODAY,
+    );
+    expect(reversed.metrics.installmentsTotal).toBe(200);
+  });
+
+  it('confere valor, vencimento, quantidade de 1 a 600 e periodicidade', () => {
+    const ok = { amount: 100, dueDate: '2027-01-01', count: 12, periodicity: 'mensal' };
+    expect(checkInstallment(ok).ok).toBe(true);
+    expect(checkInstallment({ ...ok, amount: 0 })).toMatchObject({ code: 'VALOR_INVALIDO' });
+    expect(checkInstallment({ ...ok, dueDate: '' })).toMatchObject({ code: 'DATA_INVALIDA' });
+    expect(checkInstallment({ ...ok, count: 0 })).toMatchObject({ code: 'QUANTIDADE_INVALIDA' });
+    expect(checkInstallment({ ...ok, count: 601 })).toMatchObject({ code: 'QUANTIDADE_INVALIDA' });
+    expect(checkInstallment({ ...ok, count: 2.5 })).toMatchObject({ code: 'QUANTIDADE_INVALIDA' });
+    expect(checkInstallment({ ...ok, periodicity: 'diaria' })).toMatchObject({
+      code: 'PERIODICIDADE_INVALIDA',
     });
   });
 });
 
+describe('demandas judiciais', () => {
+  const lawsuit = (over: Record<string, unknown> = {}) =>
+    event({
+      kind: 'demanda_judicial',
+      occurredOn: '2026-03-10',
+      data: {
+        tipo: 'execucao',
+        descricao: 'Execução de título extrajudicial',
+        papel: 'autor',
+        situacao: 'em_andamento',
+        numero: '0001234-56.2026.8.09.0000',
+        valor_da_causa: 250_000,
+        ...over,
+      },
+    });
+
+  it('deriva a demanda com tipo, lado, número e situação', () => {
+    const [l] = deriveLawsuits([lawsuit()]);
+    expect(l).toMatchObject({
+      kind: 'execucao',
+      role: 'autor',
+      status: 'em_andamento',
+      number: '0001234-56.2026.8.09.0000',
+      claimValue: 250_000,
+      filedOn: '2026-03-10',
+    });
+  });
+
+  it('a situação muda por fato novo e o histórico fica; estornar a demanda a tira', () => {
+    const l = lawsuit();
+    const change = event({
+      kind: 'demanda_situacao',
+      occurredOn: '2026-09-01',
+      data: { demanda_id: l.id, situacao: 'sentenciada' },
+    });
+    const [now] = deriveLawsuits([l, change]);
+    expect(now).toMatchObject({ status: 'sentenciada', since: '2026-09-01' });
+    expect(deriveLawsuits([l, change, event({ kind: 'estorno', reversesId: l.id })])).toEqual([]);
+  });
+
+  it('ignora demanda com tipo, lado ou situação que não existem', () => {
+    expect(deriveLawsuits([lawsuit({ tipo: 'xyz' })])).toEqual([]);
+    expect(deriveLawsuits([lawsuit({ papel: 'juiz' })])).toEqual([]);
+  });
+
+  it('confere a demanda e a troca de situação', () => {
+    const ok = {
+      kind: 'execucao',
+      role: 'autor',
+      status: 'em_andamento',
+      description: 'x',
+      claimValue: null,
+      filedOn: null,
+    };
+    expect(checkLawsuit(ok, TODAY).ok).toBe(true);
+    expect(checkLawsuit({ ...ok, kind: 'x' }, TODAY)).toMatchObject({ code: 'TIPO_INVALIDO' });
+    expect(checkLawsuit({ ...ok, role: 'x' }, TODAY)).toMatchObject({ code: 'PAPEL_INVALIDO' });
+    expect(checkLawsuit({ ...ok, description: ' ' }, TODAY)).toMatchObject({
+      code: 'DESCRICAO_OBRIGATORIA',
+    });
+    expect(checkLawsuit({ ...ok, claimValue: -1 }, TODAY)).toMatchObject({
+      code: 'VALOR_INVALIDO',
+    });
+    expect(checkLawsuit({ ...ok, filedOn: '2027-01-01' }, TODAY)).toMatchObject({
+      code: 'DATA_INVALIDA',
+    });
+    const l = lawsuit();
+    const lawsuits = deriveLawsuits([l]);
+    expect(checkLawsuitStatus(lawsuits, 'nope', 'encerrada')).toMatchObject({
+      code: 'DEMANDA_NAO_ENCONTRADA',
+    });
+    expect(checkLawsuitStatus(lawsuits, l.id, 'em_andamento')).toMatchObject({
+      code: 'SEM_MUDANCA',
+    });
+    expect(checkLawsuitStatus(lawsuits, l.id, 'encerrada').ok).toBe(true);
+  });
+});
 describe('métricas do imóvel (caso BV-204 do pacote, aceitação 4)', () => {
   const bv204 = [
     premises({

@@ -10,6 +10,7 @@ import type {
   EndLeaseBody,
   InstallmentBody,
   LeaseBody,
+  LawsuitBody,
   LedgerBody,
   OverviewQuery,
   PremisesBody,
@@ -93,7 +94,23 @@ const presentFinance = (f: Finance) => ({
     id: i.eventId,
     descricao: i.description,
     valor: i.amount,
-    vencimento: i.dueDate,
+    quantidade: i.count,
+    periodicidade: i.periodicity,
+    primeiro_vencimento: i.firstDue,
+    ultimo_vencimento: i.lastDue,
+    total: i.total,
+  })),
+  demandas: f.lawsuits.map((l) => ({
+    id: l.eventId,
+    tipo: l.kind,
+    descricao: l.description,
+    papel: l.role,
+    situacao: l.status,
+    numero: l.number,
+    vara: l.court,
+    valor_da_causa: l.claimValue,
+    distribuicao: l.filedOn,
+    desde: l.since,
   })),
   metricas: {
     valor_liquido_fundo: f.metrics.netToFund,
@@ -185,6 +202,62 @@ export const getOverview: RequestHandler = async (req, res, next) => {
   }
 };
 
+/**
+ * O que a carteira conta entra na linha do tempo sem ninguém registrar: a primeira aparição e, se o
+ * imóvel saiu, a última. São fatos da carteira, não operações: não se estornam e não deduzem venda.
+ */
+function carteiraMilestones(row: {
+  firstDate: string | null;
+  firstValue: number | null;
+  lastDate: string | null;
+  lastValue: number | null;
+  situation: string;
+}) {
+  const milestone = (
+    id: string,
+    tipo: string,
+    rotulo: string,
+    data: string,
+    valor: number | null,
+  ) => ({
+    id,
+    tipo,
+    rotulo,
+    data,
+    registrado_em: `${data}T00:00:00.000Z`,
+    proposta_id: null as string | null,
+    detalhes: { valor } as Record<string, unknown>,
+    estornado: false,
+    motivo_do_estorno: null as string | null,
+    registrado_por: null as string | null,
+    aprovado_por: null as string | null,
+  });
+  return [
+    ...(row.firstDate
+      ? [
+          milestone(
+            'carteira-primeira',
+            'carteira_primeira',
+            'Entrou na carteira',
+            row.firstDate,
+            row.firstValue,
+          ),
+        ]
+      : []),
+    ...(row.situation === 'fora_da_carteira' && row.lastDate
+      ? [
+          milestone(
+            'carteira-ultima',
+            'carteira_ultima',
+            'Última aparição na carteira',
+            row.lastDate,
+            row.lastValue,
+          ),
+        ]
+      : []),
+  ];
+}
+
 /** O imóvel: estado, propostas e linha do tempo de fatos. */
 export const getProperty: RequestHandler<{ id: string }> = async (req, res, next) => {
   try {
@@ -213,20 +286,28 @@ export const getProperty: RequestHandler<{ id: string }> = async (req, res, next
         variacao_pct: d.row.valueChangePct,
       },
       propostas: d.proposals.map(presentProposal),
-      linha_do_tempo: d.timeline.map((t) => ({
-        id: t.event.id,
-        tipo: t.event.kind,
-        rotulo: t.label,
-        data: t.event.occurredOn,
-        registrado_em: t.event.recordedAt,
-        proposta_id: t.event.proposalId,
-        detalhes: t.event.data,
-        estornado: t.reversed,
-        motivo_do_estorno:
-          typeof t.reversal?.data.motivo === 'string' ? t.reversal.data.motivo : null,
-        registrado_por: t.by,
-        aprovado_por: t.approvedBy,
-      })),
+      linha_do_tempo: [
+        ...carteiraMilestones(d.row),
+        ...d.timeline.map((t) => ({
+          id: t.event.id,
+          tipo: t.event.kind,
+          rotulo: t.label,
+          data: t.event.occurredOn,
+          registrado_em: t.event.recordedAt,
+          proposta_id: t.event.proposalId,
+          detalhes: t.event.data,
+          estornado: t.reversed,
+          motivo_do_estorno:
+            typeof t.reversal?.data.motivo === 'string' ? t.reversal.data.motivo : null,
+          registrado_por: t.by,
+          aprovado_por: t.approvedBy,
+        })),
+      ].sort(
+        (a, b) =>
+          (b.data ?? b.registrado_em.slice(0, 10)).localeCompare(
+            a.data ?? a.registrado_em.slice(0, 10),
+          ) || b.registrado_em.localeCompare(a.registrado_em),
+      ),
     });
   } catch (error) {
     next(error);
@@ -331,6 +412,28 @@ export const postDebtSituation: RequestHandler<{ id: string; debtId: string }> =
     const r = await realEstateService.changeDebtSituation(
       req.params.id,
       req.params.debtId,
+      (req.body as { situacao: string }).situacao,
+      userId(req),
+    );
+    res.status(201).json({ situacao: { id: r.eventId } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const postLawsuit = created<LawsuitBody>((id, b, by) =>
+  realEstateService.addLawsuit(id, b, by),
+)('demanda');
+
+export const postLawsuitStatus: RequestHandler<{ id: string; lawsuitId: string }> = async (
+  req,
+  res,
+  next,
+) => {
+  try {
+    const r = await realEstateService.changeLawsuitStatus(
+      req.params.id,
+      req.params.lawsuitId,
       (req.body as { situacao: string }).situacao,
       userId(req),
     );

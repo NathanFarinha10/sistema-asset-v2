@@ -1,6 +1,9 @@
 import type {
   CommercialState,
   DebtSituation,
+  LawsuitKind,
+  LawsuitRole,
+  LawsuitStatus,
   LedgerKind,
   NoteKind,
   Periodicity,
@@ -33,6 +36,33 @@ export const DEBT_SITUATION_LABELS: Record<DebtSituation, string> = {
   em_negociacao: 'Em negociação',
   judicial: 'Judicial',
   quitado: 'Quitado',
+};
+
+export const LAWSUIT_KIND_LABELS: Record<LawsuitKind, string> = {
+  execucao: 'Execução',
+  cobranca: 'Ação de cobrança',
+  despejo: 'Despejo',
+  reintegracao_de_posse: 'Reintegração de posse',
+  adjudicacao: 'Adjudicação',
+  embargos: 'Embargos',
+  recurso: 'Recurso',
+  processo: 'Processo',
+  outro: 'Outra demanda',
+};
+
+export const LAWSUIT_ROLE_LABELS: Record<LawsuitRole, string> = {
+  autor: 'Autor',
+  reu: 'Réu',
+  terceiro: 'Terceiro interessado',
+};
+
+export const LAWSUIT_STATUS_LABELS: Record<LawsuitStatus, string> = {
+  em_andamento: 'Em andamento',
+  suspensa: 'Suspensa',
+  sentenciada: 'Sentenciada',
+  em_recurso: 'Em recurso',
+  arquivada: 'Arquivada',
+  encerrada: 'Encerrada',
 };
 
 export const NOTE_KIND_LABELS: Record<NoteKind, string> = {
@@ -213,7 +243,37 @@ export function eventSummary(
     }
     case 'parcela': {
       const value = asNumber(details.valor);
-      parts.push(asText(details.descricao), value === null ? null : money(value));
+      const count = asNumber(details.quantidade) ?? 1;
+      const periodicity = asText(details.periodicidade) as Periodicity | null;
+      parts.push(
+        asText(details.descricao),
+        value === null ? null : count > 1 ? `${count} × ${money(value)}` : money(value),
+        count > 1 && periodicity ? PERIODICITY_LABELS[periodicity].toLowerCase() : null
+      );
+      break;
+    }
+    case 'demanda_judicial': {
+      const lawsuitKind = asText(details.tipo) as LawsuitKind | null;
+      const role = asText(details.papel) as LawsuitRole | null;
+      const claim = asNumber(details.valor_da_causa);
+      parts.push(
+        lawsuitKind ? LAWSUIT_KIND_LABELS[lawsuitKind] : null,
+        asText(details.descricao),
+        role ? LAWSUIT_ROLE_LABELS[role] : null,
+        asText(details.numero),
+        claim === null ? null : `causa de ${money(claim)}`
+      );
+      break;
+    }
+    case 'demanda_situacao': {
+      const status = asText(details.situacao) as LawsuitStatus | null;
+      parts.push(status ? LAWSUIT_STATUS_LABELS[status] : null);
+      break;
+    }
+    case 'carteira_primeira':
+    case 'carteira_ultima': {
+      const value = asNumber(details.valor);
+      parts.push(value === null ? null : money(value));
       break;
     }
     case 'lancamento': {
@@ -247,6 +307,8 @@ export const isReversible = (kind: string) =>
     'debito',
     'debito_situacao',
     'parcela',
+    'demanda_judicial',
+    'demanda_situacao',
   ].includes(kind);
 
 /** Os campos das premissas, na ordem em que a ficha os mostra. */

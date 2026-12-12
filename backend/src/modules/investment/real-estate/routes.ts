@@ -14,6 +14,8 @@ import {
   postDebtSituation,
   postEndLease,
   postInstallment,
+  postLawsuit,
+  postLawsuitStatus,
   postLease,
   postLedger,
   postNote,
@@ -35,6 +37,9 @@ import {
   endLeaseBodySchema,
   eventParamsSchema,
   installmentBodySchema,
+  lawsuitBodySchema,
+  lawsuitParamsSchema,
+  lawsuitStatusBodySchema,
   leaseBodySchema,
   ledgerBodySchema,
   noteBodySchema,
@@ -80,7 +85,6 @@ realEstateRouter.get(
   '/properties/:id/ledger',
   authenticate,
   validateRequest({ params: propertyParamsSchema }),
-  getFinance,
   getLedger,
 );
 realEstateRouter.post(
@@ -136,6 +140,18 @@ realEstateRouter.post(
   ...canManage,
   validateRequest({ params: propertyParamsSchema, body: installmentBodySchema }),
   postInstallment,
+);
+realEstateRouter.post(
+  '/properties/:id/lawsuits',
+  ...canManage,
+  validateRequest({ params: propertyParamsSchema, body: lawsuitBodySchema }),
+  postLawsuit,
+);
+realEstateRouter.post(
+  '/properties/:id/lawsuits/:lawsuitId/status',
+  ...canManage,
+  validateRequest({ params: lawsuitParamsSchema, body: lawsuitStatusBodySchema }),
+  postLawsuitStatus,
 );
 realEstateRouter.post(
   '/properties/:id/proposals',

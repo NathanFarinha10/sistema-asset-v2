@@ -39,6 +39,33 @@ export const NOTE_KINDS = [
 ] as const;
 export type NoteKind = (typeof NOTE_KINDS)[number];
 
+export const LAWSUIT_KINDS = [
+  'execucao',
+  'cobranca',
+  'despejo',
+  'reintegracao_de_posse',
+  'adjudicacao',
+  'embargos',
+  'recurso',
+  'processo',
+  'outro',
+] as const;
+export type LawsuitKind = (typeof LAWSUIT_KINDS)[number];
+
+/** O lado do fundo na demanda. */
+export const LAWSUIT_ROLES = ['autor', 'reu', 'terceiro'] as const;
+export type LawsuitRole = (typeof LAWSUIT_ROLES)[number];
+
+export const LAWSUIT_STATUSES = [
+  'em_andamento',
+  'suspensa',
+  'sentenciada',
+  'em_recurso',
+  'arquivada',
+  'encerrada',
+] as const;
+export type LawsuitStatus = (typeof LAWSUIT_STATUSES)[number];
+
 const leaseSchema = z
   .object({
     fato_id: z.string(),
@@ -299,7 +326,25 @@ export const financeResponseSchema = z.object({
       id: z.string(),
       descricao: z.string(),
       valor: z.number(),
-      vencimento: z.string(),
+      quantidade: z.number(),
+      periodicidade: z.enum(PERIODICITIES),
+      primeiro_vencimento: z.string(),
+      ultimo_vencimento: z.string(),
+      total: z.number(),
+    })
+  ),
+  demandas: z.array(
+    z.object({
+      id: z.string(),
+      tipo: z.enum(LAWSUIT_KINDS),
+      descricao: z.string(),
+      papel: z.enum(LAWSUIT_ROLES),
+      situacao: z.enum(LAWSUIT_STATUSES),
+      numero: z.string().nullable(),
+      vara: z.string().nullable(),
+      valor_da_causa: z.number().nullable(),
+      distribuicao: z.string().nullable(),
+      desde: z.string().nullable(),
     })
   ),
   metricas: z.object({

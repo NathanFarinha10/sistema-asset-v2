@@ -422,6 +422,8 @@ export const REVERSIBLE_KINDS = [
   'despesa_recorrente',
   'debito',
   'debito_situacao',
+  'demanda_judicial',
+  'demanda_situacao',
 ];
 
 export function checkReverse(event: StoredEvent, all: StoredEvent[]): Check {

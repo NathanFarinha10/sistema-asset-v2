@@ -16,6 +16,8 @@ export const REAL_ESTATE_EVENT_KINDS = [
   'despesa_recorrente',
   'debito',
   'debito_situacao',
+  'demanda_judicial',
+  'demanda_situacao',
   'estorno',
 ] as const;
 export type RealEstateEventKind = (typeof REAL_ESTATE_EVENT_KINDS)[number];
@@ -36,6 +38,8 @@ export const REAL_ESTATE_EVENT_LABELS: Record<RealEstateEventKind, string> = {
   despesa_recorrente: 'Despesa recorrente',
   debito: 'Débito',
   debito_situacao: 'Situação do débito',
+  demanda_judicial: 'Demanda judicial',
+  demanda_situacao: 'Situação da demanda',
   estorno: 'Estorno',
 };
 
@@ -116,3 +120,31 @@ export const NOTE_KINDS = [
   'outro',
 ] as const;
 export type NoteKind = (typeof NOTE_KINDS)[number];
+
+/** Tipos de demanda judicial que pesam sobre o imóvel. */
+export const LAWSUIT_KINDS = [
+  'execucao',
+  'cobranca',
+  'despejo',
+  'reintegracao_de_posse',
+  'adjudicacao',
+  'embargos',
+  'recurso',
+  'processo',
+  'outro',
+] as const;
+export type LawsuitKind = (typeof LAWSUIT_KINDS)[number];
+
+/** O lado do fundo na demanda. */
+export const LAWSUIT_ROLES = ['autor', 'reu', 'terceiro'] as const;
+export type LawsuitRole = (typeof LAWSUIT_ROLES)[number];
+
+export const LAWSUIT_STATUSES = [
+  'em_andamento',
+  'suspensa',
+  'sentenciada',
+  'em_recurso',
+  'arquivada',
+  'encerrada',
+] as const;
+export type LawsuitStatus = (typeof LAWSUIT_STATUSES)[number];

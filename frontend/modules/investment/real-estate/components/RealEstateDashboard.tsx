@@ -68,14 +68,6 @@ export function RealEstateDashboard() {
           { label: 'Vendidos', value: formatNumber(state('vendido')) },
         ]}
       />
-      <FiguresBand
-        figures={[
-          { label: 'Carrego mensal', value: formatCurrency(resumo.carrego_mensal) },
-          { label: 'Débitos em aberto', value: formatCurrency(resumo.debitos_em_aberto) },
-          { label: 'Lucro projetado', value: formatCurrency(resumo.lucro_projetado) },
-          { label: 'Sem preço informado', value: formatNumber(resumo.imoveis_sem_preco) },
-        ]}
-      />
 
       <DataTable
         caption="Imóveis por empreendimento"

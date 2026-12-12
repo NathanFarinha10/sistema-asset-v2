@@ -14,8 +14,19 @@
  * - não existe a série "projetada" (média × 1,08).
  */
 
-import { PERIODICITIES, PERIODICITY_PER_YEAR, type Periodicity } from '../types/realEstate.types';
-import { DEBT_SITUATIONS, type DebtSituation } from '../types/realEstate.types';
+import {
+  DEBT_SITUATIONS,
+  LAWSUIT_KINDS,
+  LAWSUIT_ROLES,
+  LAWSUIT_STATUSES,
+  PERIODICITIES,
+  PERIODICITY_PER_YEAR,
+  type DebtSituation,
+  type LawsuitKind,
+  type LawsuitRole,
+  type LawsuitStatus,
+  type Periodicity,
+} from '../types/realEstate.types';
 import type { Check, StoredEvent } from './realEstateFlow';
 import { deriveLedger } from './realEstateLedger';
 
@@ -273,38 +284,221 @@ export function checkDebtSituation(debts: Debt[], debtId: string, situation: str
 
 /* ---------------------------------------- fluxo a receber ---------------------------------------- */
 
-export interface Installment {
+/** Meses entre uma parcela e a seguinte, por periodicidade (financiamento é mensal; há anuais). */
+export const INTERVAL_MONTHS: Record<Periodicity, number> = {
+  mensal: 1,
+  bimestral: 2,
+  trimestral: 3,
+  semestral: 6,
+  anual: 12,
+};
+
+export const MAX_INSTALLMENTS = 600;
+
+/**
+ * Um plano de parcelas: uma ou várias de mesmo valor, de uma vez só (financiamento, entrada
+ * parcelada). É um único fato, para a linha do tempo não se encher de parcelas e para o estorno
+ * desfazer o plano inteiro; as datas saem do primeiro vencimento e do intervalo.
+ */
+export interface InstallmentPlan {
   eventId: string;
   description: string;
+  /** Valor de cada parcela. */
   amount: number;
-  dueDate: string;
+  count: number;
+  periodicity: Periodicity;
+  firstDue: string;
+  lastDue: string;
+  /** Σ das parcelas do plano. */
+  total: number;
 }
 
-export function deriveInstallments(events: StoredEvent[]): Installment[] {
+/** Soma meses a uma data AAAA-MM-DD; o dia que não existe no mês cai no último dia dele. */
+export function addMonths(iso: string, months: number): string {
+  const [year, month, day] = iso.split('-').map(Number);
+  const index = year * 12 + (month - 1) + months;
+  const targetYear = Math.floor(index / 12);
+  const targetMonth = (index % 12) + 1;
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate();
+  return `${String(targetYear).padStart(4, '0')}-${String(targetMonth).padStart(2, '0')}-${String(
+    Math.min(day, lastDay),
+  ).padStart(2, '0')}`;
+}
+
+/** Os vencimentos do plano, um por parcela. */
+export function planDueDates(plan: Pick<InstallmentPlan, 'firstDue' | 'count' | 'periodicity'>) {
+  return Array.from({ length: plan.count }, (_, i) =>
+    addMonths(plan.firstDue, i * INTERVAL_MONTHS[plan.periodicity]),
+  );
+}
+
+export function deriveInstallments(events: StoredEvent[]): InstallmentPlan[] {
   return live(events)
     .flatMap((event) => {
       if (event.kind !== 'parcela') return [];
       const amount = num(event.data, 'valor');
-      const dueDate = event.occurredOn;
-      if (amount === null || !dueDate) return [];
+      const firstDue = event.occurredOn;
+      if (amount === null || !firstDue) return [];
+      const count = Math.max(1, Math.trunc(num(event.data, 'quantidade') ?? 1));
+      const raw = text(event.data, 'periodicidade') as Periodicity | null;
+      const periodicity = raw && PERIODICITIES.includes(raw) ? raw : 'mensal';
+      const plan = { firstDue, count, periodicity };
       return [
         {
           eventId: event.id,
-          description: text(event.data, 'descricao') ?? 'Parcela',
+          description: text(event.data, 'descricao') ?? 'Parcelas',
           amount,
-          dueDate,
+          count,
+          periodicity,
+          firstDue,
+          lastDue: planDueDates(plan)[count - 1],
+          total: round2(amount * count),
         },
       ];
     })
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+    .sort((a, b) => a.firstDue.localeCompare(b.firstDue));
 }
 
-export function checkInstallment(input: { amount: number; dueDate: string }): Check {
+export function checkInstallment(input: {
+  amount: number;
+  dueDate: string;
+  count: number;
+  periodicity: string;
+}): Check {
   if (!Number.isFinite(input.amount) || !(input.amount > 0)) {
     return { ok: false, code: 'VALOR_INVALIDO', message: 'O valor tem de ser maior que zero.' };
   }
   if (!isoDay.test(input.dueDate)) {
     return { ok: false, code: 'DATA_INVALIDA', message: 'Informe o vencimento.' };
+  }
+  if (!Number.isInteger(input.count) || input.count < 1 || input.count > MAX_INSTALLMENTS) {
+    return {
+      ok: false,
+      code: 'QUANTIDADE_INVALIDA',
+      message: `A quantidade de parcelas vai de 1 a ${MAX_INSTALLMENTS}.`,
+    };
+  }
+  if (!PERIODICITIES.includes(input.periodicity as Periodicity)) {
+    return {
+      ok: false,
+      code: 'PERIODICIDADE_INVALIDA',
+      message: 'A periodicidade é mensal, bimestral, trimestral, semestral ou anual.',
+    };
+  }
+  return { ok: true };
+}
+
+/* ------------------------------------------ demandas judiciais ------------------------------------------ */
+
+export interface Lawsuit {
+  eventId: string;
+  kind: LawsuitKind;
+  /** Número do processo (CNJ), se houver. */
+  number: string | null;
+  court: string | null;
+  /** O lado do fundo na demanda. */
+  role: LawsuitRole;
+  /** Valor da causa. */
+  claimValue: number | null;
+  status: LawsuitStatus;
+  description: string;
+  filedOn: string | null;
+  /** Quando a situação mudou pela última vez (ou o registro da demanda). */
+  since: string | null;
+}
+
+export function deriveLawsuits(events: StoredEvent[]): Lawsuit[] {
+  const alive = live(events);
+  const lawsuits = new Map<string, Lawsuit>();
+  for (const event of alive) {
+    if (event.kind !== 'demanda_judicial') continue;
+    const kind = text(event.data, 'tipo') as LawsuitKind | null;
+    const role = text(event.data, 'papel') as LawsuitRole | null;
+    const status = text(event.data, 'situacao') as LawsuitStatus | null;
+    const description = text(event.data, 'descricao');
+    if (
+      !kind ||
+      !LAWSUIT_KINDS.includes(kind) ||
+      !role ||
+      !LAWSUIT_ROLES.includes(role) ||
+      !status ||
+      !LAWSUIT_STATUSES.includes(status) ||
+      !description
+    ) {
+      continue;
+    }
+    lawsuits.set(event.id, {
+      eventId: event.id,
+      kind,
+      number: text(event.data, 'numero'),
+      court: text(event.data, 'vara'),
+      role,
+      claimValue: num(event.data, 'valor_da_causa'),
+      status,
+      description,
+      filedOn: event.occurredOn,
+      since: event.occurredOn,
+    });
+  }
+  for (const event of alive) {
+    if (event.kind !== 'demanda_situacao') continue;
+    const lawsuit = lawsuits.get(text(event.data, 'demanda_id') ?? '');
+    const status = text(event.data, 'situacao') as LawsuitStatus | null;
+    if (lawsuit && status && LAWSUIT_STATUSES.includes(status)) {
+      lawsuit.status = status;
+      lawsuit.since = event.occurredOn ?? lawsuit.since;
+    }
+  }
+  return [...lawsuits.values()];
+}
+
+export function checkLawsuit(
+  input: {
+    kind: string;
+    role: string;
+    status: string;
+    description: string;
+    claimValue: number | null;
+    filedOn: string | null;
+  },
+  today: string,
+): Check {
+  if (!LAWSUIT_KINDS.includes(input.kind as LawsuitKind)) {
+    return { ok: false, code: 'TIPO_INVALIDO', message: 'Tipo de demanda desconhecido.' };
+  }
+  if (!LAWSUIT_ROLES.includes(input.role as LawsuitRole)) {
+    return { ok: false, code: 'PAPEL_INVALIDO', message: 'O fundo é autor, réu ou terceiro.' };
+  }
+  if (!LAWSUIT_STATUSES.includes(input.status as LawsuitStatus)) {
+    return { ok: false, code: 'SITUACAO_INVALIDA', message: 'Situação de demanda desconhecida.' };
+  }
+  if (input.description.trim() === '') {
+    return { ok: false, code: 'DESCRICAO_OBRIGATORIA', message: 'Descreva a demanda.' };
+  }
+  if (input.claimValue !== null && !(input.claimValue >= 0)) {
+    return {
+      ok: false,
+      code: 'VALOR_INVALIDO',
+      message: 'O valor da causa não pode ser negativo.',
+    };
+  }
+  if (input.filedOn !== null && (!isoDay.test(input.filedOn) || input.filedOn > today)) {
+    return { ok: false, code: 'DATA_INVALIDA', message: 'A distribuição não pode ser futura.' };
+  }
+  return { ok: true };
+}
+
+/** Trocar a situação: a demanda tem de existir e a situação tem de mudar. */
+export function checkLawsuitStatus(lawsuits: Lawsuit[], lawsuitId: string, status: string): Check {
+  const lawsuit = lawsuits.find((l) => l.eventId === lawsuitId);
+  if (!lawsuit) {
+    return { ok: false, code: 'DEMANDA_NAO_ENCONTRADA', message: 'Demanda não encontrada.' };
+  }
+  if (!LAWSUIT_STATUSES.includes(status as LawsuitStatus)) {
+    return { ok: false, code: 'SITUACAO_INVALIDA', message: 'Situação de demanda desconhecida.' };
+  }
+  if (lawsuit.status === status) {
+    return { ok: false, code: 'SEM_MUDANCA', message: 'A demanda já está nessa situação.' };
   }
   return { ok: true };
 }
@@ -336,7 +530,7 @@ export function computeMetrics(input: {
   premises: Premises;
   recurring: RecurringExpense[];
   debts: Debt[];
-  installments: Installment[];
+  installments: InstallmentPlan[];
   /** Σ dos lançamentos de custo que valem. */
   costsLaunched: number;
   /** A data da venda, se registrada. */
@@ -371,7 +565,7 @@ export function computeMetrics(input: {
     openDebts: round2(
       input.debts.filter((d) => d.situation !== 'quitado').reduce((sum, d) => sum + d.amount, 0),
     ),
-    installmentsTotal: round2(input.installments.reduce((sum, i) => sum + i.amount, 0)),
+    installmentsTotal: round2(input.installments.reduce((sum, i) => sum + i.total, 0)),
   };
 }
 
@@ -379,7 +573,8 @@ export interface Finance {
   premises: Premises;
   recurring: RecurringExpense[];
   debts: Debt[];
-  installments: Installment[];
+  installments: InstallmentPlan[];
+  lawsuits: Lawsuit[];
   metrics: FinanceMetrics;
 }
 
@@ -393,6 +588,7 @@ export function deriveFinance(
   const recurring = deriveRecurring(events);
   const debts = deriveDebts(events);
   const installments = deriveInstallments(events);
+  const lawsuits = deriveLawsuits(events);
   const costsLaunched = deriveLedger(events)
     .filter((e) => !e.reversed && e.kind === 'custo')
     .reduce((sum, e) => sum + e.amount, 0);
@@ -401,6 +597,7 @@ export function deriveFinance(
     recurring,
     debts,
     installments,
+    lawsuits,
     metrics: computeMetrics({
       premises,
       recurring,

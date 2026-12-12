@@ -11,14 +11,26 @@ import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { useRemote } from '@/shared/lib/useRemote';
 import { formatCurrency, formatDate, formatNumber, formatPercent } from '@/shared/utils/format';
 
-import { DEBT_SITUATIONS } from '../schemas/realEstate.schemas';
-import { changeDebtSituation, getFinance, reverseEvent } from '../services/realEstate.service';
-import { DEBT_SITUATION_LABELS, PERIODICITY_LABELS } from '../utils/realEstateView';
+import { DEBT_SITUATIONS, LAWSUIT_STATUSES } from '../schemas/realEstate.schemas';
+import {
+  changeDebtSituation,
+  changeLawsuitStatus,
+  getFinance,
+  reverseEvent,
+} from '../services/realEstate.service';
+import {
+  DEBT_SITUATION_LABELS,
+  LAWSUIT_KIND_LABELS,
+  LAWSUIT_ROLE_LABELS,
+  LAWSUIT_STATUS_LABELS,
+  PERIODICITY_LABELS,
+} from '../utils/realEstateView';
 
 import { ReasonDialog } from './PropertyDialogs';
 import {
   DebtDialog,
   InstallmentDialog,
+  LawsuitDialog,
   PremisesDialog,
   RecurringDialog,
 } from './PropertyFinanceDialogs';
@@ -26,7 +38,12 @@ import {
 const load = (key: string) => getFinance(key.split('|')[0]);
 
 type Dialog =
-  'premises' | 'recurring' | 'debt' | 'installment' | { reverse: { id: string; label: string } };
+  | 'premises'
+  | 'recurring'
+  | 'debt'
+  | 'installment'
+  | 'lawsuit'
+  | { reverse: { id: string; label: string } };
 
 /**
  * A aba Financeiro do imóvel (pedido do usuário de 12/12/2026, a partir do sistema anterior): as
@@ -253,6 +270,80 @@ export function PropertyFinance({
         ) : null}
       </PanelSection>
 
+      <PanelSection title="Demandas judiciais">
+        {finance.demandas.length === 0 ? (
+          <p className="text-body-md text-ink-mute">Nenhuma demanda judicial.</p>
+        ) : (
+          <DataTable
+            caption="Demandas judiciais do imóvel"
+            rows={finance.demandas}
+            getRowKey={(row) => row.id}
+            density="dense"
+            columns={[
+              {
+                key: 'demanda',
+                header: 'Demanda',
+                render: (row) => `${LAWSUIT_KIND_LABELS[row.tipo]} · ${row.descricao}`,
+              },
+              {
+                key: 'processo',
+                header: 'Processo',
+                numeric: true,
+                render: (row) => row.numero ?? '—',
+              },
+              { key: 'papel', header: 'Fundo', render: (row) => LAWSUIT_ROLE_LABELS[row.papel] },
+              {
+                key: 'causa',
+                header: 'Valor da causa',
+                numeric: true,
+                render: (row) =>
+                  row.valor_da_causa === null ? '—' : formatCurrency(row.valor_da_causa),
+              },
+              {
+                key: 'situacao',
+                header: 'Situação',
+                render: (row) =>
+                  canManage ? (
+                    <Select
+                      aria-label={`Situação de ${row.descricao}`}
+                      value={row.situacao}
+                      onChange={(event) => {
+                        const next = LAWSUIT_STATUSES.find((item) => item === event.target.value);
+                        if (!next) return;
+                        void changeLawsuitStatus(propertyId, row.id, next)
+                          .then(changed)
+                          .catch((cause: unknown) =>
+                            setError(
+                              cause instanceof Error
+                                ? cause.message
+                                : 'Não foi possível mudar a situação.'
+                            )
+                          );
+                      }}
+                    >
+                      {LAWSUIT_STATUSES.map((item) => (
+                        <option key={item} value={item}>
+                          {LAWSUIT_STATUS_LABELS[item]}
+                        </option>
+                      ))}
+                    </Select>
+                  ) : (
+                    LAWSUIT_STATUS_LABELS[row.situacao]
+                  ),
+              },
+              { key: 'acao', header: '', render: (row) => reverseLink(row.id, row.descricao) },
+            ]}
+          />
+        )}
+        {canManage ? (
+          <div>
+            <Button size="sm" onClick={() => setDialog('lawsuit')}>
+              Registrar demanda
+            </Button>
+          </div>
+        ) : null}
+      </PanelSection>
+
       <PanelSection title="Fluxo a receber">
         {finance.parcelas.length === 0 ? (
           <p className="text-body-md text-ink-mute">Nenhuma parcela a receber.</p>
@@ -264,18 +355,36 @@ export function PropertyFinance({
               getRowKey={(row) => row.id}
               density="dense"
               columns={[
-                {
-                  key: 'vencimento',
-                  header: 'Vencimento',
-                  numeric: true,
-                  render: (row) => formatDate(row.vencimento),
-                },
                 { key: 'descricao', header: 'Descrição', render: (row) => row.descricao },
                 {
+                  key: 'parcelas',
+                  header: 'Parcelas',
+                  numeric: true,
+                  render: (row) =>
+                    row.quantidade > 1
+                      ? `${row.quantidade} · ${PERIODICITY_LABELS[row.periodicidade].toLowerCase()}`
+                      : '1',
+                },
+                {
+                  key: 'periodo',
+                  header: 'Vencimentos',
+                  numeric: true,
+                  render: (row) =>
+                    row.quantidade > 1
+                      ? `${formatDate(row.primeiro_vencimento)} a ${formatDate(row.ultimo_vencimento)}`
+                      : formatDate(row.primeiro_vencimento),
+                },
+                {
                   key: 'valor',
-                  header: 'Valor',
+                  header: 'Valor da parcela',
                   numeric: true,
                   render: (row) => formatCurrency(row.valor),
+                },
+                {
+                  key: 'total',
+                  header: 'Total',
+                  numeric: true,
+                  render: (row) => formatCurrency(row.total),
                 },
                 { key: 'acao', header: '', render: (row) => reverseLink(row.id, row.descricao) },
               ]}
@@ -288,16 +397,16 @@ export function PropertyFinance({
         {canManage ? (
           <div>
             <Button size="sm" onClick={() => setDialog('installment')}>
-              Nova parcela
+              Novas parcelas
             </Button>
           </div>
         ) : null}
       </PanelSection>
-
       {dialog === 'premises' ? <PremisesDialog {...base} current={p} /> : null}
       {dialog === 'recurring' ? <RecurringDialog {...base} /> : null}
       {dialog === 'debt' ? <DebtDialog {...base} /> : null}
       {dialog === 'installment' ? <InstallmentDialog {...base} /> : null}
+      {dialog === 'lawsuit' ? <LawsuitDialog {...base} /> : null}
       {dialog && typeof dialog === 'object' ? (
         <ReasonDialog
           title={`Estornar: ${dialog.reverse.label}`}

@@ -201,6 +201,46 @@ describe('ficha financeira na tela', () => {
     }
   });
 
+  it('o plano de parcelas mostra quantidade e periodicidade; parcela única, só o valor', () => {
+    expect(
+      eventSummary(
+        'parcela',
+        { descricao: 'Financiamento', valor: 1500, quantidade: 36, periodicidade: 'mensal' },
+        money
+      )
+    ).toBe('Financiamento · 36 × R$ 1500 · mensal');
+    expect(eventSummary('parcela', { descricao: 'Sinal', valor: 1500 }, money)).toBe(
+      'Sinal · R$ 1500'
+    );
+  });
+
+  it('a demanda judicial e a mudança de situação aparecem na linha do tempo e se estornam', () => {
+    expect(
+      eventSummary(
+        'demanda_judicial',
+        {
+          tipo: 'execucao',
+          descricao: 'Título extrajudicial',
+          papel: 'autor',
+          numero: '0001234-56.2026.8.09.0000',
+          valor_da_causa: 250000,
+        },
+        money
+      )
+    ).toBe(
+      'Execução · Título extrajudicial · Autor · 0001234-56.2026.8.09.0000 · causa de R$ 250000'
+    );
+    expect(eventSummary('demanda_situacao', { situacao: 'em_recurso' }, money)).toBe('Em recurso');
+    expect(isReversible('demanda_judicial')).toBe(true);
+    expect(isReversible('demanda_situacao')).toBe(true);
+  });
+
+  it('o que a carteira conta entra na linha do tempo, mas não se estorna', () => {
+    expect(eventSummary('carteira_primeira', { valor: 480000 }, money)).toBe('R$ 480000');
+    expect(isReversible('carteira_primeira')).toBe(false);
+    expect(isReversible('carteira_ultima')).toBe(false);
+  });
+
   it('a anotação mostra o tipo', () => {
     expect(eventSummary('anotacao', { tipo: 'juridico', texto: 'ação' }, money)).toBe(
       'Jurídico · ação'

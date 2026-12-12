@@ -16,10 +16,13 @@ import {
   checkDebt,
   checkDebtSituation,
   checkInstallment,
+  checkLawsuit,
+  checkLawsuitStatus,
   checkPremises,
   checkRecurring,
   deriveDebts,
   deriveFinance,
+  deriveLawsuits,
 } from '../utils/realEstateFinance';
 import { buildRealEstateView, type PropertyRow } from '../utils/realEstateView';
 import { cashflow, checkLedgerEntry, deriveLedger } from '../utils/realEstateLedger';
@@ -49,6 +52,7 @@ import type {
   EndLeaseBody,
   InstallmentBody,
   LeaseBody,
+  LawsuitBody,
   LedgerBody,
   PremisesBody,
   RecurringBody,
@@ -167,7 +171,12 @@ export const realEstateService = {
           by: e.recordedBy ? (names.get(e.recordedBy) ?? null) : null,
           approvedBy: e.approvedBy ? (names.get(e.approvedBy) ?? null) : null,
         }))
-        .sort((a, b) => b.event.recordedAt.localeCompare(a.event.recordedAt)),
+        .sort(
+          (a, b) =>
+            (b.event.occurredOn ?? b.event.recordedAt.slice(0, 10)).localeCompare(
+              a.event.occurredOn ?? a.event.recordedAt.slice(0, 10),
+            ) || b.event.recordedAt.localeCompare(a.event.recordedAt),
+        ),
     };
   },
 
@@ -605,23 +614,98 @@ export const realEstateService = {
     return { eventId: id };
   },
 
+  /** Um plano de parcelas de mesmo valor, de uma vez só: é um fato, e o estorno o desfaz inteiro. */
   async addInstallment(instrumentId: string, input: InstallmentBody, by: string | null) {
     if (!by) throw unauthenticated();
     const name = await repository.propertyName(instrumentId);
     if (!name) throw notFound();
-    assertOk(checkInstallment({ amount: input.valor, dueDate: input.vencimento }), 400);
+    assertOk(
+      checkInstallment({
+        amount: input.valor,
+        dueDate: input.vencimento,
+        count: input.quantidade,
+        periodicity: input.periodicidade,
+      }),
+      400,
+    );
     const [id] = await repository.createEvents([
       {
         instrumentId,
         kind: 'parcela',
         occurredOn: input.vencimento,
-        data: { valor: input.valor, descricao: input.descricao },
+        data: {
+          valor: input.valor,
+          quantidade: input.quantidade,
+          periodicidade: input.periodicidade,
+          descricao: input.descricao,
+        },
         recordedBy: by,
       },
     ]);
     return { eventId: id };
   },
 
+  async addLawsuit(instrumentId: string, input: LawsuitBody, by: string | null) {
+    if (!by) throw unauthenticated();
+    const name = await repository.propertyName(instrumentId);
+    if (!name) throw notFound();
+    const today = dayInSaoPaulo(new Date());
+    assertOk(
+      checkLawsuit(
+        {
+          kind: input.tipo,
+          role: input.papel,
+          status: input.situacao,
+          description: input.descricao,
+          claimValue: input.valor_da_causa,
+          filedOn: input.distribuicao,
+        },
+        today,
+      ),
+      400,
+    );
+    const [id] = await repository.createEvents([
+      {
+        instrumentId,
+        kind: 'demanda_judicial',
+        occurredOn: input.distribuicao ?? today,
+        data: {
+          tipo: input.tipo,
+          descricao: input.descricao,
+          papel: input.papel,
+          situacao: input.situacao,
+          numero: input.numero,
+          vara: input.vara,
+          valor_da_causa: input.valor_da_causa,
+        },
+        recordedBy: by,
+      },
+    ]);
+    return { eventId: id };
+  },
+
+  async changeLawsuitStatus(
+    instrumentId: string,
+    lawsuitId: string,
+    status: string,
+    by: string | null,
+  ) {
+    if (!by) throw unauthenticated();
+    const name = await repository.propertyName(instrumentId);
+    if (!name) throw notFound();
+    const events = await repository.eventsOf(instrumentId, new Date());
+    assertOk(checkLawsuitStatus(deriveLawsuits(events), lawsuitId, status));
+    const [id] = await repository.createEvents([
+      {
+        instrumentId,
+        kind: 'demanda_situacao',
+        occurredOn: dayInSaoPaulo(new Date()),
+        data: { demanda_id: lawsuitId, situacao: status },
+        recordedBy: by,
+      },
+    ]);
+    return { eventId: id };
+  },
   /**
    * A venda passa pelo segundo olho; os demais fatos (bloqueio, desbloqueio, anotação, lançamento,
    * locação, premissas, despesa recorrente, débito e parcela) se estornam direto.

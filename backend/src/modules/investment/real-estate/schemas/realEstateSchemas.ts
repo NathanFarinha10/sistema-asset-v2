@@ -1,6 +1,14 @@
 import { z } from 'zod';
 
-import { DEBT_SITUATIONS, NOTE_KINDS, PERIODICITIES } from '../types/realEstate.types';
+import {
+  DEBT_SITUATIONS,
+  LAWSUIT_KINDS,
+  LAWSUIT_ROLES,
+  LAWSUIT_STATUSES,
+  NOTE_KINDS,
+  PERIODICITIES,
+} from '../types/realEstate.types';
+import { MAX_INSTALLMENTS } from '../utils/realEstateFinance';
 import { LEDGER_KINDS } from '../utils/realEstateLedger';
 
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a data no formato AAAA-MM-DD');
@@ -151,9 +159,30 @@ export const debtParamsSchema = z.object({
 });
 export const debtSituationBodySchema = z.object({ situacao: z.enum(DEBT_SITUATIONS) });
 
+/** Parcelas de mesmo valor, de uma vez só: a primeira no vencimento e as demais pelo intervalo. */
 export const installmentBodySchema = z.object({
   vencimento: isoDay,
   valor: z.number().positive('O valor tem de ser maior que zero').max(1e12),
+  quantidade: z.number().int().min(1).max(MAX_INSTALLMENTS).default(1),
+  periodicidade: z.enum(PERIODICITIES).default('mensal'),
   descricao: optionalText(200),
 });
 export type InstallmentBody = z.output<typeof installmentBodySchema>;
+
+export const lawsuitBodySchema = z.object({
+  tipo: z.enum(LAWSUIT_KINDS),
+  descricao: text(300),
+  papel: z.enum(LAWSUIT_ROLES).default('autor'),
+  situacao: z.enum(LAWSUIT_STATUSES).default('em_andamento'),
+  numero: optionalText(60),
+  vara: optionalText(200),
+  valor_da_causa: nullableMoney,
+  distribuicao: isoDay.nullish().transform((v) => v ?? null),
+});
+export type LawsuitBody = z.output<typeof lawsuitBodySchema>;
+
+export const lawsuitParamsSchema = z.object({
+  id: z.uuid('Informe um imóvel válido'),
+  lawsuitId: z.uuid('Informe uma demanda válida'),
+});
+export const lawsuitStatusBodySchema = z.object({ situacao: z.enum(LAWSUIT_STATUSES) });

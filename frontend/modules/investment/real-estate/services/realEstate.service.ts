@@ -8,6 +8,9 @@ import {
   proposalsResponseSchema,
   type DebtSituation,
   type Finance,
+  type LawsuitKind,
+  type LawsuitRole,
+  type LawsuitStatus,
   type Ledger,
   type LedgerKind,
   type NoteKind,
@@ -221,14 +224,52 @@ export async function changeDebtSituation(
   );
 }
 
+/** Um plano de parcelas de mesmo valor, de uma vez só: a primeira no vencimento, as demais pelo intervalo. */
 export async function addInstallment(
   propertyId: string,
-  input: { vencimento: string; valor: number; descricao: string | null }
+  input: {
+    vencimento: string;
+    valor: number;
+    quantidade: number;
+    periodicidade: Periodicity;
+    descricao: string | null;
+  }
 ): Promise<void> {
   await post(
     `/properties/${propertyId}/installments`,
     input,
-    'Não foi possível registrar a parcela.'
+    'Não foi possível registrar as parcelas.'
+  );
+}
+
+export interface LawsuitInput {
+  tipo: LawsuitKind;
+  descricao: string;
+  papel: LawsuitRole;
+  situacao: LawsuitStatus;
+  numero: string | null;
+  vara: string | null;
+  valor_da_causa: number | null;
+  distribuicao: string | null;
+}
+
+export async function addLawsuit(propertyId: string, input: LawsuitInput): Promise<void> {
+  await post(
+    `/properties/${propertyId}/lawsuits`,
+    input,
+    'Não foi possível registrar a demanda judicial.'
+  );
+}
+
+export async function changeLawsuitStatus(
+  propertyId: string,
+  lawsuitId: string,
+  situacao: LawsuitStatus
+): Promise<void> {
+  await post(
+    `/properties/${propertyId}/lawsuits/${lawsuitId}/status`,
+    { situacao },
+    'Não foi possível mudar a situação da demanda.'
   );
 }
 

@@ -13979,7 +13979,7 @@
     "/investment/real-estate/properties/{id}": {
       "get": {
         "summary": "Um imóvel: propostas e linha do tempo",
-        "description": "O imóvel com o estado comercial, as propostas (etapa atual, histórico de etapas, validade, vencida) e a linha do tempo de fatos, do mais novo ao mais antigo, com quem registrou, quem aprovou e se foi estornado.",
+        "description": "O imóvel com o estado comercial, as propostas (etapa atual, histórico de etapas, validade, vencida) e a linha do tempo, do mais novo ao mais antigo pela data do fato, com quem registrou, quem aprovou e se foi estornado. Ela traz todos os fatos do imóvel (propostas, venda, bloqueio, locação, lançamentos, débitos, demandas judiciais, parcelas, anotações) e, sem ninguém registrar, o que a carteira conta: `carteira_primeira` (entrou na carteira) e, se saiu, `carteira_ultima`. Esses não se estornam e não deduzem venda.",
         "tags": ["Operação › Imóveis"],
         "security": [
           {
@@ -14854,7 +14854,7 @@
     "/investment/real-estate/properties/{id}/finance": {
       "get": {
         "summary": "Ficha financeira do imóvel",
-        "description": "Premissas (aquisição, valor contábil, de mercado, preço pedido, comissão, líquido do fundo, entrada em estoque, desligamento, retomado), despesas recorrentes, débitos, parcelas a receber e as métricas calculadas pelo motor `realEstateFinance` (versão em `versao`): `valor_liquido_fundo`, `custo_total`, `roi`, `excedente`, `lucro_projetado`, `dias_em_estoque`, `carrego_mensal`, `debitos_em_aberto` e `total_do_fluxo`. Sem preço ou sem custo a métrica vem `null`: não é −100% nem lucro zero.",
+        "description": "Premissas (aquisição, valor contábil, de mercado, preço pedido, comissão, líquido do fundo, entrada em estoque, desligamento, retomado), despesas recorrentes, débitos, parcelas a receber (planos), demandas judiciais e as métricas calculadas pelo motor `realEstateFinance` (versão em `versao`): `valor_liquido_fundo`, `custo_total`, `roi`, `excedente`, `lucro_projetado`, `dias_em_estoque`, `carrego_mensal`, `debitos_em_aberto` e `total_do_fluxo`. Sem preço ou sem custo a métrica vem `null`: não é −100% nem lucro zero.",
         "tags": ["Operação › Imóveis"],
         "security": [
           {
@@ -15604,7 +15604,7 @@
     "/investment/real-estate/properties/{id}/installments": {
       "post": {
         "summary": "Cadastrar parcela a receber do imóvel",
-        "description": "Parcela do fluxo de recebimento da venda, com o vencimento. O total do fluxo soma as que valem. **Campos obrigatórios:** `vencimento` e `valor` (maior que zero). **Campos opcionais:** `descricao`. Pede a capacidade `gerir_imoveis`.",
+        "description": "Plano de parcelas do fluxo de recebimento (financiamento, entrada parcelada): uma ou várias parcelas de mesmo valor, de uma vez só. É um único fato: a linha do tempo mostra um evento e o estorno desfaz o plano inteiro; as datas saem do primeiro vencimento e do intervalo (o dia que não existe no mês cai no último dia dele). O total do fluxo soma `valor` × `quantidade` dos planos que valem. **Campos obrigatórios:** `vencimento` (da primeira) e `valor` (de cada parcela, maior que zero). **Campos opcionais:** `quantidade` (1 a 600; padrão 1), `periodicidade` (`mensal` padrão, `bimestral`, `trimestral`, `semestral` ou `anual`) e `descricao`. Pede a capacidade `gerir_imoveis`.",
         "tags": ["Operação › Imóveis"],
         "security": [
           {
@@ -15629,7 +15629,7 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "description": "vencimento, valor; opcional: descricao"
+                "description": "vencimento, valor; opcionais: quantidade, periodicidade, descricao"
               }
             }
           }
@@ -15708,10 +15708,234 @@
         }
       }
     },
+    "/investment/real-estate/properties/{id}/lawsuits": {
+      "post": {
+        "summary": "Cadastrar demanda judicial do imóvel",
+        "description": "Execução, cobrança, despejo, reintegração de posse, adjudicação, embargos, recurso ou outro processo que envolve o imóvel. **Campos obrigatórios:** `tipo` (`execucao`, `cobranca`, `despejo`, `reintegracao_de_posse`, `adjudicacao`, `embargos`, `recurso`, `processo` ou `outro`) e `descricao`. **Campos opcionais:** `papel` (o lado do fundo: `autor` padrão, `reu` ou `terceiro`), `situacao` (`em_andamento` padrão, `suspensa`, `sentenciada`, `em_recurso`, `arquivada` ou `encerrada`), `numero` (do processo), `vara`, `valor_da_causa` (não negativo) e `distribuicao` (data, não futura; padrão hoje). Entra na linha do tempo do imóvel. Pede a capacidade `gerir_imoveis`.",
+        "tags": ["Operação › Imóveis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do imóvel (instrumento da categoria imovel)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "tipo, descricao; opcionais: papel, situacao, numero, vara, valor_da_causa, distribuicao"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Demanda registrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "demanda": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem a capacidade gerir_imoveis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Imóvel não encontrado (IMOVEL_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A regra recusou o comando (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/real-estate/properties/{id}/lawsuits/{lawsuitId}/status": {
+      "post": {
+        "summary": "Mudar a situação de uma demanda judicial",
+        "description": "Acrescenta um fato com a nova situação; o histórico fica. Recusa se a demanda não existe ou já está nessa situação (DEMANDA_NAO_ENCONTRADA, SEM_MUDANCA). **Campos obrigatórios:** `situacao`. **Campos opcionais:** nenhum. Pede a capacidade `gerir_imoveis`.",
+        "tags": ["Operação › Imóveis"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do imóvel (instrumento da categoria imovel)"
+          },
+          {
+            "name": "lawsuitId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id da demanda (fato de registro da demanda)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "situacao"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Situação registrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "situacao": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido (REQUEST_VALIDATION_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem a capacidade gerir_imoveis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Imóvel não encontrado (IMOVEL_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A regra recusou o comando (código estável na resposta)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/investment/real-estate/events/{eventId}/reverse": {
       "post": {
         "summary": "Estornar um fato",
-        "description": "Estorna a venda (abre pedido de aprovação, 202), o bloqueio, o desbloqueio, a anotação, um lançamento, a locação, o fim da locação, as premissas, uma despesa recorrente, um débito, a mudança de situação dele ou uma parcela (na hora, 201). Nada se apaga: o fato fica na linha do tempo como estornado, com o motivo. A proposta não se estorna: corrija recusando-a. **Campos obrigatórios:** `motivo`. **Campos opcionais:** nenhum.",
+        "description": "Estorna a venda (abre pedido de aprovação, 202), o bloqueio, o desbloqueio, a anotação, um lançamento, a locação, o fim da locação, as premissas, uma despesa recorrente, um débito, uma demanda judicial, a mudança de situação de um deles ou um plano de parcelas (na hora, 201). Nada se apaga: o fato fica na linha do tempo como estornado, com o motivo. A proposta não se estorna: corrija recusando-a. **Campos obrigatórios:** `motivo`. **Campos opcionais:** nenhum.",
         "tags": ["Operação › Imóveis"],
         "security": [
           {

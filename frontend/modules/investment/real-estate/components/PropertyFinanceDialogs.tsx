@@ -6,6 +6,9 @@ import { DateInput, Field, Select, TextArea, TextInput } from '@/shared/componen
 
 import {
   DEBT_SITUATIONS,
+  LAWSUIT_KINDS,
+  LAWSUIT_ROLES,
+  LAWSUIT_STATUSES,
   NOTE_KINDS,
   PERIODICITIES,
   type Finance,
@@ -13,6 +16,7 @@ import {
 import {
   addDebt,
   addInstallment,
+  addLawsuit,
   addNote,
   addRecurringExpense,
   endLease,
@@ -21,6 +25,9 @@ import {
 } from '../services/realEstate.service';
 import {
   DEBT_SITUATION_LABELS,
+  LAWSUIT_KIND_LABELS,
+  LAWSUIT_ROLE_LABELS,
+  LAWSUIT_STATUS_LABELS,
   NOTE_KIND_LABELS,
   parseMoney,
   parsePremisesForm,
@@ -328,37 +335,66 @@ export function DebtDialog({ propertyId, propertyName, onDone, onClose }: Dialog
   );
 }
 
-/** Parcela do fluxo de recebimento da venda. */
+/**
+ * Parcelas do fluxo de recebimento (financiamento, entrada parcelada): uma ou várias de mesmo valor,
+ * de uma vez só. A primeira vence na data informada e as demais seguem pela periodicidade.
+ */
 export function InstallmentDialog({ propertyId, propertyName, onDone, onClose }: DialogProps) {
   const [due, setDue] = useState('');
   const [amount, setAmount] = useState('');
+  const [count, setCount] = useState('1');
+  const [periodicity, setPeriodicity] = useState<(typeof PERIODICITIES)[number]>('mensal');
   const [description, setDescription] = useState('');
   return (
     <FormShell
-      title="Parcela a receber"
+      title="Parcelas a receber"
       subtitle={propertyName}
       submitLabel="Registrar"
       onClose={onClose}
       onSubmit={async () => {
-        if (due === '') throw new Error('Informe o vencimento.');
+        if (due === '') throw new Error('Informe o vencimento da primeira parcela.');
+        const quantity = Number(count.trim());
+        if (!Number.isInteger(quantity) || quantity < 1 || quantity > 600) {
+          throw new Error('Quantidade de parcelas: informe um inteiro de 1 a 600.');
+        }
         await addInstallment(propertyId, {
           vencimento: due,
-          valor: positive(amount, 'Valor'),
+          valor: positive(amount, 'Valor da parcela'),
+          quantidade: quantity,
+          periodicidade: periodicity,
           descricao: description.trim() || null,
         });
         onDone();
       }}
     >
       <div className="grid grid-cols-2 gap-4">
-        <Field label="Vencimento">
-          <DateInput value={due} onChange={(e) => setDue(e.target.value)} />
+        <Field label="Primeiro vencimento">
+          <DateInput value={due} onChange={(e) => setDue(e.target.value)} autoFocus />
         </Field>
-        <Field label="Valor (R$)">
+        <Field label="Valor de cada parcela (R$)">
           <TextInput
             inputMode="decimal"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
           />
+        </Field>
+        <Field label="Quantidade de parcelas">
+          <TextInput inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} />
+        </Field>
+        <Field label="Periodicidade">
+          <Select
+            value={periodicity}
+            onChange={(e) => {
+              const next = PERIODICITIES.find((item) => item === e.target.value);
+              if (next) setPeriodicity(next);
+            }}
+          >
+            {PERIODICITIES.map((item) => (
+              <option key={item} value={item}>
+                {PERIODICITY_LABELS[item]}
+              </option>
+            ))}
+          </Select>
         </Field>
       </div>
       <Field label="Descrição">
@@ -368,6 +404,108 @@ export function InstallmentDialog({ propertyId, propertyName, onDone, onClose }:
   );
 }
 
+/** Demanda judicial que envolve o imóvel: execução, cobrança, despejo, processo... */
+export function LawsuitDialog({ propertyId, propertyName, onDone, onClose }: DialogProps) {
+  const [kind, setKind] = useState<(typeof LAWSUIT_KINDS)[number]>('execucao');
+  const [role, setRole] = useState<(typeof LAWSUIT_ROLES)[number]>('autor');
+  const [status, setStatus] = useState<(typeof LAWSUIT_STATUSES)[number]>('em_andamento');
+  const [description, setDescription] = useState('');
+  const [number, setNumber] = useState('');
+  const [court, setCourt] = useState('');
+  const [claim, setClaim] = useState('');
+  const [filed, setFiled] = useState('');
+  return (
+    <FormShell
+      title="Demanda judicial"
+      subtitle={propertyName}
+      submitLabel="Registrar"
+      onClose={onClose}
+      onSubmit={async () => {
+        if (description.trim() === '') throw new Error('Descreva a demanda.');
+        const parsedClaim = parseMoney(claim);
+        if (parsedClaim !== null && (Number.isNaN(parsedClaim) || parsedClaim < 0)) {
+          throw new Error('O valor da causa tem de ser um número, sem negativo.');
+        }
+        await addLawsuit(propertyId, {
+          tipo: kind,
+          descricao: description.trim(),
+          papel: role,
+          situacao: status,
+          numero: number.trim() || null,
+          vara: court.trim() || null,
+          valor_da_causa: parsedClaim,
+          distribuicao: filed || null,
+        });
+        onDone();
+      }}
+    >
+      <div className="grid grid-cols-2 gap-4">
+        <Field label="Tipo">
+          <Select
+            value={kind}
+            onChange={(e) => {
+              const next = LAWSUIT_KINDS.find((item) => item === e.target.value);
+              if (next) setKind(next);
+            }}
+          >
+            {LAWSUIT_KINDS.map((item) => (
+              <option key={item} value={item}>
+                {LAWSUIT_KIND_LABELS[item]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Posição do fundo">
+          <Select
+            value={role}
+            onChange={(e) => {
+              const next = LAWSUIT_ROLES.find((item) => item === e.target.value);
+              if (next) setRole(next);
+            }}
+          >
+            {LAWSUIT_ROLES.map((item) => (
+              <option key={item} value={item}>
+                {LAWSUIT_ROLE_LABELS[item]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+      <Field label="Descrição">
+        <TextInput value={description} onChange={(e) => setDescription(e.target.value)} autoFocus />
+      </Field>
+      <div className="grid grid-cols-2 gap-4">
+        <Field label="Número do processo">
+          <TextInput value={number} onChange={(e) => setNumber(e.target.value)} />
+        </Field>
+        <Field label="Vara ou tribunal">
+          <TextInput value={court} onChange={(e) => setCourt(e.target.value)} />
+        </Field>
+        <Field label="Valor da causa (R$)">
+          <TextInput inputMode="decimal" value={claim} onChange={(e) => setClaim(e.target.value)} />
+        </Field>
+        <Field label="Distribuição">
+          <DateInput value={filed} onChange={(e) => setFiled(e.target.value)} />
+        </Field>
+      </div>
+      <Field label="Situação">
+        <Select
+          value={status}
+          onChange={(e) => {
+            const next = LAWSUIT_STATUSES.find((item) => item === e.target.value);
+            if (next) setStatus(next);
+          }}
+        >
+          {LAWSUIT_STATUSES.map((item) => (
+            <option key={item} value={item}>
+              {LAWSUIT_STATUS_LABELS[item]}
+            </option>
+          ))}
+        </Select>
+      </Field>
+    </FormShell>
+  );
+}
 /** Anotação na linha do tempo, com o tipo (jurídico, obra, comercial…). */
 export function NoteDialog({ propertyId, propertyName, onDone, onClose }: DialogProps) {
   const [kind, setKind] = useState<(typeof NOTE_KINDS)[number]>('outro');
