@@ -219,6 +219,16 @@ export const CAPABILITIES = {
     'Analista de investimentos',
   ],
   /**
+   * Ajustar o fluxo mensal de um empreendimento do Real Estate Equity por cima da planilha (e, adiante,
+   * enviar e aplicar a planilha nova). O ajuste não apaga a base: é acréscimo com motivo (ADR 0013).
+   */
+  ajustar_fluxos_equity: [
+    'Administrador',
+    'Diretor de gestão',
+    'Gestor de portfólio',
+    'Analista de investimentos',
+  ],
+  /**
    * Crédito (lastros de CCI): rodar o motor de rating e provisão e gravar a execução; adiante,
    * lançar a análise e o rating do comitê. No sistema anterior era `manage_cci` (gestor e
    * analista); mudar a metodologia lá era `edit_cci_metodologia` (só gestor) e aqui vai por
@@ -281,6 +291,7 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   analisar_novos_ativos: 'analisar ativos novos antes da esteira',
   gerir_imoveis: 'gerir o ciclo comercial dos imóveis e aprovar o que o outro pediu',
   gerir_books_equity: 'criar e editar os books do Real Estate Equity',
+  ajustar_fluxos_equity: 'ajustar o fluxo mensal dos empreendimentos do Real Estate Equity',
   gerir_credito: 'rodar o motor de crédito e gravar a execução',
   gerir_demonstracoes: 'gerir os modelos e as apurações das demonstrações do fundo',
   ver_auditoria: 'ver a trilha de auditoria',

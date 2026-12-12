@@ -407,7 +407,7 @@ export const NAVIGATION_DATA: NavigationData = {
               route: '/operacao/real-estate-equity/empreendimentos',
               question: 'Que empreendimentos o Equity acompanha e como está cada um?',
               content:
-                'Um empreendimento por linha; cada um abre a página de entidade com Panorama, Carteira, Análise, Resultados e Cadastro',
+                'Um empreendimento por linha; cada um abre a página de entidade com Panorama, Quadro Societário, Análise e Cadastro',
               actions: [],
               parent: 'equity',
               detailRoute: '/operacao/real-estate-equity/empreendimentos/:id',
@@ -418,9 +418,10 @@ export const NAVIGATION_DATA: NavigationData = {
               route: '/operacao/real-estate-equity/books',
               question: 'Que cenários de alocação a casa está montando?',
               content:
-                'Cenários de alocação sobre os fluxos dos empreendimentos, com capital, obra, resultado e TIR, sem e com financiamento; versões com vigência, sem exclusão',
+                'Cenários de alocação sobre os fluxos dos empreendimentos; cada book abre na sua página, com o caixa consolidado, o cronograma, a obra prevista e realizada e o fluxo de cada projeto; versões com vigência, sem exclusão',
               actions: ['Novo book'],
               parent: 'equity',
+              detailRoute: '/operacao/real-estate-equity/books/:id',
             },
             {
               id: 'equity-organograma',

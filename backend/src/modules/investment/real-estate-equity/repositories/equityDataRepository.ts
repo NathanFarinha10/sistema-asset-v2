@@ -3,6 +3,14 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '@shared/database/prisma';
 
 import type { FlowRow } from '../utils/cashFlow';
+import {
+  applyFlowAdjustments,
+  FLOW_RUBRICS,
+  isFlowRubric,
+  type AppliedAdjustment,
+  type FlowAdjustment,
+  type FlowRubric,
+} from '../utils/flowAdjustments';
 import type {
   ImportFinding,
   PlannedMeasurement,
@@ -30,33 +38,7 @@ const dec = (value: { toNumber(): number } | null) => (value === null ? null : v
 
 /* ------------------------------ o que o sistema sabe de um projeto ------------------------------ */
 
-const FLOW_KEYS: readonly (keyof FlowRow)[] = [
-  'unitsSold',
-  'grossSales',
-  'unitsCancelled',
-  'cancelledSales',
-  'unitRevenue',
-  'delinquency',
-  'inventory',
-  'cancellationRefunds',
-  'otherRevenue',
-  'taxes',
-  'constructionFee',
-  'postConstruction',
-  'construction',
-  'constructionCost',
-  'land',
-  'managementFeeInvested',
-  'managementFeePartner',
-  'managementFee',
-  'development',
-  'marketing',
-  'commercial',
-  'otherExpenses',
-  'financingDrawdown',
-  'financingRepayment',
-  'financingExpenses',
-];
+const FLOW_KEYS: readonly (keyof FlowRow)[] = FLOW_RUBRICS;
 
 /** Só os valores informados: nulo é "não lançado" e não se grava como zero. */
 function flowValues(row: FlowRow): Record<string, number> {
@@ -75,9 +57,35 @@ function toFlowRow(month: string, event: string | null, values: unknown): FlowRo
   return row as unknown as FlowRow;
 }
 
+const toAdjustment = (row: {
+  month: string;
+  rubric: string;
+  value: { toNumber(): number };
+  reason: string;
+  baseValue: { toNumber(): number } | null;
+  recordedBy: string | null;
+  knownFrom: Date;
+}): FlowAdjustment[] =>
+  isFlowRubric(row.rubric)
+    ? [
+        {
+          month: row.month,
+          rubric: row.rubric,
+          value: row.value.toNumber(),
+          reason: row.reason,
+          baseValueThen: row.baseValue === null ? null : row.baseValue.toNumber(),
+          recordedBy: row.recordedBy,
+          knownFrom: row.knownFrom.toISOString(),
+        },
+      ]
+    : [];
+
 export interface ProjectData {
   facts: (ProjectFacts & { validFrom: string }) | null;
+  /** O fluxo já com os ajustes do analista por cima da base (ADR 0013). */
   flowRows: FlowRow[];
+  /** Os ajustes que valem, cada um com o valor da base de agora ao lado. */
+  adjustments: AppliedAdjustment[];
   movements: (PlannedMovement & { origin: string })[];
   valuations: PlannedValuation[];
   measurements: PlannedMeasurement[];
@@ -91,8 +99,12 @@ export async function readProjectData(instrumentId: string, knownAt: Date): Prom
     OR: [{ knownTo: null }, { knownTo: { gt: knownAt } }],
     ...extra,
   });
-  const [flow, movements, valuations, measures, facts] = await Promise.all([
+  const [flow, adjustmentRows, movements, valuations, measures, facts] = await Promise.all([
     prisma.equityFlowRow.findMany({ where: known(), orderBy: { month: 'asc' } }),
+    prisma.equityFlowAdjustment.findMany({
+      where: known(),
+      orderBy: [{ month: 'asc' }, { rubric: 'asc' }],
+    }),
     prisma.equityCapitalMovement.findMany({
       where: known(),
       orderBy: [{ date: 'asc' }, { kind: 'asc' }],
@@ -102,11 +114,16 @@ export async function readProjectData(instrumentId: string, knownAt: Date): Prom
     prisma.equityProjectFacts.findMany({ where: known(), orderBy: { validFrom: 'desc' }, take: 1 }),
   ]);
   const latest = facts[0];
+  const { rows, applied } = applyFlowAdjustments(
+    flow.map((r) => toFlowRow(r.month, r.event, r.values)),
+    adjustmentRows.flatMap(toAdjustment),
+  );
   return {
     facts: latest
       ? { ...(latest.facts as unknown as ProjectFacts), validFrom: isoDay(latest.validFrom) }
       : null,
-    flowRows: flow.map((r) => toFlowRow(r.month, r.event, r.values)),
+    flowRows: rows,
+    adjustments: applied,
     movements: movements.map((m) => ({
       date: isoDay(m.date),
       kind: m.kind as 'aporte' | 'distribuicao',
@@ -423,6 +440,83 @@ export async function applyProjectDataset(
   return result;
 }
 
+/* -------------------------------------- ajustes do analista -------------------------------------- */
+
+/** O valor que a planilha traz hoje para a célula (nulo: a planilha não lança a rubrica no mês). */
+export async function readBaseFlowValue(
+  instrumentId: string,
+  month: string,
+  rubric: FlowRubric,
+): Promise<{ hasFlow: boolean; value: number | null }> {
+  const rows = await prisma.equityFlowRow.findMany({
+    where: { instrumentId, knownTo: null },
+    select: { month: true, values: true },
+  });
+  const row = rows.find((r) => r.month === month);
+  const stored = (row?.values ?? {}) as Record<string, number>;
+  return {
+    hasFlow: rows.length > 0,
+    value: typeof stored[rubric] === 'number' ? stored[rubric] : null,
+  };
+}
+
+/**
+ * Grava o ajuste: fecha o conhecimento do que valia para a célula e abre o novo (nada se apaga). O
+ * valor da base de agora fica anotado para a tela dizer se a planilha mudou depois.
+ */
+export async function setFlowAdjustment(input: {
+  instrumentId: string;
+  month: string;
+  rubric: FlowRubric;
+  value: number;
+  reason: string;
+  baseValue: number | null;
+  recordedBy: string | null;
+  now: Date;
+}): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    await tx.equityFlowAdjustment.updateMany({
+      where: {
+        instrumentId: input.instrumentId,
+        month: input.month,
+        rubric: input.rubric,
+        knownTo: null,
+      },
+      data: { knownTo: input.now },
+    });
+    await tx.equityFlowAdjustment.create({
+      data: {
+        instrumentId: input.instrumentId,
+        month: input.month,
+        rubric: input.rubric,
+        value: input.value,
+        reason: input.reason,
+        baseValue: input.baseValue,
+        knownFrom: input.now,
+        recordedBy: input.recordedBy,
+      },
+    });
+  });
+}
+
+/** Solta o ajuste: só fecha o conhecimento, e a célula volta ao valor da base. Devolve quantos fechou. */
+export async function releaseFlowAdjustment(input: {
+  instrumentId: string;
+  month: string;
+  rubric: FlowRubric;
+  now: Date;
+}): Promise<number> {
+  const result = await prisma.equityFlowAdjustment.updateMany({
+    where: {
+      instrumentId: input.instrumentId,
+      month: input.month,
+      rubric: input.rubric,
+      knownTo: null,
+    },
+    data: { knownTo: input.now },
+  });
+  return result.count;
+}
 export function inTransaction<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
   return prisma.$transaction(work, { timeout: 120_000, maxWait: 30_000 });
 }

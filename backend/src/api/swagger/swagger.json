@@ -13177,7 +13177,7 @@
     "/investment/real-estate-equity/projects/{id}": {
       "get": {
         "summary": "Um empreendimento",
-        "description": "Dados do projeto, métricas (resultado, TIR, capital exigido, payback, NAV), projeção de caixa antes e após o financiamento, curva de obra e marcos, linha do tempo, grade por rubrica, capital modelado com o controle de capital, marcações e ponte do NAV, DCF (taxa em `taxa`, padrão 15% a.a.), medições e quadro societário. Os números de capital (aportes, distribuições, controle de capital) são MODELADOS pela planilha, não caixa; o NAV é a 100% do projeto, não a fatia do fundo.",
+        "description": "Dados do projeto, métricas (resultado, TIR, capital exigido, payback, NAV), projeção de caixa antes e após o financiamento, curva de obra e marcos, linha do tempo, grade por rubrica, capital modelado com o controle de capital, marcações e ponte do NAV, DCF (taxa em `taxa`, padrão 15% a.a.), medições e quadro societário. `fluxo` traz o fluxo mensal por rubrica já com os ajustes do analista por cima da planilha, e `ajustes` lista cada ajuste (valor, motivo, autor, valor da planilha de agora e `planilha_mudou`). Os números de capital (aportes, distribuições, controle de capital) são MODELADOS pela planilha, não caixa; o NAV é a 100% do projeto, não a fatia do fundo.",
         "tags": ["Operação › Monitoramento › Real Estate Equity"],
         "security": [
           {
@@ -13454,7 +13454,7 @@
     "/investment/real-estate-equity/books/{id}": {
       "get": {
         "summary": "Um book e o que ele dá",
-        "description": "O book, as alocações, o resultado do cenário (consolidado nos dois cenários de financiamento, soma dos fluxos mês a mês, obra no calendário e linha do tempo) e o histórico das versões. Os números de capital (aportes, distribuições, controle de capital) são MODELADOS pela planilha, não caixa; o NAV é a 100% do projeto, não a fatia do fundo.",
+        "description": "O book, as alocações, o resultado do cenário (consolidado nos dois cenários de financiamento, soma dos fluxos mês a mês, obra no calendário e linha do tempo) e o histórico das versões. Cada item das alocações traz o `fluxo_mensal` do projeto na fatia alocada (`antes` e `apos` do financiamento): a soma dos itens é o fluxo mensal do book. Cada projeto da linha do tempo traz o previsto da obra (`obra_prevista`, a curva de custo da planilha), o realizado (`obra_medida` e `obra_pct_medida`, a medição física lançada) e o `desvio_da_obra` em pontos percentuais, mais a última liberação (`liberacao_fim`) e a primeira amortização (`amortizacao_inicio`) do financiamento. Os números de capital (aportes, distribuições, controle de capital) são MODELADOS pela planilha, não caixa; o NAV é a 100% do projeto, não a fatia do fundo.",
         "tags": ["Operação › Monitoramento › Real Estate Equity"],
         "security": [
           {
@@ -13694,6 +13694,191 @@
           },
           "404": {
             "description": "Não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/real-estate-equity/projects/{id}/flow-adjustments": {
+      "put": {
+        "summary": "Ajustar uma célula do fluxo de um empreendimento",
+        "description": "O analista corrige uma rubrica de um mês por cima da planilha (ADR 0013). O ajuste fecha o conhecimento do anterior e abre o novo, com motivo e autor; a planilha reimportada troca a base e não apaga o ajuste. A projeção, os books e a obra recalculam a partir da série ajustada. Pede a capacidade `ajustar_fluxos_equity`. **Campos obrigatórios:** `mes` (AAAA-MM), `rubrica` (nome da planilha: `receita_unidades`, `custo_obra`, `liberacao_fin`…), `valor` (com o sinal da rubrica: custo negativo) e `motivo` (3 a 500 caracteres). **Campos opcionais:** nenhum.",
+        "tags": ["Operação › Monitoramento › Real Estate Equity"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do empreendimento (instrumento do cadastro)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["mes", "rubrica", "valor", "motivo"],
+                "properties": {
+                  "mes": {
+                    "type": "string",
+                    "example": "2026-03"
+                  },
+                  "rubrica": {
+                    "type": "string",
+                    "example": "custo_obra"
+                  },
+                  "valor": {
+                    "type": "number",
+                    "example": -1250000
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "example": "Medição de março revista com a obra"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Ajuste gravado"
+          },
+          "400": {
+            "description": "Corpo inválido (mês, rubrica, valor ou motivo)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Falta a capacidade ajustar_fluxos_equity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Empreendimento sem fluxo no Real Estate Equity (EMPREENDIMENTO_NAO_ENCONTRADO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investment/real-estate-equity/projects/{id}/flow-adjustments/{mes}/{rubrica}": {
+      "delete": {
+        "summary": "Soltar o ajuste de uma célula do fluxo",
+        "description": "Solta o ajuste do analista: só fecha o conhecimento dele (o histórico fica) e a célula volta ao valor da planilha. Pede a capacidade `ajustar_fluxos_equity`. **Campos obrigatórios:** nenhum. **Campos opcionais:** nenhum.",
+        "tags": ["Operação › Monitoramento › Real Estate Equity"],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id do empreendimento (instrumento do cadastro)"
+          },
+          {
+            "name": "mes",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Mês do ajuste (AAAA-MM)"
+          },
+          {
+            "name": "rubrica",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Rubrica do ajuste, com o nome da planilha"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Ajuste solto"
+          },
+          "400": {
+            "description": "Mês ou rubrica inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Falta a capacidade ajustar_fluxos_equity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não há ajuste nesta célula (AJUSTE_NAO_ENCONTRADO)",
             "content": {
               "application/json": {
                 "schema": {

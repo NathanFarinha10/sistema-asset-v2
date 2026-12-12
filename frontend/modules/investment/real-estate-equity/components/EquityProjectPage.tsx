@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { ContextDateControl } from '@/shared/components/ui/ContextDateControl';
 import { Pill } from '@/shared/components/ui/Pill';
 import { ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
 import { Tabs } from '@/shared/components/ui/Tabs';
@@ -13,34 +14,34 @@ import { getEquityProject } from '../services/equity.service';
 import { parseTab, phaseLabel, visibleTabs } from '../utils/equityView';
 
 import { useEquityQuery } from './EquityDashboard';
-import {
-  ProjectAnalysis,
-  ProjectCadastro,
-  ProjectOverview,
-  ProjectPortfolio,
-  ProjectResults,
-} from './ProjectTabs';
+import { ProjectAnalysis, ProjectCadastro, ProjectOverview, ProjectPortfolio } from './ProjectTabs';
 import { projectHref } from './TrackRecordTable';
-
-const DEFAULT_RATE = 15;
 
 /** O loader é estável (fora do componente): a chave diz o empreendimento e o contexto. */
 const load = (key: string) => {
-  const [projectId, text = ''] = key.split('?');
+  const [path] = key.split('#');
+  const [projectId, text = ''] = path.split('?');
   return getEquityProject(projectId, new URLSearchParams(text));
 };
 
 /**
  * A página de um empreendimento do Equity (pacote real-estate-equity, regra 1.10), com as abas de
- * entidade: Panorama, Carteira (o quadro societário), Análise (obra, fluxo e projeção), Resultados
- * (rentabilidade, capital modelado, NAV e DCF) e Cadastro. A aba sem conteúdo não aparece.
+ * entidade: Panorama, Quadro Societário, Análise (obra, fluxo e projeção) e Cadastro. A aba sem
+ * conteúdo não aparece. O nome do empreendimento divide a linha com a data de referência, e a cidade,
+ * o VGV e as unidades vêm em cartões antes das abas.
  */
-export function EquityProjectPage({ id, tab }: { id: string; tab?: string }) {
+export function EquityProjectPage({
+  id,
+  tab,
+  canAdjust = false,
+}: {
+  id: string;
+  tab?: string;
+  canAdjust?: boolean;
+}) {
   const baseQuery = useEquityQuery();
-  const [rate, setRate] = useState(DEFAULT_RATE);
-  const query = new URLSearchParams(baseQuery);
-  if (rate !== DEFAULT_RATE) query.set('taxa', String(rate));
-  const remote = useRemote(`${id}?${query.toString()}`, load);
+  const [version, setVersion] = useState(0);
+  const remote = useRemote(`${id}?${baseQuery}#${version}`, load);
 
   if (!remote || remote.status === 'loading') return <LoadingSkeleton variant="page" rows={4} />;
   if (remote.status === 'error')
@@ -60,34 +61,36 @@ export function EquityProjectPage({ id, tab }: { id: string; tab?: string }) {
   const active = parseTab(tab, project);
   const { dados } = project.empreendimento;
   const context = baseQuery ? `?${baseQuery}` : '';
+  const candidates: [string, string | null][] = [
+    ['Cidade', dados?.cidade && dados.uf ? `${dados.cidade}/${dados.uf}` : (dados?.cidade ?? null)],
+    ['VGV', dados?.vgv ? formatCurrency(dados.vgv) : null],
+    ['Unidades', dados?.unidades ? formatNumber(dados.unidades) : null],
+  ];
+  const facts = candidates.filter((fact): fact is [string, string] => fact[1] !== null);
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-2">
-        <nav aria-label="Caminho" className="text-caption text-ink-mute">
-          <Link href="/operacao/real-estate-equity" className="hover:text-ink">
-            Real Estate Equity
-          </Link>{' '}
-          ›{' '}
-          <Link href="/operacao/real-estate-equity/empreendimentos" className="hover:text-ink">
-            Empreendimentos
-          </Link>
-        </nav>
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-heading-xl text-ink-heading">{project.empreendimento.nome}</h2>
+          <h2 className="text-display-lg text-ink-heading">{project.empreendimento.nome}</h2>
           {dados?.fase ? <Pill tone="gold">{phaseLabel(dados.fase)}</Pill> : null}
         </div>
-        <p className="tnum text-body-md text-ink-mute">
-          {[
-            dados?.cidade && dados.uf ? `${dados.cidade}/${dados.uf}` : (dados?.cidade ?? null),
-            dados?.vgv ? `VGV ${formatCurrency(dados.vgv)}` : null,
-            dados?.unidades ? `${formatNumber(dados.unidades)} unidades` : null,
-          ]
-            .filter(Boolean)
-            .join(' · ') || 'Sem dados do projeto na planilha'}
-        </p>
+        <ContextDateControl />
       </header>
 
+      {facts.length > 0 ? (
+        <dl className="flex flex-wrap gap-3">
+          {facts.map(([label, value]) => (
+            <div
+              key={label}
+              className="flex min-w-[8rem] flex-col gap-0.5 rounded-lg border border-hairline bg-canvas px-4 py-2.5 shadow-level-1"
+            >
+              <dt className="micro-cap text-ink-mute">{label}</dt>
+              <dd className="tnum text-body-md font-medium text-ink-heading">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
       <Tabs
         label="Abas do empreendimento"
         activeId={active}
@@ -100,9 +103,13 @@ export function EquityProjectPage({ id, tab }: { id: string; tab?: string }) {
 
       {active === 'panorama' ? <ProjectOverview project={project} /> : null}
       {active === 'carteira' ? <ProjectPortfolio project={project} /> : null}
-      {active === 'analise' ? <ProjectAnalysis project={project} /> : null}
-      {active === 'resultados' ? (
-        <ProjectResults project={project} rate={rate} onRateChange={setRate} />
+      {active === 'analise' ? (
+        <ProjectAnalysis
+          project={project}
+          id={id}
+          canAdjust={canAdjust}
+          onChanged={() => setVersion((v) => v + 1)}
+        />
       ) : null}
       {active === 'cadastro' ? <ProjectCadastro project={project} id={id} /> : null}
     </div>

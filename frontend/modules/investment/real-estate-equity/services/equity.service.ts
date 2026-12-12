@@ -86,6 +86,34 @@ export async function updateBook(id: string, payload: BookPayload): Promise<void
   });
 }
 
+export interface FlowAdjustmentPayload {
+  mes: string;
+  rubrica: string;
+  valor: number;
+  motivo: string;
+}
+
+/** O analista ajusta uma célula do fluxo por cima da planilha (ADR 0013). */
+export async function adjustFlow(id: string, payload: FlowAdjustmentPayload): Promise<void> {
+  await apiFetch<unknown>(`${BASE}/projects/${id}/flow-adjustments`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+    fallbackError: 'Não foi possível gravar o ajuste.',
+  });
+}
+
+/** Solta o ajuste: a célula volta ao valor da planilha, e o histórico fica. */
+export async function releaseFlowAdjustment(
+  id: string,
+  month: string,
+  rubric: string
+): Promise<void> {
+  await apiFetch<unknown>(`${BASE}/projects/${id}/flow-adjustments/${month}/${rubric}`, {
+    method: 'DELETE',
+    fallbackError: 'Não foi possível soltar o ajuste.',
+  });
+}
+
 export async function endBook(id: string): Promise<void> {
   await apiFetch<unknown>(`${BASE}/books/${id}/end`, {
     method: 'POST',

@@ -55,6 +55,8 @@ export interface BookItem {
   end: string | null;
   /** Nulo sem fluxo importado: o projeto entra no book mas não pesa no caixa, e a tela diz. */
   scenarios: Record<FinancingScenario, BookItemScenario> | null;
+  /** O fluxo do mês do projeto, na parte alocada (vazio sem fluxo): o que compõe o caixa do book. */
+  monthlyFlow: { month: string; beforeFinancing: number; afterFinancing: number }[];
 }
 
 export interface BookResult {
@@ -101,7 +103,7 @@ export function simulateBook(
   const items: BookItem[] = projected.map(({ allocation, projection }) => {
     const { project, stakePct } = allocation;
     // O projeto sozinho, na parte alocada, passa pela mesma conta do consolidado.
-    const own = projection
+    const ownView = projection
       ? consolidateProjection([
           {
             projectId: project.id,
@@ -112,8 +114,9 @@ export function simulateBook(
               afterFinancing: p.afterFinancing,
             })),
           },
-        ]).summary
+        ])
       : null;
+    const own = ownView?.summary ?? null;
     return {
       projectId: project.id,
       name: project.name,
@@ -142,6 +145,11 @@ export function simulateBook(
             },
           }
         : null,
+      monthlyFlow: (ownView?.points ?? []).map((p) => ({
+        month: p.month,
+        beforeFinancing: p.beforeFinancing,
+        afterFinancing: p.afterFinancing,
+      })),
     };
   });
 
@@ -169,6 +177,7 @@ export function simulateBook(
         },
         a.project.flowRows,
         referenceMonth,
+        a.project.measurements ?? [],
       ),
     ),
     withoutFlow: projected

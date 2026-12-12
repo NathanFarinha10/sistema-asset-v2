@@ -3,11 +3,14 @@ import { describe, expect, it } from 'vitest';
 import type { EquityProject, Summary } from '../../schemas/equity.schemas';
 import {
   emptyAllocation,
+  FLOW_RUBRICS,
+  flowRubricLabel,
   formatMonth,
   formatMultiple,
   formatPoints,
   formatStake,
   monthPoints,
+  parseAmount,
   parseStake,
   parseTab,
   phaseLabel,
@@ -85,7 +88,7 @@ describe('abas do empreendimento', () => {
     expect(visibleTabs(base).map((t) => t.id)).toEqual(['panorama', 'cadastro']);
   });
 
-  it('com projeção e quadro, as cinco abas', () => {
+  it('com projeção e quadro, as quatro abas', () => {
     const full = {
       socios: [{ instrumento_id: null, nome: 'A', percentual: 10 }],
       projecao: { resumo: summary, pontos: [] },
@@ -94,14 +97,14 @@ describe('abas do empreendimento', () => {
       'panorama',
       'carteira',
       'analise',
-      'resultados',
       'cadastro',
     ]);
-    expect(parseTab('resultados', full)).toBe('resultados');
+    expect(parseTab('analise', full)).toBe('analise');
   });
 
   it('aba que o projeto não tem cai no Panorama', () => {
     expect(parseTab('resultados', base)).toBe('panorama');
+    expect(parseTab('analise', base)).toBe('panorama');
     expect(parseTab(undefined, base)).toBe('panorama');
   });
 });
@@ -158,5 +161,28 @@ describe('book', () => {
 
   it('a linha nova parte de 100%', () => {
     expect(emptyAllocation()).toEqual({ project: null, stake: '100' });
+  });
+});
+
+describe('ajuste do analista sobre o fluxo', () => {
+  it('lê o valor digitado em formato brasileiro ou simples, com sinal e moeda', () => {
+    expect(parseAmount('1.250.000,50')).toBe(1250000.5);
+    expect(parseAmount('-1.250.000')).toBe(-1250000);
+    expect(parseAmount('1250000.5')).toBe(1250000.5);
+    expect(parseAmount('R$ 800,00')).toBe(800);
+    expect(parseAmount('-0,5')).toBe(-0.5);
+  });
+
+  it('valor vazio ou ilegível não vira número', () => {
+    expect(parseAmount('')).toBeNaN();
+    expect(parseAmount('-')).toBeNaN();
+    expect(parseAmount('abc')).toBeNaN();
+  });
+
+  it('são as 25 rubricas da planilha, sem repetição, cada uma com rótulo', () => {
+    const ids = FLOW_RUBRICS.map((rubric) => rubric.id);
+    expect(new Set(ids).size).toBe(25);
+    expect(flowRubricLabel('custo_obra')).toBe('Custo de obra');
+    expect(flowRubricLabel('desconhecida')).toBe('desconhecida');
   });
 });

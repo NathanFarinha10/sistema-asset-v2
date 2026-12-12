@@ -2,7 +2,12 @@ import { projectionFromFlow, type FlowRow } from './cashFlow';
 import { averageTicket, computeProjection, consolidateProjection } from './projection';
 import type { ProjectionSummary, ProjectionView } from './projection';
 import { projectMetrics, type CapitalMovement, type ProjectMetrics } from './exposure';
-import type { PlannedMovement, PlannedValuation, ProjectFacts } from './legacyImport';
+import type {
+  PlannedMeasurement,
+  PlannedMovement,
+  PlannedValuation,
+  ProjectFacts,
+} from './legacyImport';
 import {
   computePortfolioMetrics,
   type JCurvePoint,
@@ -32,6 +37,8 @@ export interface EquityProject {
   flowRows: readonly FlowRow[];
   movements: readonly (PlannedMovement & { origin?: string })[];
   valuations: readonly PlannedValuation[];
+  /** As medições de obra: o realizado do book (opcional; sem elas a obra só tem o previsto). */
+  measurements?: readonly PlannedMeasurement[];
 }
 
 export interface TrackRecordRow {

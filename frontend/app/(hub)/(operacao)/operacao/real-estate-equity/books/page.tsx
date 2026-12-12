@@ -9,7 +9,7 @@ import { canDo } from '@/modules/management/auth';
 export default async function Page() {
   const { role } = await getHubContext();
   return (
-    <EquityPageFrame route="/operacao/real-estate-equity/books">
+    <EquityPageFrame route="/operacao/real-estate-equity/books" showQuestion={false}>
       <Suspense>
         <EquityBooks canManage={canDo(role, 'gerir_books_equity')} />
       </Suspense>

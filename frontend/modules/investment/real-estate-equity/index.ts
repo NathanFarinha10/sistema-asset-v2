@@ -3,6 +3,7 @@
  * página do empreendimento, os books e o organograma de Real Estate. Ver
  * `docs/migracao/pacotes/real-estate-equity.md`.
  */
+export { EquityBookPage } from './components/EquityBookPage';
 export { EquityBooks } from './components/EquityBooks';
 export { EquityDashboard } from './components/EquityDashboard';
 export { EquityOrganogram } from './components/EquityOrganogram';

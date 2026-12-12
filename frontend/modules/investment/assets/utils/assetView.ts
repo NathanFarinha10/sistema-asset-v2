@@ -1,13 +1,19 @@
 import type { EvolutionPoint } from '../schemas/assets.schemas';
 
 /** As abas do ativo que já têm conteúdo (a aba sem conteúdo não aparece). */
-export const ASSET_TABS = ['panorama', 'carteira', 'cadastro'] as const;
+export const ASSET_TABS = ['panorama', 'carteira', 'governanca', 'cadastro'] as const;
 export type AssetTab = (typeof ASSET_TABS)[number];
 export const isAssetTab = (tab: string): tab is AssetTab =>
   (ASSET_TABS as readonly string[]).includes(tab);
 
-/** Na página do ativo, a aba "Carteira" chama-se "Posições": o ativo não tem carteira, tem posições. */
-export const ASSET_TAB_LABELS: Partial<Record<AssetTab, string>> = { carteira: 'Posições' };
+/**
+ * Na página do ativo, a Carteira são as "Posições" (o ativo não tem carteira, tem posições) e a
+ * Governança são os "Documentos" (os do Cadastro do instrumento).
+ */
+export const ASSET_TAB_LABELS: Partial<Record<AssetTab, string>> = {
+  carteira: 'Posições',
+  governanca: 'Documentos',
+};
 
 export const SOURCE_LABELS: Record<string, string> = {
   xml_anbima: 'XML do administrador',

@@ -217,4 +217,43 @@ describe('linha do tempo do projeto', () => {
     expect(t.constructionTotal).toBe(600);
     expect(t.constructionPctToday).toBe(100);
   });
+
+  it('o crédito se divide na última liberação e na primeira amortização', () => {
+    const t = projectTimeline(base, flow, '2025-03');
+    expect(t.drawdownEnd).toBe('2025-02');
+    expect(t.repaymentStart).toBe('2025-06');
+  });
+
+  it('o previsto é a obra acumulada de cada mês da janela de obra', () => {
+    const t = projectTimeline(base, flow, '2025-03');
+    expect(t.plannedCurve).toEqual([
+      { month: '2025-01', pct: 50 },
+      { month: '2025-02', pct: 100 },
+    ]);
+  });
+
+  it('o realizado é a última medição de cada mês até o mês de referência, e o desvio é em pontos', () => {
+    const measured = [
+      { date: '2025-01-10', constructionPct: 30 },
+      { date: '2025-01-28', constructionPct: 40 },
+      { date: '2025-02-10', constructionPct: 85 },
+      { date: '2025-02-15', constructionPct: null },
+      { date: '2025-06-01', constructionPct: 99 }, // depois da referência: não conta
+    ];
+    const t = projectTimeline(base, flow, '2025-03', measured);
+    expect(t.measuredCurve).toEqual([
+      { month: '2025-01', pct: 40 },
+      { month: '2025-02', pct: 85 },
+    ]);
+    expect(t.constructionPctMeasured).toBe(85);
+    // Previsto em 2025-02: 100%. Realizado: 85%. A obra está 15 pontos atrás.
+    expect(t.constructionDeviation).toBe(-15);
+  });
+
+  it('sem medição não há realizado nem desvio, e a tela só mostra o previsto', () => {
+    const t = projectTimeline(base, flow, '2025-03');
+    expect(t.measuredCurve).toEqual([]);
+    expect(t.constructionPctMeasured).toBeNull();
+    expect(t.constructionDeviation).toBeNull();
+  });
 });

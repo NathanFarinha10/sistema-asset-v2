@@ -161,6 +161,7 @@ export function buildProjectDetail(
       },
       rows,
       referenceMonth,
+      project.measurements ?? [],
     ),
     flowSeries: computeFlowSeries(
       rows.filter((r) =>

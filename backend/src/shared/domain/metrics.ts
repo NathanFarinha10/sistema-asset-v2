@@ -1057,6 +1057,25 @@ export const METRICS: Metric[] = [
     ],
   },
   {
+    id: 'desvio_da_obra',
+    name: 'Desvio da obra (realizado − previsto)',
+    definition:
+      'Quantos pontos percentuais a obra medida está à frente ou atrás da obra prevista no mês da última medição.',
+    formula:
+      'Última medição de obra lançada até o mês de referência (%) − previsto acumulado da curva de obra no mesmo mês (%). Positivo é obra adiantada; negativo, atrasada.',
+    unit: 'pct',
+    source: 'Medições de obra lançadas e planilha de fluxos do Real Estate Equity',
+    owner: 'Gestor de portfólio',
+    engine: 'investment/real-estate-equity › projectTimeline 1.0.0',
+    seal: 'estimado',
+    screens: ['Operação › Monitoramento › Real Estate Equity › Books'],
+    notes: [
+      'O previsto é a curva de CUSTO da planilha (obra paga sobre obra total) e o realizado é a medição FÍSICA: medem coisas diferentes (caso 16). A tela diz qual é qual e não chama o desvio de atraso de cronograma.',
+      'Sem medição lançada não há realizado nem desvio: a tela mostra só o previsto, nunca um zero.',
+      'Só vale a última medição de cada mês até o mês de referência; medição sem percentual não conta.',
+    ],
+  },
+  {
     id: 'moic_tvpi',
     name: 'MOIC (TVPI)',
     definition: 'Quantas vezes o capital aportado já voltou ou está marcado.',

@@ -368,7 +368,7 @@
               "rota": "/operacao/real-estate-equity/empreendimentos",
               "dentroDe": "equity",
               "pergunta": "Que empreendimentos o Equity acompanha e como está cada um?",
-              "conteudo": "Um empreendimento por linha; cada um abre a página de entidade com Panorama, Carteira, Análise, Resultados e Cadastro",
+              "conteudo": "Um empreendimento por linha; cada um abre a página de entidade com Panorama, Quadro Societário, Análise e Cadastro",
               "detalhe": "/operacao/real-estate-equity/empreendimentos/:id"
             },
             {
@@ -377,8 +377,9 @@
               "rota": "/operacao/real-estate-equity/books",
               "dentroDe": "equity",
               "pergunta": "Que cenários de alocação a casa está montando?",
-              "conteudo": "Cenários de alocação sobre os fluxos dos empreendimentos, com capital, obra, resultado e TIR, sem e com financiamento; versões com vigência, sem exclusão",
-              "acoes": ["Novo book"]
+              "conteudo": "Cenários de alocação sobre os fluxos dos empreendimentos; cada book abre na sua página, com o caixa consolidado, o cronograma, a obra prevista e realizada e o fluxo de cada projeto; versões com vigência, sem exclusão",
+              "acoes": ["Novo book"],
+              "detalhe": "/operacao/real-estate-equity/books/:id"
             },
             {
               "id": "equity-organograma",

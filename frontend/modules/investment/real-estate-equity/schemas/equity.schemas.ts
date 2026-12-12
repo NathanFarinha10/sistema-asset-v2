@@ -142,6 +142,15 @@ const timelineSchema = z.object({
   financiado: num,
   amortizado: num,
   desligamento: month,
+  /** A última liberação e a primeira amortização do crédito. */
+  liberacao_fim: month,
+  amortizacao_inicio: month,
+  /** O previsto (curva de custo da planilha) e o realizado (medição física), em % acumulado. */
+  obra_prevista: z.array(z.object({ mes: z.string(), pct: num })),
+  obra_medida: z.array(z.object({ mes: z.string(), pct: num })),
+  obra_pct_medida: maybe,
+  /** Realizado − previsto no mês da última medição, em pontos percentuais. */
+  desvio_da_obra: maybe,
 });
 export type Timeline = z.infer<typeof timelineSchema>;
 
@@ -277,7 +286,30 @@ export const projectSchema = z.object({
   socios: z.array(
     z.object({ instrumento_id: z.string().nullable(), nome: z.string(), percentual: maybe })
   ),
+  /** O fluxo mensal por rubrica, já com os ajustes do analista por cima da planilha. */
+  fluxo: z.array(
+    z.object({
+      mes: z.string(),
+      evento: z.string().nullable(),
+      valores: z.record(z.string(), maybe),
+    })
+  ),
+  /** Cada ajuste do analista: o valor, o motivo e o que a planilha traz hoje na célula. */
+  ajustes: z.array(
+    z.object({
+      mes: z.string(),
+      rubrica: z.string(),
+      valor: num,
+      base_agora: maybe,
+      base_quando_ajustou: maybe,
+      planilha_mudou: z.boolean(),
+      motivo: z.string(),
+      ajustado_por: z.string().nullable(),
+      ajustado_em: z.string(),
+    })
+  ),
 });
+export type FlowAdjustmentItem = z.infer<typeof projectSchema>['ajustes'][number];
 export type EquityProject = z.infer<typeof projectSchema>;
 
 /* ------------------------------------------------ books ------------------------------------------------ */
@@ -315,6 +347,8 @@ export const bookResultSchema = z.object({
       ticket_medio: maybe,
       inicio: month,
       fim: month,
+      /** O fluxo do mês do projeto na fatia alocada; a soma dos itens é o fluxo do book. */
+      fluxo_mensal: z.array(z.object({ mes: z.string(), antes: num, apos: num })),
       cenarios: z.object({ antes: scenarioSchema, apos: scenarioSchema }).nullable(),
     })
   ),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { assetListResponseSchema } from '../../schemas/assets.schemas';
-import { isAssetTab, newestFirst, totalChange } from '../../utils/assetView';
+import { ASSET_TAB_LABELS, isAssetTab, newestFirst, totalChange } from '../../utils/assetView';
 
 describe('ativos na tela', () => {
   it('a série abre no mês mais recente e a variação total vai do primeiro ao último ponto', () => {
@@ -23,6 +23,8 @@ describe('ativos na tela', () => {
 
   it('só as abas com conteúdo existem', () => {
     expect(isAssetTab('carteira')).toBe(true);
+    expect(isAssetTab('governanca')).toBe(true);
+    expect(ASSET_TAB_LABELS.governanca).toBe('Documentos');
     expect(isAssetTab('risco')).toBe(false);
   });
 

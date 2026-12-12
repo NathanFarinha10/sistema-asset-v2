@@ -3,6 +3,9 @@ import { AppError } from '@shared/errors';
 
 import * as context from '../repositories/equityContextRepository';
 import * as repository from '../repositories/equityDataRepository';
+import * as bookRepository from '../repositories/equityBookRepository';
+import type { FlowRow } from '../utils/cashFlow';
+import type { AppliedAdjustment } from '../utils/flowAdjustments';
 import { buildEquityDashboard, type EquityDashboard, type EquityProject } from '../utils/dashboard';
 import { buildOrganogram, type Organogram } from '../utils/organogram';
 import {
@@ -48,6 +51,7 @@ async function loadProjects(knownAt: Date): Promise<EquityProject[]> {
       flowRows: data.flowRows,
       movements: data.movements,
       valuations: data.valuations,
+      measurements: data.measurements,
     });
   }
   return projects;
@@ -102,7 +106,12 @@ export const equityReadService = {
     discountRatePct: number = DEFAULT_DISCOUNT_RATE_PCT,
     knownAt = new Date(),
   ): Promise<
-    ProjectDetail & { owners: { name: string; instrumentId: string | null; pct: number | null }[] }
+    ProjectDetail & {
+      owners: { name: string; instrumentId: string | null; pct: number | null }[];
+      /** O fluxo já ajustado, uma linha por mês. */
+      flowLines: FlowRow[];
+      adjustments: (AppliedAdjustment & { recordedByName: string | null })[];
+    }
   > {
     const data = await repository.readProjectData(instrumentId, knownAt);
     if (data.flowRows.length === 0 && data.facts === null) {
@@ -132,8 +141,16 @@ export const equityReadService = {
     const holderNames = await context.instrumentNames(
       holders.flatMap((h) => (h.instrumentId ? [h.instrumentId] : [])),
     );
+    const people = await bookRepository.userNames(
+      data.adjustments.flatMap((a) => (a.recordedBy ? [a.recordedBy] : [])),
+    );
     return {
       ...detail,
+      flowLines: data.flowRows,
+      adjustments: data.adjustments.map((a) => ({
+        ...a,
+        recordedByName: a.recordedBy ? (people.get(a.recordedBy) ?? null) : null,
+      })),
       owners: holders.map((h) => ({
         instrumentId: h.instrumentId,
         name: h.instrumentId ? (holderNames.get(h.instrumentId) ?? '—') : (h.name ?? '—'),

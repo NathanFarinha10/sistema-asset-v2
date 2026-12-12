@@ -1,7 +1,5 @@
 'use client';
 
-import Link from 'next/link';
-
 import { DataTable } from '@/shared/components/ui/DataTable';
 import { FactList, PanelSection } from '@/shared/components/ui/FactList';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/shared/components/ui/States';
@@ -14,7 +12,6 @@ import {
   formatNumber,
   formatPercent,
 } from '@/shared/utils/format';
-import { InstrumentDocumentsSection } from '@/modules/registration/instruments';
 
 import type { AssetDetail, EvolutionPoint } from '../schemas/assets.schemas';
 import { getAssetEvolution } from '../services/assets.service';
@@ -169,19 +166,10 @@ function Evolution({ points }: { points: EvolutionPoint[] }) {
 
 /**
  * Panorama do ativo: a evolução da posição (valor, PU médio e a variação dividida em quantidade e
- * preço, vindas do motor `positionEvolution`) e os documentos do ativo, que vivem no Cadastro.
+ * preço, vindas do motor `positionEvolution`). Os documentos têm a própria aba.
  */
-export function AssetPanorama({
-  asset,
-  query,
-  canEditRegistry,
-}: {
-  asset: AssetDetail;
-  query: string;
-  canEditRegistry: boolean;
-}) {
+export function AssetPanorama({ asset, query }: { asset: AssetDetail; query: string }) {
   const remote = useRemote(`${asset.id}?${query}`, loadEvolution);
-  const name = asset.nome ?? asset.id;
   return (
     <div className="flex flex-col gap-8">
       {remote?.status === 'loading' ? <LoadingSkeleton variant="page" rows={4} /> : null}
@@ -197,23 +185,6 @@ export function AssetPanorama({
           <Evolution points={remote.data.pontos} />
         )
       ) : null}
-      <PanelSection
-        title="Documentos"
-        actions={
-          <Link
-            href={`/cadastro/instrumentos?instrumento=${asset.id}`}
-            className="inline-flex min-h-9 items-center rounded-full border border-hairline-input px-4 text-body-md text-ink hover:bg-canvas-soft"
-          >
-            Abrir no Cadastro
-          </Link>
-        }
-      >
-        <InstrumentDocumentsSection
-          instrumentId={asset.id}
-          instrumentName={name}
-          canEdit={canEditRegistry}
-        />
-      </PanelSection>
     </div>
   );
 }

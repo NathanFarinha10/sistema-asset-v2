@@ -169,6 +169,7 @@ model Instrument {
   realEstateEvents  RealEstateEvent[]
   ownerships        InstrumentOwnership[]
   equityFlowRows    EquityFlowRow[]
+  equityAdjustments EquityFlowAdjustment[]
   equityMovements   EquityCapitalMovement[]
   equityValuations  EquityValuation[]
   equityMeasures    EquityMeasurement[]
@@ -4147,6 +4148,31 @@ model EquityProjectFacts {
   @@index([instrumentId, knownTo, validFrom])
   @@index([batchId])
   @@map("equity_project_facts")
+}
+
+/// O ajuste do analista numa célula do fluxo mensal (projeto, mês e rubrica), por cima do que a
+/// planilha trouxe (ADR 0013). A planilha reimportada troca a base e NÃO apaga o ajuste. Alterar um
+/// ajuste fecha o conhecimento do anterior e abre o novo; soltar o ajuste só fecha o conhecimento
+/// (a célula volta ao valor da base). Nada se apaga (ADR 0004).
+model EquityFlowAdjustment {
+  id           String     @id @default(uuid())
+  instrumentId String     @map("instrument_id")
+  instrument   Instrument @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+  /// `AAAA-MM`.
+  month        String
+  /// A rubrica folha do fluxo (`construction`, `unitRevenue`…), validada no código.
+  rubric       String
+  value        Decimal    @db.Decimal(18, 2)
+  /// Por que o analista mexeu: obrigatório.
+  reason       String
+  /// O valor da base quando o ajuste foi feito (nulo: a planilha não trazia a célula).
+  baseValue    Decimal?   @map("base_value") @db.Decimal(18, 2)
+  knownFrom    DateTime   @map("known_from")
+  knownTo      DateTime?  @map("known_to")
+  recordedBy   String?    @map("recorded_by")
+
+  @@index([instrumentId, knownTo, month])
+  @@map("equity_flow_adjustments")
 }
 
 /// Um book do Real Estate Equity: um cenário de alocação sobre fluxos de empreendimentos (uma fatia

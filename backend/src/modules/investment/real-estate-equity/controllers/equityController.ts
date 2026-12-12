@@ -6,7 +6,11 @@ import type { OrganogramNode } from '../utils/organogram';
 import type { ProjectionSummary } from '../utils/projection';
 import type { CapitalControlResult } from '../utils/capitalControl';
 import type { BookResult } from '../utils/book';
+import { FLOW_RUBRIC_IDS, rubricIdOf, rubricKeyOf } from '../utils/flowAdjustments';
+import { LEGACY_FLOW_COLUMNS } from '../utils/legacyImport';
 import type {
+  AdjustFlowBody,
+  ReleaseFlowParams,
   BookParams,
   ContextQuery,
   CreateBookBody,
@@ -14,6 +18,7 @@ import type {
   ProjectQuery,
   UpdateBookBody,
 } from '../schemas/equitySchemas';
+import { equityAdjustmentService } from '../services/equityAdjustmentService';
 import { equityBookService } from '../services/equityBookService';
 import { equityReadService } from '../services/equityReadService';
 
@@ -89,6 +94,12 @@ const timelineOf = (t: ProjectTimeline) => ({
   financiado: t.financingDrawn,
   amortizado: t.financingRepaid,
   desligamento: t.payoffMonth,
+  liberacao_fim: t.drawdownEnd,
+  amortizacao_inicio: t.repaymentStart,
+  obra_prevista: t.plannedCurve.map((p) => ({ mes: p.month, pct: p.pct })),
+  obra_medida: t.measuredCurve.map((p) => ({ mes: p.month, pct: p.pct })),
+  obra_pct_medida: t.constructionPctMeasured,
+  desvio_da_obra: t.constructionDeviation,
 });
 
 const controlOf = (c: CapitalControlResult | null) =>
@@ -195,6 +206,11 @@ function bookResultOf(r: BookResult) {
       ticket_medio: i.averageTicket,
       inicio: i.start,
       fim: i.end,
+      fluxo_mensal: i.monthlyFlow.map((p) => ({
+        mes: p.month,
+        antes: p.beforeFinancing,
+        apos: p.afterFinancing,
+      })),
       cenarios: i.scenarios
         ? {
             antes: {
@@ -393,6 +409,24 @@ export const getProject: RequestHandler<ProjectParams> = async (req, res, next) 
         receita_acumulada: m.accumulatedRevenue,
         custo_acumulado: m.accumulatedCost,
       })),
+      fluxo: d.flowLines.map((row) => ({
+        mes: row.month,
+        evento: row.event,
+        valores: Object.fromEntries(
+          FLOW_RUBRIC_IDS.map((id) => [id, row[LEGACY_FLOW_COLUMNS[id]]]),
+        ),
+      })),
+      ajustes: d.adjustments.map((a) => ({
+        mes: a.month,
+        rubrica: rubricIdOf(a.rubric),
+        valor: a.value,
+        base_agora: a.baseValueNow,
+        base_quando_ajustou: a.baseValueThen,
+        planilha_mudou: a.baseChanged,
+        motivo: a.reason,
+        ajustado_por: a.recordedByName,
+        ajustado_em: a.knownFrom,
+      })),
       socios: d.owners.map((o) => ({
         instrumento_id: o.instrumentId,
         nome: o.name,
@@ -520,6 +554,38 @@ export const patchBook: RequestHandler<BookParams> = async (req, res, next) => {
 export const endBook: RequestHandler<BookParams> = async (req, res, next) => {
   try {
     await equityBookService.end(req.params.id, actor(req));
+    res.status(204).end();
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const putFlowAdjustment: RequestHandler<ProjectParams> = async (req, res, next) => {
+  try {
+    const body = req.body as AdjustFlowBody;
+    await equityAdjustmentService.adjust(
+      {
+        instrumentId: req.params.id,
+        month: body.mes,
+        rubric: rubricKeyOf(body.rubrica),
+        value: body.valor,
+        reason: body.motivo,
+      },
+      actor(req),
+    );
+    res.status(204).end();
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteFlowAdjustment: RequestHandler<ReleaseFlowParams> = async (req, res, next) => {
+  try {
+    await equityAdjustmentService.release({
+      instrumentId: req.params.id,
+      month: req.params.mes,
+      rubric: rubricKeyOf(req.params.rubrica),
+    });
     res.status(204).end();
   } catch (error) {
     next(error);

@@ -6,7 +6,7 @@ import { EquityOrganogram } from '@/modules/investment/real-estate-equity';
 /** Operação › Monitoramento › Real Estate Equity › Organograma: a cadeia de participação, desenhada do Cadastro. */
 export default function Page() {
   return (
-    <EquityPageFrame route="/operacao/real-estate-equity/organograma">
+    <EquityPageFrame route="/operacao/real-estate-equity/organograma" showQuestion={false}>
       <Suspense>
         <EquityOrganogram />
       </Suspense>

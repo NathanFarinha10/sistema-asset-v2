@@ -6,7 +6,7 @@ import { EquityProjects } from '@/modules/investment/real-estate-equity';
 /** Operação › Monitoramento › Real Estate Equity › Empreendimentos: um empreendimento por linha. */
 export default function Page() {
   return (
-    <EquityPageFrame route="/operacao/real-estate-equity/empreendimentos">
+    <EquityPageFrame route="/operacao/real-estate-equity/empreendimentos" showQuestion={false}>
       <Suspense>
         <EquityProjects />
       </Suspense>

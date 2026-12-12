@@ -16,10 +16,16 @@ import { findPageByPath } from '@/shared/config/navigation';
 export function EquityPageFrame({
   route,
   compact = false,
+  showQuestion = true,
+  inlineDate = false,
   children,
 }: {
   route: string;
   compact?: boolean;
+  /** Sem a pergunta da página embaixo do título (o Organograma não a mostra). */
+  showQuestion?: boolean;
+  /** A página põe a data de referência no próprio cabeçalho (o empreendimento): a moldura não a repete. */
+  inlineDate?: boolean;
   children: ReactNode;
 }) {
   const located = findPageByPath(route);
@@ -28,7 +34,7 @@ export function EquityPageFrame({
 
   return (
     <div className="flex flex-col gap-6">
-      {compact ? (
+      {compact && inlineDate ? null : compact ? (
         <div className="flex justify-end">
           <Suspense>
             <ContextDateControl />
@@ -37,7 +43,7 @@ export function EquityPageFrame({
       ) : (
         <PageHeader
           title={page.label}
-          question={page.question}
+          question={showQuestion ? page.question : undefined}
           actions={
             <Suspense>
               <ContextDateControl />

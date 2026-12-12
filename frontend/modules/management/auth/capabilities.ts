@@ -147,6 +147,13 @@ export const CAPABILITIES = {
     'Gestor de portfólio',
     'Analista de investimentos',
   ],
+  /** Ajustar o fluxo mensal dos empreendimentos do Real Estate Equity por cima da planilha. */
+  ajustar_fluxos_equity: [
+    'Administrador',
+    'Diretor de gestão',
+    'Gestor de portfólio',
+    'Analista de investimentos',
+  ],
   /** Crédito (lastros de CCI): rodar o motor de rating e provisão e gravar a execução. */
   gerir_credito: [
     'Administrador',

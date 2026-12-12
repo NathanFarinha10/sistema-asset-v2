@@ -3,6 +3,8 @@ import { Router } from 'express';
 import { authenticate, requireCapability, validateRequest } from '../../../api/middlewares';
 
 import {
+  deleteFlowAdjustment,
+  putFlowAdjustment,
   endBook,
   getBook,
   getDashboard,
@@ -14,6 +16,8 @@ import {
   postBook,
 } from './controllers/equityController';
 import {
+  adjustFlowBodySchema,
+  releaseFlowParamsSchema,
   bookParamsSchema,
   contextQuerySchema,
   createBookBodySchema,
@@ -49,6 +53,21 @@ realEstateEquityRouter.get(
   authenticate,
   validateRequest({ params: projectParamsSchema, query: projectQuerySchema }),
   getProject,
+);
+
+realEstateEquityRouter.put(
+  '/projects/:id/flow-adjustments',
+  authenticate,
+  requireCapability('ajustar_fluxos_equity'),
+  validateRequest({ params: projectParamsSchema, body: adjustFlowBodySchema }),
+  putFlowAdjustment,
+);
+realEstateEquityRouter.delete(
+  '/projects/:id/flow-adjustments/:mes/:rubrica',
+  authenticate,
+  requireCapability('ajustar_fluxos_equity'),
+  validateRequest({ params: releaseFlowParamsSchema }),
+  deleteFlowAdjustment,
 );
 
 realEstateEquityRouter.get(

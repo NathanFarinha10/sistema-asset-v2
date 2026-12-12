@@ -84,6 +84,34 @@ describe('casos 8 e 9 · Palme Book consolidado', () => {
   });
 });
 
+describe('fluxo de cada projeto no book', () => {
+  it('a soma do fluxo mensal dos projetos é o fluxo mensal do book, mês a mês', () => {
+    for (const month of book.monthlyFlow) {
+      const sumAfter = book.items.reduce(
+        (acc, i) => acc + (i.monthlyFlow.find((p) => p.month === month.month)?.afterFinancing ?? 0),
+        0,
+      );
+      const sumBefore = book.items.reduce(
+        (acc, i) =>
+          acc + (i.monthlyFlow.find((p) => p.month === month.month)?.beforeFinancing ?? 0),
+        0,
+      );
+      expect(Math.abs(sumAfter - month.afterFinancing)).toBeLessThan(0.01);
+      expect(Math.abs(sumBefore - month.beforeFinancing)).toBeLessThan(0.01);
+    }
+  });
+
+  it('a fatia multiplica o fluxo de cada projeto', () => {
+    const half = simulateBook(
+      NAMES.map((name) => ({ project: projectNamed(name), stakePct: 50 })),
+      pacoteReferenceDate.slice(0, 7),
+    );
+    const full = book.items[0].monthlyFlow;
+    const halved = half.items[0].monthlyFlow;
+    expect(halved).toHaveLength(full.length);
+    expect(halved[10].afterFinancing).toBeCloseTo(full[10].afterFinancing / 2, 2);
+  });
+});
 describe('caso 10 · obra do Palme Book', () => {
   it('total alocado, janela, pico e executado até 11/2026', () => {
     reais(book.construction.total, 246_517_042.73);

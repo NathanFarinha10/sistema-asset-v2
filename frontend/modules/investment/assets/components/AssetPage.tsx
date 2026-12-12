@@ -31,6 +31,8 @@ import type { AssetDetail, AssetHolder } from '../schemas/assets.schemas';
 import { getAsset, getInstrumentRegistry } from '../services/assets.service';
 import { ASSET_TAB_LABELS, isAssetTab, SOURCE_LABELS, type AssetTab } from '../utils/assetView';
 
+import { InstrumentDocumentsSection } from '@/modules/registration/instruments';
+
 import { AssetPanorama } from './AssetPanorama';
 
 const splitKey = (key: string) => {
@@ -264,10 +266,15 @@ export function AssetPage({
       <FiguresBand figures={figures} />
       <Tabs items={tabs} activeId={tab} label={`Abas de ${asset.nome ?? 'ativo'}`} />
       <h2 className="text-heading-lg text-ink-heading">{activeLabel}</h2>
-      {tab === 'panorama' ? (
-        <AssetPanorama asset={asset} query={contextQuery} canEditRegistry={canEditRegistry} />
-      ) : null}
+      {tab === 'panorama' ? <AssetPanorama asset={asset} query={contextQuery} /> : null}
       {tab === 'carteira' ? <Holders asset={asset} /> : null}
+      {tab === 'governanca' ? (
+        <InstrumentDocumentsSection
+          instrumentId={asset.id}
+          instrumentName={asset.nome ?? asset.id}
+          canEdit={canEditRegistry}
+        />
+      ) : null}
       {tab === 'cadastro' ? <Registry id={asset.id} query={contextQuery} /> : null}
       {summary?.tem_intra_fundo ? (
         <p className="text-caption text-ink-mute">

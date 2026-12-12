@@ -238,6 +238,33 @@ export interface ProjectTimeline {
   financingRepaid: number;
   /** O mês em que o financiamento é quitado (a última amortização). */
   payoffMonth: string | null;
+  /** A última liberação e a primeira amortização: onde o crédito deixa de entrar e começa a sair. */
+  drawdownEnd: string | null;
+  repaymentStart: string | null;
+  /** O previsto: a obra acumulada, em %, de cada mês da janela de obra (antes é 0 e depois é 100). */
+  plannedCurve: { month: string; pct: number }[];
+  /** O realizado: a última medição de obra de cada mês até o mês de referência, em %. */
+  measuredCurve: { month: string; pct: number }[];
+  /** A última medição até o mês de referência; nula sem medição. */
+  constructionPctMeasured: number | null;
+  /**
+   * Realizado − previsto no mês da última medição, em pontos percentuais: positivo é obra adiantada.
+   * Nulo sem medição ou sem curva de obra.
+   */
+  constructionDeviation: number | null;
+}
+
+/** A obra medida num mês: o dado do cadastro de medições, já em % de 0 a 100. */
+export interface MeasuredConstruction {
+  date: string;
+  constructionPct: number | null;
+}
+
+/** O previsto acumulado num mês: 0 antes da janela de obra e o último ponto depois dela. */
+export function plannedPctAt(curve: ConstructionCurve, month: string): number | null {
+  if (curve.points.length === 0 || curve.total <= 0) return null;
+  const upTo = curve.points.filter((p) => p.month <= month);
+  return upTo.length === 0 ? 0 : upTo[upTo.length - 1].pct;
 }
 
 /**
@@ -251,6 +278,7 @@ export function projectTimeline(
   base: { projectId: string; name: string; stakePct: number; status: string },
   rows: readonly FlowRow[],
   referenceMonth: string,
+  measurements: readonly MeasuredConstruction[] = [],
 ): ProjectTimeline {
   const curve = constructionCurve(rows, referenceMonth);
   const ordered = [...rows].sort((a, b) => a.month.localeCompare(b.month));
@@ -265,6 +293,21 @@ export function projectTimeline(
   const drawdowns = ordered.filter((r) => abs(r.financingDrawdown) > 0);
   const repayments = ordered.filter((r) => abs(r.financingRepayment) > 0);
   const financingStart = drawdowns[0]?.month ?? null;
+
+  // O realizado: a última medição de cada mês, até o mês de referência. Medição sem % não conta.
+  const measuredByMonth = new Map<string, number>();
+  for (const m of [...measurements].sort((a, b) => a.date.localeCompare(b.date))) {
+    const month = m.date.slice(0, 7);
+    if (m.constructionPct === null || month > referenceMonth) continue;
+    measuredByMonth.set(month, m.constructionPct);
+  }
+  const measuredCurve = [...measuredByMonth.entries()].map(([month, pct]) => ({ month, pct }));
+  const lastMeasured = measuredCurve[measuredCurve.length - 1] ?? null;
+  const plannedThen = lastMeasured ? plannedPctAt(curve, lastMeasured.month) : null;
+  const windowed = curve.points.filter(
+    (p) =>
+      curve.start !== null && curve.end !== null && p.month >= curve.start && p.month <= curve.end,
+  );
   const financingEnd =
     repayments[repayments.length - 1]?.month ?? drawdowns[drawdowns.length - 1]?.month ?? null;
 
@@ -289,5 +332,12 @@ export function projectTimeline(
     financingDrawn: ordered.reduce((acc, r) => acc + abs(r.financingDrawdown), 0),
     financingRepaid: ordered.reduce((acc, r) => acc + abs(r.financingRepayment), 0),
     payoffMonth: repayments[repayments.length - 1]?.month ?? null,
+    drawdownEnd: drawdowns[drawdowns.length - 1]?.month ?? null,
+    repaymentStart: repayments[0]?.month ?? null,
+    plannedCurve: windowed.map((p) => ({ month: p.month, pct: p.pct })),
+    measuredCurve,
+    constructionPctMeasured: lastMeasured?.pct ?? null,
+    constructionDeviation:
+      lastMeasured && plannedThen !== null ? lastMeasured.pct - plannedThen : null,
   };
 }

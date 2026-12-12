@@ -103,22 +103,21 @@ export function hasNumbers(row: TrackRecordRow): boolean {
 
 export const PROJECT_TABS = [
   { id: 'panorama', label: 'Panorama' },
-  { id: 'carteira', label: 'Carteira' },
+  { id: 'carteira', label: 'Quadro Societário' },
   { id: 'analise', label: 'Análise' },
-  { id: 'resultados', label: 'Resultados' },
   { id: 'cadastro', label: 'Cadastro' },
 ] as const;
 export type ProjectTab = (typeof PROJECT_TABS)[number]['id'];
 
 /**
  * As abas que o empreendimento tem. A aba sem conteúdo não aparece (arquitetura de páginas):
- * Risco e Governança não têm conteúdo ainda; Carteira só com quadro societário; Análise e
- * Resultados só com projeção.
+ * Risco e Governança não têm conteúdo ainda; o Quadro Societário só com sócios; a Análise só com
+ * projeção. A aba Resultados saiu (11/12/2026).
  */
 export function visibleTabs(project: EquityProject): readonly (typeof PROJECT_TABS)[number][] {
   return PROJECT_TABS.filter((tab) => {
     if (tab.id === 'carteira') return project.socios.length > 0;
-    if (tab.id === 'analise' || tab.id === 'resultados') return project.projecao !== null;
+    if (tab.id === 'analise') return project.projecao !== null;
     return true;
   });
 }
@@ -144,6 +143,61 @@ export function parseStake(text: string): number {
   const clean = text.trim().replace(/%$/, '').trim();
   if (clean === '') return NaN;
   return Number(clean.includes(',') ? clean.replace(/\./g, '').replace(',', '.') : clean);
+}
+
+/**
+ * As rubricas que o analista ajusta, com o nome da planilha como id (o do contrato da API), o rótulo
+ * da tela e o grupo. A ordem é a das colunas da planilha.
+ */
+export const FLOW_RUBRIC_GROUPS = [
+  { id: 'vendas', label: 'Vendas' },
+  { id: 'receita', label: 'Receita' },
+  { id: 'custos', label: 'Custos' },
+  { id: 'financiamento', label: 'Financiamento' },
+] as const;
+export type FlowRubricGroup = (typeof FLOW_RUBRIC_GROUPS)[number]['id'];
+
+export const FLOW_RUBRICS: readonly { id: string; label: string; group: FlowRubricGroup }[] = [
+  { id: 'unidades_vendidas', label: 'Unidades vendidas', group: 'vendas' },
+  { id: 'vgv_bruto', label: 'VGV bruto', group: 'vendas' },
+  { id: 'unidades_distratadas', label: 'Unidades distratadas', group: 'vendas' },
+  { id: 'vgv_distratado', label: 'VGV distratado', group: 'vendas' },
+  { id: 'receita_unidades', label: 'Receita de unidades', group: 'receita' },
+  { id: 'inadimplencia', label: 'Inadimplência', group: 'receita' },
+  { id: 'estoque', label: 'Estoque', group: 'receita' },
+  { id: 'devolucoes_distratos', label: 'Devoluções de distratos', group: 'receita' },
+  { id: 'outras_receitas', label: 'Outras receitas', group: 'receita' },
+  { id: 'impostos', label: 'Impostos', group: 'custos' },
+  { id: 'taxa_obra', label: 'Taxa de obra', group: 'custos' },
+  { id: 'pos_obra', label: 'Pós-obra', group: 'custos' },
+  { id: 'obra', label: 'Obra', group: 'custos' },
+  { id: 'custo_obra', label: 'Custo de obra', group: 'custos' },
+  { id: 'terreno', label: 'Terreno', group: 'custos' },
+  { id: 'taxa_gestao_investida', label: 'Taxa de gestão (investida)', group: 'custos' },
+  { id: 'taxa_gestao_socio', label: 'Taxa de gestão (sócio)', group: 'custos' },
+  { id: 'taxa_gestao', label: 'Taxa de gestão', group: 'custos' },
+  { id: 'incorporacao', label: 'Incorporação', group: 'custos' },
+  { id: 'marketing', label: 'Marketing', group: 'custos' },
+  { id: 'comercial', label: 'Comercial', group: 'custos' },
+  { id: 'outras_despesas', label: 'Outras despesas', group: 'custos' },
+  { id: 'liberacao_fin', label: 'Liberação do financiamento', group: 'financiamento' },
+  { id: 'amortizacao_fin', label: 'Amortização do financiamento', group: 'financiamento' },
+  { id: 'despesas_financeiras', label: 'Despesas financeiras', group: 'financiamento' },
+];
+
+export const flowRubricLabel = (id: string): string =>
+  FLOW_RUBRICS.find((rubric) => rubric.id === id)?.label ?? id;
+
+/**
+ * O valor digitado pelo analista: aceita "1.250.000,50", "1250000.5", "-1.250.000" e "R$ 800,00".
+ * Vazio ou ilegível devolve NaN; a tela recusa antes de mandar (a regra de verdade é da API).
+ */
+export function parseAmount(text: string): number {
+  const clean = text.replace(/R\$/gi, '').replace(/\s/g, '');
+  if (clean === '' || clean === '-' || clean === '+') return NaN;
+  if (clean.includes(',')) return Number(clean.replace(/\./g, '').replace(',', '.'));
+  if (/^[-+]?\d{1,3}(\.\d{3})+$/.test(clean)) return Number(clean.replace(/\./g, ''));
+  return Number(clean);
 }
 
 export type BookDraftCheck =
